@@ -75,7 +75,7 @@ Disposable code built to answer one design question by letting the owner see or 
 _Avoid_: Prototype (unqualified), sketch, wireframe
 
 **Evolutionary prototype**:
-A running interface the owner tunes by experience before accepting its spec, kept as the starting point of the build. An interface is anything a person judges by using it (a screen, a command line, a voice); a web screen is the common case. Spec Chat's name for it is the running prototype.
+A running interface the owner tunes by experience and accepts with its spec, kept as the starting point of the build and as the interface's baseline, which changes after Accept only by a logged call. An interface is anything a person judges by using it (a screen, a command line, a voice); a web screen is the common case. Spec Chat's name for it is the running prototype.
 _Avoid_: Prototype (unqualified), demo
 
 **Spec handoff**:
