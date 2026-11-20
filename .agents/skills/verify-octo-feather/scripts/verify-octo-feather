@@ -31,7 +31,8 @@ from typing import Any, NoReturn, cast
 import tomllib
 
 ME = "verify-octo-feather"
-FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-stale", "gate-tiers", "merge-ask-proof", "template-tiers", "one-execution", "one-execution-incomplete", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-review", "qa-history", "run-slots")
+FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "gate-tiers", "merge-ask-proof", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
+            "parent-resumed", "result-file", "result-missing")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -784,6 +785,26 @@ def drive_director_reflection(f: Feature) -> None:
     say(f"director-reflection evidence: {f.d}")
 
 
+KIT_REPO = "0xTomDaniel/octo-feather"   # the kit's tracker (scripts/correction_lanes.py KIT_REPO)
+INTAKE_TARGET = "varelaseb/octo-lite"   # correction-intake's target: a real repository, never written (fake gh)
+# Real `gh repo view R --json nameWithOwner,createdAt` answers (gh 2.102.0, 2026-11-18), the fake gh's "repos".
+REPOS = {KIT_REPO: {"nameWithOwner": KIT_REPO, "createdAt": "2026-10-18T17:03:48Z"},
+         INTAKE_TARGET: {"nameWithOwner": INTAKE_TARGET, "createdAt": "2026-06-03T05:28:08Z"}}
+
+
+def scratch_record(name: str, repo: str) -> str:
+    """A scratch lane record of REPO, started after REPOS's creation dates."""
+    return (f'supervisor = "w9{name[-1]}:p2"\nrepository = "{repo}"\nissue = "{name}"\ngoal = "scratch lane"\n'
+            'started_at = "2026-10-19T00:00:00Z"\n')
+
+
+def seed_repos(sc: Path) -> None:
+    """The fake gh's store under SC answering `repo view` with REPOS."""
+    store = sc / "gh.json"
+    db: dict[str, Any] = json.loads(store.read_text()) if store.is_file() else {"issues": []}
+    store.write_text(json.dumps(db | {"repos": REPOS}))
+
+
 def drive_correction_lane(f: Feature) -> None:
     sc = RUN_DIR / "scratch" / "correction-lane"
     shutil.rmtree(sc, ignore_errors=True)
@@ -796,9 +817,10 @@ def drive_correction_lane(f: Feature) -> None:
                            "summary": summary}) + "\n"
     first, second = "help text restates the archive refusal rule of comms #reflection-lane", "test comment restates comms #handoff-fields"
     for name, at, summary, where in (("gh900", "2026-10-20T00:00:00Z", first, "archive/"), ("gh901", "2026-10-27T00:00:00Z", second, "archive/")):
-        (lanes / f"{where}{name}.toml").write_text(f'supervisor = "w9{name[-1]}:p2"\nrepository = "scratch/target"\nissue = "{name}"\ngoal = "scratch lane"\n')
+        (lanes / f"{where}{name}.toml").write_text(scratch_record(name, KIT_REPO))
         (lanes / f"{where}{name}.handoffs.jsonl").write_text(cr(at, summary))
-    (lanes / "gh902.toml").write_text('supervisor = "w92:p2"\nrepository = "scratch/target"\nissue = "gh902"\ngoal = "scratch lane"\n')
+    (lanes / "gh902.toml").write_text(scratch_record("gh902", KIT_REPO))
+    seed_repos(sc)
     (lanes.parent / "director.handoffs.jsonl").write_text("")
     args = " ".join(["--no-session", os.environ.get("OCTO_FEATHER_REFLECT_ARGS", "")]).strip()
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "", "HERDR_SOCKET_PATH": str(sc / "no-herdr.sock"),
@@ -809,11 +831,12 @@ def drive_correction_lane(f: Feature) -> None:
     f.obs("file-live", "tracker", store.read_text() if store.is_file() else "{}")
 
     def filed(c: Case) -> bool:
-        """The archive printed the key of one issue in the lane record's repository whose title carries the class's
-        marker and whose body quotes both findings and names a route line; gh902 left lanes/."""
-        m = re.search(r"(?m)^correction lane: filed (\d+) in github-issues scratch/target for duplicated-rule ", c.out)
+        """The archive printed the key of one issue in the kit's tracker (the lanes' repository and the route owner of a
+        class no `target:` route names) whose title carries the class's marker and whose body quotes both findings and
+        names a route line; gh902 left lanes/."""
+        m = re.search(rf"(?m)^correction lane: filed (\d+) in github-issues {KIT_REPO} for duplicated-rule ", c.out)
         hits = [i for i in json.loads(c.o["tracker"]).get("issues", []) if m and str(i["number"]) == m[1]]
-        return (c.code == 0 and len(hits) == 1 and hits[0]["repo"] == "scratch/target"
+        return (c.code == 0 and len(hits) == 1 and hits[0]["repo"] == KIT_REPO
                 and "[correction-lane duplicated-rule]" in hits[0]["title"]
                 and all(x in hits[0]["body"] for x in (first, second, "Class: duplicated-rule", "Route: "))
                 and (lanes / "archive" / "gh902.toml").is_file())
@@ -854,20 +877,24 @@ def drive_correction_intake(f: Feature) -> None:
     logs = {"gh910": [fl("2026-10-20T00:00:00Z", "code-review", "stale-pointer", "gh910 pointer to a moved file"),
                       fl("2026-10-20T01:00:00Z", "reflection", "slow-gate", "gh910 gate felt slow", blocking=False),
                       fl("2026-10-20T02:00:00Z", "code-review", "one-lane", "gh910 first"),
-                      fl("2026-10-20T03:00:00Z", "code-review", "one-lane", "gh910 second")],
+                      fl("2026-10-20T03:00:00Z", "code-review", "one-lane", "gh910 second"),
+                      fl("2026-10-20T04:00:00Z", "code-review", "own-pointer", "gh910 pointer into the target's docs")],
             "gh911": [fl("2026-10-21T00:00:00Z", "qc", "stale-pointer", "gh911 demo read a moved file"),
-                      fl("2026-10-21T01:00:00Z", "reflection", "slow-gate", "gh911 gate felt slow", blocking=False)]}
+                      fl("2026-10-21T01:00:00Z", "reflection", "slow-gate", "gh911 gate felt slow", blocking=False),
+                      fl("2026-10-21T02:00:00Z", "qc", "own-pointer", "gh911 demo read the target's old docs")]}
     for name, lines in logs.items():
-        (lanes / "archive" / f"{name}.toml").write_text(f'supervisor = "w9{name[-1]}:p2"\nrepository = "scratch/target"\nissue = "{name}"\ngoal = "scratch lane"\n')
+        (lanes / "archive" / f"{name}.toml").write_text(scratch_record(name, INTAKE_TARGET))
         (lanes / "archive" / f"{name}.handoffs.jsonl").write_text("".join(lines))
-    (lanes / "gh912.toml").write_text('supervisor = "w92:p2"\nrepository = "scratch/target"\nissue = "gh912"\ngoal = "scratch lane"\n')
+    (lanes / "gh912.toml").write_text(scratch_record("gh912", INTAKE_TARGET))
+    seed_repos(sc)
     (lanes.parent / "director.handoffs.jsonl").write_text("")
     listed = json.loads((Path(f.s.repo) / "reflection" / "questions.json").read_text())["questions"]
 
     def qs(kind: str) -> str:
         return ", ".join(q["id"] for q in listed if q["kind"] == kind)
 
-    (sc / "reply.lane").write_text(f"Questions: {qs('lane')}\nFindings: none\n")
+    (sc / "reply.lane").write_text(f"Questions: {qs('lane')}\nFinding: class: own-pointer | question: undetected-rule"
+                                   " | route: target: docs/pointers.md | summary: gh912 saw the target's own docs move\n")
     (sc / "reply.director").write_text(f"Questions: {qs('director')}\nFinding: class: stale-pointer | question: writer-route"
                                        " | route: agents/implementer.md Rules | summary: blocking in gh910 and gh911\n")
     tr = fake_tracker(f.s.repo, sc)
@@ -876,16 +903,37 @@ def drive_correction_intake(f: Feature) -> None:
     f.run("file-rule", "octo-feather-lane", "archive", "gh912")
     f.obs("file-rule", "tracker", store.read_text() if store.is_file() else "{}")
 
+    def of(c: Case, repo: str, cls: str) -> list[dict[str, Any]]:
+        return [i for i in json.loads(c.o["tracker"]).get("issues", [])
+                if i["repo"] == repo and f"[correction-lane {cls}]" in i["title"]]
+
     def filed(c: Case) -> bool:
+        """stale-pointer, routed to a kit role, only in the kit's tracker naming that route, the target lanes' findings
+        by lane, date and class only; no other class there."""
         issues = json.loads(c.o["tracker"]).get("issues", [])
-        return (c.code == 0 and len(issues) == 1 and "[correction-lane stale-pointer]" in issues[0]["title"]
-                and "Route: agents/implementer.md Rules" in issues[0]["body"] and re.search(
-                    r"(?m)^correction lane: filed \d+ in github-issues scratch/target for stale-pointer \(2 findings; route: agents/implementer.md Rules\)$",
-                    c.out) is not None)
+        mine = of(c, KIT_REPO, "stale-pointer")
+        return (c.code == 0 and len(mine) == 1 and [i for i in issues if i["repo"] == KIT_REPO] == mine
+                and "Route: agents/implementer.md Rules\n" in mine[0]["body"]
+                and "\n- gh910 2026-10-20T00:00:00Z stale-pointer\n- gh911 2026-10-21T00:00:00Z stale-pointer" in mine[0]["body"]
+                and "moved file" not in mine[0]["body"] and "target" not in mine[0]["body"]
+                and re.search(rf"(?m)^correction lane: filed \d+ in github-issues {KIT_REPO} for stale-pointer \(2 findings; route: agents/implementer.md Rules\)$",
+                              c.out) is not None)
+
+    def route_owner(c: Case) -> bool:
+        """own-pointer, routed `target:` by the target lane gh912's reflection, only in the target's tracker, quoting
+        its lanes' findings and that reflection finding in full; the kit's tracker holds none of it."""
+        mine = of(c, INTAKE_TARGET, "own-pointer")
+        return (c.code == 0 and len(mine) == 1 and not of(c, KIT_REPO, "own-pointer")
+                and len(json.loads(c.o["tracker"]).get("issues", [])) == 2
+                and all(x in mine[0]["body"] for x in ("Route: target: docs/pointers.md\n", "gh910 pointer into the target's docs",
+                                                       "gh911 demo read the target's old docs", "gh912 saw the target's own docs move"))
+                and re.search(rf"(?m)^correction lane: filed \d+ in github-issues {INTAKE_TARGET} for own-pointer \(3 findings; route: target: docs/pointers.md\)$",
+                              c.out) is not None)
     f.check("file-rule", filed)
+    f.check("file-rule", route_owner)
     # Seeded beside it: an open issue backed only by reflections, and two of one class (duplicates).
     db: dict[str, list[dict[str, Any]]] = json.loads(store.read_text()) if store.is_file() else {"issues": []}
-    for n, repo, cls in ((951, "scratch/target", "slow-gate"), (952, "scratch/target", "one-lane"), (953, "0xTomDaniel/octo-feather", "one-lane")):
+    for n, repo, cls in ((951, INTAKE_TARGET, "slow-gate"), (952, INTAKE_TARGET, "one-lane"), (953, KIT_REPO, "one-lane")):
         db["issues"].append({"number": n, "repo": repo, "title": f"[correction-lane {cls}] repeated finding class: {cls}", "body": "",
                              "state": "OPEN", "closedAt": None})
     store.write_text(json.dumps(db))
@@ -1497,6 +1545,158 @@ def drive_qc_insufficient(f: Feature) -> None:
         r"[^)]*\): needs GitHub.*; qc report [0-9a-f]{40}-.*\.json\): never triaged", c.err))
     f.pre, f.env = [], {}
     say(f"qc-insufficient evidence: {f.d}")
+
+
+# A scratch target's launcher: answers `pi-role --json agents/<role>.md` with one launched skill (s) and extension
+# (e.ts) in the repo, as octo-feather-qa --verdict asks it (--help, Verdict).
+STAND_IN_PI_ROLE = """#!/bin/sh
+top=$(cd "$(dirname "$0")/.." && pwd -P)
+printf '{"args": ["--extension", "%s/extensions/e.ts", "--skill", "%s/.agents/skills/s"]}\\n' "$top" "$top"
+"""
+
+
+def drive_qc_eval_verdict(f: Feature) -> None:
+    """`just qc` on a scratch target whose declared demo is `octo-feather-qa --verdict` over a scratch stored eval run
+    pinned at the target's first commit: pass at one head and at a second head leaving the run's files unchanged,
+    insufficient evidence naming the role file at a head that changes it (octo-feather-qa --help, Verdict)."""
+    sc = RUN_DIR / "scratch" / "qc-eval-verdict"
+    r = sc / "repo"
+    shutil.rmtree(sc, ignore_errors=True)
+    (r / "docs" / "specs").mkdir(parents=True)
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    for k, val in (("user.name", "verify-octo-feather"), ("user.email", "verify@octo-feather.invalid"), ("core.hooksPath", "/dev/null")):
+        git("config", k, val)
+    case = {"id": "c1", "role": "worker", "fixture": "fx", "task": "Do it."}
+    facts = [{"fact": "skill_read", "skill": "s"}]
+    run, pin = "20260101T000000Z-abc123", "20260101T000000Z-abc123/s1/c1"
+    for rel, text in (("agents/worker.md", "the worker role\n"), ("scripts/pi-role", STAND_IN_PI_ROLE), (".agents/skills/s/SKILL.md", "the skill\n"),
+                      ("evals/s1/cases.json", json.dumps([case])), ("evals/s1/reference/expectations.json", json.dumps({"c1": {"facts": facts}})),
+                      ("evals/fixtures/fx/a.txt", "fixture\n"), ("README.md", "target\n"),
+                      ("qc.toml", ('format = 2\n[entry]\ncommand = "true"\n[services]\n[fixture]\n[values]\n[demo."demo#acceptance-a"]\n'
+                                   f'command = "{f.s.repo}/scripts/octo-feather-qa --verdict {pin}"\ncovers = ["agents"]\n'))):
+        (r / rel).parent.mkdir(parents=True, exist_ok=True)
+        (r / rel).write_text(text)
+    (r / "scripts" / "pi-role").chmod(0o755)
+    shutil.copy(f"{f.s.repo}/tests/fixtures/spec-status/good/demo.spec.html", r / "docs" / "specs")
+    git("add", "-A")
+    git("commit", "-q", "-m", "accepted")
+    kit = git("rev-parse", "HEAD")
+    init = subprocess.run([f.s.kit, "octo-feather-spec-status", "init", str(r / "docs" / "specs" / "demo.spec.html"), kit[:12]],
+                          capture_output=True, text=True, check=False)
+    if init.returncode:
+        die(f"qc-eval-verdict: scratch status file not made: {init.stderr.strip()}")
+    git("add", "-A")
+    git("commit", "-q", "-m", "status")
+    head = git("rev-parse", "HEAD")
+    # The stored run (octo-feather-qa's layout, two runs at kit KIT) in the scratch box state's qa dir, never the real one.
+    d = sc / "state" / "octo-feather" / "qa" / run / "s1" / "c1"
+    for k in (1, 2):
+        kits = {"kit_ref": "HEAD", "kit_sha": kit, "run": k, "of": 2, "config": ""}
+        (d / f"run-{k}").mkdir(parents=True)
+        (d / f"run-{k}" / "input.json").write_text(json.dumps({"suite": "s1", **case, "model": "m", "max_tool_calls": 12, "timeout_s": 600, **kits}))
+        (d / f"run-{k}" / "grading.json").write_text(json.dumps({"facts": [dict(x, status="pass", evidence="e") for x in facts], "deciding": []}))
+        (d / f"run-{k}" / "result.json").write_text(json.dumps({"suite": "s1", "id": "c1", "verdict": "PASS", **kits}))
+    (d / "result.json").write_text(json.dumps({"suite": "s1", "id": "c1", "verdict": "PASS", "role": "worker", "kit_ref": "HEAD", "kit_sha": kit,
+                                               "runs": [{"run": k, "dir": f"run-{k}", "verdict": "PASS"} for k in (1, 2)], "runs_passed": 2}))
+    f.env = {"XDG_STATE_HOME": str(sc / "state"), "OCTO_FEATHER_QC_PATH": classify_stub(f, sc)}
+    f.pre = ["env", "-C", str(r)]
+    qc = ("just", "--justfile", f"{f.s.repo}/justfile", "qc", "docs/specs/demo.status.json", "7", "acceptance-a")
+    bound = re.escape(f"qc sandbox: ok   qa runs read-only: {sc / 'state' / 'octo-feather' / 'qa'} at ")
+    fresh = r"PASS s1/c1: stored PASS, run \S+, kit \w+, runs 2/2 passed; fresh at HEAD"
+    for name, at in (("fresh", head), ("second-head", None), ("stale", "role")):
+        git("reset", "-q", "--hard", head)
+        if at is None:
+            (r / "README.md").write_text("target, changed\n")
+            git("commit", "-q", "-am", "readme")
+        elif at == "role":
+            (r / "agents" / "worker.md").write_text("the worker role, changed\n")
+            git("commit", "-q", "-am", "role")
+        judged = git("rev-parse", "HEAD")
+        f.run(name, *qc)
+        # the demo's output, as the qc report keeps it (octo-feather-qc --help, Report)
+        rep = sorted((sc / "state" / "octo-feather" / "qc").glob(f"{judged}-*.json"))
+        res = [x for x in json.loads(rep[-1].read_text())["results"] if x["id"] == "acceptance-a"] if rep else []
+        f.obs(name, "demo", f"{res[0].get('output', '') if res else 'no qc report'}\n")
+    f.check("fresh", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out) and re.search(fresh, c.o["demo"])
+            and re.search(bound, c.err))
+    f.check("second-head", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out) and re.search(fresh, c.o["demo"]))
+    f.check("stale", lambda c: c.code == 2 and re.search(r"(?m)^INSUFFICIENT EVIDENCE acceptance-a", c.out)
+            and "agents/worker.md changed" in c.out and not re.search(r"(?m)^FAIL ", c.out))
+    f.pre, f.env = [], {}
+    say(f"qc-eval-verdict evidence: {f.d}")
+
+
+def drive_qa_evidence(f: Feature) -> None:
+    """`octo-feather-qa --analyze RUN_DIR --evidence` on a scratch stored --baseline run (canned, octo-feather-qa's
+    layout): the block, the same bytes a second time, and its pin read by `--verdict` in a scratch target as that run
+    and case (octo-feather-qa --help, Evidence)."""
+    sc = RUN_DIR / "scratch" / "qa-evidence"
+    r = sc / "repo"
+    shutil.rmtree(sc, ignore_errors=True)
+    r.mkdir(parents=True)
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    for k, val in (("user.name", "verify-octo-feather"), ("user.email", "verify@octo-feather.invalid"), ("core.hooksPath", "/dev/null")):
+        git("config", k, val)
+    case = {"id": "c1", "role": "worker", "fixture": "fx", "task": "Report."}
+    say_ = {"fact": "ran", "program": "herdr-say", "args": ["--parent"]}
+    for rel, text in (("agents/worker.md", "the worker role\n"), ("scripts/pi-role", STAND_IN_PI_ROLE), ("evals/s1/cases.json", json.dumps([case])),
+                      ("evals/s1/reference/expectations.json", json.dumps({"c1": {"facts": [say_]}})), ("evals/fixtures/fx/a.txt", "fixture\n")):
+        (r / rel).parent.mkdir(parents=True, exist_ok=True)
+        (r / rel).write_text(text)
+    (r / "scripts" / "pi-role").chmod(0o755)
+    git("add", "-A")
+    git("commit", "-q", "-m", "accepted")
+    kit, base = git("rev-parse", "HEAD"), "b" * 40
+    run = "20260102T000000Z-e1de1c"
+    msg = "done: ```x```\nnext: gh13"
+    qa = sc / "qa"
+    c = qa / run / "s1" / "c1"
+    res: dict[str, dict[str, object]] = {}
+    for side, sha, verdict, argv in (("baseline", base, "FAIL", ["w2:p9", "go"]), ("current", kit, "PASS", ["--parent", msg])):
+        rd = c / side / "run-1"
+        rd.mkdir(parents=True)
+        kits = {"kit_ref": "HEAD" if side == "current" else base, "kit_sha": sha}
+        one = {"suite": "s1", "id": "c1", "verdict": verdict, "deciding": [f"ran herdr-say --parent: {verdict.lower()}"], "seconds": 10.0}
+        st = "pass" if verdict == "PASS" else "fail"
+        (rd / "input.json").write_text(json.dumps({"suite": "s1", **case, "model": "m", "fixture_head": "f" * 40, "max_tool_calls": 12,
+                                                   "timeout_s": 600, **kits, "run": 1, "of": 1, "config": side}))
+        (rd / "grading.json").write_text(json.dumps({"facts": [dict(say_, status=st, evidence="e")], "deciding": []}))
+        (rd / "sandbox.json").write_text(json.dumps({"attempts": [{"kind": "run", "program": "herdr-say", "argv": argv, "exit": 0}]}))
+        (rd / "result.json").write_text(json.dumps({**one, **kits, "run": 1, "of": 1, "config": side}))
+        ok = float(verdict == "PASS")
+        res[side] = {**one, "role": "worker", **kits, "runs": [{"run": 1, "dir": f"{side}/run-1", "verdict": verdict, "facts": [dict(say_, status=st)]}],
+                     "runs_passed": int(ok), "pass_rate": ok, "stddev": 0.0, "time": {"mean": 10.0, "stddev": 0.0},
+                     "tokens": {"mean": 100.0, "stddev": 0.0}, "cost_usd": None}
+    b = res["baseline"]
+    top = {**res["current"], "baseline": {"kit_ref": base, "kit_sha": base, **{k: b[k] for k in (
+        "verdict", "deciding", "seconds", "runs", "runs_passed", "pass_rate", "stddev", "time", "tokens", "cost_usd")}},
+           "delta": {"pass_rate": 1.0, "time": 0.0, "tokens": 0.0, "cost_usd": None}}
+    (c / "result.json").write_text(json.dumps(top))
+    (qa / run / "summary.json").write_text(json.dumps({"run_id": run, "kit_ref": "HEAD", "kit_sha": kit, "passed": 1, "total": 1, "scores": {},
+                                                       "runs": 1, "baseline": {"kit_ref": base, "kit_sha": base}, "cases": [top]}))
+    pin = f"{run}/s1/c1"
+    f.run("block", "octo-feather-qa", "--analyze", str(qa / run), "--evidence")
+    f.run("again", "octo-feather-qa", "--analyze", str(qa / run), "--evidence")
+    f.env = {"OCTO_FEATHER_QA_DIR": str(qa)}
+    f.pre = ["env", "-C", str(r)]
+    f.run("pin", "octo-feather-qa", "--verdict", pin)
+    f.obs("again", "block", (f.d / "block.stdout").read_text())
+    f.check("block", lambda c: c.code == 0 and all(x in c.out.splitlines() for x in (
+        f"- current kit: {kit} (kit ref HEAD)", f"- baseline kit: {base} (--baseline {base})", f"Pin: `octo-feather-qa --verdict {pin}`",
+        f"{pin}/current/run-1: ran herdr-say --parent: pass", '  herdr-say ["--parent", "done: ```x```\\nnext: gh13"] exit 0',
+        f"{pin}/baseline/run-1: ran herdr-say --parent: fail", "  no matching recorded run", "````text")) and "Smoke: " in c.out and "Removed: " in c.out)
+    f.check("again", lambda c: c.code == 0 and c.out == c.o["block"])
+    f.check("pin", lambda c: c.code == 0 and f"PASS s1/c1: stored PASS, run {run}, kit {kit[:12]}, runs 1/1 passed; fresh at HEAD" in c.out)
+    f.pre, f.env = [], {}
+    say(f"qa-evidence evidence: {f.d}")
 
 
 def drive_qc_browser(f: Feature) -> None:
@@ -2582,6 +2782,90 @@ def drive_merge_ask_proof(f: Feature) -> None:
     say(f"merge-ask-proof evidence: {f.d}")
 
 
+def drive_pilot_pr(f: Feature) -> None:
+    """A lane's pilot recorded on its draft PR, on a scratch target with a bare origin and GitHub faked (the kit's offline
+    gh, tests/fixtures/tracker-gh): octo-feather-integrate lands the pilot on lane gh12 (J), the lane pushed, `gh pr
+    create --draft`, `just qc` on the pilot's two criteria (a passes, b fails) and its head pushed, `octo-feather-lane
+    verdict` for J; the PR then shows qc's status-only commit after J, a built in that PR, and the verdict naming J."""
+    v = f.s.contract.values
+    if "qc_demo_pass" not in v or "qc_demo_fail" not in v:
+        die("qc.toml [values] needs qc_demo_pass and qc_demo_fail: the pilot-pr drive's scratch demos")
+    sc = RUN_DIR / "scratch" / "pilot-pr"
+    r, lane, pilot, origin = sc / "repo", sc / "lane", sc / "pilot", sc / "origin.git"
+    shutil.rmtree(sc, ignore_errors=True)
+    (r / "docs" / "specs").mkdir(parents=True)
+    (sc / "state").mkdir()
+    ident = {"GIT_AUTHOR_NAME": "verify-octo-feather", "GIT_AUTHOR_EMAIL": "verify@octo-feather.invalid",
+             "GIT_COMMITTER_NAME": "verify-octo-feather", "GIT_COMMITTER_EMAIL": "verify@octo-feather.invalid"}
+
+    def git(at: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(at), "-c", "core.hooksPath=/dev/null", *args], check=True, capture_output=True,
+                              text=True, env={**os.environ, **ident}).stdout.strip()
+
+    git(sc, "init", "-q", "--bare", str(origin))
+    git(r, "init", "-q", "-b", "main")
+    git(r, "remote", "add", "origin", str(origin))
+    git(r, "commit", "-q", "--allow-empty", "-m", "accepted")
+    shutil.copy(f"{f.s.repo}/tests/fixtures/spec-status/good/demo.spec.html", r / "docs" / "specs")
+    git(r, "add", "-A")
+    git(r, "commit", "-q", "-m", "spec")
+    init = subprocess.run([f.s.kit, "octo-feather-spec-status", "init", str(r / "docs" / "specs" / "demo.spec.html"), git(r, "rev-parse", "--short", "HEAD")],
+                          capture_output=True, text=True, check=False)
+    if init.returncode:
+        die(f"pilot-pr: scratch status file not made: {init.stderr.strip()}")
+    (r / "qc.toml").write_text('format = 2\n[entry]\ncommand = "true"\n[services]\n[fixture]\n[values]\n' + "".join(
+        f'[demo."demo#{a}"]\ncommand = {json.dumps(cmd)}\ncovers = ["src"]\n'
+        for a, cmd in (("acceptance-a", v["qc_demo_pass"]), ("acceptance-b", v["qc_demo_fail"]))))
+    (r / "justfile").write_text("check:\n    @echo own-gate ran\n")   # its own single gate
+    git(r, "add", "-A")
+    git(r, "commit", "-q", "-m", "target: two demos")
+    git(r, "push", "-q", "origin", "main")
+    git(r, "worktree", "add", "-q", "-b", "gh12", str(lane))
+    git(lane, "push", "-q", "-u", "origin", "gh12")
+    git(r, "worktree", "add", "-q", "-b", "gh12-pilot", str(pilot), "gh12")
+    (pilot / "src").mkdir()
+    (pilot / "src" / "app").write_text("pilot\n")
+    git(pilot, "add", "-A")
+    git(pilot, "commit", "-q", "-m", "feat: pilot")
+    (sc / "body").write_text("Closes #12\n\n## Summary\n\npilot\n\n## Validation\n\njust check\n")
+    (sc / "report").write_text("Findings: none blocking.\nChecks: none\nVerdict: clear\n")
+    f.env = {**ident, "XDG_STATE_HOME": str(sc / "state"), "OCTO_FEATHER_QC_PATH": classify_stub(f, sc),
+             "FAKE_GH_STORE": str(sc / "gh.json"), "GH_REPO": "o/r",
+             "PATH": f"{f.s.repo}/tests/fixtures/tracker-gh:{os.environ.get('PATH', '')}"}
+
+    f.run("integrate", "env", "-C", str(r), "octo-feather-integrate", "12", "gh12-pilot")
+    j = git(lane, "rev-parse", "HEAD")
+    f.obs("integrate", "head", j + "\n")
+    f.check("integrate", lambda c: c.code == 0 and "own-gate ran" in c.out and c.o["head"].strip() != git(r, "rev-parse", "main"))
+    git(lane, "push", "-q")
+    f.pre = ["env", "-C", str(lane)]   # the supervisor stands in the lane worktree
+    f.run("pr-create", "gh", "pr", "create", "--draft", "--base", "main", "--head", "gh12", "--title", "gh12: pilot",
+          "--body-file", str(sc / "body"))
+    f.check("pr-create", lambda c: c.code == 0 and re.fullmatch(r"https://github\.com/o/r/pull/\d+\n", c.out) is not None)
+    pr = (f.d / "pr-create.stdout").read_text().strip().rsplit("/", 1)[-1]
+    f.run("qc", "just", "--justfile", f"{f.s.repo}/justfile", "qc", "docs/specs/demo.status.json", pr, "acceptance-a", "acceptance-b")
+    h = git(lane, "rev-parse", "HEAD")
+    f.obs("qc", "commit", git(lane, "show", "--format=%H %P%n%s", "--name-only", h) + "\n")
+    f.obs("qc", "status", git(lane, "show", f"{h}:docs/specs/demo.status.json"))
+
+    def recorded(c: Case) -> bool:
+        st = json.loads(c.o["status"])["criteria"]
+        return (c.code == 1 and c.o["commit"].split("\n")[0] == f"{h} {j}" and c.o["commit"].split("\n")[-2] == "docs/specs/demo.status.json"
+                and len(c.o["commit"].strip().split("\n")) == 4
+                and (st["acceptance-a"]["status"], st["acceptance-a"]["pr"], st["acceptance-b"]["status"]) == ("built", int(pr), "planned"))
+    f.check("qc", recorded)
+    git(lane, "push", "-q")
+    f.run("verdict", "octo-feather-lane", "verdict", pr, j, str(sc / "report"))
+    f.check("verdict", lambda c: c.code == 0 and f"(clear, head {j[:12]})" in c.err)
+    f.run("pr-view", "gh", "pr", "view", pr, "--json", "isDraft,headRefOid,comments")
+    f.pre = []
+    f.check("pr-view", lambda c: c.code == 0 and c.j["isDraft"] is True and c.j["headRefOid"] == h and len(c.j["comments"]) == 1
+            and f"\nHead: {j}\nPR head: {h}\nVerdict: clear\n" in c.j["comments"][0]["body"])
+    f.env = {}
+    say(f"pilot-pr: PR #{pr} status commit {h[:12]} (qc: built acceptance-a, judged {j[:12]}); verdict head {j[:12]}, the status commit's parent")
+    say(f"pilot-pr evidence: {f.d}")
+
+
 @dataclass(frozen=True)
 class Shows:
     """What a template repo's runner prints: a test of each kind (the second module's, the CLI's, the e2e one), the
@@ -2916,15 +3200,34 @@ def drive_run_slots(f: Feature) -> None:
     """The box's heavy-run slot (octo-feather-slot --help) as a lane's implementer and the director meet it, in
     scratch box state: a lane gh7 whose implementer's `just test` over a 31-item scratch suite is refused before any
     item runs, naming the grant to ask for; the implementer's own grant refused; the director's grant; status naming
-    the holder; the same run then holding the slot and passing; the lock released after it. Cases: features/run-slots.md."""
+    the holder; the same run then holding the slot and passing; the lock released after it. The queue: gh8 queued
+    onto gh7's slot, nothing passed before gh7 ran, the slot passed to gh8 a grace after gh7's run ended with gh8's
+    supervisor and the director told (a stand-in herdr-say records each message), gh7 then told to queue, and a
+    lane queued onto a free kind granted at once. Manual moves and pass-over (#977): a revoke frees the slot, the
+    head granted only after the grace; a revoke then a grant by hand inside the grace keeps the director's choice;
+    that hand-granted lane, starting no run within the bound, passed over to the head. herdr-say is the checkout's own; Herdr (`herdr`) is a stand-in first on
+    PATH recording each prompt, also behind the justfile's PATH, which puts the kit's herdr-say first. Cases:
+    features/run-slots.md."""
     sc = RUN_DIR / "scratch" / "run-slots"
     shutil.rmtree(sc, ignore_errors=True)
     (sc / "state" / "octo-feather" / "lanes").mkdir(parents=True)
     (sc / "state" / "octo-feather" / "lanes" / "gh7.toml").write_text('supervisor = "w9:p1"\n')
+    (sc / "state" / "octo-feather" / "lanes" / "gh8.toml").write_text('supervisor = "w8:p1"\n')
+    (sc / "state" / "octo-feather" / "lanes" / "gh6.toml").write_text('supervisor = "w6:p1"\n')
+    (sc / "state" / "octo-feather" / "director.toml").write_text('pane = "w1:p1"\n')
+    said = sc / "said"  # the stand-in herdr's record: one line per call, its arguments
+    (sc / "bin").mkdir()
+    (sc / "bin" / "herdr").write_text(f'#!/bin/sh\nprintf \'%s\\n\' "$*" >>{shlex.quote(str(said))}\n')
+    (sc / "bin" / "herdr").chmod(0o755)
+    (sc / "bin" / "herdr-say").symlink_to(Path(f.s.repo) / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say")
     (sc / "suite").mkdir()
     (sc / "suite" / "pytest.ini").write_text("[pytest]\naddopts = -p no:cacheprovider\n")
     (sc / "suite" / "test_many.py").write_text("import pytest\n@pytest.mark.parametrize('n', range(31))\ndef test_n(n): pass\n")
-    box = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "default"}   # scratch slots and lane records
+    grace = 2  # the queue's grace, shortened through its knob (octo-feather-slot --help)
+    bound = 6  # the bound, shortened likewise, for the manual-move cases; 30 before them
+    box = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "default",   # scratch slots and lane records
+           "OCTO_FEATHER_SLOT_GRACE": str(grace), "OCTO_FEATHER_SLOT_BOUND": "30",
+           "PATH": f"{sc / 'bin'}{os.pathsep}{os.environ['PATH']}"}
     agent = {**box, "OCTO_FEATHER_ROLE": "implementer", "HERDR_PANE_ID": "w9:p3", "OCTO_FEATHER_PARENT": "w9:p1",
              "HERDR_WORKSPACE_ID": "w9"}
     director = {**box, "OCTO_FEATHER_ROLE": "director", "HERDR_PANE_ID": "w1:p1"}
@@ -2943,12 +3246,314 @@ def drive_run_slots(f: Feature) -> None:
     f.run("status", "octo-feather-slot", "status")
     f.check("status", lambda c: c.code == 0 and "  holder: gh7 (granted " in c.out and "eval (1 slot(s)" in c.out)
     f.env = agent
+    f.run("queue-not-director", "octo-feather-slot", "queue", "gh8", "--kind", "heavy")
+    f.check("queue-not-director", lambda c: c.code == 77 and "queue is the director's" in c.err)
+    f.env = director
+    f.run("queue", "octo-feather-slot", "queue", "gh8", "--kind", "heavy")
+    f.check("queue", lambda c: c.code == 0 and c.out == "queued: lane gh8 for the heavy slot, position 1\n")
+    f.run("queue-status", "octo-feather-slot", "status")
+    f.check("queue-status", lambda c: c.code == 0 and "  holder: gh7 (granted " in c.out and "  queue: 1. gh8 (queued " in c.out)
+    f.run("not-before-run", "octo-feather-slot", "settle", "--kind", "heavy")
+    f.check("not-before-run", lambda c: c.code == 0 and "settle heavy: nothing passes (queue: gh8)" in c.out)
+    f.env = agent
     f.run("granted", *gate)
     f.check("granted", lambda c: c.code == 0 and "heavy slot: held: the heavy slot for lane gh7, run pid " in c.out and "31 passed" in c.out)
     f.run("released", "octo-feather-slot", "status")
     f.check("released", lambda c: c.code == 0 and c.out.count("run holding it now: none") == 2)
+    end = datetime.now(UTC).timestamp() + 30  # the detached check, a grace after gh7's run ended
+    while "holder: gh8 " not in output([f.s.kit, "octo-feather-slot", "status"], env={**os.environ, **box})[1]:
+        if datetime.now(UTC).timestamp() > end:
+            break
+        subprocess.run(["sleep", "0.5"], check=False)
+    f.run("handed", "octo-feather-slot", "status")
+    f.obs("handed", "said", said.read_text() if said.exists() else "")
+    wait = " --wait --until working --until idle --timeout 60000\n"  # herdr-say's prompt, bound 60 s
+    f.check("handed", lambda c: c.code == 0 and "  holder: gh8 (granted " in c.out and "  queue: none" in c.out and (
+        "agent prompt w8:p1 octo-feather-slot: the heavy slot is granted to lane gh8 until "
+        f"{c.out.split('holder: gh8 (granted ', 1)[1].split(', expires ', 1)[1].split(')', 1)[0]} "
+        f"(lane gh7's run ended, no run within the {grace} s grace); run your heavy run now.{wait}"
+        f"agent prompt w1:p1 octo-feather-slot: heavy slot passed from lane gh7 to lane gh8; queue left: none.{wait}"
+    ) == c.o["said"])
+    f.run("refused-queue", *gate)
+    f.check("refused-queue", lambda c: c.code == 75 and "passed" not in c.out and (
+        "and lane gh7 holds no heavy grant; current holder: gh8 (granted "
+    ) in c.err and "ask the director: octo-feather-slot queue gh7 --kind heavy" in c.err)
+    f.env = director
+    f.run("queue-free", "octo-feather-slot", "queue", "gh7", "--kind", "eval")
+    f.obs("queue-free", "said", said.read_text().splitlines(keepends=True)[-1])
+    f.check("queue-free", lambda c: c.code == 0 and c.out.startswith("granted: eval slot to lane gh7 (granted ") and (
+        "agent prompt w9:p1 octo-feather-slot: the eval slot is granted to lane gh7 until "
+        f"{c.out.split(', expires ', 1)[1].split(')', 1)[0]} (queued onto a free slot); run your eval run now.{wait}"
+    ) == c.o["said"] and "told w9:p1" in c.out)
+
+    def heavy(out: str) -> str:  # status's heavy kind, its lines before the eval kind's
+        return out.split("\neval (", 1)[0]
+
+    def until_holds(lane: str) -> None:  # status polled up to 30 s, each settling first
+        end = datetime.now(UTC).timestamp() + 30
+        while f"holder: {lane} " not in heavy(output([f.s.kit, "octo-feather-slot", "status"], env={**os.environ, **box})[1]):
+            if datetime.now(UTC).timestamp() > end:
+                break
+            subprocess.run(["sleep", "0.5"], check=False)
+
+    def last(n: int) -> str:
+        return "".join(said.read_text().splitlines(keepends=True)[-n:])
+
+    def expires(out: str, lane: str) -> str:
+        return heavy(out).split(f"holder: {lane} (granted ", 1)[1].split(", expires ", 1)[1].split(")", 1)[0]
+
+    f.run("queue-behind", "octo-feather-slot", "queue", "gh7", "--kind", "heavy")
+    f.check("queue-behind", lambda c: c.code == 0 and c.out == "queued: lane gh7 for the heavy slot, position 1\n")
+    f.run("revoke", "octo-feather-slot", "revoke", "gh8", "--kind", "heavy")
+    f.check("revoke", lambda c: c.code == 0 and c.out == (
+        f"revoked: heavy slot of lane gh8\nthe heavy slot passes to lane gh7 after the {grace} s grace\n"))
+    f.run("revoke-status", "octo-feather-slot", "status")
+    f.check("revoke-status", lambda c: c.code == 0 and "  holder: none\n" in heavy(c.out)
+            and "  queue: 1. gh7 (queued " in c.out and f"to the queue's head after the {grace} s grace" in c.out)
+    until_holds("gh7")
+    f.run("freed-handed", "octo-feather-slot", "status")
+    f.obs("freed-handed", "said", last(2))
+    f.check("freed-handed", lambda c: c.code == 0 and "  holder: gh7 (granted " in heavy(c.out) and " by queue, " in c.out and (
+        f"agent prompt w9:p1 octo-feather-slot: the heavy slot is granted to lane gh7 until {expires(c.out, 'gh7')} "
+        f"(the slot free for the {grace} s grace); run your heavy run now.{wait}"
+        f"agent prompt w1:p1 octo-feather-slot: heavy slot free for the {grace} s grace, granted to lane gh7; queue "
+        f"left: none.{wait}"
+    ) == c.o["said"])
+    box |= {"OCTO_FEATHER_SLOT_BOUND": str(bound)}
+    director |= {"OCTO_FEATHER_SLOT_BOUND": str(bound)}
+    f.env = director
+    f.run("requeue", "octo-feather-slot", "queue", "gh8", "--kind", "heavy")
+    f.check("requeue", lambda c: c.code == 0 and c.out == "queued: lane gh8 for the heavy slot, position 1\n")
+    f.run("revoke-again", "octo-feather-slot", "revoke", "gh7", "--kind", "heavy")
+    f.check("revoke-again", lambda c: c.code == 0 and c.out.startswith("revoked: heavy slot of lane gh7\n"))
+    f.run("grant-by-hand", "octo-feather-slot", "grant", "gh6", "--kind", "heavy")
+    f.check("grant-by-hand", lambda c: c.code == 0 and c.out.startswith("granted: heavy slot to lane gh6 (granted "))
+    subprocess.run(["sleep", str(grace + 1)], check=False)  # past the grace the revoke started
+    told = said.read_text()
+    f.run("grant-wins", "octo-feather-slot", "status")
+    f.obs("grant-wins", "said-since", said.read_text()[len(told):])
+    f.check("grant-wins", lambda c: c.code == 0 and "  holder: gh6 (granted " in c.out
+            and "  queue: 1. gh8 (queued " in c.out and c.o["said-since"] == "")
+    until_holds("gh8")
+    f.run("passed-over", "octo-feather-slot", "status")
+    f.obs("passed-over", "said", last(3))
+    f.check("passed-over", lambda c: c.code == 0 and "  holder: gh8 (granted " in c.out and (
+        f"agent prompt w8:p1 octo-feather-slot: the heavy slot is granted to lane gh8 until {expires(c.out, 'gh8')} "
+        f"(lane gh6 started no heavy run within the {bound} s bound); run your heavy run now.{wait}"
+        f"agent prompt w6:p1 octo-feather-slot: lane gh6's heavy grant passed to lane gh8: no heavy run started under "
+        f"it within the {bound} s bound; to run, ask the director: octo-feather-slot queue gh6 --kind heavy.{wait}"
+        f"agent prompt w1:p1 octo-feather-slot: heavy slot passed over lane gh6 (no run within the {bound} s bound) to "
+        f"lane gh8; queue left: none.{wait}"
+    ) == c.o["said"])
     f.env = {}
     say(f"run-slots evidence: {f.d}")
+
+
+def drive_queued_completion(f: Feature) -> None:
+    """A worker's completion sent while its supervisor compacts, Herdr stood in by the kit's testkit Herdr
+    (tests/gate/kit/testkit/herdr.py, its FAKE_HERDR world): an implementer's `herdr-say --parent` to supervisor
+    w9:p1 compacting for 2 s, Herdr confirming nothing and the pane showing the completion queued; then one
+    compacting past the send's bound. Each prints the delivered and attempt counts. Cases: features/queued-completion.md."""
+    sc = RUN_DIR / "scratch" / "queued-completion"
+    shutil.rmtree(sc, ignore_errors=True)
+    (sc / "bin").mkdir(parents=True)
+    (sc / "bin" / "herdr").symlink_to(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "herdr.py")
+    say_cmd = str(Path(f.s.repo) / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say")
+    done = "DONE commit abc123: the completion"
+    for name, secs, args, want in (("delivered-once", 2, (), 0), ("still-queued", 3600, ("--timeout", "1"), 1)):
+        world = sc / name
+        world.mkdir()
+        sup = {"name": "gh9", "pane_id": "w9:p1", "workspace_id": "w9", "tab_id": "w9:t1", "agent_status": "idle",
+               "compacting_until": datetime.now(UTC).timestamp() + secs}
+        (world / "agents.json").write_text(json.dumps({"w9:p1": sup}))
+        f.env = {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(world), "OCTO_FEATHER_ROLE": "implementer",
+                 "OCTO_FEATHER_PARENT": "w9:p1", "HERDR_PANE_ID": "w9:p3", "HERDR_WORKSPACE_ID": "w9"}
+        f.run(name, say_cmd, *args, "--parent", done)
+        got = (world / "prompts").read_text().splitlines() if (world / "prompts").exists() else []
+        sent = [x for x in (world / "log").read_text().splitlines() if x.startswith("agent prompt ")]
+        f.obs(name, "delivered", str(got.count(f"w9:p1\t{done}")))
+        f.obs(name, "attempts", str(len(sent)))
+        say(f"{name}: delivered {len(got)}, attempts {len(sent)}")
+        f.check(name, lambda c, want=want, n=int(want == 0): c.code == want and c.o["delivered"] == str(n)
+                and c.o["attempts"] == "1" and "queued" in c.err and "resent" in c.err)
+    f.env = {}
+    say(f"queued-completion evidence: {f.d}")
+
+
+COMMS_REPORT = "DONE commit abc123: implementer-gh7's report\nevidence: just fast green\nnext: review"
+COMMS_LEAKS = ("HERDR_", "OCTO_FEATHER_", "XDG_STATE_HOME", "XDG_CACHE_HOME")  # the driving agent's own, never a case's
+
+
+@dataclass
+class CommsWorld:
+    """A lane's agents in a testkit Herdr world (tests/gate/kit/testkit/herdr.py, FAKE_HERDR), the box's systemd
+    user manager stood in (tests/gate/kit/testkit/systemd.py as busctl and systemctl, calls in FAKE_SYSTEMD_LOG) and
+    its scratch octo-feather state: director w0:p1, lane gh7's supervisor w1:p1, its implementer-gh7 at w1:p2 (spawn line in the
+    lane log, session S-impl-gh7). Cases: features/parent-resumed.md, result-file.md, result-missing.md."""
+
+    sc: Path
+    world: Path
+    state: Path
+    base: dict[str, str]
+
+    def agents(self) -> dict[str, dict[str, object]]:
+        return cast("dict[str, dict[str, object]]", json.loads((self.world / "agents.json").read_text()))
+
+    def put(self, agents: dict[str, dict[str, object]]) -> None:
+        (self.world / "agents.json").write_text(json.dumps(agents))
+
+    def received(self, pane: str) -> list[str]:
+        p = self.world / "prompts"
+        got = p.read_text().splitlines() if p.exists() else []
+        return [x.split("\t", 1)[1] for x in got if x.split("\t")[0] == pane]
+
+    def attempts(self, pane: str) -> int:
+        return sum(x.startswith(f"agent prompt {pane} ") for x in (self.world / "log").read_text().splitlines())
+
+    def result_file(self) -> Path:
+        return self.state / "lanes" / "gh7.results" / "S-impl-gh7.md"
+
+    def worker(self) -> dict[str, str]:
+        return self.base | {"OCTO_FEATHER_ROLE": "implementer", "OCTO_FEATHER_PARENT": "w1:p1",
+                            "OCTO_FEATHER_SESSION_ID": "S-impl-gh7", "HERDR_PANE_ID": "w1:p2", "HERDR_WORKSPACE_ID": "w1"}
+
+    def supervisor(self, pane: str = "w1:p1") -> dict[str, str]:
+        return self.base | {"OCTO_FEATHER_ROLE": "supervisor", "OCTO_FEATHER_PARENT": "w0:p1",
+                            "HERDR_PANE_ID": pane, "HERDR_WORKSPACE_ID": pane.split(":", maxsplit=1)[0]}
+
+
+def comms_agent(pane: str, name: str, **more: object) -> dict[str, object]:
+    w, n = pane.split(":p")
+    return {"name": name, "pane_id": pane, "workspace_id": w, "tab_id": f"{w}:t{n}", "agent_status": "idle"} | more
+
+
+def comms_world(f: Feature, feature: str) -> CommsWorld:
+    """A fresh CommsWorld under the run's scratch for FEATURE (its class docstring)."""
+    sc = RUN_DIR / "scratch" / feature
+    shutil.rmtree(sc, ignore_errors=True)
+    (sc / "bin").mkdir(parents=True)
+    (sc / "bin" / "herdr").symlink_to(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "herdr.py")
+    for s in ("busctl", "systemctl"):  # the box's systemd user manager stood in: herdr-spawn's scope is not this demo's
+        (sc / "bin" / s).symlink_to(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "systemd.py")
+    (sc / "home").mkdir()
+    world = sc / "herdr"
+    world.mkdir()
+    state = sc / "home" / ".local" / "state" / "octo-feather" / "sessions" / "verify"
+    (state / "lanes").mkdir(parents=True)
+    (state / "director.toml").write_text('pane = "w0:p1"\n')
+    (state / "lanes" / "gh7.toml").write_text('issue = "7"\nsupervisor = "w1:p1"\ngoal = "g"\n')
+    spawn = {"at": now(), "kind": "spawn", "name": "implementer-gh7", "role": "implementer", "pane": "w1:p2",
+             "cwd": str(sc), "session": "S-impl-gh7", "ticket": "gh7"}
+    (state / "lanes" / "gh7.handoffs.jsonl").write_text(json.dumps(spawn) + "\n")
+    # A reflection just ran: an octo-feather-start runs none in the background (scripts/octo-feather-start).
+    (state / "director.handoffs.jsonl").write_text(json.dumps({"at": now(), "kind": "reflection"}) + "\n")
+    base = {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(world), "HOME": str(sc / "home"),
+            "HERDR_SESSION": "verify", "FAKE_SYSTEMD_LOG": str(sc / "systemd")}
+    w = CommsWorld(sc=sc, world=world, state=state, base=base)
+    w.put({"w0:p1": comms_agent("w0:p1", "director"), "w1:p1": comms_agent("w1:p1", "gh7"),
+           "w1:p2": comms_agent("w1:p2", "implementer-gh7")})
+    return w
+
+
+def comms_env(f: Feature, env: dict[str, str]) -> None:
+    """The next cases run with ENV only of the driving agent's own Herdr, kit and state variables."""
+    f.env = env
+    f.pre = ["env", *[a for k in os.environ if k.startswith(COMMS_LEAKS) and k not in env for a in ("-u", k)]]
+
+
+def herdr_say(f: Feature) -> str:
+    return str(Path(f.s.repo) / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say")
+
+
+def drive_parent_resumed(f: Feature) -> None:
+    """comms#acceptance-parent-resumed: lane gh7's supervisor gone from Herdr without a park (a restart), resumed by
+    `octo-feather-start --name gh7 --resume S-sup-gh7` on a new pane; its implementer's `herdr-say --parent REPORT`
+    (OCTO_FEATHER_PARENT still the old pane) reaches the new pane as the notice naming its result file; the director
+    receives nothing. Cases: features/parent-resumed.md."""
+    w = comms_world(f, "parent-resumed")
+    agents = w.agents()
+    del agents["w1:p1"]
+    w.put(agents)
+    say("supervisor gh7 w1:p1 gone from Herdr without a park (its session restarted)")
+    target = w.sc / "target"
+    for argv in (["git", "init", "-q", "-b", "main", str(target)],
+                 [str(Path(f.s.repo) / "scripts" / "pi-role"), "--set-identity", "t", "t@t"]):
+        subprocess.run(argv, env={k: v for k, v in os.environ.items() if not k.startswith(COMMS_LEAKS)} | w.base,
+                       check=True, capture_output=True)
+    comms_env(f, w.base)
+    f.run("resume", "octo-feather-start", "--cwd", str(target), "--name", "gh7", "--resume", "S-sup-gh7")
+    out = (f.d / "resume.stdout").read_text()
+    new = next((x.removeprefix("pane=") for x in out.split() if x.startswith("pane=")), "")
+    record = (w.state / "lanes" / "gh7.toml").read_text()
+    f.obs("resume", "record", record)
+    calls = w.sc / "systemd"
+    f.obs("resume", "systemd", calls.read_text() if calls.exists() else "")
+    say(f"resume: new pane {new}; lanes/gh7.toml: {record.strip()!r}")
+    f.check("resume", lambda c: c.code == 0 and new not in ("", "w1:p1") and f'supervisor = "{new}"' in c.o["record"]
+            and "StartTransientUnit" in c.o["systemd"])
+    comms_env(f, w.worker())
+    f.run("report", herdr_say(f), "--parent", COMMS_REPORT)
+    rf = w.result_file()
+    f.obs("report", "new-pane", "\n".join(w.received(new)))
+    f.obs("report", "director", "\n".join(w.received("w0:p1")))
+    f.obs("report", "result-file", rf.read_text() if rf.is_file() else "")
+    say(f"report: {new} received {w.received(new)}; director w0:p1 received {w.received('w0:p1')}")
+    say(f"report: {rf} holds the report: {COMMS_REPORT in (rf.read_text() if rf.is_file() else '')}")
+    f.check("report", lambda c: c.code == 0 and c.o["director"] == "" and str(rf) in c.o["new-pane"]
+            and len(c.o["new-pane"].splitlines()) == 1 and COMMS_REPORT in c.o["result-file"])
+    f.env, f.pre = {}, []
+    say(f"parent-resumed evidence: {f.d}")
+
+
+def drive_result_file(f: Feature) -> None:
+    """comms#acceptance-result-file: lane gh7's supervisor w1:p1 compacting for 3 s; its implementer's `herdr-say
+    --parent REPORT` (one send, queued, taken after compaction); then the supervisor's `octo-feather-handoff results`
+    names the result file and reading it shows REPORT whole; the director received nothing. Cases:
+    features/result-file.md."""
+    w = comms_world(f, "result-file")
+    agents = w.agents()
+    agents["w1:p1"]["compacting_until"] = datetime.now(UTC).timestamp() + 3
+    w.put(agents)
+    comms_env(f, w.worker())
+    f.run("report", herdr_say(f), "--parent", COMMS_REPORT)
+    f.obs("report", "attempts", str(w.attempts("w1:p1")))
+    f.obs("report", "supervisor", "\n".join(w.received("w1:p1")))
+    say(f"report: send attempts {w.attempts('w1:p1')}; supervisor w1:p1 received {w.received('w1:p1')}")
+    f.check("report", lambda c: c.code == 0 and c.o["attempts"] == "1" and len(c.o["supervisor"].splitlines()) == 1)
+    rf = w.result_file()
+    comms_env(f, w.supervisor())
+    f.run("results", "octo-feather-handoff", "results")
+    f.check("results", lambda c: c.code == 0 and c.out == f"implementer-gh7\tw1:p2\tlive idle\t{rf}\n")
+    f.run("read", "cat", str(rf))
+    f.obs("read", "director", "\n".join(w.received("w0:p1")))
+    f.obs("read", "attempts", str(w.attempts("w1:p1")))
+    say(f"read: director w0:p1 received {w.received('w0:p1')}; send attempts in all {w.attempts('w1:p1')}")
+    f.check("read", lambda c: c.code == 0 and COMMS_REPORT in c.out and c.o["director"] == "" and c.o["attempts"] == "1")
+    f.env, f.pre = {}, []
+    say(f"result-file evidence: {f.d}")
+
+
+def drive_result_missing(f: Feature) -> None:
+    """comms#acceptance-result-missing: lane gh7's implementer-gh7 exits mid-ticket without reporting (gone from Herdr,
+    no parked line, no result file) while general-worker-gh7 still works; the supervisor's `octo-feather-handoff
+    results` shows implementer-gh7 `ended, no result file` and the live one `none yet`. Cases:
+    features/result-missing.md."""
+    w = comms_world(f, "result-missing")
+    agents = w.agents()
+    del agents["w1:p2"]
+    agents["w1:p3"] = comms_agent("w1:p3", "general-worker-gh7", agent_status="working")
+    w.put(agents)
+    spawn = {"at": now(), "kind": "spawn", "name": "general-worker-gh7", "role": "general-worker", "pane": "w1:p3",
+             "cwd": str(w.sc), "session": "S-gw-gh7", "ticket": "gh7"}
+    with (w.state / "lanes" / "gh7.handoffs.jsonl").open("a") as log:
+        log.write(json.dumps(spawn) + "\n")
+    say("implementer-gh7 w1:p2: its session exited mid-ticket, no report, no parked line")
+    comms_env(f, w.supervisor())
+    f.run("results", "octo-feather-handoff", "results")
+    f.check("results", lambda c: c.code == 0 and c.out == (
+        "implementer-gh7\tw1:p2\tended\tended, no result file\ngeneral-worker-gh7\tw1:p3\tlive working\tnone yet\n"))
+    f.env, f.pre = {}, []
+    say(f"result-missing evidence: {f.d}")
 
 
 DRIVES: dict[str, Callable[[Feature], None]] = {
@@ -2970,10 +3575,12 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "qc-sandbox-cost": drive_qc_sandbox_cost,
     "qc-advisory": drive_qc_advisory,
     "qc-fallback": drive_qc_fallback,
+    "qc-eval-verdict": drive_qc_eval_verdict,
     "qc-stale": drive_qc_stale,
     "qc-insufficient": drive_qc_insufficient,
     "gate-tiers": drive_gate_tiers,
     "merge-ask-proof": drive_merge_ask_proof,
+    "pilot-pr": drive_pilot_pr,
     "template-tiers": drive_template_tiers,
     "one-execution": drive_one_execution,
     "one-execution-incomplete": drive_one_execution_incomplete,
@@ -2982,9 +3589,14 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "qa-runs": drive_qa_runs,
     "qa-baseline": drive_qa_baseline,
     "qa-analyst": drive_qa_analyst,
+    "qa-evidence": drive_qa_evidence,
     "qa-review": drive_qa_review,
     "qa-history": drive_qa_history,
     "run-slots": drive_run_slots,
+    "queued-completion": drive_queued_completion,
+    "parent-resumed": drive_parent_resumed,
+    "result-file": drive_result_file,
+    "result-missing": drive_result_missing,
 }
 
 

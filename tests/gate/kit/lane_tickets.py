@@ -5,9 +5,9 @@ reads tickets only through the target's tracker skill's issue-view (comms
 #octo-lane-record-tickets). GitHub is a snapshot octo-feather-qc-ghsnap takes of the testkit's
 fake gh (testkit/gh.py) and the qc judge's offline gh serves
 (.agents/skills/github-pr/scripts/gh), so the check is proven to work under it and to ask only
-fields the snapshot stores; a Linear target (tracker = "linear") reads the same through the kit's
-offline fake linear (.agents/skills/linear/scripts/linear, a JSON store). The target repo (the
-kit's real specs for #10's ids, a demo spec, its declared surfaces), the snapshot and a
+fields the snapshot stores; a Linear target (tracker = "linear") reads the same through the
+testkit's Linear stand-in (testkit/linear.py) replaying a tape built here (tape). The target
+repo (the kit's real specs for #10's ids, a demo spec, its declared surfaces), the snapshot and a
 hermetic PATH (no host gh reachable) are prepared once per gate run (testkit Scratch.prepare)
 and copied into each item. A group of drafts checked alike is checked in one `tickets` run of
 a Linear parent holding them (Lt.batch: one start of the command for the group), each draft's
@@ -22,7 +22,7 @@ import re
 import shutil
 from typing import TYPE_CHECKING
 
-from testkit import FAKES, FIXTURES, ROOT, Ran, Scratch, fixture, kit, main
+from testkit import FAKES, FIXTURES, HERE, ROOT, Ran, Scratch, fixture, kit, main
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 L = kit("octo-feather-lane")
 BODIES = "lane-tickets/bodies"
 F = FIXTURES / BODIES
-LI = ROOT / ".agents" / "skills" / "linear" / "scripts"
+LI = HERE / "linear"  # the PATH dir of the testkit's Linear stand-in
 TOOLS = [
     "bash",
     "python3",
@@ -60,6 +60,9 @@ TOOLS = [
 # A draft checked in a batch: its body, what its lines must hold (OK: exactly `ok`), and what
 # they must not.
 OK = "ok"
+# The Skills section every ticket carries (owner ruling 2026-11-19 on #1099; --help, ticket):
+# each body a test builds or stores gets it, as the fixtures under lane-tickets/bodies/ hold it.
+SK = "\n\n## Skills\n\nSkills: none\n"
 Draft = tuple[str, "Sequence[str]", "Sequence[str]"]
 CF = "`Creates: `<path>``, form: octo-feather-lane --help (ticket)"
 RF = (
@@ -68,10 +71,126 @@ RF = (
 )
 
 
+# The linear call the linear skill's issue-view makes: its GraphQL document, verbatim.
+VIEW = (
+    "query IssueView($id: String!) { issue(id: $id) { identifier title description url "
+    "state { type }\n  parent { identifier } children(first: 250) { nodes { identifier } "
+    "pageInfo { hasNextPage } }\n  inverseRelations(first: 250) "
+    "{ nodes { type issue { identifier } } } } }"
+)
+
+# The linear skill's issue-view --notes second call: its GraphQL document, verbatim.
+NOTES = (
+    "query IssueNotes($id: String!) { issue(id: $id) { url createdAt description\n"
+    "  comments(first: 250) { nodes { url createdAt editedAt body } pageInfo { hasNextPage } }\n"
+    "  history(first: 250) { nodes { updatedAt updatedDescription } pageInfo { hasNextPage } } } }"
+)
+# A ticket's body time on a tape or in the store, after the Skills rule's commit (fee17065).
+WRITTEN = "2026-11-20T00:00:00.000Z"
+
+
+# Linear's answer for a key no issue has (linear-cli v3.1.0 tests/cli/errors.rs ISSUE_NOT_FOUND).
+GONE = {
+    "errors": [
+        {
+            "message": "Entity not found: Issue",
+            "extensions": {
+                "type": "invalid input",
+                "code": "INPUT_ERROR",
+                "statusCode": 400,
+                "userError": True,
+                "userPresentableMessage": "Could not find referenced Issue.",
+            },
+        }
+    ],
+    "data": None,
+}
+
+
+def tape(
+    d: Path,
+    issues: Mapping[str, tuple[str, str | None, str]],
+    gone: Sequence[str] = (),
+    *,
+    notes: Mapping[str, tuple[str | None, Sequence[str]]] | None = None,
+    add_sk: bool = True,
+) -> Path:
+    """D (made), a FAKE_LINEAR dir whose tape answers issue-view's linear call once for each of
+    ISSUES (key: description, parent key or None, state type), its children the issues naming it
+    parent, and each key of GONE not found, as linear-cli v3.1.0 prints Linear's answer (the
+    shape: tests/fixtures/linear-tracker/tape.json's source); and, for each child, the --notes
+    call (NOTES, as lane_seam.py's tape answers it): NOTES[key] = (written, comments), its
+    description created at written (None: WRITTEN) and never edited, then each comment a year
+    later; a description with no `Skills:` line gets SK unless ADD_SK is false. Built, not
+    recorded: LINEAR_API_KEY is not set in the factory (director decision on #921)."""
+
+    def described(k: str) -> str:
+        desc, parent, _ = issues[k]
+        if add_sk and parent and not re.search(r"^Skills:", desc, re.MULTILINE):
+            desc += SK  # a ticket's Skills section (SK)
+        return desc
+
+    def answer(k: str) -> dict[str, object]:
+        if k in gone:
+            return {"rc": 3, "err": "", "json": GONE}
+        _, parent, state = issues[k]
+        desc = described(k)
+        kids = [{"identifier": c} for c, (_, p, _) in issues.items() if p == k]
+        issue: dict[str, object] = {
+            "identifier": k,
+            "title": "t",
+            "description": desc,
+            "url": f"https://linear.app/acme/issue/{k}/t",
+            "state": {"type": state},
+            "parent": {"identifier": parent} if parent else None,
+            "children": {"nodes": kids, "pageInfo": {"hasNextPage": False}},
+            "inverseRelations": {"nodes": []},
+        }
+        return {"rc": 0, "err": "", "json": {"data": {"issue": issue}}}
+
+    def noted(k: str) -> dict[str, object]:
+        url = f"https://linear.app/acme/issue/{k}/t"
+        when, said_lines = (notes or {}).get(k, (None, ()))
+        at = when or WRITTEN
+        later = f"{int(at[:4]) + 1}{at[4:]}"  # a comment after its body
+        said = [
+            {"url": f"{url}#c{i}", "createdAt": later, "editedAt": None, "body": b}
+            for i, b in enumerate(said_lines)
+        ]
+        issue: dict[str, object] = {
+            "url": url,
+            "createdAt": at,
+            "description": described(k),
+            "comments": {"nodes": said, "pageInfo": {"hasNextPage": False}},
+            "history": {"nodes": [], "pageInfo": {"hasNextPage": False}},
+        }
+        return {"rc": 0, "err": "", "json": {"data": {"issue": issue}}}
+
+    calls = [
+        {
+            "argv": ["api", "--no-input", "--variable", f"id={k}", VIEW],
+            "stdin": None,
+            "answers": [answer(k)],
+        }
+        for k in [*issues, *gone]
+    ] + [
+        {
+            "argv": ["api", "--no-input", "--variable", f"id={k}", NOTES],
+            "stdin": None,
+            "answers": [noted(k)],
+        }
+        for k, (_, parent, _) in issues.items()
+        if parent
+    ]
+    d.mkdir()
+    (d / "tape.json").write_text(json.dumps({"source": tape.__doc__, "calls": calls}))
+    return d
+
+
 def body(name: str) -> str:
     """The draft tests/fixtures/lane-tickets/bodies/NAME (a .json: its `body`)."""
     t = fixture(f"{BODIES}/{name}")
-    return json.loads(t)["body"] if name.endswith(".json") else t
+    return json.loads(t)["body"] + SK if name.endswith(".json") else t
 
 
 def draft(name: str) -> str:
@@ -164,10 +283,48 @@ def build_repo(s: Scratch) -> None:
         nodes = {"nodes": [node(n) for n in subs], "totalCount": total or len(subs)}
         iss[p] = {"body": "parent", "subIssues": nodes}
     for n, b in bodies.items():
-        iss[n] = {"body": b, "subIssues": {"nodes": [], "totalCount": 0}}
+        iss[n] = {
+            "body": b if b.rstrip().endswith("Skills: none") else b + SK,
+            "subIssues": {"nodes": [], "totalCount": 0},
+        }
     meta = {"title": "", "state": "OPEN", "updatedAt": "2026-10-20T00:00:00Z"}
-    store = {n: {**meta, "number": n, "title": f"t{n}", **d} for n, d in iss.items()}
+    store = {
+        n: {**meta, "number": n, "title": f"t{n}", "url": f"https://github.com/o/r/issues/{n}", **d}
+        for n, d in iss.items()
+    }
     github(s, store)
+    # Each issue's notes as GitHub answers the github-issues issue-view --notes query (shape: real
+    # gh's answer, testkit/recordings/lane-skills.json), built: the body written at WRITTEN, no
+    # comment; the snapshot keeps them for the offline gh (octo-feather-qc-ghsnap).
+    query = (ROOT / ".agents/skills/github-issues/scripts/notes.graphql").read_text().rstrip("\n")
+    s.gh.store(
+        "recorded.json",
+        [
+            {
+                "request": f"api graphql -F n={n} -f owner=o -f name=r -f query={query}",
+                "out": json.dumps(
+                    {
+                        "data": {
+                            "repository": {
+                                "issue": {
+                                    "url": d["url"],
+                                    "createdAt": WRITTEN,
+                                    "lastEditedAt": None,
+                                    "body": d["body"],
+                                    "comments": {"pageInfo": {"hasNextPage": False}, "nodes": []},
+                                }
+                            }
+                        }
+                    },
+                    separators=(",", ":"),
+                ),
+                "err": "",
+                "exit": 0,
+                "source": "built (shape: testkit/recordings/lane-skills.json)",
+            }
+            for n, d in store.items()
+        ],
+    )
     gb = s.root / "github"
     gb.mkdir()
     (gb / "gh").symlink_to(FAKES["gh"])
@@ -230,25 +387,19 @@ class Lt:
     def batch(
         self, drafts: Sequence[Draft], cwd: Path | None = None, env: Mapping[str, str] | None = None
     ) -> None:
-        """The DRAFTS, sub-issues of one parent in a fake Linear store, checked by one `tickets`
+        """The DRAFTS, sub-issues of one parent on a Linear tape (tape), checked by one `tickets`
         run in CWD (the repo, its tracker set to linear): each draft's lines hold what it wants
         and lack what it must not; the run exits 1 when any draft fails, else 0."""
         cwd = cwd or self.repo
         self.n += 1
         team = f"B{self.n}"
         keys = [f"{team}-{i}" for i in range(2, len(drafts) + 2)]
-
-        def i(d: str, parent: str | None) -> dict[str, object]:
-            return {"title": "t", "description": d, "state": "Todo", "parent": parent}
-
-        issues = {f"{team}-1": i("parent", None)} | {
-            k: i(b, f"{team}-1") for k, (b, _, _) in zip(keys, drafts, strict=True)
+        issues = {f"{team}-1": ("parent", None, "unstarted")} | {
+            k: (b, f"{team}-1", "unstarted") for k, (b, _, _) in zip(keys, drafts, strict=True)
         }
-        st = self.s.root / f"store-{team}.json"
-        st.write_text(json.dumps({"workspace": "acme", "issues": issues}))
         (cwd / ".octo-feather.toml").write_text('tracker = "linear"\n')
         e = {
-            "OCTO_FEATHER_LINEAR_STORE": str(st),
+            "FAKE_LINEAR": str(tape(self.s.root / f"linear-{team}", issues)),
             "PATH": f"{LI}:{self.s.env['PATH']}",
             **(env or {}),
         }
@@ -330,7 +481,7 @@ def tickets_github(s: Scratch) -> None:
         "25: class: layer-only-ticket: last acceptance item is not a `demo: ` line",
         "26: class: layer-only-ticket: last acceptance item is not a `demo: ` line",
         "27: class: layer-only-ticket: Expand-contract line names `maybe`",
-        # The qc judge's drafts (gh47 qc at 294ac1d, 4a95d10, 23f1a7a), verbatim.
+        # The qc judge's drafts (gh47 qc at 294ac1d, 4a95d10, 23f1a7a), verbatim but for SK.
         f'28: {surface} (`printf "schema ready\\n"`: printf is not a program the repo declares)',
         "fix: make the demo a backticked command through the repo's own public surface (ADR 0009)",
         f"33: {surface} (`tests/demo.sh`: tests/demo.sh is a test or hook",
@@ -382,7 +533,7 @@ def drafts(s: Scratch) -> None:
 
 
 def rt(items: str) -> str:
-    return f"## What to build\n\nA rule fix.\n\n## Acceptance criteria\n\n{items}\n"
+    return f"## What to build\n\nA rule fix.\n\n## Acceptance criteria\n\n{items}\n{SK}"
 
 
 DEMO = "- [ ] demo: `demo a` prints ok"
@@ -485,7 +636,7 @@ def rules(s: Scratch) -> None:
 def d11(cmd: str) -> str:
     return (
         f"## What to build\n\n`{cmd}` checks.\n\n## Acceptance criteria\n\n"
-        f"- [ ] demo#acceptance-a: x\n- [ ] demo: `{cmd}`\n"
+        f"- [ ] demo#acceptance-a: x\n- [ ] demo: `{cmd}`\n{SK}"
     )
 
 
@@ -556,7 +707,9 @@ def mcp_demos(s: Scratch) -> None:
 
 
 def jd(cmd: str) -> str:
-    return f"## Acceptance criteria\n\n- [ ] demo#acceptance-a: x\n- [ ] demo: `{cmd}` exits 0\n"
+    return (
+        f"## Acceptance criteria\n\n- [ ] demo#acceptance-a: x\n- [ ] demo: `{cmd}` exits 0\n{SK}"
+    )
 
 
 def just_recipes(s: Scratch) -> None:
@@ -739,7 +892,7 @@ def cr(creates: str, demo: str) -> str:
     """A draft whose What to build holds the CREATES lines and whose demo is DEMO."""
     return (
         f"## What to build\n\nA new command.\n{creates}\n\n## Acceptance criteria\n\n"
-        f"- [ ] demo#acceptance-a: x\n- [ ] demo: `{demo}` prints ok\n"
+        f"- [ ] demo#acceptance-a: x\n- [ ] demo: `{demo}` prints ok\n{SK}"
     )
 
 
@@ -945,7 +1098,7 @@ def errors(s: Scratch) -> None:
         return out
 
     has(
-        err("tracker script github-issues/issue-view 199 failed", "tickets", "60"),
+        err("tracker script github-issues/issue-view 199 --notes failed", "tickets", "60"),
         "fix the cause it names",
     )
     err("gh returned a partial or unreadable sub-issue list", "tickets", "50")
@@ -976,27 +1129,22 @@ def errors(s: Scratch) -> None:
 
 def linear(s: Scratch) -> None:
     """A Linear target: the same checks through the linear tracker skill's issue-view against
-    the fake linear: pass and fail, key order, no sub-issues, an unknown key, a GitHub key; no
+    the Linear stand-in: pass and fail, key order, no sub-issues, an unknown key, a GitHub key; no
     gh run."""
     lt = Lt(s)
     (lt.repo / ".octo-feather.toml").write_text('tracker = "linear"\n')
     b101, b10 = body("101.md"), body("10.json")
-
-    def i(t: str, d: str, parent: str | None = None, state: str = "Todo") -> dict[str, object]:
-        return {"title": t, "description": d, "state": state, "parent": parent, "blocked_by": []}
-
-    store = s.root / "store.json"
     issues = {
-        "ENG-123": i("Lane", "parent"),
-        "ENG-124": i("Pass", b101, "ENG-123"),
-        "ENG-125": i("Layer only", b10, "ENG-123"),
-        "ENG-200": i("Lane 2", "parent"),
-        "ENG-210": i("Pass", b101, "ENG-200"),
-        "ENG-201": i("Pass", b101, "ENG-200", "Done"),
-        "ENG-300": i("Empty", "parent"),
+        "ENG-123": ("parent", None, "unstarted"),
+        "ENG-124": (b101, "ENG-123", "unstarted"),
+        "ENG-125": (b10, "ENG-123", "unstarted"),
+        "ENG-200": ("parent", None, "unstarted"),
+        "ENG-210": (b101, "ENG-200", "unstarted"),
+        "ENG-201": (b101, "ENG-200", "completed"),
+        "ENG-300": ("parent", None, "unstarted"),
     }
-    store.write_text(json.dumps({"workspace": "acme", "issues": issues}))
-    s.env |= {"OCTO_FEATHER_LINEAR_STORE": str(store), "PATH": f"{LI}:{s.env['PATH']}"}
+    fl = tape(s.root / "linear", issues, gone=["ENG-999"])
+    s.env |= {"FAKE_LINEAR": str(fl), "PATH": f"{LI}:{s.env['PATH']}"}
     out = lt.lane(1, "tickets", "ENG-123")
     has(
         out,
@@ -1020,6 +1168,125 @@ def linear(s: Scratch) -> None:
     lt.read_only()
 
 
+def bare101() -> str:
+    """#101's draft without its Skills section."""
+    b = body("101.md")
+    return b[: b.index("\n## Skills")] + "\n"
+
+
+def sk(line: str) -> str:
+    """#101's draft with LINE under the to-tickets template's `## Skills` heading."""
+    return f"{bare101()}\n## Skills\n\n{line}\n"
+
+
+def skills_lines(s: Scratch) -> None:
+    """A draft's `Skills:` line (spec issue-lifecycle #lanes-tickets): each named skill must be
+    one agents/implementer.md is offered, {tracker} as the target's tracker skill, else class
+    unknown-skill naming it, one line each; `Skills: none` passes; a line only inside an HTML
+    comment or fence is not read. No line fails class missing-skills (owner ruling 2026-11-19 on
+    #1099: every ticket carries one)."""
+    lt = Lt(s)
+    toml = lt.repo / ".octo-feather.toml"
+    for line in ("Skills: tdd, github-issues", "Skills: none", "Skills: `tdd`"):
+        assert lt.lane(0, "ticket", "-", stdin=sk(line)) == "stdin: ok", line
+    out = lt.lane(1, "ticket", "-", stdin=sk("Skills: tdd, linear, nope"))
+    unknown = (
+        "stdin: class: unknown-skill: `Skills:` names `{}`, a skill the implementer role is not "
+        "offered"
+    )
+    has(
+        out,
+        unknown.format("linear"),
+        unknown.format("nope"),
+        "fix: name only skills it is offered (",
+    )
+    hasnt(out, unknown.format("tdd"))
+    assert len(out.splitlines()) == 2, out
+    out = lt.lane(
+        1, "ticket", "-", stdin=sk("Skills: nope\n\n```\nSkills: none\n```\n<!-- Skills: none -->")
+    )
+    has(out, unknown.format("nope"))
+    out = lt.lane(1, "ticket", "-", stdin=bare101())
+    assert out == (
+        "stdin: class: missing-skills: no `Skills:` line; fix: add the to-tickets issue template's "
+        "`## Skills` section, `Skills: <skill>, <skill>` or `Skills: none`, its own line at "
+        "column 0 (octo-feather-lane --help (ticket)), naming each skill the ticket's worker "
+        "must load, or `Skills: none`"
+    ), out
+    has(lt.lane(1, "ticket", "-", stdin=sk("<!-- Skills: none -->")), "class: missing-skills")
+    toml.write_text('tracker = "linear"\n')
+    assert lt.lane(0, "ticket", "-", stdin=sk("Skills: linear, tdd")) == "stdin: ok"
+    has(
+        lt.lane(1, "ticket", "-", stdin=sk("Skills: github-issues")),
+        unknown.format("github-issues"),
+    )
+    toml.unlink()
+    lt.read_only()
+
+
+# The commit adding the Skills: rule (fee17065, its committer time): the transition's boundary.
+RULE = ("fee170656b1e", "2026-11-19T21:24:35Z")
+
+
+def transition(s: Scratch) -> None:
+    """`tickets` on Linear (tape: a body and later comments): a ticket with no `Skills:` line
+    whose body was written 2026-11-13, before the rule's commit RULE, passes with one notice line
+    naming RULE; one written after it (2026-11-20) fails missing-skills; one whose only line is a
+    later comment passes; a draft with no line always fails."""
+    lt = Lt(s)
+    (lt.repo / ".octo-feather.toml").write_text('tracker = "linear"\n')
+    bare = bare101()
+    issues = {"ENG-1": ("parent", None, "unstarted")}
+    issues |= dict.fromkeys(("ENG-2", "ENG-3", "ENG-4"), (bare, "ENG-1", "unstarted"))
+    fl = tape(
+        s.root / "linear-t",
+        issues,
+        notes={"ENG-2": ("2026-11-13T05:37:26.000Z", []), "ENG-4": (None, ["Skills: tdd"])},
+        add_sk=False,
+    )
+    (fl / "log").write_text("")
+    s.env |= {"FAKE_LINEAR": str(fl), "PATH": f"{LI}:{s.env['PATH']}"}
+    out = lt.lane(1, "tickets", "ENG-1").splitlines()
+    assert out[0] == (
+        "ENG-2: ok; notice: no `Skills:` line, body written 2026-11-13T05:37:26Z, before the rule "
+        f"({RULE[0]}, {RULE[1]}): not checked; the line it owes: `Skills: <skill>, <skill>` or "
+        "`Skills: none`, its own line at column 0 (octo-feather-lane --help (ticket))"
+    ), out
+    assert out[1].startswith("ENG-3: class: missing-skills: no `Skills:` line; fix: "), out
+    assert out[2:] == ["ENG-4: ok", "ENG-1: 2 of 3 tickets pass, 1 fail"], out
+    has(lt.lane(1, "ticket", "-", stdin=bare), "stdin: class: missing-skills")
+    (lt.repo / ".octo-feather.toml").unlink()
+    lt.read_only()
+
+
+def comment_overrides(s: Scratch) -> None:
+    """`tickets` checks the latest `Skills:` line of body and comments, as `skills` reads it: a
+    body line naming tdd replaced by a later comment naming nope fails unknown-skill for nope; a
+    body line naming nope replaced by a later comment naming tdd passes."""
+    lt = Lt(s)
+    (lt.repo / ".octo-feather.toml").write_text('tracker = "linear"\n')
+    issues = {
+        "ENG-1": ("parent", None, "unstarted"),
+        "ENG-2": (sk("Skills: tdd"), "ENG-1", "unstarted"),
+        "ENG-3": (sk("Skills: nope"), "ENG-1", "unstarted"),
+    }
+    fl = tape(
+        s.root / "linear-o",
+        issues,
+        notes={"ENG-2": (None, ["Skills: nope"]), "ENG-3": (None, ["Skills: tdd"])},
+    )
+    (fl / "log").write_text("")
+    s.env |= {"FAKE_LINEAR": str(fl), "PATH": f"{LI}:{s.env['PATH']}"}
+    out = lt.lane(1, "tickets", "ENG-1").splitlines()
+    assert out[0].startswith(
+        "ENG-2: class: unknown-skill: `Skills:` names `nope`, a skill the implementer role is not "
+        "offered"
+    ), out
+    assert out[1:] == ["ENG-3: ok", "ENG-1: 1 of 2 tickets pass, 1 fail"], out
+    (lt.repo / ".octo-feather.toml").unlink()
+    lt.read_only()
+
+
 if __name__ == "__main__":
     main(
         tickets_github,
@@ -1033,4 +1300,7 @@ if __name__ == "__main__":
         errors,
         linear,
         mcp_demos,
+        skills_lines,
+        transition,
+        comment_overrides,
     )

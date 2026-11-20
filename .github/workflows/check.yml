@@ -61,6 +61,14 @@ jobs:
           cache: false
       # tests/qc.sh runs the qc judge's sandbox (`unshare -rm`); Ubuntu 24.04 restricts unprivileged user namespaces.
       - run: if sysctl -n kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
+      # A systemd user manager for the runner's user (linger), which the e2e agent-scope tests drive for real
+      # (tests/gate/kit/agent_scope.py: herdr-spawn adopts an agent's shell into its own user scope, #1000);
+      # XDG_RUNTIME_DIR finds its bus, which a runner's non-login shell leaves unset.
+      - run: |
+          sudo loginctl enable-linger "$USER"
+          for _ in $(seq 1 50); do [[ -S "/run/user/$(id -u)/bus" ]] && break; sleep 0.2; done
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          XDG_RUNTIME_DIR="/run/user/$(id -u)" systemctl --user is-system-running --wait || true
       # The qc sandbox's host dependencies are checked by just install-check.
       - run: sudo apt-get install -y --no-install-recommends bubblewrap socat ripgrep
       # Real Herdr for the sandbox cost workload, using the documented official installer
@@ -81,7 +89,25 @@ jobs:
       # The gate calls no network service (docs/specs/quality.spec.html#boundary-gate), so the one
       # network step runs first, on its own: the pinned skillfile binary (sha256-checked) and each
       # Skillfile pin commit (fetch-only entries included) from github.com, every call time-bounded. The gate then reads them offline.
-      - run: just vendored-fetch
+      # Cached (owner ruling, issue #261): the directory it fills (scripts/check-vendored, Cache), keyed by its pins:
+      # Skillfile, Skillfile.lock and scripts/check-vendored (the skillfile VERSION and SHA256). The fetch skips each pin
+      # already cached and authentic and re-hashes every object, so a hit fetches nothing and a stale restore is safe.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 (no moving tag)
+        with:
+          path: ~/.cache/octo-feather/skillfile
+          key: vendored-${{ runner.os }}-${{ hashFiles('Skillfile', 'Skillfile.lock', 'scripts/check-vendored') }}
+          restore-keys: vendored-${{ runner.os }}-
+      # On a miss, authenticated with the workflow's own token (anonymous fetches hit GitHub's 429s, #971): git's
+      # http.<url>.extraheader, the header actions/checkout persists (basic, x-access-token:<token>), here only in this
+      # step's git environment (GIT_CONFIG_COUNT), masked, never in a file: the fetch's fresh bare repo never reads
+      # checkout's.
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" just vendored-fetch
       # Pi at the pin in pi-version (docs/adr/0023 Consequences): the second network step, on mise's node (above Pi's
       # engines floor, >= 22.19). npm, not Pi's installer, because only npm takes a version; its transitive
       # dependencies are not pinned (Pi's README).
@@ -92,11 +118,12 @@ jobs:
       # #261), as the box installs it (why --no-bin: the justfile's check-tests message). The eval fixtures and
       # templates/python below keep their own resolution: uv reads .python-version only inside each project. Network.
       - run: uv python install --no-bin
-      # The kit's test deps (pytest, pytest-xdist: uv.lock), each eval fixture's and templates/python's locked deps
+      # The kit's test deps (pytest, pytest-xdist: uv.lock), each eval fixture's (its materialized tree, written by
+      # scripts/check-evals --export: schema.md, Fixtures) and templates/python's locked deps
       # (tests/gate/kit/template_languages.py) into uv's cache, with
       # mise's uv: the third network step. The gate runs pytest with --offline, and tests/qa.sh syncs python-app copies
       # inside it with UV_OFFLINE=1, from this cache only.
-      - run: uv sync --locked --quiet && for l in evals/fixtures/*/uv.lock templates/python/uv.lock; do UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/fixture-venv" uv sync --locked --quiet --project "${l%/uv.lock}"; done
+      - run: uv sync --locked --quiet && python3 scripts/check-evals --export "$RUNNER_TEMP/fixtures" && for l in "$RUNNER_TEMP"/fixtures/*/uv.lock templates/python/uv.lock; do UV_PROJECT_ENVIRONMENT="$RUNNER_TEMP/fixture-venv" uv sync --locked --quiet --project "${l%/uv.lock}"; done
       # The TypeScript template's locked packages into pnpm's store, with mise's pnpm: the fourth network step. The gate's
       # tests (tests/contract.sh, tests/evidence.sh) install template copies with pnpm install --offline
       # --frozen-lockfile, from this store only.
@@ -105,6 +132,7 @@ jobs:
       # node_modules: check-ts installs from that store with --offline.
       - run: pnpm install --frozen-lockfile
       # The runner's 4 CPUs are the gate's alone: one pytest worker each (local default: the justfile's check-tests).
-      - run: just check
+      # Inside a probe scope, as a scoped agent runs it: a test that stops a scope not its own kills the gate (#1070).
+      - run: systemd-run --user --scope --quiet --unit "octo-feather-agent-probe-ci-$(openssl rand -hex 4)" just check
         env:
           GATE_WORKERS: 4

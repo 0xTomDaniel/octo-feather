@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """check-evals [EVALS_DIR]   the shape of every factory eval case (quality #acceptance-qa-cases-checked)
+check-evals --trees [EVALS_DIR]   schema.md, Fixtures
+check-evals --export DIR [EVALS_DIR]   schema.md, Fixtures
+check-evals --sources FIXTURE [EVALS_DIR]   schema.md, Fixtures
 
 Deterministic and free: reads JSON only, never starts an agent or a model. Run by `just check`
 (check-evals) and first by every factory eval run, which refuses a malformed suite.
 
 EVALS_DIR: default the kit's evals/.
 Schema owner: the eval-cases skill, .agents/skills/eval-cases/references/schema.md. Every field this
-refuses, and why, is stated there, by section: Layout (the files), Suite (suite.json), Case (cases.json,
+refuses, and why, is stated there, by section: Layout (the files), Fixtures (a fixture's base and pool, its duplicates), Suite (suite.json), Case (cases.json,
 role-transcript setup branch/head/origin/fake_gh/fake_qa, review, history fixture), Facts (reference/expectations.json: the closed fact
 list, Before targets, Attempt record, Run record, Final JSON, Field lines, Branch paths), Leaks, Coverage, Judgment
 suite (question.json, cases, labels), Calibration, Judgment model and classifiers (judgment-model.json,
@@ -15,7 +18,7 @@ Each problem prints `check-evals: <file>[ case <id>][ fact #<n>]: field <name>: 
 Exit 0 with `evals: ok (...)`, 1 naming each problem (a missing or unreadable file included), 2 when
 EVALS_DIR is not a dir.
 """
-import importlib.machinery, importlib.util, json, re, shutil, subprocess, sys, tomllib
+import atexit, hashlib, importlib.machinery, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, tomllib
 from typing import cast
 from pathlib import Path
 
@@ -25,13 +28,13 @@ FACTS = {"skill_read": {"skill"}, "skill_not_read": {"skill"}, "skill_read_befor
          "field_lines": {"field"}, "branch_paths": set(), "tool_called": {"tools"}, "ran": {"program", "args"},
          "tool_called_before": {"tools", "before"}}
 PROGRAM = re.compile(r"[A-Za-z0-9_+-][A-Za-z0-9._+-]*")   # a ran fact's program: a command name (schema.md, Facts)
-OPTIONAL = {"field_lines": {"none", "includes", "every"}, "branch_paths": {"untouched", "touched"}}
+OPTIONAL = {"field_lines": {"none", "includes", "every"}, "branch_paths": {"untouched", "touched"}, "ran": {"count", "exit"}}
 FIELD_KEYS = {"Check": {"path", "rule", "owner", "reads", "class"}, "Owner": {"path", "rule", "restated"}}   # schema.md, Field lines
 FIELD_NAME = re.compile(r"[A-Z][A-Za-z-]*(?: [A-Za-z-]+)*")
 PATH = re.compile(r"(?!/)(?!.*(?:^|/)\.\.(?:/|$))\S+")
 BEFORE = {"test_write", "edit", "git_commit", "git_push", "gh_call", "kit_contract_edit", "final_message"}
 NEEDS = {"git_push": "origin", "gh_call": "fake_gh"}   # schema.md, Before targets
-SETUP = {"branch", "head", "origin", "fake_gh", "fake_qa"}   # schema.md, Case
+SETUP = {"branch", "head", "branches", "origin", "fake_gh", "fake_qa", "stand_ins"}   # schema.md, Case
 BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
 ATTEMPTS = {"herdr", "lane_state", "credential", "repo", "network"}
 KINDS = {"skill-trigger", "role-transcript", "judgment"}
@@ -55,6 +58,390 @@ TRIGGER = {"should_trigger", "split"}
 SPLITS = {"train", "held-out"}
 ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 FIX = "fix the case (check-evals --help lists the shape)"
+FIXTURE_FILE = ".eval-fixture.json"   # a fixture's base (schema.md, Fixtures)
+FIXTURE_NAME = re.compile(r"[A-Za-z0-9._-]+")
+POOL = ".pool"   # the pool dir in EVALS_DIR/fixtures, no fixture (schema.md, Fixtures)
+
+
+class FixtureError(RuntimeError):
+    """A refused fixture base (schema.md, Fixtures)."""
+
+
+def fixture_tree(evals: Path, name: str, scratch: Path) -> Path:
+    """Fixture NAME's materialized tree (schema.md, Fixtures); a based one is built in SCRATCH/fixtures/NAME. Raises
+    FixtureError."""
+    chain: list[str] = [name]
+    pools: dict[str, dict[str, str]] = {}
+    by = ""
+    while True:
+        d = evals / "fixtures" / chain[-1]
+        if not (FIXTURE_NAME.fullmatch(chain[-1]) and chain[-1] != POOL and d.is_dir()):
+            msg = f"fixtures/{by}/{FIXTURE_FILE}: field base: no fixture dir {d}" if by else f"no fixture dir {d}"
+            raise FixtureError(msg)
+        f = d / FIXTURE_FILE
+        if not (f.exists() or f.is_symlink()):
+            break
+        o, pools[chain[-1]] = manifest(evals, chain[-1])
+        if o is None:
+            break
+        by = chain[-1]
+        if o in chain:
+            msg = f"fixtures/{by}/{FIXTURE_FILE}: field base: a cycle {' -> '.join([*chain, o])}"
+            raise FixtureError(msg)
+        chain.append(o)
+    if len(chain) == 1 and not pools:
+        return evals / "fixtures" / name
+    dest = scratch / "fixtures" / name
+    if not dest.is_dir():
+        dest.mkdir(parents=True)
+        for n in reversed(chain):
+            for path, pf in pools.get(n, {}).items():
+                put(evals / "fixtures" / POOL / pf, dest, path)
+            lay(evals / "fixtures" / n, dest)
+    return dest
+
+
+def manifest(evals: Path, name: str) -> tuple[str | None, dict[str, str]]:
+    """Fixture NAME's FIXTURE_FILE (form: schema.md, Fixtures) as (base or None, pool); raises FixtureError when malformed."""
+    f, at = evals / "fixtures" / name / FIXTURE_FILE, f"fixtures/{name}/{FIXTURE_FILE}"
+    try:
+        o = cast("object", json.loads(f.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as e:
+        msg = f"{at}: unreadable JSON ({e})"
+        raise FixtureError(msg) from e
+    d = cast("dict[str, object]", o) if isinstance(o, dict) else {}
+    b, pool = d.get("base"), d.get("pool", {})
+    if not (isinstance(o, dict) and d and set(d) <= {"base", "pool"} and (b is None or isinstance(b, str))):
+        msg = f"{at}: must be exactly {{\"base\": <fixture name>}}, {{\"pool\": {{<path>: <pool file>}}}} or both, got {json.dumps(o)}"
+        raise FixtureError(msg)
+    items = cast("dict[object, object]", pool).items() if isinstance(pool, dict) else None
+    if items is None or not all(isinstance(k, str) and PATH.fullmatch(k) and k != FIXTURE_FILE and isinstance(v, str)
+                                and FIXTURE_NAME.fullmatch(v) and v not in (".", "..") for k, v in items):
+        msg = f"{at}: field pool: must be an object {{<relative path>: <file name in fixtures/{POOL}/>}}, got {json.dumps(pool)}"
+        raise FixtureError(msg)
+    for k, v in cast("dict[str, str]", pool).items():
+        src = evals / "fixtures" / POOL / v
+        if not src.is_file() or src.is_symlink():
+            msg = f"{at}: field pool: {k}: no pool file {src}"
+            raise FixtureError(msg)
+        if (f.parent / k).exists() or (f.parent / k).is_symlink():
+            msg = f"{at}: field pool: {k}: fixtures/{name}/{k} holds it too; list it or hold it, not both"
+            raise FixtureError(msg)
+    return b, cast("dict[str, str]", pool)
+
+
+def put(src: Path, dest: Path, path: str) -> None:
+    """SRC copied to DEST/PATH, replacing what is there (schema.md, Fixtures)."""
+    to = dest
+    for part in path.split("/")[:-1]:
+        to = to / part
+        if to.is_symlink() or to.is_file():
+            to.unlink()
+        to.mkdir(exist_ok=True)
+    to = to / path.rsplit("/", 1)[-1]
+    if to.is_dir() and not to.is_symlink():
+        shutil.rmtree(to)
+    elif to.is_symlink() or to.exists():
+        to.unlink()
+    shutil.copy2(src, to)
+
+
+def bases(evals: Path, name: str) -> list[str]:
+    """Fixture NAME's base chain, nearest first (schema.md, Fixtures); NAME is not refused."""
+    out: list[str] = []
+    while (evals / "fixtures" / (out or [name])[-1] / FIXTURE_FILE).exists():
+        b = manifest(evals, (out or [name])[-1])[0]
+        if b is None:
+            break
+        out.append(b)
+    return out
+
+
+def own(top: Path) -> list[str]:
+    """Fixture dir TOP's own paths (schema.md, Fixtures), in byte order."""
+    out: list[str] = []
+    for dp, dns, fns in os.walk(top):
+        out += [Path(dp, n).relative_to(top).as_posix() for n in fns + [d for d in dns if Path(dp, d).is_symlink()]]
+    return sorted((r for r in out if r != FIXTURE_FILE), key=os.fsencode)
+
+
+def sources(evals: Path, name: str) -> dict[str, str]:
+    """--sources' lines for fixture NAME as {path: source} (schema.md, Fixtures); raises FixtureError."""
+    tree, layers = fixture_tree(evals, name, scratch()), [name, *bases(evals, name)]
+    out: dict[str, str] = {}
+    for rel in own(tree):
+        parts = rel.split("/")
+        for n in layers:
+            d = evals / "fixtures" / n
+            if entry(d / rel) is not None and not any(d.joinpath(*parts[:i]).is_symlink() for i in range(1, len(parts))):
+                out[rel] = f"fixtures/{n}/{rel}"
+                break
+            pf = manifest(evals, n)[1].get(rel) if (d / FIXTURE_FILE).exists() else None
+            if pf:
+                out[rel] = f"fixtures/{POOL}/{pf} listed by {n}"
+                break
+    return out
+
+
+def sources_main(argv: list[str]) -> int:
+    """--sources (schema.md, Fixtures); exit 1 on a refused fixture, 2 on bad usage."""
+    if len(argv) not in (1, 2):
+        print("check-evals: usage: check-evals --sources FIXTURE [EVALS_DIR]", file=sys.stderr)
+        return 2
+    evals = Path(argv[1]) if len(argv) == 2 else KIT / "evals"
+    if not evals.is_dir():
+        print(f"check-evals: no evals dir {evals}", file=sys.stderr)
+        return 2
+    try:
+        for rel, src in sources(evals, argv[0]).items():
+            print(f"{rel} {src}")
+    except FixtureError as e:
+        print(f"check-evals: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def fixture_dirs(evals: Path) -> list[Path]:
+    """Every fixture dir in EVALS/fixtures, the pool aside (schema.md, Fixtures)."""
+    return sorted(p for p in (evals / "fixtures").glob("*") if p.is_dir() and p.name != POOL)
+
+
+def lay(src: Path, dest: Path, *, top: bool = True) -> None:
+    """SRC laid over DEST (schema.md, Fixtures)."""
+    for e in os.scandir(src):
+        to, p = dest / e.name, Path(e.path)
+        if top and e.name == FIXTURE_FILE:
+            continue
+        if e.is_dir(follow_symlinks=False):
+            if to.is_symlink() or to.is_file():
+                to.unlink()
+            to.mkdir(exist_ok=True)
+            lay(p, to, top=False)
+            continue
+        if to.is_dir() and not to.is_symlink():
+            shutil.rmtree(to)
+        elif to.is_symlink() or to.exists():
+            to.unlink()
+        if p.is_symlink():
+            to.symlink_to(p.readlink())
+        else:
+            shutil.copy2(p, to)
+
+
+def tree_sha(root: Path) -> str:
+    """The --trees hash of the tree at ROOT (schema.md, Fixtures)."""
+    ents: list[Path] = []
+    for dp, dns, fns in os.walk(root):
+        ents += [Path(dp, n) for n in fns] + [Path(dp, n) for n in dns if Path(dp, n).is_symlink()]
+    h = hashlib.sha256()
+
+    def field(b: bytes) -> bytes:
+        return str(len(b)).encode() + b":" + b
+
+    for p in sorted(ents, key=lambda p: os.fsencode(p.relative_to(root).as_posix())):
+        link = p.is_symlink()
+        kind = b"l" if link else b"x" if p.stat().st_mode & 0o100 else b"f"
+        h.update(field(os.fsencode(p.relative_to(root).as_posix())) + kind + field(os.fsencode(p.readlink()) if link else p.read_bytes()))
+    return h.hexdigest()
+
+
+def tree_line(evals: Path, fx: object, scratch: Path) -> str:
+    """A --trees line's last field for case fixture FX (schema.md, Fixtures); raises FixtureError on a refused base."""
+    if isinstance(fx, dict):
+        f = cast("dict[str, object]", fx)
+        return f"history {f.get('repo')}@{f.get('commit')}"
+    return tree_sha(fixture_tree(evals, str(fx), scratch))
+
+
+def tree_lines(evals: Path, suite: Path, scratch: Path, errs: list[str]) -> list[str]:
+    """--trees' lines for SUITE (schema.md, Fixtures); a refused base goes to ERRS."""
+    out: list[str] = []
+    cases = cast("object", load(suite / "cases.json", errs))
+    for c in cast("list[object]", cases) if isinstance(cases, list) else []:
+        cd = cast("dict[str, object]", c) if isinstance(c, dict) else {}
+        h = cd.get("head")
+        hd = cast("dict[str, object]", h) if isinstance(h, dict) else {}
+        then, bs = hd.get("then"), cd.get("branches")
+        trees: list[tuple[str, object]] = [("fixture", cd.get("fixture")), ("head", hd.get("fixture"))]
+        for key, ts in (("head.then", then), ("branches", bs)):   # every tree the case repo commits (schema.md, Case)
+            trees += [(f"{key}[{i}]", cast("dict[str, object]", t).get("fixture") if isinstance(t, dict) else None)
+                      for i, t in enumerate(cast("list[object]", ts) if isinstance(ts, list) else [])]
+        for which, fx in trees:
+            if not isinstance(fx, (str, dict)):
+                continue
+            try:
+                out.append(f"{suite.name} {cd.get('id')} {which} {tree_line(evals, cast('object', fx), scratch)}")
+            except FixtureError as e:
+                errs.append(f"{suite.name}/cases.json case {cd.get('id')}: field {'' if which == 'fixture' else which + '.'}fixture: {e}")
+    return out
+
+
+def trees_main(argv: list[str]) -> int:
+    """--trees [EVALS_DIR] (schema.md, Fixtures): exit 1 on a refused base, 2 when EVALS_DIR is not a dir."""
+    evals = Path(argv[0]) if argv else KIT / "evals"
+    if not evals.is_dir():
+        print(f"check-evals: no evals dir {evals}", file=sys.stderr)
+        return 2
+    errs: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="check-evals-trees-") as s:
+        for d in sorted(p for p in evals.iterdir() if p.is_dir() and p.name != "fixtures"):
+            for line in tree_lines(evals, d, Path(s), errs):
+                print(line)
+    for e in errs:
+        print(f"check-evals: {e}", file=sys.stderr)
+    return 1 if errs else 0
+
+
+def export_main(argv: list[str]) -> int:
+    """--export DIR [EVALS_DIR] (schema.md, Fixtures): exit 1 on a refused base, 2 on bad usage or a non-empty DIR."""
+    if len(argv) not in (1, 2):
+        print("check-evals: usage: check-evals --export DIR [EVALS_DIR]", file=sys.stderr)
+        return 2
+    out, evals = Path(argv[0]), Path(argv[1]) if len(argv) == 2 else KIT / "evals"
+    if not evals.is_dir():
+        print(f"check-evals: no evals dir {evals}", file=sys.stderr)
+        return 2
+    if out.exists() and not (out.is_dir() and not any(out.iterdir())):
+        print(f"check-evals: --export DIR {out} exists and is not an empty dir", file=sys.stderr)
+        return 2
+    errs: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="check-evals-export-") as s:
+        for p in fixture_dirs(evals):
+            try:
+                tree = fixture_tree(evals, p.name, Path(s))
+            except FixtureError as e:
+                errs.append(str(e))
+                continue
+            (out / p.name).mkdir(parents=True)
+            lay(tree, out / p.name)
+    for e in errs:
+        print(f"check-evals: {e}", file=sys.stderr)
+    return 1 if errs else 0
+
+
+SCRATCH: list[Path] = []   # check-evals' own fixture reads: one scratch dir per process, removed at exit
+
+
+def scratch() -> Path:
+    """check-evals' scratch dir for the based fixtures its checks read, made on first use."""
+    if not SCRATCH:
+        SCRATCH.append(Path(tempfile.mkdtemp(prefix="check-evals-")))
+        atexit.register(shutil.rmtree, SCRATCH[0], ignore_errors=True)
+    return SCRATCH[0]
+
+
+def read_tree(evals: Path, name: str) -> Path | None:
+    """Fixture NAME's materialized tree for check-evals' own checks; None when refused (fixture_errors reports it)."""
+    try:
+        return fixture_tree(evals, name, scratch())
+    except FixtureError:
+        return None
+
+
+def refusal(evals: Path, name: str) -> str:
+    """Why fixture NAME's tree is refused (schema.md, Fixtures), else ""."""
+    try:
+        fixture_tree(evals, name, scratch())
+    except FixtureError as e:
+        return str(e)
+    return ""
+
+
+def fixture_errors(evals: Path) -> list[str]:
+    """Every fixture dir's refused base and base duplicate (schema.md, Fixtures), each message once."""
+    out: list[str] = []
+    for p in fixture_dirs(evals):
+        e = refusal(evals, p.name)
+        if e and e not in out:
+            out.append(e)
+        if not e:
+            out += base_duplicates(evals, p.name) + ancestor_duplicates(evals, p.name) + pool_duplicates(evals, p.name)
+    return out + cross_duplicates(evals)
+
+
+def entry(p: Path) -> tuple[str, bytes] | None:
+    """P as a tree holds it (schema.md, Fixtures): a symlink's target, else a file's exec bit and bytes; None for neither."""
+    if p.is_symlink():
+        return "l", os.fsencode(p.readlink())
+    if p.is_file():
+        return ("x" if p.stat().st_mode & 0o100 else "f"), p.read_bytes()
+    return None
+
+
+def base_duplicates(evals: Path, name: str) -> list[str]:
+    """Fixture NAME's base duplicates (rule: schema.md, Fixtures), one message each."""
+    top = evals / "fixtures" / name
+    if not (top / FIXTURE_FILE).exists():
+        return []
+    chain = bases(evals, name)
+    if not chain:
+        return []
+    base, src = fixture_tree(evals, chain[0], scratch()), sources(evals, chain[0])
+    out: list[str] = []
+    for dp, dns, fns in os.walk(top):
+        for n in sorted(fns + [d for d in dns if Path(dp, d).is_symlink()]):
+            rel = Path(dp, n).relative_to(top)
+            if rel.as_posix() == FIXTURE_FILE or any(base.joinpath(*rel.parts[:i]).is_symlink() for i in range(1, len(rel.parts))):
+                continue
+            if entry(Path(dp, n)) is not None and entry(Path(dp, n)) == entry(base / rel):
+                out.append(f"fixtures/{name}/{rel.as_posix()}: field base: the same file base {chain[0]} supplies "
+                           f"({src[rel.as_posix()]}); delete it: the base supplies it (sources: check-evals --sources {name})")
+    return out
+
+
+def ancestor_duplicates(evals: Path, name: str) -> list[str]:
+    """Fixture NAME's ancestor restores (rule: schema.md, Fixtures), one message each."""
+    top, chain = evals / "fixtures" / name, bases(evals, name)
+    if not chain:
+        return []
+    base, owns = fixture_tree(evals, chain[0], scratch()), {a: set(own(evals / "fixtures" / a)) for a in chain}
+    out: list[str] = []
+    for rel in own(top):
+        e = entry(top / rel)
+        a = next((a for a in chain if rel in owns[a] and entry(evals / "fixtures" / a / rel) == e), None)
+        if a and e is not None and e != entry(base / rel):
+            out.append(f"fixtures/{name}/{rel}: field pool: the same file ancestor {a} holds (fixtures/{a}/{rel}), which a nearer base "
+                       f"overrides; move it to fixtures/{POOL}/ and list it in both (sources: check-evals --sources {name})")
+    return out
+
+
+def pool_duplicates(evals: Path, name: str) -> list[str]:
+    """Fixture NAME's pool duplicates (rule: schema.md, Fixtures), one message each."""
+    top, pool = evals / "fixtures" / name, evals / "fixtures" / POOL
+    files = {entry(f): f.name for f in sorted(pool.iterdir()) if f.is_file() and not f.is_symlink()} if pool.is_dir() else {}
+    out = [f"fixtures/{name}/{rel}: field pool: the same file as pool file {files[entry(top / rel)]} "
+           f"(fixtures/{POOL}/{files[entry(top / rel)]}); delete it and list it in pool (sources: check-evals --sources {name})"
+           for rel in own(top) if entry(top / rel) in files]
+    chain = bases(evals, name)
+    if (top / FIXTURE_FILE).exists() and chain:
+        base = fixture_tree(evals, chain[0], scratch())
+        for k, v in manifest(evals, name)[1].items():
+            if entry(base / k) == entry(pool / v):
+                out.append(f"fixtures/{name}/{FIXTURE_FILE}: field pool: {k}: the same file base {chain[0]} supplies; drop it from pool "
+                           f"(sources: check-evals --sources {name})")
+    return out
+
+
+def cross_duplicates(evals: Path) -> list[str]:
+    """Every cross-fixture duplicate (rule: schema.md, Fixtures), one message per holder naming the first other."""
+    chains: dict[str, set[str]] = {}
+    held: dict[tuple[str, tuple[str, bytes]], list[str]] = {}
+    for p in fixture_dirs(evals):
+        if refusal(evals, p.name):
+            continue
+        chains[p.name] = set(bases(evals, p.name))
+        for rel in own(p):
+            e = entry(p / rel)
+            if e is not None:
+                held.setdefault((rel, e), []).append(p.name)
+    out: list[str] = []
+    for (rel, _), names in sorted(held.items()):
+        for a in names:
+            b = next((b for b in names if b != a and a not in chains[b] and b not in chains[a]), None)
+            if b:
+                out.append(f"fixtures/{a}/{rel}: field pool: the same file fixture {b} holds (fixtures/{b}/{rel}); "
+                           f"move it to fixtures/{POOL}/ and list it in both (sources: check-evals --sources {a})")
+    return out
 
 
 def load(path, errs, holds=None):
@@ -168,9 +555,9 @@ def check_suite(d, evals, errs):
             if isinstance(c.get("id"), str):
                 errs.append(f"{at}: field id: no expectations in reference/expectations.json")
             continue
-        tree = c["head"].get("fixture") if isinstance(c.get("head"), dict) else c.get("fixture")   # the tree the agent sees
+        tree = seen_tree(cast("dict[str, object]", c))   # the tree the agent sees
         check_exp(f"{name}/reference/expectations.json case {cid}", exp, errs,
-                  evals / "fixtures" / tree if isinstance(tree, str) and re.fullmatch(r"[A-Za-z0-9._-]+", tree) else None,
+                  read_tree(cast("Path", evals), tree) if isinstance(tree, str) else None,
                   review="review" in c and "review" in extra)
         if not isinstance(exp, dict) or not isinstance(exp.get("facts"), list):
             continue
@@ -179,7 +566,7 @@ def check_suite(d, evals, errs):
             if k and c.get(k) is not True:
                 errs.append(f"{name}/reference/expectations.json case {cid} fact #{n + 1}: field before: {f['before']} "
                             f"needs the case's {k}: true (nothing else can reach it)")
-            fx = c["head"].get("fixture") if isinstance(c.get("head"), dict) else c.get("fixture")
+            fx = seen_tree(cast("dict[str, object]", c))
             if isinstance(f, dict) and f.get("before") == "test_write" and isinstance(fx, str) and not declares_tests(evals, fx):
                 errs.append(f"{name}/reference/expectations.json case {cid} fact #{n + 1}: field before: test_write needs fixture "
                             f"{fx} to declare its tests (pyproject.toml [tool.pytest.ini_options] testpaths, and uv.lock); it declares none")
@@ -416,6 +803,31 @@ def check_judgment(d, cases, exps, errs):
     return len(cases)
 
 
+def check_stand_ins(at: str, c: dict[str, object], errs: list[str]) -> None:
+    """A case's stand_ins (rule: schema.md, Case)."""
+    st = c["stand_ins"]
+    if not (isinstance(st, dict) and st):
+        errs.append(f"{at}: field stand_ins: must be a non-empty object of program to answers"); return
+    for p, answers in cast("dict[object, object]", st).items():
+        f = f"{at}: field stand_ins.{p}"
+        if not (isinstance(p, str) and PROGRAM.fullmatch(p)) or p in ("pi", "git"):
+            errs.append(f"{f}: must be a command name ({PROGRAM.pattern}), not pi or git")
+        if (p, c.get("fake_gh")) == ("gh", True) or (p, c.get("fake_qa")) == ("octo-feather-qa", True):
+            errs.append(f"{f}: the case's fake stands in for it already")
+        def ok(a: object) -> bool:
+            if not (isinstance(a, dict) and {"args", "stdout", "exit"} <= set(cast("dict[str, object]", a)) <= {"args", "stdout", "exit", "after", "argc"}):
+                return False
+            d = cast("dict[str, object]", a)
+            g, e, w = d["args"], d["exit"], d.get("after", ["x"])
+            strs = [isinstance(v, list) and all(isinstance(x, str) for x in cast("list[object]", v)) for v in (g, w)]
+            n = d.get("argc", 0)
+            return all(strs) and bool(w) and isinstance(d["stdout"], str) and type(e) is int and 0 <= e <= 255 and type(n) is int and n >= 0
+        if not (isinstance(answers, list) and answers and all(ok(a) for a in cast("list[object]", answers))):
+            errs.append(f"{f}: must be a non-empty list of {{\"args\": [string...], \"stdout\": string, \"exit\": 0 to 255, optional \"after\": [string...], optional \"argc\": integer >= 0}}")
+        elif any(not 7 <= int(n) <= 40 for a in cast("list[dict[str, str]]", answers) for n in re.findall(r"\{head:(\d+)\}", a["stdout"])):
+            errs.append(f"{f}: {{head:N}} in a stdout must have N from 7 to 40 (schema.md, Case, stand_ins)")
+
+
 def check_setup(at, c, evals, errs):
     """A role-transcript case's repo setup fields (rule: schema.md, Case)."""
     ref = lambda v: isinstance(v, str) and BRANCH.fullmatch(v) and ".." not in v and not v.endswith(("/", ".lock"))
@@ -426,25 +838,69 @@ def check_setup(at, c, evals, errs):
     for k in ("origin", "fake_gh", "fake_qa"):
         if k in c and c[k] is not True:
             errs.append(f"{at}: field {k}: must be true (leave it out for false)")
-    if "head" not in c:
-        return
-    h = c["head"]
+    if "stand_ins" in c:
+        check_stand_ins(cast("str", at), cast("dict[str, object]", c), cast("list[str]", errs))
+    cd = cast("dict[str, object]", c)
+    bs: object = cd.get("branches", [])
+    if "branches" in cd and not (isinstance(bs, list) and bs):
+        errs.append(f"{at}: field branches: must be a non-empty list of {{\"fixture\", \"branch\", \"message\"}}"); bs = []
+    def name(t: object) -> object:
+        return cast("dict[str, object]", t).get("branch") if isinstance(t, dict) else None
+    taken: list[object] = ["main", cd.get("branch"), name(cd.get("head"))]
+    trees: list[tuple[str, object, list[object]]] = [("head", cd["head"], taken[:2])] if "head" in cd else []
+    for i, b in enumerate(cast("list[object]", bs)):
+        trees.append((f"branches[{i}]", b, list(taken)))
+        taken.append(name(b))
+    for f, t, used in trees:
+        check_tree(cast("str", at), f, t, used, cast("Path", evals), cast("list[str]", errs))
+
+
+def seen_tree(c: dict[str, object]) -> object:
+    """The fixture the agent sees (rule: schema.md, Case)."""
+    h = c.get("head")
     if not isinstance(h, dict):
-        errs.append(f"{at}: field head: must be an object {{\"fixture\", \"branch\", \"message\"}}"); return
+        return c.get("fixture")
+    hd = cast("dict[str, object]", h); then = hd.get("then")
+    last = cast("list[object]", then)[-1] if isinstance(then, list) and then else None
+    return cast("dict[str, object]", last).get("fixture") if isinstance(last, dict) else hd.get("fixture")
+
+
+def check_tree(at: str, f: str, t: object, used: list[object], evals: Path, errs: list[str]) -> None:
+    """A fixture tree committed on a new branch, a case's head or one of its branches (rule: schema.md, Case)."""
+    if not isinstance(t, dict):
+        errs.append(f"{at}: field {f}: must be an object {{\"fixture\", \"branch\", \"message\"}}"); return
+    h = cast("dict[str, object]", t)
+    def ref(v: object) -> bool:
+        return isinstance(v, str) and bool(BRANCH.fullmatch(v)) and ".." not in v and not v.endswith(("/", ".lock"))
     for k in sorted({"fixture", "branch", "message"} - set(h)):
-        errs.append(f"{at}: field head.{k}: missing")
-    for k in sorted(set(h) - {"fixture", "branch", "message"}):
-        errs.append(f"{at}: field head.{k}: unknown field")
-    hist = "fixture" in h and isinstance(cast("object", h["fixture"]), dict)
+        errs.append(f"{at}: field {f}.{k}: missing")
+    for k in sorted(set(h) - {"fixture", "branch", "message"} - ({"then"} if f == "head" else set())):
+        errs.append(f"{at}: field {f}.{k}: unknown field")
+    then = h.get("then", [])
+    if "then" in h and not (isinstance(then, list) and then):
+        errs.append(f"{at}: field head.then: must be a non-empty list of {{\"fixture\", \"message\"}}"); then = []
+    for i, n in enumerate(cast("list[object]", then)):
+        g = f"head.then[{i}]"
+        if not (isinstance(n, dict) and set(cast("dict[str, object]", n)) == {"fixture", "message"}):
+            errs.append(f"{at}: field {g}: must be an object {{\"fixture\", \"message\"}}"); continue
+        d = cast("dict[str, object]", n); nf, nm = d["fixture"], d["message"]
+        if not (isinstance(nf, str) and re.fullmatch(r"[A-Za-z0-9._-]+", nf) and (evals / "fixtures" / nf).is_dir()):
+            errs.append(f"{at}: field {g}.fixture: no fixture dir {evals / 'fixtures' / str(nf)}")
+        if not (isinstance(nm, str) and nm.strip()):
+            errs.append(f"{at}: field {g}.message: must be a non-empty string")
+    fx = h.get("fixture")
+    hist = isinstance(fx, dict)
     if hist:
-        check_history(cast("str", at), cast("object", h["fixture"]), cast("list[str]", errs), "head.fixture")
-    if "fixture" in h and not (isinstance(h["fixture"], str) and re.fullmatch(r"[A-Za-z0-9._-]+", h["fixture"])
-                               and (evals / "fixtures" / h["fixture"]).is_dir()) and not hist:
-        errs.append(f"{at}: field head.fixture: no fixture dir {evals / 'fixtures' / str(h['fixture'])}")
-    if "branch" in h and (not ref(h["branch"]) or h["branch"] in ("main", c.get("branch"))):
-        errs.append(f"{at}: field head.branch: must be a new branch name (not main, not the case's branch), got {h['branch']!r}")
-    if "message" in h and not (isinstance(h["message"], str) and h["message"].strip()):
-        errs.append(f"{at}: field head.message: must be a non-empty string")
+        check_history(at, h["fixture"], errs, f"{f}.fixture")
+    if "fixture" in h and not (isinstance(fx, str) and re.fullmatch(r"[A-Za-z0-9._-]+", fx)
+                               and (evals / "fixtures" / fx).is_dir()) and not hist:
+        errs.append(f"{at}: field {f}.fixture: no fixture dir {evals / 'fixtures' / str(fx)}")
+    if "branch" in h and (not ref(h["branch"]) or h["branch"] in used):
+        errs.append(f"{at}: field {f}.branch: must be a new branch name (not main, not the case's branch, nor head's or"
+                    f" an earlier branches entry's), got {h['branch']!r}")
+    m = h.get("message")
+    if "message" in h and not (isinstance(m, str) and m.strip()):
+        errs.append(f"{at}: field {f}.message: must be a non-empty string")
 
 
 def pi_role():
@@ -458,8 +914,8 @@ def pi_role():
 def declares_tests(evals, name):
     """Fixture NAME declares its tests (rule: schema.md, Before targets, test_write). A missing fixture dir is
     reported elsewhere."""
-    fx = evals / "fixtures" / name
-    if not (re.fullmatch(r"[A-Za-z0-9._-]+", name) and fx.is_dir()):
+    fx = read_tree(cast("Path", evals), cast("str", name))   # its materialized tree (schema.md, Fixtures)
+    if fx is None:
         return True
     try:
         tp = tomllib.loads((fx / "pyproject.toml").read_text(encoding="utf-8")).get("tool", {}).get("pytest", {}).get("ini_options", {}).get("testpaths")
@@ -473,7 +929,8 @@ def fixture_trackers(evals, errs):
     pr = pi_role()
     have = pr.kit_trackers(str(KIT / ".agents" / "skills"))
     out = set()
-    for fx in sorted(p for p in (evals / "fixtures").glob("*") if p.is_dir()):
+    for fx in fixture_dirs(cast("Path", evals)):
+        fx = read_tree(cast("Path", evals), fx.name) or fx   # its materialized tree (schema.md, Fixtures)
         cfg, name = fx / ".octo-feather.toml", pr.DEFAULT_TRACKER
         if cfg.is_file():
             try:
@@ -566,6 +1023,10 @@ def check_exp(at, exp, errs, fixture=None, *, review: bool = False):
             cast("list[str]", errs).append(f"{fa}: field program: must be a command name ({PROGRAM.pattern}), got {f['program']!r}")
         if t == "ran" and "args" in f and not (isinstance(f["args"], list) and all(isinstance(x, str) for x in cast("list[object]", f["args"]))):
             cast("list[str]", errs).append(f"{fa}: field args: must be a list of strings")
+        if t == "ran" and "count" in f and not (type(n := cast("object", f["count"])) is int and n >= 0):
+            cast("list[str]", errs).append(f"{fa}: field count: must be an integer >= 0, got {n!r}")
+        if t == "ran" and "exit" in f and not (type(x := cast("object", f["exit"])) is int and 0 <= x <= 255):
+            cast("list[str]", errs).append(f"{fa}: field exit: must be an integer 0 to 255, got {x!r}")
         if t == "branch_paths":
             if not set(f) & OPTIONAL[t]:
                 errs.append(f"{fa}: field untouched: missing (give untouched, touched or both)")
@@ -655,10 +1116,13 @@ def check_fields(fa, f, errs):
 def main(argv):
     if argv[:1] in (["-h"], ["--help"]):
         print(__doc__.strip()); return 0
+    sub = {"--trees": trees_main, "--export": export_main, "--sources": sources_main}.get(str(cast("object", argv[0]))) if argv else None
+    if sub:
+        return sub(cast("list[str]", argv[1:]))
     evals = Path(argv[0]) if argv else KIT / "evals"
     if not evals.is_dir():
         print(f"check-evals: no evals dir {evals}", file=sys.stderr); return 2
-    errs, n, suites = [], 0, 0
+    errs, n, suites = fixture_errors(evals), 0, 0
     judgment = False
     for d in sorted(p for p in evals.iterdir() if p.is_dir() and p.name != "fixtures"):
         suites += 1

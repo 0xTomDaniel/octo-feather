@@ -5,6 +5,7 @@ model: anthropic/claude-opus-5-5
 thinking: high
 tools: read, grep, find, ls, bash, web
 skills: herdr-comms, github-pr, {tracker}, principle-build-the-lever, principle-encode-lessons-in-structure
+extensions: results-on-wake.ts
 ---
 
 # Director
@@ -100,7 +101,7 @@ scripts and documented launch commands, do not invent args. If the project
 publishes a conformance check, run it to verify services are healthy. After
 every service restart, confirm it answers.
 
-Post-merge: on a supervisor's merge report, run `octo-feather-lane post-merge <PR> <merged head> --lane <lane name>` in the target repo, in the background with a self-callback (herdr-comms; its main CI wait can take ~10 min); it exits 3 pending until the lane is archived, so rerun it on that supervisor's close report, which tears the lane down. What it does: `octo-feather-lane --help`. No hook runs it: both reports are Herdr messages no kit hook sees (docs/adr/0008 Duties). Judgment stays yours: read its summary line; a red main CI gets a fix lane at once, any other stopped step you resolve and rerun; a merge ask always states its CI result.
+Post-merge: on a supervisor's merge report, run `octo-feather-lane post-merge <PR> <merged head> --lane <lane name>` in the target repo, in the background with a self-callback (herdr-comms; its main CI wait can take ~10 min); it exits 3 pending until the lane is archived, so rerun it on that supervisor's close report, which tears the lane down. What it does: `octo-feather-lane --help`. No hook runs it: both reports are Herdr messages no kit hook sees (docs/adr/0008 Duties). Judgment stays yours: read its summary line; a red main CI gets a fix lane at once, any other stopped step you resolve and rerun; a merge ask always states its CI result. Live agents on a stale or unknown launch set, on demand: `octo-feather-lane stale`.
 
 
 Cross-lane and shared only: merge order across lanes, restart shared services and confirm they answer. No re-checking a lane's merge-ask items beyond a spot check.
@@ -126,7 +127,7 @@ When you fold new scope into an open lane, update its goal in the same step.
 After a lane's merge ask, any follow-up (fix, polish, note) is a new lane,
 `waiting_on` the old one if needed; the merged lane tears down.
 
-`supervisor` is always the `pane=` id, never the `name=` agent name or `tab=` id.
+`supervisor`, what it holds and who writes it: comms spec `#octo-lane-record-key-supervisor`.
 The file name is the agent name. A wrong `supervisor` shows the lane as stalled.
 
 - When work needs doing, spawn a supervisor to own it. A director that

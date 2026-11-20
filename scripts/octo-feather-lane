@@ -52,10 +52,12 @@ refuses reflection/archive, never completion. --due's existing not-due cases sti
 
 After its reflection, `reflect NAME`, `reflect --director` (when it ran) and `archive` (after both, before any file
 moves) file the correction lanes due (spec comms #reflection-correction; the rule: issue-lifecycle #lanes-correction)
-through the tracker skill's `issue-create`: a lane's in its target's tracker (the current directory's tracker skill,
-the lane record's `repository`), the director's in the kit's; each issue's title carries the marker of
-scripts/octo-feather-reflect `MARK`, by which `gh issue list` finds the ones already filed. Prints
-`correction lane: filed <key> in <tracker> for <subject> (...)` per issue, else `correction lanes: none filed`;
+through the tracker skill's `issue-create`, each in the tracker spec comms #reflection-correction names (a target's
+through the current directory's tracker skill, GH_REPO its lane record's `repository`, refused naming the record that
+spec section says is unfit); each issue's title carries the marker of
+scripts/correction_lanes.py `MARK`, by which `gh issue list` finds the ones already filed. Prints
+`correction lane: filed <key> in <tracker> for <class> (...)` or `correction lane: commented <url> on <key> ...` and
+the comment per write (which write: spec comms #reflection-correction), else `correction lanes: none filed or commented`;
 a tracker other than github-issues gets `correction lane: due, not filed: ...` naming the title to file by hand.
 A tracker that cannot be read or written refuses the archive, its reflections' lines undone, every file in place.
 
@@ -233,6 +235,72 @@ build describes is review's and the qc judge's (docs/adr/0008, #118). Each failu
 `children`, then each body; GitHub Issues or Linear, from the .octo-feather.toml of the git repo
 at the current directory; on GitHub it works under the qc judge's offline gh).
 
+A ticket's skills (spec issue-lifecycle #lanes-tickets): one line at column 0, outside fences and HTML comments as
+the body is read above, `Skills: <skill>, <skill>` (a name may be backticked) or `Skills: none`, under the to-tickets
+template's `## Skills` heading; with several, the last counts. Every ticket carries one (owner ruling 2026-11-19 on
+#1099): none is class missing-skills. `ticket` reads the draft's line; `tickets`, as `skills`, the latest line of
+each ticket's body and comments (a line set later is a comment; `issue-view KEY --notes`, as `seam` reads them, by
+each note's last change), so a later comment's line replaces the body's and is the one checked. Each name must be a skill agents/implementer.md is offered as pi-role
+resolves its skills line, {tracker} as the target's tracker skill; else class unknown-skill, one line per name.
+Transition, as check-owner-field's: `tickets` passes a ticket with no line anywhere whose body was written (its
+last change, from that notes read) before the commit adding the rule (the kit's commit adding the SKILLS_SINCE line,
+git log -S, its committer time), printing `<ticket>: ok; notice: no `Skills:` line, body written <time>, before the
+rule (<sha12>, <time>): not checked; the line it owes: ...`; a kit with no such history passes it the same, naming
+that. A draft (`ticket`) has no such time: it always fails with no line.
+
+  octo-feather-lane seam TICKET <spec>#<anchor> SEAM [--before REV]
+                                   is SEAM written down for that criterion on TICKET (before REV)
+
+`seam` checks the `Seam:` record contract (skills spec #skill-tdd, #skill-to-tickets; AGENTS.md Rules,
+integration test seam; correction lane #987). It reads TICKET through the tracker skill's `issue-view KEY --notes`
+(skills spec #tracker-script-issue-view). A record is a line at column 0, outside fences and HTML comments as
+`ticket` reads them, `Seam: <spec>#<anchor>: `<seam>`` (the colon after the id optional), then any note; the seam
+is its first code span, compared exactly (`herdr-spawn` is not `scripts/herdr-spawn`). Anything else naming a
+seam (a table, prose) is no record: whether it agreed a seam stays with review. <spec>#<anchor> must be an item of
+the body's `## Acceptance criteria`, else class seam-off-criteria, exit 1. Without --before: exit 0 when a note
+holds the record, printing `<ticket>: seam <id> `<seam>` recorded at <time> (<url>)`. With --before REV (the
+commit adding the test, in the git repo here; its author time, git %aI, kept through rebase and cherry-pick), per
+note holding the record: before when it was written and last changed (null: never) strictly before REV; formed
+after REV when it was written at or after REV; unknown when it was written before REV and its text changed at or
+after: the record may or may not have been there at REV. Exit 0 when one note is before (printed as above, `,
+before commit <sha>`); else 2, printing `<ticket>: unchecked: ...`, when one is unknown; else 1, class
+unlisted-test-seam, printed as `ticket` prints its failures: no record, or every record formed after REV. A
+writer runs it before the first test at a seam, and with --before on the commit adding one. Exit 2, unchecked,
+also when nothing could be read: usage, git, or issue-view's error (a tracker that cannot give a time exits
+non-zero naming it); never reported as late. Whether SEAM is the seam the test drives stays with review
+(docs/adr/0008 rung 3).
+
+  octo-feather-lane skills TICKET  TICKET's Skills: line against its worker's Pi session, at hand-off
+
+`skills` (spec issue-lifecycle #lanes-tickets, #acceptance-ticket-skills) is run by the supervisor when it consumes
+a worker's result, in its own pane (HERDR_PANE_ID) and the lane worktree. It reads TICKET as `seam` does
+(`issue-view KEY --notes`) and takes the latest `Skills:` line of the body and its comments (by each note's last
+change; form: ticket, above). The worker's session: the latest spawn or worker-spawn line whose ticket is TICKET in
+the caller's hand-off log (found as octo-feather-handoff spawn --caller finds it: the lane record whose `supervisor`
+is the pane, else the director log), matched by lane key: the target's tracker skill's `lane-key` gives the line's
+ticket and TICKET (issue-view's key) one lane key, never a prefix stripped (herdr-spawn's ticket is the worker
+name's, so `implementer-gh40` is 40's, `implementer-eng-123` ENG-123's; a ticket lane-key refuses is no ticket's);
+its `session` the Pi session file sessions/*/*_<session>.jsonl (PI_CODING_AGENT_DIR, else
+~/.pi/agent), read by the factory report's skill-reach reader (report, skill reach: a load is a read or bash call
+that opened <skill>/SKILL.md and did not fail, never a mention), the whole session. Prints
+`<ticket>: worker <name> (<pane>), Pi session <file>`, then per named skill `<ticket>: skill <skill>: loaded`, `not
+loaded` (offered, never read) or `not offered` (not in the session's offered list, never read). Each skill not
+loaded is a miss: one finding line per miss appended to that log in one write (comms spec #handoff-kind-finding):
+{at, kind: finding, source: skills, class: skill-not-loaded, blocking, summary, ticket, skill}. A miss sends the
+worker back once (owner ruling 2026-11-19 on #1099), counted by that log alone: the first miss of a ticket and skill
+(no skills finding with blocking true for them in the log) logs blocking true, prints `<ticket>: fix: send <worker>
+back before integrate: herdr-say <pane> '...'` and exits 1; a later miss of the same ticket and skill logs blocking
+false, prints `<ticket>: skill <skill>: sent back once already; this miss stands recorded, not blocking` and, when
+no other skill is a first miss, exits 0. Exit 0 also with no miss, with `Skills: none` or with no line (nothing
+compared; `ticket` and `tickets` fail the last). Exit 2, could not check, never blocking (supervisor ruling on
+#1099: only a real miss, exit 1, sends the worker back): a tracker error, no HERDR_PANE_ID, a pane owning no record,
+no spawn line with a session for TICKET, not exactly one session file, or one it cannot read. It names the cause and
+appends one line to the caller's hand-off log when it finds one, {at, kind: finding, source: skills, class:
+skills-unchecked, blocking: false, summary, ticket}, saying `recorded in <log>` or `not recorded (<why>)`; a usage
+error records nothing.
+The limit: it proves a load, never that the skill was applied, nor that the line named the right skills; review
+judges those.
+
   octo-feather-lane done PARENT    the lane's close (spec issue-lifecycle #gates-pr-line): move
                                    every ticket of PARENT, then PARENT, to done
 
@@ -279,7 +347,7 @@ as `reflect`; an issue filed in another tracker (Linear) is not found (gh only).
 `class <class>: due yes|no; blocking <n> in <m> lane(s) (<lanes>); findings <k>`, under it each open issue
 (`issue <repo>#<n>: <title>`), `duplicates: <n> open issues of class <class>` when two or more, and each finding
 line of the class in the lane logs and the director log (`finding <lane|director> <at> <source> blocking|not
-blocking: <summary>`). Due and what counts: scripts/octo-feather-reflect `corrections`, `counts`. Exit 0; 1 when
+blocking: <summary>`). Due and what counts: scripts/correction_lanes.py `corrections`, `counts`. Exit 0; 1 when
 gh cannot list a tracker.
 
   octo-feather-lane report         every open lane of this session, then the owner queue and owner-caught
@@ -384,8 +452,8 @@ policy: TOML, read with the standard library, a file of its own so a budget chan
 GROWN when the run is more than that share over the trend's median), trend_runs (an integer >= 1: that many passed
 full runs before the latest make the trend; 5 shown with no file); optional test_cpu_seconds (a number > 0: the
 per-test CPU budget the gate's runner reads, tests/gate/conftest.py; not read here); optional heavy_items,
-heavy_slots, eval_slots (the box's run slots: octo-feather-slot --help; not read here). Anything else is
-`unread: gate-budget.toml (<repo>)`.
+heavy_slots, eval_slots, slot_grace_seconds, slot_bound_seconds (the box's run slots: octo-feather-slot --help;
+not read here). Anything else is `unread: gate-budget.toml (<repo>)`.
 
 Every time prints as its UTC instant and `(<age> ago)` at the report's instant. A source it cannot
 read prints as `unread: <source>: <reason>` where its facts would be; a log's unparsable lines are
@@ -397,7 +465,7 @@ Exit 0; 1 on any argument.
 
 `post-merge` is the one command the director runs after a lane merges, at the merge report and at the close
 report (owner ruling 2026-10-29 on issue 206; docs/adr/0008 Duties). Rerun it freely: each step is idempotent, and
-step 4 tells no lane twice.
+step 6 tells no lane twice.
   step 1 merged    `gh pr view PR`: the PR is MERGED, its head is HEAD (7+ hex prefix), and it has a merge commit
   step 2 main CI   `gh run list --commit <merge commit> --event push`: waits up to --wait SECONDS (default 300)
                    for a run to appear, then `gh run watch <id> --exit-status` on each run until every run gh
@@ -412,15 +480,27 @@ step 4 tells no lane twice.
                    ...`, with no wait. merge-ask reads the same fact at the PR head
   step 3 kit refresh  the live kit install (this script's kit dir, or env OCTO_FEATHER_KIT_INSTALL): only when
                    `gh repo view` names the PR's repo and the install's origin alike, else `kit install unchanged:
-                   PR in <repo>, install is <repo>`. Stops, nothing changed, on a dirty install (git status
-                   --porcelain) or one diverged from the merge commit; after `git fetch origin`, one behind it
+                   PR in <repo>, install is <repo>`. Stops, nothing changed, on what issue-lifecycle
+                   #gates-main-moved refuses, checked on the install and on step 4's checkout before either moves
+                   (an install that is step 4's checkout as that checkout), named `kit install|checkout <path> is
+                   dirty (...)`, `is on <branch|a detached HEAD>, not <base>` or `has diverged ...`; after `git
+                   fetch origin`, one behind it
                    fast-forwards (`git merge --ff-only`, a detached HEAD stays detached), one at or past it does
                    not move. Then in the install, each failure stopping named: `octo-feather-mise-install .` (the
                    kit's own locked mise tools, never the user's global ones; only with a mise.toml there), `just vendored-fetch`, `uv sync --locked` (env UV_PYTHON_DOWNLOADS=never: a
                    pinned Python (.python-version) not installed stops, naming `uv python install --no-bin <pin>`),
                    `pnpm install --frozen-lockfile`, `just install-check <the current repo's top>`. No service
                    restart; a rerun reruns these
-  step 4 tell supervisors  each open lane record but --lane's, of the PR's repo (every lane when the PR is the kit
+  step 4 checkout  the director's own checkout of the target: the main checkout of the repo post-merge runs in (`git
+                   worktree list`, first entry), for any target repo; when it is the kit install, step 3 is its
+                   one move (`checkout <path> is the kit install, which step 3 moves`). Step 3's rules on it, nothing
+                   changed when it stops, the line naming the checkout and why: dirty (git status --porcelain), on
+                   a branch other than the PR's base or a detached HEAD (`is on <branch>, not <base>`), or diverged
+                   from the merge commit; one behind it on the base fast-forwards (`git merge --ff-only`), one at
+                   or past it does not move. `git fetch origin` only when the merge commit is missing there
+  step 5 stale agents  `stale`'s report (below), its lines joined by `; `; always ok: it never stops the routine,
+                   and a Herdr it cannot read is named in its line (`stale agents: not read: ...`)
+  step 6 tell supervisors  each open lane record but --lane's, of the PR's repo (every lane when the PR is the kit
                    install's origin repo: every lane runs kit roles), whose supervisor pane `herdr agent get` finds
                    gets one herdr-say: "main moved to <merge sha12> (#PR <title>); rule files changed: <list or
                    none>; re-read the changed ones before your next step." Rule files: what the merge commit
@@ -442,7 +522,7 @@ step 4 tells no lane twice.
                    writes no prod line; the step goes on to the other supervisors, then stops. Its line:
                    `NOT told: ...; told: ...; already told: ...; not woken: ...; gone: director to resume or
                    archive: ...`
-  step 5 teardown  only once $(octo-feather-state)/lanes/archive/<lane>.toml exists (`octo-feather-lane archive`
+  step 7 teardown  only once $(octo-feather-state)/lanes/archive/<lane>.toml exists (`octo-feather-lane archive`
                    moves it there before the close report), else `pending: lane <lane> not archived; rerun on its
                    close report`; an archived record whose `pr` is not PR stops. In order, each stop keeping the
                    rest: the lane's own space (the archived `supervisor` pane id's prefix, when no open lane
@@ -458,10 +538,27 @@ step 4 tells no lane twice.
                    when origin has it. Gone already prints `already`; review rows, spools and records stay
 Each step prints one line as it finishes, `step <n> <name>: ok: <what>` or `step <n> <name>: stopped: <why>`;
 a stopped step runs no later step. The last line is the summary, each step's outcome (ok, stopped, not run):
-`post-merge <lane> PR #<n>: step 1 merged ok; step 2 main CI ok`, ending `; NOT told: <lane> <pane>, ... (step 4
-names each re-send)` when step 4 failed a send. Exit 0 when every step is ok, 1 when one (not merged, merged at another head, a red run named by its URL, no run within the bound, a watch that failed,
-a supervisor not told, a teardown refusal), 3 when steps 1-4 are ok and step 5 is pending (the merge report run; rerun
+`post-merge <lane> PR #<n>: step 1 merged ok; step 2 main CI ok`, ending `; NOT told: <lane> <pane>, ... (step 6
+names each re-send)` when step 6 failed a send. Exit 0 when every step is ok, 1 when one (not merged, merged at another head, a red run named by its URL, no run within the bound, a watch that failed,
+a checkout kept, a supervisor not told, a teardown refusal), 3 when steps 1-6 are ok and step 7 is pending (the merge report run; rerun
 at the close report), 1 with usage on stderr for bad arguments.
+
+  octo-feather-lane stale          the live agents on a stale launch set, and those with none recorded
+
+`stale` (issue 1079; stale and unknown: spec roles#launch-set; the record: pi-role --help, Launch set) reads
+each agent `herdr agent list` names (checked against Herdr's AgentInfo, a malformed answer named), its session from
+the `--session-id` of its Pi process (`herdr pane process-info`, as herdr-close --park reads it), and asks the
+recorded launcher for the set now with the recorded args and working directory. A current agent is not named.
+Lines, kit paths relative to the launcher's kit, skill folders with a trailing /:
+  stale: <pane> <name> role <role>: <path> changed|added|gone, ...
+  stale: <pane> <name> role <role>: <role file> launches no more from <cwd> (<why>)
+  unknown: <pane> <name> role <role|unknown>: no Pi launched with --session-id (started by hand)
+  unknown: <pane> <name> role <role|unknown>: no launch set recorded for session <id> in <dir>
+  unknown: <pane> <name> role <role|unknown>: launch-set record <file> unreadable|malformed (<what>)
+  unknown: <pane> <name>: its process not read (<Herdr's error>)
+  stale agents: <n> stale, <n> unknown, <n> current of <n> live
+It relaunches nothing. Exit 0; 1 when Herdr's agent list cannot be read or is malformed, its one line `stale
+agents: not read: <why>`. post-merge step 5 prints the same report.
 
 One subcommand per function, listed in COMMANDS; add a subcommand there.
 """
@@ -472,7 +569,14 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import cast
 
-from handoff_log import read_log
+# Kit modules, .py files beside this script, found through its own directory (symlinks resolved) on sys.path: from any
+# cwd and through a symlink (scripts/correction_lanes.py docstring). correction_lanes is the correction filer.
+import tracker_calls
+from correction_lanes import (DIRECTOR, DIRECTOR_LOG, KIT_REPO, MARK_WORD, Refused, correction_issues, corrections, counts,
+                              lane_logs)
+from correction_lanes import file_corrections as correction_filer
+from handoff_log import encode, read_log
+from tracker_calls import tracker, utc
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 KIT = Path(__file__).resolve().parent.parent
@@ -480,6 +584,9 @@ KIT = Path(__file__).resolve().parent.parent
 
 class Refuse(Exception):
     """A refusal: message names the fix, exit 1, nothing moved."""
+
+
+gh = functools.partial(tracker_calls.gh, err=Refuse)   # the lane's gh calls raise its own Refuse
 
 
 def lanes_dir() -> Path:
@@ -526,7 +633,11 @@ def cmd_archive(args: list[str]) -> int:
         if not stat.S_ISREG(mode):
             raise Refuse(f"not a regular file: {f}; replace it with the real file (a lane's record and hand-off log are plain files), then rerun")
         files.append(f)
-    for f in (record, log):
+    results = lanes / f"{name}.results"   # its workers' result files (octo-feather-handoff --help, report)
+    if os.path.lexists(results) and (results.is_symlink() or not results.is_dir()):
+        raise Refuse(f"not a directory: {results}; a lane's result files sit in a plain directory: replace it, then rerun")
+    moved = results.is_dir()
+    for f in (record, log, *([results] if moved else [])):
         if (archive / f.name).exists() or (archive / f.name).is_symlink():
             raise Refuse(f"archive target exists: {archive / f.name}; compare it with {f}, then remove or rename the archived one by hand")
     pre = log.stat().st_size if log in files else None   # the log's length before the reflection appends
@@ -561,6 +672,8 @@ def cmd_archive(args: list[str]) -> int:
             if got != before[f.name]:
                 raise ValueError(f"{f} changed before the move: sha256 {before[f.name]} -> {got}")
             f.unlink()
+        if moved:
+            results.rename(archive / results.name)   # last: nothing after it can fail
     except Exception as e:
         rollback(created, archive)
         unreflect(log, pre)
@@ -573,6 +686,8 @@ def cmd_archive(args: list[str]) -> int:
         raise Refuse(f"move failed ({e}); nothing archived, every file left in {lanes}: fix the cause, then rerun") from e
     for f in files:
         print(f"archived: {archive / f.name} sha256={before[f.name]}")
+    if moved:
+        print(f"archived: {archive / results.name}")
     return 0
 
 
@@ -621,7 +736,6 @@ def reflect_lane(name: str, lanes: Path, source: tuple[str, Path] | None = None)
         print(f"  finding {f['class']} ({f['question']}) -> {f['route']}: {f['summary']}")
 
 
-DIRECTOR_LOG = "director.handoffs.jsonl"
 DAY = 86400   # when a start's director reflection is due: spec comms #reflection-director
 
 
@@ -680,98 +794,35 @@ def reflect_director(lanes: Path, due: bool = False, source: tuple[str, Path] | 
     return True
 
 
-def lane_logs(lanes: Path) -> list[tuple[str, Path, list[dict[str, object]]]]:
-    """Every lane hand-off log, archived ones first: (lane, path, its lines)."""
-    return [(p.name.removesuffix(".handoffs.jsonl"), p, read_log(p)[0])
-            for p in sorted(lanes.glob("archive/*.handoffs.jsonl")) + sorted(lanes.glob("*.handoffs.jsonl"))]
-
-
-GITHUB_ISSUES = "github-issues"   # the kit's own tracker skill, and the one tracker whose issues the rule can search (gh)
-
-
-def file_corrections(lanes: Path) -> list[str]:
-    """Spec comms #reflection-correction: file, through the tracker skill's issue-create, every correction lane the
-    rule makes due (scripts/octo-feather-reflect `corrections`, `still_due`), whichever reflection ran, each in its
-    own owner's tracker: a lane name files in its target's tracker (the current directory's tracker skill, the lane
-    record's repository), the director in the kit's. Prints each filed key; Refuse when the tracker cannot be read or written."""
-    import tomllib
-    r = reflect_module()
-    dlog = lanes.parent / DIRECTOR_LOG
+def file_corrections(lanes: Path) -> None:
+    """Spec comms #reflection-correction: correction_lanes' file_corrections, each outcome's lines printed, then
+    `correction lanes: none filed or commented` when none filed or commented; Refuse on its refusal, after the lines of
+    the outcomes before it."""
     try:
-        logs: dict[str, list[dict[str, object]]] = {}
-        for lane, _, lines in lane_logs(lanes):
-            logs[lane] = logs.get(lane, []) + lines
-        due = r.corrections(logs, read_log(dlog)[0] if dlog.exists() else [])
-    except (OSError, UnicodeDecodeError) as e:
-        raise Refuse(f"correction lanes: cannot read the hand-off logs ({e}): fix the cause, then rerun") from e
-    filed: list[str] = []
-    for owner in dict.fromkeys(o for d in due for o in d.owners):
-        mine = [d for d in due if owner in d.owners]
-        if not mine:
-            continue
-        if owner == r.DIRECTOR:
-            skill, repo = GITHUB_ISSUES, r.KIT_REPO
-        else:
-            skill = tracker_skill(Refuse)
-            rec = next((p for p in (lanes / f"{owner}.toml", lanes / "archive" / f"{owner}.toml") if p.is_file()), None)
-            try:
-                repo = tomllib.loads(rec.read_text(encoding="utf-8")).get("repository") if rec else None
-            except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
-                raise Refuse(f"correction lanes: cannot read lane record {rec} ({e}): fix it, then rerun") from e
-        where = f"{skill} {repo or 'of the current directory'}"
-        env = {"GH_REPO": str(repo)} if repo else {}
-        if skill != GITHUB_ISSUES:
-            for d in mine:
-                print(f"correction lane: due, not filed: {d.subject}: tracker skill {skill} offers no search for an existing"
-                      f" one; file it by hand through {skill}'s issue-create, title `{d.title()}`, unless one is open")
-            continue
-        issues = correction_issues(str(repo) if repo else None)
-        for d in mine:
-            if not r.still_due(d, issues):
-                continue
-            try:
-                key = tracker("issue-create", "--title", d.title(), "--body-file", "-", err=Refuse, skill=skill, env=env,
-                              stdin=d.body()).strip()
-            except Refuse as e:
-                raise Refuse(f"correction lanes: {e}" + (f" (filed before it: {', '.join(filed)})" if filed else "")) from e
-            filed.append(key)
-            print(f"correction lane: filed {key} in {where} for {d.subject} ({len(d.findings)} finding"
-                  f"{'s' if len(d.findings) != 1 else ''}; route: {d.route()})")
-    if not filed:
-        print("correction lanes: none filed")
-    return filed
-
-
-def correction_issues(repo: str | None) -> list[dict[str, object]]:
-    """Every correction-lane issue, open or closed, of the github-issues tracker REPO (None: the current directory's),
-    found by scripts/octo-feather-reflect `MARK_WORD` in its title: {number, title, state, closedAt, url}."""
-    r = reflect_module()
-    out = gh(["issue", "list", *(["--repo", repo] if repo else []), "--state", "all", "--limit", "1000",
-              "--search", f'"{r.MARK_WORD}" in:title', "--json", "number,title,state,closedAt"],
-             "check gh auth and network, then rerun")
-    try:
-        got = json.loads(out)
-    except ValueError as e:
-        raise Refuse(f"correction lanes: gh issue list printed no JSON ({e}): rerun") from e
-    if not isinstance(got, list):
-        raise Refuse("correction lanes: gh issue list printed no list: rerun")
-    return [cast("dict[str, object]", i) for i in cast("list[object]", got) if isinstance(i, dict)]
+        outcomes = correction_filer(lanes)
+    except Refused as e:
+        for o in e.outcomes:
+            print(o.text)
+        raise Refuse(str(e)) from e
+    for o in outcomes:
+        print(o.text)
+    if all(o.key is None for o in outcomes):
+        print("correction lanes: none filed or commented")
 
 
 def cmd_intake(args: list[str]) -> int:
     """`octo-feather-lane intake` (spec comms #reflection-correction): every open correction-lane issue, grouped by
-    class, with the rule's evidence (scripts/octo-feather-reflect `corrections`, `counts`); reads only."""
+    class, with the rule's evidence (scripts/correction_lanes.py `corrections`, `counts`); reads only."""
     import tomllib
     if args:
         raise Refuse(f"usage: octo-feather-lane intake (got {' '.join(args)})")
-    r = reflect_module()
     lanes = lanes_dir()
     dlog = lanes.parent / DIRECTOR_LOG
     logs: dict[str, list[dict[str, object]]] = {}
     for lane, _, lines in lane_logs(lanes):
         logs[lane] = logs.get(lane, []) + lines
     director = read_log(dlog)[0] if dlog.exists() else []
-    due = {d.subject for d in r.corrections(logs, director)}
+    due = {d.cls for d in corrections(logs, director)}
     repos: list[str] = []
     for rec in sorted(lanes.glob("archive/*.toml")) + sorted(lanes.glob("*.toml")):
         try:
@@ -780,34 +831,36 @@ def cmd_intake(args: list[str]) -> int:
             continue
         if isinstance(repo, str) and repo and repo not in repos:
             repos.append(repo)
-    if r.KIT_REPO not in repos:
-        repos.append(r.KIT_REPO)
-    mark = re.compile(r"\[" + re.escape(r.MARK_WORD) + r" ([^\]]+)\]")
+    if KIT_REPO not in repos:
+        repos.append(KIT_REPO)
+    mark = re.compile(r"\[" + re.escape(MARK_WORD) + r" ([^\]]+)\]")
     by: dict[str, list[tuple[str, str, dict[str, object]]]] = {}
     for repo in repos:
-        for i in correction_issues(repo):
+        try:
+            issues = correction_issues(repo)
+        except Refused as e:
+            raise Refuse(str(e)) from e
+        for i in issues:
             m = mark.search(str(i.get("title")))
             if m and str(i.get("state")).upper() == "OPEN":
                 subject = m.group(1)
                 by.setdefault(subject.split(" ")[0], []).append((repo, subject, i))
-    found = [(log, d) for log, lines in [*logs.items(), (r.DIRECTOR, director)] for d in lines
+    found = [(log, d) for log, lines in [*logs.items(), (DIRECTOR, director)] for d in lines
              if d.get("kind") == "finding" and isinstance(d.get("class"), str)]
     print(f"correction intake: {sum(len(v) for v in by.values())} open correction-lane issue(s) in {len(by)} class(es);"
           f" trackers searched (github-issues): {', '.join(repos)}; rule: issue-lifecycle #lanes-correction")
     for cls in sorted(by):
         mine = [(log, d) for log, d in found if d["class"] == cls]
-        counted = [(log, d) for log, d in mine if r.counts(log, d)]
+        counted = [(log, d) for log, d in mine if counts(log, d)]
         lanes_ = sorted({log for log, _ in counted})
-        subjects = {s for _, s, _ in by[cls]}
-        is_due = all(s in due for s in subjects) if cls == r.MISSED else cls in due
-        print(f"class {cls}: due {'yes' if is_due else 'no'}; blocking {len(counted)} in {len(lanes_)} lane(s)"
+        print(f"class {cls}: due {'yes' if cls in due else 'no'}; blocking {len(counted)} in {len(lanes_)} lane(s)"
               + (f" ({', '.join(lanes_)})" if lanes_ else "") + f"; findings {len(mine)}")
         for repo, _, i in by[cls]:
             print(f"  issue {repo}#{i.get('number')}: {i.get('title')}")
         if len(by[cls]) > 1:
             print(f"  duplicates: {len(by[cls])} open issues of class {cls}")
         for log, d in sorted(mine, key=lambda x: str(x[1].get("at") or "")):
-            print(f"  finding {log} {d.get('at')} {d.get('source') or r.DIRECTOR} {'blocking' if d.get('blocking') is True else 'not blocking'}"
+            print(f"  finding {log} {d.get('at')} {d.get('source') or DIRECTOR} {'blocking' if d.get('blocking') is True else 'not blocking'}"
                   f": {' '.join(str(d.get('summary') or '').split())[:200]}")
     return 0
 
@@ -1010,17 +1063,6 @@ def cmd_fields(args: list[str]) -> int:
     print(json.dumps({"Check": {"lines": checks, "none": cls == ["Checks: none"] and not cwhy, "errors": cwhy},
                       "Owner": {"lines": owners, "none": onone and not owhy, "errors": owhy}, "fields": other}))
     return 0
-
-
-def gh(args: list[str], fix: str) -> str:
-    try:
-        p = subprocess.run(["gh", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
-    except FileNotFoundError:
-        raise Refuse("gh not on PATH: install the GitHub CLI and log in (just install-check)")
-    if p.returncode:
-        err = (p.stderr or p.stdout).strip().splitlines()
-        raise Refuse(f"gh {' '.join(args[:3])} failed ({err[-1][:300] if err else f'exit {p.returncode}'}): {fix}")
-    return p.stdout
 
 
 def pr_view(pr: int, fields: str, repo: str | None) -> dict:
@@ -2327,7 +2369,7 @@ def structure(body: str) -> list[str]:
 
 def check_body(name: str, body: str, specs: Path, cache: dict) -> list[str]:
     """Failures of one ticket body, each `<name>: class: <class>: <problem>; fix: <fix>`."""
-    out = []
+    out = skills_fails(name, body, cast("dict[object, object]", cache))
     fail = lambda cls, problem, fix: out.append(f"{name}: class: {cls}: {problem}; fix: {fix}")
     items = criteria_items(body); section = items is not None
     if not section:
@@ -2401,6 +2443,75 @@ def check_body(name: str, body: str, specs: Path, cache: dict) -> list[str]:
                 fail("layer-only-ticket", f"demo runs no surface the repo declares ({'; '.join(f'`{c}`: {r[1]}' for c, r in zip(cmds, runs))})", SURFACE_FIX)
     unused()
     return out
+
+
+# A ticket's Skills: line (spec issue-lifecycle #lanes-tickets): column 0, outside fences and comments (structure), as
+# `Seam:` lines are read; `Skills: none` names none. Rules: --help (ticket, skills).
+SKILLS_LINE = re.compile(r"^Skills:[ \t]+(\S.*?)\s*$")
+SKILLS_FORM = "`Skills: <skill>, <skill>` or `Skills: none`, its own line at column 0 (octo-feather-lane --help (ticket))"
+
+
+def skills_named(bodies: list[str]) -> list[str] | None:
+    """The skills the last Skills: line of BODIES (oldest first) names, [] for `Skills: none`; None with no line."""
+    got = None
+    for body in bodies:
+        for l in structure(body):
+            if m := SKILLS_LINE.match(l):
+                got = m.group(1)
+    if got is None or got.lower() == "none":
+        return None if got is None else []
+    return list(dict.fromkeys(s.strip().strip("`") for s in got.split(",") if s.strip().strip("`")))
+
+
+# missing-skills on every ticket since the commit adding this line (owner ruling 2026-11-19 on #1099; transition: --help, ticket)
+SKILLS_SINCE = "missing-skills on every ticket since the commit adding this line"
+
+
+@functools.cache
+def skills_rule_since() -> "tuple[str, dtm.datetime] | None":
+    """The commit adding the SKILLS_SINCE line to this script in the kit's git history and its committer time, as
+    check-owner-field finds the commit adding itself; None when the kit's history cannot say (no git, a shallow cut)."""
+    p = subprocess.run(["git", "-C", str(KIT), "log", "--format=%H %cI", "-S", SKILLS_SINCE, "--", "scripts/octo-feather-lane"],
+                       capture_output=True, text=True)
+    last = p.stdout.split("\n")[-2:-1] if p.returncode == 0 else []
+    if not last or len(last[0].split()) != 2:
+        return None
+    sha, at = last[0].split()
+    return sha, iso_time(at, "git committer time")
+
+
+def by_change(notes: "list[tuple[str, str | None, str, str]]") -> list[str]:
+    """The bodies of ticket_notes' NOTES, oldest change first (stable: the body first on a tie), as skills_named reads them."""
+    return [n[3] for n in sorted(notes, key=lambda n: iso_time(n[1] or n[0], "issue-view notes time"))]
+
+
+def implementer_offered() -> list[str]:
+    """The skills agents/implementer.md is offered as scripts/pi-role resolves its skills line: {tracker} the target's
+    tracker skill (tracker_skill)."""
+    loader = importlib.machinery.SourceFileLoader("pi_role", str(KIT / "scripts" / "pi-role"))
+    spec = importlib.util.spec_from_loader("pi_role", loader)
+    assert spec is not None, "a SourceFileLoader always yields a spec"
+    pr = importlib.util.module_from_spec(spec)
+    loader.exec_module(pr)
+    fm, _ = pr.parse(str(KIT / "agents" / "implementer.md"))
+    return [tracker_calls.tracker_skill(Unchecked) if s == pr.TRACKER_SLOT else s for s in fm.get("skills", [])]
+
+
+def skills_fails(name: str, body: str, cache: "dict[object, object]") -> list[str]:
+    """Failures of one ticket's Skills: line (--help, ticket), each as check_body prints them: BODY's, or the latest of
+    the ticket's notes when `tickets` read them into CACHE[("notes", NAME)]."""
+    named = skills_named(cast("list[str] | None", cache.get(("notes", name))) or [body])
+    if named is None and ("old", name) in cache:
+        return []   # written before the rule: `tickets` prints its notice (--help, ticket, transition)
+    if named is None:
+        return [(f"{name}: class: missing-skills: no `Skills:` line; fix: add the to-tickets issue template's `## Skills` "
+                 f"section, {SKILLS_FORM}, naming each skill the ticket's worker must load, or `Skills: none`")]
+    if ("offered",) not in cache:
+        cache[("offered",)] = implementer_offered()
+    offered = cast("list[str]", cache[("offered",)])
+    return [(f"{name}: class: unknown-skill: `Skills:` names `{s}`, a skill the implementer role is not offered "
+             f"(agents/implementer.md skills, as pi-role resolves them); fix: name only skills it is offered "
+             f"({', '.join(offered)}), or get the role's skills line changed first") for s in named if s not in offered]
 
 
 def q(v: str) -> str:
@@ -2693,35 +2804,6 @@ def strip_subst(cmd: str) -> str:
     return "".join(out)
 
 
-def tracker_skill(err: type = Unchecked) -> str:
-    """The target's tracker skill: scripts/pi-role's tracker_skill resolves it from the .octo-feather.toml of the git
-    repo at the current directory, docs/adr/0004."""
-    loader = importlib.machinery.SourceFileLoader("pi_role", str(KIT / "scripts" / "pi-role"))
-    pr = importlib.util.module_from_spec(importlib.util.spec_from_loader("pi_role", loader))
-    loader.exec_module(pr)
-    try:
-        return pr.tracker_skill(str(KIT / ".agents" / "skills"))
-    except SystemExit as e:
-        raise err(f"{e.code}: set `tracker` in the target's .octo-feather.toml to a tracker the kit has, then rerun") from e
-
-
-def tracker(script: str, *args: str, err: type = Unchecked, skill: str | None = None, env: dict[str, str] | None = None,
-            stdin: str | None = None) -> str:
-    """Run SCRIPT of SKILL, by default the target's tracker skill (tracker_skill); its stdout. ENV is added to the
-    script's environment, STDIN its input. A failure raises ERR naming the script and its reason."""
-    skill = skill or tracker_skill(err)
-    path = KIT / ".agents" / "skills" / skill / "scripts" / script
-    try:
-        p = subprocess.run([str(path), *args], capture_output=True, text=True, timeout=120, env={**os.environ, **(env or {})},
-                           input=stdin, stdin=subprocess.DEVNULL if stdin is None else None)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise err(f"tracker script {skill}/{script} {' '.join(args)} did not run ({e}): check the tracker CLI and network, then rerun") from e
-    if p.returncode:
-        why = " ".join((p.stderr or p.stdout).split())[:400] or f"exit {p.returncode}"
-        raise err(f"tracker script {skill}/{script} {' '.join(args)} failed ({why}): fix the cause it names, then rerun")
-    return p.stdout
-
-
 def issue_view(key: str, err: type = Unchecked) -> dict:
     """The tracker skill's issue-view of KEY: {key, ..., state, children}, children a list of key strings."""
     out = tracker("issue-view", key, err=err)
@@ -2752,15 +2834,24 @@ def cmd_tickets(args: list[str]) -> int:
         print(f"{parent}: class: no-sub-issues: the parent lists no sub-issues; fix: file each lane ticket as a sub-issue of {parent} (to-tickets publish step, spec issue-lifecycle #acceptance-sub-issues)")
         return 1
     bodies = []   # read every ticket first: a tracker failure midway reports nothing as passed
+    cache: dict[object, object] = {}
     for k in kids:
-        t = issue_view(k)
-        if not isinstance(t.get("body"), str):
-            raise Unchecked(f"issue-view {k} printed no body: the tracker skill's issue-view must print body, then rerun")
-        bodies.append((t["key"], t["body"]))
-    cache, bad = {}, 0
+        name, notes = ticket_notes(cast("str", k))   # body and comments: the latest Skills: line counts, as for `skills`
+        bodies.append((name, notes[0][3]))
+        cache[("notes", name)] = by_change(notes)
+        if skills_named(by_change(notes)) is None:
+            written = iso_time(notes[0][1] or notes[0][0], "issue-view notes time")   # the body's last change
+            since = skills_rule_since()
+            if since is None or written < since[1]:
+                cache[("old", name)] = (
+                    f"notice: no `Skills:` line, body written {written:%Y-%m-%dT%H:%M:%SZ}, before the rule "
+                    + (f"({since[0][:12]}, {since[1].astimezone(dtm.timezone.utc):%Y-%m-%dT%H:%M:%SZ})" if since else
+                       "(its commit not in the kit's git history)") + f": not checked; the line it owes: {SKILLS_FORM}")
+    bad = 0
     for k, body in bodies:
         fails = check_body(k, body, specs, cache)
-        print("\n".join(fails) if fails else f"{k}: ok")
+        old = cast("str | None", cache.get(("old", cast("str", k))))
+        print("\n".join(fails) if fails else f"{k}: ok" + (f"; {old}" if old else ""))
         bad += bool(fails)
     print(f"{parent}: {len(bodies) - bad} of {len(bodies)} tickets pass" + (f", {bad} fail" if bad else ""))
     return 1 if bad else 0
@@ -2803,6 +2894,107 @@ def cmd_ticket(args: list[str]) -> int:
     fails = check_body(name, body, specs, {})
     print("\n".join(fails) if fails else f"{name}: ok")
     return 1 if fails else 0
+
+
+# A seam record: column 0, outside fences and comments (structure), `Seam: <spec>#<anchor>: `<seam>``, then any note.
+SEAM_LINE = re.compile(r"^Seam:[ \t]+([a-z0-9][a-z0-9._-]*#[A-Za-z0-9][A-Za-z0-9_-]*):?[ \t]+`([^`]+)`")
+SEAM_FORM = "`Seam: <spec>#<anchor>: `<seam>``, its own line at column 0 (octo-feather-lane --help (seam))"
+
+
+def iso_time(s: str, what: str) -> "dtm.datetime":
+    try:
+        t = dtm.datetime.fromisoformat(s[:-1] + "+00:00" if s.endswith("Z") else s)
+    except (TypeError, ValueError) as e:
+        raise Unchecked(f"{what} {s!r} is no ISO 8601 time ({e})") from e
+    return t if t.tzinfo else t.replace(tzinfo=dtm.timezone.utc)
+
+
+def ticket_notes(key: str) -> "tuple[str, list[tuple[str, str | None, str, str]]]":
+    """KEY's name and notes, each (at, edited_at, url, body), the body first: the tracker skill's `issue-view KEY --notes`
+    (skills spec #tracker-script-issue-view), where `seam` and `skills` read a ticket's column-0 lines. Unchecked when
+    unreadable."""
+    out = tracker("issue-view", key, "--notes", err=Unchecked)
+    notes: list[tuple[str, str | None, str, str]] = []   # shape: skills spec #tracker-script-issue-view
+    try:
+        d = cast("object", json.loads(out))
+        raw = cast("dict[str, object]", d).get("notes") if isinstance(d, dict) else None
+        for item in cast("list[object]", raw) if isinstance(raw, list) else []:
+            n = cast("dict[str, object]", item) if isinstance(item, dict) else {}
+            at, edited, url, body = n.get("at"), n.get("edited_at"), n.get("url"), n.get("body")
+            if not (isinstance(at, str) and isinstance(url, str) and isinstance(body, str) and (edited is None or isinstance(edited, str))):
+                raise ValueError(f"a note off skills spec #tracker-script-issue-view: {n!r:.200}")
+            notes.append((at, edited, url, body))
+        if not notes:
+            raise ValueError("no notes list, or an empty one")
+        name = str(cast("dict[str, object]", d).get("key") or key)
+    except ValueError as e:
+        raise Unchecked(f"issue-view {key} --notes printed no readable notes ({e}): fix the tracker skill's issue-view "
+                        "to skills spec #tracker-script-issue-view, then rerun") from e
+    return name, notes
+
+
+def cmd_seam(args: list[str]) -> int:
+    """Is SEAM written down for CRITERION on TICKET, before REV's test when --before names one (AGENTS.md Rules,
+    integration test seam; correction lane #987)."""
+    rev = None
+    if len(args) == 5 and args[3] == "--before":
+        rev, args = args[4], args[:3]
+    if len(args) != 3 or not all(a.strip() for a in args) or not CRITERION.fullmatch(args[1]):
+        raise Unchecked("usage: octo-feather-lane seam TICKET <spec>#<anchor> SEAM [--before REV] (got "
+                        f"{' '.join(args) or 'nothing'})")
+    key, crit, seam = args
+    before = None
+    if rev is not None:
+        try:
+            p = subprocess.run(["git", "log", "-1", "--format=%H %aI", rev, "--"], capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise Unchecked(f"git did not run ({e})") from e
+        if p.returncode or not p.stdout.strip():
+            raise Unchecked(f"--before {rev}: no commit in the git repo here ({' '.join(p.stderr.split())[:200]}): "
+                            "name the commit that adds the test, from the repo that holds it")
+        sha, at = p.stdout.split()
+        before = (sha[:8], iso_time(at, f"{rev}'s author time"))
+    name, notes = ticket_notes(key)
+
+    def fail(cls: str, problem: str, fix: str) -> int:
+        print(f"{name}: class: {cls}: {problem}; fix: {fix}")
+        return 1
+
+    criteria = {"#".join(m.groups()) for m in (CRITERION.match(i) for i in criteria_items(notes[0][3]) or []) if m}
+    if crit not in criteria:
+        return fail("seam-off-criteria", f"{crit} is not an acceptance item of {name} ({', '.join(sorted(criteria)) or 'none'})",
+                    "name a criterion the ticket's `## Acceptance criteria` lists, or ask your supervisor to add it to the ticket")
+    held = [(iso_time(w, "issue-view notes time"), None if c is None else iso_time(c, "issue-view notes time"), u)
+            for w, c, u, body in notes for l in structure(body) if (m := SEAM_LINE.match(l)) and m.groups() == (crit, seam)]
+
+    def utc(t: "dtm.datetime") -> str:
+        return f"{t.astimezone(dtm.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+
+    if not held:
+        return fail("unlisted-test-seam", f"no `Seam:` record for {crit} `{seam}` on {name} (form {SEAM_FORM})",
+                    f"post `Seam: {crit}: `{seam}`` on {name} with the tracker skill's issue-comment, then rerun this "
+                    "before writing the test" + ("; a test already written: tell your supervisor" if before else ""))
+    if before is None:
+        w, c, u = min(held, key=lambda h: h[1] or h[0])
+        print(f"{name}: seam {crit} `{seam}` recorded at {utc(c or w)} ({u})")
+        return 0
+    sha, rev_at = before
+    ok = [h for h in held if h[0] < rev_at and (h[1] is None or h[1] < rev_at)]
+    if ok:
+        w, c, u = min(ok, key=lambda h: h[1] or h[0])
+        print(f"{name}: seam {crit} `{seam}` recorded at {utc(c or w)} ({u}), before commit {sha}")
+        return 0
+    unknown = [h for h in held if h[0] < rev_at]
+    if unknown:
+        w, c, u = unknown[0]
+        print(f"{name}: unchecked: `Seam:` record for {crit} `{seam}` written at {utc(w)} ({u}) but its text changed at "
+              f"{utc(cast('dtm.datetime', c))}, not before commit {sha} at {utc(rev_at)}: the tracker cannot say whether "
+              "the record was there at the commit; review judges it")
+        return 2
+    w, _, u = min(held)
+    return fail("unlisted-test-seam", f"`Seam:` record for {crit} `{seam}` on {name} written at {utc(w)} ({u}), after "
+                f"commit {sha} at {utc(rev_at)}", "record each seam before its first test; this one is late: tell your "
+                "supervisor, who asks the owner")
 
 
 # --- spend (spec spend, issue #185) ---
@@ -3040,19 +3232,6 @@ def cmd_spend(args: list[str]) -> int:
 RUNNING = "working"   # the Herdr agent_status of an agent at work
 
 
-def utc(s: object) -> "datetime.datetime | None":
-    """S as a UTC instant: an ISO 8601 date and time with Z or an offset, fractional seconds allowed
-    (2026-10-29T14:06:08Z, 2026-10-29T14:06:08.770516+00:00); None for anything else, a time with no zone included."""
-    import datetime
-    if not isinstance(s, str) or "T" not in s:
-        return None
-    try:
-        t = datetime.datetime.fromisoformat(s[:-1] + "+00:00" if s.endswith("Z") else s)
-    except ValueError:
-        return None
-    return None if t.tzinfo is None else t.astimezone(datetime.timezone.utc)
-
-
 def stamp(s: object, now) -> str:
     t = utc(s)
     if t is None:
@@ -3125,7 +3304,7 @@ def owner_caught(state: Path, now, unread: list[str]) -> tuple[str, list[str]]:
             s = seen.setdefault(c, [0, None])
             s[0] += 1
             t = utc(d.get("at"))
-            if s[1] is None or t is not None and (utc(s[1]) is None or t > utc(s[1])):
+            if s[1] is None or t is not None and ((u := utc(cast("object", s[1]))) is None or t > u):
                 s[1] = d.get("at")
             if t is None:
                 undated += 1
@@ -3264,13 +3443,13 @@ def session_reach(path: Path, since: dtm.datetime) -> SessionReach | None:
     with path.open(encoding="utf-8", errors="replace") as fh:
         head: object = json.loads(fh.readline() or "null")
         hd = cast("dict[str, object]", head) if isinstance(head, dict) else {}
-        start = cast("dtm.datetime | None", utc(hd.get("timestamp"))) if hd.get("type") == "session" else None   # utc names its return type as a string
+        start = utc(hd.get("timestamp")) if hd.get("type") == "session" else None
         if start is None:
             raise ValueError("no session line with a timestamp first")
         active = start > since
         for line in fh:
             if not active and (t := STAMP.search(line[:300])):
-                active = (cast("dtm.datetime | None", utc(t.group(1))) or since) > since
+                active = (utc(t.group(1)) or since) > since
             if "SKILL.md" not in line and '"system"' not in line and not any(i in line[:1000] for i in pending):
                 continue   # no system prompt, no call naming a SKILL.md, no result of one: not parsed
             try:
@@ -3294,7 +3473,7 @@ def session_reach(path: Path, since: dtm.datetime) -> SessionReach | None:
                         pending[str(c.get("id"))] = got
             elif m.get("role") == "toolResult":
                 did = pending.pop(str(m.get("toolCallId")), [])
-                at = cast("dtm.datetime | None", utc(e.get("timestamp")))
+                at = utc(e.get("timestamp"))
                 if at is None or at <= since:
                     continue   # a result before the window, or at no readable time: no read counted
                 if m.get("isError") is not True:
@@ -3357,6 +3536,124 @@ def skill_reach(now: dtm.datetime, unread: list[str]) -> list[str]:
     return out + bad
 
 
+@functools.cache
+def handoff_module():
+    """scripts/octo-feather-handoff: how a caller's hand-off log is found (owned_log) and the spawn kinds."""
+    loader = importlib.machinery.SourceFileLoader("octo_feather_handoff", str(KIT / "scripts" / "octo-feather-handoff"))
+    spec = importlib.util.spec_from_loader("octo_feather_handoff", loader)
+    assert spec is not None, "a SourceFileLoader always yields a spec"
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def cmd_skills(args: list[str]) -> int:
+    """TICKET's Skills: line against its worker's Pi session (spec issue-lifecycle #lanes-tickets; --help, skills). A
+    comparison that cannot run never blocks: exit 2, recorded as a non-blocking finding when the caller's log is found."""
+    if len(args) != 1 or not args[0].strip():
+        raise Unchecked(f"usage: octo-feather-lane skills TICKET (the ticket key, e.g. 40 or ENG-123; got {' '.join(args) or 'nothing'})")
+    try:
+        return skills_check(args[0])
+    except Unchecked as e:
+        try:
+            log = handoff_module().owned_log(os.environ["HERDR_PANE_ID"])
+        except (KeyError, OSError, subprocess.CalledProcessError):
+            log = None
+        line = {"at": f"{dtm.datetime.now(dtm.timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "kind": "finding", "source": "skills",
+                "class": "skills-unchecked", "blocking": False, "summary": f"skills {args[0]} could not compare: {e}",
+                "ticket": args[0].lstrip("#")}
+        try:
+            if log is None:
+                raise OSError("no hand-off log for this pane")
+            with log.open("a", encoding="utf-8") as f:
+                f.write(encode(cast("dict[str, object]", line)) + "\n")
+            said = f"recorded in {log} (class skills-unchecked, not blocking)"
+        except OSError as why:
+            said = f"not recorded ({why})"
+        raise Unchecked(f"{e}; could not check, {said}: integrate, only exit 1 sends the worker back") from e
+
+
+def skills_check(key: str) -> int:
+    """cmd_skills' comparison of KEY; Unchecked when it cannot run."""
+    name, notes = ticket_notes(key)
+    named = skills_named(by_change(notes))
+    if not named:
+        print(f"{name}: skills: " + ("none named" if named == [] else f"no `Skills:` line ({SKILLS_FORM})") + "; nothing compared")
+        return 0
+    pane = os.environ.get("HERDR_PANE_ID", "")
+    if not pane:
+        raise Unchecked("HERDR_PANE_ID is unset: run this in the supervisor's pane, whose lane hand-off log holds the worker's spawn line")
+    ho = handoff_module()
+    try:
+        log = ho.owned_log(pane)
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise Unchecked(f"octo-feather-state did not give the session's state dir ({e}): fix it, then rerun") from e
+    if log is None:
+        raise Unchecked(f"pane {pane} owns no lane record or director record in this session's state: run this in the "
+                        "supervisor's pane (octo-feather-handoff --help, spawn --caller)")
+    try:
+        lines = read_log(log)[0] if log.is_file() else []
+    except OSError as e:
+        raise Unchecked(f"cannot read {log} ({e}): fix its permissions, then rerun") from e
+    # One rule for any tracker (#1169): a spawn line is TICKET's when the tracker skill's lane-key gives its ticket
+    # and TICKET one lane key (herdr-spawn's `ticket` is the worker name's, `implementer-gh40` gives gh40).
+    lane = tracker("lane-key", name, err=Unchecked).strip()
+    lanes: dict[str, str] = {}
+    for t in {str(r.get("ticket", "")) for r in lines if r.get("kind") in ho.SPAWN_KINDS}:
+        try:
+            lanes[t] = tracker("lane-key", t, err=Unchecked).strip()
+        except Unchecked:
+            lanes[t] = ""   # no issue key of this tracker: no ticket's spawn line
+    spawns = [r for r in lines if r.get("kind") in ho.SPAWN_KINDS and lanes[str(r.get("ticket", ""))] == lane]
+    if not spawns or not isinstance(sid := spawns[-1].get("session"), str) or not re.fullmatch(r"[0-9A-Za-z-]+", sid):
+        raise Unchecked(f"no spawn line for ticket {name} with a session in {log}: spawn the worker with herdr-spawn "
+                        "(it records the line), or name the ticket its worker was spawned for")
+    spawn = spawns[-1]
+    worker, wpane = str(spawn.get("name") or "the worker"), str(spawn.get("pane") or "")
+    files = sorted(sessions_dir().glob(f"*/*_{sid}.jsonl"))
+    if len(files) != 1:
+        raise Unchecked(f"{len(files) or 'no'} Pi session files for session {sid} ({worker}) under {sessions_dir()}: "
+                        "the reader needs exactly one")
+    try:
+        reach = session_reach(files[0], dtm.datetime.min.replace(tzinfo=dtm.timezone.utc))
+    except (OSError, ValueError) as e:
+        raise Unchecked(f"cannot read Pi session {files[0]} ({e})") from e
+    reach = reach or SessionReach("no role", {}, set())
+    print(f"{name}: worker {worker} ({wpane}), Pi session {files[0]}")
+    missed: list[tuple[str, str]] = []
+    for s in named:
+        said = "loaded" if s in reach.read else "not loaded" if s in reach.offered else "not offered"
+        print(f"{name}: skill {s}: {said}")
+        if said != "loaded":
+            missed.append((s, said))
+    if not missed:
+        return 0
+    # The send-back counted by the log: a blocking skill-not-loaded finding for this ticket and skill (--help, skills).
+    sent = {(str(r.get("ticket")), str(r.get("skill"))) for r in lines if r.get("kind") == "finding"
+            and r.get("source") == "skills" and r.get("class") == "skill-not-loaded" and r.get("blocking") is True}
+    at = f"{dtm.datetime.now(dtm.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    found = [{"at": at, "kind": "finding", "source": "skills", "class": "skill-not-loaded", "blocking": (name, s) not in sent,
+              "summary": f"{worker} handed off without loading {s} ({said} in its Pi session), which ticket {name} names"
+              + ("" if (name, s) not in sent else "; sent back once already, the miss stands recorded"),
+              "ticket": name, "skill": s} for s, said in missed]
+    try:
+        with log.open("a", encoding="utf-8") as f:
+            f.write("".join(encode(cast("dict[str, object]", x)) + "\n" for x in found))
+    except OSError as e:
+        raise Unchecked(f"cannot append to {log} ({e}): fix its permissions, then rerun") from e
+    back = [s for s, _ in missed if (name, s) not in sent]
+    for s, _ in missed:
+        if s not in back:
+            print(f"{name}: skill {s}: sent back once already; this miss stands recorded, not blocking (finding in {log})")
+    if not back:
+        return 0
+    print(f"{name}: {len(back)} blocking finding line(s) in {log}, class skill-not-loaded: {', '.join(back)}")
+    skills = ", ".join(back)
+    print(f"{name}: fix: send {worker} back before integrate: herdr-say {wpane} 'Load {skills} (read each SKILL.md by "
+          f"path), apply it to ticket {name}, then hand off again'; integrate once octo-feather-lane skills {name} no longer exits 1")
+    return 1
+
+
 def numbered_jsonl(path: Path) -> tuple[list[tuple[int, dict]], list[int]] | None:
     """A JSON lines file's object lines with their numbers, and the numbers of the lines that are not one; None with no file."""
     if not path.exists():
@@ -3405,7 +3702,7 @@ def budget_parse(text: str | None) -> tuple[Budget | None, str]:
     cpu = d.get("test_cpu_seconds")   # the per-test CPU budget, optional: the gate's own (tests/gate/conftest.py) reads it
     if cpu is not None and (isinstance(cpu, bool) or not isinstance(cpu, (int, float)) or cpu <= 0):
         bad.append(f"test_cpu_seconds {cpu!r} is not a number of the right range")
-    slots = {"heavy_items", "heavy_slots", "eval_slots"}   # octo-feather-slot reads and checks them
+    slots = {"heavy_items", "heavy_slots", "eval_slots", "slot_grace_seconds", "slot_bound_seconds"}   # octo-feather-slot reads and checks them
     bad += [f"unknown key {k}" for k in sorted(set(d) - set(least) - {"test_cpu_seconds"} - slots)]
     return (None, f"{BUDGET}: " + "; ".join(bad)) if bad else (ok, "")
 
@@ -3715,7 +4012,7 @@ class PostMerge:
     def __init__(self, pr: int, head: str, lane: str, wait: int, repo: str | None) -> None:
         self.pr, self.head, self.lane, self.wait, self.repo = pr, head, lane, wait, repo
         self.merge, self.base = "", ""
-        self.not_told: list[str] = []   # step 4: each live supervisor whose send failed, "<lane> <pane>"
+        self.not_told: list[str] = []   # step 6: each live supervisor whose send failed, "<lane> <pane>"
 
     def r(self) -> list[str]:
         return ["-R", self.repo] if self.repo else []
@@ -3851,12 +4148,12 @@ def kit_install() -> Path:
     return Path(os.environ.get("OCTO_FEATHER_KIT_INSTALL") or KIT)
 
 
-def pm_git(kit: Path, *args: str, ok: tuple[int, ...] = (0,)) -> tuple[int, str]:
+def pm_git(kit: Path, *args: str, ok: tuple[int, ...] = (0,), what: str = "kit install") -> tuple[int, str]:
     p = subprocess.run(["git", "-C", str(kit), *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if p.returncode not in ok:
         err = (p.stderr or p.stdout).strip().splitlines()
-        raise Refuse(f"git {' '.join(args[:2])} in the kit install {kit} failed ({err[-1][:200] if err else f'exit {p.returncode}'}): "
-                     "fix the install clone, then rerun")
+        raise Refuse(f"git {' '.join(args[:2])} in the {what} {kit} failed ({err[-1][:200] if err else f'exit {p.returncode}'}): "
+                     f"fix the {what} clone, then rerun")
     return p.returncode, p.stdout.strip()
 
 
@@ -3884,23 +4181,11 @@ def pm_kit(pm: PostMerge) -> str:
     top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if top.returncode:
         raise Refuse("the current directory is in no git repo: run post-merge in the target repo (just install-check checks it), then rerun")
-    if dirty := pm_git(kit, "status", "--porcelain")[1]:
-        lines = dirty.splitlines()
-        raise Refuse(f"kit install {kit} is dirty ({', '.join(x.strip() for x in lines[:3])}{', ...' if len(lines) > 3 else ''}): "
-                     "commit, move or drop those changes there, nothing was changed; then rerun")
-    pm_git(kit, "fetch", "origin")
-    if pm_git(kit, "cat-file", "-e", f"{pm.merge}^{{commit}}", ok=(0, 1, 128))[0]:
-        raise Refuse(f"merge commit {pm.merge[:12]} is not in the kit install {kit} after git fetch origin: "
-                     f"check its origin {origin}, then rerun")
-    head, m = pm_git(kit, "rev-parse", "HEAD")[1], pm.merge[:12]
-    if head == pm.merge or not pm_git(kit, "merge-base", "--is-ancestor", pm.merge, head, ok=(0, 1))[0]:
-        moved = f"kit install {kit} at {head[:12]}, at or past {m}: no move"
-    elif not pm_git(kit, "merge-base", "--is-ancestor", head, pm.merge, ok=(0, 1))[0]:
-        pm_git(kit, "merge", "--ff-only", pm.merge)
-        moved = f"kit install {kit} fast-forwarded {head[:12]}..{m}"
-    else:
-        raise Refuse(f"kit install {kit} at {head[:12]} has diverged from merge commit {m}: nothing was changed; "
-                     f"put the install back on {pm.base} (git -C {kit} log {m}..HEAD names the commits), then rerun")
+    checkout = pm_top()
+    same = os.path.realpath(checkout) == os.path.realpath(kit)
+    if not same:  # checked before the install moves (--help, step 3)
+        pm_follow(pm, checkout, "checkout", branch=pm.base, always_fetch=False, move=False)
+    moved = pm_follow(pm, kit, "kit install", branch=pm.base, detached_ok=not same)
     done: list[str] = []
     cmds = [c for c in PM_REFRESH if c[0] != "octo-feather-mise-install" or (kit / "mise.toml").exists()]
     for cmd in [*cmds, ("just", "install-check", top.stdout.strip())]:
@@ -3922,6 +4207,55 @@ def pm_kit(pm: PostMerge) -> str:
     return f"{moved}; {'; '.join(done)}" + ("" if cmds[0][0] == "octo-feather-mise-install" else " (no mise.toml: mise install skipped)")
 
 
+def pm_follow(pm: PostMerge, clone: Path, what: str, branch: str, detached_ok: bool = False, always_fetch: bool = True,
+              move: bool = True) -> str:
+    """Fast-forward CLONE (WHAT names it) to the merge commit by the rules of --help steps 3 and 4, or with MOVE off
+    only check it may; its line. DETACHED_OK: a detached HEAD passes the branch check."""
+    if dirty := pm_git(clone, "status", "--porcelain", what=what)[1]:
+        lines = dirty.splitlines()
+        raise Refuse(f"{what} {clone} is dirty ({', '.join(x.strip() for x in lines[:3])}{', ...' if len(lines) > 3 else ''}): "
+                     "commit, move or drop those changes there, nothing was changed; then rerun")
+    on = pm_git(clone, "symbolic-ref", "-q", "--short", "HEAD", ok=(0, 1), what=what)[1]
+    if on != branch and not (detached_ok and not on):
+        raise Refuse(f"{what} {clone} is on {on or 'a detached HEAD'}, not {branch}: nothing was changed; "
+                     f"switch it to {branch} there (git -C {clone} switch {branch}), then rerun")
+    def missing() -> int:
+        return pm_git(clone, "cat-file", "-e", f"{pm.merge}^{{commit}}", ok=(0, 1, 128), what=what)[0]
+    if always_fetch or missing():
+        pm_git(clone, "fetch", "origin", what=what)
+    if missing():
+        origin = pm_git(clone, "config", "--get", "remote.origin.url", ok=(0, 1), what=what)[1]
+        raise Refuse(f"merge commit {pm.merge[:12]} is not in the {what} {clone} after git fetch origin: "
+                     f"check its origin {origin}, then rerun")
+    head, m = pm_git(clone, "rev-parse", "HEAD", what=what)[1], pm.merge[:12]
+    if head == pm.merge or not pm_git(clone, "merge-base", "--is-ancestor", pm.merge, head, ok=(0, 1), what=what)[0]:
+        return f"{what} {clone} at {head[:12]}, at or past {m}: no move"
+    if not pm_git(clone, "merge-base", "--is-ancestor", head, pm.merge, ok=(0, 1), what=what)[0]:
+        if not move:
+            return f"{what} {clone} at {head[:12]} can fast-forward to {m}"
+        pm_git(clone, "merge", "--ff-only", pm.merge, what=what)
+        return f"{what} {clone} fast-forwarded {head[:12]}..{m}"
+    raise Refuse(f"{what} {clone} at {head[:12]} has diverged from merge commit {m}: nothing was changed; "
+                 f"put the {what.rsplit(maxsplit=1)[-1]} back on {pm.base} (git -C {clone} log {m}..HEAD names the commits), then rerun")
+
+
+def pm_top() -> Path:
+    """The director's checkout (--help, step 4)."""
+    p = pm_git_here("worktree", "list", "--porcelain")
+    if p.returncode or not p.stdout.startswith("worktree "):
+        raise Refuse("the current directory is in no git repo: run post-merge in the target repo, then rerun")
+    return Path(p.stdout.split("\n", 1)[0].removeprefix("worktree "))
+
+
+# Step 4 (issue 1078): --help, step 4.
+def pm_checkout(pm: PostMerge) -> str:
+    """Step 4 (--help, step 4); its line."""
+    top = pm_top()
+    if os.path.realpath(top) == os.path.realpath(kit_install()):
+        return f"checkout {top} is the kit install, which step 3 moves: no second move"
+    return pm_follow(pm, top, "checkout", branch=pm.base, always_fetch=False)
+
+
 def pm_python_missing(kit: Path) -> str | None:
     """The kit's .python-version pin when uv finds no such Python installed (uv sync ran with UV_PYTHON_DOWNLOADS=never)."""
     try:
@@ -3933,7 +4267,7 @@ def pm_python_missing(kit: Path) -> str | None:
     return pin if pin and p.returncode else None
 
 
-# --- post-merge step 4: tell running supervisors main moved (issue 398) ---
+# --- post-merge step 6: tell running supervisors main moved (issue 398) ---
 
 # The rule files a supervisor re-reads when main moves: role files, skills, skill patches, AGENTS.md, ADRs, specs.
 PM_RULES = re.compile(r"agents/[^/]+\.md|\.agents/skills/.+|\.skillfile/patches/.+|AGENTS\.md|docs/adr/.+|docs/specs/.+")
@@ -4015,7 +4349,7 @@ def pm_say(pane: str, msg: str) -> subprocess.CompletedProcess[str] | None:
 
 
 def pm_tell(pm: PostMerge) -> str:
-    """Step 4: tell each live supervisor of the PR's repo (every lane on a kit PR), but --lane's, that main moved and
+    """Step 6: tell each live supervisor of the PR's repo (every lane on a kit PR), but --lane's, that main moved and
     which rule files changed; one prod line per lane told in the director log, which a rerun reads to skip it. A pane
     Herdr does not find is listed, never sent to (why: herdr-comms SKILL.md, herdr-say)."""
     import datetime, tomllib
@@ -4067,7 +4401,7 @@ def pm_tell(pm: PostMerge) -> str:
             failed.append(f"{name} {sup}: {e}"); continue
         if not live:
             # Parked when the lane's latest parked line (its hand-off log, read as octo-feather-handoff parked
-            # does) names this pane; else gone, for the director to resume or archive (owner ruling #206, step 4).
+            # does) names this pane; else gone, for the director to resume or archive (owner ruling #206, step 6).
             log = lanes / f"{name}.handoffs.jsonl"
             try:
                 marks = [x for x in (read_log(log)[0] if log.exists() else []) if x.get("kind") == "parked"]
@@ -4111,7 +4445,7 @@ def pm_tell(pm: PostMerge) -> str:
     return who
 
 
-# --- post-merge step 5: tear down the closed lane (issue 399) ---
+# --- post-merge step 7: tear down the closed lane (issue 399) ---
 
 class Pending(Exception):
     """A step not due yet: its message names when to rerun; exit 3."""
@@ -4268,9 +4602,89 @@ def pm_teardown(pm: PostMerge) -> str:
     return "; ".join(done)
 
 
-# The routine's steps in order; later tickets append theirs (#397 kit refresh, #398 tell supervisors, #399 teardown).
-POST_MERGE_STEPS = (("merged", pm_merged), ("main CI", pm_ci), ("kit refresh", pm_kit),
-                    ("tell supervisors", pm_tell), ("teardown", pm_teardown))
+# --- stale launch sets (issue 1079; rules: --help, stale) ---
+
+def stale_report() -> tuple[list[str], bool]:
+    """The report's lines (--help, stale) and whether Herdr was read."""
+    loader = importlib.machinery.SourceFileLoader("pi_role", str(KIT / "scripts" / "pi-role"))
+    pr_spec = importlib.util.spec_from_loader("pi_role", loader)
+    assert pr_spec
+    pr = importlib.util.module_from_spec(pr_spec)
+    loader.exec_module(pr)
+    at = KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr_scope.py"
+    spec = importlib.util.spec_from_file_location("herdr_scope", at)
+    assert spec and spec.loader
+    scope = sys.modules["herdr_scope"] = importlib.util.module_from_spec(spec)  # its dataclasses look it up there
+    spec.loader.exec_module(scope)
+    try:
+        live = scope.agents()
+    except scope.HerdrFailedError as e:
+        return [f"stale agents: not read: herdr agent list failed ({str(e)[:200]})"], False
+    except scope.BadAnswerError as e:
+        return [f"stale agents: not read: malformed Herdr answer: {str(e)[:300]}"], False
+    except FileNotFoundError:
+        return ["stale agents: not read: herdr not on PATH"], False
+    stale: list[str] = []
+    unknown: list[str] = []
+    current = 0
+    for a in sorted(live, key=lambda a: a.pane_id):
+        pane = a.pane_id
+        who = f"{pane} {a.name or '(no name)'}"
+        try:
+            info = scope.process_info(pane)
+        except (scope.HerdrFailedError, scope.BadAnswerError) as e:
+            unknown.append(f"unknown: {who}: its process not read ({str(e)[:200]})")
+            continue
+        found = scope.pi_session(info)
+        pid = found[0].pid if found else (info.foreground[0].pid if info.foreground else 0)
+        role = scope.environ(pid).get("OCTO_FEATHER_ROLE") if pid else None
+        if found is None:
+            unknown.append(f"unknown: {who} role {role or 'unknown'}: no Pi launched with --session-id (started by hand)")
+            continue
+        rec = pr.read_record(found[1])
+        if isinstance(rec, str):
+            unknown.append(f"unknown: {who} role {role or 'unknown'}: {rec}")
+            continue
+        was, role, launcher, role_file, cwd = rec["files"], rec["role"], rec["launcher"], rec["role_file"], rec["cwd"]
+        kit = str(Path(launcher).parent.parent) + os.sep
+        def show(f: str, kit: str = kit) -> str:
+            return f.removeprefix(kit) if f.startswith(kit) else f
+        try:
+            p = subprocess.run([launcher, "--launch-set", role_file, *rec["args"]], cwd=cwd, capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL)
+            now = cast("dict[str, object]", json.loads(p.stdout)["files"]) if p.returncode == 0 else None
+            why = (p.stderr.strip().splitlines() or [f"exit {p.returncode}"])[-1][:200]
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            now, why = None, str(e)[:200]
+        if now is None:
+            stale.append(f"stale: {who} role {role}: {show(role_file)} launches no more from {cwd} ({why})")
+            continue
+        diff = [f"{show(f)} changed" for f in was if f in now and was[f] != now[f]]
+        diff += [f"{show(f)} added" for f in now if f not in was] + [f"{show(f)} gone" for f in was if f not in now]
+        if diff:
+            stale.append(f"stale: {who} role {role}: {', '.join(diff)}")
+        else:
+            current += 1
+    return [*stale, *unknown, f"stale agents: {len(stale)} stale, {len(unknown)} unknown, {current} current of {len(live)} live"], True
+
+
+def cmd_stale(args: list[str]) -> int:
+    if args:
+        raise Refuse(f"usage: octo-feather-lane stale (no arguments; got {' '.join(args)})")
+    lines, read = stale_report()
+    print("\n".join(lines), flush=True)
+    return 0 if read else 1
+
+
+def pm_stale(_pm: PostMerge) -> str:
+    """Step 5: the stale report's lines, never a stop (--help, step 5)."""
+    return "; ".join(stale_report()[0])
+
+
+# The routine's steps in order; later tickets append theirs (#397 kit refresh, #1078 checkout, #1079 stale agents,
+# #398 tell supervisors, #399 teardown).
+POST_MERGE_STEPS = (("merged", pm_merged), ("main CI", pm_ci), ("kit refresh", pm_kit), ("checkout", pm_checkout),
+                    ("stale agents", pm_stale), ("tell supervisors", pm_tell), ("teardown", pm_teardown))
 
 
 def take_opt(args: list[str], flag: str) -> tuple[list[str], str | None]:
@@ -4309,7 +4723,7 @@ def cmd_post_merge(args: list[str]) -> int:
             outcomes.append(f"step {n} {name} {outcome}")
         else:
             outcomes.append(f"step {n} {name} not run")
-    told = f"; NOT told: {', '.join(pm.not_told)} (step 4 names each re-send)" if pm.not_told else ""
+    told = f"; NOT told: {', '.join(pm.not_told)} (step 6 names each re-send)" if pm.not_told else ""
     print(f"post-merge {lane} PR #{pm.pr}: {'; '.join(outcomes)}{told}", flush=True)
     if all(o.endswith((" ok", " pending")) for o in outcomes):
         return 0 if all(o.endswith(" ok") for o in outcomes) else 3
@@ -4328,10 +4742,13 @@ COMMANDS = {
     "tickets": cmd_tickets,
     "done": cmd_done,
     "ticket": cmd_ticket,
+    "seam": cmd_seam,
+    "skills": cmd_skills,
     "spend": cmd_spend,
     "report": cmd_report,
     "intake": cmd_intake,
     "post-merge": cmd_post_merge,
+    "stale": cmd_stale,
 }
 
 

@@ -56,7 +56,7 @@ default:
 
 # The recipes the gate runs, in order, each one pytest item of check-tests (tests/gate/). Only check-* recipes,
 # so check-gate-free's scan of them sees every recipe the gate runs.
-export GATE_RECIPES := "check-languages check-scripts check-refs check-dashes check-skills check-decision-log check-roles check-behavior-smoke check-vendored check-spec-status check-templates check-evals check-lint check-format check-types check-ts"
+export GATE_RECIPES := "check-languages check-scripts check-refs check-dashes check-skills check-decision-log check-roles check-behavior-smoke check-owner-field check-vendored check-spec-status check-templates check-evals check-lint check-format check-types check-ts"
 
 # Every GATE_RECIPES recipe and every tests/*.sh, through check-tests (#201, #224).
 # The gate: every tracked language gated, script syntax, Pi-only references, no dashes, skill frontmatter, decision logs, vendored skills, eval case shape, kit Python lint, format and types, kit tests.
@@ -151,89 +151,14 @@ check-scripts:
       [[ ! -f "$f" || -x "$f" ]] || { echo "check-scripts: not executable: $f; chmod +x $f" >&2; exit 1; }
     done
 
-# No CLAUDE.md, no .claude/.codex projections, no octo-lite product names, no lane branch default.
-# Exempt: docs/ (ADRs name what was rejected), AGENTS.md, README.md, NOTICE,
-# LICENSE, this justfile (docs/ also covers docs/specs/) and
-# .skillfile/ patches, which quote the upstream lines they remove. The lane branch default
-# exempts only docs/adr/0011 (below).
+# Pi-only references: no Claude/Codex projections, retired words, lane branch defaults, Skill tool,
+# octo-lite product names; scopes and exemptions: check_refs in scripts/check_rules.py.
 check-refs:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    cd "$root"
-    bad=0
-    if git ls-files | grep -iE '(^|/)(CLAUDE(\.local)?\.md|AGENTS\.override\.md|\.claude|\.codex)(/|$)'; then
-      echo "check-refs: Claude/Codex instruction files or projections above are not allowed; Pi is the only runtime, AGENTS.md the only instruction file (docs/adr/0001)" >&2; bad=1; fi
-    mapfile -t files < <(git ls-files | grep -vE '^(docs/|\.skillfile/|AGENTS\.md$|README\.md$|NOTICE$|LICENSE$|justfile$)')
-    # Retired words stay retired in all kit text, docs/ and this justfile included
-    # (the pattern brackets a letter so it does not match itself). Exempt files:
-    #   GLOSSARY.md: lists the retired words.
-    #   vendored skills (Skillfile github entries) and .skillfile/: upstream wording and quotes of it.
-    #   docs/specs/.viz/, docs/specs/.style/: Spec Chat's vendored runtime and style (NOTICE).
-    #   LICENSE: the upstream Apache-2.0 text.
-    #   judgment suites' label data (evals/judgment-*/ cases.json, reference/expectations.json, REPORT.md): frozen
-    #   quotes of history the cases are taken from; the rest of each suite stays scanned (owner ruling 2026-10-25).
-    #   The lane-branch scan below skips them too.
-    labels='evals/judgment-[^/]+/(cases\.json|reference/expectations\.json|REPORT\.md)$'
-    # Exempt quotes of frozen or upstream text, not kit naming: each a (file, exact quote)
-    # pair in the table below, removed only in that file, then the rest of its line is scanned.
-    vend="$(awk '$1 == "github" {printf "%s|", $3}' Skillfile)"
-    mapfile -t own < <(git ls-files | grep -vE "^(\.agents/skills/(${vend%|})/|\.skillfile/|docs/specs/\.(viz|style)/|GLOSSARY\.md\$|LICENSE\$|$labels)")
-    # Fails closed: grep exit 0 or 1 and perl exit 0 are the only scans; match is perl output, no match none,
-    # any other exit a scanner error that fails the check.
-    retired='\b(meta-)?[o]perators?\b|\b[h]umans?\b'
-    rc=0; hits="$(grep -nHiE "$retired" "${own[@]}")" || rc=$?
-    if (( rc > 1 )); then
-      echo "check-refs: retired-words scanner error: grep exited $rc (message above); fix the scan, the check cannot pass" >&2; bad=1; hits=""; fi
-    rc=0; found="$(RETIRED="$retired" perl -ne '
-        BEGIN { %ok = (
-          # Frozen spec anchor kept from octo-lite (docs/adr/0021): its definition, the index map, its citers
-          # (the director role and the anchors list of the comms spec call log).
-          "docs/specs/comms.spec.html"    => [qr{data-anchor="handoff-[o]perator(-wrap)?"}],
-          "docs/specs/index.spec.html"    => [qr{data-anchor="map-handoff-[o]perator"}, qr{#handoff-[o]perator(?=[<"])}],
-          "agents/director.md"            => [qr{`#handoff-[o]perator`}],
-          "docs/specs/comms.calls.jsonl"  => [qr{"handoff-[o]perator"}],
-          # The #acceptance-retired-words criterion names the words it bans.
-          "docs/specs/overview.spec.html" => [qr{uses the retired word [o]perator or [h]uman}],
-          # The corrector quotes vendored pstack correct.
-          "agents/corrector.md"           => [qr{"The [o]perator" there is the owner}],
-          # NOTICE attribution names the octo-lite file the director came from.
-          "NOTICE"                        => [qr{\(was agents/meta-[o]perator\.md\)}],
-          # Spec Chat names the owner side of a spool (its directory and event actor) so on disk: the one SPOOL_SIDE value per file.
-          "scripts/octo-feather-accepted" => [qr{^SPOOL_SIDE = "[h]uman"(?=\s)}],
-          "tests/accepted.sh"             => [qr{^SPOOL_SIDE=[h]uman(?=;)}],
-        ) }
-        my ($f, $s) = /^(.*?):\d+:(.*)$/s;
-        $s =~ s/$_//g for @{ $ok{$f} || [] };
-        if ($s =~ /$ENV{RETIRED}/i) { print }' <<<"$hits")" || rc=$?
-    if (( rc != 0 )); then
-      echo "check-refs: retired-words scanner error: perl exited $rc (message above); fix the scan, the check cannot pass" >&2; bad=1
-    elif [[ -n "$found" ]]; then
-      printf '%s\n' "$found"
-      echo "check-refs: retired words above; use director for the top agent and owner for the person (GLOSSARY.md)" >&2; bad=1; fi
-    # Lane branch strings: the owner's #71 shapes (#121 N1 N2), owned by docs/adr/0011, not scanned (nor the judgment label data above).
-    # The patterns bracket a letter so this justfile does not match itself.
-    mapfile -t lane < <(git ls-files | grep -vE "^(docs/adr/0011-|$labels)")
-    if grep -nHE -e 'octo-feather/g[h]<' -e 'g[h]<[^>]*>-<' "${lane[@]}"; then
-      echo "check-refs: lane branch default above; the lane branch is \`gh<N>\`: write only a pointer, docs/adr/0011" >&2; bad=1; fi
-    # Pi has no Skill tool: a skill loads by reading its SKILL.md by path. Fixed strings, in skills (vendored too) and role files (#107).
-    if git ls-files -z .agents/skills agents | xargs -0 grep -nHF -e 'Skill tool' -e 'Skill call'; then
-      echo "check-refs: Skill tool named above; Pi has none: write 'read the \`<name>\` skill (\`../<name>/SKILL.md\`)', vendored skills through .skillfile/patches (#107)" >&2; bad=1; fi
-    if grep -nHE 'octo-lite-|\.octo-lite|octo-lite:' "${files[@]}"; then
-      echo "check-refs: octo-lite product names above; rename to octo-feather (attribution stays in NOTICE)" >&2; bad=1; fi
-    [[ "$bad" == 0 ]] && echo "refs: ok (${#files[@]} files)"
-    exit "$bad"
+    @python3 "$root/scripts/check-refs"
 
-# Dash rule and its upstream carve-outs: #121 D7. Scans tracked files minus docs/specs/.viz/, docs/specs/.style/,
-# LICENSE, the Skillfile's github entries in .agents/skills/ and .skillfile/.
+# Dash rule and its upstream carve-outs: #121 D7 (check_dashes in scripts/check_rules.py).
 check-dashes:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    cd "$root"
-    vend="$(awk '$1 == "github" {printf "%s|", $3}' Skillfile)"
-    mapfile -t files < <(git ls-files | grep -vE "^(docs/specs/\.(viz|style)/|\.agents/skills/(${vend%|})/|\.skillfile/|LICENSE\$)")
-    if grep -nHF -e "$(printf '\xe2\x80\x93')" -e "$(printf '\xe2\x80\x94')" "${files[@]}"; then
-      echo "check-dashes: replace the em/en dashes above with a colon, comma or parentheses" >&2; exit 1; fi
-    echo "dashes: ok (${#files[@]} files)"
+    @python3 "$root/scripts/check-dashes"
 
 # The gate's side of skills spec #loading-refuse (scripts/check-skills); every role file exists.
 check-skills:
@@ -301,7 +226,8 @@ check-templates:
 # measured on the 4-vCPU box, quiet, 105 items (#510): 2 workers 410 s, 4 269 s, 6 225-238 s, 8 213-231 s, ~730-800
 # CPU s each (the CPU floor ~190 s); no item over 60 s at 6 or 8 (CI sets 4). A gate run inside an item (a test's
 # throwaway copy running `just check`) is sequential and stops at its first failure (-n 0 -x), recipes first, so a red
-# copy fails on its recipe, never fans out a nested gate (#208).
+# copy fails on its recipe, never fans out a nested gate (#208). Every run, nested or not, runs the recipes first; a red
+# one ends it there; when it asks the heavy slot: tests/gate/heavy_slot.py (quality #recipes-static-first).
 # Every gate recipe and kit test as a pytest item, parallel, timed, one trend line per run; extra arguments go to pytest.
 check-tests *args:
     #!/usr/bin/env bash
@@ -319,6 +245,10 @@ check-tests *args:
     # any pnpm install, even an up-to-date one, rewrites node_modules/.bin under a concurrent pnpm exec (#548, #663).
     err="$(pnpm install --offline --frozen-lockfile 2>&1)" || { printf '%s\n' "$err" >&2
       echo "check-tests: tsc and eslint (pnpm-lock.yaml) are not in the pnpm store; fetch them once, with network: pnpm install --frozen-lockfile --dir $root" >&2; exit 1; }
+    # The store pnpm just used, asked once here, before the items fan out, and set for every item: a pnpm with no store
+    # set finds it by a hard-link probe, a _tmp_<pid>_<hex> file in the project root, so an item's `pnpm store path`
+    # (testkit.pnpm_store) wrote into this checkout and flipped a concurrent drive's kit-status check (#968).
+    npm_config_store_dir="$(pnpm store path)"; export npm_config_store_dir
     # mise's state dir one empty dir per gate run, removed after it, inherited by every item and nested run: each
     # `mise` an item runs in a temp repo records it there (tracked-configs), never in the user's, where the link
     # dangles once the repo goes (#493 AC7). Nothing the gate runs needs the user's trust entries: the kit's and the
@@ -414,6 +344,10 @@ check-roles:
 # A role path changed on this branch needs evidence/*.md and docs/owed-evals/*.md in the same diff, or Behaviour-neutral commits (docs/adr/0008, correction lane #26). Base: origin/main or the CI PR base; none: skips locally, fails in CI.
 check-behavior-smoke:
     @python3 "$root/scripts/check-behavior-smoke"
+
+# The Owner-field check of docs/adr/0008; which commits it reads: scripts/check-owner-field --help.
+check-owner-field:
+    @python3 "$root/scripts/check-owner-field"
 
 # Verify the runtime tools on this box (octo-lite's install --check equivalent), agent-browser at its pin included, and the tracker CLI of the target
 # (the invocation directory, or TARGET: `just -f KIT/justfile install-check` in it); a Linear target checks linear,
@@ -515,7 +449,7 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     elif not os.path.isdir(lanes): print(f"state  MISSING {lanes} (the session state folder, octo-feather-state); mkdir -p {lanes}"); bad = 1
     elif not os.access(lanes, os.W_OK): print(f"state  NOT WRITABLE {lanes} (the session state folder, octo-feather-state); sudo chown -R $(id -un) {st}"); bad = 1
     else: print(f"state  ok  {st} (octo-feather-state)")
-    sys.path.insert(0, os.path.join(root, "scripts"))  # its own imports (handoff_log), as when it runs
+    sys.path.insert(0, os.path.join(root, "scripts"))  # its own imports (kit modules: handoff_log, correction_lanes, tracker_calls), as when it runs
     s = iu.spec_from_loader("octo_feather_lane", im.SourceFileLoader("octo_feather_lane", os.path.join(root, "scripts", "octo-feather-lane"))); lane = iu.module_from_spec(s); s.loader.exec_module(lane)
     kit, src = str(lane.kit_install()), "OCTO_FEATHER_KIT_INSTALL" if os.environ.get("OCTO_FEATHER_KIT_INSTALL") else "the kit dir"
     def git(*a): return run("git", "-C", kit, *a)
@@ -893,8 +827,8 @@ state:
 new-repo $lang $dest *$flags:
     octo-feather-new-repo "$@"
 
-# Opt-in, never part of `just check`: tests/qc.sh with the box's real herdr (QC_TEST_HERDR=real) for the
+# Opt-in, never part of `just check`: tests/qc-namespace.sh with the box's real herdr (QC_TEST_HERDR=real) for the
 # sandbox pane proof: a judge's pane runs in its PID namespace, reaches no live session and dies with the run.
 # Offline like the gate; a throwaway HOME with its own "live" session, the box's sessions untouched. Needs herdr on PATH.
 qc-real-herdr:
-    QC_TEST_HERDR=real "$root/tests/qc.sh"
+    QC_TEST_HERDR=real "$root/tests/qc-namespace.sh"

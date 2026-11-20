@@ -8,8 +8,9 @@ report. Also: the brief names the evidence, the snapshot is read-only inside (an
 e2e, quality spec #test-kinds), refetched per run and removed after, also from a run killed
 mid-judge; no GitHub remote skips cleanly; a failed fetch aborts before the judge (67) unless
 --no-github; PR 0 is refused before the judge; a failed status commit leaves the status file
-unmodified; a copy of the kit judges itself. One judged run is prepared once per gate run
-(build_run), the scenarios reading it or judging again from it."""
+unmodified; the status commit's Owner field (status_commit_owner); a copy of the kit judges
+itself. One judged run is prepared once per gate run (build_run), the scenarios reading it or
+judging again from it."""
 
 from __future__ import annotations
 
@@ -364,34 +365,27 @@ def status_commit_fails(s: Scratch) -> None:
     assert len(views) == 2, f"the snapshot was not refetched per run: {s.gh.log()}"
 
 
+def status_commit_owner(s: Scratch) -> None:
+    """The prepared run's status commit: its Owner field line (who owes it:
+    scripts/check-owner-field --help, Who owes it) under qc's unchanged subject."""
+    _, rep, _ = prepared_run(s)
+    r = s.root / "repo"
+    subject = s.git(r, "log", "-1", "--format=%s")
+    assert subject == f"qc: built acceptance-a (judged {rep['head'][:12]})", subject
+    msg = s.git(r, "log", "-1", "--format=%B")
+    assert "Owners: none" in msg.splitlines(), msg
+
+
 def snapshot_misses(s: Scratch) -> None:
-    """The offline gh on --json: a field absent from the snapshot is refused, logged and counted;
-    a stored null is returned."""
+    """The offline gh on --json, on the snapshot octo-feather-qc-ghsnap wrote of o/r: a field the
+    snapshot does not store is refused, logged and counted, never a made-up null; a stored null
+    (open PR 2's mergedAt) and a stored value are returned. The fields asked are ones gh takes and
+    the writer never fetches (its IF, PF, PL, RUN, repo view): reviews, labels and description,
+    asked before of a hand-written snapshot, are fetched (#936); run 7's conclusion is a stored
+    value, as gh answers "" for a run in progress, never null."""
+    s.prepare("qc-gh", build)
     sn = s.root / "snap"
-    (sn / "pr").mkdir(parents=True)
-    pr2 = {
-        "number": 2,
-        "title": "T",
-        "state": "OPEN",
-        "headRefName": "gh1",
-        "baseRefName": "main",
-        "mergedAt": None,
-        "author": {"login": "a"},
-        "updatedAt": "x",
-    }
-    snapshot: tuple[tuple[str, object], ...] = (
-        ("meta.json", {"repo": "o/r", "fetched_at": "x", "counts": {}, "capped": []}),
-        (
-            "run-list.json",
-            [{"databaseId": 7, "status": "in_progress", "conclusion": None, "headBranch": "gh1"}],
-        ),
-        ("pr/2.json", pr2),
-        ("pr-list.json", [pr2]),
-        ("issue-list.json", [{"number": 1, "title": "I", "state": "OPEN", "updatedAt": "x"}]),
-        ("repo.json", {"nameWithOwner": "o/r"}),
-    )
-    for name, d in snapshot:
-        (sn / name).write_text(json.dumps(d))
+    s.run([kit("octo-feather-qc-ghsnap"), "o/r", str(sn)])
     miss = s.root / "miss.log"
     env = {"OCTO_FEATHER_GHSNAP": str(sn), "OCTO_FEATHER_GHSNAP_MISS": str(miss)}
 
@@ -402,11 +396,11 @@ def snapshot_misses(s: Scratch) -> None:
     calls = (
         "run view 7 --json jobs",
         "run view 7 --json conclusion,jobs",
-        "pr view 2 --json title,reviews",
-        "pr list --json number,reviews",
-        "issue list --json number,labels",
+        "pr view 2 --json title,projectItems",
+        "pr list --json number,isInMergeQueue",
+        "issue list --json number,reactionGroups",
         "run list --json databaseId,jobs",
-        "repo view --json nameWithOwner,description",
+        "repo view --json nameWithOwner,stargazerCount",
     )
     for n, c in enumerate(calls, 1):
         out = gh(1, *c.split())
@@ -416,10 +410,54 @@ def snapshot_misses(s: Scratch) -> None:
         assert len(miss.read_text().splitlines()) == n, (
             f"gh {c}: refusal not logged: {miss.read_text()}"
         )
-    assert '"conclusion": null' in gh(0, "run", "view", "7", "--json", "conclusion,status")
+    assert '"conclusion": "success"' in gh(0, "run", "view", "7", "--json", "conclusion,status")
     assert gh(0, "pr", "view", "2", "--json", "mergedAt", "-q", ".mergedAt") == "null"
     assert '"mergedAt": null' in gh(0, "pr", "list", "--json", "number,mergedAt")
-    assert len(miss.read_text().splitlines()) == len(calls), "a genuine null was logged as a miss"
+    assert len(miss.read_text().splitlines()) == len(calls), "a stored field was logged as a miss"
+
+
+def diff_too_large(s: Scratch) -> None:
+    """The over-limit PR diff rule of docs/adr/0022, PR 4's `pr diff` answering GitHub's real
+    406 too_large; then real `pr diff` failures of other kinds (not found, bad credentials), each
+    replayed verbatim from its recording (testkit/recordings/pr-diff-*.json)."""
+    s.prepare("qc-gh", build)
+    g = s.gh
+    g.put(4, {**g.pr(2), "number": 4, "title": "Huge PR", "headRefOid": "def456"})
+    g.store("api/repos/o/r/issues/4/timeline.json", [])
+    g.store("api/repos/o/r/commits/def456/check-runs.json", {"total_count": 0, "check_runs": []})
+    rec = recorded("pr-diff-too-large")
+    g.store("pr/4.diff.err", rec["err"])
+    sn = s.root / "snap"
+    r = s.run([kit("octo-feather-qc-ghsnap"), "o/r", str(sn)])
+    assert re.search(r"prs 2, .*full views 4.*diff too large on GitHub.*#4", r.out), r.out
+    assert (sn / "diff" / "4.too-large").read_text() == rec["err"]
+    got = sorted(str(p.relative_to(sn)) for p in sn.rglob("*") if p.is_file())
+    for f in ("pr/2.json", "pr/4.json", "diff/2.diff", "issue/1.json", "issue/3.json"):
+        assert f in got, f"{f} not fetched: {got}"
+    assert "api/repos__o__r__commits__def456__check-runs.json" in got, got
+    assert "diff/4.diff" not in got, got
+    miss = s.root / "miss.log"
+    env = {"OCTO_FEATHER_GHSNAP": str(sn), "OCTO_FEATHER_GHSNAP_MISS": str(miss)}
+    o = s.run([str(OFFLINE_GH), "pr", "diff", "4"], want=1, env=env)
+    assert re.search(
+        rf"{REFUSED}.*diff for pr 4 not in snapshot: too large on GitHub: .*HTTP 406", o.err
+    ), o.err
+    assert len(miss.read_text().splitlines()) == 1, miss.read_text()
+    assert s.run([str(OFFLINE_GH), "pr", "diff", "2"], env=env).out == "diff --git a/x b/x"
+    for name in ("pr-diff-not-found", "pr-diff-bad-credentials"):
+        other = recorded(name)
+        assert other["exit"] == 1, other  # the fake gh fails a stored pr/N.diff.err with exit 1
+        g.store("pr/4.diff.err", other["err"])
+        r = s.run([kit("octo-feather-qc-ghsnap"), "o/r", str(s.root / name)], want=1)
+        assert f"gh pr diff 4: {other['err'].splitlines()[0]}" in r.err, f"{name}: {r.err}"
+
+
+def recorded(name: str) -> dict[str, Any]:
+    """The one real gh answer testkit/recordings/NAME.json holds."""
+    (rec,) = json.loads(
+        (Path(__file__).parent / "testkit" / "recordings" / f"{name}.json").read_text()
+    )
+    return rec
 
 
 def kit_on_kit(s: Scratch) -> None:
@@ -483,6 +521,78 @@ def kit_on_kit(s: Scratch) -> None:
     assert "offline gh refusals 5" in r.out, r.out
 
 
+def notes_query(s: Scratch) -> None:
+    """The github-issues issue-view --notes answer through a snapshot (ticket #1099): no sandbox,
+    the two commands at their own seams. GitHub is the fake gh, its store holding #1094 and #1099
+    as real gh's `issue view` printed them, and the notes graphql query's real answers
+    (recorded.json: testkit/recordings/lane-skills.json, gh 2.102.0, 2026-11-19). The snapshot
+    keeps each answer unmodified with the query asked; the offline gh then gives issue-view
+    --notes the same JSON the fake GitHub gives, and refuses another graphql query, the same
+    query for another repo or variable, and an issue the snapshot did not detail."""
+    tape = json.loads(
+        (Path(__file__).parent / "testkit" / "recordings" / "lane-skills.json").read_text()
+    )
+    repo = "0xTomDaniel/octo-feather"
+    s.gh.store(
+        f"api/repos/{repo}.json",
+        {"nameWithOwner": repo, "name": "octo-feather", "owner": user("0xTomDaniel")},
+    )
+    for r in tape:
+        if r["request"].startswith("issue view "):
+            for d in (f"repos/{repo}/issue", "issue"):  # the snapshot's -R reads; issue-view's own
+                s.gh.store(f"{d}/{r['request'].split()[2]}.json", json.loads(r["out"]))
+    s.gh.store("recorded.json", [r for r in tape if r["request"].startswith("api graphql ")])
+    s.gh.store(
+        f"repos/{repo}/issue/7.json", {"number": 7, "title": "t", "body": "", "state": "OPEN"}
+    )
+    snap = s.root / "snap"
+    s.run([kit("octo-feather-qc-ghsnap"), repo, str(snap)])
+    for r in tape:
+        if r["request"].startswith("api graphql "):
+            n = r["request"].split()[3].removeprefix("n=")
+            assert (snap / "issue" / f"{n}.notes.json").read_text() == r["out"], n
+    query = (
+        ROOT / ".agents" / "skills" / "github-issues" / "scripts" / "notes.graphql"
+    ).read_text()
+    assert (snap / "notes.graphql").read_text() == query.rstrip("\n")
+    view = str(ROOT / ".agents" / "skills" / "github-issues" / "scripts" / "issue-view")
+    off = s.root / "off"
+    off.mkdir()
+    (off / "gh").symlink_to(OFFLINE_GH)
+    env = {
+        "PATH": f"{off}:{s.env['PATH']}",
+        "OCTO_FEATHER_GHSNAP": str(snap),
+        "OCTO_FEATHER_GHSNAP_MISS": str(s.root / "miss.log"),
+    }
+    asked = [x for x in s.gh.log() if x.startswith("api graphql ")]
+    held = {r["request"] for r in json.loads((s.gh.dir / "recorded.json").read_text())}
+    assert held <= set(asked), asked  # the snapshot asked exactly the query issue-view asks
+    assert len(asked) == 3, asked  # #1094, #1099 and #7, one call each
+    (s.gh.dir / "log").write_text("")  # the fake GitHub's answers replay afresh for issue-view
+    for n in ("1094", "1099"):
+        live = json.loads(s.run([view, n, "--notes"]).out)
+        got = json.loads(s.run([view, n, "--notes"], env=env).out)
+        assert got == live, f"#{n}: {got} != {live}"
+        assert got["notes"][-1]["at"].startswith("2026-11-19T"), got["notes"]
+    gh = [str(off / "gh"), "api", "graphql"]
+    q = f"query={query.rstrip(chr(10))}"
+    for args, why in (
+        (["-f", "query={ viewer { login } }"], "graphql not in read-only snapshot"),
+        (["-F", "n=1094", "-f", "owner=o", "-f", "name=r", "-f", q], "graphql not in read-only"),
+        (
+            ["-F", "n=1094", "-f", "owner=0xTomDaniel", "-f", "name=octo-feather", "-f", q + " "],
+            "graphql not",
+        ),
+        (
+            ["-F", "n=644", "-f", "owner=0xTomDaniel", "-f", "name=octo-feather", "-f", q],
+            "issue #644 notes not in",
+        ),
+    ):
+        r = s.run([*gh, *args], want=1, env=env)
+        assert why in r.err, r.err
+    assert len((s.root / "miss.log").read_text().splitlines()) == 4
+
+
 if __name__ == "__main__":
     main(
         refused_args,
@@ -492,6 +602,9 @@ if __name__ == "__main__":
         fetch_fails,
         no_github,
         status_commit_fails,
+        status_commit_owner,
         snapshot_misses,
+        diff_too_large,
         kit_on_kit,
+        notes_query,
     )

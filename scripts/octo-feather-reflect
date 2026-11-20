@@ -9,8 +9,8 @@ octo-feather-qa.
 Here: the question list (reflection/questions.json, the one list), the reflector's brief (a lane's
 or the director's), the finding class counts across lane logs, the headless reflector run
 (agents/reflector.md through pi-role), the parser of its labelled output, and the log lines it
-becomes, and the correction lanes the finding lines make due (`corrections`, `still_due`, the
-issue's title marker `MARK` and body; comms spec #reflection-correction). The reflector's output
+becomes. The correction lanes the finding lines make due: scripts/correction_lanes.py. The
+reflector's output
 form is OUTPUT_FORM below (the
 brief's `Output` section), owned here, the parser beside it (docs/adr/0008 rung 3: labelled
 fields, never prose).
@@ -18,7 +18,8 @@ fields, never prose).
 Refused (FailedError, nothing appended): pi-role exit non-zero or past the timeout, no or two
 Questions lines, a Questions line that is not exactly the brief's ids, no Finding line and no
 `Findings: none`, both, a Finding line not in the form, a class not lower-case kebab or starting
-owner-caught-, a question not in the brief, an empty route or summary.
+owner-caught-, a question not in the brief, an empty route or summary, a director reflection's route
+marked `target:` (TARGET: only a lane reflection puts a fix in its lane's own repository).
 
 Environment: OCTO_FEATHER_REFLECT_ARGS extra pi args (e.g. "--model provider/x" to induce a
 failure, "--thinking off" for a cheap smoke); OCTO_FEATHER_REFLECT_TIMEOUT seconds (default 1800).
@@ -39,6 +40,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-party
+from correction_lanes import TARGET  # beside this file: the module's docstring, how it is found
 from handoff_log import encode
 
 KIT = Path(__file__).resolve().parent.parent
@@ -55,7 +57,9 @@ OUTPUT_FORM = (
     "then one line per gap you found:\n"
     "Finding: class: <class, lower-case kebab, never owner-caught-...>"
     " | question: <one question id above>"
-    " | route: <the role, skill, template, command or structure where the fix goes>"
+    " | route: <the role, skill, template, command or structure where the fix goes;"
+    f" a lane reflection only: start it `{TARGET} ` when the fix goes in the lane's own repository,"
+    " not the kit>"
     " | summary: <what happened and what would have caught it first,"
     " citing file:line or the transcript moment>\n"
     "or, when you found no gap, the one line:\n"
@@ -751,9 +755,10 @@ def run_model(text: str, cwd: Path) -> str:
     return p.stdout
 
 
-def finding(line: str, want: list[str]) -> Finding | None:
+def finding(line: str, want: list[str], *, director: bool = False) -> Finding | None:
     """The finding of reply LINE ({class, question, route, summary}), None when it is no Finding
-    line; FailedError when it is one outside OUTPUT_FORM."""
+    line; FailedError when it is one outside OUTPUT_FORM, or a DIRECTOR reflection's marked
+    TARGET."""
     m = FINDING_LINE.match(line)
     if not m:
         return None
@@ -768,8 +773,11 @@ def finding(line: str, want: list[str]) -> Finding | None:
     if q not in want:
         msg = f"finding question {q!r} is not one of {want}"
         raise FailedError(msg)
-    if not route or not summary:
+    if not route.removeprefix(TARGET).strip() or not summary:
         msg = f"finding of class {cls} has an empty route or summary"
+        raise FailedError(msg)
+    if route.startswith(TARGET) and director:
+        msg = f"finding of class {cls}: a director reflection's route is never `{TARGET}`: {route}"
         raise FailedError(msg)
     return {"class": cls, "question": q, "route": route, "summary": summary}
 
@@ -788,7 +796,8 @@ def parse(reply: str, qs: list[Question]) -> tuple[list[Finding], list[str]]:
         msg = f"reflector answered questions {got}, want each of {want} once"
         raise FailedError(msg)
     none = any(NONE_LINE.match(line) for line in lines)
-    found = [f for line in lines if (f := finding(line, want)) is not None]
+    director = any(q["kind"] == "director" for q in qs)
+    found = [f for line in lines if (f := finding(line, want, director=director)) is not None]
     if bool(found) == none:
         msg = (
             "reflector reply has both Finding lines and `Findings: none`"
@@ -833,124 +842,6 @@ def log_lines(
         }
     )
     return [encode(d) for d in out]
-
-
-# Correction lanes (comms spec #reflection-correction; the rule: issue-lifecycle #lanes-correction).
-MARK_WORD = "correction-lane"
-MARK = f"[{MARK_WORD} {{}}]"  # a correction-lane issue's one title marker: found and filed by it
-MISSED = "reflection-missed"
-REPEAT = 2  # distinct lanes whose counted findings make a class due (#lanes-correction)
-BLOCKERS = (
-    "code-review",
-    "qc",
-)  # the finding sources that count, blocking only (#lanes-correction)
-GATE = "owner-caught-"  # the director's (issue-lifecycle #acceptance-gate-correction-lane)
-DIRECTOR = "director"  # a Due's owner when no lane log holds the subject's findings
-KIT_REPO = "0xTomDaniel/octo-feather"  # the kit's tracker: the director's correction lanes
-
-
-@dataclass(frozen=True)
-class Due:
-    """One correction lane the rule makes due, before the tracker is asked: its subject (the class,
-    or for a reflection-missed finding that one finding), the findings it quotes as (log, line), the
-    reflections' routes, the latest finding's `at`, and its owners: the lanes holding its latest
-    lane finding, or (DIRECTOR,) when no lane log holds one."""
-
-    subject: str
-    cls: str
-    findings: list[tuple[str, LogLine]]
-    routes: list[str]
-    latest: str
-    owners: tuple[str, ...]
-
-    def title(self) -> str:
-        what = "change the question list" if self.cls == MISSED else "repeated finding class"
-        return f"{MARK.format(self.subject)} {what}: {self.cls}"
-
-    def route(self) -> str:
-        return "; ".join(self.routes) or "none given by a reflection"
-
-    def body(self) -> str:
-        quoted = [
-            f"- {log} {d.get('at')} {d.get('source') or DIRECTOR}"
-            + (f" ({d['question']})" if d.get("question") else "")
-            + (f", route {d['route']}" if d.get("route") else "")
-            + f": {d.get('summary')}"
-            for log, d in self.findings
-        ]
-        changes = (
-            "Changes: the question list, reflection/questions.json"
-            " (comms spec #reflection-questions)"
-        )
-        return "\n".join(
-            [
-                (
-                    "Correction lane (issue-lifecycle spec #lanes-correction), filed by"
-                    " `octo-feather-lane reflect` (comms spec #reflection-correction)."
-                ),
-                "",
-                f"Class: {self.cls}",
-                f"Route: {self.route()}",
-                *([changes] if self.cls == MISSED else []),
-                "",
-                f"Findings ({len(self.findings)}):",
-                *quoted,
-            ]
-        )
-
-
-def counts(log: str, d: LogLine) -> bool:
-    """Whether finding line D of LOG counts toward its class's correction lane (the rule:
-    issue-lifecycle #lanes-correction)."""
-    return log != DIRECTOR and d.get("source") in BLOCKERS and d.get("blocking") is True
-
-
-def corrections(logs: dict[str, list[LogLine]], director: list[LogLine]) -> list[Due]:
-    """Each correction lane the rule makes due on the finding lines of the lane hand-off logs LOGS
-    ({lane: lines}, archived included) and the DIRECTOR log, before the tracker is asked; a due
-    class names the routes its reflection findings gave."""
-    by: dict[str, list[tuple[str, LogLine]]] = {}
-    routed: dict[str, list[str]] = {}
-    for log, lines in [*logs.items(), (DIRECTOR, director)]:
-        for d in lines:
-            cls = d.get("class")
-            if d.get("kind") != "finding" or not isinstance(cls, str) or cls.startswith(GATE):
-                continue
-            if d.get("route"):
-                routed.setdefault(cls, []).append(str(d["route"]))
-            if cls == MISSED:  # each one at once: its own subject
-                tag = hashlib.sha256(str(d.get("summary")).encode()).hexdigest()[:8]
-                by[f"{cls} {d.get('at')} {tag}"] = [(log, d)]
-            elif counts(log, d):
-                by.setdefault(cls, []).append((log, d))
-    out: list[Due] = []
-    for subject, found in by.items():
-        cls = str(found[0][1]["class"])
-        if cls != MISSED and len({log for log, _ in found}) < REPEAT:
-            continue
-        latest = max(str(d.get("at") or "") for _, d in found)
-        lane = [(str(d.get("at") or ""), log) for log, d in found if log != DIRECTOR]
-        top = max((at for at, _ in lane), default=None)
-        owners = tuple(sorted({log for at, log in lane if at == top})) or (DIRECTOR,)
-        routes = (
-            [str(d["route"]) for _, d in found if d.get("route")]
-            if cls == MISSED
-            else routed.get(cls, [])
-        )
-        routes = list(dict.fromkeys(routes))
-        out.append(Due(subject, cls, found, routes, latest, owners))
-    return out
-
-
-def still_due(due: Due, issues: list[dict[str, Any]]) -> bool:
-    """Whether DUE files, given the tracker's ISSUES ({title, state, closedAt}): none carries its
-    marker, or none such is open and its latest finding is dated after the last one closed."""
-    mine = [i for i in issues if MARK.format(due.subject) in str(i.get("title"))]
-    if not mine:
-        return True
-    if any(str(i.get("state")).upper() == "OPEN" for i in mine):
-        return False
-    return due.latest > max(str(i.get("closedAt") or "") for i in mine)
 
 
 def append(log: Path, lines: list[str]) -> None:

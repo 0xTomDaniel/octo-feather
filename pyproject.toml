@@ -27,6 +27,9 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests/gate"]
+# How a test imports a kit module (scripts/*.py: correction_lanes.py, its docstring): by name, scripts/ on
+# sys.path, as the commands beside them find it; never by path. Only the names its __all__ lists (#1081).
+pythonpath = ["scripts"]
 # Every item's duration, failures with their captured output, junit xml for the trend line (tests/gate/conftest.py).
 addopts = "--strict-markers --durations=0 --junitxml=.pytest_cache/junit.xml"
 
@@ -39,13 +42,15 @@ line-length = 100
 # Python ruff's list misses.
 extend-include = [
   ".agents/skills/github-pr/scripts/gh",
-  ".agents/skills/linear/scripts/linear",
   ".agents/skills/verify-octo-feather/scripts/verify-octo-feather",
   "scripts/check-behavior-smoke",
+  "scripts/check-dashes",
+  "scripts/check-refs",
   "scripts/check-decision-log",
   "scripts/check-evals",
   "scripts/check-gate-free",
   "scripts/check-languages",
+  "scripts/check-owner-field",
   "scripts/check-roles",
   "scripts/check-skills",
   "scripts/check-templates",
@@ -58,6 +63,7 @@ extend-include = [
   "scripts/octo-feather-lane",
   "scripts/octo-feather-lint",
   "scripts/octo-feather-mise-install",
+  "scripts/octo-feather-queued",
   "scripts/octo-feather-parent-gone",
   "scripts/octo-feather-qa",
   "scripts/octo-feather-qc",
@@ -72,9 +78,7 @@ extend-include = [
   "tests/fixtures/classify-stub/pi",
   "tests/fixtures/install-check/pi",
   "tests/fixtures/lane-report/gh",
-  "tests/fixtures/lane-report/herdr",
   "tests/fixtures/reflection-director",
-  "tests/fixtures/reflection-input",
   "tests/fixtures/start-nohup",
   "tests/fixtures/tracker-gh/gh",
   "tests/spend-out",
@@ -104,8 +108,9 @@ ignore = [
 
 [tool.basedpyright]
 typeCheckingMode = "strict"
-# tests/gate/kit/conftest.py imports the gate runner (test_gate), as pytest's rootdir import puts tests/gate on sys.path.
-extraPaths = ["tests/gate"]
+# tests/gate/kit/conftest.py imports the gate runner (test_gate), as pytest's rootdir import puts tests/gate on sys.path;
+# scripts: the kit modules tests import ([tool.pytest.ini_options] pythonpath).
+extraPaths = ["tests/gate", "scripts"]
 
 [tool.ruff.lint.extend-per-file-ignores]
 # Baseline (octo-feather-lint): taken once, only shrinks.
@@ -132,28 +137,6 @@ extraPaths = ["tests/gate"]
   "Q000",
   "Q003",
   "S607",
-  "SIM115",
-  "T201",
-]
-".agents/skills/linear/scripts/linear" = [
-  "ANN001",
-  "ANN201",
-  "ANN202",
-  "B007",
-  "C901",
-  "E401",
-  "E501",
-  "E702",
-  "E731",
-  "I001",
-  "PLR0915",
-  "PLR2004",
-  "PTH105",
-  "PTH118",
-  "PTH120",
-  "PTH123",
-  "RET503",
-  "RUF005",
   "SIM115",
   "T201",
 ]
@@ -193,29 +176,6 @@ extraPaths = ["tests/gate"]
   "PTH120",
   "S607",
   "T201",
-]
-"scripts/check-decision-log" = [
-  "ANN001",
-  "ANN201",
-  "ARG005",
-  "BLE001",
-  "C901",
-  "E401",
-  "E501",
-  "EM101",
-  "EM102",
-  "FURB192",
-  "I001",
-  "PLR0912",
-  "PLW1510",
-  "PTH100",
-  "PTH118",
-  "PTH119",
-  "PTH120",
-  "PTH123",
-  "S607",
-  "T201",
-  "TRY003",
 ]
 "scripts/check-evals" = [
   "ANN001",
@@ -442,7 +402,6 @@ extraPaths = ["tests/gate"]
   "E741",
   "EM101",
   "EM102",
-  "F821",
   "FBT001",
   "FBT002",
   "FURB167",
@@ -660,16 +619,6 @@ extraPaths = ["tests/gate"]
   "SIM115",
   "T201",
 ]
-"tests/fixtures/lane-report/herdr" = [
-  "E401",
-  "E501",
-  "E702",
-  "EXE001",
-  "I001",
-  "PTH123",
-  "SIM115",
-  "T201",
-]
 "tests/gate/conftest.py" = [
   "ANN001",
   "ANN002",
@@ -720,10 +669,8 @@ extraPaths = ["tests/gate"]
 # Baseline (octo-feather-lint): taken once, only shrinks.
 exclude = [
   ".agents/skills/github-pr/scripts/gh",
-  ".agents/skills/linear/scripts/linear",
   ".agents/skills/verify-octo-feather/scripts/verify-octo-feather",
   "scripts/check-behavior-smoke",
-  "scripts/check-decision-log",
   "scripts/check-evals",
   "scripts/check-gate-free",
   "scripts/check-roles",
@@ -741,7 +688,6 @@ exclude = [
   "scripts/pi-role",
   "scripts/review-host",
   "tests/fixtures/lane-report/gh",
-  "tests/fixtures/lane-report/herdr",
   "tests/gate/conftest.py",
   "tests/gate/test_gate.py",
   "tests/spend-out",

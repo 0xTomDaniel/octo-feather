@@ -9,6 +9,8 @@
 # Everything else here exists because those two have real failure modes: a
 # freshly created pane is not yet at a shell prompt, and the agent may open a
 # trust dialog that traps the session. Both are handled and verified.
+# Between them, the pane's shell is adopted into the agent's own systemd user
+# scope (herdr_scope.py adopt; rule: herdr-comms SKILL.md, Spawn an agent).
 #
 # The role is this kit's agents/<role>.md. pi-role turns its frontmatter into
 # Pi flags (model, thinking, tool allowlist, skills, system prompt); every agent
@@ -89,6 +91,7 @@ session="$resume"
 
 # pi-role --json puts the role prompt in a file, so every arg is one line.
 mapfile -t launch_argv < <(jq -r '.args[]' <<<"$role_json")
+added=${#launch_argv[@]}   # the args this spawn adds from here on are part of its launch set
 # An optional operating model is appended after the role prompt.
 [[ -z "$model" ]] || launch_argv+=(--append-system-prompt "$model")
 launch_argv+=(--session-id "$session")
@@ -105,6 +108,9 @@ if ! err="$(PI_CODING_AGENT_DIR="$agent_dir" herdr integration install pi 2>&1)"
 fi
 rm -rf "$agent_dir"
 launch_argv+=(--extension "$ext/herdr-agent-state.ts")
+# The whole launch's set recorded against the session (pi-role --help, Launch set); without it the agent lists unknown.
+(cd "$cwd" && "$root/scripts/pi-role" --record "$session" "$contract_file" "${launch_argv[@]:added}") ||
+  echo "herdr-spawn: launch set not recorded (reason above); octo-feather-lane stale lists this agent unknown" >&2
 
 # A tab starts with the Herdr server's environment, not the caller's. HOME is
 # forwarded so the agent and every descendant keep the caller's git identity
@@ -128,6 +134,11 @@ pane="$(jq -r '.result.root_pane.pane_id // empty' <<<"$out")"
 [[ -n "$tab" && -n "$pane" ]] || { echo "herdr-spawn: tab create returned no tab or pane" >&2; exit 1; }
 
 close_orphan_tab() { herdr tab close "$tab" >/dev/null 2>&1 || true; }
+
+# The agent's own user scope, adopted before Pi starts (rule: herdr-comms SKILL.md, Spawn an agent;
+# how: herdr_scope.py beside this script). Any failure closes the tab.
+rc=0; "$(dirname "$(readlink -f "$0")")/herdr_scope.py" adopt "$pane" || rc=$?
+if ((rc)); then echo "herdr-spawn: closing tab $tab" >&2; close_orphan_tab; exit "$rc"; fi
 
 # A new root pane may not have reached its shell prompt yet; herdr reports that
 # as the structured error agent_pane_busy. Only that code retries. Any other

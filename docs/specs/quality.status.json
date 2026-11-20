@@ -188,6 +188,16 @@
       "commit": "d83e0d111f5ec0132b2ca196a98043807a52bd34",
       "tests": []
     },
+    "acceptance-gate-recipes-first": {
+      "status": "built",
+      "pr": 1126,
+      "record": "20261119T233555Z-3c6f5842",
+      "commit": "aa46d8140af7f4ee0b6fd00df4e31df3e3f07c8a",
+      "tests": [
+        "tests/gate/kit/test_gate_recipes_first.py",
+        "tests/gate/kit/test_slot.py"
+      ]
+    },
     "acceptance-one-execution": {
       "status": "built",
       "pr": 880,
@@ -242,6 +252,15 @@
       "commit": "748792948dea5cb809e4ce80c161aa11bc715ea7",
       "tests": []
     },
+    "acceptance-qa-evidence-block": {
+      "status": "built",
+      "pr": 1005,
+      "record": "20261119T025648Z-739e6568",
+      "commit": "5ca5009828f1b648c26b6abb5b64ebdeca57d7e8",
+      "tests": [
+        "tests/gate/kit/test_qa_evidence.py"
+      ]
+    },
     "acceptance-qa-review": {
       "status": "built",
       "pr": 545,
@@ -277,12 +296,23 @@
       "status": "planned",
       "pr": null
     },
+    "acceptance-qc-eval-verdict": {
+      "status": "built",
+      "pr": 1005,
+      "record": "20261119T025648Z-d8949158",
+      "commit": "5ca5009828f1b648c26b6abb5b64ebdeca57d7e8",
+      "tests": [
+        "tests/gate/kit/test_qc_eval_verdict.py"
+      ]
+    },
     "acceptance-qc-sandbox-maintained": {
       "status": "built",
-      "pr": 741,
-      "record": "20261109T005929Z-dc3114c8",
-      "commit": "0bf82f59dc28baaa417704a81a9f303a4414b598",
-      "tests": []
+      "pr": 1016,
+      "record": "20261118T205851Z-12aced80",
+      "commit": "f50868a1b35649acd8b17c92a45a0b3355bde5c4",
+      "tests": [
+        "tests/gate/kit/test_qc_sandbox_gone.py"
+      ]
     },
     "acceptance-qc-sandbox-cost": {
       "status": "built",

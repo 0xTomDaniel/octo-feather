@@ -7,21 +7,22 @@ never reports, or whose integration install fails, fails closed naming it, withi
 bound for the report and the idle wait together; a herdr-say whose
 `herdr agent get` lookup fails names that lookup (not the up-chain refusal, 77); a prompt Herdr
 reports stalled exits non-zero naming the pane and its state; and `octo-feather-lane post-merge`
-step 4 to a busy (working) supervisor returns within its bound, its step 4 line naming the
+step 6 to a busy (working) supervisor returns within its bound, its step 6 line naming the
 supervisor NOT told (lane, pane, timeout, the re-send command) and going on to tell the others
 (director rule #619). A general worker routes like every worker (roles
 spec #acceptance-task-worker-route): its parent reached, a peer lane refused (77); and a worker
 never messages the director: its parent proven gone, herdr-say itself sends the director one
 fixed alert, a timeout or a stall none (comms spec #acceptance-parent-gone). director_worker_resume
 drives comms spec #acceptance-director-worker-resume (its docstring names each step).
+fresh_worker_session drives the provider-session half of roles spec
+#acceptance-fresh-independent-worker (its docstring names each step).
 
-post-merge step 4 (owner ruling on issue 206; issues 398, 458): live supervisors of the PR's repo
+post-merge step 6 (owner ruling on issue 206; issues 398, 458): live supervisors of the PR's repo
 (every lane on a kit PR) told once, by the kit's own herdr-say with its bound, with the merge, PR,
 title and rule files, one prod line each, a rerun telling nothing new; parked and gone lanes
 listed, never sent to; a failed send named, no prod line, exit 1; any other herdr failure stops
-the step; step 5 reached, the kit's own herdr-close run and Herdr's workspace_not_found read as
-already closed. Space ids `zt*`, which no real Herdr gives, so herdr-close's sweep of processes
-tagged with a closed space can reach no box process."""
+the step; step 7 reached, the kit's own herdr-close run and Herdr's workspace_not_found read as
+already closed. Space ids `zt*`, which no real Herdr gives."""
 
 from __future__ import annotations
 
@@ -33,10 +34,11 @@ import sys
 import time
 from pathlib import Path
 
+import tomllib
 from testkit import HERE, ROOT, Scratch, kit, main
 
 ASSETS = ROOT / ".agents" / "skills" / "herdr-comms" / "assets"
-TELL_BOUND = 20  # post-merge step 4's bound on one send, seconds (octo-feather-lane --help)
+TELL_BOUND = 20  # post-merge step 6's bound on one send, seconds (octo-feather-lane --help)
 
 
 def herdr_world(s: Scratch, agents: dict[str, dict[str, object]] | None = None) -> Path:
@@ -117,22 +119,28 @@ def spawn_fails_closed(s: Scratch) -> None:
 
 
 def spawn_one_bound(s: Scratch) -> None:
-    """A Pi that reports 3 s after its start and then stays working: herdr-spawn exits 69 naming
-    it not idle, no tab left, within one HERDR_SPAWN_READY_TIMEOUT for the report and the idle wait
-    together, never a fresh bound for the idle wait after the report."""
+    """A Pi that reports at once and then stays working, through a Herdr whose `agent get` takes
+    at least 1 s: herdr-spawn exits 69 naming it not idle within the 60 s
+    HERDR_SPAWN_READY_TIMEOUT, no tab left, one bound for the report and the idle wait together,
+    never a fresh bound for the idle wait after the report (owner ruling #941: judged by what
+    herdr-spawn reports and passes Herdr, no stopwatch): the report poll spends at least that 1 s
+    of the bound, so the one `agent wait` gets --timeout at most 59000 ms, under any load; the
+    60 s only guards a hang."""
     d = herdr_world(s)
-    (d / "ready_after").write_text("3")
+    (d / "get-delay").write_text("1")
     (d / "start-status").write_text("working")
     s.identity()
     wt = s.root / "wt"
     wt.mkdir()
     spawn = [str(ASSETS / "herdr-spawn"), "--workspace", "w1", "--name", "implementer-gh1"]
     spawn += ["--role", "implementer", "--cwd", str(wt)]
-    t0 = time.monotonic()
-    ran = s.run(spawn, want=69, env=SUPERVISOR | {"HERDR_SPAWN_READY_TIMEOUT": "4"})
-    took = time.monotonic() - t0
-    assert "not idle within 4s" in ran.err, ran.err
-    assert took < 4 + 2, f"took {took:.1f}s, past the 4 s bound"
+    ran = s.run(spawn, want=69, env=SUPERVISOR | {"HERDR_SPAWN_READY_TIMEOUT": "60"})
+    assert "not idle within 60s" in ran.err, ran.err
+    log = lines(d / "log")
+    waits = [x.split() for x in log if x.startswith("agent wait ")]
+    assert len(waits) == 1, log
+    timeout_ms = int(waits[0][waits[0].index("--timeout") + 1])
+    assert timeout_ms <= 59000, f"the idle wait got a {timeout_ms} ms bound past the report"
     assert json.loads((d / "agents.json").read_text()) == {}, "tab left open"
 
 
@@ -340,16 +348,22 @@ def state_dir(s: Scratch) -> Path:
 
 
 def tab_process(s: Scratch, d: Path, pane: str, cwd: Path) -> subprocess.Popen[bytes]:
-    """A process standing in for the agent at PANE: it runs in CWD under the env herdr-spawn gave
-    PANE's tab, with Herdr's own ids, as herdr-close --park reads them from /proc."""
-    g = json.loads((d / "agents.json").read_text())[pane]
+    """A process standing in for the Pi at PANE: it runs in CWD under the env herdr-spawn gave
+    PANE's tab, with Herdr's own ids and its --session-id, and Herdr names it PANE's foreground
+    process (`pi_pid`), where herdr-close --park reads it."""
+    agents = json.loads((d / "agents.json").read_text())
+    g = agents[pane]
     ids = {"HERDR_PANE_ID": pane, "HERDR_TAB_ID": g["tab_id"]}
     env = s.env | g["env"] | ids | {"HERDR_WORKSPACE_ID": g["workspace_id"]}
-    p = subprocess.Popen(["sleep", "300"], cwd=cwd, env=env, start_new_session=True)  # noqa: S607
-    for _ in range(100):  # until exec'd, so its environ is the tab's
+    pi = ["python3", "-c", "import time; time.sleep(300)"]
+    pi += ["--session-id", g["env"]["OCTO_FEATHER_SESSION_ID"]]
+    p = subprocess.Popen(pi, cwd=cwd, env=env, start_new_session=True)
+    for _ in range(100):  # until exec'd, so its argv and environ are Pi's
         if Path(f"/proc/{p.pid}/environ").read_bytes().find(b"HERDR_TAB_ID=") >= 0:
             break
         time.sleep(0.02)
+    g["pi_pid"] = p.pid
+    (d / "agents.json").write_text(json.dumps(agents))
     return p
 
 
@@ -383,7 +397,6 @@ def director_parks(s: Scratch, d: Path) -> dict[str, str]:
     worker = tab_process(s, d, got["pane"], wt)
     try:
         park = s.run([str(ASSETS / "herdr-close"), "--park", got["pane"]], env=DIRECTOR)
-        assert worker.wait(timeout=10) is not None
     finally:
         worker.kill()
     dlog = state / "director.handoffs.jsonl"
@@ -442,6 +455,409 @@ def director_worker_resume(s: Scratch) -> None:
         lane_worker_resumes(sub(s, caller.replace(":", "-")), caller, who)
 
 
+def tab_env(d: Path, pane: str) -> dict[str, str]:
+    """The env of the agent at PANE as its tab gives it: herdr-spawn's, with Herdr's own ids."""
+    g = json.loads((d / "agents.json").read_text())[pane]
+    return g["env"] | {"HERDR_PANE_ID": pane, "HERDR_WORKSPACE_ID": g["workspace_id"]}
+
+
+def start(s: Scratch, *argv: str) -> dict[str, str]:
+    """octo-feather-start ARGV at the target repo, from an owner shell: what it printed."""
+    out = s.run([kit("octo-feather-start"), "--cwd", str(s.root / "target"), *argv]).out
+    return dict(x.split("=", 1) for x in out.split())
+
+
+def drop(d: Path, pane: str) -> None:
+    """The agent at PANE gone from Herdr's world, as after a restart."""
+    agents = json.loads((d / "agents.json").read_text())
+    del agents[pane]
+    (d / "agents.json").write_text(json.dumps(agents))
+
+
+def supervised(s: Scratch) -> tuple[Path, dict[str, str], dict[str, str]]:
+    """Director w0:p1; lane gh7's supervisor started by octo-feather-start, its lane record
+    naming it (with other keys and a comment), and its implementer spawned through herdr-spawn,
+    the spawn line in the lane log. The Herdr world, the supervisor's start and the worker's env."""
+    d = herdr_world(s, {"w0:p1": agent("w0:p1", "director", "idle")})
+    s.env["HERDR_SESSION"] = f"parent-{os.getpid()}"  # only this scenario's processes count
+    s.identity()
+    s.git(s.root, "init", "-q", "-b", "main", "target")
+    state = state_dir(s)
+    (state / "lanes").mkdir(parents=True)
+    (state / "director.toml").write_text('pane = "w0:p1"\n')
+    sup = start(s, "--name", "gh7")
+    record = f'# lane gh7\nissue = "7"\nsupervisor = "{sup["pane"]}"\ngoal = "g"\n'
+    (state / "lanes" / "gh7.toml").write_text(record)
+    spawn = [str(ASSETS / "herdr-spawn"), "--workspace", sup["workspace"], "--name"]
+    spawn += ["implementer-gh7", "--label", "gh7", "--role", "implementer", "--cwd", str(s.root)]
+    worker = dict(x.split("=", 1) for x in s.run(spawn, env=tab_env(d, sup["pane"])).out.split())
+    return d, sup, tab_env(d, worker["pane"])
+
+
+def parent_resumed(s: Scratch) -> None:
+    """comms say-parent, the parent surviving restart and park (owner ruling 2026-11-18 #901):
+    lane gh7's supervisor gone with no park (a Herdr restart), resumed by `octo-feather-start
+    --name gh7 --resume S` on a new pane: the lane record's `supervisor` names it, every other key
+    unchanged, and its implementer's `herdr-say --parent RESULT` (OCTO_FEATHER_PARENT still the old
+    pane) lands there as the notice naming its result file, exit 0, the director receiving
+    nothing; the director then edits the record
+    by hand and the next send follows it; that pane gone with no parked line, the director gets the
+    one parent-gone alert, exit 68. Parked with `herdr-close --park` and resumed the same way:
+    the same. Each observation printed, for the qc demo."""
+    d, sup, worker = supervised(s)
+    record = state_dir(s) / "lanes" / "gh7.toml"
+    before = record.read_text()
+    drop(d, sup["pane"])
+    show(f"supervisor gh7 {sup['pane']} gone without a park (Herdr restart)")
+    new = start(s, "--name", "gh7", "--resume", sup["provider_session_id"])["pane"]
+    assert new != sup["pane"], new
+    want = tomllib.loads(before) | {"supervisor": new}
+    assert tomllib.loads(record.read_text()) == want, record.read_text()
+    show(f"octo-feather-start --resume: {record.name} supervisor = {new}, other keys unchanged")
+    ran = s.run([SAY, "--parent", RESULT], env=worker)
+    assert worker["OCTO_FEATHER_PARENT"] == sup["pane"], worker
+    assert to(d, new) == [noted(s, worker)], lines(d / "prompts")
+    assert to(d, "w0:p1") == [], lines(d / "prompts")
+    show(f"implementer --parent: exit 0 {ran.err.strip()}; {new} received: {to(d, new)}")
+
+    agents = json.loads((d / "agents.json").read_text())
+    (d / "agents.json").write_text(json.dumps(agents | {"w9:p1": agent("w9:p1", "gh7b", "idle")}))
+    record.write_text(record.read_text().replace(new, "w9:p1"))
+    s.run([SAY, "--parent", RESULT], env=worker)
+    assert to(d, "w9:p1") == [noted(s, worker)], lines(d / "prompts")
+    assert to(d, new) == [noted(s, worker)], lines(d / "prompts")
+    show(f"record hand-edited to w9:p1: the next --parent reached w9:p1: {to(d, 'w9:p1')}")
+    drop(d, "w9:p1")
+    ran = s.run([SAY, "--parent", RESULT], want=68, env=worker)
+    alerts = to(d, "w0:p1")
+    assert len(alerts) == 1, alerts
+    assert "lane gh7" in alerts[0], alerts
+    assert "parent w9:p1 is gone" in alerts[0], alerts
+    show(f"record pane w9:p1 gone, no parked line: exit 68, director received: {alerts}")
+
+    parked_resumed(sub(s, "parked"))
+
+
+def parked_resumed(s: Scratch) -> None:
+    """parent_resumed's park: the supervisor parked with herdr-close --park, its line in the lane
+    log, resumed by octo-feather-start --resume; the implementer's --parent lands there."""
+    d, sup, worker = supervised(s)
+    record = state_dir(s) / "lanes" / "gh7.toml"
+    p = tab_process(s, d, sup["pane"], s.root / "target")
+    try:
+        park = s.run([str(ASSETS / "herdr-close"), "--park", sup["pane"]])
+    finally:
+        p.kill()
+    with (state_dir(s) / "lanes" / "gh7.handoffs.jsonl").open("a") as f:
+        f.write(park.out + "\n")
+    new = start(s, "--name", "gh7", "--resume", json.loads(park.out)["session"])["pane"]
+    assert f'supervisor = "{new}"' in record.read_text(), record.read_text()
+    s.run([SAY, "--parent", RESULT], env=worker)
+    assert to(d, new) == [noted(s, worker)], lines(d / "prompts")
+    assert to(d, "w0:p1") == [], lines(d / "prompts")
+    show(f"supervisor parked, resumed as {new}: implementer --parent exit 0, {new} received it")
+
+
+def director_moved(s: Scratch) -> None:
+    """comms say-parent for a director's own general worker: a director started by hand (no kit
+    env) at w0:p1 spawns general-worker-a1 (its spawn line in the director log); the director is
+    resumed by `octo-feather-start --director --resume D` on a new pane, director.toml's `pane`
+    then naming it; the worker's `herdr-say --parent RESULT` reaches it, exit 0."""
+    d = herdr_world(s, {"w0:p1": agent("w0:p1", "director", "idle")})
+    s.env["HERDR_SESSION"] = f"director-{os.getpid()}"
+    s.identity()
+    s.git(s.root, "init", "-q", "-b", "main", "target")
+    state = state_dir(s)
+    (state / "lanes").mkdir(parents=True)
+    (state / "director.toml").write_text('# the director\npane = "w0:p1"\n')
+    hand = {"HERDR_PANE_ID": "w0:p1", "HERDR_WORKSPACE_ID": "w0"}
+    spawn = [str(ASSETS / "herdr-spawn"), "--workspace", "w0", "--name", "general-worker-a1"]
+    spawn += ["--label", "a1", "--role", "general-worker", "--cwd", str(s.root)]
+    worker = tab_env(d, dict(x.split("=", 1) for x in s.run(spawn, env=hand).out.split())["pane"])
+    log = state / "director.handoffs.jsonl"
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    with log.open("a") as f:  # a reflection just ran: the start runs none in the background
+        f.write(json.dumps({"at": stamp, "kind": "reflection"}) + "\n")
+    drop(d, "w0:p1")
+    new = start(s, "--director", "--resume", "D1")["pane"]
+    toml = (state / "director.toml").read_text()
+    assert toml == f'pane = "{new}"\n', toml
+    ran = s.run([SAY, "--parent", RESULT], env=worker)
+    assert worker["OCTO_FEATHER_PARENT"] == "w0:p1", worker
+    assert to(d, new) == [noted(s, worker, "director", "general-worker-a1")], lines(d / "prompts")
+    show(f"director resumed as {new}: general worker --parent exit 0 {ran.err.strip()}")
+
+
+REPORT = "DONE commit abc123: the report\nevidence: just fast green\nnext: review"
+
+
+def results_dir(s: Scratch, owner: str = "lanes/gh7") -> Path:
+    """OWNER's results dir in S's state: a lane's, or `director` for the director's own."""
+    return state_dir(s) / f"{owner}.results"
+
+
+def reported(s: Scratch, worker: dict[str, str], owner: str = "lanes/gh7") -> Path:
+    """The result file WORKER's report sits in, asserted holding REPORT whole."""
+    f = results_dir(s, owner) / f"{worker['OCTO_FEATHER_SESSION_ID']}.md"
+    assert REPORT in f.read_text(), f.read_text()
+    return f
+
+
+def notice(f: Path, first: str = REPORT.splitlines()[0], name: str = "implementer-gh7") -> str:
+    """The notice herdr-say sends the parent for a report (FIRST its first line) by worker NAME
+    (`<role>-<ticket>`) kept in result file F."""
+    role = name.rpartition("-")[0]
+    return f"{name} reported ({role}); read {f}. First line: {first}"
+
+
+def noted(s: Scratch, worker: dict[str, str], owner: str = "lanes/gh7", name: str = "") -> str:
+    """The notice for WORKER's one-line report RESULT (NAME, else implementer-gh7), its file
+    in OWNER's results dir."""
+    f = results_dir(s, owner) / f"{worker['OCTO_FEATHER_SESSION_ID']}.md"
+    return notice(f, RESULT, name or "implementer-gh7")
+
+
+def result_compacting(s: Scratch) -> None:
+    """comms result file (owner ruling 2026-11-18 #954): lane gh7's implementer reports with
+    `herdr-say --parent REPORT` while its supervisor compacts for 4 s: the result file
+    lanes/gh7.results/<its session>.md holds REPORT before any prompt (there when the prompt is
+    asked), with a heading naming it;
+    the supervisor receives one notice naming the file and REPORT's first line, one prompt sent,
+    no resend (#882's queued path kept), exit 0. Each observation printed, for the qc demo."""
+    d, sup, worker = supervised(s)
+    agents = json.loads((d / "agents.json").read_text())
+    agents[sup["pane"]]["compacting_until"] = time.time() + 4
+    (d / "agents.json").write_text(json.dumps(agents))
+    path = results_dir(s) / f"{worker['OCTO_FEATHER_SESSION_ID']}.md"
+    (d / "prompt-watch").write_text(str(path))
+    ran = s.run([SAY, "--parent", REPORT], env=worker)
+    f = reported(s, worker)
+    assert lines(d / "watched") == ["yes"], (
+        f"result file there at the prompt: {lines(d / 'watched')}"
+    )
+    heading = r"^## \S+Z implementer-gh7 \(implementer\)$"
+    assert re.search(heading, f.read_text(), re.MULTILINE), f.read_text()
+    sent = [x for x in lines(d / "log") if x.startswith("agent prompt ")]
+    assert to(d, sup["pane"]) == [notice(f)], lines(d / "prompts")
+    assert len(sent) == 1, sent
+    assert "queued" in ran.err, ran.err
+    show(f"result file {f.name}: {f.read_text().splitlines()[0]}")
+    show(f"supervisor compacting: {len(sent)} prompt, received: {to(d, sup['pane'])}")
+
+
+def result_resumed(s: Scratch) -> None:
+    """comms result file: lane gh7's supervisor gone (a Herdr restart), resumed by
+    `octo-feather-start --resume` on a new pane; its implementer's `herdr-say --parent REPORT`:
+    the new pane receives the notice naming the result file, which holds REPORT; the old pane and
+    the director nothing."""
+    d, sup, worker = supervised(s)
+    drop(d, sup["pane"])
+    new = start(s, "--name", "gh7", "--resume", sup["provider_session_id"])["pane"]
+    s.run([SAY, "--parent", REPORT], env=worker)
+    f = reported(s, worker)
+    assert to(d, new) == [notice(f)], lines(d / "prompts")
+    assert [x.split("\t")[0] for x in lines(d / "prompts")] == [new], lines(d / "prompts")
+    show(f"supervisor resumed as {new}: received {to(d, new)}")
+
+
+def spawned(s: Scratch, d: Path, sup: dict[str, str], name: str, role: str) -> dict[str, str]:
+    """Worker NAME (ROLE) spawned by lane gh7's supervisor through herdr-spawn: its tab env."""
+    spawn = [str(ASSETS / "herdr-spawn"), "--workspace", sup["workspace"], "--name", name]
+    spawn += ["--label", name, "--role", role, "--cwd", str(s.root)]
+    got = dict(x.split("=", 1) for x in s.run(spawn, env=tab_env(d, sup["pane"])).out.split())
+    return tab_env(d, got["pane"])
+
+
+def results_listing(s: Scratch) -> None:
+    """comms result file, the parent's listing: lane gh7's supervisor spawns implementer-gh7
+    (reports with `herdr-say --parent`), general-worker-a (live, no report), corrector-gh7 (then
+    gone from Herdr, no report, no parked line), code-reviewer-gh7 (parked) and general-worker-b
+    (an attempt line closes it). `octo-feather-handoff results` run as the supervisor lists, one
+    line each, name, pane, state and result: implementer-gh7 its result file, general-worker-a
+    `none yet`, corrector-gh7 `ended, no result file`, code-reviewer-gh7 parked `none yet`, and
+    not general-worker-b; the lane log unchanged. The demo: each line printed."""
+    d, sup, impl = supervised(s)
+    log = state_dir(s) / "lanes" / "gh7.handoffs.jsonl"
+    live = spawned(s, d, sup, "general-worker-a", "general-worker")
+    ended = spawned(s, d, sup, "corrector-gh7", "corrector")
+    parked = spawned(s, d, sup, "code-reviewer-gh7", "code-reviewer")
+    done = spawned(s, d, sup, "general-worker-b", "general-worker")
+    drop(d, ended["HERDR_PANE_ID"])
+    drop(d, parked["HERDR_PANE_ID"])
+    line = {"at": "2026-11-18T00:00:00Z", "kind": "parked", "pane": parked["HERDR_PANE_ID"]}
+    line |= {"name": "code-reviewer-gh7", "session": parked["OCTO_FEATHER_SESSION_ID"]}
+    attempt = {"at": "2026-11-18T00:00:01Z", "kind": "attempt", "worker": "general-worker-b"}
+    attempt |= {"session": done["OCTO_FEATHER_SESSION_ID"], "result": "done"}
+    with log.open("a") as f:
+        f.write(json.dumps(line) + "\n" + json.dumps(attempt) + "\n")
+    s.run([SAY, "--parent", REPORT], env=impl)
+    f = reported(s, impl)
+    before = log.read_text()
+    out = s.run([kit("octo-feather-handoff"), "results"], env=tab_env(d, sup["pane"])).out
+    got = [x.split("\t") for x in out.splitlines()]
+    for row in got:
+        show("results: " + " | ".join(row))
+    want = [
+        ["implementer-gh7", impl["HERDR_PANE_ID"], "live idle", str(f)],
+        ["general-worker-a", live["HERDR_PANE_ID"], "live idle", "none yet"],
+        ["corrector-gh7", ended["HERDR_PANE_ID"], "ended", "ended, no result file"],
+        ["code-reviewer-gh7", parked["HERDR_PANE_ID"], "parked", "none yet"],
+    ]
+    assert got == want, got
+    assert log.read_text() == before, "results wrote the log"
+
+
+def director_prune(s: Scratch) -> None:
+    """comms result file, the director's remover (#notification-records: a week after the worker
+    is gone): the director w0:p1 spawns general workers a1, a2 and a3, each reporting with
+    `herdr-say --parent` into director.results/, every report 8 days old; a1 and a3 then gone
+    from Herdr, a2 live. `octo-feather-start --director --resume` removes none: a1 and a3 just
+    went (gone-since now, their `<session>.gone` beside the file), a2 is live. a1's gone-since
+    backdated 8 days, a2's a stale one (live again): `octo-feather-handoff prune-results` as the
+    director removes a1's file and marker only, clears a2's marker, keeps a3's (gone 0 days)."""
+    d = herdr_world(s, {"w0:p1": agent("w0:p1", "director", "idle")})
+    s.env["HERDR_SESSION"] = f"prune-{os.getpid()}"
+    s.identity()
+    s.git(s.root, "init", "-q", "-b", "main", "target")
+    state = state_dir(s)
+    (state / "lanes").mkdir(parents=True)
+    (state / "director.toml").write_text('pane = "w0:p1"\n')
+    hand = {"HERDR_PANE_ID": "w0:p1", "HERDR_WORKSPACE_ID": "w0"}
+    files: dict[str, Path] = {}
+    old = time.time() - 8 * 86400
+    for n in ("a1", "a2", "a3"):
+        spawn = [str(ASSETS / "herdr-spawn"), "--workspace", "w0", "--name", f"general-worker-{n}"]
+        spawn += ["--label", n, "--role", "general-worker", "--cwd", str(s.root)]
+        pane = dict(x.split("=", 1) for x in s.run(spawn, env=hand).out.split())["pane"]
+        worker = tab_env(d, pane)
+        s.run([SAY, "--parent", REPORT], env=worker)
+        files[n] = reported(s, worker, "director")
+        os.utime(files[n], (old, old))
+        if n != "a2":
+            drop(d, pane)
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    with (state / "director.handoffs.jsonl").open("a") as f:  # no background reflection
+        f.write(json.dumps({"at": stamp, "kind": "reflection"}) + "\n")
+    drop(d, "w0:p1")
+    start(s, "--director", "--resume", "D1")
+    gone = {n: f.with_suffix(".gone") for n, f in files.items()}
+    assert all(f.is_file() for f in files.values()), "an old report of a just-gone worker removed"
+    assert gone["a1"].is_file(), gone
+    assert gone["a3"].is_file(), gone
+    assert not gone["a2"].exists(), gone
+    show("director start: kept every 8-day-old report (a1, a3 just gone, a2 live)")
+    for n in ("a1", "a2"):
+        gone[n].touch()
+        os.utime(gone[n], (old, old))
+    director = {"HERDR_PANE_ID": "w0:p9"}
+    s.run([kit("octo-feather-handoff"), "prune-results"], env=director)
+    assert not files["a1"].exists(), "a1 gone 8 days: its report kept"
+    assert not gone["a1"].exists(), "a1 gone 8 days: its marker kept"
+    assert files["a2"].is_file(), "a2 live: its report removed"
+    assert not gone["a2"].exists(), "a2 live: its marker kept"
+    assert files["a3"].is_file(), "a3 gone 0 days: its report removed"
+    assert gone["a3"].is_file(), "a3 gone 0 days: its marker removed"
+    left = sorted(p.name for p in results_dir(s, "director").iterdir())
+    show(f"prune-results, a1 gone 8 days: removed {files['a1'].name}; left {left}")
+
+
+RECORDS = {
+    "indented": '# lane gh7\n  supervisor = "w1:p1"\nissue = 7\ngoal = "g # not a comment"\n',
+    "odd": 'goal=\'g\'   # hand edit\n"supervisor"="w1:p1"\nissue=7\n',
+    "absent": 'issue = 7\ngoal = "g"\n',
+}
+
+
+def repoint_record(s: Scratch) -> None:
+    """`octo-feather-start --name gh7 --resume S` (a resume repoints the record: comms
+    #octo-lane-record-key-supervisor) over lane records a hand edit shaped: an indented
+    `supervisor` key with a comment, a quoted key and single-quoted strings with no spaces, and no
+    `supervisor` key at all: each record parses after, every key equal but `supervisor`, now the
+    resumed pane (comments are not kept); one holding a table or an array: the start still runs
+    the agent, warns that the record was not repointed, naming the key, and the record is byte
+    for byte unchanged; the director's record the same through `--director --resume`."""
+    d = herdr_world(s, {"w0:p1": agent("w0:p1", "director", "idle")})
+    s.env["HERDR_SESSION"] = f"repoint-{os.getpid()}"
+    s.identity()
+    s.git(s.root, "init", "-q", "-b", "main", "target")
+    state = state_dir(s)
+    (state / "lanes").mkdir(parents=True)
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    with (state / "director.handoffs.jsonl").open("a") as f:  # no background reflection
+        f.write(json.dumps({"at": stamp, "kind": "reflection"}) + "\n")
+    record = state / "lanes" / "gh7.toml"
+    for case, text in RECORDS.items():
+        record.write_text(text)
+        new = start(s, "--name", "gh7", "--resume", "S")["pane"]
+        drop(d, new)  # gone again (a restart) before the next resume
+        got = tomllib.loads(record.read_text())
+        want = {k: v for k, v in tomllib.loads(text).items() if k != "supervisor"}
+        assert got == {"supervisor": new, **want}, (case, record.read_text())
+        show(f"resume over {case}: {record.read_text()!r}")
+    for bad, key in (('supervisor = "w1:p1"\n[extra]\nx = 1\n', "extra"), ("ids = [1]\n", "ids")):
+        record.write_text(bad)
+        cmd = [kit("octo-feather-start"), "--cwd", str(s.root / "target")]
+        ran = s.run([*cmd, "--name", "gh7", "--resume", "S"])
+        drop(d, dict(x.split("=", 1) for x in ran.out.split())["pane"])
+        assert "gh7's record not repointed to its new pane" in ran.err, ran.err
+        assert f"key {key!r}" in ran.err, ran.err
+        assert record.read_text() == bad, record.read_text()
+        show(f"resume over a record holding {key}: record untouched, {ran.err.strip()}")
+    director = state / "director.toml"
+    director.write_text('    pane = "w0:p1"\nname = "d"\n')
+    drop(d, "w0:p1")
+    new = start(s, "--director", "--resume", "D")["pane"]
+    assert tomllib.loads(director.read_text()) == {"pane": new, "name": "d"}, director.read_text()
+
+
+ODD_ANSWERS = ('{"result": {"agent": null}}', '{"result": {"agent": {}}}', "not json", "{}")
+
+
+def herdr_malformed(s: Scratch) -> None:
+    """`herdr agent get` answering exit 0 with a shape that is no agent (agent null, an agent with
+    no pane or status, not JSON, no result): `octo-feather-handoff results` shows that worker
+    `unknown (...)` with `none yet`, never `ended` nor `live None`; a director result file 8 days
+    old whose worker gets such an answer is kept by `prune-results`, its gone-since clock not
+    started. Only Herdr's explicit agent_not_found is absence: it starts the clock, and the file
+    goes once that is 8 days old."""
+    d, sup, impl = supervised(s)
+    for raw in ODD_ANSWERS:
+        (d / "get-answer").write_text(json.dumps({"implementer-gh7": raw}))
+        out = s.run([kit("octo-feather-handoff"), "results"], env=tab_env(d, sup["pane"])).out
+        name, pane, state, result = out.splitlines()[0].split("\t")
+        assert (name, pane, result) == ("implementer-gh7", impl["HERDR_PANE_ID"], "none yet"), out
+        assert state.startswith("unknown ("), out
+        show(f"agent get answered {raw}: {out.strip()}")
+    files = results_dir(s, "director")
+    files.mkdir()
+    old = files / "S-old.md"
+    old.write_text("## report\n")
+    then = time.time() - 8 * 86400
+    os.utime(old, (then, then))
+    spawn = {
+        "at": "2026-11-01T00:00:00Z",
+        "kind": "spawn",
+        "name": "general-worker-a9",
+        "session": "S-old",
+    }
+    with (state_dir(s) / "director.handoffs.jsonl").open("a") as f:
+        f.write(json.dumps(spawn) + "\n")
+    marker = old.with_suffix(".gone")
+    for raw in ODD_ANSWERS:
+        (d / "get-answer").write_text(json.dumps({"general-worker-a9": raw}))
+        s.run([kit("octo-feather-handoff"), "prune-results"])
+        assert old.is_file(), f"pruned on {raw}"
+        assert not marker.exists(), f"gone-since started on {raw}"
+    (d / "get-answer").unlink()
+    s.run([kit("octo-feather-handoff"), "prune-results"])
+    assert old.is_file(), "agent_not_found: the report removed at once"
+    assert marker.is_file(), "agent_not_found: gone-since not started"
+    os.utime(marker, (then, then))
+    s.run([kit("octo-feather-handoff"), "prune-results"])
+    assert not old.is_file(), "a worker gone 8 days: its report kept"
+    show("prune: no clock on an odd answer; agent_not_found starts it; removed 8 days on")
+
+
 def merged_repo(s: Scratch) -> tuple[Path, str]:
     """A repo whose main merged PR 7 (head H, changing a role file): its dir and H."""
     r = s.root / "repo"
@@ -461,7 +877,7 @@ def merged_repo(s: Scratch) -> tuple[Path, str]:
 
 def post_merge_busy(s: Scratch) -> None:
     """post-merge after PR 7 merged, lane live1's supervisor w1:p1 busy (working the whole run),
-    lane live2's w2:p1 idle: step 4 returns within its bound; live2 told (its prod line), live1
+    lane live2's w2:p1 idle: step 6 returns within its bound; live2 told (its prod line), live1
     NOT told, named with its pane, the timeout, its state and the herdr-say that re-sends it by
     hand, no prod line; the summary names live1 NOT told; exit 1."""
     busy = agent("w1:p1", "live1", "working")
@@ -523,15 +939,15 @@ def post_merge_busy(s: Scratch) -> None:
     said = f"exit {p.returncode} after {took:.0f}s\n{p.stdout}\n{p.stderr}"
     assert p.returncode == 1, said
     assert took < TELL_BOUND + 20, said
-    tell = next((x for x in p.stdout.splitlines() if x.startswith("step 4 ")), "")
-    assert tell.startswith("step 4 tell supervisors: stopped: NOT told: live1 w1:p1: "), said
+    tell = next((x for x in p.stdout.splitlines() if x.startswith("step 6 ")), "")
+    assert tell.startswith("step 6 tell supervisors: stopped: NOT told: live1 w1:p1: "), said
     assert f"send timed out after {TELL_BOUND}s" in tell, said
     assert f"w1:p1 (pane w1:p1) still working after {TELL_BOUND}s" in tell, said
     assert "re-send by hand: herdr-say w1:p1 'main moved to " in tell, said
     assert "; NOT told: live1 w1:p1; told: live2 w2:p1;" in tell, said
     last = p.stdout.splitlines()[-1]
-    want = "step 5 teardown not run; NOT told: live1 w1:p1 (step 4 names each re-send)"
-    assert last.endswith(f"step 4 tell supervisors stopped; {want}"), said
+    want = "step 7 teardown not run; NOT told: live1 w1:p1 (step 6 names each re-send)"
+    assert last.endswith(f"step 6 tell supervisors stopped; {want}"), said
     assert [x.split("\t")[0] for x in lines(d / "prompts")] == ["w1:p1", "w2:p1"], said
     prods = [json.loads(x) for x in lines(lanes.parent / "director.handoffs.jsonl")]
     assert [x["issue"] for x in prods] == [12], said
@@ -645,7 +1061,7 @@ class Tell:
         (self.d / "agents.json").write_text(json.dumps(live))
 
     def run(self, want: int, pr: int, *args: str) -> tuple[str, str]:
-        """post-merge PR (its head) ARGS --wait 0, exit WANT, no traceback: its step 4 line and
+        """post-merge PR (its head) ARGS --wait 0, exit WANT, no traceback: its step 6 line and
         its last line."""
         head = self.h if pr == 7 else self.h2
         cmd = [kit("octo-feather-lane"), "post-merge", str(pr), head, *args, "--wait", "0"]
@@ -693,7 +1109,7 @@ def told_live(t: Tell) -> None:
     assert "told: live1 zt1:p1" in tell, tell
     gone = "gone: director to resume or archive: none"
     assert tell.endswith(f"not woken: parked zt2:p1; {gone}"), tell
-    assert last.endswith("tell supervisors ok; step 5 teardown pending"), last
+    assert last.endswith("tell supervisors ok; step 7 teardown pending"), last
     assert "agent get zt3:p1" not in lines(t.d / "log"), lines(t.d / "log")
     prods = t.prods()
     assert len(prods) == 2, prods
@@ -759,11 +1175,11 @@ def told_gone(t: Tell) -> None:
     tell, _ = t.run(3, 7, "--lane", "gh1", "--repo", "o/r")
     assert t.said() == ["zt1:p1"], t.said()
     want = "told: live1 zt1:p1; already told: none; not woken: parked zt2:p1; " + gone
-    assert tell.startswith("step 4 tell supervisors: ok: "), tell
+    assert tell.startswith("step 6 tell supervisors: ok: "), tell
     assert tell.endswith(want), tell
-    pending = "step 5 teardown: pending: lane gh1 not archived; rerun on its close report"
+    pending = "step 7 teardown: pending: lane gh1 not archived; rerun on its close report"
     assert pending in t.out.splitlines(), t.out
-    # Archived: step 5 runs the kit's herdr-close on space zt9, which Herdr has not: its close
+    # Archived: step 7 runs the kit's herdr-close on space zt9, which Herdr has not: its close
     # fails, and Herdr's workspace_not_found (stderr) reads as already closed.
     (t.lanes / "archive").mkdir()
     (t.lanes.parent / "director.toml").write_text('pane = "zt0:p9"\n')
@@ -774,7 +1190,7 @@ def told_gone(t: Tell) -> None:
     )
     t.run(0, 7, "--lane", "gh1", "--repo", "o/r")
     down = (
-        "step 5 teardown: ok: space zt9 already closed; worktree of gh1 already removed; no open "
+        "step 7 teardown: ok: space zt9 already closed; worktree of gh1 already removed; no open "
         "PR based on gh1; local branch gh1 already deleted; remote branch gh1 already deleted "
         "from origin"
     )
@@ -782,12 +1198,12 @@ def told_gone(t: Tell) -> None:
     log = lines(t.d / "log")
     assert "workspace close zt9" in log, f"herdr-close asked no close: {log}"
     assert "workspace get zt9" in log, f"teardown asked no workspace get: {log}"
-    # Any other herdr failure still stops step 4, named; the other lanes are still handled.
+    # Any other herdr failure still stops step 6, named; the other lanes are still handled.
     (t.lanes / "archive" / "gh1.toml").unlink()
     (t.d / "get-down").write_text("zt2:p1\n")
     tell, _ = t.run(1, 7, "--lane", "gh1", "--repo", "o/r")
     stop = (
-        "step 4 tell supervisors: stopped: parked zt2:p1: herdr agent get zt2:p1 failed (herdr: "
+        "step 6 tell supervisors: stopped: parked zt2:p1: herdr agent get zt2:p1 failed (herdr: "
         "server not reachable)"
     )
     assert tell.startswith(stop), tell
@@ -798,24 +1214,100 @@ def tell_supervisors(s: Scratch) -> None:
     """Only a live supervisor of the PR's repo gets one message naming the merge commit, PR,
     title and changed rule files, by the kit's herdr-say bounded by post-merge's bound; the --lane
     lane, a parked one (its latest parked line names its pane) and another repo's lane (never
-    looked up) none; one canonical prod line per lane told, after the director's own; step 4 ok,
-    step 5 pending, exit 3. A rerun sends and logs nothing new (already told). A merge touching no
+    looked up) none; one canonical prod line per lane told, after the director's own; step 6 ok,
+    step 7 pending, exit 3. A rerun sends and logs nothing new (already told). A merge touching no
     rule file says none, and is told again. A kit PR (o/kit, the install's own repo): every lane
     runs kit roles, so another repo's live lane is told too, one prod line each (step 3 refreshes
     the install first: its recipes no-ops by the real just, uv and pnpm argv_recorder.sh). A send
     that fails (its supervisor blocked on a dialog, herdr-say's 75): named, no prod line for it,
     the others still tried and told, the step stopped, exit 1; a rerun tells only that one. Issue
     458: --lane gh1 with a live, a parked and two gone lanes (one never parked, one whose latest
-    parked line names an older pane): only the live one told, the rest listed, step 4 ok, step 5
-    pending (not archived). Archived: step 5 runs, the kit's herdr-close failing and Herdr's
+    parked line names an older pane): only the live one told, the rest listed, step 6 ok, step 7
+    pending (not archived). Archived: step 7 runs, the kit's herdr-close failing and Herdr's
     workspace_not_found read as already closed. Any other herdr failure (Herdr unreachable on the
-    parked lane's lookup) stops step 4, named, the other lanes still handled. One
+    parked lane's lookup) stops step 6, named, the other lanes still handled. One
     world, the old test's order: each phase resets only what it names."""
     t = Tell(s)
     told_live(t)
     told_kit(t)
     told_failed(t)
     told_gone(t)
+
+
+COMPLETION = "DONE commit abc123: the completion"
+WORKER = {
+    "OCTO_FEATHER_ROLE": "implementer",
+    "OCTO_FEATHER_PARENT": "w1:p1",
+    "HERDR_PANE_ID": "w1:p2",
+    "HERDR_WORKSPACE_ID": "w1",
+}
+
+
+def queued_completion(s: Scratch) -> None:
+    """comms #acceptance-queued-completion: an implementer's `herdr-say --parent COMPLETION`
+    while its supervisor w1:p1 compacts for 2 s, Herdr confirming nothing (agent_prompt_stalled)
+    and the supervisor's pane showing COMPLETION queued: herdr-say exits 0 only after compaction
+    ended, the supervisor received COMPLETION once, one prompt was sent. Compaction outlasting
+    the bound: no resend, a non-zero exit naming it queued, nothing received yet, no alert to the
+    director w0:p1. Each observation printed, for the verify drive."""
+    say = str(ASSETS / "herdr-say")
+    compacting = agent("w1:p1", "gh7", "idle") | {"compacting_until": time.time() + 2}
+    d = herdr_world(s, {"w1:p1": compacting, "w0:p1": agent("w0:p1", "director", "idle")})
+    t0 = time.monotonic()
+    ran = s.run([say, "--parent", COMPLETION], env=WORKER)
+    took = time.monotonic() - t0
+    got = [x for x in lines(d / "prompts") if x.startswith("w1:p1\t")]
+    sent = [x for x in lines(d / "log") if x.startswith("agent prompt ")]
+    sys.stdout.write(f"herdr-say exit 0 after {took:.1f}s: {ran.err}\n")
+    sys.stdout.write(f"delivered {len(got)}, attempts {len(sent)}\n")
+    assert got == [f"w1:p1\t{COMPLETION}"], lines(d / "prompts")
+    assert len(sent) == 1, sent
+    assert took >= 2, f"exit 0 before compaction ended, after {took:.1f}s"
+    assert "queued" in ran.err, ran.err
+
+    (s.root / "long").mkdir()
+    s2 = Scratch(s.root / "long")
+    long = agent("w1:p1", "gh7", "idle") | {"compacting_until": time.time() + 3600}
+    d = herdr_world(s2, {"w1:p1": long, "w0:p1": agent("w0:p1", "director", "idle")})
+    ran = s2.run([say, "--timeout", "1", "--parent", COMPLETION], want=1, env=WORKER)
+    sent = [x for x in lines(d / "log") if x.startswith("agent prompt ")]
+    sys.stdout.write(f"still compacting at the bound: exit 1: {ran.err.splitlines()[-1]}\n")
+    sys.stdout.write(f"delivered {len(lines(d / 'prompts'))}, attempts {len(sent)}\n")
+    assert lines(d / "prompts") == [], lines(d / "prompts")
+    assert len(sent) == 1, sent
+    assert "queued" in ran.err.splitlines()[-1], ran.err
+    assert "not resent" in ran.err.splitlines()[-1], ran.err
+
+
+def fresh_worker_session(s: Scratch) -> None:
+    """roles #acceptance-fresh-independent-worker, its provider-session half, through the real
+    herdr-spawn and herdr-close: supervisor zt1:p0 spawns implementer-gh13 for #13 and closes it
+    (assignment done); its spawn for the independent #14, implementer-gh14, prints another
+    provider_session_id, and Pi is started with that --session-id; a --resume of the closed session
+    (the same unfinished assignment only) reuses it. Space zt1: no real Herdr gives it, so
+    herdr-close's sweep reaches no box process. Each observation printed, for the qc demo."""
+    d = herdr_world(s)
+    s.identity()
+    sup = SUPERVISOR | {"HERDR_PANE_ID": "zt1:p0", "HERDR_WORKSPACE_ID": "zt1"}
+
+    def spawn(name: str, *more: str) -> dict[str, str]:
+        wt = s.root / f"wt-{name}"
+        wt.mkdir(exist_ok=True)
+        argv = [str(ASSETS / "herdr-spawn"), "--workspace", "zt1", "--name", name, "--label", name]
+        out = s.run([*argv, "--role", "implementer", "--cwd", str(wt), *more], env=sup).out
+        got = dict(x.split("=", 1) for x in out.split())
+        starts = [x for x in lines(d / "log") if x.startswith(f"agent start {name} ")]
+        assert f" --session-id {got['provider_session_id']} " in f"{starts[-1]} ", starts
+        show(f"herdr-spawn --name {name} {' '.join(more)}: {out}")
+        return got
+
+    closed = spawn("implementer-gh13")
+    s.run([str(ASSETS / "herdr-close"), closed["tab"]], env=sup)
+    show(f"herdr-close {closed['tab']}: implementer-gh13's assignment closed")
+    fresh = spawn("implementer-gh14")
+    assert fresh["provider_session_id"] != closed["provider_session_id"], (closed, fresh)
+    resumed = spawn("implementer-gh13", "--resume", closed["provider_session_id"])
+    assert resumed["provider_session_id"] == closed["provider_session_id"], (closed, resumed)
 
 
 if __name__ == "__main__":
@@ -831,4 +1323,14 @@ if __name__ == "__main__":
         worker_route,
         parent_gone,
         director_worker_resume,
+        queued_completion,
+        fresh_worker_session,
+        parent_resumed,
+        director_moved,
+        result_compacting,
+        result_resumed,
+        results_listing,
+        director_prune,
+        repoint_record,
+        herdr_malformed,
     )
