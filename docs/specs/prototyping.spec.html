@@ -34,7 +34,7 @@ What happens after Accept is in <a href="./issue-lifecycle.spec.html">issue-life
 
 <section data-spec-section="acceptance" data-acceptance-scope="traceability" data-anchor="acceptance" id="acceptance">
 <h2>Acceptance criteria</h2>
-<p data-acceptance-criterion data-anchor="acceptance-live-change" data-story="story-live"><span data-acceptance-scenario>Given the owner on a desktop with a live session on a web screen's evolutionary prototype, When the owner points at a part of the running screen, then writes a note and sends it,</span> <span data-acceptance-observable>Then the running screen shows the change the note asked for, and the owner pressed nothing more to see it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-live-change" data-story="story-live"><span data-acceptance-scenario>Given the owner on a desktop on his own machine, not the box, with a live session on a web screen's evolutionary prototype, When the owner points at a part of the running screen, then writes a note and sends it,</span> <span data-acceptance-observable>Then the running screen shows the change the note asked for, and the owner pressed nothing more to see it.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-live-second-note" data-story="story-live"><span data-acceptance-scenario>Given the owner with a live session whose prototyper is partway through a change, When the owner sends a second note,</span> <span data-acceptance-observable>Then the running screen shows both changes, and each note's thread shows it done.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-freeze" data-story="story-accept-frozen"><span data-acceptance-scenario>Given the owner with a live session whose notes are all settled, When the owner asks to review the screen for acceptance,</span> <span data-acceptance-observable>Then the review link opens the screen served from the frozen candidate, and the page names the candidate it shows.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-freeze-open-note" data-story="story-accept-frozen"><span data-acceptance-scenario>Given the owner with a live session holding a note that is not yet settled, When the owner asks to review the screen for acceptance,</span> <span data-acceptance-observable>Then the answer refuses to freeze and names the unsettled note.</span></p>
@@ -89,6 +89,7 @@ What happens after Accept is in <a href="./issue-lifecycle.spec.html">issue-life
 <h2>Any interface</h2>
 <p data-anchor="interfaces-rule">A prototype is of an interface: anything a person judges by using it, such as a screen, a command line or a voice.</p>
 <p data-anchor="interfaces-web">A web screen is the common case and the one this page states in full, because Spec Chat's review page shows web pages.</p>
+<p data-anchor="interfaces-embedded">A part that lives inside another product's window, such as a BB plugin, runs inside that product: the target's prototype command starts the product on the box on fixture data, and no page redraws the product around the part.</p>
 <p data-anchor="interfaces-other">For any other interface the kinds, the two states, freezing and promotion hold unchanged; the owner's notes come through the shaper's conversation until that interface has a review page.</p>
 </section>
 
@@ -97,6 +98,7 @@ What happens after Accept is in <a href="./issue-lifecycle.spec.html">issue-life
 <p data-anchor="who-shaper">The shaper starts a session by spawning one prototyper and stays its parent for the session's life.</p>
 <p data-anchor="who-prototyper">One prototyper role runs all three kinds; what it may write and where differs by kind, and a spike or a throwaway prototype never gains a promotion.</p>
 <p data-anchor="who-notes">The owner's notes on the running interface reach the prototyper directly, through the pane the session registered with Spec Chat, never through a pane the page names.</p>
+<p data-anchor="who-live">The owner sees each change inside Spec Chat's review page: Spec Chat's proxy carries the app's own reload and its writes, from the owner's own machine, at the address he reviews specs at (<a href="#boundary-spec-chat">Spec Chat</a>).</p>
 <p data-anchor="who-messages">The prototyper tells the shaper discoveries, blockers and decisions that need shaping, as they happen, and nothing about its edits.</p>
 <p data-anchor="who-worktrees">The shaper and the prototyper each work in a checkout of their own, so neither commits over the other.</p>
 <p data-anchor="who-check">The prototyper checks its own change in a browser, with the browsing tool the kit already gives its workers (<a href="./skills.spec.html#skill-agent-browser">agent-browser</a>).</p>
@@ -129,10 +131,7 @@ What happens after Accept is in <a href="./issue-lifecycle.spec.html">issue-life
 <li data-anchor="to-main-promote">The owning lane's first ticket promotes the prototype: it undoes the removing commit on the lane branch, which applies the prototype's whole change to current main and names every conflict.</li>
 <li data-anchor="to-main-harden">The lane hardens or rewrites each part under the full gate and the review, and QC drives the built screen against the accepted prototype.</li>
 </ol>
-<p data-anchor="tbd-prototype-in-spec-pr" data-spec-tbd>Should the spec pull request carry the prototype's code to main's tree, beside the spec? It would merge with no review and no QC, since a spec pull request gets neither, and a half-wired screen on fixtures would sit in the tree every later agent reads and copies.
-  <button type="button" data-spec-choice="Keep it out of main's tree until a lane promotes it">Keep it out of main's tree until a lane promotes it (recommended)</button>
-  <button type="button" data-spec-choice="Carry it in the spec pull request">Carry it in the spec pull request</button>
-</p>
+<p data-anchor="to-main-why">The spec pull request carries none of the prototype's code because it gets no review and no QC: code merged with it would reach main's tree unjudged, where every later agent reads it.</p>
 <p data-anchor="to-main-owner">One lane owns an accepted prototype's change; a lane that depends on it starts after the owning lane merges.</p>
 <p data-anchor="to-main-merge-mode">A target repository that takes specs with prototypes allows merge commits; the kickoff check refuses one that does not, before any spec pull request opens.</p>
 <p data-anchor="to-main-compare">QC's comparison checks that the build matches the accepted prototype as its logged calls amend it; it is no promise to rebuild a screen from pictures.</p>
@@ -162,15 +161,6 @@ What happens after Accept is in <a href="./issue-lifecycle.spec.html">issue-life
 
 <section data-anchor="open" id="open">
 <h2>Open questions</h2>
-<p data-anchor="tbd-embedded-host" data-spec-tbd>How does a part that lives inside another product's window, such as a BB plugin, run as an evolutionary prototype? Inside the real host means the host itself runs on the box on fixture data and the owner opens it; a harness page means the project draws the host's window around its own components, as annotateanything does for its plugin. The real host shows the real interface and costs nothing per project; a harness draws the host's chrome by hand and can drift from it. Waits on the owner's run from his laptop.
-  <button type="button" data-spec-choice="Inside the real host">Inside the real host (recommended)</button>
-  <button type="button" data-spec-choice="As a harness page outside the host">As a harness page outside the host</button>
-</p>
-<p data-anchor="tbd-live-transport" data-spec-tbd>Which way does a live change reach the page the owner points at, when the owner's browser is on another machine? Spec Chat owns the mechanism; this page only needs one that works for a plain web app and for a plugin. Only the first showed live change inside the review page's frames for both a plain app and a plugin; the third works without any Spec Chat change but puts Spec Chat's markup in every app and loses the frames. Waits on the owner's run from his laptop.
-  <button type="button" data-spec-choice="Spec Chat's proxy carries the app's own reload and its writes">Spec Chat's proxy carries the app's own reload and its writes (recommended)</button>
-  <button type="button" data-spec-choice="The review page reloads its frame, the proxy stays read-only">The review page reloads its frame, the proxy stays read-only</button>
-  <button type="button" data-spec-choice="The app's own page loads Spec Chat's comments">The app's own page loads Spec Chat's comments</button>
-</p>
 <p data-anchor="tbd-other-interfaces" data-spec-tbd="later">TBD: a review page for an interface that is not a web screen.</p>
 <p data-anchor="tbd-prototyper-model" data-spec-tbd="later">TBD: the prototyper's model, chosen once edit times are measured on a real target.</p>
 </section>
