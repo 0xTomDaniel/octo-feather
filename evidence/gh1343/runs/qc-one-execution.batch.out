@@ -1,0 +1,3 @@
+lever: note: tests/qc-one-execution.sh names tests/fixtures/qc-judge: missing, and needs omits it
+restored from 3e8c414: tests/fixtures/spec-status/good/demo.spec.html tests/gate/conftest.py tests/gate/test_gate.py tests/qc-one-execution.sh
+lever: refused: (a) on the clean tree the old test did not run scripts/octo-feather-qc (coverage) (exit 2, log /tmp/parity-qc-one-execution-wx7r3blp/none.old.log)
