@@ -120,6 +120,11 @@ collection in the copy (`just test --collect-only` with OCTO_FEATHER_GATE_ITEMS,
 tests/gate/conftest.py), the old test restored from old_at first; refused (exit 2) when it fails.
 Nothing of either side runs before. Without --background nothing changes.
 
+Stopping (#1363 review): on SIGTERM or SIGINT (a pass's unit ended under it, its wall cap, a
+hand's Ctrl-C) the lever stops its runs and removes what it made, its run record (--background),
+its kit copy and its mise state dir, then exits 128 + the signal, saying `lever: stopped by
+SIGTERM` (or SIGINT); a second such signal while it cleans up is ignored. The log dir is kept.
+
 The caller's GATE_WORKERS reaches each run (but under --background). The copy: under the git
 common dir's octo-feather/, removed after, as is the runs' own mise state dir (the caller's is
 never written); each run's output: in the log dir printed last, kept.
@@ -129,6 +134,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -679,5 +685,27 @@ def main() -> int:
     return 0 if good else 1
 
 
+class Stopped(BaseException):
+    """The signal the lever stops on (its number), raised in the main thread so every finally and
+    context manager runs: its run record, kit copy and mise state dir removed (--help, Stopping).
+    A BaseException, as KeyboardInterrupt, so no handler of an error takes it."""
+
+
+def stop(signum: int, _frame: object) -> NoReturn:
+    for sig in (signal.SIGTERM, signal.SIGINT):  # a second signal does not cut the clean-up short
+        signal.signal(sig, signal.SIG_IGN)
+    raise Stopped(signum)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, stop)
+    try:
+        sys.exit(main())
+    except Stopped as e:
+        n = int(e.args[0])
+        sys.stderr.write(
+            f"lever: stopped by {signal.Signals(n).name}: its runs stopped, its run record, kit "
+            "copy and mise state dir removed\n"
+        )
+        sys.exit(128 + n)

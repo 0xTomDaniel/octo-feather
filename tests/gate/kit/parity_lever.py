@@ -23,6 +23,7 @@ import fcntl
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import time
@@ -66,6 +67,7 @@ def pytest_collection_modifyitems(config, items):
         open(listed, "w").write(json.dumps(e2e))
 """
 PROVED = 'e2e_family = "scratch"\n'
+SLOW = "#!/bin/sh\nsleep 120\n"
 PROBE = """#!/usr/bin/env bash
 : 3<>"/dev/tcp/127.0.0.1/$PROBE_PORT" || exit 1
 echo "probe: reached 127.0.0.1:$PROBE_PORT"
@@ -91,6 +93,7 @@ def _kit(s: Scratch) -> Path:
     _write(k / "tests" / "fixtures" / "lever" / "stub", STUB, 0o755)
     (k / "tests" / "fixtures" / "lever" / "link").symlink_to("stub")
     _write(k / "tests" / "probe.sh", PROBE, 0o755)
+    _write(k / "tests" / "slow.sh", SLOW, 0o755)
     _write(k / "tests" / "test_old.py", TEST)
     _write(k / "tests" / "test_new.py", TEST)
     _write(k / "tests" / "test_e2e.py", E2E)
@@ -111,6 +114,7 @@ def _kit(s: Scratch) -> Path:
         ("pyt", "tests/test_old.py::test_ok", "[]", "tests/test_new.py", ""),
         ("e2e", "tests/test_e2e.py::test_ok", "[]", "tests/test_new.py", ""),
         ("e2e-proved", "tests/test_e2e.py::test_ok", "[]", "tests/test_new.py", PROVED),
+        ("slow", "tests/slow.sh", "[]", "tests/slow.sh", ""),
     ):
         toml = f'old = "{old}"\nold_at = "{old_at}"\nneeds = {needs}\nnew = "{new}"\n{extra}'
         _write(k / "tests" / "parity" / name / "case.toml", toml)
@@ -241,5 +245,56 @@ def e2e_family(s: Scratch) -> None:
     assert "heavy slot: free:" in _log(yes.out, "none.old.log"), yes  # an e2e run, as ever
 
 
+def stopped(s: Scratch, name: str) -> None:
+    """--background on a case whose old test sleeps, its group sent signal NAME (TERM or INT) once
+    the old run started: the lever removes its run record (the slots dir), its kit copy (the git
+    common dir's octo-feather/parity-kit-*) and its mise state dir (parity-mise-state-* in
+    TMPDIR), then exits non-zero, saying so."""
+    k = _kit(s)
+    slots = s.home / ".local" / "state" / "octo-feather" / "slots"
+    lever = ["python3", str(k / "tests" / "parity" / "lever.py"), "--background", "slow"]
+    env = s.env | {"PYTHONUNBUFFERED": "1"}
+    p = subprocess.Popen(
+        lever, cwd=k, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        start_new_session=True,
+    )  # fmt: skip
+    assert p.stdout is not None
+    out = ""
+    while "restored from " not in out:
+        line = p.stdout.readline()
+        assert line, f"the lever ended before its run: {out}"
+        out += line
+    tmp = s.root / "tmp"
+    kits = k / ".git" / "octo-feather"
+    end = time.monotonic() + 60  # the old run under way: its sleep started
+    while not any(
+        b"sleep" in c.read_bytes() for c in Path("/proc").glob("[0-9]*/cmdline") if _ours(c, p.pid)
+    ):
+        assert time.monotonic() < end, "the old run never started"
+        time.sleep(0.1)
+    held = (
+        list(slots.glob("lever-*.run.json")),
+        list(kits.glob("parity-kit-*")),
+        list(tmp.glob("parity-mise-state-*")),
+    )
+    assert all(held), f"not all three there before the signal: {held}"
+    os.killpg(p.pid, getattr(signal, f"SIG{name}"))
+    rest, err = p.communicate(timeout=60)
+    out += rest
+    assert p.returncode not in (0, None), (p.returncode, out, err)
+    assert f"lever: stopped by SIG{name}" in err, err
+    assert list(slots.glob("lever-*.run.json")) == [], "its run record left"
+    assert list(kits.glob("parity-kit-*")) == [], "its kit copy left"
+    assert list(tmp.glob("parity-mise-state-*")) == [], "its mise state dir left"
+
+
+def _ours(cmdline: Path, sid: int) -> bool:
+    """Whether the process of /proc/PID/cmdline CMDLINE is in session SID."""
+    try:
+        return int((cmdline.parent / "stat").read_text().rsplit(")", 1)[1].split()[3]) == sid
+    except (OSError, ValueError, IndexError):
+        return False
+
+
 if __name__ == "__main__":
-    main(needs_as_git_holds, network_unreached, background_run, e2e_family)
+    main(needs_as_git_holds, network_unreached, background_run, e2e_family, stopped)
