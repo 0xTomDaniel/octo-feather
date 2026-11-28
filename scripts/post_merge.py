@@ -1513,9 +1513,11 @@ def _add(d: Path, key: str, item: str) -> dict[str, Any] | None:
     """ITEM added to the running pass's KEY list in the record in D; the running pass after, None
     when none runs."""
     with _build_locked(d, PARITY_RECORD, PARITY_FIELDS) as b:
-        if b["running"]:
-            b["running"] = {**b["running"], key: [*(b["running"].get(key) or []), item]}
-        return b["running"]
+        r: dict[str, Any] | None = b["running"]
+        if r:
+            was = cast("list[str]", r.get(key) or [])
+            b["running"] = r = {**r, key: [*was, item]}
+        return r
 
 
 def _held(at: Path, tree: Path, case: str) -> str:
