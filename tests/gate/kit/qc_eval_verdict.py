@@ -298,7 +298,10 @@ def verdict_freshness(s: Scratch) -> None:
             (("evals/s1/cases.json", json.dumps([dict(IMP, task="Other.")])),),
             "evals/s1/cases.json case c1 changed",
         ),
-        (((EXPS, json.dumps({"c1": {"facts": [*IMP_FACTS, *IMP_FACTS]}})),), f"{EXPS} case c1 changed"),
+        (
+            ((EXPS, json.dumps({"c1": {"facts": [*IMP_FACTS, *IMP_FACTS]}})),),
+            f"{EXPS} case c1 changed",
+        ),
     ):
         change(s, r, h1, files)
         out = verdict(q, r, pin, want=INSUFFICIENT)

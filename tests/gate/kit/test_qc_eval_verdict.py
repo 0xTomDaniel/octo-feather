@@ -2,7 +2,8 @@
 under qc's claims each runs through the qc capture: test_same_verdict, test_insufficient and
 test_carry run qc on the demo in its sandbox; test_verdict_freshness and test_verdict_insufficient
 run `octo-feather-qa --verdict` in the judged repo (the rules: octo-feather-qa --help, Verdict;
-seam on #1365), Pi a stand-in: integration tests (quality #test-kinds). The scenarios and their worlds: tests/gate/kit/qc_eval_verdict.py."""
+seam on #1365), Pi a stand-in: integration tests (quality #test-kinds). The scenarios and their
+worlds: tests/gate/kit/qc_eval_verdict.py."""
 
 from __future__ import annotations
 
