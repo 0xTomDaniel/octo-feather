@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The split's checks (ticket #1333; design section 4), each by machine on the real tree. One command runs them all:
 
-  uv run --locked --offline python evidence/gh1274-split/check.py [--base REV]
+  uv run --locked --offline python evidence/gh1274-split/check.py [--base REV] [--input REV] [--only NAME...]
 
-REV (default: the merge base of HEAD with origin/main) is the commit holding the hub before the split. Prints one line per check, `ok` or `FAIL`
-with what failed; exit 0 only when every check holds.
+REV (default: the merge base of HEAD with origin/main) is the commit holding the hub before the split. --input REV
+(default: the same) is the tree the codemod ran on, for the tests check. --only runs the named checks alone. Prints
+one line per check, `ok` or `FAIL` with what failed; exit 0 only when every check holds.
 
   source    every moved function is the hub's text with exactly the printed rewrites (rewrites.json); in post_merge.py,
             merge_ask.py and start_lane.py, where moved code is formatted, the same compared as ast (no positions)
@@ -19,8 +20,10 @@ with what failed; exit 0 only when every check holds.
   launch    pm_unit_start, pm_unit_run and the --map-job branch launch scripts/octo-feather-lane (a run, the systemd
             and process calls recorded instead of made)
   baseline  per rule, as many ruff and basedpyright violations in the split files as in the hub at REV
-  tests     the split's own commits (#1333) touch, under tests/, only tests/parity/ (other tickets' tests aside:
-            #1338's test_check_lane_dispatch.py)
+  tests     against the codemod's input tree (--input), the working tree (staged, unstaged and untracked files
+            alike, so it holds before a commit) differs under tests/ only in tests/parity/; every other path is named.
+            A change the codemod did not make (another ticket's test) is kept out by being in that input tree, never
+            by a commit label
 """
 
 from __future__ import annotations
@@ -44,6 +47,15 @@ ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_outp
 BASE = (sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv else
         subprocess.run(["git", "merge-base", "HEAD", "origin/main"], cwd=ROOT, capture_output=True, text=True,
                        check=True).stdout.strip())
+
+
+def git_rev(rev: str) -> str:
+    return subprocess.run(["git", "rev-parse", "--verify", f"{rev}^{{commit}}"], cwd=ROOT, capture_output=True,
+                          text=True, check=True).stdout.strip()
+
+
+# The tree the codemod ran on (the tests check): --input, else BASE.
+INPUT = git_rev(sys.argv[sys.argv.index("--input") + 1]) if "--input" in sys.argv else BASE
 META = json.loads((HERE / "rewrites.json").read_text(encoding="utf-8"))
 UV = ["uv", "run", "--locked", "--offline", "--quiet"]
 
@@ -300,20 +312,24 @@ def check_baseline(tmp: Path) -> list[str]:
 
 
 def check_tests() -> list[str]:
-    files = sorted({l for l in git("log", "--no-merges", "--format=", "--name-only", "--grep", "(#1333",
-                                   f"{BASE}..HEAD", "--", "tests/").splitlines() if l})   # the split's own commits
+    files = sorted({*git("diff", "--name-only", INPUT, "--", "tests/").split(),   # INPUT against the working tree
+                    *git("ls-files", "--others", "--exclude-standard", "--", "tests/").split()})
     off = [f for f in files if not f.startswith("tests/parity/")]
-    return [f"FAIL tests outside tests/parity changed: {off}"] if off else [
-        f"{len(files)} files under tests/ in the split's commits (#1333), all tests/parity/"]
+    return [f"FAIL under tests/, outside tests/parity/, the working tree differs from the codemod's input {INPUT[:12]}: "
+            + ", ".join(off)] if off else [
+        f"{len(files)} paths under tests/ differ from the codemod's input {INPUT[:12]}, all under tests/parity/"]
 
 
 def main() -> int:
     failed = 0
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
+        only = sys.argv[sys.argv.index("--only") + 1:] if "--only" in sys.argv else []
         for name, fn in (("source", check_source), ("names", lambda: check_names(tmp)), ("help", check_help),
                          ("lazy", check_lazy), ("launch", check_launch), ("baseline", lambda: check_baseline(tmp)),
                          ("tests", check_tests)):
+            if only and name not in only:
+                continue
             lines = fn()
             ok = not any(l.startswith("FAIL") for l in lines)
             failed += not ok
