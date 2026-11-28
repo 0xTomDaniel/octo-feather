@@ -1,0 +1,12 @@
+{
+ "case": "web-tools",
+ "exit": 2,
+ "seconds": 45,
+ "started": "2026-11-28T20:21:19Z",
+ "ended": "2026-11-28T20:22:04Z",
+ "peak_mib": 365,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-web-tools-15m101o1",
+ "first_failing": "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/gate.FKyt4d/tmp.CSY1DiyicJ/kit/agents/qc-judge.md'"
+}

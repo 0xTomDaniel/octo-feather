@@ -21,6 +21,18 @@ waiting: the lever's memory wait, or a gate's fast-tier queue) is interrupted (t
 recorded as a fault (exit null). Then survey.md is written from every record: the verdict from
 the lever's own output and exit only, and the cause column from causes.toml (`CASE = "text"`,
 filled by hand from each non-pass's log).
+
+  evidence/gh1343/survey.py --batch [CASE...]
+
+Batch mode (#1376; director's ruling #1343 issuecomment-7241141982, option b): each case the
+survey recorded exit 3 (an e2e case of no proved family; or the CASEs named), but BATCH_SKIP, runs
+once, one at a time back to back, while the lane holds the heavy slot (no full gate beside it), as
+`nice -n 19 ionice -c3 tests/parity/lever.py CASE` with GATE_WORKERS=2: no --background, no
+SCHED_IDLE, no fast-run wait. The same scope, hang rule and record, to runs/CASE.batch.out and
+runs/CASE.batch.json (started and ended added, so gaps between cases show); a case with a
+runs/CASE.batch.json is skipped on rerun. The table then shows the batch result in that case's
+row, the exit-3 record kept. A case whose dir is gone but has a record is shown as retired, its
+cause from causes.toml.
 """
 
 import contextlib
@@ -51,6 +63,9 @@ RUNS = HERE / "runs"
 HANG_S = 20 * 60
 E2E_UNPROVED = 3  # the lever's exit for an e2e case of no proved family (#1369, its --help)
 UNPROVED = "unproved e2e: batch under heavy grant"
+# Exit-3 cases settled from #1369's runs alone (evidence/gh1343/e2e-families.md), not rerun.
+BATCH_SKIP = frozenset(["qc-creds", "qc-escapes", "lane-judge-real-exact-or-proxy"])
+BATCH = ".batch"
 POLL_S = 5
 FAST_POLL_S = 10
 # Touched by hand: the survey ends before its next case (a case in flight finishes).
@@ -142,10 +157,10 @@ def log_dir(out: str, case: str, started: float) -> str | None:
     return str(max(made, key=lambda p: p.stat().st_mtime)) if made else None
 
 
-def idle(case: str, started: float) -> bool:
+def idle(case: str, started: float, suffix: str = "") -> bool:
     """No output from the lever, nor in its log dir, for HANG_S, and its newest log not waiting
     its turn in the gate's fast-tier queue (a wait on the box's other gate runs, not a hang)."""
-    files = [RUNS / f"{case}.out"]
+    files = [RUNS / f"{case}{suffix}.out"]
     if d := log_dir("", case, started):
         files += list(Path(d).iterdir())
     newest = max(files, key=lambda f: f.stat().st_mtime)
@@ -191,8 +206,9 @@ def wait_fast() -> dict[str, object] | None:
     return {"since": since, "seconds": round(time.time() - start), "held": held}
 
 
-def run(case: str) -> None:
-    fast_wait = wait_fast()
+def run(case: str, *, batch: bool = False) -> None:
+    fast_wait = None if batch else wait_fast()
+    sfx = BATCH if batch else ""
     started = time.time()
     unit = f"survey-1362-{case}-{int(started)}"
     scope = [
@@ -207,17 +223,19 @@ def run(case: str) -> None:
     # SCHED_IDLE (director, #1343): a lane's just fast at nice 19 always preempts the lever.
     lever = ["chrt", "--idle", "0", "nice", "-n", "19", "ionice", "-c3"]
     lever += ["tests/parity/lever.py", "--background", case]
+    if batch:  # the heavy grant held: no full gate beside it (#1376)
+        lever = ["nice", "-n", "19", "ionice", "-c3", "tests/parity/lever.py", case]
     cmd = [*scope, "--", *lever]
     peak_f = CGROUP / f"{unit}.scope" / "memory.peak"
     peak = 0
     # Unbuffered: a killed lever's output so far is kept.
-    env = os.environ | {"GATE_WORKERS": "0", "PYTHONUNBUFFERED": "1"}
-    with (RUNS / f"{case}.out").open("w") as f:
+    env = os.environ | {"GATE_WORKERS": "2" if batch else "0", "PYTHONUNBUFFERED": "1"}
+    with (RUNS / f"{case}{sfx}.out").open("w") as f:
         p = subprocess.Popen(
             cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT, start_new_session=True
         )
         rc: int | None = None
-        while (rc := p.poll()) is None and not idle(case, started):
+        while (rc := p.poll()) is None and not idle(case, started, sfx):
             with contextlib.suppress(OSError, ValueError):
                 peak = max(peak, int(peak_f.read_text()))
             time.sleep(POLL_S)
@@ -229,24 +247,30 @@ def run(case: str) -> None:
             except subprocess.TimeoutExpired:
                 os.killpg(p.pid, signal.SIGKILL)
                 p.wait()
-    out = mask((RUNS / f"{case}.out").read_text(errors="replace"))
-    (RUNS / f"{case}.out").write_text(out)
+    out = mask((RUNS / f"{case}{sfx}.out").read_text(errors="replace"))
+    (RUNS / f"{case}{sfx}.out").write_text(out)
     logs = log_dir(out, case, started)
     rec = {
         "case": case,
         "exit": rc,
         "seconds": round(time.time() - started),
+        "started": stamp(started),
+        "ended": stamp(time.time()),
         "peak_mib": round(peak / 2**20),
         "fast_wait": fast_wait,
         "memory": re.findall(r"^lever: memory: .*$", out, re.MULTILINE),
         "logs": logs,
         "first_failing": first_failing(Path(logs) / "none.old.log") if logs else None,
     }
-    tmp = RUNS / f"{case}.json.tmp"
+    tmp = RUNS / f"{case}{sfx}.json.tmp"
     tmp.write_text(mask(json.dumps(rec, indent=1, ensure_ascii=False)) + "\n")
-    tmp.replace(RUNS / f"{case}.json")
+    tmp.replace(RUNS / f"{case}{sfx}.json")
     sys.stdout.write(f"{case}: exit {rc} ({rec['seconds']}s, peak {rec['peak_mib']} MiB)\n")
     sys.stdout.flush()
+
+
+def stamp(t: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
 def verdict(rc: int | None, out: str) -> tuple[str, str]:
@@ -292,6 +316,14 @@ def table(every: list[str]) -> None:
             continue
         rec = json.loads(rec_f.read_text())
         kind, text = verdict(rec["exit"], (RUNS / f"{case}.out").read_text(errors="replace"))
+        batch_f = RUNS / f"{case}{BATCH}.json"
+        if kind == "unproved" and batch_f.is_file():
+            rec = json.loads(batch_f.read_text())
+            out = (RUNS / f"{case}{BATCH}.out").read_text(errors="replace")
+            kind, text = verdict(rec["exit"], out)
+            text += f" (batch under heavy grant, no --background, {rec['started']})"
+        if not (ROOT / "tests/parity" / case).is_dir():
+            kind, text = "retired", f"retired: case deleted (cause); its lever run: {text}"
         counts[kind] = counts.get(kind, 0) + 1
         log = Path(rec["logs"] or "/nonexistent") / "none.old.log"
         line = first_failing(log) if log.is_file() else rec["first_failing"]
@@ -304,6 +336,8 @@ def table(every: list[str]) -> None:
             r1 = json.loads(first.read_text())
             _, t1 = verdict(r1["exit"], (RUNS / f"{case}.first.out").read_text(errors="replace"))
             text += f" (rerun; first run: {t1}, log {r1['logs']})"
+        if kind == "retired" and not cause:
+            cause = "(no cause recorded)"
         exit_s = "killed" if rec["exit"] is None else str(rec["exit"])
         failing = f"`{cell(failing)}`" if failing else ""
         rows.append(
@@ -311,7 +345,7 @@ def table(every: list[str]) -> None:
             f"{rec.get('seconds', '')} s, {rec.get('peak_mib', '?')} MiB | "
             f"{cell(cause)} |"
         )
-    order = ["pass", "fails", "refused", "patch", "unproved", "fault", "not run"]
+    order = ["pass", "fails", "refused", "patch", "unproved", "fault", "retired", "not run"]
     names = {
         "pass": "pass",
         "fails": "FAILS",
@@ -319,6 +353,7 @@ def table(every: list[str]) -> None:
         "patch": "patch not applying",
         "fault": "fault",
         "unproved": UNPROVED,
+        "retired": "retired",
         "not run": "not run yet",
     }
     summary = ", ".join(f"{names[k]} {counts[k]}" for k in order if counts.get(k))
@@ -329,6 +364,13 @@ def table(every: list[str]) -> None:
             "Written by `evidence/gh1343/survey.py` (its docstring: how each case ran); each "
             "case's lever output in `runs/CASE.out`, its record in `runs/CASE.json`. "
             f"Skipped until PR #1344 lands: {' '.join(sorted(SKIP))}."
+        ),
+        "",
+        (
+            "Exit-3 cases (e2e, no proved family) ran once more under the lane's heavy grant, "
+            "no --background (#1376, `survey.py --batch`, runs/CASE.batch.*): their rows show "
+            "that run; a retired case (its dir deleted) keeps its row, the retiring change in "
+            "its cause."
         ),
         "",
         f"Cases: {len(every)}. {summary}.",
@@ -350,20 +392,35 @@ def table(every: list[str]) -> None:
     sys.stdout.write(f"survey.md: {len(every)} cases: {summary}\n")
 
 
+def unproved(case: str) -> bool:
+    rec_f = RUNS / f"{case}.json"
+    return rec_f.is_file() and json.loads(rec_f.read_text())["exit"] == E2E_UNPROVED
+
+
 def main() -> int:
     named = sys.argv[1:]
     if named[:1] in (["-h"], ["--help"]):
         sys.stdout.write(__doc__ or "")
         return 0
+    batch = named[:1] == ["--batch"]
+    named = named[1:] if batch else named
     every = cases(named)
     RUNS.mkdir(exist_ok=True)
-    todo = [c for c in every if not (RUNS / f"{c}.json").is_file()]
+    if batch:
+        todo = [c for c in every if not (RUNS / f"{c}{BATCH}.json").is_file()]
+        if not named:
+            todo = [c for c in todo if c not in BATCH_SKIP and unproved(c)]
+    else:
+        todo = [c for c in every if not (RUNS / f"{c}.json").is_file()]
     for case in todo:
         if STOP.exists():
             sys.stdout.write(f"survey: stopped before {case}: {STOP} present\n")
             break
-        run(case)
-    table(cases([]))
+        run(case, batch=batch)
+    # A retired case (its dir deleted) keeps its row while its record stays.
+    gone = {f.name.removesuffix(".json") for f in RUNS.glob("*.json")}
+    gone = {c for c in gone if "." not in c and not (ROOT / "tests/parity" / c).is_dir()}
+    table(sorted(set(cases([])) | gone))
     return 0
 
 
