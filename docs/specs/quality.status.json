@@ -371,13 +371,8 @@
       ]
     },
     "acceptance-qc-eval-verdict": {
-      "status": "built",
-      "pr": 1005,
-      "record": "20261119T025648Z-d8949158",
-      "commit": "5ca5009828f1b648c26b6abb5b64ebdeca57d7e8",
-      "tests": [
-        "tests/gate/kit/test_qc_eval_verdict.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qc-sandbox-maintained": {
       "status": "built",
