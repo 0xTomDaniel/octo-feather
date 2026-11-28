@@ -80,7 +80,9 @@ still judges every changed item.
 Background (--background, #1368; owner ruling 2026-11-28 #1343, director's terms #1343
 issuecomment-7240021242): for a pass running the lever beside lanes' work (the parity survey, the
 weekly parity pass). The lever and every run it starts go at the lowest priority (nice 19,
-ionice's idle class), single-process (GATE_WORKERS 0: the copy's `just test` runs pytest -n 0, no
+ionice's idle class, and the idle scheduling class, SCHED_IDLE, as `chrt --idle 0`: the kernel
+runs it only when no normal-class task wants the CPU, so a fast run at nice 19 always preempts it;
+#1369), single-process (GATE_WORKERS 0: the copy's `just test` runs pytest -n 0, no
 xdist worker), and take no fast-run turn (tests/gate/heavy_slot.py, fast_runs), so no lane's
 `just fast` waits behind them: the lever writes its own run record, lever-PID.run.json (pid, cwd,
 since, case), in the box's slots dir (${XDG_STATE_HOME:-~/.local/state}/octo-feather/slots,
@@ -95,10 +97,12 @@ the memory seen (read every 5 s). The floor: a whole background run's peak memor
 its own cgroup's memory.peak (page cache included) from a scope round it (`systemd-run --user
 --scope -p MemoryAccounting=yes -- tests/parity/lever.py --background CASE`, the scope's
 memory.peak read as the lever exits; 2026-11-28, this box): 540 MiB for check-ts (tsc and eslint,
-the box's heaviest tools), 236 MiB for lane-correction-counts. Once such a run takes its peak, a
-3 GiB start leaves about 2.4 GiB available, three times the line where this box's earlyoom starts
-killing (-m 5: 5% of 15.6 GiB, 0.8 GiB), the margin covering what others start while it runs, as
-the floor is read only at the start.
+the box's heaviest tools), 236 MiB for lane-correction-counts; for e2e cases beside a full gate
+(#1369, evidence/gh1343/e2e-families.md) 821 MiB for install-check, the heaviest, 572 MiB for
+template-languages, 286 MiB for qa. Once such a run takes its peak, a 3 GiB start leaves at least
+about 2.2 GiB available, near three times the line where this box's earlyoom starts killing (-m
+5: 5% of 15.6 GiB, 0.8 GiB), the margin covering what others start while it runs, as the floor is
+read only at the start.
 
 E2e families (#1369; owner ruling 2026-11-28 #1343, director's ruling #1343
 issuecomment-7241141982): a run selecting an e2e item is no fast-tier run, so heavy_slot.py asks
@@ -212,8 +216,11 @@ def lowest() -> None:
     runs single-process (--help, Background)."""
     os.setpriority(os.PRIO_PROCESS, 0, 19)
     subprocess.run(["ionice", "-c", "3", "-p", str(os.getpid())], check=True)  # noqa: S607
+    os.sched_setscheduler(0, os.SCHED_IDLE, os.sched_param(0))  # children inherit it
     os.environ["GATE_WORKERS"] = "0"
-    sys.stdout.write("lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn\n")
+    sys.stdout.write(
+        "lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn\n"
+    )
 
 
 def available() -> float:

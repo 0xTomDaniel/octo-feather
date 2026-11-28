@@ -20,6 +20,7 @@ one, each run with --background.
 from __future__ import annotations
 
 import fcntl
+import os
 import re
 import shutil
 import socket
@@ -179,8 +180,9 @@ def _lever_proc(root: int) -> int:
 
 def background_run(s: Scratch) -> None:
     """--background with the box's one fast-run turn held and MemAvailable 1 GiB: the lever waits,
-    printing the wait, at nice 19 and idle IO; once MemAvailable reads 8 GiB it runs, each run a
-    fast-tier one of one process taking no turn and waiting for none, and parity holds."""
+    printing the wait, at nice 19, idle IO and the idle scheduling class (SCHED_IDLE); once
+    MemAvailable reads 8 GiB it runs, each run a fast-tier one of one process taking no turn and
+    waiting for none, and parity holds."""
     k = _kit(s)
     slots = s.home / ".local" / "state" / "octo-feather" / "slots"
     slots.mkdir(parents=True)
@@ -201,12 +203,14 @@ def background_run(s: Scratch) -> None:
         nice = int(Path(f"/proc/{lever_pid}/stat").read_text().rsplit(")", 1)[1].split()[16])
         ionice = ["ionice", "-p", str(lever_pid)]
         io = subprocess.run(ionice, capture_output=True, text=True, check=True)
+        policy = os.sched_getscheduler(lever_pid)
         time.sleep(1)
         _meminfo(mem, 8)
         rest, _ = p.communicate(timeout=120)
         out += rest
     assert p.returncode == 0, out
     assert (nice, io.stdout.strip()) == (19, "idle"), (nice, io.stdout)
+    assert policy == os.SCHED_IDLE, f"the lever's scheduling policy {policy}, not SCHED_IDLE"
     assert "MemAvailable 1.0 GiB, under the floor 3 GiB" in out, out
     assert "lever: memory: wait ended " in out, out
     assert "MemAvailable 8.0 GiB, the floor 3 GiB" in out, out
