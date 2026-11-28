@@ -1,8 +1,8 @@
 """The merge ask's Checks rules, in-process at their interface, `check` of scripts/merge_ask.py
 (its module docstring; ticket #1148, seam agreed on it before any test): a Snapshot in, Ask's
 checks and no-CI line out. Each test is the command scenario of the same name it replaced in
-tests/gate/kit/lane_merge_ask.py (parity: tests/parity/lane-merge-ask-{checks,no-ci,
-no-ci-unread}/; test_merge_ask_checks: single_gaps' Checks part); GitHub's answers keep the
+tests/gate/kit/lane_merge_ask.py
+(test_merge_ask_checks: single_gaps' Checks part); GitHub's answers keep the
 shapes lane_merge_ask.py's API comment cites. The command's wiring (snapshot over gh, the gaps
 printed): lane_merge_ask.py no_ci. The other rules: test_merge_ask.py.
 """
