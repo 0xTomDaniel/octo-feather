@@ -90,6 +90,13 @@ call clarifies acceptance-a acceptance-a | perl -pe 's/gh62/eng-123/' >"$L"; run
 for l in ENG-123 62 gh62-x eng-123-x; do
   bad "$(call clarifies acceptance-a acceptance-a | perl -pe "s/gh62/$l/")" "lane $l" "lane '$l' is not a lane key"
 done
+# One call twice (union merge of a lane's denial with main's append, #1371): one copy denied, one not, fails
+# naming the log, both lines and the call.
+{ call clarifies acceptance-a acceptance-a ', "denied": {"at": "2026-10-21T11:00:00Z", "note": "no"}'
+  call clarifies acceptance-a acceptance-a | perl -pe 's/gh62/gh63/'; call clarifies acceptance-a acceptance-a; } >"$L"
+run "$r"; want 1 "same call twice" \
+  "demo.calls.jsonl:3: call (lane gh62; anchors acceptance-a): the same call as line 1 (one copy denied)"
+grep -qF "demo.calls.jsonl:2:" <<<"$out" && fail "a different call reported as a duplicate: $out"
 
 # #acceptance-call-guard, structure: moving an unchanged criterion between anchored sections, or
 # reordering two anchored siblings, changes the parents, so it needs a call naming them.
@@ -208,5 +215,21 @@ link "{\"status\": \"built\", \"pr\": 7, \"record\": \"r1\", \"commit\": \"$cap\
 link '{"status": "built", "pr": 7, "record": "20261029T100000Z-0a0a0a0a", "commit": "HEAD", "tests": []}' "bad commit" "commit must be a commit sha"
 link "{\"status\": \"built\", \"pr\": 7, \"record\": \"20261029T100000Z-0a0a0a0a\", \"commit\": \"$cap\", \"tests\": \"t\"}" "bad tests" "tests must be a list"
 link "{\"status\": \"planned\", \"pr\": null, \"record\": \"20261029T100000Z-0a0a0a0a\", \"commit\": \"$cap\", \"tests\": []}" "planned with a link" "a planned criterion names no evidence"
+
+# Union merge (#1371): with the kit's .gitattributes, and each template's, two branches each appending a call to one
+# log merge with exit 0, both lines kept, and check passes on the result. With none, the same merge conflicts.
+for a in none kit templates/python templates/typescript; do
+  u="$t/union-${a//\//-}"; repo "${u#"$t/"}" good; us="$u/docs/specs"
+  [[ "$a" == none ]] || cp "$kit/${a#kit}/.gitattributes" "$u/"
+  call clarifies acceptance-a acceptance-a >"$us/demo.calls.jsonl"; git -C "$u" add -A; git -C "$u" commit -qm "attrs, a call"
+  git -C "$u" checkout -qb lane; call clarifies acceptance-a acceptance-a | perl -pe 's/gh62/gh71/' >>"$us/demo.calls.jsonl"
+  git -C "$u" add -A; git -C "$u" commit -qm "lane call"; git -C "$u" checkout -q -; call clarifies acceptance-a acceptance-a | perl -pe 's/gh62/gh72/' >>"$us/demo.calls.jsonl"
+  git -C "$u" add -A; git -C "$u" commit -qm "main call"
+  set +e; m="$(git -C "$u" merge -q --no-edit lane 2>&1)"; mrc=$?; set -e
+  if [[ "$a" == none ]]; then [[ "$mrc" != 0 ]] || fail "merge with no union attribute did not conflict"; continue; fi
+  [[ "$mrc" == 0 ]] || fail "$a: union merge exit $mrc: $m"
+  for l in gh71 gh72; do grep -qF "\"lane\": \"$l\"" "$us/demo.calls.jsonl" || fail "$a: merge dropped $l: $(cat "$us/demo.calls.jsonl")"; done
+  run "$u"; want 0 "$a: merged log"
+done
 
 echo "spec-status: ok (good, bad, init, built, evidence links, show current and stale; guard: unlogged, logged, denied, weakens, adds, log rules, evidence, blank fields, move, reorder, missing commit; calls: grouped, denied, base, more than three)"
