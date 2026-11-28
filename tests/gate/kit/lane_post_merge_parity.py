@@ -34,6 +34,13 @@ stopped at the wall cap, so d, e, a and b stay owed.
 told: the last pass, 8 days before, proved a to d at B; at M3 (PR 9) b fails and c is refused: the
 director gets one message naming each with its lever line and its suspect merges (M1 for b's patch
 target, M2 for c's needs), neither naming M3, then e as owed and unproved; a and d are not named.
+unit_limit: the unit's own end under a lever still running, the fallback unit's (no systemd
+manager): the record holds the pass running at M1 (as step 5 writes it), a sleeping 120 s; the
+unit's command, `scripts/post_merge.py --pass-job LANES --unit-run 2`, run with a 2 s limit. It is
+driven directly, not through `octo-feather-lane post-merge`: the routine gives the unit the wall cap
+plus 300 s, so through it a limit is at least five minutes away; the command is the very one step 5
+starts. After it returns no lever process is left, the pass is recorded failed, a stays owed, the
+worktree is gone.
 network_free: the target holds the real lever and a case whose old and new test connect to a
 listener on the caller's loopback: the pass's lever run, in the pass's unit, fails, and the listener
 holds no connection.
@@ -73,6 +80,7 @@ call = {"case": case, "flags": sys.argv[1:-1], "head": git.stdout.strip(), "top"
 call["nice"] = os.getpriority(os.PRIO_PROCESS, 0)
 agent = ("HERDR_PANE_ID", "OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT")
 call["agent"] = sorted(k for k in agent if k in os.environ)
+call["pid"] = os.getpid()
 with open(os.environ["LEVER_LOG"], "a") as f:
     f.write(json.dumps(call) + "\\n")
 t = time.process_time()
@@ -402,6 +410,41 @@ def told(s: Scratch) -> None:
     assert [rec["cases"][x]["result"] for x in "abcd"] == ["pass", "fails", "refused", "pass"]
 
 
+def unit_limit(s: Scratch) -> None:
+    w = World(s, {"a": {"sleep": 120}})
+    m1 = w.m[0]
+    w.s.git(w.t, "merge", "-q", "--ff-only", m1)  # the checkout at the merge, as step 4 leaves it
+    w.seed(8, {})
+    rec = w.record()
+    began = ago(0)
+    rec["began"] = began
+    rec["running"] = {"merge": m1, "lane": "gh7", "pr": 7, "unit": "u", "how": "start_new_session"}
+    rec["running"] |= {"began": began, "wall": 60, "cpu": 1, "tree": "", "dead": [], "unproved": []}
+    (w.d / "pass.json").write_text(json.dumps(rec))
+    lanes = str(w.state / "octo-feather" / "lanes")
+    pm = str(ROOT / "scripts" / "post_merge.py")
+    r = s.run([pm, "--pass-job", lanes, "--unit-run", "2"], cwd=w.t)
+    sys.stdout.write(f"$ post_merge.py --pass-job LANES --unit-run 2  # exit {r.rc}\n{r.out}\n")
+    calls = w.calls()
+    assert [c["case"] for c in calls] == ["a"], calls
+    pid = calls[0]["pid"]
+    end = time.monotonic() + 5  # the lever, its parent killed, is reaped by init
+    while Path(f"/proc/{pid}").exists() and time.monotonic() < end:
+        time.sleep(0.1)
+    state = (
+        Path(f"/proc/{pid}/stat").read_text().split()[2]
+        if Path(f"/proc/{pid}").exists()
+        else "gone"
+    )
+    assert state == "gone", f"lever pid {pid} still there ({state}) after the unit ended: {r.out}"
+    rec = w.record()
+    last = rec["last"]
+    assert (rec["running"], last["result"]) == (None, "failed"), rec
+    assert last["why"].endswith(" ended timeout (killed KILL) while the pass ran"), rec
+    assert (last["owed"][:1], "a" in rec["cases"]) == (["a"], False), rec
+    assert len(w.trees()) == 1, w.trees()
+
+
 def network_free(s: Scratch) -> None:
     if shutil.which("bwrap") is None:
         sys.exit("bwrap is not on PATH: the lever refuses to run without it (lever.py --help)")
@@ -432,4 +475,4 @@ def network_free(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(due, capped, told, network_free)
+    main(due, capped, told, unit_limit, network_free)

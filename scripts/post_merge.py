@@ -1240,10 +1240,11 @@ def map_end(lanes: Path, result: str, status: str, show: Callable[[str], None]) 
 # limit, past the map job's hour, and its own record, so a pass of hours holds up no map build. Its
 # record, pass.json in the pass dir (pass_dir) under pass.lock beside it: began (when the last pass
 # began, null before the first), running (the unit's pass: merge, lane, pr, unit, how, began, wall
-# and cpu its caps, tree, dead: each dead case's part of the director's message, unproved: the cases
-# the lever refused as unproved, exit 3), last (the last pass's end: merge, lane, pr, began, ended,
-# result done|capped|failed, why, ran, owed: the cases it did not reach, unproved, wall, cpu) and
-# cases (each case's last run: result pass|fails|refused, exit, line, merge, at, pass: when its pass
+# and cpu its caps, tree, lever: the case and process group of the lever it runs, null between runs,
+# dead: each dead case's part of the director's message, unproved: the cases the lever refused as
+# unproved, exit 3), last (the last pass's end: merge, lane, pr, began, ended, result
+# done|capped|failed, why, ran, owed: the cases it did not reach, unproved, wall, cpu) and cases
+# (each case's last run: result pass|fails|refused, exit, line, merge, at, pass: when its pass
 # began, log, logs: the lever's own log dir), each null until known.
 PARITY_KEYS = ("parity_pass_period_days", "parity_pass_wall_seconds", "parity_pass_cpu_seconds")
 PARITY_GRACE = 300  # s past the wall cap: the unit's limit, the pass's end (record, message) in it
@@ -1399,10 +1400,12 @@ def _capped(t0: float, c0: float, wall: float, cpu: float) -> str:
     return ""
 
 
-def _lever(tree: Path, case: str, log: Path, left: float) -> tuple[int, str] | None:
+def _lever(d: Path, tree: Path, case: str, log: Path, left: float) -> tuple[int, str] | None:
     """CASE's lever run in TREE, its lines to LOG, with no agent identity (so no run of it asks a
     slot: octo-feather-slot --help), with LEVER_FLAGS, its group stopped past LEFT seconds
-    (SIGINT, PARITY_STOP s, SIGKILL): its exit and output, None when stopped."""
+    (SIGINT, PARITY_STOP s, SIGKILL): its exit and output, None when stopped. Its process group,
+    its own session, is in the running pass's record in D (lever: case, pgid) while it runs, so
+    a unit ended under it ends it too (pass_end, _end_lever)."""
     gone = {*AGENT_VARS, "HERDR_PANE_ID"}
     env = {k: v for k, v in os.environ.items() if k not in gone}
     env["PYTHONUNBUFFERED"] = "1"  # its lines in the order it wrote them, the refusal last
@@ -1420,6 +1423,7 @@ def _lever(tree: Path, case: str, log: Path, left: float) -> tuple[int, str] | N
         except OSError as e:
             f.write(f"{LEVER} {case} not run: {e}\n")
             return 126, f"{LEVER} {case} not run: {e}"
+        _set(d, "lever", {"case": case, "pgid": p.pid})
         try:
             rc = p.wait(max(left, 0.1))
         except subprocess.TimeoutExpired:
@@ -1430,7 +1434,55 @@ def _lever(tree: Path, case: str, log: Path, left: float) -> tuple[int, str] | N
                     p.wait(grace)
                     break
             return None
+        finally:
+            _set(d, "lever", None)
     return rc, log.read_text(encoding="utf-8", errors="replace")
+
+
+def _set(d: Path, key: str, value: object) -> None:
+    """The running pass's KEY in the record in D set to VALUE; nothing when none runs."""
+    with _build_locked(d, PARITY_RECORD, PARITY_FIELDS) as b:
+        if b["running"]:
+            b["running"] = {**b["running"], key: value}
+
+
+def _group(pgid: int) -> bool:
+    """Whether a process of group PGID lives (os.killpg with signal 0)."""
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _end_lever(r: dict[str, Any], show: Callable[[str], None]) -> None:
+    """The lever run R's record names (lever: case, pgid; _lever) ended with its whole group, its
+    own session: SIGTERM (the lever then removes its run record, kit copy and mise state dir:
+    lever.py --help), SIGKILL PARITY_STOP s later; nothing when none is named or its group is
+    gone. A group whose leader still lives and runs no lever is another's (its pid reused): left."""
+    lever = r.get("lever")
+    if not isinstance(lever, dict):
+        return
+    pgid = cast("dict[str, Any]", lever).get("pgid")
+    if not isinstance(pgid, int) or pgid <= 1 or not _group(pgid):
+        return
+    with contextlib.suppress(OSError):
+        if LEVER not in Path(f"/proc/{pgid}/cmdline").read_bytes().decode(errors="replace"):
+            return
+    case = cast("dict[str, Any]", lever).get("case")
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(pgid, signal.SIGTERM)
+    end = time.monotonic() + PARITY_STOP
+    while _group(pgid) and time.monotonic() < end:
+        time.sleep(0.2)
+    killed = _group(pgid)
+    if killed:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(pgid, signal.SIGKILL)
+    how = f"SIGKILL after {PARITY_STOP} s" if killed else "SIGTERM"
+    show(f"parity pass: {case}: its lever's group {pgid} ended ({how}): {case} stays owed")
 
 
 def _suspects(at: Path, tree: Path, case: str, since: str, m: str) -> str:
@@ -1539,7 +1591,7 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 
             if stop := _turn_wait(t0, c0, wall, cpu, show):
                 break
             show(f"parity pass: {case}: {shlex.join([LEVER, *LEVER_FLAGS, case])}")
-            got = _lever(tree, case, logs / f"{case}.log", wall - (time.monotonic() - t0))
+            got = _lever(d, tree, case, logs / f"{case}.log", wall - (time.monotonic() - t0))
             if got is None:
                 stop = f"the wall cap, {wall:g} s, reached while {case} ran: stopped"
                 break
@@ -1595,11 +1647,16 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 
 
 def pass_end(lanes: Path, result: str, status: str, show: Callable[[str], None]) -> int:
     """The pass unit's stop hook (--help, step 5): a unit that ended with its pass still running
-    (killed, timed out, crashed) has that pass recorded failed, the cases it did not reach owed,
-    its scratch worktree removed, and the dead cases it found told (_pass_told); else nothing."""
+    (killed, timed out, crashed) has the lever it ran ended with its whole group first
+    (_end_lever), then that pass recorded failed, the cases it did not reach owed, its scratch
+    worktree removed, and the dead cases it found told (_pass_told); else nothing."""
     at = top()
     d = pass_dir(at)
     unit, owed = _pass_unit(d), list[str]()
+    with _build_locked(d, PARITY_RECORD, PARITY_FIELDS) as b:
+        r = b["running"]
+    if r:
+        _end_lever(r, show)
     with _build_locked(d, PARITY_RECORD, PARITY_FIELDS) as b:
         r = b["running"]
         if r:

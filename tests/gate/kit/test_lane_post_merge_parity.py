@@ -4,7 +4,7 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 from collections.abc import Callable
 
 import pytest
-from lane_post_merge_parity import capped, due, network_free, told
+from lane_post_merge_parity import capped, due, network_free, told, unit_limit
 
 Case = Callable[..., None]
 
@@ -17,6 +17,11 @@ def test_post_merge_starts_the_due_pass(case: Case) -> None:
 @pytest.mark.criterion("quality#acceptance-parity-pass-capped")
 def test_post_merge_pass_capped(case: Case) -> None:
     case(capped)
+
+
+@pytest.mark.criterion("quality#acceptance-parity-pass-capped")
+def test_post_merge_pass_unit_limit(case: Case) -> None:
+    case(unit_limit)
 
 
 @pytest.mark.criterion("quality#acceptance-parity-pass-told")
