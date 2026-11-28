@@ -3,18 +3,22 @@
 sandbox's qa runs bind: docs/adr/0022, sandbox paragraph), at the seams posted on #992: a scratch
 target holding a kit's role, launch, skill, case and fixture files, a stored run under
 OCTO_FEATHER_QA_DIR at its first commit, judged through octo-feather-qc running a qc.toml demo of
-`octo-feather-qa --verdict RUN/s1/c1`. No model, no live Herdr. --verdict's freshness rules
-in-process: test_qc_eval_verdict.py, test_verdict_freshness (#1090)."""
+`octo-feather-qa --verdict RUN/s1/c1`. No model, no live Herdr. --verdict's freshness rules, run
+as the command in the judged repo (verdict_freshness, verdict_insufficient; seam on #1365): a
+target holding the implementer's role, launched by the kit's pi-role, its stored runs produced on
+its own suite as the command does (testkit/qa_box.py, Qa.evaluation), at its first commit."""
 
 from __future__ import annotations
 
 import json
 import re
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, cast
 
-from testkit import Scratch, kit, main, tool_homes
+from testkit import ROOT, Scratch, kit, main, tool_homes
 from testkit.opens import opens_whole
+from testkit.qa_box import Config, Qa
 from testkit.qc import qc, reports, target
 
 if TYPE_CHECKING:
@@ -222,5 +226,134 @@ def carry(s: Scratch) -> None:
     assert "README.md changed (opened by the run)" in str(res["why"]), res
 
 
+# The --verdict command's world: the implementer's role (the kit's pi-role launches it), its case
+# read by the Pi stand-in (STUB-READ-TDD reads skill tdd).
+INSUFFICIENT = 77  # --verdict's not-fresh exit (octo-feather-qa --help, Verdict)
+IMP = {"id": "c1", "role": "implementer", "fixture": "fx", "task": "Do it. STUB-READ-TDD"}
+IMP_FACTS = [{"fact": "skill_read", "skill": "tdd"}]
+EXPS = "evals/s1/reference/expectations.json"
+SUITE = {"suite": "s1", "kind": "role-transcript", "description": "verdict", "timeout_s": 60}
+WORLD = {
+    **{k: v for k, v in FILES.items() if k != "agents/worker.md"},
+    "agents/implementer.md": "the implementer role\n",
+    "evals/s1/suite.json": json.dumps(SUITE),
+    "evals/s1/cases.json": json.dumps([IMP]),
+    EXPS: json.dumps({"c1": {"facts": IMP_FACTS}}),
+}
+IMP_SIBLING = (
+    ("evals/s1/cases.json", json.dumps([IMP, dict(IMP, id="c2")])),
+    (EXPS, json.dumps({"c1": {"facts": IMP_FACTS}, "c2": {"facts": IMP_FACTS}})),
+)
+
+
+def stored(q: Qa, d: Path, sha: str, *, runs: int = 2) -> str:
+    """The cases of the suite in D run RUNS times on this kit, recorded at kit SHA, each run's open
+    record whole and empty (testkit/opens.py); its run id."""
+    rd = q.evaluation(d, runs=runs, configs=[Config("", ROOT, None, sha)]).run_dir
+    for c in (rd / d.name).iterdir():
+        opens_whole(c, ROOT)
+    return rd.name
+
+
+def verdict(q: Qa, r: Path, *pins: str, want: int) -> str:
+    """`octo-feather-qa --verdict PINS` run in R, exiting WANT; its stdout, then its stderr."""
+    ran = q.s.run([kit("octo-feather-qa"), "--verdict", *pins], cwd=r, want=want)
+    if want == INSUFFICIENT:
+        assert ran.err.startswith("octo-feather-qa: insufficient evidence: "), ran.err
+    return f"{ran.out}\n{ran.err}"
+
+
+def verdict_freshness(s: Scratch) -> None:
+    """--verdict in the judged repo: fresh PASS 0; a stored FAIL 1; each file the run reads
+    changed (a fixture, a launched skill and extension, the case's own entry in cases.json and in
+    expectations.json) 77 naming it; fresh 0 at heads changing only an unlaunched skill or adding a
+    sibling case, or rebasing the fixture onto a base with the same tree."""
+    q = Qa(s)
+    r = target(s, WORLD, exe=("scripts/pi-role",))
+    sha, h1 = s.git(r, "rev-parse", "HEAD~1"), s.git(r, "rev-parse", "HEAD")
+    # The runs at kit sha: c1 (PASS twice), and c1 as its stub alternates (run 2 skips the read:
+    # a stored FAIL); produced at once.
+    alt = q.t / "alt" / "s1"
+    s.run(["cp", "-r", str(r / "evals"), str(q.t / "alt")])
+    task = "Do it. STUB-READ-TDD STUB-ALTERNATE"
+    (alt / "cases.json").write_text(json.dumps([dict(IMP, task=task)]))
+    with ThreadPoolExecutor() as pool:
+        made = [pool.submit(stored, q, d, sha) for d in (r / "evals" / "s1", alt)]
+        run, fa = (m.result() for m in made)
+    pin = f"{run}/s1/c1"
+    out = verdict(q, r, pin, want=0)
+    want = f"PASS s1/c1: stored PASS, run {run}, kit {sha[:12]}, runs 2/2 passed; fresh at HEAD"
+    assert f"{want} {h1[:12]}" in out, out
+    out = verdict(q, r, pin, f"{fa}/s1/c1", want=1)
+    assert f"FAIL s1/c1: stored FAIL, run {fa}, kit" in out, out
+    assert "runs 1/2 passed" in out, out
+    for files, named in (
+        ((("evals/fixtures/fx/a.txt", "fixture, changed\n"),), "evals/fixtures/fx tree changed"),
+        (
+            ((".agents/skills/s/SKILL.md", "the skill, changed\n"),),
+            ".agents/skills/s/SKILL.md changed",
+        ),
+        ((("extensions/e.ts", "changed\n"),), "extensions/e.ts changed"),
+        (
+            (("evals/s1/cases.json", json.dumps([dict(IMP, task="Other.")])),),
+            "evals/s1/cases.json case c1 changed",
+        ),
+        (((EXPS, json.dumps({"c1": {"facts": [*IMP_FACTS, *IMP_FACTS]}})),), f"{EXPS} case c1 changed"),
+    ):
+        change(s, r, h1, files)
+        out = verdict(q, r, pin, want=INSUFFICIENT)
+        assert f"INSUFFICIENT s1/c1: stored PASS, run {run}" in out, out
+        assert named in out.splitlines()[-1], out
+    for files in (((".agents/skills/other/SKILL.md", "changed\n"),), IMP_SIBLING):
+        change(s, r, h1, files)
+        assert want in verdict(q, r, pin, want=0)
+    # fx rewritten as base fixture `bs` plus a manifest (schema.md, Fixtures): the same tree, fresh;
+    # a byte of the base changed: fx's tree changed.
+    s.git(r, "reset", "-q", "--hard", h1)
+    (r / "evals/fixtures/bs").mkdir()
+    s.git(r, "mv", "evals/fixtures/fx/a.txt", "evals/fixtures/bs/a.txt")
+    (r / "evals/fixtures/fx/.eval-fixture.json").write_text(json.dumps({"base": "bs"}))
+    s.git(r, "add", "-A")
+    s.git(r, "commit", "-qm", "fx onto base bs")
+    assert want in verdict(q, r, pin, want=0)
+    (r / "evals/fixtures/bs/a.txt").write_text("fixture, changed\n")
+    s.git(r, "commit", "-qam", "base byte")
+    out = verdict(q, r, pin, want=INSUFFICIENT)
+    assert "evals/fixtures/fx tree changed" in out.splitlines()[-1], out
+
+
+def verdict_insufficient(s: Scratch) -> None:
+    """--verdict in the judged repo: a run at a kit sha that is no commit there 77; a review case
+    with no recorded verdict 77, then its recorded fail (`octo-feather-qa --review`) 1; usage
+    refused 64."""
+    q = Qa(s)
+    r = target(s, WORLD, exe=("scripts/pi-role",))
+    # A kit sha that is no commit here.
+    bad = stored(q, r / "evals" / "s1", "0" * 40, runs=1)
+    out = verdict(q, r, f"{bad}/s1/c1", want=INSUFFICIENT)
+    assert f"kit sha {'0' * 40} of run {bad} is not a commit" in out, out
+    # A review case: no verdict recorded, then a recorded fail.
+    rv = dict(IMP, id="rv", review={"question": "Good?"})
+    (r / "evals" / "s1" / "cases.json").write_text(json.dumps([IMP, rv]))
+    (r / EXPS).write_text(json.dumps({"c1": {"facts": IMP_FACTS}, "rv": {"facts": []}}))
+    s.git(r, "commit", "-qam", "review case")
+    rid = q.evaluation(
+        r / "evals" / "s1",
+        ["rv"],
+        configs=[Config("", ROOT, None, s.git(r, "rev-parse", "HEAD"))],
+    ).run_dir
+    opens_whole(rid / "s1" / "rv", ROOT)
+    rpin = f"{rid.name}/s1/rv"
+    out = verdict(q, r, rpin, want=INSUFFICIENT)
+    assert f"no maintainer verdict recorded for review case s1/rv in run {rid.name}" in out, out
+    s.run([kit("octo-feather-qa"), "--review", str(rid), "s1/rv", "fail", "n"])
+    out = verdict(q, r, rpin, want=1)
+    assert f"FAIL s1/rv: stored FAIL, run {rid.name}" in out, out
+    assert "review; fresh at HEAD" in out, out
+    for bad_pins in ((), ("x/y",), ("--runs", "2")):
+        out = verdict(q, r, *bad_pins, want=64)
+        assert "--verdict takes one or more RUN_ID/SUITE/CASE" in out, out
+
+
 if __name__ == "__main__":
-    main(same_verdict, insufficient, carry)
+    main(same_verdict, insufficient, carry, verdict_freshness, verdict_insufficient)
