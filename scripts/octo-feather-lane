@@ -770,31 +770,32 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    `scripts/post_merge.py --pass-job <lanes dir>`: at the lowest processor and disk priority (nice
                    19, ionice idle), in a scratch worktree at the merge commit (removed at its end), every case's
                    `tests/parity/lever.py --background CASE` (lever.py --help, Background: nice 19, idle IO,
-                   single-process, no fast-run turn taken, after its memory floor), one at a time, oldest proof first
-                   (a case never run first, then by its last run's time, so the cases a capped pass did not reach run
-                   first in the next). Each starts only once a fast-run turn is free (no fast run waits for one, as
-                   the map job checks): --background keeps the lever's runs from holding a turn, this check keeps the
-                   pass from starting a run while a fast run waits. With no Herdr agent identity (HERDR_PANE_ID,
-                   OCTO_FEATHER_ROLE, OCTO_FEATHER_PARENT unset), no run of it asks a slot (octo-feather-slot
-                   --help), so a case whose old or new test is end-to-end (a tests/*.sh by its `# gate: e2e` header,
-                   a pytest file by an e2e mark in it) is never run unless its family is one #1369 cleared (none
-                   yet): it stays owed and is listed unproved (`parity pass: <case>: unproved, not run: ...`; last:
-                   unproved). Every lever run reaches no host by the lever's own isolation (lever.py --help, No
-                   network). Each case's result goes in the record as it ends (pass exit 0, fails exit 1 or another,
-                   refused exit 2; its lever line, its last; the merge, when, the pass it ran in, its log and the
-                   lever's log dir). The wall cap counts from the pass's start, waiting included: a lever run still
-                   going at it is stopped (SIGINT to its group, SIGKILL 30 s later) and its case stays owed; the CPU
-                   cap (the pass's children's CPU) is checked before each case. At either cap the pass stops, every
-                   case not run owed (last: result capped, why, ran, owed, unproved, wall, CPU). When the pass ends
-                   with dead cases (fails or refused) the director gets one message for the pass, as the routine's
-                   stops are told (once, the merge's lane): `parity pass at <m> (lane <lane>, PR #<n>, began <time>):
-                   <k> dead cases, ... | <case>: <result> (exit <rc>): <lever line> (log <log>); suspect merges since
-                   its last pass at <m>: <sha> <subject>, ...|none | ... | owed to the next pass: <cases>|none |
-                   unproved, not run (e2e, family not cleared by #1369 to run without the heavy slot): <cases>|none`,
-                   the suspects the first-parent commits since the case's last pass whose diff touches a file its
-                   patches change, its old test or its needs; none dead, nothing sent. A unit ended while the pass
-                   ran has that recorded (failed) by its stop hook, its worktree removed, and the dead cases found so
-                   far told.
+                   SCHED_IDLE, single-process, no fast-run turn taken, after its memory floor), one at a time, oldest
+                   proof first (a case never run first, then by its last run's time, so the cases a capped pass did
+                   not reach run first in the next). Each starts only once a fast-run turn is free (no fast run waits
+                   for one, as the map job checks): --background keeps the lever's runs from holding a turn, this
+                   check keeps the pass from starting a run while a fast run waits. With no Herdr agent identity
+                   (HERDR_PANE_ID, OCTO_FEATHER_ROLE, OCTO_FEATHER_PARENT unset), no run of it asks a slot
+                   (octo-feather-slot --help); an end-to-end case whose family is not proved beside a full gate the
+                   lever refuses under --background itself (exit 3, lever.py --help, E2e families): the pass counts
+                   it unproved, not run, its record unchanged so it stays owed, listed in the pass's lines (`parity
+                   pass: <case>: unproved (exit 3): <lever line>`), its record (last: unproved) and the director's
+                   message when one goes. Every lever run reaches no host by the lever's own isolation (lever.py
+                   --help, No network). Each case's result goes in the record as it ends (pass exit 0, fails exit 1
+                   or another, refused exit 2; its lever line, its last; the merge, when, the pass it ran in, its log
+                   and the lever's log dir). The wall cap counts from the pass's start, waiting included: a lever run
+                   still going at it is stopped (SIGINT to its group, SIGKILL 30 s later) and its case stays owed;
+                   the CPU cap (the pass's children's CPU) is checked before each case. At either cap the pass stops,
+                   every case not run owed (last: result capped, why, ran, owed, unproved, wall, CPU). When the pass
+                   ends with dead cases (fails or refused) the director gets one message for the pass, as the
+                   routine's stops are told (once, the merge's lane): `parity pass at <m> (lane <lane>, PR #<n>,
+                   began <time>): <k> dead cases, ... | <case>: <result> (exit <rc>): <lever line> (log <log>);
+                   suspect merges since its last pass at <m>: <sha> <subject>, ...|none | ... | owed to the next
+                   pass: <cases>|none | unproved, not run (lever exit 3: e2e, family not proved beside a full gate):
+                   <cases>|none`, the suspects the first-parent commits since the case's last pass whose diff touches
+                   a file its patches change, its old test or its needs; none dead, nothing sent. A unit ended while
+                   the pass ran has that recorded (failed) by its stop hook, its worktree removed, and the dead cases
+                   found so far told.
                    Always ok: it never stops the routine
   step 6 stale agents  `stale`'s report (below), its lines joined by `; `; always ok: it never stops the routine,
                    and a Herdr it cannot read is named in its line (`stale agents: not read: ...`)

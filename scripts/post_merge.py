@@ -1240,10 +1240,10 @@ def map_end(lanes: Path, result: str, status: str, show: Callable[[str], None]) 
 # limit, past the map job's hour, and its own record, so a pass of hours holds up no map build. Its
 # record, pass.json in the pass dir (pass_dir) under pass.lock beside it: began (when the last pass
 # began, null before the first), running (the unit's pass: merge, lane, pr, unit, how, began, wall
-# and cpu its caps, tree, dead: each dead case's part of the director's message, unproved: the e2e
-# cases it held back), last (the last pass's end: merge, lane, pr, began, ended, result
-# done|capped|failed, why, ran, owed: the cases it did not reach, unproved, wall, cpu) and cases
-# (each case's last run: result pass|fails|refused, exit, line, merge, at, pass: when its pass
+# and cpu its caps, tree, dead: each dead case's part of the director's message, unproved: the cases
+# the lever refused as unproved, exit 3), last (the last pass's end: merge, lane, pr, began, ended,
+# result done|capped|failed, why, ran, owed: the cases it did not reach, unproved, wall, cpu) and
+# cases (each case's last run: result pass|fails|refused, exit, line, merge, at, pass: when its pass
 # began, log, logs: the lever's own log dir), each null until known.
 PARITY_KEYS = ("parity_pass_period_days", "parity_pass_wall_seconds", "parity_pass_cpu_seconds")
 PARITY_GRACE = 300  # s past the wall cap: the unit's limit, the pass's end (record, message) in it
@@ -1254,13 +1254,10 @@ LEVER = "tests/parity/lever.py"  # the repo's parity lever, run as `tests/parity
 # The lever's switches for the pass's runs: --background (#1368; lever.py --help, Background): its
 # runs at nice 19 and idle IO, single-process, taking no fast-run turn, after a memory floor.
 LEVER_FLAGS = ("--background",)
-# The e2e case families #1369 clears to run under --background without the heavy slot (a case is of
-# family F when its name is F or starts with F-); none yet. A case of another family whose old or
-# new test is end-to-end is never run by the pass (its runs would hold no heavy slot): owed,
-# unproved.
-E2E_CLEARED: frozenset[str] = frozenset()
-E2E = "# gate: e2e"  # a tests/*.sh's end-to-end header (tests/gate/test_gate.py)
 DEAD = {1: "fails", 2: "refused"}  # a lever exit as its case's result (another non-zero: fails)
+UNPROVED = (
+    3  # the lever's --background refusal of an e2e case of no proved family (lever.py --help)
+)
 
 
 def pass_dir(at: Path) -> Path:
@@ -1467,36 +1464,6 @@ def _suspects(at: Path, tree: Path, case: str, since: str, m: str) -> str:
     return f"{head}: {', '.join(out.splitlines()) or 'none'}"
 
 
-def _e2e(at: Path, tree: Path, case: str) -> str:
-    """Which of CASE's tests is end-to-end, "" when neither: its old test at old_at, its new one in
-    TREE; a tests/*.sh by its header (E2E), a pytest file by an e2e mark anywhere in it (a file
-    marking any item counts: the pass errs on the side of not running). A test not read counts as
-    none: the lever refuses its case, naming it."""
-    try:
-        c = tomllib.loads((tree / "tests" / "parity" / case / "case.toml").read_text("utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-        return ""
-
-    def marked(path: str, text: str) -> bool:
-        if path.endswith(".sh"):
-            head = text.splitlines()
-            head = head[: next((n for n, x in enumerate(head) if not x.startswith("#")), len(head))]
-            return E2E in head
-        return "mark.e2e" in text
-
-    old, old_at, new = str(c.get("old") or ""), str(c.get("old_at") or ""), str(c.get("new") or "")
-    path = old.split("::", 1)[0]
-    code, text = _git(at, "show", f"{old_at}:{path}", ok=(0, 128), what="clone")
-    if path and not code and marked(path, text):
-        return f"its old test {old} is end-to-end"
-    script = re.fullmatch(r".*::test_script\[(.+)\]", new)
-    path = script[1] if script else new.split("::", 1)[0]
-    with contextlib.suppress(OSError, UnicodeDecodeError):
-        if path and marked(path, (tree / path).read_text("utf-8")):
-            return f"its new test {new} is end-to-end"
-    return ""
-
-
 def _turn_wait(t0: float, c0: float, wall: float, cpu: float, show: Callable[[str], None]) -> str:
     """Waits until a fast-run turn is free (no fast run waits for one: _turn_free), so a case
     starts only then; the cap reached meanwhile (_capped), else "" once free."""
@@ -1520,13 +1487,6 @@ def _add(d: Path, key: str, item: str) -> dict[str, Any] | None:
         return r
 
 
-def _held(at: Path, tree: Path, case: str) -> str:
-    """Why the pass holds CASE back (_e2e, its family not in E2E_CLEARED), else ""."""
-    if any(case == f or case.startswith(f + "-") for f in E2E_CLEARED):
-        return ""
-    return _e2e(at, tree, case)
-
-
 def _pass_told(lanes: Path, r: dict[str, Any], owed: list[str], show: Callable[[str], None]) -> int:
     """The pass R's dead cases told its lane's director in one message (tell_director), once per
     pass, naming the cases it left unproved too; nothing when none died."""
@@ -1544,7 +1504,7 @@ def _pass_told(lanes: Path, r: dict[str, Any], owed: list[str], show: Callable[[
             ),
             *dead,
             f"owed to the next pass: {' '.join(owed) or 'none'}",
-            "unproved, not run (e2e, family not cleared by #1369 to run without the heavy slot): "
+            "unproved, not run (lever exit 3: e2e, family not proved beside a full gate): "
             + (" ".join(unproved) or "none"),
         ]
     )
@@ -1576,10 +1536,6 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 
         logs.mkdir(parents=True, exist_ok=True)
         show(f"parity pass at {m[:12]}: {len(order)} cases, oldest proof first: {' '.join(order)}")
         for case in order:
-            if e2e := _held(at, tree, case):
-                show(f"parity pass: {case}: unproved, not run: {e2e} (#1369)")
-                r = _add(d, "unproved", case) or r
-                continue
             if stop := _turn_wait(t0, c0, wall, cpu, show):
                 break
             show(f"parity pass: {case}: {shlex.join([LEVER, *LEVER_FLAGS, case])}")
@@ -1590,6 +1546,10 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 
             rc, out = got
             said = [x for x in out.splitlines() if x.strip()]
             line = said[-1][:500] if said else f"exit {rc}, no output"
+            if rc == UNPROVED:  # not run: its record unchanged, so it stays owed
+                show(f"parity pass: {case}: unproved (exit {rc}): {line}")
+                r = _add(d, "unproved", case) or r
+                continue
             # the lever's log dir: printed last (`logs: DIR`), or a refusal's run log in it
             kept = re.findall(r"logs: (\S+)$|, log (\S+)/[^/\s]+\)", out, re.MULTILINE)
             kept = [a or b for a, b in kept]
@@ -1627,7 +1587,7 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 
         f"parity pass at {m[:12]}: {result}"
         + (f" ({why or stop})" if why or stop else "")
         + f": {len(order) - len(owed)} cases run, {len(r.get('dead') or [])} dead, "
-        f"{len(r.get('unproved') or [])} unproved (e2e), "
+        f"{len(r.get('unproved') or [])} unproved, "
         f"{len(owed)} owed: {' '.join(owed) or 'none'} ({took:.0f} s wall, {spent:.1f} s CPU)"
     )
     return _pass_told(lanes, r, owed, show)

@@ -12,22 +12,22 @@ tests/gate/kit/lane_post_merge.py), so no gh is asked. The Herdr stand-in holds 
 w9:p99 under the kit's own herdr-say; the systemd stand-in answers as systemd-run and systemctl; a
 scratch state dir, its slots dir holding the box's fast-run turns. The target has no fast-map recipe
 (the map is skipped: its own scenarios prove it). At B it holds five parity cases, a to e (b's patch
-changes scripts/x, c needs tests/fixtures/c, e's new test is end-to-end by its header, a family
-#1369 has not cleared), its gate-budget.toml's pass period (7 days), a wall cap of 60 s (10 s from
-M2 on) and a CPU cap of 1 s, and a stand-in lever (tests/parity/lever.py, committed): it logs each
-call (case, switches, HEAD, nice value, checkout, the agent identity it was given) to LEVER_LOG,
-then does what LEVER_PLAN's entry for the case says (burn: CPU seconds; sleep: seconds; exit: 0
-parity holds, 1 parity fails, 2 refused), printing a line as the lever does. M1 changes scripts/x,
-M2 tests/fixtures/c/f and the wall cap, M3 the README. The real lever's run is proven at its own
-seam (tests/gate/kit/parity_lever.py); network_free runs it through the pass, in a target holding
-it.
+changes scripts/x, c needs tests/fixtures/c, e's new test is end-to-end, its family not proved: the
+lever refuses it under --background, exit 3), its gate-budget.toml's pass period (7 days), a wall
+cap of 60 s (10 s from M2 on) and a CPU cap of 1 s, and a stand-in lever (tests/parity/lever.py,
+committed): it logs each call (case, switches, HEAD, nice value, checkout, the agent identity it was
+given) to LEVER_LOG, then does what LEVER_PLAN's entry for the case says (burn: CPU seconds; sleep:
+seconds; exit: 0 parity holds, 1 parity fails, 2 refused, 3 refused as an e2e case of no proved
+family), printing a line as the lever does. M1 changes scripts/x, M2 tests/fixtures/c/f and the wall
+cap, M3 the README. The real lever's run is proven at its own seam (tests/gate/kit/parity_lever.py);
+network_free runs it through the pass, in a target holding it.
 
 due: the last pass began 8 days before, cases b and c proved 3 days and 1 day before, every fast-run
 turn held: PR 7's routine (run from a supervisor's pane) starts the pass and goes on (exit 3), the
-pass says it waits for a turn and runs no case; once a turn is free it runs a, d, b, c (never proved
-first), each with --background, at nice 19, at M1 in a scratch worktree (removed after), with no
-agent identity, so none of its runs asks a slot; e is held back, unproved and owed; all that ran
-hold: nothing told. PR 8's routine, inside the period, starts none.
+pass says it waits for a turn and runs no case; once a turn is free it runs a, d, e, b, c (never
+proved first), each with --background, at nice 19, at M1 in a scratch worktree (removed after), with
+no agent identity, so none of its runs asks a slot; e is refused by the lever (exit 3): unproved,
+owed; the rest hold: nothing told. PR 8's routine, inside the period, starts none.
 capped: no pass ever; a and b burn 0.6 s of CPU each, d sleeps past the wall cap. PR 7's pass stops
 at the CPU cap after a and b, c, d and e owed; a pass 8 days later (PR 8) runs c and d first, d
 stopped at the wall cap, so d, e, a and b stay owed.
@@ -54,7 +54,7 @@ from typing import Any
 
 from herdr_messaging import ASSETS, agent, herdr_world, lines
 from lane_post_merge_map import DIRECTOR, GREEN, H, Turns
-from parity_lever import JUSTFILE, PROBE
+from parity_lever import CONFTEST, JUSTFILE
 from testkit import HERE, ROOT, Ran, Scratch, kit, main
 
 BUDGET = (
@@ -85,11 +85,21 @@ if rc == 2:
     sys.stderr.write("lever: refused: (a) on the clean tree the old test did not run scripts/x")
     sys.stderr.write(" (exit 1)\\n")
     sys.exit(2)
+if rc == 3:
+    sys.stderr.write("lever: refused: e2e family not proved beside a full gate: " + case + "\\n")
+    sys.exit(3)
 old = ("pass" if rc == 0 else "FAIL") + " (exit " + str(rc) + ")"
 print("defect: none  old: " + old + "  new: pass (exit 0)")
 print("parity " + ("holds" if rc == 0 else "FAILS") + ": want both pass with no defect, ", end="")
 print("both fail on each; logs: " + logs)
 sys.exit(rc)
+"""
+PYPROBE = """import os, socket
+
+
+def test_probe() -> None:
+    socket.create_connection(("127.0.0.1", int(os.environ["PROBE_PORT"])), timeout=5).close()
+    print("probe: reached")
 """
 CASE = 'old = "tests/old_{c}.sh"\nold_at = "0000000"\nneeds = [{needs}]\nnew = "tests/new_{c}.sh"\n'
 PATCH = "x breaks\ndiff --git a/scripts/x b/scripts/x\n--- a/scripts/x\n+++ b/scripts/x\n"
@@ -106,7 +116,7 @@ def _commit(p: Scratch, seed: Path, files: dict[str, str], n: int) -> None:
         (seed / f).parent.mkdir(parents=True, exist_ok=True)
         (seed / f).write_text(text)
     for f in files:
-        if f.endswith((".py", ".sh")):
+        if f.endswith((".py", ".sh")) or f == "scripts/octo-feather-slot":
             (seed / f).chmod(0o755)
     p.git(seed, "add", "-A")
     p.git(seed, "commit", "-qm", f"c{n}")
@@ -131,7 +141,7 @@ def build(p: Scratch) -> None:
         needs = '"tests/fixtures/c"' if c == "c" else ""
         base[f"tests/parity/{c}/case.toml"] = CASE.format(c=c, needs=needs)
     base["tests/parity/b/x-breaks.patch"] = PATCH
-    # e: its new test end-to-end (its header), a family #1369 has not cleared
+    # e: its new test end-to-end (its header), its case.toml naming no e2e_family
     base["tests/e.sh"] = "#!/bin/sh\n# gate: e2e\nexit 0\n"
     base["tests/parity/e/case.toml"] = CASE.format(c="e", needs="").replace(
         'new = "tests/new_e.sh"', 'new = "tests/gate/test_gate.py::test_script[tests/e.sh]"'
@@ -141,15 +151,19 @@ def build(p: Scratch) -> None:
 
 
 def build_real(p: Scratch) -> None:
-    """The target holding the real lever (copied: it finds its repo beside itself), a justfile
-    whose `test` runs the one test it names, and one case, net, whose old and new test probe."""
-    lever = (ROOT / "tests" / "parity" / "lever.py").read_text()
-    base = {"gate-budget.toml": BUDGET.format(wall=600), "tests/parity/lever.py": lever}
-    base["justfile"] = JUSTFILE
-    base |= {"tests/probe.sh": PROBE, "README.md": "r\n"}
-    # old_at HEAD: the old test is the new one, here at every commit
-    case = 'old = "tests/probe.sh"\nold_at = "HEAD"\nneeds = []\nnew = "tests/probe.sh"\n'
-    base["tests/parity/net/case.toml"] = case
+    """The target holding the real lever (copied: it finds its repo beside itself) and a gate of a
+    few files, as tests/gate/kit/parity_lever.py's scratch kit holds them (its justfile's `test`
+    runs the one test it names under the gate's heavy_slot.py; its conftest.py lists the gate's
+    items), and one case, net, whose old item and new file connect to PROBE_PORT."""
+    base = {"tests/parity/lever.py": (ROOT / "tests" / "parity" / "lever.py").read_text()}
+    base["gate-budget.toml"] = BUDGET.format(wall=600) + "fast_workers = 3\nfast_runs = 1\n"
+    base |= {"justfile": JUSTFILE, "tests/conftest.py": CONFTEST, "tests/test_probe.py": PYPROBE}
+    for f in ("tests/gate/heavy_slot.py", "scripts/octo-feather-slot", "scripts/slot_queue.py"):
+        base[f] = (ROOT / f).read_text()
+    base["README.md"] = "r\n"
+    # old_at HEAD: the old item is in the new file, here at every commit
+    case = 'old = "tests/test_probe.py::test_probe"\nold_at = "HEAD"\nneeds = []\n'
+    base["tests/parity/net/case.toml"] = case + 'new = "tests/test_probe.py"\n'
     _origin(p, [base, {"README.md": "r1\n"}, {"README.md": "r2\n"}, {"README.md": "r3\n"}])
 
 
@@ -176,7 +190,8 @@ class World:
         (self.state / "octo-feather" / "director.toml").write_text(f'pane = "{DIRECTOR}"\n')
         (s.bin / "systemd-run").symlink_to(HERE / "systemd.py")
         self.syslog, self.log = s.root / "systemd.log", s.root / "lever.log"
-        (s.root / "plan.json").write_text(json.dumps(plan))
+        # e: the lever's --background refusal of an e2e case of no proved family (exit 3)
+        (s.root / "plan.json").write_text(json.dumps({"e": {"exit": 3}} | plan))
         for k in ("VIRTUAL_ENV", "GH_REPO"):
             s.env.pop(k, None)
         s.env |= {
@@ -302,7 +317,7 @@ def due(s: Scratch) -> None:
         turns.release()
     w.ended(1)
     calls = w.calls()
-    assert [c["case"] for c in calls] == ["a", "d", "b", "c"], calls
+    assert [c["case"] for c in calls] == ["a", "d", "e", "b", "c"], calls
     for c in calls:
         assert c["nice"] == 19, f"want the lowest priority: {calls}"
         assert (c["head"], c["agent"], c["flags"]) == (m1, [], ["--background"]), calls
@@ -322,7 +337,7 @@ def due(s: Scratch) -> None:
     line = w.step5(r)
     assert re.search(r"; parity pass: not due: the last began \S+, 0\.0 days ago", line), line
     assert line.endswith("(period 7 days)"), line
-    assert len(w.calls()) == 4, f"a merge inside the period ran cases: {w.calls()}"
+    assert len(w.calls()) == 5, f"a merge inside the period ran cases: {w.calls()}"
     assert sum(" --unit=octo-feather-parity-pass-" in x for x in lines(w.syslog)) == 1
 
 
@@ -381,7 +396,7 @@ def told(s: Scratch) -> None:
     assert re.search(rf": {m2[:7]}[0-9a-f]* c2$", c), f"want M2 alone, c's needs: {c}"
     assert parts[3:] == [
         "owed to the next pass: e",
-        "unproved, not run (e2e, family not cleared by #1369 to run without the heavy slot): e",
+        "unproved, not run (lever exit 3: e2e, family not proved beside a full gate): e",
     ], said
     rec = w.record()
     assert [rec["cases"][x]["result"] for x in "abcd"] == ["pass", "fails", "refused", "pass"]
