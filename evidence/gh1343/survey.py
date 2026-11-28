@@ -323,7 +323,7 @@ def table(every: list[str]) -> None:
             kind, text = verdict(rec["exit"], out)
             text += f" (batch under heavy grant, no --background, {rec['started']})"
         if not (ROOT / "tests/parity" / case).is_dir():
-            kind, text = "retired", "retired: case deleted (cause)"
+            kind, text = "retired", f"retired: case deleted (cause); its lever run: {text}"
         counts[kind] = counts.get(kind, 0) + 1
         log = Path(rec["logs"] or "/nonexistent") / "none.old.log"
         line = first_failing(log) if log.is_file() else rec["first_failing"]
@@ -364,6 +364,13 @@ def table(every: list[str]) -> None:
             "Written by `evidence/gh1343/survey.py` (its docstring: how each case ran); each "
             "case's lever output in `runs/CASE.out`, its record in `runs/CASE.json`. "
             f"Skipped until PR #1344 lands: {' '.join(sorted(SKIP))}."
+        ),
+        "",
+        (
+            "Exit-3 cases (e2e, no proved family) ran once more under the lane's heavy grant, "
+            "no --background (#1376, `survey.py --batch`, runs/CASE.batch.*): their rows show "
+            "that run; a retired case (its dir deleted) keeps its row, the retiring change in "
+            "its cause."
         ),
         "",
         f"Cases: {len(every)}. {summary}.",
