@@ -13,12 +13,14 @@ with what failed; exit 0 only when every check holds.
             the tables
   help      octo-feather-lane --help, no arguments (stderr, exit 64) and start -h byte-identical to the pin taken on
             REV before the move (pin/)
-  lazy      the dispatcher imports only lane_cli and the standard library at its top; each command loads, of the
-            command modules, only its own (a run per command, its modules read from sys.modules)
+  lazy      the dispatcher's import rule: scripts/check-lane-dispatch (check_rules.py check_lane_dispatch), run; each
+            command loads, of the command modules, only its own (a run per command, its modules read from
+            sys.modules)
   launch    pm_unit_start, pm_unit_run and the --map-job branch launch scripts/octo-feather-lane (a run, the systemd
             and process calls recorded instead of made)
   baseline  per rule, as many ruff and basedpyright violations in the split files as in the hub at REV
-  tests     git diff REV -- tests/ touches only tests/parity/
+  tests     the split's own commits (#1333) touch, under tests/, only tests/parity/ (other tickets' tests aside:
+            #1338's test_check_lane_dispatch.py)
 """
 
 from __future__ import annotations
@@ -161,7 +163,6 @@ def check_help() -> list[str]:
     return [f"FAIL {b}" for b in bad] or ["--help, no arguments (stderr, exit 64) and start -h byte-identical to the pin"]
 
 
-STD = set(sys.stdlib_module_names)
 GROUPS = {"lane_ticketing", "lane_reporting", "lane_review", "lane_reflection", "pi_sessions", "ci_start", "post_merge",
           "merge_ask", "start_lane"}
 
@@ -169,12 +170,9 @@ GROUPS = {"lane_ticketing", "lane_reporting", "lane_review", "lane_reflection", 
 def check_lazy() -> list[str]:
     bad = []
     disp = ast.parse((ROOT / "scripts" / "octo-feather-lane").read_text(encoding="utf-8"))
-    for n in disp.body:
-        if isinstance(n, (ast.Import, ast.ImportFrom)):
-            mods = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or ""]
-            for m in mods:
-                if m.split(".")[0] not in STD and m != "lane_cli":
-                    bad.append(f"dispatcher imports {m} at its top")
+    rule = subprocess.run([str(ROOT / "scripts" / "check-lane-dispatch")], capture_output=True, text=True, check=False)
+    if rule.returncode:
+        bad.append(f"check-lane-dispatch: exit {rule.returncode}: {(rule.stdout + rule.stderr).strip()}")
     code = r"""
 import importlib.machinery as im, importlib.util as iu, json, sys
 GROUPS = set(sys.argv[2].split(","))
@@ -209,7 +207,7 @@ print(json.dumps([at_load, sorted(GROUPS & set(sys.modules)), mod]))
     ran = next((ast.literal_eval(l[7:]) for l in p.stderr.splitlines() if l.startswith("LOADED ")), None)
     if ran != ["post_merge"]:
         bad.append(f"`octo-feather-lane stale x` loaded {ran}")
-    return [f"FAIL {b}" for b in bad] or [f"dispatcher imports lane_cli and the stdlib only; each of {len(cmds)} commands loads only its "
+    return [f"FAIL {b}" for b in bad] or [f"{rule.stdout.strip()}; each of {len(cmds)} commands loads only its "
                    "module, plus merge_ask.py as a library where its module imports it (design section 6, commit 4: "
                    f"{', '.join(lib)}); `stale x` run loads post_merge alone"]
 
@@ -302,9 +300,11 @@ def check_baseline(tmp: Path) -> list[str]:
 
 
 def check_tests() -> list[str]:
-    files = [l for l in git("diff", BASE, "--name-only", "--", "tests/").splitlines() if l]
+    files = sorted({l for l in git("log", "--no-merges", "--format=", "--name-only", "--grep", "(#1333",
+                                   f"{BASE}..HEAD", "--", "tests/").splitlines() if l})   # the split's own commits
     off = [f for f in files if not f.startswith("tests/parity/")]
-    return [f"FAIL tests outside tests/parity changed: {off}"] if off else [f"{len(files)} files under tests/, all tests/parity/"]
+    return [f"FAIL tests outside tests/parity changed: {off}"] if off else [
+        f"{len(files)} files under tests/ in the split's commits (#1333), all tests/parity/"]
 
 
 def main() -> int:
