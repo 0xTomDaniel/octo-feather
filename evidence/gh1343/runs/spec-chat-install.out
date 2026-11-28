@@ -1,0 +1,9 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait
+restored from d62452c4: tests/spec-chat-install.sh
+  old ran (clean tree): scripts/octo-feather-spec-chat (exec scripts/octo-feather-spec-chat)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: exclude-twice  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: each run appends every link's info/exclude line again, so a rerun writes it twice (a rerun changes nothing).)
+defect: installer-before-subdir  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the installer runs against the work tree top before the subdir refusal, so a refused subdir REPO still installs (the refusal looks the same).)
+defect: provider-links  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the installer runs without --agents-only, so it links the skills from REPO/.claude/skills and REPO/.codex/skills too (docs/adr/0001: no provider links).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-spec-chat-install-dlqby5mg

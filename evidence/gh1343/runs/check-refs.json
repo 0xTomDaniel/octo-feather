@@ -1,0 +1,11 @@
+{
+ "case": "check-refs",
+ "exit": 1,
+ "seconds": 1099,
+ "peak_mib": 236,
+ "memory": [
+  "lever: memory: MemAvailable 8.9 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-check-refs-w2dpfyfi",
+ "first_failing": "check-refs test: docs/x.md with 'caf\ufffd: the operator' failed check-refs"
+}

@@ -1,0 +1,13 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 8.9 GiB, the floor 3 GiB: no wait
+restored from 580adf97: tests/check-refs.sh
+  old ran (clean tree): scripts/check_rules.py (open scripts/check_rules.py)
+defect: none  old: FAIL (exit 1)  new: pass (exit 0)
+defect: adr-dir-exempt  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the lane branch scan skips every ADR, not only docs/adr/0011 (check_refs, #121 N1 N2).)
+defect: codex-dir-passes  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the .codex projection dir drops out of the pattern, so an instruction file under it passes (check_refs, overview #acceptance-pi-only).)
+defect: human-dropped  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the retired-words pattern loses its second word, so that word passes everywhere (check_refs, overview #acceptance-retired-words).)
+defect: labels-whole-suite  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the judgment label data exemption covers the whole suite, not only its label files (check_refs, owner ruling 2026-10-25).)
+defect: quote-any-file  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: each exempt quote is removed in every file, not only its own (check_refs, QC unscoped-quote-exemption).)
+defect: quote-clears-line  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: an exempt quote clears its whole line, so a retired word beside it passes (check_refs, QC retired-word-line-exemption).)
+defect: unreadable-skipped  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a tracked file the scan cannot read is skipped, so the check passes on it (check_refs fails open, ruling R1).)
+parity FAILS: want both pass with no defect, both fail on each; logs: /tmp/parity-check-refs-w2dpfyfi

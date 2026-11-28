@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 12.3 GiB, the floor 3 GiB: no wait
+restored from a00d2e09: tests/fixtures/install-check/linear/.octo-feather.toml tests/fixtures/install-check/pi tests/fixtures/linear-install-check/old/tape.json tests/fixtures/linear-install-check/pin/tape.json tests/gate/kit/install_check.py tests/gate/kit/testkit/__init__.py tests/gate/kit/testkit/gh.py tests/gate/kit/testkit/herdr.py tests/gate/kit/testkit/install_check.py tests/gate/kit/testkit/jsonwalk.py tests/gate/kit/testkit/linear.py tests/gate/kit/testkit/pi_agent.py tests/gate/kit/testkit/recordings/install-check.json tests/gate/kit/testkit/systemd.py tests/install-check.sh
+  old ran (clean tree): .agents/skills/linear/scripts/install-check (exec .agents/skills/linear/scripts/install-check), justfile (run just install-check)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: any-release-ok  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: linear's install-check takes any reported release as the pin (the script's header: ok only when linear --version reports the pin).)
+defect: pi-any-version  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: install-check takes any pi version Pi reports as the pi-version pin (the pi line: ok only at the pin, else WRONG VERSION naming it).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-install-check-5wofk6nj

@@ -1,0 +1,12 @@
+{
+ "case": "qc-advisory-loop",
+ "exit": 3,
+ "seconds": 10,
+ "peak_mib": 237,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qc-advisory-loop-r19qm7hj",
+ "first_failing": null
+}

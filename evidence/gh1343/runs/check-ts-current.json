@@ -1,0 +1,11 @@
+{
+ "case": "check-ts-current",
+ "exit": 0,
+ "seconds": 469,
+ "peak_mib": 441,
+ "memory": [
+  "lever: memory: MemAvailable 11.2 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-check-ts-current-z2n0a_u7",
+ "first_failing": null
+}

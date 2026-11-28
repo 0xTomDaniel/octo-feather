@@ -1,0 +1,7 @@
+{
+ "case": "check-decision-log",
+ "exit": 0,
+ "seconds": 8834,
+ "logs": "/tmp/parity-check-decision-log-0czdusk_",
+ "first_failing": null
+}
