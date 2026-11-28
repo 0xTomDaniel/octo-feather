@@ -898,7 +898,12 @@ def run(
 
 
 def git_out(*a: str, cwd: str | None = None) -> str:
-    return run(["git", *a], cwd=cwd).stdout.strip()
+    """The grader's own read-only git, by OCTO_FEATHER_GIT when set (pi-role --help, Stash guard):
+    never through the kit's stash guard, whose exec a qc sandbox's open record would take for the
+    run's (eval-cases schema, Open record)."""
+    git = os.environ.get("OCTO_FEATHER_GIT", "")
+    exe = git if Path(git).is_absolute() and os.access(git, os.X_OK) else "git"
+    return run([exe, *a], cwd=cwd).stdout.strip()
 
 
 @dataclass(frozen=True)
