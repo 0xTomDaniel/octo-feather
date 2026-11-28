@@ -57,5 +57,6 @@ with the pinned jsonschema, unknown fields rejected, into typed records.
 
 ## Launch cost (launch.md)
 
-    python3 evidence/gh1274-split/covers/launch.py launches <main tree> . --n 20
-    python3 evidence/gh1274-split/covers/launch.py tests <main tree> . --runs 3 <the five item ids, launch.md>
+    python3 evidence/gh1274-split/covers/launch.py launches main=<tree> split=. split+1335=<tree> --n 20
+    python3 evidence/gh1274-split/covers/launch.py counts --tree ... <the five item ids, launch.md>
+    python3 evidence/gh1274-split/covers/launch.py cpu --tree ... --runs 3 <the five item ids>

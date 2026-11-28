@@ -1,68 +1,113 @@
-# Launch cost of scripts/octo-feather-lane, before and after the split (#1334, director's addition)
+# Launch cost of scripts/octo-feather-lane: main, split, split+#1335 (#1334, director's additions)
 
-Commands (from the kit root; launch.py's docstring says how each number is taken):
+Commands, from the kit root (launch.py's docstring says how each number is taken):
 
-    python3 evidence/gh1274-split/covers/launch.py launches <main tree> . --n 20
-    python3 evidence/gh1274-split/covers/launch.py tests <main tree> . --runs 3 \
-      tests/gate/kit/test_lane_review_resolution.py tests/gate/kit/test_lane_reflect.py \
-      tests/gate/kit/test_lane_merge_order.py "tests/gate/test_gate.py::test_script[tests/check-templates.sh]" \
-      tests/gate/kit/test_lane_tickets.py
+    T="main=<clone at f7f16367> split=. split+1335=<clone at 1ed7fea6>"
+    python3 evidence/gh1274-split/covers/launch.py launches $T --n 20
+    IDS="tests/gate/kit/test_lane_review_resolution.py tests/gate/kit/test_lane_reflect.py \
+      tests/gate/kit/test_lane_merge_order.py tests/gate/test_gate.py::test_script[tests/check-templates.sh] \
+      tests/gate/kit/test_lane_tickets.py"
+    python3 evidence/gh1274-split/covers/launch.py counts --tree main=... --tree split=. --tree split+1335=... $IDS
+    python3 evidence/gh1274-split/covers/launch.py cpu --tree main=... --tree split=. --tree split+1335=... --runs 3 $IDS
 
-Main tree: a scratch clone at f7f16367 (/tmp/gh1274/main-tree, uv synced). Split tree: this branch at 7a8e7897, whose
-scripts/ are gh1274's tip e4fe7b28 (evidence commits only on top). Harness smoke first: merge-ask abc, 3 launches
-per tree. The table is the full run that followed.
+The three trees:
+- main: a scratch clone at f7f16367.
+- split: this branch, whose scripts/ are the gh1274 tip babd1510.
+- split+1335: a scratch clone at 1ed7fea6, branch gh1274-1335, which moves merge_ask.py's shared helpers out.
+
+Harness smoke first (fields -, 3 launches per tree), then the full runs below.
 
 Summary:
-- A real command path costs about half the CPU after the split: median 113 to 137 ms against 221 to 259 ms
-  before (floor `python3 -c pass`: 23 ms). Wall drops from 328 to 380 ms to 164 to 220 ms.
-- `--help` and the no-argument help cost more after the split: 301 and 290 ms CPU against 228 and 243 ms. The help
-  is joined from every module, so every module loads.
-- The four lane tests that launch it most launch it 12 to 198 times each, about as often on both trees. The counts
-  move by one or two between runs on either tree.
-  - Their CPU drops by 10 to 20% per file: test_lane_tickets 43.5 to 36.6 s, test_lane_reflect 22.2 to 18.4 s,
-    test_lane_review_resolution 10.6 to 8.7 s, test_lane_merge_order 7.4 to 6.5 s (means of 3).
-  - The whole five-item `just test` run goes from 106 to 110 s CPU down to 93 to 96 s.
-- check-templates does not launch the lane script (0 launches under strace on both trees); its CPU is the same.
-- Box load was high throughout (1-minute load average 29 to 38 on 8 cores). Runs are interleaved, so it falls on
-  both trees alike, but p90s are noisy.
+- #1335 for the four groups that stop loading merge_ask.py. Median CPU per launch, split to split+1335:
 
-## Per launch (20 each, interleaved)
+  | command | split ms | split+1335 ms |
+  |---|---|---|
+  | review fields - | 131 | 94 |
+  | review verdict refusal | 133 | 104 |
+  | tickets | 137 | 92 |
+  | report | 129 | 97 |
+  | reflect refusal | 140 | 98 |
 
-Trees: main f7f163676186 (/tmp/gh1274/main-tree), split 7a8e7897929b (/home/exedev/src/octo-feather-gh1274-1334). 20 launches per command and tree, interleaved (tree order alternating by round). Interpreter: Python 3.12.3 (/usr/bin/env).
-Box load average (1 min) over the run: start 31.4, median 30.3, max 31.8, end 29.2.
+  That is 29 to 45 ms less a launch, a fifth to a third. seam 1 goes 130 to 81 ms too. merge-ask, which still loads
+  merge_ask.py, stays the same (119 to 126 ms). Main for reference: 216 to 264 ms. Floor `python3 -c pass`: 22 ms.
+- Help: --help 237 (main), 320 (split), 257 ms (split+1335); no argument 246, 280, 265 ms.
+- Launches per test, counted once per invocation by strace itself (-c -P on the kit's script; the earlier regex
+  count also took the python3 shebang exec and test_lane_tickets' fixture stub named scripts/octo-feather-lane):
+  test_lane_tickets 65, test_lane_reflect 35, test_lane_review_resolution 17, test_lane_merge_order 6,
+  check-templates 0. The counts are identical on all three trees.
+- The five tests' CPU, mean of 3 interleaved runs:
+  - test_lane_tickets 43.8 / 39.2 / 37.9 s (main / split / split+1335).
+  - test_lane_reflect 23.0 / 20.6 / 18.6 s.
+  - test_lane_review_resolution 10.4 / 9.0 / 9.3 s.
+  - test_lane_merge_order 7.1 / 6.9 / 7.2 s.
+  - check-templates 7.9 / 8.1 / 8.8 s, though it launches nothing.
+  - Run-to-run spread is 2 to 9 s on the big files, so split against split+1335 is within noise here. The launch
+    saving predicts about 65 x 40 ms = 2.6 s for tickets and 35 x 40 ms = 1.4 s for reflect.
+- Box load (1-minute average) was 11 to 27 on 8 cores during these runs. The runs are interleaved, but p90s and the
+  test CPU are noisy.
+
+## Per launch (20 each, interleaved, tree order rotating)
+
+Trees: main f7f163676186 (/tmp/gh1274/main-tree), split 41bf29d01a0a (/home/exedev/src/octo-feather-gh1274-1334), split+1335 1ed7fea6c91f (/tmp/gh1274/t1335). 20 launches per command and tree, interleaved (tree order rotating by round). Interpreter: Python 3.12.3 (/usr/bin/env).
+Box load average (1 min) over the run: start 18.6, median 19.8, max 27.3, end 22.1.
 
 | command | tree | exit | CPU median ms | CPU p90 ms | wall median ms | wall p90 ms |
 |---|---|---|---|---|---|---|
-| --help | main | 64 | 228 | 309 | 350 | 583 |
-| --help | split | 64 | 301 | 422 | 459 | 613 |
-| no argument | main | 64 | 243 | 372 | 353 | 712 |
-| no argument | split | 64 | 290 | 366 | 423 | 694 |
-| tickets 1 (no spec dir: refused after parsing) | main | 2 | 259 | 332 | 367 | 693 |
-| tickets 1 (no spec dir: refused after parsing) | split | 2 | 127 | 226 | 186 | 407 |
-| seam 1 (usage refusal) | main | 2 | 221 | 492 | 340 | 805 |
-| seam 1 (usage refusal) | split | 2 | 123 | 231 | 184 | 334 |
-| report (offline: scratch state, gh refusing) | main | 0 | 233 | 315 | 328 | 450 |
-| report (offline: scratch state, gh refusing) | split | 0 | 137 | 233 | 220 | 385 |
-| merge-ask abc (refusal) | main | 1 | 232 | 373 | 380 | 616 |
-| merge-ask abc (refusal) | split | 1 | 113 | 227 | 164 | 346 |
-| python3 -c pass (floor) | - | 0 | 23 | 44 | 36 | 86 |
+| --help | main | 64 | 237 | 484 | 291 | 618 |
+| --help | split | 64 | 320 | 471 | 353 | 623 |
+| --help | split+1335 | 64 | 257 | 464 | 306 | 490 |
+| no argument | main | 64 | 246 | 477 | 282 | 563 |
+| no argument | split | 64 | 280 | 473 | 309 | 491 |
+| no argument | split+1335 | 64 | 265 | 350 | 289 | 464 |
+| fields - (review: a 4-line report on stdin) | main | 0 | 216 | 362 | 238 | 432 |
+| fields - (review: a 4-line report on stdin) | split | 0 | 131 | 361 | 153 | 411 |
+| fields - (review: a 4-line report on stdin) | split+1335 | 0 | 94 | 219 | 100 | 329 |
+| verdict x (review: usage refusal) | main | 1 | 237 | 447 | 266 | 624 |
+| verdict x (review: usage refusal) | split | 1 | 133 | 309 | 148 | 329 |
+| verdict x (review: usage refusal) | split+1335 | 1 | 104 | 252 | 114 | 287 |
+| tickets 1 (no spec dir: refused after parsing) | main | 2 | 247 | 410 | 304 | 544 |
+| tickets 1 (no spec dir: refused after parsing) | split | 2 | 137 | 269 | 167 | 345 |
+| tickets 1 (no spec dir: refused after parsing) | split+1335 | 2 | 92 | 218 | 134 | 233 |
+| report (offline: scratch state, gh refusing) | main | 0 | 264 | 472 | 289 | 556 |
+| report (offline: scratch state, gh refusing) | split | 0 | 129 | 281 | 154 | 358 |
+| report (offline: scratch state, gh refusing) | split+1335 | 0 | 97 | 154 | 111 | 243 |
+| reflect x (no such open lane: refused) | main | 1 | 232 | 433 | 289 | 479 |
+| reflect x (no such open lane: refused) | split | 1 | 140 | 301 | 158 | 344 |
+| reflect x (no such open lane: refused) | split+1335 | 1 | 98 | 183 | 128 | 214 |
+| seam 1 (usage refusal) | main | 2 | 235 | 455 | 272 | 468 |
+| seam 1 (usage refusal) | split | 2 | 130 | 262 | 154 | 319 |
+| seam 1 (usage refusal) | split+1335 | 2 | 81 | 105 | 89 | 177 |
+| merge-ask abc (refusal; loads merge_ask.py on every tree) | main | 1 | 217 | 434 | 246 | 526 |
+| merge-ask abc (refusal; loads merge_ask.py on every tree) | split | 1 | 119 | 213 | 139 | 274 |
+| merge-ask abc (refusal; loads merge_ask.py on every tree) | split+1335 | 1 | 126 | 185 | 133 | 198 |
+| python3 -c pass (floor) | - | 0 | 22 | 54 | 28 | 71 |
 
-## The five tests (launches counted under strace -f -v, attributed by GATE_ITEM; CPU = sum of items' cpu_s from the junit report, 3 runs per tree, interleaved)
+## Launches per test (strace -f -c -U calls -P <tree>/scripts/octo-feather-lane -e trace=execve --status=successful, one just test per test file)
 
-main: launches of octo-feather-lane under strace (just test exit 0): {'tests/gate/kit/test_lane_reflect.py': 70, 'tests/gate/kit/test_lane_merge_order.py': 12, 'tests/gate/kit/test_lane_review_resolution.py': 35, 'tests/gate/kit/test_lane_tickets.py': 196}
-split: launches of octo-feather-lane under strace (just test exit 0): {'tests/gate/kit/test_lane_reflect.py': 71, 'tests/gate/kit/test_lane_merge_order.py': 12, 'tests/gate/kit/test_lane_review_resolution.py': 35, 'tests/gate/kit/test_lane_tickets.py': 198}
-Box load average (1 min) before the timed runs: 33.8
+| test | main launches (just test exit) | split launches (just test exit) | split+1335 launches (just test exit) |
+|---|---|---|---|
+| tests/gate/kit/test_lane_review_resolution.py | 17 (0) | 17 (0) | 17 (0) |
+| tests/gate/kit/test_lane_reflect.py | 35 (0) | 35 (0) | 35 (0) |
+| tests/gate/kit/test_lane_merge_order.py | 6 (0) | 6 (0) | 6 (0) |
+| tests/gate/test_gate.py::test_script[tests/check-templates.sh] | 0 (0) | 0 (0) | 0 (0) |
+| tests/gate/kit/test_lane_tickets.py | 65 (0) | 65 (0) | 65 (0) |
 
-| test file | main CPU s (runs) | split CPU s (runs) |
-|---|---|---|
-| tests/check-templates.sh | 7.7 8.2 7.7 | 7.4 7.7 7.9 |
-| tests/gate/kit/test_lane_merge_order.py | 6.9 7.4 7.8 | 6.4 6.5 6.6 |
-| tests/gate/kit/test_lane_reflect.py | 21.7 22.8 22.1 | 18.6 17.8 18.9 |
-| tests/gate/kit/test_lane_review_resolution.py | 10.4 10.3 11.0 | 8.6 8.7 8.8 |
-| tests/gate/kit/test_lane_tickets.py | 41.7 43.9 44.9 | 36.8 35.2 37.9 |
+## The five tests' CPU (cpu_s per item from the junit report, validated; 3 runs per tree, rotating)
 
-Box load average (1 min) after the timed runs: 37.6
+Box load average (1 min) before the timed runs: 11.2
 
-main: whole `just test` run CPU s 106.0 109.7 110.3; wall s 44 48 49 (wall includes waiting for a fast-run turn)
+| test file | main CPU s (runs), mean | split CPU s (runs), mean | split+1335 CPU s (runs), mean |
+|---|---|---|---|
+| tests/check-templates.sh | 8.3 7.4 7.8, 7.9 | 7.3 7.7 9.3, 8.1 | 9.6 8.8 7.9, 8.8 |
+| tests/gate/kit/test_lane_merge_order.py | 7.3 6.7 7.4, 7.1 | 6.0 6.7 8.2, 6.9 | 7.5 7.5 6.5, 7.2 |
+| tests/gate/kit/test_lane_reflect.py | 24.8 23.5 20.6, 23.0 | 17.7 20.2 23.9, 20.6 | 20.1 17.8 18.0, 18.6 |
+| tests/gate/kit/test_lane_review_resolution.py | 10.9 9.7 10.6, 10.4 | 8.2 8.7 10.1, 9.0 | 10.0 9.4 8.5, 9.3 |
+| tests/gate/kit/test_lane_tickets.py | 46.4 39.0 45.9, 43.8 | 35.3 37.7 44.5, 39.2 | 40.5 39.0 34.3, 37.9 |
 
-split: whole `just test` run CPU s 93.9 92.8 95.6; wall s 39 37 33 (wall includes waiting for a fast-run turn)
+Box load average (1 min) after the timed runs: 22.1
+
+main: whole `just test` run CPU s 114.7 101.6 109.6; wall s 33 30 28 (wall includes waiting for a fast-run turn)
+
+split: whole `just test` run CPU s 88.8 97.0 112.5; wall s 25 27 34 (wall includes waiting for a fast-run turn)
+
+split+1335: whole `just test` run CPU s 109.6 97.2 93.5; wall s 26 25 26 (wall includes waiting for a fast-run turn)
