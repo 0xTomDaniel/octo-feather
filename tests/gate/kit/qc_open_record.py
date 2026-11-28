@@ -20,6 +20,7 @@ import py_compile
 import re
 import select
 import subprocess
+import sys
 from typing import TYPE_CHECKING, Any
 
 from testkit import Scratch, kit, main, tool_homes
@@ -46,7 +47,9 @@ def scratch_kit(s: Scratch) -> Path:
     s.git(k, "add", "-A")
     s.git(k, "commit", "-qm", "kit")
     (k / "scratch.txt").write_text("untracked\n")
-    py_compile.compile(str(k / "lib" / "mod.py"), doraise=True)
+    # cfile named: under a caller's PYTHONPYCACHEPREFIX (a qc capture) the default lands there
+    pyc = k / "lib" / "__pycache__" / f"mod.{sys.implementation.cache_tag}.pyc"
+    py_compile.compile(str(k / "lib" / "mod.py"), cfile=str(pyc), doraise=True)
     assert list((k / "lib" / "__pycache__").glob("mod.*.pyc")), "no __pycache__ for lib/mod.py"
     return k
 
