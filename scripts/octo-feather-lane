@@ -794,8 +794,10 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    pass: <cases>|none | unproved, not run (lever exit 3: e2e, family not proved beside a full gate):
                    <cases>|none`, the suspects the first-parent commits since the case's last pass whose diff touches
                    a file its patches change, its old test or its needs; none dead, nothing sent. A unit ended while
-                   the pass ran has that recorded (failed) by its stop hook, its worktree removed, and the dead cases
-                   found so far told.
+                   the pass ran (timed out, stopped, killed; the fallback's bounded run too) has its stop hook first
+                   end the running lever's whole process group, its own session as the record names it (running.lever:
+                   SIGTERM, on which the lever removes what it made, SIGKILL 30 s later), its case staying owed; then
+                   the pass recorded failed, its worktree removed, and the dead cases found so far told.
                    Always ok: it never stops the routine
   step 6 stale agents  `stale`'s report (below), its lines joined by `; `; always ok: it never stops the routine,
                    and a Herdr it cannot read is named in its line (`stale agents: not read: ...`)
