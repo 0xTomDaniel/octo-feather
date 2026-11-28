@@ -11,28 +11,29 @@ octo-feather-lane --help, post-merge; steps 1-4 are proven by their own scenario
 tests/gate/kit/lane_post_merge.py), so no gh is asked. The Herdr stand-in holds the director's pane
 w9:p99 under the kit's own herdr-say; the systemd stand-in answers as systemd-run and systemctl; a
 scratch state dir, its slots dir holding the box's fast-run turns. The target has no fast-map recipe
-(the map is skipped: its own scenarios prove it). At B it holds four parity cases, a, b, c and d
-(b's patch changes scripts/x, c needs tests/fixtures/c), its gate-budget.toml's pass period (7
-days), a wall cap of 60 s (10 s from M2 on) and a CPU cap of 1 s, and a stand-in lever
-(tests/parity/lever.py, committed): it logs each call (case, HEAD, nice value, checkout, the agent
-identity it was given) to LEVER_LOG, then does what LEVER_PLAN's entry for the case says (burn: CPU
-seconds; sleep: seconds; exit: 0 parity holds, 1 parity fails, 2 refused), printing a line as the
-lever does. M1 changes scripts/x, M2 tests/fixtures/c/f and the wall cap, M3 the README. The real
-lever's run is proven at its own seam (tests/gate/kit/parity_lever.py); network_free runs it through
-the pass, in a target holding it.
+(the map is skipped: its own scenarios prove it). At B it holds five parity cases, a to e (b's patch
+changes scripts/x, c needs tests/fixtures/c, e's new test is end-to-end by its header, a family
+#1369 has not cleared), its gate-budget.toml's pass period (7 days), a wall cap of 60 s (10 s from
+M2 on) and a CPU cap of 1 s, and a stand-in lever (tests/parity/lever.py, committed): it logs each
+call (case, switches, HEAD, nice value, checkout, the agent identity it was given) to LEVER_LOG,
+then does what LEVER_PLAN's entry for the case says (burn: CPU seconds; sleep: seconds; exit: 0
+parity holds, 1 parity fails, 2 refused), printing a line as the lever does. M1 changes scripts/x,
+M2 tests/fixtures/c/f and the wall cap, M3 the README. The real lever's run is proven at its own
+seam (tests/gate/kit/parity_lever.py); network_free runs it through the pass, in a target holding
+it.
 
-due: the last pass began 8 days before, cases b and c proved 3 days and 1 day before, every
-fast-run turn held: PR 7's routine (run from a supervisor's pane) starts the pass and goes on
-(exit 3), the pass says it waits for a turn and runs no case; once a turn is free it runs a, d, b,
-c (never proved first), each at nice 19, at M1 in a scratch worktree (removed after), with no agent
-identity, so none of its runs asks a slot; all hold: nothing told. PR 8's routine, inside the
-period, starts none.
+due: the last pass began 8 days before, cases b and c proved 3 days and 1 day before, every fast-run
+turn held: PR 7's routine (run from a supervisor's pane) starts the pass and goes on (exit 3), the
+pass says it waits for a turn and runs no case; once a turn is free it runs a, d, b, c (never proved
+first), each with --background, at nice 19, at M1 in a scratch worktree (removed after), with no
+agent identity, so none of its runs asks a slot; e is held back, unproved and owed; all that ran
+hold: nothing told. PR 8's routine, inside the period, starts none.
 capped: no pass ever; a and b burn 0.6 s of CPU each, d sleeps past the wall cap. PR 7's pass stops
-at the CPU cap after a and b, c and d owed; a pass 8 days later (PR 8) runs c and d first, d
-stopped at the wall cap, so d, a and b stay owed.
-told: the last pass, 8 days before, proved every case at B; at M3 (PR 9) b fails and c is refused:
-the director gets one message naming each with its lever line and its suspect merges (M1 for b's
-patch target, M2 for c's needs), neither naming M3; a and d are not named.
+at the CPU cap after a and b, c, d and e owed; a pass 8 days later (PR 8) runs c and d first, d
+stopped at the wall cap, so d, e, a and b stay owed.
+told: the last pass, 8 days before, proved a to d at B; at M3 (PR 9) b fails and c is refused: the
+director gets one message naming each with its lever line and its suspect merges (M1 for b's patch
+target, M2 for c's needs), neither naming M3, then e as owed and unproved; a and d are not named.
 network_free: the target holds the real lever and a case whose old and new test connect to a
 listener on the caller's loopback: the pass's lever run, in the pass's unit, fails, and the listener
 holds no connection.
@@ -65,10 +66,10 @@ LEVER = """#!/usr/bin/env python3
 import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 
-case, root = sys.argv[1], Path(__file__).resolve().parents[2]
+case, root = sys.argv[-1], Path(__file__).resolve().parents[2]
 plan = json.loads(Path(os.environ["LEVER_PLAN"]).read_text()).get(case, {})
 git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True)
-call = {"case": case, "head": git.stdout.strip(), "top": str(root)}
+call = {"case": case, "flags": sys.argv[1:-1], "head": git.stdout.strip(), "top": str(root)}
 call["nice"] = os.getpriority(os.PRIO_PROCESS, 0)
 agent = ("HERDR_PANE_ID", "OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT")
 call["agent"] = sorted(k for k in agent if k in os.environ)
@@ -95,7 +96,7 @@ PATCH = "x breaks\ndiff --git a/scripts/x b/scripts/x\n--- a/scripts/x\n+++ b/sc
 STARTED = (
     r"step 5 coverage map: ok: coverage map: skipped: .*; parity pass: started: unit "
     r"(octo-feather-parity-pass-\S+) \(systemd-run --user, wall cap {wall}s, CPU cap 1s, "
-    r"limit {limit}s, its lines in {d}/pass\.log\) runs the 4 cases at {m}, oldest proof first, "
+    r"limit {limit}s, its lines in {d}/pass\.log\) runs the {n} cases at {m}, oldest proof first, "
     r"{owed} owed \(not run since the last pass began\) first; the routine goes on without it"
 )
 
@@ -130,6 +131,11 @@ def build(p: Scratch) -> None:
         needs = '"tests/fixtures/c"' if c == "c" else ""
         base[f"tests/parity/{c}/case.toml"] = CASE.format(c=c, needs=needs)
     base["tests/parity/b/x-breaks.patch"] = PATCH
+    # e: its new test end-to-end (its header), a family #1369 has not cleared
+    base["tests/e.sh"] = "#!/bin/sh\n# gate: e2e\nexit 0\n"
+    base["tests/parity/e/case.toml"] = CASE.format(c="e", needs="").replace(
+        'new = "tests/new_e.sh"', 'new = "tests/gate/test_gate.py::test_script[tests/e.sh]"'
+    )
     m2 = {"tests/fixtures/c/f": "f2\n", "gate-budget.toml": BUDGET.format(wall=10)}
     _origin(p, [base, {"scripts/x": "x1\n"}, m2, {"README.md": "r3\n"}])
 
@@ -230,12 +236,12 @@ class World:
     def step5(self, r: Ran) -> str:
         return next(x for x in r.out.split("\n") if x.startswith("step 5 "))
 
-    def started(self, r: Ran, m: str, owed: int, wall: int = 60) -> None:
+    def started(self, r: Ran, m: str, owed: int, wall: int = 60, n: int = 5) -> None:
         """R's step 5 line says the pass started at M, its wall cap WALL, OWED cases owed first;
         its unit is self.unit from then on."""
         line = self.step5(r)
         d = re.escape(str(self.d))
-        want = STARTED.format(d=d, m=m[:12], owed=owed, wall=wall, limit=wall + 300)
+        want = STARTED.format(d=d, m=m[:12], owed=owed, wall=wall, limit=wall + 300, n=n)
         got = re.fullmatch(want, line)
         assert got, f"want the pass started at {m[:12]}, {owed} owed: {line}"
         self.unit = self.unit or got[1]
@@ -289,7 +295,7 @@ def due(s: Scratch) -> None:
     turns = Turns(w.state)
     try:
         r = w.post_merge(7, OCTO_FEATHER_ROLE="supervisor")
-        w.started(r, m1, 2)  # a and d, never proved
+        w.started(r, m1, 3)  # a, d and e, never proved
         w.waiting()  # every fast-run turn held: the pass waits, no case run
         assert w.calls() == [], f"a case ran while every fast-run turn was held: {w.calls()}"
     finally:
@@ -299,7 +305,7 @@ def due(s: Scratch) -> None:
     assert [c["case"] for c in calls] == ["a", "d", "b", "c"], calls
     for c in calls:
         assert c["nice"] == 19, f"want the lowest priority: {calls}"
-        assert (c["head"], c["agent"]) == (m1, []), calls
+        assert (c["head"], c["agent"], c["flags"]) == (m1, [], ["--background"]), calls
         assert c["top"] != str(w.t), f"run in the checkout, not a scratch worktree: {calls}"
     rec = w.record()
     for c in "abcd":
@@ -307,7 +313,9 @@ def due(s: Scratch) -> None:
         assert (e["result"], e["exit"], e["merge"]) == ("pass", 0, m1), rec
         assert e["line"].startswith("parity holds: "), rec
         assert Path(e["log"]).is_file(), rec
-    assert (rec["last"]["result"], rec["last"]["owed"], rec["running"]) == ("done", [], None), rec
+    last = rec["last"]
+    assert (last["result"], last["owed"], last["unproved"]) == ("done", ["e"], ["e"]), rec
+    assert ("e" in rec["cases"], rec["running"]) == (False, None), rec
     assert len(w.trees()) == 1, w.trees()
     assert w.said() == [], f"told with no dead case: {w.said()}"
     r = w.post_merge(8)
@@ -326,16 +334,16 @@ def capped(s: Scratch) -> None:
     assert [c["case"] for c in w.calls()] == ["a", "b"], w.calls()
     w.show()
     last = w.record()["last"]
-    assert (last["result"], last["owed"]) == ("capped", ["c", "d"]), last
+    assert (last["result"], last["owed"]) == ("capped", ["c", "d", "e"]), last
     assert last["why"].startswith("the CPU cap, 1 s, reached ("), last
     w.age(8)
-    w.started(w.post_merge(8), m2, 2, wall=10)
+    w.started(w.post_merge(8), m2, 3, wall=10)
     w.ended(2)
     assert [c["case"] for c in w.calls()] == ["a", "b", "c", "d"], w.calls()
     w.show()
     rec = w.record()
     last = rec["last"]
-    assert (last["result"], last["owed"]) == ("capped", ["d", "a", "b"]), last
+    assert (last["result"], last["owed"]) == ("capped", ["d", "e", "a", "b"]), last
     assert last["why"] == "the wall cap, 10 s, reached while d ran: stopped", last
     assert "d" not in rec["cases"], rec
     assert (rec["cases"]["c"]["merge"], rec["cases"]["a"]["merge"]) == (m2, m1), rec
@@ -347,7 +355,7 @@ def told(s: Scratch) -> None:
     w = World(s, {"b": {"exit": 1}, "c": {"exit": 2}})
     m1, m2, m3 = w.m
     w.seed(8, dict.fromkeys("abcd", 8))
-    w.started(w.post_merge(9), m3, 0, wall=10)
+    w.started(w.post_merge(9), m3, 1, wall=10)  # e, never proved
     w.ended(1)
     w.show()
     said = w.said()
@@ -371,7 +379,10 @@ def told(s: Scratch) -> None:
     ), c
     assert re.search(rf": {m1[:7]}[0-9a-f]* c1$", b), f"want M1 alone, b's patch target: {b}"
     assert re.search(rf": {m2[:7]}[0-9a-f]* c2$", c), f"want M2 alone, c's needs: {c}"
-    assert parts[3:] == ["owed to the next pass: none"], said
+    assert parts[3:] == [
+        "owed to the next pass: e",
+        "unproved, not run (e2e, family not cleared by #1369 to run without the heavy slot): e",
+    ], said
     rec = w.record()
     assert [rec["cases"][x]["result"] for x in "abcd"] == ["pass", "fails", "refused", "pass"]
 
