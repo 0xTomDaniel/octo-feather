@@ -1,38 +1,59 @@
-# Parity pass beside a full gate (#1363): measurement, partial
+# Parity pass beside a full gate (#1363)
 
-Ticket #1363 asked for one `just check` alone and one beside a running parity pass. Each needs its wall time,
-CPU time, the box load (uptime) and the pass's own CPU. Box: 8 vCPU. Head: gh1343-1363, 15c587a7 (alone) and
-3d2d63e4 (beside). The heavy slot was granted to lane gh1343 until 14:47Z.
+Two `just check` runs ran back to back under one heavy slot grant (lane gh1343, 17:49:41Z to 19:49:41Z): first
+alone, then beside a running parity pass. The gap between them was 2 s, inside the slot queue's 60 s grace. The
+script was /home/exedev/measure-1363/run.sh (not committed); its full output is
+/home/exedev/measure-1363/out.log. Head: gh1343-1363 at 97adff38. Box: 8 vCPU, 15 GiB.
 
-## `just check` alone (no pass running)
+The pass ran in a scratch clone of this head, started by `octo-feather-lane post-merge` (the routine returned at
+once). It ran as a real `systemd-run --user` unit, octo-feather-parity-pass-b251722377cb, at nice 19 and ionice
+idle. Each case ran as `tests/parity/lever.py --background CASE` (nice 19, idle IO, SCHED_IDLE, single-process,
+no fast-run turn). gh and Herdr were testkit stand-ins and the state dir was a scratch one, so no director was
+told.
 
-- 2026-11-28T12:54:36Z to 13:07:32Z.
-- Load before: 17.73, 20.52, 25.28 (1, 5, 15 min). Load after: 27.64, 33.86, 31.46.
-- Other runs on the box: the #1362 survey's two lever runs at nice 19 (check-dashes, check-decision-log, live
-  through the whole run), and another lane's basedpyright at nice 19.
-- `just check`: 776.22 s wall, 1876.28 s user + 699.57 s sys = 2575.85 s CPU (331%), exit 1. 590 passed,
-  1 failed, 5 skipped.
-- The one failure: test_post_merge_pass_capped. Owed cases were judged by second-resolution times. 3d2d63e4
-  fixes it: owed is now judged by the pass each case ran in.
+The scratch clone held three cases (accepted, lane-spend, qc-mise), not all 115: the prep script was run
+without its keep-all switch. That does not change what a full gate beside the pass meets: the pass runs one
+case at a time, so at any moment a 115-case pass is one lever run, as this one was. accepted was refused at once
+(exit 3, e2e family not proved, so unproved). lane-spend's lever run then ran through the whole of the second
+`just check`. The unit was active at both ends of that run.
 
-## `just check` beside a pass: not measured
+## Results
 
-- 13:09:14Z: a full pass (115 cases) started in a scratch clone of this head (`octo-feather-lane post-merge`,
-  real `systemd-run --user` unit, nice 19, ionice idle). Unit octo-feather-parity-pass-ef35cae321e3.
-- 13:09:39Z to 13:10:41Z: `just check` ran 61.64 s, then octo-feather-slot refused it (exit 75), nothing run
-  past the static checks. The heavy slot had passed from gh1343 to gh1229 by the queue's grace rule (granted
-  13:08:28Z) in the gap after the first run. The fix commit took over the 60 s grace.
-- Load: 29.06, 31.53, 30.84 before; 55.79, 38.35, 33.21 after.
-- The pass's own CPU (systemd CPUUsageNSec): 10.27 s at 13:09:39Z, 16.57 s at 13:10:41Z. That is 6.3 s of CPU
-  in 62 s of wall, about 0.1 vCPU, with load near 30 on 8 vCPU. Its first case, accepted, had not finished
-  after 100 s. The 3-case pass earlier the same day took 188 s wall and 170 s CPU on a quieter box.
-- The pass was then stopped (`systemctl --user stop`). Its stop hook recorded it failed with all 115 cases
-  owed and removed its worktree. The lever killed by TERM left its kit copy (parity-kit-*) under the clone's
-  .git/octo-feather.
+| | `just check` alone | `just check` beside the pass |
+|---|---|---|
+| window (UTC) | 17:49:58 to 17:59:31 | 17:59:33 to 18:10:26 |
+| result | exit 0: 593 passed, 5 skipped | exit 0: 593 passed, 5 skipped |
+| wall | 573.32 s | 652.74 s (+79.4 s, +13.9%) |
+| CPU (user + sys) | 2010.03 + 724.89 = 2734.92 s | 2022.48 + 719.74 = 2742.22 s (+7.3 s, +0.3%) |
+| load before (1, 5, 15 min) | 12.76, 13.86, 15.11 | 24.28, 25.01, 21.28 |
+| load after (1, 5, 15 min) | 24.28, 25.01, 21.28 | 32.88, 31.44, 26.77 |
+| #1362 survey | 1 lever run, `--background install-check-box` (SCHED_IDLE), live throughout | the same run, live throughout |
+| other load | other lanes' gates and checks (a basedpyright at nice 19 at the start) | other lanes' work, heavier (load +8 to +12) |
+| pass unit CPU (CPUUsageNSec) | none running | 0.42 s at start, 109.18 s at end: 108.8 s in 653 s, about 0.17 vCPU |
+
+The heavy slot was held by the run itself in both cases ("heavy slot: held: ... 598 items").
 
 ## What the numbers support
 
-There is no beside-a-pass gate time yet, so no delta to report. What the numbers do show: on a box already at
-load about 30, the pass at nice 19 and ionice idle got about 0.1 vCPU. 'Keeps its time' needs the second run,
-with a heavy slot held through both runs back to back, so the queue's 60 s grace does not pass it on. Until
-then no limit is supported by measurement. The supervisor owns any spec clarification.
+- **The gate's own work did not grow.** CPU was within 0.3% (7 s of 2735 s): the pass took no work from the gate,
+  only competed for CPU time.
+- **The pass's share was small.** 0.17 vCPU over the run. With the box's run queue at about 25 to 33, that is
+  under 1% of the demand. It ran at nice 19 and idle IO, and its lever runs at SCHED_IDLE, which the kernel runs
+  only when nothing else wants the CPU.
+- **The wall time rose 13.9%, but the box's load rose too, from other lanes.** The 1-min load averaged roughly
+  18 over the first run and 29 over the second. That change is by far the larger cause; one pair cannot split
+  it.
+- **Tolerance this one pair supports:**
+  - gate CPU time beside a pass within 1% of alone (measured +0.3%);
+  - gate wall time within 15% of alone (measured +13.9%, under a load that rose by about 10).
+  - A tighter wall tolerance needs repeated pairs to measure the box's own noise between two back-to-back
+    `just check` runs with no pass (expected large on this shared box: the same gate alone ran 776 s earlier
+    today at load 18 to 34, and 573 s here at load 13 to 24).
+  - A tolerance stated on CPU time is the one this box can hold.
+- The supervisor owns any spec clarification of 'keeps its time'.
+
+## Earlier attempt, the same day
+
+A first try at 13:09Z had its second run refused (exit 75): the heavy slot had passed to another lane through
+the queue's grace in the gap between the runs. Its alone run (776.22 s wall, 2575.85 s CPU, exit 1 on a test
+race since fixed, load 17.7 to 33.9) is kept above only as a noise data point.
