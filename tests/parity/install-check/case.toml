@@ -20,6 +20,8 @@ needs = [
 # On Linux tests/install-check.sh skips outside the fixture (exit 77), so its facts are proved by tests/user-mise-ic.sh, which runs it
 # inside the user-mise fixture; on macOS the item itself runs them.
 new = "tests/gate/test_gate.py::test_script[tests/user-mise-ic.sh]"
+# Its e2e family, proved beside a full gate (lever.py --help, E2e families; evidence/gh1343/e2e-families.md).
+e2e_family = "install-check"
 
 # How the clean old run shows it ran each file a defect patches (lever.py --help): exec: a bash tracker script run as
 # its program; run: just read the justfile to run the recipe the defect patches.
