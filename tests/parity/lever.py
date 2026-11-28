@@ -98,8 +98,23 @@ memory.peak read as the lever exits; 2026-11-28, this box): 540 MiB for check-ts
 the box's heaviest tools), 236 MiB for lane-correction-counts. Once such a run takes its peak, a
 3 GiB start leaves about 2.4 GiB available, three times the line where this box's earlyoom starts
 killing (-m 5: 5% of 15.6 GiB, 0.8 GiB), the margin covering what others start while it runs, as
-the floor is read only at the start. An old test marked e2e is no fast-tier run and still asks the
-heavy slot (heavy_slot.py).
+the floor is read only at the start.
+
+E2e families (#1369; owner ruling 2026-11-28 #1343, director's ruling #1343
+issuecomment-7241141982): a run selecting an e2e item is no fast-tier run, so heavy_slot.py asks
+`octo-feather-slot hold --kind heavy --items N`; with N at most heavy_items (30, gate-budget.toml),
+as every lever run's is (one item, or one kit file), the slot answers `free:` (its --help, The
+rule) and nothing keeps that run from sharing what a full gate's same e2e test assumes it has alone
+(ports, a systemd unit name, a Herdr session, a state dir, time limits inside the test). So under
+--background the lever refuses (exit 3, its own: E2E_UNPROVED; `lever: refused: e2e family not
+proved beside a full gate: CASE: SIDE ID ...`, each e2e item named) a case whose old or new test
+holds an item marked e2e, unless its case.toml names its family (`e2e_family`): set only on the
+cases of a family whose case ran under --background beside a full `just check` running the same
+test, both green, sharing no resource, the gate's time for that item unchanged within noise
+(evidence/gh1343/e2e-families.md, the family table). Which items are e2e: the gate's own
+collection in the copy (`just test --collect-only` with OCTO_FEATHER_GATE_ITEMS,
+tests/gate/conftest.py), the old test restored from old_at first; refused (exit 2) when it fails.
+Nothing of either side runs before. Without --background nothing changes.
 
 The caller's GATE_WORKERS reaches each run (but under --background). The copy: under the git
 common dir's octo-feather/, removed after, as is the runs' own mise state dir (the caller's is
@@ -145,6 +160,7 @@ KIT_PATH = re.compile(r'\$\{?kit\}?"?/(tests/[A-Za-z0-9_./-]+)')
 BACKGROUND = "--background"
 FLOOR_GIB = 3
 POLL_SECONDS = 5
+E2E_UNPROVED = 3  # --background on an e2e case whose family is not proved (--help, E2e families)
 
 
 class RefusedError(Exception):
@@ -450,6 +466,11 @@ def reset(k: Path) -> None:
     subprocess.run(["git", "clean", "-qfd"], cwd=k, check=True)  # noqa: S607
 
 
+def gate_id(old: str) -> str:
+    """The old test as `just test` runs it: a pytest item id itself, a tests/*.sh its gate item."""
+    return old if "::" in old else f"tests/gate/test_gate.py::test_script[{old}]"
+
+
 def apply(k: Path, patch: Path | None) -> None:
     if patch and sh(["git", "apply", str(patch)], k):
         sys.exit(
@@ -474,16 +495,9 @@ class Lever:
         names."""
         k, logs, files, old = self.k, self.logs, self.files, self.case["old"]
         restore(k, self.case["old_at"], sorted(files))
-        item = "::" in old  # a pytest item id: run as itself, its file restored above
         settle(k)
         log = logs / f"{name}.old.log"
-        cmd = [
-            "just",
-            "test",
-            "-x",
-            "-rA",
-            old if item else f"tests/gate/test_gate.py::test_script[{old}]",
-        ]
+        cmd = ["just", "test", "-x", "-rA", gate_id(old)]
         if how is None:
             return sh([*OFFLINE, *cmd], k, log)
         with tempfile.TemporaryDirectory(prefix="lever-old-") as w:
@@ -543,6 +557,25 @@ class Lever:
             f"  old ran (clean tree): {', '.join(f'{f} ({h})' for f, h in sorted(how.items()))}\n"
         )
         return rc
+
+    def e2e(self) -> list[str]:
+        """Each item marked e2e of the old test (restored from old_at) and the new, `SIDE ID`, by
+        the gate's own collection in the copy (--help, E2e families); refused when one fails."""
+        k, case, out = self.k, self.case, list[str]()
+        for side, test in (("old", gate_id(case["old"])), ("new", case["new"])):
+            if side == "old":
+                restore(k, case["old_at"], sorted(self.files))
+            log = self.logs / f"collect.{side}.log"
+            with tempfile.TemporaryDirectory(prefix="lever-items-") as w:
+                listed = Path(w) / "items.json"
+                add = {"OCTO_FEATHER_GATE_ITEMS": str(listed)}
+                rc = sh([*OFFLINE, "just", "test", "--collect-only", "-q", test], k, log, add)
+                if rc or not listed.is_file():
+                    refuse(f"the {side} test's collection failed (exit {rc}, log {log}): no tier")
+                items = cast("dict[str, dict[str, bool]]", json.loads(listed.read_text()))
+            out += [f"{side} {i}" for i, v in items.items() if v["e2e"]]
+            reset(k)
+        return out
 
     def run(self, patch: Path | None, how: dict[str, str] | None) -> tuple[int, int]:
         """One defect (PATCH; None: no defect, the run HOW checks): the old test, then the new
@@ -611,6 +644,12 @@ def main() -> int:
                 sys.stdout.write(f"lever: note: {old} names {b}, and needs omits it\n")
             sys.stdout.write(f"restored from {old_at}: {' '.join(sorted(files))}\n")
             lever = Lever(k, logs, case, files)
+            if background and "e2e_family" not in case and (e2e := lever.e2e()):
+                sys.stderr.write(
+                    f"lever: refused: e2e family not proved beside a full gate: {args[0]}: "
+                    f"{'; '.join(e2e)}; case.toml names no e2e_family (--help, E2e families)\n"
+                )
+                return E2E_UNPROVED
             results = [lever.run(None, how)]
             results += [lever.run(p, None) for p in defects]
             if defects and all(o == 0 for o, _ in results[1:]):

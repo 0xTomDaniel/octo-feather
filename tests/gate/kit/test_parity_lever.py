@@ -4,7 +4,7 @@ docstrings), run as that file's command through `case` (tests/gate/kit/conftest.
 from collections.abc import Callable
 
 import pytest
-from parity_lever import background_run, needs_as_git_holds, network_unreached
+from parity_lever import background_run, e2e_family, needs_as_git_holds, network_unreached
 
 Case = Callable[..., None]
 
@@ -20,3 +20,7 @@ def test_network_unreached(case: Case) -> None:
 
 def test_background_run(case: Case) -> None:
     case(background_run)
+
+
+def test_e2e_family(case: Case) -> None:
+    case(e2e_family)
