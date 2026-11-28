@@ -74,3 +74,8 @@ docs/specs/.style/** language-exempt
 uv.lock language-exempt
 mise.lock language-exempt
 Skillfile.lock language-exempt
+
+# `merge=union`: a spec call log (issue-lifecycle #gates-spec-calls) is append-only and no reader depends on its line
+# order, so two lanes appending to one log merge by git's built-in union driver, both lines kept.
+# The duplicate a union can leave: `octo-feather-spec-status` usage, the call log (#1371).
+*.calls.jsonl merge=union

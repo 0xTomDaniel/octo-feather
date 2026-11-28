@@ -3,9 +3,8 @@ at their interface, `check_refs` of scripts/check_rules.py (its module docstring
 seams agreed on it before any test): a retired word, a lane branch default or a Claude/Codex
 instruction file fails, naming file and line; each exemption passes only in its own file and for
 its exact quote. Each case writes its files in a fresh scratch root holding the kit's Skillfile and
-checks them as the tracked files. The cases are tests/check-refs.sh's planted ones (parity:
-tests/parity/check-refs/); its command test keeps the wiring: git's listing, the printing, the
-recipe, the gate.
+checks them as the tracked files. The cases are tests/check-refs.sh's planted ones; its command
+test keeps the wiring: git's listing, the printing, the recipe, the gate.
 """
 
 from pathlib import Path
