@@ -1,0 +1,11 @@
+{
+ "case": "check-vendored-stall",
+ "exit": 3,
+ "seconds": 20,
+ "peak_mib": 237,
+ "memory": [
+  "lever: memory: MemAvailable 12.3 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-check-vendored-stall-k9_30mc5",
+ "first_failing": null
+}
