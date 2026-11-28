@@ -6,4 +6,4 @@ launch: ok: pm_unit_run, the --map-job branch and pm_unit_start (unit, stop hook
 baseline: ok: ruff: hub 1761 -> split 1737; per rule: E401 4->3, E501 1065->1035, E702 35->31, I001 4->3, PLC0415 17->29
 baseline: ok: basedpyright: hub 447 -> split 446; per rule: reportOptionalMemberAccess 4->3
 baseline: ok: PLC0415 may rise by the 12 call-site imports only; no other rule may rise
-tests: ok: 33 files under tests/ in the split's commits (#1333), all tests/parity/
+tests: ok: 33 paths under tests/ differ from the codemod's input afd3b515e933, all under tests/parity/
