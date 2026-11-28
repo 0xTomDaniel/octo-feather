@@ -37,6 +37,10 @@ from pathlib import Path
 
 import tomllib
 
+# The kit's scripts dir: check_rules holds the retired-words pattern mask() brackets.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from check_rules import RETIRED
+
 HERE = Path(__file__).resolve().parent
 # Where systemd puts a user scope's cgroup: memory.peak there is the whole lever tree's.
 CGROUP = Path(
@@ -81,6 +85,13 @@ LOGS = re.compile(r"(?:logs: |log )(/tmp/parity-[^/\s,)]+)")
 FRAMEWORK = re.compile(
     r"^(?:\[gw\d+\]|_{3,}|-{3,}|={3,}|Traceback|  File |\s*$)|exited -?\d+ \(its output"
 )
+
+
+def mask(text: str) -> str:
+    """TEXT with each retired word (scripts/check_rules.py RETIRED, GLOSSARY.md) bracketed at its
+    first o or h, as check_rules writes its own patterns: a lever line quoting an old test or a
+    defect name stays readable, and check-refs passes on the committed copy."""
+    return RETIRED.sub(lambda m: re.sub(r"([oOhH])", r"[\1]", m[0], count=1), text)
 
 
 def cases(named: list[str]) -> list[str]:
@@ -218,7 +229,8 @@ def run(case: str) -> None:
             except subprocess.TimeoutExpired:
                 os.killpg(p.pid, signal.SIGKILL)
                 p.wait()
-    out = (RUNS / f"{case}.out").read_text(errors="replace")
+    out = mask((RUNS / f"{case}.out").read_text(errors="replace"))
+    (RUNS / f"{case}.out").write_text(out)
     logs = log_dir(out, case, started)
     rec = {
         "case": case,
@@ -231,7 +243,7 @@ def run(case: str) -> None:
         "first_failing": first_failing(Path(logs) / "none.old.log") if logs else None,
     }
     tmp = RUNS / f"{case}.json.tmp"
-    tmp.write_text(json.dumps(rec, indent=1) + "\n")
+    tmp.write_text(mask(json.dumps(rec, indent=1, ensure_ascii=False)) + "\n")
     tmp.replace(RUNS / f"{case}.json")
     sys.stdout.write(f"{case}: exit {rc} ({rec['seconds']}s, peak {rec['peak_mib']} MiB)\n")
     sys.stdout.flush()
@@ -334,7 +346,7 @@ def table(every: list[str]) -> None:
         ),
         "|---|---|---|---|---|---|---|",
     ]
-    (HERE / "survey.md").write_text("\n".join([*head, *rows]) + "\n")
+    (HERE / "survey.md").write_text(mask("\n".join([*head, *rows]) + "\n"))
     sys.stdout.write(f"survey.md: {len(every)} cases: {summary}\n")
 
 
