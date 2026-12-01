@@ -16,7 +16,9 @@ repo for its gh reads: the overlap step's open PRs, today's). Then:
   body    the --dry-run body's facts (acceptance time, id and commit; per spec the new count,
           new ids, kept and built counts, removed ids; main merges; overlap; the notes verbatim)
           against the original body's, as read by hand into ORIGINAL below (each read pinned by
-          the quote it was read from, which must appear in the live PR body).
+          the quote it was read from, which must appear in the live PR body); its 'criterion
+          text changed' per spec against REWORDED, read by hand from the historical git diff.
+Only the command's public output and git are read: no kit script is loaded or imported.
 
 Every difference must be in EXPLAINED with its cause, and every EXPLAINED entry must be seen
 (a stale explanation fails too). Exit 0: no unexplained difference; 1: some; 2: setup failed.
@@ -40,24 +42,18 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
-from types import ModuleType
-from typing import TYPE_CHECKING, cast
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
+from typing import cast
 
 HERE = Path(__file__).resolve().parent
 KIT = HERE.parent
 SPEC_PR = KIT / "scripts" / "octo-feather-spec-pr"
-SPEC_STATUS = KIT / "scripts" / "octo-feather-spec-status"
 GIT = shutil.which("git") or "git"
 GH = shutil.which("gh") or "gh"
 REPO = "0xTomDaniel/octo-feather"
 IL = "issue-lifecycle"
 NOT_STATED = "(not stated)"
-OWN = " vs the PR's own"
+OWN = " vs the git diff"
 
 # A body fact: a count, a text, or a list of ids, commits or times.
 Fact = int | str | list[str] | None
@@ -167,6 +163,25 @@ PUBS = (
         why_main="first parent of merge 32130e87; the main the director merged in (ad24f87c).",
     ),
 )
+
+# Per run and spec, the kept criteria whose text the publication changes, read by hand from git
+# (the evidence file's "Reworded criteria, read from git" gives each command and what it
+# showed): every criterion is one line opening `<p data-acceptance-criterion ... data-anchor=`,
+# so a criterion with both a removed and an added line in `git diff -U0 <main> <accepted> --
+# <spec>` is reworded, and each was checked to be a row of main's status file (kept). A spec
+# not named changes no kept criterion's text. Compared with the --dry-run body's
+# 'criterion text changed' as sets.
+REWORDED: dict[str, dict[str, list[str]]] = {
+    "1248": {IL: ["acceptance-kickoff-lanes", "acceptance-lane-from-main"]},
+    "1264": {},
+    "1270": {IL: ["acceptance-built-in-merge", "acceptance-merge-ask-no-criterion"]},
+    "1270-f91867d7": {IL: ["acceptance-built-in-merge", "acceptance-merge-ask-no-criterion"]},
+    "1282": {
+        "quality": ["acceptance-qc-fallback", "acceptance-qc-sandbox-maintained"],
+        "roles": ["acceptance-codemode-every-role", "acceptance-web-roles"],
+        "skills": ["acceptance-repo-skill-roles"],
+    },
+}
 
 ORIGINAL: dict[int, Original] = {
     1248: Original(
@@ -292,7 +307,7 @@ NOT_REMOVED = (
 )
 NOT_REWORDED = (
     f"{HAND} (omission): the body names no criterion whose text changed; the command names them "
-    "(each run checks that list against the PR's own change: a 'vs the PR's own' difference)"
+    "(each run checks that list against REWORDED, read from the git diff)"
 )
 NO_COUNTS_1270 = (
     f"{HAND} (omission): 'every existing row kept as it was', no counts; the command counts kept "
@@ -519,26 +534,6 @@ def same_fact(key: str, orig: Fact, rep: Fact) -> bool:
     return orig == rep
 
 
-def anchors() -> Callable[[str], dict[str, str]]:
-    """octo-feather-spec-status's anchors(), loaded as octo-feather-spec-pr loads it."""
-    loader = SourceFileLoader("octo_feather_spec_status", str(SPEC_STATUS))
-    mod = ModuleType(loader.name)
-    loader.exec_module(mod)
-    return cast("Callable[[str], dict[str, str]]", mod.anchors)
-
-
-def own_rewording(w: Path, name: str, main: str, accepted: str, head: str) -> str:
-    """Ground truth from git: the kept criteria (rows in both main's and the PR head's status
-    file) whose criterion element differs between main's tip and the accepted commit, by
-    octo-feather-spec-status's own anchors(), in the status file's order; 'none' when none."""
-    spec, status = f"docs/specs/{name}.spec.html", f"docs/specs/{name}.status.json"
-    on_main = status_json(f"{main}:{status}", show(w, main, status) or '{"criteria": {}}')[1]
-    kept = [i for i in status_json(f"{head}:{status}", show(w, head, status))[1] if i in on_main]
-    read = anchors()
-    a, b = read(show(w, main, spec)), read(show(w, accepted, spec))
-    return ", ".join(i for i in kept if a.get(i) != b.get(i)) or "none"
-
-
 def status_rows(a: bytes, b: bytes) -> list[str]:
     """Top-level keys and criterion rows that differ between status files A and B."""
     (ja, ca), (jb, cb) = status_json("PR head status", a), status_json("replay status", b)
@@ -574,19 +569,27 @@ def compare_status(w: Path, pr: PrView, res: Result) -> None:
             res.diffs += [Diff(f"status {s} {r}", "PR head", "replay") for r in status_rows(a, b)]
 
 
-def compare_body(pub: Pub, c: Clone, pr: PrView, text: str, res: Result) -> None:
+def compare_body(pub: Pub, pr: PrView, text: str, res: Result) -> None:
     """The --dry-run body's facts against the original's, and its criterion text changes
-    against the PR's own."""
+    against REWORDED (the git diff, read by hand)."""
     orig = ORIGINAL[pub.pr]
     for q in orig.quotes:
         if q not in pr.body:
             msg = f"#{pub.pr} body no longer holds the quote {q!r}"
             raise SetupError(msg)
     rep = replay_facts(text)
-    for key in [k for k in rep if k.endswith(".reworded")]:
-        own = own_rewording(c.w, key.removesuffix(".reworded"), c.main, pub.accepted, pr.head)
-        if rep[key] != own:
-            res.diffs.append(Diff(f"{key}{OWN}", json.dumps(own), json.dumps(rep[key])))
+    expected = REWORDED[pub.run]
+    for name in sorted(
+        {k[: -len(".reworded")] for k in rep if k.endswith(".reworded")} | set(expected)
+    ):
+        said_ = rep.get(f"{name}.reworded", NOT_STATED)
+        got = [] if said_ == "none" else str(said_).split(", ")
+        want = expected.get(name, [])
+        if sorted(got) != sorted(want):
+            res.diffs.append(Diff(f"{name}.reworded{OWN}", json.dumps(want), json.dumps(said_)))
+        else:
+            seen = f"git diff {json.dumps(want)}; replay {json.dumps(said_)}"
+            res.info.append(f"match: {name}.reworded{OWN}: {seen}")
     for key in sorted(set(orig.facts) | set(rep)):
         if key.endswith(".reworded") and rep[key] == "none" and key not in orig.facts:
             continue  # the originals state no reworded criterion; none is their implicit fact
@@ -628,7 +631,7 @@ def replay(pub: Pub, root: Path, mirror: Path, pr: PrView) -> Result:
     res.info.append(f"notes verbatim: {'yes' if verbatim else 'NO'}")
     if not verbatim:
         res.diffs.append(Diff("notes", "verbatim", "not verbatim"))
-    compare_body(pub, c, pr, text, res)
+    compare_body(pub, pr, text, res)
     return res
 
 
@@ -643,7 +646,7 @@ def report(pub: Pub, res: Result, seen: set[tuple[str, str]]) -> tuple[str, int]
         cause = EXPLAINED.get((pub.run, d.fact))
         seen.add((pub.run, d.fact))
         bad += cause is None
-        ref = "git reference (main's tip vs the accepted commit)"
+        ref = "git diff (read by hand, REWORDED)"
         side = ref if d.fact.endswith(OWN) else "original"
         why = f"; cause: {cause}" if cause else ""
         label = "difference" if cause else "UNEXPLAINED"
