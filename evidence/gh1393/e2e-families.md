@@ -512,3 +512,212 @@ gate overlaps it only by taking the slot after the case has started, so for at m
 - `tests/parity/lever.py --background skills-loaded`: unmarked, so it waited for the heavy slot (`lever: heavy slot:
   no run holds it: no wait`); parity holds, exit 0.
 - `tests/parity/lever.py --background qc-gh-snapshot`: the same route; parity holds, exit 0.
+
+## Family of #1396: qc-advisory (qc-advisory, -loop, -node-shim, -shows)
+
+Brief: #1396. The fixed test above, with #1396's measurement fixes, void runs, raw logs out of git and the proof
+tree (The test). Every verdict below is `beside.py verdict --main e8f98031 CASE`, pasted as printed; none by hand.
+One family, four cases; one case per run (their probes share qc_advisory.py, so two cases in one run would see
+each other's overlap).
+
+### Clean tree first
+
+`tests/parity/lever.py CASE` alone at 5737e2f9, clean tree (2026-12-01 19:09Z to 19:13Z). Parity holds, exit 0:
+
+| case | wall | user CPU |
+| --- | --- | --- |
+| qc-advisory | 145 s | 223 s |
+| qc-advisory-loop | 43 s | 44 s |
+| qc-advisory-node-shim | 34 s | 40 s |
+| qc-advisory-shows | 49 s | 52 s |
+
+Alone in evidence/gh1343/survey.md (batch, no --background): 216, 60, 55 and 70 s.
+
+### No model (checked before the batch)
+
+- Lever side: every old and new run under `bwrap --unshare-net` (tests/parity/lever.py OFFLINE), so no network.
+- Both sides: the stub classifier pi (tests/fixtures/classify-stub/pi) first on PATH; the old shell test checks
+  that the recipe's pi is the stub before anything runs; the scenario module asserts the same
+  (tests/gate/kit/qc_advisory.py no_pi). The fake herdr. qc's sandbox (srt) around the judge.
+- A gate's `503 model ... unreachable` (run 20261201T203553Z) is test_director_reflect's own stand-in reflector
+  in another network namespace (MODEL_DOWN): no model either.
+
+### Resources claimed (from reading the tests)
+
+- tests/gate/kit/qc_advisory.py, each scenario its own command: a Scratch dir (mkdtemp); the scratch target
+  prepared once per gate run (shared set-up `shared-qc-advisory` in the gate's run dir; the lever's runs have
+  their own copy and run dir); `octo-feather-qc` under `timeout -k 5 180`; a qc sandbox (srt) per demo and one
+  for the advice; the refused-pi runs bounded by LIMIT_S 90.
+- The old tests (tests/qc-advisory.sh at 3e8c414; the a00d2e09 items): the same, through `just qc`, with `unshare -rm`.
+- No fixed port, no systemd unit, no Herdr session. Shared read only: the pi, mise and node installs.
+
+### Probes (gate side: the scenario module run as a command)
+
+The items are pytest-native and run in xdist workers, so the default probe (the test file) never shows on the gate's
+side. Each item runs `python3 .../tests/gate/kit/qc_advisory.py SCENARIO [ARG]` (conftest `case`), and no other gate
+item runs that file:
+
+| case | its `new` | probe |
+| --- | --- | --- |
+| qc-advisory | test_qc_advisory.py (the file) | `/tests/gate/kit/qc_advisory.py` |
+| qc-advisory-loop | `::test_no_pi` (both params) | `/tests/gate/kit/qc_advisory.py no_pi` |
+| qc-advisory-node-shim | `::test_shows` | `/tests/gate/kit/qc_advisory.py shows` |
+| qc-advisory-shows | `::test_shows` | `/tests/gate/kit/qc_advisory.py shows` |
+
+Seen on both sides (sampler.log): e.g. run 20261201T191411Z, lever side 19:15:02Z to 19:17:41Z (107 ticks), gate
+side 19:20:49Z to 19:20:55Z (7 ticks). The gate reaches these items 5 to 6 min in, so a short case needs several
+tries (`--tries 6` from 20:49Z) for one to overlap.
+
+### Measurement fixes made on the way (#1396; window and pass rule otherwise as ruled)
+
+- loop's `new` is a parametrized function; beside.py read no item time for it (window 0 gates). It now sums
+  `new[...]` items, as for a file.
+- A try with no overlap is no beside measurement (excluded, listed). A beside time below the window's min passes
+  as `faster beside`; only above the max fails. No overlapping try: `no verdict yet`.
+- A real red try: not proved unless 3 clean overlapping tries (#1402).
+
+### Runs
+
+- Box: 8 vCPU, 15 GiB. Lowest MemAvailable seen: 7350 MiB. The heavy slot self-granted to gh1393 each time.
+- Head 5737e2f9 plus the uncommitted marker of the case running (runs 19:14Z to 20:49Z), then the proof tree
+  (`<worktree>-proof`, detached, proof commit 6ca028ea marking loop and node-shim) from 21:56Z.
+- Peak memory per lever try: qc-advisory 268 MiB, -loop 245 to 254, -node-shim 247 to 256, -shows 251 to 256.
+- Leftovers: none of a run's own lever in any kept run (the verdict's leftover rule).
+- Void (judged by nothing, each with void.txt and its evidence; director's word on #1396):
+  - 20261201T203553Z (loop): gate 1 red because I edited beside.py in the tree under test during it.
+  - 20261201T204544Z (node-shim): gate 1 red because my basedpyright call rewrote .basedpyright/baseline.json; I
+    stopped the run.
+  - 20261201T210357Z (node-shim, try 1 not void) and 20261201T211108Z (loop): every gate red at static checks from
+    my first proof-tree build (check-owner-field: the proof commit had no Owner field; check-refs: a raw gate log
+    committed with a retired word). Nothing measured.
+- The first proof tree (under .git/octo-feather/, an 85-char path) failed a smoke gate in test_qa_rt: its want
+  quotes a kit path cut at 120 characters (scripts/eval_grading.py show). It now sits beside the worktree; smoke
+  gate there green (614 passed, 6ca028ea, 21:47Z), and it counts as a same-tree control.
+
+### Effect seen
+
+| case | item s alone: median, max | item s beside: median, max | item CPU s alone | item CPU s beside | gate wall s alone | gate wall s beside |
+| --- | --- | --- | --- | --- | --- | --- |
+| qc-advisory | 66.2, 82.9 | 63.1, 63.1 | 37.8, 60.7 | 46.9, 46.9 | 565.6, 700.9 | 573.8, 573.8 |
+| qc-advisory-loop | 17.9, 24.9 | 17.9, 20.1 | 10.4, 18.5 | 12.8, 14.2 | 563.8, 700.9 | 570.5, 593.2 |
+| qc-advisory-node-shim | 7.6, 12.9 | 7.4, 7.4 | 4.3, 8.5 | 5.5, 5.5 | 563.8, 700.9 | 507.7, 507.7 |
+| qc-advisory-shows | 7.5, 12.9 | 7.6, 7.8 | 4.3, 8.5 | 5.5, 5.8 | 565.6, 700.9 | 541.1, 552.2 |
+
+As for spend-ledger: the item's own CPU is up beside (the lever at SCHED_IDLE still shares caches and SMT
+siblings), its time within the window. Overlapping tries per case: qc-advisory 1, -loop 2, -node-shim 1,
+-shows 2 (the rule wants overlap seen, so at least 1; 3 clean after a real red).
+
+### node-shim's real reds (#1402, not fixed here)
+
+Two lever tries failed parity on the old side only (a00d2e09 test_node_shim), each with qc's sandbox not starting:
+- 20261201T210357Z try 1: `Error: Sandbox dependencies not available: socat not installed` / `qc sandbox: FAIL srt
+  sandbox did not start the inner (srt exit 1)` (socat is /bin/socat).
+- 20261201T215641Z try 2: `advisory model judgment unavailable (...): sandbox: proof failed, bench not run: qc
+  sandbox: FAIL srt sandbox did not start the inner (srt exit 1)`.
+Raw logs: each run.json's `logs`. Per the director, node-shim was stopped at its first red in the proof tree.
+
+### Verdicts (`beside.py verdict --main e8f98031 CASE`; window gates: rerun it)
+
+#### qc-advisory (family (unmarked)): pass
+
+Window: 30 full green gates on e8f98031 (e8f98031) before 2026-12-01T20:16:47Z, plus 2 same-tree controls; tries with overlap 1; range 53.6 to 82.9 s.
+
+| measure | alone (window): median, max | beside: median, max |
+| --- | --- | --- |
+| item s | median 66.2, max 82.9 | median 63.1, max 63.1 |
+| item cpu s | median 37.8, max 60.7 | median 46.9, max 46.9 |
+| gate wall s | median 565.6, max 700.9 | median 573.8, max 573.8 |
+
+Beside tries:
+- 20261201T201647Z try 1: lever exit 0, 2026-12-01T20:16:51Z to 2026-12-01T20:23:43Z, cpu 213.8 s, peak 268 MiB, overlap 13 ticks; gate 1 exit 0, item 63.1 s, cpu 46.9 s, wall 574 s
+
+#### qc-advisory-loop (family (unmarked)): pass
+
+Window: 30 full green gates on e8f98031 (e8f98031) before 2026-12-01T19:58:24Z, plus 2 same-tree controls; tries with overlap 2; range 14.2 to 24.9 s.
+
+| measure | alone (window): median, max | beside: median, max |
+| --- | --- | --- |
+| item s | median 17.9, max 24.9 | median 17.9, max 20.1 |
+| item cpu s | median 10.4, max 18.5 | median 12.8, max 14.2 |
+| gate wall s | median 563.8, max 700.9 | median 570.5, max 593.2 |
+
+Beside tries:
+- 20261201T195824Z try 1: lever exit 0, 2026-12-01T19:58:28Z to 2026-12-01T20:01:19Z, cpu 75.3 s, peak 254 MiB, overlap 0 ticks; gate 1 exit 0, item 15.7 s, cpu 11.3 s, wall 548 s; no overlap: excluded, no beside measurement
+- 20261201T195824Z try 2: lever exit 0, 2026-12-01T20:01:19Z to 2026-12-01T20:04:10Z, cpu 76.7 s, peak 254 MiB, overlap 3 ticks; gate 1 exit 0, item 15.7 s, cpu 11.3 s, wall 548 s
+- 20261201T222941Z try 1: lever exit 0, 2026-12-01T22:29:45Z to 2026-12-01T22:32:43Z, cpu 72.7 s, peak 245 MiB, overlap 0 ticks; gate 1 exit 0, item 20.1 s, cpu 14.2 s, wall 593 s; no overlap: excluded, no beside measurement
+- 20261201T222941Z try 2: lever exit 0, 2026-12-01T22:32:43Z to 2026-12-01T22:35:32Z, cpu 76.2 s, peak 246 MiB, overlap 2 ticks; gate 1 exit 0, item 20.1 s, cpu 14.2 s, wall 593 s
+- 20261201T203553Z try 1: void: gate 1 red from my own edit of beside.py in the tree under test during the gate, not the lever or the case (director's ruling on #1396); lever exit 0, 2026-12-01T20:35:56Z to 2026-12-01T20:38:48Z, overlap 0 ticks; gate 1 exit 1
+- 20261201T203553Z try 2: void: gate 1 red from my own edit of beside.py in the tree under test during the gate, not the lever or the case (director's ruling on #1396); lever exit 0, 2026-12-01T20:38:48Z to 2026-12-01T20:41:19Z, overlap 10 ticks; gate 1 exit 1
+- 20261201T211108Z try 1: void: every control and gate red at static checks from my own build of the proof tree: no test reached, nothing measured (director's word on #1396); lever exit 0, 2026-12-01T21:12:04Z to 2026-12-01T21:15:27Z, overlap 0 ticks; gate 1 exit 1; gate 2 exit 1; gate 3 exit 1; gate 4 exit 1; gate 5 exit 1; gate 6 exit 1; gate 7 exit 1; gate 8 exit 1; gate 9 exit 1; gate 10 exit 1; gate 11 exit 1; gate 12 exit 1
+- 20261201T211108Z try 2: void: every control and gate red at static checks from my own build of the proof tree: no test reached, nothing measured (director's word on #1396); lever exit 0, 2026-12-01T21:15:27Z to 2026-12-01T21:18:12Z, overlap 0 ticks; gate 1 exit 1; gate 2 exit 1; gate 3 exit 1; gate 4 exit 1; gate 5 exit 1; gate 6 exit 1; gate 7 exit 1; gate 8 exit 1; gate 9 exit 1; gate 10 exit 1; gate 11 exit 1; gate 12 exit 1
+
+#### qc-advisory-node-shim (family (unmarked)): not proved: a red try (20261201T215641Z try 2: lever exit 1; 20261201T210357Z try 1: lever exit 1): runs only with the heavy slot free unless 3 clean overlapping tries pass (#1402); clean overlapping tries 1
+
+Window: 30 full green gates on e8f98031 (e8f98031) before 2026-12-01T20:07:50Z, plus 2 same-tree controls; tries with overlap 1; range 6.0 to 12.9 s.
+
+| measure | alone (window): median, max | beside: median, max |
+| --- | --- | --- |
+| item s | median 7.6, max 12.9 | median 7.4, max 7.4 |
+| item cpu s | median 4.3, max 8.5 | median 5.5, max 5.5 |
+| gate wall s | median 563.8, max 700.9 | median 507.7, max 507.7 |
+
+Beside tries:
+- 20261201T200750Z try 1: lever exit 0, 2026-12-01T20:07:53Z to 2026-12-01T20:09:46Z, cpu 44.0 s, peak 253 MiB, overlap 0 ticks; gate 1 exit 0, item 5.3 s, cpu 4.0 s, wall 520 s; no overlap: excluded, no beside measurement
+- 20261201T200750Z try 2: lever exit 0, 2026-12-01T20:09:46Z to 2026-12-01T20:11:16Z, cpu 46.4 s, peak 254 MiB, overlap 0 ticks; gate 1 exit 0, item 5.3 s, cpu 4.0 s, wall 520 s; no overlap: excluded, no beside measurement
+- 20261201T200750Z try 3: lever exit 0, 2026-12-01T20:11:16Z to 2026-12-01T20:12:39Z, cpu 44.8 s, peak 255 MiB, overlap 0 ticks; gate 1 exit 0, item 5.3 s, cpu 4.0 s, wall 520 s; no overlap: excluded, no beside measurement
+- 20261201T204904Z try 1: lever exit 0, 2026-12-01T20:49:08Z to 2026-12-01T20:51:05Z, cpu 44.7 s, peak 256 MiB, overlap 0 ticks; gate 1 exit 0, item 7.4 s, cpu 5.5 s, wall 508 s; no overlap: excluded, no beside measurement
+- 20261201T204904Z try 2: lever exit 0, 2026-12-01T20:51:05Z to 2026-12-01T20:52:21Z, cpu 43.5 s, peak 254 MiB, overlap 0 ticks; gate 1 exit 0, item 7.4 s, cpu 5.5 s, wall 508 s; no overlap: excluded, no beside measurement
+- 20261201T204904Z try 3: lever exit 0, 2026-12-01T20:52:21Z to 2026-12-01T20:53:39Z, cpu 46.0 s, peak 256 MiB, overlap 0 ticks; gate 1 exit 0, item 7.4 s, cpu 5.5 s, wall 508 s; no overlap: excluded, no beside measurement
+- 20261201T204904Z try 4: lever exit 0, 2026-12-01T20:53:39Z to 2026-12-01T20:55:29Z, cpu 40.8 s, peak 255 MiB, overlap 4 ticks; gate 1 exit 0, item 7.4 s, cpu 5.5 s, wall 508 s
+- 20261201T215641Z try 1: lever exit 0, 2026-12-01T22:07:56Z to 2026-12-01T22:10:20Z, cpu 57.6 s, peak 247 MiB, overlap 0 ticks; gate 1 exit 0, item 9.6 s, cpu 6.5 s, wall 606 s; no overlap: excluded, no beside measurement
+- 20261201T215641Z try 2: lever exit 1, 2026-12-01T22:10:21Z to 2026-12-01T22:12:26Z, cpu 60.8 s, peak 247 MiB, overlap 0 ticks; gate 1 exit 0, item 9.6 s, cpu 6.5 s, wall 606 s; no overlap: excluded, no beside measurement
+- 20261201T215641Z try 3: lever exit 0, 2026-12-01T22:12:26Z to 2026-12-01T22:14:26Z, cpu 51.6 s, peak 247 MiB, overlap 0 ticks; gate 1 exit 0, item 9.6 s, cpu 6.5 s, wall 606 s; no overlap: excluded, no beside measurement
+- 20261201T215641Z try 4: lever exit 0, 2026-12-01T22:14:26Z to 2026-12-01T22:16:38Z, cpu 47.6 s, peak 247 MiB, overlap 0 ticks; gate 1 exit 0, item 9.6 s, cpu 6.5 s, wall 606 s; no overlap: excluded, no beside measurement
+- 20261201T215641Z try 5: lever exit 0, 2026-12-01T22:16:38Z to 2026-12-01T22:18:42Z, cpu 43.8 s, peak 247 MiB, overlap 0 ticks; gate 1 exit 0, item 9.6 s, cpu 6.5 s, wall 606 s; gate 2 exit 0, item 7.4 s, cpu 5.4 s, wall 553 s; no overlap: excluded, no beside measurement
+- 20261201T215641Z try 6: lever exit 0, 2026-12-01T22:18:42Z to 2026-12-01T22:20:47Z, cpu 53.9 s, peak 248 MiB, overlap 0 ticks; gate 2 exit 0, item 7.4 s, cpu 5.4 s, wall 553 s; no overlap: excluded, no beside measurement
+- 20261201T204544Z try 1: void: gates red from my own basedpyright call rewriting .basedpyright/baseline.json in the tree under test, then the run stopped by me; not the lever or the case (director's ruling on #1396); lever exit -15, 2026-12-01T20:45:48Z to 2026-12-01T20:46:47Z, overlap 0 ticks; gate 1 exit 1; gate 2 exit 130
+- 20261201T210357Z try 1: not void (lever judged): lever exit 1, 2026-12-01T21:05:04Z to 2026-12-01T21:06:57Z, overlap 0 ticks; gates void (every control and gate red at static checks from my own build of the proof tree: no test reached, nothing measured (director's word on #1396)): gate 1 exit 1; gate 2 exit 1; gate 3 exit 1; gate 4 exit 1; gate 5 exit 1; gate 6 exit 1; gate 7 exit 1; gate 8 exit 1; gate 9 exit 1; gate 10 exit 1; gate 11 exit 1; gate 12 exit 1
+- 20261201T210357Z try 2: void: every control and gate red at static checks from my own build of the proof tree: no test reached, nothing measured (director's word on #1396); lever exit 0, 2026-12-01T21:06:57Z to 2026-12-01T21:09:17Z, overlap 0 ticks; gate 1 exit 1; gate 2 exit 1; gate 3 exit 1; gate 4 exit 1; gate 5 exit 1; gate 6 exit 1; gate 7 exit 1; gate 8 exit 1; gate 9 exit 1; gate 10 exit 1; gate 11 exit 1; gate 12 exit 1
+- 20261201T210357Z try 3: void: every control and gate red at static checks from my own build of the proof tree: no test reached, nothing measured (director's word on #1396); lever exit 0, 2026-12-01T21:09:17Z to 2026-12-01T21:10:57Z, overlap 0 ticks; gate 1 exit 1; gate 2 exit 1; gate 3 exit 1; gate 4 exit 1; gate 5 exit 1; gate 6 exit 1; gate 7 exit 1; gate 8 exit 1; gate 9 exit 1; gate 10 exit 1; gate 11 exit 1; gate 12 exit 1
+
+#### qc-advisory-shows (family (unmarked)): pass
+
+Window: 30 full green gates on e8f98031 (e8f98031) before 2026-12-01T19:14:11Z, plus 2 same-tree controls; tries with overlap 2; range 6.0 to 12.9 s.
+
+| measure | alone (window): median, max | beside: median, max |
+| --- | --- | --- |
+| item s | median 7.5, max 12.9 | median 7.6, max 7.8 |
+| item cpu s | median 4.3, max 8.5 | median 5.5, max 5.8 |
+| gate wall s | median 565.6, max 700.9 | median 541.1, max 552.2 |
+
+Beside tries:
+- 20261201T191411Z try 1: lever exit 0, 2026-12-01T19:14:15Z to 2026-12-01T19:17:45Z, cpu 87.4 s, peak 253 MiB, overlap 0 ticks; gate 1 exit 0, item 6.8 s, cpu 5.5 s, wall 595 s; no overlap: excluded, no beside measurement
+- 20261201T192809Z try 1: lever exit 0, 2026-12-01T19:48:57Z to 2026-12-01T19:52:02Z, cpu 80.2 s, peak 253 MiB, overlap 0 ticks; gate 1 exit 0, item 7.3 s, cpu 5.1 s, wall 552 s; no overlap: excluded, no beside measurement
+- 20261201T192809Z try 2: lever exit 0, 2026-12-01T19:52:02Z to 2026-12-01T19:54:23Z, cpu 72.2 s, peak 255 MiB, overlap 0 ticks; gate 1 exit 0, item 7.3 s, cpu 5.1 s, wall 552 s; no overlap: excluded, no beside measurement
+- 20261201T192809Z try 3: lever exit 0, 2026-12-01T19:54:23Z to 2026-12-01T19:57:07Z, cpu 69.3 s, peak 251 MiB, overlap 5 ticks; gate 1 exit 0, item 7.3 s, cpu 5.1 s, wall 552 s
+- 20261201T202642Z try 1: lever exit 0, 2026-12-01T20:26:46Z to 2026-12-01T20:28:49Z, cpu 63.6 s, peak 256 MiB, overlap 0 ticks; gate 1 exit 0, item 7.8 s, cpu 5.8 s, wall 530 s; no overlap: excluded, no beside measurement
+- 20261201T202642Z try 2: lever exit 0, 2026-12-01T20:28:49Z to 2026-12-01T20:31:51Z, cpu 75.5 s, peak 254 MiB, overlap 0 ticks; gate 1 exit 0, item 7.8 s, cpu 5.8 s, wall 530 s; no overlap: excluded, no beside measurement
+- 20261201T202642Z try 3: lever exit 0, 2026-12-01T20:31:51Z to 2026-12-01T20:34:23Z, cpu 65.4 s, peak 256 MiB, overlap 8 ticks; gate 1 exit 0, item 7.8 s, cpu 5.8 s, wall 530 s
+
+### Overlap bound
+
+| case | its lever run alone | its lever run beside a full gate (`--background`) | overlap bound |
+| --- | --- | --- | --- |
+| qc-advisory-node-shim (not proved) | 34 s (`lever.py`, 5737e2f9); 55 s (survey.md) | 76 to 144 s (the tries above) | one lever run: at most 144 s seen |
+
+The three proved cases run under --background beside a full gate; each try overlapped a gate for at most its own
+lever run: qc-advisory 412 s, -loop 169 to 178 s, -shows 123 to 211 s.
+
+### Recomputed earlier verdicts (#1396's beside.py, `--main e8f98031`)
+
+- spend-ledger: unchanged, not proved beside a full gate (48.8 s above 41.3 s); 5 overlapping tries.
+- qa-history: unchanged, pass; 3 overlapping tries of 24.
+- skills-loaded: was outside the window (18.6 s below 18.8 s), now pass, faster beside; 2 overlapping tries.
+- qc-gh-snapshot: was outside the window (35.3 s below 36.9 s), now pass, faster beside; 3 overlapping tries.
+- No marker changed for them; their tries are the director's to assign.
+
+### Status (#1396)
+
+- **qc-advisory, qc-advisory-loop, qc-advisory-shows: pass.** `e2e_family = "qc-advisory"` set in each case.toml.
+- **qc-advisory-node-shim: not proved**, a real red try (#1402): runs only with the heavy slot free unless 3 clean
+  overlapping tries pass; 1 so far. No marker.
