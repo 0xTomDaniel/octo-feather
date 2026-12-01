@@ -6,7 +6,7 @@ One command reruns the whole comparison from scratch and exits 1 on an unexplain
 
     evidence/2026-12-01-gh1307-spec-pr-replay.py
 
-The script lives beside this file because evidence/ is the kit's place for frozen records of past runs and is outside the kit's lint, format and type sets (pyproject.toml extend-exclude `evidence/`, justfile shell-files): a one-off evidence lever, not a kit command (precedent: evidence/gh1343/survey.py). Its docstring says what it does. Negative proof: the same script with one explanation deleted (`("1264", "at")`) exits 1 naming `UNEXPLAINED: at`.
+The script lives beside this file because evidence/ is the kit's place for frozen records of past runs and is outside the kit's lint, format and type sets (pyproject.toml extend-exclude `evidence/`, justfile shell-files): a one-off evidence lever, not a kit command (precedent: evidence/gh1343/survey.py). Its docstring says what it does. Being kit Python outside the gate's file set, it is checked by hand with the kit's own config (python skill: ruff, basedpyright strict): `uv run --locked --offline --no-sync ruff check --no-force-exclude <it>` (all checks passed), `ruff format --no-force-exclude --check <it>` (formatted), `basedpyright --baselinefile <a scratch file> <it>` (0 errors; a scratch baseline, since basedpyright on one file rewrites the kit's .basedpyright/baseline.json). Stdlib only, as the kit's scripts: typed dataclasses for publications, original facts and results; gh's JSON and the status files validated at their edge by hand, as octo-feather-spec-pr does. Negative proof: the same script with one explanation deleted (`("1264", "at")`) exits 1 naming `UNEXPLAINED: at`.
 
 ## Setup
 
@@ -58,7 +58,7 @@ accepted: ok docs/specs/issue-lifecycle.spec.html at 387211490351 (owner Accept 
 spec: ok docs/specs/issue-lifecycle.spec.html identical to the accepted commit 387211490351
 main: ok origin/main 7b39556a6f17 merged in by git, no conflict; each spec as accepted
 status: ok docs/specs/issue-lifecycle.status.json: added acceptance-tier-one, acceptance-tier-clarify, acceptance-tier-optout-cleared, acceptance-tier-optout-uncleared, acceptance-tier-adds, acceptance-tier-weakens, acceptance-tier-ruled, acceptance-tier-ruling-unconfirmed, acceptance-tier-failed, acceptance-tier-owner-decision, acceptance-tier-code-owner, acceptance-tier-highest, acceptance-tier-spec-pr, acceptance-tier-self-merge, acceptance-tier-order-waits, acceptance-tier-relayed, acceptance-tier-three-waits, acceptance-merge-digest, acceptance-merge-digest-veto, acceptance-lane-start-usage, acceptance-lane-start-room, acceptance-lane-start-clear, acceptance-lane-start-unread, acceptance-lane-start-carried; removed none; criterion text changed acceptance-spec-pr, acceptance-revision-preserve, acceptance-revision-remove, acceptance-revision-repeat, acceptance-revision-invalid, acceptance-kickoff-lanes, acceptance-lane-from-main, acceptance-tracer-tickets, acceptance-ticket-skills, acceptance-one-head-hunks, acceptance-merge-ask-siblings, acceptance-verdict-covers-lane, acceptance-declaration-check-shown, acceptance-correction-replay-missing, acceptance-correction-replay-shown, acceptance-repeat-lane, acceptance-reflection-missed-lane, acceptance-writer-route-lane, acceptance-checkout-follows-main, acceptance-checkout-kept, acceptance-stale-agents, acceptance-merge-starts-routine, acceptance-red-main-stops, acceptance-archive-tears-down, acceptance-refresh-waits-run, acceptance-lane-start, acceptance-lane-start-files, acceptance-lane-start-sub-issue, acceptance-lane-start-exists, acceptance-lane-start-rerun, acceptance-lane-start-current-kit; 70 kept unchanged; check passed
-commit: ok 7eb9e0794894 spec status: merge-tiers accepted at 38721149, 24 new criteria planned (committed, check-owner-field passed; the only commit after the accepted one besides merges of main, docs/specs/issue-lifecycle.status.json alone)
+commit: ok 6a78272ac453 spec status: merge-tiers accepted at 38721149, 24 new criteria planned (committed, check-owner-field passed; the only commit after the accepted one besides merges of main, docs/specs/issue-lifecycle.status.json alone)
 push: dry run, stopped before the push; the PR body:
 Spec acceptance: owner "Accept spec" on the review page (2026-11-24T19:44:23.581Z), id spec:merge-tiers:octo-feather::docs/specs/issue-lifecycle.spec.html, commit 387211490351e1f775853b4e990f97b6dd205639.
 Criteria: issue-lifecycle: 24 new, all planned (acceptance-tier-one, acceptance-tier-clarify, acceptance-tier-optout-cleared, acceptance-tier-optout-uncleared, acceptance-tier-adds, acceptance-tier-weakens, acceptance-tier-ruled, acceptance-tier-ruling-unconfirmed, acceptance-tier-failed, acceptance-tier-owner-decision, acceptance-tier-code-owner, acceptance-tier-highest, acceptance-tier-spec-pr, acceptance-tier-self-merge, acceptance-tier-order-waits, acceptance-tier-relayed, acceptance-tier-three-waits, acceptance-merge-digest, acceptance-merge-digest-veto, acceptance-lane-start-usage, acceptance-lane-start-room, acceptance-lane-start-clear, acceptance-lane-start-unread, acceptance-lane-start-carried); 70 existing rows kept as they were (47 built); criterion text changed: acceptance-spec-pr, acceptance-revision-preserve, acceptance-revision-remove, acceptance-revision-repeat, acceptance-revision-invalid, acceptance-kickoff-lanes, acceptance-lane-from-main, acceptance-tracer-tickets, acceptance-ticket-skills, acceptance-one-head-hunks, acceptance-merge-ask-siblings, acceptance-verdict-covers-lane, acceptance-declaration-check-shown, acceptance-correction-replay-missing, acceptance-correction-replay-shown, acceptance-repeat-lane, acceptance-reflection-missed-lane, acceptance-writer-route-lane, acceptance-checkout-follows-main, acceptance-checkout-kept, acceptance-stale-agents, acceptance-merge-starts-routine, acceptance-red-main-stops, acceptance-archive-tears-down, acceptance-refresh-waits-run, acceptance-lane-start, acceptance-lane-start-files, acceptance-lane-start-sub-issue, acceptance-lane-start-exists, acceptance-lane-start-rerun, acceptance-lane-start-current-kit; removed: none.
@@ -70,7 +70,7 @@ exit 0
 ```
 
 - main replayed: 7b39556a6f17 (first parent of merge 38ae99ff; main's tip (19:41Z) when the status commit 08548de5 was made (19:45Z). The branch itself last merged main at d13a1e62 (d5c0f3bc, before the second Accept); 7b39556a (#1245) landed after and was never merged in.)
-- status docs/specs/issue-lifecycle.status.json: byte for byte equal (PR 08548de5 vs replay 7eb9e079)
+- status docs/specs/issue-lifecycle.status.json: byte for byte equal (PR 08548de5 vs replay 6a78272a)
 - status commit subject: original 'spec status: merge policy accepted at 38721149, new criteria planned'; replay 'spec status: merge-tiers accepted at 38721149, 24 new criteria planned' (prose, not compared)
 - notes verbatim: yes
 - match: commit: original ["387211490351e1f775853b4e990f97b6dd205639"]; replay ["387211490351e1f775853b4e990f97b6dd205639"]
@@ -97,7 +97,7 @@ accepted: ok docs/specs/issue-lifecycle.spec.html at 3e23fd46c7f0 (owner Accept 
 spec: ok docs/specs/issue-lifecycle.spec.html identical to the accepted commit 3e23fd46c7f0
 main: ok origin/main 7f1c2bf574b1 merged in by git, no conflict; each spec as accepted
 status: ok docs/specs/issue-lifecycle.status.json: added acceptance-merge-guard-owner, acceptance-merge-guard-order, acceptance-merge-guard-head, acceptance-merge-relay-director-only; removed none; criterion text changed none; 94 kept unchanged; check passed
-commit: ok 62aea13a1401 spec status: merge-guard accepted at 3e23fd46, 4 new criteria planned (committed, check-owner-field passed; the only commit after the accepted one besides merges of main, docs/specs/issue-lifecycle.status.json alone)
+commit: ok 2c10efdfb57a spec status: merge-guard accepted at 3e23fd46, 4 new criteria planned (committed, check-owner-field passed; the only commit after the accepted one besides merges of main, docs/specs/issue-lifecycle.status.json alone)
 push: dry run, stopped before the push; the PR body:
 Spec acceptance: owner "Accept spec" on the review page (2026-11-24T20:52:07.083Z), id spec:merge-guard:octo-feather::docs/specs/issue-lifecycle.spec.html, commit 3e23fd46c7f0d39d18788e6b12000840fd64bc76.
 Criteria: issue-lifecycle: 4 new, all planned (acceptance-merge-guard-owner, acceptance-merge-guard-order, acceptance-merge-guard-head, acceptance-merge-relay-director-only); 94 existing rows kept as they were (49 built); criterion text changed: none; removed: none.
@@ -109,7 +109,7 @@ exit 0
 ```
 
 - main replayed: 7f1c2bf574b1 (first parent of merge e3f772dc; the main the director merged in (48e12510).)
-- status docs/specs/issue-lifecycle.status.json: byte for byte equal (PR aa35694c vs replay 62aea13a)
+- status docs/specs/issue-lifecycle.status.json: byte for byte equal (PR aa35694c vs replay 2c10efdf)
 - status commit subject: original 'spec status: merge guard accepted at 3e23fd46, four new criteria planned'; replay 'spec status: merge-guard accepted at 3e23fd46, 4 new criteria planned' (prose, not compared)
 - notes verbatim: yes
 - match: commit: original ["3e23fd46c7f0d39d18788e6b12000840fd64bc76"]; replay ["3e23fd46c7f0d39d18788e6b12000840fd64bc76"]
@@ -168,7 +168,7 @@ spec: ok docs/specs/quality.spec.html identical to the accepted commit 5e2116385
 main: ok origin/main e3f772dccaaa already in HEAD
 status: ok docs/specs/issue-lifecycle.status.json: added acceptance-status-record; removed none; criterion text changed acceptance-built-in-merge, acceptance-merge-ask-no-criterion; 98 kept unchanged; check passed
 status: ok docs/specs/quality.status.json: added acceptance-reprove-stale, acceptance-reprove-row, acceptance-reprove-missing, acceptance-reprove-main, acceptance-reprove-once, acceptance-built-needs-paths; removed none; criterion text changed acceptance-gate-green, acceptance-fast-affected, acceptance-gate-recipes-first, acceptance-fast-slot-free, acceptance-fast-hook, acceptance-setup-not-factory, acceptance-hook-machine-commit, acceptance-public-surfaces, acceptance-edge-validated, acceptance-gate-time-targets, acceptance-test-cpu-shown, acceptance-test-cpu-budget, acceptance-qa-repeats, acceptance-qa-cost, acceptance-qa-baseline, acceptance-qa-analyst, acceptance-qa-evidence-block, acceptance-qa-review, acceptance-qa-history, acceptance-qa-tuning-method, acceptance-qc-capture, acceptance-one-execution, acceptance-one-execution-incomplete, acceptance-review-test-adequacy, acceptance-prior-art-extends, acceptance-review-unvalidated-edge, acceptance-qc-capture-browser, acceptance-qc-same-verdict, acceptance-qc-advisory, acceptance-qc-insufficient, acceptance-qc-fallback, acceptance-qc-eval-verdict, acceptance-qc-sandbox-maintained, acceptance-qc-sandbox-cost, acceptance-qc-carry, acceptance-built-links, acceptance-evidence-stale; 58 kept unchanged; check passed
-commit: ok e2d875727494 spec status: proven-built accepted at 5e211638, 7 new criteria planned (committed, check-owner-field passed; the only commit after the accepted one besides merges of main, docs/specs/issue-lifecycle.status.json, docs/specs/quality.status.json alone)
+commit: ok 095e93efb0e0 spec status: proven-built accepted at 5e211638, 7 new criteria planned (committed, check-owner-field passed; the only commit after the accepted one besides merges of main, docs/specs/issue-lifecycle.status.json, docs/specs/quality.status.json alone)
 push: dry run, stopped before the push; the PR body:
 Spec acceptance: owner "Accept spec" on the review page (2026-11-24T23:42:05.343Z), id spec:proven-built:octo-feather::docs/specs/issue-lifecycle.spec.html, commit 5e2116385f4bdcbfce1b27b9e9a28d1da416efec.
 Spec acceptance: owner "Accept spec" on the review page (2026-11-24T22:51:57.696Z), id spec:proven-built:octo-feather::docs/specs/quality.spec.html, commit 5e2116385f4bdcbfce1b27b9e9a28d1da416efec.
@@ -181,8 +181,8 @@ exit 0
 ```
 
 - main replayed: e3f772dccaaa (main's tip (since 21:31Z) when the status commit 03c12dd6 was made (23:43Z) and the branch's base. The merge's first parent, f91867d7 (#1265, 23:46Z), landed 3 minutes after the status commit: replayed too, as run 1270-f91867d7.)
-- status docs/specs/issue-lifecycle.status.json: byte for byte equal (PR 03c12dd6 vs replay e2d87572)
-- status docs/specs/quality.status.json: byte for byte equal (PR 03c12dd6 vs replay e2d87572)
+- status docs/specs/issue-lifecycle.status.json: byte for byte equal (PR 03c12dd6 vs replay 095e93ef)
+- status docs/specs/quality.status.json: byte for byte equal (PR 03c12dd6 vs replay 095e93ef)
 - status commit subject: original 'spec status: built means proven accepted at 5e211638, seven new criteria planned'; replay 'spec status: proven-built accepted at 5e211638, 7 new criteria planned' (prose, not compared)
 - notes verbatim: yes
 - match: issue-lifecycle.ids: original ["acceptance-status-record"]; replay ["acceptance-status-record"]
@@ -250,7 +250,7 @@ spec: ok docs/specs/quality.spec.html identical to the accepted commit 5e2116385
 main: ok origin/main f91867d72379 already in HEAD
 status: ok docs/specs/issue-lifecycle.status.json: added acceptance-status-record; removed none; criterion text changed acceptance-built-in-merge, acceptance-merge-ask-no-criterion; 98 kept unchanged; check passed
 status: ok docs/specs/quality.status.json: added acceptance-reprove-stale, acceptance-reprove-row, acceptance-reprove-missing, acceptance-reprove-main, acceptance-reprove-once, acceptance-built-needs-paths; removed none; criterion text changed acceptance-gate-green, acceptance-fast-affected, acceptance-gate-recipes-first, acceptance-fast-slot-free, acceptance-fast-hook, acceptance-setup-not-factory, acceptance-hook-machine-commit, acceptance-public-surfaces, acceptance-edge-validated, acceptance-gate-time-targets, acceptance-test-cpu-shown, acceptance-test-cpu-budget, acceptance-qa-repeats, acceptance-qa-cost, acceptance-qa-baseline, acceptance-qa-analyst, acceptance-qa-evidence-block, acceptance-qa-review, acceptance-qa-history, acceptance-qa-tuning-method, acceptance-qc-capture, acceptance-one-execution, acceptance-one-execution-incomplete, acceptance-review-test-adequacy, acceptance-prior-art-extends, acceptance-review-unvalidated-edge, acceptance-qc-capture-browser, acceptance-qc-same-verdict, acceptance-qc-advisory, acceptance-qc-insufficient, acceptance-qc-fallback, acceptance-qc-eval-verdict, acceptance-qc-sandbox-maintained, acceptance-qc-sandbox-cost, acceptance-qc-carry, acceptance-built-links, acceptance-evidence-stale; 58 kept unchanged; check passed
-commit: ok f34d25ad9383 spec status: proven-built accepted at 5e211638, 7 new criteria planned (committed, check-owner-field passed; the only commit after the accepted one besides merges of main, docs/specs/issue-lifecycle.status.json, docs/specs/quality.status.json alone)
+commit: ok 9c2eace4ddf7 spec status: proven-built accepted at 5e211638, 7 new criteria planned (committed, check-owner-field passed; the only commit after the accepted one besides merges of main, docs/specs/issue-lifecycle.status.json, docs/specs/quality.status.json alone)
 push: dry run, stopped before the push; the PR body:
 Spec acceptance: owner "Accept spec" on the review page (2026-11-24T23:42:05.343Z), id spec:proven-built:octo-feather::docs/specs/issue-lifecycle.spec.html, commit 5e2116385f4bdcbfce1b27b9e9a28d1da416efec.
 Spec acceptance: owner "Accept spec" on the review page (2026-11-24T22:51:57.696Z), id spec:proven-built:octo-feather::docs/specs/quality.spec.html, commit 5e2116385f4bdcbfce1b27b9e9a28d1da416efec.
@@ -264,8 +264,8 @@ exit 0
 ```
 
 - main replayed: f91867d72379 (the first parent of merge a386a1fc, as the ticket names it; main 3 minutes after the publication.)
-- status docs/specs/issue-lifecycle.status.json: differs (PR 03c12dd6 vs replay f34d25ad)
-- status docs/specs/quality.status.json: byte for byte equal (PR 03c12dd6 vs replay f34d25ad)
+- status docs/specs/issue-lifecycle.status.json: differs (PR 03c12dd6 vs replay 9c2eace4)
+- status docs/specs/quality.status.json: byte for byte equal (PR 03c12dd6 vs replay 9c2eace4)
 - status commit subject: original 'spec status: built means proven accepted at 5e211638, seven new criteria planned'; replay 'spec status: proven-built accepted at 5e211638, 7 new criteria planned' (prose, not compared)
 - notes verbatim: yes
 - match: issue-lifecycle.ids: original ["acceptance-status-record"]; replay ["acceptance-status-record"]
@@ -310,7 +310,7 @@ status: ok docs/specs/issue-lifecycle.status.json: added none; removed none; cri
 status: ok docs/specs/quality.status.json: added none; removed none; criterion text changed acceptance-qc-fallback, acceptance-qc-sandbox-maintained; 64 kept unchanged; check passed
 status: ok docs/specs/roles.status.json: added none; removed none; criterion text changed acceptance-codemode-every-role, acceptance-web-roles; 32 kept unchanged; check passed
 status: ok docs/specs/skills.status.json: added none; removed none; criterion text changed acceptance-launch-refuses-unloaded, acceptance-repo-skill-roles, acceptance-browser; 13 kept unchanged; check passed
-commit: ok 21543e12852a spec status: retire-fallback accepted at d08cd606, no criterion added or removed (committed, check-owner-field passed; the only commit after the accepted one besides merges of main, docs/specs/issue-lifecycle.status.json, docs/specs/quality.status.json, docs/specs/roles.status.json, docs/specs/skills.status.json alone)
+commit: ok 3424e2708674 spec status: retire-fallback accepted at d08cd606, no criterion added or removed (committed, check-owner-field passed; the only commit after the accepted one besides merges of main, docs/specs/issue-lifecycle.status.json, docs/specs/quality.status.json, docs/specs/roles.status.json, docs/specs/skills.status.json alone)
 push: dry run, stopped before the push; the PR body:
 Spec acceptance: owner "Accept spec" on the review page (2026-11-25T01:35:50.647Z), id spec:retire-fallback:octo-feather::docs/specs/issue-lifecycle.spec.html, commit d08cd606cc897be8a132accd612449f2f92047b0.
 Spec acceptance: owner "Accept spec" on the review page (2026-11-25T01:33:51.440Z), id spec:retire-fallback:octo-feather::docs/specs/quality.spec.html, commit d08cd606cc897be8a132accd612449f2f92047b0.
@@ -328,10 +328,10 @@ exit 0
 ```
 
 - main replayed: a386a1fc3239 (first parent of merge 32130e87; the main the director merged in (ad24f87c).)
-- status docs/specs/issue-lifecycle.status.json: byte for byte equal (PR 5e3ecc2a vs replay 21543e12)
-- status docs/specs/quality.status.json: byte for byte equal (PR 5e3ecc2a vs replay 21543e12)
-- status docs/specs/roles.status.json: byte for byte equal (PR 5e3ecc2a vs replay 21543e12)
-- status docs/specs/skills.status.json: byte for byte equal (PR 5e3ecc2a vs replay 21543e12)
+- status docs/specs/issue-lifecycle.status.json: byte for byte equal (PR 5e3ecc2a vs replay 3424e270)
+- status docs/specs/quality.status.json: byte for byte equal (PR 5e3ecc2a vs replay 3424e270)
+- status docs/specs/roles.status.json: byte for byte equal (PR 5e3ecc2a vs replay 3424e270)
+- status docs/specs/skills.status.json: byte for byte equal (PR 5e3ecc2a vs replay 3424e270)
 - status commit subject: original 'spec status: retiring the fallback judge accepted at d08cd606, no criterion added or removed'; replay 'spec status: retire-fallback accepted at d08cd606, no criterion added or removed' (prose, not compared)
 - notes verbatim: yes
 - match: issue-lifecycle.new: original 0; replay 0
