@@ -8,10 +8,14 @@ host read during the run (the kit's own read-only view). A kit dir whose watch t
 (the watch limit reached) leaves the record not whole, naming why, with no list. A judge that
 starts the record itself (QC_OPENS=judge: octo-feather-qa's watcher, the kit under test this
 kit) leaves its own startup opens out (scripts/octo-feather-qa) and records what the command it
-starts opens, a kit module the watcher imported first included (scripts/eval_grading.py). With
-Pi started by the watcher (the testkit's stand-in Pi, its event stream; a real kit dir listed
-before it), the record holds a window per tool call and an outside one, their union every open:
-each call's listing and read in its own window, the listing before Pi only outside.
+starts opens, a kit module the watcher imported first included (scripts/eval_grading.py). Real Pi
+(the kit's pin) loading this kit's spend-ledger extension, its model the testkit's provider
+(testkit/provider.py), one model message: Pi's launch open of the extension and the judge's own
+read recorded, nothing under scripts/ (all the extension's spend writer opens), and the message's
+spend line in the run's ledger. With Pi started by the watcher (the testkit's stand-in Pi, its
+event stream; a real kit dir listed before it), the record holds a window per tool call and an
+outside one, their union every open: each call's listing and read in its own window, the listing
+before Pi only outside.
 
 Mid-run is fixed by event order, no timing: the judge holds on a FIFO handshake while the host
 reads the kit; the host then lets it run on. The watch limit is the kernel's own, per user
@@ -25,11 +29,12 @@ import os
 import py_compile
 import re
 import select
+import shutil
 import subprocess
 import sys
 from typing import TYPE_CHECKING, Any
 
-from testkit import ROOT, Scratch, kit, main, tool_homes
+from testkit import HERE, ROOT, Scratch, kit, main, tool_homes
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -181,6 +186,54 @@ def watcher(s: Scratch) -> None:
     assert files == ["GLOSSARY.md", "scripts/eval_grading.py"], got
 
 
+def spend_writer(s: Scratch) -> None:
+    """Pi with the spend-ledger extension, one model message, in the sandbox on this kit: the
+    open record holds the judge's read and the extension Pi loaded, nothing under scripts/ (the
+    writer's own opens); the run's spend record holds the message's line."""
+    r = repo(s)
+    agent = s.home / ".pi" / "agent"
+    agent.mkdir(parents=True)
+    (agent / "settings.json").write_text('{"retry": {"enabled": false}}')
+    prov = subprocess.Popen(
+        [sys.executable, str(HERE / "provider.py"), "--answer", "fake-answer-ok"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert prov.stdout is not None
+        port = prov.stdout.readline().strip()
+        fake = {"id": "fake"}
+        url = f"http://127.0.0.1:{port}/v1"
+        prv = {"baseUrl": url, "api": "openai-completions", "apiKey": "x", "models": [fake]}
+        (agent / "models.json").write_text(json.dumps({"providers": {"fake": prv}}))
+        pi = shutil.which("pi")  # the box's Pi, not the scratch PATH's stand-in
+        assert pi, "pi not on PATH"
+        cmd = (
+            f"cat {ROOT}/GLOSSARY.md >/dev/null; {pi} -e {ROOT}/extensions/spend-ledger.ts "
+            "--model fake/fake --no-session -p answer"
+        )
+        pienv = {"PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0"}
+        ran = s.run(
+            [kit("octo-feather-qc-sandbox"), "--", "sh", "-c", cmd],
+            cwd=r,
+            env={**tool_homes(), **pienv, "QC_KIT": str(ROOT), "QC_PI": ""},
+        )
+    finally:
+        prov.kill()
+        prov.wait()
+    assert "fake-answer-ok" in ran.out, (ran.out, ran.err)
+    assert "FAIL" not in ran.err, ran.err
+    got = opens(ran.err)
+    assert got["whole"] is True, got
+    assert {"GLOSSARY.md", "extensions/spend-ledger.ts"} <= set(got["files"]), got
+    writer = [p for p in got["files"] + got["dirs"] if p.startswith("scripts/")]
+    assert writer == [], got
+    rec = next(ln for ln in ran.err.splitlines() if ln.startswith('qc sandbox: record {"spend"'))
+    lines = [json.loads(x) for x in json.loads(rec.split("record ", 1)[1])["spend"]]
+    assert [(x["model"], x["purpose"]) for x in lines] == [("fake/fake", "agent")], lines
+    assert (lines[0]["input_tokens"], lines[0]["output_tokens"]) == (150, 10), lines
+
+
 def windows(s: Scratch) -> None:
     """QC_OPENS=judge, the watcher starting the stand-in Pi (a bash call listing agents/, then a
     read of GLOSSARY.md) after docs/ is listed: each open in the window running when it happened,
@@ -224,4 +277,4 @@ def windows(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(whole, not_whole, watcher, windows)
+    main(whole, not_whole, watcher, spend_writer, windows)

@@ -5,7 +5,8 @@
 // of this kit, with purpose = the --octo-feather-role flag pi-role passes (the running role, even
 // under a parent's inherited OCTO_FEATHER_ROLE), else OCTO_FEATHER_ROLE, else "agent" (a Pi run
 // outside pi-role).
-// The lane is the writer's (`octo-feather-lane --help`, spend record).
+// The lane is the writer's (`octo-feather-lane --help`, spend record). In a qc or qa sandbox run the
+// writer is OCTO_FEATHER_SPEND_WRITER (why: scripts/octo-feather-qc-sandbox --help, step 2).
 //
 // Model: an assistant message's provider/model. A tool result's usage names no model, so its
 // model is "tool/<tool name>". Tokens: input = input + cache read + cache write, output = output.
@@ -77,7 +78,7 @@ function record(l: Line, ctx: any): void {
   try {
     // The line goes in argv, so it is handed over when the process starts, even if Pi exits next.
     const tui = ctx?.mode === "tui";
-    const child = spawn("sh", ["-c", 'printf "%s\\n" "$1" | exec "$2" spend record', "sh", JSON.stringify(l), WRITER],
+    const child = spawn("sh", ["-c", 'printf "%s\\n" "$1" | exec "$2" spend record', "sh", JSON.stringify(l), process.env["OCTO_FEATHER_SPEND_WRITER"] ?? WRITER],
       { detached: true, stdio: ["ignore", "ignore", tui ? "pipe" : "inherit"] });
     child.on("error", () => {});
     if (tui && child.stderr) {
