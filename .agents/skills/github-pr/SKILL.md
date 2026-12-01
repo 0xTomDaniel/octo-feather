@@ -75,15 +75,20 @@ durable workflow artifacts.
 - Merge: who merges, when, and at which head is spec `#gates-merge` alone
   (docs/specs/issue-lifecycle.spec.html); read it there, never restate it.
   The command, with the head that rule names:
-  `gh pr merge <N> --merge --match-head-commit <head>`.
+  `octo-feather-lane merge <N> <head>` (what it runs after the merge, tickets
+  done included: its `--help`). A spec PR, with no lane record: `gh pr merge <N> --merge --match-head-commit <head>`.
   Required failed checks remain blockers until fixed or durably waived
   through a repository-approved path.
-- The merge completes the worklane. Then move every ticket of the lane and its
-  parent ticket to done, whether or not the tracker already did:
-  `octo-feather-lane done <parent key>` runs the tracker skill's `issue-done`
-  on each sub-issue the parent's `issue-view` lists, then on the parent (a
-  ticket already done stays done), and reads each back. Then stop the lane.
-  Do not assume deployment-named labels exist.
+- Supervisor, once `octo-feather-lane merge-ask <N>` passes: run the
+  `octo-feather-lane merge <N> <head>` it names next; the merge decides
+  whether it goes. On its refusal, send the director the section merge-ask
+  printed, exactly as printed, with `herdr-say --parent`; when the director
+  says it relayed the merge, run the same merge again.
+- Director, relaying a merge: from your own pane,
+  `octo-feather-lane relay <N> <the head the ask named> [--link <where the
+  word is written>]`, then tell the supervisor with `herdr-say <its pane>`
+  (what a relay is: spec `#gates-merge-guard`).
+- The merge completes the worklane. Do not assume deployment-named labels exist.
 - Verify the state change landed, whether performed by repository automation
   or by the owning agent. Do not claim a hook succeeded without readback.
 - Record merge and deployment evidence separately. A completion state does
@@ -99,6 +104,6 @@ durable workflow artifacts.
 
 ## Offline gh
 
-`scripts/gh` is the offline, read-only `gh` the `just qc` judge runs
-(docs/adr/0022) and the kit's tests use: it answers reads from a snapshot and
+`scripts/gh` is the offline, read-only `gh` the kit's tests use and the qc
+sandbox also runs (docs/adr/0022): it answers reads from a snapshot and
 refuses every write. Never put it on an agent's `PATH` outside those.

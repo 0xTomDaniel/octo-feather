@@ -10,7 +10,8 @@ file under tests/ the old test needs at old_at (`needs`: the libraries it source
 and helpers it runs or reads; a dir stands for every file under it), the new test (`new`, a
 pytest path), and how the old run shows it ran each file a defect patches (`ran`, file: fact);
 each *.patch there is one seeded defect in a kit command, its first line saying what it breaks.
-In one scratch copy of the kit's files (tracked, and new ones git would track), a git repo,
+In one scratch copy of the kit's files (tracked, and new ones git would track), a git repo
+holding the kit's history too (fetched, refs/kit/head: a commit a kit file names resolves),
 first with no defect, then with each patch applied in turn (git apply), the lever runs the old
 test with it and its `needs` restored from old_at, then the new one on the kit's own files,
 each through the copy's `just test` (the old as its gate item or its pytest id, the new as its
@@ -25,7 +26,10 @@ The old side must have run what it covers, each an exact fact; the lever refuses
                          run goes under just fast-map's configuration (COVERAGE_PROCESS_START
                          tests/gate/coverage.toml, COV_MAP_DIR, the item's GATE_ITEM dir) and
                          `octo-feather-gate map` names the files; for a Python file the kit
-                         venv runs
+                         venv runs. Only a case with a coverage fact is measured: coverage.py
+                         fails at exit in a process that cannot write its data file (one in
+                         the qc sandbox, where only overlays are writable), so a case whose
+                         old test starts that sandbox uses exec facts
       exec SUFFIX        a process of the old run (strace -ff, execve) ran a file whose path
                          ends in SUFFIX as its program, or as the script its interpreter
                          (python, node) was given first: a file outside the kit venv, which
@@ -42,6 +46,21 @@ test or a shell file it sources names that the restored copy lacks or holds at a
 line N: X: No such file or directory" or "... command not found" from the old test or a shell
 file it sources (a failed `source` lets a test carry on without its library, print its pass
 line and exit 0).
+
+Re-anchoring (#1154): when scripts/check-parity names a case's patch, the change that moved its
+code remakes that patch against the code as it now is, seeding the same defect (and points the
+case's `ran` at the file it now patches), then runs `tests/parity/lever.py CASE` to exit 0; a
+case whose target behaviour is gone is deleted in the same change. A case retires when the
+behaviour or the input contract its old test relies on was changed on purpose, naming that change
+(commit and PR) in the change that retires it; no one-sided case is kept, and no old side mixes
+commits.
+
+The CPU budget (quality spec #acceptance-test-cpu-budget): before each run the lever commits what
+the run adds (the restored files, the defect) on the copy's own branch, so the copy's default
+branch holds them and the gate judges no item of the run as changed (what counts as changed:
+`octo-feather-gate --help`, changed): no test the lever runs there is held to the budget. Only
+the lever's own copy is so committed; a real gate run reads no new variable, flag or option and
+still judges every changed item.
 
 The caller's GATE_WORKERS reaches each run. The copy: under the git common dir's
 octo-feather/, removed after, as is the runs' own mise state dir (the caller's is never
@@ -71,6 +90,9 @@ DROP = (
     "OCTO_FEATHER_QC_CLAIMS",
     "OCTO_FEATHER_QC_CAPTURE_DIR",
 )
+# Git with the copy's commit identity; COPY: the copy's first commit, every run's start.
+GIT = ["git", "-c", "user.name=lever", "-c", "user.email=lever@t", "-c", "commit.gpgsign=false"]
+COPY = "refs/lever/copy"
 # What an old test names under tests/: a sourced file beside it, a kit path.
 SOURCED = re.compile(
     r'^\s*(?:source|\.)\s+"\$\(dirname "\$(?:0|\{BASH_SOURCE\[0\]\})"\)/([^"]+)"', re.MULTILINE
@@ -113,9 +135,13 @@ def copy(dest: Path) -> None:
         if src.is_file() or src.is_symlink():
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dest / rel, follow_symlinks=False)
-    g = ["git", "-c", "user.name=lever", "-c", "user.email=lever@t", "-c", "commit.gpgsign=false"]
     for a in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "parity copy"]):
-        subprocess.run([*g, *a], cwd=dest, capture_output=True, check=True)
+        subprocess.run([*GIT, *a], cwd=dest, capture_output=True, check=True)
+    subprocess.run([*GIT, "update-ref", COPY, "HEAD"], cwd=dest, capture_output=True, check=True)
+    # The kit's history, its objects copied into the copy's own .git (no link into the kit's), so a
+    # commit a kit file names resolves there: check-evals' history fixtures (repo kit, #1204).
+    fetch = ["fetch", "-q", "--no-tags", str(ROOT), "+HEAD:refs/kit/head"]
+    subprocess.run([*GIT, *fetch], cwd=dest, capture_output=True, check=True)
 
 
 def old_files(old: str, old_at: str, needs: list[str]) -> dict[str, bytes]:
@@ -271,16 +297,23 @@ def check_ran(how: dict[str, str], trace: Trace | None, cov: set[str]) -> list[s
     return missing
 
 
+def settle(k: Path) -> None:
+    """What the run adds to the copy (restored files, a defect) committed on its branch: the
+    copy's default branch then holds it, so the gate judges none of it changed (--help, budget)."""
+    for a in (["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "parity run"]):
+        subprocess.run([*GIT, *a], cwd=k, capture_output=True, check=True)
+
+
 def reset(k: Path) -> None:
     """The copy back at its commit: a patch and every restored file gone."""
-    subprocess.run(["git", "reset", "-q", "--hard"], cwd=k, check=True)  # noqa: S607
+    subprocess.run(["git", "reset", "-q", "--hard", COPY], cwd=k, check=True)  # noqa: S607
     subprocess.run(["git", "clean", "-qfd"], cwd=k, check=True)  # noqa: S607
 
 
 def apply(k: Path, patch: Path | None) -> None:
     if patch and sh(["git", "apply", str(patch)], k):
         sys.exit(
-            f"lever: {patch} does not apply to this kit; remake it against the command it breaks"
+            f"lever: {patch} does not apply to this kit; remake it: lever --help, Re-anchoring"
         )
 
 
@@ -295,7 +328,8 @@ class Lever:
     files: dict[str, bytes]
 
     def run_old(self, name: str, how: dict[str, str] | None) -> int:
-        """The old test with FILES restored (staged, so the coverage map sees it as the kit's);
+        """The old test with FILES restored (committed, settle(): the coverage map sees it as the
+        kit's, the budget as unchanged);
         with HOW (the clean run), traced and measured, and refused unless it ran every file HOW
         names."""
         k, logs, files, old = self.k, self.logs, self.files, self.case["old"]
@@ -305,7 +339,7 @@ class Lever:
         item = "::" in old  # a pytest item id: run as itself, its file restored above
         if not item:
             (k / old).chmod(0o755)
-        git("add", "-A", cwd=k)
+        settle(k)
         log = logs / f"{name}.old.log"
         cmd = [
             "just",
@@ -320,10 +354,17 @@ class Lever:
             cov, tr = Path(w) / "cov", Path(w) / "trace"
             cov.mkdir()
             tr.mkdir()
-            env = {
-                "COV_MAP_DIR": str(cov),
-                "COVERAGE_PROCESS_START": str(k / "tests/gate/coverage.toml"),
-            }
+            # Measured only when a fact asks: coverage.py fails at exit in a process that cannot
+            # write its data file (one inside the qc sandbox, where only overlays are writable).
+            measured = any(h == "coverage" for h in how.values())
+            env = (
+                {
+                    "COV_MAP_DIR": str(cov),
+                    "COVERAGE_PROCESS_START": str(k / "tests/gate/coverage.toml"),
+                }
+                if measured
+                else {}
+            )
             cmd += [f"--junitxml={cov / 'junit.xml'}"]
             traced = any(not h.startswith("coverage") for h in how.values())
             if traced:
@@ -347,7 +388,9 @@ class Lever:
                 ]
             rc = sh(cmd, k, log, env)
             missing = check_ran(
-                how, Trace(tr) if traced else None, covered(k, cov, cov / "junit.xml", old)
+                how,
+                Trace(tr) if traced else None,
+                covered(k, cov, cov / "junit.xml", old) if measured else set(),
             )
         if missing:
             shells = sorted(p for p in files if p != old and p.endswith(".sh"))
@@ -374,6 +417,7 @@ class Lever:
         old_rc = self.run_old(name, how)
         reset(k)
         apply(k, patch)
+        settle(k)
         new_rc = sh(["just", "test", "-x", "-rA", case["new"]], k, logs / f"{name}.new.log")
         reset(k)
         said = {0: "pass"}

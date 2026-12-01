@@ -45,18 +45,20 @@ export PATH := root + "/scripts:" + root + "/.agents/skills/herdr-comms/assets:"
 # every run before one starts. Anything but the script's exact ok line fails closed; the one other value is the
 # backtick's own text, which `just --dry-run` substitutes without running it (or any recipe).
 # Backticks run in --working-directory when given: there the guard is the published command on PATH.
-gate_free_out := `f=scripts/check-gate-free; [[ -x "$f" ]] || f=check-gate-free; exec "$f"`
+# One backtick answers the scan and the marker below: check-gate-free --guard-and-run.
+gate_free_both := `f=scripts/check-gate-free; [[ -x "$f" ]] || f=check-gate-free; exec "$f" --guard-and-run`
+gate_free_out := replace_regex(gate_free_both, '\n[^\n]*$', '')
 # The scan cannot see into the repo scripts a recipe runs: a check run also exports a marker (the outermost check
 # run's just pid) that nested just runs and tools inherit; qa and octo-feather-qc refuse under it (check-gate-free --refuse).
-export OCTO_FEATHER_CHECK_RUN := `f=scripts/check-gate-free; [[ -x "$f" ]] || f=check-gate-free; exec "$f" --run`
-gate_free := if gate_free_out == "gate-free: ok" { "ok" } else if gate_free_out == "`f=scripts/check-gate-free; [[ -x \"$f\" ]] || f=check-gate-free; exec \"$f\"`" { "dry run" } else { error("check-gate-free did not pass (message above); just check stays deterministic and free") }
+export OCTO_FEATHER_CHECK_RUN := replace_regex(gate_free_both, '^[^\n]*\n?', '')
+gate_free := if gate_free_out == "gate-free: ok" { "ok" } else if gate_free_both == "`f=scripts/check-gate-free; [[ -x \"$f\" ]] || f=check-gate-free; exec \"$f\" --guard-and-run`" { "dry run" } else { error("check-gate-free did not pass (message above); just check stays deterministic and free") }
 
 default:
     @just --list
 
 # The recipes the gate runs, in order, each one pytest item of check-tests (tests/gate/). Only check-* recipes,
 # so check-gate-free's scan of them sees every recipe the gate runs.
-export GATE_RECIPES := "check-languages check-scripts check-refs check-dashes check-skills check-decision-log check-roles check-behavior-smoke check-owner-field check-vendored check-spec-status check-templates check-evals check-lint check-format check-types check-ts"
+export GATE_RECIPES := "check-languages check-scripts check-refs check-dashes check-fake-gh check-skills check-decision-log check-roles check-behavior-smoke check-owner-field check-vendored check-spec-status check-templates check-evals check-parity check-lint check-format check-types check-ts"
 
 # Every GATE_RECIPES recipe and every tests/*.sh, through check-tests (#201, #224).
 # The gate: every tracked language gated, script syntax, Pi-only references, no dashes, skill frontmatter, decision logs, vendored skills, eval case shape, kit Python lint, format and types, kit tests.
@@ -159,6 +161,10 @@ check-refs:
 # Dash rule and its upstream carve-outs: #121 D7 (check_dashes in scripts/check_rules.py).
 check-dashes:
     @python3 "$root/scripts/check-dashes"
+
+# The freeze on the fake gh's store (owner-fakes-ratchet, #1252): scripts/check-fake-gh, its header.
+check-fake-gh:
+    @python3 "$root/scripts/check-fake-gh"
 
 # The gate's side of skills spec #loading-refuse (scripts/check-skills); every role file exists.
 check-skills:
@@ -265,32 +271,69 @@ check-tests *args:
     python3 "$root/scripts/octo-feather-gate" untouched check "$box" || { [[ "$rc" != 0 ]] || rc=1; }
     exit "$rc"
 
+# The git hook on just fast (.githooks/pre-commit; quality #recipe-fast, templates #tpl-hooks), as the templates'
+# setup's last line; git config writes the clone's config, so the hook runs in every worktree of the clone. The tools:
+# just install-check names what is missing; check-tests syncs the venv and node_modules itself.
+# Only in a maintainer's own clone (quality #acceptance-setup-not-factory, #1243): refused, config unchanged, under a
+# factory agent (OCTO_FEATHER_ROLE, which herdr-spawn exports to every agent pane) or in a clone holding any worktree
+# besides its main one (a factory clone: lanes and workers are linked worktrees). Kit-only: a template's setup also
+# installs tools and octo-feather-new-repo runs it, often from an agent. It cannot stop `git config core.hooksPath
+# .githooks` by hand nor an agent whose environment lost OCTO_FEATHER_ROLE; the hook still skips machine commits.
+setup:
+    #!/usr/bin/env python3
+    import os, subprocess, sys
+    role = os.environ.get("OCTO_FEATHER_ROLE", "")
+    out = subprocess.run(["git", "worktree", "list", "--porcelain"], capture_output=True, text=True, check=True).stdout
+    linked = sum(ln.startswith("worktree ") for ln in out.splitlines()) - 1
+    why = [f"OCTO_FEATHER_ROLE={role} is set (a factory agent)"] * bool(role)
+    why += [f"this clone holds worktrees besides its main one ({linked}: a factory clone; the setting would reach each)"] * (linked > 0)
+    if why:
+        sys.exit(f"setup: refused: {'; '.join(why)}. The git hook is for a maintainer's own clone, not factory worktrees; git config unchanged")
+    subprocess.run(["git", "config", "core.hooksPath", ".githooks"], check=True)
+
 # The fast tier (quality #recipe-fast; when it suffices: issue-lifecycle #lanes-checkpoints): the gate items
-# scripts/octo-feather-gate select chooses, each named with why, through check-tests.
+# scripts/octo-feather-gate select chooses, each named with why, through check-tests on fast_workers workers
+# (gate-budget.toml; its heavy slot: quality #recipes-static-first, tests/gate/heavy_slot.py).
 fast:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "$root"
     ids="$(python3 "$root/scripts/octo-feather-gate" select)"
     mapfile -t ids <<<"$ids"
-    just check-tests "${ids[@]}"
+    cap="$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["fast_workers"])' "$root/gate-budget.toml")"
+    GATE_WORKERS="$cap" just check-tests "${ids[@]}"
 
 # The dry run of just fast: the items it would select, each with why, and the count; runs none.
 fast-list:
     @python3 "$root/scripts/octo-feather-gate" select 2>&1 >/dev/null
 
-# The coverage map just fast selects from: every gate item run under coverage.py (COVERAGE_PROCESS_START and the
-# .pth coverage installs in the kit venv; one data dir per item, GATE_ITEM: tests/gate/coverage.toml), on a clean tree,
-# written for HEAD into the git common dir (scripts/octo-feather-gate map), from the items that passed; exits as the run did.
-# Slower than just check; never in it or CI.
+# The coverage map just fast selects from: every test item just fast can choose (no e2e item, no static check: select
+# never reads their coverage) run under coverage.py (COVERAGE_PROCESS_START and the .pth coverage installs in the kit
+# venv; one data dir per item, GATE_ITEM: tests/gate/coverage.toml), on a clean tree, written for HEAD into the git
+# common dir (scripts/octo-feather-gate map), from the items that passed; exits as the run did. On fast_workers
+# workers, as just fast: a fast-tier run, no heavy slot, the lowest priority, one fast-run turn (quality
+# #recipes-static-first, tests/gate/heavy_slot.py). Its CPU is coverage's, not the tests': the run blocks the gate's
+# CPU show and per-test budget (tests/gate/conftest.py's cpu-shown plugin; -p no:, an argument, so a gate an item
+# runs still applies it), so its exit is its tests' and the map's alone. Extra arguments go to pytest. Never in just
+# check or CI. `just fast-map --since-newest` (the post-merge routine's job, octo-feather-lane --help, post-merge):
+# only the test items changed since the newest map's head (octo-feather-gate changed --since-map), the map written
+# that map with their entries replaced (map --onto-newest); none changed, no run, that map for HEAD.
 fast-map *args:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "$root"
     [[ -z "$(git status --porcelain)" ]] || { echo "fast-map: the tree has changes; commit them first, the map is written for HEAD" >&2; exit 1; }
     d="$(mktemp -d)"; trap 'rm -rf "$d"' EXIT
-    rc=0; env -u GATE_ITEM COV_MAP_DIR="$d" COVERAGE_PROCESS_START="$root/tests/gate/coverage.toml" just check-tests --junitxml="$d/junit.xml" "$@" || rc=$?
-    uv run --locked --offline --no-sync python3 "$root/scripts/octo-feather-gate" map "$d" --junit "$d/junit.xml"
+    cap="$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["fast_workers"])' "$root/gate-budget.toml")"
+    onto=(); junit=(--junit "$d/junit.xml")
+    if [[ "${1:-}" == --since-newest ]]; then
+      shift; onto=(--onto-newest); ids="$(python3 "$root/scripts/octo-feather-gate" changed --since-map)"
+      [[ -z "$ids" ]] || { mapfile -t ids <<<"$ids"; set -- "${ids[@]}" "$@"; }
+      [[ $# -gt 0 ]] || junit=()
+    fi
+    rc=0; [[ ${#junit[@]} -eq 0 ]] || env -u GATE_ITEM COV_MAP_DIR="$d" COVERAGE_PROCESS_START="$root/tests/gate/coverage.toml" GATE_WORKERS="$cap" \
+      just check-tests --junitxml="$d/junit.xml" -p no:cpu-shown -m 'not e2e' --deselect tests/gate/test_gate.py::test_recipe "$@" || rc=$?
+    uv run --locked --offline --no-sync python3 "$root/scripts/octo-feather-gate" map "$d" "${junit[@]}" "${onto[@]}"
     exit "$rc"
 
 # The gate's pytest items, all or a subset by pytest arguments (`just test -k check-dashes`, `just test --lf`): check-tests.
@@ -336,6 +379,10 @@ integrate issue +refs:
 # Every eval case's shape (rules: .agents/skills/eval-cases/references/schema.md; quality #acceptance-qa-cases-checked).
 check-evals:
     @python3 "$root/scripts/check-evals"
+
+# Every tests/parity/*/*.patch still applies, so each parity case stays rerunnable; a stale one: re-anchor it (tests/parity/lever.py --help, Re-anchoring; #1154).
+check-parity:
+    @python3 "$root/scripts/check-parity"
 
 # Role files: only fields pi-role honours, skills resolve, allowed models (docs/adr/0013).
 check-roles:
@@ -442,7 +489,7 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     try: got = json.load(open(os.path.join(root, "node_modules", srt, "package.json"))).get("version")
     except (OSError, ValueError): got = None
     if pin and got == pin: print(f"srt ok {srt} {got} (package.json pin, the qc sandbox)")
-    else: print(f"srt MISSING {srt} {pin} (package.json pin, the qc sandbox), found {got or 'none'} in {root}/node_modules; pnpm install --frozen-lockfile --dir {root}"); bad = 1
+    else: print(f"srt MISSING {srt} {pin} (package.json pin, the qc sandbox), found {got or '"'"'none'"'"'} in {root}/node_modules; pnpm install --frozen-lockfile --dir {root}"); bad = 1
     rc, st, _ = run(os.path.join(root, "scripts", "octo-feather-state"))
     lanes = os.path.join(st, "lanes")
     if rc or not st: print(f"state  UNREADABLE octo-feather-state failed (exit {rc}); set HOME, or XDG_STATE_HOME, to a writable folder"); bad = 1
@@ -806,7 +853,7 @@ start cwd=invocation_directory():
 supervise issue cwd=invocation_directory():
     octo-feather-start --issue "$1" --cwd "$2"
 
-# Product QC (docs/adr/0022, octo-feather-qc): each claimed criterion its qc.toml declares a demo for is captured and decided by the demo's checks; the rest a fresh cross-family judge; passed ones become built. Never inside `just check`.
+# Product QC (docs/adr/0022, octo-feather-qc): each claimed criterion its qc.toml declares a demo for is captured and decided by the demo's checks, a tagged test's from the gate's record; one with neither gets insufficient evidence (ADR 0035); passed ones become built. Never inside `just check`.
 # Arguments reach bash as "$@" and exported variables, never as interpolated source (#30, #61).
 [no-cd]
 qc $status $pr +$ids:

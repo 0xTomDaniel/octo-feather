@@ -1,0 +1,17 @@
+Seeded defect: ran matches a flag and its value each anywhere, not as an adjacent pair.
+diff --git a/scripts/eval_grading.py b/scripts/eval_grading.py
+index 6ba0caa1..85aec0d9 100755
+--- a/scripts/eval_grading.py
++++ b/scripts/eval_grading.py
+@@ -679,10 +679,7 @@ def args_match(
+     start = 0 if lead is not got else k  # a PARSED program's options stand anywhere
+     groups: list[list[str]] = []
+     for w in want[k:]:
+-        if groups and not w.startswith("-") and len(groups[-1]) == 1:
+-            groups[-1].append(w)
+-        else:
+-            groups.append([w])
++        groups.append([w])
+     rest = got[start:]
+     return all(
+         any(

@@ -95,7 +95,7 @@ An acceptance criterion of an accepted spec that no merged lane has built yet. E
 _Avoid_: Open, todo
 
 **Built criterion**:
-An acceptance criterion a merged lane PR delivers, which `just qc` passed on stored evidence, decided by its demo or the labelled agent fallback (docs/specs/quality.spec.html#qc-results, #qc-fallback), and flipped in the same merge as its code.
+An acceptance criterion a merged lane PR delivers, which `just qc` passed on stored evidence, decided by its tagged acceptance test or its declared demo, never by an agent (docs/specs/quality.spec.html#qc-results, #qc-fallback), and flipped in the same merge as its code. It always names its evidence record and the code paths it covers, and a lane that changes those paths proves it again (#qc-reprove).
 _Avoid_: Done, verified, accepted
 
 **Acceptance test**:
@@ -134,6 +134,14 @@ _Avoid_: Blanket permission, command approval
 A point where work stops until the owner decides, such as accepting a spec or a merge.
 _Avoid_: Checkpoint, approval step
 
+**Merge tier**:
+The class the merge ask check gives a merge ask, from the lane's own records: tier 1 and tier 2 merge without the owner, tier 3 waits for the owner.
+_Avoid_: Risk level, auto-merge
+
+**Merge digest**:
+The one daily list of what merged without the owner, which the owner may veto from.
+_Avoid_: Report, changelog
+
 **QC**:
 Quality control of the product a work item delivers: `just check`, `just qc` and code review. Owner: docs/specs/quality.spec.html#split.
 _Avoid_: QA, testing (alone)
@@ -141,6 +149,10 @@ _Avoid_: QA, testing (alone)
 **QA**:
 Quality assurance of the factory itself: eval cases of the kit's agents and loop, run by `just qa`. Owner: docs/specs/quality.spec.html#split.
 _Avoid_: QC, product testing
+
+**Eval grading**:
+The grading logic of QA's eval runs, `scripts/eval_grading.py`, the one module `octo-feather-qa` imports: a case run's plan, the in-sandbox watcher and its stop rule, each fact and the run's verdict, a stored run's artifacts and every reader of one (`--analyze`, `--evidence`, `--review`, `--verdict`). Its interface: the module's docstring.
+_Avoid_: grader script, the eval runner (that is the command)
 
 ## Workspace
 

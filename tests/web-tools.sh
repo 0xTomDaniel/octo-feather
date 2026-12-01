@@ -10,7 +10,7 @@
 #   roles      roles#acceptance-web-roles, roles#acceptance-web-no-other-mcp,
 #              roles#acceptance-director-tools: each role's declared and codemode tools are exactly
 #              its role file's tools plus codemode, plus the web list's tools for a role listing
-#              web; no role has a tool of the other servers; supervisor and qc judge none of MCP
+#              web; no role has a tool of the other servers; supervisor none of MCP
 #   list-once  roles#acceptance-web-list-once: a server added to the web list, no role file
 #              changed, reaches the implementer and not the supervisor; an unreachable server in
 #              the list leaves the role starting with the other servers' tools
@@ -97,19 +97,19 @@ run() {
 
 ro="bash find grep ls read"; rw="bash edit find grep ls read write"; web="mcp__webstub__fetch mcp__webstub__search"
 sorted() { tr ' ' '\n' <<<"$*" | sort | tr '\n' ' ' | sed 's/ $//'; }
-for rt in "director:$ro:$web" "code-reviewer:$ro:$web" "implementer:$rw:$web" "general-worker:$rw:$web" "corrector:$rw:$web" "shaper:$rw:$web" "supervisor:$rw:" "qc-judge:$ro:"; do
+for rt in "director:$ro:$web" "code-reviewer:$ro:$web" "implementer:$rw:$web" "general-worker:$rw:$web" "corrector:$rw:$web" "shaper:$rw:$web" "supervisor:$rw:"; do
   IFS=: read -r role tools mcp <<<"$rt"
   want="$(sorted codemode $tools $mcp)|$(sorted $tools $mcp)"
   got="$(run "$role")"
   [[ "$got" == "$want" ]] || fail "roles: $role has declared|codemode tools $got, want $want"
 done
-echo "case roles: ok (web roles: their tools plus the web list's, declared and in codemode; supervisor, qc judge: no MCP; user and project servers reach none)"
+echo "case roles: ok (web roles: their tools plus the web list's, declared and in codemode; supervisor: no MCP; user and project servers reach none)"
 
 # tab: roles#acceptance-codemode-every-role's tab launches (ADR 0016). The real herdr-spawn, copied so its kit root
 # (four dirs up) is the fixture kit, opens the role's tab through the fake herdr of tests/fixtures/herdr-spawn,
 # which records the agent start argv and the tab's env instead of starting Pi. The argv must be the role's
 # `pi-role --json` args plus herdr-spawn's --session-id and Herdr's Pi integration (--extension, the file the fake
-# herdr's `integration install pi` wrote into herdr-spawn's cache dir); real Pi then starts on exactly that argv in that env
+# herdr's `integration install pi` wrote into the launch's own herdr-pi/SESSION in the state dir); real Pi then starts on exactly that argv in that env
 # (the model swapped for the fake provider's, -p for no TUI) and its codemode script reaches the role's tools.
 mkdir -p "$t/kit/.agents/spawn/herdr-comms/assets" "$t/hbin"
 cp "$kit/.agents/skills/herdr-comms/assets/herdr-spawn" "$kit/.agents/skills/herdr-comms/assets/herdr_ready.py" \
@@ -125,7 +125,7 @@ tab() {
   local want_args; want_args="$(cd "$t/repo" && XDG_CACHE_HOME="$t/cache" XDG_STATE_HOME="$t/state" \
     "$t/kit/scripts/pi-role" --json "$t/kit/agents/$1.md" 2>/dev/null | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)["args"]))')"
   [[ "$(head -n -4 "$d/start-argv")" == "$want_args" && "$(tail -n 4 "$d/start-argv" | head -1)" == --session-id \
-    && "$(tail -n 2 "$d/start-argv" | tr '\n' ' ')" == "--extension $t/cache/octo-feather/herdr-pi/herdr-agent-state.ts " ]] \
+    && "$(tail -n 2 "$d/start-argv" | tr '\n' ' ')" == "--extension $(XDG_STATE_HOME="$t/state" "$t/kit/scripts/octo-feather-state")/herdr-pi/$(tail -n 3 "$d/start-argv" | head -1)/herdr-agent-state.ts " ]] \
     || fail "tab: $1's tab argv is not its pi-role --json args plus --session-id and Herdr's Pi integration: $(cat "$d/start-argv")"
   local argv envs out; mapfile -t argv < "$d/start-argv"; mapfile -t envs < "$d/tab-env"
   out="$(cd "$t/repo" && env -i "${envs[@]}" TMPDIR="$t" XDG_CACHE_HOME="$t/cache" PI_CODING_AGENT_DIR="$t/agent" PI_OFFLINE=1 \

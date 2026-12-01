@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# The fast tier on every commit, as templates/python/.githooks/pre-commit; `just setup` installs it. The rule: pre_commit.py.
+exec python3 "${0%/*}/pre_commit.py"
