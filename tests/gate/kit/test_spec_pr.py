@@ -11,6 +11,7 @@ from spec_pr import (
     kept_row,
     merge_rules,
     no_ci,
+    revised_pair,
     revision,
     several,
     spec_pr,
@@ -34,6 +35,10 @@ def test_spec_pr_kept_row(case: Case) -> None:
 
 def test_spec_pr_several(case: Case) -> None:
     case(several)
+
+
+def test_spec_pr_revised_pair(case: Case) -> None:
+    case(revised_pair)
 
 
 @pytest.mark.e2e

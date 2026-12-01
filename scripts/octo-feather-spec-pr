@@ -27,9 +27,10 @@ nothing and exits 0. The steps, in order:
             naming the files, nothing merged.
   status    per SPEC, octo-feather-spec-status init SPEC <accepted commit>, compared with the
             status file on origin's default branch (none: every criterion new): added, removed
-            and kept ids printed, and the kept ones whose criterion text changed since main's
-            accepted_commit; a kept row whose content changed refuses, the file restored. Then
-            octo-feather-spec-status check on its dir.
+            and kept ids printed, and the kept ones whose criterion text this PR changes (the
+            accepted spec against the spec on origin's default branch as merged); a kept row
+            whose content changed refuses. Then one octo-feather-spec-status check over their
+            dirs, after every SPEC's init; a refusal leaves every status file as it was.
   commit    the status files changed: one commit of them alone, subject `spec status: <slug>
             accepted at <short>, <N new criteria planned | no criterion added or removed>`, body
             `Owners: none` (as octo-feather-qc writes its status commit). Checked on the commit:
@@ -175,7 +176,6 @@ OPEN = {"number": int, "headRefName": str, "files": list}
 FILE = {"path": str}
 JOB = {"name": str, "conclusion": str}
 ROW = {"status": str}
-STATUS_HEAD = {"accepted_commit": str}
 BRANCH_RE = re.compile(r"^spec/([^/]+)$")
 EDGE_FIX = "check gh's answer to the command named (gh --version; gh auth status), then rerun"
 STATUS_FIX = "fix the status file as octo-feather-spec-status check says, then rerun"
@@ -427,27 +427,21 @@ def spec_status() -> ModuleType:
     return mod
 
 
-def reworded(spec: str, status: str, text: str, commit: str, kept: list[str]) -> list[str]:
-    """Of KEPT, the criteria whose element in SPEC differs between the accepted_commit of the
-    status file TEXT (main's) and COMMIT."""
-    if not kept:
+def reworded(spec: str, commit: str, main: str, kept: list[str]) -> list[str]:
+    """Of KEPT, the criteria whose text this PR changes: their element in SPEC at the accepted
+    COMMIT against SPEC on MAIN as merged (the PR's own diff; a rewording main already holds,
+    through a lane's call, is not this PR's)."""
+    on_main = run(["git", "show", f"{main}:{spec}"])
+    if not kept or on_main.returncode:
         return []
-    what = f"main's {status}"
-    head = checked("status", what, parsed("status", what, text), STATUS_HEAD, extra=True)
-    old = cast("str", head["accepted_commit"])
-    then = run(["git", "show", f"{old}:{spec}"])
-    if then.returncode:
-        why = f"{spec} at {what}'s accepted_commit {short(old)} is not readable"
-        refuse("status", why, "fetch origin's full history (git fetch --unshallow), then rerun")
     anchors = cast("Callable[[str], dict[str, str]]", spec_status().anchors)
-    a, b = anchors(then.stdout), anchors(git("show", f"{commit}:{spec}"))
+    a, b = anchors(on_main.stdout), anchors(git("show", f"{commit}:{spec}"))
     return [i for i in kept if a.get(i) != b.get(i)]
 
 
-def status_file(spec: str, status: str, commit: str, main: str) -> Change:
-    p = run([str(STATUS), "init", spec, commit])
-    if p.returncode:
-        refuse("status", (p.stderr or p.stdout).strip(), "as octo-feather-spec-status says")
+def status_change(spec: str, status: str, commit: str, main: str) -> tuple[Change, list[str]]:
+    """SPEC's status file, just written by init, against MAIN's: what changed, and the kept rows
+    whose content changed."""
     on_main = run(["git", "show", f"{main}:{status}"])
     old = rows(f"{main}'s {status}", on_main.stdout if on_main.returncode == 0 else "")
     new = rows(status, Path(status).read_text())
@@ -457,26 +451,48 @@ def status_file(spec: str, status: str, commit: str, main: str) -> Change:
         removed=[i for i in old if i not in new],
         kept=kept,
         built=[i for i in kept if old[i]["status"] == "built"],
-        reworded=reworded(spec, status, on_main.stdout, commit, kept),
+        reworded=reworded(spec, commit, main, kept),
     )
-    bad = [i for i in kept if old[i] != new[i]]
-    if bad:
-        if run(["git", "cat-file", "-e", f"HEAD:{status}"]).returncode == 0:
-            git("checkout", "HEAD", "--", status)
-        else:
-            Path(status).unlink()
-        why = f"kept rows {', '.join(bad)} differ from {main}'s {status}"
-        refuse("status", why, "a kept row keeps its status as on main; see the spec-status init")
-    p = run([str(STATUS), "check", str(Path(status).parent)])
+    return diff, [i for i in kept if old[i] != new[i]]
+
+
+def status_files(
+    accs: list[tuple[str, Acceptance]], statuses: list[str], main: str
+) -> list[Change]:
+    """octo-feather-spec-status init for every spec, then one check on their dirs; a refusal puts
+    every status file back as it was before this step."""
+    before = {s: Path(s).read_bytes() if Path(s).exists() else None for s in statuses}
+
+    def undo(why: str, fix: str) -> NoReturn:
+        for s, data in before.items():
+            if data is None:
+                Path(s).unlink(missing_ok=True)
+            else:
+                Path(s).write_bytes(data)
+        refuse("status", why, fix)
+
+    for spec, a in accs:
+        p = run([str(STATUS), "init", spec, a.commit])
+        if p.returncode:
+            undo((p.stderr or p.stdout).strip(), "as octo-feather-spec-status says")
+    diffs: list[Change] = []
+    for (spec, a), status in zip(accs, statuses, strict=True):
+        diff, bad = status_change(spec, status, a.commit, main)
+        if bad:
+            why = f"kept rows {', '.join(bad)} differ from {main}'s {status}"
+            undo(why, "a kept row keeps its status as on main; see the spec-status init")
+        diffs.append(diff)
+    p = run([str(STATUS), "check", *dict.fromkeys(str(Path(s).parent) for s in statuses)])
     if p.returncode:
-        refuse("status", (p.stderr or p.stdout).strip(), "as octo-feather-spec-status check says")
-    ok(
-        "status",
-        f"{status}: added {', '.join(diff.added) or 'none'}; removed "
-        f"{', '.join(diff.removed) or 'none'}; criterion text changed "
-        f"{', '.join(diff.reworded) or 'none'}; {len(kept)} kept unchanged; check passed",
-    )
-    return diff
+        undo((p.stderr or p.stdout).strip(), "as octo-feather-spec-status check says")
+    for status, diff in zip(statuses, diffs, strict=True):
+        ok(
+            "status",
+            f"{status}: added {', '.join(diff.added) or 'none'}; removed "
+            f"{', '.join(diff.removed) or 'none'}; criterion text changed "
+            f"{', '.join(diff.reworded) or 'none'}; {len(diff.kept)} kept unchanged; check passed",
+        )
+    return diffs
 
 
 def subject(accs: list[Acceptance], diffs: list[Change]) -> str:
@@ -757,9 +773,7 @@ def main(argv: list[str]) -> int:
     for s, a in accs:
         spec_as_accepted(s, set(statuses), a.commit, main_ref)
     merge_main(main_ref, accs)
-    diffs = [
-        status_file(s, t, a.commit, main_ref) for (s, a), t in zip(accs, statuses, strict=True)
-    ]
+    diffs = status_files(accs, statuses, main_ref)
     status_commit(statuses, [a for _, a in accs], diffs, main_ref)
     text = body(accs, diffs, main_ref, notes, overlaps)
     a = accs[0][1]

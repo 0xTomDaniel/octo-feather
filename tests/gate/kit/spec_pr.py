@@ -29,6 +29,7 @@ output empty on a reopened run, so the check job always runs then.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 from typing import TYPE_CHECKING, NamedTuple
@@ -441,6 +442,87 @@ def several(s: Scratch) -> None:
     assert t.git("log", "-1", "--format=%s") == want
 
 
+def page(*criteria: str) -> str:
+    """A spec page holding CRITERIA (id: text, as `id|text`), every meta Spec Chat's served page
+    would add already in it, so the version its review events record is the SHA-256 of these
+    bytes (scripts/octo-feather-accepted served_version, pinned by tests/accepted.sh)."""
+    rows = "".join(
+        f'<p data-acceptance-criterion data-anchor="{c.split("|")[0]}">{c.split("|")[1]}</p>\n'
+        for c in criteria
+    )
+    meta = "".join(
+        f'<meta {k}="{n}" content="{"article" if n == "og:type" else "B"}">\n'
+        for k, n in (
+            ("name", "description"),
+            ("property", "og:type"),
+            ("property", "og:title"),
+            ("property", "og:description"),
+        )
+    )
+    return (
+        '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        f"{meta}<title>B</title>\n</head>\n<body>\n{rows}</body>\n</html>\n"
+    )
+
+
+def revised_pair(s: Scratch) -> None:
+    """The rule on several specs (#1307's replay of #1270): every spec's status initialized, then
+    one check; a criterion's text changed counted only when this PR changes it. Main holds
+    a.spec.html and b.spec.html with their status files (one planned criterion each), then
+    rewords a's criterion (a-edited, as a lane's call would). spec/two from that main adds a
+    second criterion to b, both specs accepted on rows of slug two. With a stray status file
+    whose spec is gone in docs/specs, `--dry-run a b`: exit 1, `status: refused: ...`, both
+    status files as before (the tree clean), no commit. Without it: exit 0; a's line `added
+    none; removed none; criterion text changed none; 1 kept unchanged`, b's `added
+    acceptance-two; removed none; criterion text changed none; 1 kept unchanged`; one commit
+    after the accepted one, both status files alone."""
+    t = Target(s, "spec/two")
+    a, b = "docs/specs/a.spec.html", "docs/specs/b.spec.html"
+    one, two = "acceptance-one|Then it is one.", "acceptance-two|Then it is two."
+    t.scratch("spec/two", {a: fixture("a.spec.html"), b: page(one)})
+    first = t.git("rev-parse", "HEAD")
+
+    def status(name: str) -> str:
+        crit = {"acceptance-one": {"status": "planned", "pr": None}}
+        return json.dumps({"spec": name, "accepted_commit": first, "criteria": crit}, indent=2)
+
+    t.git("checkout", "-q", "main")
+    t.commit("status", {a.replace("spec.html", "status.json"): status("a.spec.html")})
+    t.commit("status", {b.replace("spec.html", "status.json"): status("b.spec.html")})
+    t.commit("a lane rewords a", {a: fixture("a-edited.spec.html")})
+    t.git("push", "-q", "origin", "main")
+    t.git("checkout", "-q", "spec/two")
+    t.git("merge", "-q", "--ff-only", "main")
+    c = t.commit("b adds acceptance-two", {b: page(one, two)})
+    t.accept(a, "two", "spec:two:p::" + a, c, acc("acc1", V2))
+    version = hashlib.sha256(page(one, two).encode()).hexdigest()
+    t.accept(b, "two", "spec:two:p::" + b, c, acc("acc2", version))
+    overlaps(s)
+    stray = t.w / "docs" / "specs" / "gone.status.json"
+    stray.write_text(json.dumps({"spec": "gone.spec.html", "accepted_commit": c, "criteria": {}}))
+    r = t.run(1, a, b, "--dry-run")
+    assert r.out.splitlines()[-1].startswith("status: refused: "), r.out
+    assert t.git("status", "--porcelain", "--untracked-files=no") == ""
+    assert t.git("rev-parse", "HEAD") == c
+    stray.unlink()
+    r = t.run(0, a, b, "--dry-run")
+    lines = r.out.splitlines()
+    tail = "; check passed"
+    assert (
+        f"status: ok docs/specs/a.status.json: added none; removed none; criterion text changed "
+        f"none; 1 kept unchanged{tail}"
+    ) in lines, r.out
+    assert (
+        f"status: ok docs/specs/b.status.json: added acceptance-two; removed none; criterion text "
+        f"changed none; 1 kept unchanged{tail}"
+    ) in lines, r.out
+    assert t.first_parents(c) == [t.git("rev-parse", "HEAD")]
+    assert t.git("show", "--name-only", "--format=", "HEAD").split() == [
+        "docs/specs/a.status.json",
+        "docs/specs/b.status.json",
+    ]
+
+
 class Realcase(Target):
     """A realcase demo's target in S: origin from the bundle, its main the one DEMO found, the
     clone on DEMO's branch at the accepted commit, the owner's Accept as the demo's, the demo's
@@ -668,4 +750,6 @@ def no_ci(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(dry_run, merge_rules, kept_row, several, spec_pr, revision, status_push, no_ci)
+    main(
+        dry_run, merge_rules, kept_row, several, revised_pair, spec_pr, revision, status_push, no_ci
+    )
