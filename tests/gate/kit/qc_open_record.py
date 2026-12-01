@@ -8,7 +8,10 @@ host read during the run (the kit's own read-only view). A kit dir whose watch t
 (the watch limit reached) leaves the record not whole, naming why, with no list. A judge that
 starts the record itself (QC_OPENS=judge: octo-feather-qa's watcher, the kit under test this
 kit) leaves its own startup opens out (scripts/octo-feather-qa) and records what the command it
-starts opens, a kit module the watcher imported first included (scripts/eval_grading.py).
+starts opens, a kit module the watcher imported first included (scripts/eval_grading.py). With
+Pi started by the watcher (the testkit's stand-in Pi, its event stream; a real kit dir listed
+before it), the record holds a window per tool call and an outside one, their union every open:
+each call's listing and read in its own window, the listing before Pi only outside.
 
 Mid-run is fixed by event order, no timing: the judge holds on a FIFO handshake while the host
 reads the kit; the host then lets it run on. The watch limit is the kernel's own, per user
@@ -178,5 +181,47 @@ def watcher(s: Scratch) -> None:
     assert files == ["GLOSSARY.md", "scripts/eval_grading.py"], got
 
 
+def windows(s: Scratch) -> None:
+    """QC_OPENS=judge, the watcher starting the stand-in Pi (a bash call listing agents/, then a
+    read of GLOSSARY.md) after docs/ is listed: each open in the window running when it happened,
+    the union every recorded open."""
+    r = repo(s)
+    setup: dict[str, object] = {"fake_gh": False, "origin": False, "fake_qa": False}
+    setup["stand_ins"] = {}
+    steps = json.dumps([["bash", f"ls {ROOT}/agents"], ["read", f"{ROOT}/GLOSSARY.md"]])
+    pi = ROOT / "tests" / "gate" / "kit" / "testkit" / "pi_agent.py"
+    cmd = f"ls {ROOT}/docs >/dev/null; exec python3 {pi} --mode json -p 'STUB-STEPS:{steps}'"
+    ran = s.run(
+        [
+            kit("octo-feather-qc-sandbox"),
+            "--",
+            kit("octo-feather-qa"),
+            "--watch",
+            "[]",
+            "5",
+            "60",
+            json.dumps(setup),
+            "--",
+            "sh",
+            "-c",
+            cmd,
+        ],
+        cwd=r,
+        env={**tool_homes(), "QC_KIT": str(ROOT), "QC_OPENS": "judge"},
+    )
+    assert ran.rc == 0, (ran.out, ran.err)
+    got = opens(ran.err)
+    assert got["whole"] is True, got
+    w = got["windows"]
+    assert sorted(w["calls"]) == ["c1", "s0", "s1"], w  # the stand-in's own first call: c1
+    assert w["calls"]["s0"] == {"files": [], "dirs": ["agents/"]}, w
+    assert w["calls"]["s1"] == {"files": ["GLOSSARY.md"], "dirs": []}, w
+    assert "docs/" in w["outside"]["dirs"], w
+    assert "tests/gate/kit/testkit/pi_agent.py" in w["outside"]["files"], w
+    for k in ("files", "dirs"):
+        union = set(w["outside"][k]).union(*(c[k] for c in w["calls"].values()))
+        assert sorted(union) == got[k], (k, got)
+
+
 if __name__ == "__main__":
-    main(whole, not_whole, watcher)
+    main(whole, not_whole, watcher, windows)

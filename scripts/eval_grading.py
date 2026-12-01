@@ -923,25 +923,86 @@ def executable(path: Path, text: str) -> None:
     path.chmod(0o755)
 
 
-def pi_starts(env: dict[str, str]) -> dict[str, str]:
-    """ENV for Pi, the qc sandbox told first that Pi starts (QC_OPENS_SOCK: octo-feather-qc-sandbox
-    --help, 8): its open record counts from here, so the watcher's own startup opens (this script,
-    this module) are never the run's, while what pi-role, Pi and the agent open is. Pi's Python
-    gets an empty pycache prefix of its own: a kit module the watcher compiled hides no import of
-    it from the record. No QC_OPENS_SOCK (outside the sandbox): ENV as is."""
-    sock = env.pop("QC_OPENS_SOCK", None)
-    if not sock:
-        return env
-    if env.get("PYTHONPYCACHEPREFIX"):
-        env["PYTHONPYCACHEPREFIX"] = tempfile.mkdtemp(prefix="pi-", dir=env["PYTHONPYCACHEPREFIX"])
-    try:
-        with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as c:
+class Opens:
+    """The qc sandbox's open record, told by the watcher (QC_OPENS_SOCK: octo-feather-qc-sandbox
+    --help, 8) that Pi starts (starts), then each tool call's window (mark). Outside the sandbox:
+    nothing told."""
+
+    def __init__(self) -> None:
+        self.sock: socket.socket | None = None
+        self.started: set[str] = set()
+        self.ended: set[str] = set()
+
+    def starts(self, env: dict[str, str]) -> dict[str, str]:
+        """ENV for Pi, the qc sandbox told first that Pi starts: its open record counts from here,
+        so the watcher's own startup opens (this script, this module) are never the run's, while
+        what pi-role, Pi and the agent open is. Pi's Python gets an empty pycache prefix of its
+        own: a kit module the watcher compiled hides no import of it from the record. No
+        QC_OPENS_SOCK (outside the sandbox): ENV as is."""
+        sock = env.pop("QC_OPENS_SOCK", None)
+        if not sock:
+            return env
+        if env.get("PYTHONPYCACHEPREFIX"):
+            env["PYTHONPYCACHEPREFIX"] = tempfile.mkdtemp(
+                prefix="pi-", dir=env["PYTHONPYCACHEPREFIX"]
+            )
+        c = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        try:
             c.connect(sock)
             c.send(b'{"t": "judge"}')
             c.recv(16)
-    except OSError:
-        pass  # no answer: the open record reads not whole (the judge never started)
-    return env
+        except OSError:
+            c.close()  # no answer: the open record reads not whole (the judge never started)
+            return env
+        self.sock = c  # kept open: the call marks go in order on this one connection
+        return env
+
+    def mark(self, raw: bytes) -> None:
+        """The windows a line RAW of Pi's stdout opens or closes (call_marks), told to the
+        recorder, each answered before the next line is read."""
+        if self.sock is None:
+            return
+        ids, on = call_marks(raw)
+        for i in ids:
+            if i in self.ended or (on == "start" and i in self.started):
+                continue
+            (self.ended if on == "end" else self.started).add(i)
+            try:
+                self.sock.send(json.dumps({"t": "call", "id": i, "on": on}).encode())
+                self.sock.recv(16)
+            except OSError:
+                self.sock = None  # the recorder gone: the run's record says why
+                return
+
+
+def call_marks(raw: bytes) -> tuple[list[str], str]:
+    """(call ids, "start" or "end") a line RAW of Pi's stdout marks. A call's window opens at the
+    first event naming it (its streamed toolcall_end, the assistant message_end holding it, its
+    tool_execution_start: Pi runs the tool right after the last, so an earlier mark keeps its first
+    opens in its window) and closes at its tool_execution_end."""
+    if not any(k in raw for k in (b'"toolcall_end"', b'"toolCall"', b'"tool_execution_')):
+        return [], ""
+    e = safe_json(raw)
+    if not isinstance(e, dict):
+        return [], ""
+    t = e.get("type")
+    ids: list[object] = []
+    if t in ("tool_execution_start", "tool_execution_end"):
+        ids = [e.get("toolCallId")]
+    elif t == "message_update" and isinstance(e.get("assistantMessageEvent"), dict):
+        a = cast("Fact", e["assistantMessageEvent"])
+        tc = a.get("toolCall") if a.get("type") == "toolcall_end" else None
+        ids = [cast("Fact", tc).get("id")] if isinstance(tc, dict) else []
+    elif t == "message_end" and isinstance(e.get("message"), dict):
+        content = cast("Fact", e["message"]).get("content")
+        items = cast("list[object]", content) if isinstance(content, list) else []
+        ids = [
+            cast("Fact", x).get("id")
+            for x in items
+            if isinstance(x, dict) and cast("Fact", x).get("type") == "toolCall"
+        ]
+    on = "end" if t == "tool_execution_end" else "start"
+    return [x for x in ids if isinstance(x, str) and x], on
 
 
 def prep(setup: Fact, where: Where, fake_qa: str) -> tuple[dict[str, str], str | None, str | None]:
@@ -1184,6 +1245,7 @@ class Watcher:
         self.raws: list[bytes] = []
         self.origin: str | None = None
         self.log: str | None = None
+        self.opens = Opens()
 
     def emit(self, line: bytes) -> None:
         self.out.write(line)
@@ -1234,7 +1296,11 @@ class Watcher:
                 )
                 return 1
         p = subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, start_new_session=True, env=pi_starts(role_env), cwd=repo
+            cmd,
+            stdout=subprocess.PIPE,
+            start_new_session=True,
+            env=self.opens.starts(role_env),
+            cwd=repo,
         )
         timer = threading.Timer(self.plan.timeout_s, self.stop, args=(p, "timeout"))
         timer.daemon = True
@@ -1270,6 +1336,7 @@ class Watcher:
         # limit; #170)
         def pump() -> None:
             for raw in cast("IO[bytes]", p.stdout):
+                self.opens.mark(raw)  # before the snapshot: its own opens are outside the call
                 e = safe_json(raw) if b'"tool_execution_end"' in raw else None
                 end = e if isinstance(e, dict) and e.get("type") == "tool_execution_end" else None
                 events.put((raw, end, self.snapshot() if end else None))
@@ -2375,7 +2442,7 @@ def launched(top: str, role: str) -> tuple[list[str], str | None]:
     return sorted(set(out)), None
 
 
-def entry_change(top: str, sha: str, head: str, rel: str, cid: str) -> str | None:
+def entry_change(top: str, sha: str, head: str, rel: str, cid: str) -> Stale | None:
     """How case CID's own entry in REL (cases.json: a list by id; expectations.json: an object by
     id) differs between the run's kit SHA and HEAD, None when equal."""
 
@@ -2396,12 +2463,12 @@ def entry_change(top: str, sha: str, head: str, rel: str, cid: str) -> str | Non
     was, now = entry(sha), entry(head)
     if was == now:
         return None
-    return f"{rel} case {cid} " + (
-        "added" if was is None else "deleted" if now is None else "changed"
+    return Stale(
+        rel, f"case {cid} " + ("added" if was is None else "deleted" if now is None else "changed")
     )
 
 
-def trees_changed(top: str, sha: str, head: str, names: list[str]) -> tuple[list[str], list[str]]:
+def trees_changed(top: str, sha: str, head: str, names: list[str]) -> tuple[list[str], list[Stale]]:
     """(refusals, changes) of fixtures NAMES' materialized trees between the run's kit SHA and HEAD:
     each rev's evals/ exported from git into scratch outside the repo, each tree built by this kit's
     materializer (check-evals fixture_tree) and hashed as `check-evals --trees` does (schema.md,
@@ -2428,7 +2495,9 @@ def trees_changed(top: str, sha: str, head: str, names: list[str]) -> tuple[list
                 bad.append(f"a fixture tree at {rev[:12]} refused: {e}")
     if bad:
         return bad, []
-    return [], [f"evals/fixtures/{n} tree changed" for n in names if seen[sha][n] != seen[head][n]]
+    return [], [
+        Stale(f"evals/fixtures/{n}", "tree changed") for n in names if seen[sha][n] != seen[head][n]
+    ]
 
 
 def kit_tree(top: str, sha: str) -> dict[str, str] | None:
@@ -2506,16 +2575,73 @@ def cross_check(rd: Path, sb: Result, files: set[str], tree: dict[str, str]) -> 
     return sorted(set(out))
 
 
+Opened = dict[str, list[Fact]]  # {kit path: the windows that opened it, each {run, call, command}}
+
+
+def call_commands(rd: Path) -> dict[str, str]:
+    """{tool call id: its command as the transcript in RD shows it}: a bash call's command, a read
+    call's `read PATH`, any other call its tool name and its args as JSON."""
+    try:
+        lines = (rd / "transcript.jsonl").read_text().splitlines()
+    except OSError:
+        return {}
+    out: dict[str, str] = {}
+    for line in lines:
+        e = safe_json(line) if '"tool_execution_start"' in line else None
+        if not isinstance(e, dict) or e.get("type") != "tool_execution_start":
+            continue
+        a = cast("Fact", e["args"]) if isinstance(e.get("args"), dict) else {}
+        name = str(e.get("toolName", ""))
+        out[str(e.get("toolCallId", ""))] = (
+            str(a.get("command", ""))
+            if name == "bash"
+            else f"read {a.get('path', '')}"
+            if name == "read"
+            else f"{name} {json.dumps(a, sort_keys=True)}"
+        )
+    return out
+
+
+def windows_of(rd: Path, dn: str, o: Result) -> tuple[Opened, Opened]:
+    """(files, dirs) of one whole open record O (the run DN, stored in RD), each path with the
+    windows that opened it (schema.md, Open record, Windows): {run, call, command} per call window,
+    the command from the transcript (None when it shows none), {run, call: "outside", command:
+    None} for the outside window; a record with no windows, {run, call: None, command: None} (the
+    whole run, one window)."""
+    files: Opened = {}
+    dirs: Opened = {}
+    w = o.get("windows")
+    wins: list[tuple[Fact, Result]] = []
+    if isinstance(w, dict):
+        w = cast("Result", w)
+        cmds = call_commands(rd)
+        calls = cast("Result", w.get("calls")) if isinstance(w.get("calls"), dict) else {}
+        for i, c in calls.items():
+            if isinstance(c, dict):
+                wins.append(({"run": dn, "call": i, "command": cmds.get(i)}, cast("Result", c)))
+        if isinstance(w.get("outside"), dict):
+            out = cast("Result", w["outside"])
+            wins.append(({"run": dn, "call": "outside", "command": None}, out))
+    else:
+        wins.append(({"run": dn, "call": None, "command": None}, o))
+    for ref, c in wins:
+        for key, into in (("files", files), ("dirs", dirs)):
+            for x in cast("list[object]", c.get(key) or []):
+                into.setdefault(str(x), []).append(ref)
+    return files, dirs
+
+
 def open_records(
     d: Path, runs: list[Result], tree: dict[str, str]
-) -> tuple[list[str], set[str], set[str]]:
+) -> tuple[list[str], Opened, Opened]:
     """(refusals, files, dirs): the open records (schema.md, Open record) of the case runs RUNS
-    stored under D, their files and dirs united, each cross-checked (cross_check) against TREE,
-    the run's kit; a run with none, one not whole or one the cross-check rejects is a refusal, the
-    runs with the same one named together (--help, Verdict)."""
+    stored under D, their files and dirs united, each path with the windows that opened it
+    (windows_of), each record cross-checked (cross_check) against TREE, the run's kit; a run with
+    none, one not whole or one the cross-check rejects is a refusal, the runs with the same one
+    named together (--help, Verdict)."""
     whys: dict[str, list[str]] = {}
-    files: set[str] = set()
-    dirs: set[str] = set()
+    files: Opened = {}
+    dirs: Opened = {}
     for r in runs:
         dn = str(r.get("dir", "."))
         sb = stored(d / dn / "sandbox.json") or {}
@@ -2533,8 +2659,10 @@ def open_records(
                 if miss
                 else ""
             )
-            files |= fs
-            dirs |= {str(x) for x in cast("list[object]", o.get("dirs") or [])}
+            fw, dw = windows_of(d / dn, dn, o)
+            for got, into in ((fw, files), (dw, dirs)):
+                for path, refs in got.items():
+                    into.setdefault(path, []).extend(refs)
         if why:
             whys.setdefault(why, []).append(dn)
     return [f"{', '.join(dns)}: {why}" for why, dns in whys.items()], files, dirs
@@ -2542,12 +2670,12 @@ def open_records(
 
 def kit_opens(
     top: str, sha: str, d: Path, runs: list[Result], pin: tuple[str, str]
-) -> tuple[list[str], tuple[set[str], set[str]]]:
+) -> tuple[list[str], tuple[Opened, Opened]]:
     """(refusals, (files, dirs)) of open_records at kit SHA in the repo TOP, each refusal naming
     PIN (run id, SUITE/CASE); one refusal when TOP holds no commit SHA."""
     tree = kit_tree(top, sha)
     if tree is None:
-        return [f"kit sha {sha} of run {pin[0]} is not a commit in {top}"], (set(), set())
+        return [f"kit sha {sha} of run {pin[0]} is not a commit in {top}"], ({}, {})
     refused, files, dirs = open_records(d, runs, tree)
     return [f"run {pin[0]} {pin[1]} {x}" for x in refused], (files, dirs)
 
@@ -2558,20 +2686,48 @@ def listing(top: str, rev: str, d: str) -> set[str]:
     return {e for e in p.stdout.split("\0") if e}
 
 
+@dataclass(frozen=True)
+class Stale:
+    """One reason a pin is stale (--help, Verdict): PATH and REASON (its text `PATH REASON`), the
+    dir a call listed for a listed entry, the windows that opened PATH (or listed DIR)."""
+
+    path: str
+    reason: str
+    dir: str | None = None
+    windows: tuple[Fact, ...] = ()
+
+    def __str__(self) -> str:
+        return f"{self.path} {self.reason}"
+
+    def json(self) -> Fact:
+        return {
+            "path": self.path,
+            "reason": self.reason,
+            "dir": self.dir,
+            "windows": [*self.windows],
+        }
+
+
 def opened_changed(
-    top: str, sha: str, head: str, compared: list[str], opened: tuple[set[str], set[str]]
-) -> list[str]:
+    top: str, sha: str, head: str, compared: list[str], opened: tuple[Opened, Opened]
+) -> list[Stale]:
     """Each kit file the runs opened (OPENED: files, dirs) outside evals/ and outside COMPARED
     (the role file and launch set, a dir ending in /) that differs between SHA and HEAD, and each
-    tracked entry added or deleted directly in a dir they listed."""
-    files, dirs = opened
+    tracked entry added or deleted directly in a dir a call listed (a run with no windows: a dir it
+    listed; schema.md, Open record, Windows), each with its windows."""
+    files, listed = opened
+    dirs = {
+        d: [w for w in ws if w.get("call") != "outside"]
+        for d, ws in listed.items()
+        if any(w.get("call") != "outside" for w in ws)
+    }
 
     def own(p: str) -> bool:
         return not p.startswith("evals/") and not any(
             p == c or (c.endswith("/") and p.startswith(c)) for c in compared
         )
 
-    out: list[str] = []
+    out: list[Stale] = []
     paths = sorted(p for p in files if own(p))
     if paths:
         diff = run(
@@ -2579,7 +2735,7 @@ def opened_changed(
         )
         how = {"A": "added", "D": "deleted"}
         out += [
-            f"{p} {how.get(k[:1], 'changed')} (opened by the run)"
+            Stale(p, f"{how.get(k[:1], 'changed')} (opened by the run)", None, (*files[p],))
             for k, _, p in (ln.partition("\t") for ln in diff.stdout.splitlines())
             if p
         ]
@@ -2588,8 +2744,9 @@ def opened_changed(
         if rel == "evals" or rel.startswith("evals/"):
             continue
         was, now = listing(top, sha, rel), listing(top, head, rel)
-        out += [f"{e} added (listed by the run)" for e in sorted(now - was)]
-        out += [f"{e} deleted (listed by the run)" for e in sorted(was - now)]
+        ws = (*dirs[d],)
+        out += [Stale(e, "added (listed by the run)", d, ws) for e in sorted(now - was)]
+        out += [Stale(e, "deleted (listed by the run)", d, ws) for e in sorted(was - now)]
     return out
 
 
@@ -2597,12 +2754,25 @@ def opened_changed(
 class Pinned:
     """One RUN_ID/SUITE/CASE judged (pinned): its verdict (PASS, FAIL or INSUFFICIENT), its line,
     what makes it insufficient, and its freshness text (`fresh at HEAD h`, `stale at HEAD h: ...`
-    or `missing: ...`)."""
+    or `missing: ...`); for --json, the record it prints (Pinned.json)."""
 
     word: str
     line: str
     why: list[str]
     fresh: str
+    record: Fact
+
+    @staticmethod
+    def json(pin: str, word: str, missing: list[str], stale: list[Stale], **more: object) -> Fact:
+        """--verdict --json's record of PIN: its verdict WORD, each MISSING reason, each STALE
+        path with its reason and windows, and MORE (the stored verdict, run, kit, runs)."""
+        return {
+            "pin": pin,
+            "verdict": word,
+            **more,
+            "insufficient": missing,
+            "stale": [x.json() for x in stale],
+        }
 
 
 def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
@@ -2614,7 +2784,8 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
     if res is None:
         why = [f"run {rid} has no readable {suite}/{cid}/result.json in {root}"]
         line = f"INSUFFICIENT {suite}/{cid}: run {rid}: missing: {why[0]}"
-        return Pinned("INSUFFICIENT", line, why, f"missing: {why[0]}")
+        rec = Pinned.json(arg, "INSUFFICIENT", why, [], stored=None, run=rid, kit=None, runs=None)
+        return Pinned("INSUFFICIENT", line, why, f"missing: {why[0]}", rec)
     runs = [
         cast("Result", r)
         for r in cast("list[object]", res.get("runs") or [{"dir": "."}])
@@ -2666,7 +2837,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
             ("PASS" if got and ok == len(runs) else "FAIL"),
             f"runs {ok}/{len(runs)} passed",
         )
-    stale: list[str] = []
+    stale: list[Stale] = []
     if not missing:
         role = sorted({str(i.get("role")) for i, _, _ in got})
         fx = sorted(
@@ -2690,7 +2861,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         )
         how = {"A": "added", "D": "deleted"}
         stale += [
-            f"{p} {how.get(k[:1], 'changed')}"
+            Stale(p, how.get(k[:1], "changed"))
             for k, _, p in (ln.partition("\t") for ln in diff.stdout.splitlines())
             if p
         ]
@@ -2703,7 +2874,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
     fresh = (
         f"missing: {'; '.join(missing)}"
         if missing
-        else f"stale at HEAD {head[:12]}: {'; '.join(stale)}"
+        else f"stale at HEAD {head[:12]}: {'; '.join(map(str, stale))}"
         if stale
         else f"fresh at HEAD {head[:12]}"
     )
@@ -2711,8 +2882,9 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
     return Pinned(
         word,
         f"{word} {suite}/{cid}: stored {verdict}, run {rid}, kit {sha[:12]}, {count}; {fresh}",
-        missing + stale,
+        missing + [str(x) for x in stale],
         fresh,
+        Pinned.json(arg, word, missing, stale, stored=verdict, run=rid, kit=sha, runs=count),
     )
 
 
@@ -2724,15 +2896,19 @@ class Judged:
     lines: list[str]
     insufficient: str | None
     code: int
+    records: list[Fact]
 
 
 def verdict(pins: list[str], *, cwd: str, qa_dir: Path) -> Judged:
-    """--verdict RUN_ID/SUITE/CASE...: each pinned case's stored verdict under QA_DIR and its
-    freshness against the HEAD of the judged repo at CWD (--help, Verdict). Raises UsageError."""
+    """--verdict [--json] RUN_ID/SUITE/CASE...: each pinned case's stored verdict under QA_DIR and
+    its freshness against the HEAD of the judged repo at CWD (--help, Verdict). Raises
+    UsageError."""
+    pins = pins[1:] if pins[:1] == ["--json"] else pins
     bad = [a for a in pins if not PIN.fullmatch(a)]
     if not pins or bad:
         msg = (
-            "--verdict takes one or more RUN_ID/SUITE/CASE and no other option (got "
+            "--verdict takes one or more RUN_ID/SUITE/CASE, --json first or none, and no other "
+            "option (got "
             f"{' '.join(bad) or 'none'})"
         )
         raise UsageError(msg)
@@ -2743,8 +2919,8 @@ def verdict(pins: list[str], *, cwd: str, qa_dir: Path) -> Judged:
     done = [pinned(qa_dir, top, head, a) for a in pins]
     short = [f"{a}: {'; '.join(j.why)}" for a, j in zip(pins, done, strict=True) if j.why]
     lines = [j.line for j in done]
+    records = [j.record for j in done]
     if short:
-        return Judged(
-            lines, f"octo-feather-qa: insufficient evidence: {' | '.join(short)}", INSUFFICIENT
-        )
-    return Judged(lines, None, 1 if any(j.word == "FAIL" for j in done) else 0)
+        why = f"octo-feather-qa: insufficient evidence: {' | '.join(short)}"
+        return Judged(lines, why, INSUFFICIENT, records)
+    return Judged(lines, None, 1 if any(j.word == "FAIL" for j in done) else 0, records)

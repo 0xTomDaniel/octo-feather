@@ -2,7 +2,7 @@
 """octo-feather-qa [--suite NAME]... [--case ID]... [--classifier P/ID]... [--sample N] [--runs N] [--model MODEL] [--evals DIR] [--kit-ref COMMIT] [--baseline COMMIT]   factory evals (`just qa`)
 octo-feather-qa --analyze RUN_DIR [--evidence]   the analysis of a stored run (Analysis, below), or its evidence block (Evidence)
 octo-feather-qa --review RUN_DIR SUITE/CASE [pass|fail NOTE]   show or record a maintainer's verdict (Review, below)
-octo-feather-qa --verdict RUN_ID/SUITE/CASE...   a qc verdict from pinned stored runs (Verdict, below)
+octo-feather-qa --verdict [--json] RUN_ID/SUITE/CASE...   a qc verdict from pinned stored runs (Verdict, below)
 
 Runs the kit's eval cases (evals/<suite>/; scripts/check-evals runs first and must pass). Before that, the run takes
 the eval slot for its life (octo-feather-slot --help, hold); refused, it exits 75 with the refusal, nothing run.
@@ -143,7 +143,7 @@ kit, at): <note>` for the latest verdict recorded on that run, else `REVIEW SUIT
 kept output. Exit 0; 64 when RUN_DIR holds no such review case, or the verdict is not pass or fail or the note is blank.
 Verdict (docs/adr/0022; spec quality#acceptance-qc-eval-verdict): `--verdict RUN_ID/SUITE/CASE...` judges an
 eval-backed criterion from pinned stored runs, the command a qc.toml demo declares: no case, sandbox, model or slot
-runs, no other option, and nothing is written. Run it in the judged repo: its git HEAD is the judged head, its evals/
+runs, no other option but a first --json, and nothing is written. Run it in the judged repo: its git HEAD is the judged head, its evals/
 the cases. Each RUN_ID/SUITE/CASE is the case in the stored run <qa dir>/RUN_ID/SUITE/CASE (the qa dir as above). Its
 verdict is read from what the run stored, never judged again: each current-kit run (result.json `runs`, each `dir`
 holding the run's input.json, grading.json and result.json) passed when its result.json verdict is PASS, and the
@@ -163,7 +163,10 @@ files: every kit file and dir the current-kit runs opened, read, ran or listed, 
 (sandbox.json `opens`; schema, Open record), outside evals/ (its own rules above) and outside the role file and launch
 set: a file git diff names between K and HEAD is stale, `<path> changed (opened by the run)` (added, deleted alike);
 a dir the run listed is stale when a tracked entry directly in it was added or deleted at HEAD, `<entry> added (listed
-by the run)`. A run's record counts only whole and cross-checked against the run's own records: each kit path (tracked
+by the run)`. A run whose record holds windows (schema, Open record, Windows) counts a dir only when a tool call's
+window listed it: a dir listed only outside every call (Pi's launch, extensions, between calls) stales nothing on its
+own, its files compared as above; a run with no windows (one stored before them, the fixture runs of
+tests/fixtures/qa-open-record) counts every dir it listed. A run's record counts only whole and cross-checked against the run's own records: each kit path (tracked
 at K) Pi's read tool read with success in its transcript.jsonl (codemode nested reads included), relative paths from
 the case repo (the proof's worktree line), and each Run record whose program names a tracked executable at K (a
 stand-in, fake gh or fake octo-feather-qa of the case aside) must be in it, the kit root the proof's `kit under test`
@@ -172,14 +175,21 @@ stored before the record), `open record not whole (<its why>): rerun`, or `open 
 in it: <path> (read), <program> (ran: <path>): rerun`; never fresh, never stale. The grader (this
 script) is not in the set: a grading change shows as an expectations change or a rerun. Prints one line per
 argument: the verdict (PASS, FAIL, or INSUFFICIENT when not fresh or not readable), SUITE/CASE, the stored verdict,
-the run id, kit sha, runs passed/total, and its freshness against HEAD, each stale file named. Insufficient
+the run id, kit sha, runs passed/total, and its freshness against HEAD, each stale file named. With --json, stdout is
+instead one JSON array, an object per argument: pin, verdict, stored (the stored verdict), run, kit, runs, insufficient
+(each reason it cannot be judged, the stale ones aside) and stale, one {path, reason, dir, windows} per stale path
+(reason as the line's text after the path; dir the listed dir of a listed entry, else null; windows the open-record
+windows that opened the path or listed its dir, a listed dir's outside window aside, each {run, call, command}: call
+the tool call id and command its command in the run's transcript.jsonl (bash its command, read `read PATH`, another
+tool its name and args as JSON; null when the transcript shows none), call "outside" with command null, or call null
+for a run with no windows; [] for a path not from the open record). Exit and stderr as without it. Insufficient
 evidence (exit 77, schemas/qc.v2.schema.json demo command: did not run to its end) when any run is missing or
 unreadable (no result.json, a run's input.json, grading.json or result.json, a kit sha the repo does not hold, a
 run made with --kit-ref, whose fixtures' commit it does not record, a review case with no verdict recorded for the
 run, a run with no whole, cross-checked open record) or stale; the last stderr line names each. Not refused inside a `just check` run, as --analyze and --review are
 not: it calls no model, runs no eval and decides from stored data only, so the gate stays deterministic and free.
 Exit: 0 every named case PASS and fresh, 1 any FAIL (none insufficient), 77 any insufficient, 64 usage (no
-argument, one not RUN_ID/SUITE/CASE, an option, or not in a git repo).
+argument, one not RUN_ID/SUITE/CASE, an option other than a first --json, or not in a git repo).
 Exit: 0 every case passed (and every bench done), 1 any failed, 2 the shape check failed, 64 usage, 70 inside a
 `just check` run (scripts/check-gate-free --refuse; the gate never runs evals).
 
@@ -491,7 +501,7 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
             os.environ["OCTO_FEATHER_QC_RO_BINDS"] = ":".join(p for p in (ro, str(kit), grading.__file__) if p)
         # the sandbox's run shims: only the programs this case's ran facts name (schema, Run record)
         os.environ["QC_RECORD"] = planned.shims
-        os.environ["QC_OPENS"] = "judge"   # the open record starts as the watcher starts Pi (pi_starts)
+        os.environ["QC_OPENS"] = "judge"   # the open record starts as the watcher starts Pi (Opens.starts)
         try:
             run, rec = qc.sandboxed(cmd, f"qa-{runid}-{n}", {"off": GH_OFF}, history=False, kit=kit)
         except SystemExit as e:   # unshare missing or unusable: never run unsandboxed
@@ -986,9 +996,11 @@ def qa_root() -> Path:
 
 
 def verdicts(argv: list[str]) -> int:
-    """--verdict RUN_ID/SUITE/CASE...: each case's stored verdict and its freshness against HEAD (--help, Verdict)."""
+    """--verdict [--json] RUN_ID/SUITE/CASE...: each case's stored verdict and its freshness against HEAD (--help, Verdict)."""
     judged = grading.verdict(argv, cwd=os.getcwd(), qa_dir=qa_root())
-    for line in judged.lines:
+    if argv[:1] == ["--json"]:
+        print(json.dumps(judged.records, indent=2), flush=True)
+    for line in [] if argv[:1] == ["--json"] else judged.lines:
         print(line, flush=True)
     if judged.insufficient:
         print(judged.insufficient, file=sys.stderr)

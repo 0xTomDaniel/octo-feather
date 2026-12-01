@@ -92,7 +92,10 @@ Inner (`inner` mode, srt's command, the caller's uid, no capabilities; the judge
   8. judge runs (stdout passes through, stderr to the QC_FD_ERR pipe; PYTHONPYCACHEPREFIX an empty per-run dir, so
      an existing __pycache__ hides no import from the open record), the recorder told first (the open record starts);
      with QC_OPENS=judge the judge tells it instead, after its own startup (octo-feather-qa's watcher, as it starts
-     Pi: its own opens are the grader's, not the run's), by the recorder's socket, named to it as QC_OPENS_SOCK
+     Pi: its own opens are the grader's, not the run's), by the recorder's socket, named to it as QC_OPENS_SOCK; on
+     the same connection it then marks each tool call's start and end ({"t": "call", "id", "on": "start"|"end"},
+     each answered): the recorder drains inotify before each mark, so each open joins the window of every call
+     running when it was read, or the outside window when none was (Pi's launch, extensions, between calls)
   9. post-run: wait up to 10 s for the spend ledger's detached writers, count agents, stop and delete the
      sandbox session, kill and count every other process in the PID namespace (srt's own bridges aside); one
      cleanup line on stderr and the record on QC_FD_POST; then the run's spend lines (the scratch ledger's
@@ -100,7 +103,8 @@ Inner (`inner` mode, srt's command, the caller's uid, no capabilities; the judge
      [[name, base64]...]}); exiting makes the kernel kill anything left (bubblewrap's PID 1 ends the namespace)
 Then setup:
   10. the recorder's line {attempts, recorded, gh_misses, gh_miss_log, opens} (or {attempts_error}), opens the open
-     record {whole: true, files, dirs} or {whole: false, why}; the overlay upper dir
+     record {whole: true, files, dirs} or {whole: false, why}, with QC_OPENS=judge also windows {calls: {id: {files,
+     dirs}}, outside: {files, dirs}}, their union files and dirs (8); the overlay upper dir
      listed, {"upper": [[kind, path]...]} (new, changed or deleted; octo-feather-qc classifies them). The run tmpfs
      dies with the discard stage: nothing the judge wrote anywhere persists.
 Inputs (env, data only): QC_SESSION, QC_STATE caller's state dir, QC_WORKTREE, QC_KIT, QC_UID/QC_GID, QC_HERDR /
@@ -344,6 +348,11 @@ class Recorder:
         self.kf: set[str] = set()
         self.kd: set[str] = set()
         self.judging = False  # the open record counts from the judge's start (8) on
+        # its windows (8, QC_OPENS=judge): {call id: (files, dirs)}, the calls running now, and outside every call
+        self.windows = E.get("QC_OPENS") == "judge"
+        self.calls: dict[str, tuple[set[str], set[str]]] = {}
+        self.running: set[str] = set()
+        self.outside: tuple[set[str], set[str]] = (set(), set())
         self.overflow = False
         self.out = os.fdopen(
             os.open(rd + "/attempts.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o444), "a"
@@ -411,11 +420,17 @@ class Recorder:
         )
         if why:
             return {"whole": False, "why": why}
-        return {
-            "whole": True,
-            "files": sorted(self.kf),
-            "dirs": sorted(f"{d}/" if d else "./" for d in self.kd),
-        }
+
+        def lists(fd: tuple[set[str], set[str]]) -> dict[str, list[str]]:
+            return {"files": sorted(fd[0]), "dirs": sorted(f"{d}/" if d else "./" for d in fd[1])}
+
+        rec: dict[str, Any] = {"whole": True, **lists((self.kf, self.kd))}
+        if self.windows:
+            rec["windows"] = {
+                "calls": {i: lists(fd) for i, fd in sorted(self.calls.items())},
+                "outside": lists(self.outside),
+            }
+        return rec
 
     def emit(self, r: dict[str, Any], ok: bool | None = None) -> None:  # noqa: FBT001  # a call's own liveness
         if self.live if ok is None else ok:
@@ -492,6 +507,17 @@ class Recorder:
             self.judging = True
             with contextlib.suppress(OSError):
                 c.send(b"open")
+        elif t == "call":
+            # a tool call starts or ends (8): the opens queued before it belong to the windows running until now
+            self.opens()
+            i, on = str(m.get("id", "")), m.get("on")
+            if on == "start" and self.windows and self.judging:
+                self.calls.setdefault(i, (set(), set()))
+                self.running.add(i)
+            elif on == "end":
+                self.running.discard(i)
+            with contextlib.suppress(OSError):  # always answered: the watcher waits for it
+                c.send(b"ok")
         elif t in ("herdr", "run") and "argv" not in st:
             st.update(t=t, program=m.get("program"), argv=m.get("argv"), live=self.live)
         elif t == "exit" and "argv" in st and "exit" not in st:
@@ -591,11 +617,12 @@ class Recorder:
                     if self.judging and mk & 0x20:
                         d = self.kwds[w]
                         rel = f"{d}/{name}" if d and name else (name or d)
-                        if mk & 0x40000000:
-                            if rel in self.kdirs:
-                                self.kd.add(rel)
-                        elif rel in self.kfiles:
-                            self.kf.add(rel)
+                        isdir = bool(mk & 0x40000000)
+                        if rel in (self.kdirs if isdir else self.kfiles):
+                            (self.kd if isdir else self.kf).add(rel)
+                            # each window running when it was opened: every running call's, else outside's
+                            for fd in [self.calls[i] for i in self.running] or [self.outside]:
+                                fd[isdir].add(rel)
                     continue
                 if w not in self.wds or not mk & 0x20:
                     continue
