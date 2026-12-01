@@ -176,7 +176,28 @@ def check_help() -> list[str]:
 
 
 GROUPS = {"lane_ticketing", "lane_reporting", "lane_review", "lane_reflection", "pi_sessions", "ci_start", "post_merge",
-          "merge_ask", "start_lane"}
+          "merge_ask", "start_lane", "merge_digest"}
+
+
+def base_imports(mod: str) -> set[str]:
+    """The command modules MOD loads through its own top-level imports as BASE holds them (main's, before the split),
+    transitively: none for a module the split creates (#1336: start_lane.py imports merge_digest, which imports
+    post_merge and merge_ask)."""
+    seen, todo = set[str](), [mod]
+    while todo:
+        m = todo.pop()
+        try:
+            tree = ast.parse(git("show", f"{BASE}:scripts/{m}.py"))
+        except subprocess.CalledProcessError:
+            continue
+        for n in tree.body:
+            names = ([a.name.split(".")[0] for a in n.names] if isinstance(n, ast.Import) else
+                     [n.module.split(".")[0]] if isinstance(n, ast.ImportFrom) and n.module and not n.level else [])
+            for x in names:
+                if x in GROUPS and x not in seen and x != mod:
+                    seen.add(x)
+                    todo.append(x)
+    return seen
 
 
 def check_lazy() -> list[str]:
@@ -195,7 +216,7 @@ mod, fn = lane.COMMANDS[sys.argv[3]]
 getattr(__import__(mod), fn)
 print(json.dumps([at_load, sorted(GROUPS & set(sys.modules)), mod]))
 """
-    lane, lib = str(ROOT / "scripts" / "octo-feather-lane"), []
+    lane, lib, libs = str(ROOT / "scripts" / "octo-feather-lane"), [], list[str]()
     cmds = ast.literal_eval(next(n for n in disp.body if isinstance(n, ast.Assign)
                                  and getattr(n.targets[0], "id", "") == "COMMANDS").value)  # type: ignore[arg-type]
     for c in cmds:
@@ -207,8 +228,11 @@ print(json.dumps([at_load, sorted(GROUPS & set(sys.modules)), mod]))
         at_load, after, mod = json.loads(p.stdout)
         if at_load:
             bad.append(f"loading the dispatcher loads {at_load}")
-        if set(after) - {mod, "merge_ask"}:
-            bad.append(f"{c}: loads {after}, not only {mod}")
+        own = base_imports(mod)
+        if set(after) - {mod, "merge_ask"} - own:
+            bad.append(f"{c}: loads {after}, not only {mod} and its own imports at {BASE[:12]} {sorted(own)}")
+        elif own:
+            libs.append(f"{c} ({mod}: {', '.join(sorted(own))})")
         elif mod != "merge_ask" and "merge_ask" in after:
             lib.append(c)
     run = ("import runpy, sys\nsys.path.insert(0, sys.argv[1].rsplit('/', 1)[0]); g = set(sys.argv[2].split(','))\n"
@@ -221,7 +245,8 @@ print(json.dumps([at_load, sorted(GROUPS & set(sys.modules)), mod]))
         bad.append(f"`octo-feather-lane stale x` loaded {ran}")
     return [f"FAIL {b}" for b in bad] or [f"{rule.stdout.strip()}; each of {len(cmds)} commands loads only its "
                    "module, plus merge_ask.py as a library where its module imports it (design section 6, commit 4: "
-                   f"{', '.join(lib)}); `stale x` run loads post_merge alone"]
+                   f"{', '.join(lib)}); with its module's own top-level imports at {BASE[:12]} (main's): "
+                   f"{'; '.join(libs) or 'none'}; `stale x` run loads post_merge alone"]
 
 
 def check_launch() -> list[str]:
@@ -296,6 +321,12 @@ def check_baseline(tmp: Path) -> list[str]:
     p_old, p_new = pyright_counts(b_old, old_files), pyright_counts(b_new, new_files)
     out, bad = [], []
     calls = sum(1 for v in META["inserts"].values() for l in v if l.startswith(("import ", "from ")))   # the call-site imports the design puts where the call is
+    # less the function-level imports that go (#1336): each `import M` dropped in M itself, each in a retired def
+    selfimp = sum(1 for r in META["rows"] if r["class"] == "self-import dropped")
+    hub = ast.parse(git("show", f"{BASE}:scripts/octo-feather-lane"))
+    retired = sum(1 for n in hub.body if isinstance(n, ast.FunctionDef) and n.name in T.RETIRED
+                  for x in ast.walk(n) if isinstance(x, (ast.Import, ast.ImportFrom)))
+    calls -= selfimp + retired
     for tool, o, n in (("ruff", r_old, r_new), ("basedpyright", p_old, p_new)):
         diff = {k: (o[k], n[k]) for k in sorted(set(o) | set(n)) if o[k] != n[k]}
         out.append(f"{tool}: hub {sum(o.values())} -> split {sum(n.values())}"
@@ -303,7 +334,8 @@ def check_baseline(tmp: Path) -> list[str]:
         for k, (a, b) in diff.items():
             if b > a and not (tool == "ruff" and k == "PLC0415" and b - a == calls):
                 bad.append(f"{tool} {k} rises {a} -> {b}" + (f" (call-site imports: {calls})" if k == "PLC0415" else ""))
-    out.append(f"PLC0415 may rise by the {calls} call-site imports only; no other rule may rise")
+    out.append(f"PLC0415 may rise by the {calls} call-site imports only (the inserted ones less {selfimp} self-imports "
+               f"dropped and {retired} in retired defs); no other rule may rise")
     others_old = {k: v for k, v in b_old["files"].items() if k.removeprefix("./") not in new_files}
     others_new = {k: v for k, v in b_new["files"].items() if k.removeprefix("./") not in new_files}
     if others_old != others_new:

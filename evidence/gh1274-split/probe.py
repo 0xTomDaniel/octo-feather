@@ -92,6 +92,25 @@ def node_of(src: str, name: str) -> ast.FunctionDef | ast.ClassDef:
     raise SystemExit(f"probe: no def {name}")
 
 
+def printed(mod: types.ModuleType, fn: str, side: int) -> list[str]:
+    """What tables.py DOC_LINES' lines for FN print, run in order in MOD's namespace (SIDE 0 the hub's lines, 1 the
+    split's): the hub's slice of its docstring and the split's own chunk compare as the text printed (#1336)."""
+    said: list[str] = []
+    ns = {**vars(mod), "print": lambda *a, **_: said.append(" ".join(map(str, a)))}
+    for pair in T.DOC_LINES[fn]:
+        exec(pair[side], ns)  # noqa: S102  (the table's own lines, exact text)
+    return ["printed", hashlib.sha256("\n".join(said).encode()).hexdigest()]
+
+
+def self_import(node: ast.AST, target: str) -> set[str]:
+    """The X of each TARGET.X NODE reads through its own `import TARGET` (split.py drops it in TARGET itself)."""
+    if target not in T.EXISTING or not any(isinstance(x, ast.Import) and len(x.names) == 1 and x.names[0].name == target
+                                           and not x.names[0].asname for x in ast.walk(node)):
+        return set()
+    return {x.attr for x in ast.walk(node) if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name)
+            and x.value.id == target}
+
+
 def resolve(mod: types.ModuleType, g: str) -> object:
     if g in vars(mod):
         return vars(mod)[g]
@@ -130,6 +149,10 @@ if mode == "base":
                 d[g] = ["dir", str(Path(str(val)).resolve().parent).replace(str(root), "<ROOT>")]
             else:
                 d[g] = desc(val)
+        for x in sorted(self_import(node, target)):
+            d[f"{target}.{x}"] = desc(getattr(importlib.import_module(target), x))
+        if fn in T.DOC_LINES:
+            d["__doc__"] = printed(mod, fn, 0)
         uses_argv = any(isinstance(x, ast.Attribute) and x.attr == "argv" and isinstance(x.value, ast.Name)
                         and x.value.id == "sys" for x in ast.walk(node))
         if (("__file__" in r and fn not in T.LAUNCH and fn not in T.DIR_READERS)
@@ -172,5 +195,8 @@ else:
                 d[g] = ["dir", str(Path(str(val)).resolve().parent).replace(str(root), "<ROOT>")]
             else:
                 d[key] = desc(val)
+        if fn in T.DOC_LINES:
+            d.pop("HELP", None)
+            d["__doc__"] = printed(mod, fn, 1)
         out[fn] = d
 print(json.dumps({"names": out, "readers": readers}, sort_keys=True))

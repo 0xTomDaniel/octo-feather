@@ -149,7 +149,7 @@ def place(defs: dict[str, Item], reads: dict[str, set[str]], hub_modules: set[st
     where = {n: m for n, m in T.MODULE_OF.items() if n in defs}
     gone = sorted(set(T.MODULE_OF) - set(defs))
     notes = [f"design table names {', '.join(gone)}, which the hub no longer defines"] if gone else []
-    todo = [n for n in defs if n not in where and n != "main"]
+    todo = [n for n in defs if n not in where and n != "main" and n not in T.RETIRED]
     for _ in range(len(todo) + 1):
         for n in list(todo):
             near = {where[m] for m in reads[n] if m in where} | {where[m] for m in defs if n in reads[m] and m in where}
@@ -275,7 +275,14 @@ def split(root: Path, baselines: bool, meta_path: Path = HERE / "rewrites.json")
                 if "lane_cli" not in cwhere[d]:
                     cwhere[d] = sorted({*cwhere[d], "lane_cli"})
 
-    fns = {n: Fn(n, i, where[n]) for n, i in defs.items() if n != "main"}
+    for n in T.RETIRED:   # retired with the hub's docstring (tables.py RETIRED): the dispatcher's main its one reader
+        if n not in defs:
+            refuse(f"tables.py RETIRED names {n}, which the hub does not define")
+        if any(n in r for m, r in reads.items() if m not in ("main", n)):
+            refuse(f"{n} is retired (tables.py RETIRED) but {', '.join(sorted(m for m, r in reads.items() if n in r))} "
+                   "read it")
+        table.append(f"retired: {n} (tables.py RETIRED; the help is lane_cli.help_doc, its chunks in HELP_ORDER)")
+    fns = {n: Fn(n, i, where[n]) for n, i in defs.items() if n != "main" and n not in T.RETIRED}
     # kit_install moves out of post_merge.py (design section 1)
     pm_tree, pm_items = items_of(existing_src["post_merge"])
     moved_existing = {}
@@ -313,6 +320,7 @@ def split(root: Path, baselines: bool, meta_path: Path = HERE / "rewrites.json")
     need["post_merge"].setdefault("lane_cli", set()).add("kit_install")   # post_merge.py's own callers of it
     need["lane_cli"].setdefault("import ast", set()).add("ast")   # help_doc's
     need["lane_cli"].setdefault("from typing", set()).add("cast")
+    need["lane_cli"].setdefault("from collections.abc", set()).add("Iterable")   # help_doc's modules
     alias_lines: list[str] = []
     for i in imports:   # the hub's `import X as Y`: lane_cli binds Y = X, read from there (no ICN001, no F401)
         if isinstance(i.node, ast.Import):
@@ -391,8 +399,15 @@ def split(root: Path, baselines: bool, meta_path: Path = HERE / "rewrites.json")
                     at, a, b = spans(src_lines, x, fn.item.start)
                     changes.append((at, a, b, new, cls))
 
+        # `import M` inside a def moved into M itself: dropped (an empty line), its M.X read as X below (#1336)
+        selfimp = [x for x in ast.walk(node) if isinstance(x, ast.Import) and len(x.names) == 1
+                   and x.names[0].name == m and not x.names[0].asname] if m in T.EXISTING else []
+        for x in selfimp:
+            if x.lineno != x.end_lineno or fn.lines[x.lineno - fn.item.start].strip() != f"import {m}":
+                refuse(f"{n}: its `import {m}` is not a line of its own")
+            fn.edit_line(x.lineno - fn.item.start, "", "self-import dropped")
         # self-qualified names: M.X inside M
-        if m in T.EXISTING and m in r:
+        if m in T.EXISTING and (m in r or selfimp):
             for x in ast.walk(node):
                 if isinstance(x, ast.Attribute) and isinstance(x.value, ast.Name) and x.value.id == m:
                     at, a, b = spans(src_lines, x.value, fn.item.start)
@@ -418,7 +433,17 @@ def split(root: Path, baselines: bool, meta_path: Path = HERE / "rewrites.json")
                 at, a, b = spans(src_lines, x, fn.item.start)
                 changes.append((at, a, b, T.LAUNCH_TO, "launch path"))
         # the hub's docstring
-        if n in T.DOC_READERS:
+        if n in T.DOC_LINES:   # read for its own chunk: the lines that read it, exact (tables.py DOC_LINES)
+            for old, new in T.DOC_LINES[n]:
+                hits = [k for k, l in enumerate(fn.lines) if l.strip() == old]
+                if len(hits) != 1:
+                    refuse(f"{n}: {len(hits)} lines are {old!r} (tables.py DOC_LINES), not one")
+                line = fn.lines[hits[0]]
+                fn.edit_line(hits[0], line[:len(line) - len(line.lstrip())] + new, "its own help chunk")
+            if any("__doc__" in l for l in fn.lines):
+                refuse(f"{n} still reads __doc__ after tables.py DOC_LINES")
+            r = r - {"__doc__"}
+        elif n in T.DOC_READERS:
             for x in ast.walk(node):
                 if isinstance(x, ast.Name) and x.id == "__doc__":
                     at, a, b = spans(src_lines, x, fn.item.start)
@@ -536,6 +561,12 @@ def split(root: Path, baselines: bool, meta_path: Path = HERE / "rewrites.json")
                 if src.count(T.PM_DOC_FROM) != 1:
                     refuse("post_merge.py's docstring line naming kit_install() is not there exactly once")
                 src = src.replace(T.PM_DOC_FROM, T.PM_DOC_TO)
+            for mod, name, before in T.MODULE_HELP:
+                if mod == m:
+                    src = module_help(src, m, name, scripts, hub_src)
+                    table.append(f"{m}.py HELP: the plain str literal rewritten to the dict-of-chunks form, "
+                                 f'{{"{name}": the str + "\\n"}}, listed in lane_cli.HELP_ORDER before {before}; '
+                                 "its one reader was the hub's help_text, retired")
             text = insert_imports(src, IMPORTS[m]).rstrip("\n") + "\n\n\n" + text
         files[p] = text
     for p, text in files.items():
@@ -707,11 +738,48 @@ def chunks(doc: str, hub_src: str) -> list[str]:
     return out
 
 
-def help_dict(chunks_m: list[tuple[str, str]]) -> list[str]:
+def module_help(src: str, m: str, name: str, scripts: Path, hub_src: str) -> str:
+    """SRC (module M) with its HELP, one plain triple-quoted str literal, as the dict-of-chunks form: {NAME: the str
+    + a newline}, the help's blank line after it (the hub's help_text joined it so). Read as source, never evaluated
+    or imported: a HELP that is not such a literal, or HELP read anywhere but the hub's retired defs, is refused."""
+    tree = ast.parse(src)
+    nodes = [x for x in tree.body if isinstance(x, ast.Assign)
+             and any(isinstance(t, ast.Name) and t.id == "HELP" for t in x.targets)]
+    if len(nodes) != 1 or len(nodes[0].targets) != 1:
+        refuse(f"{m}.py: HELP is not assigned once, alone, at the top level")
+    node = nodes[0]
+    seg = ast.get_source_segment(src, node.value) or ""
+    if not (isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+            and seg.startswith('"""\\\n') and seg.endswith('"""')):
+        refuse(f"{m}.py HELP is not a plain triple-quoted str literal starting with a backslash-newline")
+    if any(isinstance(x, ast.Name) and x.id == "HELP" and isinstance(x.ctx, ast.Load) for x in ast.walk(tree)):
+        refuse(f"{m}.py reads its own HELP")
+    readers = re.compile(rf"\b{m}\.HELP\b|^\s*from {m} import [^\n]*\bHELP\b", re.M)
+    retired = [x for x in ast.parse(hub_src).body if isinstance(x, ast.FunctionDef) and x.name in T.RETIRED]
+    hub_rest = hub_src
+    for x in retired:   # the hub's retired defs read it; nothing else in scripts/ may
+        hub_rest = hub_rest.replace(ast.get_source_segment(hub_src, x) or "", "")
+    for f in sorted(scripts.iterdir()):
+        text = hub_rest if f.name == "octo-feather-lane" else (
+            f.read_text(encoding="utf-8") if f.is_file() and f.suffix in ("", ".py") and f.name != f"{m}.py" else "")
+        if readers.search(text):
+            refuse(f"scripts/{f.name} reads {m}.HELP: its form changes (#1336)")
+    text = seg[5:-3] + "\n"
+    if ast.literal_eval('"""\\\n' + text + '"""') != node.value.value + "\n":
+        refuse(f"{m}.py HELP's source text does not read back as its value")
+    lines = src.splitlines(keepends=True)
+    if node.col_offset or lines[node.lineno - 1].split("=")[0].strip() != "HELP":
+        refuse(f"{m}.py HELP's assignment is not a line of its own")
+    new = help_dict([(name, text)], f"# octo-feather-lane --help's chunk of {m}, joined in lane_cli.HELP_ORDER by help_doc.")
+    return "".join([*lines[:node.lineno - 1], *[l + "\n" for l in new], *lines[node.end_lineno or node.lineno:]])
+
+
+def help_dict(chunks_m: list[tuple[str, str]],
+              comment: str = "# This module's chunks of octo-feather-lane --help, joined in lane_cli.HELP_ORDER by "
+                             "lane_cli.help_doc.") -> list[str]:
     if not chunks_m:
         return []
-    out = ["# This module's chunks of octo-feather-lane --help, joined in lane_cli.HELP_ORDER by lane_cli.help_doc.",
-           "HELP = {"]
+    out = [comment, "HELP = {"]
     for name, text in chunks_m:
         if text.endswith('"') or '"""' in text:
             refuse(f"help chunk {name} cannot be written as a triple-quoted string")
@@ -724,22 +792,56 @@ def help_dict(chunks_m: list[tuple[str, str]]) -> list[str]:
     return out
 
 
+def help_order() -> list[tuple[str, str]]:
+    """The help's (module, chunk) order: the hub docstring's chunks (T.HELP), each MODULE_HELP chunk before its own."""
+    order = [(mod, name) for _, mod, name in T.HELP]
+    for mod, name, before in T.MODULE_HELP:
+        at = [k for k, (_, n) in enumerate(order) if n == before]
+        if len(at) != 1:
+            refuse(f"tables.py MODULE_HELP: {mod}'s {name} goes before {before}, which HELP holds {len(at)} times")
+        order.insert(at[0], (mod, name))
+    return order
+
+
 def help_order_text() -> list[str]:
-    rows = ",\n".join(f'    ("{mod}", "{name}")' for _, mod, name in T.HELP)
+    rows = ",\n".join(f'    ("{mod}", "{name}")' for mod, name in help_order())
     return [
         "# octo-feather-lane --help, in order: (module, chunk) for each chunk of a module's HELP.",
         f"HELP_ORDER = (\n{rows},\n)",
         "",
         "",
-        "def help_doc() -> str:",
+        "def help_doc(modules: Iterable[str] = ()) -> str:",
         '    """octo-feather-lane --help: each module\'s HELP chunks in HELP_ORDER, read from its source, never imported',
-        '    (the dispatcher loads only the module of the command it runs)."""',
+        "    (the dispatcher loads only the module of the command it runs). Refuse, naming the module and the chunk: a",
+        "    HELP that is not one plain literal dict of str, a chunk HELP_ORDER names that its module's HELP lacks, a chunk",
+        '    of one of MODULES (the dispatcher\'s command modules) that HELP_ORDER does not list."""',
         "    here, chunks = Path(__file__).resolve().parent, dict[str, dict[str, str]]()",
-        "    for mod in dict.fromkeys(m for m, _ in HELP_ORDER):",
+        "    wanted = list(dict.fromkeys(modules))",
+        "    for mod in dict.fromkeys([*(m for m, _ in HELP_ORDER), *wanted]):",
         '        tree = ast.parse((here / f"{mod}.py").read_text(encoding="utf-8"))',
-        "        node = next(n for n in tree.body if isinstance(n, ast.Assign)",
-        '                    and any(isinstance(t, ast.Name) and t.id == "HELP" for t in n.targets))',
-        "        chunks[mod] = cast(\"dict[str, str]\", ast.literal_eval(node.value))",
+        "        nodes = [n for n in tree.body if isinstance(n, ast.Assign)",
+        '                 and any(isinstance(t, ast.Name) and t.id == "HELP" for t in n.targets)]',
+        "        if not nodes:",
+        "            chunks[mod] = {}",
+        "            continue",
+        "        value = nodes[0].value",
+        "        pairs = list(zip(value.keys, value.values, strict=True)) if isinstance(value, ast.Dict) else []",
+        "        if len(nodes) > 1 or not isinstance(value, ast.Dict) or not all(",
+        "                isinstance(k, ast.Constant) and isinstance(k.value, str)",
+        "                and isinstance(v, ast.Constant) and isinstance(v.value, str) for k, v in pairs):",
+        '            msg = f"help: {mod}.py HELP is not one plain literal dict of str chunks"',
+        "            raise Refuse(msg)",
+        "        chunks[mod] = {cast(\"str\", cast(\"ast.Constant\", k).value): cast(\"str\", cast(\"ast.Constant\", v).value)",
+        "                       for k, v in pairs}",
+        "    for mod, chunk in HELP_ORDER:",
+        "        if chunk not in chunks[mod]:",
+        '            msg = f"help: HELP_ORDER names chunk {chunk} of {mod}.py, which its HELP lacks"',
+        "            raise Refuse(msg)",
+        "    for mod in wanted:",
+        "        for chunk in chunks[mod]:",
+        "            if (mod, chunk) not in HELP_ORDER:",
+        '                msg = f"help: {mod}.py HELP chunk {chunk} is not in lane_cli.HELP_ORDER"',
+        "                raise Refuse(msg)",
         '    return "".join(chunks[m][c] for m, c in HELP_ORDER)',
         "",
         "",
@@ -807,7 +909,7 @@ def isort_top(root: Path, path: Path) -> None:
 
 
 DOCLINE.update({"post_merge": "merge, relay, post-merge, archive and stale", "merge_ask": "merge-ask",
-                "start_lane": "start"})
+                "start_lane": "start", "merge_digest": "digest and veto"})
 
 
 def dispatcher(cmd_map: dict[str, str], fns: dict[str, Fn]) -> str:
@@ -830,7 +932,11 @@ COMMANDS = {{
 
 def main(argv: list[str]) -> int:
     if not argv or argv[0] not in COMMANDS:
-        print(help_doc().strip(), file=sys.stderr); return 64
+        try:   # help_doc's own refusal only (a malformed HELP chunk or HELP_ORDER): exit 1, named
+            text, code = help_doc(module for module, _ in COMMANDS.values()).strip(), 64
+        except Refuse as e:
+            text, code = f"octo-feather-lane: {{e}}", 1
+        print(text, file=sys.stderr); return code
     module, function = COMMANDS[argv[0]]
     try:
         return getattr(importlib.import_module(module), function)(argv[1:])

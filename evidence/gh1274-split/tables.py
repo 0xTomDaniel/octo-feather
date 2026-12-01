@@ -25,14 +25,20 @@ CUT = {
                    "herdr_agents pending_gates check_results owner_caught director_reflection RoleReach skill_reach "
                    "ReportSources report_lane cmd_report",
     "post_merge": "show_line run_routine cmd_stale take_opt pm_show pm_wait cmd_post_merge merge_lane merge_allowed "
-                  "cmd_merge cmd_archive_lane archive_waits pm_unit_start pm_unit_run",
+                  "cmd_merge cmd_archive_lane archive_waits pm_unit_start pm_unit_run merge_digest_due "
+                  "relays_of cmd_relay",
     "start_lane": "cmd_start",
+    # #1336, shaper decision 1 (option A): merge_digest.py, new on main, is the digest group's own module, as
+    # merge_ask.py is merge-ask's; merge_digest_due stays with merge (it calls tell_director and show_line). relay,
+    # new on main, is post_merge's group (DOCLINE): listed, so the rule cannot take cmd_relay to lane_cli through
+    # director_only, which relay, digest and veto share.
+    "merge_digest": "cmd_digest cmd_veto",
 }
 MODULE_OF = {name: mod for mod, names in CUT.items() for name in names.split()}
 
 # Modules that exist before the split (owner decision 1: the entry goes where its logic is). Their code keeps its
 # format check: code moved into them is formatted by ruff and carries line noqa only (supervisor ruling, #1333).
-EXISTING = ("post_merge", "merge_ask", "start_lane")
+EXISTING = ("post_merge", "merge_ask", "start_lane", "merge_digest")
 NEW = ("lane_cli", "lane_ticketing", "lane_reporting", "lane_review", "lane_reflection", "pi_sessions", "ci_start")
 
 # Moved from an existing module into lane_cli (design section 1: lane_cli holds `kit_install` from post_merge.py).
@@ -49,6 +55,26 @@ DIR_READERS = ("lanes_dir",)
 
 # Section 3, the hub's own docstring: these read __doc__; the help is lane_cli.help_doc() (section 2).
 DOC_READERS = ("cmd_start",)
+
+# The hub's own docstring read for one chunk: each line, exact text (stripped), read from the chunk itself in its new
+# module's HELP instead (#1336: help_doc() also holds merge_digest's chunk, before the footer, which the hub's slice
+# up to the footer would take in).
+DOC_LINES = {
+    "cmd_start": (
+        ('doc = __doc__ or ""', 'doc = HELP["start"]'),
+        ('print(doc[doc.index("  octo-feather-lane start "):doc.index("\\nOne subcommand per function")].rstrip())',
+         "print(doc.rstrip())"),
+    ),
+}
+
+# Hub defs the split drops, retiring with the hub's docstring: help_text() joined merge_digest.HELP into it (#1336);
+# the help is lane_cli.help_doc(), merge_digest's chunk one of HELP_ORDER (MODULE_HELP).
+RETIRED = ("help_text",)
+
+# Help chunks an existing module holds as one plain str literal HELP (#1336): (module, its chunk's name, the chunk
+# of HELP it goes before). The split rewrites that HELP into the dict-of-chunks form, {name: the str + "\n"} (help_text
+# joined it in with a blank line after), and lists it in HELP_ORDER; a HELP not a plain str literal is refused.
+MODULE_HELP = [("merge_digest", "digest", "footer")]
 
 # Section 2, help: each chunk of the hub's docstring by the line it starts with, its owning module and its name, in
 # today's order. A chunk runs to the next one's first line.

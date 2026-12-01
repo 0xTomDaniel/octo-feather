@@ -24,7 +24,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 BASE = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv else "67ce2d7b"
 COMMANDS = ["archive", "reflect", "verdict", "fields", "merge-ask", "ci-start", "resolution", "judge", "tickets",
-            "done", "ticket", "seam", "skills", "spend", "report", "intake", "merge", "relay", "post-merge", "stale"]
+            "done", "ticket", "seam", "skills", "spend", "report", "intake", "merge", "relay", "post-merge", "stale",
+            "digest", "veto"]
 REPORT = """Verdict: approve
 Range: 0123456..89abcde
 Checks: none
@@ -36,6 +37,10 @@ DRAFT = """## Acceptance criteria
 """
 CASES: list[tuple[list[str], str]] = [([c], "") for c in COMMANDS] + [
     (["start", "-h"], ""),
+    (["--help"], ""),
+    ([], ""),
+    (["digest", "not-a-day"], ""),
+    (["veto", "abc", "--said", "no"], ""),
     (["fields", "-"], REPORT),
     (["ticket", "-"], DRAFT),
     (["post-merge", "--lane", "nosuch"], ""),

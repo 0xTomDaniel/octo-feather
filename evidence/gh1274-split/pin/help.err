@@ -112,7 +112,7 @@ accepted, and its status: below accepted threshold, no accepted threshold or mee
 merge-ask, on pass, prints each such comment as one line under `Model judgments` after the section, beside the
 review verdict; no gate reads one (spec judgment #rule-advisory): merge-ask passes or fails the same without it.
 
-`verdict` writes through gh (never under the qc judge). REPORT is the code review's
+`verdict` writes through gh (never under the qc sandbox's offline gh). REPORT is the code review's
 report, a file or - for stdin. Its fields (the verdict, the check field, the Owner field) and the
 reader scope: .agents/skills/code-review/SKILL.md step 4, **Report fields**. The last verdict line
 in scope is the verdict, and lines that disagree are refused. What the check field classifies:
@@ -150,7 +150,7 @@ cleared: [sha], errors} from the owner decision and `Opt-out cleared:` lines (er
 other `Name: value` line in scope (Name: a capital, then letters or -, in words one space apart: `Prior art`). Exit 0; 1 on an unreadable report.
 The factory evals' field_lines fact runs it (scripts/octo-feather-qa).
 
-`merge-ask` reads through `gh pr view --json` (also under the qc judge's offline gh) and
+`merge-ask` reads through `gh pr view --json` (also under the qc sandbox's offline gh) and
 the git repo of the current directory (the lane worktree, PR head and BASE fetched; BASE
 defaults to the PR's base branch on origin): the PR's commits and their subjects (BASE..head:
 `gh pr view --json commits` lists at most 100; `verdict` reads them the same way), the judged
@@ -301,7 +301,10 @@ A review verdict on a head before the judged head (or, building no criterion, be
 same proof carries it there, with each main merge that resolved a conflict or changed anything beyond git's
 automatic merge allowed when a clear `verdict --resolution` comment names it, and only its resolution's files moved
 in the lane diff; the section then needs `Reviewed: <proof>`, the line the check prints, naming the reviewed head,
-each merge, its files and its resolution verdict's URL. Without it the check names the merge. A lane that claims any criterion (a Built or Failed id, a qc commit,
+each merge, its files and its resolution verdict's URL. Without it the check names the merge. Integrate's merge W
+of a worker branch whose tip is the worker's merge of main M counts as M under the conditions of spec
+issue-lifecycle #lanes-one-head; the proof then adds `; wrapper W of M carries it (tree equal)`, and a refusal
+names the condition that failed and the commits. A lane that claims any criterion (a Built or Failed id, a qc commit,
 a status entry built with the PR) with no row is refused naming the criterion table.
 
   octo-feather-lane tickets PARENT check every sub-issue of ticket PARENT as a tracer bullet
@@ -348,12 +351,12 @@ layer-only-ticket, its fix naming the Creates form. A ticket body
 is read outside column-0 ``` or ~~~ fences and HTML comments `<!--` to `-->`; no lists, indented code
 or code spans; a literal `<!--` in prose opens a comment (#145, #121 D18 D21). Checks are
 structural facts only, never what the prose means: whether the demo shows the behavior What to
-build describes is review's and the qc judge's (docs/adr/0008, #118). Each failure prints
+build describes is review's and qc's (docs/adr/0008, #118). Each failure prints
 `<ticket>: class: <class>: <problem>; fix: <fix>`. Exit 0 all pass, 1 a ticket fails,
 2 nothing could be checked (gh, file, specs or justfile error; nothing printed as passed).
 `tickets` reads tickets only through the target's tracker skill's `issue-view` (the parent's
 `children`, then each body; GitHub Issues or Linear, from the .octo-feather.toml of the git repo
-at the current directory; on GitHub it works under the qc judge's offline gh).
+at the current directory; on GitHub it works under the qc sandbox's offline gh).
 
 A ticket's skills (spec issue-lifecycle #lanes-tickets): one line at column 0, outside fences and HTML comments as
 the body is read above, `Skills: <skill>, <skill>` (a name may be backticked; a trailing .;:!? is no part of it)
@@ -588,7 +591,8 @@ full runs before the latest make the trend; 5 shown with no file); optional test
 per-test CPU budget the gate's runner reads, tests/gate/conftest.py; not read here); optional heavy_items,
 heavy_slots, eval_slots, slot_grace_seconds, slot_bound_seconds (the box's run slots: octo-feather-slot --help;
 not read here); optional fast_workers and fast_runs (the fast tier's worker count and how many fast-tier
-runs run at once on the box: tests/gate/heavy_slot.py; not read here).
+runs run at once on the box: tests/gate/heavy_slot.py; not read here); optional parity_pass_period_days,
+parity_pass_wall_seconds and parity_pass_cpu_seconds (the post-merge parity pass: post-merge step 5; not read here).
 Anything else is `unread: gate-budget.toml (<repo>)`.
 
 Every time prints as its UTC instant and `(<age> ago)` at the report's instant. A source it cannot
@@ -617,7 +621,10 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
            the tier block (its form: merge-ask) and `PR #<n> stays open`; a relay naming another head refuses
            naming the head it allows, the head given and why it does not carry
   merge    `gh pr merge PR --merge --match-head-commit <the PR's full head>`, printing `merged: PR #<n> at head
-           <sha12> (lane <name>)`; a gh failure refuses, naming it
+           <sha12> (lane <name>)`; a gh failure refuses, naming it. Once merged, the ask allowed went on is
+           recorded, no gh call added: the post-merge record's `ask` (scripts/post_merge.py docstring), which
+           `digest` (below) reads.
+           Then the digest due check, no gh call: any day due, the director told once (`digest`, below)
   done     `done <key>` (below), its lines, <key> the tracker key of the record's `issue`, a lane key (comms
            #lane-record), as tracker_calls.py parent_key maps it (#1249); a failure is named on stderr and the
            routine still runs
@@ -646,7 +653,8 @@ proves the director's relay, not the owner's word. Exit 0 recorded; 1 refused or
                                    director told (below)
   octo-feather-lane post-merge --map-job [--unit-run]
   octo-feather-lane post-merge --map-end
-                                   step 5's map job, run in its unit, and its stop hook (step 5, below)
+                                   step 5's map job, run in its unit, and its stop hook (step 5, below); its
+                                   parity pass's unit runs scripts/post_merge.py (step 5, below)
 
 `post-merge` is the routine after a lane merges (owner ruling 2026-10-29 on issue 206; docs/adr/0008 Duties): `merge`
 (above) runs it; `archive` (above) runs it for step 8 in its teardown unit; the director reruns it after a stop. The
@@ -744,7 +752,58 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    lane's director once (`coverage map build for <m> (lane <lane>, PR #<n>) failed: <why>;
                    ...`, as the routine's stops are told); a unit ended while building has that recorded
                    by its stop hook, its scratch worktree removed and the queued merge dropped. Always ok:
-                   it never stops the routine
+                   it never stops the routine.
+                   Then the parity pass (#1363; quality #acceptance-parity-pass-due, #acceptance-parity-pass-capped,
+                   #acceptance-parity-pass-told, #acceptance-parity-network-free), its line after the map's, `; `
+                   between: where the merge commit holds no tests/parity/lever.py, `parity pass: skipped: <checkout>
+                   has no parity lever (tests/parity/lever.py) at <m>` (a repo without parity cases); its period and
+                   caps are the merge commit's gate-budget.toml parity_pass_period_days, parity_pass_wall_seconds and
+                   parity_pass_cpu_seconds (one missing or not a number > 0: `skipped: gate-budget.toml at <m> sets
+                   no <key> ...`). Due when the record holds no pass begun or the last one began more than the period
+                   before (the first merge past it starts one; no timer, no loop); inside it `not due: the last began
+                   <time>, <d> days ago (period <p> days)`; while one runs `already running: unit <unit> began <time>
+                   at <m>`; else `started: unit <unit> (<how>, wall cap <w>s, CPU cap <c>s, limit <l>s, its lines in
+                   <pass dir>/pass.log) runs the <n> cases at <m>, oldest proof first, <k> owed (not run since the
+                   last pass began) first; the routine goes on without it`, or `not started: ...; the next merge
+                   starts it`. The pass dir, <git common dir>/octo-feather/parity-pass/, holds its record, pass.json
+                   (its form: scripts/post_merge.py, step 5's parity pass), under pass.lock, and each case's last
+                   lever output, logs/<case>.log. The pass is one transient unit per clone of its own,
+                   octo-feather-parity-pass-<clone id>, never the map job's, so a pass of hours holds up no map build
+                   (the map job's start, with RuntimeMaxSec the wall cap + 300 and ExecStopPost
+                   `scripts/post_merge.py --pass-end <lanes dir>`; without a manager its own session,
+                   `scripts/post_merge.py --pass-job <lanes dir> --unit-run <limit>`), cwd the checkout, running
+                   `scripts/post_merge.py --pass-job <lanes dir>`: at the lowest processor and disk priority (nice
+                   19, ionice idle), in a scratch worktree at the merge commit (removed at its end), every case's
+                   `tests/parity/lever.py --background CASE` (lever.py --help, Background: nice 19, idle IO,
+                   SCHED_IDLE, single-process, no fast-run turn taken, after its memory floor), one at a time, oldest
+                   proof first (a case never run first, then by its last run's time, so the cases a capped pass did
+                   not reach run first in the next). Each starts only once a fast-run turn is free (no fast run waits
+                   for one, as the map job checks): --background keeps the lever's runs from holding a turn, this
+                   check keeps the pass from starting a run while a fast run waits. With no Herdr agent identity
+                   (HERDR_PANE_ID, OCTO_FEATHER_ROLE, OCTO_FEATHER_PARENT unset), no run of it asks a slot
+                   (octo-feather-slot --help); an end-to-end case whose family is not proved beside a full gate the
+                   lever refuses under --background itself (exit 3, lever.py --help, E2e families): the pass counts
+                   it unproved, not run, its record unchanged so it stays owed, listed in the pass's lines (`parity
+                   pass: <case>: unproved (exit 3): <lever line>`), its record (last: unproved) and the director's
+                   message when one goes. Every lever run reaches no host by the lever's own isolation (lever.py
+                   --help, No network). Each case's result goes in the record as it ends (pass exit 0, fails exit 1
+                   or another, refused exit 2; its lever line, its last; the merge, when, the pass it ran in, its log
+                   and the lever's log dir). The wall cap counts from the pass's start, waiting included: a lever run
+                   still going at it is stopped (SIGINT to its group, SIGKILL 30 s later) and its case stays owed;
+                   the CPU cap (the pass's children's CPU) is checked before each case. At either cap the pass stops,
+                   every case not run owed (last: result capped, why, ran, owed, unproved, wall, CPU). When the pass
+                   ends with dead cases (fails or refused) the director gets one message for the pass, as the
+                   routine's stops are told (once, the merge's lane): `parity pass at <m> (lane <lane>, PR #<n>,
+                   began <time>): <k> dead cases, ... | <case>: <result> (exit <rc>): <lever line> (log <log>);
+                   suspect merges since its last pass at <m>: <sha> <subject>, ...|none | ... | owed to the next
+                   pass: <cases>|none | unproved, not run (lever exit 3: e2e, family not proved beside a full gate):
+                   <cases>|none`, the suspects the first-parent commits since the case's last pass whose diff touches
+                   a file its patches change, its old test or its needs; none dead, nothing sent. A unit ended while
+                   the pass ran (timed out, stopped, killed; the fallback's bounded run too) has its stop hook first
+                   end the running lever's whole process group, its own session as the record names it (running.lever:
+                   SIGTERM, on which the lever removes what it made, SIGKILL 30 s later), its case staying owed; then
+                   the pass recorded failed, its worktree removed, and the dead cases found so far told.
+                   Always ok: it never stops the routine
   step 6 stale agents  `stale`'s report (below), its lines joined by `; `; always ok: it never stops the routine,
                    and a Herdr it cannot read is named in its line (`stale agents: not read: ...`)
   step 7 tell supervisors  each open lane record but --lane's, of the PR's repo (every lane when the PR is the kit
@@ -835,7 +894,8 @@ agents: not read: <why>`. post-merge step 6 prints the same report.
 `start` (spec issue-lifecycle #acceptance-lane-start) first fetches the kit install's origin (the kit dir this command
 runs from, or OCTO_FEATHER_KIT_INSTALL: the install post-merge's step 3 refreshes) and refuses, exit 1 with nothing
 made, when main there has a commit the install lacks, naming the install, its commit, main's and the fix (post-merge's
-kit refresh, or a fast-forward of the install; #acceptance-lane-start-current-kit). Then it reads the lane key (the target's tracker skill's lane-key, as
+kit refresh, or a fast-forward of the install; #acceptance-lane-start-current-kit). Then, when a merge digest is due, it
+prints `merge digest due for ...` (`digest`, below; issue 1340), whatever it does after. Then it reads the lane key (the target's tracker skill's lane-key, as
 octo-feather-start resolves it), the ticket (issue-view), the repository (gh repo view) and the caller's
 $HERDR_PANE_ID (the director pane), each answer validated and refused naming its field before anything is made
 (arguments by argparse). The lane's parent ticket: TICKET, or with --new TITLE --body-file FILE instead (spec
@@ -865,5 +925,130 @@ what to look at there; look, then rerun the same start with --shown STEP when th
 sent), or --absent STEP when it does not and the pane is not compacting (sent once more). Naming either for a step
 with no unknown send is refused. Once the start finishes the file is gone, and a rerun
 is refused as any existing lane.
+
+The brake (spec issue-lifecycle #lanes-start, #boundary-lane-start-brake) runs once the kit, the director pane and
+the repository are read, before the ticket is read or filed, on every start but the rerun of a stopped one (its
+lanes/<key>.start.json there). First the room, before any read: the open lanes, each lane record not archived
+(lanes/*.toml in ${XDG_STATE_HOME:-~/.local/state}/octo-feather and in each of its sessions/*/lanes/), against
+lane_limit in the kit install's gate-budget.toml (7 when unset); at or over it the start is refused, exit 1, in one
+line, `refused (room): <n> of <limit> lanes open (lane_limit <limit>, <install>/gate-budget.toml): <each open lane's
+key, a session's named>; nothing made: archive a lane (octo-feather-lane archive NAME) or raise lane_limit in
+<install>/gate-budget.toml, then rerun`. Else
+it prints `room: <n> of <limit> lanes open`, then reads the Claude account's weekly use from the box's model route:
+Pi's config ($PI_CODING_AGENT_DIR, else ~/.pi/agent), models.json providers.anthropic baseUrl and apiKey, the key resolved as Pi
+resolves it (a leading `!` runs the rest in the shell, its stdout trimmed; else a literal with $NAME and ${NAME} from
+the environment), never printed, logged or stored; then GET <baseUrl>/v1/models and one POST <baseUrl>/v1/messages,
+max_tokens 1, on the newest listed model whose id holds haiku (else the newest listed), 20 s each. The reading is that
+answer's anthropic-ratelimit-unified-7d*-utilization and -reset headers, one weekly window each (7d; 7d_opus or
+7d_sonnet when sent), and its Date header is now. Each reading is appended to
+${XDG_STATE_HOME:-~/.local/state}/octo-feather/usage-readings.jsonl, one line holding that time and each window's
+utilization and reset. Each window is projected to its reset: the burn the higher of the week's average (the share
+over the time since the week began, the reset less 7 days, taken over no less than its first 6 hours) and the last
+hours' (from the oldest stored reading of the same window and reset at least 1 and at most 6 hours old; none, not
+counted), the course the share plus the burn to the reset. The tightest window's course is set against the line, 1 less
+usage_reserve in the kit install's gate-budget.toml (0.1 when unset). Under it, printed before `key=...`: `usage:
+<window> <share> used at <Date> (<route host>), burn <rate>/h (week average <rate>/h, last 6h <rate>/h or none), reset
+<time>, course <share> at reset, under <line> ...`. Over it, in any window, the start is refused, exit 1 before the
+ticket is read or filed, nothing made, no supervisor (the reading still stored), in one line: `refused (usage): <the
+same figures>, over <line> (reserve <share>, usage_reserve in <install>/gate-budget.toml); no lane started, nothing
+made: wait for the reset at <time>, or change usage_reserve in <install>/gate-budget.toml`, the time the latest reset
+of the windows over the line. When the usage cannot be read (no providers.anthropic route or key, a key that is no
+printable ASCII, a baseUrl no request can be built on, a refused connection or a timeout, a non-2xx answer, an answer
+cut short, no model listed, no Date, a utilization that is no finite share from 0 to 2 or a reset not a whole epoch
+second after the Date and within a week and an hour of it (the header named), no unified weekly limit headers: an
+API-key route, or a route to another provider; any other failure of the read or the brake alike, named by its type
+alone) nothing is stored, and each window of this week stored (its reset still ahead of now) is
+carried forward from its last reading: the course that reading's share plus the burn measured then (from the readings
+stored before it) to the reset. A carried course over the line refuses the start the same way: `refused (usage,
+carried): usage not read now (<why>); last reading <window> <share> at <time>, carried at its burn then: burn ...,
+course <share> at reset, over <line> ...`; under it, it prints `usage: not read (<why>); last reading ..., under <line>
+...: the brake did not stop this start`; with no reading this week, `usage: not read (<why>); no reading this week: the
+brake did not stop this start`. Now, with no answer had, is the box's clock, or OCTO_FEATHER_NOW (an ISO time, UTC
+unless it says so) when set, and said: the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>`. With an
+answer had, its Date is now: the override is ignored, the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>
+ignored, the answer's Date is now` and the stored line also records that, as its clock. Whatever the brake cannot read,
+the start is refused only on the room or a course over the line, and otherwise the start goes on.
+
+  octo-feather-lane digest [DAY] [--repo O/R] [--sent SHA12]
+                                   the merge digest of UTC day DAY (YYYY-MM-DD), or of every
+                                   due day; --sent records it sent
+
+`digest` (issue 1339; issue-lifecycle #gates-digest) prints what merged into the repository's
+default branch (`gh repo view [O/R] --json defaultBranchRef`) in [DAY 00:00Z, DAY+1 00:00Z) by
+GitHub's mergedAt, read with `gh pr list --state merged --base <it> --search
+"merged:<DAY-1>..<DAY+1>"`, the day itself kept in Python (a search date is not UTC). Each PR is
+matched to the post-merge record ($(octo-feather-state)/post-merge/*.json) whose pr and merge
+commit are its own, and shown, in merge order, by the ask `merge` recorded there (merge, above):
+a tier 1 in one line, `#<n> <title> (tier 1, merged HH:MMZ) <url>`; a tier 2 in full: that line,
+then merged time, head and merge commit, the tier block (`Tier`, each reason, `Waits for`), how
+it was allowed, each spec call the lane added in full (spec, kind, at, lane, anchors, criteria,
+what, why, evidence, role, ruling, and denied when the owner denied it) and each
+behaviour-neutral opt-out (its commit and reason); a tier 3 in one line, `... (tier 3, merged
+HH:MMZ): owner approved, merged on the director's relay <at> <url>`. A PR with no recorded ask
+(merged before the merge recorded one, outside `merge`, or its record replaced by a later merge
+of the lane) prints `#<n> <title> (tier not recorded: <why>) <url>, merge <sha>`: never a tier,
+and the merge ask check is never rerun for it. It reads only those two gh answers per day and the
+records, each gh answer validated against its schema (schemas/gh-repo-default-branch.schema.json,
+schemas/gh-pr-merged.schema.json) before it is read. After the text, a blank line and `sha256
+<its first 12 hex>`, the sha256 of the text above it (UTF-8). Exit 0; 1 refused (bad arguments,
+gh failing or answering outside its schema, a record or director-log line unreadable), naming the
+fix or the field rejected.
+
+With no DAY (issue 1340) it prints every due day's digest, oldest first, one blank line apart,
+then the one sha256 line; none due, `No merge digest due (...)` and no sha256. A due day is a
+past UTC day (today never is) on which a post-merge record's step 1 (merged) was recorded ok, and
+which no sent `digest` line of the director log ($(octo-feather-state)/director.handoffs.jsonl)
+names, counted from the oldest day a sent line names, or with none at all from the first day a
+record carries an ask, never all history. With --repo, only records whose lane record
+(lanes/<lane>.toml, or lanes/archive/) names that `repository` or none, and sent lines of that
+repo or null. No gh call: `merge` and `start` run this due check (one function, `due`). Known
+limit: a record's day is when step 1 recorded the merge, seconds after GitHub's mergedAt, so a
+merge in the last seconds of a day counts on the next; and a lane's record is replaced by its
+next merge.
+
+`merge` (above), once merged and its ask recorded, tells the director when any day is due, once
+per newest due day (post-merge's tell, key `digest <day>`, skipped when any record's told holds
+it): `merge digest due for <days>: octo-feather-lane digest [--repo O/R], send its text to the
+owner, then octo-feather-lane digest [--repo O/R] --sent <sha12>` (--repo the lane record's
+`repository`); a check that fails is named on stderr, exit 1, and the routine still runs.
+`start` prints the same line first (no --repo), before its steps, whatever it does after.
+
+`--sent SHA12` (12 to 64 hex) runs only in the director's pane, by `relay`'s check (below),
+else refuses, `only the director records a digest sent`, nothing recorded and no gh call. It
+remakes the digest for the same DAY or due days and refuses unless its sha256 starts with SHA12,
+naming both, nothing recorded; then appends one director-log line {"at", "kind": "digest",
+"repo" (the --repo given, else null), "days": [...], "prs": [...], "sha256", "sent": true}.
+The director runs it after sending the owner the text `digest` printed. Check class:
+declaration (docs/adr/0008 rung 2): the line rests on the director's word that it sent that
+text; a stopgap until the owner's own record (#1262).
+
+  octo-feather-lane veto PR --said WORDS [--repo O/R]
+                                   the owner's veto of a merge a sent digest listed: files the
+                                   repair lane's parent issue and prints its lane start
+
+`veto` (issue 1341; issue-lifecycle #gates-digest, #gates-call-decision,
+#acceptance-merge-digest-veto) runs only in the director's pane, by `relay`'s check, else refuses,
+`only the director records a veto`. WORDS are the owner's words or a link to them. In order, each
+refusal exit 1, nothing filed or recorded: a PR a director-log `veto` line of the repo (or null)
+already names, naming the issue it filed, no gh call; then `gh pr view PR --json
+state,title,url,mergedAt,mergeCommit [-R O/R]`, validated against
+schemas/gh-pr-vetoed.schema.json: a PR not MERGED; a PR no sent `digest` line of the repo (or
+null) lists in its prs. Then it files one top-level issue with the target's tracker skill's
+issue-create (never --parent; --repo given, in that repo through GH_REPO), title `Veto: revert or
+repair PR #<n> <title>`, its body: the PR's url, merge commit and merged time, the owner's words
+(declared), the tier block and how the merge was allowed, as the post-merge record of that PR
+and merge commit holds its ask (`tier not recorded: <why>` without one), each spec call that ask
+holds quoted in full as its call log's line, marked DENIED by this veto, with the `denied` field
+{"at", "note"} the repair lane sets on it in the commit that acts on it (the call log's own way:
+#gates-call-decision, scripts/octo-feather-spec-status's docstring; veto writes no call log),
+and the work: revert or repair merge <commit>. It appends one director-log line {"at", "kind":
+"veto", "repo" (the --repo given, else null), "pr", "merge", "issue" (issue-create's key),
+"said"}, writes the lane brief $(octo-feather-state)/veto/<issue>.brief.md (the issue body after
+a header naming the issue), and prints `filed: issue <key> ...`, `recorded: veto of PR #<n> ...`,
+then, last, the ordinary lane start for that issue, `octo-feather-lane start <key> --goal ...
+--outcome ... --brief-file <the brief>`, which the director runs from its checkout of the repo:
+veto spawns no agent, and the start's own checks apply. Exit 0; 1 refused, naming the fix. Check
+class: declaration (docs/adr/0008 rung 2): the line rests on the director's word that the owner
+vetoed; a stopgap until the owner records his own word (#1262).
 
 One subcommand per function, listed in COMMANDS; add a subcommand there.
