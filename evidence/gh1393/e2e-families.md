@@ -721,3 +721,9 @@ lever run: qc-advisory 412 s, -loop 169 to 178 s, -shows 123 to 211 s.
 - **qc-advisory, qc-advisory-loop, qc-advisory-shows: pass.** `e2e_family = "qc-advisory"` set in each case.toml.
 - **qc-advisory-node-shim: not proved**, a real red try (#1402): runs only with the heavy slot free unless 3 clean
   overlapping tries pass; 1 so far. No marker.
+
+### Demo (#1396, head bdb1a9b3, 2026-12-01 22:43Z)
+
+- `scripts/check-parity`: exit 0 (`parity: ok (156 patches)`).
+- `tests/parity/lever.py --background qc-advisory-shows`: marked (`e2e_family = "qc-advisory"`, its proof runs
+  20261201T192809Z and 20261201T202642Z above); parity holds, exit 0, 45 s.
