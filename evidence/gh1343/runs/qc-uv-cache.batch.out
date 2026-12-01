@@ -1,0 +1,2 @@
+restored from 6af9ea37: tests/fixtures/spec-status/good/demo.spec.html tests/lib/qc.sh tests/qc-uv-cache.sh
+lever: refused: (a) on the clean tree the old test did not run scripts/octo-feather-qc-sandbox (exec scripts/octo-feather-qc-sandbox) (exit 2, log /tmp/parity-qc-uv-cache-vi4x6tfq/none.old.log)

@@ -1,93 +1,15 @@
 [
  {
-  "request": "repo view --json nameWithOwner --jq .nameWithOwner",
-  "out": "0xTomDaniel/octo-feather-realcase\n",
+  "request": "pr list --state open --limit 1000 --json number,headRefName,files",
+  "out": "[{\"files\":[{\"path\":\"docs/specs/gh275-demo.spec.html\",\"additions\":2,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"spec/gh275-demo-rev\",\"number\":58},{\"files\":[{\"path\":\"docs/specs/gh275-demo.status.json\",\"additions\":14,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh275-a\",\"number\":56},{\"files\":[{\"path\":\"docs/specs/.style/spec.css\",\"additions\":482,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"docs/specs/gh275-demo.spec.html\",\"additions\":36,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh275-other\",\"number\":44},{\"files\":[{\"path\":\"check.py\",\"additions\":6,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1285-declaration\",\"number\":43},{\"files\":[{\"path\":\".github/CODEOWNERS\",\"additions\":0,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1260-drop\",\"number\":42},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1266-other2\",\"number\":41},{\"files\":[{\"path\":\".github/CODEOWNERS\",\"additions\":4,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1260-refuse\",\"number\":29},{\"files\":[{\"path\":\"CODEOWNERS\",\"additions\":33,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"discovery/aws/ec2.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"storage/remote/client.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"storage/remote/otlptranslator/helper.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"storage/remotewrite.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"tsdb/agent/db.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"tsdb/head.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"web/ui/module/index.ts\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1260-real\",\"number\":28},{\"files\":[{\"path\":\".github/CODEOWNERS\",\"additions\":2,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1260-owner\",\"number\":27},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-denied\",\"number\":26},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-unconfirmed\",\"number\":25},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-ruled\",\"number\":24},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-weakens\",\"number\":23},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-adds\",\"number\":22},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-clarify\",\"number\":21},{\"files\":[{\"path\":\"agents/demo-a.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"agents/demo-b.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-demo\",\"number\":19},{\"files\":[{\"path\":\"lib.py\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-decision\",\"number\":18},{\"files\":[{\"path\":\"agents/uncleared.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-uncleared\",\"number\":17},{\"files\":[{\"path\":\"agents/cleared.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-cleared\",\"number\":16},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1257-other\",\"number\":3},{\"files\":[{\"path\":\"docs/specs/demo2.spec.html\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"docs/specs/demo2.status.json\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1257-spec\",\"number\":2},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1257-tier\",\"number\":1}]\n",
   "err": "",
   "exit": 0,
   "source": {
    "gh": "2.102.0",
    "repo": "0xTomDaniel/octo-feather-realcase",
-   "command": "gh repo view --json nameWithOwner --jq .nameWithOwner",
+   "command": "gh pr list --state open --limit 1000 --json number,headRefName,files",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:20.700060+00:00"
-  }
- },
- {
-  "request": "pr list --head spec/gh275-demo --state open --json number,url,headRefOid,body,isDraft",
-  "out": "[]\n",
-  "err": "",
-  "exit": 0,
-  "source": {
-   "gh": "2.102.0",
-   "repo": "0xTomDaniel/octo-feather-realcase",
-   "command": "gh pr list --head spec/gh275-demo --state open --json number,url,headRefOid,body,isDraft",
-   "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:25.835685+00:00"
-  }
- },
- {
-  "request": "pr create --base main --head spec/gh275-demo --title spec: gh275-demo --body-file \"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-12-01T01:33:46.744Z), id spec:gh275-demo:octo-feather-realcase::docs/specs/gh275-demo.spec.html, commit 8074386d74a2750d4136de7022a469358c295a0e.\\nCriteria: gh275-demo: 2 new, all planned (acceptance-greet-default, acceptance-greet-name); 0 existing rows kept as they were (0 built); criterion text changed: none; removed: none.\\nMain 314973bac9fc7dae78d44d592b38617133701eea merged in by git, no conflict; each spec file identical to the accepted commit.\\n\\nBuild notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\\nOne lane: greet with no name first, then --name.\\n\"",
-  "out": "https://github.com/0xTomDaniel/octo-feather-realcase/pull/57\n",
-  "err": "",
-  "exit": 0,
-  "source": {
-   "gh": "2.102.0",
-   "repo": "0xTomDaniel/octo-feather-realcase",
-   "command": "gh pr create --base main --head spec/gh275-demo --title spec: gh275-demo --body-file \"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-12-01T01:33:46.744Z), id spec:gh275-demo:octo-feather-realcase::docs/specs/gh275-demo.spec.html, commit 8074386d74a2750d4136de7022a469358c295a0e.\\nCriteria: gh275-demo: 2 new, all planned (acceptance-greet-default, acceptance-greet-name); 0 existing rows kept as they were (0 built); criterion text changed: none; removed: none.\\nMain 314973bac9fc7dae78d44d592b38617133701eea merged in by git, no conflict; each spec file identical to the accepted commit.\\n\\nBuild notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\\nOne lane: greet with no name first, then --name.\\n\"",
-   "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:29.100083+00:00"
-  }
- },
- {
-  "request": "pr view https://github.com/0xTomDaniel/octo-feather-realcase/pull/57 --json number,url,headRefOid,body,isDraft,state",
-  "out": "{\"body\":\"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-12-01T01:33:46.744Z), id spec:gh275-demo:octo-feather-realcase::docs/specs/gh275-demo.spec.html, commit 8074386d74a2750d4136de7022a469358c295a0e.\\nCriteria: gh275-demo: 2 new, all planned (acceptance-greet-default, acceptance-greet-name); 0 existing rows kept as they were (0 built); criterion text changed: none; removed: none.\\nMain 314973bac9fc7dae78d44d592b38617133701eea merged in by git, no conflict; each spec file identical to the accepted commit.\\n\\nBuild notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\\nOne lane: greet with no name first, then --name.\\n\",\"headRefOid\":\"63e80ee85a75c05b1967a2d61837d035621a9b76\",\"isDraft\":false,\"number\":57,\"state\":\"OPEN\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/57\"}\n",
-  "err": "",
-  "exit": 0,
-  "source": {
-   "gh": "2.102.0",
-   "repo": "0xTomDaniel/octo-feather-realcase",
-   "command": "gh pr view https://github.com/0xTomDaniel/octo-feather-realcase/pull/57 --json number,url,headRefOid,body,isDraft,state",
-   "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:30.555092+00:00"
-  }
- },
- {
-  "request": "api repos/{owner}/{repo}/actions/workflows",
-  "out": "{\"total_count\":1,\"workflows\":[{\"id\":429588590,\"node_id\":\"W_kwDOV6oJUc4ZmwBu\",\"name\":\"check\",\"path\":\".github/workflows/check.yml\",\"state\":\"active\",\"created_at\":\"2026-11-24T21:38:12.000Z\",\"updated_at\":\"2026-11-24T21:47:43.000Z\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/actions/workflows/429588590\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/blob/main/.github/workflows/check.yml\",\"badge_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/workflows/check/badge.svg\"}]}",
-  "err": "",
-  "exit": 0,
-  "source": {
-   "gh": "2.102.0",
-   "repo": "0xTomDaniel/octo-feather-realcase",
-   "command": "gh api repos/{owner}/{repo}/actions/workflows",
-   "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:31.978752+00:00"
-  }
- },
- {
-  "request": "run list --commit 63e80ee85a75c05b1967a2d61837d035621a9b76 --json databaseId,workflowName,event,status,conclusion,url",
-  "out": "[]\n",
-  "err": "",
-  "exit": 0,
-  "source": {
-   "gh": "2.102.0",
-   "repo": "0xTomDaniel/octo-feather-realcase",
-   "command": "gh run list --commit 63e80ee85a75c05b1967a2d61837d035621a9b76 --json databaseId,workflowName,event,status,conclusion,url",
-   "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:32.986176+00:00"
-  }
- },
- {
-  "request": "run list --commit 63e80ee85a75c05b1967a2d61837d035621a9b76 --json databaseId,workflowName,event,status,conclusion,url",
-  "out": "[{\"conclusion\":\"success\",\"databaseId\":46568539811,\"event\":\"pull_request\",\"status\":\"completed\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/46568539811\",\"workflowName\":\"check\"}]\n",
-  "err": "",
-  "exit": 0,
-  "source": {
-   "gh": "2.102.0",
-   "repo": "0xTomDaniel/octo-feather-realcase",
-   "command": "gh run list --commit 63e80ee85a75c05b1967a2d61837d035621a9b76 --json databaseId,workflowName,event,status,conclusion,url",
-   "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:43.877430+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:38.210135+00:00"
   }
  },
  {
@@ -100,12 +22,12 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh repo view --json nameWithOwner --jq .nameWithOwner",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:52.117661+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:40.722748+00:00"
   }
  },
  {
   "request": "pr list --head spec/gh275-demo --state open --json number,url,headRefOid,body,isDraft",
-  "out": "[{\"body\":\"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-12-01T01:33:46.744Z), id spec:gh275-demo:octo-feather-realcase::docs/specs/gh275-demo.spec.html, commit 8074386d74a2750d4136de7022a469358c295a0e.\\nCriteria: gh275-demo: 2 new, all planned (acceptance-greet-default, acceptance-greet-name); 0 existing rows kept as they were (0 built); criterion text changed: none; removed: none.\\nMain 314973bac9fc7dae78d44d592b38617133701eea merged in by git, no conflict; each spec file identical to the accepted commit.\\n\\nBuild notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\\nOne lane: greet with no name first, then --name.\\n\",\"headRefOid\":\"63e80ee85a75c05b1967a2d61837d035621a9b76\",\"isDraft\":false,\"number\":57,\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/57\"}]\n",
+  "out": "[]\n",
   "err": "",
   "exit": 0,
   "source": {
@@ -113,20 +35,33 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh pr list --head spec/gh275-demo --state open --json number,url,headRefOid,body,isDraft",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:53.142978+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:43.411350+00:00"
   }
  },
  {
-  "request": "pr view 57 --json number,url,headRefOid,body,isDraft,state",
-  "out": "{\"body\":\"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-12-01T01:33:46.744Z), id spec:gh275-demo:octo-feather-realcase::docs/specs/gh275-demo.spec.html, commit 8074386d74a2750d4136de7022a469358c295a0e.\\nCriteria: gh275-demo: 2 new, all planned (acceptance-greet-default, acceptance-greet-name); 0 existing rows kept as they were (0 built); criterion text changed: none; removed: none.\\nMain 314973bac9fc7dae78d44d592b38617133701eea merged in by git, no conflict; each spec file identical to the accepted commit.\\n\\nBuild notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\\nOne lane: greet with no name first, then --name.\\n\",\"headRefOid\":\"63e80ee85a75c05b1967a2d61837d035621a9b76\",\"isDraft\":false,\"number\":57,\"state\":\"OPEN\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/57\"}\n",
+  "request": "pr create --base main --head spec/gh275-demo --title spec: gh275-demo --body-file \"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-12-01T01:33:46.744Z), id spec:gh275-demo:octo-feather-realcase::docs/specs/gh275-demo.spec.html, commit 8074386d74a2750d4136de7022a469358c295a0e.\\nCriteria: gh275-demo: 2 new, all planned (acceptance-greet-default, acceptance-greet-name); 0 existing rows kept as they were (0 built); criterion text changed: none; removed: none.\\nMain 53b6fa9e50f5d6726c87f02c46a483a2d1e92f5a merged in by git, no conflict; each spec file identical to the accepted commit.\\nOpen PRs on the same specs: #44 (gh275-other) conflicts in docs/specs/gh275-demo.spec.html; #56 (gh275-a) clean; #58 (spec/gh275-demo-rev) clean.\\n\\nBuild notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\\nOne lane: greet with no name first, then --name.\\n\"",
+  "out": "https://github.com/0xTomDaniel/octo-feather-realcase/pull/61\n",
   "err": "",
   "exit": 0,
   "source": {
    "gh": "2.102.0",
    "repo": "0xTomDaniel/octo-feather-realcase",
-   "command": "gh pr view 57 --json number,url,headRefOid,body,isDraft,state",
+   "command": "gh pr create --base main --head spec/gh275-demo --title spec: gh275-demo --body-file \"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-12-01T01:33:46.744Z), id spec:gh275-demo:octo-feather-realcase::docs/specs/gh275-demo.spec.html, commit 8074386d74a2750d4136de7022a469358c295a0e.\\nCriteria: gh275-demo: 2 new, all planned (acceptance-greet-default, acceptance-greet-name); 0 existing rows kept as they were (0 built); criterion text changed: none; removed: none.\\nMain 53b6fa9e50f5d6726c87f02c46a483a2d1e92f5a merged in by git, no conflict; each spec file identical to the accepted commit.\\nOpen PRs on the same specs: #44 (gh275-other) conflicts in docs/specs/gh275-demo.spec.html; #56 (gh275-a) clean; #58 (spec/gh275-demo-rev) clean.\\n\\nBuild notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\\nOne lane: greet with no name first, then --name.\\n\"",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:53.657218+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:45.966387+00:00"
+  }
+ },
+ {
+  "request": "pr view https://github.com/0xTomDaniel/octo-feather-realcase/pull/61 --json number,url,headRefOid,body,isDraft,state",
+  "out": "{\"body\":\"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-12-01T01:33:46.744Z), id spec:gh275-demo:octo-feather-realcase::docs/specs/gh275-demo.spec.html, commit 8074386d74a2750d4136de7022a469358c295a0e.\\nCriteria: gh275-demo: 2 new, all planned (acceptance-greet-default, acceptance-greet-name); 0 existing rows kept as they were (0 built); criterion text changed: none; removed: none.\\nMain 53b6fa9e50f5d6726c87f02c46a483a2d1e92f5a merged in by git, no conflict; each spec file identical to the accepted commit.\\nOpen PRs on the same specs: #44 (gh275-other) conflicts in docs/specs/gh275-demo.spec.html; #56 (gh275-a) clean; #58 (spec/gh275-demo-rev) clean.\\n\\nBuild notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\\nOne lane: greet with no name first, then --name.\\n\",\"headRefOid\":\"84ecd3913d5ef5944f4eebe4e3e5caa363b37095\",\"isDraft\":false,\"number\":61,\"state\":\"OPEN\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/61\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh pr view https://github.com/0xTomDaniel/octo-feather-realcase/pull/61 --json number,url,headRefOid,body,isDraft,state",
+   "date": "2026-12-01",
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:46.562091+00:00"
   }
  },
  {
@@ -139,20 +74,137 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh api repos/{owner}/{repo}/actions/workflows",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:54.029137+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:47.131594+00:00"
   }
  },
  {
-  "request": "run list --commit 63e80ee85a75c05b1967a2d61837d035621a9b76 --json databaseId,workflowName,event,status,conclusion,url",
-  "out": "[{\"conclusion\":\"success\",\"databaseId\":46568539811,\"event\":\"pull_request\",\"status\":\"completed\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/46568539811\",\"workflowName\":\"check\"}]\n",
+  "request": "run list --commit 84ecd3913d5ef5944f4eebe4e3e5caa363b37095 --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[]\n",
   "err": "",
   "exit": 0,
   "source": {
    "gh": "2.102.0",
    "repo": "0xTomDaniel/octo-feather-realcase",
-   "command": "gh run list --commit 63e80ee85a75c05b1967a2d61837d035621a9b76 --json databaseId,workflowName,event,status,conclusion,url",
+   "command": "gh run list --commit 84ecd3913d5ef5944f4eebe4e3e5caa363b37095 --json databaseId,workflowName,event,status,conclusion,url",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T03:26:54.811728+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:47.574703+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 84ecd3913d5ef5944f4eebe4e3e5caa363b37095 --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[{\"conclusion\":\"success\",\"databaseId\":46582141509,\"event\":\"pull_request\",\"status\":\"completed\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/46582141509\",\"workflowName\":\"check\"}]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 84ecd3913d5ef5944f4eebe4e3e5caa363b37095 --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-01",
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:58.358821+00:00"
+  }
+ },
+ {
+  "request": "run view 46582141509 --json jobs",
+  "out": "{\"jobs\":[{\"completedAt\":\"2026-12-01T05:19:54Z\",\"conclusion\":\"success\",\"databaseId\":142419082666,\"name\":\"check\",\"startedAt\":\"2026-12-01T05:19:50Z\",\"status\":\"completed\",\"steps\":[{\"completedAt\":\"2026-12-01T05:19:51Z\",\"conclusion\":\"success\",\"name\":\"Set up job\",\"number\":1,\"startedAt\":\"2026-12-01T05:19:51Z\",\"status\":\"completed\"},{\"completedAt\":\"2026-12-01T05:19:53Z\",\"conclusion\":\"success\",\"name\":\"Run echo ok\",\"number\":2,\"startedAt\":\"2026-12-01T05:19:51Z\",\"status\":\"completed\"},{\"completedAt\":\"2026-12-01T05:19:53Z\",\"conclusion\":\"success\",\"name\":\"Complete job\",\"number\":3,\"startedAt\":\"2026-12-01T05:19:53Z\",\"status\":\"completed\"}],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/46582141509/job/142419082666\"}]}\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run view 46582141509 --json jobs",
+   "date": "2026-12-01",
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:59.421855+00:00"
+  }
+ },
+ {
+  "request": "pr list --state open --limit 1000 --json number,headRefName,files",
+  "out": "[{\"files\":[{\"path\":\"docs/specs/gh275-demo.status.json\",\"additions\":14,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"spec/gh275-demo\",\"number\":61},{\"files\":[{\"path\":\"docs/specs/gh275-demo.spec.html\",\"additions\":2,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"spec/gh275-demo-rev\",\"number\":58},{\"files\":[{\"path\":\"docs/specs/gh275-demo.status.json\",\"additions\":14,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh275-a\",\"number\":56},{\"files\":[{\"path\":\"docs/specs/.style/spec.css\",\"additions\":482,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"docs/specs/gh275-demo.spec.html\",\"additions\":36,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh275-other\",\"number\":44},{\"files\":[{\"path\":\"check.py\",\"additions\":6,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1285-declaration\",\"number\":43},{\"files\":[{\"path\":\".github/CODEOWNERS\",\"additions\":0,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1260-drop\",\"number\":42},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1266-other2\",\"number\":41},{\"files\":[{\"path\":\".github/CODEOWNERS\",\"additions\":4,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1260-refuse\",\"number\":29},{\"files\":[{\"path\":\"CODEOWNERS\",\"additions\":33,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"discovery/aws/ec2.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"storage/remote/client.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"storage/remote/otlptranslator/helper.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"storage/remotewrite.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"tsdb/agent/db.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"tsdb/head.go\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"web/ui/module/index.ts\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1260-real\",\"number\":28},{\"files\":[{\"path\":\".github/CODEOWNERS\",\"additions\":2,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1260-owner\",\"number\":27},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-denied\",\"number\":26},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-unconfirmed\",\"number\":25},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-ruled\",\"number\":24},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-weakens\",\"number\":23},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-adds\",\"number\":22},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.calls.jsonl\",\"additions\":1,\"deletions\":0,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1258-clarify\",\"number\":21},{\"files\":[{\"path\":\"agents/demo-a.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"agents/demo-b.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-demo\",\"number\":19},{\"files\":[{\"path\":\"lib.py\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-decision\",\"number\":18},{\"files\":[{\"path\":\"agents/uncleared.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-uncleared\",\"number\":17},{\"files\":[{\"path\":\"agents/cleared.md\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1259-cleared\",\"number\":16},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1257-other\",\"number\":3},{\"files\":[{\"path\":\"docs/specs/demo2.spec.html\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"},{\"path\":\"docs/specs/demo2.status.json\",\"additions\":1,\"deletions\":0,\"changeType\":\"ADDED\"}],\"headRefName\":\"gh1255-1257-spec\",\"number\":2},{\"files\":[{\"path\":\"app.py\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"},{\"path\":\"docs/specs/demo.status.json\",\"additions\":1,\"deletions\":1,\"changeType\":\"MODIFIED\"}],\"headRefName\":\"gh1255-1257-tier\",\"number\":1}]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh pr list --state open --limit 1000 --json number,headRefName,files",
+   "date": "2026-12-01",
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:05.912808+00:00"
+  }
+ },
+ {
+  "request": "repo view --json nameWithOwner --jq .nameWithOwner",
+  "out": "0xTomDaniel/octo-feather-realcase\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh repo view --json nameWithOwner --jq .nameWithOwner",
+   "date": "2026-12-01",
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:07.572242+00:00"
+  }
+ },
+ {
+  "request": "pr list --head spec/gh275-demo --state open --json number,url,headRefOid,body,isDraft",
+  "out": "[{\"body\":\"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-12-01T01:33:46.744Z), id spec:gh275-demo:octo-feather-realcase::docs/specs/gh275-demo.spec.html, commit 8074386d74a2750d4136de7022a469358c295a0e.\\nCriteria: gh275-demo: 2 new, all planned (acceptance-greet-default, acceptance-greet-name); 0 existing rows kept as they were (0 built); criterion text changed: none; removed: none.\\nMain 53b6fa9e50f5d6726c87f02c46a483a2d1e92f5a merged in by git, no conflict; each spec file identical to the accepted commit.\\nOpen PRs on the same specs: #44 (gh275-other) conflicts in docs/specs/gh275-demo.spec.html; #56 (gh275-a) clean; #58 (spec/gh275-demo-rev) clean.\\n\\nBuild notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\\nOne lane: greet with no name first, then --name.\\n\",\"headRefOid\":\"84ecd3913d5ef5944f4eebe4e3e5caa363b37095\",\"isDraft\":false,\"number\":61,\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/61\"}]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh pr list --head spec/gh275-demo --state open --json number,url,headRefOid,body,isDraft",
+   "date": "2026-12-01",
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:08.852562+00:00"
+  }
+ },
+ {
+  "request": "pr view 61 --json number,url,headRefOid,body,isDraft,state",
+  "out": "{\"body\":\"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-12-01T01:33:46.744Z), id spec:gh275-demo:octo-feather-realcase::docs/specs/gh275-demo.spec.html, commit 8074386d74a2750d4136de7022a469358c295a0e.\\nCriteria: gh275-demo: 2 new, all planned (acceptance-greet-default, acceptance-greet-name); 0 existing rows kept as they were (0 built); criterion text changed: none; removed: none.\\nMain 53b6fa9e50f5d6726c87f02c46a483a2d1e92f5a merged in by git, no conflict; each spec file identical to the accepted commit.\\nOpen PRs on the same specs: #44 (gh275-other) conflicts in docs/specs/gh275-demo.spec.html; #56 (gh275-a) clean; #58 (spec/gh275-demo-rev) clean.\\n\\nBuild notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\\nOne lane: greet with no name first, then --name.\\n\",\"headRefOid\":\"84ecd3913d5ef5944f4eebe4e3e5caa363b37095\",\"isDraft\":false,\"number\":61,\"state\":\"OPEN\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/61\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh pr view 61 --json number,url,headRefOid,body,isDraft,state",
+   "date": "2026-12-01",
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:09.353464+00:00"
+  }
+ },
+ {
+  "request": "api repos/{owner}/{repo}/actions/workflows",
+  "out": "{\"total_count\":1,\"workflows\":[{\"id\":429588590,\"node_id\":\"W_kwDOV6oJUc4ZmwBu\",\"name\":\"check\",\"path\":\".github/workflows/check.yml\",\"state\":\"active\",\"created_at\":\"2026-11-24T21:38:12.000Z\",\"updated_at\":\"2026-11-24T21:47:43.000Z\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/actions/workflows/429588590\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/blob/main/.github/workflows/check.yml\",\"badge_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/workflows/check/badge.svg\"}]}",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh api repos/{owner}/{repo}/actions/workflows",
+   "date": "2026-12-01",
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:09.873385+00:00"
+  }
+ },
+ {
+  "request": "run list --commit 84ecd3913d5ef5944f4eebe4e3e5caa363b37095 --json databaseId,workflowName,event,status,conclusion,url",
+  "out": "[{\"conclusion\":\"success\",\"databaseId\":46582141509,\"event\":\"pull_request\",\"status\":\"completed\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/46582141509\",\"workflowName\":\"check\"}]\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run list --commit 84ecd3913d5ef5944f4eebe4e3e5caa363b37095 --json databaseId,workflowName,event,status,conclusion,url",
+   "date": "2026-12-01",
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:10.808450+00:00"
+  }
+ },
+ {
+  "request": "run view 46582141509 --json jobs",
+  "out": "{\"jobs\":[{\"completedAt\":\"2026-12-01T05:19:54Z\",\"conclusion\":\"success\",\"databaseId\":142419082666,\"name\":\"check\",\"startedAt\":\"2026-12-01T05:19:50Z\",\"status\":\"completed\",\"steps\":[{\"completedAt\":\"2026-12-01T05:19:51Z\",\"conclusion\":\"success\",\"name\":\"Set up job\",\"number\":1,\"startedAt\":\"2026-12-01T05:19:51Z\",\"status\":\"completed\"},{\"completedAt\":\"2026-12-01T05:19:53Z\",\"conclusion\":\"success\",\"name\":\"Run echo ok\",\"number\":2,\"startedAt\":\"2026-12-01T05:19:51Z\",\"status\":\"completed\"},{\"completedAt\":\"2026-12-01T05:19:53Z\",\"conclusion\":\"success\",\"name\":\"Complete job\",\"number\":3,\"startedAt\":\"2026-12-01T05:19:53Z\",\"status\":\"completed\"}],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/46582141509/job/142419082666\"}]}\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather-realcase",
+   "command": "gh run view 46582141509 --json jobs",
+   "date": "2026-12-01",
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:11.813885+00:00"
   }
  }
 ]

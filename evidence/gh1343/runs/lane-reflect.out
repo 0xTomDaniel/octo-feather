@@ -1,0 +1,4 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 12.0 GiB, the floor 3 GiB: no wait
+restored from 1c8bf9ad: tests/fixtures/reflection-director tests/fixtures/reflection-input tests/fixtures/tracker-gh/gh tests/lane-reflect.sh
+lever: refused: (a) on the clean tree the old test did not run scripts/octo-feather-reflect (coverage) (exit 1, log /tmp/parity-lane-reflect-8ljvwaix/none.old.log)

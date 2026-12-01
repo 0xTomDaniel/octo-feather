@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 11.2 GiB, the floor 3 GiB: no wait
+restored from 32130e87: tests/gate/kit/check_languages.py tests/gate/kit/check_ts.py tests/gate/kit/test_check_languages.py tests/gate/kit/testkit/__init__.py
+  old ran (clean tree): justfile (run just check-ts)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: install-every-run  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: just check-ts installs on every run, even on a current node_modules, rewriting node_modules/.bin/tsc under a concurrent reader (#548).)
+defect: ok-line-uncounted  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: just check-ts says ok without the files it checked.)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-check-ts-current-z2n0a_u7

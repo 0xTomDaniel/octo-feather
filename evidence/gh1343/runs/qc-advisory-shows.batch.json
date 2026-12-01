@@ -1,0 +1,12 @@
+{
+ "case": "qc-advisory-shows",
+ "exit": 0,
+ "seconds": 70,
+ "started": "2026-11-28T20:10:50Z",
+ "ended": "2026-11-28T20:12:01Z",
+ "peak_mib": 279,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-qc-advisory-shows-kc39dz7c",
+ "first_failing": null
+}

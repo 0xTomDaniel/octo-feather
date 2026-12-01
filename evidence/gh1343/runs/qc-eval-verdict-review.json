@@ -1,0 +1,12 @@
+{
+ "case": "qc-eval-verdict-review",
+ "exit": 0,
+ "seconds": 25,
+ "peak_mib": 238,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qc-eval-verdict-review-r94z5sbn",
+ "first_failing": null
+}

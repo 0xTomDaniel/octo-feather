@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 11.0 GiB, the floor 3 GiB: no wait
+restored from 3e8c414: tests/check-ts.sh tests/fixtures/check-ts/eslint_names.py
+  old ran (clean tree): justfile (run just check-ts)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: fetch-without-dir  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: just check-ts names the fetch command without the kit dir it must run in.)
+defect: tsc-errors-unflagged  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: just check-ts lets tsc errors pass unnamed: no fix line, only eslint decides.)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-check-ts-vr2xt3sw

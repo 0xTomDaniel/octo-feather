@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait
+restored from 3e8c414: tests/fixtures/classify-stub/pi tests/lib/prepared.py tests/lib/template-languages.sh tests/template-languages.sh
+  old ran (clean tree): templates/python/scripts/check-languages (exec scripts/check-languages), templates/python/scripts/fast-select (exec scripts/fast-select)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: changed-machinery-unseen  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: fast-select (Python template) sees only shared-machinery files added since main, not changed ones: a justfile change runs the picked tests only.)
+defect: shebang-rule-dropped  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: check-languages (Python template) never names an unreadable shebang (rule 5).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-template-languages-l5fvcsg5

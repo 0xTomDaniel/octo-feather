@@ -11,6 +11,12 @@ line, `<step>: ok ...`, or `<step>: refused: <why>; fix: <what>` and exits 1 the
 a no-op when already done, so the fix is: do it, then rerun; a run on a done state changes
 nothing and exits 0. The steps, in order:
 
+  overlap   the open PRs of other branches (gh pr list, up to 1000; gh reads up to 100 files of
+            each) touching a SPEC, its status file or its call log (<slug>.calls.jsonl), each
+            fetched (git fetch origin pull/N/head) and trial-merged with HEAD (git merge-tree
+            --write-tree): `overlap: ok #N <branch> clean` or `... conflicts: <files>`, else
+            `overlap: ok none ...`. Printed and in the body, never acted on; never refuses on
+            what it finds.
   accepted  octo-feather-accepted SPEC --slug <slug> exits 0 per SPEC (the owner's Accept spec
             at an exact commit, on that slug's review row).
   spec      SPEC is identical to the accepted commit, in HEAD and the working tree, and every
@@ -34,18 +40,24 @@ nothing and exits 0. The steps, in order:
             before this step and prints the PR body.
   pr        no open PR for the branch: gh pr create, ready (a draft skips the kit's CI scope
             job), the title TITLE (default `spec: <slug>`); then gh pr view must show it open,
-            not draft, at HEAD, with the body as written. An open PR with another body refuses
-            (its update on rerun: not yet).
+            not draft, at HEAD, with the body as written. An open PR with another body: gh pr
+            edit --body-file, then that same check (a rerun updates the body, never a second PR).
   ci        the repo's active .github/workflows (gh api .../actions/workflows; GitHub's dynamic
             ones aside): none prints so and exits 0.
             Else the runs on HEAD, waited for until one shows (10 s steps, 3 minutes at most),
-            each printed with its URL and state, running, passed or failed (its conclusion);
-            it never waits for a run to end: a rerun reads the conclusion.
+            the newest per workflow and event printed with its URL and state, running, passed or
+            failed (its conclusion); it never waits for a run to end: a rerun reads the
+            conclusion. A job that concluded skipped on the newest pull_request run (gh run view
+            --json jobs; the kit's and templates' scope job skips the check job on a push whose
+            range changes only docs/specs/*.status.json): the PR closed and reopened, at most
+            once per run and printed, then the runs read again, waited for until a new one
+            shows; the job still skipped refuses naming it.
 
 The PR body: one acceptance line per distinct acceptance (the owner's Accept time, the
 acceptance id and the accepted commit, from octo-feather-accepted), a criteria line per SPEC, a
-line per merge of main (the main commit merged), and the --notes FILE text verbatim: the
-command writes no prose about the change. It reads and writes no tracker.
+line per merge of main (the main commit merged), the overlap line (each open PR on the same
+specs and its trial merge, or none), and the --notes FILE text verbatim: the command writes no
+prose about the change. It reads and writes no tracker.
 
 Exit: 0 done, 1 a step refused, 2 usage.
 """
@@ -111,6 +123,23 @@ class Pr:
 
 
 @dataclass(frozen=True)
+class Open:
+    """Another branch's open PR as gh pr list --json number,headRefName,files reads it."""
+
+    number: int
+    branch: str
+    paths: list[str]
+
+
+@dataclass(frozen=True)
+class Job:
+    """A run's job as gh run view --json jobs reads it."""
+
+    name: str
+    conclusion: str
+
+
+@dataclass(frozen=True)
 class Workflow:
     """A workflow as GitHub's actions/workflows API lists it."""
 
@@ -122,6 +151,7 @@ class Workflow:
 class Run:
     """A workflow run as gh run list --json reads it."""
 
+    id: int
     workflow: str
     event: str
     status: str
@@ -141,6 +171,9 @@ RUN = {
     "conclusion": str,
     "url": str,
 }
+OPEN = {"number": int, "headRefName": str, "files": list}
+FILE = {"path": str}
+JOB = {"name": str, "conclusion": str}
 ROW = {"status": str}
 STATUS_HEAD = {"accepted_commit": str}
 BRANCH_RE = re.compile(r"^spec/([^/]+)$")
@@ -243,12 +276,31 @@ def as_workflow(what: str, v: object) -> Workflow:
 def as_run(what: str, v: object) -> Run:
     d = checked("ci", f"{what} run", v, RUN)
     return Run(
+        id=cast("int", d["databaseId"]),
         workflow=cast("str", d["workflowName"]),
         event=cast("str", d["event"]),
         status=cast("str", d["status"]),
         conclusion=cast("str", d["conclusion"]),
         url=cast("str", d["url"]),
     )
+
+
+def as_open(what: str, v: object) -> Open:
+    """An open PR and its files' paths (each file's other fields, additions..., not read)."""
+    d = checked("overlap", f"{what} PR", v, OPEN)
+    files = items("overlap", f"{what} PR files", d["files"])
+    paths = [checked("overlap", f"{what} PR file", f, FILE, extra=True)["path"] for f in files]
+    return Open(
+        number=cast("int", d["number"]),
+        branch=cast("str", d["headRefName"]),
+        paths=cast("list[str]", paths),
+    )
+
+
+def as_job(what: str, v: object) -> Job:
+    """One of a run's jobs (its other fields, steps, times..., not read)."""
+    d = checked("ci", f"{what} job", v, JOB, extra=True)
+    return Job(name=cast("str", d["name"]), conclusion=cast("str", d["conclusion"]))
 
 
 def short(sha: str) -> str:
@@ -474,7 +526,45 @@ def status_commit(
     )
 
 
-def body(accs: list[tuple[str, Acceptance]], diffs: list[Change], main: str, notes: str) -> str:
+def overlap(specs: list[str], branch: str) -> str:
+    """Each open PR of another branch on SPECS' files (each spec, its status file, its call log),
+    trial-merged with HEAD and printed; the body's line on them. Never acted on. Not
+    merge_ask.py's open-PR order (#gates-merge-order): that one reads every PR on a lane's base,
+    with its demos' pins, for the merge ask; this one only the PRs on the specs' files, before
+    the spec PR exists."""
+    files = {
+        re.sub(r"\.spec\.html$", x, s)
+        for s in specs
+        for x in (".spec.html", ".status.json", ".calls.jsonl")
+    }
+    what = "gh pr list --state open"
+    said = gh(
+        "overlap",
+        *("pr", "list", "--state", "open", "--limit", "1000"),
+        *("--json", "number,headRefName,files"),
+    )
+    found = [as_open(what, v) for v in items("overlap", what, parsed("overlap", what, said))]
+    facts: list[str] = []
+    for o in sorted(found, key=lambda o: o.number):
+        if o.branch == branch or not files & set(o.paths):
+            continue
+        git("fetch", "-q", "origin", f"pull/{o.number}/head")
+        trial = ["merge-tree", "--write-tree", "--name-only", "--no-messages", "HEAD", "FETCH_HEAD"]
+        p = run(["git", *trial])
+        if p.returncode not in (0, 1):  # 1: conflicts, the files after the tree's id
+            refuse("overlap", f"git {' '.join(trial)} (#{o.number}): {p.stderr.strip()}", "see git")
+        bad = [f for f in p.stdout.splitlines()[1:] if f]
+        result = f"conflicts in {', '.join(bad)}" if p.returncode else "clean"
+        ok("overlap", f"#{o.number} {o.branch} {result} (trial merge with HEAD, not acted on)")
+        facts.append(f"#{o.number} ({o.branch}) {result}")
+    if not facts:
+        ok("overlap", f"none: no other open PR touches {', '.join(sorted(files))}")
+    return f"Open PRs on the same specs: {'; '.join(facts) or 'none'}."
+
+
+def body(
+    accs: list[tuple[str, Acceptance]], diffs: list[Change], main: str, notes: str, overlaps: str
+) -> str:
     lines = list(
         dict.fromkeys(
             f'Spec acceptance: owner "Accept spec" on the review page ({a.at}), id {a.id}, '
@@ -495,6 +585,7 @@ def body(accs: list[tuple[str, Acceptance]], diffs: list[Change], main: str, not
         f"Main {m} merged in by git, no conflict; each spec file identical to the accepted commit."
         for m in reversed(merged)
     ]
+    lines.append(overlaps)
     return "\n".join(lines) + ("\n\n" + notes if notes else "\n")
 
 
@@ -517,7 +608,7 @@ def same(x: str, y: str) -> bool:
     return x.replace("\r\n", "\n").strip() == y.replace("\r\n", "\n").strip()
 
 
-def pr(branch: str, base: str, head: str, title: str, text: str) -> str:
+def pr(branch: str, base: str, head: str, title: str, text: str) -> int:
     fields = "number,url,headRefOid,body,isDraft"
     said = gh("pr", "pr", "list", "--head", branch, "--state", "open", "--json", fields)
     what = f"gh pr list --head {branch}"
@@ -542,26 +633,64 @@ def pr(branch: str, base: str, head: str, title: str, text: str) -> str:
     else:
         ref = str(found[0].number)
     what = f"gh pr view {ref}"
-    p = as_pr(
-        "pr",
-        what,
-        parsed("pr", what, gh("pr", "pr", "view", ref, "--json", f"{fields},state")),
-        PR_VIEW,
-    )
+
+    def view() -> Pr:
+        said = gh("pr", "pr", "view", ref, "--json", f"{fields},state")
+        return as_pr("pr", what, parsed("pr", what, said), PR_VIEW)
+
+    p = view()
     n = p.number
+    if not same(p.body, text):
+        gh("pr", "pr", "edit", str(n), "--body-file", "-", stdin=text)
+        p, done = view(), f"{done}, body updated"
     if p.draft:
         refuse("pr", f"#{n} is a draft (the CI scope job skips drafts)", f"gh pr ready {n}, rerun")
     if p.head != head:
         refuse("pr", f"#{n} is at {short(p.head)}, not HEAD {short(head)}", "push, rerun")
     if not same(p.body, text):
-        why = f"#{n}'s body is not the one this run writes (its update on rerun is not built yet)"
-        refuse("pr", why, f"gh pr edit {n} --body-file with the body --dry-run prints, rerun")
+        why = f"#{n}'s body is not the one this run wrote"
+        refuse("pr", why, f"gh pr view {n}: see what holds its body, then rerun")
     state = f"{p.state.lower()}, ready, head {short(head)}, body as written"
     ok("pr", f"#{n} {p.url} ({done}; {state})")
-    return p.url
+    return n
 
 
-def ci(repo: str, head: str) -> None:
+def runs_on(repo: str, head: str, seen: set[int]) -> list[Run]:
+    """The newest run per workflow and event on HEAD (gh lists newest first), once a run not in
+    SEEN shows: waited for, bounded."""
+    fields = "databaseId,workflowName,event,status,conclusion,url"
+    for i in range(WAIT_STEPS):
+        what = f"gh run list --commit {head}"
+        said = parsed("ci", what, gh("ci", "run", "list", "--commit", head, "--json", fields))
+        runs = [as_run(what, r) for r in items("ci", what, said)]
+        if {r.id for r in runs} - seen:
+            newest: dict[tuple[str, str], Run] = {}
+            for r in runs:
+                newest.setdefault((r.workflow, r.event), r)
+            return list(newest.values())
+        if i < WAIT_STEPS - 1:
+            time.sleep(WAIT_STEP)
+    what = "no new run" if seen else "no run"
+    why = f"{what} on {short(head)} in {repo} after {WAIT_STEP * WAIT_STEPS} s"
+    refuse("ci", why, "check the workflows' pull_request triggers, then rerun")
+
+
+def skipped(runs: list[Run]) -> tuple[Run, Job] | None:
+    """The first job that concluded skipped on a pull_request run of RUNS."""
+    for r in runs:
+        if r.event != "pull_request":
+            continue
+        what = f"gh run view {r.id} --json jobs"
+        said = parsed("ci", what, gh("ci", "run", "view", str(r.id), "--json", "jobs"))
+        listed = checked("ci", what, said, {"jobs": list})["jobs"]
+        for j in items("ci", what, listed):
+            job = as_job(what, j)
+            if job.conclusion == "skipped":
+                return r, job
+    return None
+
+
+def ci(repo: str, head: str, n: int) -> None:
     what = "gh api repos/{owner}/{repo}/actions/workflows"
     said = parsed("ci", what, gh("ci", "api", "repos/{owner}/{repo}/actions/workflows"))
     listed = checked("ci", what, said, {"workflows": list}, extra=True)["workflows"]
@@ -572,18 +701,20 @@ def ci(repo: str, head: str) -> None:
     if not own:
         ok("ci", f"none in {repo}: no active workflow in .github/workflows, no run to read")
         return
-    fields = "databaseId,workflowName,event,status,conclusion,url"
-    for i in range(WAIT_STEPS):
-        what = f"gh run list --commit {head}"
-        said = parsed("ci", what, gh("ci", "run", "list", "--commit", head, "--json", fields))
-        runs = [as_run(what, r) for r in items("ci", what, said)]
-        if runs:
-            break
-        if i < WAIT_STEPS - 1:
-            time.sleep(WAIT_STEP)
-    else:
-        why = f"no run on {short(head)} in {repo} after {WAIT_STEP * WAIT_STEPS} s"
-        refuse("ci", why, "check the workflows' pull_request triggers, then rerun")
+    runs = runs_on(repo, head, set())
+    skip = skipped(runs)
+    if skip:
+        # once per run: a reopen is a visible PR event (director's terms on #275)
+        gh("ci", "pr", "close", str(n))
+        gh("ci", "pr", "reopen", str(n))
+        r, job = skip
+        ok("ci", f"#{n} closed and reopened: job {job.name} skipped on {r.workflow} {r.url}")
+        runs = runs_on(repo, head, {r.id for r in runs})
+        still = skipped(runs)
+        if still:
+            r, job = still
+            why = f"job {job.name} still skipped on {r.workflow} {r.url} after #{n}'s reopen"
+            refuse("ci", why, f"see job {job.name}'s if: in {r.workflow}, give #{n} a run of it")
     for r in runs:
         state = (
             "running"
@@ -621,6 +752,7 @@ def main(argv: list[str]) -> int:
     main_ref = default_branch()
     specs = pick_specs(given, main_ref)
     statuses = [re.sub(r"\.spec\.html$", ".status.json", s) for s in specs]
+    overlaps = overlap(specs, branch)
     accs = [(s, accepted(s, named.group(1))) for s in specs]
     for s, a in accs:
         spec_as_accepted(s, set(statuses), a.commit, main_ref)
@@ -629,7 +761,7 @@ def main(argv: list[str]) -> int:
         status_file(s, t, a.commit, main_ref) for (s, a), t in zip(accs, statuses, strict=True)
     ]
     status_commit(statuses, [a for _, a in accs], diffs, main_ref)
-    text = body(accs, diffs, main_ref, notes)
+    text = body(accs, diffs, main_ref, notes, overlaps)
     a = accs[0][1]
     if args.dry_run:
         sys.stdout.write("push: dry run, stopped before the push; the PR body:\n")
@@ -639,8 +771,8 @@ def main(argv: list[str]) -> int:
     # GitHub's name for origin, before any push: a remote gh cannot name refuses here
     repo = gh("push", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
     push(branch, head)
-    pr(branch, main_ref.removeprefix("origin/"), head, args.title or f"spec: {a.slug}", text)
-    ci(repo, head)
+    n = pr(branch, main_ref.removeprefix("origin/"), head, args.title or f"spec: {a.slug}", text)
+    ci(repo, head, n)
     return 0
 
 

@@ -592,7 +592,8 @@ full runs before the latest make the trend; 5 shown with no file); optional test
 per-test CPU budget the gate's runner reads, tests/gate/conftest.py; not read here); optional heavy_items,
 heavy_slots, eval_slots, slot_grace_seconds, slot_bound_seconds (the box's run slots: octo-feather-slot --help;
 not read here); optional fast_workers and fast_runs (the fast tier's worker count and how many fast-tier
-runs run at once on the box: tests/gate/heavy_slot.py; not read here).
+runs run at once on the box: tests/gate/heavy_slot.py; not read here); optional parity_pass_period_days,
+parity_pass_wall_seconds and parity_pass_cpu_seconds (the post-merge parity pass: post-merge step 5; not read here).
 Anything else is `unread: gate-budget.toml (<repo>)`.
 
 Every time prints as its UTC instant and `(<age> ago)` at the report's instant. A source it cannot
@@ -653,7 +654,8 @@ proves the director's relay, not the owner's word. Exit 0 recorded; 1 refused or
                                    director told (below)
   octo-feather-lane post-merge --map-job [--unit-run]
   octo-feather-lane post-merge --map-end
-                                   step 5's map job, run in its unit, and its stop hook (step 5, below)
+                                   step 5's map job, run in its unit, and its stop hook (step 5, below); its
+                                   parity pass's unit runs scripts/post_merge.py (step 5, below)
 
 `post-merge` is the routine after a lane merges (owner ruling 2026-10-29 on issue 206; docs/adr/0008 Duties): `merge`
 (above) runs it; `archive` (above) runs it for step 8 in its teardown unit; the director reruns it after a stop. The
@@ -751,7 +753,58 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    lane's director once (`coverage map build for <m> (lane <lane>, PR #<n>) failed: <why>;
                    ...`, as the routine's stops are told); a unit ended while building has that recorded
                    by its stop hook, its scratch worktree removed and the queued merge dropped. Always ok:
-                   it never stops the routine
+                   it never stops the routine.
+                   Then the parity pass (#1363; quality #acceptance-parity-pass-due, #acceptance-parity-pass-capped,
+                   #acceptance-parity-pass-told, #acceptance-parity-network-free), its line after the map's, `; `
+                   between: where the merge commit holds no tests/parity/lever.py, `parity pass: skipped: <checkout>
+                   has no parity lever (tests/parity/lever.py) at <m>` (a repo without parity cases); its period and
+                   caps are the merge commit's gate-budget.toml parity_pass_period_days, parity_pass_wall_seconds and
+                   parity_pass_cpu_seconds (one missing or not a number > 0: `skipped: gate-budget.toml at <m> sets
+                   no <key> ...`). Due when the record holds no pass begun or the last one began more than the period
+                   before (the first merge past it starts one; no timer, no loop); inside it `not due: the last began
+                   <time>, <d> days ago (period <p> days)`; while one runs `already running: unit <unit> began <time>
+                   at <m>`; else `started: unit <unit> (<how>, wall cap <w>s, CPU cap <c>s, limit <l>s, its lines in
+                   <pass dir>/pass.log) runs the <n> cases at <m>, oldest proof first, <k> owed (not run since the
+                   last pass began) first; the routine goes on without it`, or `not started: ...; the next merge
+                   starts it`. The pass dir, <git common dir>/octo-feather/parity-pass/, holds its record, pass.json
+                   (its form: scripts/post_merge.py, step 5's parity pass), under pass.lock, and each case's last
+                   lever output, logs/<case>.log. The pass is one transient unit per clone of its own,
+                   octo-feather-parity-pass-<clone id>, never the map job's, so a pass of hours holds up no map build
+                   (the map job's start, with RuntimeMaxSec the wall cap + 300 and ExecStopPost
+                   `scripts/post_merge.py --pass-end <lanes dir>`; without a manager its own session,
+                   `scripts/post_merge.py --pass-job <lanes dir> --unit-run <limit>`), cwd the checkout, running
+                   `scripts/post_merge.py --pass-job <lanes dir>`: at the lowest processor and disk priority (nice
+                   19, ionice idle), in a scratch worktree at the merge commit (removed at its end), every case's
+                   `tests/parity/lever.py --background CASE` (lever.py --help, Background: nice 19, idle IO,
+                   SCHED_IDLE, single-process, no fast-run turn taken, after its memory floor), one at a time, oldest
+                   proof first (a case never run first, then by its last run's time, so the cases a capped pass did
+                   not reach run first in the next). Each starts only once a fast-run turn is free (no fast run waits
+                   for one, as the map job checks): --background keeps the lever's runs from holding a turn, this
+                   check keeps the pass from starting a run while a fast run waits. With no Herdr agent identity
+                   (HERDR_PANE_ID, OCTO_FEATHER_ROLE, OCTO_FEATHER_PARENT unset), no run of it asks a slot
+                   (octo-feather-slot --help); an end-to-end case whose family is not proved beside a full gate the
+                   lever refuses under --background itself (exit 3, lever.py --help, E2e families): the pass counts
+                   it unproved, not run, its record unchanged so it stays owed, listed in the pass's lines (`parity
+                   pass: <case>: unproved (exit 3): <lever line>`), its record (last: unproved) and the director's
+                   message when one goes. Every lever run reaches no host by the lever's own isolation (lever.py
+                   --help, No network). Each case's result goes in the record as it ends (pass exit 0, fails exit 1
+                   or another, refused exit 2; its lever line, its last; the merge, when, the pass it ran in, its log
+                   and the lever's log dir). The wall cap counts from the pass's start, waiting included: a lever run
+                   still going at it is stopped (SIGINT to its group, SIGKILL 30 s later) and its case stays owed;
+                   the CPU cap (the pass's children's CPU) is checked before each case. At either cap the pass stops,
+                   every case not run owed (last: result capped, why, ran, owed, unproved, wall, CPU). When the pass
+                   ends with dead cases (fails or refused) the director gets one message for the pass, as the
+                   routine's stops are told (once, the merge's lane): `parity pass at <m> (lane <lane>, PR #<n>,
+                   began <time>): <k> dead cases, ... | <case>: <result> (exit <rc>): <lever line> (log <log>);
+                   suspect merges since its last pass at <m>: <sha> <subject>, ...|none | ... | owed to the next
+                   pass: <cases>|none | unproved, not run (lever exit 3: e2e, family not proved beside a full gate):
+                   <cases>|none`, the suspects the first-parent commits since the case's last pass whose diff touches
+                   a file its patches change, its old test or its needs; none dead, nothing sent. A unit ended while
+                   the pass ran (timed out, stopped, killed; the fallback's bounded run too) has its stop hook first
+                   end the running lever's whole process group, its own session as the record names it (running.lever:
+                   SIGTERM, on which the lever removes what it made, SIGKILL 30 s later), its case staying owed; then
+                   the pass recorded failed, its worktree removed, and the dead cases found so far told.
+                   Always ok: it never stops the routine
   step 6 stale agents  `stale`'s report (below), its lines joined by `; `; always ok: it never stops the routine,
                    and a Herdr it cannot read is named in its line (`stale agents: not read: ...`)
   step 7 tell supervisors  each open lane record but --lane's, of the PR's repo (every lane when the PR is the kit
@@ -873,6 +926,49 @@ what to look at there; look, then rerun the same start with --shown STEP when th
 sent), or --absent STEP when it does not and the pane is not compacting (sent once more). Naming either for a step
 with no unknown send is refused. Once the start finishes the file is gone, and a rerun
 is refused as any existing lane.
+
+The brake (spec issue-lifecycle #lanes-start, #boundary-lane-start-brake) runs once the kit, the director pane and
+the repository are read, before the ticket is read or filed, on every start but the rerun of a stopped one (its
+lanes/<key>.start.json there). First the room, before any read: the open lanes, each lane record not archived
+(lanes/*.toml in ${XDG_STATE_HOME:-~/.local/state}/octo-feather and in each of its sessions/*/lanes/), against
+lane_limit in the kit install's gate-budget.toml (7 when unset); at or over it the start is refused, exit 1, in one
+line, `refused (room): <n> of <limit> lanes open (lane_limit <limit>, <install>/gate-budget.toml): <each open lane's
+key, a session's named>; nothing made: archive a lane (octo-feather-lane archive NAME) or raise lane_limit in
+<install>/gate-budget.toml, then rerun`. Else
+it prints `room: <n> of <limit> lanes open`, then reads the Claude account's weekly use from the box's model route:
+Pi's config ($PI_CODING_AGENT_DIR, else ~/.pi/agent), models.json providers.anthropic baseUrl and apiKey, the key resolved as Pi
+resolves it (a leading `!` runs the rest in the shell, its stdout trimmed; else a literal with $NAME and ${NAME} from
+the environment), never printed, logged or stored; then GET <baseUrl>/v1/models and one POST <baseUrl>/v1/messages,
+max_tokens 1, on the newest listed model whose id holds haiku (else the newest listed), 20 s each. The reading is that
+answer's anthropic-ratelimit-unified-7d*-utilization and -reset headers, one weekly window each (7d; 7d_opus or
+7d_sonnet when sent), and its Date header is now. Each reading is appended to
+${XDG_STATE_HOME:-~/.local/state}/octo-feather/usage-readings.jsonl, one line holding that time and each window's
+utilization and reset. Each window is projected to its reset: the burn the higher of the week's average (the share
+over the time since the week began, the reset less 7 days, taken over no less than its first 6 hours) and the last
+hours' (from the oldest stored reading of the same window and reset at least 1 and at most 6 hours old; none, not
+counted), the course the share plus the burn to the reset. The tightest window's course is set against the line, 1 less
+usage_reserve in the kit install's gate-budget.toml (0.1 when unset). Under it, printed before `key=...`: `usage:
+<window> <share> used at <Date> (<route host>), burn <rate>/h (week average <rate>/h, last 6h <rate>/h or none), reset
+<time>, course <share> at reset, under <line> ...`. Over it, in any window, the start is refused, exit 1 before the
+ticket is read or filed, nothing made, no supervisor (the reading still stored), in one line: `refused (usage): <the
+same figures>, over <line> (reserve <share>, usage_reserve in <install>/gate-budget.toml); no lane started, nothing
+made: wait for the reset at <time>, or change usage_reserve in <install>/gate-budget.toml`, the time the latest reset
+of the windows over the line. When the usage cannot be read (no providers.anthropic route or key, a key that is no
+printable ASCII, a baseUrl no request can be built on, a refused connection or a timeout, a non-2xx answer, an answer
+cut short, no model listed, no Date, a utilization that is no finite share from 0 to 2 or a reset not a whole epoch
+second after the Date and within a week and an hour of it (the header named), no unified weekly limit headers: an
+API-key route, or a route to another provider; any other failure of the read or the brake alike, named by its type
+alone) nothing is stored, and each window of this week stored (its reset still ahead of now) is
+carried forward from its last reading: the course that reading's share plus the burn measured then (from the readings
+stored before it) to the reset. A carried course over the line refuses the start the same way: `refused (usage,
+carried): usage not read now (<why>); last reading <window> <share> at <time>, carried at its burn then: burn ...,
+course <share> at reset, over <line> ...`; under it, it prints `usage: not read (<why>); last reading ..., under <line>
+...: the brake did not stop this start`; with no reading this week, `usage: not read (<why>); no reading this week: the
+brake did not stop this start`. Now, with no answer had, is the box's clock, or OCTO_FEATHER_NOW (an ISO time, UTC
+unless it says so) when set, and said: the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>`. With an
+answer had, its Date is now: the override is ignored, the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>
+ignored, the answer's Date is now` and the stored line also records that, as its clock. Whatever the brake cannot read,
+the start is refused only on the room or a course over the line, and otherwise the start goes on.
 
 One subcommand per function, listed in COMMANDS; add a subcommand there.
 """

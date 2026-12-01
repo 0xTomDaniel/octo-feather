@@ -1,0 +1,4 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.4 GiB, the floor 3 GiB: no wait
+restored from a00d2e09: tests/gate/kit/lane_judge.py tests/gate/kit/test_lane_judge.py
+lever: refused: e2e family not proved beside a full gate: lane-judge-real-exact-or-proxy: old tests/gate/kit/test_lane_judge.py::test_real_suite[exact-or-proxy]; new tests/gate/kit/test_lane_judge.py::test_real_suite; case.toml names no e2e_family (--help, E2e families)
