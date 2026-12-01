@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """no-packages.py: a kit copy's JavaScript packages left out, for a nested gate that needs none.
 
-A test helper run as a command (tests/check-refs.sh, tests/check-decision-log.sh,
-tests/gate/kit/gate_untouched.py and gate_recipes_first.py); in tests/lib/ so the gate's tests/*.sh
-glob does not collect it.
+A test helper run as a command (tests/check-refs.sh, tests/check-home-paths.sh,
+tests/check-decision-log.sh, tests/gate/kit/gate_untouched.py and gate_recipes_first.py); in
+tests/lib/ so the gate's tests/*.sh glob does not collect it.
 
   no-packages.py DIR
       DIR's package.json without its devDependencies and its pnpm-lock.yaml one with no packages
