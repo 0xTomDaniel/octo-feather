@@ -21,6 +21,9 @@
 # choose, run inside the same fixture instead of the assertions, with the caller's GATE_WORKERS (default 1), in the
 # named session's pane, or with USER_MISE_HERDR=none outside Herdr (no HERDR_* variable at all); the assertions always
 # run in the pane. Linux only (unshare).
+# Exit: the section's (or the gate's) own status, whatever its clean-up met; a fixture unmount that fails prints
+# umount's error and what holds the mount (pid, command line, what it holds: tests/lib/mount-holders.py), then falls
+# back to a lazy unmount; 74, named, only when that fallback fails too (#1385; owner ruling 2026-11-28 #1343).
 set -euo pipefail
 [[ "$(uname -s)" != Darwin ]] || { echo "user-mise: skipped, not on macOS (unshare; CI runs it)"; exit 0; }
 [[ -z "${USER_MISE_FIXTURE:-}" ]] || { echo "user-mise: skipped inside its own fixture"; exit 0; }
@@ -63,11 +66,9 @@ case "${USER_MISE_STAGE:-0}" in
     # $F a mount of its own, so one recursive unmount takes every bind under it before the removal: the uv cache and
     # pnpm store binds are the box's own, never removed through the fixture (--one-file-system stops at any left).
     mkdir -p "$F" && mount --bind "$F" "$F" || fail "bind $F"
-    # The clean-up (#1385; owner ruling 2026-11-28 #1343): set -e off, so no failed step cuts it short or replaces the
-    # run's exit status. A failed unmount prints umount's own error and what holds the mount
-    # (tests/lib/mount-holders.py, the kit copy's, run by the gate's Python where it is reachable: the box's
-    # checkout and Python may sit under the HOME still mounted over, a failed umount -R having taken the binds under
-    # it), then falls back to a lazy unmount; only a mount no fallback took off fails the run: exit 74, named.
+    # The clean-up (Exit, above): set -e off, so no failed step cuts it short or replaces the run's exit status. The
+    # holder report is the kit copy's, run by the gate's Python where it is reachable: the box's checkout and Python
+    # may sit under the HOME still mounted over, a failed umount -R having taken the binds under it.
     unmount() {
       local e p; e="$(umount -R "$1" 2>&1)" && return 0
       printf 'user-mise: clean-up: %s\nuser-mise: clean-up: what holds %s or %s:\n' "$e" "$RH" "$F" >&2

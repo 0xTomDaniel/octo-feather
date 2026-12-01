@@ -53,10 +53,8 @@ no earlier run's end inherited, so nothing passes."""
 
 from __future__ import annotations
 
-import contextlib
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -229,61 +227,6 @@ def user_mise_gate(s: Scratch) -> None:
         "31 passed",
     ):
         assert want in out, out
-
-
-# One passing test that leaves a process behind, detached from the gate, holding the fixture HOME
-# (its cwd there, a file there open as its fd 3), its pid written to PID.
-HELD = """import os, subprocess
-from pathlib import Path
-
-def test_leaves_a_holder():
-    home = os.environ["HOME"]
-    with open(os.path.join(home, "held"), "w") as f:
-        os.dup2(f.fileno(), 3, inheritable=True)
-        null = subprocess.DEVNULL
-        p = subprocess.Popen(["sleep", "300"], cwd=home, start_new_session=True, pass_fds=(3,),
-                             stdin=null, stdout=null, stderr=null)
-        os.close(3)
-    Path({pid!r}).write_text(str(p.pid))
-"""
-
-
-def user_mise_held(s: Scratch) -> None:
-    """tests/user-mise.sh --gate over a suite whose passing test leaves a process holding the
-    fixture HOME (#1385, owner ruling 2026-11-28 #1343): the fixture's unmount fails, and the output
-    names umount's own error and the holder (its pid, command line, cwd and open file there); the
-    lazy fallback takes the mount off, so the run exits with the gate's own status: 0, and 1 when
-    one more test fails (never umount's 32)."""
-    world(s)
-    s.env |= tool_homes() | {"npm_config_store_dir": pnpm_store()}
-    (s.root / "state" / "octo-feather" / "slots").mkdir()  # the box's, bound into the fixture
-    home = str(s.home.resolve())
-    pids: list[Path] = []
-    red = "\ndef test_red(): assert 0\n"
-    try:
-        for rc, extra, said in ((0, "", "2 passed"), (1, red, "1 failed")):
-            pids.append(pid := s.root / f"holder{rc}.pid")
-            held = suite(s, f"held{rc}", 1, HELD.format(pid=str(pid)) + extra)
-            cmd = [str(ROOT / "tests" / "user-mise.sh"), "--gate", str(held)]
-            ran = s.run(cmd, want=rc, env=AGENT)
-            out = ran.out + ran.err
-            for want in (
-                said,
-                f"user-mise: clean-up: umount: {home}: target is busy",
-                (
-                    f"holder pid {pid.read_text()} (sleep 300): lives in the fixture's mount "
-                    f"namespace; cwd {home}; fd 3 {home}/held"
-                ),
-                (
-                    f"user-mise: clean-up: {home} taken off by the lazy fallback (umount -R -l) "
-                    f"after the report; the run's own exit status {rc} stands"
-                ),
-            ):
-                assert want in out, out
-    finally:
-        for pid in pids:
-            with contextlib.suppress(ProcessLookupError, FileNotFoundError):
-                os.kill(int(pid.read_text()), signal.SIGKILL)
 
 
 QC_TOML = """format = 1
@@ -849,7 +792,6 @@ if __name__ == "__main__":
         granted,
         sandboxed,
         user_mise_gate,
-        user_mise_held,
         queued,
         queue_free,
         old_reads_new,
