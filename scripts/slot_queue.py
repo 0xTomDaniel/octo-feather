@@ -45,6 +45,9 @@ Interface:
                                           KIND-I.run.json records it (Run(pid, lane, since,
                                           items)); one held with its record unreadable is
                                           Run(0, "unknown", "unknown", None)
+      held() -> list[Run]                 runs(), read under KIND.files.lock: the probe of a
+                                          caller outside a take (the parity lever and pass), so
+                                          no take's flock is refused because it probed
     box(kind, budget, env) -> SlotQueue   KIND's queue over the box's slots dir, home(env),
         by BUDGET and ENV (Rule.load), on system_clock: the one way every command opens it
     home(env) -> Path                     the box's slots dir from ENV: octo-feather/slots
@@ -461,6 +464,12 @@ class SlotQueue:
     def runs(self) -> list[Run]:
         """The runs holding KIND's locks now (this module's docstring)."""
         return [r for lk, rec in self._lock_paths() if (r := _held_run(lk, rec))]
+
+    def held(self) -> list[Run]:
+        """runs() under KIND.files.lock, the lock every take holds while it flocks a slot: a take
+        never finds a lock held by this probe (this module's docstring)."""
+        with self._locked():
+            return self.runs()
 
     # The interface.
 
