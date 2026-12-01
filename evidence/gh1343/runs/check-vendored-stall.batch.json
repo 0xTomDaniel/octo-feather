@@ -1,0 +1,12 @@
+{
+ "case": "check-vendored-stall",
+ "exit": 2,
+ "seconds": 10,
+ "started": "2026-11-28T20:02:53Z",
+ "ended": "2026-11-28T20:03:03Z",
+ "peak_mib": 239,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-check-vendored-stall-a_9sqy1y",
+ "first_failing": "check-vendored test: want exit 0, got 1: check-vendored: spec-chat: docs/specs/.viz/runtime.js is missing; it is a carried copy of 0xTomDaniel/spec-chat@09d5286 skill/review-spec/assets/viz/runtime.js; run `scripts/check-vendored --update spec-chat`, then `just check`"
+}

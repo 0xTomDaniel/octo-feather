@@ -1,0 +1,11 @@
+{
+ "case": "lane-merge-ask",
+ "exit": 2,
+ "seconds": 20,
+ "peak_mib": 235,
+ "memory": [
+  "lever: memory: MemAvailable 9.4 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-merge-ask-0fxklfe2",
+ "first_failing": "lane-merge-ask test: 'verdict 7 d353cf2 /tmp/gate.286XxQ/tmp.HGBEh8NMGK/report' want exit 0, got 1:  octo-feather-lane verdict: report names no Range: add `Range: <from>..<to>`, the commit the review diffed from and the head it reviewed (scope: .agents/skills/code-review/SKILL.md (Verdict step)), th"
+}

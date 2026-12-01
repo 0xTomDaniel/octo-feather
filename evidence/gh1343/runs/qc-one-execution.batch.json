@@ -1,0 +1,12 @@
+{
+ "case": "qc-one-execution",
+ "exit": 2,
+ "seconds": 65,
+ "started": "2026-11-28T20:14:47Z",
+ "ended": "2026-11-28T20:15:52Z",
+ "peak_mib": 484,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-qc-one-execution-wx7r3blp",
+ "first_failing": "qc-one-execution test: metadata only: want the agent fallback, no demo, no crash; got 2: INSUFFICIENT EVIDENCE acceptance-b: $ none"
+}

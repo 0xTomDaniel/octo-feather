@@ -1,0 +1,2 @@
+lever: refused: (a) on the clean tree the old test did not run scripts/octo-feather-accepted (coverage) (exit 2, log /tmp/parity-accepted-61rcdqhd/none.old.log)
+restored from d62452c4: tests/accepted.sh tests/fixtures/accepted/a-edited.spec.html tests/fixtures/accepted/a.spec.html

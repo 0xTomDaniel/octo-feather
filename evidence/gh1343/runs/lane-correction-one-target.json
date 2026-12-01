@@ -1,0 +1,11 @@
+{
+ "case": "lane-correction-one-target",
+ "exit": 0,
+ "seconds": 35,
+ "peak_mib": 236,
+ "memory": [
+  "lever: memory: MemAvailable 12.1 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-correction-one-target-x4vzfb8x",
+ "first_failing": null
+}

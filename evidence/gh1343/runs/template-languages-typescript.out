@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait
+restored from 3e8c414: tests/fixtures/classify-stub/pi tests/fixtures/lane-report/gh tests/fixtures/lane-report/herdr tests/lib/prepared.py tests/lib/template-languages.sh tests/template-languages-typescript.sh
+  old ran (clean tree): templates/typescript/scripts/check-languages.ts (exec scripts/check-languages.ts), templates/typescript/tests/trend-reporter.ts (open tests/trend-reporter.ts)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: bare-run-full  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: trend-reporter.ts (TypeScript template) counts a run with no GATE_RECIPES as holding the static steps: a bare vitest run, which skips them, is tier full.)
+defect: both-pins-allowed  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: check-languages.ts (TypeScript template) looks for package.json's pin under the wrong key (packagemanager), so packageManager and mise.toml both pinning pnpm passes (rule 6).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-template-languages-typescript-x17mm623

@@ -1,0 +1,11 @@
+{
+ "case": "lane-correction-kit-lane",
+ "exit": 0,
+ "seconds": 66,
+ "peak_mib": 237,
+ "memory": [
+  "lever: memory: MemAvailable 11.2 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-correction-kit-lane-kyscvbr4",
+ "first_failing": null
+}

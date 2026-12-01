@@ -1,0 +1,12 @@
+{
+ "case": "lane-judge-real-exact-or-proxy",
+ "exit": 3,
+ "seconds": 10,
+ "peak_mib": 236,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.4 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-judge-real-exact-or-proxy-muaj7xqe",
+ "first_failing": null
+}

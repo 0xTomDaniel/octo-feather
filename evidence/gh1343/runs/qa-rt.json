@@ -1,0 +1,12 @@
+{
+ "case": "qa-rt",
+ "exit": 0,
+ "seconds": 65,
+ "peak_mib": 263,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qa-rt-4yu_ws74",
+ "first_failing": null
+}

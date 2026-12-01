@@ -1,0 +1,11 @@
+{
+ "case": "lane-correction-refusal",
+ "exit": 0,
+ "seconds": 75,
+ "peak_mib": 237,
+ "memory": [
+  "lever: memory: MemAvailable 12.2 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-correction-refusal-8r3d2gzy",
+ "first_failing": null
+}

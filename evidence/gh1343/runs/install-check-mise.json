@@ -1,0 +1,12 @@
+{
+ "case": "install-check-mise",
+ "exit": 0,
+ "seconds": 347,
+ "peak_mib": 818,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 12.8 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-install-check-mise-4t0g69f9",
+ "first_failing": null
+}

@@ -1,0 +1,478 @@
+"""The scenarios of tests/gate/kit/test_lane_post_merge_parity.py (its items), this file their
+command (testkit.main): scripts/octo-feather-lane post-merge step 5, the parity pass (issue 1363;
+quality #acceptance-parity-pass-due, #acceptance-parity-pass-capped, #acceptance-parity-pass-told,
+#acceptance-parity-network-free), offline.
+
+The world: a target repo's origin (main: B, then three merge commits M1, M2, M3) and its clone, the
+director's checkout, on main at B. PR 7, 8 and 9 (lanes gh7, gh8, gh9) were merged as M1, M2 and M3:
+each routine is resumed at step 5, its lane's post-merge record holding steps 1-4 ok for its merge
+and the checkout at that merge, as a merge's run leaves them (the routine's own resume,
+octo-feather-lane --help, post-merge; steps 1-4 are proven by their own scenarios,
+tests/gate/kit/lane_post_merge.py), so no gh is asked. The Herdr stand-in holds the director's pane
+w9:p99 under the kit's own herdr-say; the systemd stand-in answers as systemd-run and systemctl; a
+scratch state dir, its slots dir holding the box's fast-run turns. The target has no fast-map recipe
+(the map is skipped: its own scenarios prove it). At B it holds five parity cases, a to e (b's patch
+changes scripts/x, c needs tests/fixtures/c, e's new test is end-to-end, its family not proved: the
+lever refuses it under --background, exit 3), its gate-budget.toml's pass period (7 days), a wall
+cap of 60 s (10 s from M2 on) and a CPU cap of 1 s, and a stand-in lever (tests/parity/lever.py,
+committed): it logs each call (case, switches, HEAD, nice value, checkout, the agent identity it was
+given) to LEVER_LOG, then does what LEVER_PLAN's entry for the case says (burn: CPU seconds; sleep:
+seconds; exit: 0 parity holds, 1 parity fails, 2 refused, 3 refused as an e2e case of no proved
+family), printing a line as the lever does. M1 changes scripts/x, M2 tests/fixtures/c/f and the wall
+cap, M3 the README. The real lever's run is proven at its own seam (tests/gate/kit/parity_lever.py);
+network_free runs it through the pass, in a target holding it.
+
+due: the last pass began 8 days before, cases b and c proved 3 days and 1 day before, every fast-run
+turn held: PR 7's routine (run from a supervisor's pane) starts the pass and goes on (exit 3), the
+pass says it waits for a turn and runs no case; once a turn is free it runs a, d, e, b, c (never
+proved first), each with --background, at nice 19, at M1 in a scratch worktree (removed after), with
+no agent identity, so none of its runs asks a slot; e is refused by the lever (exit 3): unproved,
+owed; the rest hold: nothing told. PR 8's routine, inside the period, starts none.
+capped: no pass ever; a and b burn 0.6 s of CPU each, d sleeps past the wall cap. PR 7's pass stops
+at the CPU cap after a and b, c, d and e owed; a pass 8 days later (PR 8) runs c and d first, d
+stopped at the wall cap, so d, e, a and b stay owed.
+told: the last pass, 8 days before, proved a to d at B; at M3 (PR 9) b fails and c is refused: the
+director gets one message naming each with its lever line and its suspect merges (M1 for b's patch
+target, M2 for c's needs), neither naming M3, then e as owed and unproved; a and d are not named.
+unit_limit: the unit's own end under a lever still running, the fallback unit's (no systemd
+manager): the record holds the pass running at M1 (as step 5 writes it), a sleeping 120 s; the
+unit's command, `scripts/post_merge.py --pass-job LANES --unit-run 2`, run with a 2 s limit. It is
+driven directly, not through `octo-feather-lane post-merge`: the routine gives the unit the wall cap
+plus 300 s, so through it a limit is at least five minutes away; the command is the very one step 5
+starts. After it returns no lever process is left, the pass is recorded failed, a stays owed, the
+worktree is gone.
+network_free: the target holds the real lever and a case whose old and new test connect to a
+listener on the caller's loopback: the pass's lever run, in the pass's unit, fails, and the listener
+holds no connection.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import socket
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from herdr_messaging import ASSETS, agent, herdr_world, lines
+from lane_post_merge_map import DIRECTOR, GREEN, H, Turns
+from parity_lever import CONFTEST, JUSTFILE
+from testkit import HERE, ROOT, Ran, Scratch, kit, main
+
+BUDGET = (
+    "parity_pass_period_days = 7\n"
+    "parity_pass_wall_seconds = {wall}\n"
+    "parity_pass_cpu_seconds = 1.0\n"
+)
+LEVER = """#!/usr/bin/env python3
+import json, os, subprocess, sys, tempfile, time
+from pathlib import Path
+
+case, root = sys.argv[-1], Path(__file__).resolve().parents[2]
+plan = json.loads(Path(os.environ["LEVER_PLAN"]).read_text()).get(case, {})
+git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True)
+call = {"case": case, "flags": sys.argv[1:-1], "head": git.stdout.strip(), "top": str(root)}
+call["nice"] = os.getpriority(os.PRIO_PROCESS, 0)
+agent = ("HERDR_PANE_ID", "OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT")
+call["agent"] = sorted(k for k in agent if k in os.environ)
+call["pid"] = os.getpid()
+with open(os.environ["LEVER_LOG"], "a") as f:
+    f.write(json.dumps(call) + "\\n")
+t = time.process_time()
+while time.process_time() - t < plan.get("burn", 0):
+    pass
+time.sleep(plan.get("sleep", 0))
+rc, logs = plan.get("exit", 0), tempfile.mkdtemp(prefix="parity-" + case + "-")
+print("restored from b: tests/old.sh")
+if rc == 2:
+    sys.stderr.write("lever: refused: (a) on the clean tree the old test did not run scripts/x")
+    sys.stderr.write(" (exit 1)\\n")
+    sys.exit(2)
+if rc == 3:
+    sys.stderr.write("lever: refused: e2e family not proved beside a full gate: " + case + "\\n")
+    sys.exit(3)
+old = ("pass" if rc == 0 else "FAIL") + " (exit " + str(rc) + ")"
+print("defect: none  old: " + old + "  new: pass (exit 0)")
+print("parity " + ("holds" if rc == 0 else "FAILS") + ": want both pass with no defect, ", end="")
+print("both fail on each; logs: " + logs)
+sys.exit(rc)
+"""
+PYPROBE = """import os, socket
+
+
+def test_probe() -> None:
+    socket.create_connection(("127.0.0.1", int(os.environ["PROBE_PORT"])), timeout=5).close()
+    print("probe: reached")
+"""
+CASE = 'old = "tests/old_{c}.sh"\nold_at = "0000000"\nneeds = [{needs}]\nnew = "tests/new_{c}.sh"\n'
+PATCH = "x breaks\ndiff --git a/scripts/x b/scripts/x\n--- a/scripts/x\n+++ b/scripts/x\n"
+STARTED = (
+    r"step 5 coverage map: ok: coverage map: skipped: .*; parity pass: started: unit "
+    r"(octo-feather-parity-pass-\S+) \(systemd-run --user, wall cap {wall}s, CPU cap 1s, "
+    r"limit {limit}s, its lines in {d}/pass\.log\) runs the {n} cases at {m}, oldest proof first, "
+    r"{owed} owed \(not run since the last pass began\) first; the routine goes on without it"
+)
+
+
+def _commit(p: Scratch, seed: Path, files: dict[str, str], n: int) -> None:
+    for f, text in files.items():
+        (seed / f).parent.mkdir(parents=True, exist_ok=True)
+        (seed / f).write_text(text)
+    for f in files:
+        if f.endswith((".py", ".sh")) or f == "scripts/octo-feather-slot":
+            (seed / f).chmod(0o755)
+    p.git(seed, "add", "-A")
+    p.git(seed, "commit", "-qm", f"c{n}")
+
+
+def _origin(p: Scratch, commits: list[dict[str, str]]) -> None:
+    """origin.git holding COMMITS on main, and the target, a clone of it."""
+    o, seed = p.root / "origin.git", p.root / "seed"
+    p.run(["git", "init", "-q", "--bare", "-b", "main", str(o)])
+    p.git(p.root, "init", "-q", "-b", "main", str(seed))
+    for n, files in enumerate(commits):
+        _commit(p, seed, files, n)
+    p.git(seed, "push", "-q", str(o), "HEAD:main")
+    p.run(["git", "clone", "-q", str(o), str(p.root / "target")])
+
+
+def build(p: Scratch) -> None:
+    base = {"gate-budget.toml": BUDGET.format(wall=60), "tests/parity/lever.py": LEVER}
+    base["scripts/x"] = "x\n"
+    base |= {"tests/fixtures/c/f": "f\n", "README.md": "r\n"}
+    for c in "abcd":
+        needs = '"tests/fixtures/c"' if c == "c" else ""
+        base[f"tests/parity/{c}/case.toml"] = CASE.format(c=c, needs=needs)
+    base["tests/parity/b/x-breaks.patch"] = PATCH
+    # e: its new test end-to-end (its header), its case.toml naming no e2e_family
+    base["tests/e.sh"] = "#!/bin/sh\n# gate: e2e\nexit 0\n"
+    base["tests/parity/e/case.toml"] = CASE.format(c="e", needs="").replace(
+        'new = "tests/new_e.sh"', 'new = "tests/gate/test_gate.py::test_script[tests/e.sh]"'
+    )
+    m2 = {"tests/fixtures/c/f": "f2\n", "gate-budget.toml": BUDGET.format(wall=10)}
+    _origin(p, [base, {"scripts/x": "x1\n"}, m2, {"README.md": "r3\n"}])
+
+
+def build_real(p: Scratch) -> None:
+    """The target holding the real lever (copied: it finds its repo beside itself) and a gate of a
+    few files, as tests/gate/kit/parity_lever.py's scratch kit holds them (its justfile's `test`
+    runs the one test it names under the gate's heavy_slot.py; its conftest.py lists the gate's
+    items), and one case, net, whose old item and new file connect to PROBE_PORT."""
+    base = {"tests/parity/lever.py": (ROOT / "tests" / "parity" / "lever.py").read_text()}
+    base["gate-budget.toml"] = BUDGET.format(wall=600) + "fast_workers = 3\nfast_runs = 1\n"
+    base |= {"justfile": JUSTFILE, "tests/conftest.py": CONFTEST, "tests/test_probe.py": PYPROBE}
+    for f in ("tests/gate/heavy_slot.py", "scripts/octo-feather-slot", "scripts/slot_queue.py"):
+        base[f] = (ROOT / f).read_text()
+    base["README.md"] = "r\n"
+    # old_at HEAD: the old item is in the new file, here at every commit
+    case = 'old = "tests/test_probe.py::test_probe"\nold_at = "HEAD"\nneeds = []\n'
+    base["tests/parity/net/case.toml"] = case + 'new = "tests/test_probe.py"\n'
+    _origin(p, [base, {"README.md": "r1\n"}, {"README.md": "r2\n"}, {"README.md": "r3\n"}])
+
+
+class World:
+    """The prepared world in S, the target on main at B; PLAN the stand-in lever's plan;
+    `post_merge` runs the routine for PR N."""
+
+    def __init__(
+        self, s: Scratch, plan: dict[str, dict[str, float]], *, real: bool = False
+    ) -> None:
+        s.prepare(
+            "lane-post-merge-parity-real" if real else "lane-post-merge-parity",
+            build_real if real else build,
+        )
+        self.s, self.t = s, s.root / "target"
+        revs = s.git(self.t, "rev-list", "--reverse", "origin/main").split("\n")
+        self.b, self.m = revs[-4], revs[-3:]
+        s.git(self.t, "checkout", "-q", "-B", "main", self.b)
+        self.d = self.t / ".git" / "octo-feather" / "parity-pass"
+        self.unit = ""
+        self.herdr = herdr_world(s, {DIRECTOR: agent(DIRECTOR, "director", "idle")})
+        self.state = s.root / "state"
+        (self.state / "octo-feather" / "slots").mkdir(parents=True)
+        (self.state / "octo-feather" / "director.toml").write_text(f'pane = "{DIRECTOR}"\n')
+        (s.bin / "systemd-run").symlink_to(HERE / "systemd.py")
+        self.syslog, self.log = s.root / "systemd.log", s.root / "lever.log"
+        # e: the lever's --background refusal of an e2e case of no proved family (exit 3)
+        (s.root / "plan.json").write_text(json.dumps({"e": {"exit": 3}} | plan))
+        for k in ("VIRTUAL_ENV", "GH_REPO"):
+            s.env.pop(k, None)
+        s.env |= {
+            "XDG_STATE_HOME": str(self.state),
+            "FAKE_SYSTEMD_LOG": str(self.syslog),
+            "LEVER_LOG": str(self.log),
+            "LEVER_PLAN": str(s.root / "plan.json"),
+            "PATH": f"{ASSETS}{os.pathsep}{s.env['PATH']}",
+        }
+
+    def seed(self, began_days: float, cases: dict[str, float]) -> None:
+        """The pass record: the last pass began BEGAN_DAYS before; each case of CASES proved at B
+        that many days before."""
+        self.d.mkdir(parents=True, exist_ok=True)
+        began = ago(began_days)
+        seen = {
+            c: {"result": "pass", "exit": 0, "merge": self.b, "at": ago(n), "pass": began}
+            for c, n in cases.items()
+        }
+        rec = {"began": began, "running": None, "last": None, "cases": seen}
+        (self.d / "pass.json").write_text(json.dumps(rec))
+
+    def age(self, days: float) -> None:
+        """The last pass moved DAYS back, as if it began then: its start, and each case it ran."""
+        rec = self.record()
+        was, rec["began"] = rec["began"], ago(days)
+        for e in rec["cases"].values():
+            if e.get("pass") == was:
+                e["pass"] = rec["began"]
+        (self.d / "pass.json").write_text(json.dumps(rec))
+
+    def post_merge(self, n: int, **env: str) -> Ran:
+        """PR N's routine (lane ghN), resumed at step 5: its record holds steps 1-4 ok for PR N's
+        merge, as a merge's run leaves them (the routine's own resume: octo-feather-lane --help,
+        post-merge), and the checkout is at that merge, as step 4 leaves it."""
+        m = self.m[n - 7]
+        self.s.git(self.t, "merge", "-q", "--ff-only", m)
+        done = ("merged", "main CI", "kit refresh", "checkout")
+        steps = [
+            {"number": i, "name": x, "outcome": "ok", "line": f"{x} for {m[:12]}", "at": ago(0)}
+            for i, x in enumerate(done, 1)
+        ]
+        rec = {"lane": f"gh{n}", "pr": n, "head": H, "merge": m, "base": "main", "steps": steps}
+        records = self.state / "octo-feather" / "post-merge"
+        records.mkdir(parents=True, exist_ok=True)
+        (records / f"gh{n}.json").write_text(json.dumps(rec | {"close": None, "unit": None}))
+        r = self.s.run(
+            [kit("octo-feather-lane"), "post-merge", str(n), H, "--lane", f"gh{n}"],
+            want=3,
+            cwd=self.t,
+            env=env,
+        )
+        sys.stdout.write(f"$ octo-feather-lane post-merge {n} ...  # exit {r.rc}\n{r.out}\n")
+        assert r.out.split("\n")[-1] == GREEN.format(lane=f"gh{n}", pr=n), r.out
+        return r
+
+    def step5(self, r: Ran) -> str:
+        return next(x for x in r.out.split("\n") if x.startswith("step 5 "))
+
+    def started(self, r: Ran, m: str, owed: int, wall: int = 60, n: int = 5) -> None:
+        """R's step 5 line says the pass started at M, its wall cap WALL, OWED cases owed first;
+        its unit is self.unit from then on."""
+        line = self.step5(r)
+        d = re.escape(str(self.d))
+        want = STARTED.format(d=d, m=m[:12], owed=owed, wall=wall, limit=wall + 300, n=n)
+        got = re.fullmatch(want, line)
+        assert got, f"want the pass started at {m[:12]}, {owed} owed: {line}"
+        self.unit = self.unit or got[1]
+        assert got[1] == self.unit, line
+
+    def ended(self, units: int) -> None:
+        """Waits until UNITS pass units have ended (each logged after its stop hook ran)."""
+        end = time.monotonic() + 60
+        while sum(f"unit {self.unit} ended" in x for x in lines(self.syslog)) < units:
+            assert time.monotonic() < end, f"units never ended: {lines(self.syslog)}"
+            time.sleep(0.1)
+        log = self.d / "pass.log"
+        sys.stdout.write(f"# the pass's lines\n{log.read_text() if log.exists() else ''}")
+
+    def waiting(self) -> None:
+        log, said = self.d / "pass.log", "parity pass: waiting for a free fast-run turn (held: "
+        end = time.monotonic() + 60
+        while said not in (log.read_text() if log.exists() else ""):
+            assert time.monotonic() < end, f"the pass never said it waits: {lines(log)}"
+            time.sleep(0.1)
+
+    def calls(self) -> list[dict[str, Any]]:
+        return [json.loads(x) for x in lines(self.log)]
+
+    def said(self) -> list[str]:
+        prompts = lines(self.herdr / "prompts")
+        return [x.split("\t", 1)[1] for x in prompts if x.startswith(DIRECTOR)]
+
+    def record(self) -> dict[str, Any]:
+        return json.loads((self.d / "pass.json").read_text())
+
+    def show(self) -> None:
+        """The pass record, on stdout: what a demo reads."""
+        sys.stdout.write(f"# the pass record, {self.d / 'pass.json'}\n")
+        sys.stdout.write(json.dumps(self.record(), indent=1) + "\n")
+
+    def trees(self) -> list[str]:
+        out = self.s.git(self.t, "worktree", "list", "--porcelain")
+        return [x for x in out.split("\n") if x.startswith("worktree ")]
+
+
+def ago(days: float) -> str:
+    then = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)
+    return then.isoformat(timespec="seconds")
+
+
+def due(s: Scratch) -> None:
+    w = World(s, {})
+    m1 = w.m[0]
+    w.seed(8, {"b": 3, "c": 1})
+    turns = Turns(w.state)
+    try:
+        r = w.post_merge(7, OCTO_FEATHER_ROLE="supervisor")
+        w.started(r, m1, 3)  # a, d and e, never proved
+        w.waiting()  # every fast-run turn held: the pass waits, no case run
+        assert w.calls() == [], f"a case ran while every fast-run turn was held: {w.calls()}"
+    finally:
+        turns.release()
+    w.ended(1)
+    calls = w.calls()
+    assert [c["case"] for c in calls] == ["a", "d", "e", "b", "c"], calls
+    for c in calls:
+        assert c["nice"] == 19, f"want the lowest priority: {calls}"
+        assert (c["head"], c["agent"], c["flags"]) == (m1, [], ["--background"]), calls
+        assert c["top"] != str(w.t), f"run in the checkout, not a scratch worktree: {calls}"
+    rec = w.record()
+    for c in "abcd":
+        e = rec["cases"][c]
+        assert (e["result"], e["exit"], e["merge"]) == ("pass", 0, m1), rec
+        assert e["line"].startswith("parity holds: "), rec
+        assert Path(e["log"]).is_file(), rec
+    last = rec["last"]
+    assert (last["result"], last["owed"], last["unproved"]) == ("done", ["e"], ["e"]), rec
+    assert ("e" in rec["cases"], rec["running"]) == (False, None), rec
+    assert len(w.trees()) == 1, w.trees()
+    assert w.said() == [], f"told with no dead case: {w.said()}"
+    r = w.post_merge(8)
+    line = w.step5(r)
+    assert re.search(r"; parity pass: not due: the last began \S+, 0\.0 days ago", line), line
+    assert line.endswith("(period 7 days)"), line
+    assert len(w.calls()) == 5, f"a merge inside the period ran cases: {w.calls()}"
+    assert sum(" --unit=octo-feather-parity-pass-" in x for x in lines(w.syslog)) == 1
+
+
+def capped(s: Scratch) -> None:
+    w = World(s, {"a": {"burn": 0.6}, "b": {"burn": 0.6}, "d": {"sleep": 120}})
+    m1, m2, _ = w.m
+    w.started(w.post_merge(7), m1, 0)
+    w.ended(1)
+    assert [c["case"] for c in w.calls()] == ["a", "b"], w.calls()
+    w.show()
+    last = w.record()["last"]
+    assert (last["result"], last["owed"]) == ("capped", ["c", "d", "e"]), last
+    assert last["why"].startswith("the CPU cap, 1 s, reached ("), last
+    w.age(8)
+    w.started(w.post_merge(8), m2, 3, wall=10)
+    w.ended(2)
+    assert [c["case"] for c in w.calls()] == ["a", "b", "c", "d"], w.calls()
+    w.show()
+    rec = w.record()
+    last = rec["last"]
+    assert (last["result"], last["owed"]) == ("capped", ["d", "e", "a", "b"]), last
+    assert last["why"] == "the wall cap, 10 s, reached while d ran: stopped", last
+    assert "d" not in rec["cases"], rec
+    assert (rec["cases"]["c"]["merge"], rec["cases"]["a"]["merge"]) == (m2, m1), rec
+    assert len(w.trees()) == 1, w.trees()
+    assert w.said() == [], w.said()
+
+
+def told(s: Scratch) -> None:
+    w = World(s, {"b": {"exit": 1}, "c": {"exit": 2}})
+    m1, m2, m3 = w.m
+    w.seed(8, dict.fromkeys("abcd", 8))
+    w.started(w.post_merge(9), m3, 1, wall=10)  # e, never proved
+    w.ended(1)
+    w.show()
+    said = w.said()
+    sys.stdout.write("# the director's messages\n" + "\n".join(said) + "\n")
+    assert len(said) == 1, said
+    parts = said[0].split(" | ")
+    assert re.fullmatch(
+        rf"parity pass at {m3[:12]} \(lane gh9, PR #9, began \S+\): 2 dead cases, each no longer "
+        "proving its new test",
+        parts[0],
+    ), said
+    log = w.d / "logs"
+    b, c = parts[1], parts[2]
+    assert b.startswith(
+        "b: fails (exit 1): parity FAILS: want both pass with no defect, both fail on each; logs: "
+    ), b
+    assert f" (log {log}/b.log); suspect merges since its last pass at {w.b[:12]}: " in b, b
+    assert c.startswith(
+        "c: refused (exit 2): lever: refused: (a) on the clean tree the old test did not run "
+        f"scripts/x (exit 1) (log {log}/c.log); suspect merges since its last pass at {w.b[:12]}: "
+    ), c
+    assert re.search(rf": {m1[:7]}[0-9a-f]* c1$", b), f"want M1 alone, b's patch target: {b}"
+    assert re.search(rf": {m2[:7]}[0-9a-f]* c2$", c), f"want M2 alone, c's needs: {c}"
+    assert parts[3:] == [
+        "owed to the next pass: e",
+        "unproved, not run (lever exit 3: e2e, family not proved beside a full gate): e",
+    ], said
+    rec = w.record()
+    assert [rec["cases"][x]["result"] for x in "abcd"] == ["pass", "fails", "refused", "pass"]
+
+
+def unit_limit(s: Scratch) -> None:
+    w = World(s, {"a": {"sleep": 120}})
+    m1 = w.m[0]
+    w.s.git(w.t, "merge", "-q", "--ff-only", m1)  # the checkout at the merge, as step 4 leaves it
+    w.seed(8, {})
+    rec = w.record()
+    began = ago(0)
+    rec["began"] = began
+    rec["running"] = {"merge": m1, "lane": "gh7", "pr": 7, "unit": "u", "how": "start_new_session"}
+    rec["running"] |= {"began": began, "wall": 60, "cpu": 1, "tree": "", "dead": [], "unproved": []}
+    (w.d / "pass.json").write_text(json.dumps(rec))
+    lanes = str(w.state / "octo-feather" / "lanes")
+    pm = str(ROOT / "scripts" / "post_merge.py")
+    r = s.run([pm, "--pass-job", lanes, "--unit-run", "2"], cwd=w.t)
+    sys.stdout.write(f"$ post_merge.py --pass-job LANES --unit-run 2  # exit {r.rc}\n{r.out}\n")
+    calls = w.calls()
+    assert [c["case"] for c in calls] == ["a"], calls
+    pid = calls[0]["pid"]
+    end = time.monotonic() + 5  # the lever, its parent killed, is reaped by init
+    while Path(f"/proc/{pid}").exists() and time.monotonic() < end:
+        time.sleep(0.1)
+    state = (
+        Path(f"/proc/{pid}/stat").read_text().split()[2]
+        if Path(f"/proc/{pid}").exists()
+        else "gone"
+    )
+    assert state == "gone", f"lever pid {pid} still there ({state}) after the unit ended: {r.out}"
+    rec = w.record()
+    last = rec["last"]
+    assert (rec["running"], last["result"]) == (None, "failed"), rec
+    assert last["why"].endswith(" ended timeout (killed KILL) while the pass ran"), rec
+    assert (last["owed"][:1], "a" in rec["cases"]) == (["a"], False), rec
+    assert len(w.trees()) == 1, w.trees()
+
+
+def network_free(s: Scratch) -> None:
+    if shutil.which("bwrap") is None:
+        sys.exit("bwrap is not on PATH: the lever refuses to run without it (lever.py --help)")
+    w = World(s, {}, real=True)
+    with socket.create_server(("127.0.0.1", 0)) as srv:
+        port = str(srv.getsockname()[1])
+        r = w.post_merge(7, PROBE_PORT=port)
+        line = w.step5(r)
+        got = re.search(r"parity pass: started: unit (octo-feather-parity-pass-\S+) ", line)
+        assert got, line
+        w.unit = got[1]
+        w.ended(1)
+        srv.settimeout(0)
+        reached = 0
+        while True:
+            try:
+                srv.accept()[0].close()
+            except OSError:  # none pending
+                break
+            reached += 1
+    e = w.record()["cases"]["net"]
+    assert (e["result"], e["exit"]) == ("fails", 1), e
+    assert reached == 0, f"{reached} connection(s) reached the caller's loopback: {e}"
+    for side in ("old", "new"):
+        out = (Path(e["logs"]) / f"none.{side}.log").read_text()
+        assert "Connection refused" in out, out  # it tried, and found no listener
+        assert "probe: reached" not in out, out
+
+
+if __name__ == "__main__":
+    main(due, capped, told, unit_limit, network_free)
