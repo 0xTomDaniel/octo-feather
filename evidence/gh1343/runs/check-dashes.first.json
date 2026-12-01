@@ -1,0 +1,7 @@
+{
+ "case": "check-dashes",
+ "exit": 0,
+ "seconds": 7571,
+ "logs": "/tmp/parity-check-dashes-vq4sufoc",
+ "first_failing": null
+}

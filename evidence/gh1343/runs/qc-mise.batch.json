@@ -1,0 +1,12 @@
+{
+ "case": "qc-mise",
+ "exit": 2,
+ "seconds": 10,
+ "started": "2026-11-28T20:13:51Z",
+ "ended": "2026-11-28T20:14:01Z",
+ "peak_mib": 190,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-qc-mise-bffh_4vo",
+ "first_failing": "qc test: offline: no route to any network (user+network namespace)"
+}

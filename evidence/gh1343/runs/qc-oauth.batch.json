@@ -1,0 +1,12 @@
+{
+ "case": "qc-oauth",
+ "exit": 2,
+ "seconds": 25,
+ "started": "2026-11-28T20:14:22Z",
+ "ended": "2026-11-28T20:14:47Z",
+ "peak_mib": 241,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-qc-oauth-1wtrsa_e",
+ "first_failing": "qc test: offline: no route to any network (user+network namespace)"
+}

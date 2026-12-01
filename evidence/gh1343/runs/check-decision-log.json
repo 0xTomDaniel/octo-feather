@@ -1,0 +1,12 @@
+{
+ "case": "check-decision-log",
+ "exit": 0,
+ "seconds": 110,
+ "peak_mib": 341,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-check-decision-log-62rvgajf",
+ "first_failing": null
+}

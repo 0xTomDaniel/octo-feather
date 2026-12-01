@@ -7,6 +7,8 @@ old_at = "a00d2e09"
 needs = ["tests/gate/kit/qa_sections.py", "tests/gate/kit/testkit"]
 # The same script, as its gate item: its id kept.
 new = "tests/gate/test_gate.py::test_script[tests/qa-isolation.sh]"
+# Its e2e family, proved beside a full gate (lever.py --help, E2e families; evidence/gh1343/e2e-families.md).
+e2e_family = "qa"
 
 # How the clean old run shows it ran each file a defect patches (lever.py --help): coverage:
 # scripts/eval_grading.py, the module the Python kit script octo-feather-qa imports, run by the kit

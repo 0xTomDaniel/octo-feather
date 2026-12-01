@@ -1,0 +1,12 @@
+{
+ "case": "qc-eval-verdict-stale",
+ "exit": 0,
+ "seconds": 25,
+ "peak_mib": 236,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qc-eval-verdict-stale-r354p4mn",
+ "first_failing": null
+}

@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 11.1 GiB, the floor 3 GiB: no wait
+restored from 644fad70: tests/check-gate-free.sh
+  old ran (clean tree): scripts/check-gate-free (exec scripts/check-gate-free)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: no-recipe-open  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a dry run naming no recipe (another just's wording) reads as runs no recipe, so no check run marker (check-gate-free just_runs; #240, CI's just 1.59 fail-open).)
+defect: unanswered-open  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a just command line just cannot answer for (just -q check) counts as no check run, so qa and the judge run unrefused under it (check-gate-free --help, --run fails closed).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-check-gate-free-nhsprnib

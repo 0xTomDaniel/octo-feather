@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 10.7 GiB, the floor 3 GiB: no wait
+restored from 32130e87: tests/gate/kit/check_ts.py tests/gate/kit/test_check_ts.py tests/gate/kit/testkit/__init__.py
+  old ran (clean tree): justfile (run just check-ts)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: baseline-grows  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: just check-ts suppresses every new no-explicit-any into eslint-suppressions.json: the baseline grows, the new `any` passes unnamed.)
+defect: tsc-errors-unflagged  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: just check-ts lets tsc errors pass unnamed: no fix line, only eslint decides.)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-check-ts-findings-7a432sip

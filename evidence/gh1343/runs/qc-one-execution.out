@@ -1,0 +1,5 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait
+lever: note: tests/qc-one-execution.sh names tests/fixtures/qc-judge: missing, and needs omits it
+restored from 3e8c414: tests/fixtures/spec-status/good/demo.spec.html tests/gate/conftest.py tests/gate/test_gate.py tests/qc-one-execution.sh
+lever: refused: e2e family not proved beside a full gate: qc-one-execution: new tests/gate/kit/test_qc_one_execution.py::test_capture; new tests/gate/kit/test_qc_one_execution.py::test_judged_from_records; new tests/gate/kit/test_qc_one_execution.py::test_strict; new tests/gate/kit/test_qc_one_execution.py::test_partial; new tests/gate/kit/test_qc_one_execution.py::test_metadata_only; new tests/gate/kit/test_qc_one_execution.py::test_artifacts_missing; new tests/gate/kit/test_qc_one_execution.py::test_two_specs; case.toml names no e2e_family (--help, E2e families)

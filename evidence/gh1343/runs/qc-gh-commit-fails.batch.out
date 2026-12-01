@@ -1,0 +1,5 @@
+restored from a00d2e09: tests/gate/kit/qc_gh.py tests/gate/kit/test_qc_gh.py
+  old ran (clean tree): scripts/octo-feather-qc (exec scripts/octo-feather-qc)
+defect: none  old: FAIL (exit 2)  new: pass (exit 0)
+defect: restore-skipped  old: FAIL (exit 2)  new: FAIL (exit 2)  (Seeded defect: a failed status commit leaves the status file modified, uncommitted (octo-feather-qc --help, exit 3).)
+parity FAILS: want both pass with no defect, both fail on each; logs: /tmp/parity-qc-gh-commit-fails-g2aar3ls

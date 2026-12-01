@@ -1,0 +1,12 @@
+{
+ "case": "qa-history",
+ "exit": 0,
+ "seconds": 75,
+ "started": "2026-11-28T20:03:03Z",
+ "ended": "2026-11-28T20:04:18Z",
+ "peak_mib": 319,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-qa-history-3u23okzn",
+ "first_failing": null
+}

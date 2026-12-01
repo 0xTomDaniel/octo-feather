@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 10.8 GiB, the floor 3 GiB: no wait
+restored from d62452c4: tests/check-templates.sh
+  old ran (clean tree): scripts/check-templates (exec scripts/check-templates)
+defect: none  old: FAIL (exit 1)  new: pass (exit 0)
+defect: gate-recipes-ignored  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: GATE_RECIPES is never read, so check-languages listed there counts as never run (check-templates check_wiring; #362).)
+defect: languages-never-checked  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the gate-recipe check looks for the wrong recipe, so a gate without check-languages passes (check-templates check_wiring; #362).)
+parity FAILS: want both pass with no defect, both fail on each; logs: /tmp/parity-check-templates-mvvp_5a5

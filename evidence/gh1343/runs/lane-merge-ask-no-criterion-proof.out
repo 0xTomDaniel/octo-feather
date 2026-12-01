@@ -1,0 +1,4 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 12.0 GiB, the floor 3 GiB: no wait
+restored from 8f8afb9c: tests/gate/kit/lane_merge_ask.py tests/gate/kit/test_lane_merge_ask.py
+lever: refused: (a) on the clean tree the old test did not run scripts/merge_ask.py (coverage) (exit 1, log /tmp/parity-lane-merge-ask-no-criterion-proof-slz6lm51/none.old.log)

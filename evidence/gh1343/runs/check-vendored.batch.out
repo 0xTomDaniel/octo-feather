@@ -1,0 +1,2 @@
+restored from d62452c4: tests/check-vendored.sh
+lever: refused: (a) on the clean tree the old test did not run scripts/check-vendored (coverage) (exit 2, log /tmp/parity-check-vendored-2a1g2y36/none.old.log)
