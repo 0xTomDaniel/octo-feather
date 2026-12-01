@@ -4742,5 +4742,16 @@
    ],
    "verdict": "**pass**"
   }
+ },
+ "logs": {
+  "dir": "/home/exedev/.local/state/octo-feather/beside-runs/20261201T132523Z",
+  "sha256": {
+   "gate-1.log": "6714265a92b8f236e783d55e94e7c1008151338fa9c45f66b87b4ef9bbbe4616",
+   "sampler.log": "dd758d8c7f64a9e308aa540a4be7c5c83e5355c76a1994c17d7b35faa5794999",
+   "spend-ledger-try1.cpu": "6f65e793934814473fb9567dd9d1af3b5ed1390fefc29e1293c572a066a3283c",
+   "spend-ledger-try1.lever.log": "038c1a59d19baec3837d2f0f01f6fd291e6cd9242aa505eea76ff6dba475724f",
+   "spend-ledger-try1.peak": "b4334c42239a6bd9482948869093c240b49819b90007c0f63145d189784b60d0",
+   "table.md": "7e19de4f0cc9b117dbe397cd5d81a76792e425c65206de56967837d8911cdd25"
+  }
  }
 }

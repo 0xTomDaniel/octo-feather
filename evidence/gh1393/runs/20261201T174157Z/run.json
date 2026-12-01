@@ -3992,5 +3992,21 @@
   "slot records": [],
   "units": [],
   "processes": []
+ },
+ "logs": {
+  "dir": "/home/exedev/.local/state/octo-feather/beside-runs/20261201T174157Z",
+  "sha256": {
+   "gate-1.log": "868fea7b258a711aaa73df49829f4054c84ddbb7a26bff8b89395d6a00b94a6b",
+   "qa-history-try1.cpu": "c27a7ffe435777ecacde29e8003cfbd62468c79ea113d8d87af19c8b23d00109",
+   "qa-history-try1.lever.log": "ea7326c5efb6ddd07ca825d944c8c6d9b663b9742a890c5acd01c49ec4b1027b",
+   "qa-history-try1.peak": "682e5317be8a6035ba07ebda049653853cb87ecf517cbf571a8dfadf753057f6",
+   "qa-history-try2.cpu": "d503dcc7f67a11878d3338a7a0334eb65789b59069e34faa3c657d47be5aa58c",
+   "qa-history-try2.lever.log": "e7775fa71312b9922a7791a9677c70185e2e27b98ce2382937912cb928453ddc",
+   "qa-history-try2.peak": "4426b1e522a8ddb46c1d0c19c4ea41e284e99c58236da8c17f5efaeb91b8a03e",
+   "qa-history-try3.cpu": "34f6c847746edd05e25761d1111444166b2d6ebc04d6283b3e622f4fef3041dd",
+   "qa-history-try3.lever.log": "670dfb828581c2cae9ac4843ba14ddbbf4e51a5beb85e2a999fcf0199dc8d8ba",
+   "qa-history-try3.peak": "11e5198ebde996f77be31f0084f1419fe7689003a2ccff090e99b57a64f4e44b",
+   "sampler.log": "5c4e8b465d5ac74b0bdf3f36ffd38d78770fc3983d37fe8e3a6e7daa22aaaf9f"
+  }
  }
 }

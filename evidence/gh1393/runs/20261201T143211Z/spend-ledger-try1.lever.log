@@ -1,8 +1,0 @@
-lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
-lever: memory: MemAvailable 12.2 GiB, the floor 3 GiB: no wait
-restored from 7efa40cb: tests/fixtures/spend-ledger/nested-tool.ts tests/lib/spend-ledger.sh tests/spend-ledger.sh tests/spend-out
-  old ran (clean tree): extensions/spend-ledger.ts (open extensions/spend-ledger.ts)
-defect: none  old: pass (exit 0)  new: pass (exit 0)
-defect: inherited-role-wins  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a parent's inherited OCTO_FEATHER_ROLE wins over the role pi-role launched (spend-ledger.ts header; spend#writer-agent).)
-defect: zero-price-known  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a zero-priced model's $0 counts as a reported cost, not unknown (spend-ledger.ts header, Cost; spend#rule-cost).)
-parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-spend-ledger-fszpido5

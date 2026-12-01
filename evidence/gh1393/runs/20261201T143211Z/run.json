@@ -4802,5 +4802,16 @@
    ],
    "verdict": "not proved: gate 1 item 48.8 s over alone max 35.4"
   }
+ },
+ "logs": {
+  "dir": "/home/exedev/.local/state/octo-feather/beside-runs/20261201T143211Z",
+  "sha256": {
+   "gate-1.log": "021b21181ff95873139e119e6d8439f4a33854fe1e282402c44be23ae1896886",
+   "sampler.log": "f3d0e1f64b6adbb38d8b9c70dea70f20040a3c3875495daa4433700c4fc18505",
+   "spend-ledger-try1.cpu": "f3dec64e1a5cae5335269eb5bdf1bb41710f074abbe3c651ebdb1acf6471e404",
+   "spend-ledger-try1.lever.log": "5b58ba7daa4e1f1768cd309bd6ea32b47a0e9a20886ace47538c7ce877e804b4",
+   "spend-ledger-try1.peak": "c3e8354fb7f056b244a522a1fe0dae3f638d20931e5d7fb3d05a736b801e8b32",
+   "table.md": "ca7068f6c5b2ee12c4825bba5aa78fbb610d3890b3d20ef68b6f542a05f55031"
+  }
  }
 }
