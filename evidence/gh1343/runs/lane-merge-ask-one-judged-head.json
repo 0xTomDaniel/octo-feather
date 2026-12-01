@@ -1,0 +1,11 @@
+{
+ "case": "lane-merge-ask-one-judged-head",
+ "exit": 2,
+ "seconds": 20,
+ "peak_mib": 238,
+ "memory": [
+  "lever: memory: MemAvailable 12.0 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-merge-ask-one-judged-head-szjmu4me",
+ "first_failing": "main("
+}

@@ -1,0 +1,12 @@
+{
+ "case": "qc-advisory-node-shim",
+ "exit": 3,
+ "seconds": 10,
+ "peak_mib": 241,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qc-advisory-node-shim-qszfe05x",
+ "first_failing": null
+}

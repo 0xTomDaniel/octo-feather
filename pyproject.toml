@@ -351,8 +351,6 @@ extraPaths = ["tests/gate", "scripts"]
   "PTH120",
   "PTH123",
   "PTH207",
-  "S606",
-  "S607",
   "T201",
 ]
 "scripts/octo-feather-evidence" = [
@@ -436,7 +434,6 @@ extraPaths = ["tests/gate", "scripts"]
   "E702",
   "E731",
   "E741",
-  "FURB167",
   "I001",
   "PERF203",
   "PLR0913",
@@ -444,9 +441,7 @@ extraPaths = ["tests/gate", "scripts"]
   "PLR0917",
   "PLR2004",
   "PLW1510",
-  "PT018",
   "PTH101",
-  "PTH109",
   "S108",
   "S607",
   "SIM105",
@@ -613,6 +608,7 @@ extraPaths = ["tests/gate", "scripts"]
     "EM102",
     "ICN001",
     "N818",
+    "PLC0415",
     "TRY003",
 ]
 "scripts/lane_ticketing.py" = [
@@ -735,7 +731,6 @@ extraPaths = ["tests/gate", "scripts"]
     "EM101",
     "EM102",
     "PLR0912",
-    "S607",
     "T201",
     "TRY003",
 ]

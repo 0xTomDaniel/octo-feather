@@ -21,6 +21,7 @@ import re
 import resource
 import shlex
 import shutil
+import socket
 import statistics
 import subprocess
 import sys
@@ -1119,7 +1120,7 @@ def drive_role_launch(f: Feature) -> None:
     v = f.s.contract.values
     if "web_roles" not in v or "web_servers" not in v:
         die("qc.toml [values] needs web_roles and web_servers: the role-launch drive's expected web roles and servers")
-    roles = ("director", "supervisor", "implementer", "general-worker", "corrector", "code-reviewer", "qc-judge", "shaper")
+    roles = ("director", "supervisor", "implementer", "general-worker", "corrector", "code-reviewer", "shaper")
     servers = v["web_servers"].split()
     sc = RUN_DIR / "scratch" / "role-launch"
     shutil.rmtree(sc, ignore_errors=True)
@@ -2302,9 +2303,9 @@ def drive_qa_history(f: Feature) -> None:
 
 
 def drive_qc_fallback(f: Feature) -> None:
-    """`just qc` on a scratch target whose qc.toml declares a demo for acceptance-a and none for acceptance-b: acceptance-a
-    decided by its demo's checks, acceptance-b by the agent fallback, a fresh qc judge (the kit's stub judge,
-    tests/fixtures/qc-judge/pi, as pi: SKILL.md) under the time cap, its report read back as acceptance-b's record."""
+    """`just qc` on a scratch target whose qc.toml declares a demo for acceptance-a and none for acceptance-b (no tagged test
+    either): acceptance-b alone gets insufficient evidence naming that it has neither, with no sandbox, judge or model
+    started (ADR 0035); beside acceptance-a, the demo's pass and the same insufficient evidence; no record for acceptance-b."""
     v = f.s.contract.values
     if "qc_demo_pass" not in v:
         die("qc.toml [values] needs qc_demo_pass: the qc-fallback drive's scratch demo")
@@ -2313,6 +2314,11 @@ def drive_qc_fallback(f: Feature) -> None:
     shutil.rmtree(sc, ignore_errors=True)
     (r / "docs" / "specs").mkdir(parents=True)
     (sc / "state").mkdir()
+    (sc / "stub").mkdir()
+    # A Pi that reaches no model, first on the sandbox's PATH (OCTO_FEATHER_QC_PATH: a plain PATH entry loses to the Pi a
+    # mise-shimmed `just` puts ahead of it, #261): the advisory on acceptance-a's record asks it and gets no answer.
+    (sc / "stub" / "pi").write_text('#!/bin/sh\necho "verify stub pi: no model here" >&2; exit 9\n')
+    (sc / "stub" / "pi").chmod(0o755)
 
     def git(*args: str) -> str:
         return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True).stdout.strip()
@@ -2333,38 +2339,37 @@ def drive_qc_fallback(f: Feature) -> None:
     git("add", "-A")
     git("commit", "-q", "-m", "contract: a demo for acceptance-a, none for acceptance-b")
     head = git("rev-parse", "HEAD")
-    # Scratch box state (qc's reports, the scratch target's evidence store); the kit's stub judge first on the sandbox's
-    # PATH (OCTO_FEATHER_QC_PATH: a plain PATH entry loses to the Pi a mise-shimmed `just` puts ahead of it, #261).
-    f.env = {"XDG_STATE_HOME": str(sc / "state"), "OCTO_FEATHER_QC_PATH": f"{f.s.repo}/tests/fixtures/qc-judge"}
-    f.pre = ["env", "-C", str(r)]   # just qc runs where the supervisor stands: the target's worktree
-    f.run("qc", "just", "--justfile", f"{f.s.repo}/justfile", "qc", "docs/specs/demo.status.json", "7", "acceptance-a", "acceptance-b")
-    f.pre = []
-    f.obs("qc", "report", json.dumps(qc_report(f, "qc")))
-    f.obs("qc", "store", output([f.s.kit, "octo-feather-evidence", "read", "--repo", str(r), "--criterion", "demo#acceptance-b", "--commit", head, "--json"],
-                                env=case_env(f.env))[1])
-    st = json.loads(git("show", "HEAD:docs/specs/demo.status.json"))["criteria"]
-    f.obs("qc", "built", f"{st['acceptance-a']['status']} {st['acceptance-b']['status']}\n")
-    rid = r"([0-9]{8}T[0-9]{6}Z-[0-9a-f]{8})"
+    f.env = {"XDG_STATE_HOME": str(sc / "state"), "OCTO_FEATHER_QC_PATH": str(sc / "stub")}
+    neither = "\n  missing: no tagged acceptance test and no declared demo\n  evidence incomplete; decision none; record none\n"
 
-    def holds(c: Case) -> bool:
-        a = re.search(r"(?m)^PASS acceptance-a: \$ .*\n  demo exit status 0\n  evidence complete; decision demo checks; record " + rid + "$", c.out)
-        b = re.search(r"(?m)^PASS acceptance-b: \$ judge acceptance-b\n  why acceptance-b\n  evidence complete; decision agent fallback; record " + rid + "$", c.out)
-        rep = json.loads(c.o["report"])
-        run = rep.get("fallback", {}).get("acceptance-b", {})
-        brief = [ln for ln in run.get("stdout", "").splitlines() if ln.startswith("BRIEF ")]
-        rec = [x for x in json.loads(c.o["store"]) if b and x["record"]["id"] == b.group(1)]
-        if c.code != 0 or not a or not rec or sorted(rep.get("fallback", {})) != ["acceptance-b"] or c.o["built"] != "built built\n":
-            return False
-        stored = json.loads(Path(rec[0]["dir"], "outputs", "judge.report.json").read_text())
-        cap = rep.get("cap_s")   # the fixed cap qc states (its FALLBACK_CAP_S): the judge's parent is timeout at it
-        return (isinstance(cap, int) and cap > 0 and f"qc: agent fallback demo#acceptance-b: a fresh qc judge, time cap {cap} s" in c.err
-                and run.get("stdout", "").startswith(f"PARENT timeout --foreground -k 10 {cap} ") and len(brief) == 1
-                and brief[0].startswith("BRIEF - acceptance-b: ") and rec[0]["record"]["revision"] == head
-                and stored["criteria"] == [{"id": "acceptance-b", "verdict": "pass", "command": "judge acceptance-b",
-                                            "output": "out acceptance-b", "why": "why acceptance-b"}])
-    f.check("qc", holds)
-    f.run("read", "octo-feather-evidence", "read", "--repo", str(r), "--criterion", "demo#acceptance-b", "--commit", head)
-    f.check("read", lambda c: c.code == 0 and "1 record(s)" in c.out and "judge.report.json (" in c.out)
+    def statuses() -> str:
+        st = json.loads(git("show", "HEAD:docs/specs/demo.status.json"))["criteria"]
+        return f"{st['acceptance-a']['status']} {st['acceptance-b']['status']} {git('rev-parse', 'HEAD')}\n"
+
+    def ran(name: str, *ids: str) -> None:   # just qc where the supervisor stands: the target's worktree
+        f.pre = ["env", "-C", str(r)]
+        f.run(name, "just", "--justfile", f"{f.s.repo}/justfile", "qc", "docs/specs/demo.status.json", "7", *ids)
+        f.pre = []
+        f.obs(name, "report", json.dumps(qc_report(f, name)))
+        f.obs(name, "built", statuses())
+
+    def short(c: Case) -> bool:   # acceptance-b: insufficient evidence naming neither, nothing judged, no fallback key
+        rep: dict[str, Any] = json.loads(c.o["report"])
+        results: list[dict[str, Any]] = rep.get("results", [])
+        none: dict[str, Any] = {}
+        b = next((x for x in results if x.get("id") == "acceptance-b"), none)
+        return (c.code == 2 and re.search(r"(?m)^INSUFFICIENT EVIDENCE acceptance-b: .*" + re.escape(neither), c.out + "\n") is not None
+                and not re.search(r"pi-role|agent fallback", c.err) and "fallback" not in rep and "cap_s" not in rep
+                and b.get("record") is None and b.get("missing") == ["no tagged acceptance test and no declared demo"])
+
+    ran("neither", "acceptance-b")
+    f.check("neither", lambda c: short(c) and "qc sandbox" not in c.err and c.o["built"] == f"planned planned {head}\n")
+    ran("mixed", "acceptance-a", "acceptance-b")
+    rid = r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}"
+    f.check("mixed", lambda c: short(c) and c.o["built"].startswith("built planned ") and re.search(
+        r"(?m)^PASS acceptance-a: \$ .*\n  demo exit status 0\n  evidence complete; decision demo checks; record " + rid + "$", c.out) is not None)
+    f.run("read", "octo-feather-evidence", "read", "--repo", str(r), "--criterion", "demo#acceptance-b", "--commit", head, "--json")
+    f.check("read", lambda c: c.code == 0 and json.loads(c.out) == [])
     f.env = {}
     say(f"qc-fallback evidence: {f.d}")
 
@@ -3183,8 +3188,160 @@ def drive_merge_tiers(f: Feature) -> None:
         x.startswith(f"relay carried: the director's relay of PR #36 at {fix[:12]} carries to {m2[:12]}: ")
         and f"clean merge of main {m2[:12]}: lane hunks identical" in x for x in c.out.splitlines()))
 
+    digest_cases(f, sc, rec, base, store, git, lane_cmd)
     f.env, f.pre = {}, []
     say(f"merge-tiers evidence: {f.d}")
+
+
+def digest_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store: Path,  # noqa: PLR0913, PLR0917
+                 git: Callable[..., str], lane_cmd: Callable[..., None]) -> None:
+    """The merge digest (issues 1339, 1340) on the realcase's recorded day 2026-11-28 (tests/gate/kit/lane_digest.py's
+    world): lane gh49 merges PR #51 (tier 1) on 2026-11-28, lane gh50 PR #52 (tier 2, one clarifies call) the next day,
+    each through `merge` from its supervisor's pane, the second telling the director the digest of 2026-11-28 is due;
+    then `digest 2026-11-28`, `digest` with no DAY (the due day), `digest --sent` from the supervisor's pane
+    (refused) and the director's, and `digest` again (none due). The testkit's gh answers only the three recordings,
+    the digest's reads once per digest made; the testkit's clock (testkit/clock/sitecustomize.py) sets each command's
+    day. origin.git's main is set where GitHub's stood before each merge (the fake gh's merge moves no git)."""
+    w = sc / "world-digest"
+    st = w / "state" / "octo-feather"
+    (st / "lanes").mkdir(parents=True)
+    panes = {"gh49": ("zt1:p1", 51), "gh50": ("zt2:p1", 52)}
+    for lane, (pane, pr) in panes.items():
+        (st / "lanes" / f"{lane}.toml").write_text(
+            f'supervisor = "{pane}"\nrepository = "{REALCASE}"\nissue = "{lane}"\n'
+            f'goal = "g"\nstarted_at = "2026-11-24T21:37:22Z"\nwaiting_on = ""\npr = {pr}\n')
+    (st / "director.toml").write_text('pane = "zd1:p1"\n')
+    (w / "herdr").mkdir()
+    agents = {p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0], "tab_id": p.split(":")[0] + ":t1",
+                  "agent_status": "idle", "ready_at": 0}
+              for n, p in (("director", "zd1:p1"), *((n, x[0]) for n, x in panes.items()))}
+    (w / "herdr" / "agents.json").write_text(json.dumps(agents))
+    ki, origin, repo = w / "kit", w / "origin.git", w / "repo"
+    for argv in (["git", "init", "-q", "-b", "main", str(ki)],
+                 ["git", "-C", str(ki), "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather"],
+                 ["git", "clone", "-q", "--bare", str(rec / "realcase-gh1337.bundle"), str(origin)],
+                 ["git", "clone", "-q", str(origin), str(repo)]):
+        subprocess.run(argv, check=True, capture_output=True, env=case_env(base))
+    tapes = [r for t in ("lane-merge-digest-51", "lane-merge-digest-52", *["lane-digest-1339"] * 3)
+             for r in json.loads((rec / f"{t}.json").read_text())]
+    vetoes = json.loads((rec / "lane-veto-1341.json").read_text())   # the veto's own recording (#1341), after them
+    (store / "tape.json").write_text(json.dumps(tapes + vetoes))
+    (store / "log").write_text("")
+
+    def merged(pr: int) -> str:   # the merge commit step 1's recorded read names
+        ask = f"pr view {pr} --json state,headRefOid,mergeCommit,baseRefName,headRefName -R {REALCASE}"
+        return str(json.loads(next(str(r["out"]) for r in tapes if r["request"] == ask))["mergeCommit"]["oid"])
+
+    m1, m2 = merged(51), merged(52)
+    git(repo, "checkout", "-q", "-B", "main", f"{m1}^1")
+    git(repo, "update-ref", "refs/remotes/origin/main", f"{m1}^1")
+    clock = str(rec.parent / "clock")   # the testkit's clock stand-in, beside its recordings
+    env = base | {"XDG_STATE_HOME": str(w / "state"), "OCTO_FEATHER_QC_DIR": str(w / "qc"),
+                  "OCTO_FEATHER_KIT_INSTALL": str(ki), "FAKE_HERDR": str(w / "herdr"), "HERDR_SESSION": "",
+                  "PYTHONPATH": clock, "TESTKIT_NOW": "2026-11-29T08:00:00Z"}
+    due = (f"zd1:p1\tmerge digest due for 2026-11-28: octo-feather-lane digest --repo {REALCASE}, send its text to the "
+           f"owner, then octo-feather-lane digest --repo {REALCASE} --sent <sha12>\n")
+    for name, lane, pr, branch, at, now in (("digest-merge-tier1", "gh49", 51, "gh1337-tier1", m1, "2026-11-28T03:29:00Z"),
+                                            ("digest-merge-tier2", "gh50", 52, "gh1337-tier2", m2, env["TESTKIT_NOW"])):
+        git(origin, "update-ref", "refs/heads/main", at)
+        head = git(repo, "rev-parse", f"origin/{branch}")
+        pane = panes[lane][0]
+        lane_cmd(name, repo, env | {"HERDR_WORKSPACE_ID": pane.split(":")[0], "TESTKIT_NOW": now}, pane, "merge",
+                 str(pr), head[:12], "--repo", REALCASE)
+        prompts = w / "herdr" / "prompts"
+        f.obs(name, "told", "".join(x + "\n" for x in (prompts.read_text().splitlines() if prompts.is_file() else [])
+                                    if "merge digest due" in x))
+        f.check(name, lambda c, n=pr, h=head, ln=lane: c.code == 0 and c.o["gh-merges"].endswith(   # one log, both
+                f"pr merge {n} --merge --match-head-commit {h} -R {REALCASE}\n")
+                and f"merged: PR #{n} at head {h[:12]} (lane {ln})" in c.out.splitlines()
+                and c.o["told"] == ("" if n == 51 else due))   # today is never due; the next day's merge tells it
+    # The worked example (tests/fixtures/merge-digest/README.md): the text and its sha256, as sha256sum gave it.
+    full_sha = "9cd5a28ddf399b873229c6b21ac42aabc846aa2bfeaa8e08dcb1ce0690b4526a"
+    sha = full_sha[:12]
+    day = (rec.parents[3] / "fixtures" / "merge-digest" / "2026-11-28-day.txt").read_text() + f"\nsha256 {sha}\n"
+    calls = len((store / "log").read_text().splitlines())
+    lane_cmd("digest", repo, env, "zd1:p1", "digest", "2026-11-28", "--repo", REALCASE)
+    f.obs("digest", "gh-calls", "".join(x + "\n" for x in (store / "log").read_text().splitlines()[calls:]))
+    call = json.loads(git(repo, "show", f"{m2}:docs/specs/gh1337-demo.calls.jsonl"))
+    full = [f"  spec call gh1337-demo clarifies at {call['at']} (lane gh50)", "  Tier: 2", "  Waits for: nobody",
+            *(f"    {k}: {call[k]}" for k in ("what", "why", "evidence", "role")), "    ruling: none"]
+    f.check("digest", lambda c: c.code == 0 and c.o["gh-calls"] == "".join(
+        str(r["request"]) + "\n" for r in tapes[-2:]) and any(
+        x.startswith("#51 ") and "(tier 1, merged 03:29Z) " in x for x in c.out.splitlines()) and any(
+        x.startswith("#52 ") and "(tier 2, merged 03:30Z) " in x for x in c.out.splitlines())
+        and all(x in c.out.splitlines() for x in full) and any(
+        x.startswith("#53 ") and "(tier not recorded: no merge record) " in x for x in c.out.splitlines())
+        and c.out == day)
+    log = st / "director.handoffs.jsonl"
+
+    def digest_lines() -> str:
+        return "".join(x + "\n" for x in (log.read_text().splitlines() if log.is_file() else []) if '"digest"' in x)
+
+    def gh_since(name: str, n: int) -> None:
+        f.obs(name, "gh-calls", "".join(x + "\n" for x in (store / "log").read_text().splitlines()[n:]))
+        f.obs(name, "digests", digest_lines())
+
+    calls = len((store / "log").read_text().splitlines())
+    lane_cmd("digest-due", repo, env, "zd1:p1", "digest", "--repo", REALCASE)
+    gh_since("digest-due", calls)
+    f.check("digest-due", lambda c: c.code == 0 and c.out == day and c.o["gh-calls"] == "".join(
+        str(r["request"]) + "\n" for r in tapes[-2:]))   # no DAY: the one due day, 2026-11-28, as named
+    calls = len((store / "log").read_text().splitlines())
+    lane_cmd("digest-sent-refused", repo, env, "zt1:p1", "digest", "--repo", REALCASE, "--sent", sha)
+    gh_since("digest-sent-refused", calls)
+    f.check("digest-sent-refused", lambda c: c.code == 1 and "only the director records a digest sent" in c.err
+            and c.o["gh-calls"] == "" and c.o["digests"] == "")
+    lane_cmd("digest-sent", repo, env, "zd1:p1", "digest", "--repo", REALCASE, "--sent", sha)
+    gh_since("digest-sent", calls)
+    f.check("digest-sent", lambda c: c.code == 0 and [
+        {k: v for k, v in json.loads(x).items() if k != "at"} for x in c.o["digests"].splitlines()] == [
+        {"kind": "digest", "repo": REALCASE, "days": ["2026-11-28"], "prs": [51, 52, 53],
+         "sha256": full_sha, "sent": True}])
+    calls = len((store / "log").read_text().splitlines())
+    lane_cmd("digest-none", repo, env, "zd1:p1", "digest", "--repo", REALCASE)
+    gh_since("digest-none", calls)
+    f.check("digest-none", lambda c: c.code == 0 and c.out.startswith("No merge digest due (") and c.o["gh-calls"] == "")
+    veto_cases(f, repo, env, store, log, vetoes, lane_cmd)
+
+
+def veto_cases(f: Feature, repo: Path, env: dict[str, str], store: Path, log: Path,  # noqa: PLR0913, PLR0917
+               vetoes: list[dict[str, object]], lane_cmd: Callable[..., None]) -> None:
+    """The owner's veto (issue 1341), after digest_cases sent the digest of 2026-11-28: `veto 52` from lane gh50's
+    supervisor's pane (refused), `veto 48` (closed unmerged: refused), `veto 52 --said ... --repo <realcase>` from the
+    director's pane (the repair issue filed: the recorded issue create replayed), and `veto 52` again (refused naming
+    the issue). The testkit's gh answers from lane-veto-1341.json, the real veto's recording."""
+    said = "gh1337 demo veto"
+    veto = ["veto", "52", "--said", said, "--repo", REALCASE]
+
+    def since(name: str, n: int) -> None:
+        f.obs(name, "gh-calls", "".join(x + "\n" for x in (store / "log").read_text().splitlines()[n:]))
+        f.obs(name, "vetoes", "".join(x + "\n" for x in (log.read_text().splitlines() if log.is_file() else [])
+                                      if '"veto"' in x))
+
+    view = f"pr view {{}} --json state,title,url,mergedAt,mergeCommit -R {REALCASE}\n"
+    filed = next(str(r["request"]) for r in vetoes if " issue create " in str(r["request"]))
+    merge = json.loads(next(str(r["out"]) for r in vetoes if r["request"] == view.format(52)[:-1]))["mergeCommit"]["oid"]
+    calls = len((store / "log").read_text().splitlines())
+    lane_cmd("veto-refused", repo, env | {"HERDR_WORKSPACE_ID": "zt2"}, "zt2:p1", *veto)
+    since("veto-refused", calls)
+    f.check("veto-refused", lambda c: c.code == 1 and "only the director records a veto" in c.err
+            and c.o["gh-calls"] == "" and c.o["vetoes"] == "")
+    lane_cmd("veto-not-merged", repo, env, "zd1:p1", "veto", "48", "--said", said, "--repo", REALCASE)
+    since("veto-not-merged", calls)
+    f.check("veto-not-merged", lambda c: c.code == 1 and "PR #48 is not merged (CLOSED)" in c.err
+            and c.o["gh-calls"] == view.format(48) and c.o["vetoes"] == "")
+    calls = len((store / "log").read_text().splitlines())
+    lane_cmd("veto", repo, env, "zd1:p1", *veto)
+    since("veto", calls)
+    f.check("veto", lambda c: c.code == 0 and c.o["gh-calls"] == view.format(52) + filed + "\n"
+            and [{k: v for k, v in json.loads(x).items() if k != "at"} for x in c.o["vetoes"].splitlines()]
+            == [{"kind": "veto", "repo": REALCASE, "pr": 52, "merge": merge, "issue": "54", "said": said}]
+            and c.out.splitlines()[-1].startswith("octo-feather-lane start 54 --goal "))
+    calls = len((store / "log").read_text().splitlines())
+    lane_cmd("veto-again", repo, env, "zd1:p1", *veto)
+    since("veto-again", calls)
+    f.check("veto-again", lambda c: c.code == 1 and "PR #52 is already vetoed: issue 54" in c.err
+            and c.o["gh-calls"] == "" and len(c.o["vetoes"].splitlines()) == 1)
 
 
 def drive_pilot_pr(f: Feature) -> None:
@@ -3605,14 +3762,17 @@ def drive_template_edge(f: Feature) -> None:
 
 def drive_run_slots(f: Feature) -> None:
     """The box's heavy-run slot (octo-feather-slot --help) as a lane's implementer and the director meet it, in
-    scratch box state: a lane gh7 whose implementer's `just test` over a 31-item scratch suite is refused before any
-    item runs, naming the grant to ask for; the implementer's own grant refused; the director's grant; status naming
+    scratch box state: a lane gh7 whose implementer's `just test` over a 31-item scratch suite, the slot free and
+    nobody queued, is granted the slot at once for its lane and runs, nobody told (#1326); its next run, red, then a
+    grace with no run: its self-grant ends and gh8's implementer's run is granted the slot at once (#1327); the
+    implementer's own grant refused; the director's grant; status naming
     the holder; the same run then holding the slot and passing; the lock released after it. The queue: gh8 queued
     onto gh7's slot, nothing passed before gh7 ran, the slot passed to gh8 a grace after gh7's run ended with gh8's
-    supervisor and the director told (a stand-in herdr-say records each message), gh7 then told to queue, and a
+    supervisor told, the director not (a stand-in herdr-say records each message), gh7's next run then queuing gh7
+    itself and saying its place, gh7's supervisor told it and the director nothing, and a
     lane queued onto a free kind granted at once. Manual moves and pass-over (#977): a revoke frees the slot, the
-    head granted only after the grace; a revoke then a grant by hand inside the grace keeps the director's choice;
-    that hand-granted lane, starting no run within the bound, passed over to the head. herdr-say is the checkout's own; Herdr (`herdr`) is a stand-in first on
+    head granted only after the grace, the director not told; a revoke then a grant by hand inside the grace keeps the director's choice;
+    that hand-granted lane, starting no run within the bound, passed over to the head, the director told once. herdr-say is the checkout's own; Herdr (`herdr`) is a stand-in first on
     PATH recording each prompt, also behind the justfile's PATH, which puts the kit's herdr-say first. Cases:
     features/run-slots.md."""
     sc = RUN_DIR / "scratch" / "run-slots"
@@ -3630,6 +3790,9 @@ def drive_run_slots(f: Feature) -> None:
     (sc / "suite").mkdir()
     (sc / "suite" / "pytest.ini").write_text("[pytest]\naddopts = -p no:cacheprovider\n")
     (sc / "suite" / "test_many.py").write_text("import pytest\n@pytest.mark.parametrize('n', range(31))\ndef test_n(n): pass\n")
+    shutil.copytree(sc / "suite", sc / "red")  # the same, and one failing test: a red run
+    (sc / "red" / "test_red.py").write_text("def test_red():\n    assert False\n")
+    log = sc / "state" / "octo-feather" / "slots" / "heavy.log"  # the slot log (octo-feather-slot --help, Files)
     grace = 2  # the queue's grace, shortened through its knob (octo-feather-slot --help)
     bound = 6  # the bound, shortened likewise, for the manual-move cases; 30 before them
     box = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "default",   # scratch slots and lane records
@@ -3637,16 +3800,34 @@ def drive_run_slots(f: Feature) -> None:
            "PATH": f"{sc / 'bin'}{os.pathsep}{os.environ['PATH']}"}
     agent = {**box, "OCTO_FEATHER_ROLE": "implementer", "HERDR_PANE_ID": "w9:p3", "OCTO_FEATHER_PARENT": "w9:p1",
              "HERDR_WORKSPACE_ID": "w9"}
+    agent8 = {**agent, "HERDR_PANE_ID": "w8:p3", "OCTO_FEATHER_PARENT": "w8:p1", "HERDR_WORKSPACE_ID": "w8"}
     director = {**box, "OCTO_FEATHER_ROLE": "director", "HERDR_PANE_ID": "w1:p1"}
     gate = ("just", "--justfile", f"{f.s.repo}/justfile", "test", str(sc / "suite"))
     f.env = agent
     f.run("grant-not-director", "octo-feather-slot", "grant", "gh7", "--kind", "heavy")
     f.check("grant-not-director", lambda c: c.code == 77 and "grant is the director's" in c.err)
-    f.run("refused", *gate)
-    f.check("refused", lambda c: c.code == 75 and "passed" not in c.out and (
-        "octo-feather-slot: refused, nothing ran: this heavy run selects 31 items, over heavy_items 30 (gate-budget.toml), "
-        "and lane gh7 holds no heavy grant; current holder: none; ask the director: octo-feather-slot grant gh7 --kind heavy"
-    ) in c.err)
+    f.run("self-grant", *gate)
+    f.obs("self-grant", "said", said.read_text() if said.exists() else "")
+    f.check("self-grant", lambda c: c.code == 0 and "heavy slot: held: the heavy slot for lane gh7, run pid " in c.out
+            and "(granted at once: the heavy slot free, queue empty)" in c.out and "31 passed" in c.out
+            and c.o["said"] == "")
+    f.run("self-grant-status", "octo-feather-slot", "status")
+    f.check("self-grant-status", lambda c: c.code == 0 and " by self w9:p3, expires " in c.out
+            and "  last: " in c.out and " heavy: lane gh7 granted at once, by self w9:p3" in c.out)
+    f.run("self-red", "just", "--justfile", f"{f.s.repo}/justfile", "test", str(sc / "red"))
+    f.check("self-red", lambda c: c.code != 0 and "heavy slot: held: the heavy slot for lane gh7, run pid " in c.out
+            and "1 failed" in c.out)
+    subprocess.run(["sleep", str(grace + 0.5)], check=False)  # the grace after gh7's red run, no run of gh7 since
+    f.env = agent8
+    f.run("self-ended", *gate)
+    f.obs("self-ended", "said", said.read_text() if said.exists() else "")
+    f.obs("self-ended", "log", log.read_text())
+    f.check("self-ended", lambda c: c.code == 0 and "heavy slot: held: the heavy slot for lane gh8, run pid " in c.out
+            and "(granted at once: the heavy slot free, queue empty)" in c.out and "31 passed" in c.out
+            and c.o["said"] == "" and (
+                f"heavy: lane gh7's self-grant ended (its run ended, no run within the {grace} s grace)\n") in c.o["log"]
+            and c.o["log"].endswith(" heavy: lane gh8 granted at once, by self w8:p3\n"))
+    subprocess.run(["sleep", str(grace + 0.5)], check=False)  # gh8's self-grant ends too: the director's grant fits
     f.env = director
     f.run("grant", "octo-feather-slot", "grant", "gh7", "--kind", "heavy")
     f.check("grant", lambda c: c.code == 0 and c.out.startswith("granted: heavy slot to lane gh7 (granted ") and "by w1:p1, expires " in c.out)
@@ -3679,12 +3860,16 @@ def drive_run_slots(f: Feature) -> None:
         "agent prompt w8:p1 octo-feather-slot: the heavy slot is granted to lane gh8 until "
         f"{c.out.split('holder: gh8 (granted ', 1)[1].split(', expires ', 1)[1].split(')', 1)[0]} "
         f"(lane gh7's run ended, no run within the {grace} s grace); run your heavy run now.{wait}"
-        f"agent prompt w1:p1 octo-feather-slot: heavy slot passed from lane gh7 to lane gh8; queue left: none.{wait}"
-    ) == c.o["said"])
-    f.run("refused-queue", *gate)
-    f.check("refused-queue", lambda c: c.code == 75 and "passed" not in c.out and (
+    ) == c.o["said"] and " heavy: passed from lane gh7 to lane gh8; queue left: none" in c.out)
+    told = said.read_text()
+    f.run("self-queue", *gate)
+    f.obs("self-queue", "said-since", said.read_text()[len(told):])
+    f.check("self-queue", lambda c: c.code == 75 and "passed" not in c.out and (
         "and lane gh7 holds no heavy grant; current holder: gh8 (granted "
-    ) in c.err and "ask the director: octo-feather-slot queue gh7 --kind heavy" in c.err)
+    ) in c.err and "; lane gh7 queued for the heavy slot, position 1, by self w9:p3; the slot passes to it" in c.err
+            and "ask the director" not in c.err and c.o["said-since"] == (
+        "agent prompt w9:p1 octo-feather-slot: lane gh7 queued for the heavy slot, position 1, by its run in w9:p3; "
+        f"the slot passes to it as the queue rule says (octo-feather-slot --help) and you are told then.{wait}"))
     f.env = director
     f.run("queue-free", "octo-feather-slot", "queue", "gh7", "--kind", "eval")
     f.obs("queue-free", "said", said.read_text().splitlines(keepends=True)[-1])
@@ -3703,14 +3888,13 @@ def drive_run_slots(f: Feature) -> None:
                 break
             subprocess.run(["sleep", "0.5"], check=False)
 
-    def last(n: int) -> str:
-        return "".join(said.read_text().splitlines(keepends=True)[-n:])
-
     def expires(out: str, lane: str) -> str:
         return heavy(out).split(f"holder: {lane} (granted ", 1)[1].split(", expires ", 1)[1].split(")", 1)[0]
 
     f.run("queue-behind", "octo-feather-slot", "queue", "gh7", "--kind", "heavy")
-    f.check("queue-behind", lambda c: c.code == 0 and c.out == "queued: lane gh7 for the heavy slot, position 1\n")
+    f.check("queue-behind", lambda c: c.code == 0
+            and c.out == "gh7 is already queued for the heavy slot, position 1; nothing changed\n")
+    told = said.read_text()
     f.run("revoke", "octo-feather-slot", "revoke", "gh8", "--kind", "heavy")
     f.check("revoke", lambda c: c.code == 0 and c.out == (
         f"revoked: heavy slot of lane gh8\nthe heavy slot passes to lane gh7 after the {grace} s grace\n"))
@@ -3719,13 +3903,11 @@ def drive_run_slots(f: Feature) -> None:
             and "  queue: 1. gh7 (queued " in c.out and f"to the queue's head after the {grace} s grace" in c.out)
     until_holds("gh7")
     f.run("freed-handed", "octo-feather-slot", "status")
-    f.obs("freed-handed", "said", last(2))
+    f.obs("freed-handed", "said-since", said.read_text()[len(told):])
     f.check("freed-handed", lambda c: c.code == 0 and "  holder: gh7 (granted " in heavy(c.out) and " by queue, " in c.out and (
         f"agent prompt w9:p1 octo-feather-slot: the heavy slot is granted to lane gh7 until {expires(c.out, 'gh7')} "
         f"(the slot free for the {grace} s grace); run your heavy run now.{wait}"
-        f"agent prompt w1:p1 octo-feather-slot: heavy slot free for the {grace} s grace, granted to lane gh7; queue "
-        f"left: none.{wait}"
-    ) == c.o["said"])
+    ) == c.o["said-since"])
     box |= {"OCTO_FEATHER_SLOT_BOUND": str(bound)}
     director |= {"OCTO_FEATHER_SLOT_BOUND": str(bound)}
     f.env = director
@@ -3743,12 +3925,12 @@ def drive_run_slots(f: Feature) -> None:
             and "  queue: 1. gh8 (queued " in c.out and c.o["said-since"] == "")
     until_holds("gh8")
     f.run("passed-over", "octo-feather-slot", "status")
-    f.obs("passed-over", "said", last(3))
+    f.obs("passed-over", "said", said.read_text()[len(told):])
     f.check("passed-over", lambda c: c.code == 0 and "  holder: gh8 (granted " in c.out and (
         f"agent prompt w8:p1 octo-feather-slot: the heavy slot is granted to lane gh8 until {expires(c.out, 'gh8')} "
         f"(lane gh6 started no heavy run within the {bound} s bound); run your heavy run now.{wait}"
         f"agent prompt w6:p1 octo-feather-slot: lane gh6's heavy grant passed to lane gh8: no heavy run started under "
-        f"it within the {bound} s bound; to run, ask the director: octo-feather-slot queue gh6 --kind heavy.{wait}"
+        f"it within the {bound} s bound; your lane's next heavy run queues it again.{wait}"
         f"agent prompt w1:p1 octo-feather-slot: heavy slot passed over lane gh6 (no run within the {bound} s bound) to "
         f"lane gh8; queue left: none.{wait}"
     ) == c.o["said"])
@@ -4105,7 +4287,8 @@ def drive_lane_start(f: Feature) -> None:
     brief.write_text(LANE_BRIEF)
     say(f"target {checkout}: origin's main {main[:12]}, the clone's main one commit behind")
     director = base | {"OCTO_FEATHER_ROLE": "director", "HERDR_PANE_ID": "w0:p1", "HERDR_WORKSPACE_ID": "w0",
-                        "OCTO_FEATHER_KIT_INSTALL": str(kit)}
+                        "OCTO_FEATHER_KIT_INSTALL": str(kit), "PI_CODING_AGENT_DIR": str(w.sc / "pi-agent"),
+                        "XDG_STATE_HOME": str(w.sc / "home" / ".local" / "state")}  # never the box's route or readings
     comms_env(f, director)
     f.run("current-kit", "sh", "-c", 'cd "$1" && exec octo-feather-lane start 905 --goal "$2" --outcome "$3" --brief-file "$4"',
           "sh", str(checkout), LANE_TITLE, "a scratch proof", str(brief))
@@ -4119,11 +4302,23 @@ def drive_lane_start(f: Feature) -> None:
             and f"git -C {kit} merge --ff-only origin/main" in c.err and c.o["made"] == "")
     subprocess.run(["git", "-C", str(kit), "merge", "-q", "--ff-only", "origin/main"], env=clean, check=True, capture_output=True)
     say(f"kit install fast-forwarded as the refusal says: {kit} at {kit_main[:12]}")
-    f.run("start", "sh", "-c", 'cd "$1" && exec octo-feather-lane start 905 --goal "$2" --outcome "$3" --brief-file "$4"',
-          "sh", str(checkout), LANE_TITLE, "a scratch proof", str(brief))
+    replay = subprocess.Popen([sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
+                               "--replay", str(Path(f.s.repo) / LANE_RECORDED)], stdout=subprocess.PIPE, text=True)
+    try:
+        host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
+        lane_route(w.sc, host)
+        say(f"brake route {host}: the testkit provider replaying the real route's recording ({LANE_RECORDED})")
+        f.run("start", "sh", "-c", 'cd "$1" && exec octo-feather-lane start 905 --goal "$2" --outcome "$3" --brief-file "$4"',
+              "sh", str(checkout), LANE_TITLE, "a scratch proof", str(brief))
+    finally:
+        replay.kill()
+        replay.wait()
     out = (f.d / "start.stdout").read_text()
     pane = next((x.removeprefix("pane=") for x in out.split() if x.startswith("pane=")), "")
-    f.check("start", lambda c: c.code == 0 and c.out == f"key=gh905 pane={pane} issue=905\n" and pane.startswith("w"))
+    readings = w.sc / "home" / ".local" / "state" / "octo-feather" / "usage-readings.jsonl"
+    f.obs("start", "readings", readings.read_text() if readings.exists() else "")
+    f.check("start", lambda c: c.code == 0 and c.out == f"room: 0 of 7 lanes open\n{LANE_CLEAR.format(host=host)}\nkey=gh905 pane={pane} issue=905\n"
+            and pane.startswith("w") and c.o["readings"] == LANE_STORED and LANE_KEY not in c.out + c.err)
     f.run("supervisor", "herdr", "agent", "get", "gh905")
     calls = (w.world / "log").read_text().splitlines()
     f.obs("supervisor", "workspace-create", "\n".join(x for x in calls if x.startswith("workspace create ")))
@@ -4158,11 +4353,28 @@ def drive_lane_start(f: Feature) -> None:
     lane_start_files(f, w.sc, store, checkout, clean)
     lane_start_sub_issue(f, w, store, checkout)
     lane_start_unknown(f, w, store, str(checkout), str(brief))
+    lane_start_usage(f, w, store, checkout, kit)
+    lane_start_room(f, w, store, str(checkout), str(brief))
     f.env, f.pre = {}, []
     say(f"lane-start evidence: {f.d}")
 
 
 LANE_START = 'cd "$1" && exec octo-feather-lane start "$2" --goal "$3" --outcome "$4" --brief-file "$5"'
+# The brake's route (issue-lifecycle #acceptance-lane-start-clear, -unread): a dummy key shown nowhere, and the real
+# route's answers recorded by scripts/lane_brake.py record; the reading they give, worked by hand as
+# tests/gate/kit/lane_start.py's CLEAR is, and the one line the start stores of it.
+LANE_KEY = "verify-dummy-anthropic-key"
+LANE_RECORDED = "tests/gate/kit/fixtures/lane-brake"
+LANE_CLEAR = ("usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h, last 6h none), "
+              "reset 2026-12-03T03:00:00Z, course 62% at reset, under 90% (reserve 10%, gate-budget.toml usage_reserve)")
+LANE_STORED = '{"at": "2026-11-28T06:19:36Z", "windows": {"7d": {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}}}\n'
+
+
+def lane_route(sc: Path, host: str) -> None:
+    """The scratch Pi config under SC: providers.anthropic at http://HOST with the dummy LANE_KEY."""
+    (sc / "pi-agent").mkdir(exist_ok=True)
+    route = {"providers": {"anthropic": {"baseUrl": f"http://{host}", "apiKey": LANE_KEY}}}
+    (sc / "pi-agent" / "models.json").write_text(json.dumps(route))
 
 
 def lane_start_exists(f: Feature, w: CommsWorld, checkout: str, brief: str) -> None:
@@ -4178,7 +4390,7 @@ def lane_start_exists(f: Feature, w: CommsWorld, checkout: str, brief: str) -> N
     f.obs("exists", "unchanged", " ".join(k for k in was if was[k] == now[k]))
     made = [x for x in (world / "log").read_text().splitlines()[calls:] if x.startswith(("workspace create", "tab create", "agent start"))]
     f.obs("exists", "made", "\n".join(made))
-    f.check("exists", lambda c: c.code == 1 and c.out == "" and (
+    f.check("exists", lambda c: c.code == 1 and c.out.startswith("room: 1 of 7 lanes open\nusage: ") and c.out.count("\n") == 2 and (
         f"lane gh905 exists: lane record {record}, worktree {wt}, branch gh905, Herdr workspace gh905 (") in c.err
         and c.o["unchanged"] == "record prompts head agents" and c.o["made"] == "")
 
@@ -4254,6 +4466,44 @@ def lane_start_unknown(f: Feature, w: CommsWorld, store: Path, checkout: str, br
             and c.o["goals"] == "1" and c.o["briefs"] == "1")
 
 
+def lane_start_room(f: Feature, w: CommsWorld, store: Path, checkout: str, brief: str) -> None:
+    """issue-lifecycle#acceptance-lane-start-room: lanes gh905, gh906, gh907 and gh909 open in the director's session
+    (verify), one record in the top state dir and two in session s2's make seven, the lane limit (lane_limit, none in
+    the kit install's gate-budget.toml after the usage case, so 7): a start of 910 is refused on the room, though the
+    usage would refuse too, naming the count, the limit, the file, each open lane and the fix; the route the replaying
+    provider logging each request: none; no ticket read, nothing made."""
+    top = w.sc / "home" / ".local" / "state" / "octo-feather"
+    (top / "lanes").mkdir(exist_ok=True)
+    (top / "lanes" / "gh920.toml").write_text('supervisor = "w9:p1"\n')
+    (top / "sessions" / "s2" / "lanes").mkdir(parents=True)
+    for k in ("gh921", "gh922"):
+        (top / "sessions" / "s2" / "lanes" / f"{k}.toml").write_text('supervisor = "w9:p2"\n')
+    asked, budget = w.sc / "room-provider.log", w.sc / "kit-install" / "gate-budget.toml"
+    calls, gh = (w.world / "log").read_text(), (store / "log").read_text()
+    replay = subprocess.Popen([sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
+                               "--replay", str(Path(f.s.repo) / LANE_RECORDED), "--log", str(asked)], stdout=subprocess.PIPE, text=True)
+    try:
+        host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
+        lane_route(w.sc, host)
+        say(f"seven open lane records (verify's gh905 gh906 gh907 gh909, the top's gh920, s2's gh921 gh922); brake route {host}, logging requests")
+        f.run("room", "sh", "-c", LANE_START, "sh", checkout, "910", LANE_TITLE, "a scratch proof", brief)
+    finally:
+        replay.kill()
+        replay.wait()
+    wt = Path(checkout).with_name("target-gh910")
+    made = [str(p) for p in (wt, w.state / "lanes" / "gh910.toml") if p.exists()]
+    made += output(["git", "-C", checkout, "branch", "--list", "gh910"])[1].split()
+    made += ["a herdr call"] if (w.world / "log").read_text() != calls else []
+    made += [x for x in (store / "log").read_text()[len(gh):].splitlines() if not x.startswith("repo view")]
+    made += [f"provider asked: {asked.read_text()}"] if asked.exists() else []
+    f.obs("room", "made", "\n".join(made))
+    keys = ("gh920, gh921 (session s2), gh922 (session s2), gh905 (session verify), gh906 (session verify), gh907 (session verify),"
+            " gh909 (session verify)")
+    f.check("room", lambda c: c.code == 1 and c.out == "" and (
+        f"refused (room): 7 of 7 lanes open (lane_limit 7, {budget}): {keys}; nothing made: archive a lane"
+        f" (octo-feather-lane archive NAME) or raise lane_limit in {budget}, then rerun") in c.err and c.o["made"] == "")
+
+
 LANE_NEW = "Scratch lane"
 LANE_BODY = "The scratch lane's parent.\nIt has two lines.\n"
 
@@ -4263,6 +4513,13 @@ def lane_start_files(f: Feature, sc: Path, store: Path, checkout: Path, clean: d
     ticket; the gh stand-in files issue 907 (one `issue create`, no --parent), the start prints it, then starts gh907."""
     body, brief = sc / "body.md", sc / "brief.md"
     body.write_text(LANE_BODY)
+    readings = sc / "home" / ".local" / "state" / "octo-feather" / "usage-readings.jsonl"
+    readings.unlink()
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        host = f"127.0.0.1:{sock.getsockname()[1]}"
+    lane_route(sc, host)
+    say(f"brake route {host}, a closed port; the box's readings removed, so no reading this week")
     f.run("files", "sh", "-c", 'cd "$1" && exec octo-feather-lane start --new "$2" --body-file "$3" --goal "$2" --outcome "$4"'
           ' --brief-file "$5"', "sh", str(checkout), LANE_NEW, str(body), "a scratch proof", str(brief))
     f.obs("files", "gh-creates", "\n".join(x for x in (store / "log").read_text().splitlines() if x.startswith("issue create")))
@@ -4273,8 +4530,11 @@ def lane_start_files(f: Feature, sc: Path, store: Path, checkout: Path, clean: d
     def ok(c: Case) -> bool:
         lines = c.out.splitlines()
         v = json.loads(c.o["issue-view-907"] or "{}")
-        return (c.code == 0 and len(lines) == 2 and lines[0] == "filed=907"
-                and re.fullmatch(r"key=gh907 pane=w\S+ issue=907", lines[1]) is not None
+        why = f"GET {host}/v1/models: [Errno 111] Connection refused"
+        return (c.code == 0 and len(lines) == 4 and lines[2] == "filed=907" and lines[0] == "room: 2 of 7 lanes open"
+                and lines[1] == f"usage: not read ({why}); no reading this week: the brake did not stop this start"
+                and not readings.exists() and LANE_KEY not in c.out + c.err
+                and re.fullmatch(r"key=gh907 pane=w\S+ issue=907", lines[3]) is not None
                 and c.o["gh-creates"] == f"issue create --title {LANE_NEW} --body-file {body}"
                 and (v.get("title"), v.get("body"), v.get("parent")) == (LANE_NEW, LANE_BODY, None)
                 and c.o["worktree"].strip() == "gh907")
@@ -4299,8 +4559,71 @@ def lane_start_sub_issue(f: Feature, w: CommsWorld, store: Path, checkout: Path)
     made += [x for x in new_calls if x.startswith(("workspace create", "tab create"))]
     made += ["prompt"] if (w.world / "prompts").read_text() != prompts else []
     f.obs("sub-issue", "made", "\n".join(made))
-    f.check("sub-issue", lambda c: c.code == 1 and c.out == "" and "ticket 908 is a sub-issue of 905" in c.err
+    f.check("sub-issue", lambda c: c.code == 1 and c.out.startswith("room: 3 of 7 lanes open\nusage: ") and c.out.count("\n") == 2
+            and "ticket 908 is a sub-issue of 905" in c.err
             and c.o["made"] == "")
+
+
+# The usage and carried refusals (issue-lifecycle #acceptance-lane-start-usage, -carried): the same recording against the
+# line 1 - 0.5, its 62% course over 50%, worked by hand as tests/gate/kit/lane_start.py's USAGE and CARRIED are.
+LANE_OVER = ("over 50% (reserve 50%, usage_reserve in {budget}); no lane started, nothing made: wait for the reset at "
+             "2026-12-03T03:00:00Z, or change usage_reserve in {budget}")
+LANE_USAGE = ("refused (usage): 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h, last 6h "
+              "none), reset 2026-12-03T03:00:00Z, course 62% at reset, " + LANE_OVER)
+LANE_NOW = "2026-11-28T07:19:36Z"
+LANE_CARRIED = (f"clock overridden: OCTO_FEATHER_NOW={LANE_NOW}; refused (usage, carried): usage not read now ({{why}}); "
+                "last reading 7d 19% at 2026-11-28T06:19:36Z, carried at its burn then: burn 0.37%/h (week average 0.37%/h, "
+                "last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, " + LANE_OVER)
+
+
+def lane_start_usage(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit: Path) -> None:
+    """issue-lifecycle#acceptance-lane-start-usage, then #acceptance-lane-start-carried: the box's usage_reserve 0.5 (the
+    kit install's gate-budget.toml, a setting), the box's readings removed, the route replaying the same real recording:
+    `start 910` exits 1 naming the figures, the reset to wait for and the file to change, nothing made, the reading
+    stored; then the route at a closed port and OCTO_FEATHER_NOW an hour after the recorded Date: refused carried from
+    that reading, nothing made, nothing more stored."""
+    budget = kit / "gate-budget.toml"
+    budget.write_text("usage_reserve = 0.5\n")
+    readings = w.sc / "home" / ".local" / "state" / "octo-feather" / "usage-readings.jsonl"
+    readings.unlink(missing_ok=True)
+    say(f"usage_reserve = 0.5 in {budget}; the box's readings removed")
+    brief, log, prompts = str(w.sc / "brief.md"), w.world / "log", w.world / "prompts"
+    calls, sent, gh = len(log.read_text().splitlines()), prompts.read_text(), len((store / "log").read_text().splitlines())
+
+    def made() -> str:
+        out = [str(p) for p in (checkout.with_name("target-gh910"), w.state / "lanes" / "gh910.toml") if p.exists()]
+        out += output(["git", "-C", str(checkout), "branch", "--list", "gh910"])[1].split()
+        out += [x for x in log.read_text().splitlines()[calls:] if x.startswith(("workspace create", "tab create", "agent start"))]
+        out += ["prompt"] if prompts.read_text() != sent else []
+        out += [x for x in (store / "log").read_text().splitlines()[gh:] if x.startswith("issue")]
+        return "\n".join(out)
+
+    replay = subprocess.Popen([sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
+                               "--replay", str(Path(f.s.repo) / LANE_RECORDED)], stdout=subprocess.PIPE, text=True)
+    try:
+        host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
+        lane_route(w.sc, host)
+        say(f"brake route {host}: the testkit provider replaying the real route's recording ({LANE_RECORDED})")
+        f.run("usage", "sh", "-c", LANE_START, "sh", str(checkout), "910", "Over the line", "a scratch proof", brief)
+    finally:
+        replay.kill()
+        replay.wait()
+    f.obs("usage", "readings", readings.read_text() if readings.exists() else "")
+    f.obs("usage", "made", made())
+    f.check("usage", lambda c: c.code == 1 and c.out == "" and LANE_USAGE.format(host=host, budget=budget) in c.err
+            and c.err.count("\n") == 1 and c.o["readings"] == LANE_STORED and c.o["made"] == "" and LANE_KEY not in c.out + c.err)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        host = f"127.0.0.1:{sock.getsockname()[1]}"
+    lane_route(w.sc, host)
+    say(f"brake route {host}, a closed port; OCTO_FEATHER_NOW={LANE_NOW}, an hour after the recorded Date")
+    f.run("carried", "env", f"OCTO_FEATHER_NOW={LANE_NOW}", "sh", "-c", LANE_START, "sh", str(checkout), "910", "Over the line",
+          "a scratch proof", brief)
+    f.obs("carried", "readings", readings.read_text() if readings.exists() else "")
+    f.obs("carried", "made", made())
+    why = f"GET {host}/v1/models: [Errno 111] Connection refused"
+    f.check("carried", lambda c: c.code == 1 and c.out == "" and LANE_CARRIED.format(why=why, budget=budget) in c.err
+            and c.err.count("\n") == 1 and c.o["readings"] == LANE_STORED and c.o["made"] == "" and LANE_KEY not in c.out + c.err)
 
 
 

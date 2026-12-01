@@ -1,0 +1,11 @@
+{
+ "case": "evidence",
+ "exit": 0,
+ "seconds": 691,
+ "peak_mib": 354,
+ "memory": [
+  "lever: memory: MemAvailable 11.2 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-evidence-0uqzvv10",
+ "first_failing": null
+}

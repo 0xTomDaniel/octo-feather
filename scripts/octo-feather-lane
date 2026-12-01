@@ -31,12 +31,18 @@ COMMANDS = {
     "post-merge": ("post_merge", "cmd_post_merge"),
     "stale": ("post_merge", "cmd_stale"),
     "start": ("start_lane", "cmd_start"),
+    "digest": ("merge_digest", "cmd_digest"),
+    "veto": ("merge_digest", "cmd_veto"),
 }
 
 
 def main(argv: list[str]) -> int:
     if not argv or argv[0] not in COMMANDS:
-        print(help_doc().strip(), file=sys.stderr); return 64
+        try:   # help_doc's own refusal only (a malformed HELP chunk or HELP_ORDER): exit 1, named
+            text, code = help_doc(module for module, _ in COMMANDS.values()).strip(), 64
+        except Refuse as e:
+            text, code = f"octo-feather-lane: {e}", 1
+        print(text, file=sys.stderr); return code
     module, function = COMMANDS[argv[0]]
     try:
         return getattr(importlib.import_module(module), function)(argv[1:])

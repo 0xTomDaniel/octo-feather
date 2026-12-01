@@ -1,0 +1,12 @@
+{
+ "case": "qa-fixture-base",
+ "exit": 0,
+ "seconds": 125,
+ "peak_mib": 292,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.5 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qa-fixture-base-gfvx4xry",
+ "first_failing": null
+}

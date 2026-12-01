@@ -2,7 +2,7 @@ Seeded defect: a skipped job counts as CI's full run started (issue-lifecycle #a
 diff --git a/scripts/ci_start.py b/scripts/ci_start.py
 --- a/scripts/ci_start.py
 +++ b/scripts/ci_start.py
-@@ -123,7 +123,7 @@
+@@ -122,7 +122,7 @@
          elif len(jobs) < n:
              why.append(f"run {r.get('id')} lists {len(jobs)} of the {n} jobs {path} defines (a job waiting on `needs` is not created yet)")
          why += [f"run {r.get('id')} job {k} {c or s}" for k, (s, c) in state.items()

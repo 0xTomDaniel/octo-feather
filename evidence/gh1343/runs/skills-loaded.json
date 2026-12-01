@@ -1,0 +1,12 @@
+{
+ "case": "skills-loaded",
+ "exit": 3,
+ "seconds": 10,
+ "peak_mib": 233,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-skills-loaded-z1eetboq",
+ "first_failing": null
+}

@@ -125,6 +125,7 @@ from typing import Any, Literal, NamedTuple, ParamSpec, Protocol, TypedDict, Typ
 import lane_cli
 import tomllib
 from correction_lanes import MARK, Refused, lane_logs, lane_record, quoted
+from kit_env import kit_python
 from lane_cli import Refuse, lanes_dir, pr_number, pr_view, state_dir, take_repo
 from tracker_calls import KIT, ci_workflows, gh, head_matches, tracker, utc
 
@@ -232,17 +233,35 @@ MERGE_PARENTS = 2  # a merge of main has two parents (spec #lanes-one-head)
 
 
 @dataclass(frozen=True)
+class Wrap:
+    """A merge W whose second parent is itself a two-parent merge M, read as integrate's landing
+    of a worker's merge of main (spec #lanes-one-head, #1332): MERGE, M; LANE, W's first parent;
+    MAIN, M's second parent; BESIDE, the files W changes beside M (git diff --name-only M W; none:
+    W's tree is M's); KEPT, LANE is an ancestor of M; FIRST, MAIN is on the base's first-parent
+    history."""
+
+    merge: str
+    lane: str
+    main: str
+    beside: tuple[str, ...]
+    kept: bool
+    first: bool
+
+
+@dataclass(frozen=True)
 class Merge:
     """A two-parent merge's facts: ONTO, its second parent is an ancestor of the base; CONFLICT,
     git merge-tree of its parents conflicts; BEYOND, the files it changes beyond git's automatic
     merge (git diff --name-only, split on whitespace), None when its tree is that merge's;
     RESOLUTION, the files its resolution changed (resolution_files), read only when it conflicts
-    or changes something beyond."""
+    or changes something beyond; WRAP, a merge not onto the base whose second parent is a merge:
+    its wrapper facts."""
 
     onto: bool
     conflict: bool = False
     beyond: tuple[str, ...] | None = None
     resolution: tuple[str, ...] = ()
+    wrap: Wrap | None = None
 
 
 @dataclass(frozen=True)
@@ -715,7 +734,7 @@ def _lane_diff(raw: dict[str, str], patch: str) -> dict[str, str]:
 def _merge(c: str, ours: str, theirs: str, base: str, err: type[Exception]) -> Merge:
     """Merge's reads for merge C of OURS and THEIRS: the rest only when THEIRS is on BASE."""
     if git("merge-base", "--is-ancestor", theirs, base, ok=(0, 1), err=err)[0]:
-        return Merge(onto=False)
+        return Merge(onto=False, wrap=_wrap(c, ours, theirs, base, err))
     rc, out = git("merge-tree", "--write-tree", "--no-messages", ours, theirs, ok=(0, 1), err=err)
     auto, tree = (
         out.split("\n", 1)[0].strip(),
@@ -726,6 +745,40 @@ def _merge(c: str, ours: str, theirs: str, base: str, err: type[Exception]) -> M
     )
     resolution = tuple(resolution_files(c, err=err)) if rc or beyond is not None else ()
     return Merge(onto=True, conflict=bool(rc), beyond=beyond, resolution=resolution)
+
+
+def _wrap(c: str, ours: str, theirs: str, base: str, err: type[Exception]) -> Wrap | None:
+    """Wrap's reads for merge C of OURS and THEIRS; None when THEIRS is no two-parent merge."""
+    parents = git("rev-list", "--parents", "-n", "1", theirs, err=err)[1].split()[1:]
+    if len(parents) != MERGE_PARENTS:
+        return None
+    beside = git("diff", "--name-only", "--no-renames", "-z", theirs, c, err=err)[1]
+    kept = not git("merge-base", "--is-ancestor", ours, theirs, ok=(0, 1), err=err)[0]
+    line = git("rev-list", "--first-parent", base, err=err)[1].split()
+    return Wrap(
+        theirs, ours, parents[1], tuple(filter(None, beside.split("\0"))), kept, parents[1] in line
+    )
+
+
+def _unwrapped(w: Wrap, base: str) -> list[str]:
+    """Each condition wrapper W fails (spec #lanes-one-head, #1332), naming the commits."""
+    m = w.merge[:12]
+    failed: list[str] = []
+    if w.beside:
+        failed.append(
+            f"condition 1 fails: it changes {', '.join(w.beside)} beside {m} (adds to it)"
+        )
+    if not w.kept:
+        failed.append(
+            f"condition 2 fails: its first parent {w.lane[:12]} is not an ancestor of {m} "
+            "(drops lane commits)"
+        )
+    if not w.first:
+        failed.append(
+            f"condition 3 fails: {m}'s second parent {w.main[:12]} is not on {base}'s "
+            "first-parent history (a merge of another branch, not of main)"
+        )
+    return failed
 
 
 def _status(files: list[str]) -> frozenset[str] | Unread:
@@ -1086,7 +1139,7 @@ def criteria(  # noqa: C901, PLR0912  one branch per row gap, in the order print
             miss.append(
                 f"criterion table: {'no judged column' if old else 'missing'}; add `| criterion "
                 "| qc verdict | judged | evidence |` with one row per claimed criterion, judged "
-                "naming the head just qc judged"
+                "naming the head `just qc` judged"
             )
     else:
         for ln in lines[t + 1 :]:
@@ -1454,6 +1507,7 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
     why: list[str] = []
     qc: list[str] = []
     merges: list[str] = []
+    wrapped: list[tuple[str, str]] = []  # (W, M): integrate's wrapper of a merge of main
     touched: set[str] = set()
     reviewed: dict[str, list[str]] = {}
     gone = set(g.walks[judged.lower()])
@@ -1477,6 +1531,15 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
             else:
                 qc.append(c)
                 touched |= k.files
+        elif (w := k.merge.wrap if k.merge else None) and not _unwrapped(w, base):
+            wrapped.append((c, w.merge))  # it counts as M, which the walk checks
+        elif w:
+            why.append(
+                f"merge {c[:12]} {s[:60]!r} wraps merge {w.merge[:12]}, but "
+                f"{'; '.join(_unwrapped(w, base))}: only a merge of main, or integrate's merge of "
+                f"a worker's merge of main adding nothing and dropping nothing, keeps {kept}; "
+                f"{rerun}"
+            )
         elif len(parents) != MERGE_PARENTS or k.merge is None or not k.merge.onto:
             why.append(
                 f"merge {c[:12]} {s[:60]!r} brings in {', '.join(p[:12] for p in parents[1:])}, "
@@ -1540,6 +1603,7 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
                 f"{(resolved or {})[c]}"
                 for c, fs in reviewed.items()
             )
+    proof += "".join(f"; wrapper {w[:12]} of {m[:12]} carries it (tree equal)" for w, m in wrapped)
     return (None, why) if why else (proof, [])
 
 
@@ -1815,6 +1879,12 @@ def budget_parse(text: str | None) -> tuple[Budget | None, str]:
         "slot_bound_seconds",
         "fast_workers",  # the fast tier's cap: tests/gate/heavy_slot.py reads it
         "fast_runs",  # fast-tier runs at once on the box: tests/gate/heavy_slot.py reads it
+        "usage_reserve",  # the lane start's usage reserve: scripts/lane_brake.py reads it
+        "lane_limit",  # the box's open lanes at most: scripts/lane_brake.py reads it
+        # the post-merge parity pass's period and caps: scripts/post_merge.py reads and checks them
+        "parity_pass_period_days",
+        "parity_pass_wall_seconds",
+        "parity_pass_cpu_seconds",
     }
     bad += [f"unknown key {k}" for k in sorted(set(d) - set(least) - {"test_cpu_seconds"} - slots)]
     return (None, f"{BUDGET}: " + "; ".join(bad)) if bad else (ok, "")
@@ -2985,7 +3055,8 @@ RULING_COVERS = re.compile(r"^Ruling covers:[ \t]*(.*?)\s*$")
 class Call:
     """A spec call: its spec's SLUG (its log `<slug>.calls.jsonl`) and the fields the call log
     holds (scripts/octo-feather-spec-status docstring): AT, KIND, ANCHORS, RULING ('' for none)
-    and DENIED, the owner's denial's `at` ('' for none)."""
+    and DENIED, the owner's denial's `at` ('' for none); LINE the whole call as its log holds
+    it, one JSON object (what the merge records, octo-feather-lane --help, merge)."""
 
     slug: str
     at: str
@@ -2993,6 +3064,7 @@ class Call:
     anchors: tuple[str, ...]
     ruling: str = ""
     denied: str = ""
+    line: str = ""
 
     @property
     def name(self) -> str:
@@ -3112,6 +3184,7 @@ def _calls(head: str, fork: str) -> Calls:
                     str(cast("dict[str, object]", denied).get("at") or "denied")
                     if isinstance(denied, dict) and denied
                     else "",
+                    json.dumps(c, ensure_ascii=False),
                 )
             )
     rulings: dict[str, str | Unread] = {}
@@ -3159,9 +3232,8 @@ class _UnreadError(Exception):
 QA = KIT / "scripts" / "octo-feather-qa"
 CONTRACT = KIT / "scripts" / "octo-feather-contract"
 GH_PRS = KIT / "schemas" / "gh-pr-list.schema.json"
-# The kit's locked jsonschema, by octo-feather-contract's route (its docstring): this module stays
-# standard library only, so the validation runs in the kit's project environment, never the network.
-KIT_PYTHON = ["uv", "run", "--project", str(KIT), "--locked", "--offline", "--no-dev", "--quiet"]
+# The kit's locked jsonschema, by kit_env.kit_python (its docstring): this module stays standard
+# library only, so the validation runs in the kit's project environment, never the network.
 VALIDATE = """import json, sys, jsonschema
 a = sys.argv[1]  # a schema file, or a schema's JSON text
 schema = json.loads(a if a.startswith("{") else open(a, encoding="utf-8").read())
@@ -3318,16 +3390,8 @@ def _open_prs(pr: int, base_branch: str, repo: str | None) -> list[_Open]:
         "check gh auth status, then rerun",
         err=_UnreadError,
     )
-    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     try:
-        p = subprocess.run(
-            [*KIT_PYTHON, "python", "-c", VALIDATE, str(GH_PRS)],
-            input=out,
-            capture_output=True,
-            text=True,
-            env=env,
-            check=False,
-        )
+        p = kit_python("-c", VALIDATE, str(GH_PRS), stdin=out, capture=True)
     except OSError as e:
         msg = f"cannot run uv for the kit's locked jsonschema ({e})"
         raise _UnreadError(msg) from e
@@ -3585,18 +3649,10 @@ class _NamedRepo(TypedDict):
 
 
 def _kit(script: str, *args: str, stdin: str, what: str) -> str:
-    """SCRIPT's stdout, run by the kit's locked Python (KIT_PYTHON, offline) with ARGS and STDIN;
+    """SCRIPT's stdout, run by the kit's locked Python (kit_python, offline) with ARGS and STDIN;
     _Unread naming WHAT and its stderr when it fails or cannot run."""
-    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     try:
-        p = subprocess.run(
-            [*KIT_PYTHON, "python", "-c", script, *args],
-            input=stdin,
-            capture_output=True,
-            text=True,
-            env=env,
-            check=False,
-        )
+        p = kit_python("-c", script, *args, stdin=stdin, capture=True)
     except OSError as e:
         msg = f"cannot run uv for the kit's locked environment ({e})"
         raise _Unread(msg) from e
@@ -3999,7 +4055,7 @@ HELP = {
                                    check the PR body's `## Merge ask` section; print it on pass
 """,
     "merge-ask": """\
-`merge-ask` reads through `gh pr view --json` (also under the qc judge's offline gh) and
+`merge-ask` reads through `gh pr view --json` (also under the qc sandbox's offline gh) and
 the git repo of the current directory (the lane worktree, PR head and BASE fetched; BASE
 defaults to the PR's base branch on origin): the PR's commits and their subjects (BASE..head:
 `gh pr view --json commits` lists at most 100; `verdict` reads them the same way), the judged
@@ -4150,7 +4206,10 @@ A review verdict on a head before the judged head (or, building no criterion, be
 same proof carries it there, with each main merge that resolved a conflict or changed anything beyond git's
 automatic merge allowed when a clear `verdict --resolution` comment names it, and only its resolution's files moved
 in the lane diff; the section then needs `Reviewed: <proof>`, the line the check prints, naming the reviewed head,
-each merge, its files and its resolution verdict's URL. Without it the check names the merge. A lane that claims any criterion (a Built or Failed id, a qc commit,
+each merge, its files and its resolution verdict's URL. Without it the check names the merge. Integrate's merge W
+of a worker branch whose tip is the worker's merge of main M counts as M under the conditions of spec
+issue-lifecycle #lanes-one-head; the proof then adds `; wrapper W of M carries it (tree equal)`, and a refusal
+names the condition that failed and the commits. A lane that claims any criterion (a Built or Failed id, a qc commit,
 a status entry built with the PR) with no row is refused naming the criterion table.
 
 """,  # noqa: E501

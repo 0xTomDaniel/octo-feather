@@ -1,0 +1,13 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 11.2 GiB, the floor 3 GiB: no wait
+restored from 32130e87: tests/evidence.sh tests/lib/prepared.py
+  old ran (clean tree): scripts/octo-feather-evidence (exec scripts/octo-feather-evidence)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: commit-ignored  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: read ignores --commit: reading a criterion at one commit lists the records of every commit.)
+defect: earlier-rewritten  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: append marks the criterion's earlier records superseded, rewriting their record.json: the store is no longer append-only.)
+defect: first-hash-kept  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: append reuses the hash of the criterion's first record: an edit to the criterion's text leaves the next record's hash unchanged.)
+defect: hash-of-id  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: append hashes the criterion id, not its text in the repo's spec: the record's text_sha256 names no text.)
+defect: missing-text-kept  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: append records a criterion with no text in the repo's specs, hashing its id: the drive passes and keeps a record.)
+defect: no-record  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: append prints a record id but keeps no record: the staged record is never moved into records/.)
+defect: repo-written  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: append leaves the last record id in the repo, .evidence-last: a drive changes the repo's git status.)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-evidence-0uqzvv10

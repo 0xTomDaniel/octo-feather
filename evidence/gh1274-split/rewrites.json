@@ -6,11 +6,17 @@
   "cmd_archive_lane": [
    "from lane_reflection import cmd_archive, director_source_args"
   ],
+  "cmd_digest": [
+   "from post_merge import take_opt"
+  ],
   "cmd_merge": [
    "from lane_ticketing import cmd_done"
   ],
   "cmd_verdict": [
    "from merge_ask import pr_commits"
+  ],
+  "cmd_veto": [
+   "from post_merge import take_opt"
   ],
   "merge_allowed": [
    "import merge_ask",
@@ -52,6 +58,7 @@
   "cmd_archive": "octo-feather-lane",
   "cmd_archive_lane": "octo-feather-lane",
   "cmd_ci_start": "octo-feather-lane",
+  "cmd_digest": "octo-feather-lane",
   "cmd_done": "octo-feather-lane",
   "cmd_fields": "octo-feather-lane",
   "cmd_intake": "octo-feather-lane",
@@ -71,9 +78,11 @@
   "cmd_ticket": "octo-feather-lane",
   "cmd_tickets": "octo-feather-lane",
   "cmd_verdict": "octo-feather-lane",
+  "cmd_veto": "octo-feather-lane",
   "created": "octo-feather-lane",
   "creates_why_not": "octo-feather-lane",
   "criteria_items": "octo-feather-lane",
+  "director_only": "octo-feather-lane",
   "director_reflection": "octo-feather-lane",
   "director_source_args": "octo-feather-lane",
   "file_corrections": "octo-feather-lane",
@@ -87,6 +96,7 @@
   "lane_name": "octo-feather-lane",
   "lanes_dir": "octo-feather-lane",
   "merge_allowed": "octo-feather-lane",
+  "merge_digest_due": "octo-feather-lane",
   "merge_lane": "octo-feather-lane",
   "merge_resolution": "octo-feather-lane",
   "no_traceback": "octo-feather-lane",
@@ -159,6 +169,14 @@
   "cmd_archive_lane": {
    "archived": "post_merge.archived"
   },
+  "cmd_digest": {
+   "digest": "merge_digest.digest",
+   "sent": "merge_digest.sent"
+  },
+  "cmd_merge": {
+   "asked": "post_merge.asked",
+   "records": "post_merge.records"
+  },
   "cmd_merge_ask": {
    "DECLARATION": "merge_ask.DECLARATION",
    "field": "merge_ask.field"
@@ -173,8 +191,22 @@
   "cmd_stale": {
    "stale_report": "post_merge.stale_report"
   },
+  "cmd_start": {
+   "current_kit": "start_lane.current_kit",
+   "start": "start_lane.start"
+  },
+  "cmd_veto": {
+   "veto": "merge_digest.veto"
+  },
   "merge_allowed": {
+   "Ask": "post_merge.Ask",
+   "CallLine": "post_merge.CallLine",
+   "OptOut": "post_merge.OptOut",
    "lane_pr_view": "pr_view"
+  },
+  "merge_digest_due": {
+   "Refused": "post_merge.Refused",
+   "tell_director": "post_merge.tell_director"
   },
   "pm_show": {
    "STEPS": "post_merge.STEPS",
@@ -552,7 +584,17 @@
    "old": ""
   },
   {
-   "at": 3,
+   "at": 0,
+   "class": "self-qualified",
+   "function": "merge_allowed",
+   "module": "post_merge",
+   "new": [
+    "def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> \"tuple[str, Ask]\":"
+   ],
+   "old": "def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> \"tuple[str, post_merge.Ask]\":"
+  },
+  {
+   "at": 4,
    "class": "same name, another object",
    "function": "merge_allowed",
    "module": "post_merge",
@@ -562,7 +604,47 @@
    "old": "    d = cast(\"dict[str, object]\", pr_view(pr, \"state,headRefOid\", repo))"
   },
   {
-   "after": 3,
+   "at": 26,
+   "class": "self-qualified",
+   "function": "merge_allowed",
+   "module": "post_merge",
+   "new": [
+    "    def ask(allowed: \"Allowed\", relay: str = \"\", proof: str = \"\") -> \"Ask\":"
+   ],
+   "old": "    def ask(allowed: \"post_merge.Allowed\", relay: str = \"\", proof: str = \"\") -> \"post_merge.Ask\":"
+  },
+  {
+   "at": 27,
+   "class": "self-qualified",
+   "function": "merge_allowed",
+   "module": "post_merge",
+   "new": [
+    "        return Ask(tuple(t.lines), allowed, relay, proof,"
+   ],
+   "old": "        return post_merge.Ask(tuple(t.lines), allowed, relay, proof,"
+  },
+  {
+   "at": 28,
+   "class": "self-qualified",
+   "function": "merge_allowed",
+   "module": "post_merge",
+   "new": [
+    "                              tuple(CallLine(c.slug, c.line) for c in calls),"
+   ],
+   "old": "                              tuple(post_merge.CallLine(c.slug, c.line) for c in calls),"
+  },
+  {
+   "at": 29,
+   "class": "self-qualified",
+   "function": "merge_allowed",
+   "module": "post_merge",
+   "new": [
+    "                              tuple(OptOut(c, why) for c, why in optouts))"
+   ],
+   "old": "                              tuple(post_merge.OptOut(c, why) for c, why in optouts))"
+  },
+  {
+   "after": 4,
    "at": -1,
    "class": "calls between groups",
    "function": "merge_allowed",
@@ -597,6 +679,16 @@
    "module": "post_merge",
    "new": [],
    "old": ""
+  },
+  {
+   "at": 14,
+   "class": "self-qualified",
+   "function": "cmd_merge",
+   "module": "post_merge",
+   "new": [
+    "    asked(records(lanes_dir()), lane, pr, head, ask)   # the ask it merged on (digest reads it)"
+   ],
+   "old": "    post_merge.asked(post_merge.records(lanes_dir()), lane, pr, head, ask)   # the ask it merged on (digest reads it)"
   },
   {
    "after": 1,
@@ -831,14 +923,54 @@
    "old": ""
   },
   {
-   "at": 4,
-   "class": "the hub's own docstring",
+   "at": 7,
+   "class": "self-import dropped",
    "function": "cmd_start",
    "module": "start_lane",
    "new": [
-    "        doc = help_doc() or \"\""
+    ""
+   ],
+   "old": "    import start_lane"
+  },
+  {
+   "at": 4,
+   "class": "its own help chunk",
+   "function": "cmd_start",
+   "module": "start_lane",
+   "new": [
+    "        doc = HELP[\"start\"]"
    ],
    "old": "        doc = __doc__ or \"\""
+  },
+  {
+   "at": 5,
+   "class": "its own help chunk",
+   "function": "cmd_start",
+   "module": "start_lane",
+   "new": [
+    "        print(doc.rstrip())"
+   ],
+   "old": "        print(doc[doc.index(\"  octo-feather-lane start \"):doc.index(\"\\nOne subcommand per function\")].rstrip())"
+  },
+  {
+   "at": 8,
+   "class": "self-qualified",
+   "function": "cmd_start",
+   "module": "start_lane",
+   "new": [
+    "    current_kit(kit_install(), Refuse)"
+   ],
+   "old": "    start_lane.current_kit(kit_install(), Refuse)"
+  },
+  {
+   "at": 9,
+   "class": "self-qualified",
+   "function": "cmd_start",
+   "module": "start_lane",
+   "new": [
+    "    print(start(args, lanes_dir(), Refuse), flush=True)"
+   ],
+   "old": "    print(start_lane.start(args, lanes_dir(), Refuse), flush=True)"
   },
   {
    "at": -1,
@@ -847,22 +979,139 @@
    "module": "start_lane",
    "new": [],
    "old": ""
+  },
+  {
+   "at": 2,
+   "class": "self-import dropped",
+   "function": "cmd_digest",
+   "module": "merge_digest",
+   "new": [
+    ""
+   ],
+   "old": "    import merge_digest"
+  },
+  {
+   "at": 5,
+   "class": "self-qualified",
+   "function": "cmd_digest",
+   "module": "merge_digest",
+   "new": [
+    "        print(digest(args, state_dir(), Refuse), flush=True)"
+   ],
+   "old": "        print(merge_digest.digest(args, state_dir(), Refuse), flush=True)"
+  },
+  {
+   "at": 8,
+   "class": "self-qualified",
+   "function": "cmd_digest",
+   "module": "merge_digest",
+   "new": [
+    "    print(sent(args, sha, state_dir(), Refuse), flush=True)"
+   ],
+   "old": "    print(merge_digest.sent(args, sha, state_dir(), Refuse), flush=True)"
+  },
+  {
+   "after": 2,
+   "at": -1,
+   "class": "calls between groups",
+   "function": "cmd_digest",
+   "module": "merge_digest",
+   "new": [
+    "from post_merge import take_opt"
+   ],
+   "old": ""
+  },
+  {
+   "at": -1,
+   "class": "formatted",
+   "function": "cmd_digest",
+   "module": "merge_digest",
+   "new": [],
+   "old": ""
+  },
+  {
+   "at": 2,
+   "class": "self-import dropped",
+   "function": "cmd_veto",
+   "module": "merge_digest",
+   "new": [
+    ""
+   ],
+   "old": "    import merge_digest"
+  },
+  {
+   "at": 5,
+   "class": "self-qualified",
+   "function": "cmd_veto",
+   "module": "merge_digest",
+   "new": [
+    "    print(veto(args, said or \"\", state_dir(), Refuse), flush=True)"
+   ],
+   "old": "    print(merge_digest.veto(args, said or \"\", state_dir(), Refuse), flush=True)"
+  },
+  {
+   "after": 2,
+   "at": -1,
+   "class": "calls between groups",
+   "function": "cmd_veto",
+   "module": "merge_digest",
+   "new": [
+    "from post_merge import take_opt"
+   ],
+   "old": ""
+  },
+  {
+   "at": -1,
+   "class": "formatted",
+   "function": "cmd_veto",
+   "module": "merge_digest",
+   "new": [],
+   "old": ""
+  },
+  {
+   "at": 6,
+   "class": "self-qualified",
+   "function": "merge_digest_due",
+   "module": "post_merge",
+   "new": [
+    "    except (Refuse, Refused) as e:"
+   ],
+   "old": "    except (Refuse, post_merge.Refused) as e:"
+  },
+  {
+   "at": 11,
+   "class": "self-qualified",
+   "function": "merge_digest_due",
+   "module": "post_merge",
+   "new": [
+    "    return tell_director(lanes_dir(), lane, due.key, due.line, show_line)"
+   ],
+   "old": "    return post_merge.tell_director(lanes_dir(), lane, due.key, due.line, show_line)"
+  },
+  {
+   "at": -1,
+   "class": "formatted",
+   "function": "merge_digest_due",
+   "module": "post_merge",
+   "new": [],
+   "old": ""
   }
  ],
  "table": [
   "note: placed by the rule: ask_of -> merge_ask (serves lane_reporting, merge_ask, post_merge; its logic is merge_ask.py's (owner decision 1))",
-  "note: placed by the rule: relays_of -> post_merge (serves post_merge's group only)",
-  "note: placed by the rule: cmd_relay -> post_merge (serves post_merge's group only)",
+  "note: placed by the rule: director_only -> lane_cli (serves merge_digest, post_merge, reads no kit module)",
   "note: constant NAME read by lane_cli, lane_reporting, post_merge: lane_cli",
-  "note: constant KIT read by ci_start, lane_cli, lane_review, lane_ticketing, post_merge: lane_cli",
+  "note: constant KIT read by lane_cli, lane_review, lane_ticketing, post_merge: lane_cli",
   "note: constant gh read by ci_start, lane_reporting, lane_review, post_merge: lane_cli",
   "note: constant pr_view read by ci_start, lane_reporting, lane_review, merge_ask, post_merge: lane_cli",
   "note: constant check_runs has no reader: dropped",
   "note: binding git read by ci_start, lane_review, merge_ask, post_merge reads merge_ask: one per module",
   "note: binding pr_base read by ci_start, lane_review, merge_ask reads merge_ask: one per module",
+  "retired: help_text (tables.py RETIRED; the help is lane_cli.help_doc, its chunks in HELP_ORDER)",
   "note: dtm: lane_cli binds `dtm = datetime` (the hub's import alias); each module reads it from there",
   "note: binding git: post_merge.py and start_lane.py read it from merge_ask.py where the call is",
   "note: lanes_dir reads __file__ for its directory only (Path(__file__).resolve().with_name): lane_cli.py sits beside the hub, unchanged",
+  "merge_digest.py HELP: the plain str literal rewritten to the dict-of-chunks form, {\"digest\": the str + \"\\n\"}, listed in lane_cli.HELP_ORDER before footer; its one reader was the hub's help_text, retired",
   "justfile install-check: kit_install read from scripts/lane_cli.py, not the lane script (one line)",
   "lane_cli.py kit_install: moved from post_merge.py unchanged (design section 1: lane_cli holds it)",
   "post_merge.py docstring: its interface line says kit_install() is lane_cli.py's, imported there",
@@ -902,11 +1151,17 @@
   "post_merge.py cmd_post_merge line 19: self-qualified: `return post_merge.unit_end(lanes_dir(), lane, os.environ.get(\"SERVICE_RESULT\", \"\"),` -> `return post_merge_unit_end(lanes_dir(), lane, os.environ.get(\"SERVICE_RESULT\", \"\"),`",
   "post_merge.py cmd_post_merge: formatted (ruff format, line noqa; check 1 compares its ast)",
   "post_merge.py merge_lane: formatted (ruff format, line noqa; check 1 compares its ast)",
-  "post_merge.py merge_allowed line 4: same name, another object: `d = cast(\"dict[str, object]\", pr_view(pr, \"state,headRefOid\", repo))` -> `d = cast(\"dict[str, object]\", lane_pr_view(pr, \"state,headRefOid\", repo))`",
+  "post_merge.py merge_allowed line 1: self-qualified: `def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> \"tuple[str, post_merge.Ask]\":` -> `def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> \"tuple[str, Ask]\":`",
+  "post_merge.py merge_allowed line 5: same name, another object: `d = cast(\"dict[str, object]\", pr_view(pr, \"state,headRefOid\", repo))` -> `d = cast(\"dict[str, object]\", lane_pr_view(pr, \"state,headRefOid\", repo))`",
+  "post_merge.py merge_allowed line 27: self-qualified: `def ask(allowed: \"post_merge.Allowed\", relay: str = \"\", proof: str = \"\") -> \"post_merge.Ask\":` -> `def ask(allowed: \"Allowed\", relay: str = \"\", proof: str = \"\") -> \"Ask\":`",
+  "post_merge.py merge_allowed line 28: self-qualified: `return post_merge.Ask(tuple(t.lines), allowed, relay, proof,` -> `return Ask(tuple(t.lines), allowed, relay, proof,`",
+  "post_merge.py merge_allowed line 29: self-qualified: `tuple(post_merge.CallLine(c.slug, c.line) for c in calls),` -> `tuple(CallLine(c.slug, c.line) for c in calls),`",
+  "post_merge.py merge_allowed line 30: self-qualified: `tuple(post_merge.OptOut(c, why) for c, why in optouts))` -> `tuple(OptOut(c, why) for c, why in optouts))`",
   "post_merge.py merge_allowed: calls between groups: inserted `import merge_ask; from merge_ask import ask_of; from merge_ask import lane_git as git`",
   "post_merge.py merge_allowed: formatted (ruff format, line noqa; check 1 compares its ast)",
   "post_merge.py relays_of: formatted (ruff format, line noqa; check 1 compares its ast)",
   "post_merge.py cmd_relay: formatted (ruff format, line noqa; check 1 compares its ast)",
+  "post_merge.py cmd_merge line 15: self-qualified: `post_merge.asked(post_merge.records(lanes_dir()), lane, pr, head, ask)   # the ask it merged on (digest reads it)` -> `asked(records(lanes_dir()), lane, pr, head, ask)   # the ask it merged on (digest reads it)`",
   "post_merge.py cmd_merge: calls between groups: inserted `from lane_ticketing import cmd_done`",
   "post_merge.py cmd_merge: formatted (ruff format, line noqa; check 1 compares its ast)",
   "post_merge.py cmd_archive_lane line 31: self-qualified: `post_merge.archived(lanes_dir(), name, rec, printed.getvalue().splitlines())` -> `archived(lanes_dir(), name, rec, printed.getvalue().splitlines())`",
@@ -931,8 +1186,24 @@
   "post_merge.py pm_unit_run line 5: self-qualified: `result, status = post_merge.bounded(run, PM_UNIT_LIMIT)` -> `result, status = bounded(run, PM_UNIT_LIMIT)`",
   "post_merge.py pm_unit_run line 6: self-qualified: `return post_merge.unit_end(lanes_dir(), lane, result, status, show_line, repo=repo)` -> `return unit_end(lanes_dir(), lane, result, status, show_line, repo=repo)`",
   "post_merge.py pm_unit_run: formatted (ruff format, line noqa; check 1 compares its ast)",
-  "start_lane.py cmd_start line 5: the hub's own docstring: `doc = __doc__ or \"\"` -> `doc = help_doc() or \"\"`",
-  "start_lane.py cmd_start: formatted (ruff format, line noqa; check 1 compares its ast)"
+  "start_lane.py cmd_start line 8: self-import dropped: `import start_lane` -> ``",
+  "start_lane.py cmd_start line 5: its own help chunk: `doc = __doc__ or \"\"` -> `doc = HELP[\"start\"]`",
+  "start_lane.py cmd_start line 6: its own help chunk: `print(doc[doc.index(\"  octo-feather-lane start \"):doc.index(\"\\nOne subcommand per function\")].rstrip())` -> `print(doc.rstrip())`",
+  "start_lane.py cmd_start line 9: self-qualified: `start_lane.current_kit(kit_install(), Refuse)` -> `current_kit(kit_install(), Refuse)`",
+  "start_lane.py cmd_start line 10: self-qualified: `print(start_lane.start(args, lanes_dir(), Refuse), flush=True)` -> `print(start(args, lanes_dir(), Refuse), flush=True)`",
+  "start_lane.py cmd_start: formatted (ruff format, line noqa; check 1 compares its ast)",
+  "merge_digest.py cmd_digest line 3: self-import dropped: `import merge_digest` -> ``",
+  "merge_digest.py cmd_digest line 6: self-qualified: `print(merge_digest.digest(args, state_dir(), Refuse), flush=True)` -> `print(digest(args, state_dir(), Refuse), flush=True)`",
+  "merge_digest.py cmd_digest line 9: self-qualified: `print(merge_digest.sent(args, sha, state_dir(), Refuse), flush=True)` -> `print(sent(args, sha, state_dir(), Refuse), flush=True)`",
+  "merge_digest.py cmd_digest: calls between groups: inserted `from post_merge import take_opt`",
+  "merge_digest.py cmd_digest: formatted (ruff format, line noqa; check 1 compares its ast)",
+  "merge_digest.py cmd_veto line 3: self-import dropped: `import merge_digest` -> ``",
+  "merge_digest.py cmd_veto line 6: self-qualified: `print(merge_digest.veto(args, said or \"\", state_dir(), Refuse), flush=True)` -> `print(veto(args, said or \"\", state_dir(), Refuse), flush=True)`",
+  "merge_digest.py cmd_veto: calls between groups: inserted `from post_merge import take_opt`",
+  "merge_digest.py cmd_veto: formatted (ruff format, line noqa; check 1 compares its ast)",
+  "post_merge.py merge_digest_due line 7: self-qualified: `except (Refuse, post_merge.Refused) as e:` -> `except (Refuse, Refused) as e:`",
+  "post_merge.py merge_digest_due line 12: self-qualified: `return post_merge.tell_director(lanes_dir(), lane, due.key, due.line, show_line)` -> `return tell_director(lanes_dir(), lane, due.key, due.line, show_line)`",
+  "post_merge.py merge_digest_due: formatted (ruff format, line noqa; check 1 compares its ast)"
  ],
  "where": {
   "Anchors": "lane_ticketing",
@@ -953,6 +1224,7 @@
   "cmd_archive": "lane_reflection",
   "cmd_archive_lane": "post_merge",
   "cmd_ci_start": "ci_start",
+  "cmd_digest": "merge_digest",
   "cmd_done": "lane_ticketing",
   "cmd_fields": "lane_review",
   "cmd_intake": "lane_reflection",
@@ -972,9 +1244,11 @@
   "cmd_ticket": "lane_ticketing",
   "cmd_tickets": "lane_ticketing",
   "cmd_verdict": "lane_review",
+  "cmd_veto": "merge_digest",
   "created": "lane_ticketing",
   "creates_why_not": "lane_ticketing",
   "criteria_items": "lane_ticketing",
+  "director_only": "lane_cli",
   "director_reflection": "lane_reporting",
   "director_source_args": "lane_reflection",
   "file_corrections": "lane_reflection",
@@ -988,6 +1262,7 @@
   "lane_name": "lane_cli",
   "lanes_dir": "lane_cli",
   "merge_allowed": "post_merge",
+  "merge_digest_due": "post_merge",
   "merge_lane": "post_merge",
   "merge_resolution": "lane_review",
   "no_traceback": "lane_cli",

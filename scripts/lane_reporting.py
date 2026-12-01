@@ -766,7 +766,8 @@ full runs before the latest make the trend; 5 shown with no file); optional test
 per-test CPU budget the gate's runner reads, tests/gate/conftest.py; not read here); optional heavy_items,
 heavy_slots, eval_slots, slot_grace_seconds, slot_bound_seconds (the box's run slots: octo-feather-slot --help;
 not read here); optional fast_workers and fast_runs (the fast tier's worker count and how many fast-tier
-runs run at once on the box: tests/gate/heavy_slot.py; not read here).
+runs run at once on the box: tests/gate/heavy_slot.py; not read here); optional parity_pass_period_days,
+parity_pass_wall_seconds and parity_pass_cpu_seconds (the post-merge parity pass: post-merge step 5; not read here).
 Anything else is `unread: gate-budget.toml (<repo>)`.
 
 Every time prints as its UTC instant and `(<age> ago)` at the report's instant. A source it cannot

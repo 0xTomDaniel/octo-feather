@@ -2,7 +2,7 @@ Seeded defect: a run listing fewer jobs than its workflow defines counts as star
 diff --git a/scripts/ci_start.py b/scripts/ci_start.py
 --- a/scripts/ci_start.py
 +++ b/scripts/ci_start.py
-@@ -120,7 +120,7 @@
+@@ -119,7 +119,7 @@
          n = workflow_jobs(head, path)
          if n is None:
              why.append(f"{path or 'its workflow'} at {head[:12]} is unreadable: no job count to compare")

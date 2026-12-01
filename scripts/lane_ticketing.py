@@ -933,12 +933,12 @@ layer-only-ticket, its fix naming the Creates form. A ticket body
 is read outside column-0 ``` or ~~~ fences and HTML comments `<!--` to `-->`; no lists, indented code
 or code spans; a literal `<!--` in prose opens a comment (#145, #121 D18 D21). Checks are
 structural facts only, never what the prose means: whether the demo shows the behavior What to
-build describes is review's and the qc judge's (docs/adr/0008, #118). Each failure prints
+build describes is review's and qc's (docs/adr/0008, #118). Each failure prints
 `<ticket>: class: <class>: <problem>; fix: <fix>`. Exit 0 all pass, 1 a ticket fails,
 2 nothing could be checked (gh, file, specs or justfile error; nothing printed as passed).
 `tickets` reads tickets only through the target's tracker skill's `issue-view` (the parent's
 `children`, then each body; GitHub Issues or Linear, from the .octo-feather.toml of the git repo
-at the current directory; on GitHub it works under the qc judge's offline gh).
+at the current directory; on GitHub it works under the qc sandbox's offline gh).
 
 A ticket's skills (spec issue-lifecycle #lanes-tickets): one line at column 0, outside fences and HTML comments as
 the body is read above, `Skills: <skill>, <skill>` (a name may be backticked; a trailing .;:!? is no part of it)

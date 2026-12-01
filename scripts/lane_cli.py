@@ -9,6 +9,7 @@ import importlib.util
 import os
 import re
 import subprocess
+from collections.abc import Iterable
 from pathlib import Path
 from typing import cast
 
@@ -96,6 +97,21 @@ def state_dir() -> Path:
     return lanes_dir().parent
 
 
+def director_only(does: str, after: str) -> None:
+    """Refuse, `only the director DOES`, nothing recorded and AFTER, unless HERDR_PANE_ID is the `pane` of
+    $(octo-feather-state)/director.toml (`relay`, `digest --sent`, `veto`: --help)."""
+    import tomllib
+    toml = lanes_dir().parent / "director.toml"
+    try:
+        director = tomllib.loads(toml.read_text(encoding="utf-8")).get("pane")
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+        director = f"unread ({type(e).__name__})"
+    me = os.environ.get("HERDR_PANE_ID", "")
+    if not me or not isinstance(director, str) or me != director:
+        raise Refuse(f"only the director {does}: this pane is {me or 'unset (no HERDR_PANE_ID)'}, the director's "
+                     f"pane in {toml} is {director if isinstance(director, str) else 'unset'}; nothing recorded, {after}")
+
+
 # octo-feather-lane --help, in order: (module, chunk) for each chunk of a module's HELP.
 HELP_ORDER = (
     ("lane_cli", "header"),
@@ -113,19 +129,43 @@ HELP_ORDER = (
     ("lane_reporting", "report"),
     ("post_merge", "merge"),
     ("start_lane", "start"),
+    ("merge_digest", "digest"),
     ("lane_cli", "footer"),
 )
 
 
-def help_doc() -> str:
+def help_doc(modules: Iterable[str] = ()) -> str:
     """octo-feather-lane --help: each module's HELP chunks in HELP_ORDER, read from its source, never imported
-    (the dispatcher loads only the module of the command it runs)."""
+    (the dispatcher loads only the module of the command it runs). Refuse, naming the module and the chunk: a
+    HELP that is not one plain literal dict of str, a chunk HELP_ORDER names that its module's HELP lacks, a chunk
+    of one of MODULES (the dispatcher's command modules) that HELP_ORDER does not list."""
     here, chunks = Path(__file__).resolve().parent, dict[str, dict[str, str]]()
-    for mod in dict.fromkeys(m for m, _ in HELP_ORDER):
+    wanted = list(dict.fromkeys(modules))
+    for mod in dict.fromkeys([*(m for m, _ in HELP_ORDER), *wanted]):
         tree = ast.parse((here / f"{mod}.py").read_text(encoding="utf-8"))
-        node = next(n for n in tree.body if isinstance(n, ast.Assign)
-                    and any(isinstance(t, ast.Name) and t.id == "HELP" for t in n.targets))
-        chunks[mod] = cast("dict[str, str]", ast.literal_eval(node.value))
+        nodes = [n for n in tree.body if isinstance(n, ast.Assign)
+                 and any(isinstance(t, ast.Name) and t.id == "HELP" for t in n.targets)]
+        if not nodes:
+            chunks[mod] = {}
+            continue
+        value = nodes[0].value
+        pairs = list(zip(value.keys, value.values, strict=True)) if isinstance(value, ast.Dict) else []
+        if len(nodes) > 1 or not isinstance(value, ast.Dict) or not all(
+                isinstance(k, ast.Constant) and isinstance(k.value, str)
+                and isinstance(v, ast.Constant) and isinstance(v.value, str) for k, v in pairs):
+            msg = f"help: {mod}.py HELP is not one plain literal dict of str chunks"
+            raise Refuse(msg)
+        chunks[mod] = {cast("str", cast("ast.Constant", k).value): cast("str", cast("ast.Constant", v).value)
+                       for k, v in pairs}
+    for mod, chunk in HELP_ORDER:
+        if chunk not in chunks[mod]:
+            msg = f"help: HELP_ORDER names chunk {chunk} of {mod}.py, which its HELP lacks"
+            raise Refuse(msg)
+    for mod in wanted:
+        for chunk in chunks[mod]:
+            if (mod, chunk) not in HELP_ORDER:
+                msg = f"help: {mod}.py HELP chunk {chunk} is not in lane_cli.HELP_ORDER"
+                raise Refuse(msg)
     return "".join(chunks[m][c] for m, c in HELP_ORDER)
 
 

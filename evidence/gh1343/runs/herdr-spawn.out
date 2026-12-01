@@ -1,0 +1,4 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait
+restored from 44a2045f: tests/fixtures/herdr-say/herdr tests/fixtures/herdr-spawn/herdr tests/fixtures/herdr-spawn/other-dialog.txt tests/fixtures/herdr-spawn/pi-trust-dialog.txt tests/herdr-spawn.sh
+lever: refused: (a) on the clean tree the old test did not run .agents/skills/linear/scripts/issue-create (exec .agents/skills/linear/scripts/issue-create) (exit 1, log /tmp/parity-herdr-spawn-o165mnhv/none.old.log); bash said: /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-ez3z9u9v/tests/herdr-spawn.sh: line 39: /tmp/gate.JsWnAM/tmp.IkoXSFMlwl/ok/start-argv: No such file or directory

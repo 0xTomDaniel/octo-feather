@@ -18,7 +18,13 @@ same: octo-feather-lane merge: exit 1, 0 bytes out, 156 err
 same: octo-feather-lane relay: exit 1, 0 bytes out, 176 err
 same: octo-feather-lane post-merge: exit 1, 0 bytes out, 229 err
 same: octo-feather-lane stale: exit 1, 236 bytes out, 0 err
-same: octo-feather-lane start -h: exit 0, 4210 bytes out, 0 err
+same: octo-feather-lane digest: exit 0, 80 bytes out, 0 err
+same: octo-feather-lane veto: exit 1, 0 bytes out, 289 err
+same: octo-feather-lane start -h: exit 0, 9065 bytes out, 0 err
+same: octo-feather-lane --help: exit 64, 0 bytes out, 101983 err
+same: octo-feather-lane : exit 64, 0 bytes out, 101983 err
+same: octo-feather-lane digest not-a-day: exit 1, 0 bytes out, 114 err
+same: octo-feather-lane veto abc --said no: exit 1, 0 bytes out, 289 err
 same: octo-feather-lane fields -: exit 0, 228 bytes out, 0 err
 same: octo-feather-lane ticket -: exit 2, 0 bytes out, 162 err
 same: octo-feather-lane post-merge --lane nosuch: exit 1, 0 bytes out, 208 err

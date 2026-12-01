@@ -1,0 +1,2 @@
+restored from 7efa40cb: tests/fixtures/herdr-spawn/herdr tests/fixtures/herdr-spawn/other-dialog.txt tests/fixtures/herdr-spawn/pi-trust-dialog.txt tests/web-tools.sh
+lever: refused: (a) on the clean tree the old test did not run scripts/pi-role (coverage) (exit 2, log /tmp/parity-web-tools-15m101o1/none.old.log)

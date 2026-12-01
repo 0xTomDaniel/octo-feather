@@ -4,13 +4,13 @@
 import functools
 import json
 import re
-import subprocess
 import time
 from typing import TYPE_CHECKING, Any, cast
 
 import lane_cli
 import merge_ask
-from lane_cli import KIT, Refuse, gh, pr_number, pr_view, take_repo
+from kit_env import kit_python
+from lane_cli import Refuse, gh, pr_number, pr_view, take_repo
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -81,8 +81,7 @@ def workflow_jobs(head: str, path: str) -> int | None:
     try:
         count = ("import sys, yaml; w = yaml.safe_load(sys.stdin); j = w.get('jobs') if isinstance(w, dict) else None; "
                  "print(len(j) if isinstance(j, dict) else '')")
-        p = subprocess.run(["uv", "run", "--project", str(KIT), "--locked", "--offline", "--no-dev", "--quiet", "python", "-c", count],
-                           input=text, capture_output=True, text=True, check=False)
+        p = kit_python("-c", count, stdin=text, capture=True)
     except FileNotFoundError:
         raise Refuse("uv not on PATH: it runs the kit's locked environment that reads the workflow (just install-check)")
     out = p.stdout.strip()

@@ -413,7 +413,7 @@ accepted, and its status: below accepted threshold, no accepted threshold or mee
 merge-ask, on pass, prints each such comment as one line under `Model judgments` after the section, beside the
 review verdict; no gate reads one (spec judgment #rule-advisory): merge-ask passes or fails the same without it.
 
-`verdict` writes through gh (never under the qc judge). REPORT is the code review's
+`verdict` writes through gh (never under the qc sandbox's offline gh). REPORT is the code review's
 report, a file or - for stdin. Its fields (the verdict, the check field, the Owner field) and the
 reader scope: .agents/skills/code-review/SKILL.md step 4, **Report fields**. The last verdict line
 in scope is the verdict, and lines that disagree are refused. What the check field classifies:

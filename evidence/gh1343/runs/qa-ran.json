@@ -1,0 +1,18 @@
+{
+ "case": "qa-ran",
+ "exit": 0,
+ "seconds": 336,
+ "peak_mib": 307,
+ "fast_wait": {
+  "since": "2026-11-28T18:57:35Z",
+  "seconds": 20,
+  "held": [
+   "fast-0.lock {\"pid\": 3956709, \"cwd\": \"/home/exedev/src/octo-feather/.git/octo-feather/fast-map/build-0f3da9c1716f\", \"since\": \"2026-11-28T18:57:33Z\"}"
+  ]
+ },
+ "memory": [
+  "lever: memory: MemAvailable 13.5 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qa-ran-99oyupjf",
+ "first_failing": null
+}
