@@ -703,8 +703,8 @@
     "acceptance-lane-start-usage": {
       "status": "built",
       "pr": 1359,
-      "record": "20261128T122704Z-3de860bc",
-      "commit": "5b6e8c914b96ca129307ffbd460652ca716b038f",
+      "record": "20261201T042617Z-2f3e910a",
+      "commit": "ce16bca17092743cdf888b45479c139277d9d5c4",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -712,8 +712,8 @@
     "acceptance-lane-start-room": {
       "status": "built",
       "pr": 1359,
-      "record": "20261128T122704Z-2e2cf588",
-      "commit": "5b6e8c914b96ca129307ffbd460652ca716b038f",
+      "record": "20261201T042617Z-957b8802",
+      "commit": "ce16bca17092743cdf888b45479c139277d9d5c4",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -721,8 +721,8 @@
     "acceptance-lane-start-clear": {
       "status": "built",
       "pr": 1359,
-      "record": "20261128T122705Z-31493f7c",
-      "commit": "5b6e8c914b96ca129307ffbd460652ca716b038f",
+      "record": "20261201T042618Z-8b154dd8",
+      "commit": "ce16bca17092743cdf888b45479c139277d9d5c4",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -730,8 +730,8 @@
     "acceptance-lane-start-unread": {
       "status": "built",
       "pr": 1359,
-      "record": "20261128T122705Z-bc6c3584",
-      "commit": "5b6e8c914b96ca129307ffbd460652ca716b038f",
+      "record": "20261201T042619Z-19f3c653",
+      "commit": "ce16bca17092743cdf888b45479c139277d9d5c4",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -739,8 +739,8 @@
     "acceptance-lane-start-carried": {
       "status": "built",
       "pr": 1359,
-      "record": "20261128T122705Z-d92df71b",
-      "commit": "5b6e8c914b96ca129307ffbd460652ca716b038f",
+      "record": "20261201T042619Z-5f340a4b",
+      "commit": "ce16bca17092743cdf888b45479c139277d9d5c4",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
