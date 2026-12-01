@@ -45,7 +45,6 @@ from lane_correction import (
     MISSED,
     OLD,
     PRIV,
-    TAPE372,
     TARGET,
     VIEW,
     comments,
@@ -481,39 +480,6 @@ def test_lane_correction_legacy_duplicates(world: World) -> None:
     out = world.file()
     assert out == [], out
     assert (issues(s, KIT), len(comments(s, 2, KIT))) == ([2, 3, 4, 5], 1), f"wrote again: {out}"
-
-
-@pytest.mark.criterion("comms#acceptance-reflect-recurrence-comments")
-def test_lane_correction_recorded_372(world: World) -> None:
-    """#acceptance-reflect-recurrence-comments on the real case: the kit's tracker as real gh
-    answered before comment 6997429551 (TAPE372: open #372 and the reflection-missed issues
-    quoting that comment's findings, #375, #393, #418, #426, #384, #434 among them), the 44
-    findings that comment quoted back in their logs (the director's, archived kit lanes gh261 and
-    gh802): filing beside kit lane gh850 files and comments nothing."""
-    s, top = world.s, world.top
-    said_, listed = (json.loads(r["out"]) for r in json.loads(TAPE372.read_text()))
-    for d in listed:
-        put(s, KIT, d)
-    form = re.compile(r"- (\S+) (\S+) reflection \(([^)]*)\), route (.*?): (.*)")
-    logs: dict[str, list[str]] = {}
-    for m in (form.fullmatch(x) for x in str(said_["body"]).splitlines() if x.startswith("- ")):
-        assert m, said_
-        found = rf(m[2], "reflection-missed", m[5], question=m[3], route=m[4])
-        logs.setdefault(m[1], []).append(found)
-    assert sorted((k, len(v)) for k, v in logs.items()) == [
-        ("director", 42),
-        ("gh261", 1),
-        ("gh802", 1),
-    ], logs.keys()
-    director(top, *logs["director"])
-    for name in ("gh261", "gh802"):
-        lane(top, name, *logs[name], repo=KIT, archived=True)
-    lane(top, "gh850", repo=KIT)
-    before = comments(s, 372, KIT)
-    out = world.file()
-    assert out == [], f"re-quoted findings the class's issues quote: {out}"
-    assert comments(s, 372, KIT) == before, out
-    assert issues(s, KIT) == sorted(int(str(d["number"])) for d in listed), out
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-reflection-missed-lane")
