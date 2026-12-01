@@ -32,7 +32,7 @@
    "gh",
    "pr",
    "view",
-   "1390",
+   "1391",
    "--json",
    "state,isDraft,headRefOid,statusCheckRollup,commits",
    "-R",

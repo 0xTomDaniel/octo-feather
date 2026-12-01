@@ -37,7 +37,12 @@ No string table: the values come from the recording environment and these patter
 recording's source names the tool, its scenario, this filter and the classes it replaced in the
 tape, with counts (`none` when it replaced nothing).
 
-Python standard library only.
+Edges validated (quality spec #acceptance-edge-validated) by the kit's pinned jsonschema: the
+scenario (schemas/capture-scenario.schema.json) and, for a group, the existing tape
+(schemas/gh-tape.schema.json) before any command runs; each call log line
+(schemas/capture-call.schema.json) and the tape it builds (gh-tape) before it writes. A missing or
+unknown field refuses, naming the file and the field, and writes no tape. Run from a python
+without jsonschema, it re-runs itself in the kit's locked environment (scripts/kit_env.py).
 """
 
 from __future__ import annotations
@@ -51,7 +56,25 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import NotRequired, TypedDict, cast
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict, cast
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT / "scripts"))
+from kit_env import kit_python  # noqa: E402
+
+if TYPE_CHECKING:
+    from jsonschema.protocols import Validator
+
+REEXEC = "OCTO_FEATHER_CAPTURE_KIT_ENV"
+try:
+    import jsonschema
+except ImportError:
+    if os.environ.get(REEXEC):
+        fix = f"uv sync --locked --project {ROOT}"
+        sys.exit(f"capture: jsonschema not importable in the kit's environment: {fix}")
+    again = kit_python(__file__, *sys.argv[1:], env={**os.environ, REEXEC: "1"})
+    sys.exit(again.returncode)
 
 
 class Call(TypedDict):
@@ -64,8 +87,6 @@ class Call(TypedDict):
     exit: int
 
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[3]
 SCENARIOS = HERE / "scenarios"
 TAPES = HERE / "recordings"
 PLACEHOLDER = "scrubbed@example.invalid"
@@ -166,13 +187,64 @@ def scrub(text: str, home: str, mine: set[str], counts: dict[str, int]) -> str:
     return text
 
 
+def checked(doc: object, schema: str, where: str) -> None:
+    """Exit, naming WHERE and each missing or unknown field, unless DOC satisfies schemas/SCHEMA."""
+    s = json.loads((ROOT / "schemas" / schema).read_text())
+    v = cast("Validator", jsonschema.Draft202012Validator(s))
+    # jsonschema types an instance as its JSON union; DOC is parsed JSON, unchecked until here.
+    errors = sorted(
+        v.iter_errors(cast("Any", doc)), key=lambda e: [str(x) for x in e.absolute_path]
+    )
+    if not errors:
+        return
+    for e in errors:
+        at = ".".join(str(x) for x in e.absolute_path) or "(top)"
+        sys.stderr.write(f"capture: {where}: {at}: {e.message} ({schema})\n")
+    sys.exit(f"capture: {where}: refused; no tape written")
+
+
+def read_json(p: Path) -> object:
+    """P's JSON, or exit naming P."""
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError) as e:
+        sys.exit(f"capture: {p.relative_to(ROOT)}: unreadable: {e}")
+
+
+def groups(tape: Path) -> dict[str, object]:
+    """The existing grouped TAPE, validated, or exit naming it and the field."""
+    old = read_json(tape)
+    checked(old, "gh-tape.schema.json", str(tape.relative_to(ROOT)))
+    if not isinstance(old, dict):
+        sys.exit(f"capture: {tape.relative_to(ROOT)}: (top): a list, not named groups")
+    return cast("dict[str, object]", old)
+
+
+def logged(log: Path, name: str) -> list[Call]:
+    """The call log's calls, each line validated, or exit naming the line."""
+    calls: list[Call] = []
+    for i, x in enumerate(log.read_text().splitlines(), 1):
+        try:
+            line: object = json.loads(x)
+        except ValueError as e:
+            sys.exit(f"capture: {name}'s call log line {i}: not JSON: {e}; no tape written")
+        checked(line, "capture-call.schema.json", f"{name}'s call log line {i}")
+        calls.append(cast("Call", line))
+    return calls
+
+
 def gh_version(real: str) -> str:
     out = subprocess.run([real, "--version"], capture_output=True, text=True, check=True).stdout
     return out.split()[2]
 
 
 def capture(name: str) -> None:
-    sc = cast("Scenario", json.loads((SCENARIOS / f"{name}.json").read_text()))
+    path = SCENARIOS / f"{name}.json"
+    raw = read_json(path)
+    checked(raw, "capture-scenario.schema.json", str(path.relative_to(ROOT)))
+    sc = cast("Scenario", raw)
+    tape = TAPES / sc["tape"]
+    whole = groups(tape) if "group" in sc else {}
     real = shutil.which("gh")
     if real is None:
         sys.exit("capture: no gh on PATH")
@@ -207,7 +279,7 @@ def capture(name: str) -> None:
             if p.returncode == 97:
                 sys.exit(f"capture: {name}: a call was refused; no tape written")
             sys.stderr.write(f"capture: {name}: exit {p.returncode}: {' '.join(argv)}\n")
-        calls = [cast("Call", json.loads(x)) for x in log.read_text().splitlines()]
+        calls = logged(log, name)
     counts = {"home path": 0, "session dir": 0, "commit e-mail": 0}
     home, mine = os.environ.get("HOME", ""), identity()
     recs: list[dict[str, object]] = []
@@ -222,13 +294,12 @@ def capture(name: str) -> None:
         f"capture by its filter (home path, session dir, commit e-mail), replaced: {replaced}"
     )
     recs = [r | {"source": source} for r in recs]
-    tape = TAPES / sc["tape"]
     if "group" in sc:
-        whole = cast("dict[str, object]", json.loads(tape.read_text()))
         whole[sc["group"]] = recs
         data: object = whole
     else:
         data = recs
+    checked(data, "gh-tape.schema.json", f"{tape.relative_to(ROOT)} (to write)")
     tape.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
     where = tape.relative_to(ROOT)
     sys.stderr.write(f"capture: {name}: {len(recs)} calls to {where}; {replaced}\n")

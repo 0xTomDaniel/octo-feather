@@ -29,7 +29,7 @@ replace the old invented o/a and o/b:
   2 success; lane-b's 946 (a closed scratch PR) is CLOSED, ready, 1 failure, 2 success, the
   failure a StatusContext (was OPEN draft, 1 failure, 1 success, the success the StatusContext):
   its commit status gh930-recording, state failure, written once on its head for the first
-  recording (director ruling B, 2026-11-17), as neither repo has another; lane-c's PR, #1390
+  recording (director ruling B, 2026-11-17), as neither repo has another; lane-c's PR, #1391
   (captured while its CI ran; was #942, merged since), is ready with 1 in_progress, 2 skipped, 1
   success, and carries the in-progress check wait (`waits: check check in_progress`, lane-a's
   `waits: check e2e in_progress` before).
