@@ -1,0 +1,12 @@
+{
+ "case": "recipe-args",
+ "exit": 0,
+ "seconds": 35,
+ "peak_mib": 237,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-recipe-args-o0_vjylm",
+ "first_failing": null
+}

@@ -1,0 +1,6 @@
+restored from 53dacfca: tests/skills-loaded.sh
+  old ran (clean tree): extensions/skills-loaded.ts (open extensions/skills-loaded.ts)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: declared-unchecked  old: FAIL (exit 2)  new: FAIL (exit 2)  (Seeded defect: a skill the target declares on its Repo skills: line is never checked: a broken one no longer refuses the launch (skills#acceptance-launch-refuses-unloaded).)
+defect: parent-not-told  old: FAIL (exit 2)  new: FAIL (exit 2)  (Seeded defect: a refused pane launch no longer tells its parent (skills#loading-refuse; herdr-say --parent).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-skills-loaded-fofte9_x

@@ -1,0 +1,4 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 9.4 GiB, the floor 3 GiB: no wait
+restored from 940d603f: tests/fixtures/lane-merge-ask/pr16.json tests/lane-merge-ask.sh
+lever: refused: (a) on the clean tree the old test did not run scripts/merge_ask.py (coverage) (exit 1, log /tmp/parity-lane-merge-ask-0fxklfe2/none.old.log)

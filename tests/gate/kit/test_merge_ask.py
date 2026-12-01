@@ -1,7 +1,7 @@
 """The merge ask's rules, in-process at their interface, `check` of scripts/merge_ask.py (its
 module docstring; tickets #1147 and #1149, seams agreed on them before any test): a Snapshot in,
 the gaps out. Each test is the command scenario of the same name it replaced in
-tests/gate/kit/lane_merge_ask.py (parity: tests/parity/lane-merge-ask-*/). LANE is that file's
+tests/gate/kit/lane_merge_ask.py. LANE is that file's
 lane as merge-ask reads it: PR #7 at H, qc's status commit after the judged head J, its clear
 review verdict on J, demo's status file; what the tracker skill prints for a branch is the
 Snapshot's parent, as its github-issues and linear scripts print it; its git facts (Git) the

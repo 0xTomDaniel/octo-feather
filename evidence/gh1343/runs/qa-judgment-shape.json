@@ -1,0 +1,12 @@
+{
+ "case": "qa-judgment-shape",
+ "exit": 0,
+ "seconds": 40,
+ "peak_mib": 235,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qa-judgment-shape-fj1_45fu",
+ "first_failing": null
+}

@@ -1,0 +1,12 @@
+{
+ "case": "qc-namespace",
+ "exit": 2,
+ "seconds": 20,
+ "started": "2026-11-28T20:14:01Z",
+ "ended": "2026-11-28T20:14:22Z",
+ "peak_mib": 239,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-qc-namespace-tzacdn4o",
+ "first_failing": "qc test: offline: no route to any network (user+network namespace)"
+}

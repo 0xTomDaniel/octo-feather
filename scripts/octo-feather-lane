@@ -302,7 +302,10 @@ A review verdict on a head before the judged head (or, building no criterion, be
 same proof carries it there, with each main merge that resolved a conflict or changed anything beyond git's
 automatic merge allowed when a clear `verdict --resolution` comment names it, and only its resolution's files moved
 in the lane diff; the section then needs `Reviewed: <proof>`, the line the check prints, naming the reviewed head,
-each merge, its files and its resolution verdict's URL. Without it the check names the merge. A lane that claims any criterion (a Built or Failed id, a qc commit,
+each merge, its files and its resolution verdict's URL. Without it the check names the merge. Integrate's merge W
+of a worker branch whose tip is the worker's merge of main M counts as M under the conditions of spec
+issue-lifecycle #lanes-one-head; the proof then adds `; wrapper W of M carries it (tree equal)`, and a refusal
+names the condition that failed and the commits. A lane that claims any criterion (a Built or Failed id, a qc commit,
 a status entry built with the PR) with no row is refused naming the criterion table.
 
   octo-feather-lane tickets PARENT check every sub-issue of ticket PARENT as a tracer bullet
@@ -589,7 +592,8 @@ full runs before the latest make the trend; 5 shown with no file); optional test
 per-test CPU budget the gate's runner reads, tests/gate/conftest.py; not read here); optional heavy_items,
 heavy_slots, eval_slots, slot_grace_seconds, slot_bound_seconds (the box's run slots: octo-feather-slot --help;
 not read here); optional fast_workers and fast_runs (the fast tier's worker count and how many fast-tier
-runs run at once on the box: tests/gate/heavy_slot.py; not read here).
+runs run at once on the box: tests/gate/heavy_slot.py; not read here); optional parity_pass_period_days,
+parity_pass_wall_seconds and parity_pass_cpu_seconds (the post-merge parity pass: post-merge step 5; not read here).
 Anything else is `unread: gate-budget.toml (<repo>)`.
 
 Every time prints as its UTC instant and `(<age> ago)` at the report's instant. A source it cannot
@@ -618,7 +622,10 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
            the tier block (its form: merge-ask) and `PR #<n> stays open`; a relay naming another head refuses
            naming the head it allows, the head given and why it does not carry
   merge    `gh pr merge PR --merge --match-head-commit <the PR's full head>`, printing `merged: PR #<n> at head
-           <sha12> (lane <name>)`; a gh failure refuses, naming it
+           <sha12> (lane <name>)`; a gh failure refuses, naming it. Once merged, the ask allowed went on is
+           recorded, no gh call added: the post-merge record's `ask` (scripts/post_merge.py docstring), which
+           `digest` (below) reads.
+           Then the digest due check, no gh call: any day due, the director told once (`digest`, below)
   done     `done <key>` (below), its lines, <key> the tracker key of the record's `issue`, a lane key (comms
            #lane-record), as tracker_calls.py parent_key maps it (#1249); a failure is named on stderr and the
            routine still runs
@@ -647,7 +654,8 @@ proves the director's relay, not the owner's word. Exit 0 recorded; 1 refused or
                                    director told (below)
   octo-feather-lane post-merge --map-job [--unit-run]
   octo-feather-lane post-merge --map-end
-                                   step 5's map job, run in its unit, and its stop hook (step 5, below)
+                                   step 5's map job, run in its unit, and its stop hook (step 5, below); its
+                                   parity pass's unit runs scripts/post_merge.py (step 5, below)
 
 `post-merge` is the routine after a lane merges (owner ruling 2026-10-29 on issue 206; docs/adr/0008 Duties): `merge`
 (above) runs it; `archive` (above) runs it for step 8 in its teardown unit; the director reruns it after a stop. The
@@ -745,7 +753,58 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    lane's director once (`coverage map build for <m> (lane <lane>, PR #<n>) failed: <why>;
                    ...`, as the routine's stops are told); a unit ended while building has that recorded
                    by its stop hook, its scratch worktree removed and the queued merge dropped. Always ok:
-                   it never stops the routine
+                   it never stops the routine.
+                   Then the parity pass (#1363; quality #acceptance-parity-pass-due, #acceptance-parity-pass-capped,
+                   #acceptance-parity-pass-told, #acceptance-parity-network-free), its line after the map's, `; `
+                   between: where the merge commit holds no tests/parity/lever.py, `parity pass: skipped: <checkout>
+                   has no parity lever (tests/parity/lever.py) at <m>` (a repo without parity cases); its period and
+                   caps are the merge commit's gate-budget.toml parity_pass_period_days, parity_pass_wall_seconds and
+                   parity_pass_cpu_seconds (one missing or not a number > 0: `skipped: gate-budget.toml at <m> sets
+                   no <key> ...`). Due when the record holds no pass begun or the last one began more than the period
+                   before (the first merge past it starts one; no timer, no loop); inside it `not due: the last began
+                   <time>, <d> days ago (period <p> days)`; while one runs `already running: unit <unit> began <time>
+                   at <m>`; else `started: unit <unit> (<how>, wall cap <w>s, CPU cap <c>s, limit <l>s, its lines in
+                   <pass dir>/pass.log) runs the <n> cases at <m>, oldest proof first, <k> owed (not run since the
+                   last pass began) first; the routine goes on without it`, or `not started: ...; the next merge
+                   starts it`. The pass dir, <git common dir>/octo-feather/parity-pass/, holds its record, pass.json
+                   (its form: scripts/post_merge.py, step 5's parity pass), under pass.lock, and each case's last
+                   lever output, logs/<case>.log. The pass is one transient unit per clone of its own,
+                   octo-feather-parity-pass-<clone id>, never the map job's, so a pass of hours holds up no map build
+                   (the map job's start, with RuntimeMaxSec the wall cap + 300 and ExecStopPost
+                   `scripts/post_merge.py --pass-end <lanes dir>`; without a manager its own session,
+                   `scripts/post_merge.py --pass-job <lanes dir> --unit-run <limit>`), cwd the checkout, running
+                   `scripts/post_merge.py --pass-job <lanes dir>`: at the lowest processor and disk priority (nice
+                   19, ionice idle), in a scratch worktree at the merge commit (removed at its end), every case's
+                   `tests/parity/lever.py --background CASE` (lever.py --help, Background: nice 19, idle IO,
+                   SCHED_IDLE, single-process, no fast-run turn taken, after its memory floor), one at a time, oldest
+                   proof first (a case never run first, then by its last run's time, so the cases a capped pass did
+                   not reach run first in the next). Each starts only once a fast-run turn is free (no fast run waits
+                   for one, as the map job checks): --background keeps the lever's runs from holding a turn, this
+                   check keeps the pass from starting a run while a fast run waits. With no Herdr agent identity
+                   (HERDR_PANE_ID, OCTO_FEATHER_ROLE, OCTO_FEATHER_PARENT unset), no run of it asks a slot
+                   (octo-feather-slot --help); an end-to-end case whose family is not proved beside a full gate the
+                   lever refuses under --background itself (exit 3, lever.py --help, E2e families): the pass counts
+                   it unproved, not run, its record unchanged so it stays owed, listed in the pass's lines (`parity
+                   pass: <case>: unproved (exit 3): <lever line>`), its record (last: unproved) and the director's
+                   message when one goes. Every lever run reaches no host by the lever's own isolation (lever.py
+                   --help, No network). Each case's result goes in the record as it ends (pass exit 0, fails exit 1
+                   or another, refused exit 2; its lever line, its last; the merge, when, the pass it ran in, its log
+                   and the lever's log dir). The wall cap counts from the pass's start, waiting included: a lever run
+                   still going at it is stopped (SIGINT to its group, SIGKILL 30 s later) and its case stays owed;
+                   the CPU cap (the pass's children's CPU) is checked before each case. At either cap the pass stops,
+                   every case not run owed (last: result capped, why, ran, owed, unproved, wall, CPU). When the pass
+                   ends with dead cases (fails or refused) the director gets one message for the pass, as the
+                   routine's stops are told (once, the merge's lane): `parity pass at <m> (lane <lane>, PR #<n>,
+                   began <time>): <k> dead cases, ... | <case>: <result> (exit <rc>): <lever line> (log <log>);
+                   suspect merges since its last pass at <m>: <sha> <subject>, ...|none | ... | owed to the next
+                   pass: <cases>|none | unproved, not run (lever exit 3: e2e, family not proved beside a full gate):
+                   <cases>|none`, the suspects the first-parent commits since the case's last pass whose diff touches
+                   a file its patches change, its old test or its needs; none dead, nothing sent. A unit ended while
+                   the pass ran (timed out, stopped, killed; the fallback's bounded run too) has its stop hook first
+                   end the running lever's whole process group, its own session as the record names it (running.lever:
+                   SIGTERM, on which the lever removes what it made, SIGKILL 30 s later), its case staying owed; then
+                   the pass recorded failed, its worktree removed, and the dead cases found so far told.
+                   Always ok: it never stops the routine
   step 6 stale agents  `stale`'s report (below), its lines joined by `; `; always ok: it never stops the routine,
                    and a Herdr it cannot read is named in its line (`stale agents: not read: ...`)
   step 7 tell supervisors  each open lane record but --lane's, of the PR's repo (every lane when the PR is the kit
@@ -836,7 +895,8 @@ agents: not read: <why>`. post-merge step 6 prints the same report.
 `start` (spec issue-lifecycle #acceptance-lane-start) first fetches the kit install's origin (the kit dir this command
 runs from, or OCTO_FEATHER_KIT_INSTALL: the install post-merge's step 3 refreshes) and refuses, exit 1 with nothing
 made, when main there has a commit the install lacks, naming the install, its commit, main's and the fix (post-merge's
-kit refresh, or a fast-forward of the install; #acceptance-lane-start-current-kit). Then it reads the lane key (the target's tracker skill's lane-key, as
+kit refresh, or a fast-forward of the install; #acceptance-lane-start-current-kit). Then, when a merge digest is due, it
+prints `merge digest due for ...` (`digest`, below; issue 1340), whatever it does after. Then it reads the lane key (the target's tracker skill's lane-key, as
 octo-feather-start resolves it), the ticket (issue-view), the repository (gh repo view) and the caller's
 $HERDR_PANE_ID (the director pane), each answer validated and refused naming its field before anything is made
 (arguments by argparse). The lane's parent ticket: TICKET, or with --new TITLE --body-file FILE instead (spec
@@ -3624,9 +3684,10 @@ def merge_lane(pr: int, nothing: str = "nothing merged") -> tuple[str, dict[str,
     return name, rec
 
 
-def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> str:
+def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str, post_merge.Ask]":
     """Whether lane LANE's merge of PR at HEAD may go, the one place the merge asks it (the rule: --help, merge,
-    allowed). The PR's full head, the one the merge pins; refuses naming why."""
+    allowed). The PR's full head, the one the merge pins, and the ask it goes on (merge records it); refuses naming
+    why."""
     d = cast("dict[str, object]", pr_view(pr, "state,headRefOid", repo))
     oid = str(d["headRefOid"])
     if d["state"] != "OPEN":
@@ -3646,19 +3707,26 @@ def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> str:
         raise Refuse(f"PR #{pr}'s merge ask at {oid[:12]} cannot be sorted into a tier ({'; '.join([a.refusal, *unread]).strip('; ')}): "
                      f"{stays}; fix the merge ask (octo-feather-lane merge-ask {pr} names each fix), then rerun")
     block = "; ".join(t.lines)
+    calls = s.calls.added if isinstance(s.calls, merge_ask.Calls) else []
+    optouts = s.optouts if isinstance(s.optouts, list) else []
+
+    def ask(allowed: "post_merge.Allowed", relay: str = "", proof: str = "") -> "post_merge.Ask":
+        return post_merge.Ask(tuple(t.lines), allowed, relay, proof,
+                              tuple(post_merge.CallLine(c.slug, c.line) for c in calls),
+                              tuple(post_merge.OptOut(c, why) for c, why in optouts))
     if t.n <= 2 and t.waits == "nobody":
         print(f"allowed: PR #{pr} at {oid[:12]}, its merge ask ({block})", file=sys.stderr, flush=True)
-        return oid
+        return oid, ask("tier")
     relays = relays_of(lane, pr)
     if not relays:
         raise Refuse(f"PR #{pr} at {oid[:12]}: its merge waits for {t.waits}, and no relay of its merge is on record "
                      f"({block}): {stays}; send up the section `octo-feather-lane merge-ask {pr}` prints, as printed (herdr-say "
                      "--parent), then rerun this merge once the director says it relayed it")
     rh = str(relays[-1]["head"])
-    if any(head_matches(str(x["head"]), oid) for x in relays):
+    if on := [x for x in relays if head_matches(str(x["head"]), oid)]:
         print(f"allowed: PR #{pr} at {oid[:12]} on the director's relay of that head, its merge ask ({block})",
               file=sys.stderr, flush=True)
-        return oid
+        return oid, ask("relay", str(on[-1].get("at", "")))
     try:
         full = git("rev-parse", "--verify", "--quiet", f"{rh}^{{commit}}")[1].strip()
         why: list[str] = []
@@ -3670,7 +3738,7 @@ def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> str:
             print(f"relay carried: the director's relay of PR #{pr} at {rh[:12]} carries to {oid[:12]}: {proof}", flush=True)
             print(f"allowed: PR #{pr} at {oid[:12]} on the director's relay carried, its merge ask ({block})",
                   file=sys.stderr, flush=True)
-            return oid
+            return oid, ask("relay carried", str(relays[-1].get("at", "")), proof)
     raise Refuse(f"PR #{pr}: the director's relay on record allows head {rh[:12]}, the merge was given head {oid[:12]} "
                  f"({'; '.join(why)}): {stays}; its merge waits for {t.waits} ({block})")
 
@@ -3688,13 +3756,10 @@ def relays_of(lane: str, pr: int) -> list[dict[str, object]]:
             and isinstance(x.get("head"), str) and SHA.fullmatch(str(x["head"]))]
 
 
-def cmd_relay(args: list[str]) -> int:
-    """`relay` (--help): the director's record of a merge it relays."""
+def director_only(does: str, after: str) -> None:
+    """Refuse, `only the director DOES`, nothing recorded and AFTER, unless HERDR_PANE_ID is the `pane` of
+    $(octo-feather-state)/director.toml (`relay`, `digest --sent`, `veto`: --help)."""
     import tomllib
-    args, link = take_opt(args, "--link")
-    if len(args) != 2 or not SHA.fullmatch(args[1]):
-        raise Refuse("usage: octo-feather-lane relay PR HEAD [--link <where the word is written>] (the lane's PR and the "
-                     f"head its merge ask named, 7 to 40 hex; got {' '.join(args) or 'nothing'})")
     toml = lanes_dir().parent / "director.toml"
     try:
         director = tomllib.loads(toml.read_text(encoding="utf-8")).get("pane")
@@ -3702,9 +3767,17 @@ def cmd_relay(args: list[str]) -> int:
         director = f"unread ({type(e).__name__})"
     me = os.environ.get("HERDR_PANE_ID", "")
     if not me or not isinstance(director, str) or me != director:
-        raise Refuse(f"only the director relays a merge: this pane is {me or 'unset (no HERDR_PANE_ID)'}, the director's "
-                     f"pane in {toml} is {director if isinstance(director, str) else 'unset'}; nothing recorded, no relay "
-                     "is on record: send the merge ask up (herdr-say --parent)")
+        raise Refuse(f"only the director {does}: this pane is {me or 'unset (no HERDR_PANE_ID)'}, the director's "
+                     f"pane in {toml} is {director if isinstance(director, str) else 'unset'}; nothing recorded, {after}")
+
+
+def cmd_relay(args: list[str]) -> int:
+    """`relay` (--help): the director's record of a merge it relays."""
+    args, link = take_opt(args, "--link")
+    if len(args) != 2 or not SHA.fullmatch(args[1]):
+        raise Refuse("usage: octo-feather-lane relay PR HEAD [--link <where the word is written>] (the lane's PR and the "
+                     f"head its merge ask named, 7 to 40 hex; got {' '.join(args) or 'nothing'})")
+    director_only("relays a merge", "no relay is on record: send the merge ask up (herdr-say --parent)")
     pr, head = pr_number(args[0]), args[1].lower()
     lane, _ = merge_lane(pr, "nothing recorded")
     line: dict[str, object] = {"at": f"{dtm.datetime.now(dtm.timezone.utc):%Y-%m-%dT%H:%M:%SZ}", "kind": "relay",
@@ -3726,11 +3799,13 @@ def cmd_merge(args: list[str]) -> int:
         raise Refuse(f"HEAD must be the approved head, 7 to 40 hex, got {args[1]!r}")
     pr, head, secs = pr_number(args[0]), args[1].lower(), pm_wait(wait)
     lane, rec = merge_lane(pr)
-    oid = merge_allowed(pr, head, repo, lane)
+    oid, ask = merge_allowed(pr, head, repo, lane)
     gh(["pr", "merge", str(pr), "--merge", "--match-head-commit", oid, *(["-R", repo] if repo else [])],
        f"nothing merged unless gh pr view {pr} reads MERGED; check it, then rerun")
     print(f"merged: PR #{pr} at head {oid[:12]} (lane {lane})", flush=True)
-    parent, rc = str(rec["issue"]), 0
+    post_merge.asked(post_merge.records(lanes_dir()), lane, pr, head, ask)   # the ask it merged on (digest reads it)
+    rc = merge_digest_due(repo or (str(rec["repository"]) if rec.get("repository") else None), lane)
+    parent = str(rec["issue"])
     try:
         cmd_done([tracker_calls.parent_key(parent, err=Refuse)])   # the record's lane key, as a tracker key
     except Refuse as e:
@@ -3853,6 +3928,48 @@ def cmd_start(args: list[str]) -> int:
     return 0
 
 
+def cmd_digest(args: list[str]) -> int:
+    """`digest` (--help): the logic and its help chunk in scripts/merge_digest.py, imported only here."""
+    import merge_digest
+    args, sha = take_opt(args, "--sent")
+    if sha is None:
+        print(merge_digest.digest(args, state_dir(), Refuse), flush=True)
+        return 0
+    director_only("records a digest sent", "no gh call: run it in the director's pane after sending the digest")
+    print(merge_digest.sent(args, sha, state_dir(), Refuse), flush=True)
+    return 0
+
+
+def cmd_veto(args: list[str]) -> int:
+    """`veto` (--help): the logic in scripts/merge_digest.py, imported only here."""
+    import merge_digest
+    args, said = take_opt(args, "--said")
+    director_only("records a veto", "nothing filed: run it in the director's pane on the owner's veto")
+    print(merge_digest.veto(args, said or "", state_dir(), Refuse), flush=True)
+    return 0
+
+
+def merge_digest_due(repo: str | None, lane: str) -> int:
+    """merge's due check, once merged (--help, digest): any day due, the director told once through post-merge's tell
+    (key `digest <day>`), unless a record's told holds it; 1 when the check fails or the director is not told."""
+    import merge_digest
+    try:
+        due = merge_digest.due(state_dir(), repo, Refuse)
+    except (Refuse, post_merge.Refused) as e:
+        print(f"octo-feather-lane merge: digest due check: {e}", file=sys.stderr, flush=True)
+        return 1
+    if due is None or due.told:
+        return 0
+    return post_merge.tell_director(lanes_dir(), lane, due.key, due.line, show_line)
+
+
+def help_text() -> str:
+    """--help: this docstring, merge_digest.py's chunk joined in before its last line (imported only to print it)."""
+    import merge_digest
+    doc, foot = (__doc__ or "").strip().rsplit("\n\n", 1)
+    return f"{doc}\n\n{merge_digest.HELP}\n{foot}"
+
+
 COMMANDS = {
     "archive": cmd_archive_lane,
     "reflect": cmd_reflect,
@@ -3875,12 +3992,14 @@ COMMANDS = {
     "post-merge": cmd_post_merge,
     "stale": cmd_stale,
     "start": cmd_start,
+    "digest": cmd_digest,
+    "veto": cmd_veto,
 }
 
 
 def main(argv: list[str]) -> int:
     if not argv or argv[0] not in COMMANDS:
-        print(__doc__.strip(), file=sys.stderr); return 64
+        print(help_text(), file=sys.stderr); return 64
     try:
         return COMMANDS[argv[0]](argv[1:])
     except (Refuse, post_merge.Refused) as e:

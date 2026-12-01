@@ -1,0 +1,11 @@
+{
+ "case": "check-vendored",
+ "exit": 3,
+ "seconds": 20,
+ "peak_mib": 235,
+ "memory": [
+  "lever: memory: MemAvailable 12.4 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-check-vendored-y_r25_1f",
+ "first_failing": null
+}

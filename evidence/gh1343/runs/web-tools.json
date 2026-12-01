@@ -1,0 +1,12 @@
+{
+ "case": "web-tools",
+ "exit": 3,
+ "seconds": 10,
+ "peak_mib": 236,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-web-tools-7du2v29h",
+ "first_failing": null
+}
