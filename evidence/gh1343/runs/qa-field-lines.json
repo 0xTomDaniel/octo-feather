@@ -1,0 +1,12 @@
+{
+ "case": "qa-field-lines",
+ "exit": 0,
+ "seconds": 75,
+ "peak_mib": 291,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.6 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qa-field-lines-8149p9xp",
+ "first_failing": null
+}

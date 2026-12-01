@@ -1,0 +1,11 @@
+{
+ "case": "qa-baseline",
+ "exit": 0,
+ "seconds": 101,
+ "peak_mib": 353,
+ "memory": [
+  "lever: memory: MemAvailable 12.2 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qa-baseline-e32byivu",
+ "first_failing": null
+}

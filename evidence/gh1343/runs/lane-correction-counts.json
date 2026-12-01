@@ -1,0 +1,11 @@
+{
+ "case": "lane-correction-counts",
+ "exit": 0,
+ "seconds": 50,
+ "peak_mib": 238,
+ "memory": [
+  "lever: memory: MemAvailable 12.4 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-correction-counts-nnd_wsk4",
+ "first_failing": null
+}
