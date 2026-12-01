@@ -1,4 +1,0 @@
-lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
-lever: memory: MemAvailable 10.8 GiB, the floor 3 GiB: no wait
-lever: stopped by SIGTERM: its runs stopped, its run record, kit copy and mise state dir removed
-restored from a00d2e09: tests/gate/kit/qc_advisory.py tests/gate/kit/test_qc_advisory.py

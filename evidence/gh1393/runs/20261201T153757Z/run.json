@@ -3948,5 +3948,15 @@
   ],
   "units": [],
   "processes": []
+ },
+ "logs": {
+  "dir": "/home/exedev/.local/state/octo-feather/beside-runs/20261201T153757Z",
+  "sha256": {
+   "gate-1.log": "259ecfe852439d817d908d6d1d2a7f56f0c11de397cdf886d586cd4f9ad7d7f2",
+   "sampler.log": "0d7927ff551a13ac01f82964a82ca1dcce3c94703fa433e644bdfe7e8b14bc4a",
+   "skills-loaded-try1.cpu": "f87b8bbeb36cd3029811a806a411399be98253b1b44889a0ddf0c503cf273934",
+   "skills-loaded-try1.lever.log": "36ba6bb681d91f96caf36c86dd78d27f2e6e93242603f3c8bec2adb082ab4418",
+   "skills-loaded-try1.peak": "a162c8cfce02d6e0a3b65b3a5aeec4fe52fb64bb939fc15616ed189cc9ea85a6"
+  }
  }
 }

@@ -3954,5 +3954,15 @@
   "slot records": [],
   "units": [],
   "processes": []
+ },
+ "logs": {
+  "dir": "/home/exedev/.local/state/octo-feather/beside-runs/20261201T165652Z",
+  "sha256": {
+   "gate-1.log": "96de6e39b7646d8f002a08f168ce3dd1450e760e1e54b577c954a03df84edfe0",
+   "qc-gh-snapshot-try1.cpu": "e6370b18d1e7bcec764602585a6b4a7faf0564378f4925e04afbf9ef5ddfd136",
+   "qc-gh-snapshot-try1.lever.log": "4d05449cb03493138e10bc290d816251b41a3dc1765aaee7b6a0c3a774c491b9",
+   "qc-gh-snapshot-try1.peak": "b08c204eb83113f5c22d2b4fe681093bd0cdeada7db21738798b3fbb7ef03b33",
+   "sampler.log": "f92bf8f8c62009122d38276fc1679364f1affbfd090be45b375072ef7698a142"
+  }
  }
 }

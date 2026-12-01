@@ -54,7 +54,9 @@ run, in order:
      logs, so a run written before the attribution (no `own` ticks) is judged by the same rule
      on what it recorded.
   8. run.json in the output dir (--out, else runs/<UTC stamp>/ beside this file; one that exists
-     is refused), then the verdict of its cases, as `verdict` prints it.
+     is refused), then the verdict of its cases, as `verdict` prints it. Raw logs are never
+     committed (#1396): they stay in ${XDG_STATE_HOME:-~/.local/state}/octo-feather/beside-runs/
+     <stamp>/, run.json's `logs` naming that dir and each file's sha256.
   The case must carry `e2e_family` while it runs (the proof commit, 0b); unmarked, its lever
   starts it only while no run holds the heavy slot (lever --help, E2e families), and this run
   holds that slot throughout, so it never starts. SIGINT or SIGTERM
@@ -72,7 +74,8 @@ verdict: computed from every kept run of each CASE (runs/*/run.json) and the gat
            time; each gate is named.
   void     a kept run whose dir holds void.txt (its cause and evidence; only a red gate shown
            caused outside the lever and the case, by the director's word, #1396): judged by
-           nothing, its tries listed as `void: <void.txt's first line>` with their times.
+           nothing, its tries listed as `void: <void.txt's first line>` with their times. A line
+           `not void: try N` keeps try N's lever judged (a real red stays red), its gates void.
   beside   measurement fix (#1396, director's terms): a try is a beside measurement only when
            overlap was seen in it, whatever its time; a try with none stays listed, its time and
            `no overlap: excluded`, and gives no beside item time.
@@ -82,6 +85,10 @@ verdict: computed from every kept run of each CASE (runs/*/run.json) and the gat
            max. One below its min passes, reported `faster beside`.
   no verdict yet
            no try with overlap seen: no beside measurement at all.
+  red try  a lever try not exiting 0, or a gate beside it not green, in a run not void (#1402):
+           the case is not proved and runs only with the heavy slot free, unless 3 clean
+           overlapping tries (overlap seen, the lever and every gate beside green) pass by the
+           rest of this rule.
   not proved beside a full gate: runs only with the heavy slot free
            a beside item time above the range's max (c): `run` refuses the CASE
            from then on; unmarked, its lever starts it only while no run holds the heavy slot
@@ -97,6 +104,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -391,12 +399,28 @@ class Kept:
     tries: tuple[Try, ...]
     leftovers: dict[str, list[str]]
     void: str  # void.txt's first line: a red gate's cause outside lever and case; "" if none
+    not_void: frozenset[int]  # void.txt's `not void: try N` lines: tries still judged, lever only
 
 
 RUN_KEYS = frozenset(
     {"start", "head", "dirty", "cases", "probes", "gates", "levers", "before", "after"}
     | {"leftovers", "load", "alone", "verdicts"}  # written for the record, recomputed (kept)
+    | {"logs"}  # the raw logs' dir in the state dir, and each file's sha256 (#1396)
 )
+# A case with a real red try passes only on this many clean overlapping tries (director, #1402).
+CLEAN_AFTER_RED = 3
+# Raw logs are never committed (director, #1396): each run's stay here, run.json names them.
+RAW = STATE / "beside-runs"
+
+
+def raw_logs(d: Path) -> dict[str, object]:
+    """run.json's `logs`: the raw dir D and each file's sha256 in it."""
+    files = {
+        f.name: hashlib.sha256(f.read_bytes()).hexdigest()
+        for f in sorted(d.iterdir())
+        if f.is_file()
+    }
+    return {"dir": str(d), "sha256": files}
 
 
 TICK_KEYS = frozenset({"t", "sides", "pids", "mem_avail_mib", "load1", "own"})
@@ -467,6 +491,8 @@ def attribute(
 def kept(path: Path) -> Kept:
     w = str(path)
     d = obj(cast("object", json.loads(path.read_text())), RUN_KEYS, w)
+    logs = obj(d.get("logs", {"dir": str(path.parent)}), frozenset({"dir", "sha256"}), w)
+    raw = Path(text(logs, "dir", w))
     gates: list[Gate] = []
     for x in items(d.get("gates"), w):
         g = obj(x, frozenset({"n", "start", "exit", "end", "record"}), w)
@@ -503,7 +529,7 @@ def kept(path: Path) -> Kept:
     before = {k: texts(v, w) for k, v in obj(d.get("before"), kinds, w).items()}
     after = {k: texts(v, w) for k, v in obj(d.get("after"), kinds, w).items()}
     new = {k: [x for x in v if x not in before.get(k, [])] for k, v in after.items()}
-    pids, paths = own_evidence(path.parent)
+    pids, paths = own_evidence(raw)
     units = tuple(f"beside-{t.case}-try{t.attempt}-" for t in tries)
     left, _ = attribute(new, pids, paths, units)
     void = path.parent / "void.txt"
@@ -516,6 +542,12 @@ def kept(path: Path) -> Kept:
         tuple(tries),
         left,
         void.read_text().strip().split("\n")[0] if void.is_file() else "",
+        frozenset(
+            int(m)
+            for m in re.findall(
+                r"^not void: try (\d+)$", void.read_text() if void.is_file() else "", re.MULTILINE
+            )
+        ),
     )
 
 
@@ -588,6 +620,8 @@ def verdict(case: Case, main_ref: str, controls_n: int, runs: list[Kept]) -> Ver
     beside: list[Seen] = []
     tries_lines: list[str] = []
     overlap = 0  # tries with overlap seen: the only beside measurements (measurement fix, #1396)
+    red: list[str] = []  # a real red try: its lever or a gate beside it not green (#1402)
+    clean = 0  # tries with overlap seen, their lever and every gate beside green
     for k in mine:
         left = [f"{n}: {', '.join(v)}" for n, v in k.leftovers.items() if v and n != KEPT]
         if left:
@@ -596,8 +630,9 @@ def verdict(case: Case, main_ref: str, controls_n: int, runs: list[Kept]) -> Ver
             name = f"{k.path.parent.name} try {t.attempt}"
             measured = bool(t.overlap_ticks)
             overlap += measured
+            green = t.exit == 0 and not t.dirty
             if t.exit != 0:
-                why.append(f"{name}: lever exit {t.exit}")
+                red.append(f"{name}: lever exit {t.exit}")
             if t.peak_mib is None:
                 why.append(f"{name}: no peak memory")
             if t.dirty:
@@ -606,13 +641,16 @@ def verdict(case: Case, main_ref: str, controls_n: int, runs: list[Kept]) -> Ver
             near = [g for g in k.gates if g.start < end and (g.end or now()) > t.start]
             if not near:
                 why.append(f"{name}: no gate beside")
+                green = False
             cells: list[str] = []
             for g in near:
                 it = g.record.item(case.new) if g.record else None
                 if g.exit != 0:
-                    why.append(f"{name}: gate {g.n} exit {g.exit}")
+                    red.append(f"{name}: gate {g.n} exit {g.exit}")
+                    green = False
                 if g.record is None or it is None:
                     why.append(f"{name}: gate {g.n} holds no time for the item")
+                    green = False
                     continue
                 if measured:
                     beside.append(Seen(g.record, it[0], it[1], name))
@@ -624,6 +662,7 @@ def verdict(case: Case, main_ref: str, controls_n: int, runs: list[Kept]) -> Ver
                     f"gate {g.n} exit {g.exit}, item {it[0]:.1f} s, cpu {it[1]:.1f} s, "
                     f"wall {g.record.total_s:.0f} s"
                 )
+            clean += measured and green
             tries_lines.append(
                 f"- {name}: lever exit {t.exit}, {iso(t.start)} to {iso(end)}, cpu {t.cpu_s} s, "
                 f"peak {t.peak_mib} MiB, overlap {len(t.overlap_ticks)} ticks; "
@@ -634,16 +673,31 @@ def verdict(case: Case, main_ref: str, controls_n: int, runs: list[Kept]) -> Ver
         why.append(f"window holds {len(window)} main gates, not {WINDOW}")
     if len(controls) < controls_n:
         why.append(f"{len(controls)} same-tree controls, not {controls_n}")
-    tries_lines.extend(  # void (director's ruling, #1396): listed with its times, judged by nothing
-        f"- {k.path.parent.name} try {t.attempt}: void: {k.void}; lever exit {t.exit}, "
-        f"{iso(t.start)} to {iso(t.end or t.start)}, overlap {len(t.overlap_ticks)} ticks; "
-        + "; ".join(f"gate {g.n} exit {g.exit}" for g in k.gates)
-        for k in void
-        for t in k.tries
-        if t.case == case.name
-    )
+    for k in void:  # void (director's ruling, #1396): listed with its times, judged by nothing
+        for t in (t for t in k.tries if t.case == case.name):
+            name = f"{k.path.parent.name} try {t.attempt}"
+            times = f"{iso(t.start)} to {iso(t.end or t.start)}"
+            gates = "; ".join(f"gate {g.n} exit {g.exit}" for g in k.gates)
+            if t.attempt in k.not_void:  # its lever still judged; its gates void
+                if t.exit != 0:
+                    red.append(f"{name}: lever exit {t.exit}")
+                tries_lines.append(
+                    f"- {name}: not void (lever judged): lever exit {t.exit}, {times}, "
+                    f"overlap {len(t.overlap_ticks)} ticks; gates void ({k.void}): {gates}"
+                )
+                continue
+            tries_lines.append(
+                f"- {name}: void: {k.void}; lever exit {t.exit}, {times}, "
+                f"overlap {len(t.overlap_ticks)} ticks; {gates}"
+            )
     if outside:
         status = f"{OUT}: item beside {', '.join(outside)} above the window {lo:.1f} to {hi:.1f} s"
+    elif red and clean < CLEAN_AFTER_RED:
+        status = (
+            f"not proved: a red try ({'; '.join(red)}): runs only with the heavy slot free unless "
+            f"{CLEAN_AFTER_RED} clean overlapping tries pass (#1402); clean overlapping tries "
+            f"{clean}" + "".join(f"; {w}" for w in why)
+        )
     elif overlap == 0:
         status = "no verdict yet: no try with overlap seen" + "".join(f"; {w}" for w in why)
     elif why:
@@ -651,6 +705,8 @@ def verdict(case: Case, main_ref: str, controls_n: int, runs: list[Kept]) -> Ver
     else:
         status = "pass"
     passed = status == "pass"
+    if red and passed:
+        status += f"; {clean} clean overlapping tries beside the red ({'; '.join(red)})"
     if faster:
         status += f"; faster beside: {', '.join(faster)} below the window's min {lo:.1f} s"
     lines = [
@@ -841,7 +897,8 @@ def proof_tree(common: Path, src: Path, family: str | None, marks: list[str]) ->
         ident = {"GIT_AUTHOR_NAME": "beside", "GIT_AUTHOR_EMAIL": "beside@t"}
         ident |= {"GIT_COMMITTER_NAME": "beside", "GIT_COMMITTER_EMAIL": "beside@t"}
         ident |= {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
-        msg = f"beside: proof marks {family}: {' '.join(todo)}"
+        # Owners: none: the gate's check-owner-field reads every commit's message.
+        msg = f"beside: proof marks {family}: {' '.join(todo)}\n\nOwners: none"
         subprocess.run(
             ["git", "-c", "commit.gpgsign=false", "commit", "-qam", msg, "--no-verify"],  # noqa: S607
             cwd=tree,
@@ -865,7 +922,9 @@ class Run:
         probe = cast("list[str] | None", args.probe)
         self.probes = probe or sorted({"/" + c.old.partition("::")[0] for c in cases})
         out = cast("Path | None", args.out)
-        self.out = out or HERE / "runs" / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        self.rec = out or HERE / "runs" / stamp  # run.json, committed
+        self.out = RAW / self.rec.name  # the raw logs, never committed
         self.max_gates = cast("int", args.max_gates)
         self.tries = cast("int", args.tries)
         self.controls = cast("int", args.controls)
@@ -1022,10 +1081,14 @@ class Run:
                 os.killpg(p.pid, signal.SIGKILL)
 
     def main(self) -> None:
+        self.rec.mkdir(parents=True, exist_ok=False)
         self.out.mkdir(parents=True, exist_ok=False)
         start = now()
         names = " ".join(c.name for c in self.cases)
-        say(f"beside: out {self.out}; cases {names}; probes {' '.join(self.probes)}")
+        say(
+            f"beside: out {self.rec}, raw logs {self.out}; cases {names}; "
+            f"probes {' '.join(self.probes)}"
+        )
         slot = hold_slot()
         work: tuple[Callable[[], None], ...] = (self.gate_loop, self.lever_loop, self.sampler)
         threads = [threading.Thread(target=f, daemon=True) for f in work]
@@ -1064,7 +1127,8 @@ class Run:
             "leftovers": leftovers,
             "load": load,
         }
-        (self.out / "run.json").write_text(json.dumps(run, indent=1) + "\n")
+        run["logs"] = raw_logs(self.out)
+        (self.rec / "run.json").write_text(json.dumps(run, indent=1) + "\n")
 
 
 def main() -> int:

@@ -18,13 +18,20 @@ evidence/gh1343/e2e-families.md. Brief: #1394, lane brief on #1393. The test bel
   whole. No beside time of the item is above the range's max. One below its min passes, reported as `faster
   beside`: it is no failure on its own account.
 - **No verdict yet.** No try with overlap seen: no beside measurement at all.
+- **A real red try** (director's word on #1396; #1402). A lever try not exiting 0, or a gate beside it not green,
+  in a run not void: the case is not proved and runs only with the heavy slot free, unless three clean
+  overlapping tries (overlap seen, the lever and every gate beside green) pass under the rest of this test.
 - **Not proved beside a full gate: runs only with the heavy slot free** (#1399's route; named "not runnable in
   the background" until #1395). Any beside time of the item above the range's max. The family is never rerun
   until it fits: `beside.py run` refuses it (exit 2).
 - **Not proved.** Any other condition failing, each named.
 - **Void.** A kept run whose dir holds `void.txt` is judged by nothing and listed as `void: <cause>` with its
   times. Only for a red gate shown caused outside the lever and the case, and only on the director's word with
-  the failing item's output (#1396). A run is never deleted or moved.
+  the failing item's output (#1396). A run is never deleted or moved. A `not void: try N` line keeps try N's
+  lever judged (a real red stays red), its gates void.
+- **Raw logs** (director's word on #1396). Never committed: each run's stay in
+  `${XDG_STATE_HOME:-~/.local/state}/octo-feather/beside-runs/<stamp>/`; the committed `runs/<stamp>/run.json`
+  holds the numbers and, under `logs`, that dir and each file's sha256.
 - **Proof tree** (director's terms on #1396). Proof runs only in a detached worktree at the head under test that
   nobody edits while they run: `beside.py run` creates or takes it, refuses to start when it is dirty, and fails
   a try when it is dirty at the try's end, printing the diff.
