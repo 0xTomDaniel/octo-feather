@@ -1,0 +1,12 @@
+{
+ "case": "qa-cap-batch",
+ "exit": 0,
+ "seconds": 30,
+ "peak_mib": 251,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.6 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qa-cap-batch-bkkka43b",
+ "first_failing": null
+}

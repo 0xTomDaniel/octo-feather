@@ -3,7 +3,8 @@ Analysis), in-process at the grading module's `analysis` (scripts/eval_grading.p
 ticket #1090, seams agreed on it before any test): each test produces the an suite's runs on the
 kit copy's two kits as the command does (testkit/qa_box.py: Qa.evaluation, Qa.kits; c1 the
 implementer not listing tdd, c2 the head), stored by the module's writers alone, and asserts the
-flags with the literals the command items it replaced asserted (parity: tests/parity/qa-analyst/).
+flags with the literals the command items it replaced asserted (parity case retired: fd4a3ffe,
+evidence/gh1343/faults.md, qa-analyst).
 --analyze's rerun of a stored run is the command's (test_analyze_rerun); its usage exits:
 tests/gate/kit/qa_analyst.py, through `case` (tests/gate/kit/conftest.py)."""
 

@@ -1,0 +1,4 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait
+restored from 3e8c414: tests/fixtures/classify-stub/pi tests/fixtures/qc-advisory/check.py tests/fixtures/spec-status/good/demo.spec.html tests/qc-advisory.sh
+lever: refused: e2e family not proved beside a full gate: qc-advisory: new tests/gate/kit/test_qc_advisory.py::test_does_not_show; new tests/gate/kit/test_qc_advisory.py::test_incomplete_sprint; new tests/gate/kit/test_qc_advisory.py::test_sprint; new tests/gate/kit/test_qc_advisory.py::test_shows; new tests/gate/kit/test_qc_advisory.py::test_unavailable; new tests/gate/kit/test_qc_advisory.py::test_no_pi[nopi]; new tests/gate/kit/test_qc_advisory.py::test_no_pi[loop]; case.toml names no e2e_family (--help, E2e families)

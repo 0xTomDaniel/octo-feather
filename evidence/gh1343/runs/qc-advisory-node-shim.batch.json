@@ -1,0 +1,12 @@
+{
+ "case": "qc-advisory-node-shim",
+ "exit": 0,
+ "seconds": 55,
+ "started": "2026-11-28T20:09:55Z",
+ "ended": "2026-11-28T20:10:50Z",
+ "peak_mib": 279,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-qc-advisory-node-shim-9651v6e8",
+ "first_failing": null
+}

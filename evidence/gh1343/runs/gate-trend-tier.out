@@ -1,0 +1,11 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 11.1 GiB, the floor 3 GiB: no wait
+restored from 32130e87: tests/gate-trend-tier.sh
+  old ran (clean tree): tests/gate/conftest.py (open tests/gate/conftest.py)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: ignore-full  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: The trend line records an --ignore run as full.)
+defect: keyword-full  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: The trend line records a -k run as full: a keyword is not counted as narrowing.)
+defect: paths-full  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: The trend line records a run given paths or node ids as full.)
+defect: static-short-full  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: The trend line records a run without the justfile's GATE_RECIPES as full: the gate's static steps unchecked.)
+defect: xdist-subset  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: The trend line records any xdist run as subset: its worker count counted as narrowing.)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-gate-trend-tier-exur54wc

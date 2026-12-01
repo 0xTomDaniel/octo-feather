@@ -1,0 +1,12 @@
+{
+ "case": "skills-loaded",
+ "exit": 0,
+ "seconds": 126,
+ "started": "2026-11-28T20:16:27Z",
+ "ended": "2026-11-28T20:18:33Z",
+ "peak_mib": 297,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-skills-loaded-fofte9_x",
+ "first_failing": null
+}

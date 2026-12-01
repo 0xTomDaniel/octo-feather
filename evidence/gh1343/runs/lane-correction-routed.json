@@ -1,0 +1,11 @@
+{
+ "case": "lane-correction-routed",
+ "exit": 0,
+ "seconds": 30,
+ "peak_mib": 236,
+ "memory": [
+  "lever: memory: MemAvailable 12.2 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-correction-routed-xr8e1fcd",
+ "first_failing": null
+}

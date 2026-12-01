@@ -1,0 +1,5 @@
+restored from 0ba3d1db: tests/gate/kit/testkit/pi_agent.py tests/lib/qa.sh tests/qa-history.sh
+  old ran (clean tree): scripts/check-evals (exec scripts/check-evals)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: short-sha-accepted  old: FAIL (exit 2)  new: FAIL (exit 2)  (Seeded defect: a history fixture's short commit sha is accepted.)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-qa-history-3u23okzn

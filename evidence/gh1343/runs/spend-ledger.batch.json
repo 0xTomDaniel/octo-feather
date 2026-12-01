@@ -1,0 +1,12 @@
+{
+ "case": "spend-ledger",
+ "exit": 0,
+ "seconds": 166,
+ "started": "2026-11-28T20:18:33Z",
+ "ended": "2026-11-28T20:21:19Z",
+ "peak_mib": 309,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-spend-ledger-8n8rivn1",
+ "first_failing": null
+}

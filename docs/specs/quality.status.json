@@ -87,6 +87,33 @@
         "tests/gate/kit/test_fast_slot_free.py"
       ]
     },
+    "acceptance-slot-self-queue": {
+      "status": "built",
+      "pr": 1329,
+      "record": "20261128T064705Z-8aec8f89",
+      "commit": "51721bbd99b9e34eccd34ff0e3cc6a0665aaa823",
+      "tests": [
+        "tests/gate/kit/test_slot.py"
+      ]
+    },
+    "acceptance-slot-self-grant": {
+      "status": "built",
+      "pr": 1329,
+      "record": "20261128T064705Z-0b0ab3f3",
+      "commit": "51721bbd99b9e34eccd34ff0e3cc6a0665aaa823",
+      "tests": [
+        "tests/gate/kit/test_slot.py"
+      ]
+    },
+    "acceptance-slot-self-grant-ends": {
+      "status": "built",
+      "pr": 1329,
+      "record": "20261128T064705Z-a204d69a",
+      "commit": "51721bbd99b9e34eccd34ff0e3cc6a0665aaa823",
+      "tests": [
+        "tests/gate/kit/test_slot.py"
+      ]
+    },
     "acceptance-fast-hook": {
       "status": "built",
       "pr": 1212,
@@ -447,6 +474,43 @@
     "acceptance-decision-log-schema": {
       "status": "built",
       "pr": 50
+    },
+    "acceptance-parity-pass-due": {
+      "status": "built",
+      "pr": 1366,
+      "record": "20261128T213418Z-3e7f4be2",
+      "commit": "dd42edd9761483d15c3115b4533d32a4816351fe",
+      "tests": [
+        "tests/gate/kit/test_lane_post_merge_parity.py"
+      ]
+    },
+    "acceptance-parity-pass-capped": {
+      "status": "built",
+      "pr": 1366,
+      "record": "20261128T213419Z-b2eb153f",
+      "commit": "dd42edd9761483d15c3115b4533d32a4816351fe",
+      "tests": [
+        "tests/gate/kit/test_lane_post_merge_parity.py"
+      ]
+    },
+    "acceptance-parity-pass-told": {
+      "status": "built",
+      "pr": 1366,
+      "record": "20261128T213419Z-23657bbe",
+      "commit": "dd42edd9761483d15c3115b4533d32a4816351fe",
+      "tests": [
+        "tests/gate/kit/test_lane_post_merge_parity.py"
+      ]
+    },
+    "acceptance-parity-network-free": {
+      "status": "built",
+      "pr": 1366,
+      "record": "20261128T213419Z-31ddd7f6",
+      "commit": "dd42edd9761483d15c3115b4533d32a4816351fe",
+      "tests": [
+        "tests/gate/kit/test_lane_post_merge_parity.py",
+        "tests/gate/kit/test_parity_lever.py"
+      ]
     }
   }
 }

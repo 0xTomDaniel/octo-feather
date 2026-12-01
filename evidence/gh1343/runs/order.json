@@ -1,0 +1,11 @@
+{
+ "case": "order",
+ "exit": 0,
+ "seconds": 141,
+ "peak_mib": 242,
+ "memory": [
+  "lever: memory: MemAvailable 12.1 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-order-ommejf1q",
+ "first_failing": null
+}
