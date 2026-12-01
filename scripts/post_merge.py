@@ -1384,15 +1384,16 @@ def _cases(at: Path, m: str) -> list[str]:
     return sorted(g[1] for p in out.splitlines() if (g := want.fullmatch(p)))
 
 
-def _oldest_first(cases: list[str], seen: dict[str, Any]) -> list[str]:
-    """CASES, oldest proof first: a case never run first, then by its last run's time, so the cases
-    a capped pass did not reach come first in the next."""
+def _oldest_first(cases: list[str], seen: dict[str, Any], owed: Sequence[str] = ()) -> list[str]:
+    """CASES, oldest proof first: the cases the last pass left OWED first (whatever their last run's
+    time: one run in the second the last pass's others ran ties them), then a case never run,
+    then by its last run's time, so the cases a capped pass did not reach come first in the next."""
 
     def at(c: str) -> str:
         e = seen.get(c)
         return str(cast("dict[str, Any]", e).get("at") or "") if isinstance(e, dict) else ""
 
-    return sorted(cases, key=lambda c: (at(c), c))
+    return sorted(cases, key=lambda c: (c not in owed, at(c), c))
 
 
 def _owed(cases: list[str], seen: dict[str, Any], began: str) -> list[str]:
@@ -1704,6 +1705,8 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: C901, PL
     d = pass_dir(at)
     with _build_locked(d, PARITY_RECORD, PARITY_FIELDS) as b:
         r, seen = b["running"], dict(b["cases"] or {})
+        last = cast("dict[str, Any]", b["last"]) if isinstance(b["last"], dict) else {}
+        before = [str(c) for c in cast("list[object]", last.get("owed") or [])]
     if not r:
         return 0
     m, wall, cpu, began = str(r["merge"]), float(r["wall"]), float(r["cpu"]), str(r["began"])
@@ -1716,7 +1719,7 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: C901, PL
         _git(at, "worktree", "add", "--detach", "--force", str(tree), m, what="clone")
         with _build_locked(d, PARITY_RECORD, PARITY_FIELDS) as b:
             b["running"] = r = {**r, "tree": str(tree)}
-        order = _oldest_first(_cases(at, m), seen)
+        order = _oldest_first(_cases(at, m), seen, before)
         logs.mkdir(parents=True, exist_ok=True)
         show(f"parity pass at {m[:12]}: {len(order)} cases, oldest proof first: {' '.join(order)}")
         todo = list(order)
