@@ -8,7 +8,8 @@ branch's head).
   (1) eval pins: each qc.toml demo running `scripts/octo-feather-qa --verdict RUN/SUITE/CASE...` (as MAIN's qc.toml
       holds it), run read-only in a detached worktree of MAIN and of each TIP (that tree's own octo-feather-qa; the
       freshness rule and launch sets are its own: octo-feather-qa --help, Verdict); each case line, and the stale
-      files it names that the lane changed (git diff MAIN...TIP).
+      files it names that the lane changed (git diff MAIN...TIP). The count the move turns stale: a pin passing at
+      MAIN and not at TIP, or one whose stale files at TIP hold a file the lane changed.
   (2) built criteria (MAIN's status files) whose covers in MAIN's qc.toml name a file git diff MAIN...TIP changes
       (git pathspec, covers/covers.py hit), by spec.
   (3) parity cases under tests/parity that git diff MAIN...TIP changes (retargeted) or deletes (retired).
@@ -65,6 +66,14 @@ def pins(main: str, tips: list[str]) -> list[str]:
     out += ["| criterion | " + " | ".join(f"exit at {r}" for r in [main, *tips]) + " |",
             "|---|" + "---|" * (1 + len(tips))]
     out += [f"| {c} | " + " | ".join(str(lines[c][r][0]) for r in [main, *tips]) + " |" for c in cases]
+    named = {(c, t): sorted({f for l in lines[c][t][1] for f in re.findall(r"[\w./-]+", l) if f in changed[t]})
+             for c in cases for t in tips}
+    for t in tips:   # a pin the move turns stale: it passes at MAIN and not at T, or T's stale files hold one T changed
+        moved = [c for c in cases if (lines[c][main][0] == 0 and lines[c][t][0] != 0) or named[c, t]]
+        before = [c for c in cases if lines[c][main][0] != 0 and c not in moved]
+        out += ["", f"Turned stale by the move at {t}: {len(moved)} of {len(cases)} pins"
+                + (f" ({', '.join(moved)})" if moved else "") + f". Already not passing at {main}, for files the move "
+                f"does not change: {len(before)} of {len(cases)}" + (f" ({', '.join(before)})" if before else "") + "."]
     for crit in cases:
         out += ["", f"### {crit}", ""]
         for ref in [main, *tips]:
@@ -72,8 +81,7 @@ def pins(main: str, tips: list[str]) -> list[str]:
             out.append(f"At {ref} (exit {code}):")
             out += [f"    {l}" for l in ls]
             if ref in changed:
-                named = sorted({f for l in ls for f in re.findall(r"[\w./-]+", l) if f in changed[ref]})
-                out.append(f"  stale files it names that the lane changed: {', '.join(named) or 'none'}")
+                out.append(f"  stale files it names that the lane changed: {', '.join(named[crit, ref]) or 'none'}")
     return out
 
 

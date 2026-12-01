@@ -10,6 +10,11 @@ The owner's go: #1274 comment 7297605827. The split is rerun by the codemod on t
 | 6f99336f | the codemod's own change (split.py, tables.py) and its checks (check.py, probe.py, prove.py), pin/ retaken |
 | 77ee8079 | the split commit: the codemod's outputs on d5b4bcd8, unedited, and retarget.py's |
 | 70215074 | covers.py regen on the split commit (qc.toml, measure-77ee80798f91.json) |
+| 75d97c52 | this record and final-move-cost.md (first cut) |
+| 19fbc7cf | the codemod's subtraction: DOC_LINES the one doc-reader table, the dead help_doc() rewrite path gone (outputs identical) |
+| (next) | counts.md rerun, final-move-cost.md with the pins' count, this record |
+
+The gh1274 tip, 2ad76280, is this branch's base: merging it is a no-op (`git merge gh1274`: Already up to date).
 
 ## Input M (013dc9fa)
 
@@ -123,9 +128,32 @@ the pilot. It applies to cmd_digest, cmd_veto (merge_digest) and cmd_start (`imp
   timing and CPU caps under coverage on a loaded box: test_start_relaunch::test_replace_none took 15.1 s against
   its 15 s, test_lane_post_merge_parity's due and told hit the pass's 1 s CPU cap; all pass outside coverage, and in
   `just fast` below): 94 covers lines changed; check against main f29ec6a3's declarations ok.
-- final-move-cost.md rerun on the result (f29ec6a3 vs 70215074): eval pins exit 77 at both, no stale file the lane
-  changed; 46 of 96 built criteria with covers stale through the move; 6 parity cases retargeted, 7 retired.
-- counts.md (c''): NOT rerun (timebox): it needs covers.py measure on main f29ec6a3's tree (prepared at
-  /tmp/main-tree, deps synced) and a PR refetch; the counts.md in covers/ is the pilot's (main f7f16367).
+- final-move-cost.md (f29ec6a3 vs 19fbc7cf). Eval pins: the move turns 0 of the 4 pins stale. All 4 already exit
+  77 (insufficient evidence) at main f29ec6a3, stale there through files the lane does not change (skill
+  files, agents/director.md, agents/supervisor.md, scripts/pi-role); at the result they exit 77 the same, and none of the stale files they name
+  is one the lane changed. Built criteria: 46 of the 96 with covers in main's qc.toml go stale through the move,
+  by spec: issue-lifecycle 29 of 35, quality 9 of 26, comms 7 of 21, roles 1 of 5, skills 0 of 3, templates 0 of 6;
+  by file (criteria reached, of them through that file alone): scripts/octo-feather-lane 38 (18), scripts/
+  start_lane.py 11 (0), justfile 9 (8), scripts/merge_ask.py 9 (0), scripts/post_merge.py 3 (0). The criteria by
+  name are listed there. Parity: 6 retargeted, 7 retired.
+- counts.md rerun beside the pilot's (covers/counts.md; main f29ec6a3, split 77ee8079, the last 60 merged PRs
+  #1016..#1359): (c'') median 48 (pilot 38), p90 76 (70), 2496 stale pairs (2134), 368 (15%) through lane-command
+  files alone (247, 12%); (a) declared on main median 31.5 (23.5), (b) coverage on main 51.5 (43.5), (c) on the
+  split 49.5 (43.5). The PR window moved (#962..#1313 to #1016..#1359) and every row rose; the split's
+  order holds: (c'') below (b) by 3.5 at the median and by 257 pairs.
 - `just fast` at 70215074: 482 passed.
 - demo: `scripts/octo-feather-lane start -h` byte-identical to main's (check.py help, prove.py start -h).
+
+## The refactoring playbook on this ticket (refactoring, tdd, codebase-design, python)
+
+- Structure changed: the hub's code moved, unchanged but for the printed rewrites, into the modules the design
+  names; new since the pilot: merge_digest.py holds the digest group, help_text retired, merge_digest's help a chunk
+  of HELP_ORDER.
+- The pin: d5b4bcd8 at the public CLI (the seam rule `scripts/octo-feather-lane`), known-good literals, green on M
+  and on the split; plus pin/ (main's --help, no arguments, start -h, byte for byte).
+- Equivalence: prove.py (33 invocations, the hub on d5b4bcd8 against the split, same stdout, stderr, exit),
+  check.py's source, names, help, launch; the 6 lever runs; `just fast`.
+- Subtraction (step 4): the pilot's generic `__doc__ -> help_doc()` path became dead once cmd_start read its own chunk;
+  deleted with DOC_READERS (19fbc7cf), the codemod's outputs proved identical by a rerun on d5b4bcd8.
+- Reader load: the 4 self-imports (`import M` inside M) gone, their M.X read as X; one doc-reader table, not two.
+  Nothing reverted.
