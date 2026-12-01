@@ -23,9 +23,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn, cast
 
+import lane_brake
+import merge_digest
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode
-from lane_cli import Refuse, help_doc, kit_install, lanes_dir
 from tracker_calls import gh, tracker
 
 KIT = Path(__file__).resolve().parent.parent
@@ -307,14 +308,25 @@ def current_kit(kit: Path, err: type[Exception]) -> None:
         raise err(msg)
 
 
-def read(ask: Ask, err: type[Exception]) -> Lane:
-    """Step 1: the lane's facts, each validated, nothing made."""
+def read(ask: Ask, lanes: Path, err: type[Exception]) -> Lane:
+    """Step 1: the lane's facts, each validated, nothing made; first the brake (lane_brake), its
+    line printed, unless a stopped start of the ticket is kept in LANES (a rerun, no new lane)."""
     director = os.environ.get("HERDR_PANE_ID", "")
     if not director:
         msg = "step read: no HERDR_PANE_ID: run the lane start from the director's pane"
         raise err(msg)
     checkout = Path(run(err, "read", ["git", "rev-parse", "--show-toplevel"]))
     repo = repository(err)
+    rerun = (
+        isinstance(ask.ticket, str)
+        and (lanes / f"{tracker('lane-key', ask.ticket, err=err).strip()}.start.json").exists()
+    )
+    if not rerun:
+        verdict = lane_brake.brake(os.environ)
+        if isinstance(verdict, lane_brake.Refused):
+            raise err(verdict.line)
+        sys.stdout.write(verdict.line + "\n")
+        sys.stdout.flush()
     ticket = ask.ticket if isinstance(ask.ticket, str) else file_parent(ask.ticket, err)
     key = tracker("lane-key", ticket, err=err).strip()
     if not KEY.fullmatch(key):
@@ -490,9 +502,19 @@ def write(path: Path, text: str, mode: str, made: str, err: type[Exception]) -> 
 def start(args: list[str], lanes: Path, err: type[Exception]) -> str:
     """Start the lane ARGS name, its record in LANES (the session's lanes dir); the line to print.
     Every failure raises ERR naming its step and what the start made so far; a rerun continues
-    from that step, each done one skipped (stopped, Kept)."""
+    from that step, each done one skipped (stopped, Kept). First, the merge digest's due line when
+    any day is due (merge_digest.due, every record's), printed whatever the start does after; a
+    check that fails is named on stderr and the start goes on."""
+    try:
+        due = merge_digest.due(lanes.parent, None, err)
+    except err as e:
+        sys.stderr.write(f"octo-feather-lane start: digest due check: {e}\n")
+        due = None
+    if due:
+        sys.stdout.write(f"{due.line}\n")
+        sys.stdout.flush()
     ask = parse(args, err)
-    lane = read(ask, err)
+    lane = read(ask, lanes, err)
     wt, top = lane.worktree, lane.checkout
     kept = stopped(lane, ask, lanes, err)
     facts = kept.facts
@@ -566,71 +588,3 @@ def supervisor(ticket: str, wt: Path, made: str, err: type[Exception]) -> dict[s
         )
         raise err(msg)
     return {"pane": pane, "name": name, "workspace": spawned.get("workspace", "?")}
-
-
-# --- moved from scripts/octo-feather-lane (ticket #1333, evidence/gh1274-split/split.py): start; help: octo-feather-lane --help ---  # noqa: E501
-
-
-def cmd_start(args: list[str]) -> int:
-    """`start` (--help): the logic in scripts/start_lane.py. -h or --help prints its --help entry
-    alone, before anything is read (issue 1159: agents/director.md points to it for the steps)."""
-    if "-h" in args or "--help" in args:
-        doc = help_doc() or ""
-        print(  # noqa: T201
-            doc[
-                doc.index("  octo-feather-lane start ") : doc.index("\nOne subcommand per function")
-            ].rstrip()
-        )
-        return 0
-    import start_lane  # noqa: PLC0415
-
-    start_lane.current_kit(kit_install(), Refuse)
-    print(start_lane.start(args, lanes_dir(), Refuse), flush=True)  # noqa: T201
-    return 0
-
-
-# This module's chunks of octo-feather-lane --help, joined in lane_cli.HELP_ORDER by lane_cli.help_doc.  # noqa: E501
-HELP = {
-    "start": """\
-  octo-feather-lane start TICKET|--new TITLE --body-file FILE --goal TITLE --outcome TEXT --brief-file FILE
-                                   the director's lane start, one command, in its checkout of a target
-  octo-feather-lane start ... [--shown goal|brief] [--absent goal|brief]
-                                   its rerun after an unknown send, naming what the supervisor's pane shows
-  octo-feather-lane start -h|--help this entry alone, nothing read or made
-
-`start` (spec issue-lifecycle #acceptance-lane-start) first fetches the kit install's origin (the kit dir this command
-runs from, or OCTO_FEATHER_KIT_INSTALL: the install post-merge's step 3 refreshes) and refuses, exit 1 with nothing
-made, when main there has a commit the install lacks, naming the install, its commit, main's and the fix (post-merge's
-kit refresh, or a fast-forward of the install; #acceptance-lane-start-current-kit). Then it reads the lane key (the target's tracker skill's lane-key, as
-octo-feather-start resolves it), the ticket (issue-view), the repository (gh repo view) and the caller's
-$HERDR_PANE_ID (the director pane), each answer validated and refused naming its field before anything is made
-(arguments by argparse). The lane's parent ticket: TICKET, or with --new TITLE --body-file FILE instead (spec
-issue-lifecycle #acceptance-lane-start-files) one filed once the director pane, checkout and repository are read: the
-tracker skill's issue-create with that title and FILE, a top-level issue, never --parent; it prints `filed=<key>` at
-once, so a start that stops later is rerun naming that key as TICKET. A ticket issue-view shows with a parent (a
-sub-issue of another issue) is refused naming that parent, before anything is made (#acceptance-lane-start-sub-issue).
-It refuses a lane that exists (spec #acceptance-lane-start-exists): when any of lanes/<key>.toml,
-the worktree, the branch `<key>` or a Herdr workspace labelled <key> (herdr workspace list) is there and no stopped
-start left it, exit 1 naming each, nothing changed, no supervisor started; fetches origin and adds the worktree `<checkout>-<key>` beside the checkout on a
-new branch `<key>` from origin's main; starts the supervisor with the octo-feather-start beside this command
-(`--issue TICKET --cwd WORKTREE`); writes lanes/<supervisor name>.toml (comms spec #lane-record: supervisor,
-repository, issue, goal TITLE, started_at, waiting_on ""); sends the supervisor with herdr-say `/goal TEXT for <key>,
-delivered through implement-spec; done when ...`, then the brief: a header (lane key, parent issue, director pane,
-worktree, branch, main commit), then FILE's text; appends one director log line (comms spec
-#handoff-director-prod: issue, note); prints `key=<key> pane=<pane> issue=<TICKET>` (with --new, the filed key). Each step that fails stops it,
-exit 1, naming the step and what it made so far; a failed herdr-say is never retried within a run. A stopped start keeps
-lanes/<key>.start.json beside the record (its ticket, title, outcome and brief's sha256, then each done step's fact:
-main commit, supervisor pane, name and workspace, started_at, goal_sent, brief_sent, and goal_unknown or
-brief_unknown: a send begun, or one herdr-say ended neither delivered nor rejected); the same start run again
-(spec #acceptance-lane-start-rerun) continues from the step that stopped, skipping each done one, so the lane gets one
-worktree, one supervisor, one record, the goal and the brief once each and one director log line; a rerun with
-another title, outcome or brief is refused naming that file. A send herdr-say rejected (exit 64, 69, 75 or 77: nothing
-typed) is sent on the rerun. A send left unknown (any other failure, a timeout 124 or a stall among them; comms spec
-#delivery-unknown) is never sent again blind: the rerun refuses, exit 1, naming the step, the supervisor's pane and
-what to look at there; look, then rerun the same start with --shown STEP when the pane shows the message (counted
-sent), or --absent STEP when it does not and the pane is not compacting (sent once more). Naming either for a step
-with no unknown send is refused. Once the start finishes the file is gone, and a rerun
-is refused as any existing lane.
-
-""",  # noqa: E501
-}

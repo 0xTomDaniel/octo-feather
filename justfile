@@ -501,7 +501,7 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     elif not os.access(lanes, os.W_OK): print(f"state  NOT WRITABLE {lanes} (the session state folder, octo-feather-state); sudo chown -R $(id -un) {st}"); bad = 1
     else: print(f"state  ok  {st} (octo-feather-state)")
     sys.path.insert(0, os.path.join(root, "scripts"))  # its own imports (kit modules: handoff_log, correction_lanes, tracker_calls), as when it runs
-    s = iu.spec_from_loader("lane_cli", im.SourceFileLoader("lane_cli", os.path.join(root, "scripts", "lane_cli.py"))); lane = iu.module_from_spec(s); s.loader.exec_module(lane)
+    s = iu.spec_from_loader("octo_feather_lane", im.SourceFileLoader("octo_feather_lane", os.path.join(root, "scripts", "octo-feather-lane"))); lane = iu.module_from_spec(s); s.loader.exec_module(lane)
     kit, src = str(lane.kit_install()), "OCTO_FEATHER_KIT_INSTALL" if os.environ.get("OCTO_FEATHER_KIT_INSTALL") else "the kit dir"
     def git(*a): return run("git", "-C", kit, *a)
     url = run("git", "-C", root, "config", "--get", "remote.origin.url")[1] or "<kit url>"
@@ -857,7 +857,7 @@ start cwd=invocation_directory():
 supervise issue cwd=invocation_directory():
     octo-feather-start --issue "$1" --cwd "$2"
 
-# Product QC (docs/adr/0022, octo-feather-qc): each claimed criterion its qc.toml declares a demo for is captured and decided by the demo's checks; the rest a fresh cross-family judge; passed ones become built. Never inside `just check`.
+# Product QC (docs/adr/0022, octo-feather-qc): each claimed criterion its qc.toml declares a demo for is captured and decided by the demo's checks, a tagged test's from the gate's record; one with neither gets insufficient evidence (ADR 0035); passed ones become built. Never inside `just check`.
 # Arguments reach bash as "$@" and exported variables, never as interpolated source (#30, #61).
 [no-cd]
 qc $status $pr +$ids:

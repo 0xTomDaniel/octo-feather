@@ -1,0 +1,11 @@
+{
+ "case": "check-ts-unused-suppression",
+ "exit": 0,
+ "seconds": 373,
+ "peak_mib": 467,
+ "memory": [
+  "lever: memory: MemAvailable 11.2 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-check-ts-unused-suppression-oqzgqkhv",
+ "first_failing": null
+}

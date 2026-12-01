@@ -1,0 +1,11 @@
+{
+ "case": "check-gate-free",
+ "exit": 0,
+ "seconds": 524,
+ "peak_mib": 240,
+ "memory": [
+  "lever: memory: MemAvailable 11.1 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-check-gate-free-nhsprnib",
+ "first_failing": null
+}

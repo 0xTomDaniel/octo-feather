@@ -1,0 +1,12 @@
+{
+ "case": "template-languages-typescript",
+ "exit": 0,
+ "seconds": 311,
+ "peak_mib": 1044,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-template-languages-typescript-x17mm623",
+ "first_failing": null
+}

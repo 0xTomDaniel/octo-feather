@@ -1,0 +1,10 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait
+restored from a477f3ab: tests/check-dashes.sh
+  old ran (clean tree): scripts/check_rules.py (open scripts/check_rules.py)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: en-dash-passes  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: only the em dash is searched, so an en dash in kit text passes (check_dashes, #121 D7).)
+defect: skillfile-scanned  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: .skillfile/ is no carve-out, so upstream patch text fails the check (check_dashes, #121 D7).)
+defect: specs-carved-out  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the .viz carve-out widened to all of docs/specs/, so spec files go unscanned (check_dashes, #121 D7).)
+defect: viz-prefix  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the .viz carve-out matched as a name prefix, so docs/specs/.vizzy/ goes unscanned too (check_dashes, #121 D7).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-check-dashes-03t_dvbh

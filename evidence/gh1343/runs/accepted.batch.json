@@ -1,0 +1,12 @@
+{
+ "case": "accepted",
+ "exit": 2,
+ "seconds": 302,
+ "started": "2026-11-28T19:56:50Z",
+ "ended": "2026-11-28T20:01:53Z",
+ "peak_mib": 235,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-accepted-wufs71a_",
+ "first_failing": "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/gate.a1nVGI/tmp.ZVKxYxE6W3/sc/scripts/design-set-sync'"
+}

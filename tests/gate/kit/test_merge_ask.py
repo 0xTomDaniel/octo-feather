@@ -1,7 +1,7 @@
 """The merge ask's rules, in-process at their interface, `check` of scripts/merge_ask.py (its
 module docstring; tickets #1147 and #1149, seams agreed on them before any test): a Snapshot in,
 the gaps out. Each test is the command scenario of the same name it replaced in
-tests/gate/kit/lane_merge_ask.py (parity: tests/parity/lane-merge-ask-*/). LANE is that file's
+tests/gate/kit/lane_merge_ask.py. LANE is that file's
 lane as merge-ask reads it: PR #7 at H, qc's status commit after the judged head J, its clear
 review verdict on J, demo's status file; what the tracker skill prints for a branch is the
 Snapshot's parent, as its github-issues and linear scripts print it; its git facts (Git) the
@@ -383,7 +383,7 @@ def test_merge_ask_judged_rows() -> None:
     assert gaps_of(old) == [
         (
             "criterion table: no judged column; add `| criterion | qc verdict | judged | evidence "
-            "|` with one row per claimed criterion, judged naming the head just qc judged"
+            "|` with one row per claimed criterion, judged naming the head `just qc` judged"
         )
     ]
     qx = sha("7")
@@ -478,12 +478,12 @@ def test_merge_ask_passes() -> None:
     report = f"{J}-20261029T090000Z-src123.json"
     qc = {
         "demo#acceptance-a": ({"id": "acceptance-a", "decision": "tagged test assertions"}, report),
-        "demo#acceptance-b": ({"id": "acceptance-b", "decision": "agent fallback"}, report),
+        "demo#acceptance-b": ({"id": "acceptance-b", "decision": "demo checks"}, report),
     }
     assert ask(replace(LANE, qc={J: qc})).sources == [
         src,
         "- demo#acceptance-a: tagged test assertions",
-        "- demo#acceptance-b: agent fallback",
+        "- demo#acceptance-b: demo checks",
     ]
 
 
@@ -744,6 +744,7 @@ def test_merge_ask_gate_time() -> None:
     path = Path("/s/octo-feather/check-runs.jsonl")
     now = dt.datetime(2026, 10, 5, 12, 0, tzinfo=dt.UTC)
     budget = "budget_seconds = 150\ngrowth_share = 0.25\ntrend_runs = 3\n"
+    budget += "usage_reserve = 0.1\nlane_limit = 7\n"  # the lane start's keys (#1346)
     j, h, b = J[:12], H[:12], B[:12]
     head = (
         f"Gate time (the full gate on the final head against gate-budget.toml at {h}; the code "
@@ -817,7 +818,7 @@ def test_merge_ask_criterion_claimed() -> None:
             "no rows; add one per claimed criterion"
             if tbl
             else "missing; add `| criterion | qc verdict | judged | evidence |` with one row per "
-            "claimed criterion, judged naming the head just qc judged"
+            "claimed criterion, judged naming the head `just qc` judged"
         )
         for claimed in (
             pr8(nq, (nq, "qc: built acceptance-a (judged 0123456789ab)"), table=tbl),

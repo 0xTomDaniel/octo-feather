@@ -1,0 +1,7 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 12.2 GiB, the floor 3 GiB: no wait
+restored from 0ba3d1db: tests/gate/kit/testkit/pi_agent.py tests/lib/qa.sh tests/qa-before-tool.sh
+  old ran (clean tree): scripts/eval_grading.py (coverage)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: target-first-passes  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: tool_called_before passes when its target is reached before any call to the tools.)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-qa-before-tool-uif1bkqe

@@ -1,0 +1,12 @@
+{
+ "case": "qa-declared",
+ "exit": 0,
+ "seconds": 75,
+ "peak_mib": 253,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.6 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qa-declared-2umkf7em",
+ "first_failing": null
+}

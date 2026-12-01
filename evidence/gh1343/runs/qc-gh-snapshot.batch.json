@@ -1,0 +1,12 @@
+{
+ "case": "qc-gh-snapshot",
+ "exit": 0,
+ "seconds": 90,
+ "started": "2026-11-28T20:12:21Z",
+ "ended": "2026-11-28T20:13:51Z",
+ "peak_mib": 469,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-qc-gh-snapshot-68ax259_",
+ "first_failing": null
+}
