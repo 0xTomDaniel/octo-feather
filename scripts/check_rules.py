@@ -132,11 +132,6 @@ EXEMPT: dict[str, tuple[re.Pattern[str], ...]] = {
     # SPOOL_SIDE value per file.
     "scripts/octo-feather-accepted": (re.compile(r'^SPOOL_SIDE = "[h]uman"(?=\s)'),),
     "tests/accepted.sh": (re.compile(r"^SPOOL_SIDE=[h]uman(?=;)"),),
-    # A recorded real gh answer (#1069): a 2026-11-04 director finding, quoted word for word in
-    # issue comment 6997429551.
-    "tests/gate/kit/testkit/recordings/reflection-missed-372.json": (
-        re.compile(r"an unresolved [h]uman decision, and do completion"),
-    ),
 }
 PROJECTION_FIX = (
     "Claude/Codex instruction files or projections above are not allowed; Pi is the only runtime,"

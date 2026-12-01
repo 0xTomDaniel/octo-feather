@@ -20,7 +20,6 @@ tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_lifecycle
 tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_malformed
 tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_missed_at_once
 tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_one_target
-tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_recorded_372
 tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_recurrence
 tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_reflection_missed
 tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_refusal

@@ -1,0 +1,40 @@
+{
+ "tape": "merge-ask-mise-uv.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "the gh calls `octo-feather-lane merge-ask 1321 --repo 0xTomDaniel/octo-feather` makes (#1330)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "1321",
+   "--json",
+   "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ],
+  [
+   "gh",
+   "pr",
+   "list",
+   "--state",
+   "open",
+   "--base",
+   "main",
+   "--limit",
+   "200",
+   "--json",
+   "number,headRefName,headRefOid",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ],
+  [
+   "gh",
+   "issue",
+   "view",
+   "1317",
+   "--json",
+   "number,title,body,state,url,parent,subIssues,blockedBy"
+  ]
+ ]
+}

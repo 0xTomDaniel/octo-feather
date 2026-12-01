@@ -24,13 +24,13 @@ lane lane-b: issue gh3 0xTomDaniel/octo-feather "Escalated to the director"
   log lane-b.handoffs.jsonl: none
 lane lane-c: issue gh4 0xTomDaniel/octo-feather "Merge ask awaits the owner"
   started: 2026-10-22T12:00:00Z (AGE ago)
-  pr: #942 unread: GitHub: gh pr view 942 failed (error connecting to api.github.com): check PR #942 exists in 0xTomDaniel/octo-feather, and gh auth status
+  pr: #1390 unread: GitHub: gh pr view 1390 failed (error connecting to api.github.com): check PR #1390 exists in 0xTomDaniel/octo-feather, and gh auth status
   running: w7:p1 lane-c done (supervisor)
   waits: waiting_on "", last hand-off 2026-10-22T14:00:00Z (AGE ago)
   waits: owner gate merge asked 2026-10-22T14:00:00Z (AGE ago)
   review rounds: 0
   spend: $0.1250 over 1 call of known cost, 0 calls of unknown cost
-  gate time: lane unread: GitHub (PR #942)
+  gate time: lane unread: GitHub (PR #1390)
   gate time: main unread: GitHub: gh api repos/0xTomDaniel/octo-feather/commits?per_page=100 failed (error connecting to api.github.com): check 0xTomDaniel/octo-feather exists, and gh auth status
 lane lane-d: issue gh6 0xTomDaniel/spec-chat "Spec review awaits the owner"
   started: 2026-10-21T08:30:00Z (AGE ago)
