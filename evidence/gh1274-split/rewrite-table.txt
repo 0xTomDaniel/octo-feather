@@ -1,16 +1,17 @@
 note: placed by the rule: ask_of -> merge_ask (serves lane_reporting, merge_ask, post_merge; its logic is merge_ask.py's (owner decision 1))
-note: placed by the rule: relays_of -> post_merge (serves post_merge's group only)
-note: placed by the rule: cmd_relay -> post_merge (serves post_merge's group only)
+note: placed by the rule: director_only -> lane_cli (serves merge_digest, post_merge, reads no kit module)
 note: constant NAME read by lane_cli, lane_reporting, post_merge: lane_cli
-note: constant KIT read by ci_start, lane_cli, lane_review, lane_ticketing, post_merge: lane_cli
+note: constant KIT read by lane_cli, lane_review, lane_ticketing, post_merge: lane_cli
 note: constant gh read by ci_start, lane_reporting, lane_review, post_merge: lane_cli
 note: constant pr_view read by ci_start, lane_reporting, lane_review, merge_ask, post_merge: lane_cli
 note: constant check_runs has no reader: dropped
 note: binding git read by ci_start, lane_review, merge_ask, post_merge reads merge_ask: one per module
 note: binding pr_base read by ci_start, lane_review, merge_ask reads merge_ask: one per module
+retired: help_text (tables.py RETIRED; the help is lane_cli.help_doc, its chunks in HELP_ORDER)
 note: dtm: lane_cli binds `dtm = datetime` (the hub's import alias); each module reads it from there
 note: binding git: post_merge.py and start_lane.py read it from merge_ask.py where the call is
 note: lanes_dir reads __file__ for its directory only (Path(__file__).resolve().with_name): lane_cli.py sits beside the hub, unchanged
+merge_digest.py HELP: the plain str literal rewritten to the dict-of-chunks form, {"digest": the str + "\n"}, listed in lane_cli.HELP_ORDER before footer; its one reader was the hub's help_text, retired
 justfile install-check: kit_install read from scripts/lane_cli.py, not the lane script (one line)
 lane_cli.py kit_install: moved from post_merge.py unchanged (design section 1: lane_cli holds it)
 post_merge.py docstring: its interface line says kit_install() is lane_cli.py's, imported there
@@ -50,11 +51,17 @@ post_merge.py cmd_post_merge line 17: self-qualified: `return post_merge.map_end
 post_merge.py cmd_post_merge line 19: self-qualified: `return post_merge.unit_end(lanes_dir(), lane, os.environ.get("SERVICE_RESULT", ""),` -> `return post_merge_unit_end(lanes_dir(), lane, os.environ.get("SERVICE_RESULT", ""),`
 post_merge.py cmd_post_merge: formatted (ruff format, line noqa; check 1 compares its ast)
 post_merge.py merge_lane: formatted (ruff format, line noqa; check 1 compares its ast)
-post_merge.py merge_allowed line 4: same name, another object: `d = cast("dict[str, object]", pr_view(pr, "state,headRefOid", repo))` -> `d = cast("dict[str, object]", lane_pr_view(pr, "state,headRefOid", repo))`
+post_merge.py merge_allowed line 1: self-qualified: `def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str, post_merge.Ask]":` -> `def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str, Ask]":`
+post_merge.py merge_allowed line 5: same name, another object: `d = cast("dict[str, object]", pr_view(pr, "state,headRefOid", repo))` -> `d = cast("dict[str, object]", lane_pr_view(pr, "state,headRefOid", repo))`
+post_merge.py merge_allowed line 27: self-qualified: `def ask(allowed: "post_merge.Allowed", relay: str = "", proof: str = "") -> "post_merge.Ask":` -> `def ask(allowed: "Allowed", relay: str = "", proof: str = "") -> "Ask":`
+post_merge.py merge_allowed line 28: self-qualified: `return post_merge.Ask(tuple(t.lines), allowed, relay, proof,` -> `return Ask(tuple(t.lines), allowed, relay, proof,`
+post_merge.py merge_allowed line 29: self-qualified: `tuple(post_merge.CallLine(c.slug, c.line) for c in calls),` -> `tuple(CallLine(c.slug, c.line) for c in calls),`
+post_merge.py merge_allowed line 30: self-qualified: `tuple(post_merge.OptOut(c, why) for c, why in optouts))` -> `tuple(OptOut(c, why) for c, why in optouts))`
 post_merge.py merge_allowed: calls between groups: inserted `import merge_ask; from merge_ask import ask_of; from merge_ask import lane_git as git`
 post_merge.py merge_allowed: formatted (ruff format, line noqa; check 1 compares its ast)
 post_merge.py relays_of: formatted (ruff format, line noqa; check 1 compares its ast)
 post_merge.py cmd_relay: formatted (ruff format, line noqa; check 1 compares its ast)
+post_merge.py cmd_merge line 15: self-qualified: `post_merge.asked(post_merge.records(lanes_dir()), lane, pr, head, ask)   # the ask it merged on (digest reads it)` -> `asked(records(lanes_dir()), lane, pr, head, ask)   # the ask it merged on (digest reads it)`
 post_merge.py cmd_merge: calls between groups: inserted `from lane_ticketing import cmd_done`
 post_merge.py cmd_merge: formatted (ruff format, line noqa; check 1 compares its ast)
 post_merge.py cmd_archive_lane line 31: self-qualified: `post_merge.archived(lanes_dir(), name, rec, printed.getvalue().splitlines())` -> `archived(lanes_dir(), name, rec, printed.getvalue().splitlines())`
@@ -79,15 +86,31 @@ post_merge.py pm_unit_run line 4: launch path: `run = [str(Path(__file__).resolv
 post_merge.py pm_unit_run line 5: self-qualified: `result, status = post_merge.bounded(run, PM_UNIT_LIMIT)` -> `result, status = bounded(run, PM_UNIT_LIMIT)`
 post_merge.py pm_unit_run line 6: self-qualified: `return post_merge.unit_end(lanes_dir(), lane, result, status, show_line, repo=repo)` -> `return unit_end(lanes_dir(), lane, result, status, show_line, repo=repo)`
 post_merge.py pm_unit_run: formatted (ruff format, line noqa; check 1 compares its ast)
-start_lane.py cmd_start line 5: the hub's own docstring: `doc = __doc__ or ""` -> `doc = help_doc() or ""`
+start_lane.py cmd_start line 8: self-import dropped: `import start_lane` -> ``
+start_lane.py cmd_start line 5: its own help chunk: `doc = __doc__ or ""` -> `doc = HELP["start"]`
+start_lane.py cmd_start line 6: its own help chunk: `print(doc[doc.index("  octo-feather-lane start "):doc.index("\nOne subcommand per function")].rstrip())` -> `print(doc.rstrip())`
+start_lane.py cmd_start line 9: self-qualified: `start_lane.current_kit(kit_install(), Refuse)` -> `current_kit(kit_install(), Refuse)`
+start_lane.py cmd_start line 10: self-qualified: `print(start_lane.start(args, lanes_dir(), Refuse), flush=True)` -> `print(start(args, lanes_dir(), Refuse), flush=True)`
 start_lane.py cmd_start: formatted (ruff format, line noqa; check 1 compares its ast)
+merge_digest.py cmd_digest line 3: self-import dropped: `import merge_digest` -> ``
+merge_digest.py cmd_digest line 6: self-qualified: `print(merge_digest.digest(args, state_dir(), Refuse), flush=True)` -> `print(digest(args, state_dir(), Refuse), flush=True)`
+merge_digest.py cmd_digest line 9: self-qualified: `print(merge_digest.sent(args, sha, state_dir(), Refuse), flush=True)` -> `print(sent(args, sha, state_dir(), Refuse), flush=True)`
+merge_digest.py cmd_digest: calls between groups: inserted `from post_merge import take_opt`
+merge_digest.py cmd_digest: formatted (ruff format, line noqa; check 1 compares its ast)
+merge_digest.py cmd_veto line 3: self-import dropped: `import merge_digest` -> ``
+merge_digest.py cmd_veto line 6: self-qualified: `print(merge_digest.veto(args, said or "", state_dir(), Refuse), flush=True)` -> `print(veto(args, said or "", state_dir(), Refuse), flush=True)`
+merge_digest.py cmd_veto: calls between groups: inserted `from post_merge import take_opt`
+merge_digest.py cmd_veto: formatted (ruff format, line noqa; check 1 compares its ast)
+post_merge.py merge_digest_due line 7: self-qualified: `except (Refuse, post_merge.Refused) as e:` -> `except (Refuse, Refused) as e:`
+post_merge.py merge_digest_due line 12: self-qualified: `return post_merge.tell_director(lanes_dir(), lane, due.key, due.line, show_line)` -> `return tell_director(lanes_dir(), lane, due.key, due.line, show_line)`
+post_merge.py merge_digest_due: formatted (ruff format, line noqa; check 1 compares its ast)
 baseline: ruff codes for scripts/octo-feather-lane: E501 E702 T201
-baseline: ruff codes for scripts/lane_cli.py: ANN001 ANN201 E501 EM101 EM102 ICN001 N818 TRY003
+baseline: ruff codes for scripts/lane_cli.py: ANN001 ANN201 E501 EM101 EM102 ICN001 N818 PLC0415 TRY003
 baseline: ruff codes for scripts/lane_ticketing.py: ANN001 ANN201 ANN202 ANN204 B007 B018 B905 C901 E501 E702 E731 E741 EM101 EM102 FURB167 FURB188 PERF203 PLC0415 PLR0911 PLR0912 PLR0915 PLR2004 PLW1510 PTH117 RUF005 S607 T201 TRY003 TRY301 UP034
 baseline: ruff codes for scripts/lane_reporting.py: ANN001 ANN201 ANN204 B904 BLE001 C901 E501 E702 EM101 EM102 ICN001 PERF203 PLC0415 PLR0124 PLR0912 PLR0913 PLR0915 PLR0917 PLR2004 PLW1510 RUF021 S602 S607 T201 TRY003 TRY004 TRY301
 baseline: ruff codes for scripts/lane_review.py: ANN201 B904 C901 E501 E702 E741 EM101 EM102 PLC0415 PLR0912 PLR0913 PLR0915 PLR0917 PLR2004 PLW1510 T201 TRY003
 baseline: ruff codes for scripts/lane_reflection.py: B904 C901 E401 E501 E702 EM101 EM102 FBT001 FBT002 I001 ICN001 PLC0415 PLR0912 PLR0915 RUF005 SIM105 T201 TRY003 TRY301
 baseline: ruff codes for scripts/pi_sessions.py: C901 E501 EM101 FURB167 PLR0912 PLR0915 PLR2004 RUF021 TRY003
-baseline: ruff codes for scripts/ci_start.py: B904 C901 E501 E702 EM101 EM102 PLR0912 S607 T201 TRY003
+baseline: ruff codes for scripts/ci_start.py: B904 C901 E501 E702 EM101 EM102 PLR0912 T201 TRY003
 baseline: format exclude: scripts/ci_start.py, scripts/lane_cli.py, scripts/lane_reflection.py, scripts/lane_reporting.py, scripts/lane_review.py, scripts/lane_ticketing.py, scripts/octo-feather-lane, scripts/pi_sessions.py
 baseline: basedpyright entries moved to ./scripts/lane_cli.py, ./scripts/lane_reflection.py, ./scripts/lane_reporting.py, ./scripts/lane_review.py, ./scripts/lane_ticketing.py, ./scripts/merge_ask.py

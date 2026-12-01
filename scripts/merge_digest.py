@@ -45,13 +45,16 @@ import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode, read_log
 from kit_env import kit_python
+from lane_cli import Refuse, director_only, state_dir
 from merge_ask import VALIDATE
 from tracker_calls import KIT, gh, tracker
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-HELP = """\
+# octo-feather-lane --help's chunk of merge_digest, joined in lane_cli.HELP_ORDER by help_doc.
+HELP = {
+    "digest": """\
   octo-feather-lane digest [DAY] [--repo O/R] [--sent SHA12]
                                    the merge digest of UTC day DAY (YYYY-MM-DD), or of every
                                    due day; --sent records it sent
@@ -133,7 +136,9 @@ then, last, the ordinary lane start for that issue, `octo-feather-lane start <ke
 veto spawns no agent, and the start's own checks apply. Exit 0; 1 refused, naming the fix. Check
 class: declaration (docs/adr/0008 rung 2): the line rests on the director's word that the owner
 vetoed; a stopgap until the owner records his own word (#1262).
-"""
+
+""",
+}
 
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 REPO = re.compile(r"[\w.-]+/[\w.-]+")
@@ -612,3 +617,34 @@ def _call(c: post_merge.CallLine) -> list[str]:
     if isinstance(denied, dict) and denied:
         out.append(f"    denied: {json.dumps(denied, ensure_ascii=False)}")
     return out
+
+
+# --- moved from scripts/octo-feather-lane (ticket #1333, evidence/gh1274-split/split.py): digest and veto; help: octo-feather-lane --help ---  # noqa: E501
+
+
+def cmd_digest(args: list[str]) -> int:
+    """`digest` (--help): the logic and its help chunk in scripts/merge_digest.py, imported only here."""  # noqa: E501
+    from post_merge import take_opt  # noqa: PLC0415
+
+    args, sha = take_opt(args, "--sent")
+    if sha is None:
+        print(digest(args, state_dir(), Refuse), flush=True)  # noqa: T201
+        return 0
+    director_only(
+        "records a digest sent",
+        "no gh call: run it in the director's pane after sending the digest",
+    )
+    print(sent(args, sha, state_dir(), Refuse), flush=True)  # noqa: T201
+    return 0
+
+
+def cmd_veto(args: list[str]) -> int:
+    """`veto` (--help): the logic in scripts/merge_digest.py, imported only here."""
+    from post_merge import take_opt  # noqa: PLC0415
+
+    args, said = take_opt(args, "--said")
+    director_only(
+        "records a veto", "nothing filed: run it in the director's pane on the owner's veto"
+    )
+    print(veto(args, said or "", state_dir(), Refuse), flush=True)  # noqa: T201
+    return 0
