@@ -86,7 +86,11 @@ Seen beside: no collision. Every lever run and every gate was green.
 
 ## Verdict: `beside.py verdict --main e8f98031 spend-ledger` (exit 1)
 
-### spend-ledger (family (unmarked)): not runnable in the background: item beside 20261201T143211Z try 1 gate 1: 48.8 s outside the window 24.5 to 41.3 s
+### spend-ledger (family (unmarked)): not proved beside a full gate: runs only with the heavy slot free: item beside 20261201T143211Z try 1 gate 1: 48.8 s outside the window 24.5 to 41.3 s
+
+`beside.py verdict` prints this case's class under the fixed test's name, "not runnable in the background"; the
+test, its window and its numbers are unchanged. What the class means for the weekly pass now (#1399): the case
+is not proved beside a full gate, so its lever starts it only while no run holds the heavy slot.
 
 Window: 30 full green gates on e8f98031 (e8f98031) before 2026-12-01T13:25:23Z, plus 2 same-tree controls; range 24.5 to 41.3 s.
 
@@ -162,9 +166,26 @@ On main the maximum is 41.3 s.
 
 ## Status
 
-spend-ledger is **not runnable in the background**: run 5's 48.8 s is outside the window, 24.5 to 41.3 s.
+spend-ledger is **not proved beside a full gate: runs only with the heavy slot free**. Run 5's 48.8 s is outside
+the window, 24.5 to 41.3 s.
 
-- No `e2e_family` marker. The weekly pass keeps refusing it with exit 3 (`lever.py --background`).
+- No `e2e_family` marker. `lever.py --background spend-ledger` no longer refuses it (exit 3 is gone, #1399): it
+  starts the case only while no run holds the heavy slot, read under the slot's files lock, and waits while one
+  does, printing the wait. The weekly pass holds the case back while the slot is held, runs the cases after it,
+  then tries it again; one held back at the pass's cap stays owed and runs first in the next pass.
 - `beside.py run spend-ledger` refuses it from now on.
-- scripts/post_merge.py is unchanged, by the ruling. Its parity pass still reports the case as owed each week,
-  not as "not runnable in the background: <reason>". That wording change is the director's call.
+
+### Overlap bound, per case
+
+A case of a family not proved beside a full gate starts only with the heavy slot free, so a full gate overlaps
+it only by taking the slot after the case started: for at most that case's one lever run.
+
+| case | its lever run alone | its lever run beside a full gate (`--background`) | overlap bound |
+| --- | --- | --- | --- |
+| spend-ledger | 104 s (`lever.py spend-ledger`, e8f98031, above); 166 s (evidence/gh1343/survey.md, batch, no --background) | 346 to 494 s (the five beside tries above: 13:25:23 to 13:31:09, 14:32:12 to 14:40:26) | one lever run: at most 494 s seen |
+
+The new start condition, run (#1399, branch gh1393-1399, 2026-12-01): `tests/parity/lever.py --background
+spend-ledger` with a full gate's run holding the heavy slot printed `lever: heavy slot: waiting from
+2026-12-01T15:44:33+0000: held by pid 3215057 of lane gh1393 since 2026-12-01T15:37:57Z, 999 items`, then `wait
+ended 2026-12-01T15:46:54+0000 after 141 s: no run holds it`, then ran the case: parity holds, exit 0, 321 s wall
+in all, so 180 s of lever run after the wait (beside a `just fast` of this branch).

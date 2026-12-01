@@ -1321,9 +1321,10 @@ def map_end(lanes: Path, result: str, status: str, show: Callable[[str], None]) 
 # record, pass.json in the pass dir (pass_dir) under pass.lock beside it: began (when the last pass
 # began, null before the first), running (the unit's pass: merge, lane, pr, unit, how, began, wall
 # and cpu its caps, tree, lever: the case and process group of the lever it runs, null between runs,
-# dead: each dead case's part of the director's message, unproved: the cases the lever refused as
-# unproved, exit 3), last (the last pass's end: merge, lane, pr, began, ended, result
-# done|capped|failed, why, ran, owed: the cases it did not reach, unproved, wall, cpu) and cases
+# dead: each dead case's part of the director's message, held: the cases its lever held back while a
+# run held the heavy slot, not run since), last (the last pass's end: merge, lane, pr, began, ended,
+# result done|capped|failed, why, ran, owed: the cases it did not reach, owed_for: how many passes
+# in a row each owed case has been owed, held, wall, cpu) and cases
 # (each case's last run: result pass|fails|refused, exit, line, merge, at, pass: when its pass
 # began, log, logs: the lever's own log dir), each null until known.
 PARITY_KEYS = ("parity_pass_period_days", "parity_pass_wall_seconds", "parity_pass_cpu_seconds")
@@ -1333,12 +1334,14 @@ PARITY_RECORD = "pass.json"
 PARITY_FIELDS = ("began", "running", "last", "cases")
 LEVER = "tests/parity/lever.py"  # the repo's parity lever, run as `tests/parity/lever.py CASE`
 # The lever's switches for the pass's runs: --background (#1368; lever.py --help, Background): its
-# runs at nice 19 and idle IO, single-process, taking no fast-run turn, after a memory floor.
+# runs at nice 19 and idle IO, single-process, taking no fast-run turn, after a memory floor, and an
+# e2e case of no proved family only while no run holds the heavy slot (E2e families).
 LEVER_FLAGS = ("--background",)
 DEAD = {1: "fails", 2: "refused"}  # a lever exit as its case's result (another non-zero: fails)
-UNPROVED = (
-    3  # the lever's --background refusal of an e2e case of no proved family (lever.py --help)
-)
+# The lever's line as it starts waiting for the heavy slot (an e2e case of no proved family:
+# lever.py --help, E2e families): the pass then stops it and holds the case back.
+HEAVY_WAIT = "lever: heavy slot: waiting from "
+OWED_TOLD = 2  # a case owed more passes in a row than this is named in the pass's message
 
 
 def pass_dir(at: Path) -> Path:
@@ -1437,7 +1440,7 @@ def _pass(pm: PostMerge) -> str:  # noqa: PLR0911 (one line per outcome)
             how = "systemd-run --user" if managed else "start_new_session"
             b["running"] = {"merge": m, "lane": pm.lane, "pr": pm.pr, "unit": unit, "how": how}
             b["running"] |= {"began": now(), "wall": wall, "cpu": cpu, "tree": ""}
-            b["running"] |= {"dead": [], "unproved": []}
+            b["running"] |= {"dead": [], "held": []}
             me, lanes = str(Path(__file__).resolve()), str(pm.lanes)
             job, end = [me, "--pass-job", lanes], [me, "--pass-end", lanes]
             why = transient(
@@ -1480,10 +1483,12 @@ def _capped(t0: float, c0: float, wall: float, cpu: float) -> str:
     return ""
 
 
-def _lever(d: Path, tree: Path, case: str, log: Path, left: float) -> tuple[int, str] | None:
+def _lever(d: Path, tree: Path, case: str, log: Path, left: float) -> tuple[int | None, str] | None:
     """CASE's lever run in TREE, its lines to LOG, with no agent identity (so no run of it asks a
     slot: octo-feather-slot --help), with LEVER_FLAGS, its group stopped past LEFT seconds
-    (SIGINT, PARITY_STOP s, SIGKILL): its exit and output, None when stopped. Its process group,
+    (SIGINT, PARITY_STOP s, SIGKILL): its exit and output, None when stopped. Its group stopped
+    so too once its log says it waits for the heavy slot (HEAVY_WAIT): (None, that line), the case
+    held back, never waited for. Its process group,
     its own session, is in the running pass's record in D (lever: case, pgid) while it runs, so
     a unit ended under it ends it too (pass_end, _end_lever)."""
     gone = {*AGENT_VARS, "HERDR_PANE_ID"}
@@ -1504,16 +1509,21 @@ def _lever(d: Path, tree: Path, case: str, log: Path, left: float) -> tuple[int,
             f.write(f"{LEVER} {case} not run: {e}\n")
             return 126, f"{LEVER} {case} not run: {e}"
         _set(d, "lever", {"case": case, "pgid": p.pid})
+        end = time.monotonic() + max(left, 0.1)
         try:
-            rc = p.wait(max(left, 0.1))
-        except subprocess.TimeoutExpired:
-            for sig, grace in ((signal.SIGINT, PARITY_STOP), (signal.SIGKILL, None)):
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(p.pid, sig)
+            while (rc := p.poll()) is None:
+                text = log.read_text(encoding="utf-8", errors="replace")
+                held = next((x for x in text.splitlines() if x.startswith(HEAVY_WAIT)), "")
+                if held or time.monotonic() >= end:
+                    for sig, grace in ((signal.SIGINT, PARITY_STOP), (signal.SIGKILL, None)):
+                        with contextlib.suppress(ProcessLookupError):
+                            os.killpg(p.pid, sig)
+                        with contextlib.suppress(subprocess.TimeoutExpired):
+                            p.wait(grace)
+                            break
+                    return (None, held) if held else None
                 with contextlib.suppress(subprocess.TimeoutExpired):
-                    p.wait(grace)
-                    break
-            return None
+                    p.wait(max(min(MAP_POLL, end - time.monotonic()), 0.01))
         finally:
             _set(d, "lever", None)
     return rc, log.read_text(encoding="utf-8", errors="replace")
@@ -1608,6 +1618,43 @@ def _turn_wait(t0: float, c0: float, wall: float, cpu: float, show: Callable[[st
     return stop
 
 
+def _heavy_held() -> str:
+    """The runs holding the heavy slot now, "" when none, read as the lever reads them: under the
+    slot's files lock (slot_queue's held), so no gate's take is refused because the pass looked;
+    "" where the box's slot cannot be read (the lever then refuses the case itself)."""
+    try:
+        runs = slot_queue.box("heavy", KIT / "gate-budget.toml", os.environ).held()
+    except (slot_queue.Refused, OSError):
+        return ""
+    return "; ".join(r.show() for r in runs)
+
+
+def _heavy_wait(t0: float, c0: float, wall: float, cpu: float, show: Callable[[str], None]) -> str:
+    """Waits until no run holds the heavy slot (_heavy_held), so a held-back case starts again only
+    then, each wait printed as the lever's (its start, its end and the run seen holding it); the
+    cap reached meanwhile (_capped), else "" once free."""
+    t, holder = time.monotonic(), ""
+    while not (stop := _capped(t0, c0, wall, cpu)) and (seen := _heavy_held()):
+        if not holder:
+            show(f"parity pass: heavy slot: waiting from {now()}: held by {seen}")
+        holder = seen
+        time.sleep(MAP_POLL)
+    if holder:
+        show(
+            f"parity pass: heavy slot: wait ended {now()} after {time.monotonic() - t:.0f} s: "
+            f"{stop or 'no run holds it'} (last held by {holder})"
+        )
+    return stop
+
+
+def _owed_for(last: object, owed: list[str]) -> dict[str, int]:
+    """How many passes in a row each case of OWED has been owed: one more than the last pass's
+    record (LAST's owed_for) says, one for a case it did not owe."""
+    was = cast("dict[str, Any]", last).get("owed_for") if isinstance(last, dict) else None
+    was = cast("dict[str, object]", was) if isinstance(was, dict) else {}
+    return {c: (n if isinstance(n := was.get(c), int) else 0) + 1 for c in owed}
+
+
 def _add(d: Path, key: str, item: str) -> dict[str, Any] | None:
     """ITEM added to the running pass's KEY list in the record in D; the running pass after, None
     when none runs."""
@@ -1619,11 +1666,14 @@ def _add(d: Path, key: str, item: str) -> dict[str, Any] | None:
         return r
 
 
-def _pass_told(lanes: Path, r: dict[str, Any], owed: list[str], show: Callable[[str], None]) -> int:
+def _pass_told(
+    lanes: Path, r: dict[str, Any], owed: dict[str, int], show: Callable[[str], None]
+) -> int:
     """The pass R's dead cases told its lane's director in one message (tell_director), once per
-    pass, naming the cases it left unproved too; nothing when none died."""
+    pass, naming the cases it owes (OWED: each with the passes in a row it has been owed) and
+    those owed more than OWED_TOLD passes in a row; nothing when none died."""
     dead = [str(x) for x in cast("list[object]", r.get("dead") or [])]
-    unproved = [str(x) for x in cast("list[object]", r.get("unproved") or [])]
+    long = [f"{c} ({n} passes)" for c, n in owed.items() if n > OWED_TOLD]
     if not dead:
         return 0
     m, began = str(r.get("merge")), str(r.get("began"))
@@ -1636,18 +1686,19 @@ def _pass_told(lanes: Path, r: dict[str, Any], owed: list[str], show: Callable[[
             ),
             *dead,
             f"owed to the next pass: {' '.join(owed) or 'none'}",
-            "unproved, not run (lever exit 3: e2e, family not proved beside a full gate): "
-            + (" ".join(unproved) or "none"),
+            f"owed more than {OWED_TOLD} passes in a row: {', '.join(long) or 'none'}",
         ]
     )
     return tell_director(lanes, str(r.get("lane")), f"parity pass {began}", msg, show)
 
 
-def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 (one pass, case by case)
+def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: C901, PLR0915 (one pass, case by case)
     """The clone's parity pass (--help, step 5), in its unit, cwd the clone's checkout: in a scratch
     worktree at the running pass's merge, each case's lever run, oldest proof first, one at a
     time, each once a fast-run turn is free, until every case ran or a cap is reached; each case's
-    result recorded as it ends; then the dead ones told (_pass_told). 0, or 1 when not told."""
+    result recorded as it ends; a case its lever holds back while a run holds the heavy slot
+    (_lever) tried again after the others, each time once no run holds it (_heavy_wait); then the
+    dead ones told (_pass_told). 0, or 1 when not told."""
     _lowest()
     at = top()
     d = pass_dir(at)
@@ -1659,6 +1710,7 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 
     tree, logs = d / f"tree-{m[:12]}", d / "logs"
     t0, c0 = time.monotonic(), _children_cpu()
     order: list[str] = []
+    held: list[str] = []  # held back by the heavy slot, not run since
     why = stop = ""
     try:
         _git(at, "worktree", "add", "--detach", "--force", str(tree), m, what="clone")
@@ -1667,8 +1719,12 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 
         order = _oldest_first(_cases(at, m), seen)
         logs.mkdir(parents=True, exist_ok=True)
         show(f"parity pass at {m[:12]}: {len(order)} cases, oldest proof first: {' '.join(order)}")
-        for case in order:
+        todo = list(order)
+        while todo:
+            case = todo.pop(0)
             if stop := _turn_wait(t0, c0, wall, cpu, show):
+                break
+            if case in held and (stop := _heavy_wait(t0, c0, wall, cpu, show)):
                 break
             show(f"parity pass: {case}: {shlex.join([LEVER, *LEVER_FLAGS, case])}")
             got = _lever(d, tree, case, logs / f"{case}.log", wall - (time.monotonic() - t0))
@@ -1676,12 +1732,20 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 
                 stop = f"the wall cap, {wall:g} s, reached while {case} ran: stopped"
                 break
             rc, out = got
+            if rc is None:  # not run: its record unchanged, so it stays owed; tried again last
+                show(
+                    f"parity pass: {case}: held back: {out}; tried again after the others, once "
+                    "no run holds the heavy slot"
+                )
+                held = [*dict.fromkeys([*held, case])]
+                _set(d, "held", held)
+                todo.append(case)
+                continue
+            if case in held:
+                held.remove(case)
+                _set(d, "held", held)
             said = [x for x in out.splitlines() if x.strip()]
             line = said[-1][:500] if said else f"exit {rc}, no output"
-            if rc == UNPROVED:  # not run: its record unchanged, so it stays owed
-                show(f"parity pass: {case}: unproved (exit {rc}): {line}")
-                r = _add(d, "unproved", case) or r
-                continue
             # the lever's log dir: printed last (`logs: DIR`), or a refusal's run log in it
             kept = re.findall(r"logs: (\S+)$|, log (\S+)/[^/\s]+\)", out, re.MULTILINE)
             kept = [a or b for a, b in kept]
@@ -1709,20 +1773,21 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 
         owed = _owed(order, b["cases"] or {}, began)
         r = b["running"] or r
         result = "failed" if why else "capped" if stop else "done"
+        owed_for = _owed_for(b["last"], owed)
         b["last"] = {"merge": m, "lane": r.get("lane"), "pr": r.get("pr"), "began": began}
         b["last"] |= {"ended": now(), "result": result, "why": why or stop}
-        b["last"] |= {"ran": len(order) - len(owed), "owed": owed}
-        b["last"] |= {"unproved": list(r.get("unproved") or [])}
+        b["last"] |= {"ran": len(order) - len(owed), "owed": owed, "owed_for": owed_for}
+        b["last"] |= {"held": held}
         b["last"] |= {"wall": round(took, 1), "cpu": round(spent, 1)}
         b["running"] = None
     show(
         f"parity pass at {m[:12]}: {result}"
         + (f" ({why or stop})" if why or stop else "")
         + f": {len(order) - len(owed)} cases run, {len(r.get('dead') or [])} dead, "
-        f"{len(r.get('unproved') or [])} unproved, "
+        f"{len(held)} held back by the heavy slot: {' '.join(held) or 'none'}, "
         f"{len(owed)} owed: {' '.join(owed) or 'none'} ({took:.0f} s wall, {spent:.1f} s CPU)"
     )
-    return _pass_told(lanes, r, owed, show)
+    return _pass_told(lanes, r, owed_for, show)
 
 
 def pass_end(lanes: Path, result: str, status: str, show: Callable[[str], None]) -> int:
@@ -1732,7 +1797,7 @@ def pass_end(lanes: Path, result: str, status: str, show: Callable[[str], None])
     worktree removed, and the dead cases it found told (_pass_told); else nothing."""
     at = top()
     d = pass_dir(at)
-    unit, owed = _pass_unit(d), list[str]()
+    unit, owed = _pass_unit(d), dict[str, int]()
     with _build_locked(d, PARITY_RECORD, PARITY_FIELDS) as b:
         r = b["running"]
     if r:
@@ -1742,10 +1807,10 @@ def pass_end(lanes: Path, result: str, status: str, show: Callable[[str], None])
         if r:
             m, began = str(r.get("merge")), str(r.get("began"))
             with contextlib.suppress(Refused):
-                owed = _owed(_cases(at, m), b["cases"] or {}, began)
+                owed = _owed_for(b["last"], _owed(_cases(at, m), b["cases"] or {}, began))
             b["last"] = {"merge": m, "lane": r.get("lane"), "pr": r.get("pr"), "began": began}
-            b["last"] |= {"ended": now(), "result": "failed", "owed": owed}
-            b["last"] |= {"unproved": list(r.get("unproved") or [])}
+            b["last"] |= {"ended": now(), "result": "failed", "owed": [*owed], "owed_for": owed}
+            b["last"] |= {"held": list(r.get("held") or [])}
             b["last"] |= {"why": f"unit {unit} ended {result} ({status}) while the pass ran"}
             b["running"] = None
     show(f"parity pass unit {unit} ended: {result} ({status})")
