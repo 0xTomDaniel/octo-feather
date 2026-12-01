@@ -381,8 +381,8 @@ def split(root: Path, baselines: bool, meta_path: Path = HERE / "rewrites.json")
         fn_locals = local_names(node)
         # design section 4.2: a moved function reading the hub's own identity outside the tables is refused, before
         # any file is written (a moved __file__, __doc__ or sys.argv names the new module or process, not the hub)
-        if "__doc__" in r and n not in T.DOC_READERS:
-            refuse(f"{n} reads __doc__ and is not in the table (tables.py DOC_READERS)")
+        if "__doc__" in r and n not in T.DOC_LINES:
+            refuse(f"{n} reads __doc__ and is not in the table (tables.py DOC_LINES)")
         if any(isinstance(x, ast.Attribute) and x.attr == "argv" and isinstance(x.value, ast.Name)
                and x.value.id == "sys" for x in ast.walk(node)):
             refuse(f"{n} reads sys.argv and is not in the table")
@@ -443,13 +443,6 @@ def split(root: Path, baselines: bool, meta_path: Path = HERE / "rewrites.json")
             if any("__doc__" in l for l in fn.lines):
                 refuse(f"{n} still reads __doc__ after tables.py DOC_LINES")
             r = r - {"__doc__"}
-        elif n in T.DOC_READERS:
-            for x in ast.walk(node):
-                if isinstance(x, ast.Name) and x.id == "__doc__":
-                    at, a, b = spans(src_lines, x, fn.item.start)
-                    changes.append((at, a, b, "help_doc()", "the hub's own docstring"))
-            r = r - {"__doc__"}
-            need[m].setdefault("lane_cli", set()).add("help_doc")
         # every other global it reads
         for g in sorted(r - {"__file__", "__doc__"}):
             if g not in defs and g not in consts and g not in imported and g not in where:
@@ -654,8 +647,6 @@ def provider(g: str, m: str, where: dict[str, str], cwhere: dict[str, list[str]]
         if al[0].asname and m != "lane_cli":   # one `import X as Y` (ICN001 in the hub), lane_cli's: Y read from there
             return "lane_cli", g
         return "import " + al[0].name.split(".")[0], ", ".join(a.name + (f" as {a.asname}" if a.asname else "") for a in al)
-    if g in ("help_doc",):
-        return "lane_cli", g
     refuse(f"{g}: no provider for module {m}")
     return "", ""
 

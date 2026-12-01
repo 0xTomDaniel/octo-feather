@@ -53,12 +53,9 @@ LAUNCH_TO = 'Path(__file__).resolve().parent / "octo-feather-lane"'
 # the hub in scripts/, so the value is the same; moved unchanged.
 DIR_READERS = ("lanes_dir",)
 
-# Section 3, the hub's own docstring: these read __doc__; the help is lane_cli.help_doc() (section 2).
-DOC_READERS = ("cmd_start",)
-
-# The hub's own docstring read for one chunk: each line, exact text (stripped), read from the chunk itself in its new
-# module's HELP instead (#1336: help_doc() also holds merge_digest's chunk, before the footer, which the hub's slice
-# up to the footer would take in).
+# Section 3, the hub's own docstring: these read it for one chunk, each line exact text (stripped), read from the chunk
+# itself in its new module's HELP instead (#1336: the pilot's help_doc() in its place would also hold merge_digest's
+# chunk, before the footer, which the hub's slice up to the footer would take in). The help is lane_cli.help_doc().
 DOC_LINES = {
     "cmd_start": (
         ('doc = __doc__ or ""', 'doc = HELP["start"]'),

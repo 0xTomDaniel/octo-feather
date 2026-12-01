@@ -156,7 +156,7 @@ if mode == "base":
         uses_argv = any(isinstance(x, ast.Attribute) and x.attr == "argv" and isinstance(x.value, ast.Name)
                         and x.value.id == "sys" for x in ast.walk(node))
         if (("__file__" in r and fn not in T.LAUNCH and fn not in T.DIR_READERS)
-                or ("__doc__" in r and fn not in T.DOC_READERS) or uses_argv):
+                or ("__doc__" in r and fn not in T.DOC_LINES) or uses_argv):
             readers.append(fn)
         out[fn] = d
 else:
@@ -189,9 +189,7 @@ else:
                 continue
             val = local[g] if g in local else resolve(mod, g)
             key = renames.get(g, g)
-            if g == "help_doc":
-                d["__doc__"] = ["const", hashlib.sha256(val().encode()).hexdigest()]
-            elif g == "__file__":
+            if g == "__file__":
                 d[g] = ["dir", str(Path(str(val)).resolve().parent).replace(str(root), "<ROOT>")]
             else:
                 d[key] = desc(val)
