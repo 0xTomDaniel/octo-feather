@@ -1,0 +1,1335 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.1.1, pluggy-1.7.0
+rootdir: /home/exedev/src/octo-feather-gh1393-1395
+configfile: pyproject.toml
+testpaths: tests/gate
+plugins: xdist-3.8.0
+created: 8/8 workers
+heavy slot: nested: under the heavy run pid 431275 of lane gh1393 since 2026-12-01T16:56:53Z, 999 items, which holds the slot
+8 workers [618 items]
+
+........................................................................ [ 11%]
+........................................................................ [ 23%]
+........................................................................ [ 34%]
+........................................................................ [ 46%]
+........................................................................ [ 58%]
+........................................................................ [ 69%]
+........................................................................ [ 81%]
+...............................................................s......s. [ 93%]
+s....s................s...................                               [100%]
+- generated xml file: /home/exedev/src/octo-feather-gh1393-1395/.pytest_cache/junit.xml -
+====== CPU seconds per item (its processes and their waited-for children) ======
+ 101.056s cpu   20.318s wall  tests/gate/test_gate.py::test_recipe[check-types]
+  97.467s cpu   119.64s wall  tests/gate/test_gate.py::test_script[tests/user-mise-ic.sh]  (e2e)
+  67.906s cpu   59.534s wall  tests/gate/test_gate.py::test_script[tests/web-tools.sh]  (e2e)
+  62.399s cpu   85.181s wall  tests/gate/test_gate.py::test_script[tests/qc-carry.sh]  (e2e)
+  59.201s cpu   72.604s wall  tests/gate/test_gate.py::test_script[tests/user-mise-ic-box.sh]  (e2e)
+  58.011s cpu   15.047s wall  tests/gate/kit/test_qc_ghsnap_named.py::test_named_issue  (e2e)
+  44.236s cpu    27.09s wall  tests/gate/kit/test_template_languages_typescript.py::test_full_gate  (e2e)
+   43.56s cpu   56.584s wall  tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_shown  (e2e)
+  35.344s cpu   36.826s wall  tests/gate/test_gate.py::test_script[tests/user-mise-templates.sh]  (e2e)
+  33.768s cpu   46.217s wall  tests/gate/test_gate.py::test_script[tests/qa.sh]  (e2e)
+  33.143s cpu   32.745s wall  tests/gate/test_gate.py::test_script[tests/lint.sh]
+  29.082s cpu   30.337s wall  tests/gate/kit/test_user_mise_cleanup.py::test_held  (e2e)
+  28.492s cpu   43.793s wall  tests/gate/test_gate.py::test_script[tests/check-vendored.sh]  (e2e)
+  27.821s cpu   39.021s wall  tests/gate/kit/test_qc_eval_verdict.py::test_same_verdict  (e2e)
+  27.561s cpu   32.789s wall  tests/gate/test_gate.py::test_script[tests/user-mise.sh]  (e2e)
+  25.935s cpu   28.524s wall  tests/gate/test_gate.py::test_script[tests/check-skills.sh]  (e2e)
+   24.99s cpu   28.201s wall  tests/gate/kit/test_template_languages.py::test_full_gate  (e2e)
+  24.536s cpu   35.603s wall  tests/gate/test_gate.py::test_script[tests/qc-copies.sh]  (e2e)
+   24.49s cpu   31.012s wall  tests/gate/test_gate.py::test_script[tests/qa-bench.sh]  (e2e)
+  24.482s cpu   28.359s wall  tests/gate/test_gate.py::test_script[tests/spend-ledger.sh]  (e2e)
+  23.883s cpu   29.346s wall  tests/gate/test_gate.py::test_script[tests/integrate.sh]
+  23.459s cpu   23.815s wall  tests/gate/kit/test_template_languages_typescript.py::test_claims_gate  (e2e)
+  23.072s cpu   29.826s wall  tests/gate/test_gate.py::test_script[tests/qa-baseline.sh]  (e2e)
+  22.932s cpu   26.495s wall  tests/gate/test_gate.py::test_script[tests/skills-loaded.sh]  (e2e)
+  22.666s cpu   31.573s wall  tests/gate/test_gate.py::test_script[tests/qc.sh]  (e2e)
+  21.852s cpu   30.443s wall  tests/gate/test_gate.py::test_script[tests/qc-capture.sh]  (e2e)
+   21.84s cpu   30.044s wall  tests/gate/test_gate.py::test_script[tests/qc-vendored.sh]  (e2e)
+   21.34s cpu   28.576s wall  tests/gate/test_gate.py::test_script[tests/qc-insufficient.sh]  (e2e)
+   20.42s cpu   29.947s wall  tests/gate/test_gate.py::test_script[tests/qc-namespace.sh]  (e2e)
+  20.068s cpu   26.946s wall  tests/gate/test_gate.py::test_script[tests/check-gate-free.sh]
+  18.739s cpu   27.328s wall  tests/gate/test_gate.py::test_script[tests/qa-kit-ref.sh]  (e2e)
+  18.598s cpu   27.142s wall  tests/gate/test_gate.py::test_script[tests/qc-oauth.sh]  (e2e)
+  18.114s cpu   23.479s wall  tests/gate/test_gate.py::test_script[tests/qc-creds.sh]  (e2e)
+  17.961s cpu   20.741s wall  tests/gate/kit/test_qc_gh.py::test_kit_on_kit  (e2e)
+  17.811s cpu   24.052s wall  tests/gate/test_gate.py::test_script[tests/qc-mise.sh]  (e2e)
+  16.697s cpu   30.881s wall  tests/gate/kit/test_lane_judge.py::test_rerun_in_place  (e2e)
+   16.59s cpu   29.644s wall  tests/gate/kit/test_lane_digest.py::test_lane_digest_due_until_sent
+  16.373s cpu   22.305s wall  tests/gate/kit/test_qc_sandbox_cost.py::test_over_target  (e2e)
+  16.224s cpu   14.382s wall  tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_untrue  (e2e)
+  16.173s cpu   16.547s wall  tests/gate/kit/test_slot.py::test_user_mise_gate  (e2e)
+  14.174s cpu   17.873s wall  tests/gate/test_gate.py::test_script[tests/qc-escapes.sh]  (e2e)
+  13.787s cpu   17.365s wall  tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_contained  (e2e)
+  13.703s cpu   13.636s wall  tests/gate/kit/test_template_languages.py::test_claims_gate  (e2e)
+   13.66s cpu    15.15s wall  tests/gate/kit/test_lane_review_resolution.py::test_lane_review_resolution
+  12.512s cpu   17.522s wall  tests/gate/test_gate.py::test_recipe[check-ts]
+  12.249s cpu    8.408s wall  tests/gate/test_gate.py::test_recipe[check-scripts]
+  12.212s cpu   17.614s wall  tests/gate/test_gate.py::test_script[tests/review-host.sh]
+  12.058s cpu   20.513s wall  tests/gate/test_gate.py::test_script[tests/contract.sh]
+  11.999s cpu    17.93s wall  tests/gate/test_gate.py::test_script[tests/qa-isolation.sh]  (e2e)
+   11.89s cpu   26.157s wall  tests/gate/kit/test_lane_veto.py::test_lane_veto_files_repair
+  11.846s cpu   13.765s wall  tests/gate/test_gate.py::test_script[tests/check-templates.sh]
+  11.655s cpu   17.267s wall  tests/gate/test_gate.py::test_script[tests/results-on-wake.sh]  (e2e)
+  11.347s cpu   12.263s wall  tests/gate/kit/test_fast_slot_free.py::test_fast_waits_its_turn
+  11.064s cpu     13.2s wall  tests/gate/kit/test_qc_eval_verdict.py::test_insufficient  (e2e)
+  10.816s cpu   12.777s wall  tests/gate/test_gate.py::test_script[tests/spend-ledger-qa.sh]  (e2e)
+  10.539s cpu   12.399s wall  tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_current_head_identity
+  10.177s cpu     11.9s wall  tests/gate/kit/test_fast_hook.py::test_red_commit_refused
+  10.158s cpu   11.175s wall  tests/gate/test_gate.py::test_script[tests/qa-judgment-shape.sh]
+  10.092s cpu    6.376s wall  tests/gate/kit/test_qa_grading.py::test_qa_rt_targets
+   9.942s cpu   16.882s wall  tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_masked  (e2e)
+    9.87s cpu   11.113s wall  tests/gate/kit/test_lane_reflect.py::test_lane_reflect_archive_findings
+    9.85s cpu   18.665s wall  tests/gate/kit/test_qc_sandbox_cost.py::test_cost  (e2e)
+   9.699s cpu    9.456s wall  tests/gate/kit/test_tracker.py::test_tracker_scripts_checked
+    9.68s cpu   11.061s wall  tests/gate/test_gate.py::test_script[tests/spec-status.sh]
+   9.667s cpu   10.918s wall  tests/gate/kit/test_lane_reflect.py::test_lane_reflect_refusals
+   9.614s cpu    14.88s wall  tests/gate/kit/test_fast_slot_free.py::test_heavy_run_asks[workers]
+   9.317s cpu   11.408s wall  tests/gate/test_gate.py::test_script[tests/qa-history.sh]  (e2e)
+   9.268s cpu   15.008s wall  tests/gate/test_gate.py::test_script[tests/resume-on-error.sh]  (e2e)
+   9.158s cpu   10.632s wall  tests/gate/kit/test_lane_skills.py::test_lane_skills_demo
+   9.005s cpu   10.117s wall  tests/gate/kit/test_gate_untouched.py::test_seeded
+   8.945s cpu   12.225s wall  tests/gate/kit/test_lane_merge_order.py::test_merge_ask_siblings
+   8.827s cpu    11.07s wall  tests/gate/test_gate.py::test_script[tests/qc-status.sh]  (e2e)
+   8.826s cpu   11.129s wall  tests/gate/kit/test_lane_judge.py::test_real_suite  (e2e)
+   8.782s cpu     9.58s wall  tests/gate/kit/test_fast_slot_free.py::test_fast_takes_no_slot
+   8.757s cpu   12.804s wall  tests/gate/kit/test_lane_tickets.py::test_creates
+   8.736s cpu     15.4s wall  tests/gate/test_gate.py::test_script[tests/qa-rt-targets.sh]  (e2e)
+   8.734s cpu    9.553s wall  tests/gate/kit/test_fast_hook.py::test_fixed_commit_goes_through
+   8.311s cpu     9.45s wall  tests/gate/test_gate.py::test_script[tests/check-refs.sh]
+   8.268s cpu    9.583s wall  tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_ci_status_only
+   8.184s cpu    9.511s wall  tests/gate/kit/test_lane_tickets.py::test_tickets_github
+   8.117s cpu   18.626s wall  tests/gate/test_gate.py::test_script[tests/lane-pilot-pr.sh]  (e2e)
+   8.111s cpu    8.549s wall  tests/gate/kit/test_gate_recipes_first.py::test_green_recipes_go_on
+   8.049s cpu   17.078s wall  tests/gate/test_gate.py::test_script[tests/qa-runs.sh]  (e2e)
+   8.024s cpu    9.025s wall  tests/gate/kit/test_fast_map.py::test_fast_map_since_newest
+   7.914s cpu    9.694s wall  tests/gate/test_gate.py::test_script[tests/qa-fixture-base.sh]  (e2e)
+   7.836s cpu    9.297s wall  tests/gate/test_gate.py::test_script[tests/qa-shape.sh]
+   7.812s cpu    9.291s wall  tests/gate/test_gate.py::test_script[tests/qc-browser.sh]  (e2e)
+   7.671s cpu   26.045s wall  tests/gate/test_gate.py::test_script[tests/qa-declared.sh]  (e2e)
+    7.64s cpu     9.38s wall  tests/gate/kit/test_qc_one_execution.py::test_artifacts_missing  (e2e)
+   7.621s cpu    9.062s wall  tests/gate/kit/test_cpu_budget.py::test_passes
+   7.542s cpu    6.816s wall  tests/gate/kit/test_check_ts.py::test_findings
+    7.51s cpu    9.621s wall  tests/gate/test_gate.py::test_script[tests/qa-ran.sh]  (e2e)
+   7.479s cpu    18.98s wall  tests/gate/kit/test_lane_digest.py::test_lane_digest_due_from_merge
+   7.407s cpu    9.112s wall  tests/gate/test_gate.py::test_script[tests/qc-uv-cache.sh]  (e2e)
+   7.392s cpu   10.187s wall  tests/gate/kit/test_cpu_budget.py::test_changed
+   7.389s cpu    7.978s wall  tests/gate/test_gate.py::test_script[tests/languages.sh]
+   7.341s cpu    9.734s wall  tests/gate/kit/test_qc_advisory.py::test_unavailable  (e2e)
+   7.309s cpu    9.959s wall  tests/gate/kit/test_qc_advisory.py::test_does_not_show  (e2e)
+   7.286s cpu      9.3s wall  tests/gate/kit/test_check_ts.py::test_unused_suppression
+   7.281s cpu    8.416s wall  tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_current_head_checks
+   7.223s cpu    7.292s wall  tests/gate/kit/test_tracker.py::test_tracker_script_missing[pr-line]
+   7.212s cpu    7.312s wall  tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[granted]
+   7.205s cpu    8.912s wall  tests/gate/test_gate.py::test_script[tests/qc-fallback.sh]  (e2e)
+   7.129s cpu   12.979s wall  tests/gate/kit/test_fast_slot_free.py::test_heavy_run_asks[check]
+   7.116s cpu    7.199s wall  tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[fast]
+   7.105s cpu    7.945s wall  tests/gate/test_gate.py::test_script[tests/evidence.sh]
+   7.041s cpu    8.481s wall  tests/gate/kit/test_lane_start.py::test_lane_start_unknown_send
+   6.874s cpu    7.041s wall  tests/gate/kit/test_tracker.py::test_tracker_script_missing[lane-key]
+    6.82s cpu   54.451s wall  tests/gate/kit/test_start_relaunch.py::test_relaunch_report  (e2e)
+   6.809s cpu     8.18s wall  tests/gate/kit/test_hook_guards.py::test_implementer_red_commit_refused
+   6.794s cpu   24.291s wall  tests/gate/kit/test_qc_one_execution.py::test_two_specs  (e2e)
+   6.786s cpu     7.56s wall  tests/gate/test_gate.py::test_script[tests/gate-trend-tier.sh]
+   6.666s cpu    8.074s wall  tests/gate/test_gate.py::test_script[tests/herdr-spawn.sh]
+   6.661s cpu    7.566s wall  tests/gate/kit/test_lane_tickets.py::test_just_demos
+   6.563s cpu   14.197s wall  tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_no_manager
+   6.559s cpu    9.507s wall  tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_red_main
+   6.521s cpu    7.911s wall  tests/gate/kit/test_slot.py::test_self_asked
+   6.519s cpu    7.391s wall  tests/gate/kit/test_herdr_messaging.py::test_director_prune
+   6.509s cpu    8.072s wall  tests/gate/kit/test_install_check_auto_install.py::test_on  (e2e)
+   6.447s cpu    8.208s wall  tests/gate/test_gate.py::test_script[tests/check-decision-log.sh]
+   6.431s cpu    7.466s wall  tests/gate/kit/test_lane_correction.py::test_lane_correction_reflect
+   6.384s cpu     7.41s wall  tests/gate/kit/test_template_languages_typescript.py::test_fast[justfile]
+   6.353s cpu    7.747s wall  tests/gate/kit/test_herdr_messaging.py::test_results_listing
+   6.332s cpu    7.193s wall  tests/gate/kit/test_lane_reflect.py::test_lane_reflect_alone
+   6.324s cpu    8.018s wall  tests/gate/kit/test_herdr_messaging.py::test_director_moved
+   6.162s cpu    8.102s wall  tests/gate/kit/test_qc_uv_cache.py::test_colored  (e2e)
+   6.138s cpu    6.054s wall  tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[check]
+   6.127s cpu   52.993s wall  tests/gate/kit/test_start_relaunch.py::test_replace_report  (e2e)
+    6.12s cpu   17.672s wall  tests/gate/kit/test_lane_veto.py::test_lane_veto_refused
+   6.054s cpu    7.433s wall  tests/gate/kit/test_fast_map.py::test_fast_selects[unchanged]
+   6.045s cpu   17.861s wall  tests/gate/kit/test_lane_digest.py::test_lane_digest_lists_the_day
+   6.019s cpu    7.389s wall  tests/gate/kit/test_lane_start.py::test_lane_start_rerun
+   6.013s cpu   10.003s wall  tests/gate/kit/test_herdr_messaging.py::test_supervisor_parked_moved
+   6.012s cpu      7.1s wall  tests/gate/kit/test_lane_skills.py::test_lane_skills_refusals
+   6.004s cpu    2.002s wall  tests/gate/kit/test_qa_grading.py::test_qa_field_lines
+    5.95s cpu     6.53s wall  tests/gate/kit/test_lane_merge_ask.py::test_verdict_refusals
+   5.937s cpu    6.866s wall  tests/gate/test_gate.py::test_script[tests/herdr-say.sh]
+   5.921s cpu    7.101s wall  tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_gone
+   5.823s cpu    8.446s wall  tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_tears_down
+   5.728s cpu    7.411s wall  tests/gate/test_gate.py::test_script[tests/herdr-say-resume.sh]
+   5.718s cpu   13.379s wall  tests/gate/kit/test_template_languages.py::test_fast[justfile]
+   5.678s cpu    6.994s wall  tests/gate/kit/test_template_languages_typescript.py::test_fast[one_file]
+   5.619s cpu    6.671s wall  tests/gate/kit/test_herdr_messaging.py::test_repoint_refused
+   5.597s cpu     6.36s wall  tests/gate/kit/test_order.py::test_longest_first_order
+   5.585s cpu    5.592s wall  tests/gate/kit/test_check_languages.py::test_check_ts_current
+   5.544s cpu    7.025s wall  tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_unit_start_fails
+   5.498s cpu    6.273s wall  tests/gate/kit/test_slot.py::test_granted
+   5.483s cpu    5.233s wall  tests/gate/kit/test_template_languages_typescript.py::test_rules
+   5.471s cpu    7.717s wall  tests/gate/kit/test_qc_advisory.py::test_no_pi[nopi]  (e2e)
+   5.411s cpu    6.801s wall  tests/gate/kit/test_lane_live_run.py::test_lane_live_run_teardown_waits
+   5.394s cpu    16.44s wall  tests/gate/kit/test_slot.py::test_new_reads_old  (e2e)
+   5.394s cpu     6.57s wall  tests/gate/kit/test_template_languages.py::test_fast[selector]
+   5.393s cpu    5.719s wall  tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[nested]
+   5.377s cpu    5.648s wall  tests/gate/kit/test_tracker.py::test_tracker_script_missing[key-from-branch]
+    5.36s cpu    6.425s wall  tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_superseded
+   5.311s cpu    6.698s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_at_archive
+   5.301s cpu    5.609s wall  tests/gate/kit/test_lane_tickets.py::test_errors
+   5.268s cpu    6.951s wall  tests/gate/kit/test_qc_advisory.py::test_shows  (e2e)
+   5.223s cpu     6.25s wall  tests/gate/test_gate.py::test_script[tests/check-scripts.sh]
+   5.217s cpu     6.91s wall  tests/gate/kit/test_slot.py::test_self_grant_ends
+   5.214s cpu    5.911s wall  tests/gate/kit/test_lane_archive.py::test_lane_archive_read_only
+   5.212s cpu    7.416s wall  tests/gate/kit/test_herdr_messaging.py::test_parent_gone  (e2e)
+   5.209s cpu    6.235s wall  tests/gate/kit/test_cpu_budget.py::test_e2e
+   5.204s cpu    6.033s wall  tests/gate/test_gate.py::test_script[tests/mise-path.sh]  (e2e)
+   5.166s cpu    6.389s wall  tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_kept
+   5.164s cpu    5.722s wall  tests/gate/kit/test_check_languages.py::test_tsc_absent
+   5.154s cpu    6.089s wall  tests/gate/kit/test_template_languages_typescript.py::test_refusals
+   5.149s cpu    6.285s wall  tests/gate/kit/test_qc_one_execution.py::test_judged_from_records  (e2e)
+   5.146s cpu    6.962s wall  tests/gate/kit/test_lane_done.py::test_lane_done_linear
+   5.111s cpu      6.1s wall  tests/gate/kit/test_lane_tickets.py::test_rules
+   5.091s cpu    7.938s wall  tests/gate/test_gate.py::test_script[tests/qa-rt.sh]  (e2e)
+   5.073s cpu    5.089s wall  tests/gate/kit/test_template_languages_typescript.py::test_fast[selector]
+   5.044s cpu    6.016s wall  tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_resolved
+   5.044s cpu     5.48s wall  tests/gate/kit/test_qc_one_execution.py::test_partial  (e2e)
+   5.033s cpu    5.845s wall  tests/gate/kit/test_fast_map.py::test_fast_selects[full_pass]
+   5.011s cpu    5.676s wall  tests/gate/kit/test_commit_identity.py::test_applied
+    5.01s cpu    7.405s wall  tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_waits
+   5.003s cpu    6.342s wall  tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_failing_history
+   4.966s cpu    5.947s wall  tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_clean
+   4.963s cpu    5.818s wall  tests/gate/kit/test_lane_verdict_rounds.py::test_verdict_covers_lane
+   4.963s cpu    4.618s wall  tests/gate/kit/test_template_languages_typescript.py::test_bare_vitest
+   4.918s cpu    6.124s wall  tests/gate/kit/test_lane_correction.py::test_lane_correction_archive
+   4.907s cpu    5.976s wall  tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_kit
+   4.875s cpu    5.984s wall  tests/gate/kit/test_herdr_messaging.py::test_repoint_record
+    4.84s cpu    5.848s wall  tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_refused
+   4.812s cpu    7.015s wall  tests/gate/kit/test_slot.py::test_back_to_back  (e2e)
+   4.809s cpu    5.024s wall  tests/gate/kit/test_template_languages.py::test_rules
+   4.769s cpu    7.261s wall  tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_shared_supervisor_kept
+    4.73s cpu    5.257s wall  tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_passes
+   4.703s cpu    4.776s wall  tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-create]
+   4.689s cpu    5.218s wall  tests/gate/kit/test_hook_guards.py::test_machine_commit_skips_fast_tier
+   4.668s cpu    8.635s wall  tests/gate/test_gate.py::test_script[tests/resume-on-error-down.sh]  (e2e)
+   4.652s cpu    3.444s wall  tests/gate/kit/test_qc_gh.py::test_diff_too_large
+   4.635s cpu    5.552s wall  tests/gate/kit/test_fast_map.py::test_fast_selects[absent]
+   4.634s cpu    6.066s wall  tests/gate/kit/test_slot.py::test_sandboxed  (e2e)
+   4.611s cpu    5.333s wall  tests/gate/kit/test_lane_skills.py::test_lane_skills_send_back_once
+   4.602s cpu    5.282s wall  tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_missing
+   4.572s cpu    5.897s wall  tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_recorded_1233
+   4.567s cpu    1.195s wall  tests/gate/kit/test_lane_spend.py::test_lane_spend_append_only
+   4.517s cpu    5.618s wall  tests/gate/kit/test_template_typescript_tools.py::test_eslint_crash
+   4.511s cpu    5.575s wall  tests/gate/kit/test_recipe_args.py::test_recipe_args_as_data
+   4.502s cpu    6.139s wall  tests/gate/kit/test_qc_advisory.py::test_sprint  (e2e)
+   4.469s cpu    4.263s wall  tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-comment]
+   4.449s cpu    5.717s wall  tests/gate/kit/test_qc_gh.py::test_status_commit_fails  (e2e)
+   4.433s cpu   50.132s wall  tests/gate/kit/test_start_relaunch.py::test_replace_outgoing  (e2e)
+   4.394s cpu    5.062s wall  tests/gate/kit/test_fast_map.py::test_fast_selects[one_script]
+   4.373s cpu    5.465s wall  tests/gate/test_gate.py::test_script[tests/start.sh]
+   4.369s cpu    6.179s wall  tests/gate/test_gate.py::test_script[tests/new-repo.sh]
+   4.368s cpu    3.958s wall  tests/gate/kit/test_slot.py::test_refused
+   4.366s cpu     4.86s wall  tests/gate/kit/test_template_languages.py::test_fast[one_file]
+    4.35s cpu    5.144s wall  tests/gate/kit/test_lane_tickets.py::test_just_recipes
+   4.347s cpu    4.845s wall  tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_replayed
+   4.289s cpu    4.928s wall  tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_full_pass
+   4.267s cpu    4.902s wall  tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_checkout_follows
+    4.26s cpu    5.595s wall  tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_no_criterion_lane
+   4.229s cpu    4.935s wall  tests/gate/kit/test_lane_archive.py::test_lane_archive_archived
+   4.226s cpu    4.612s wall  tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_shared_supervisor
+   4.214s cpu     4.51s wall  tests/gate/kit/test_lane_spend.py::test_lane_spend_reconcile
+    4.19s cpu    9.403s wall  tests/gate/test_gate.py::test_script[tests/resume-on-error-takeover.sh]  (e2e)
+   4.151s cpu    5.069s wall  tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_kit_refresh
+   4.129s cpu    4.914s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[fallback-only]
+   4.105s cpu    14.61s wall  tests/gate/kit/test_lane_merge_guard.py::test_merge_tier_relayed
+   4.058s cpu    4.781s wall  tests/gate/kit/test_herdr_messaging.py::test_director_worker_moved
+   4.056s cpu    4.736s wall  tests/gate/test_gate.py::test_script[tests/check-roles.sh]
+   4.046s cpu    4.642s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[missing]
+   4.023s cpu    4.946s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[two]
+   4.021s cpu    4.651s wall  tests/gate/kit/test_herdr_messaging.py::test_fresh_worker_session
+       4s cpu    8.307s wall  tests/gate/test_gate.py::test_script[tests/resume-on-error-idle.sh]  (e2e)
+   3.951s cpu    3.797s wall  tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-done]
+   3.859s cpu   25.159s wall  tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_started  (e2e)
+   3.852s cpu    4.518s wall  tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_shared_space
+   3.842s cpu     4.59s wall  tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_read
+   3.823s cpu    6.149s wall  tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_unit_fails
+   3.802s cpu     6.56s wall  tests/gate/kit/test_lane_live_run.py::test_lane_live_run_refresh_waits
+   3.789s cpu    4.504s wall  tests/gate/kit/test_lane_start.py::test_lane_start_refused
+   3.776s cpu     4.32s wall  tests/gate/kit/test_herdr_extension.py::test_herdr_extension_close
+   3.768s cpu    3.795s wall  tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-view]
+   3.758s cpu    8.071s wall  tests/gate/kit/test_slot.py::test_old_reads_new  (e2e)
+   3.748s cpu    4.411s wall  tests/gate/kit/test_lane_verdict_rounds.py::test_declaration_check_shown
+   3.692s cpu    5.309s wall  tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_not_started  (e2e)
+   3.692s cpu    2.893s wall  tests/gate/kit/test_qc_sandbox.py::test_same_session  (e2e)
+   3.688s cpu   15.215s wall  tests/gate/kit/test_lane_merge_guard.py::test_merge_relay_carried
+   3.685s cpu    4.407s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[lower]
+   3.672s cpu    4.356s wall  tests/gate/kit/test_lane_merge.py::test_lane_merge_starts_routine
+    3.64s cpu    4.626s wall  tests/gate/kit/test_lane_start.py::test_lane_start_unicode_title
+   3.639s cpu    2.687s wall  tests/gate/kit/test_qa_summary.py::test_qa_summary_kits
+   3.622s cpu    4.242s wall  tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_own_space
+   3.619s cpu    3.985s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[capital]
+   3.617s cpu    4.165s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[review-route]
+    3.59s cpu    3.727s wall  tests/gate/kit/test_template_languages.py::test_refusals
+   3.567s cpu    4.105s wall  tests/gate/kit/test_commit_identity.py::test_unset
+   3.545s cpu    4.421s wall  tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_owner_decision
+   3.518s cpu    3.974s wall  tests/gate/kit/test_herdr_messaging.py::test_parent_resumed
+   3.515s cpu    4.773s wall  tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_unit_killed
+   3.502s cpu    4.968s wall  tests/gate/kit/test_parity_lever.py::test_e2e_family
+     3.5s cpu    3.812s wall  tests/gate/kit/test_lane_verdict_rounds.py::test_verdict_legacy_comment
+   3.484s cpu   24.184s wall  tests/gate/kit/test_fast_map.py::test_fast_selects[listed]
+   3.453s cpu    4.005s wall  tests/gate/kit/test_lane_start.py::test_lane_start_filed_stopped
+   3.445s cpu    3.981s wall  tests/gate/kit/test_lane_verdict_rounds.py::test_declaration_check_verdict
+   3.431s cpu    5.953s wall  tests/gate/kit/test_herdr_messaging.py::test_spawn_ready_late  (e2e)
+   3.408s cpu    3.907s wall  tests/gate/test_gate.py::test_script[tests/check-evals-base-dup.sh]
+   3.324s cpu    4.252s wall  tests/gate/kit/test_qc_advisory.py::test_incomplete_sprint  (e2e)
+   3.316s cpu    3.801s wall  tests/gate/kit/test_template_typescript_tools.py::test_tsc_silent
+   3.306s cpu    7.241s wall  tests/gate/kit/test_herdr_messaging.py::test_director_worker_resume
+   3.289s cpu     3.83s wall  tests/gate/kit/test_lane_start.py::test_lane_start_files
+   3.258s cpu    3.882s wall  tests/gate/kit/test_lane_stale.py::test_lane_stale_herdr_extension
+   3.246s cpu    3.688s wall  tests/gate/kit/test_handoff_ended.py::test_worker_ended
+   3.236s cpu    3.712s wall  tests/gate/kit/test_template_typescript_tools.py::test_tsc_absent
+   3.201s cpu     3.81s wall  tests/gate/kit/test_owner_field.py::test_qc_status_commit
+   3.193s cpu    8.112s wall  tests/gate/kit/test_slot.py::test_queued  (e2e)
+   3.183s cpu    4.859s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_at_start
+   3.174s cpu    3.613s wall  tests/gate/kit/test_hook_guards.py::test_setup_refused_in_factory
+   3.136s cpu     4.16s wall  tests/gate/kit/test_qc_advisory.py::test_no_pi[loop]  (e2e)
+   3.121s cpu    3.531s wall  tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_failed
+   3.115s cpu    3.455s wall  tests/gate/kit/test_lane_tickets.py::test_drafts
+   3.084s cpu    3.464s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[two-digit]
+   3.077s cpu    3.581s wall  tests/gate/kit/test_lane_tickets.py::test_scopes
+    3.07s cpu    3.635s wall  tests/gate/kit/test_fast_map.py::test_fast_names_map_behind_main
+   3.051s cpu    3.562s wall  tests/gate/kit/test_lane_tickets.py::test_skills_lines
+   3.019s cpu     3.62s wall  tests/gate/kit/test_lane_merge_ask_hunks.py::test_merge_ask_one_head_hunks
+   3.001s cpu    4.634s wall  tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_many_commits
+   2.962s cpu    3.287s wall  tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_no_ci
+   2.952s cpu    3.354s wall  tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_main_ci
+   2.948s cpu    4.768s wall  tests/gate/kit/test_qc_sandbox.py::test_network  (e2e)
+   2.947s cpu    3.379s wall  tests/gate/kit/test_check_languages.py::test_tsc_fails
+   2.946s cpu    3.144s wall  tests/gate/kit/test_install_check_auto_install.py::test_off  (e2e)
+   2.923s cpu    2.835s wall  tests/gate/kit/test_check_ts.py::test_empty_store
+   2.905s cpu   13.423s wall  tests/gate/kit/test_lane_merge_guard.py::test_merge_tier_self_merge
+   2.904s cpu    3.355s wall  tests/gate/kit/test_lane_report.py::test_lane_report_expected
+   2.853s cpu     3.14s wall  tests/gate/kit/test_lane_stale.py::test_lane_stale_agents
+   2.847s cpu    3.785s wall  tests/gate/kit/test_start_relaunch.py::test_replace_none
+   2.824s cpu    3.321s wall  tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_no_ci
+   2.822s cpu    3.285s wall  tests/gate/kit/test_lane_start.py::test_lane_start_started
+   2.816s cpu    3.355s wall  tests/gate/kit/test_lane_merge_ask.py::test_verdict_reader_scope
+   2.814s cpu    3.121s wall  tests/gate/kit/test_herdr_messaging.py::test_parked_resumed
+   2.802s cpu    3.306s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[digit]
+   2.798s cpu    3.971s wall  tests/gate/test_gate.py::test_script[tests/accepted.sh]  (e2e)
+    2.79s cpu     3.35s wall  tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_no_ci
+   2.772s cpu    3.013s wall  tests/gate/test_gate.py::test_script[tests/check-dashes.sh]
+    2.77s cpu     3.07s wall  tests/gate/kit/test_lane_seam.py::test_lane_seam_linear
+   2.769s cpu    3.189s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[mixed]
+   2.765s cpu    3.375s wall  tests/gate/test_cpu.py::test_cpu_shown
+   2.752s cpu    3.001s wall  tests/gate/kit/test_template_languages_typescript.py::test_state_dir[ro]
+   2.746s cpu    3.232s wall  tests/gate/kit/test_herdr_messaging.py::test_lane_worker_resume[w1:p1]
+   2.722s cpu    4.371s wall  tests/gate/test_gate.py::test_script[tests/herdr-spawn-dialog.sh]
+   2.712s cpu    3.321s wall  tests/gate/kit/test_lane_seam.py::test_lane_seam_rule
+    2.68s cpu    3.117s wall  tests/gate/kit/test_lane_judge.py::test_no_gate_reads_it  (e2e)
+   2.677s cpu    4.434s wall  tests/gate/kit/test_herdr_messaging.py::test_say_resumes_parked  (e2e)
+   2.674s cpu    3.887s wall  tests/gate/kit/test_qc_sandbox.py::test_nested  (e2e)
+   2.671s cpu    3.501s wall  tests/gate/kit/test_launch_stash_guard.py::test_refused
+   2.657s cpu    1.817s wall  tests/gate/kit/test_qa_grading.py::test_qa_rt
+   2.643s cpu    2.987s wall  tests/gate/kit/test_lane_merge.py::test_lane_merge_resume
+   2.642s cpu    3.162s wall  tests/gate/kit/test_lane_verdict_rounds.py::test_verdict_range_refusals
+   2.617s cpu    1.947s wall  tests/gate/kit/test_qa_stored.py::test_qa_baseline
+   2.595s cpu    3.266s wall  tests/gate/kit/test_herdr_extension.py::test_herdr_extension_own
+   2.564s cpu      5.8s wall  tests/gate/test_gate.py::test_recipe[check-lint]
+   2.538s cpu     3.29s wall  tests/gate/kit/test_lane_seam.py::test_lane_seam_github
+   2.537s cpu    3.092s wall  tests/gate/kit/test_lane_start.py::test_lane_start_exists
+   2.535s cpu    3.076s wall  tests/gate/kit/test_agent_scope.py::test_park_owned  (e2e)
+    2.51s cpu    3.359s wall  tests/gate/kit/test_lane_spend.py::test_lane_spend_totals
+   2.508s cpu    1.858s wall  tests/gate/kit/test_check_ts.py::test_other_fs
+   2.504s cpu    2.994s wall  tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_install_kept
+   2.498s cpu    2.946s wall  tests/gate/kit/test_handoff_ended.py::test_spawn_logs
+   2.437s cpu    3.076s wall  tests/gate/kit/test_tracker.py::test_tracker_linear
+   2.429s cpu    2.663s wall  tests/gate/kit/test_lane_archive.py::test_lane_archive_refusals
+   2.425s cpu    3.991s wall  tests/gate/kit/test_lane_post_merge_map.py::test_post_merge_map_build_failed
+   2.417s cpu    2.896s wall  tests/gate/test_gate.py::test_script[tests/check-behavior-smoke.sh]
+   2.417s cpu    2.402s wall  tests/gate/kit/test_qc_gh.py::test_notes_query
+   2.411s cpu    2.777s wall  tests/gate/kit/test_lane_tickets.py::test_linear
+   2.405s cpu    2.739s wall  tests/gate/kit/test_lane_report.py::test_lane_report_gate_budget
+   2.401s cpu    2.722s wall  tests/gate/kit/test_template_languages_typescript.py::test_state_dir[afile]
+   2.397s cpu     9.11s wall  tests/gate/kit/test_parity_lever.py::test_background_run
+    2.35s cpu    4.867s wall  tests/gate/kit/test_lane_post_merge_map.py::test_post_merge_maps_full_daily
+   2.325s cpu    2.504s wall  tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_renamed
+   2.312s cpu    7.745s wall  tests/gate/kit/test_slot.py::test_revoked  (e2e)
+   2.306s cpu    2.801s wall  tests/gate/kit/test_herdr_messaging.py::test_result_resumed
+    2.29s cpu    2.502s wall  tests/gate/kit/test_check_languages.py::test_tsc_silent
+   2.276s cpu    5.375s wall  tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_starts_the_due_pass
+   2.211s cpu    9.296s wall  tests/gate/kit/test_fast_map.py::test_fast_chooses_from_its_map
+    2.19s cpu    4.218s wall  tests/gate/test_gate.py::test_recipe[check-skills]
+   2.188s cpu    3.031s wall  tests/gate/kit/test_post_merge_routine.py::test_checkout_follows_main
+   2.187s cpu    4.282s wall  tests/gate/kit/test_lane_post_merge_map.py::test_post_merge_maps_the_merge
+    2.18s cpu    2.301s wall  tests/gate/kit/test_launch_stash_guard.py::test_unchanged
+   2.175s cpu    3.096s wall  tests/gate/kit/test_lane_judge.py::test_model_unavailable  (e2e)
+   2.156s cpu    2.487s wall  tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_worktree_in_use
+    2.14s cpu    2.527s wall  tests/gate/kit/test_fast_map.py::test_fast_counts_since_main
+   2.131s cpu    5.238s wall  tests/gate/test_gate.py::test_recipe[check-evals]
+   2.114s cpu     2.64s wall  tests/gate/test_gate.py::test_script[tests/pi-role.sh]
+   2.103s cpu     2.94s wall  tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner
+   2.102s cpu    2.722s wall  tests/gate/kit/test_tracker.py::test_tracker_skills
+     2.1s cpu    2.443s wall  tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_moved_off
+    2.09s cpu    1.394s wall  tests/gate/kit/test_qa_analyst.py::test_analyze_rerun
+   2.085s cpu    2.385s wall  tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_head
+   2.058s cpu    2.399s wall  tests/gate/kit/test_lane_stale.py::test_lane_stale_malformed
+   2.051s cpu    2.739s wall  tests/gate/kit/test_herdr_messaging.py::test_lane_worker_resume[w0:p1]
+    2.05s cpu    2.076s wall  tests/gate/kit/test_qc_gh.py::test_snapshot_misses
+   2.015s cpu    2.495s wall  tests/gate/kit/test_lane_skills.py::test_lane_skills_linear
+   2.011s cpu    2.445s wall  tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_new_use
+   2.002s cpu    2.461s wall  tests/gate/kit/test_herdr_messaging.py::test_director_relaunched
+   1.991s cpu   22.751s wall  tests/gate/kit/test_herdr_messaging.py::test_post_merge_busy  (e2e)
+   1.977s cpu    2.342s wall  tests/gate/kit/test_check_languages.py::test_scc_silent
+   1.961s cpu    2.322s wall  tests/gate/kit/test_template_typescript_tools.py::test_scc_silent
+   1.928s cpu   15.165s wall  tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_capped
+   1.923s cpu    2.273s wall  tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_merged_step
+   1.904s cpu     2.29s wall  tests/gate/kit/test_qa_stored.py::test_qa_review
+   1.903s cpu    5.397s wall  tests/gate/kit/test_slot.py::test_queued_late  (e2e)
+    1.89s cpu    2.194s wall  tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_watch_gh_gone
+   1.888s cpu    3.745s wall  tests/gate/test_gate.py::test_recipe[check-languages]
+   1.872s cpu     2.21s wall  tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_usage_failures
+   1.864s cpu    1.643s wall  tests/gate/kit/test_qc_one_execution.py::test_plain_gate
+   1.837s cpu    2.402s wall  tests/gate/kit/test_lane_tickets.py::test_transition
+   1.828s cpu    2.053s wall  tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_director_unread
+   1.818s cpu    2.078s wall  tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner_dropped_line
+   1.801s cpu    2.458s wall  tests/gate/kit/test_qc_sandbox_gone.py::test_repo_gone  (e2e)
+   1.791s cpu    2.267s wall  tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner_refused
+   1.789s cpu    3.736s wall  tests/gate/kit/test_qc_sandbox.py::test_blocking_stdio  (e2e)
+   1.788s cpu    2.593s wall  tests/gate/kit/test_qc_sandbox.py::test_by_hand  (e2e)
+   1.788s cpu    1.478s wall  tests/gate/kit/test_qc_eval_verdict.py::test_verdict_freshness
+   1.786s cpu    3.979s wall  tests/gate/kit/test_slot.py::test_two_sessions  (e2e)
+   1.765s cpu    2.242s wall  tests/gate/kit/test_lane_tickets.py::test_scripts
+   1.752s cpu   10.176s wall  tests/gate/test_gate.py::test_script[tests/check-vendored-stall.sh]  (e2e)
+   1.741s cpu    2.826s wall  tests/gate/kit/test_herdr_messaging.py::test_spawn_fails_closed  (e2e)
+   1.741s cpu    2.462s wall  tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_not_archived
+   1.728s cpu     2.04s wall  tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_checkout_kept
+   1.726s cpu    2.368s wall  tests/gate/kit/test_herdr_messaging.py::test_herdr_malformed
+   1.715s cpu    2.468s wall  tests/gate/kit/test_qc_sandbox.py::test_reaped  (e2e)
+   1.691s cpu    2.477s wall  tests/gate/kit/test_qc_sandbox_gone.py::test_repo_recreated  (e2e)
+    1.69s cpu    2.083s wall  tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_weakens
+   1.619s cpu     1.54s wall  tests/gate/kit/test_qa_summary.py::test_qa_summary_runs
+   1.616s cpu    7.414s wall  tests/gate/kit/test_qc_sandbox.py::test_live_survivor  (e2e)
+   1.605s cpu    1.934s wall  tests/gate/kit/test_herdr_messaging.py::test_parent_relaunched_gone
+   1.602s cpu    2.113s wall  tests/gate/kit/test_qc_one_execution.py::test_strict  (e2e)
+   1.588s cpu    4.605s wall  tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_late_run  (e2e)
+   1.579s cpu     2.25s wall  tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_failing_ask
+   1.576s cpu    1.865s wall  tests/gate/kit/test_lane_merge_ask.py::test_verdict_write_fails
+    1.57s cpu    1.767s wall  tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_one
+   1.556s cpu     1.81s wall  tests/gate/kit/test_lane_merge_ask.py::test_verdict_posts
+   1.553s cpu    1.761s wall  tests/gate/kit/test_owner_field.py::test_reword_older
+   1.552s cpu    2.857s wall  tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_uncleared
+   1.546s cpu    3.419s wall  tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_denied
+   1.539s cpu    2.091s wall  tests/gate/kit/test_lane_judge.py::test_judge_posts  (e2e)
+   1.533s cpu    1.861s wall  tests/gate/kit/test_qc_advisory.py::test_refused_sprint[fallback]
+   1.524s cpu    1.644s wall  tests/gate/kit/test_lane_report.py::test_lane_report_headline
+   1.498s cpu    2.198s wall  tests/gate/kit/test_lane_merge_declaration.py::test_merge_tier_declaration
+   1.496s cpu    1.915s wall  tests/gate/kit/test_agent_scope.py::test_spawn_no_manager  (e2e)
+   1.494s cpu    1.586s wall  tests/gate/kit/test_lane_judge.py::test_refusals
+   1.492s cpu     1.96s wall  tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_demo
+    1.49s cpu    1.677s wall  tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_ruled
+   1.484s cpu    1.342s wall  tests/gate/kit/test_qa_stored.py::test_qa_runs
+   1.475s cpu    1.893s wall  tests/gate/kit/test_integrate_slot.py::test_refused
+   1.475s cpu    1.804s wall  tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_highest
+   1.474s cpu    1.113s wall  tests/gate/kit/test_qa_grading.py::test_qa_declared
+   1.453s cpu    3.656s wall  tests/gate/kit/test_herdr_messaging.py::test_spawn_one_bound  (e2e)
+    1.45s cpu    1.706s wall  tests/gate/kit/test_lane_merge.py::test_lane_merge_refused
+   1.448s cpu    1.822s wall  tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner_real_file
+   1.439s cpu    1.605s wall  tests/gate/kit/test_spec_revision_init.py::test_revision
+   1.428s cpu    2.189s wall  tests/gate/kit/test_merge_ask_mise_uv.py::test_merge_ask_mise_uv
+   1.427s cpu    2.159s wall  tests/gate/kit/test_qc_sandbox.py::test_refused_host  (e2e)
+   1.426s cpu     1.78s wall  tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_order_waits
+   1.422s cpu    1.852s wall  tests/gate/kit/test_lane_merge_guard.py::test_merge_relay_director_only
+   1.416s cpu     1.12s wall  tests/gate/kit/test_qa_grading.py::test_qa_before_tool
+   1.398s cpu    1.608s wall  tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_adds
+    1.38s cpu    2.079s wall  tests/gate/kit/test_qc_sandbox_gone.py::test_worktrees_gone  (e2e)
+   1.358s cpu    1.565s wall  tests/gate/kit/test_director_reflect.py::test_director_reflect_writer_route
+   1.318s cpu    2.849s wall  tests/gate/kit/test_slot.py::test_passed_over  (e2e)
+   1.309s cpu    1.716s wall  tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_spec_pr
+   1.306s cpu    1.754s wall  tests/gate/kit/test_qc_one_execution.py::test_metadata_only  (e2e)
+   1.306s cpu    1.445s wall  tests/gate/kit/test_qa_analyst.py::test_variance
+   1.304s cpu    1.612s wall  tests/gate/test_gate.py::test_script[tests/spec-chat-install.sh]
+   1.301s cpu    1.549s wall  tests/gate/kit/test_herdr_close_log.py::test_close_space
+   1.296s cpu    1.425s wall  tests/gate/kit/test_lane_report.py::test_lane_report_skill_reach
+   1.289s cpu    1.576s wall  tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_ruling_unconfirmed
+   1.278s cpu    1.623s wall  tests/gate/test_gate.py::test_script[tests/qa-review.sh]
+   1.275s cpu    1.106s wall  tests/gate/kit/test_qa_analyst.py::test_comparison
+   1.274s cpu    1.479s wall  tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_failed
+   1.266s cpu    1.823s wall  tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_install_stops
+   1.264s cpu    1.611s wall  tests/gate/kit/test_hook_guards.py::test_template_hook_writer_runs_machine_skips[typescript]
+   1.253s cpu    2.757s wall  tests/gate/test_gate.py::test_recipe[check-spec-status]
+   1.241s cpu    1.507s wall  tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_passes
+    1.21s cpu    1.921s wall  tests/gate/test_gate.py::test_recipe[check-fake-gh]
+   1.208s cpu     1.51s wall  tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_owner_decision_verdict
+   1.188s cpu    1.488s wall  tests/gate/kit/test_post_merge_routine.py::test_merge_starts_routine
+   1.144s cpu    1.428s wall  tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_offline_gh
+   1.143s cpu    1.358s wall  tests/gate/kit/test_agent_scope.py::test_spawn_scoped  (e2e)
+   1.131s cpu    1.362s wall  tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_clarify
+    1.13s cpu    1.274s wall  tests/gate/kit/test_qa_analyst.py::test_no_baseline
+   1.124s cpu    1.303s wall  tests/gate/kit/test_qc_advisory.py::test_refused_sprint[scope]
+   1.118s cpu    1.509s wall  tests/gate/kit/test_check_decision_log.py::test_adversarial_forms_fail
+   1.114s cpu    1.291s wall  tests/gate/kit/test_qc_advisory.py::test_refused_sprint[missing]
+   1.103s cpu     1.31s wall  tests/gate/kit/test_herdr_close_log.py::test_close_line
+   1.099s cpu    1.431s wall  tests/gate/kit/test_check_decision_log.py::test_pattern_dialect_is_node
+   1.091s cpu    1.296s wall  tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_order
+   1.091s cpu    1.244s wall  tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_no_default
+   1.082s cpu    1.598s wall  tests/gate/kit/test_lane_tickets.py::test_comment_overrides
+   1.073s cpu     2.51s wall  tests/gate/test_gate.py::test_recipe[check-owner-field]
+   1.072s cpu    1.203s wall  tests/gate/kit/test_lane_intake.py::test_lane_intake
+   1.055s cpu    1.173s wall  tests/gate/kit/test_lane_done.py::test_lane_done_github
+   1.053s cpu    1.352s wall  tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_cleared
+   1.046s cpu    1.358s wall  tests/gate/kit/test_integrate_identity.py::test_conflict
+   1.041s cpu    1.105s wall  tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_refusals
+   1.036s cpu    5.333s wall  tests/gate/kit/test_herdr_messaging.py::test_result_compacting  (e2e)
+    1.02s cpu    3.146s wall  tests/gate/kit/test_herdr_messaging.py::test_queued_completion  (e2e)
+   1.012s cpu    1.226s wall  tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_supervisors
+   1.009s cpu     1.89s wall  tests/gate/kit/test_integrate_slot.py::test_red
+   1.004s cpu    1.152s wall  tests/gate/kit/test_qc_eval_verdict.py::test_verdict_insufficient
+   0.993s cpu    1.314s wall  tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_owner
+   0.966s cpu    2.011s wall  tests/gate/test_gate.py::test_recipe[check-refs]
+   0.958s cpu    1.128s wall  tests/gate/kit/test_herdr_park_log.py::test_park_line
+    0.95s cpu    1.908s wall  tests/gate/test_gate.py::test_recipe[check-vendored]
+   0.916s cpu    1.541s wall  tests/gate/kit/test_spec_revision_init.py::test_planned
+   0.911s cpu    1.223s wall  tests/gate/kit/test_agent_scope.py::test_park_unowned  (e2e)
+   0.904s cpu     1.06s wall  tests/gate/kit/test_qc_one_execution.py::test_claims_refused
+   0.889s cpu    0.988s wall  tests/gate/kit/test_herdr_close_log.py::test_close_no_log
+   0.888s cpu    1.119s wall  tests/gate/test_gate.py::test_script[tests/handoff-park.sh]
+   0.883s cpu     0.98s wall  tests/gate/kit/test_qc_gh.py::test_refused_args  (e2e)
+    0.86s cpu    0.943s wall  tests/gate/kit/test_tracker.py::test_tracker_github_issues
+   0.827s cpu    1.108s wall  tests/gate/test_gate.py::test_recipe[check-parity]
+    0.78s cpu    0.854s wall  tests/gate/kit/test_herdr_park_log.py::test_park_no_log
+   0.777s cpu    1.388s wall  tests/gate/kit/test_qc_uv_cache.py::test_not_a_dir
+   0.773s cpu    0.815s wall  tests/gate/kit/test_fast_map.py::test_fast_map_takes_no_slot
+    0.75s cpu   31.117s wall  tests/gate/kit/test_start_relaunch.py::test_relaunch_short_wait  (e2e)
+   0.739s cpu    1.381s wall  tests/gate/kit/test_lane_start.py::test_lane_start_sub_issue
+   0.734s cpu    0.855s wall  tests/gate/kit/test_qc_advisory.py::test_refused_sprint[authority]
+   0.732s cpu    1.079s wall  tests/gate/kit/test_start_relaunch.py::test_resume_same_session
+   0.728s cpu    0.868s wall  tests/gate/kit/test_lane_start.py::test_lane_start_help
+   0.726s cpu    0.813s wall  tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_single_gaps
+   0.699s cpu    0.685s wall  tests/gate/test_gate.py::test_recipe[check-roles]
+   0.699s cpu    0.803s wall  tests/gate/kit/test_lane_skills.py::test_lane_skills_tickets_comment
+   0.694s cpu    0.872s wall  tests/gate/kit/test_agent_scope.py::test_park_foreign  (e2e)
+   0.649s cpu    2.243s wall  tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_told
+   0.646s cpu    0.714s wall  tests/gate/kit/test_herdr_messaging.py::test_worker_route
+    0.63s cpu    1.338s wall  tests/gate/kit/test_launch_stash_guard.py::test_private_path
+   0.623s cpu    0.722s wall  tests/gate/kit/test_launch_stash_guard.py::test_blind_count
+   0.623s cpu    0.699s wall  tests/gate/kit/test_qa_grading.py::test_qa_cap_batch
+   0.621s cpu    0.745s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_malformed
+    0.61s cpu    0.725s wall  tests/gate/kit/test_lane_start.py::test_lane_start_behind_kit
+   0.607s cpu     0.82s wall  tests/gate/kit/test_herdr_messaging.py::test_say_stdin
+   0.604s cpu    0.695s wall  tests/gate/kit/test_owner_field.py::test_refuse_then_amend
+   0.599s cpu     0.72s wall  tests/gate/kit/test_qc_one_execution.py::test_ids_refused
+   0.589s cpu    0.475s wall  tests/gate/kit/test_qa_grading.py::test_qa_stop
+   0.579s cpu    0.867s wall  tests/gate/test_gate.py::test_script[tests/qa-before-tool.sh]
+   0.573s cpu    1.264s wall  tests/gate/test_gate.py::test_recipe[check-dashes]
+   0.565s cpu    0.621s wall  tests/gate/kit/test_lane_tickets.py::test_mcp_demos
+   0.563s cpu    1.897s wall  tests/gate/test_gate.py::test_recipe[check-templates]
+   0.546s cpu    2.831s wall  tests/gate/kit/test_slot.py::test_unused_alone  (e2e)
+   0.524s cpu    0.577s wall  tests/gate/kit/test_herdr_park_log.py::test_park_close_fails
+   0.515s cpu     0.68s wall  tests/gate/kit/test_herdr_close_log.py::test_close_not_recorded
+   0.513s cpu    3.453s wall  tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_network_free
+   0.511s cpu    1.065s wall  tests/gate/kit/test_start_relaunch.py::test_relaunch_own_scope  (e2e)
+   0.502s cpu     1.11s wall  tests/gate/test_gate.py::test_recipe[check-format]
+   0.501s cpu    0.548s wall  tests/gate/kit/test_qa_evidence.py::test_block
+   0.499s cpu    2.578s wall  tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_unit_limit
+   0.486s cpu    0.524s wall  tests/gate/kit/test_start_relaunch.py::test_relaunch_busy
+   0.479s cpu    0.519s wall  tests/gate/test_gate.py::test_script[tests/herdr-close.sh]
+   0.445s cpu    0.573s wall  tests/gate/kit/test_launch_stash_guard.py::test_untrusted
+   0.442s cpu    0.515s wall  tests/gate/kit/test_evidence_contract.py::test_unknown_field
+   0.441s cpu    0.524s wall  tests/gate/kit/test_agent_scope.py::test_park_malformed  (e2e)
+    0.44s cpu     0.52s wall  tests/gate/kit/test_agent_scope.py::test_park_refused  (e2e)
+   0.431s cpu    0.556s wall  tests/gate/kit/test_parity_lever.py::test_needs_as_git_holds
+   0.424s cpu     0.48s wall  tests/gate/test_gate.py::test_script[tests/shape.sh]
+   0.418s cpu    0.478s wall  tests/gate/kit/test_evidence_contract.py::test_wrong_format
+     0.4s cpu    0.471s wall  tests/gate/kit/test_evidence_contract.py::test_valid_appends
+   0.392s cpu    0.447s wall  tests/gate/kit/test_slot.py::test_queue_free
+   0.369s cpu     0.41s wall  tests/gate/kit/test_lane_reflect.py::test_lane_reflect_malformed
+   0.363s cpu    0.615s wall  tests/gate/kit/test_parity_lever.py::test_stopped[INT]
+   0.356s cpu    0.424s wall  tests/gate/kit/test_gate_untouched.py::test_concurrent
+   0.356s cpu    0.426s wall  tests/gate/kit/test_hook_guards.py::test_template_hook_writer_runs_machine_skips[python]
+   0.356s cpu     0.41s wall  tests/gate/kit/test_integrate_identity.py::test_unset
+    0.35s cpu     0.39s wall  tests/gate/kit/test_herdr_messaging.py::test_say_stalled
+   0.347s cpu    0.681s wall  tests/gate/kit/test_parity_lever.py::test_stopped[TERM]
+   0.345s cpu    0.477s wall  tests/gate/kit/test_parity_lever.py::test_network_unreached
+   0.343s cpu     1.16s wall  tests/gate/test_gate.py::test_recipe[check-decision-log]
+    0.34s cpu    0.442s wall  tests/gate/kit/test_check_decision_log.py::test_valid_logs_pass
+   0.322s cpu    0.425s wall  tests/gate/kit/test_agent_scope.py::test_close_unowned  (e2e)
+    0.31s cpu    0.342s wall  tests/gate/kit/test_commit_identity.py::test_no_commit
+   0.298s cpu    0.353s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_route_owner
+   0.295s cpu    0.473s wall  tests/gate/kit/test_agent_scope.py::test_close_owned  (e2e)
+   0.295s cpu     0.43s wall  tests/gate/kit/test_agent_scope.py::test_close_foreign  (e2e)
+    0.29s cpu    0.333s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_legacy_duplicates
+   0.282s cpu    0.316s wall  tests/gate/kit/test_herdr_messaging.py::test_say_lookup_fails
+   0.281s cpu    0.318s wall  tests/gate/kit/test_handoff_ended.py::test_no_spawn_line
+   0.265s cpu     0.31s wall  tests/gate/kit/test_mise_offline.py::test_empty_data_dir
+   0.253s cpu    0.264s wall  tests/gate/kit/test_lane_merge_ask.py::test_fields
+   0.246s cpu    0.344s wall  tests/gate/kit/test_check_decision_log.py::test_criterion_lines_fail
+   0.244s cpu    0.329s wall  tests/gate/kit/test_check_decision_log.py::test_unusable_pattern_refused
+   0.244s cpu    0.272s wall  tests/gate/kit/test_qa_analyst.py::test_analyze_usage
+   0.235s cpu    0.284s wall  tests/gate/kit/test_qc_sandbox.py::test_srt_missing
+   0.235s cpu    0.277s wall  tests/gate/kit/test_check_decision_log.py::test_out_of_scope_logs_pass
+   0.233s cpu    0.294s wall  tests/gate/kit/test_check_decision_log.py::test_unusable_schema_fails_closed
+   0.226s cpu    0.236s wall  tests/gate/kit/test_qa_evidence.py::test_usage
+   0.222s cpu    0.259s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_reflection_missed
+   0.219s cpu    0.275s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_lifecycle
+   0.217s cpu     0.24s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_legacy_quote
+   0.215s cpu    0.314s wall  tests/gate/kit/test_check_decision_log.py::test_schema_drives_fields_and_extras
+   0.212s cpu     0.63s wall  tests/gate/test_gate.py::test_recipe[check-behavior-smoke]
+   0.212s cpu    0.266s wall  tests/gate/kit/test_check_parity.py::test_stale_named
+   0.206s cpu    0.237s wall  tests/gate/kit/test_check_parity.py::test_applying_ok
+   0.204s cpu    0.212s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_one_target
+   0.198s cpu    6.499s wall  tests/gate/kit/test_qc_one_execution.py::test_capture  (e2e)
+   0.191s cpu    0.205s wall  tests/gate/kit/test_commit_identity.py::test_read_only
+   0.184s cpu     0.25s wall  tests/gate/kit/test_check_decision_log.py::test_only_bad_lines_and_logs_named
+   0.167s cpu    0.232s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_recurrence
+   0.156s cpu    0.192s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_refusal
+   0.153s cpu    0.208s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_missed_at_once
+   0.149s cpu    0.156s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_other_lane
+   0.129s cpu    0.122s wall  tests/gate/test_gate.py::test_script[tests/handoff.sh]
+   0.111s cpu    0.129s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_kit_lane
+   0.105s cpu    0.117s wall  tests/gate/kit/test_scratch_git.py::test_no_auto_maintenance
+   0.094s cpu    0.115s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_routed
+   0.087s cpu    0.107s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_two_targets
+   0.086s cpu    0.092s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_counts
+   0.072s cpu    0.077s wall  tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_recorded_372
+   0.038s cpu    0.048s wall  tests/gate/kit/test_check_decision_log.py::test_unreadable_log_fails_closed
+   0.018s cpu    0.018s wall  tests/gate/kit/test_check_refs.py::test_retired_words_fail
+   0.012s cpu    0.017s wall  tests/gate/kit/test_check_refs.py::test_lane_branch_defaults_fail
+   0.011s cpu    0.013s wall  tests/gate/test_gate.py::test_script[tests/install-check-browser.sh]  (e2e)
+   0.011s cpu    0.018s wall  tests/gate/kit/test_slot_queue.py::test_self_grant_ends
+   0.008s cpu    0.007s wall  tests/gate/kit/test_check_refs.py::test_exemptions_pass
+   0.008s cpu    0.013s wall  tests/gate/kit/test_slot_queue.py::test_follow_up
+   0.008s cpu    0.011s wall  tests/gate/test_gate.py::test_script[tests/install-check-mise.sh]  (e2e)
+   0.007s cpu    0.008s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_gate_time
+   0.007s cpu    0.007s wall  tests/gate/test_gate.py::test_script[tests/install-check-models.sh]  (e2e)
+   0.007s cpu    0.005s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_review_link
+   0.007s cpu    0.006s wall  tests/gate/test_gate.py::test_script[tests/install-check.sh]  (e2e)
+   0.007s cpu    0.006s wall  tests/gate/test_gate.py::test_script[tests/install-check-box.sh]  (e2e)
+   0.007s cpu    0.007s wall  tests/gate/kit/test_slot_queue.py::test_self_queue
+   0.007s cpu    0.006s wall  tests/gate/kit/test_slot_queue.py::test_regranted
+   0.007s cpu    0.008s wall  tests/gate/kit/test_slot_queue.py::test_archived_dropped
+   0.006s cpu    0.006s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_parent_line
+   0.005s cpu     0.52s wall  tests/gate/kit/test_post_merge.py::test_second_run_waits
+   0.005s cpu    0.006s wall  tests/gate/kit/test_check_dashes.py::test_carve_outs_pass
+   0.005s cpu    0.004s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_judged_rows
+   0.005s cpu    0.004s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_rows_and_built
+   0.005s cpu    0.004s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_main_merges
+   0.005s cpu    0.006s wall  tests/gate/kit/test_post_merge.py::test_pending_resumes_and_other_merge_replaces
+   0.005s cpu    0.004s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_no_criterion_lane
+   0.005s cpu    0.009s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_head
+   0.005s cpu    0.004s wall  tests/gate/kit/test_check_refs.py::test_lane_branch_pointers_pass
+   0.004s cpu    0.003s wall  tests/gate/kit/test_post_merge.py::test_resume_skips_ok_steps
+   0.004s cpu    0.003s wall  tests/gate/kit/test_slot_queue.py::test_director_grant_kept
+   0.004s cpu    0.003s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_one_judged_head
+   0.004s cpu    0.003s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_criterion_claimed
+   0.004s cpu    0.004s wall  tests/gate/kit/test_check_dashes.py::test_dash_in_kit_text_fails
+   0.003s cpu    0.003s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_failed_triage
+   0.003s cpu    0.002s wall  tests/gate/kit/test_check_refs.py::test_binary_file_with_retired_word_fails
+   0.003s cpu    0.003s wall  tests/gate/kit/test_slot_queue.py::test_self_grant
+   0.003s cpu    0.003s wall  tests/gate/kit/test_check_refs.py::test_claude_codex_instruction_files_fail
+   0.003s cpu    0.002s wall  tests/gate/kit/test_merge_ask_order.py::test_merge_order_unread_and_none
+   0.003s cpu    0.002s wall  tests/gate/kit/test_check_refs.py::test_unreadable_file_fails_closed
+   0.003s cpu    0.002s wall  tests/gate/kit/test_post_merge.py::test_unreadable_record
+   0.002s cpu    0.001s wall  tests/gate/kit/test_merge_ask_checks.py::test_merge_ask_checks
+   0.002s cpu    0.001s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_passes
+   0.002s cpu    0.001s wall  tests/gate/kit/test_merge_ask_checks.py::test_merge_ask_no_ci
+   0.002s cpu    0.001s wall  tests/gate/kit/test_merge_ask_checks.py::test_merge_ask_no_ci_unread
+   0.002s cpu    0.001s wall  tests/gate/kit/test_merge_ask.py::test_merge_ask_main_changed_lane_hunks
+   0.002s cpu    0.001s wall  tests/gate/kit/test_merge_ask_order.py::test_merge_order_names_stales_and_conflicts
+   0.002s cpu    0.002s wall  tests/gate/kit/test_slot_queue.py::test_no_lane
+       0s cpu    5.156s wall  tests/gate/kit/test_qc_gh.py::test_status_commit_owner  (e2e)
+  13.572s cpu                 shared set-up shared-oe-two (built in tests/gate/kit/test_qc_one_execution.py::test_two_specs; its own line, report-only)
+  12.273s cpu                 shared set-up shared-fast-mapped (built in tests/gate/kit/test_fast_map.py::test_fast_selects[listed]; its own line, report-only)
+   8.187s cpu                 shared set-up shared-lt-repo (built in tests/gate/kit/test_lane_tickets.py::test_creates; its own line, report-only)
+   5.865s cpu                 shared set-up shared-judged (built in tests/gate/kit/test_lane_judge.py::test_rerun_in_place; its own line, report-only)
+   5.452s cpu                 shared set-up shared-fast-slot-mapped (built in tests/gate/kit/test_fast_map.py::test_fast_chooses_from_its_map; its own line, report-only)
+   5.361s cpu                 shared set-up shared-typescript (built in tests/gate/kit/test_template_languages_typescript.py::test_full_gate; its own line, report-only)
+   5.195s cpu                 shared set-up shared-oe-captured (built in tests/gate/kit/test_qc_one_execution.py::test_capture; its own line, report-only)
+   4.958s cpu                 shared set-up shared-template-python-ran (built in tests/gate/kit/test_template_languages.py::test_fast[justfile]; its own line, report-only)
+   4.649s cpu                 shared set-up shared-kit-copy (built in tests/gate/kit/test_check_ts.py::test_unused_suppression; its own line, report-only)
+   3.498s cpu                 shared set-up shared-qc-gh-run (built in tests/gate/kit/test_qc_gh.py::test_status_commit_owner; its own line, report-only)
+   3.468s cpu                 shared set-up shared-fast-map (built in tests/gate/kit/test_fast_map.py::test_fast_selects[listed]; its own line, report-only)
+   2.846s cpu                 shared set-up shared-herdr-supervised (built in tests/gate/kit/test_herdr_messaging.py::test_supervisor_parked_moved; its own line, report-only)
+   2.839s cpu                 shared set-up shared-herdr-parked (built in tests/gate/kit/test_herdr_messaging.py::test_director_worker_resume; its own line, report-only)
+   2.196s cpu                 shared set-up shared-base (built in tests/gate/kit/test_lane_judge.py::test_rerun_in_place; its own line, report-only)
+   1.464s cpu                 shared set-up shared-cpu-budget-kit (built in tests/gate/kit/test_cpu_budget.py::test_changed; its own line, report-only)
+   1.123s cpu                 shared set-up shared-merge-calls-realcase (built in tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_denied; its own line, report-only)
+   0.779s cpu                 shared set-up shared-lane-merge-ask (built in tests/gate/kit/test_lane_merge_order.py::test_merge_ask_siblings; its own line, report-only)
+   0.723s cpu                 shared set-up shared-lane-merge-ask-pr8 (built in tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_many_commits; its own line, report-only)
+   0.633s cpu                 shared set-up shared-merge-tier-optout (built in tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_uncleared; its own line, report-only)
+   0.547s cpu                 shared set-up shared-template-python (built in tests/gate/kit/test_template_languages.py::test_full_gate; its own line, report-only)
+    0.52s cpu                 shared set-up shared-correction-replay-1233 (built in tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_recorded_1233; its own line, report-only)
+   0.409s cpu                 shared set-up shared-lane-verdict-rounds (built in tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_shown; its own line, report-only)
+   0.345s cpu                 shared set-up shared-merge-tier-realcase (built in tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_failing_ask; its own line, report-only)
+   0.301s cpu                 shared set-up shared-oe (built in tests/gate/kit/test_qc_one_execution.py::test_two_specs; its own line, report-only)
+   0.265s cpu                 shared set-up shared-template-typescript (built in tests/gate/kit/test_template_languages_typescript.py::test_full_gate; its own line, report-only)
+   0.249s cpu                 shared set-up shared-qc-gh (built in tests/gate/kit/test_qc_gh.py::test_diff_too_large; its own line, report-only)
+   0.214s cpu                 shared set-up shared-lane-ci-start (built in tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_started; its own line, report-only)
+   0.213s cpu                 shared set-up shared-merge-tier-declaration (built in tests/gate/kit/test_lane_merge_declaration.py::test_merge_tier_declaration; its own line, report-only)
+   0.212s cpu                 shared set-up shared-qc-advisory (built in tests/gate/kit/test_qc_advisory.py::test_does_not_show; its own line, report-only)
+    0.19s cpu                 shared set-up shared-check-fake-gh (built in tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_replayed; its own line, report-only)
+   0.181s cpu                 shared set-up shared-qc-uv-cache (built in tests/gate/kit/test_qc_uv_cache.py::test_colored; its own line, report-only)
+   0.133s cpu                 shared set-up shared-lane-post-merge-teardown (built in tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_kept; its own line, report-only)
+   0.127s cpu                 shared set-up shared-lane-post-merge-parity (built in tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_capped; its own line, report-only)
+   0.122s cpu                 shared set-up shared-lane-post-merge (built in tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_no_manager; its own line, report-only)
+   0.116s cpu                 shared set-up shared-lane-post-merge-tell (built in tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_kit; its own line, report-only)
+   0.114s cpu                 shared set-up shared-lane-post-merge-map (built in tests/gate/kit/test_lane_post_merge_map.py::test_post_merge_maps_the_merge; its own line, report-only)
+   0.108s cpu                 shared set-up shared-lane-post-merge-parity-real (built in tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_network_free; its own line, report-only)
+   0.107s cpu                 shared set-up shared-qc-gh-demo (built in tests/gate/kit/test_qc_gh.py::test_status_commit_owner; its own line, report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_recipe[check-types] 101.056s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_script[tests/lint.sh] 33.143s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_script[tests/integrate.sh] 23.883s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_script[tests/check-gate-free.sh] 20.068s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/kit/test_lane_digest.py::test_lane_digest_due_until_sent 16.59s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/kit/test_lane_review_resolution.py::test_lane_review_resolution 13.66s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_recipe[check-ts] 12.512s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_recipe[check-scripts] 12.249s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_script[tests/review-host.sh] 12.212s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_script[tests/contract.sh] 12.058s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/kit/test_lane_veto.py::test_lane_veto_files_repair 11.89s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_script[tests/check-templates.sh] 11.846s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/kit/test_fast_slot_free.py::test_fast_waits_its_turn 11.347s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_current_head_identity 10.539s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/kit/test_fast_hook.py::test_red_commit_refused 10.177s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_script[tests/qa-judgment-shape.sh] 10.158s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/kit/test_qa_grading.py::test_qa_rt_targets 10.092s CPU, budget 10s (report-only)
+cpu budget: changed test items judged by octo-feather-gate: changed: 109 files since e8f98031ff94, the merge base with refs/remotes/origin/main
+cpu budget: 10s per non-e2e test (gate-budget.toml test_cpu_seconds): 17 over, report-only
+============================== slowest durations ===============================
+119.64s call     tests/gate/test_gate.py::test_script[tests/user-mise-ic.sh]
+85.18s call     tests/gate/test_gate.py::test_script[tests/qc-carry.sh]
+72.60s call     tests/gate/test_gate.py::test_script[tests/user-mise-ic-box.sh]
+59.53s call     tests/gate/test_gate.py::test_script[tests/web-tools.sh]
+56.58s call     tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_shown
+54.45s call     tests/gate/kit/test_start_relaunch.py::test_relaunch_report
+52.99s call     tests/gate/kit/test_start_relaunch.py::test_replace_report
+50.13s call     tests/gate/kit/test_start_relaunch.py::test_replace_outgoing
+46.22s call     tests/gate/test_gate.py::test_script[tests/qa.sh]
+43.79s call     tests/gate/test_gate.py::test_script[tests/check-vendored.sh]
+39.02s call     tests/gate/kit/test_qc_eval_verdict.py::test_same_verdict
+36.83s call     tests/gate/test_gate.py::test_script[tests/user-mise-templates.sh]
+35.60s call     tests/gate/test_gate.py::test_script[tests/qc-copies.sh]
+32.79s call     tests/gate/test_gate.py::test_script[tests/user-mise.sh]
+32.74s call     tests/gate/test_gate.py::test_script[tests/lint.sh]
+31.57s call     tests/gate/test_gate.py::test_script[tests/qc.sh]
+31.12s call     tests/gate/kit/test_start_relaunch.py::test_relaunch_short_wait
+31.00s call     tests/gate/test_gate.py::test_script[tests/qa-bench.sh]
+30.88s call     tests/gate/kit/test_lane_judge.py::test_rerun_in_place
+30.44s call     tests/gate/test_gate.py::test_script[tests/qc-capture.sh]
+30.33s call     tests/gate/kit/test_user_mise_cleanup.py::test_held
+30.04s call     tests/gate/test_gate.py::test_script[tests/qc-vendored.sh]
+29.95s call     tests/gate/test_gate.py::test_script[tests/qc-namespace.sh]
+29.83s call     tests/gate/test_gate.py::test_script[tests/qa-baseline.sh]
+29.64s call     tests/gate/kit/test_lane_digest.py::test_lane_digest_due_until_sent
+29.35s call     tests/gate/test_gate.py::test_script[tests/integrate.sh]
+28.57s call     tests/gate/test_gate.py::test_script[tests/qc-insufficient.sh]
+28.52s call     tests/gate/test_gate.py::test_script[tests/check-skills.sh]
+28.34s call     tests/gate/test_gate.py::test_script[tests/spend-ledger.sh]
+28.20s call     tests/gate/kit/test_template_languages.py::test_full_gate
+27.33s call     tests/gate/test_gate.py::test_script[tests/qa-kit-ref.sh]
+27.14s call     tests/gate/test_gate.py::test_script[tests/qc-oauth.sh]
+27.09s call     tests/gate/kit/test_template_languages_typescript.py::test_full_gate
+26.95s call     tests/gate/test_gate.py::test_script[tests/check-gate-free.sh]
+26.49s call     tests/gate/test_gate.py::test_script[tests/skills-loaded.sh]
+26.16s call     tests/gate/kit/test_lane_veto.py::test_lane_veto_files_repair
+26.04s call     tests/gate/test_gate.py::test_script[tests/qa-declared.sh]
+25.16s call     tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_started
+24.29s call     tests/gate/kit/test_qc_one_execution.py::test_two_specs
+24.18s call     tests/gate/kit/test_fast_map.py::test_fast_selects[listed]
+24.05s call     tests/gate/test_gate.py::test_script[tests/qc-mise.sh]
+23.81s call     tests/gate/kit/test_template_languages_typescript.py::test_claims_gate
+23.48s call     tests/gate/test_gate.py::test_script[tests/qc-creds.sh]
+22.75s call     tests/gate/kit/test_herdr_messaging.py::test_post_merge_busy
+22.30s call     tests/gate/kit/test_qc_sandbox_cost.py::test_over_target
+20.74s call     tests/gate/kit/test_qc_gh.py::test_kit_on_kit
+20.51s call     tests/gate/test_gate.py::test_script[tests/contract.sh]
+20.32s call     tests/gate/test_gate.py::test_recipe[check-types]
+18.98s call     tests/gate/kit/test_lane_digest.py::test_lane_digest_due_from_merge
+18.66s call     tests/gate/kit/test_qc_sandbox_cost.py::test_cost
+18.62s call     tests/gate/test_gate.py::test_script[tests/lane-pilot-pr.sh]
+17.93s call     tests/gate/test_gate.py::test_script[tests/qa-isolation.sh]
+17.87s call     tests/gate/test_gate.py::test_script[tests/qc-escapes.sh]
+17.86s call     tests/gate/kit/test_lane_digest.py::test_lane_digest_lists_the_day
+17.67s call     tests/gate/kit/test_lane_veto.py::test_lane_veto_refused
+17.61s call     tests/gate/test_gate.py::test_script[tests/review-host.sh]
+17.52s call     tests/gate/test_gate.py::test_recipe[check-ts]
+17.36s call     tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_contained
+17.27s call     tests/gate/test_gate.py::test_script[tests/results-on-wake.sh]
+17.08s call     tests/gate/test_gate.py::test_script[tests/qa-runs.sh]
+16.88s call     tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_masked
+16.55s call     tests/gate/kit/test_slot.py::test_user_mise_gate
+16.44s call     tests/gate/kit/test_slot.py::test_new_reads_old
+15.40s call     tests/gate/test_gate.py::test_script[tests/qa-rt-targets.sh]
+15.21s call     tests/gate/kit/test_lane_merge_guard.py::test_merge_relay_carried
+15.16s call     tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_capped
+15.14s call     tests/gate/kit/test_lane_review_resolution.py::test_lane_review_resolution
+15.04s call     tests/gate/kit/test_qc_ghsnap_named.py::test_named_issue
+15.01s call     tests/gate/test_gate.py::test_script[tests/resume-on-error.sh]
+14.88s call     tests/gate/kit/test_fast_slot_free.py::test_heavy_run_asks[workers]
+14.61s call     tests/gate/kit/test_lane_merge_guard.py::test_merge_tier_relayed
+14.38s call     tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_untrue
+14.20s call     tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_no_manager
+13.76s call     tests/gate/test_gate.py::test_script[tests/check-templates.sh]
+13.64s call     tests/gate/kit/test_template_languages.py::test_claims_gate
+13.42s call     tests/gate/kit/test_lane_merge_guard.py::test_merge_tier_self_merge
+13.38s call     tests/gate/kit/test_template_languages.py::test_fast[justfile]
+13.20s call     tests/gate/kit/test_qc_eval_verdict.py::test_insufficient
+12.97s call     tests/gate/kit/test_fast_slot_free.py::test_heavy_run_asks[check]
+12.80s call     tests/gate/kit/test_lane_tickets.py::test_creates
+12.77s call     tests/gate/test_gate.py::test_script[tests/spend-ledger-qa.sh]
+12.40s call     tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_current_head_identity
+12.26s call     tests/gate/kit/test_fast_slot_free.py::test_fast_waits_its_turn
+12.22s call     tests/gate/kit/test_lane_merge_order.py::test_merge_ask_siblings
+11.90s call     tests/gate/kit/test_fast_hook.py::test_red_commit_refused
+11.41s call     tests/gate/test_gate.py::test_script[tests/qa-history.sh]
+11.17s call     tests/gate/test_gate.py::test_script[tests/qa-judgment-shape.sh]
+11.13s call     tests/gate/kit/test_lane_judge.py::test_real_suite
+11.11s call     tests/gate/kit/test_lane_reflect.py::test_lane_reflect_archive_findings
+11.07s call     tests/gate/test_gate.py::test_script[tests/qc-status.sh]
+11.06s call     tests/gate/test_gate.py::test_script[tests/spec-status.sh]
+10.91s call     tests/gate/kit/test_lane_reflect.py::test_lane_reflect_refusals
+10.63s call     tests/gate/kit/test_lane_skills.py::test_lane_skills_demo
+10.19s call     tests/gate/kit/test_cpu_budget.py::test_changed
+10.18s call     tests/gate/test_gate.py::test_script[tests/check-vendored-stall.sh]
+10.12s call     tests/gate/kit/test_gate_untouched.py::test_seeded
+10.00s call     tests/gate/kit/test_herdr_messaging.py::test_supervisor_parked_moved
+9.96s call     tests/gate/kit/test_qc_advisory.py::test_does_not_show
+9.73s call     tests/gate/kit/test_qc_advisory.py::test_unavailable
+9.69s call     tests/gate/test_gate.py::test_script[tests/qa-fixture-base.sh]
+9.62s call     tests/gate/test_gate.py::test_script[tests/qa-ran.sh]
+9.58s call     tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_ci_status_only
+9.58s call     tests/gate/kit/test_fast_slot_free.py::test_fast_takes_no_slot
+9.55s call     tests/gate/kit/test_fast_hook.py::test_fixed_commit_goes_through
+9.51s call     tests/gate/kit/test_lane_tickets.py::test_tickets_github
+9.50s call     tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_red_main
+9.46s call     tests/gate/kit/test_tracker.py::test_tracker_scripts_checked
+9.44s call     tests/gate/test_gate.py::test_script[tests/check-refs.sh]
+9.40s call     tests/gate/test_gate.py::test_script[tests/resume-on-error-takeover.sh]
+9.38s call     tests/gate/kit/test_qc_one_execution.py::test_artifacts_missing
+9.30s call     tests/gate/kit/test_check_ts.py::test_unused_suppression
+9.30s call     tests/gate/test_gate.py::test_script[tests/qa-shape.sh]
+9.30s call     tests/gate/kit/test_fast_map.py::test_fast_chooses_from_its_map
+9.29s call     tests/gate/test_gate.py::test_script[tests/qc-browser.sh]
+9.11s call     tests/gate/test_gate.py::test_script[tests/qc-uv-cache.sh]
+9.11s call     tests/gate/kit/test_parity_lever.py::test_background_run
+9.06s call     tests/gate/kit/test_cpu_budget.py::test_passes
+9.02s call     tests/gate/kit/test_fast_map.py::test_fast_map_since_newest
+8.91s call     tests/gate/test_gate.py::test_script[tests/qc-fallback.sh]
+8.63s call     tests/gate/test_gate.py::test_script[tests/resume-on-error-down.sh]
+8.55s call     tests/gate/kit/test_gate_recipes_first.py::test_green_recipes_go_on
+8.48s call     tests/gate/kit/test_lane_start.py::test_lane_start_unknown_send
+8.45s call     tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_tears_down
+8.41s call     tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_current_head_checks
+8.41s call     tests/gate/test_gate.py::test_recipe[check-scripts]
+8.31s call     tests/gate/test_gate.py::test_script[tests/resume-on-error-idle.sh]
+8.21s call     tests/gate/test_gate.py::test_script[tests/check-decision-log.sh]
+8.18s call     tests/gate/kit/test_hook_guards.py::test_implementer_red_commit_refused
+8.11s call     tests/gate/kit/test_slot.py::test_queued
+8.09s call     tests/gate/kit/test_qc_uv_cache.py::test_colored
+8.07s call     tests/gate/kit/test_install_check_auto_install.py::test_on
+8.07s call     tests/gate/test_gate.py::test_script[tests/herdr-spawn.sh]
+8.07s call     tests/gate/kit/test_slot.py::test_old_reads_new
+8.02s call     tests/gate/kit/test_herdr_messaging.py::test_director_moved
+7.98s call     tests/gate/test_gate.py::test_script[tests/languages.sh]
+7.94s call     tests/gate/test_gate.py::test_script[tests/evidence.sh]
+7.94s call     tests/gate/test_gate.py::test_script[tests/qa-rt.sh]
+7.91s call     tests/gate/kit/test_slot.py::test_self_asked
+7.74s call     tests/gate/kit/test_herdr_messaging.py::test_results_listing
+7.74s call     tests/gate/kit/test_slot.py::test_revoked
+7.72s call     tests/gate/kit/test_qc_advisory.py::test_no_pi[nopi]
+7.56s call     tests/gate/kit/test_lane_tickets.py::test_just_demos
+7.56s call     tests/gate/test_gate.py::test_script[tests/gate-trend-tier.sh]
+7.47s call     tests/gate/kit/test_lane_correction.py::test_lane_correction_reflect
+7.43s call     tests/gate/kit/test_fast_map.py::test_fast_selects[unchanged]
+7.41s call     tests/gate/kit/test_herdr_messaging.py::test_parent_gone
+7.41s call     tests/gate/kit/test_qc_sandbox.py::test_live_survivor
+7.41s call     tests/gate/test_gate.py::test_script[tests/herdr-say-resume.sh]
+7.41s call     tests/gate/kit/test_template_languages_typescript.py::test_fast[justfile]
+7.40s call     tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_waits
+7.39s call     tests/gate/kit/test_herdr_messaging.py::test_director_prune
+7.39s call     tests/gate/kit/test_lane_start.py::test_lane_start_rerun
+7.31s call     tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[granted]
+7.29s call     tests/gate/kit/test_tracker.py::test_tracker_script_missing[pr-line]
+7.26s call     tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_shared_supervisor_kept
+7.23s call     tests/gate/kit/test_herdr_messaging.py::test_director_worker_resume
+7.20s call     tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[fast]
+7.19s call     tests/gate/kit/test_lane_reflect.py::test_lane_reflect_alone
+7.10s call     tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_gone
+7.10s call     tests/gate/kit/test_lane_skills.py::test_lane_skills_refusals
+7.04s call     tests/gate/kit/test_tracker.py::test_tracker_script_missing[lane-key]
+7.02s call     tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_unit_start_fails
+7.01s call     tests/gate/kit/test_slot.py::test_back_to_back
+6.99s call     tests/gate/kit/test_template_languages_typescript.py::test_fast[one_file]
+6.96s call     tests/gate/kit/test_lane_done.py::test_lane_done_linear
+6.95s call     tests/gate/kit/test_qc_advisory.py::test_shows
+6.90s call     tests/gate/kit/test_slot.py::test_self_grant_ends
+6.84s call     tests/gate/test_gate.py::test_script[tests/herdr-say.sh]
+6.81s call     tests/gate/kit/test_check_ts.py::test_findings
+6.80s call     tests/gate/kit/test_lane_live_run.py::test_lane_live_run_teardown_waits
+6.70s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_at_archive
+6.67s call     tests/gate/kit/test_herdr_messaging.py::test_repoint_refused
+6.57s call     tests/gate/kit/test_template_languages.py::test_fast[selector]
+6.56s call     tests/gate/kit/test_lane_live_run.py::test_lane_live_run_refresh_waits
+6.53s call     tests/gate/kit/test_lane_merge_ask.py::test_verdict_refusals
+6.50s call     tests/gate/kit/test_qc_one_execution.py::test_capture
+6.42s call     tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_superseded
+6.39s call     tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_kept
+6.36s call     tests/gate/kit/test_order.py::test_longest_first_order
+6.34s call     tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_failing_history
+6.28s call     tests/gate/kit/test_qc_one_execution.py::test_judged_from_records
+6.27s call     tests/gate/kit/test_slot.py::test_granted
+6.25s call     tests/gate/test_gate.py::test_script[tests/check-scripts.sh]
+6.23s call     tests/gate/kit/test_cpu_budget.py::test_e2e
+6.18s call     tests/gate/test_gate.py::test_script[tests/new-repo.sh]
+6.15s call     tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_unit_fails
+6.13s call     tests/gate/kit/test_qc_advisory.py::test_sprint
+6.12s call     tests/gate/kit/test_lane_correction.py::test_lane_correction_archive
+6.10s call     tests/gate/kit/test_lane_tickets.py::test_rules
+6.09s call     tests/gate/kit/test_template_languages_typescript.py::test_refusals
+6.07s call     tests/gate/kit/test_slot.py::test_sandboxed
+6.05s call     tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[check]
+6.03s call     tests/gate/test_gate.py::test_script[tests/mise-path.sh]
+6.02s call     tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_resolved
+5.98s call     tests/gate/kit/test_herdr_messaging.py::test_repoint_record
+5.97s call     tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_kit
+5.97s call     tests/gate/kit/test_qa_grading.py::test_qa_rt_targets
+5.95s call     tests/gate/kit/test_herdr_messaging.py::test_spawn_ready_late
+5.95s call     tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_clean
+5.91s call     tests/gate/kit/test_lane_archive.py::test_lane_archive_read_only
+5.90s call     tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_recorded_1233
+5.85s call     tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_refused
+5.84s call     tests/gate/kit/test_fast_map.py::test_fast_selects[full_pass]
+5.82s call     tests/gate/kit/test_lane_verdict_rounds.py::test_verdict_covers_lane
+5.80s call     tests/gate/test_gate.py::test_recipe[check-lint]
+5.72s call     tests/gate/kit/test_check_languages.py::test_tsc_absent
+5.72s call     tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[nested]
+5.72s call     tests/gate/kit/test_qc_gh.py::test_status_commit_fails
+5.68s call     tests/gate/kit/test_commit_identity.py::test_applied
+5.65s call     tests/gate/kit/test_tracker.py::test_tracker_script_missing[key-from-branch]
+5.62s call     tests/gate/kit/test_template_typescript_tools.py::test_eslint_crash
+5.60s call     tests/gate/kit/test_lane_tickets.py::test_errors
+5.59s call     tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_no_criterion_lane
+5.59s call     tests/gate/kit/test_check_languages.py::test_check_ts_current
+5.57s call     tests/gate/kit/test_recipe_args.py::test_recipe_args_as_data
+5.55s call     tests/gate/kit/test_fast_map.py::test_fast_selects[absent]
+5.48s call     tests/gate/kit/test_qc_one_execution.py::test_partial
+5.46s call     tests/gate/test_gate.py::test_script[tests/start.sh]
+5.40s call     tests/gate/kit/test_slot.py::test_queued_late
+5.37s call     tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_starts_the_due_pass
+5.33s call     tests/gate/kit/test_lane_skills.py::test_lane_skills_send_back_once
+5.33s call     tests/gate/kit/test_herdr_messaging.py::test_result_compacting
+5.31s call     tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_not_started
+5.28s call     tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_missing
+5.26s call     tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_passes
+5.23s call     tests/gate/test_gate.py::test_recipe[check-evals]
+5.23s call     tests/gate/kit/test_template_languages_typescript.py::test_rules
+5.22s call     tests/gate/kit/test_hook_guards.py::test_machine_commit_skips_fast_tier
+5.16s call     tests/gate/kit/test_qc_gh.py::test_status_commit_owner
+5.14s call     tests/gate/kit/test_lane_tickets.py::test_just_recipes
+5.09s call     tests/gate/kit/test_template_languages_typescript.py::test_fast[selector]
+5.07s call     tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_kit_refresh
+5.06s call     tests/gate/kit/test_fast_map.py::test_fast_selects[one_script]
+5.02s call     tests/gate/kit/test_template_languages.py::test_rules
+4.97s call     tests/gate/kit/test_parity_lever.py::test_e2e_family
+4.95s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[two]
+4.93s call     tests/gate/kit/test_lane_archive.py::test_lane_archive_archived
+4.93s call     tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_full_pass
+4.91s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[fallback-only]
+4.90s call     tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_checkout_follows
+4.87s call     tests/gate/kit/test_lane_post_merge_map.py::test_post_merge_maps_full_daily
+4.86s call     tests/gate/kit/test_template_languages.py::test_fast[one_file]
+4.86s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_at_start
+4.84s call     tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_replayed
+4.78s call     tests/gate/kit/test_herdr_messaging.py::test_director_worker_moved
+4.78s call     tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-create]
+4.77s call     tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_unit_killed
+4.77s call     tests/gate/kit/test_qc_sandbox.py::test_network
+4.74s call     tests/gate/test_gate.py::test_script[tests/check-roles.sh]
+4.65s call     tests/gate/kit/test_herdr_messaging.py::test_fresh_worker_session
+4.64s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[missing]
+4.63s call     tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_many_commits
+4.63s call     tests/gate/kit/test_lane_start.py::test_lane_start_unicode_title
+4.62s call     tests/gate/kit/test_template_languages_typescript.py::test_bare_vitest
+4.61s call     tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_shared_supervisor
+4.59s call     tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_late_run
+4.59s call     tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_read
+4.52s call     tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_shared_space
+4.51s call     tests/gate/kit/test_lane_spend.py::test_lane_spend_reconcile
+4.50s call     tests/gate/kit/test_lane_start.py::test_lane_start_refused
+4.43s call     tests/gate/kit/test_herdr_messaging.py::test_say_resumes_parked
+4.42s call     tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_owner_decision
+4.41s call     tests/gate/kit/test_lane_verdict_rounds.py::test_declaration_check_shown
+4.40s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[lower]
+4.37s call     tests/gate/test_gate.py::test_script[tests/herdr-spawn-dialog.sh]
+4.36s call     tests/gate/kit/test_lane_merge.py::test_lane_merge_starts_routine
+4.32s call     tests/gate/kit/test_herdr_extension.py::test_herdr_extension_close
+4.28s call     tests/gate/kit/test_lane_post_merge_map.py::test_post_merge_maps_the_merge
+4.26s call     tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-comment]
+4.25s call     tests/gate/kit/test_qc_advisory.py::test_incomplete_sprint
+4.24s call     tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_own_space
+4.22s call     tests/gate/test_gate.py::test_recipe[check-skills]
+4.16s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[review-route]
+4.16s call     tests/gate/kit/test_qc_advisory.py::test_no_pi[loop]
+4.10s call     tests/gate/kit/test_commit_identity.py::test_unset
+4.00s call     tests/gate/kit/test_lane_start.py::test_lane_start_filed_stopped
+3.99s call     tests/gate/kit/test_lane_post_merge_map.py::test_post_merge_map_build_failed
+3.98s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[capital]
+3.98s call     tests/gate/kit/test_lane_verdict_rounds.py::test_declaration_check_verdict
+3.98s call     tests/gate/kit/test_slot.py::test_two_sessions
+3.97s call     tests/gate/kit/test_herdr_messaging.py::test_parent_resumed
+3.97s call     tests/gate/test_gate.py::test_script[tests/accepted.sh]
+3.96s call     tests/gate/kit/test_slot.py::test_refused
+3.91s call     tests/gate/test_gate.py::test_script[tests/check-evals-base-dup.sh]
+3.89s call     tests/gate/kit/test_qc_sandbox.py::test_nested
+3.88s call     tests/gate/kit/test_lane_stale.py::test_lane_stale_herdr_extension
+3.83s call     tests/gate/kit/test_lane_start.py::test_lane_start_files
+3.81s call     tests/gate/kit/test_lane_verdict_rounds.py::test_verdict_legacy_comment
+3.81s call     tests/gate/kit/test_owner_field.py::test_qc_status_commit
+3.80s call     tests/gate/kit/test_template_typescript_tools.py::test_tsc_silent
+3.79s call     tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-view]
+3.79s call     tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-done]
+3.78s call     tests/gate/kit/test_start_relaunch.py::test_replace_none
+3.74s call     tests/gate/test_gate.py::test_recipe[check-languages]
+3.74s call     tests/gate/kit/test_qc_sandbox.py::test_blocking_stdio
+3.73s call     tests/gate/kit/test_template_languages.py::test_refusals
+3.71s call     tests/gate/kit/test_template_typescript_tools.py::test_tsc_absent
+3.69s call     tests/gate/kit/test_handoff_ended.py::test_worker_ended
+3.65s call     tests/gate/kit/test_herdr_messaging.py::test_spawn_one_bound
+3.63s call     tests/gate/kit/test_fast_map.py::test_fast_names_map_behind_main
+3.62s call     tests/gate/kit/test_lane_merge_ask_hunks.py::test_merge_ask_one_head_hunks
+3.61s call     tests/gate/kit/test_hook_guards.py::test_setup_refused_in_factory
+3.58s call     tests/gate/kit/test_lane_tickets.py::test_scopes
+3.56s call     tests/gate/kit/test_lane_tickets.py::test_skills_lines
+3.53s call     tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_failed
+3.50s call     tests/gate/kit/test_launch_stash_guard.py::test_refused
+3.46s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[two-digit]
+3.45s call     tests/gate/kit/test_lane_tickets.py::test_drafts
+3.45s call     tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_network_free
+3.44s call     tests/gate/kit/test_qc_gh.py::test_diff_too_large
+3.42s call     tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_denied
+3.38s call     tests/gate/kit/test_check_languages.py::test_tsc_fails
+3.37s call     tests/gate/test_cpu.py::test_cpu_shown
+3.36s call     tests/gate/kit/test_lane_spend.py::test_lane_spend_totals
+3.35s call     tests/gate/kit/test_lane_report.py::test_lane_report_expected
+3.35s call     tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_main_ci
+3.35s call     tests/gate/kit/test_lane_merge_ask.py::test_verdict_reader_scope
+3.35s call     tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_no_ci
+3.32s call     tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_no_ci
+3.32s call     tests/gate/kit/test_lane_seam.py::test_lane_seam_rule
+3.31s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[digit]
+3.29s call     tests/gate/kit/test_lane_seam.py::test_lane_seam_github
+3.29s call     tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_no_ci
+3.28s call     tests/gate/kit/test_lane_start.py::test_lane_start_started
+3.26s call     tests/gate/kit/test_herdr_extension.py::test_herdr_extension_own
+3.23s call     tests/gate/kit/test_herdr_messaging.py::test_lane_worker_resume[w1:p1]
+3.19s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[mixed]
+3.16s call     tests/gate/kit/test_lane_verdict_rounds.py::test_verdict_range_refusals
+3.14s call     tests/gate/kit/test_herdr_messaging.py::test_queued_completion
+3.14s call     tests/gate/kit/test_install_check_auto_install.py::test_off
+3.14s call     tests/gate/kit/test_lane_stale.py::test_lane_stale_agents
+3.12s call     tests/gate/kit/test_herdr_messaging.py::test_parked_resumed
+3.12s call     tests/gate/kit/test_lane_judge.py::test_no_gate_reads_it
+3.10s call     tests/gate/kit/test_lane_judge.py::test_model_unavailable
+3.09s call     tests/gate/kit/test_lane_start.py::test_lane_start_exists
+3.07s call     tests/gate/kit/test_agent_scope.py::test_park_owned
+3.07s call     tests/gate/kit/test_tracker.py::test_tracker_linear
+3.07s call     tests/gate/kit/test_lane_seam.py::test_lane_seam_linear
+3.01s call     tests/gate/test_gate.py::test_script[tests/check-dashes.sh]
+3.00s call     tests/gate/kit/test_template_languages_typescript.py::test_state_dir[ro]
+2.99s call     tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_install_kept
+2.99s call     tests/gate/kit/test_lane_merge.py::test_lane_merge_resume
+2.95s call     tests/gate/kit/test_handoff_ended.py::test_spawn_logs
+2.94s call     tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner
+2.90s call     tests/gate/test_gate.py::test_script[tests/check-behavior-smoke.sh]
+2.89s call     tests/gate/kit/test_qc_sandbox.py::test_same_session
+2.86s call     tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_uncleared
+2.85s call     tests/gate/kit/test_slot.py::test_passed_over
+2.83s call     tests/gate/kit/test_check_ts.py::test_empty_store
+2.83s call     tests/gate/kit/test_slot.py::test_unused_alone
+2.83s call     tests/gate/kit/test_herdr_messaging.py::test_spawn_fails_closed
+2.80s call     tests/gate/kit/test_herdr_messaging.py::test_result_resumed
+2.77s call     tests/gate/kit/test_lane_tickets.py::test_linear
+2.76s call     tests/gate/test_gate.py::test_recipe[check-spec-status]
+2.74s call     tests/gate/kit/test_herdr_messaging.py::test_lane_worker_resume[w0:p1]
+2.74s call     tests/gate/kit/test_lane_report.py::test_lane_report_gate_budget
+2.72s call     tests/gate/kit/test_tracker.py::test_tracker_skills
+2.72s call     tests/gate/kit/test_template_languages_typescript.py::test_state_dir[afile]
+2.66s call     tests/gate/kit/test_lane_archive.py::test_lane_archive_refusals
+2.64s call     tests/gate/test_gate.py::test_script[tests/pi-role.sh]
+2.59s call     tests/gate/kit/test_qc_sandbox.py::test_by_hand
+2.58s call     tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_unit_limit
+2.53s call     tests/gate/kit/test_fast_map.py::test_fast_counts_since_main
+2.51s call     tests/gate/test_gate.py::test_recipe[check-owner-field]
+2.50s call     tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_renamed
+2.50s call     tests/gate/kit/test_check_languages.py::test_tsc_silent
+2.49s call     tests/gate/kit/test_lane_skills.py::test_lane_skills_linear
+2.49s call     tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_worktree_in_use
+2.48s call     tests/gate/kit/test_qc_sandbox_gone.py::test_repo_recreated
+2.47s call     tests/gate/kit/test_post_merge_routine.py::test_checkout_follows_main
+2.47s call     tests/gate/kit/test_qc_sandbox.py::test_reaped
+2.46s call     tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_not_archived
+2.46s call     tests/gate/kit/test_herdr_messaging.py::test_director_relaunched
+2.46s call     tests/gate/kit/test_qc_sandbox_gone.py::test_repo_gone
+2.44s call     tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_new_use
+2.44s call     tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_moved_off
+2.41s call     tests/gate/kit/test_qa_summary.py::test_qa_summary_kits
+2.40s call     tests/gate/kit/test_qc_gh.py::test_notes_query
+2.40s call     tests/gate/kit/test_lane_tickets.py::test_transition
+2.39s call     tests/gate/kit/test_lane_stale.py::test_lane_stale_malformed
+2.38s call     tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_head
+2.37s call     tests/gate/kit/test_herdr_messaging.py::test_herdr_malformed
+2.34s call     tests/gate/kit/test_check_languages.py::test_scc_silent
+2.32s call     tests/gate/kit/test_template_typescript_tools.py::test_scc_silent
+2.30s call     tests/gate/kit/test_launch_stash_guard.py::test_unchanged
+2.27s call     tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_merged_step
+2.27s call     tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner_refused
+2.25s call     tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_failing_ask
+2.24s call     tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_told
+2.24s call     tests/gate/kit/test_lane_tickets.py::test_scripts
+2.21s call     tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_usage_failures
+2.20s call     tests/gate/kit/test_lane_merge_declaration.py::test_merge_tier_declaration
+2.19s call     tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_watch_gh_gone
+2.19s call     tests/gate/kit/test_merge_ask_mise_uv.py::test_merge_ask_mise_uv
+2.16s call     tests/gate/kit/test_qc_sandbox.py::test_refused_host
+2.11s call     tests/gate/kit/test_qc_one_execution.py::test_strict
+2.09s call     tests/gate/kit/test_lane_judge.py::test_judge_posts
+2.08s call     tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_weakens
+2.08s call     tests/gate/kit/test_qc_sandbox_gone.py::test_worktrees_gone
+2.08s call     tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner_dropped_line
+2.07s call     tests/gate/kit/test_qc_gh.py::test_snapshot_misses
+2.05s call     tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_director_unread
+2.04s call     tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_checkout_kept
+2.02s call     tests/gate/kit/test_qa_stored.py::test_qa_review
+2.01s call     tests/gate/test_gate.py::test_recipe[check-refs]
+1.96s call     tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_demo
+1.93s call     tests/gate/kit/test_herdr_messaging.py::test_parent_relaunched_gone
+1.92s call     tests/gate/test_gate.py::test_recipe[check-fake-gh]
+1.91s call     tests/gate/kit/test_agent_scope.py::test_spawn_no_manager
+1.91s call     tests/gate/test_gate.py::test_recipe[check-vendored]
+1.90s call     tests/gate/test_gate.py::test_recipe[check-templates]
+1.89s call     tests/gate/kit/test_integrate_slot.py::test_refused
+1.89s call     tests/gate/kit/test_integrate_slot.py::test_red
+1.86s call     tests/gate/kit/test_lane_merge_ask.py::test_verdict_write_fails
+1.86s call     tests/gate/kit/test_qc_advisory.py::test_refused_sprint[fallback]
+1.86s call     tests/gate/kit/test_check_ts.py::test_other_fs
+1.85s call     tests/gate/kit/test_lane_merge_guard.py::test_merge_relay_director_only
+1.85s call     tests/gate/kit/test_qa_grading.py::test_qa_field_lines
+1.82s call     tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_install_stops
+1.82s call     tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner_real_file
+1.80s call     tests/gate/kit/test_lane_merge_ask.py::test_verdict_posts
+1.80s call     tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_highest
+1.78s call     tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_order_waits
+1.77s call     tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_one
+1.76s call     tests/gate/kit/test_owner_field.py::test_reword_older
+1.75s call     tests/gate/kit/test_qc_one_execution.py::test_metadata_only
+1.72s call     tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_spec_pr
+1.70s call     tests/gate/kit/test_lane_merge.py::test_lane_merge_refused
+1.68s call     tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_ruled
+1.66s call     tests/gate/kit/test_qa_grading.py::test_qa_rt
+1.64s call     tests/gate/kit/test_lane_report.py::test_lane_report_headline
+1.64s call     tests/gate/kit/test_qc_one_execution.py::test_plain_gate
+1.64s call     tests/gate/kit/test_qa_stored.py::test_qa_baseline
+1.62s call     tests/gate/test_gate.py::test_script[tests/qa-review.sh]
+1.61s call     tests/gate/test_gate.py::test_script[tests/spec-chat-install.sh]
+1.61s call     tests/gate/kit/test_hook_guards.py::test_template_hook_writer_runs_machine_skips[typescript]
+1.61s call     tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_adds
+1.60s call     tests/gate/kit/test_spec_revision_init.py::test_revision
+1.60s call     tests/gate/kit/test_lane_tickets.py::test_comment_overrides
+1.58s call     tests/gate/kit/test_lane_judge.py::test_refusals
+1.58s call     tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_ruling_unconfirmed
+1.56s call     tests/gate/kit/test_director_reflect.py::test_director_reflect_writer_route
+1.55s call     tests/gate/kit/test_herdr_close_log.py::test_close_space
+1.54s call     tests/gate/kit/test_spec_revision_init.py::test_planned
+1.51s call     tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_owner_decision_verdict
+1.51s call     tests/gate/kit/test_check_decision_log.py::test_adversarial_forms_fail
+1.51s call     tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_passes
+1.48s call     tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_failed
+1.43s call     tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_offline_gh
+1.43s call     tests/gate/kit/test_check_decision_log.py::test_pattern_dialect_is_node
+1.42s call     tests/gate/kit/test_lane_report.py::test_lane_report_skill_reach
+1.40s call     tests/gate/kit/test_qa_summary.py::test_qa_summary_runs
+1.39s call     tests/gate/kit/test_qc_uv_cache.py::test_not_a_dir
+1.38s call     tests/gate/kit/test_lane_start.py::test_lane_start_sub_issue
+1.36s call     tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_clarify
+1.36s call     tests/gate/kit/test_agent_scope.py::test_spawn_scoped
+1.35s call     tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_cleared
+1.34s call     tests/gate/kit/test_launch_stash_guard.py::test_private_path
+1.33s call     tests/gate/kit/test_qc_eval_verdict.py::test_verdict_freshness
+1.33s call     tests/gate/kit/test_integrate_identity.py::test_conflict
+1.31s call     tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_owner
+1.31s call     tests/gate/kit/test_herdr_close_log.py::test_close_line
+1.30s call     tests/gate/kit/test_qc_advisory.py::test_refused_sprint[scope]
+1.30s call     tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_order
+1.29s call     tests/gate/kit/test_qc_advisory.py::test_refused_sprint[missing]
+1.26s call     tests/gate/test_gate.py::test_recipe[check-dashes]
+1.25s call     tests/gate/kit/test_qa_analyst.py::test_variance
+1.24s call     tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_no_default
+1.24s call     tests/gate/kit/test_post_merge_routine.py::test_merge_starts_routine
+1.22s call     tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_supervisors
+1.22s call     tests/gate/kit/test_agent_scope.py::test_park_unowned
+1.22s call     tests/gate/kit/test_qa_analyst.py::test_analyze_rerun
+1.20s call     tests/gate/kit/test_lane_intake.py::test_lane_intake
+1.19s call     tests/gate/kit/test_lane_spend.py::test_lane_spend_append_only
+1.17s call     tests/gate/kit/test_lane_done.py::test_lane_done_github
+1.16s call     tests/gate/kit/test_qa_stored.py::test_qa_runs
+1.16s call     tests/gate/test_gate.py::test_recipe[check-decision-log]
+1.13s call     tests/gate/kit/test_herdr_park_log.py::test_park_line
+1.12s call     tests/gate/test_gate.py::test_script[tests/handoff-park.sh]
+1.11s call     tests/gate/test_gate.py::test_recipe[check-format]
+1.11s call     tests/gate/test_gate.py::test_recipe[check-parity]
+1.10s call     tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_refusals
+1.10s call     tests/gate/kit/test_qa_analyst.py::test_no_baseline
+1.08s call     tests/gate/kit/test_start_relaunch.py::test_resume_same_session
+1.06s call     tests/gate/kit/test_start_relaunch.py::test_relaunch_own_scope
+1.06s call     tests/gate/kit/test_qc_one_execution.py::test_claims_refused
+1.03s call     tests/gate/kit/test_qc_eval_verdict.py::test_verdict_insufficient
+0.99s call     tests/gate/kit/test_herdr_close_log.py::test_close_no_log
+0.98s call     tests/gate/kit/test_qc_gh.py::test_refused_args
+0.94s call     tests/gate/kit/test_tracker.py::test_tracker_github_issues
+0.93s call     tests/gate/kit/test_qa_analyst.py::test_comparison
+0.87s call     tests/gate/kit/test_lane_start.py::test_lane_start_help
+0.87s call     tests/gate/test_gate.py::test_script[tests/qa-before-tool.sh]
+0.86s call     tests/gate/kit/test_agent_scope.py::test_park_foreign
+0.85s call     tests/gate/kit/test_qc_advisory.py::test_refused_sprint[authority]
+0.85s call     tests/gate/kit/test_herdr_park_log.py::test_park_no_log
+0.82s call     tests/gate/kit/test_herdr_messaging.py::test_say_stdin
+0.81s call     tests/gate/kit/test_fast_map.py::test_fast_map_takes_no_slot
+0.81s call     tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_single_gaps
+0.80s call     tests/gate/kit/test_lane_skills.py::test_lane_skills_tickets_comment
+0.74s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_malformed
+0.72s call     tests/gate/kit/test_lane_start.py::test_lane_start_behind_kit
+0.72s call     tests/gate/kit/test_launch_stash_guard.py::test_blind_count
+0.72s call     tests/gate/kit/test_qc_one_execution.py::test_ids_refused
+0.71s call     tests/gate/kit/test_herdr_messaging.py::test_worker_route
+0.69s call     tests/gate/kit/test_owner_field.py::test_refuse_then_amend
+0.68s call     tests/gate/test_gate.py::test_recipe[check-roles]
+0.68s call     tests/gate/kit/test_parity_lever.py::test_stopped[TERM]
+0.67s call     tests/gate/kit/test_qa_grading.py::test_qa_declared
+0.67s call     tests/gate/kit/test_herdr_close_log.py::test_close_not_recorded
+0.64s call     tests/gate/kit/test_qa_grading.py::test_qa_before_tool
+0.63s call     tests/gate/test_gate.py::test_recipe[check-behavior-smoke]
+0.62s call     tests/gate/kit/test_lane_tickets.py::test_mcp_demos
+0.61s call     tests/gate/kit/test_parity_lever.py::test_stopped[INT]
+0.58s call     tests/gate/kit/test_herdr_park_log.py::test_park_close_fails
+0.57s call     tests/gate/kit/test_launch_stash_guard.py::test_untrusted
+0.56s setup    tests/gate/kit/test_post_merge_routine.py::test_checkout_follows_main
+0.55s call     tests/gate/kit/test_parity_lever.py::test_needs_as_git_holds
+0.55s call     tests/gate/kit/test_qa_evidence.py::test_block
+0.52s call     tests/gate/kit/test_agent_scope.py::test_park_malformed
+0.52s call     tests/gate/kit/test_start_relaunch.py::test_relaunch_busy
+0.52s call     tests/gate/kit/test_post_merge.py::test_second_run_waits
+0.52s call     tests/gate/kit/test_agent_scope.py::test_park_refused
+0.52s call     tests/gate/test_gate.py::test_script[tests/herdr-close.sh]
+0.51s call     tests/gate/kit/test_evidence_contract.py::test_unknown_field
+0.48s setup    tests/gate/kit/test_qa_grading.py::test_qa_before_tool
+0.48s call     tests/gate/test_gate.py::test_script[tests/shape.sh]
+0.48s call     tests/gate/kit/test_evidence_contract.py::test_wrong_format
+0.48s call     tests/gate/kit/test_parity_lever.py::test_network_unreached
+0.47s call     tests/gate/kit/test_agent_scope.py::test_close_owned
+0.47s call     tests/gate/kit/test_evidence_contract.py::test_valid_appends
+0.45s call     tests/gate/kit/test_slot.py::test_queue_free
+0.44s setup    tests/gate/kit/test_qa_grading.py::test_qa_declared
+0.44s call     tests/gate/kit/test_check_decision_log.py::test_valid_logs_pass
+0.43s call     tests/gate/kit/test_agent_scope.py::test_close_foreign
+0.43s call     tests/gate/kit/test_hook_guards.py::test_template_hook_writer_runs_machine_skips[python]
+0.42s call     tests/gate/kit/test_agent_scope.py::test_close_unowned
+0.42s call     tests/gate/kit/test_gate_untouched.py::test_concurrent
+0.41s setup    tests/gate/kit/test_qa_grading.py::test_qa_rt_targets
+0.41s call     tests/gate/kit/test_integrate_identity.py::test_unset
+0.40s call     tests/gate/kit/test_lane_reflect.py::test_lane_reflect_malformed
+0.39s call     tests/gate/kit/test_herdr_messaging.py::test_say_stalled
+0.36s setup    tests/gate/kit/test_qa_grading.py::test_qa_cap_batch
+0.35s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_route_owner
+0.35s call     tests/gate/kit/test_qa_grading.py::test_qa_stop
+0.34s call     tests/gate/kit/test_check_decision_log.py::test_criterion_lines_fail
+0.34s call     tests/gate/kit/test_commit_identity.py::test_no_commit
+0.34s call     tests/gate/kit/test_qa_grading.py::test_qa_cap_batch
+0.33s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_legacy_duplicates
+0.32s call     tests/gate/kit/test_check_decision_log.py::test_unusable_pattern_refused
+0.32s call     tests/gate/kit/test_handoff_ended.py::test_no_spawn_line
+0.32s call     tests/gate/kit/test_herdr_messaging.py::test_say_lookup_fails
+0.31s call     tests/gate/kit/test_check_decision_log.py::test_schema_drives_fields_and_extras
+0.31s setup    tests/gate/kit/test_qa_stored.py::test_qa_baseline
+0.31s call     tests/gate/kit/test_mise_offline.py::test_empty_data_dir
+0.29s call     tests/gate/kit/test_check_decision_log.py::test_unusable_schema_fails_closed
+0.28s call     tests/gate/kit/test_qc_sandbox.py::test_srt_missing
+0.28s setup    tests/gate/kit/test_qa_summary.py::test_qa_summary_kits
+0.28s call     tests/gate/kit/test_check_decision_log.py::test_out_of_scope_logs_pass
+0.27s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_lifecycle
+0.27s call     tests/gate/kit/test_qa_analyst.py::test_analyze_usage
+0.27s setup    tests/gate/kit/test_qa_stored.py::test_qa_review
+0.26s call     tests/gate/kit/test_lane_merge_ask.py::test_fields
+0.26s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_reflection_missed
+0.25s call     tests/gate/kit/test_check_parity.py::test_stale_named
+0.25s call     tests/gate/kit/test_check_decision_log.py::test_only_bad_lines_and_logs_named
+0.25s setup    tests/gate/kit/test_post_merge_routine.py::test_merge_starts_routine
+0.24s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_legacy_quote
+0.24s call     tests/gate/kit/test_check_parity.py::test_applying_ok
+0.23s call     tests/gate/kit/test_qa_evidence.py::test_usage
+0.23s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_recurrence
+0.21s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_one_target
+0.21s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_missed_at_once
+0.20s call     tests/gate/kit/test_commit_identity.py::test_read_only
+0.20s setup    tests/gate/kit/test_qa_analyst.py::test_variance
+0.19s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_refusal
+0.18s setup    tests/gate/kit/test_qa_stored.py::test_qa_runs
+0.18s setup    tests/gate/kit/test_qa_analyst.py::test_analyze_rerun
+0.17s setup    tests/gate/kit/test_qa_analyst.py::test_no_baseline
+0.17s setup    tests/gate/kit/test_qa_analyst.py::test_comparison
+0.16s setup    tests/gate/kit/test_qa_grading.py::test_qa_rt
+0.15s setup    tests/gate/kit/test_qa_grading.py::test_qa_field_lines
+0.15s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_other_lane
+0.14s setup    tests/gate/kit/test_qc_eval_verdict.py::test_verdict_freshness
+0.14s setup    tests/gate/kit/test_qa_summary.py::test_qa_summary_runs
+0.13s setup    tests/gate/kit/test_qa_grading.py::test_qa_stop
+0.13s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_kit_lane
+0.12s setup    tests/gate/kit/test_qc_eval_verdict.py::test_verdict_insufficient
+0.12s call     tests/gate/test_gate.py::test_script[tests/handoff.sh]
+0.12s call     tests/gate/kit/test_scratch_git.py::test_no_auto_maintenance
+0.11s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_routed
+0.10s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_two_targets
+0.09s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_counts
+0.07s call     tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_recorded_372
+0.05s call     tests/gate/kit/test_check_decision_log.py::test_unreadable_log_fails_closed
+0.03s setup    tests/gate/kit/test_integrate_identity.py::test_conflict
+0.02s setup    tests/gate/test_gate.py::test_script[tests/spend-ledger.sh]
+0.02s call     tests/gate/kit/test_slot_queue.py::test_self_grant_ends
+0.02s call     tests/gate/kit/test_check_refs.py::test_retired_words_fail
+0.02s call     tests/gate/kit/test_check_refs.py::test_lane_branch_defaults_fail
+0.02s teardown tests/gate/test_gate.py::test_script[tests/herdr-say.sh]
+0.01s teardown tests/gate/kit/test_herdr_messaging.py::test_director_worker_resume
+0.01s call     tests/gate/test_gate.py::test_script[tests/install-check-browser.sh]
+0.01s setup    tests/gate/kit/test_herdr_close_log.py::test_close_not_recorded
+0.01s teardown tests/gate/kit/test_check_parity.py::test_stale_named
+0.01s setup    tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_late_run
+0.01s call     tests/gate/test_gate.py::test_script[tests/install-check-mise.sh]
+0.01s teardown tests/gate/kit/test_lane_reflect.py::test_lane_reflect_malformed
+0.01s call     tests/gate/kit/test_slot_queue.py::test_follow_up
+0.01s setup    tests/gate/test_gate.py::test_script[tests/herdr-say.sh]
+0.01s setup    tests/gate/kit/test_check_decision_log.py::test_unusable_pattern_refused
+0.01s call     tests/gate/kit/test_merge_ask.py::test_merge_ask_head
+0.01s teardown tests/gate/test_gate.py::test_script[tests/qa-bench.sh]
+0.01s setup    tests/gate/kit/test_lane_stale.py::test_lane_stale_malformed
+0.01s setup    tests/gate/kit/test_qc_advisory.py::test_sprint
+0.01s setup    tests/gate/kit/test_fast_slot_free.py::test_heavy_run_asks[check]
+0.01s setup    tests/gate/kit/test_fast_map.py::test_fast_map_since_newest
+0.01s setup    tests/gate/kit/test_qc_advisory.py::test_refused_sprint[scope]
+0.01s setup    tests/gate/kit/test_slot.py::test_self_grant_ends
+0.01s teardown tests/gate/kit/test_agent_scope.py::test_park_foreign
+0.01s setup    tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_refusal
+0.01s call     tests/gate/kit/test_slot_queue.py::test_archived_dropped
+0.01s teardown tests/gate/kit/test_qc_uv_cache.py::test_colored
+0.01s call     tests/gate/kit/test_slot_queue.py::test_self_queue
+0.01s call     tests/gate/kit/test_merge_ask.py::test_merge_ask_parent_line
+0.01s setup    tests/gate/kit/test_lane_merge_ask.py::test_verdict_posts
+0.01s setup    tests/gate/kit/test_check_decision_log.py::test_pattern_dialect_is_node
+0.01s call     tests/gate/test_gate.py::test_script[tests/install-check-models.sh]
+0.01s call     tests/gate/kit/test_check_refs.py::test_exemptions_pass
+0.01s setup    tests/gate/test_gate.py::test_script[tests/check-refs.sh]
+0.01s call     tests/gate/test_gate.py::test_script[tests/install-check.sh]
+0.01s call     tests/gate/test_gate.py::test_script[tests/install-check-box.sh]
+0.01s call     tests/gate/kit/test_check_dashes.py::test_carve_outs_pass
+0.01s setup    tests/gate/kit/test_lane_tickets.py::test_errors
+
+(1220 durations < 0.005s hidden.  Use -vv to show these durations.)
+================== 613 passed, 5 skipped in 527.23s (0:08:47) ==================
+check-tests: unchanged by the gate: /home/exedev/.local/state/mise/tracked-configs (979 entries), /home/exedev/.local/state/mise/trusted-configs (14 entries), /home/exedev/src/octo-feather/.git/config (11 keys, branch.* aside)
