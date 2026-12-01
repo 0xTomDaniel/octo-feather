@@ -22,6 +22,7 @@ from slot import (
     two_sessions,
     unused_alone,
     user_mise_gate,
+    user_mise_held,
 )
 
 Case = Callable[..., None]
@@ -45,6 +46,12 @@ def test_sandboxed(case: Case) -> None:
 @pytest.mark.skipif(sys.platform == "darwin", reason="the user-mise fixture needs Linux")
 def test_user_mise_gate(case: Case) -> None:
     case(user_mise_gate)
+
+
+@pytest.mark.e2e
+@pytest.mark.skipif(sys.platform == "darwin", reason="the user-mise fixture needs Linux")
+def test_user_mise_held(case: Case) -> None:
+    case(user_mise_held)
 
 
 @pytest.mark.e2e
