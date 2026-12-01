@@ -448,6 +448,10 @@ def heavy(s: Scratch) -> None:
     last = w.record()["last"]
     assert (last["result"], last["owed"], last["held"]) == ("capped", ["e"], ["e"]), last
     assert last["owed_for"] == {"e": 1}, last
+    # e's last proof in the same second as the others' (#1399 rework: a busy box): still first
+    rec = w.record()
+    rec["cases"]["e"]["at"] = max(e["at"] for e in rec["cases"].values())
+    (w.d / "pass.json").write_text(json.dumps(rec))
     w.age(8)
     w.started(w.post_merge(9), m3, 1, wall=10)
     w.ended(3)

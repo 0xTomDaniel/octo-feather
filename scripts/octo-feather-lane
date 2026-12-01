@@ -777,8 +777,8 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    19, ionice idle), in a scratch worktree at the merge commit (removed at its end), every case's
                    `tests/parity/lever.py --background CASE` (lever.py --help, Background: nice 19, idle IO,
                    SCHED_IDLE, single-process, no fast-run turn taken, after its memory floor), one at a time, oldest
-                   proof first (a case never run first, then by its last run's time, so the cases a capped pass did
-                   not reach run first in the next). Each starts only once a fast-run turn is free (no fast run waits
+                   proof first (the cases the last pass left owed first, then a case never run, then by its last
+                   run's time, so the cases a capped pass did not reach run first in the next). Each starts only once a fast-run turn is free (no fast run waits
                    for one, as the map job checks): --background keeps the lever's runs from holding a turn, this
                    check keeps the pass from starting a run while a fast run waits. With no Herdr agent identity
                    (HERDR_PANE_ID, OCTO_FEATHER_ROLE, OCTO_FEATHER_PARENT unset), no run of it asks a slot
