@@ -21,6 +21,9 @@
 # choose, run inside the same fixture instead of the assertions, with the caller's GATE_WORKERS (default 1), in the
 # named session's pane, or with USER_MISE_HERDR=none outside Herdr (no HERDR_* variable at all); the assertions always
 # run in the pane. Linux only (unshare).
+# Exit: the section's (or the gate's) own status, whatever its clean-up met; a fixture unmount that fails prints
+# umount's error and what holds the mount (pid, command line, what it holds: tests/lib/mount-holders.py), then falls
+# back to a lazy unmount; 74, named, only when that fallback fails too (#1385; owner ruling 2026-11-28 #1343).
 set -euo pipefail
 [[ "$(uname -s)" != Darwin ]] || { echo "user-mise: skipped, not on macOS (unshare; CI runs it)"; exit 0; }
 [[ -z "${USER_MISE_FIXTURE:-}" ]] || { echo "user-mise: skipped inside its own fixture"; exit 0; }
@@ -63,7 +66,26 @@ case "${USER_MISE_STAGE:-0}" in
     # $F a mount of its own, so one recursive unmount takes every bind under it before the removal: the uv cache and
     # pnpm store binds are the box's own, never removed through the fixture (--one-file-system stops at any left).
     mkdir -p "$F" && mount --bind "$F" "$F" || fail "bind $F"
-    trap 'cd /; umount -R "$RH" 2>/dev/null; umount -R "$F" || umount -R -l "$F"; rm -rf --one-file-system "$t" || echo "user-mise: could not remove $t" >&2' EXIT
+    # The clean-up (Exit, above): set -e off, so no failed step cuts it short or replaces the run's exit status. The
+    # holder report is the kit copy's, run by the gate's Python where it is reachable: the box's checkout and Python
+    # may sit under the HOME still mounted over, a failed umount -R having taken the binds under it.
+    unmount() {
+      local e p; e="$(umount -R "$1" 2>&1)" && return 0
+      printf 'user-mise: clean-up: %s\nuser-mise: clean-up: what holds %s or %s:\n' "$e" "$RH" "$F" >&2
+      for p in "$USER_MISE_PY" "$F/.local/share/uv/python/${USER_MISE_PY#"$USER_MISE_UVPY"/}"; do [[ -x "$p" ]] && break; done
+      "$p" "$F/src/octo-feather/tests/lib/mount-holders.py" "$RH" "$F" >&2
+      umount -R -l "$1" || return 1
+      echo "user-mise: clean-up: $1 taken off by the lazy fallback (umount -R -l) after the report; the run's own exit status $2 stands" >&2
+    }
+    cleanup() {
+      set +e; cd /; local left=()
+      [[ -z "${over:-}" ]] || unmount "$RH" "$1" || left+=("$RH")
+      unmount "$F" "$1" || left+=("$F")
+      rm -rf --one-file-system "$t" || echo "user-mise: could not remove $t" >&2
+      ((${#left[@]} == 0)) || { echo "user-mise: clean-up failed, exit 74: ${left[*]} still mounted, the lazy fallback failed too (the run's own exit status $1)" >&2; exit 74; }
+      exit "$1"
+    }
+    trap 'cleanup $?' EXIT
     ro() { mount --bind "$1" "$2" && mount -o remount,bind,ro "$2"; }
     for r in "$USER_MISE_RDATA" "$USER_MISE_RCACHE" "$USER_MISE_RCONFIG" "$USER_MISE_RSTATE"; do
       [[ -z "$r" || ! -d "$r" ]] || ro "$r" "$r" || fail "bind the box's $r read-only"
@@ -93,6 +115,7 @@ case "${USER_MISE_STAGE:-0}" in
     # The clone's own JavaScript packages (gitignored, so not copied), offline from the box's pnpm store (named: on another disk pnpm picks its own): srt, the qc sandbox, runs from them.
     pnpm install --offline --frozen-lockfile --silent --store-dir "$USER_MISE_PNPM" --dir "$F/src/octo-feather" || fail "pnpm install --offline --frozen-lockfile in the kit clone"
     cd / && mount --rbind "$F" "$RH" || fail "mount the user's HOME over $RH"
+    over=1
     set +e; USER_MISE_STAGE=2 USER_MISE_T="$t" unshare -U --map-user="$USER_MISE_UID" --map-group="$USER_MISE_GID" "$RH/src/octo-feather/tests/${0##*/}" "$@"; rc=$?; set -e
     exit "$rc" ;;
 esac
