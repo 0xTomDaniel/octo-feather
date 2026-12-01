@@ -71,7 +71,10 @@ Seam (ticket #1159, recorded before any test): `octo-feather-lane start`, as abo
            the start entry of `octo-feather-lane --help` alone (every step agents/director.md points
            to it for: the parent filed or taken, the worktree and branch, the supervisor, the lane
            record, the goal, the brief, the director log line, the refusals, the rerun, and the
-           brake: issues 1346, 1348); no gh or herdr call and nothing made.
+           brake: issues 1346, 1348); no gh or herdr call and nothing made. Then `--help` and no
+           arguments: exit 64, nothing on stdout, stderr the whole help, its header first, its
+           footer last and each command's usage line in it (ticket #1336, the split's pin; seam
+           rule `scripts/octo-feather-lane`, recorded before this test).
 
 Seams (ticket #1346, recorded before any test): issue-lifecycle#acceptance-lane-start-clear and
 #acceptance-lane-start-unread, `octo-feather-lane start`, the same stand-ins; every scenario's Pi
@@ -862,6 +865,44 @@ def help_(s: Scratch) -> None:
         assert out.rstrip().endswith("otherwise the start goes on."), out
         for step in steps:
             assert step in out, (step, out)
+    usages = (
+        "archive NAME ",
+        "reflect NAME ",
+        "verdict PR HEAD ",
+        "fields REPORT|- ",
+        "merge-ask PR ",
+        "ci-start PR ",
+        "resolution MERGE",
+        "judge PR QUESTION ",
+        "tickets PARENT ",
+        "done PARENT ",
+        "ticket FILE|- ",
+        "seam TICKET ",
+        "skills TICKET ",
+        "spend ",
+        "report ",
+        "intake ",
+        "merge PR HEAD ",
+        "relay PR HEAD ",
+        "post-merge PR HEAD ",
+        "stale ",
+        "start TICKET",
+        "digest [DAY] ",
+        "veto PR --said ",
+    )
+    for args in (["--help"], []):
+        r = s.run([kit("octo-feather-lane"), *args], cwd=checkout, env=DIRECTOR, want=64)
+        assert r.out == "", r.out
+        assert r.err.startswith(
+            "octo-feather-lane: lane bookkeeping in this Herdr session's state dir"
+        ), r.err
+        assert r.err.endswith(
+            "\n\nOne subcommand per function, listed in COMMANDS; add a subcommand there."
+        ), r.err
+        for usage in usages:
+            assert f"\n  octo-feather-lane {usage}" in r.err, (usage, r.err)
+        what = " ".join(args) or "no arguments"
+        show(f"{what}: exit 64, {len(r.err.splitlines())} lines, every usage line")
     assert s.gh.log() == [], s.gh.log()
     nothing_made(s, d, checkout)
     assert not (d / "log").exists(), (d / "log").read_text()
