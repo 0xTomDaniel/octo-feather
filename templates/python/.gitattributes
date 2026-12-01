@@ -12,3 +12,8 @@ tests/conftest.py language-exempt
 # Tool-written lockfiles, never hand-edited (scc calls a .lock file Unknown).
 uv.lock language-exempt
 mise.lock language-exempt
+
+# `merge=union`: a spec call log (issue-lifecycle #gates-spec-calls) is append-only and no reader depends on its line
+# order, so two lanes appending to one log merge by git's built-in union driver, both lines kept.
+# The duplicate a union can leave: the kit's `octo-feather-spec-status` usage, the call log.
+*.calls.jsonl merge=union
