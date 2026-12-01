@@ -1,0 +1,627 @@
+{"t": "2026-12-01T14:32:12Z", "sides": [], "pids": {}, "mem_avail_mib": 12521, "load1": 0.98974609375}
+{"t": "2026-12-01T14:32:13Z", "sides": [], "pids": {}, "mem_avail_mib": 12442, "load1": 0.98974609375}
+{"t": "2026-12-01T14:32:14Z", "sides": [], "pids": {}, "mem_avail_mib": 12279, "load1": 0.98974609375}
+{"t": "2026-12-01T14:32:15Z", "sides": [], "pids": {}, "mem_avail_mib": 12065, "load1": 0.98974609375}
+{"t": "2026-12-01T14:32:16Z", "sides": [], "pids": {}, "mem_avail_mib": 11659, "load1": 2.75244140625}
+{"t": "2026-12-01T14:32:17Z", "sides": [], "pids": {}, "mem_avail_mib": 11495, "load1": 2.75244140625}
+{"t": "2026-12-01T14:32:18Z", "sides": [], "pids": {}, "mem_avail_mib": 11090, "load1": 2.75244140625}
+{"t": "2026-12-01T14:32:19Z", "sides": [], "pids": {}, "mem_avail_mib": 10958, "load1": 2.75244140625}
+{"t": "2026-12-01T14:32:20Z", "sides": [], "pids": {}, "mem_avail_mib": 10691, "load1": 2.75244140625}
+{"t": "2026-12-01T14:32:21Z", "sides": [], "pids": {}, "mem_avail_mib": 10489, "load1": 4.7744140625}
+{"t": "2026-12-01T14:32:22Z", "sides": [], "pids": {}, "mem_avail_mib": 10355, "load1": 4.7744140625}
+{"t": "2026-12-01T14:32:23Z", "sides": [], "pids": {}, "mem_avail_mib": 10204, "load1": 4.7744140625}
+{"t": "2026-12-01T14:32:24Z", "sides": [], "pids": {}, "mem_avail_mib": 9844, "load1": 4.7744140625}
+{"t": "2026-12-01T14:32:25Z", "sides": [], "pids": {}, "mem_avail_mib": 9690, "load1": 4.7744140625}
+{"t": "2026-12-01T14:32:26Z", "sides": [], "pids": {}, "mem_avail_mib": 9445, "load1": 6.47412109375}
+{"t": "2026-12-01T14:32:27Z", "sides": [], "pids": {}, "mem_avail_mib": 9246, "load1": 6.47412109375}
+{"t": "2026-12-01T14:32:28Z", "sides": [], "pids": {}, "mem_avail_mib": 9066, "load1": 6.47412109375}
+{"t": "2026-12-01T14:32:29Z", "sides": [], "pids": {}, "mem_avail_mib": 8949, "load1": 6.47412109375}
+{"t": "2026-12-01T14:32:30Z", "sides": [], "pids": {}, "mem_avail_mib": 8868, "load1": 6.47412109375}
+{"t": "2026-12-01T14:32:31Z", "sides": [], "pids": {}, "mem_avail_mib": 8914, "load1": 7.6376953125}
+{"t": "2026-12-01T14:32:32Z", "sides": [], "pids": {}, "mem_avail_mib": 8780, "load1": 7.6376953125}
+{"t": "2026-12-01T14:32:33Z", "sides": [], "pids": {}, "mem_avail_mib": 8573, "load1": 7.6376953125}
+{"t": "2026-12-01T14:32:34Z", "sides": [], "pids": {}, "mem_avail_mib": 8551, "load1": 7.6376953125}
+{"t": "2026-12-01T14:32:35Z", "sides": [], "pids": {}, "mem_avail_mib": 9653, "load1": 7.6376953125}
+{"t": "2026-12-01T14:32:36Z", "sides": [], "pids": {}, "mem_avail_mib": 10266, "load1": 7.58642578125}
+{"t": "2026-12-01T14:32:37Z", "sides": [], "pids": {}, "mem_avail_mib": 11239, "load1": 7.58642578125}
+{"t": "2026-12-01T14:32:38Z", "sides": [], "pids": {}, "mem_avail_mib": 11313, "load1": 7.58642578125}
+{"t": "2026-12-01T14:32:39Z", "sides": [], "pids": {}, "mem_avail_mib": 11524, "load1": 7.58642578125}
+{"t": "2026-12-01T14:32:40Z", "sides": [], "pids": {}, "mem_avail_mib": 11435, "load1": 7.58642578125}
+{"t": "2026-12-01T14:32:41Z", "sides": [], "pids": {}, "mem_avail_mib": 11304, "load1": 8.90087890625}
+{"t": "2026-12-01T14:32:42Z", "sides": [], "pids": {}, "mem_avail_mib": 11143, "load1": 8.90087890625}
+{"t": "2026-12-01T14:32:43Z", "sides": [], "pids": {}, "mem_avail_mib": 11113, "load1": 8.90087890625}
+{"t": "2026-12-01T14:32:44Z", "sides": [], "pids": {}, "mem_avail_mib": 11269, "load1": 8.90087890625}
+{"t": "2026-12-01T14:32:45Z", "sides": [], "pids": {}, "mem_avail_mib": 11214, "load1": 8.90087890625}
+{"t": "2026-12-01T14:32:46Z", "sides": [], "pids": {}, "mem_avail_mib": 11249, "load1": 9.7099609375}
+{"t": "2026-12-01T14:32:47Z", "sides": [], "pids": {}, "mem_avail_mib": 11644, "load1": 9.7099609375}
+{"t": "2026-12-01T14:32:48Z", "sides": [], "pids": {}, "mem_avail_mib": 11619, "load1": 9.7099609375}
+{"t": "2026-12-01T14:32:49Z", "sides": [], "pids": {}, "mem_avail_mib": 11473, "load1": 9.7099609375}
+{"t": "2026-12-01T14:32:50Z", "sides": [], "pids": {}, "mem_avail_mib": 11424, "load1": 9.7099609375}
+{"t": "2026-12-01T14:32:51Z", "sides": [], "pids": {}, "mem_avail_mib": 11555, "load1": 10.3740234375}
+{"t": "2026-12-01T14:32:52Z", "sides": [], "pids": {}, "mem_avail_mib": 11265, "load1": 10.3740234375}
+{"t": "2026-12-01T14:32:53Z", "sides": [], "pids": {}, "mem_avail_mib": 11441, "load1": 10.3740234375}
+{"t": "2026-12-01T14:32:54Z", "sides": [], "pids": {}, "mem_avail_mib": 11512, "load1": 10.3740234375}
+{"t": "2026-12-01T14:32:55Z", "sides": [], "pids": {}, "mem_avail_mib": 11504, "load1": 10.3740234375}
+{"t": "2026-12-01T14:32:56Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2590155]}, "mem_avail_mib": 11511, "load1": 10.42431640625}
+{"t": "2026-12-01T14:32:57Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2590155]}, "mem_avail_mib": 11448, "load1": 10.42431640625}
+{"t": "2026-12-01T14:32:58Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2590155]}, "mem_avail_mib": 11280, "load1": 10.42431640625}
+{"t": "2026-12-01T14:32:59Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2591549]}, "mem_avail_mib": 11351, "load1": 10.42431640625}
+{"t": "2026-12-01T14:33:00Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2591766]}, "mem_avail_mib": 11368, "load1": 10.42431640625}
+{"t": "2026-12-01T14:33:01Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2591766]}, "mem_avail_mib": 11376, "load1": 10.470703125}
+{"t": "2026-12-01T14:33:02Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2591766]}, "mem_avail_mib": 11450, "load1": 10.470703125}
+{"t": "2026-12-01T14:33:03Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2591766]}, "mem_avail_mib": 11310, "load1": 10.470703125}
+{"t": "2026-12-01T14:33:04Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2591766]}, "mem_avail_mib": 11262, "load1": 10.470703125}
+{"t": "2026-12-01T14:33:05Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2591766]}, "mem_avail_mib": 11443, "load1": 10.470703125}
+{"t": "2026-12-01T14:33:06Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2591766]}, "mem_avail_mib": 11409, "load1": 10.91357421875}
+{"t": "2026-12-01T14:33:07Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11363, "load1": 10.91357421875}
+{"t": "2026-12-01T14:33:08Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11361, "load1": 10.91357421875}
+{"t": "2026-12-01T14:33:09Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11360, "load1": 10.91357421875}
+{"t": "2026-12-01T14:33:10Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11337, "load1": 10.91357421875}
+{"t": "2026-12-01T14:33:11Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11410, "load1": 10.9208984375}
+{"t": "2026-12-01T14:33:12Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2596754]}, "mem_avail_mib": 11378, "load1": 10.9208984375}
+{"t": "2026-12-01T14:33:13Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2596896, 2596904]}, "mem_avail_mib": 11389, "load1": 10.9208984375}
+{"t": "2026-12-01T14:33:14Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2596991]}, "mem_avail_mib": 11382, "load1": 10.9208984375}
+{"t": "2026-12-01T14:33:15Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2596991]}, "mem_avail_mib": 11329, "load1": 10.9208984375}
+{"t": "2026-12-01T14:33:16Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2596991]}, "mem_avail_mib": 11387, "load1": 10.7666015625}
+{"t": "2026-12-01T14:33:17Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2596991]}, "mem_avail_mib": 11332, "load1": 10.7666015625}
+{"t": "2026-12-01T14:33:18Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2596991]}, "mem_avail_mib": 11327, "load1": 10.7666015625}
+{"t": "2026-12-01T14:33:19Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11281, "load1": 10.7666015625}
+{"t": "2026-12-01T14:33:20Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11305, "load1": 10.7666015625}
+{"t": "2026-12-01T14:33:21Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11407, "load1": 10.705078125}
+{"t": "2026-12-01T14:33:22Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11457, "load1": 10.705078125}
+{"t": "2026-12-01T14:33:23Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11395, "load1": 10.705078125}
+{"t": "2026-12-01T14:33:24Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11415, "load1": 10.705078125}
+{"t": "2026-12-01T14:33:25Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600600]}, "mem_avail_mib": 11402, "load1": 10.705078125}
+{"t": "2026-12-01T14:33:26Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11328, "load1": 11.28955078125}
+{"t": "2026-12-01T14:33:27Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11293, "load1": 11.28955078125}
+{"t": "2026-12-01T14:33:28Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11465, "load1": 11.28955078125}
+{"t": "2026-12-01T14:33:29Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11467, "load1": 11.28955078125}
+{"t": "2026-12-01T14:33:30Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11376, "load1": 11.28955078125}
+{"t": "2026-12-01T14:33:31Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11251, "load1": 12.3876953125}
+{"t": "2026-12-01T14:33:32Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11187, "load1": 12.3876953125}
+{"t": "2026-12-01T14:33:33Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11181, "load1": 12.3876953125}
+{"t": "2026-12-01T14:33:34Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11233, "load1": 12.3876953125}
+{"t": "2026-12-01T14:33:35Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11317, "load1": 12.3876953125}
+{"t": "2026-12-01T14:33:36Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11196, "load1": 13.79833984375}
+{"t": "2026-12-01T14:33:37Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11270, "load1": 13.79833984375}
+{"t": "2026-12-01T14:33:38Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11249, "load1": 13.79833984375}
+{"t": "2026-12-01T14:33:39Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11276, "load1": 13.79833984375}
+{"t": "2026-12-01T14:33:40Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11268, "load1": 13.79833984375}
+{"t": "2026-12-01T14:33:41Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11174, "load1": 14.69580078125}
+{"t": "2026-12-01T14:33:42Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11267, "load1": 14.69580078125}
+{"t": "2026-12-01T14:33:43Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11157, "load1": 14.69580078125}
+{"t": "2026-12-01T14:33:44Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11175, "load1": 14.69580078125}
+{"t": "2026-12-01T14:33:45Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11215, "load1": 14.69580078125}
+{"t": "2026-12-01T14:33:46Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11215, "load1": 15.12060546875}
+{"t": "2026-12-01T14:33:47Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11208, "load1": 15.12060546875}
+{"t": "2026-12-01T14:33:48Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11253, "load1": 15.12060546875}
+{"t": "2026-12-01T14:33:49Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2600742]}, "mem_avail_mib": 11256, "load1": 15.12060546875}
+{"t": "2026-12-01T14:33:50Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11310, "load1": 15.12060546875}
+{"t": "2026-12-01T14:33:51Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11324, "load1": 14.95068359375}
+{"t": "2026-12-01T14:33:52Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11365, "load1": 14.95068359375}
+{"t": "2026-12-01T14:33:53Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11340, "load1": 14.95068359375}
+{"t": "2026-12-01T14:33:54Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11264, "load1": 14.95068359375}
+{"t": "2026-12-01T14:33:55Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11291, "load1": 14.95068359375}
+{"t": "2026-12-01T14:33:56Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11293, "load1": 15.1953125}
+{"t": "2026-12-01T14:33:57Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610483]}, "mem_avail_mib": 11351, "load1": 15.1953125}
+{"t": "2026-12-01T14:33:58Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11330, "load1": 15.1953125}
+{"t": "2026-12-01T14:33:59Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11391, "load1": 15.1953125}
+{"t": "2026-12-01T14:34:00Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11407, "load1": 15.1953125}
+{"t": "2026-12-01T14:34:01Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11499, "load1": 15.580078125}
+{"t": "2026-12-01T14:34:02Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11579, "load1": 15.580078125}
+{"t": "2026-12-01T14:34:03Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11520, "load1": 15.580078125}
+{"t": "2026-12-01T14:34:04Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11487, "load1": 15.580078125}
+{"t": "2026-12-01T14:34:05Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11442, "load1": 15.580078125}
+{"t": "2026-12-01T14:34:06Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11436, "load1": 16.25439453125}
+{"t": "2026-12-01T14:34:07Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11524, "load1": 16.25439453125}
+{"t": "2026-12-01T14:34:08Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11579, "load1": 16.25439453125}
+{"t": "2026-12-01T14:34:09Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11591, "load1": 16.25439453125}
+{"t": "2026-12-01T14:34:10Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11575, "load1": 16.25439453125}
+{"t": "2026-12-01T14:34:11Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2610593]}, "mem_avail_mib": 11611, "load1": 17.115234375}
+{"t": "2026-12-01T14:34:12Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11674, "load1": 17.115234375}
+{"t": "2026-12-01T14:34:13Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11693, "load1": 17.115234375}
+{"t": "2026-12-01T14:34:14Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11646, "load1": 17.115234375}
+{"t": "2026-12-01T14:34:15Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11657, "load1": 17.115234375}
+{"t": "2026-12-01T14:34:16Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11661, "load1": 18.1474609375}
+{"t": "2026-12-01T14:34:17Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11667, "load1": 18.1474609375}
+{"t": "2026-12-01T14:34:18Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2614071]}, "mem_avail_mib": 11692, "load1": 18.1474609375}
+{"t": "2026-12-01T14:34:19Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2614071]}, "mem_avail_mib": 11558, "load1": 18.1474609375}
+{"t": "2026-12-01T14:34:20Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2614071]}, "mem_avail_mib": 11647, "load1": 18.1474609375}
+{"t": "2026-12-01T14:34:21Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2614071]}, "mem_avail_mib": 11699, "load1": 17.49462890625}
+{"t": "2026-12-01T14:34:22Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11619, "load1": 17.49462890625}
+{"t": "2026-12-01T14:34:23Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11618, "load1": 17.49462890625}
+{"t": "2026-12-01T14:34:24Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2615909]}, "mem_avail_mib": 11682, "load1": 17.49462890625}
+{"t": "2026-12-01T14:34:25Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2615909]}, "mem_avail_mib": 11567, "load1": 17.49462890625}
+{"t": "2026-12-01T14:34:26Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2615909]}, "mem_avail_mib": 11560, "load1": 17.21435546875}
+{"t": "2026-12-01T14:34:27Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2615909]}, "mem_avail_mib": 11583, "load1": 17.21435546875}
+{"t": "2026-12-01T14:34:28Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2615909]}, "mem_avail_mib": 11564, "load1": 17.21435546875}
+{"t": "2026-12-01T14:34:29Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2615909]}, "mem_avail_mib": 11485, "load1": 17.21435546875}
+{"t": "2026-12-01T14:34:30Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11518, "load1": 17.21435546875}
+{"t": "2026-12-01T14:34:31Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11673, "load1": 16.39599609375}
+{"t": "2026-12-01T14:34:32Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11638, "load1": 16.39599609375}
+{"t": "2026-12-01T14:34:33Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11702, "load1": 16.39599609375}
+{"t": "2026-12-01T14:34:34Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11688, "load1": 16.39599609375}
+{"t": "2026-12-01T14:34:35Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2618438]}, "mem_avail_mib": 11555, "load1": 16.39599609375}
+{"t": "2026-12-01T14:34:36Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2618438]}, "mem_avail_mib": 11525, "load1": 16.92529296875}
+{"t": "2026-12-01T14:34:37Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2618438]}, "mem_avail_mib": 11503, "load1": 16.92529296875}
+{"t": "2026-12-01T14:34:38Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2618438]}, "mem_avail_mib": 11550, "load1": 16.92529296875}
+{"t": "2026-12-01T14:34:39Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2618438]}, "mem_avail_mib": 11473, "load1": 16.92529296875}
+{"t": "2026-12-01T14:34:40Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113]}, "mem_avail_mib": 11583, "load1": 16.92529296875}
+{"t": "2026-12-01T14:34:41Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262]}, "mem_avail_mib": 11618, "load1": 17.65234375}
+{"t": "2026-12-01T14:34:42Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262]}, "mem_avail_mib": 11652, "load1": 17.65234375}
+{"t": "2026-12-01T14:34:43Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2620658]}, "mem_avail_mib": 11613, "load1": 17.65234375}
+{"t": "2026-12-01T14:34:44Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648]}, "mem_avail_mib": 11580, "load1": 17.65234375}
+{"t": "2026-12-01T14:34:45Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2621150]}, "mem_avail_mib": 11601, "load1": 17.65234375}
+{"t": "2026-12-01T14:34:46Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2621150]}, "mem_avail_mib": 11510, "load1": 17.7607421875}
+{"t": "2026-12-01T14:34:47Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2621150]}, "mem_avail_mib": 11622, "load1": 17.7607421875}
+{"t": "2026-12-01T14:34:48Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648]}, "mem_avail_mib": 11531, "load1": 17.7607421875}
+{"t": "2026-12-01T14:34:49Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648]}, "mem_avail_mib": 11430, "load1": 17.7607421875}
+{"t": "2026-12-01T14:34:50Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648]}, "mem_avail_mib": 11406, "load1": 17.7607421875}
+{"t": "2026-12-01T14:34:51Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2622523]}, "mem_avail_mib": 11415, "load1": 17.8603515625}
+{"t": "2026-12-01T14:34:52Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2622523]}, "mem_avail_mib": 11423, "load1": 17.8603515625}
+{"t": "2026-12-01T14:34:53Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2622523]}, "mem_avail_mib": 11467, "load1": 17.8603515625}
+{"t": "2026-12-01T14:34:54Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648]}, "mem_avail_mib": 11426, "load1": 17.8603515625}
+{"t": "2026-12-01T14:34:55Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648]}, "mem_avail_mib": 11378, "load1": 17.8603515625}
+{"t": "2026-12-01T14:34:56Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2623869]}, "mem_avail_mib": 11390, "load1": 17.87158203125}
+{"t": "2026-12-01T14:34:57Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2623869]}, "mem_avail_mib": 11381, "load1": 17.87158203125}
+{"t": "2026-12-01T14:34:58Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2623869]}, "mem_avail_mib": 11412, "load1": 17.87158203125}
+{"t": "2026-12-01T14:34:59Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2623869]}, "mem_avail_mib": 11493, "load1": 17.87158203125}
+{"t": "2026-12-01T14:35:00Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648, 2623869]}, "mem_avail_mib": 11442, "load1": 17.87158203125}
+{"t": "2026-12-01T14:35:01Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113, 2620262], "gate 1": [2620648]}, "mem_avail_mib": 11427, "load1": 17.96240234375}
+{"t": "2026-12-01T14:35:02Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113], "gate 1": [2620648]}, "mem_avail_mib": 11418, "load1": 17.96240234375}
+{"t": "2026-12-01T14:35:03Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113], "gate 1": [2620648]}, "mem_avail_mib": 11459, "load1": 17.96240234375}
+{"t": "2026-12-01T14:35:04Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113], "gate 1": [2620648, 2625518]}, "mem_avail_mib": 11522, "load1": 17.96240234375}
+{"t": "2026-12-01T14:35:05Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113], "gate 1": [2620648, 2625518]}, "mem_avail_mib": 11507, "load1": 17.96240234375}
+{"t": "2026-12-01T14:35:06Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113], "gate 1": [2620648, 2625518]}, "mem_avail_mib": 11445, "load1": 17.32470703125}
+{"t": "2026-12-01T14:35:07Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113], "gate 1": [2620648, 2625518]}, "mem_avail_mib": 11396, "load1": 17.32470703125}
+{"t": "2026-12-01T14:35:08Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113], "gate 1": [2620648, 2625518]}, "mem_avail_mib": 11342, "load1": 17.32470703125}
+{"t": "2026-12-01T14:35:09Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113], "gate 1": [2620648]}, "mem_avail_mib": 11534, "load1": 17.32470703125}
+{"t": "2026-12-01T14:35:10Z", "sides": ["gate 1", "lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2590113], "gate 1": [2620648]}, "mem_avail_mib": 11645, "load1": 17.32470703125}
+{"t": "2026-12-01T14:35:11Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2627455]}, "mem_avail_mib": 11629, "load1": 17.458984375}
+{"t": "2026-12-01T14:35:12Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2627455]}, "mem_avail_mib": 11538, "load1": 17.458984375}
+{"t": "2026-12-01T14:35:13Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2627455]}, "mem_avail_mib": 11456, "load1": 17.458984375}
+{"t": "2026-12-01T14:35:14Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2627455]}, "mem_avail_mib": 11360, "load1": 17.458984375}
+{"t": "2026-12-01T14:35:15Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648]}, "mem_avail_mib": 11612, "load1": 17.458984375}
+{"t": "2026-12-01T14:35:16Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648]}, "mem_avail_mib": 11466, "load1": 18.62353515625}
+{"t": "2026-12-01T14:35:17Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2629204]}, "mem_avail_mib": 11370, "load1": 18.62353515625}
+{"t": "2026-12-01T14:35:18Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2629204]}, "mem_avail_mib": 11355, "load1": 18.62353515625}
+{"t": "2026-12-01T14:35:19Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2629204]}, "mem_avail_mib": 11349, "load1": 18.62353515625}
+{"t": "2026-12-01T14:35:20Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648]}, "mem_avail_mib": 11466, "load1": 18.62353515625}
+{"t": "2026-12-01T14:35:21Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648]}, "mem_avail_mib": 11668, "load1": 18.5732421875}
+{"t": "2026-12-01T14:35:22Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648]}, "mem_avail_mib": 11697, "load1": 18.5732421875}
+{"t": "2026-12-01T14:35:23Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2630387]}, "mem_avail_mib": 11676, "load1": 18.5732421875}
+{"t": "2026-12-01T14:35:24Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2630387]}, "mem_avail_mib": 11624, "load1": 18.5732421875}
+{"t": "2026-12-01T14:35:26Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648]}, "mem_avail_mib": 11710, "load1": 18.5732421875}
+{"t": "2026-12-01T14:35:27Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2631043]}, "mem_avail_mib": 11612, "load1": 19.568359375}
+{"t": "2026-12-01T14:35:28Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2631043]}, "mem_avail_mib": 11535, "load1": 19.568359375}
+{"t": "2026-12-01T14:35:29Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2631043]}, "mem_avail_mib": 11468, "load1": 19.568359375}
+{"t": "2026-12-01T14:35:30Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648, 2631043]}, "mem_avail_mib": 11517, "load1": 19.568359375}
+{"t": "2026-12-01T14:35:31Z", "sides": ["gate 1"], "pids": {"gate 1": [2620648]}, "mem_avail_mib": 11770, "load1": 19.568359375}
+{"t": "2026-12-01T14:35:32Z", "sides": [], "pids": {}, "mem_avail_mib": 11693, "load1": 19.0419921875}
+{"t": "2026-12-01T14:35:33Z", "sides": [], "pids": {}, "mem_avail_mib": 11640, "load1": 19.0419921875}
+{"t": "2026-12-01T14:35:34Z", "sides": [], "pids": {}, "mem_avail_mib": 11527, "load1": 19.0419921875}
+{"t": "2026-12-01T14:35:35Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2633060]}, "mem_avail_mib": 11433, "load1": 19.0419921875}
+{"t": "2026-12-01T14:35:36Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2633060]}, "mem_avail_mib": 11339, "load1": 19.0419921875}
+{"t": "2026-12-01T14:35:37Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2633060]}, "mem_avail_mib": 11180, "load1": 19.03857421875}
+{"t": "2026-12-01T14:35:38Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2633060]}, "mem_avail_mib": 11087, "load1": 19.03857421875}
+{"t": "2026-12-01T14:35:39Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2633060]}, "mem_avail_mib": 11024, "load1": 19.03857421875}
+{"t": "2026-12-01T14:35:40Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11034, "load1": 19.03857421875}
+{"t": "2026-12-01T14:35:41Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11169, "load1": 19.03857421875}
+{"t": "2026-12-01T14:35:42Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2634460]}, "mem_avail_mib": 11278, "load1": 18.234375}
+{"t": "2026-12-01T14:35:43Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2634460]}, "mem_avail_mib": 11333, "load1": 18.234375}
+{"t": "2026-12-01T14:35:44Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2634460]}, "mem_avail_mib": 11237, "load1": 18.234375}
+{"t": "2026-12-01T14:35:45Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2634460]}, "mem_avail_mib": 11164, "load1": 18.234375}
+{"t": "2026-12-01T14:35:46Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2634460]}, "mem_avail_mib": 11009, "load1": 18.234375}
+{"t": "2026-12-01T14:35:47Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2634460]}, "mem_avail_mib": 10877, "load1": 17.97509765625}
+{"t": "2026-12-01T14:35:48Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2634460]}, "mem_avail_mib": 10965, "load1": 17.97509765625}
+{"t": "2026-12-01T14:35:49Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11020, "load1": 17.97509765625}
+{"t": "2026-12-01T14:35:50Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 10960, "load1": 17.97509765625}
+{"t": "2026-12-01T14:35:51Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2636141]}, "mem_avail_mib": 10964, "load1": 17.97509765625}
+{"t": "2026-12-01T14:35:52Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2636275]}, "mem_avail_mib": 10888, "load1": 17.73681640625}
+{"t": "2026-12-01T14:35:53Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2636275]}, "mem_avail_mib": 10852, "load1": 17.73681640625}
+{"t": "2026-12-01T14:35:54Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2636275]}, "mem_avail_mib": 10840, "load1": 17.73681640625}
+{"t": "2026-12-01T14:35:55Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2636275]}, "mem_avail_mib": 10808, "load1": 17.73681640625}
+{"t": "2026-12-01T14:35:56Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2636275]}, "mem_avail_mib": 10987, "load1": 17.73681640625}
+{"t": "2026-12-01T14:35:57Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2636275]}, "mem_avail_mib": 11073, "load1": 17.197265625}
+{"t": "2026-12-01T14:35:58Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2636275]}, "mem_avail_mib": 11049, "load1": 17.197265625}
+{"t": "2026-12-01T14:35:59Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11205, "load1": 17.197265625}
+{"t": "2026-12-01T14:36:00Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11409, "load1": 17.197265625}
+{"t": "2026-12-01T14:36:01Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2637318]}, "mem_avail_mib": 11409, "load1": 17.197265625}
+{"t": "2026-12-01T14:36:02Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2637318]}, "mem_avail_mib": 11386, "load1": 16.94091796875}
+{"t": "2026-12-01T14:36:03Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2637318]}, "mem_avail_mib": 11411, "load1": 16.94091796875}
+{"t": "2026-12-01T14:36:04Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11492, "load1": 16.94091796875}
+{"t": "2026-12-01T14:36:05Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11537, "load1": 16.94091796875}
+{"t": "2026-12-01T14:36:06Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2638497]}, "mem_avail_mib": 11487, "load1": 16.94091796875}
+{"t": "2026-12-01T14:36:07Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2638497]}, "mem_avail_mib": 11636, "load1": 16.78515625}
+{"t": "2026-12-01T14:36:08Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2638497]}, "mem_avail_mib": 11530, "load1": 16.78515625}
+{"t": "2026-12-01T14:36:09Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11473, "load1": 16.78515625}
+{"t": "2026-12-01T14:36:10Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11431, "load1": 16.78515625}
+{"t": "2026-12-01T14:36:11Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2639455]}, "mem_avail_mib": 11514, "load1": 16.78515625}
+{"t": "2026-12-01T14:36:12Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2639455]}, "mem_avail_mib": 11558, "load1": 16.08154296875}
+{"t": "2026-12-01T14:36:13Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2639455]}, "mem_avail_mib": 11508, "load1": 16.08154296875}
+{"t": "2026-12-01T14:36:14Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11578, "load1": 16.08154296875}
+{"t": "2026-12-01T14:36:15Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11578, "load1": 16.08154296875}
+{"t": "2026-12-01T14:36:16Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2640590]}, "mem_avail_mib": 11541, "load1": 16.08154296875}
+{"t": "2026-12-01T14:36:17Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2640590]}, "mem_avail_mib": 11636, "load1": 15.43408203125}
+{"t": "2026-12-01T14:36:18Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11597, "load1": 15.43408203125}
+{"t": "2026-12-01T14:36:19Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2641072]}, "mem_avail_mib": 11610, "load1": 15.43408203125}
+{"t": "2026-12-01T14:36:20Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2641072]}, "mem_avail_mib": 11543, "load1": 15.43408203125}
+{"t": "2026-12-01T14:36:21Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11600, "load1": 15.43408203125}
+{"t": "2026-12-01T14:36:22Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2641489]}, "mem_avail_mib": 11622, "load1": 15.23876953125}
+{"t": "2026-12-01T14:36:23Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2641489]}, "mem_avail_mib": 11610, "load1": 15.23876953125}
+{"t": "2026-12-01T14:36:24Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2641489]}, "mem_avail_mib": 11665, "load1": 15.23876953125}
+{"t": "2026-12-01T14:36:25Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976, 2641489]}, "mem_avail_mib": 11681, "load1": 15.23876953125}
+{"t": "2026-12-01T14:36:26Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11585, "load1": 15.23876953125}
+{"t": "2026-12-01T14:36:27Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2632976]}, "mem_avail_mib": 11529, "load1": 15.21923828125}
+{"t": "2026-12-01T14:36:28Z", "sides": [], "pids": {}, "mem_avail_mib": 11490, "load1": 15.21923828125}
+{"t": "2026-12-01T14:36:29Z", "sides": [], "pids": {}, "mem_avail_mib": 11517, "load1": 15.21923828125}
+{"t": "2026-12-01T14:36:30Z", "sides": [], "pids": {}, "mem_avail_mib": 11697, "load1": 15.21923828125}
+{"t": "2026-12-01T14:36:31Z", "sides": [], "pids": {}, "mem_avail_mib": 11627, "load1": 15.21923828125}
+{"t": "2026-12-01T14:36:32Z", "sides": [], "pids": {}, "mem_avail_mib": 11538, "load1": 15.04150390625}
+{"t": "2026-12-01T14:36:33Z", "sides": [], "pids": {}, "mem_avail_mib": 11650, "load1": 15.04150390625}
+{"t": "2026-12-01T14:36:34Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2644184]}, "mem_avail_mib": 11597, "load1": 15.04150390625}
+{"t": "2026-12-01T14:36:35Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2644832]}, "mem_avail_mib": 11542, "load1": 15.04150390625}
+{"t": "2026-12-01T14:36:36Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2644961]}, "mem_avail_mib": 11436, "load1": 15.04150390625}
+{"t": "2026-12-01T14:36:37Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2644961]}, "mem_avail_mib": 11422, "load1": 14.9580078125}
+{"t": "2026-12-01T14:36:38Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2644961]}, "mem_avail_mib": 11531, "load1": 14.9580078125}
+{"t": "2026-12-01T14:36:39Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2644961]}, "mem_avail_mib": 11544, "load1": 14.9580078125}
+{"t": "2026-12-01T14:36:40Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11540, "load1": 14.9580078125}
+{"t": "2026-12-01T14:36:41Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11560, "load1": 14.9580078125}
+{"t": "2026-12-01T14:36:42Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11445, "load1": 14.560546875}
+{"t": "2026-12-01T14:36:43Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2647382]}, "mem_avail_mib": 11407, "load1": 14.560546875}
+{"t": "2026-12-01T14:36:44Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2647382]}, "mem_avail_mib": 11586, "load1": 14.560546875}
+{"t": "2026-12-01T14:36:45Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2647382]}, "mem_avail_mib": 11626, "load1": 14.560546875}
+{"t": "2026-12-01T14:36:46Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2647382]}, "mem_avail_mib": 11592, "load1": 13.875}
+{"t": "2026-12-01T14:36:47Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11555, "load1": 13.875}
+{"t": "2026-12-01T14:36:48Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11521, "load1": 13.875}
+{"t": "2026-12-01T14:36:49Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2649002]}, "mem_avail_mib": 11662, "load1": 13.875}
+{"t": "2026-12-01T14:36:50Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2649002]}, "mem_avail_mib": 11606, "load1": 13.875}
+{"t": "2026-12-01T14:36:51Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2649002]}, "mem_avail_mib": 11564, "load1": 13.875}
+{"t": "2026-12-01T14:36:52Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2649002]}, "mem_avail_mib": 11451, "load1": 13.724609375}
+{"t": "2026-12-01T14:36:53Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2649002]}, "mem_avail_mib": 11442, "load1": 13.724609375}
+{"t": "2026-12-01T14:36:54Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2649002]}, "mem_avail_mib": 11464, "load1": 13.724609375}
+{"t": "2026-12-01T14:36:55Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2649002]}, "mem_avail_mib": 11364, "load1": 13.724609375}
+{"t": "2026-12-01T14:36:56Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11369, "load1": 13.724609375}
+{"t": "2026-12-01T14:36:57Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11526, "load1": 13.66650390625}
+{"t": "2026-12-01T14:36:58Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11527, "load1": 13.66650390625}
+{"t": "2026-12-01T14:36:59Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2651604]}, "mem_avail_mib": 11575, "load1": 13.66650390625}
+{"t": "2026-12-01T14:37:00Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2651604]}, "mem_avail_mib": 11547, "load1": 13.66650390625}
+{"t": "2026-12-01T14:37:01Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2651604]}, "mem_avail_mib": 11435, "load1": 14.494140625}
+{"t": "2026-12-01T14:37:02Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2651604]}, "mem_avail_mib": 11430, "load1": 14.494140625}
+{"t": "2026-12-01T14:37:03Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11635, "load1": 14.494140625}
+{"t": "2026-12-01T14:37:04Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2652707]}, "mem_avail_mib": 11721, "load1": 14.494140625}
+{"t": "2026-12-01T14:37:05Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2652707]}, "mem_avail_mib": 11592, "load1": 14.494140625}
+{"t": "2026-12-01T14:37:06Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2652707]}, "mem_avail_mib": 11537, "load1": 14.494140625}
+{"t": "2026-12-01T14:37:07Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11558, "load1": 14.0537109375}
+{"t": "2026-12-01T14:37:08Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11645, "load1": 14.0537109375}
+{"t": "2026-12-01T14:37:09Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2653720]}, "mem_avail_mib": 11670, "load1": 14.0537109375}
+{"t": "2026-12-01T14:37:10Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2653720]}, "mem_avail_mib": 11660, "load1": 14.0537109375}
+{"t": "2026-12-01T14:37:11Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11637, "load1": 14.0537109375}
+{"t": "2026-12-01T14:37:12Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11675, "load1": 13.88916015625}
+{"t": "2026-12-01T14:37:13Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2654764]}, "mem_avail_mib": 11598, "load1": 13.88916015625}
+{"t": "2026-12-01T14:37:14Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2654764]}, "mem_avail_mib": 11549, "load1": 13.88916015625}
+{"t": "2026-12-01T14:37:15Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2654764]}, "mem_avail_mib": 11457, "load1": 13.88916015625}
+{"t": "2026-12-01T14:37:16Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2655603]}, "mem_avail_mib": 11393, "load1": 14.21875}
+{"t": "2026-12-01T14:37:17Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2655603]}, "mem_avail_mib": 11362, "load1": 14.21875}
+{"t": "2026-12-01T14:37:18Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2655603]}, "mem_avail_mib": 11270, "load1": 14.21875}
+{"t": "2026-12-01T14:37:19Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178, 2655603]}, "mem_avail_mib": 11219, "load1": 14.21875}
+{"t": "2026-12-01T14:37:20Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11377, "load1": 14.21875}
+{"t": "2026-12-01T14:37:21Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2644178]}, "mem_avail_mib": 11497, "load1": 13.880859375}
+{"t": "2026-12-01T14:37:22Z", "sides": [], "pids": {}, "mem_avail_mib": 11511, "load1": 13.880859375}
+{"t": "2026-12-01T14:37:23Z", "sides": [], "pids": {}, "mem_avail_mib": 11501, "load1": 13.880859375}
+{"t": "2026-12-01T14:37:24Z", "sides": [], "pids": {}, "mem_avail_mib": 11430, "load1": 13.880859375}
+{"t": "2026-12-01T14:37:25Z", "sides": [], "pids": {}, "mem_avail_mib": 11554, "load1": 13.880859375}
+{"t": "2026-12-01T14:37:26Z", "sides": [], "pids": {}, "mem_avail_mib": 11635, "load1": 13.970703125}
+{"t": "2026-12-01T14:37:27Z", "sides": [], "pids": {}, "mem_avail_mib": 11551, "load1": 13.970703125}
+{"t": "2026-12-01T14:37:28Z", "sides": [], "pids": {}, "mem_avail_mib": 11596, "load1": 13.970703125}
+{"t": "2026-12-01T14:37:29Z", "sides": [], "pids": {}, "mem_avail_mib": 11661, "load1": 13.970703125}
+{"t": "2026-12-01T14:37:30Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2660002]}, "mem_avail_mib": 11608, "load1": 13.970703125}
+{"t": "2026-12-01T14:37:31Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2660002]}, "mem_avail_mib": 11659, "load1": 14.45361328125}
+{"t": "2026-12-01T14:37:32Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11702, "load1": 14.45361328125}
+{"t": "2026-12-01T14:37:33Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2660382]}, "mem_avail_mib": 11669, "load1": 14.45361328125}
+{"t": "2026-12-01T14:37:34Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2660382]}, "mem_avail_mib": 11630, "load1": 14.45361328125}
+{"t": "2026-12-01T14:37:35Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11636, "load1": 14.45361328125}
+{"t": "2026-12-01T14:37:36Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11670, "load1": 13.8564453125}
+{"t": "2026-12-01T14:37:37Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2661270]}, "mem_avail_mib": 11640, "load1": 13.8564453125}
+{"t": "2026-12-01T14:37:38Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2661270]}, "mem_avail_mib": 11597, "load1": 13.8564453125}
+{"t": "2026-12-01T14:37:39Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11615, "load1": 13.8564453125}
+{"t": "2026-12-01T14:37:40Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11661, "load1": 13.8564453125}
+{"t": "2026-12-01T14:37:41Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11764, "load1": 14.0283203125}
+{"t": "2026-12-01T14:37:42Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11800, "load1": 14.0283203125}
+{"t": "2026-12-01T14:37:43Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11730, "load1": 14.0283203125}
+{"t": "2026-12-01T14:37:44Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11728, "load1": 14.0283203125}
+{"t": "2026-12-01T14:37:45Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11721, "load1": 14.0283203125}
+{"t": "2026-12-01T14:37:46Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11630, "load1": 15.6279296875}
+{"t": "2026-12-01T14:37:47Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11560, "load1": 15.6279296875}
+{"t": "2026-12-01T14:37:48Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11584, "load1": 15.6279296875}
+{"t": "2026-12-01T14:37:49Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11624, "load1": 15.6279296875}
+{"t": "2026-12-01T14:37:50Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11612, "load1": 15.6279296875}
+{"t": "2026-12-01T14:37:51Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11622, "load1": 16.859375}
+{"t": "2026-12-01T14:37:52Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11601, "load1": 16.859375}
+{"t": "2026-12-01T14:37:53Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11523, "load1": 16.859375}
+{"t": "2026-12-01T14:37:54Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11541, "load1": 16.859375}
+{"t": "2026-12-01T14:37:55Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2662104]}, "mem_avail_mib": 11623, "load1": 16.859375}
+{"t": "2026-12-01T14:37:56Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11593, "load1": 16.79052734375}
+{"t": "2026-12-01T14:37:57Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11582, "load1": 16.79052734375}
+{"t": "2026-12-01T14:37:58Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2666425]}, "mem_avail_mib": 11614, "load1": 16.79052734375}
+{"t": "2026-12-01T14:37:59Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2666425]}, "mem_avail_mib": 11578, "load1": 16.79052734375}
+{"t": "2026-12-01T14:38:00Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2666425]}, "mem_avail_mib": 11580, "load1": 16.79052734375}
+{"t": "2026-12-01T14:38:01Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2666425]}, "mem_avail_mib": 11618, "load1": 17.7685546875}
+{"t": "2026-12-01T14:38:02Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2666425]}, "mem_avail_mib": 11579, "load1": 17.7685546875}
+{"t": "2026-12-01T14:38:03Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2666425]}, "mem_avail_mib": 11479, "load1": 17.7685546875}
+{"t": "2026-12-01T14:38:04Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11511, "load1": 17.7685546875}
+{"t": "2026-12-01T14:38:05Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11516, "load1": 17.7685546875}
+{"t": "2026-12-01T14:38:06Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2667854]}, "mem_avail_mib": 11570, "load1": 16.90576171875}
+{"t": "2026-12-01T14:38:07Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2667854]}, "mem_avail_mib": 11517, "load1": 16.90576171875}
+{"t": "2026-12-01T14:38:08Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11590, "load1": 16.90576171875}
+{"t": "2026-12-01T14:38:09Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11653, "load1": 16.90576171875}
+{"t": "2026-12-01T14:38:10Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11619, "load1": 16.90576171875}
+{"t": "2026-12-01T14:38:11Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11601, "load1": 17.79443359375}
+{"t": "2026-12-01T14:38:12Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11634, "load1": 17.79443359375}
+{"t": "2026-12-01T14:38:13Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2669200]}, "mem_avail_mib": 11688, "load1": 17.79443359375}
+{"t": "2026-12-01T14:38:14Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2669200]}, "mem_avail_mib": 11633, "load1": 17.79443359375}
+{"t": "2026-12-01T14:38:15Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11516, "load1": 17.79443359375}
+{"t": "2026-12-01T14:38:16Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11629, "load1": 17.89111328125}
+{"t": "2026-12-01T14:38:17Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2670244]}, "mem_avail_mib": 11613, "load1": 17.89111328125}
+{"t": "2026-12-01T14:38:18Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2670244]}, "mem_avail_mib": 11614, "load1": 17.89111328125}
+{"t": "2026-12-01T14:38:19Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2670244]}, "mem_avail_mib": 11484, "load1": 17.89111328125}
+{"t": "2026-12-01T14:38:20Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2670244]}, "mem_avail_mib": 11469, "load1": 17.89111328125}
+{"t": "2026-12-01T14:38:21Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11359, "load1": 17.0185546875}
+{"t": "2026-12-01T14:38:22Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2671296]}, "mem_avail_mib": 11277, "load1": 17.0185546875}
+{"t": "2026-12-01T14:38:23Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2671296]}, "mem_avail_mib": 11343, "load1": 17.0185546875}
+{"t": "2026-12-01T14:38:24Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2671296]}, "mem_avail_mib": 11644, "load1": 17.0185546875}
+{"t": "2026-12-01T14:38:25Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990, 2671296]}, "mem_avail_mib": 11534, "load1": 17.0185546875}
+{"t": "2026-12-01T14:38:26Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11532, "load1": 17.25732421875}
+{"t": "2026-12-01T14:38:27Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11527, "load1": 17.25732421875}
+{"t": "2026-12-01T14:38:28Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2659990]}, "mem_avail_mib": 11585, "load1": 17.25732421875}
+{"t": "2026-12-01T14:38:29Z", "sides": [], "pids": {}, "mem_avail_mib": 11600, "load1": 17.25732421875}
+{"t": "2026-12-01T14:38:30Z", "sides": [], "pids": {}, "mem_avail_mib": 11643, "load1": 17.25732421875}
+{"t": "2026-12-01T14:38:31Z", "sides": [], "pids": {}, "mem_avail_mib": 11650, "load1": 16.99609375}
+{"t": "2026-12-01T14:38:32Z", "sides": [], "pids": {}, "mem_avail_mib": 11685, "load1": 16.99609375}
+{"t": "2026-12-01T14:38:33Z", "sides": [], "pids": {}, "mem_avail_mib": 11792, "load1": 16.99609375}
+{"t": "2026-12-01T14:38:34Z", "sides": [], "pids": {}, "mem_avail_mib": 11694, "load1": 16.99609375}
+{"t": "2026-12-01T14:38:35Z", "sides": [], "pids": {}, "mem_avail_mib": 11581, "load1": 16.99609375}
+{"t": "2026-12-01T14:38:36Z", "sides": [], "pids": {}, "mem_avail_mib": 11579, "load1": 17.07666015625}
+{"t": "2026-12-01T14:38:37Z", "sides": [], "pids": {}, "mem_avail_mib": 11508, "load1": 17.07666015625}
+{"t": "2026-12-01T14:38:38Z", "sides": [], "pids": {}, "mem_avail_mib": 11477, "load1": 17.07666015625}
+{"t": "2026-12-01T14:38:39Z", "sides": [], "pids": {}, "mem_avail_mib": 11434, "load1": 17.07666015625}
+{"t": "2026-12-01T14:38:40Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2676209]}, "mem_avail_mib": 11347, "load1": 17.07666015625}
+{"t": "2026-12-01T14:38:41Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2676209]}, "mem_avail_mib": 11272, "load1": 16.91015625}
+{"t": "2026-12-01T14:38:42Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11568, "load1": 16.91015625}
+{"t": "2026-12-01T14:38:43Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2676759]}, "mem_avail_mib": 11571, "load1": 16.91015625}
+{"t": "2026-12-01T14:38:44Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2676759]}, "mem_avail_mib": 11468, "load1": 16.91015625}
+{"t": "2026-12-01T14:38:45Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2676759]}, "mem_avail_mib": 11504, "load1": 16.91015625}
+{"t": "2026-12-01T14:38:46Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11578, "load1": 17.71826171875}
+{"t": "2026-12-01T14:38:47Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11655, "load1": 17.71826171875}
+{"t": "2026-12-01T14:38:48Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11532, "load1": 17.71826171875}
+{"t": "2026-12-01T14:38:49Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2678590]}, "mem_avail_mib": 11519, "load1": 17.71826171875}
+{"t": "2026-12-01T14:38:50Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2678590]}, "mem_avail_mib": 11667, "load1": 17.71826171875}
+{"t": "2026-12-01T14:38:51Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2678590]}, "mem_avail_mib": 11587, "load1": 17.02001953125}
+{"t": "2026-12-01T14:38:52Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2678590]}, "mem_avail_mib": 11523, "load1": 17.02001953125}
+{"t": "2026-12-01T14:38:53Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2678590]}, "mem_avail_mib": 11401, "load1": 17.02001953125}
+{"t": "2026-12-01T14:38:54Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11485, "load1": 17.02001953125}
+{"t": "2026-12-01T14:38:55Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11588, "load1": 17.02001953125}
+{"t": "2026-12-01T14:38:56Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2680483]}, "mem_avail_mib": 11616, "load1": 17.4189453125}
+{"t": "2026-12-01T14:38:57Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2680483]}, "mem_avail_mib": 11641, "load1": 17.4189453125}
+{"t": "2026-12-01T14:38:58Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2680483]}, "mem_avail_mib": 11659, "load1": 17.4189453125}
+{"t": "2026-12-01T14:38:59Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2680483]}, "mem_avail_mib": 11647, "load1": 17.4189453125}
+{"t": "2026-12-01T14:39:00Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2680483]}, "mem_avail_mib": 11579, "load1": 17.4189453125}
+{"t": "2026-12-01T14:39:01Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2680483]}, "mem_avail_mib": 11512, "load1": 17.22509765625}
+{"t": "2026-12-01T14:39:02Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11565, "load1": 17.22509765625}
+{"t": "2026-12-01T14:39:03Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11659, "load1": 17.22509765625}
+{"t": "2026-12-01T14:39:04Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2682453]}, "mem_avail_mib": 11685, "load1": 17.22509765625}
+{"t": "2026-12-01T14:39:05Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2682453]}, "mem_avail_mib": 11720, "load1": 17.22509765625}
+{"t": "2026-12-01T14:39:06Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2682453]}, "mem_avail_mib": 11681, "load1": 16.88671875}
+{"t": "2026-12-01T14:39:07Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2682453]}, "mem_avail_mib": 11705, "load1": 16.88671875}
+{"t": "2026-12-01T14:39:08Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11793, "load1": 16.88671875}
+{"t": "2026-12-01T14:39:09Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11755, "load1": 16.88671875}
+{"t": "2026-12-01T14:39:10Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11775, "load1": 16.88671875}
+{"t": "2026-12-01T14:39:11Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2683627]}, "mem_avail_mib": 11818, "load1": 16.7353515625}
+{"t": "2026-12-01T14:39:12Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2683627]}, "mem_avail_mib": 11768, "load1": 16.7353515625}
+{"t": "2026-12-01T14:39:13Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2683627]}, "mem_avail_mib": 11707, "load1": 16.7353515625}
+{"t": "2026-12-01T14:39:14Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2683627]}, "mem_avail_mib": 11679, "load1": 16.7353515625}
+{"t": "2026-12-01T14:39:15Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11739, "load1": 16.7353515625}
+{"t": "2026-12-01T14:39:16Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11832, "load1": 16.51611328125}
+{"t": "2026-12-01T14:39:17Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11825, "load1": 16.51611328125}
+{"t": "2026-12-01T14:39:18Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2684862]}, "mem_avail_mib": 11839, "load1": 16.51611328125}
+{"t": "2026-12-01T14:39:19Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189, 2684862]}, "mem_avail_mib": 11767, "load1": 16.51611328125}
+{"t": "2026-12-01T14:39:20Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11711, "load1": 16.51611328125}
+{"t": "2026-12-01T14:39:21Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11651, "load1": 16.87548828125}
+{"t": "2026-12-01T14:39:22Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11680, "load1": 16.87548828125}
+{"t": "2026-12-01T14:39:23Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2676189]}, "mem_avail_mib": 11656, "load1": 16.87548828125}
+{"t": "2026-12-01T14:39:24Z", "sides": [], "pids": {}, "mem_avail_mib": 11579, "load1": 16.87548828125}
+{"t": "2026-12-01T14:39:25Z", "sides": [], "pids": {}, "mem_avail_mib": 11648, "load1": 16.87548828125}
+{"t": "2026-12-01T14:39:26Z", "sides": [], "pids": {}, "mem_avail_mib": 11525, "load1": 16.56494140625}
+{"t": "2026-12-01T14:39:27Z", "sides": [], "pids": {}, "mem_avail_mib": 11603, "load1": 16.56494140625}
+{"t": "2026-12-01T14:39:28Z", "sides": [], "pids": {}, "mem_avail_mib": 11669, "load1": 16.56494140625}
+{"t": "2026-12-01T14:39:29Z", "sides": [], "pids": {}, "mem_avail_mib": 11635, "load1": 16.56494140625}
+{"t": "2026-12-01T14:39:30Z", "sides": [], "pids": {}, "mem_avail_mib": 11656, "load1": 16.56494140625}
+{"t": "2026-12-01T14:39:31Z", "sides": [], "pids": {}, "mem_avail_mib": 11580, "load1": 16.279296875}
+{"t": "2026-12-01T14:39:32Z", "sides": [], "pids": {}, "mem_avail_mib": 11585, "load1": 16.279296875}
+{"t": "2026-12-01T14:39:33Z", "sides": [], "pids": {}, "mem_avail_mib": 11600, "load1": 16.279296875}
+{"t": "2026-12-01T14:39:34Z", "sides": [], "pids": {}, "mem_avail_mib": 11546, "load1": 16.279296875}
+{"t": "2026-12-01T14:39:35Z", "sides": [], "pids": {}, "mem_avail_mib": 11622, "load1": 16.279296875}
+{"t": "2026-12-01T14:39:36Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2689295]}, "mem_avail_mib": 11707, "load1": 16.0166015625}
+{"t": "2026-12-01T14:39:37Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2689295]}, "mem_avail_mib": 11672, "load1": 16.0166015625}
+{"t": "2026-12-01T14:39:38Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11562, "load1": 16.0166015625}
+{"t": "2026-12-01T14:39:39Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2690066]}, "mem_avail_mib": 11526, "load1": 16.0166015625}
+{"t": "2026-12-01T14:39:40Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2690066]}, "mem_avail_mib": 11448, "load1": 16.0166015625}
+{"t": "2026-12-01T14:39:41Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2690066]}, "mem_avail_mib": 11537, "load1": 16.17578125}
+{"t": "2026-12-01T14:39:42Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2690066]}, "mem_avail_mib": 11493, "load1": 16.17578125}
+{"t": "2026-12-01T14:39:43Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2690066]}, "mem_avail_mib": 11472, "load1": 16.17578125}
+{"t": "2026-12-01T14:39:44Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11556, "load1": 16.17578125}
+{"t": "2026-12-01T14:39:45Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11634, "load1": 16.17578125}
+{"t": "2026-12-01T14:39:46Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11658, "load1": 16.16162109375}
+{"t": "2026-12-01T14:39:47Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2691610]}, "mem_avail_mib": 11717, "load1": 16.16162109375}
+{"t": "2026-12-01T14:39:48Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2691610]}, "mem_avail_mib": 11771, "load1": 16.16162109375}
+{"t": "2026-12-01T14:39:49Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2691610]}, "mem_avail_mib": 11755, "load1": 16.16162109375}
+{"t": "2026-12-01T14:39:50Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2691610]}, "mem_avail_mib": 11724, "load1": 16.16162109375}
+{"t": "2026-12-01T14:39:51Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2691610]}, "mem_avail_mib": 11699, "load1": 15.908203125}
+{"t": "2026-12-01T14:39:52Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2691610]}, "mem_avail_mib": 11654, "load1": 15.908203125}
+{"t": "2026-12-01T14:39:53Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11695, "load1": 15.908203125}
+{"t": "2026-12-01T14:39:54Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11605, "load1": 15.908203125}
+{"t": "2026-12-01T14:39:55Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2693785]}, "mem_avail_mib": 11660, "load1": 15.908203125}
+{"t": "2026-12-01T14:39:56Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2693785]}, "mem_avail_mib": 11784, "load1": 15.51513671875}
+{"t": "2026-12-01T14:39:57Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2693785]}, "mem_avail_mib": 11708, "load1": 15.51513671875}
+{"t": "2026-12-01T14:39:58Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2693785]}, "mem_avail_mib": 11674, "load1": 15.51513671875}
+{"t": "2026-12-01T14:40:00Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2693785]}, "mem_avail_mib": 11680, "load1": 15.51513671875}
+{"t": "2026-12-01T14:40:01Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2693785]}, "mem_avail_mib": 11675, "load1": 15.51513671875}
+{"t": "2026-12-01T14:40:02Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2693785]}, "mem_avail_mib": 11733, "load1": 16.03466796875}
+{"t": "2026-12-01T14:40:03Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11834, "load1": 16.03466796875}
+{"t": "2026-12-01T14:40:04Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11825, "load1": 16.03466796875}
+{"t": "2026-12-01T14:40:05Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2695641]}, "mem_avail_mib": 11736, "load1": 16.03466796875}
+{"t": "2026-12-01T14:40:06Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2695641]}, "mem_avail_mib": 11640, "load1": 16.03466796875}
+{"t": "2026-12-01T14:40:07Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2695641]}, "mem_avail_mib": 11631, "load1": 15.55126953125}
+{"t": "2026-12-01T14:40:08Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11736, "load1": 15.55126953125}
+{"t": "2026-12-01T14:40:09Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11742, "load1": 15.55126953125}
+{"t": "2026-12-01T14:40:10Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2696807]}, "mem_avail_mib": 11645, "load1": 15.55126953125}
+{"t": "2026-12-01T14:40:11Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2696941]}, "mem_avail_mib": 11556, "load1": 15.55126953125}
+{"t": "2026-12-01T14:40:12Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2696941]}, "mem_avail_mib": 11443, "load1": 15.90771484375}
+{"t": "2026-12-01T14:40:13Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11564, "load1": 15.90771484375}
+{"t": "2026-12-01T14:40:14Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11624, "load1": 15.90771484375}
+{"t": "2026-12-01T14:40:15Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11610, "load1": 15.90771484375}
+{"t": "2026-12-01T14:40:16Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11602, "load1": 15.90771484375}
+{"t": "2026-12-01T14:40:17Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2698282]}, "mem_avail_mib": 11670, "load1": 15.8349609375}
+{"t": "2026-12-01T14:40:18Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2698282]}, "mem_avail_mib": 11625, "load1": 15.8349609375}
+{"t": "2026-12-01T14:40:19Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2698282]}, "mem_avail_mib": 11650, "load1": 15.8349609375}
+{"t": "2026-12-01T14:40:20Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265, 2698282]}, "mem_avail_mib": 11686, "load1": 15.8349609375}
+{"t": "2026-12-01T14:40:21Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11641, "load1": 15.8349609375}
+{"t": "2026-12-01T14:40:22Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11639, "load1": 15.52783203125}
+{"t": "2026-12-01T14:40:23Z", "sides": ["lever spend-ledger-try1"], "pids": {"lever spend-ledger-try1": [2689265]}, "mem_avail_mib": 11576, "load1": 15.52783203125}
+{"t": "2026-12-01T14:40:24Z", "sides": [], "pids": {}, "mem_avail_mib": 11646, "load1": 15.52783203125}
+{"t": "2026-12-01T14:40:25Z", "sides": [], "pids": {}, "mem_avail_mib": 11752, "load1": 15.52783203125}
+{"t": "2026-12-01T14:40:26Z", "sides": [], "pids": {}, "mem_avail_mib": 11784, "load1": 15.52783203125}
+{"t": "2026-12-01T14:40:27Z", "sides": [], "pids": {}, "mem_avail_mib": 11772, "load1": 16.12646484375}
+{"t": "2026-12-01T14:40:28Z", "sides": [], "pids": {}, "mem_avail_mib": 11786, "load1": 16.12646484375}
+{"t": "2026-12-01T14:40:29Z", "sides": [], "pids": {}, "mem_avail_mib": 11788, "load1": 16.12646484375}
+{"t": "2026-12-01T14:40:30Z", "sides": [], "pids": {}, "mem_avail_mib": 11775, "load1": 16.12646484375}
+{"t": "2026-12-01T14:40:31Z", "sides": [], "pids": {}, "mem_avail_mib": 11718, "load1": 16.12646484375}
+{"t": "2026-12-01T14:40:32Z", "sides": [], "pids": {}, "mem_avail_mib": 11647, "load1": 15.7158203125}
+{"t": "2026-12-01T14:40:33Z", "sides": [], "pids": {}, "mem_avail_mib": 11768, "load1": 15.7158203125}
+{"t": "2026-12-01T14:40:34Z", "sides": [], "pids": {}, "mem_avail_mib": 11718, "load1": 15.7158203125}
+{"t": "2026-12-01T14:40:35Z", "sides": [], "pids": {}, "mem_avail_mib": 11772, "load1": 15.7158203125}
+{"t": "2026-12-01T14:40:36Z", "sides": [], "pids": {}, "mem_avail_mib": 11730, "load1": 15.7158203125}
+{"t": "2026-12-01T14:40:37Z", "sides": [], "pids": {}, "mem_avail_mib": 11797, "load1": 15.89892578125}
+{"t": "2026-12-01T14:40:38Z", "sides": [], "pids": {}, "mem_avail_mib": 11856, "load1": 15.89892578125}
+{"t": "2026-12-01T14:40:39Z", "sides": [], "pids": {}, "mem_avail_mib": 11731, "load1": 15.89892578125}
+{"t": "2026-12-01T14:40:40Z", "sides": [], "pids": {}, "mem_avail_mib": 11569, "load1": 15.89892578125}
+{"t": "2026-12-01T14:40:41Z", "sides": [], "pids": {}, "mem_avail_mib": 11521, "load1": 15.89892578125}
+{"t": "2026-12-01T14:40:42Z", "sides": [], "pids": {}, "mem_avail_mib": 11618, "load1": 15.50634765625}
+{"t": "2026-12-01T14:40:43Z", "sides": [], "pids": {}, "mem_avail_mib": 11603, "load1": 15.50634765625}
+{"t": "2026-12-01T14:40:44Z", "sides": [], "pids": {}, "mem_avail_mib": 11572, "load1": 15.50634765625}
+{"t": "2026-12-01T14:40:45Z", "sides": [], "pids": {}, "mem_avail_mib": 11620, "load1": 15.50634765625}
+{"t": "2026-12-01T14:40:46Z", "sides": [], "pids": {}, "mem_avail_mib": 11602, "load1": 15.50634765625}
+{"t": "2026-12-01T14:40:47Z", "sides": [], "pids": {}, "mem_avail_mib": 11621, "load1": 15.14501953125}
+{"t": "2026-12-01T14:40:48Z", "sides": [], "pids": {}, "mem_avail_mib": 11576, "load1": 15.14501953125}
+{"t": "2026-12-01T14:40:49Z", "sides": [], "pids": {}, "mem_avail_mib": 11568, "load1": 15.14501953125}
+{"t": "2026-12-01T14:40:50Z", "sides": [], "pids": {}, "mem_avail_mib": 11625, "load1": 15.14501953125}
+{"t": "2026-12-01T14:40:51Z", "sides": [], "pids": {}, "mem_avail_mib": 11685, "load1": 15.14501953125}
+{"t": "2026-12-01T14:40:52Z", "sides": [], "pids": {}, "mem_avail_mib": 11623, "load1": 14.81298828125}
+{"t": "2026-12-01T14:40:53Z", "sides": [], "pids": {}, "mem_avail_mib": 11654, "load1": 14.81298828125}
+{"t": "2026-12-01T14:40:54Z", "sides": [], "pids": {}, "mem_avail_mib": 11647, "load1": 14.81298828125}
+{"t": "2026-12-01T14:40:55Z", "sides": [], "pids": {}, "mem_avail_mib": 11653, "load1": 14.81298828125}
+{"t": "2026-12-01T14:40:56Z", "sides": [], "pids": {}, "mem_avail_mib": 11551, "load1": 14.81298828125}
+{"t": "2026-12-01T14:40:57Z", "sides": [], "pids": {}, "mem_avail_mib": 11762, "load1": 14.74755859375}
+{"t": "2026-12-01T14:40:58Z", "sides": [], "pids": {}, "mem_avail_mib": 11788, "load1": 14.74755859375}
+{"t": "2026-12-01T14:40:59Z", "sides": [], "pids": {}, "mem_avail_mib": 11733, "load1": 14.74755859375}
+{"t": "2026-12-01T14:41:00Z", "sides": [], "pids": {}, "mem_avail_mib": 11747, "load1": 14.74755859375}
+{"t": "2026-12-01T14:41:01Z", "sides": [], "pids": {}, "mem_avail_mib": 11729, "load1": 14.74755859375}
+{"t": "2026-12-01T14:41:02Z", "sides": [], "pids": {}, "mem_avail_mib": 11680, "load1": 14.84814453125}
+{"t": "2026-12-01T14:41:03Z", "sides": [], "pids": {}, "mem_avail_mib": 11670, "load1": 14.84814453125}
+{"t": "2026-12-01T14:41:04Z", "sides": [], "pids": {}, "mem_avail_mib": 11744, "load1": 14.84814453125}
+{"t": "2026-12-01T14:41:05Z", "sides": [], "pids": {}, "mem_avail_mib": 11741, "load1": 14.84814453125}
+{"t": "2026-12-01T14:41:06Z", "sides": [], "pids": {}, "mem_avail_mib": 11749, "load1": 14.84814453125}
+{"t": "2026-12-01T14:41:07Z", "sides": [], "pids": {}, "mem_avail_mib": 11724, "load1": 14.37939453125}
+{"t": "2026-12-01T14:41:08Z", "sides": [], "pids": {}, "mem_avail_mib": 11747, "load1": 14.37939453125}
+{"t": "2026-12-01T14:41:09Z", "sides": [], "pids": {}, "mem_avail_mib": 11789, "load1": 14.37939453125}
+{"t": "2026-12-01T14:41:10Z", "sides": [], "pids": {}, "mem_avail_mib": 11724, "load1": 14.37939453125}
+{"t": "2026-12-01T14:41:11Z", "sides": [], "pids": {}, "mem_avail_mib": 11622, "load1": 14.37939453125}
+{"t": "2026-12-01T14:41:12Z", "sides": [], "pids": {}, "mem_avail_mib": 11606, "load1": 14.0283203125}
+{"t": "2026-12-01T14:41:13Z", "sides": [], "pids": {}, "mem_avail_mib": 11758, "load1": 14.0283203125}
+{"t": "2026-12-01T14:41:14Z", "sides": [], "pids": {}, "mem_avail_mib": 11828, "load1": 14.0283203125}
+{"t": "2026-12-01T14:41:15Z", "sides": [], "pids": {}, "mem_avail_mib": 11849, "load1": 14.0283203125}
+{"t": "2026-12-01T14:41:16Z", "sides": [], "pids": {}, "mem_avail_mib": 11756, "load1": 14.0283203125}
+{"t": "2026-12-01T14:41:17Z", "sides": [], "pids": {}, "mem_avail_mib": 11786, "load1": 13.78564453125}
+{"t": "2026-12-01T14:41:18Z", "sides": [], "pids": {}, "mem_avail_mib": 11776, "load1": 13.78564453125}
+{"t": "2026-12-01T14:41:19Z", "sides": [], "pids": {}, "mem_avail_mib": 11786, "load1": 13.78564453125}
+{"t": "2026-12-01T14:41:20Z", "sides": [], "pids": {}, "mem_avail_mib": 11716, "load1": 13.78564453125}
+{"t": "2026-12-01T14:41:21Z", "sides": [], "pids": {}, "mem_avail_mib": 11796, "load1": 13.78564453125}
+{"t": "2026-12-01T14:41:22Z", "sides": [], "pids": {}, "mem_avail_mib": 11783, "load1": 13.80322265625}
+{"t": "2026-12-01T14:41:23Z", "sides": [], "pids": {}, "mem_avail_mib": 11757, "load1": 13.80322265625}
+{"t": "2026-12-01T14:41:24Z", "sides": [], "pids": {}, "mem_avail_mib": 11783, "load1": 13.80322265625}
+{"t": "2026-12-01T14:41:25Z", "sides": [], "pids": {}, "mem_avail_mib": 11808, "load1": 13.80322265625}
+{"t": "2026-12-01T14:41:26Z", "sides": [], "pids": {}, "mem_avail_mib": 11715, "load1": 13.80322265625}
+{"t": "2026-12-01T14:41:27Z", "sides": [], "pids": {}, "mem_avail_mib": 11808, "load1": 14.2998046875}
+{"t": "2026-12-01T14:41:28Z", "sides": [], "pids": {}, "mem_avail_mib": 11861, "load1": 14.2998046875}
+{"t": "2026-12-01T14:41:29Z", "sides": [], "pids": {}, "mem_avail_mib": 11853, "load1": 14.2998046875}
+{"t": "2026-12-01T14:41:30Z", "sides": [], "pids": {}, "mem_avail_mib": 11868, "load1": 14.2998046875}
+{"t": "2026-12-01T14:41:31Z", "sides": [], "pids": {}, "mem_avail_mib": 11782, "load1": 14.2998046875}
+{"t": "2026-12-01T14:41:32Z", "sides": [], "pids": {}, "mem_avail_mib": 11673, "load1": 15.15673828125}
+{"t": "2026-12-01T14:41:33Z", "sides": [], "pids": {}, "mem_avail_mib": 11736, "load1": 15.15673828125}
+{"t": "2026-12-01T14:41:34Z", "sides": [], "pids": {}, "mem_avail_mib": 11737, "load1": 15.15673828125}
+{"t": "2026-12-01T14:41:35Z", "sides": [], "pids": {}, "mem_avail_mib": 11744, "load1": 15.15673828125}
+{"t": "2026-12-01T14:41:36Z", "sides": [], "pids": {}, "mem_avail_mib": 11774, "load1": 15.15673828125}
+{"t": "2026-12-01T14:41:37Z", "sides": [], "pids": {}, "mem_avail_mib": 11828, "load1": 15.46484375}
+{"t": "2026-12-01T14:41:38Z", "sides": [], "pids": {}, "mem_avail_mib": 11738, "load1": 15.46484375}
+{"t": "2026-12-01T14:41:39Z", "sides": [], "pids": {}, "mem_avail_mib": 11693, "load1": 15.46484375}
+{"t": "2026-12-01T14:41:40Z", "sides": [], "pids": {}, "mem_avail_mib": 11665, "load1": 15.46484375}
+{"t": "2026-12-01T14:41:41Z", "sides": [], "pids": {}, "mem_avail_mib": 11717, "load1": 15.46484375}
+{"t": "2026-12-01T14:41:42Z", "sides": [], "pids": {}, "mem_avail_mib": 11744, "load1": 15.10693359375}
+{"t": "2026-12-01T14:41:43Z", "sides": [], "pids": {}, "mem_avail_mib": 11801, "load1": 15.10693359375}
+{"t": "2026-12-01T14:41:44Z", "sides": [], "pids": {}, "mem_avail_mib": 11742, "load1": 15.10693359375}
+{"t": "2026-12-01T14:41:45Z", "sides": [], "pids": {}, "mem_avail_mib": 11763, "load1": 15.10693359375}
+{"t": "2026-12-01T14:41:46Z", "sides": [], "pids": {}, "mem_avail_mib": 11809, "load1": 15.10693359375}
+{"t": "2026-12-01T14:41:47Z", "sides": [], "pids": {}, "mem_avail_mib": 11877, "load1": 14.77783203125}
+{"t": "2026-12-01T14:41:48Z", "sides": [], "pids": {}, "mem_avail_mib": 11865, "load1": 14.77783203125}
+{"t": "2026-12-01T14:41:49Z", "sides": [], "pids": {}, "mem_avail_mib": 11834, "load1": 14.77783203125}
+{"t": "2026-12-01T14:41:50Z", "sides": [], "pids": {}, "mem_avail_mib": 11794, "load1": 14.77783203125}
+{"t": "2026-12-01T14:41:51Z", "sides": [], "pids": {}, "mem_avail_mib": 11795, "load1": 14.77783203125}
+{"t": "2026-12-01T14:41:52Z", "sides": [], "pids": {}, "mem_avail_mib": 11763, "load1": 14.39501953125}
+{"t": "2026-12-01T14:41:53Z", "sides": [], "pids": {}, "mem_avail_mib": 11771, "load1": 14.39501953125}
+{"t": "2026-12-01T14:41:54Z", "sides": [], "pids": {}, "mem_avail_mib": 11865, "load1": 14.39501953125}
+{"t": "2026-12-01T14:41:55Z", "sides": [], "pids": {}, "mem_avail_mib": 11771, "load1": 14.39501953125}
+{"t": "2026-12-01T14:41:56Z", "sides": [], "pids": {}, "mem_avail_mib": 11758, "load1": 14.39501953125}
+{"t": "2026-12-01T14:41:57Z", "sides": [], "pids": {}, "mem_avail_mib": 11840, "load1": 15.32470703125}
+{"t": "2026-12-01T14:41:58Z", "sides": [], "pids": {}, "mem_avail_mib": 11899, "load1": 15.32470703125}
+{"t": "2026-12-01T14:41:59Z", "sides": [], "pids": {}, "mem_avail_mib": 11694, "load1": 15.32470703125}
+{"t": "2026-12-01T14:42:00Z", "sides": [], "pids": {}, "mem_avail_mib": 11802, "load1": 15.32470703125}
+{"t": "2026-12-01T14:42:01Z", "sides": [], "pids": {}, "mem_avail_mib": 11806, "load1": 15.32470703125}
+{"t": "2026-12-01T14:42:02Z", "sides": [], "pids": {}, "mem_avail_mib": 11700, "load1": 14.73779296875}
+{"t": "2026-12-01T14:42:03Z", "sides": [], "pids": {}, "mem_avail_mib": 11664, "load1": 14.73779296875}
+{"t": "2026-12-01T14:42:04Z", "sides": [], "pids": {}, "mem_avail_mib": 11659, "load1": 14.73779296875}
+{"t": "2026-12-01T14:42:05Z", "sides": [], "pids": {}, "mem_avail_mib": 11659, "load1": 14.73779296875}
+{"t": "2026-12-01T14:42:06Z", "sides": [], "pids": {}, "mem_avail_mib": 11653, "load1": 14.73779296875}
+{"t": "2026-12-01T14:42:07Z", "sides": [], "pids": {}, "mem_avail_mib": 11641, "load1": 14.2783203125}
+{"t": "2026-12-01T14:42:08Z", "sides": [], "pids": {}, "mem_avail_mib": 11656, "load1": 14.2783203125}
+{"t": "2026-12-01T14:42:09Z", "sides": [], "pids": {}, "mem_avail_mib": 11795, "load1": 14.2783203125}
+{"t": "2026-12-01T14:42:10Z", "sides": [], "pids": {}, "mem_avail_mib": 11802, "load1": 14.2783203125}
+{"t": "2026-12-01T14:42:11Z", "sides": [], "pids": {}, "mem_avail_mib": 11792, "load1": 14.2783203125}
+{"t": "2026-12-01T14:42:12Z", "sides": [], "pids": {}, "mem_avail_mib": 11807, "load1": 14.17578125}
+{"t": "2026-12-01T14:42:13Z", "sides": [], "pids": {}, "mem_avail_mib": 11788, "load1": 14.17578125}
+{"t": "2026-12-01T14:42:14Z", "sides": [], "pids": {}, "mem_avail_mib": 11774, "load1": 14.17578125}
+{"t": "2026-12-01T14:42:15Z", "sides": [], "pids": {}, "mem_avail_mib": 11629, "load1": 14.17578125}
+{"t": "2026-12-01T14:42:16Z", "sides": [], "pids": {}, "mem_avail_mib": 11688, "load1": 14.17578125}
+{"t": "2026-12-01T14:42:17Z", "sides": [], "pids": {}, "mem_avail_mib": 11766, "load1": 13.92138671875}
+{"t": "2026-12-01T14:42:18Z", "sides": [], "pids": {}, "mem_avail_mib": 11766, "load1": 13.92138671875}
+{"t": "2026-12-01T14:42:19Z", "sides": [], "pids": {}, "mem_avail_mib": 11751, "load1": 13.92138671875}
+{"t": "2026-12-01T14:42:20Z", "sides": [], "pids": {}, "mem_avail_mib": 11756, "load1": 13.92138671875}
+{"t": "2026-12-01T14:42:21Z", "sides": [], "pids": {}, "mem_avail_mib": 11704, "load1": 13.92138671875}
+{"t": "2026-12-01T14:42:22Z", "sides": [], "pids": {}, "mem_avail_mib": 11525, "load1": 13.68701171875}
+{"t": "2026-12-01T14:42:23Z", "sides": [], "pids": {}, "mem_avail_mib": 11626, "load1": 13.68701171875}
+{"t": "2026-12-01T14:42:24Z", "sides": [], "pids": {}, "mem_avail_mib": 11670, "load1": 13.68701171875}
+{"t": "2026-12-01T14:42:25Z", "sides": [], "pids": {}, "mem_avail_mib": 11716, "load1": 13.68701171875}
+{"t": "2026-12-01T14:42:26Z", "sides": [], "pids": {}, "mem_avail_mib": 11683, "load1": 13.68701171875}
+{"t": "2026-12-01T14:42:27Z", "sides": [], "pids": {}, "mem_avail_mib": 11730, "load1": 13.6318359375}
+{"t": "2026-12-01T14:42:28Z", "sides": [], "pids": {}, "mem_avail_mib": 11729, "load1": 13.6318359375}
+{"t": "2026-12-01T14:42:29Z", "sides": [], "pids": {}, "mem_avail_mib": 11797, "load1": 13.6318359375}
+{"t": "2026-12-01T14:42:30Z", "sides": [], "pids": {}, "mem_avail_mib": 11794, "load1": 13.6318359375}
+{"t": "2026-12-01T14:42:31Z", "sides": [], "pids": {}, "mem_avail_mib": 11826, "load1": 13.6318359375}
+{"t": "2026-12-01T14:42:32Z", "sides": [], "pids": {}, "mem_avail_mib": 11845, "load1": 14.38232421875}
+{"t": "2026-12-01T14:42:33Z", "sides": [], "pids": {}, "mem_avail_mib": 11894, "load1": 14.38232421875}
+{"t": "2026-12-01T14:42:34Z", "sides": [], "pids": {}, "mem_avail_mib": 12017, "load1": 14.38232421875}
+{"t": "2026-12-01T14:42:35Z", "sides": [], "pids": {}, "mem_avail_mib": 11991, "load1": 14.38232421875}
+{"t": "2026-12-01T14:42:36Z", "sides": [], "pids": {}, "mem_avail_mib": 12064, "load1": 14.38232421875}
+{"t": "2026-12-01T14:42:37Z", "sides": [], "pids": {}, "mem_avail_mib": 12268, "load1": 14.111328125}
+{"t": "2026-12-01T14:42:38Z", "sides": [], "pids": {}, "mem_avail_mib": 12330, "load1": 14.111328125}
+{"t": "2026-12-01T14:42:39Z", "sides": [], "pids": {}, "mem_avail_mib": 12374, "load1": 14.111328125}
+{"t": "2026-12-01T14:42:40Z", "sides": [], "pids": {}, "mem_avail_mib": 12393, "load1": 14.111328125}
