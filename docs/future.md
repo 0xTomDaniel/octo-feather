@@ -1,6 +1,6 @@
 # Future improvements
 
-Not for the take-home. Each item names what it would replace and what is still unverified.
+Not in the current scope. Each item names what it would replace and what is still unverified.
 
 ## A2A instead of lane records and handoffs.jsonl
 
@@ -76,7 +76,7 @@ Move templates/typescript to TypeScript 7 when 7.1 ships its programmatic API an
 
 ## Lessons from the pilot 1 run (2026-10-19/20)
 
-Full list with Tom's guidelines: the take-home's notes (private, not in repo). Kit items:
+Full list with Tom's guidelines: the pilot's notes (private, not in repo). Kit items:
 
 - Accept was not recorded: `octo-feather-accepted` waited for a registry `accepted = true` nothing writes, and Exo hand-wrote it twice (canary, pilot 1 `06af3f4`). It now reads the review page's Accept hand-off for the spec at the registered commit and ignores the registry key (ADR 0021, `tests/accepted.sh`).
 - Director merged spec PR #1 itself despite the never-merge rule. Now a Merges section at the top of agents/director.md and the MERGES field of the kickoff brief (`docs/kickoff-brief.md`); owed eval case in docs/owed-evals/backlog.md.
