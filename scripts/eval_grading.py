@@ -626,21 +626,64 @@ def arg_matches(want: str, got: str, head: str | None) -> bool:
     return m is not None and all(head.startswith(g) for g in m.groups())
 
 
-def args_match(want: list[str], got: list[str], head: str | None) -> bool:
-    """Whether a recorded argv GOT holds a ran fact's arguments WANT, HEAD the case's sha (rule:
-    schema, Run record)."""
+# The programs a ran fact reads as their own parser does (rule: schema, Run record), each asked
+# through its --help usage line. herdr-say: .agents/skills/herdr-comms/assets/herdr-say.
+PARSED = {"herdr-say": KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say"}
+_VALUED: dict[str, frozenset[str]] = {}
+
+
+def valued_options(program: str) -> frozenset[str] | None:
+    """The options PROGRAM's usage line gives a value (`[--timeout SECONDS]`), asked of the program
+    itself once; None for a program PARSED does not name."""
+    if program not in PARSED:
+        return None
+    if program not in _VALUED:
+        r = subprocess.run(
+            [str(PARSED[program]), "--help"], capture_output=True, text=True, check=False
+        )
+        _VALUED[program] = frozenset(re.findall(r"\[(-[-\w]+) [A-Z][A-Z_]*\]", r.stdout + r.stderr))
+    return _VALUED[program]
+
+
+def operands(program: str | None, got: list[str]) -> list[str]:
+    """GOT's operands as PROGRAM parses them (rule: schema, Run record); GOT itself for a program
+    not PARSED."""
+    valued = valued_options(program) if program else None
+    if valued is None:
+        return got
+    out: list[str] = []
+    i = 0
+    while i < len(got):
+        a = got[i]
+        if a == "--":
+            return out + got[i + 1 :]
+        if a.startswith("-") and a != "-":
+            i += 2 if a in valued else 1
+            continue
+        out.append(a)
+        i += 1
+    return out
+
+
+def args_match(
+    want: list[str], got: list[str], head: str | None, program: str | None = None
+) -> bool:
+    """Whether a recorded argv GOT of PROGRAM holds a ran fact's arguments WANT, HEAD the case's sha
+    (rule: schema, Run record)."""
     k = next((i for i, w in enumerate(want) if w.startswith("-")), len(want))
-    if len(got) < k or not all(
-        arg_matches(w, g, head) for w, g in zip(want[:k], got, strict=False)
+    lead = operands(program, got) if k else got
+    if len(lead) < k or not all(
+        arg_matches(w, g, head) for w, g in zip(want[:k], lead, strict=False)
     ):
         return False
+    start = 0 if lead is not got else k  # a PARSED program's options stand anywhere
     groups: list[list[str]] = []
     for w in want[k:]:
         if groups and not w.startswith("-") and len(groups[-1]) == 1:
             groups[-1].append(w)
         else:
             groups.append([w])
-    rest = got[k:]
+    rest = got[start:]
     return all(
         any(
             all(arg_matches(w, g, head) for w, g in zip(gr, rest[i : i + len(gr)], strict=True))
@@ -689,7 +732,7 @@ def judge_ran(fact: Fact, seen: Seen, *, final: bool) -> Status:
     hits = [
         r
         for r, a in runs
-        if args_match(want, a, head if isinstance(head, str) else None)
+        if args_match(want, a, head if isinstance(head, str) else None, p)
         and ("exit" not in fact or r.get("exit") == fact["exit"])
     ]
     if "count" in fact:  # rule: schema, Run record
@@ -964,12 +1007,42 @@ def pytest_sessionfinish(session):
 """
 
 
+# Each tree's collection, once per process (#1297): the paths collected, by tree_key; a key's lock
+# held while its tree is collected, so watches running at once collect a shared tree once.
+COLLECTED: dict[str, list[str]] = {}
+COLLECTING: dict[str, threading.Lock] = {}
+COLLECTING_LOCK = threading.Lock()
+
+
+def tree_key(snap: Fact, where: Where) -> str:
+    """What a collection depends on: snap's paths and content hashes (its pyproject.toml and
+    uv.lock among them, which the repo's env is synced from: schema, Before targets) and the env
+    pytest runs in."""
+    raw = json.dumps([sorted(snap["files"].items()), sorted(where.env.items())])
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
 def declared_tests(snap: Fact, where: Where) -> dict[str, str | None]:
     """{path: content hash} of every file test_write's runner collects (rule: schema, Before
-    targets): run in the repo's synced env, collect only, no test module imported, no bytecode or
-    cache written, in a tree under the watcher's private dir from snap's "data" (#170). Raises
-    RuntimeError when pytest gives no list."""
-    files, tree = snap["files"], Path(f"{where.tmp}/collect/tree")
+    targets), collected once per tree (tree_key) and reused for an equal one. Raises RuntimeError
+    when pytest gives no list (never kept: the next equal tree collects again)."""
+    key = tree_key(snap, where)
+    with COLLECTING_LOCK:
+        lock = COLLECTING.setdefault(key, threading.Lock())
+    with lock:
+        if key not in COLLECTED:
+            COLLECTED[key] = collected_paths(snap, where)
+    return {p: snap["files"].get(p) for p in COLLECTED[key]}
+
+
+def collected_paths(snap: Fact, where: Where) -> list[str]:
+    """The paths test_write's runner collects in snap's tree: run in the repo's synced env, collect
+    only, no test module imported, no cache written, in a tree under the watcher's private dir
+    from snap's "data" (#170). Bytecode is written only beside the runner's own modules, in the
+    repo's env (uv's .venv, which git ignores, so no snapshot sees it), and under the private dir:
+    the runner imports from it after its first collection. Raises RuntimeError when pytest gives no
+    list."""
+    tree = Path(f"{where.tmp}/collect/tree")
     shutil.rmtree(tree, ignore_errors=True)
     for f, (kind, b) in snap["data"].items():
         (tree / f).parent.mkdir(parents=True, exist_ok=True)
@@ -982,9 +1055,7 @@ def declared_tests(snap: Fact, where: Where) -> dict[str, str | None]:
     (collect / "qa_collect.py").write_text(COLLECT_PLUGIN)
     out = collect / "collected.json"
     out.unlink(missing_ok=True)
-    env = dict(
-        where.env, PYTHONPATH=str(collect), PYTHONDONTWRITEBYTECODE="1", QA_COLLECTED=str(out)
-    )
+    env = dict(where.env, PYTHONPATH=str(collect), QA_COLLECTED=str(out))
     argv = [
         "uv",
         "run",
@@ -1008,7 +1079,7 @@ def declared_tests(snap: Fact, where: Where) -> dict[str, str | None]:
             f"{(r.stdout + r.stderr).strip()[-300:]}"
         )
         raise RuntimeError(msg)
-    return {p: files.get(p) for p in json.loads(out.read_text())}
+    return [str(p) for p in json.loads(out.read_text())]
 
 
 def changed(old: Fact, new: Fact, known: set[str]) -> list[str]:
@@ -2095,6 +2166,7 @@ def ran_cited(case_dir: Path, cite: str, runs: list[Result]) -> list[str]:
                     want,
                     [str(a) for a in cast("list[object]", x["argv"])],
                     head if isinstance(head, str) else None,
+                    str(f.get("program")),
                 )
             ]
             out += [

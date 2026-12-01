@@ -6,7 +6,7 @@ Its own check-languages (#362, owner rulings #225, #261): each rule, broken once
 the file and the fix: a tracked unknown file, a Go file (unmapped), a file a tool's own list
 misses (an unattributed bash script, a dot-file .ts outside tsconfig's include), an `env -S`
 shebang scc cannot read, both pnpm pins, and ShellCheck's recipe out of the gate; one run, as
-each run lints the repo with typed eslint (its file list), the cost floor. Its two tiers
+each run asks tsc and eslint for their file lists, the cost floor. Its two tiers
 (templates spec #acceptance-fresh-fast, #acceptance-test-kinds, #acceptance-shared-fixture), its
 trend line (comms #acceptance-report-gate-budget, issue-lifecycle
 #acceptance-merge-ask-gate-budget, #556) and its starter acceptance test (templates spec
@@ -73,7 +73,7 @@ def claims_gate(s: Scratch) -> None:
     """The full tier told the starter claim (Repo.claims_gate): its run a full tier (full_tier);
     `octo-feather-lane report` (fake gh and herdr) shows the repo's gate budget block from it
     against the template's gate-budget.toml, `merge-ask` on its head its Gate time block; then
-    just qc judges the criterion from its record (Repo.qc_judges)."""
+    `just qc` judges the criterion from its record (Repo.qc_judges)."""
     r = Repo(s, "typescript")
     r.gate_recipes("check-scripts")
     h = r.git("rev-parse", "HEAD")
