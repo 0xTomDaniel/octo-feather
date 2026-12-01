@@ -52,7 +52,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NoReturn
+from typing import NoReturn, cast
 
 KIT = Path(__file__).resolve().parent
 ACCEPTED = KIT / "octo-feather-accepted"
@@ -83,6 +83,54 @@ class Change:
     built: list[str]
 
 
+@dataclass(frozen=True)
+class Pr:
+    """A PR as gh pr list/view --json reads it."""
+
+    number: int
+    url: str
+    head: str
+    body: str
+    draft: bool
+    state: str
+
+
+@dataclass(frozen=True)
+class Workflow:
+    """A workflow as GitHub's actions/workflows API lists it."""
+
+    path: str
+    state: str
+
+
+@dataclass(frozen=True)
+class Run:
+    """A workflow run as gh run list --json reads it."""
+
+    workflow: str
+    event: str
+    status: str
+    conclusion: str
+    url: str
+
+
+# Each edge's fields and their JSON types (gh's --json answers carry exactly the fields asked).
+PR_LIST = {"number": int, "url": str, "headRefOid": str, "body": str, "isDraft": bool}
+PR_VIEW = {**PR_LIST, "state": str}
+WORKFLOW = {"path": str, "state": str}
+RUN = {
+    "databaseId": int,
+    "workflowName": str,
+    "event": str,
+    "status": str,
+    "conclusion": str,
+    "url": str,
+}
+ROW = {"status": str}
+EDGE_FIX = "check gh's answer to the command named (gh --version; gh auth status), then rerun"
+STATUS_FIX = "fix the status file as octo-feather-spec-status check says, then rerun"
+
+
 def refuse(step: str, why: str, fix: str) -> NoReturn:
     sys.stdout.write(f"{step}: refused: {why}; fix: {fix}\n")
     sys.exit(1)
@@ -110,6 +158,80 @@ def gh(step: str, *args: str, stdin: str | None = None) -> str:
         why = f"gh {' '.join(args[:3])} failed: {(p.stderr or p.stdout).strip()}"
         refuse(step, why, "fix gh's access to the repo (gh auth status, gh repo view)")
     return p.stdout
+
+
+def fix_for(step: str) -> str:
+    """The fix a malformed answer at STEP's edge names: the status file's, else gh's."""
+    return STATUS_FIX if step == "status" else EDGE_FIX
+
+
+def parsed(step: str, what: str, text: str) -> object:
+    """TEXT as JSON, else a refusal naming WHAT gave it."""
+    try:
+        return cast("object", json.loads(text))
+    except json.JSONDecodeError as e:
+        refuse(step, f"{what} is not JSON ({e})", fix_for(step))
+
+
+def items(step: str, what: str, v: object) -> list[object]:
+    if not isinstance(v, list):
+        refuse(step, f"{what} is not a JSON list", fix_for(step))
+    return cast("list[object]", v)
+
+
+def checked(
+    step: str,
+    what: str,
+    v: object,
+    shape: dict[str, type],
+    *,
+    extra: bool = False,
+) -> dict[str, object]:
+    """V, a JSON object holding SHAPE's fields, each of its type (a bool never an int), and no
+    other field unless EXTRA; else a refusal naming WHAT and the field."""
+    fix = fix_for(step)
+    if not isinstance(v, dict):
+        refuse(step, f"{what} is not a JSON object", fix)
+    d = cast("dict[str, object]", v)
+    for k, t in shape.items():
+        if k not in d:
+            refuse(step, f"{what} has no field {k}", fix)
+        if not isinstance(d[k], t) or (isinstance(d[k], bool) and t is not bool):
+            got = type(d[k]).__name__
+            refuse(step, f"{what} field {k} is {got}, not {t.__name__}", fix)
+    unknown = [] if extra else sorted(set(d) - set(shape))
+    if unknown:
+        refuse(step, f"{what} has unexpected fields {', '.join(unknown)}", fix)
+    return d
+
+
+def as_pr(step: str, what: str, v: object, shape: dict[str, type]) -> Pr:
+    d = checked(step, what, v, shape)
+    return Pr(
+        number=cast("int", d["number"]),
+        url=cast("str", d["url"]),
+        head=cast("str", d["headRefOid"]),
+        body=cast("str", d["body"]),
+        draft=cast("bool", d["isDraft"]),
+        state=cast("str", d.get("state", "")),
+    )
+
+
+def as_workflow(what: str, v: object) -> Workflow:
+    """One of the API's workflows: its other fields (id, name, urls...) are not read."""
+    d = checked("ci", f"{what} workflow", v, WORKFLOW, extra=True)
+    return Workflow(path=cast("str", d["path"]), state=cast("str", d["state"]))
+
+
+def as_run(what: str, v: object) -> Run:
+    d = checked("ci", f"{what} run", v, RUN)
+    return Run(
+        workflow=cast("str", d["workflowName"]),
+        event=cast("str", d["event"]),
+        status=cast("str", d["status"]),
+        conclusion=cast("str", d["conclusion"]),
+        url=cast("str", d["url"]),
+    )
 
 
 def short(sha: str) -> str:
@@ -162,8 +284,17 @@ def spec_as_accepted(spec: str, status: str, commit: str) -> None:
     ok("spec", f"{spec} identical to the accepted commit {short(commit)}")
 
 
-def rows(text: str) -> dict[str, dict[str, object]]:
-    return json.loads(text)["criteria"] if text else {}
+def rows(what: str, text: str) -> dict[str, dict[str, object]]:
+    """WHAT's status file rows by criterion id, each with its status (none without TEXT)."""
+    if not text:
+        return {}
+    v = parsed("status", what, text)
+    if not isinstance(v, dict) or not isinstance(
+        cast("dict[str, object]", v).get("criteria"), dict
+    ):
+        refuse("status", f"{what} has no criteria object", STATUS_FIX)
+    crit = cast("dict[str, object]", cast("dict[str, object]", v)["criteria"])
+    return {i: checked("status", f"{what} row {i}", r, ROW, extra=True) for i, r in crit.items()}
 
 
 def status_file(spec: str, status: str, commit: str, main: str) -> Change:
@@ -171,8 +302,8 @@ def status_file(spec: str, status: str, commit: str, main: str) -> Change:
     if p.returncode:
         refuse("status", (p.stderr or p.stdout).strip(), "as octo-feather-spec-status says")
     on_main = run(["git", "show", f"{main}:{status}"])
-    old = rows(on_main.stdout if on_main.returncode == 0 else "")
-    new = rows(Path(status).read_text())
+    old = rows(f"{main}'s {status}", on_main.stdout if on_main.returncode == 0 else "")
+    new = rows(status, Path(status).read_text())
     kept = [i for i in new if i in old]
     diff = Change(
         added=[i for i in new if i not in old],
@@ -272,9 +403,9 @@ def same(x: str, y: str) -> bool:
 
 def pr(branch: str, base: str, head: str, title: str, text: str) -> str:
     fields = "number,url,headRefOid,body,isDraft"
-    found = json.loads(
-        gh("pr", "pr", "list", "--head", branch, "--state", "open", "--json", fields)
-    )
+    said = gh("pr", "pr", "list", "--head", branch, "--state", "open", "--json", fields)
+    what = f"gh pr list --head {branch}"
+    found = [as_pr("pr", what, v, PR_LIST) for v in items("pr", what, parsed("pr", what, said))]
     done = "already open"
     if not found:
         made = gh(
@@ -293,34 +424,43 @@ def pr(branch: str, base: str, head: str, title: str, text: str) -> str:
         )
         ref, done = made.strip().splitlines()[-1], "opened"
     else:
-        ref = str(found[0]["number"])
-    p = json.loads(gh("pr", "pr", "view", ref, "--json", f"{fields},state"))
-    n = p["number"]
-    if p["isDraft"]:
+        ref = str(found[0].number)
+    what = f"gh pr view {ref}"
+    p = as_pr(
+        "pr",
+        what,
+        parsed("pr", what, gh("pr", "pr", "view", ref, "--json", f"{fields},state")),
+        PR_VIEW,
+    )
+    n = p.number
+    if p.draft:
         refuse("pr", f"#{n} is a draft (the CI scope job skips drafts)", f"gh pr ready {n}, rerun")
-    if p["headRefOid"] != head:
-        refuse("pr", f"#{n} is at {short(p['headRefOid'])}, not HEAD {short(head)}", "push, rerun")
-    if not same(p["body"], text):
+    if p.head != head:
+        refuse("pr", f"#{n} is at {short(p.head)}, not HEAD {short(head)}", "push, rerun")
+    if not same(p.body, text):
         why = f"#{n}'s body is not the one this run writes (its update on rerun is not built yet)"
         refuse("pr", why, f"gh pr edit {n} --body-file with the body --dry-run prints, rerun")
-    state = f"{p['state'].lower()}, ready, head {short(head)}, body as written"
-    ok("pr", f"#{n} {p['url']} ({done}; {state})")
-    return p["url"]
+    state = f"{p.state.lower()}, ready, head {short(head)}, body as written"
+    ok("pr", f"#{n} {p.url} ({done}; {state})")
+    return p.url
 
 
 def ci(repo: str, head: str) -> None:
-    flows = json.loads(gh("ci", "api", "repos/{owner}/{repo}/actions/workflows"))["workflows"]
+    what = "gh api repos/{owner}/{repo}/actions/workflows"
+    said = parsed("ci", what, gh("ci", "api", "repos/{owner}/{repo}/actions/workflows"))
+    listed = checked("ci", what, said, {"workflows": list}, extra=True)["workflows"]
+    flows = [as_workflow(what, w) for w in items("ci", what, listed)]
     # the repo's own: GitHub lists its dynamic ones too (path dynamic/..., Copilot review), on
     # every repo, which no pull request of the target's runs
-    own = [
-        w for w in flows if w["path"].startswith(".github/workflows/") and w["state"] == "active"
-    ]
+    own = [w for w in flows if w.path.startswith(".github/workflows/") and w.state == "active"]
     if not own:
         ok("ci", f"none in {repo}: no active workflow in .github/workflows, no run to read")
         return
     fields = "databaseId,workflowName,event,status,conclusion,url"
     for i in range(WAIT_STEPS):
-        runs = json.loads(gh("ci", "run", "list", "--commit", head, "--json", fields))
+        what = f"gh run list --commit {head}"
+        said = parsed("ci", what, gh("ci", "run", "list", "--commit", head, "--json", fields))
+        runs = [as_run(what, r) for r in items("ci", what, said)]
         if runs:
             break
         if i < WAIT_STEPS - 1:
@@ -331,10 +471,10 @@ def ci(repo: str, head: str) -> None:
     for r in runs:
         state = (
             "running"
-            if r["status"] != "completed"
-            else {"success": "passed"}.get(r["conclusion"], f"failed ({r['conclusion']})")
+            if r.status != "completed"
+            else {"success": "passed"}.get(r.conclusion, f"failed ({r.conclusion})")
         )
-        ok("ci", f"{r['workflowName']} ({r['event']}) {state} {r['url']}")
+        ok("ci", f"{r.workflow} ({r.event}) {state} {r.url}")
 
 
 def main(argv: list[str]) -> int:
