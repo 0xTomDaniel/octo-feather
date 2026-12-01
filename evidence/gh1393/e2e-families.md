@@ -485,3 +485,11 @@ gate overlaps it only by taking the slot after the case has started, so for at m
   4 and 5 were refused (exit 2) and never ran.
 - `beside.py verdict` prints this class as "not proved beside a full gate: runs only with the heavy slot free"
   (#1399's route). It used to print "not runnable in the background".
+
+### Demo (#1395, head 3ee0e5b6 with gh1393 merged, 2026-12-01 18:2xZ)
+
+- `scripts/check-parity`: exit 0 (`parity: ok (156 patches)`).
+- `tests/parity/lever.py --background qa-history`: marked; parity holds, exit 0.
+- `tests/parity/lever.py --background skills-loaded`: unmarked, so it waited for the heavy slot (`lever: heavy slot:
+  no run holds it: no wait`); parity holds, exit 0.
+- `tests/parity/lever.py --background qc-gh-snapshot`: the same route; parity holds, exit 0.
