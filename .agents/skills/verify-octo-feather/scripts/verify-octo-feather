@@ -1581,18 +1581,22 @@ def launcher(f: Feature, r: Path) -> None:
     (r / "scripts" / "pi-role").symlink_to(f"{f.s.repo}/scripts/pi-role")
 
 
-def opens(kit: Path, files: list[str]) -> dict[str, object]:
+def opens(kit: Path, files: list[str], call: str | None = None) -> dict[str, object]:
     """A canned stored run's sandbox.json fields `octo-feather-qa --verdict` reads besides its attempts: the proof line
-    naming the kit under test and a whole open record of FILES (eval-cases schema, Open record)."""
-    return {"proof": [f"qc sandbox: ok   kit under test {kit} is its own read-only view"],
-            "opens": {"whole": True, "files": files, "dirs": []}}
+    naming the kit under test and a whole open record of FILES (eval-cases schema, Open record); with CALL, its windows:
+    every file in that tool call's window."""
+    rec: dict[str, object] = {"whole": True, "files": files, "dirs": []}
+    if call:
+        rec["windows"] = {"calls": {call: {"files": files, "dirs": []}}, "outside": {"files": [], "dirs": []}}
+    return {"proof": [f"qc sandbox: ok   kit under test {kit} is its own read-only view"], "opens": rec}
 
 
 def drive_qc_eval_verdict(f: Feature) -> None:
     """`just qc` on a scratch target whose declared demo is `octo-feather-qa --verdict` over a scratch stored eval run
     pinned at the target's first commit: pass at one head and at a second head leaving the run's files unchanged,
     insufficient evidence naming the role file at a head that changes it, naming NOTES.md, a file the runs opened, at a
-    head that changes it, and naming the rerun when the runs hold no open record (octo-feather-qa --help, Verdict)."""
+    head that changes it (`--verdict --json` there naming the call that opened it and its command), and naming the rerun
+    when the runs hold no open record (octo-feather-qa --help, Verdict)."""
     sc = RUN_DIR / "scratch" / "qc-eval-verdict"
     r = sc / "repo"
     shutil.rmtree(sc, ignore_errors=True)
@@ -1634,8 +1638,9 @@ def drive_qc_eval_verdict(f: Feature) -> None:
         (d / f"run-{k}" / "input.json").write_text(json.dumps({"suite": "s1", **case, "model": "m", "max_tool_calls": 12, "timeout_s": 600, **kits}))
         (d / f"run-{k}" / "grading.json").write_text(json.dumps({"facts": [dict(x, status="pass", evidence="e") for x in facts], "deciding": []}))
         (d / f"run-{k}" / "result.json").write_text(json.dumps({"suite": "s1", "id": "c1", "verdict": "PASS", **kits}))
-        (d / f"run-{k}" / "sandbox.json").write_text(json.dumps(opens(r, ["NOTES.md"])))
-        (d / f"run-{k}" / "transcript.jsonl").write_text("")
+        (d / f"run-{k}" / "sandbox.json").write_text(json.dumps(opens(r, ["NOTES.md"], f"t{k}")))
+        start = {"type": "tool_execution_start", "toolCallId": f"t{k}", "toolName": "bash", "args": {"command": "cat NOTES.md"}}
+        (d / f"run-{k}" / "transcript.jsonl").write_text(json.dumps(start) + "\n")
     (d / "result.json").write_text(json.dumps({"suite": "s1", "id": "c1", "verdict": "PASS", "role": "worker", "kit_ref": "HEAD", "kit_sha": kit,
                                                "runs": [{"run": k, "dir": f"run-{k}", "verdict": "PASS"} for k in (1, 2)], "runs_passed": 2}))
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "OCTO_FEATHER_QC_PATH": classify_stub(f, sc)}
@@ -1643,7 +1648,8 @@ def drive_qc_eval_verdict(f: Feature) -> None:
     qc = ("just", "--justfile", f"{f.s.repo}/justfile", "qc", "docs/specs/demo.status.json", "7", "acceptance-a")
     bound = re.escape(f"qc sandbox: ok   qa runs read-only: {sc / 'state' / 'octo-feather' / 'qa'} at ")
     fresh = r"PASS s1/c1: stored PASS, run \S+, kit \w+, runs 2/2 passed; fresh at HEAD"
-    for name, at in (("fresh", head), ("second-head", None), ("stale", "role"), ("opened", "notes"), ("no-record", "gone")):
+    cases = (("fresh", head), ("second-head", None), ("stale", "role"), ("opened", "notes"), ("json", "notes"), ("no-record", "gone"))
+    for name, at in cases:
         git("reset", "-q", "--hard", head)
         if at == "notes":
             (r / "NOTES.md").write_text("notes, changed\n")
@@ -1658,6 +1664,9 @@ def drive_qc_eval_verdict(f: Feature) -> None:
             (r / "agents" / "worker.md").write_text(ROLE_FILES[0][1] + "changed\n")
             git("commit", "-q", "-am", "role")
         judged = git("rev-parse", "HEAD")
+        if name == "json":   # the stale path's reason and the windows that opened it, as data
+            f.run(name, "octo-feather-qa", "--verdict", "--json", pin)
+            continue
         f.run(name, *qc)
         # the demo's output, as the qc report keeps it (octo-feather-qc --help, Report)
         rep = sorted((sc / "state" / "octo-feather" / "qc").glob(f"{judged}-*.json"))
@@ -1670,6 +1679,10 @@ def drive_qc_eval_verdict(f: Feature) -> None:
             and "agents/worker.md changed" in c.out and not re.search(r"(?m)^FAIL ", c.out))
     f.check("opened", lambda c: c.code == 2 and re.search(r"(?m)^INSUFFICIENT EVIDENCE acceptance-a", c.out)
             and "NOTES.md changed (opened by the run)" in c.out)
+    want = [{"path": "NOTES.md", "reason": "changed (opened by the run)", "dir": None,
+             "windows": [{"run": f"run-{k}", "call": f"t{k}", "command": "cat NOTES.md"} for k in (1, 2)]}]
+    f.check("json", lambda c: c.code == 77 and [(x["pin"], x["verdict"], x["stale"]) for x in json.loads(c.out)]
+            == [(pin, "INSUFFICIENT", want)])
     f.check("no-record", lambda c: c.code == 2 and re.search(r"(?m)^INSUFFICIENT EVIDENCE acceptance-a", c.out)
             and "run-1, run-2: no open record (stored before #1229): rerun" in c.out)
     f.pre, f.env = [], {}

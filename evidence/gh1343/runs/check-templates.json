@@ -1,0 +1,11 @@
+{
+ "case": "check-templates",
+ "exit": 1,
+ "seconds": 192,
+ "peak_mib": 236,
+ "memory": [
+  "lever: memory: MemAvailable 10.8 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-check-templates-mvvp_5a5",
+ "first_failing": "check-templates test: 'exec just fast' not found in templates/python/.githooks/pre-commit"
+}

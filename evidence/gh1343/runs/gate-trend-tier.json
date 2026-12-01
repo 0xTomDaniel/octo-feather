@@ -1,0 +1,11 @@
+{
+ "case": "gate-trend-tier",
+ "exit": 0,
+ "seconds": 328,
+ "peak_mib": 237,
+ "memory": [
+  "lever: memory: MemAvailable 11.1 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-gate-trend-tier-exur54wc",
+ "first_failing": null
+}

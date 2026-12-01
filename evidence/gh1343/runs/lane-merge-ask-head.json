@@ -1,0 +1,11 @@
+{
+ "case": "lane-merge-ask-head",
+ "exit": 2,
+ "seconds": 20,
+ "peak_mib": 234,
+ "memory": [
+  "lever: memory: MemAvailable 12.2 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-merge-ask-head-izbu__2d",
+ "first_failing": "main("
+}

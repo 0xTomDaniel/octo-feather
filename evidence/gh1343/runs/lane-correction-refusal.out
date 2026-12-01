@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 12.2 GiB, the floor 3 GiB: no wait
+restored from 5f7536d4: tests/gate/kit/lane_correction.py tests/gate/kit/test_lane_correction.py
+  old ran (clean tree): scripts/correction_lanes.py (coverage)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: recreated-accepted  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a `target:` record whose repository was re-created after the lane started files there (spec comms #reflection-correction).)
+defect: unnamed-accepted  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a `target:` record naming no repository files in the current directory's tracker (spec comms #reflection-correction).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-lane-correction-refusal-8r3d2gzy

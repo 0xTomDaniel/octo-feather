@@ -8,6 +8,8 @@ needs = [
     "tests/fixtures/classify-stub/pi",
 ]
 new = "tests/gate/kit/test_template_languages.py"
+# Its e2e family, proved beside a full gate (lever.py --help, E2e families; evidence/gh1343/e2e-families.md).
+e2e_family = "template-languages"
 
 # How the clean old run shows it ran each file a defect patches (lever.py --help): exec: a template script run by the template repo's own interpreter, outside the kit venv: coverage.py cannot see it.
 [ran]

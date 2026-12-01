@@ -1,0 +1,12 @@
+{
+ "case": "herdr-spawn",
+ "exit": 2,
+ "seconds": 10,
+ "peak_mib": 237,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-herdr-spawn-o165mnhv",
+ "first_failing": "grep: /tmp/gate.JsWnAM/tmp.IkoXSFMlwl/ok/start-argv: No such file or directory"
+}

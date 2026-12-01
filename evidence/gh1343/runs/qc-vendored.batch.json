@@ -1,0 +1,12 @@
+{
+ "case": "qc-vendored",
+ "exit": 2,
+ "seconds": 15,
+ "started": "2026-11-28T20:16:12Z",
+ "ended": "2026-11-28T20:16:27Z",
+ "peak_mib": 241,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-qc-vendored-2op7aewf",
+ "first_failing": "qc test: offline: no route to any network (user+network namespace)"
+}

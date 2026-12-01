@@ -1,0 +1,12 @@
+{
+ "case": "template-languages",
+ "exit": 0,
+ "seconds": 176,
+ "peak_mib": 549,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-template-languages-l5fvcsg5",
+ "first_failing": null
+}
