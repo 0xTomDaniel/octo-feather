@@ -37,8 +37,11 @@ So an absolute session file /home/<name>/.pi/agent/sessions/--home-<name>-src-X-
 is a session's own (octo-feather-state prints it for that session; the default session's is the
 root, which is why the root's contents map to `$(octo-feather-state)` too).
 
-Out of scope (never read, never rewritten): tests/gate/kit/testkit/recordings/ (the tapes:
-#1388), vendored skills (.agents/skills/NAME/ for each Skillfile `github` entry), .skillfile/,
+Checked, never rewritten: tests/gate/kit/testkit/recordings/ (the tapes, #1388). A tape stays a
+real recording (owner ruling 2026-12-01 #237): it changes only by regeneration from a real run or
+by its recorder's own filter, so --check lists its hits and the rewrite leaves it as it is.
+
+Out of scope (never read, never rewritten): vendored skills (.agents/skills/NAME/ for each Skillfile `github` entry), .skillfile/,
 LICENSE, NOTICE, docs/specs/.viz/, docs/specs/.style/, scripts/check_rules.py (#1389) and this
 script. Only path strings change; JSON and JSONL stay valid (a rewrite is inside a string, its
 replacement holds no character JSON escapes).
@@ -64,8 +67,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 SELF = "evidence/gh237/generalize_paths.py"
 SKIP_FILES = {"LICENSE", "NOTICE", "scripts/check_rules.py", SELF}
+TAPES = "tests/gate/kit/testkit/recordings/"  # checked, never rewritten (docstring)
 SKIP_DIRS = (
-    "tests/gate/kit/testkit/recordings/",
     ".skillfile/",
     "docs/specs/.viz/",
     "docs/specs/.style/",
@@ -158,14 +161,14 @@ def main(argv: list[str]) -> int:
         if text is not None:
             if check:
                 found += [f"{path}:{n}" for n in hits(text)]
-            else:
+            elif not path.startswith(TAPES):
                 new = rewrite(text)
                 if new != text:
                     (ROOT / path).write_bytes(new.encode("utf-8"))
         if ENCODED.search(path) or ABS.search(path):
             if check:
                 found.append(f"{path}:0")
-            else:
+            elif not path.startswith(TAPES):
                 to = rewrite(path)
                 (ROOT / to).parent.mkdir(parents=True, exist_ok=True)
                 subprocess.run(["git", "-C", str(ROOT), "mv", path, to], check=True)  # noqa: S607
