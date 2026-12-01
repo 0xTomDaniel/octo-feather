@@ -1,0 +1,4806 @@
+{
+ "start": "2026-12-01T14:32:11Z",
+ "head": "e8f98031ff940b21da82ad0838f6be6d2eaba190",
+ "dirty": "M tests/parity/spend-ledger/case.toml\n?? evidence/gh1393/",
+ "cases": [
+  "spend-ledger"
+ ],
+ "probes": [
+  "/tests/spend-ledger.sh"
+ ],
+ "gates": [
+  {
+   "n": 1,
+   "start": 1796135532.2972887,
+   "exit": 0,
+   "end": 1796136160.8363168,
+   "record": {
+    "start": "2026-12-01T14:32:13Z",
+    "repo": "/home/exedev/src/octo-feather-gh1393-1394",
+    "head": "e8f98031ff940b21da82ad0838f6be6d2eaba190",
+    "total_s": 622.866,
+    "exit": 0,
+    "tier": "full",
+    "steps": [
+     {
+      "name": "test_recipe[check-scripts]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-scripts]",
+      "seconds": 8.758,
+      "result": "ok",
+      "cpu_s": 12.529
+     },
+     {
+      "name": "test_recipe[check-lint]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-lint]",
+      "seconds": 5.129,
+      "result": "ok",
+      "cpu_s": 2.521
+     },
+     {
+      "name": "test_recipe[check-evals]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-evals]",
+      "seconds": 5.662,
+      "result": "ok",
+      "cpu_s": 2.422
+     },
+     {
+      "name": "test_recipe[check-skills]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-skills]",
+      "seconds": 6.149,
+      "result": "ok",
+      "cpu_s": 2.647
+     },
+     {
+      "name": "test_recipe[check-ts]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-ts]",
+      "seconds": 16.255,
+      "result": "ok",
+      "cpu_s": 13.106
+     },
+     {
+      "name": "test_recipe[check-spec-status]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-spec-status]",
+      "seconds": 2.734,
+      "result": "ok",
+      "cpu_s": 1.381
+     },
+     {
+      "name": "test_recipe[check-languages]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-languages]",
+      "seconds": 3.924,
+      "result": "ok",
+      "cpu_s": 2.0
+     },
+     {
+      "name": "test_recipe[check-types]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-types]",
+      "seconds": 22.127,
+      "result": "ok",
+      "cpu_s": 109.197
+     },
+     {
+      "name": "test_recipe[check-parity]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-parity]",
+      "seconds": 1.055,
+      "result": "ok",
+      "cpu_s": 0.911
+     },
+     {
+      "name": "test_recipe[check-owner-field]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-owner-field]",
+      "seconds": 0.782,
+      "result": "ok",
+      "cpu_s": 0.27
+     },
+     {
+      "name": "test_recipe[check-format]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-format]",
+      "seconds": 0.765,
+      "result": "ok",
+      "cpu_s": 0.399
+     },
+     {
+      "name": "test_recipe[check-vendored]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-vendored]",
+      "seconds": 2.734,
+      "result": "ok",
+      "cpu_s": 0.978
+     },
+     {
+      "name": "test_recipe[check-behavior-smoke]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-behavior-smoke]",
+      "seconds": 0.682,
+      "result": "ok",
+      "cpu_s": 0.244
+     },
+     {
+      "name": "test_recipe[check-templates]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-templates]",
+      "seconds": 1.66,
+      "result": "ok",
+      "cpu_s": 0.696
+     },
+     {
+      "name": "test_recipe[check-decision-log]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-decision-log]",
+      "seconds": 1.265,
+      "result": "ok",
+      "cpu_s": 0.463
+     },
+     {
+      "name": "test_recipe[check-fake-gh]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-fake-gh]",
+      "seconds": 1.612,
+      "result": "ok",
+      "cpu_s": 1.019
+     },
+     {
+      "name": "test_recipe[check-roles]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-roles]",
+      "seconds": 2.452,
+      "result": "ok",
+      "cpu_s": 1.364
+     },
+     {
+      "name": "test_recipe[check-dashes]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-dashes]",
+      "seconds": 0.832,
+      "result": "ok",
+      "cpu_s": 0.457
+     },
+     {
+      "name": "test_recipe[check-refs]",
+      "node": "tests/gate/test_gate.py::test_recipe[check-refs]",
+      "seconds": 0.931,
+      "result": "ok",
+      "cpu_s": 0.949
+     },
+     {
+      "name": "test_script[tests/qc-copies.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-copies.sh]",
+      "seconds": 42.194,
+      "result": "ok",
+      "cpu_s": 27.681
+     },
+     {
+      "name": "test_script[tests/user-mise-templates.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/user-mise-templates.sh]",
+      "seconds": 39.52,
+      "result": "ok",
+      "cpu_s": 35.662
+     },
+     {
+      "name": "test_script[tests/qa.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa.sh]",
+      "seconds": 50.857,
+      "result": "ok",
+      "cpu_s": 35.106
+     },
+     {
+      "name": "test_replace_outgoing",
+      "node": "tests/gate/kit/test_start_relaunch.py::test_replace_outgoing",
+      "seconds": 51.078,
+      "result": "ok",
+      "cpu_s": 4.143
+     },
+     {
+      "name": "test_script[tests/web-tools.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/web-tools.sh]",
+      "seconds": 69.347,
+      "result": "ok",
+      "cpu_s": 67.244
+     },
+     {
+      "name": "test_script[tests/user-mise-ic.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/user-mise-ic.sh]",
+      "seconds": 173.373,
+      "result": "ok",
+      "cpu_s": 132.45
+     },
+     {
+      "name": "test_script[tests/qc-carry.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-carry.sh]",
+      "seconds": 110.606,
+      "result": "ok",
+      "cpu_s": 79.512
+     },
+     {
+      "name": "test_script[tests/user-mise-ic-box.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/user-mise-ic-box.sh]",
+      "seconds": 100.882,
+      "result": "ok",
+      "cpu_s": 77.158
+     },
+     {
+      "name": "test_script[tests/lint.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/lint.sh]",
+      "seconds": 46.328,
+      "result": "ok",
+      "cpu_s": 44.8
+     },
+     {
+      "name": "test_script[tests/check-skills.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-skills.sh]",
+      "seconds": 50.708,
+      "result": "ok",
+      "cpu_s": 41.876
+     },
+     {
+      "name": "test_same_verdict",
+      "node": "tests/gate/kit/test_qc_eval_verdict.py::test_same_verdict",
+      "seconds": 63.331,
+      "result": "ok",
+      "cpu_s": 44.061
+     },
+     {
+      "name": "test_script[tests/user-mise.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/user-mise.sh]",
+      "seconds": 55.014,
+      "result": "ok",
+      "cpu_s": 40.972
+     },
+     {
+      "name": "test_relaunch_report",
+      "node": "tests/gate/kit/test_start_relaunch.py::test_relaunch_report",
+      "seconds": 60.17,
+      "result": "ok",
+      "cpu_s": 11.814
+     },
+     {
+      "name": "test_script[tests/qc-capture.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-capture.sh]",
+      "seconds": 38.996,
+      "result": "ok",
+      "cpu_s": 29.185
+     },
+     {
+      "name": "test_relaunch_short_wait",
+      "node": "tests/gate/kit/test_start_relaunch.py::test_relaunch_short_wait",
+      "seconds": 32.57,
+      "result": "ok",
+      "cpu_s": 2.208
+     },
+     {
+      "name": "test_correction_replay_shown",
+      "node": "tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_shown",
+      "seconds": 83.266,
+      "result": "ok",
+      "cpu_s": 64.802,
+      "cpu_shared": {
+       "shared-lane-verdict-rounds": 0.596
+      }
+     },
+     {
+      "name": "test_script[tests/qc.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc.sh]",
+      "seconds": 47.718,
+      "result": "ok",
+      "cpu_s": 34.827
+     },
+     {
+      "name": "test_script[tests/check-vendored.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-vendored.sh]",
+      "seconds": 74.162,
+      "result": "ok",
+      "cpu_s": 43.777
+     },
+     {
+      "name": "test_script[tests/qa-bench.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-bench.sh]",
+      "seconds": 43.312,
+      "result": "ok",
+      "cpu_s": 32.471
+     },
+     {
+      "name": "test_script[tests/spend-ledger.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/spend-ledger.sh]",
+      "seconds": 48.775,
+      "result": "ok",
+      "cpu_s": 39.559
+     },
+     {
+      "name": "test_script[tests/qa-baseline.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-baseline.sh]",
+      "seconds": 39.704,
+      "result": "ok",
+      "cpu_s": 28.997
+     },
+     {
+      "name": "test_script[tests/qc-insufficient.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-insufficient.sh]",
+      "seconds": 43.735,
+      "result": "ok",
+      "cpu_s": 30.741
+     },
+     {
+      "name": "test_held",
+      "node": "tests/gate/kit/test_user_mise_cleanup.py::test_held",
+      "seconds": 38.253,
+      "result": "ok",
+      "cpu_s": 36.173
+     },
+     {
+      "name": "test_lane_ci_start_started",
+      "node": "tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_started",
+      "seconds": 27.034,
+      "result": "ok",
+      "cpu_s": 4.394,
+      "cpu_shared": {
+       "shared-lane-ci-start": 0.239
+      }
+     },
+     {
+      "name": "test_full_gate",
+      "node": "tests/gate/kit/test_template_languages_typescript.py::test_full_gate",
+      "seconds": 34.372,
+      "result": "ok",
+      "cpu_s": 51.764,
+      "cpu_shared": {
+       "shared-template-typescript": 0.701,
+       "shared-typescript": 6.889
+      }
+     },
+     {
+      "name": "test_script[tests/qc-mise.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-mise.sh]",
+      "seconds": 28.927,
+      "result": "ok",
+      "cpu_s": 18.694
+     },
+     {
+      "name": "test_replace_report",
+      "node": "tests/gate/kit/test_start_relaunch.py::test_replace_report",
+      "seconds": 57.569,
+      "result": "ok",
+      "cpu_s": 8.835
+     },
+     {
+      "name": "test_full_gate",
+      "node": "tests/gate/kit/test_template_languages.py::test_full_gate",
+      "seconds": 32.829,
+      "result": "ok",
+      "cpu_s": 28.245,
+      "cpu_shared": {
+       "shared-template-python": 0.539
+      }
+     },
+     {
+      "name": "test_script[tests/qc-namespace.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-namespace.sh]",
+      "seconds": 29.388,
+      "result": "ok",
+      "cpu_s": 21.086
+     },
+     {
+      "name": "test_script[tests/skills-loaded.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/skills-loaded.sh]",
+      "seconds": 26.841,
+      "result": "ok",
+      "cpu_s": 24.743
+     },
+     {
+      "name": "test_script[tests/qc-oauth.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-oauth.sh]",
+      "seconds": 28.414,
+      "result": "ok",
+      "cpu_s": 19.888
+     },
+     {
+      "name": "test_script[tests/qc-creds.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-creds.sh]",
+      "seconds": 25.872,
+      "result": "ok",
+      "cpu_s": 19.912
+     },
+     {
+      "name": "test_fast_selects[listed]",
+      "node": "tests/gate/kit/test_fast_map.py::test_fast_selects[listed]",
+      "seconds": 18.714,
+      "result": "ok",
+      "cpu_s": 6.815,
+      "cpu_shared": {
+       "shared-fast-map": 1.392,
+       "shared-fast-mapped": 7.773
+      }
+     },
+     {
+      "name": "test_lane_digest_due_until_sent",
+      "node": "tests/gate/kit/test_lane_digest.py::test_lane_digest_due_until_sent",
+      "seconds": 23.628,
+      "result": "ok",
+      "cpu_s": 12.086
+     },
+     {
+      "name": "test_script[tests/qa-kit-ref.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-kit-ref.sh]",
+      "seconds": 25.682,
+      "result": "ok",
+      "cpu_s": 21.569
+     },
+     {
+      "name": "test_script[tests/qa-declared.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-declared.sh]",
+      "seconds": 26.005,
+      "result": "ok",
+      "cpu_s": 8.401
+     },
+     {
+      "name": "test_lane_veto_files_repair",
+      "node": "tests/gate/kit/test_lane_veto.py::test_lane_veto_files_repair",
+      "seconds": 21.887,
+      "result": "ok",
+      "cpu_s": 10.055
+     },
+     {
+      "name": "test_rerun_in_place",
+      "node": "tests/gate/kit/test_lane_judge.py::test_rerun_in_place",
+      "seconds": 23.164,
+      "result": "ok",
+      "cpu_s": 11.076,
+      "cpu_shared": {
+       "shared-base": 2.731,
+       "shared-judged": 5.315
+      }
+     },
+     {
+      "name": "test_post_merge_busy",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_post_merge_busy",
+      "seconds": 21.37,
+      "result": "ok",
+      "cpu_s": 1.171
+     },
+     {
+      "name": "test_script[tests/qc-escapes.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-escapes.sh]",
+      "seconds": 21.24,
+      "result": "ok",
+      "cpu_s": 17.442
+     },
+     {
+      "name": "test_script[tests/check-gate-free.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-gate-free.sh]",
+      "seconds": 24.562,
+      "result": "ok",
+      "cpu_s": 20.31
+     },
+     {
+      "name": "test_correction_replay_contained",
+      "node": "tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_contained",
+      "seconds": 19.556,
+      "result": "ok",
+      "cpu_s": 15.819
+     },
+     {
+      "name": "test_user_mise_gate",
+      "node": "tests/gate/kit/test_slot.py::test_user_mise_gate",
+      "seconds": 18.897,
+      "result": "ok",
+      "cpu_s": 18.319
+     },
+     {
+      "name": "test_two_specs",
+      "node": "tests/gate/kit/test_qc_one_execution.py::test_two_specs",
+      "seconds": 22.367,
+      "result": "ok",
+      "cpu_s": 8.322,
+      "cpu_shared": {
+       "shared-oe": 0.113,
+       "shared-oe-two": 10.435
+      }
+     },
+     {
+      "name": "test_lane_digest_lists_the_day",
+      "node": "tests/gate/kit/test_lane_digest.py::test_lane_digest_lists_the_day",
+      "seconds": 18.684,
+      "result": "ok",
+      "cpu_s": 6.662
+     },
+     {
+      "name": "test_script[tests/integrate.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/integrate.sh]",
+      "seconds": 27.46,
+      "result": "ok",
+      "cpu_s": 20.538
+     },
+     {
+      "name": "test_script[tests/qc-vendored.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-vendored.sh]",
+      "seconds": 26.946,
+      "result": "ok",
+      "cpu_s": 19.384
+     },
+     {
+      "name": "test_over_target",
+      "node": "tests/gate/kit/test_qc_sandbox_cost.py::test_over_target",
+      "seconds": 25.073,
+      "result": "ok",
+      "cpu_s": 17.139
+     },
+     {
+      "name": "test_lane_review_resolution",
+      "node": "tests/gate/kit/test_lane_review_resolution.py::test_lane_review_resolution",
+      "seconds": 21.169,
+      "result": "ok",
+      "cpu_s": 17.472
+     },
+     {
+      "name": "test_claims_gate",
+      "node": "tests/gate/kit/test_template_languages.py::test_claims_gate",
+      "seconds": 20.736,
+      "result": "ok",
+      "cpu_s": 19.528
+     },
+     {
+      "name": "test_script[tests/resume-on-error.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/resume-on-error.sh]",
+      "seconds": 18.448,
+      "result": "ok",
+      "cpu_s": 12.78
+     },
+     {
+      "name": "test_lane_digest_due_from_merge",
+      "node": "tests/gate/kit/test_lane_digest.py::test_lane_digest_due_from_merge",
+      "seconds": 18.401,
+      "result": "ok",
+      "cpu_s": 6.868
+     },
+     {
+      "name": "test_heavy_run_asks[check]",
+      "node": "tests/gate/kit/test_fast_slot_free.py::test_heavy_run_asks[check]",
+      "seconds": 15.845,
+      "result": "ok",
+      "cpu_s": 9.6
+     },
+     {
+      "name": "test_kit_on_kit",
+      "node": "tests/gate/kit/test_qc_gh.py::test_kit_on_kit",
+      "seconds": 18.998,
+      "result": "ok",
+      "cpu_s": 17.889
+     },
+     {
+      "name": "test_lane_veto_refused",
+      "node": "tests/gate/kit/test_lane_veto.py::test_lane_veto_refused",
+      "seconds": 19.269,
+      "result": "ok",
+      "cpu_s": 7.73
+     },
+     {
+      "name": "test_script[tests/spec-status.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/spec-status.sh]",
+      "seconds": 16.088,
+      "result": "ok",
+      "cpu_s": 13.067
+     },
+     {
+      "name": "test_script[tests/review-host.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/review-host.sh]",
+      "seconds": 19.488,
+      "result": "ok",
+      "cpu_s": 14.674
+     },
+     {
+      "name": "test_script[tests/qa-rt-targets.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-rt-targets.sh]",
+      "seconds": 15.998,
+      "result": "ok",
+      "cpu_s": 8.64
+     },
+     {
+      "name": "test_script[tests/qa-isolation.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-isolation.sh]",
+      "seconds": 19.142,
+      "result": "ok",
+      "cpu_s": 14.549
+     },
+     {
+      "name": "test_correction_replay_masked",
+      "node": "tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_masked",
+      "seconds": 14.552,
+      "result": "ok",
+      "cpu_s": 11.913
+     },
+     {
+      "name": "test_claims_gate",
+      "node": "tests/gate/kit/test_template_languages_typescript.py::test_claims_gate",
+      "seconds": 17.879,
+      "result": "ok",
+      "cpu_s": 16.724
+     },
+     {
+      "name": "test_cost",
+      "node": "tests/gate/kit/test_qc_sandbox_cost.py::test_cost",
+      "seconds": 14.07,
+      "result": "ok",
+      "cpu_s": 8.888
+     },
+     {
+      "name": "test_new_reads_old",
+      "node": "tests/gate/kit/test_slot.py::test_new_reads_old",
+      "seconds": 16.467,
+      "result": "ok",
+      "cpu_s": 4.698
+     },
+     {
+      "name": "test_real_suite",
+      "node": "tests/gate/kit/test_lane_judge.py::test_real_suite",
+      "seconds": 13.297,
+      "result": "ok",
+      "cpu_s": 10.592
+     },
+     {
+      "name": "test_merge_tier_relayed",
+      "node": "tests/gate/kit/test_lane_merge_guard.py::test_merge_tier_relayed",
+      "seconds": 15.579,
+      "result": "ok",
+      "cpu_s": 4.904
+     },
+     {
+      "name": "test_insufficient",
+      "node": "tests/gate/kit/test_qc_eval_verdict.py::test_insufficient",
+      "seconds": 14.049,
+      "result": "ok",
+      "cpu_s": 11.152
+     },
+     {
+      "name": "test_post_merge_pass_capped",
+      "node": "tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_capped",
+      "seconds": 15.346,
+      "result": "ok",
+      "cpu_s": 2.039,
+      "cpu_shared": {
+       "shared-lane-post-merge-parity": 0.18
+      }
+     },
+     {
+      "name": "test_fast[justfile]",
+      "node": "tests/gate/kit/test_template_languages.py::test_fast[justfile]",
+      "seconds": 13.003,
+      "result": "ok",
+      "cpu_s": 5.557,
+      "cpu_shared": {
+       "shared-template-python-ran": 6.13
+      }
+     },
+     {
+      "name": "test_changed",
+      "node": "tests/gate/kit/test_cpu_budget.py::test_changed",
+      "seconds": 11.847,
+      "result": "ok",
+      "cpu_s": 8.479,
+      "cpu_shared": {
+       "shared-cpu-budget-kit": 2.462
+      }
+     },
+     {
+      "name": "test_script[tests/check-templates.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-templates.sh]",
+      "seconds": 16.369,
+      "result": "ok",
+      "cpu_s": 10.429
+     },
+     {
+      "name": "test_script[tests/qa-shape.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-shape.sh]",
+      "seconds": 15.834,
+      "result": "ok",
+      "cpu_s": 9.909
+     },
+     {
+      "name": "test_lane_skills_demo",
+      "node": "tests/gate/kit/test_lane_skills.py::test_lane_skills_demo",
+      "seconds": 17.326,
+      "result": "ok",
+      "cpu_s": 8.965
+     },
+     {
+      "name": "test_supervisor_parked_moved",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_supervisor_parked_moved",
+      "seconds": 17.936,
+      "result": "ok",
+      "cpu_s": 6.076,
+      "cpu_shared": {
+       "shared-herdr-supervised": 3.29
+      }
+     },
+     {
+      "name": "test_heavy_run_asks[workers]",
+      "node": "tests/gate/kit/test_fast_slot_free.py::test_heavy_run_asks[workers]",
+      "seconds": 21.439,
+      "result": "ok",
+      "cpu_s": 8.775
+     },
+     {
+      "name": "test_named_issue",
+      "node": "tests/gate/kit/test_qc_ghsnap_named.py::test_named_issue",
+      "seconds": 14.081,
+      "result": "ok",
+      "cpu_s": 62.534
+     },
+     {
+      "name": "test_implementer_red_commit_refused",
+      "node": "tests/gate/kit/test_hook_guards.py::test_implementer_red_commit_refused",
+      "seconds": 15.354,
+      "result": "ok",
+      "cpu_s": 6.872
+     },
+     {
+      "name": "test_no_pi[nopi]",
+      "node": "tests/gate/kit/test_qc_advisory.py::test_no_pi[nopi]",
+      "seconds": 15.267,
+      "result": "ok",
+      "cpu_s": 5.976,
+      "cpu_shared": {
+       "shared-qc-advisory": 0.201
+      }
+     },
+     {
+      "name": "test_correction_replay_untrue",
+      "node": "tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_untrue",
+      "seconds": 18.956,
+      "result": "ok",
+      "cpu_s": 19.924
+     },
+     {
+      "name": "test_merge_ask_current_head_identity",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_current_head_identity",
+      "seconds": 16.008,
+      "result": "ok",
+      "cpu_s": 10.163,
+      "cpu_shared": {
+       "shared-lane-merge-ask": 0.601
+      }
+     },
+     {
+      "name": "test_unavailable",
+      "node": "tests/gate/kit/test_qc_advisory.py::test_unavailable",
+      "seconds": 13.907,
+      "result": "ok",
+      "cpu_s": 10.239
+     },
+     {
+      "name": "test_merge_ask_ci_status_only",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_ci_status_only",
+      "seconds": 14.199,
+      "result": "ok",
+      "cpu_s": 11.252
+     },
+     {
+      "name": "test_script[tests/qc-status.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-status.sh]",
+      "seconds": 16.575,
+      "result": "ok",
+      "cpu_s": 11.677
+     },
+     {
+      "name": "test_fast_chooses_from_its_map",
+      "node": "tests/gate/kit/test_fast_map.py::test_fast_chooses_from_its_map",
+      "seconds": 15.633,
+      "result": "ok",
+      "cpu_s": 2.525,
+      "cpu_shared": {
+       "shared-fast-slot-mapped": 9.568
+      }
+     },
+     {
+      "name": "test_merge_tier_self_merge",
+      "node": "tests/gate/kit/test_lane_merge_guard.py::test_merge_tier_self_merge",
+      "seconds": 15.357,
+      "result": "ok",
+      "cpu_s": 3.335
+     },
+     {
+      "name": "test_merge_relay_carried",
+      "node": "tests/gate/kit/test_lane_merge_guard.py::test_merge_relay_carried",
+      "seconds": 15.428,
+      "result": "ok",
+      "cpu_s": 4.697
+     },
+     {
+      "name": "test_script[tests/qa-fixture-base.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-fixture-base.sh]",
+      "seconds": 10.945,
+      "result": "ok",
+      "cpu_s": 7.761
+     },
+     {
+      "name": "test_creates",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_creates",
+      "seconds": 14.522,
+      "result": "ok",
+      "cpu_s": 9.411,
+      "cpu_shared": {
+       "shared-lt-repo": 12.108
+      }
+     },
+     {
+      "name": "test_fast_waits_its_turn",
+      "node": "tests/gate/kit/test_fast_slot_free.py::test_fast_waits_its_turn",
+      "seconds": 14.29,
+      "result": "ok",
+      "cpu_s": 10.626
+     },
+     {
+      "name": "test_lane_reflect_refusals",
+      "node": "tests/gate/kit/test_lane_reflect.py::test_lane_reflect_refusals",
+      "seconds": 15.08,
+      "result": "ok",
+      "cpu_s": 11.307
+     },
+     {
+      "name": "test_findings",
+      "node": "tests/gate/kit/test_check_ts.py::test_findings",
+      "seconds": 11.159,
+      "result": "ok",
+      "cpu_s": 8.887,
+      "cpu_shared": {
+       "shared-kit-copy": 2.48
+      }
+     },
+     {
+      "name": "test_script[tests/qa-runs.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-runs.sh]",
+      "seconds": 14.311,
+      "result": "ok",
+      "cpu_s": 9.839
+     },
+     {
+      "name": "test_script[tests/spend-ledger-qa.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/spend-ledger-qa.sh]",
+      "seconds": 13.461,
+      "result": "ok",
+      "cpu_s": 10.892
+     },
+     {
+      "name": "test_script[tests/contract.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/contract.sh]",
+      "seconds": 15.234,
+      "result": "ok",
+      "cpu_s": 12.545
+     },
+     {
+      "name": "test_script[tests/qc-browser.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-browser.sh]",
+      "seconds": 13.821,
+      "result": "ok",
+      "cpu_s": 11.075
+     },
+     {
+      "name": "test_script[tests/results-on-wake.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/results-on-wake.sh]",
+      "seconds": 12.256,
+      "result": "ok",
+      "cpu_s": 11.982
+     },
+     {
+      "name": "test_script[tests/mise-path.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/mise-path.sh]",
+      "seconds": 9.061,
+      "result": "ok",
+      "cpu_s": 6.517
+     },
+     {
+      "name": "test_self_grant_ends",
+      "node": "tests/gate/kit/test_slot.py::test_self_grant_ends",
+      "seconds": 10.693,
+      "result": "ok",
+      "cpu_s": 6.936
+     },
+     {
+      "name": "test_script[tests/herdr-spawn.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/herdr-spawn.sh]",
+      "seconds": 11.116,
+      "result": "ok",
+      "cpu_s": 7.717
+     },
+     {
+      "name": "test_lane_archive_waits",
+      "node": "tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_waits",
+      "seconds": 10.241,
+      "result": "ok",
+      "cpu_s": 5.788,
+      "cpu_shared": {
+       "shared-lane-post-merge": 0.158
+      }
+     },
+     {
+      "name": "test_artifacts_missing",
+      "node": "tests/gate/kit/test_qc_one_execution.py::test_artifacts_missing",
+      "seconds": 12.479,
+      "result": "ok",
+      "cpu_s": 9.233
+     },
+     {
+      "name": "test_red_recipe_stops[fast]",
+      "node": "tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[fast]",
+      "seconds": 10.798,
+      "result": "ok",
+      "cpu_s": 10.004
+     },
+     {
+      "name": "test_granted",
+      "node": "tests/gate/kit/test_slot.py::test_granted",
+      "seconds": 10.583,
+      "result": "ok",
+      "cpu_s": 8.213
+     },
+     {
+      "name": "test_script[tests/resume-on-error-takeover.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/resume-on-error-takeover.sh]",
+      "seconds": 10.197,
+      "result": "ok",
+      "cpu_s": 5.178
+     },
+     {
+      "name": "test_script[tests/qc-uv-cache.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-uv-cache.sh]",
+      "seconds": 10.613,
+      "result": "ok",
+      "cpu_s": 7.956
+     },
+     {
+      "name": "test_script[tests/lane-pilot-pr.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/lane-pilot-pr.sh]",
+      "seconds": 14.45,
+      "result": "ok",
+      "cpu_s": 9.848
+     },
+     {
+      "name": "test_passes",
+      "node": "tests/gate/kit/test_cpu_budget.py::test_passes",
+      "seconds": 11.108,
+      "result": "ok",
+      "cpu_s": 9.086
+     },
+     {
+      "name": "test_script[tests/resume-on-error-down.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/resume-on-error-down.sh]",
+      "seconds": 9.658,
+      "result": "ok",
+      "cpu_s": 6.665
+     },
+     {
+      "name": "test_lane_post_merge_teardown_kept",
+      "node": "tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_kept",
+      "seconds": 8.826,
+      "result": "ok",
+      "cpu_s": 7.032,
+      "cpu_shared": {
+       "shared-lane-post-merge-teardown": 0.16
+      }
+     },
+     {
+      "name": "test_status_commit_fails",
+      "node": "tests/gate/kit/test_qc_gh.py::test_status_commit_fails",
+      "seconds": 7.705,
+      "result": "ok",
+      "cpu_s": 5.753,
+      "cpu_shared": {
+       "shared-qc-gh-demo": 0.226
+      }
+     },
+     {
+      "name": "test_fast_takes_no_slot",
+      "node": "tests/gate/kit/test_fast_slot_free.py::test_fast_takes_no_slot",
+      "seconds": 12.772,
+      "result": "ok",
+      "cpu_s": 10.524
+     },
+     {
+      "name": "test_sprint",
+      "node": "tests/gate/kit/test_qc_advisory.py::test_sprint",
+      "seconds": 8.848,
+      "result": "ok",
+      "cpu_s": 6.292
+     },
+     {
+      "name": "test_lane_archive_teardown_no_manager",
+      "node": "tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_no_manager",
+      "seconds": 9.429,
+      "result": "ok",
+      "cpu_s": 7.078
+     },
+     {
+      "name": "test_tracker_scripts_checked",
+      "node": "tests/gate/kit/test_tracker.py::test_tracker_scripts_checked",
+      "seconds": 10.796,
+      "result": "ok",
+      "cpu_s": 9.822
+     },
+     {
+      "name": "test_script[tests/herdr-say-resume.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/herdr-say-resume.sh]",
+      "seconds": 7.256,
+      "result": "ok",
+      "cpu_s": 5.587
+     },
+     {
+      "name": "test_does_not_show",
+      "node": "tests/gate/kit/test_qc_advisory.py::test_does_not_show",
+      "seconds": 12.941,
+      "result": "ok",
+      "cpu_s": 8.783
+     },
+     {
+      "name": "test_script[tests/qa-ran.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-ran.sh]",
+      "seconds": 12.405,
+      "result": "ok",
+      "cpu_s": 8.335
+     },
+     {
+      "name": "test_script[tests/evidence.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/evidence.sh]",
+      "seconds": 11.99,
+      "result": "ok",
+      "cpu_s": 9.45
+     },
+     {
+      "name": "test_merge_ask_siblings",
+      "node": "tests/gate/kit/test_lane_merge_order.py::test_merge_ask_siblings",
+      "seconds": 13.302,
+      "result": "ok",
+      "cpu_s": 10.139
+     },
+     {
+      "name": "test_seeded",
+      "node": "tests/gate/kit/test_gate_untouched.py::test_seeded",
+      "seconds": 13.314,
+      "result": "ok",
+      "cpu_s": 11.334
+     },
+     {
+      "name": "test_unused_suppression",
+      "node": "tests/gate/kit/test_check_ts.py::test_unused_suppression",
+      "seconds": 8.842,
+      "result": "ok",
+      "cpu_s": 8.809
+     },
+     {
+      "name": "test_review_wrapper_resolved",
+      "node": "tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_resolved",
+      "seconds": 9.565,
+      "result": "ok",
+      "cpu_s": 7.024
+     },
+     {
+      "name": "test_script[tests/qa-judgment-shape.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-judgment-shape.sh]",
+      "seconds": 14.35,
+      "result": "ok",
+      "cpu_s": 12.05
+     },
+     {
+      "name": "test_correction_replay_missing",
+      "node": "tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_missing",
+      "seconds": 10.191,
+      "result": "ok",
+      "cpu_s": 8.241
+     },
+     {
+      "name": "test_fixed_commit_goes_through",
+      "node": "tests/gate/kit/test_fast_hook.py::test_fixed_commit_goes_through",
+      "seconds": 12.822,
+      "result": "ok",
+      "cpu_s": 10.705
+     },
+     {
+      "name": "test_lane_reflect_archive_findings",
+      "node": "tests/gate/kit/test_lane_reflect.py::test_lane_reflect_archive_findings",
+      "seconds": 13.646,
+      "result": "ok",
+      "cpu_s": 11.915
+     },
+     {
+      "name": "test_script[tests/check-vendored-stall.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-vendored-stall.sh]",
+      "seconds": 9.99,
+      "result": "ok",
+      "cpu_s": 1.285
+     },
+     {
+      "name": "test_director_prune",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_director_prune",
+      "seconds": 12.482,
+      "result": "ok",
+      "cpu_s": 10.596
+     },
+     {
+      "name": "test_old_reads_new",
+      "node": "tests/gate/kit/test_slot.py::test_old_reads_new",
+      "seconds": 10.266,
+      "result": "ok",
+      "cpu_s": 5.522
+     },
+     {
+      "name": "test_lane_archive_shared_supervisor_kept",
+      "node": "tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_shared_supervisor_kept",
+      "seconds": 9.806,
+      "result": "ok",
+      "cpu_s": 6.825
+     },
+     {
+      "name": "test_live_survivor",
+      "node": "tests/gate/kit/test_qc_sandbox.py::test_live_survivor",
+      "seconds": 9.189,
+      "result": "ok",
+      "cpu_s": 3.307
+     },
+     {
+      "name": "test_director_reflect_at_archive",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_at_archive",
+      "seconds": 11.385,
+      "result": "ok",
+      "cpu_s": 9.63
+     },
+     {
+      "name": "test_script[tests/check-scripts.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-scripts.sh]",
+      "seconds": 9.962,
+      "result": "ok",
+      "cpu_s": 7.722
+     },
+     {
+      "name": "test_merge_tier_owner_decision",
+      "node": "tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_owner_decision",
+      "seconds": 9.696,
+      "result": "ok",
+      "cpu_s": 7.708
+     },
+     {
+      "name": "test_red_commit_refused",
+      "node": "tests/gate/kit/test_fast_hook.py::test_red_commit_refused",
+      "seconds": 12.678,
+      "result": "ok",
+      "cpu_s": 10.151
+     },
+     {
+      "name": "test_lane_reflect_alone",
+      "node": "tests/gate/kit/test_lane_reflect.py::test_lane_reflect_alone",
+      "seconds": 13.998,
+      "result": "ok",
+      "cpu_s": 11.307
+     },
+     {
+      "name": "test_repoint_refused",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_repoint_refused",
+      "seconds": 10.954,
+      "result": "ok",
+      "cpu_s": 9.04
+     },
+     {
+      "name": "test_tracker_script_missing[pr-line]",
+      "node": "tests/gate/kit/test_tracker.py::test_tracker_script_missing[pr-line]",
+      "seconds": 7.351,
+      "result": "ok",
+      "cpu_s": 6.973
+     },
+     {
+      "name": "test_self_asked",
+      "node": "tests/gate/kit/test_slot.py::test_self_asked",
+      "seconds": 11.834,
+      "result": "ok",
+      "cpu_s": 9.159
+     },
+     {
+      "name": "test_tickets_github",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_tickets_github",
+      "seconds": 9.856,
+      "result": "ok",
+      "cpu_s": 7.791
+     },
+     {
+      "name": "test_red_recipe_stops[nested]",
+      "node": "tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[nested]",
+      "seconds": 6.533,
+      "result": "ok",
+      "cpu_s": 5.509
+     },
+     {
+      "name": "test_script[tests/resume-on-error-idle.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/resume-on-error-idle.sh]",
+      "seconds": 9.594,
+      "result": "ok",
+      "cpu_s": 5.438
+     },
+     {
+      "name": "test_fast[selector]",
+      "node": "tests/gate/kit/test_template_languages.py::test_fast[selector]",
+      "seconds": 7.487,
+      "result": "ok",
+      "cpu_s": 6.431
+     },
+     {
+      "name": "test_rules",
+      "node": "tests/gate/kit/test_template_languages_typescript.py::test_rules",
+      "seconds": 7.413,
+      "result": "ok",
+      "cpu_s": 7.354
+     },
+     {
+      "name": "test_fast_selects[absent]",
+      "node": "tests/gate/kit/test_fast_map.py::test_fast_selects[absent]",
+      "seconds": 8.221,
+      "result": "ok",
+      "cpu_s": 6.487
+     },
+     {
+      "name": "test_repoint_record",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_repoint_record",
+      "seconds": 8.83,
+      "result": "ok",
+      "cpu_s": 6.861
+     },
+     {
+      "name": "test_sandboxed",
+      "node": "tests/gate/kit/test_slot.py::test_sandboxed",
+      "seconds": 9.111,
+      "result": "ok",
+      "cpu_s": 7.039
+     },
+     {
+      "name": "test_verdict_refusals",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_verdict_refusals",
+      "seconds": 7.831,
+      "result": "ok",
+      "cpu_s": 6.565
+     },
+     {
+      "name": "test_director_reflect_at_start",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_at_start",
+      "seconds": 7.039,
+      "result": "ok",
+      "cpu_s": 4.463
+     },
+     {
+      "name": "test_fresh_worker_session",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_fresh_worker_session",
+      "seconds": 6.57,
+      "result": "ok",
+      "cpu_s": 5.127
+     },
+     {
+      "name": "test_check_ts_current",
+      "node": "tests/gate/kit/test_check_languages.py::test_check_ts_current",
+      "seconds": 7.201,
+      "result": "ok",
+      "cpu_s": 7.56
+     },
+     {
+      "name": "test_lane_archive_tears_down",
+      "node": "tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_tears_down",
+      "seconds": 9.249,
+      "result": "ok",
+      "cpu_s": 5.301
+     },
+     {
+      "name": "test_capture",
+      "node": "tests/gate/kit/test_qc_one_execution.py::test_capture",
+      "seconds": 10.566,
+      "result": "ok",
+      "cpu_s": 0.512,
+      "cpu_shared": {
+       "shared-oe-captured": 8.101
+      }
+     },
+     {
+      "name": "test_director_worker_moved",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_director_worker_moved",
+      "seconds": 7.656,
+      "result": "ok",
+      "cpu_s": 6.446
+     },
+     {
+      "name": "test_correction_replay_recorded_1233",
+      "node": "tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_recorded_1233",
+      "seconds": 11.378,
+      "result": "ok",
+      "cpu_s": 8.292,
+      "cpu_shared": {
+       "shared-correction-replay-1233": 0.68
+      }
+     },
+     {
+      "name": "test_just_demos",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_just_demos",
+      "seconds": 10.985,
+      "result": "ok",
+      "cpu_s": 9.162
+     },
+     {
+      "name": "test_queued",
+      "node": "tests/gate/kit/test_slot.py::test_queued",
+      "seconds": 8.357,
+      "result": "ok",
+      "cpu_s": 3.383
+     },
+     {
+      "name": "test_lane_start_filed_stopped",
+      "node": "tests/gate/kit/test_lane_start.py::test_lane_start_filed_stopped",
+      "seconds": 8.033,
+      "result": "ok",
+      "cpu_s": 6.096
+     },
+     {
+      "name": "test_fast_selects[unchanged]",
+      "node": "tests/gate/kit/test_fast_map.py::test_fast_selects[unchanged]",
+      "seconds": 10.577,
+      "result": "ok",
+      "cpu_s": 8.331
+     },
+     {
+      "name": "test_merge_ask_current_head_checks",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_current_head_checks",
+      "seconds": 14.374,
+      "result": "ok",
+      "cpu_s": 11.651
+     },
+     {
+      "name": "test_green_recipes_go_on",
+      "node": "tests/gate/kit/test_gate_recipes_first.py::test_green_recipes_go_on",
+      "seconds": 9.51,
+      "result": "ok",
+      "cpu_s": 8.006
+     },
+     {
+      "name": "test_script[tests/check-refs.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-refs.sh]",
+      "seconds": 11.205,
+      "result": "ok",
+      "cpu_s": 9.582
+     },
+     {
+      "name": "test_script[tests/qa-history.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-history.sh]",
+      "seconds": 14.672,
+      "result": "ok",
+      "cpu_s": 11.531
+     },
+     {
+      "name": "test_script[tests/herdr-say.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/herdr-say.sh]",
+      "seconds": 7.595,
+      "result": "ok",
+      "cpu_s": 5.613
+     },
+     {
+      "name": "test_shows",
+      "node": "tests/gate/kit/test_qc_advisory.py::test_shows",
+      "seconds": 11.279,
+      "result": "ok",
+      "cpu_s": 8.325
+     },
+     {
+      "name": "test_recipe_args_as_data",
+      "node": "tests/gate/kit/test_recipe_args.py::test_recipe_args_as_data",
+      "seconds": 9.967,
+      "result": "ok",
+      "cpu_s": 6.932
+     },
+     {
+      "name": "test_script[tests/check-roles.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-roles.sh]",
+      "seconds": 11.227,
+      "result": "ok",
+      "cpu_s": 8.58
+     },
+     {
+      "name": "test_results_listing",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_results_listing",
+      "seconds": 12.295,
+      "result": "ok",
+      "cpu_s": 10.094
+     },
+     {
+      "name": "test_fast_selects[one_script]",
+      "node": "tests/gate/kit/test_fast_map.py::test_fast_selects[one_script]",
+      "seconds": 10.187,
+      "result": "ok",
+      "cpu_s": 8.336
+     },
+     {
+      "name": "test_revoked",
+      "node": "tests/gate/kit/test_slot.py::test_revoked",
+      "seconds": 8.933,
+      "result": "ok",
+      "cpu_s": 3.515
+     },
+     {
+      "name": "test_background_run",
+      "node": "tests/gate/kit/test_parity_lever.py::test_background_run",
+      "seconds": 10.464,
+      "result": "ok",
+      "cpu_s": 3.371
+     },
+     {
+      "name": "test_lane_archive_teardown_unit_fails",
+      "node": "tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_unit_fails",
+      "seconds": 11.073,
+      "result": "ok",
+      "cpu_s": 7.936
+     },
+     {
+      "name": "test_lane_archive_red_main",
+      "node": "tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_red_main",
+      "seconds": 11.958,
+      "result": "ok",
+      "cpu_s": 7.984
+     },
+     {
+      "name": "test_script[tests/languages.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/languages.sh]",
+      "seconds": 9.87,
+      "result": "ok",
+      "cpu_s": 9.003
+     },
+     {
+      "name": "test_status_commit_owner",
+      "node": "tests/gate/kit/test_qc_gh.py::test_status_commit_owner",
+      "seconds": 8.58,
+      "result": "ok",
+      "cpu_s": 0.135,
+      "cpu_shared": {
+       "shared-qc-gh-run": 6.282
+      }
+     },
+     {
+      "name": "test_lane_live_run_refresh_waits",
+      "node": "tests/gate/kit/test_lane_live_run.py::test_lane_live_run_refresh_waits",
+      "seconds": 10.206,
+      "result": "ok",
+      "cpu_s": 6.168
+     },
+     {
+      "name": "test_lane_archive_teardown_unit_killed",
+      "node": "tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_unit_killed",
+      "seconds": 10.005,
+      "result": "ok",
+      "cpu_s": 7.166
+     },
+     {
+      "name": "test_tracker_script_missing[issue-done]",
+      "node": "tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-done]",
+      "seconds": 7.897,
+      "result": "ok",
+      "cpu_s": 7.444
+     },
+     {
+      "name": "test_verdict_covers_lane",
+      "node": "tests/gate/kit/test_lane_verdict_rounds.py::test_verdict_covers_lane",
+      "seconds": 8.749,
+      "result": "ok",
+      "cpu_s": 6.807
+     },
+     {
+      "name": "test_script[tests/check-decision-log.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-decision-log.sh]",
+      "seconds": 10.06,
+      "result": "ok",
+      "cpu_s": 8.018
+     },
+     {
+      "name": "test_judged_from_records",
+      "node": "tests/gate/kit/test_qc_one_execution.py::test_judged_from_records",
+      "seconds": 7.004,
+      "result": "ok",
+      "cpu_s": 5.244
+     },
+     {
+      "name": "test_just_recipes",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_just_recipes",
+      "seconds": 9.299,
+      "result": "ok",
+      "cpu_s": 7.404
+     },
+     {
+      "name": "test_fast_map_since_newest",
+      "node": "tests/gate/kit/test_fast_map.py::test_fast_map_since_newest",
+      "seconds": 11.364,
+      "result": "ok",
+      "cpu_s": 9.124
+     },
+     {
+      "name": "test_script[tests/gate-trend-tier.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/gate-trend-tier.sh]",
+      "seconds": 6.872,
+      "result": "ok",
+      "cpu_s": 5.913
+     },
+     {
+      "name": "test_red_recipe_stops[check]",
+      "node": "tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[check]",
+      "seconds": 7.99,
+      "result": "ok",
+      "cpu_s": 7.122
+     },
+     {
+      "name": "test_merge_ask_many_commits",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_many_commits",
+      "seconds": 10.16,
+      "result": "ok",
+      "cpu_s": 6.357,
+      "cpu_shared": {
+       "shared-lane-merge-ask-pr8": 0.664
+      }
+     },
+     {
+      "name": "test_script[tests/qc-fallback.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qc-fallback.sh]",
+      "seconds": 11.19,
+      "result": "ok",
+      "cpu_s": 7.663
+     },
+     {
+      "name": "test_back_to_back",
+      "node": "tests/gate/kit/test_slot.py::test_back_to_back",
+      "seconds": 8.546,
+      "result": "ok",
+      "cpu_s": 5.303
+     },
+     {
+      "name": "test_refusals",
+      "node": "tests/gate/kit/test_template_languages_typescript.py::test_refusals",
+      "seconds": 8.282,
+      "result": "ok",
+      "cpu_s": 7.025
+     },
+     {
+      "name": "test_red_recipe_stops[granted]",
+      "node": "tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[granted]",
+      "seconds": 10.271,
+      "result": "ok",
+      "cpu_s": 8.783
+     },
+     {
+      "name": "test_merge_ask_no_ci",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_no_ci",
+      "seconds": 7.456,
+      "result": "ok",
+      "cpu_s": 6.015
+     },
+     {
+      "name": "test_post_merge_tell_kit",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_kit",
+      "seconds": 9.106,
+      "result": "ok",
+      "cpu_s": 6.666,
+      "cpu_shared": {
+       "shared-lane-post-merge-tell": 0.208
+      }
+     },
+     {
+      "name": "test_fast_selects[full_pass]",
+      "node": "tests/gate/kit/test_fast_map.py::test_fast_selects[full_pass]",
+      "seconds": 9.911,
+      "result": "ok",
+      "cpu_s": 7.876
+     },
+     {
+      "name": "test_on",
+      "node": "tests/gate/kit/test_install_check_auto_install.py::test_on",
+      "seconds": 8.756,
+      "result": "ok",
+      "cpu_s": 7.349
+     },
+     {
+      "name": "test_e2e",
+      "node": "tests/gate/kit/test_cpu_budget.py::test_e2e",
+      "seconds": 7.225,
+      "result": "ok",
+      "cpu_s": 5.976
+     },
+     {
+      "name": "test_lane_archive_archived",
+      "node": "tests/gate/kit/test_lane_archive.py::test_lane_archive_archived",
+      "seconds": 6.573,
+      "result": "ok",
+      "cpu_s": 5.489
+     },
+     {
+      "name": "test_tracker_script_missing[lane-key]",
+      "node": "tests/gate/kit/test_tracker.py::test_tracker_script_missing[lane-key]",
+      "seconds": 6.463,
+      "result": "ok",
+      "cpu_s": 6.424
+     },
+     {
+      "name": "test_lane_archive_read_only",
+      "node": "tests/gate/kit/test_lane_archive.py::test_lane_archive_read_only",
+      "seconds": 6.308,
+      "result": "ok",
+      "cpu_s": 5.18
+     },
+     {
+      "name": "test_no_gate_reads_it",
+      "node": "tests/gate/kit/test_lane_judge.py::test_no_gate_reads_it",
+      "seconds": 4.605,
+      "result": "ok",
+      "cpu_s": 3.7
+     },
+     {
+      "name": "test_colored",
+      "node": "tests/gate/kit/test_qc_uv_cache.py::test_colored",
+      "seconds": 7.583,
+      "result": "ok",
+      "cpu_s": 5.575,
+      "cpu_shared": {
+       "shared-qc-uv-cache": 0.119
+      }
+     },
+     {
+      "name": "test_applied",
+      "node": "tests/gate/kit/test_commit_identity.py::test_applied",
+      "seconds": 5.756,
+      "result": "ok",
+      "cpu_s": 4.9
+     },
+     {
+      "name": "test_lane_skills_send_back_once",
+      "node": "tests/gate/kit/test_lane_skills.py::test_lane_skills_send_back_once",
+      "seconds": 6.415,
+      "result": "ok",
+      "cpu_s": 5.116
+     },
+     {
+      "name": "test_longest_first_order",
+      "node": "tests/gate/kit/test_order.py::test_longest_first_order",
+      "seconds": 5.188,
+      "result": "ok",
+      "cpu_s": 4.778
+     },
+     {
+      "name": "test_no_pi[loop]",
+      "node": "tests/gate/kit/test_qc_advisory.py::test_no_pi[loop]",
+      "seconds": 7.562,
+      "result": "ok",
+      "cpu_s": 5.608
+     },
+     {
+      "name": "test_rules",
+      "node": "tests/gate/kit/test_template_languages.py::test_rules",
+      "seconds": 6.456,
+      "result": "ok",
+      "cpu_s": 6.022
+     },
+     {
+      "name": "test_lane_correction_reflect",
+      "node": "tests/gate/kit/test_lane_correction.py::test_lane_correction_reflect",
+      "seconds": 5.854,
+      "result": "ok",
+      "cpu_s": 4.96
+     },
+     {
+      "name": "test_tracker_script_missing[issue-comment]",
+      "node": "tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-comment]",
+      "seconds": 7.875,
+      "result": "ok",
+      "cpu_s": 7.314
+     },
+     {
+      "name": "test_lane_ci_start_not_started",
+      "node": "tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_not_started",
+      "seconds": 6.607,
+      "result": "ok",
+      "cpu_s": 4.599
+     },
+     {
+      "name": "test_director_reflect_verify_counts[digit]",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[digit]",
+      "seconds": 4.876,
+      "result": "ok",
+      "cpu_s": 4.033
+     },
+     {
+      "name": "test_tracker_script_missing[key-from-branch]",
+      "node": "tests/gate/kit/test_tracker.py::test_tracker_script_missing[key-from-branch]",
+      "seconds": 5.997,
+      "result": "ok",
+      "cpu_s": 5.946
+     },
+     {
+      "name": "test_lane_archive_teardown_unit_start_fails",
+      "node": "tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_teardown_unit_start_fails",
+      "seconds": 6.825,
+      "result": "ok",
+      "cpu_s": 5.821
+     },
+     {
+      "name": "test_parent_gone",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_parent_gone",
+      "seconds": 6.001,
+      "result": "ok",
+      "cpu_s": 3.875
+     },
+     {
+      "name": "test_tracker_script_missing[issue-view]",
+      "node": "tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-view]",
+      "seconds": 5.678,
+      "result": "ok",
+      "cpu_s": 5.357
+     },
+     {
+      "name": "test_refused",
+      "node": "tests/gate/kit/test_slot.py::test_refused",
+      "seconds": 5.207,
+      "result": "ok",
+      "cpu_s": 5.746
+     },
+     {
+      "name": "test_say_resumes_parked",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_say_resumes_parked",
+      "seconds": 4.25,
+      "result": "ok",
+      "cpu_s": 2.332
+     },
+     {
+      "name": "test_lane_spend_reconcile",
+      "node": "tests/gate/kit/test_lane_spend.py::test_lane_spend_reconcile",
+      "seconds": 3.34,
+      "result": "ok",
+      "cpu_s": 3.067
+     },
+     {
+      "name": "test_director_reflect_verify_counts[fallback-only]",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[fallback-only]",
+      "seconds": 3.284,
+      "result": "ok",
+      "cpu_s": 2.789
+     },
+     {
+      "name": "test_merge_ask_full_pass",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_full_pass",
+      "seconds": 6.474,
+      "result": "ok",
+      "cpu_s": 5.403
+     },
+     {
+      "name": "test_lane_start_rerun",
+      "node": "tests/gate/kit/test_lane_start.py::test_lane_start_rerun",
+      "seconds": 4.733,
+      "result": "ok",
+      "cpu_s": 3.802
+     },
+     {
+      "name": "test_lane_start_files",
+      "node": "tests/gate/kit/test_lane_start.py::test_lane_start_files",
+      "seconds": 3.594,
+      "result": "ok",
+      "cpu_s": 3.001
+     },
+     {
+      "name": "test_post_merge_pass_network_free",
+      "node": "tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_network_free",
+      "seconds": 3.965,
+      "result": "ok",
+      "cpu_s": 0.64,
+      "cpu_shared": {
+       "shared-lane-post-merge-parity-real": 0.126
+      }
+     },
+     {
+      "name": "test_tracker_script_missing[issue-create]",
+      "node": "tests/gate/kit/test_tracker.py::test_tracker_script_missing[issue-create]",
+      "seconds": 4.277,
+      "result": "ok",
+      "cpu_s": 4.185
+     },
+     {
+      "name": "test_script[tests/new-repo.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/new-repo.sh]",
+      "seconds": 5.222,
+      "result": "ok",
+      "cpu_s": 3.951
+     },
+     {
+      "name": "test_refusals",
+      "node": "tests/gate/kit/test_template_languages.py::test_refusals",
+      "seconds": 3.702,
+      "result": "ok",
+      "cpu_s": 3.383
+     },
+     {
+      "name": "test_fast[selector]",
+      "node": "tests/gate/kit/test_template_languages_typescript.py::test_fast[selector]",
+      "seconds": 4.445,
+      "result": "ok",
+      "cpu_s": 3.906
+     },
+     {
+      "name": "test_fast[justfile]",
+      "node": "tests/gate/kit/test_template_languages_typescript.py::test_fast[justfile]",
+      "seconds": 3.989,
+      "result": "ok",
+      "cpu_s": 3.592
+     },
+     {
+      "name": "test_fast[one_file]",
+      "node": "tests/gate/kit/test_template_languages.py::test_fast[one_file]",
+      "seconds": 3.897,
+      "result": "ok",
+      "cpu_s": 3.461
+     },
+     {
+      "name": "test_rules",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_rules",
+      "seconds": 3.828,
+      "result": "ok",
+      "cpu_s": 3.175
+     },
+     {
+      "name": "test_lane_stale_herdr_extension",
+      "node": "tests/gate/kit/test_lane_stale.py::test_lane_stale_herdr_extension",
+      "seconds": 4.121,
+      "result": "ok",
+      "cpu_s": 3.317
+     },
+     {
+      "name": "test_nested",
+      "node": "tests/gate/kit/test_qc_sandbox.py::test_nested",
+      "seconds": 4.054,
+      "result": "ok",
+      "cpu_s": 2.679
+     },
+     {
+      "name": "test_errors",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_errors",
+      "seconds": 4.371,
+      "result": "ok",
+      "cpu_s": 3.918
+     },
+     {
+      "name": "test_script[tests/start.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/start.sh]",
+      "seconds": 4.312,
+      "result": "ok",
+      "cpu_s": 3.284
+     },
+     {
+      "name": "test_correction_replay_read",
+      "node": "tests/gate/kit/test_lane_correction_replay.py::test_correction_replay_read",
+      "seconds": 4.258,
+      "result": "ok",
+      "cpu_s": 3.539
+     },
+     {
+      "name": "test_post_merge_maps_full_daily",
+      "node": "tests/gate/kit/test_lane_post_merge_map.py::test_post_merge_maps_full_daily",
+      "seconds": 4.053,
+      "result": "ok",
+      "cpu_s": 1.659,
+      "cpu_shared": {
+       "shared-lane-post-merge-map": 0.097
+      }
+     },
+     {
+      "name": "test_qa_rt_targets",
+      "node": "tests/gate/kit/test_qa_grading.py::test_qa_rt_targets",
+      "seconds": 5.142,
+      "result": "ok",
+      "cpu_s": 8.417
+     },
+     {
+      "name": "test_lane_post_merge_kit_refresh",
+      "node": "tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_kit_refresh",
+      "seconds": 5.799,
+      "result": "ok",
+      "cpu_s": 4.51
+     },
+     {
+      "name": "test_review_wrapper_refused",
+      "node": "tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_refused",
+      "seconds": 6.697,
+      "result": "ok",
+      "cpu_s": 5.409
+     },
+     {
+      "name": "test_herdr_extension_close",
+      "node": "tests/gate/kit/test_herdr_extension.py::test_herdr_extension_close",
+      "seconds": 4.826,
+      "result": "ok",
+      "cpu_s": 3.887
+     },
+     {
+      "name": "test_script[tests/qa-rt.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-rt.sh]",
+      "seconds": 5.202,
+      "result": "ok",
+      "cpu_s": 4.08
+     },
+     {
+      "name": "test_queued_late",
+      "node": "tests/gate/kit/test_slot.py::test_queued_late",
+      "seconds": 5.331,
+      "result": "ok",
+      "cpu_s": 1.843
+     },
+     {
+      "name": "test_post_merge_maps_the_merge",
+      "node": "tests/gate/kit/test_lane_post_merge_map.py::test_post_merge_maps_the_merge",
+      "seconds": 5.435,
+      "result": "ok",
+      "cpu_s": 3.144
+     },
+     {
+      "name": "test_post_merge_starts_the_due_pass",
+      "node": "tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_starts_the_due_pass",
+      "seconds": 3.6,
+      "result": "ok",
+      "cpu_s": 1.346
+     },
+     {
+      "name": "test_scopes",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_scopes",
+      "seconds": 4.842,
+      "result": "ok",
+      "cpu_s": 4.224
+     },
+     {
+      "name": "test_director_worker_resume",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_director_worker_resume",
+      "seconds": 5.777,
+      "result": "ok",
+      "cpu_s": 3.116,
+      "cpu_shared": {
+       "shared-herdr-parked": 1.973
+      }
+     },
+     {
+      "name": "test_partial",
+      "node": "tests/gate/kit/test_qc_one_execution.py::test_partial",
+      "seconds": 4.449,
+      "result": "ok",
+      "cpu_s": 4.164
+     },
+     {
+      "name": "test_script[tests/accepted.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/accepted.sh]",
+      "seconds": 4.904,
+      "result": "ok",
+      "cpu_s": 3.943
+     },
+     {
+      "name": "test_incomplete_sprint",
+      "node": "tests/gate/kit/test_qc_advisory.py::test_incomplete_sprint",
+      "seconds": 4.285,
+      "result": "ok",
+      "cpu_s": 3.576
+     },
+     {
+      "name": "test_lane_post_merge_teardown_shared_supervisor",
+      "node": "tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_shared_supervisor",
+      "seconds": 4.807,
+      "result": "ok",
+      "cpu_s": 4.109
+     },
+     {
+      "name": "test_script[tests/herdr-spawn-dialog.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/herdr-spawn-dialog.sh]",
+      "seconds": 4.056,
+      "result": "ok",
+      "cpu_s": 2.587
+     },
+     {
+      "name": "test_lane_post_merge_no_ci",
+      "node": "tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_no_ci",
+      "seconds": 5.106,
+      "result": "ok",
+      "cpu_s": 4.386
+     },
+     {
+      "name": "test_lane_start_unknown_send",
+      "node": "tests/gate/kit/test_lane_start.py::test_lane_start_unknown_send",
+      "seconds": 6.309,
+      "result": "ok",
+      "cpu_s": 5.243
+     },
+     {
+      "name": "test_lane_stale_agents",
+      "node": "tests/gate/kit/test_lane_stale.py::test_lane_stale_agents",
+      "seconds": 4.041,
+      "result": "ok",
+      "cpu_s": 3.633
+     },
+     {
+      "name": "test_check_fake_gh_replayed",
+      "node": "tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_replayed",
+      "seconds": 6.065,
+      "result": "ok",
+      "cpu_s": 5.321,
+      "cpu_shared": {
+       "shared-check-fake-gh": 0.211
+      }
+     },
+     {
+      "name": "test_fast[one_file]",
+      "node": "tests/gate/kit/test_template_languages_typescript.py::test_fast[one_file]",
+      "seconds": 4.167,
+      "result": "ok",
+      "cpu_s": 3.804
+     },
+     {
+      "name": "test_lane_merge_resume",
+      "node": "tests/gate/kit/test_lane_merge.py::test_lane_merge_resume",
+      "seconds": 4.312,
+      "result": "ok",
+      "cpu_s": 3.667
+     },
+     {
+      "name": "test_model_unavailable",
+      "node": "tests/gate/kit/test_lane_judge.py::test_model_unavailable",
+      "seconds": 2.832,
+      "result": "ok",
+      "cpu_s": 1.996
+     },
+     {
+      "name": "test_fast_counts_since_main",
+      "node": "tests/gate/kit/test_fast_map.py::test_fast_counts_since_main",
+      "seconds": 3.348,
+      "result": "ok",
+      "cpu_s": 2.762
+     },
+     {
+      "name": "test_lane_seam_rule",
+      "node": "tests/gate/kit/test_lane_seam.py::test_lane_seam_rule",
+      "seconds": 4.327,
+      "result": "ok",
+      "cpu_s": 3.695
+     },
+     {
+      "name": "test_lane_start_exists",
+      "node": "tests/gate/kit/test_lane_start.py::test_lane_start_exists",
+      "seconds": 4.448,
+      "result": "ok",
+      "cpu_s": 3.833
+     },
+     {
+      "name": "test_spawn_logs",
+      "node": "tests/gate/kit/test_handoff_ended.py::test_spawn_logs",
+      "seconds": 3.744,
+      "result": "ok",
+      "cpu_s": 3.142
+     },
+     {
+      "name": "test_lane_seam_linear",
+      "node": "tests/gate/kit/test_lane_seam.py::test_lane_seam_linear",
+      "seconds": 4.446,
+      "result": "ok",
+      "cpu_s": 3.914
+     },
+     {
+      "name": "test_unset",
+      "node": "tests/gate/kit/test_commit_identity.py::test_unset",
+      "seconds": 4.121,
+      "result": "ok",
+      "cpu_s": 3.646
+     },
+     {
+      "name": "test_tsc_absent",
+      "node": "tests/gate/kit/test_template_typescript_tools.py::test_tsc_absent",
+      "seconds": 3.646,
+      "result": "ok",
+      "cpu_s": 3.211
+     },
+     {
+      "name": "test_declaration_check_shown",
+      "node": "tests/gate/kit/test_lane_verdict_rounds.py::test_declaration_check_shown",
+      "seconds": 4.212,
+      "result": "ok",
+      "cpu_s": 3.706
+     },
+     {
+      "name": "test_parked_resumed",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_parked_resumed",
+      "seconds": 3.495,
+      "result": "ok",
+      "cpu_s": 3.052
+     },
+     {
+      "name": "test_lane_start_unicode_title",
+      "node": "tests/gate/kit/test_lane_start.py::test_lane_start_unicode_title",
+      "seconds": 4.432,
+      "result": "ok",
+      "cpu_s": 3.647
+     },
+     {
+      "name": "test_result_compacting",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_result_compacting",
+      "seconds": 4.851,
+      "result": "ok",
+      "cpu_s": 0.68
+     },
+     {
+      "name": "test_eslint_crash",
+      "node": "tests/gate/kit/test_template_typescript_tools.py::test_eslint_crash",
+      "seconds": 5.256,
+      "result": "ok",
+      "cpu_s": 4.481
+     },
+     {
+      "name": "test_merge_ask_no_criterion_lane",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_no_criterion_lane",
+      "seconds": 5.816,
+      "result": "ok",
+      "cpu_s": 4.978
+     },
+     {
+      "name": "test_off",
+      "node": "tests/gate/kit/test_install_check_auto_install.py::test_off",
+      "seconds": 4.12,
+      "result": "ok",
+      "cpu_s": 3.98
+     },
+     {
+      "name": "test_repo_recreated",
+      "node": "tests/gate/kit/test_qc_sandbox_gone.py::test_repo_recreated",
+      "seconds": 3.152,
+      "result": "ok",
+      "cpu_s": 2.482
+     },
+     {
+      "name": "test_lane_post_merge_late_run",
+      "node": "tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_late_run",
+      "seconds": 4.71,
+      "result": "ok",
+      "cpu_s": 1.744
+     },
+     {
+      "name": "test_merge_tier_failing_history",
+      "node": "tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_failing_history",
+      "seconds": 6.397,
+      "result": "ok",
+      "cpu_s": 5.701
+     },
+     {
+      "name": "test_lane_done_linear",
+      "node": "tests/gate/kit/test_lane_done.py::test_lane_done_linear",
+      "seconds": 6.532,
+      "result": "ok",
+      "cpu_s": 5.679
+     },
+     {
+      "name": "test_director_reflect_verify_counts[lower]",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[lower]",
+      "seconds": 4.663,
+      "result": "ok",
+      "cpu_s": 4.028
+     },
+     {
+      "name": "test_two_sessions",
+      "node": "tests/gate/kit/test_slot.py::test_two_sessions",
+      "seconds": 4.362,
+      "result": "ok",
+      "cpu_s": 2.098
+     },
+     {
+      "name": "test_lane_post_merge_teardown_shared_space",
+      "node": "tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_shared_space",
+      "seconds": 6.982,
+      "result": "ok",
+      "cpu_s": 6.036
+     },
+     {
+      "name": "test_lane_correction_archive",
+      "node": "tests/gate/kit/test_lane_correction.py::test_lane_correction_archive",
+      "seconds": 3.804,
+      "result": "ok",
+      "cpu_s": 3.478
+     },
+     {
+      "name": "test_network",
+      "node": "tests/gate/kit/test_qc_sandbox.py::test_network",
+      "seconds": 6.36,
+      "result": "ok",
+      "cpu_s": 4.385
+     },
+     {
+      "name": "test_blocking_stdio",
+      "node": "tests/gate/kit/test_qc_sandbox.py::test_blocking_stdio",
+      "seconds": 3.72,
+      "result": "ok",
+      "cpu_s": 2.262
+     },
+     {
+      "name": "test_director_moved",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_director_moved",
+      "seconds": 5.249,
+      "result": "ok",
+      "cpu_s": 4.397
+     },
+     {
+      "name": "test_fast_names_map_behind_main",
+      "node": "tests/gate/kit/test_fast_map.py::test_fast_names_map_behind_main",
+      "seconds": 4.725,
+      "result": "ok",
+      "cpu_s": 3.729
+     },
+     {
+      "name": "test_by_hand",
+      "node": "tests/gate/kit/test_qc_sandbox.py::test_by_hand",
+      "seconds": 2.193,
+      "result": "ok",
+      "cpu_s": 1.591
+     },
+     {
+      "name": "test_verdict_legacy_comment",
+      "node": "tests/gate/kit/test_lane_verdict_rounds.py::test_verdict_legacy_comment",
+      "seconds": 4.14,
+      "result": "ok",
+      "cpu_s": 3.445
+     },
+     {
+      "name": "test_director_reflect_verify_counts[two]",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[two]",
+      "seconds": 4.293,
+      "result": "ok",
+      "cpu_s": 3.796
+     },
+     {
+      "name": "test_skills_lines",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_skills_lines",
+      "seconds": 4.373,
+      "result": "ok",
+      "cpu_s": 3.947
+     },
+     {
+      "name": "test_parent_resumed",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_parent_resumed",
+      "seconds": 4.099,
+      "result": "ok",
+      "cpu_s": 3.426
+     },
+     {
+      "name": "test_lane_start_started",
+      "node": "tests/gate/kit/test_lane_start.py::test_lane_start_started",
+      "seconds": 4.416,
+      "result": "ok",
+      "cpu_s": 3.418
+     },
+     {
+      "name": "test_script[tests/check-evals-base-dup.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-evals-base-dup.sh]",
+      "seconds": 2.805,
+      "result": "ok",
+      "cpu_s": 2.503
+     },
+     {
+      "name": "test_declaration_check_verdict",
+      "node": "tests/gate/kit/test_lane_verdict_rounds.py::test_declaration_check_verdict",
+      "seconds": 3.849,
+      "result": "ok",
+      "cpu_s": 3.194
+     },
+     {
+      "name": "test_lane_post_merge_superseded",
+      "node": "tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_superseded",
+      "seconds": 4.96,
+      "result": "ok",
+      "cpu_s": 4.225
+     },
+     {
+      "name": "test_bare_vitest",
+      "node": "tests/gate/kit/test_template_languages_typescript.py::test_bare_vitest",
+      "seconds": 3.358,
+      "result": "ok",
+      "cpu_s": 4.056
+     },
+     {
+      "name": "test_lane_post_merge_teardown_own_space",
+      "node": "tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_own_space",
+      "seconds": 3.694,
+      "result": "ok",
+      "cpu_s": 3.016
+     },
+     {
+      "name": "test_lane_live_run_teardown_waits",
+      "node": "tests/gate/kit/test_lane_live_run.py::test_lane_live_run_teardown_waits",
+      "seconds": 4.026,
+      "result": "ok",
+      "cpu_s": 3.42
+     },
+     {
+      "name": "test_lane_seam_github",
+      "node": "tests/gate/kit/test_lane_seam.py::test_lane_seam_github",
+      "seconds": 3.974,
+      "result": "ok",
+      "cpu_s": 3.279
+     },
+     {
+      "name": "test_review_wrapper_clean",
+      "node": "tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_clean",
+      "seconds": 6.554,
+      "result": "ok",
+      "cpu_s": 5.173
+     },
+     {
+      "name": "test_post_merge_map_build_failed",
+      "node": "tests/gate/kit/test_lane_post_merge_map.py::test_post_merge_map_build_failed",
+      "seconds": 4.798,
+      "result": "ok",
+      "cpu_s": 2.809
+     },
+     {
+      "name": "test_lane_skills_linear",
+      "node": "tests/gate/kit/test_lane_skills.py::test_lane_skills_linear",
+      "seconds": 4.245,
+      "result": "ok",
+      "cpu_s": 3.707
+     },
+     {
+      "name": "test_merge_guard_head",
+      "node": "tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_head",
+      "seconds": 3.021,
+      "result": "ok",
+      "cpu_s": 2.533
+     },
+     {
+      "name": "test_lane_skills_refusals",
+      "node": "tests/gate/kit/test_lane_skills.py::test_lane_skills_refusals",
+      "seconds": 6.795,
+      "result": "ok",
+      "cpu_s": 5.614
+     },
+     {
+      "name": "test_tsc_fails",
+      "node": "tests/gate/kit/test_check_languages.py::test_tsc_fails",
+      "seconds": 5.045,
+      "result": "ok",
+      "cpu_s": 4.32
+     },
+     {
+      "name": "test_lane_spend_totals",
+      "node": "tests/gate/kit/test_lane_spend.py::test_lane_spend_totals",
+      "seconds": 4.767,
+      "result": "ok",
+      "cpu_s": 4.108
+     },
+     {
+      "name": "test_director_reflect_verify_counts[missing]",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[missing]",
+      "seconds": 4.795,
+      "result": "ok",
+      "cpu_s": 4.019
+     },
+     {
+      "name": "test_script[tests/check-behavior-smoke.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-behavior-smoke.sh]",
+      "seconds": 4.728,
+      "result": "ok",
+      "cpu_s": 3.748
+     },
+     {
+      "name": "test_director_reflect_verify_counts[mixed]",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[mixed]",
+      "seconds": 3.804,
+      "result": "ok",
+      "cpu_s": 3.293
+     },
+     {
+      "name": "test_lane_merge_starts_routine",
+      "node": "tests/gate/kit/test_lane_merge.py::test_lane_merge_starts_routine",
+      "seconds": 4.112,
+      "result": "ok",
+      "cpu_s": 3.514
+     },
+     {
+      "name": "test_post_merge_tell_gone",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_gone",
+      "seconds": 4.153,
+      "result": "ok",
+      "cpu_s": 3.749
+     },
+     {
+      "name": "test_spawn_ready_late",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_spawn_ready_late",
+      "seconds": 4.131,
+      "result": "ok",
+      "cpu_s": 2.458
+     },
+     {
+      "name": "test_herdr_malformed",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_herdr_malformed",
+      "seconds": 1.871,
+      "result": "ok",
+      "cpu_s": 1.724
+     },
+     {
+      "name": "test_lane_post_merge_main_ci",
+      "node": "tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_main_ci",
+      "seconds": 2.577,
+      "result": "ok",
+      "cpu_s": 2.383
+     },
+     {
+      "name": "test_merge_ask_passes",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_passes",
+      "seconds": 3.966,
+      "result": "ok",
+      "cpu_s": 3.539
+     },
+     {
+      "name": "test_spawn_fails_closed",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_spawn_fails_closed",
+      "seconds": 2.738,
+      "result": "ok",
+      "cpu_s": 1.775
+     },
+     {
+      "name": "test_lane_worker_resume[w0:p1]",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_lane_worker_resume[w0:p1]",
+      "seconds": 2.373,
+      "result": "ok",
+      "cpu_s": 2.188
+     },
+     {
+      "name": "test_queued_completion",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_queued_completion",
+      "seconds": 4.259,
+      "result": "ok",
+      "cpu_s": 1.14
+     },
+     {
+      "name": "test_tsc_silent",
+      "node": "tests/gate/kit/test_check_languages.py::test_tsc_silent",
+      "seconds": 3.319,
+      "result": "ok",
+      "cpu_s": 3.266
+     },
+     {
+      "name": "test_lane_post_merge_teardown_worktree_in_use",
+      "node": "tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_worktree_in_use",
+      "seconds": 3.174,
+      "result": "ok",
+      "cpu_s": 2.672
+     },
+     {
+      "name": "test_worktrees_gone",
+      "node": "tests/gate/kit/test_qc_sandbox_gone.py::test_worktrees_gone",
+      "seconds": 2.49,
+      "result": "ok",
+      "cpu_s": 1.831
+     },
+     {
+      "name": "test_spawn_one_bound",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_spawn_one_bound",
+      "seconds": 3.618,
+      "result": "ok",
+      "cpu_s": 1.458
+     },
+     {
+      "name": "test_lane_report_expected",
+      "node": "tests/gate/kit/test_lane_report.py::test_lane_report_expected",
+      "seconds": 4.536,
+      "result": "ok",
+      "cpu_s": 3.964
+     },
+     {
+      "name": "test_tsc_silent",
+      "node": "tests/gate/kit/test_template_typescript_tools.py::test_tsc_silent",
+      "seconds": 3.323,
+      "result": "ok",
+      "cpu_s": 2.918
+     },
+     {
+      "name": "test_diff_too_large",
+      "node": "tests/gate/kit/test_qc_gh.py::test_diff_too_large",
+      "seconds": 3.164,
+      "result": "ok",
+      "cpu_s": 4.602,
+      "cpu_shared": {
+       "shared-qc-gh": 0.118
+      }
+     },
+     {
+      "name": "test_scripts",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_scripts",
+      "seconds": 2.687,
+      "result": "ok",
+      "cpu_s": 2.343
+     },
+     {
+      "name": "test_merge_ask_one_head_hunks",
+      "node": "tests/gate/kit/test_lane_merge_ask_hunks.py::test_merge_ask_one_head_hunks",
+      "seconds": 2.86,
+      "result": "ok",
+      "cpu_s": 2.334
+     },
+     {
+      "name": "test_pattern_dialect_is_node",
+      "node": "tests/gate/kit/test_check_decision_log.py::test_pattern_dialect_is_node",
+      "seconds": 1.732,
+      "result": "ok",
+      "cpu_s": 1.374
+     },
+     {
+      "name": "test_park_owned",
+      "node": "tests/gate/kit/test_agent_scope.py::test_park_owned",
+      "seconds": 3.047,
+      "result": "ok",
+      "cpu_s": 2.457
+     },
+     {
+      "name": "test_check_fake_gh_renamed",
+      "node": "tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_renamed",
+      "seconds": 2.284,
+      "result": "ok",
+      "cpu_s": 2.028
+     },
+     {
+      "name": "test_refused",
+      "node": "tests/gate/kit/test_launch_stash_guard.py::test_refused",
+      "seconds": 3.257,
+      "result": "ok",
+      "cpu_s": 2.713
+     },
+     {
+      "name": "test_machine_commit_skips_fast_tier",
+      "node": "tests/gate/kit/test_hook_guards.py::test_machine_commit_skips_fast_tier",
+      "seconds": 3.712,
+      "result": "ok",
+      "cpu_s": 2.921
+     },
+     {
+      "name": "test_verdict_range_refusals",
+      "node": "tests/gate/kit/test_lane_verdict_rounds.py::test_verdict_range_refusals",
+      "seconds": 3.934,
+      "result": "ok",
+      "cpu_s": 3.403
+     },
+     {
+      "name": "test_lane_start_refused",
+      "node": "tests/gate/kit/test_lane_start.py::test_lane_start_refused",
+      "seconds": 3.528,
+      "result": "ok",
+      "cpu_s": 2.925
+     },
+     {
+      "name": "test_drafts",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_drafts",
+      "seconds": 3.242,
+      "result": "ok",
+      "cpu_s": 2.924
+     },
+     {
+      "name": "test_lane_archive_refusals",
+      "node": "tests/gate/kit/test_lane_archive.py::test_lane_archive_refusals",
+      "seconds": 3.478,
+      "result": "ok",
+      "cpu_s": 3.114
+     },
+     {
+      "name": "test_empty_store",
+      "node": "tests/gate/kit/test_check_ts.py::test_empty_store",
+      "seconds": 2.579,
+      "result": "ok",
+      "cpu_s": 2.852
+     },
+     {
+      "name": "test_result_resumed",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_result_resumed",
+      "seconds": 2.851,
+      "result": "ok",
+      "cpu_s": 2.325
+     },
+     {
+      "name": "test_lane_worker_resume[w1:p1]",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_lane_worker_resume[w1:p1]",
+      "seconds": 2.914,
+      "result": "ok",
+      "cpu_s": 2.475
+     },
+     {
+      "name": "test_merge_tier_denied",
+      "node": "tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_denied",
+      "seconds": 3.188,
+      "result": "ok",
+      "cpu_s": 1.662,
+      "cpu_shared": {
+       "shared-merge-calls-realcase": 0.962
+      }
+     },
+     {
+      "name": "test_notes_query",
+      "node": "tests/gate/kit/test_qc_gh.py::test_notes_query",
+      "seconds": 1.75,
+      "result": "ok",
+      "cpu_s": 2.028
+     },
+     {
+      "name": "test_replace_none",
+      "node": "tests/gate/kit/test_start_relaunch.py::test_replace_none",
+      "seconds": 2.865,
+      "result": "ok",
+      "cpu_s": 2.52
+     },
+     {
+      "name": "test_merge_tier_ruled",
+      "node": "tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_ruled",
+      "seconds": 3.595,
+      "result": "ok",
+      "cpu_s": 2.217
+     },
+     {
+      "name": "test_cpu_shown",
+      "node": "tests/gate/test_cpu.py::test_cpu_shown",
+      "seconds": 4.362,
+      "result": "ok",
+      "cpu_s": 3.936
+     },
+     {
+      "name": "test_passed_over",
+      "node": "tests/gate/kit/test_slot.py::test_passed_over",
+      "seconds": 2.477,
+      "result": "ok",
+      "cpu_s": 1.471
+     },
+     {
+      "name": "test_tsc_absent",
+      "node": "tests/gate/kit/test_check_languages.py::test_tsc_absent",
+      "seconds": 4.596,
+      "result": "ok",
+      "cpu_s": 4.229
+     },
+     {
+      "name": "test_adversarial_forms_fail",
+      "node": "tests/gate/kit/test_check_decision_log.py::test_adversarial_forms_fail",
+      "seconds": 2.388,
+      "result": "ok",
+      "cpu_s": 1.799
+     },
+     {
+      "name": "test_e2e_family",
+      "node": "tests/gate/kit/test_parity_lever.py::test_e2e_family",
+      "seconds": 4.867,
+      "result": "ok",
+      "cpu_s": 3.177
+     },
+     {
+      "name": "test_lane_post_merge_checkout_follows",
+      "node": "tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_checkout_follows",
+      "seconds": 4.288,
+      "result": "ok",
+      "cpu_s": 3.693
+     },
+     {
+      "name": "test_transition",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_transition",
+      "seconds": 2.987,
+      "result": "ok",
+      "cpu_s": 2.635
+     },
+     {
+      "name": "test_verdict_posts",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_verdict_posts",
+      "seconds": 2.815,
+      "result": "ok",
+      "cpu_s": 2.189
+     },
+     {
+      "name": "test_metadata_only",
+      "node": "tests/gate/kit/test_qc_one_execution.py::test_metadata_only",
+      "seconds": 2.591,
+      "result": "ok",
+      "cpu_s": 2.035
+     },
+     {
+      "name": "test_script[tests/pi-role.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/pi-role.sh]",
+      "seconds": 3.111,
+      "result": "ok",
+      "cpu_s": 2.522
+     },
+     {
+      "name": "test_unused_alone",
+      "node": "tests/gate/kit/test_slot.py::test_unused_alone",
+      "seconds": 3.124,
+      "result": "ok",
+      "cpu_s": 0.866
+     },
+     {
+      "name": "test_herdr_extension_own",
+      "node": "tests/gate/kit/test_herdr_extension.py::test_herdr_extension_own",
+      "seconds": 2.431,
+      "result": "ok",
+      "cpu_s": 2.161
+     },
+     {
+      "name": "test_check_fake_gh_new_use",
+      "node": "tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_new_use",
+      "seconds": 2.289,
+      "result": "ok",
+      "cpu_s": 2.142
+     },
+     {
+      "name": "test_state_dir[afile]",
+      "node": "tests/gate/kit/test_template_languages_typescript.py::test_state_dir[afile]",
+      "seconds": 2.591,
+      "result": "ok",
+      "cpu_s": 2.487
+     },
+     {
+      "name": "test_state_dir[ro]",
+      "node": "tests/gate/kit/test_template_languages_typescript.py::test_state_dir[ro]",
+      "seconds": 3.104,
+      "result": "ok",
+      "cpu_s": 2.872
+     },
+     {
+      "name": "test_judge_posts",
+      "node": "tests/gate/kit/test_lane_judge.py::test_judge_posts",
+      "seconds": 1.525,
+      "result": "ok",
+      "cpu_s": 1.284
+     },
+     {
+      "name": "test_linear",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_linear",
+      "seconds": 3.013,
+      "result": "ok",
+      "cpu_s": 2.64
+     },
+     {
+      "name": "test_lane_archive_watch_gh_gone",
+      "node": "tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_watch_gh_gone",
+      "seconds": 1.996,
+      "result": "ok",
+      "cpu_s": 1.655
+     },
+     {
+      "name": "test_worker_ended",
+      "node": "tests/gate/kit/test_handoff_ended.py::test_worker_ended",
+      "seconds": 3.294,
+      "result": "ok",
+      "cpu_s": 2.67
+     },
+     {
+      "name": "test_qc_status_commit",
+      "node": "tests/gate/kit/test_owner_field.py::test_qc_status_commit",
+      "seconds": 2.842,
+      "result": "ok",
+      "cpu_s": 2.529
+     },
+     {
+      "name": "test_qa_runs",
+      "node": "tests/gate/kit/test_qa_stored.py::test_qa_runs",
+      "seconds": 1.833,
+      "result": "ok",
+      "cpu_s": 2.047
+     },
+     {
+      "name": "test_merge_tier_failed",
+      "node": "tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_failed",
+      "seconds": 2.541,
+      "result": "ok",
+      "cpu_s": 1.526,
+      "cpu_shared": {
+       "shared-merge-tier-realcase": 0.583
+      }
+     },
+     {
+      "name": "test_verdict_reader_scope",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_verdict_reader_scope",
+      "seconds": 3.489,
+      "result": "ok",
+      "cpu_s": 3.023
+     },
+     {
+      "name": "test_revision",
+      "node": "tests/gate/kit/test_spec_revision_init.py::test_revision",
+      "seconds": 1.47,
+      "result": "ok",
+      "cpu_s": 1.302
+     },
+     {
+      "name": "test_post_merge_tell_failed",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_failed",
+      "seconds": 3.356,
+      "result": "ok",
+      "cpu_s": 2.745
+     },
+     {
+      "name": "test_director_reflect_verify_counts[capital]",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[capital]",
+      "seconds": 3.336,
+      "result": "ok",
+      "cpu_s": 2.864
+     },
+     {
+      "name": "test_check_fake_gh_moved_off",
+      "node": "tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_moved_off",
+      "seconds": 2.388,
+      "result": "ok",
+      "cpu_s": 2.298
+     },
+     {
+      "name": "test_director_reflect_verify_counts[two-digit]",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[two-digit]",
+      "seconds": 3.746,
+      "result": "ok",
+      "cpu_s": 3.112
+     },
+     {
+      "name": "test_lane_intake",
+      "node": "tests/gate/kit/test_lane_intake.py::test_lane_intake",
+      "seconds": 1.619,
+      "result": "ok",
+      "cpu_s": 1.376
+     },
+     {
+      "name": "test_tracker_skills",
+      "node": "tests/gate/kit/test_tracker.py::test_tracker_skills",
+      "seconds": 2.076,
+      "result": "ok",
+      "cpu_s": 1.736
+     },
+     {
+      "name": "test_director_reflect_verify_counts[review-route]",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[review-route]",
+      "seconds": 3.755,
+      "result": "ok",
+      "cpu_s": 2.999
+     },
+     {
+      "name": "test_merge_guard_order",
+      "node": "tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_order",
+      "seconds": 1.708,
+      "result": "ok",
+      "cpu_s": 1.316
+     },
+     {
+      "name": "test_merge_tier_clarify",
+      "node": "tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_clarify",
+      "seconds": 1.62,
+      "result": "ok",
+      "cpu_s": 1.369
+     },
+     {
+      "name": "test_reword_older",
+      "node": "tests/gate/kit/test_owner_field.py::test_reword_older",
+      "seconds": 1.824,
+      "result": "ok",
+      "cpu_s": 1.685
+     },
+     {
+      "name": "test_lane_merge_refused",
+      "node": "tests/gate/kit/test_lane_merge.py::test_lane_merge_refused",
+      "seconds": 1.564,
+      "result": "ok",
+      "cpu_s": 1.417
+     },
+     {
+      "name": "test_merge_tier_weakens",
+      "node": "tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_weakens",
+      "seconds": 2.197,
+      "result": "ok",
+      "cpu_s": 1.835
+     },
+     {
+      "name": "test_merge_tier_one",
+      "node": "tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_one",
+      "seconds": 1.629,
+      "result": "ok",
+      "cpu_s": 1.401
+     },
+     {
+      "name": "test_script[tests/check-dashes.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/check-dashes.sh]",
+      "seconds": 3.846,
+      "result": "ok",
+      "cpu_s": 3.516
+     },
+     {
+      "name": "test_post_merge_pass_unit_limit",
+      "node": "tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_unit_limit",
+      "seconds": 2.713,
+      "result": "ok",
+      "cpu_s": 0.636
+     },
+     {
+      "name": "test_merge_tier_code_owner_dropped_line",
+      "node": "tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner_dropped_line",
+      "seconds": 2.911,
+      "result": "ok",
+      "cpu_s": 2.434
+     },
+     {
+      "name": "test_repo_gone",
+      "node": "tests/gate/kit/test_qc_sandbox_gone.py::test_repo_gone",
+      "seconds": 3.24,
+      "result": "ok",
+      "cpu_s": 2.578
+     },
+     {
+      "name": "test_setup_refused_in_factory",
+      "node": "tests/gate/kit/test_hook_guards.py::test_setup_refused_in_factory",
+      "seconds": 4.516,
+      "result": "ok",
+      "cpu_s": 3.425
+     },
+     {
+      "name": "test_post_merge_tell_supervisors",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_post_merge_tell_supervisors",
+      "seconds": 2.491,
+      "result": "ok",
+      "cpu_s": 2.057
+     },
+     {
+      "name": "test_refused_host",
+      "node": "tests/gate/kit/test_qc_sandbox.py::test_refused_host",
+      "seconds": 3.988,
+      "result": "ok",
+      "cpu_s": 2.556
+     },
+     {
+      "name": "test_spawn_scoped",
+      "node": "tests/gate/kit/test_agent_scope.py::test_spawn_scoped",
+      "seconds": 2.014,
+      "result": "ok",
+      "cpu_s": 1.738
+     },
+     {
+      "name": "test_qa_baseline",
+      "node": "tests/gate/kit/test_qa_stored.py::test_qa_baseline",
+      "seconds": 2.255,
+      "result": "ok",
+      "cpu_s": 2.087
+     },
+     {
+      "name": "test_merge_tier_owner_decision_verdict",
+      "node": "tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_owner_decision_verdict",
+      "seconds": 2.962,
+      "result": "ok",
+      "cpu_s": 1.204,
+      "cpu_shared": {
+       "shared-merge-tier-optout": 0.755
+      }
+     },
+     {
+      "name": "test_qa_field_lines",
+      "node": "tests/gate/kit/test_qa_grading.py::test_qa_field_lines",
+      "seconds": 2.214,
+      "result": "ok",
+      "cpu_s": 6.015
+     },
+     {
+      "name": "test_verdict_freshness",
+      "node": "tests/gate/kit/test_qc_eval_verdict.py::test_verdict_freshness",
+      "seconds": 2.755,
+      "result": "ok",
+      "cpu_s": 2.456
+     },
+     {
+      "name": "test_merge_ask_usage_failures",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_usage_failures",
+      "seconds": 3.509,
+      "result": "ok",
+      "cpu_s": 2.303
+     },
+     {
+      "name": "test_reaped",
+      "node": "tests/gate/kit/test_qc_sandbox.py::test_reaped",
+      "seconds": 2.924,
+      "result": "ok",
+      "cpu_s": 1.553
+     },
+     {
+      "name": "test_close_space",
+      "node": "tests/gate/kit/test_herdr_close_log.py::test_close_space",
+      "seconds": 1.051,
+      "result": "ok",
+      "cpu_s": 0.9
+     },
+     {
+      "name": "test_merge_ask_offline_gh",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_offline_gh",
+      "seconds": 1.699,
+      "result": "ok",
+      "cpu_s": 1.474
+     },
+     {
+      "name": "test_merge_tier_highest",
+      "node": "tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_highest",
+      "seconds": 2.046,
+      "result": "ok",
+      "cpu_s": 1.733
+     },
+     {
+      "name": "test_merge_tier_code_owner",
+      "node": "tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner",
+      "seconds": 3.265,
+      "result": "ok",
+      "cpu_s": 2.336
+     },
+     {
+      "name": "test_unchanged",
+      "node": "tests/gate/kit/test_launch_stash_guard.py::test_unchanged",
+      "seconds": 4.892,
+      "result": "ok",
+      "cpu_s": 3.835
+     },
+     {
+      "name": "test_same_session",
+      "node": "tests/gate/kit/test_qc_sandbox.py::test_same_session",
+      "seconds": 4.752,
+      "result": "ok",
+      "cpu_s": 5.307
+     },
+     {
+      "name": "test_merge_tier_ruling_unconfirmed",
+      "node": "tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_ruling_unconfirmed",
+      "seconds": 3.26,
+      "result": "ok",
+      "cpu_s": 2.603
+     },
+     {
+      "name": "test_tracker_linear",
+      "node": "tests/gate/kit/test_tracker.py::test_tracker_linear",
+      "seconds": 4.327,
+      "result": "ok",
+      "cpu_s": 2.972
+     },
+     {
+      "name": "test_lane_report_gate_budget",
+      "node": "tests/gate/kit/test_lane_report.py::test_lane_report_gate_budget",
+      "seconds": 4.582,
+      "result": "ok",
+      "cpu_s": 3.193
+     },
+     {
+      "name": "test_lane_post_merge_teardown_no_ci",
+      "node": "tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_no_ci",
+      "seconds": 5.014,
+      "result": "ok",
+      "cpu_s": 3.445
+     },
+     {
+      "name": "test_qa_summary_kits",
+      "node": "tests/gate/kit/test_qa_summary.py::test_qa_summary_kits",
+      "seconds": 4.213,
+      "result": "ok",
+      "cpu_s": 3.943
+     },
+     {
+      "name": "test_lane_spend_append_only",
+      "node": "tests/gate/kit/test_lane_spend.py::test_lane_spend_append_only",
+      "seconds": 2.228,
+      "result": "ok",
+      "cpu_s": 5.627
+     },
+     {
+      "name": "test_script[tests/spec-chat-install.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/spec-chat-install.sh]",
+      "seconds": 2.391,
+      "result": "ok",
+      "cpu_s": 1.511
+     },
+     {
+      "name": "test_merge_tier_code_owner_refused",
+      "node": "tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner_refused",
+      "seconds": 1.968,
+      "result": "ok",
+      "cpu_s": 1.623
+     },
+     {
+      "name": "test_merge_ask_mise_uv",
+      "node": "tests/gate/kit/test_merge_ask_mise_uv.py::test_merge_ask_mise_uv",
+      "seconds": 1.256,
+      "result": "ok",
+      "cpu_s": 1.029
+     },
+     {
+      "name": "test_refusals",
+      "node": "tests/gate/kit/test_lane_judge.py::test_refusals",
+      "seconds": 1.228,
+      "result": "ok",
+      "cpu_s": 1.093
+     },
+     {
+      "name": "test_lane_post_merge_install_kept",
+      "node": "tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_install_kept",
+      "seconds": 2.318,
+      "result": "ok",
+      "cpu_s": 2.053
+     },
+     {
+      "name": "test_post_merge_pass_told",
+      "node": "tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_told",
+      "seconds": 2.056,
+      "result": "ok",
+      "cpu_s": 0.627
+     },
+     {
+      "name": "test_merge_tier_optout_demo",
+      "node": "tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_demo",
+      "seconds": 1.579,
+      "result": "ok",
+      "cpu_s": 1.36
+     },
+     {
+      "name": "test_lane_post_merge_install_stops",
+      "node": "tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_install_stops",
+      "seconds": 1.525,
+      "result": "ok",
+      "cpu_s": 1.332
+     },
+     {
+      "name": "test_director_reflect_writer_route",
+      "node": "tests/gate/kit/test_director_reflect.py::test_director_reflect_writer_route",
+      "seconds": 1.672,
+      "result": "ok",
+      "cpu_s": 1.572
+     },
+     {
+      "name": "test_private_path",
+      "node": "tests/gate/kit/test_launch_stash_guard.py::test_private_path",
+      "seconds": 1.057,
+      "result": "ok",
+      "cpu_s": 0.915
+     },
+     {
+      "name": "test_lane_archive_director_unread",
+      "node": "tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_director_unread",
+      "seconds": 2.252,
+      "result": "ok",
+      "cpu_s": 1.842
+     },
+     {
+      "name": "test_park_foreign",
+      "node": "tests/gate/kit/test_agent_scope.py::test_park_foreign",
+      "seconds": 1.04,
+      "result": "ok",
+      "cpu_s": 0.813
+     },
+     {
+      "name": "test_qa_review",
+      "node": "tests/gate/kit/test_qa_stored.py::test_qa_review",
+      "seconds": 1.46,
+      "result": "ok",
+      "cpu_s": 1.415
+     },
+     {
+      "name": "test_merge_tier_declaration",
+      "node": "tests/gate/kit/test_lane_merge_declaration.py::test_merge_tier_declaration",
+      "seconds": 1.94,
+      "result": "ok",
+      "cpu_s": 1.465,
+      "cpu_shared": {
+       "shared-merge-tier-declaration": 0.138
+      }
+     },
+     {
+      "name": "test_snapshot_misses",
+      "node": "tests/gate/kit/test_qc_gh.py::test_snapshot_misses",
+      "seconds": 1.546,
+      "result": "ok",
+      "cpu_s": 1.86
+     },
+     {
+      "name": "test_red",
+      "node": "tests/gate/kit/test_integrate_slot.py::test_red",
+      "seconds": 1.919,
+      "result": "ok",
+      "cpu_s": 1.231
+     },
+     {
+      "name": "test_lane_post_merge_checkout_kept",
+      "node": "tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_checkout_kept",
+      "seconds": 1.879,
+      "result": "ok",
+      "cpu_s": 1.593
+     },
+     {
+      "name": "test_merge_guard_owner",
+      "node": "tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_owner",
+      "seconds": 1.593,
+      "result": "ok",
+      "cpu_s": 1.298
+     },
+     {
+      "name": "test_lane_report_headline",
+      "node": "tests/gate/kit/test_lane_report.py::test_lane_report_headline",
+      "seconds": 1.217,
+      "result": "ok",
+      "cpu_s": 1.071
+     },
+     {
+      "name": "test_close_line",
+      "node": "tests/gate/kit/test_herdr_close_log.py::test_close_line",
+      "seconds": 0.77,
+      "result": "ok",
+      "cpu_s": 0.649
+     },
+     {
+      "name": "test_merge_ask_single_gaps",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_merge_ask_single_gaps",
+      "seconds": 1.12,
+      "result": "ok",
+      "cpu_s": 0.983
+     },
+     {
+      "name": "test_park_close_fails",
+      "node": "tests/gate/kit/test_herdr_park_log.py::test_park_close_fails",
+      "seconds": 1.053,
+      "result": "ok",
+      "cpu_s": 0.938
+     },
+     {
+      "name": "test_other_fs",
+      "node": "tests/gate/kit/test_check_ts.py::test_other_fs",
+      "seconds": 2.191,
+      "result": "ok",
+      "cpu_s": 2.893
+     },
+     {
+      "name": "test_scc_silent",
+      "node": "tests/gate/kit/test_check_languages.py::test_scc_silent",
+      "seconds": 2.177,
+      "result": "ok",
+      "cpu_s": 1.72
+     },
+     {
+      "name": "test_merge_relay_director_only",
+      "node": "tests/gate/kit/test_lane_merge_guard.py::test_merge_relay_director_only",
+      "seconds": 2.081,
+      "result": "ok",
+      "cpu_s": 1.626
+     },
+     {
+      "name": "test_merge_tier_order_waits",
+      "node": "tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_order_waits",
+      "seconds": 1.947,
+      "result": "ok",
+      "cpu_s": 1.465
+     },
+     {
+      "name": "test_refuse_then_amend",
+      "node": "tests/gate/kit/test_owner_field.py::test_refuse_then_amend",
+      "seconds": 1.52,
+      "result": "ok",
+      "cpu_s": 1.098
+     },
+     {
+      "name": "test_analyze_rerun",
+      "node": "tests/gate/kit/test_qa_analyst.py::test_analyze_rerun",
+      "seconds": 1.661,
+      "result": "ok",
+      "cpu_s": 1.856
+     },
+     {
+      "name": "test_strict",
+      "node": "tests/gate/kit/test_qc_one_execution.py::test_strict",
+      "seconds": 1.701,
+      "result": "ok",
+      "cpu_s": 1.311
+     },
+     {
+      "name": "test_worker_route",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_worker_route",
+      "seconds": 1.223,
+      "result": "ok",
+      "cpu_s": 0.859
+     },
+     {
+      "name": "test_merge_tier_spec_pr",
+      "node": "tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_spec_pr",
+      "seconds": 1.276,
+      "result": "ok",
+      "cpu_s": 1.083
+     },
+     {
+      "name": "test_merge_starts_routine",
+      "node": "tests/gate/kit/test_post_merge_routine.py::test_merge_starts_routine",
+      "seconds": 1.006,
+      "result": "ok",
+      "cpu_s": 0.788
+     },
+     {
+      "name": "test_lane_skills_tickets_comment",
+      "node": "tests/gate/kit/test_lane_skills.py::test_lane_skills_tickets_comment",
+      "seconds": 0.82,
+      "result": "ok",
+      "cpu_s": 0.719
+     },
+     {
+      "name": "test_merge_tier_code_owner_real_file",
+      "node": "tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner_real_file",
+      "seconds": 2.447,
+      "result": "ok",
+      "cpu_s": 2.007
+     },
+     {
+      "name": "test_script[tests/qa-review.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-review.sh]",
+      "seconds": 0.734,
+      "result": "ok",
+      "cpu_s": 0.686
+     },
+     {
+      "name": "test_lane_post_merge_merged_step",
+      "node": "tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_merged_step",
+      "seconds": 1.768,
+      "result": "ok",
+      "cpu_s": 1.666
+     },
+     {
+      "name": "test_parent_relaunched_gone",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_parent_relaunched_gone",
+      "seconds": 1.789,
+      "result": "ok",
+      "cpu_s": 1.604
+     },
+     {
+      "name": "test_checkout_follows_main",
+      "node": "tests/gate/kit/test_post_merge_routine.py::test_checkout_follows_main",
+      "seconds": 1.965,
+      "result": "ok",
+      "cpu_s": 1.672
+     },
+     {
+      "name": "test_close_not_recorded",
+      "node": "tests/gate/kit/test_herdr_close_log.py::test_close_not_recorded",
+      "seconds": 1.021,
+      "result": "ok",
+      "cpu_s": 0.872
+     },
+     {
+      "name": "test_stopped[INT]",
+      "node": "tests/gate/kit/test_parity_lever.py::test_stopped[INT]",
+      "seconds": 1.039,
+      "result": "ok",
+      "cpu_s": 0.608
+     },
+     {
+      "name": "test_qa_rt",
+      "node": "tests/gate/kit/test_qa_grading.py::test_qa_rt",
+      "seconds": 1.922,
+      "result": "ok",
+      "cpu_s": 3.029
+     },
+     {
+      "name": "test_park_line",
+      "node": "tests/gate/kit/test_herdr_park_log.py::test_park_line",
+      "seconds": 1.968,
+      "result": "ok",
+      "cpu_s": 1.589
+     },
+     {
+      "name": "test_stopped[TERM]",
+      "node": "tests/gate/kit/test_parity_lever.py::test_stopped[TERM]",
+      "seconds": 0.839,
+      "result": "ok",
+      "cpu_s": 0.495
+     },
+     {
+      "name": "test_lane_start_help",
+      "node": "tests/gate/kit/test_lane_start.py::test_lane_start_help",
+      "seconds": 1.252,
+      "result": "ok",
+      "cpu_s": 0.871
+     },
+     {
+      "name": "test_script[tests/handoff-park.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/handoff-park.sh]",
+      "seconds": 0.976,
+      "result": "ok",
+      "cpu_s": 0.689
+     },
+     {
+      "name": "test_park_unowned",
+      "node": "tests/gate/kit/test_agent_scope.py::test_park_unowned",
+      "seconds": 1.064,
+      "result": "ok",
+      "cpu_s": 0.773
+     },
+     {
+      "name": "test_lane_post_merge_teardown_not_archived",
+      "node": "tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_not_archived",
+      "seconds": 2.842,
+      "result": "ok",
+      "cpu_s": 2.197
+     },
+     {
+      "name": "test_verdict_write_fails",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_verdict_write_fails",
+      "seconds": 2.141,
+      "result": "ok",
+      "cpu_s": 1.831
+     },
+     {
+      "name": "test_scc_silent",
+      "node": "tests/gate/kit/test_template_typescript_tools.py::test_scc_silent",
+      "seconds": 2.851,
+      "result": "ok",
+      "cpu_s": 2.354
+     },
+     {
+      "name": "test_comment_overrides",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_comment_overrides",
+      "seconds": 1.387,
+      "result": "ok",
+      "cpu_s": 1.16
+     },
+     {
+      "name": "test_lane_report_skill_reach",
+      "node": "tests/gate/kit/test_lane_report.py::test_lane_report_skill_reach",
+      "seconds": 1.935,
+      "result": "ok",
+      "cpu_s": 1.63
+     },
+     {
+      "name": "test_not_a_dir",
+      "node": "tests/gate/kit/test_qc_uv_cache.py::test_not_a_dir",
+      "seconds": 1.386,
+      "result": "ok",
+      "cpu_s": 1.25
+     },
+     {
+      "name": "test_merge_tier_optout_cleared",
+      "node": "tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_cleared",
+      "seconds": 2.385,
+      "result": "ok",
+      "cpu_s": 1.827
+     },
+     {
+      "name": "test_park_no_log",
+      "node": "tests/gate/kit/test_herdr_park_log.py::test_park_no_log",
+      "seconds": 1.34,
+      "result": "ok",
+      "cpu_s": 1.158
+     },
+     {
+      "name": "test_check_fake_gh_passes",
+      "node": "tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_passes",
+      "seconds": 1.814,
+      "result": "ok",
+      "cpu_s": 1.536
+     },
+     {
+      "name": "test_qa_before_tool",
+      "node": "tests/gate/kit/test_qa_grading.py::test_qa_before_tool",
+      "seconds": 1.514,
+      "result": "ok",
+      "cpu_s": 2.219
+     },
+     {
+      "name": "test_merge_tier_optout_uncleared",
+      "node": "tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_uncleared",
+      "seconds": 2.097,
+      "result": "ok",
+      "cpu_s": 1.7
+     },
+     {
+      "name": "test_check_fake_gh_no_default",
+      "node": "tests/gate/kit/test_check_fake_gh.py::test_check_fake_gh_no_default",
+      "seconds": 1.68,
+      "result": "ok",
+      "cpu_s": 1.337
+     },
+     {
+      "name": "test_qa_summary_runs",
+      "node": "tests/gate/kit/test_qa_summary.py::test_qa_summary_runs",
+      "seconds": 1.74,
+      "result": "ok",
+      "cpu_s": 1.531
+     },
+     {
+      "name": "test_director_relaunched",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_director_relaunched",
+      "seconds": 1.377,
+      "result": "ok",
+      "cpu_s": 1.142
+     },
+     {
+      "name": "test_lane_stale_malformed",
+      "node": "tests/gate/kit/test_lane_stale.py::test_lane_stale_malformed",
+      "seconds": 1.701,
+      "result": "ok",
+      "cpu_s": 1.423
+     },
+     {
+      "name": "test_verdict_insufficient",
+      "node": "tests/gate/kit/test_qc_eval_verdict.py::test_verdict_insufficient",
+      "seconds": 1.61,
+      "result": "ok",
+      "cpu_s": 1.233
+     },
+     {
+      "name": "test_lane_done_github",
+      "node": "tests/gate/kit/test_lane_done.py::test_lane_done_github",
+      "seconds": 1.142,
+      "result": "ok",
+      "cpu_s": 0.967
+     },
+     {
+      "name": "test_refused",
+      "node": "tests/gate/kit/test_integrate_slot.py::test_refused",
+      "seconds": 1.703,
+      "result": "ok",
+      "cpu_s": 1.372
+     },
+     {
+      "name": "test_refused_args",
+      "node": "tests/gate/kit/test_qc_gh.py::test_refused_args",
+      "seconds": 0.901,
+      "result": "ok",
+      "cpu_s": 0.841
+     },
+     {
+      "name": "test_refused_sprint[scope]",
+      "node": "tests/gate/kit/test_qc_advisory.py::test_refused_sprint[scope]",
+      "seconds": 0.757,
+      "result": "ok",
+      "cpu_s": 0.628
+     },
+     {
+      "name": "test_claims_refused",
+      "node": "tests/gate/kit/test_qc_one_execution.py::test_claims_refused",
+      "seconds": 0.997,
+      "result": "ok",
+      "cpu_s": 0.784
+     },
+     {
+      "name": "test_plain_gate",
+      "node": "tests/gate/kit/test_qc_one_execution.py::test_plain_gate",
+      "seconds": 1.233,
+      "result": "ok",
+      "cpu_s": 1.203
+     },
+     {
+      "name": "test_merge_tier_failing_ask",
+      "node": "tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_failing_ask",
+      "seconds": 1.368,
+      "result": "ok",
+      "cpu_s": 1.061
+     },
+     {
+      "name": "test_comparison",
+      "node": "tests/gate/kit/test_qa_analyst.py::test_comparison",
+      "seconds": 0.947,
+      "result": "ok",
+      "cpu_s": 1.223
+     },
+     {
+      "name": "test_relaunch_own_scope",
+      "node": "tests/gate/kit/test_start_relaunch.py::test_relaunch_own_scope",
+      "seconds": 1.062,
+      "result": "ok",
+      "cpu_s": 0.398
+     },
+     {
+      "name": "test_unknown_field",
+      "node": "tests/gate/kit/test_evidence_contract.py::test_unknown_field",
+      "seconds": 0.572,
+      "result": "ok",
+      "cpu_s": 0.402
+     },
+     {
+      "name": "test_qa_declared",
+      "node": "tests/gate/kit/test_qa_grading.py::test_qa_declared",
+      "seconds": 0.672,
+      "result": "ok",
+      "cpu_s": 0.938
+     },
+     {
+      "name": "test_merge_tier_adds",
+      "node": "tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_adds",
+      "seconds": 1.885,
+      "result": "ok",
+      "cpu_s": 1.578
+     },
+     {
+      "name": "test_script[tests/qa-before-tool.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/qa-before-tool.sh]",
+      "seconds": 0.747,
+      "result": "ok",
+      "cpu_s": 0.658
+     },
+     {
+      "name": "test_qa_cap_batch",
+      "node": "tests/gate/kit/test_qa_grading.py::test_qa_cap_batch",
+      "seconds": 0.57,
+      "result": "ok",
+      "cpu_s": 0.586
+     },
+     {
+      "name": "test_concurrent",
+      "node": "tests/gate/kit/test_gate_untouched.py::test_concurrent",
+      "seconds": 0.459,
+      "result": "ok",
+      "cpu_s": 0.404
+     },
+     {
+      "name": "test_say_stdin",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_say_stdin",
+      "seconds": 0.635,
+      "result": "ok",
+      "cpu_s": 0.511
+     },
+     {
+      "name": "test_no_baseline",
+      "node": "tests/gate/kit/test_qa_analyst.py::test_no_baseline",
+      "seconds": 1.233,
+      "result": "ok",
+      "cpu_s": 1.421
+     },
+     {
+      "name": "test_planned",
+      "node": "tests/gate/kit/test_spec_revision_init.py::test_planned",
+      "seconds": 1.807,
+      "result": "ok",
+      "cpu_s": 1.563
+     },
+     {
+      "name": "test_close_unowned",
+      "node": "tests/gate/kit/test_agent_scope.py::test_close_unowned",
+      "seconds": 0.494,
+      "result": "ok",
+      "cpu_s": 0.377
+     },
+     {
+      "name": "test_close_no_log",
+      "node": "tests/gate/kit/test_herdr_close_log.py::test_close_no_log",
+      "seconds": 1.52,
+      "result": "ok",
+      "cpu_s": 1.371
+     },
+     {
+      "name": "test_lane_ci_start_refusals",
+      "node": "tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_refusals",
+      "seconds": 1.756,
+      "result": "ok",
+      "cpu_s": 1.451
+     },
+     {
+      "name": "test_lane_correction_malformed",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_malformed",
+      "seconds": 1.328,
+      "result": "ok",
+      "cpu_s": 1.058
+     },
+     {
+      "name": "test_refused_sprint[authority]",
+      "node": "tests/gate/kit/test_qc_advisory.py::test_refused_sprint[authority]",
+      "seconds": 1.489,
+      "result": "ok",
+      "cpu_s": 1.19
+     },
+     {
+      "name": "test_tracker_github_issues",
+      "node": "tests/gate/kit/test_tracker.py::test_tracker_github_issues",
+      "seconds": 1.495,
+      "result": "ok",
+      "cpu_s": 1.182
+     },
+     {
+      "name": "test_variance",
+      "node": "tests/gate/kit/test_qa_analyst.py::test_variance",
+      "seconds": 1.451,
+      "result": "ok",
+      "cpu_s": 1.626
+     },
+     {
+      "name": "test_park_refused",
+      "node": "tests/gate/kit/test_agent_scope.py::test_park_refused",
+      "seconds": 0.784,
+      "result": "ok",
+      "cpu_s": 0.632
+     },
+     {
+      "name": "test_script[tests/herdr-close.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/herdr-close.sh]",
+      "seconds": 1.007,
+      "result": "ok",
+      "cpu_s": 0.752
+     },
+     {
+      "name": "test_refused_sprint[missing]",
+      "node": "tests/gate/kit/test_qc_advisory.py::test_refused_sprint[missing]",
+      "seconds": 0.931,
+      "result": "ok",
+      "cpu_s": 0.816
+     },
+     {
+      "name": "test_close_owned",
+      "node": "tests/gate/kit/test_agent_scope.py::test_close_owned",
+      "seconds": 0.573,
+      "result": "ok",
+      "cpu_s": 0.353
+     },
+     {
+      "name": "test_ids_refused",
+      "node": "tests/gate/kit/test_qc_one_execution.py::test_ids_refused",
+      "seconds": 0.813,
+      "result": "ok",
+      "cpu_s": 0.628
+     },
+     {
+      "name": "test_spawn_no_manager",
+      "node": "tests/gate/kit/test_agent_scope.py::test_spawn_no_manager",
+      "seconds": 1.02,
+      "result": "ok",
+      "cpu_s": 0.765
+     },
+     {
+      "name": "test_untrusted",
+      "node": "tests/gate/kit/test_launch_stash_guard.py::test_untrusted",
+      "seconds": 0.79,
+      "result": "ok",
+      "cpu_s": 0.637
+     },
+     {
+      "name": "test_script[tests/shape.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/shape.sh]",
+      "seconds": 0.335,
+      "result": "ok",
+      "cpu_s": 0.293
+     },
+     {
+      "name": "test_refused_sprint[fallback]",
+      "node": "tests/gate/kit/test_qc_advisory.py::test_refused_sprint[fallback]",
+      "seconds": 0.789,
+      "result": "ok",
+      "cpu_s": 0.719
+     },
+     {
+      "name": "test_unusable_pattern_refused",
+      "node": "tests/gate/kit/test_check_decision_log.py::test_unusable_pattern_refused",
+      "seconds": 0.316,
+      "result": "ok",
+      "cpu_s": 0.248
+     },
+     {
+      "name": "test_lane_start_sub_issue",
+      "node": "tests/gate/kit/test_lane_start.py::test_lane_start_sub_issue",
+      "seconds": 1.08,
+      "result": "ok",
+      "cpu_s": 0.936
+     },
+     {
+      "name": "test_mcp_demos",
+      "node": "tests/gate/kit/test_lane_tickets.py::test_mcp_demos",
+      "seconds": 0.966,
+      "result": "ok",
+      "cpu_s": 0.936
+     },
+     {
+      "name": "test_lane_correction_lifecycle",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_lifecycle",
+      "seconds": 0.28,
+      "result": "ok",
+      "cpu_s": 0.238
+     },
+     {
+      "name": "test_fast_map_takes_no_slot",
+      "node": "tests/gate/kit/test_fast_map.py::test_fast_map_takes_no_slot",
+      "seconds": 1.231,
+      "result": "ok",
+      "cpu_s": 1.175
+     },
+     {
+      "name": "test_lane_correction_legacy_duplicates",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_legacy_duplicates",
+      "seconds": 0.282,
+      "result": "ok",
+      "cpu_s": 0.261
+     },
+     {
+      "name": "test_conflict",
+      "node": "tests/gate/kit/test_integrate_identity.py::test_conflict",
+      "seconds": 0.781,
+      "result": "ok",
+      "cpu_s": 0.587
+     },
+     {
+      "name": "test_lane_start_behind_kit",
+      "node": "tests/gate/kit/test_lane_start.py::test_lane_start_behind_kit",
+      "seconds": 1.145,
+      "result": "ok",
+      "cpu_s": 0.854
+     },
+     {
+      "name": "test_blind_count",
+      "node": "tests/gate/kit/test_launch_stash_guard.py::test_blind_count",
+      "seconds": 1.114,
+      "result": "ok",
+      "cpu_s": 0.984
+     },
+     {
+      "name": "test_template_hook_writer_runs_machine_skips[python]",
+      "node": "tests/gate/kit/test_hook_guards.py::test_template_hook_writer_runs_machine_skips[python]",
+      "seconds": 0.706,
+      "result": "ok",
+      "cpu_s": 0.583
+     },
+     {
+      "name": "test_needs_as_git_holds",
+      "node": "tests/gate/kit/test_parity_lever.py::test_needs_as_git_holds",
+      "seconds": 0.627,
+      "result": "ok",
+      "cpu_s": 0.517
+     },
+     {
+      "name": "test_wrong_format",
+      "node": "tests/gate/kit/test_evidence_contract.py::test_wrong_format",
+      "seconds": 0.431,
+      "result": "ok",
+      "cpu_s": 0.391
+     },
+     {
+      "name": "test_lane_correction_reflection_missed",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_reflection_missed",
+      "seconds": 0.302,
+      "result": "ok",
+      "cpu_s": 0.248
+     },
+     {
+      "name": "test_srt_missing",
+      "node": "tests/gate/kit/test_qc_sandbox.py::test_srt_missing",
+      "seconds": 0.346,
+      "result": "ok",
+      "cpu_s": 0.288
+     },
+     {
+      "name": "test_schema_drives_fields_and_extras",
+      "node": "tests/gate/kit/test_check_decision_log.py::test_schema_drives_fields_and_extras",
+      "seconds": 0.229,
+      "result": "ok",
+      "cpu_s": 0.153
+     },
+     {
+      "name": "test_park_malformed",
+      "node": "tests/gate/kit/test_agent_scope.py::test_park_malformed",
+      "seconds": 0.421,
+      "result": "ok",
+      "cpu_s": 0.37
+     },
+     {
+      "name": "test_close_foreign",
+      "node": "tests/gate/kit/test_agent_scope.py::test_close_foreign",
+      "seconds": 0.502,
+      "result": "ok",
+      "cpu_s": 0.411
+     },
+     {
+      "name": "test_lane_correction_legacy_quote",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_legacy_quote",
+      "seconds": 0.14,
+      "result": "ok",
+      "cpu_s": 0.129
+     },
+     {
+      "name": "test_block",
+      "node": "tests/gate/kit/test_qa_evidence.py::test_block",
+      "seconds": 0.719,
+      "result": "ok",
+      "cpu_s": 0.629
+     },
+     {
+      "name": "test_lane_correction_missed_at_once",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_missed_at_once",
+      "seconds": 0.138,
+      "result": "ok",
+      "cpu_s": 0.132
+     },
+     {
+      "name": "test_unset",
+      "node": "tests/gate/kit/test_integrate_identity.py::test_unset",
+      "seconds": 0.487,
+      "result": "ok",
+      "cpu_s": 0.399
+     },
+     {
+      "name": "test_applying_ok",
+      "node": "tests/gate/kit/test_check_parity.py::test_applying_ok",
+      "seconds": 0.391,
+      "result": "ok",
+      "cpu_s": 0.322
+     },
+     {
+      "name": "test_lane_correction_one_target",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_one_target",
+      "seconds": 0.161,
+      "result": "ok",
+      "cpu_s": 0.143
+     },
+     {
+      "name": "test_relaunch_busy",
+      "node": "tests/gate/kit/test_start_relaunch.py::test_relaunch_busy",
+      "seconds": 0.729,
+      "result": "ok",
+      "cpu_s": 0.606
+     },
+     {
+      "name": "test_stale_named",
+      "node": "tests/gate/kit/test_check_parity.py::test_stale_named",
+      "seconds": 0.359,
+      "result": "ok",
+      "cpu_s": 0.325
+     },
+     {
+      "name": "test_valid_logs_pass",
+      "node": "tests/gate/kit/test_check_decision_log.py::test_valid_logs_pass",
+      "seconds": 0.413,
+      "result": "ok",
+      "cpu_s": 0.338
+     },
+     {
+      "name": "test_analyze_usage",
+      "node": "tests/gate/kit/test_qa_analyst.py::test_analyze_usage",
+      "seconds": 0.433,
+      "result": "ok",
+      "cpu_s": 0.338
+     },
+     {
+      "name": "test_usage",
+      "node": "tests/gate/kit/test_qa_evidence.py::test_usage",
+      "seconds": 0.316,
+      "result": "ok",
+      "cpu_s": 0.294
+     },
+     {
+      "name": "test_lane_correction_other_lane",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_other_lane",
+      "seconds": 0.217,
+      "result": "ok",
+      "cpu_s": 0.154
+     },
+     {
+      "name": "test_resume_same_session",
+      "node": "tests/gate/kit/test_start_relaunch.py::test_resume_same_session",
+      "seconds": 0.536,
+      "result": "ok",
+      "cpu_s": 0.448
+     },
+     {
+      "name": "test_fields",
+      "node": "tests/gate/kit/test_lane_merge_ask.py::test_fields",
+      "seconds": 0.275,
+      "result": "ok",
+      "cpu_s": 0.227
+     },
+     {
+      "name": "test_out_of_scope_logs_pass",
+      "node": "tests/gate/kit/test_check_decision_log.py::test_out_of_scope_logs_pass",
+      "seconds": 0.291,
+      "result": "ok",
+      "cpu_s": 0.217
+     },
+     {
+      "name": "test_queue_free",
+      "node": "tests/gate/kit/test_slot.py::test_queue_free",
+      "seconds": 0.375,
+      "result": "ok",
+      "cpu_s": 0.327
+     },
+     {
+      "name": "test_template_hook_writer_runs_machine_skips[typescript]",
+      "node": "tests/gate/kit/test_hook_guards.py::test_template_hook_writer_runs_machine_skips[typescript]",
+      "seconds": 0.63,
+      "result": "ok",
+      "cpu_s": 0.556
+     },
+     {
+      "name": "test_valid_appends",
+      "node": "tests/gate/kit/test_evidence_contract.py::test_valid_appends",
+      "seconds": 0.484,
+      "result": "ok",
+      "cpu_s": 0.423
+     },
+     {
+      "name": "test_lane_reflect_malformed",
+      "node": "tests/gate/kit/test_lane_reflect.py::test_lane_reflect_malformed",
+      "seconds": 0.325,
+      "result": "ok",
+      "cpu_s": 0.296
+     },
+     {
+      "name": "test_second_run_waits",
+      "node": "tests/gate/kit/test_post_merge.py::test_second_run_waits",
+      "seconds": 0.517,
+      "result": "ok",
+      "cpu_s": 0.005
+     },
+     {
+      "name": "test_qa_stop",
+      "node": "tests/gate/kit/test_qa_grading.py::test_qa_stop",
+      "seconds": 0.527,
+      "result": "ok",
+      "cpu_s": 0.57
+     },
+     {
+      "name": "test_criterion_lines_fail",
+      "node": "tests/gate/kit/test_check_decision_log.py::test_criterion_lines_fail",
+      "seconds": 0.291,
+      "result": "ok",
+      "cpu_s": 0.24
+     },
+     {
+      "name": "test_network_unreached",
+      "node": "tests/gate/kit/test_parity_lever.py::test_network_unreached",
+      "seconds": 0.471,
+      "result": "ok",
+      "cpu_s": 0.383
+     },
+     {
+      "name": "test_say_stalled",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_say_stalled",
+      "seconds": 0.371,
+      "result": "ok",
+      "cpu_s": 0.321
+     },
+     {
+      "name": "test_read_only",
+      "node": "tests/gate/kit/test_commit_identity.py::test_read_only",
+      "seconds": 0.139,
+      "result": "ok",
+      "cpu_s": 0.129
+     },
+     {
+      "name": "test_empty_data_dir",
+      "node": "tests/gate/kit/test_mise_offline.py::test_empty_data_dir",
+      "seconds": 0.408,
+      "result": "ok",
+      "cpu_s": 0.337
+     },
+     {
+      "name": "test_lane_correction_refusal",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_refusal",
+      "seconds": 0.12,
+      "result": "ok",
+      "cpu_s": 0.107
+     },
+     {
+      "name": "test_say_lookup_fails",
+      "node": "tests/gate/kit/test_herdr_messaging.py::test_say_lookup_fails",
+      "seconds": 0.38,
+      "result": "ok",
+      "cpu_s": 0.355
+     },
+     {
+      "name": "test_no_commit",
+      "node": "tests/gate/kit/test_commit_identity.py::test_no_commit",
+      "seconds": 0.251,
+      "result": "ok",
+      "cpu_s": 0.21
+     },
+     {
+      "name": "test_only_bad_lines_and_logs_named",
+      "node": "tests/gate/kit/test_check_decision_log.py::test_only_bad_lines_and_logs_named",
+      "seconds": 0.123,
+      "result": "ok",
+      "cpu_s": 0.101
+     },
+     {
+      "name": "test_lane_correction_route_owner",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_route_owner",
+      "seconds": 0.456,
+      "result": "ok",
+      "cpu_s": 0.395
+     },
+     {
+      "name": "test_lane_correction_kit_lane",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_kit_lane",
+      "seconds": 0.157,
+      "result": "ok",
+      "cpu_s": 0.116
+     },
+     {
+      "name": "test_lane_correction_counts",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_counts",
+      "seconds": 0.138,
+      "result": "ok",
+      "cpu_s": 0.128
+     },
+     {
+      "name": "test_script[tests/handoff.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/handoff.sh]",
+      "seconds": 0.113,
+      "result": "ok",
+      "cpu_s": 0.133
+     },
+     {
+      "name": "test_no_auto_maintenance",
+      "node": "tests/gate/kit/test_scratch_git.py::test_no_auto_maintenance",
+      "seconds": 0.19,
+      "result": "ok",
+      "cpu_s": 0.155
+     },
+     {
+      "name": "test_lane_correction_two_targets",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_two_targets",
+      "seconds": 0.161,
+      "result": "ok",
+      "cpu_s": 0.126
+     },
+     {
+      "name": "test_lane_correction_recurrence",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_recurrence",
+      "seconds": 0.244,
+      "result": "ok",
+      "cpu_s": 0.212
+     },
+     {
+      "name": "test_unreadable_log_fails_closed",
+      "node": "tests/gate/kit/test_check_decision_log.py::test_unreadable_log_fails_closed",
+      "seconds": 0.081,
+      "result": "ok",
+      "cpu_s": 0.059
+     },
+     {
+      "name": "test_lane_correction_recorded_372",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_recorded_372",
+      "seconds": 0.107,
+      "result": "ok",
+      "cpu_s": 0.085
+     },
+     {
+      "name": "test_unusable_schema_fails_closed",
+      "node": "tests/gate/kit/test_check_decision_log.py::test_unusable_schema_fails_closed",
+      "seconds": 0.203,
+      "result": "ok",
+      "cpu_s": 0.168
+     },
+     {
+      "name": "test_no_spawn_line",
+      "node": "tests/gate/kit/test_handoff_ended.py::test_no_spawn_line",
+      "seconds": 0.264,
+      "result": "ok",
+      "cpu_s": 0.239
+     },
+     {
+      "name": "test_regranted",
+      "node": "tests/gate/kit/test_slot_queue.py::test_regranted",
+      "seconds": 0.007,
+      "result": "ok",
+      "cpu_s": 0.008
+     },
+     {
+      "name": "test_script[tests/install-check-browser.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/install-check-browser.sh]",
+      "seconds": 0.007,
+      "result": "skipped",
+      "cpu_s": 0.009
+     },
+     {
+      "name": "test_lane_branch_defaults_fail",
+      "node": "tests/gate/kit/test_check_refs.py::test_lane_branch_defaults_fail",
+      "seconds": 0.032,
+      "result": "ok",
+      "cpu_s": 0.025
+     },
+     {
+      "name": "test_self_queue",
+      "node": "tests/gate/kit/test_slot_queue.py::test_self_queue",
+      "seconds": 0.01,
+      "result": "ok",
+      "cpu_s": 0.007
+     },
+     {
+      "name": "test_dash_in_kit_text_fails",
+      "node": "tests/gate/kit/test_check_dashes.py::test_dash_in_kit_text_fails",
+      "seconds": 0.004,
+      "result": "ok",
+      "cpu_s": 0.005
+     },
+     {
+      "name": "test_retired_words_fail",
+      "node": "tests/gate/kit/test_check_refs.py::test_retired_words_fail",
+      "seconds": 0.033,
+      "result": "ok",
+      "cpu_s": 0.018
+     },
+     {
+      "name": "test_merge_order_unread_and_none",
+      "node": "tests/gate/kit/test_merge_ask_order.py::test_merge_order_unread_and_none",
+      "seconds": 0.003,
+      "result": "ok",
+      "cpu_s": 0.004
+     },
+     {
+      "name": "test_pending_resumes_and_other_merge_replaces",
+      "node": "tests/gate/kit/test_post_merge.py::test_pending_resumes_and_other_merge_replaces",
+      "seconds": 0.01,
+      "result": "ok",
+      "cpu_s": 0.006
+     },
+     {
+      "name": "test_merge_ask_no_criterion_lane",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_no_criterion_lane",
+      "seconds": 0.007,
+      "result": "ok",
+      "cpu_s": 0.007
+     },
+     {
+      "name": "test_merge_ask_failed_triage",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_failed_triage",
+      "seconds": 0.004,
+      "result": "ok",
+      "cpu_s": 0.005
+     },
+     {
+      "name": "test_merge_ask_review_link",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_review_link",
+      "seconds": 0.005,
+      "result": "ok",
+      "cpu_s": 0.006
+     },
+     {
+      "name": "test_merge_ask_parent_line",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_parent_line",
+      "seconds": 0.007,
+      "result": "ok",
+      "cpu_s": 0.007
+     },
+     {
+      "name": "test_exemptions_pass",
+      "node": "tests/gate/kit/test_check_refs.py::test_exemptions_pass",
+      "seconds": 0.011,
+      "result": "ok",
+      "cpu_s": 0.009
+     },
+     {
+      "name": "test_merge_ask_main_merges",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_main_merges",
+      "seconds": 0.004,
+      "result": "ok",
+      "cpu_s": 0.006
+     },
+     {
+      "name": "test_script[tests/install-check-models.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/install-check-models.sh]",
+      "seconds": 0.009,
+      "result": "skipped",
+      "cpu_s": 0.013
+     },
+     {
+      "name": "test_script[tests/install-check-mise.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/install-check-mise.sh]",
+      "seconds": 0.011,
+      "result": "skipped",
+      "cpu_s": 0.009
+     },
+     {
+      "name": "test_script[tests/install-check.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/install-check.sh]",
+      "seconds": 0.009,
+      "result": "skipped",
+      "cpu_s": 0.009
+     },
+     {
+      "name": "test_lane_branch_pointers_pass",
+      "node": "tests/gate/kit/test_check_refs.py::test_lane_branch_pointers_pass",
+      "seconds": 0.006,
+      "result": "ok",
+      "cpu_s": 0.007
+     },
+     {
+      "name": "test_follow_up",
+      "node": "tests/gate/kit/test_slot_queue.py::test_follow_up",
+      "seconds": 0.008,
+      "result": "ok",
+      "cpu_s": 0.01
+     },
+     {
+      "name": "test_unreadable_file_fails_closed",
+      "node": "tests/gate/kit/test_check_refs.py::test_unreadable_file_fails_closed",
+      "seconds": 0.001,
+      "result": "ok",
+      "cpu_s": 0.002
+     },
+     {
+      "name": "test_merge_ask_judged_rows",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_judged_rows",
+      "seconds": 0.004,
+      "result": "ok",
+      "cpu_s": 0.005
+     },
+     {
+      "name": "test_merge_ask_gate_time",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_gate_time",
+      "seconds": 0.006,
+      "result": "ok",
+      "cpu_s": 0.008
+     },
+     {
+      "name": "test_binary_file_with_retired_word_fails",
+      "node": "tests/gate/kit/test_check_refs.py::test_binary_file_with_retired_word_fails",
+      "seconds": 0.002,
+      "result": "ok",
+      "cpu_s": 0.004
+     },
+     {
+      "name": "test_merge_ask_one_judged_head",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_one_judged_head",
+      "seconds": 0.006,
+      "result": "ok",
+      "cpu_s": 0.006
+     },
+     {
+      "name": "test_merge_ask_main_changed_lane_hunks",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_main_changed_lane_hunks",
+      "seconds": 0.002,
+      "result": "ok",
+      "cpu_s": 0.004
+     },
+     {
+      "name": "test_merge_ask_rows_and_built",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_rows_and_built",
+      "seconds": 0.007,
+      "result": "ok",
+      "cpu_s": 0.005
+     },
+     {
+      "name": "test_script[tests/install-check-box.sh]",
+      "node": "tests/gate/test_gate.py::test_script[tests/install-check-box.sh]",
+      "seconds": 0.006,
+      "result": "skipped",
+      "cpu_s": 0.008
+     },
+     {
+      "name": "test_claude_codex_instruction_files_fail",
+      "node": "tests/gate/kit/test_check_refs.py::test_claude_codex_instruction_files_fail",
+      "seconds": 0.002,
+      "result": "ok",
+      "cpu_s": 0.003
+     },
+     {
+      "name": "test_self_grant",
+      "node": "tests/gate/kit/test_slot_queue.py::test_self_grant",
+      "seconds": 0.004,
+      "result": "ok",
+      "cpu_s": 0.004
+     },
+     {
+      "name": "test_archived_dropped",
+      "node": "tests/gate/kit/test_slot_queue.py::test_archived_dropped",
+      "seconds": 0.009,
+      "result": "ok",
+      "cpu_s": 0.009
+     },
+     {
+      "name": "test_merge_ask_criterion_claimed",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_criterion_claimed",
+      "seconds": 0.003,
+      "result": "ok",
+      "cpu_s": 0.003
+     },
+     {
+      "name": "test_resume_skips_ok_steps",
+      "node": "tests/gate/kit/test_post_merge.py::test_resume_skips_ok_steps",
+      "seconds": 0.003,
+      "result": "ok",
+      "cpu_s": 0.004
+     },
+     {
+      "name": "test_director_grant_kept",
+      "node": "tests/gate/kit/test_slot_queue.py::test_director_grant_kept",
+      "seconds": 0.005,
+      "result": "ok",
+      "cpu_s": 0.006
+     },
+     {
+      "name": "test_merge_ask_no_ci",
+      "node": "tests/gate/kit/test_merge_ask_checks.py::test_merge_ask_no_ci",
+      "seconds": 0.001,
+      "result": "ok",
+      "cpu_s": 0.003
+     },
+     {
+      "name": "test_merge_ask_passes",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_passes",
+      "seconds": 0.001,
+      "result": "ok",
+      "cpu_s": 0.002
+     },
+     {
+      "name": "test_merge_ask_head",
+      "node": "tests/gate/kit/test_merge_ask.py::test_merge_ask_head",
+      "seconds": 0.002,
+      "result": "ok",
+      "cpu_s": 0.003
+     },
+     {
+      "name": "test_merge_ask_checks",
+      "node": "tests/gate/kit/test_merge_ask_checks.py::test_merge_ask_checks",
+      "seconds": 0.001,
+      "result": "ok",
+      "cpu_s": 0.002
+     },
+     {
+      "name": "test_no_lane",
+      "node": "tests/gate/kit/test_slot_queue.py::test_no_lane",
+      "seconds": 0.007,
+      "result": "ok",
+      "cpu_s": 0.006
+     },
+     {
+      "name": "test_merge_ask_no_ci_unread",
+      "node": "tests/gate/kit/test_merge_ask_checks.py::test_merge_ask_no_ci_unread",
+      "seconds": 0.002,
+      "result": "ok",
+      "cpu_s": 0.003
+     },
+     {
+      "name": "test_merge_order_names_stales_and_conflicts",
+      "node": "tests/gate/kit/test_merge_ask_order.py::test_merge_order_names_stales_and_conflicts",
+      "seconds": 0.003,
+      "result": "ok",
+      "cpu_s": 0.005
+     },
+     {
+      "name": "test_unreadable_record",
+      "node": "tests/gate/kit/test_post_merge.py::test_unreadable_record",
+      "seconds": 0.007,
+      "result": "ok",
+      "cpu_s": 0.005
+     },
+     {
+      "name": "test_lane_correction_routed",
+      "node": "tests/gate/kit/test_lane_correction_filer.py::test_lane_correction_routed",
+      "seconds": 0.09,
+      "result": "ok",
+      "cpu_s": 0.086
+     },
+     {
+      "name": "test_self_grant_ends",
+      "node": "tests/gate/kit/test_slot_queue.py::test_self_grant_ends",
+      "seconds": 0.017,
+      "result": "ok",
+      "cpu_s": 0.01
+     },
+     {
+      "name": "test_carve_outs_pass",
+      "node": "tests/gate/kit/test_check_dashes.py::test_carve_outs_pass",
+      "seconds": 0.004,
+      "result": "ok",
+      "cpu_s": 0.005
+     }
+    ],
+    "load1_start": 0.99,
+    "load1_end": 14.11
+   }
+  }
+ ],
+ "levers": [
+  {
+   "case": "spend-ledger",
+   "try": 1,
+   "start": 1796135532.298238,
+   "exit": 0,
+   "end": 1796136026.4677896,
+   "peak_mib": 276,
+   "cpu_s": 246.5,
+   "overlap_ticks": [
+    "2026-12-01T14:34:43Z",
+    "2026-12-01T14:34:44Z",
+    "2026-12-01T14:34:45Z",
+    "2026-12-01T14:34:46Z",
+    "2026-12-01T14:34:47Z",
+    "2026-12-01T14:34:48Z",
+    "2026-12-01T14:34:49Z",
+    "2026-12-01T14:34:50Z",
+    "2026-12-01T14:34:51Z",
+    "2026-12-01T14:34:52Z",
+    "2026-12-01T14:34:53Z",
+    "2026-12-01T14:34:54Z",
+    "2026-12-01T14:34:55Z",
+    "2026-12-01T14:34:56Z",
+    "2026-12-01T14:34:57Z",
+    "2026-12-01T14:34:58Z",
+    "2026-12-01T14:34:59Z",
+    "2026-12-01T14:35:00Z",
+    "2026-12-01T14:35:01Z",
+    "2026-12-01T14:35:02Z",
+    "2026-12-01T14:35:03Z",
+    "2026-12-01T14:35:04Z",
+    "2026-12-01T14:35:05Z",
+    "2026-12-01T14:35:06Z",
+    "2026-12-01T14:35:07Z",
+    "2026-12-01T14:35:08Z",
+    "2026-12-01T14:35:09Z",
+    "2026-12-01T14:35:10Z"
+   ]
+  }
+ ],
+ "alone": {
+  "spend-ledger": {
+   "runs": [
+    {
+     "start": "2026-12-01T14:18:51Z",
+     "repo": "/home/exedev/src/octo-feather-gh1393-1394",
+     "s": 29.431,
+     "cpu_s": 28.392,
+     "gate_s": 580.737,
+     "gate_cpu_s": 3479.1
+    },
+    {
+     "start": "2026-12-01T14:08:55Z",
+     "repo": "/home/exedev/src/octo-feather-gh1393-1394",
+     "s": 35.447,
+     "cpu_s": 30.186,
+     "gate_s": 589.008,
+     "gate_cpu_s": 3531.3
+    },
+    {
+     "start": "2026-12-01T12:14:21Z",
+     "repo": "/home/exedev/src/octo-feather-gh237",
+     "s": 27.26,
+     "cpu_s": 24.284,
+     "gate_s": 472.563,
+     "gate_cpu_s": 2889.5
+    },
+    {
+     "start": "2026-12-01T11:44:31Z",
+     "repo": "/home/exedev/src/octo-feather-gh237",
+     "s": 27.633,
+     "cpu_s": 22.625,
+     "gate_s": 480.006,
+     "gate_cpu_s": 2911.8
+    },
+    {
+     "start": "2026-12-01T11:01:07Z",
+     "repo": "/home/exedev/src/octo-feather-gh237",
+     "s": 27.916,
+     "cpu_s": 24.807,
+     "gate_s": 482.121,
+     "gate_cpu_s": 2957.9
+    },
+    {
+     "start": "2026-12-01T10:45:37Z",
+     "repo": "/home/exedev/src/octo-feather-gh1384",
+     "s": 28.953,
+     "cpu_s": 22.419,
+     "gate_s": 516.523,
+     "gate_cpu_s": 2831.4
+    },
+    {
+     "start": "2026-12-01T10:36:17Z",
+     "repo": "/home/exedev/src/octo-feather-gh237",
+     "s": 26.738,
+     "cpu_s": 20.75,
+     "gate_s": 512.858,
+     "gate_cpu_s": 2703.1
+    },
+    {
+     "start": "2026-12-01T10:02:59Z",
+     "repo": "/home/exedev/src/octo-feather-gh1384-1385",
+     "s": 33.91,
+     "cpu_s": 21.392,
+     "gate_s": 617.277,
+     "gate_cpu_s": 2600.6
+    },
+    {
+     "start": "2026-12-01T09:47:56Z",
+     "repo": "/home/exedev/src/octo-feather-gh1384-1385",
+     "s": 27.132,
+     "cpu_s": 19.158,
+     "gate_s": 653.713,
+     "gate_cpu_s": 2579.5
+    },
+    {
+     "start": "2026-12-01T09:33:40Z",
+     "repo": "/home/exedev/src/octo-feather-gh237",
+     "s": 22.78,
+     "cpu_s": 21.669,
+     "gate_s": 486.047,
+     "gate_cpu_s": 2909.0
+    },
+    {
+     "start": "2026-12-01T07:59:54Z",
+     "repo": "/home/exedev/src/octo-feather-gh275",
+     "s": 29.596,
+     "cpu_s": 25.984,
+     "gate_s": 547.922,
+     "gate_cpu_s": 3129.8
+    },
+    {
+     "start": "2026-12-01T07:42:47Z",
+     "repo": "/home/exedev/src/octo-feather-gh1274",
+     "s": 29.94,
+     "cpu_s": 26.028,
+     "gate_s": 549.591,
+     "gate_cpu_s": 2943.9
+    }
+   ],
+   "median": 28.4,
+   "min": 22.8,
+   "max": 35.4
+  }
+ },
+ "before": {
+  "log dirs, kept by the lever (--help)": [
+   "/tmp/parity-spend-ledger-3gnm_zde",
+   "/tmp/parity-spend-ledger-3slf9n_g",
+   "/tmp/parity-spend-ledger-cy0dvztn",
+   "/tmp/parity-spend-ledger-hd6l_3_s",
+   "/tmp/parity-spend-ledger-hwnaw68k",
+   "/tmp/parity-spend-ledger-o5wu_opg",
+   "/tmp/parity-spend-ledger-rtp3zin1"
+  ],
+  "scratch dirs": [
+   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
+   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
+   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
+   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
+   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
+   "/tmp/lever-old-b7way_lh",
+   "/tmp/lever-old-bcto6k1l",
+   "/tmp/lever-old-ki7wmpjy",
+   "/tmp/lever-old-m1dxiqyo",
+   "/tmp/lever-old-s8r4ws1x",
+   "/tmp/lever-old-vu3cnmad"
+  ],
+  "slot records": [
+   "/home/exedev/.local/state/octo-feather/slots/fast-0.run.json",
+   "/home/exedev/.local/state/octo-feather/slots/fast-1.run.json",
+   "/home/exedev/.local/state/octo-feather/slots/heavy-0.run.json"
+  ],
+  "units": [
+   "-.mount",
+   "-.slice",
+   "app.slice",
+   "at-spi-dbus-bus.service",
+   "basic.target",
+   "dbus.service",
+   "dbus.socket",
+   "default.target",
+   "dev-hugepages.mount",
+   "dev-mqueue.mount",
+   "dev-vda.device",
+   "dirmngr.service",
+   "dirmngr.socket",
+   "gpg-agent-browser.socket",
+   "gpg-agent-extra.socket",
+   "gpg-agent-ssh.socket",
+   "gpg-agent.service",
+   "gpg-agent.socket",
+   "graphical-session.target",
+   "init.scope",
+   "keyboxd.service",
+   "keyboxd.socket",
+   "launchpadlib-cache-clean.service",
+   "launchpadlib-cache-clean.timer",
+   "octo-feather-agent-w2:p1V-3cd5b834.scope",
+   "octo-feather-agent-w2:p1W-67492780.scope",
+   "octo-feather-agent-w2:p1X-4db89ad6.scope",
+   "octo-feather-agent-w2:p1Y-71b61b75.scope",
+   "octo-feather-agent-w2:p1Z-8fd08c0f.scope",
+   "octo-feather-agent-w2:p21-1718bcfc.scope",
+   "octo-feather-agent-w9Y:p2-b7dffb3f.scope",
+   "octo-feather-agent-wAC:p2-ef008594.scope",
+   "octo-feather-agent-wAD:p2-98089f83.scope",
+   "octo-feather-agent-wAD:p4-687fd7a1.scope",
+   "octo-feather-agent-wAD:p8-c0c386e3.scope",
+   "octo-feather-agent-wAD:p9-1af3787d.scope",
+   "octo-feather-agent-wAD:pA-59b68ee5.scope",
+   "octo-feather-agent-wAH:p2-f33e90a5.scope",
+   "octo-feather-agent-wAH:p3-effcea96.scope",
+   "octo-feather-agent-wAJ:p2-1283bd73.scope",
+   "octo-feather-agent-wAM:p2-af210e5f.scope",
+   "octo-feather-agent-wAM:p3-e3db0753.scope",
+   "paths.target",
+   "pk-debconf-helper.service",
+   "pk-debconf-helper.socket",
+   "proc-sys-fs-binfmt_misc.mount",
+   "run-user-1000.mount",
+   "session.slice",
+   "shutdown.target",
+   "snapd.session-agent.service",
+   "snapd.session-agent.socket",
+   "sockets.target",
+   "spec-chat-review.service",
+   "swapfile.swap",
+   "sys-kernel-debug.mount",
+   "sys-kernel-tracing.mount",
+   "systemd-remount-fs.service",
+   "timers.target"
+  ],
+  "processes": []
+ },
+ "after": {
+  "log dirs, kept by the lever (--help)": [
+   "/tmp/parity-spend-ledger-3gnm_zde",
+   "/tmp/parity-spend-ledger-3slf9n_g",
+   "/tmp/parity-spend-ledger-cy0dvztn",
+   "/tmp/parity-spend-ledger-fszpido5",
+   "/tmp/parity-spend-ledger-hd6l_3_s",
+   "/tmp/parity-spend-ledger-hwnaw68k",
+   "/tmp/parity-spend-ledger-o5wu_opg",
+   "/tmp/parity-spend-ledger-rtp3zin1"
+  ],
+  "scratch dirs": [
+   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
+   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
+   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
+   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
+   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
+   "/tmp/lever-old-b7way_lh",
+   "/tmp/lever-old-bcto6k1l",
+   "/tmp/lever-old-ki7wmpjy",
+   "/tmp/lever-old-m1dxiqyo",
+   "/tmp/lever-old-s8r4ws1x",
+   "/tmp/lever-old-vu3cnmad"
+  ],
+  "slot records": [
+   "/home/exedev/.local/state/octo-feather/slots/fast-0.run.json",
+   "/home/exedev/.local/state/octo-feather/slots/fast-1.run.json"
+  ],
+  "units": [
+   "-.mount",
+   "-.slice",
+   "app.slice",
+   "at-spi-dbus-bus.service",
+   "basic.target",
+   "dbus.service",
+   "dbus.socket",
+   "default.target",
+   "dev-hugepages.mount",
+   "dev-mqueue.mount",
+   "dev-vda.device",
+   "dirmngr.service",
+   "dirmngr.socket",
+   "gpg-agent-browser.socket",
+   "gpg-agent-extra.socket",
+   "gpg-agent-ssh.socket",
+   "gpg-agent.service",
+   "gpg-agent.socket",
+   "graphical-session.target",
+   "init.scope",
+   "keyboxd.service",
+   "keyboxd.socket",
+   "launchpadlib-cache-clean.service",
+   "launchpadlib-cache-clean.timer",
+   "octo-feather-agent-w2:p1V-3cd5b834.scope",
+   "octo-feather-agent-w2:p1W-67492780.scope",
+   "octo-feather-agent-w2:p1X-4db89ad6.scope",
+   "octo-feather-agent-w2:p1Y-71b61b75.scope",
+   "octo-feather-agent-w2:p1Z-8fd08c0f.scope",
+   "octo-feather-agent-w2:p21-1718bcfc.scope",
+   "octo-feather-agent-w9Y:p2-b7dffb3f.scope",
+   "octo-feather-agent-wAC:p2-ef008594.scope",
+   "octo-feather-agent-wAD:p2-98089f83.scope",
+   "octo-feather-agent-wAD:p4-687fd7a1.scope",
+   "octo-feather-agent-wAD:p8-c0c386e3.scope",
+   "octo-feather-agent-wAD:p9-1af3787d.scope",
+   "octo-feather-agent-wAD:pA-59b68ee5.scope",
+   "octo-feather-agent-wAH:p2-f33e90a5.scope",
+   "octo-feather-agent-wAH:p3-effcea96.scope",
+   "octo-feather-agent-wAJ:p2-1283bd73.scope",
+   "octo-feather-agent-wAM:p2-af210e5f.scope",
+   "octo-feather-agent-wAM:p3-e3db0753.scope",
+   "paths.target",
+   "pk-debconf-helper.service",
+   "pk-debconf-helper.socket",
+   "proc-sys-fs-binfmt_misc.mount",
+   "run-user-1000.mount",
+   "session.slice",
+   "shutdown.target",
+   "snapd.session-agent.service",
+   "snapd.session-agent.socket",
+   "sockets.target",
+   "spec-chat-review.service",
+   "swapfile.swap",
+   "sys-kernel-debug.mount",
+   "sys-kernel-tracing.mount",
+   "systemd-remount-fs.service",
+   "timers.target"
+  ],
+  "processes": []
+ },
+ "leftovers": {
+  "log dirs, kept by the lever (--help)": [
+   "/tmp/parity-spend-ledger-fszpido5"
+  ],
+  "scratch dirs": [],
+  "slot records": [],
+  "units": [],
+  "processes": []
+ },
+ "verdicts": {
+  "spend-ledger": {
+   "beside_gates": [
+    1
+   ],
+   "verdict": "not proved: gate 1 item 48.8 s over alone max 35.4"
+  }
+ }
+}
