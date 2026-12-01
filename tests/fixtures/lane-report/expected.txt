@@ -24,14 +24,14 @@ lane lane-b: issue gh3 0xTomDaniel/octo-feather "Escalated to the director"
   log lane-b.handoffs.jsonl: none
 lane lane-c: issue gh4 0xTomDaniel/octo-feather "Merge ask awaits the owner"
   started: 2026-10-22T12:00:00Z (AGE ago)
-  pr: #1390 OPEN ready head 4e12bae53557 checks: 1 in_progress, 2 skipped, 1 success
+  pr: #1391 OPEN ready head 3211de48a939 checks: 1 in_progress, 2 skipped, 1 success
   running: w7:p1 lane-c done (supervisor)
   waits: waiting_on "", last hand-off 2026-10-22T14:00:00Z (AGE ago)
   waits: owner gate merge asked 2026-10-22T14:00:00Z (AGE ago)
-  waits: check check in_progress on head 4e12bae53557
+  waits: check check in_progress on head 3211de48a939
   review rounds: 0
   spend: $0.1250 over 1 call of known cost, 0 calls of unknown cost
-  gate time: lane none: no full gate run on a commit of PR #1390
+  gate time: lane none: no full gate run on a commit of PR #1391
   gate time: main 260.75s exit 0, 2 steps, head 078a378e0ae6, started 2026-10-20T07:00:00Z (AGE ago)
 lane lane-d: issue gh6 0xTomDaniel/spec-chat "Spec review awaits the owner"
   started: 2026-10-21T08:30:00Z (AGE ago)
