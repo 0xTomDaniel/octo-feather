@@ -1,0 +1,61 @@
+{
+ "tape": "lane-report.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "the gh calls `octo-feather-lane report` makes over the fixture lanes (tests/gate/kit/lane_report.py)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "943",
+   "--json",
+   "state,isDraft,headRefOid,statusCheckRollup,commits",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/commits?per_page=100"
+  ],
+  [
+   "gh",
+   "pr",
+   "view",
+   "946",
+   "--json",
+   "state,isDraft,headRefOid,statusCheckRollup,commits",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ],
+  [
+   "gh",
+   "pr",
+   "view",
+   "1390",
+   "--json",
+   "state,isDraft,headRefOid,statusCheckRollup,commits",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/spec-chat/commits?per_page=100"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/gate-budget.toml",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/spec-chat/contents/gate-budget.toml",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ]
+ ]
+}
