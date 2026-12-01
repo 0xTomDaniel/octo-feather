@@ -9,8 +9,8 @@ it was run) as one stdlib script. Run it from the repo root of the tree under te
   evidence/gh1393/beside.py verdict [--main REF] [--controls N] CASE...
 
 run, in order:
-  0. Refused for a CASE already recorded not runnable in the background (its verdict below,
-     from its kept runs): it is never rerun until it fits (ruling #1394, c).
+  0. Refused for a CASE already recorded outside the window (its verdict below, from its kept
+     runs): it is never rerun until it fits (ruling #1394, c).
   1. The heavy slot: `octo-feather-slot hold --kind heavy --items 999`, its stdin kept open for
      the whole run, so every gate below runs nested under it (octo-feather-slot --help, hold). On
      a refusal (the lane queued) it asks again every 60 s until held.
@@ -27,17 +27,31 @@ run, in order:
      (CASE-tryK.lever.log). A try with no overlap seen (below) and a gate still to come is
      repeated, up to --tries (default 3) tries per case.
   6. A sampler, every 1 s (sampler.log): each process whose argv has an argument ending in a
-     probe (default: each case's old test path, before any ::item, e.g. /tests/spend-ledger.sh),
+     probe (default: each case's old test path, before any ::item, e.g. /tests/spend-ledger.sh;
+     a probe `PATH ARG` matches an argument ending in PATH followed by the argument ARG: a test
+     that execs a shared script with its section's name, as tests/qa-history.sh execs
+     tests/gate/kit/qa_sections.py history, #1395),
      told to the gate or the lever side by its ancestors; plus MemAvailable and load. Overlap: a
-     tick seeing the probe under both a gate and the lever.
-  7. After the last gate: the snapshot again; what is new in it is a leftover, but the lever's
-     own log dirs (TMPDIR/parity-CASE-*, kept by design: lever --help), listed apart.
+     tick seeing the probe under both a gate and the lever. Each tick also records what the
+     lever's own process tree is (`own`): every pid under the lever's scope, and every scratch
+     path (step 3's kinds) in its processes' cwd, argv or environment.
+  7. After the last gate: the snapshot again. What is new in it and is the run's own lever's is
+     a leftover (attribution, #1395: the director's answer on #1395): a scratch dir the lever's
+     tree used (sampler `own` paths, or named in its kept log dir or lever log), a slot record
+     or process of a pid in its tree, its own scope unit. What is new and not its own is load,
+     another lane's or worker's live run, recorded apart (`load`), no leftover. The lever's own
+     log dirs (TMPDIR/parity-CASE-*, kept by design: lever --help) are listed apart. A kept
+     run's leftovers are recomputed by this rule from its before, after, sampler.log and lever
+     logs, so a run written before the attribution (no `own` ticks) is judged by the same rule
+     on what it recorded.
   8. run.json in the output dir (--out, else runs/<UTC stamp>/ beside this file; one that exists
      is refused), then the verdict of its cases, as `verdict` prints it.
   The case must carry `e2e_family` while it runs (uncommitted is enough: the lever reads the
-  tree); unmarked, the lever exits 3. SIGINT or SIGTERM stops the gates and the lever (SIGTERM to
-  their process groups: the lever cleans up, its --help, Stopping), releases the slot and still
-  writes run.json. Smoke: --controls 0 --max-gates 1 --tries 1.
+  tree); unmarked, its lever starts it only while no run holds the heavy slot (lever --help, E2e
+  families), and this run holds that slot throughout, so it never starts. SIGINT or SIGTERM
+  stops the gates and the lever (SIGTERM to their process groups: the lever cleans up, its
+  --help, Stopping), releases the slot and still writes run.json. Smoke: --controls 0
+  --max-gates 1 --tries 1.
 
 verdict: computed from every kept run of each CASE (runs/*/run.json) and the gate's own record,
 ~/.local/state/octo-feather/check-runs.jsonl, by exactly this rule (ruling #1394, a):
@@ -50,8 +64,10 @@ verdict: computed from every kept run of each CASE (runs/*/run.json) and the gat
            holds the item, overlap was seen, every kept run left nothing behind and recorded its
            peak memory, the window is whole (30 and the controls), and every beside item time is
            inside the range.
-  not runnable in the background
-           a beside item time outside the range (c): `run` refuses the CASE from then on.
+  not proved beside a full gate: runs only with the heavy slot free
+           a beside item time outside the range, above or below it (c): `run` refuses the CASE
+           from then on; unmarked, its lever starts it only while no run holds the heavy slot
+           (tests/parity/lever.py --help, E2e families).
   not proved
            any other condition failing, each named.
 It prints, per CASE, the effect seen (b): item time, the item's own CPU and gate wall, median and
@@ -91,6 +107,12 @@ LEVER_SH = (
     'cat "$cg/memory.peak" >"$2.peak"; cat "$cg/cpu.stat" >"$2.cpu"; exit $rc'
 )
 KEPT = "log dirs, kept by the lever (--help)"
+# A case outside the window (ruling #1394, c): its route since #1399.
+OUT = "not proved beside a full gate: runs only with the heavy slot free"
+# A scratch path a lever makes (snapshot's scratch dirs): its root, as the snapshot names it.
+SCRATCH = re.compile(
+    r"/[^\s'\"=:,;]*/(?:parity-kit-|parity-mise-state-|lever-old-|lever-items-)\w+"
+)
 stopping = threading.Event()
 
 
@@ -345,8 +367,73 @@ class Kept:
 
 RUN_KEYS = frozenset(
     {"start", "head", "dirty", "cases", "probes", "gates", "levers", "before", "after"}
-    | {"leftovers", "alone", "verdicts"}  # written by its first versions, read by none
+    | {"leftovers", "load", "alone", "verdicts"}  # written for the record, recomputed (kept)
 )
+
+
+TICK_KEYS = frozenset({"t", "sides", "pids", "mem_avail_mib", "load1", "own"})
+
+
+def ints(v: object, what: str) -> list[int]:
+    xs = items(v, what)
+    if not all(isinstance(x, int) and not isinstance(x, bool) for x in xs):
+        msg = f"{what}: not a list of integers"
+        raise BadShapeError(msg)
+    return cast("list[int]", xs)
+
+
+def own_evidence(run_dir: Path) -> tuple[set[int], set[str]]:
+    """What the run's own lever tree was: its pids and the scratch paths it used, from the run's
+    sampler.log (each tick's lever-side pids, and its `own` record) and its lever logs (each try's
+    log, and the kept log dir it names last), so a run written before `own` is judged too."""
+    pids: set[int] = set()
+    paths: set[str] = set()
+    log = run_dir / "sampler.log"
+    w = str(log)
+    for line in log.read_text().splitlines() if log.is_file() else []:
+        tick = obj(cast("object", json.loads(line)), TICK_KEYS, w)
+        sides = tick.get("pids")
+        if not isinstance(sides, dict):
+            msg = f"{w}: pids not an object"
+            raise BadShapeError(msg)
+        for s, ps in cast("dict[str, object]", sides).items():
+            if s.startswith("lever"):
+                pids.update(ints(ps, w))
+        if "own" in tick:
+            own = obj(tick["own"], frozenset({"pids", "paths"}), w)
+            pids.update(ints(own.get("pids"), w))
+            paths.update(texts(own.get("paths"), w))
+    for lv in sorted(run_dir.glob("*.lever.log")):
+        t = lv.read_text(errors="replace")
+        paths.update(SCRATCH.findall(t))
+        for m in re.finditer(r"logs: (/\S+)", t):
+            for f in sorted(Path(m.group(1)).rglob("*")):
+                if f.is_file():
+                    paths.update(SCRATCH.findall(f.read_text(errors="replace")))
+    return pids, paths
+
+
+def attribute(
+    new: dict[str, list[str]], pids: set[int], paths: set[str], units: tuple[str, ...]
+) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """New snapshot entries split into the run's own lever's (leftovers) and the rest (load:
+    another lane's or worker's live run); KEPT stays a leftovers key, the verdict lists it apart."""
+
+    def mine(kind: str, x: str) -> bool:
+        if kind == "scratch dirs":
+            return x in paths
+        if kind == "slot records":
+            m = re.search(r"lever-(\d+)\.run\.json|pid (\d+)$", x)
+            return bool(m) and int(m.group(1) or m.group(2)) in pids
+        if kind == "processes":
+            return int(x.split(maxsplit=1)[0]) in pids or any(p in x for p in paths)
+        if kind == "units":
+            return x.startswith(units)
+        return True
+
+    left = {k: [x for x in v if mine(k, x)] for k, v in new.items()}
+    load = {k: [x for x in v if not mine(k, x)] for k, v in new.items()}
+    return left, load
 
 
 def kept(path: Path) -> Kept:
@@ -381,7 +468,13 @@ def kept(path: Path) -> Kept:
                 texts(t.get("overlap_ticks"), w),
             )
         )
-    left = obj(d.get("leftovers"), frozenset({KEPT, *SNAPSHOT_KINDS}), w)
+    kinds = frozenset({KEPT, *SNAPSHOT_KINDS})
+    before = {k: texts(v, w) for k, v in obj(d.get("before"), kinds, w).items()}
+    after = {k: texts(v, w) for k, v in obj(d.get("after"), kinds, w).items()}
+    new = {k: [x for x in v if x not in before.get(k, [])] for k, v in after.items()}
+    pids, paths = own_evidence(path.parent)
+    units = tuple(f"beside-{t.case}-try{t.attempt}-" for t in tries)
+    left, _ = attribute(new, pids, paths, units)
     return Kept(
         path,
         text(d, "start", w),
@@ -389,7 +482,7 @@ def kept(path: Path) -> Kept:
         tuple(texts(d.get("cases"), w)),
         tuple(gates),
         tuple(tries),
-        {k: texts(v, w) for k, v in left.items()},
+        left,
     )
 
 
@@ -503,8 +596,7 @@ def verdict(case: Case, main_ref: str, controls_n: int, runs: list[Kept]) -> Ver
         why.append(f"{len(controls)} same-tree controls, not {controls_n}")
     if outside:
         status = (
-            f"not runnable in the background: item beside {', '.join(outside)} outside the "
-            f"window {lo:.1f} to {hi:.1f} s"
+            f"{OUT}: item beside {', '.join(outside)} outside the window {lo:.1f} to {hi:.1f} s"
         )
     elif why:
         status = "not proved: " + "; ".join(why)
@@ -595,6 +687,16 @@ def side(pid: int, table: dict[int, tuple[int, list[str]]], roots: dict[int, str
 SNAPSHOT_KINDS = ("scratch dirs", "slot records", "units", "processes")
 
 
+def probed(argv: list[str], probes: list[str]) -> bool:
+    """An argument ending in a probe's PATH, followed by its ARG when it names one."""
+    for p in probes:
+        path, _, arg = p.partition(" ")
+        for i, a in enumerate(argv):
+            if a.endswith(path) and (not arg or argv[i + 1 : i + 2] == [arg]):
+                return True
+    return False
+
+
 def snapshot(common: Path, probes: list[str], cases: list[str]) -> dict[str, list[str]]:
     """What a lever or a test could leave behind, by kind; KEPT is no leftover."""
     scratch = sorted(str(p) for p in (common / "octo-feather").glob("parity-kit-*"))
@@ -610,15 +712,35 @@ def snapshot(common: Path, probes: list[str], cases: list[str]) -> dict[str, lis
     ps = [
         f"{pid} {' '.join(argv)[:200]}"
         for pid, (_, argv) in procs().items()
-        if pid != me and any("parity-kit-" in a or any(a.endswith(p) for p in probes) for a in argv)
+        if pid != me and (any("parity-kit-" in a for a in argv) or probed(argv, probes))
     ]
     return {
         KEPT: sorted(str(p) for c in cases for p in TMP.glob(f"parity-{c}-*")),
         "scratch dirs": scratch,
-        "slot records": sorted(str(p) for p in (STATE / "slots").glob("*.run.json")),
+        "slot records": sorted(record(p) for p in (STATE / "slots").glob("*.run.json")),
         "units": sorted(u.split()[0] for u in units if u.strip()),
         "processes": sorted(ps),
     }
+
+
+def record(p: Path) -> str:
+    """A slot record as the snapshot names it: its path, and the pid it holds (its owner)."""
+    try:
+        d = cast("object", json.loads(p.read_text()))
+    except (OSError, ValueError):  # gone, or half written: named by its path alone
+        return str(p)
+    pid = cast("dict[str, object]", d).get("pid") if isinstance(d, dict) else None
+    return f"{p} pid {pid}" if isinstance(pid, int) else str(p)
+
+
+def tree_refs(pid: int, argv: list[str]) -> set[str]:
+    """The scratch paths a process uses: in its cwd, argv or environment."""
+    words = list(argv)
+    with contextlib.suppress(OSError):
+        words.append(str(Path(f"/proc/{pid}/cwd").readlink()))
+    with contextlib.suppress(OSError):
+        words += Path(f"/proc/{pid}/environ").read_bytes().decode(errors="replace").split("\0")
+    return {m for word in words for m in SCRATCH.findall(word)}
 
 
 def scope_stats(out: Path, t: Try, name: str) -> None:
@@ -741,9 +863,15 @@ class Run:
                 t = now()
                 table = procs()
                 sides: dict[str, list[int]] = {}
+                own_pids: list[int] = []
+                own_paths: set[str] = set()
                 for pid, (_, argv) in table.items():
-                    if any(a.endswith(p) for a in argv for p in self.probes):
-                        sides.setdefault(side(pid, table, self.roots), []).append(pid)
+                    where = side(pid, table, self.roots)
+                    if probed(argv, self.probes):
+                        sides.setdefault(where, []).append(pid)
+                    if where.startswith("lever"):
+                        own_pids.append(pid)
+                        own_paths |= tree_refs(pid, argv)
                 mem = re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())
                 self.ticks.append((iso(t), sorted(sides)))
                 tick = {
@@ -752,6 +880,7 @@ class Run:
                     "pids": sides,
                     "mem_avail_mib": int(mem.group(1)) // 1024 if mem else None,
                     "load1": os.getloadavg()[0],
+                    "own": {"pids": sorted(own_pids), "paths": sorted(own_paths)},
                 }
                 log.write(json.dumps(tick) + "\n")
                 log.flush()
@@ -809,7 +938,10 @@ class Run:
             slot.wait()
         time.sleep(2)
         after = snapshot(self.common, self.probes, [c.name for c in self.cases])
-        leftovers = {k: [x for x in v if x not in before.get(k, [])] for k, v in after.items()}
+        new = {k: [x for x in v if x not in before.get(k, [])] for k, v in after.items()}
+        pids, paths = own_evidence(self.out)
+        units = tuple(f"beside-{t.case}-try{t.attempt}-" for t in self.levers)
+        leftovers, load = attribute(new, pids, paths, units)
         self.records()
         run = {
             "start": iso(start),
@@ -822,6 +954,7 @@ class Run:
             "before": before,
             "after": after,
             "leftovers": leftovers,
+            "load": load,
         }
         (self.out / "run.json").write_text(json.dumps(run, indent=1) + "\n")
 
@@ -849,7 +982,7 @@ def main() -> int:
         return [verdict(c, main_ref, controls, runs) for c in cases]
 
     if cast("str", args.mode) == "run":
-        if gone := [v for v in judge() if v.status.startswith("not runnable")]:
+        if gone := [v for v in judge() if v.status.startswith(OUT)]:
             for v in gone:
                 print(f"beside: refused: {v.case.name}: {v.status} (ruling #1394, c)")  # noqa: T201
             return 2

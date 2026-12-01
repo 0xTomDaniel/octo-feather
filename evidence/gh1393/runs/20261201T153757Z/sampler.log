@@ -1,0 +1,529 @@
+{"t": "2026-12-01T15:38:00Z", "sides": [], "pids": {}, "mem_avail_mib": 12106, "load1": 0.57470703125}
+{"t": "2026-12-01T15:38:01Z", "sides": [], "pids": {}, "mem_avail_mib": 11951, "load1": 0.57470703125}
+{"t": "2026-12-01T15:38:02Z", "sides": [], "pids": {}, "mem_avail_mib": 11946, "load1": 0.57470703125}
+{"t": "2026-12-01T15:38:03Z", "sides": [], "pids": {}, "mem_avail_mib": 11852, "load1": 0.57470703125}
+{"t": "2026-12-01T15:38:04Z", "sides": [], "pids": {}, "mem_avail_mib": 11693, "load1": 1.48974609375}
+{"t": "2026-12-01T15:38:05Z", "sides": [], "pids": {}, "mem_avail_mib": 11336, "load1": 1.48974609375}
+{"t": "2026-12-01T15:38:06Z", "sides": [], "pids": {}, "mem_avail_mib": 11005, "load1": 1.48974609375}
+{"t": "2026-12-01T15:38:07Z", "sides": [], "pids": {}, "mem_avail_mib": 10709, "load1": 1.48974609375}
+{"t": "2026-12-01T15:38:08Z", "sides": [], "pids": {}, "mem_avail_mib": 10460, "load1": 1.48974609375}
+{"t": "2026-12-01T15:38:09Z", "sides": [], "pids": {}, "mem_avail_mib": 10129, "load1": 4.81396484375}
+{"t": "2026-12-01T15:38:10Z", "sides": [], "pids": {}, "mem_avail_mib": 9942, "load1": 4.81396484375}
+{"t": "2026-12-01T15:38:11Z", "sides": [], "pids": {}, "mem_avail_mib": 9821, "load1": 4.81396484375}
+{"t": "2026-12-01T15:38:12Z", "sides": [], "pids": {}, "mem_avail_mib": 9671, "load1": 4.81396484375}
+{"t": "2026-12-01T15:38:13Z", "sides": [], "pids": {}, "mem_avail_mib": 9430, "load1": 4.81396484375}
+{"t": "2026-12-01T15:38:14Z", "sides": [], "pids": {}, "mem_avail_mib": 9079, "load1": 6.0302734375}
+{"t": "2026-12-01T15:38:15Z", "sides": [], "pids": {}, "mem_avail_mib": 8987, "load1": 6.0302734375}
+{"t": "2026-12-01T15:38:16Z", "sides": [], "pids": {}, "mem_avail_mib": 8780, "load1": 6.0302734375}
+{"t": "2026-12-01T15:38:17Z", "sides": [], "pids": {}, "mem_avail_mib": 8680, "load1": 6.0302734375}
+{"t": "2026-12-01T15:38:18Z", "sides": [], "pids": {}, "mem_avail_mib": 8565, "load1": 6.0302734375}
+{"t": "2026-12-01T15:38:19Z", "sides": [], "pids": {}, "mem_avail_mib": 8484, "load1": 7.0693359375}
+{"t": "2026-12-01T15:38:20Z", "sides": [], "pids": {}, "mem_avail_mib": 8266, "load1": 7.0693359375}
+{"t": "2026-12-01T15:38:21Z", "sides": [], "pids": {}, "mem_avail_mib": 8365, "load1": 7.0693359375}
+{"t": "2026-12-01T15:38:22Z", "sides": [], "pids": {}, "mem_avail_mib": 8223, "load1": 7.0693359375}
+{"t": "2026-12-01T15:38:23Z", "sides": [], "pids": {}, "mem_avail_mib": 8197, "load1": 7.0693359375}
+{"t": "2026-12-01T15:38:24Z", "sides": [], "pids": {}, "mem_avail_mib": 8154, "load1": 8.58544921875}
+{"t": "2026-12-01T15:38:25Z", "sides": [], "pids": {}, "mem_avail_mib": 9185, "load1": 8.58544921875}
+{"t": "2026-12-01T15:38:26Z", "sides": [], "pids": {}, "mem_avail_mib": 9861, "load1": 8.58544921875}
+{"t": "2026-12-01T15:38:27Z", "sides": [], "pids": {}, "mem_avail_mib": 10985, "load1": 8.58544921875}
+{"t": "2026-12-01T15:38:28Z", "sides": [], "pids": {}, "mem_avail_mib": 10976, "load1": 8.58544921875}
+{"t": "2026-12-01T15:38:29Z", "sides": [], "pids": {}, "mem_avail_mib": 11017, "load1": 9.25927734375}
+{"t": "2026-12-01T15:38:30Z", "sides": [], "pids": {}, "mem_avail_mib": 11058, "load1": 9.25927734375}
+{"t": "2026-12-01T15:38:31Z", "sides": [], "pids": {}, "mem_avail_mib": 10862, "load1": 9.25927734375}
+{"t": "2026-12-01T15:38:32Z", "sides": [], "pids": {}, "mem_avail_mib": 10837, "load1": 9.25927734375}
+{"t": "2026-12-01T15:38:33Z", "sides": [], "pids": {}, "mem_avail_mib": 10829, "load1": 9.25927734375}
+{"t": "2026-12-01T15:38:34Z", "sides": [], "pids": {}, "mem_avail_mib": 10950, "load1": 9.79931640625}
+{"t": "2026-12-01T15:38:35Z", "sides": [], "pids": {}, "mem_avail_mib": 10988, "load1": 9.79931640625}
+{"t": "2026-12-01T15:38:36Z", "sides": [], "pids": {}, "mem_avail_mib": 11078, "load1": 9.79931640625}
+{"t": "2026-12-01T15:38:37Z", "sides": [], "pids": {}, "mem_avail_mib": 11085, "load1": 9.79931640625}
+{"t": "2026-12-01T15:38:38Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3220866, 3220871]}, "mem_avail_mib": 11114, "load1": 9.79931640625}
+{"t": "2026-12-01T15:38:39Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3220866]}, "mem_avail_mib": 10952, "load1": 10.6962890625}
+{"t": "2026-12-01T15:38:40Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792]}, "mem_avail_mib": 10809, "load1": 10.6962890625}
+{"t": "2026-12-01T15:38:41Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792]}, "mem_avail_mib": 10795, "load1": 10.6962890625}
+{"t": "2026-12-01T15:38:42Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3222286]}, "mem_avail_mib": 10881, "load1": 10.6962890625}
+{"t": "2026-12-01T15:38:43Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3222286]}, "mem_avail_mib": 10799, "load1": 10.6962890625}
+{"t": "2026-12-01T15:38:44Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3222286]}, "mem_avail_mib": 10781, "load1": 12.001953125}
+{"t": "2026-12-01T15:38:45Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3222286]}, "mem_avail_mib": 10727, "load1": 12.001953125}
+{"t": "2026-12-01T15:38:46Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3222286]}, "mem_avail_mib": 10649, "load1": 12.001953125}
+{"t": "2026-12-01T15:38:47Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3222286]}, "mem_avail_mib": 10664, "load1": 12.001953125}
+{"t": "2026-12-01T15:38:48Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3222286]}, "mem_avail_mib": 10813, "load1": 12.001953125}
+{"t": "2026-12-01T15:38:49Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3222286]}, "mem_avail_mib": 10808, "load1": 12.72265625}
+{"t": "2026-12-01T15:38:50Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3222286]}, "mem_avail_mib": 10736, "load1": 12.72265625}
+{"t": "2026-12-01T15:38:51Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3226598]}, "mem_avail_mib": 10880, "load1": 12.72265625}
+{"t": "2026-12-01T15:38:52Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3226598]}, "mem_avail_mib": 10867, "load1": 12.72265625}
+{"t": "2026-12-01T15:38:53Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3226598]}, "mem_avail_mib": 10799, "load1": 12.72265625}
+{"t": "2026-12-01T15:38:54Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3226598]}, "mem_avail_mib": 10931, "load1": 12.58447265625}
+{"t": "2026-12-01T15:38:55Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3226598]}, "mem_avail_mib": 10977, "load1": 12.58447265625}
+{"t": "2026-12-01T15:38:56Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3226598]}, "mem_avail_mib": 10943, "load1": 12.58447265625}
+{"t": "2026-12-01T15:38:57Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3226598]}, "mem_avail_mib": 10878, "load1": 12.58447265625}
+{"t": "2026-12-01T15:38:59Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3226598]}, "mem_avail_mib": 10832, "load1": 12.58447265625}
+{"t": "2026-12-01T15:39:00Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3226598]}, "mem_avail_mib": 10757, "load1": 12.8583984375}
+{"t": "2026-12-01T15:39:01Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792]}, "mem_avail_mib": 10878, "load1": 12.8583984375}
+{"t": "2026-12-01T15:39:02Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3232294]}, "mem_avail_mib": 10838, "load1": 12.8583984375}
+{"t": "2026-12-01T15:39:03Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3232294]}, "mem_avail_mib": 11046, "load1": 12.8583984375}
+{"t": "2026-12-01T15:39:04Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3232294]}, "mem_avail_mib": 11011, "load1": 12.8583984375}
+{"t": "2026-12-01T15:39:05Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3232294]}, "mem_avail_mib": 10904, "load1": 12.78955078125}
+{"t": "2026-12-01T15:39:06Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3232294]}, "mem_avail_mib": 10779, "load1": 12.78955078125}
+{"t": "2026-12-01T15:39:07Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3232294]}, "mem_avail_mib": 10866, "load1": 12.78955078125}
+{"t": "2026-12-01T15:39:08Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3232294]}, "mem_avail_mib": 10987, "load1": 12.78955078125}
+{"t": "2026-12-01T15:39:09Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3232294]}, "mem_avail_mib": 11036, "load1": 12.78955078125}
+{"t": "2026-12-01T15:39:10Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3232294]}, "mem_avail_mib": 10870, "load1": 14.16796875}
+{"t": "2026-12-01T15:39:11Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3232294]}, "mem_avail_mib": 10773, "load1": 14.16796875}
+{"t": "2026-12-01T15:39:12Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3232294]}, "mem_avail_mib": 10776, "load1": 14.16796875}
+{"t": "2026-12-01T15:39:13Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3237439]}, "mem_avail_mib": 10876, "load1": 14.16796875}
+{"t": "2026-12-01T15:39:14Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3237439]}, "mem_avail_mib": 10796, "load1": 14.16796875}
+{"t": "2026-12-01T15:39:15Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3237439]}, "mem_avail_mib": 10895, "load1": 14.79541015625}
+{"t": "2026-12-01T15:39:16Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3237439]}, "mem_avail_mib": 10924, "load1": 14.79541015625}
+{"t": "2026-12-01T15:39:17Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3237439]}, "mem_avail_mib": 10699, "load1": 14.79541015625}
+{"t": "2026-12-01T15:39:18Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3237439]}, "mem_avail_mib": 10913, "load1": 14.79541015625}
+{"t": "2026-12-01T15:39:19Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3237439]}, "mem_avail_mib": 10998, "load1": 14.79541015625}
+{"t": "2026-12-01T15:39:20Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3240531]}, "mem_avail_mib": 10935, "load1": 14.7314453125}
+{"t": "2026-12-01T15:39:21Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3240531]}, "mem_avail_mib": 11046, "load1": 14.7314453125}
+{"t": "2026-12-01T15:39:22Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3240531]}, "mem_avail_mib": 10878, "load1": 14.7314453125}
+{"t": "2026-12-01T15:39:23Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3240531]}, "mem_avail_mib": 10811, "load1": 14.7314453125}
+{"t": "2026-12-01T15:39:24Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3240531]}, "mem_avail_mib": 10770, "load1": 14.7314453125}
+{"t": "2026-12-01T15:39:25Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3242245]}, "mem_avail_mib": 10987, "load1": 14.5927734375}
+{"t": "2026-12-01T15:39:26Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3242245]}, "mem_avail_mib": 11019, "load1": 14.5927734375}
+{"t": "2026-12-01T15:39:27Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3242245]}, "mem_avail_mib": 10924, "load1": 14.5927734375}
+{"t": "2026-12-01T15:39:28Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3242245]}, "mem_avail_mib": 10939, "load1": 14.5927734375}
+{"t": "2026-12-01T15:39:29Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3242245]}, "mem_avail_mib": 10986, "load1": 14.5927734375}
+{"t": "2026-12-01T15:39:30Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792]}, "mem_avail_mib": 10973, "load1": 14.3046875}
+{"t": "2026-12-01T15:39:31Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3244470]}, "mem_avail_mib": 10886, "load1": 14.3046875}
+{"t": "2026-12-01T15:39:32Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3244470]}, "mem_avail_mib": 10861, "load1": 14.3046875}
+{"t": "2026-12-01T15:39:33Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792]}, "mem_avail_mib": 11063, "load1": 14.3046875}
+{"t": "2026-12-01T15:39:34Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3246324]}, "mem_avail_mib": 11130, "load1": 14.3046875}
+{"t": "2026-12-01T15:39:35Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3246324]}, "mem_avail_mib": 11028, "load1": 14.2001953125}
+{"t": "2026-12-01T15:39:36Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792]}, "mem_avail_mib": 11168, "load1": 14.2001953125}
+{"t": "2026-12-01T15:39:37Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3247570]}, "mem_avail_mib": 10969, "load1": 14.2001953125}
+{"t": "2026-12-01T15:39:38Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3247570]}, "mem_avail_mib": 10831, "load1": 14.2001953125}
+{"t": "2026-12-01T15:39:39Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3247570]}, "mem_avail_mib": 10929, "load1": 14.2001953125}
+{"t": "2026-12-01T15:39:40Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3248841]}, "mem_avail_mib": 10990, "load1": 14.9052734375}
+{"t": "2026-12-01T15:39:41Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3248841]}, "mem_avail_mib": 11066, "load1": 14.9052734375}
+{"t": "2026-12-01T15:39:42Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3248841]}, "mem_avail_mib": 11007, "load1": 14.9052734375}
+{"t": "2026-12-01T15:39:43Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3248841]}, "mem_avail_mib": 11075, "load1": 14.9052734375}
+{"t": "2026-12-01T15:39:44Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792, 3248841]}, "mem_avail_mib": 11077, "load1": 14.9052734375}
+{"t": "2026-12-01T15:39:45Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792]}, "mem_avail_mib": 11070, "load1": 14.59228515625}
+{"t": "2026-12-01T15:39:46Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3220792]}, "mem_avail_mib": 11165, "load1": 14.59228515625}
+{"t": "2026-12-01T15:39:47Z", "sides": [], "pids": {}, "mem_avail_mib": 11023, "load1": 14.59228515625}
+{"t": "2026-12-01T15:39:48Z", "sides": [], "pids": {}, "mem_avail_mib": 10984, "load1": 14.59228515625}
+{"t": "2026-12-01T15:39:49Z", "sides": [], "pids": {}, "mem_avail_mib": 10909, "load1": 14.59228515625}
+{"t": "2026-12-01T15:39:50Z", "sides": [], "pids": {}, "mem_avail_mib": 10870, "load1": 14.22412109375}
+{"t": "2026-12-01T15:39:51Z", "sides": [], "pids": {}, "mem_avail_mib": 10940, "load1": 14.22412109375}
+{"t": "2026-12-01T15:39:52Z", "sides": [], "pids": {}, "mem_avail_mib": 10920, "load1": 14.22412109375}
+{"t": "2026-12-01T15:39:53Z", "sides": [], "pids": {}, "mem_avail_mib": 10892, "load1": 14.22412109375}
+{"t": "2026-12-01T15:39:54Z", "sides": [], "pids": {}, "mem_avail_mib": 11040, "load1": 14.22412109375}
+{"t": "2026-12-01T15:39:55Z", "sides": [], "pids": {}, "mem_avail_mib": 10995, "load1": 14.60693359375}
+{"t": "2026-12-01T15:39:56Z", "sides": [], "pids": {}, "mem_avail_mib": 10945, "load1": 14.60693359375}
+{"t": "2026-12-01T15:39:57Z", "sides": [], "pids": {}, "mem_avail_mib": 11140, "load1": 14.60693359375}
+{"t": "2026-12-01T15:39:58Z", "sides": [], "pids": {}, "mem_avail_mib": 11162, "load1": 14.60693359375}
+{"t": "2026-12-01T15:39:59Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3254854]}, "mem_avail_mib": 11080, "load1": 14.60693359375}
+{"t": "2026-12-01T15:40:00Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3254854]}, "mem_avail_mib": 11021, "load1": 14.798828125}
+{"t": "2026-12-01T15:40:01Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3255443]}, "mem_avail_mib": 11081, "load1": 14.798828125}
+{"t": "2026-12-01T15:40:02Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3255443]}, "mem_avail_mib": 11040, "load1": 14.798828125}
+{"t": "2026-12-01T15:40:03Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3255443]}, "mem_avail_mib": 10991, "load1": 14.798828125}
+{"t": "2026-12-01T15:40:04Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3255443]}, "mem_avail_mib": 10893, "load1": 14.798828125}
+{"t": "2026-12-01T15:40:05Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3256815]}, "mem_avail_mib": 11040, "load1": 15.69580078125}
+{"t": "2026-12-01T15:40:06Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3256815]}, "mem_avail_mib": 11047, "load1": 15.69580078125}
+{"t": "2026-12-01T15:40:07Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3256815]}, "mem_avail_mib": 11038, "load1": 15.69580078125}
+{"t": "2026-12-01T15:40:08Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3257927]}, "mem_avail_mib": 11018, "load1": 15.69580078125}
+{"t": "2026-12-01T15:40:09Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3257927]}, "mem_avail_mib": 10964, "load1": 15.69580078125}
+{"t": "2026-12-01T15:40:10Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3258753]}, "mem_avail_mib": 10936, "load1": 15.1591796875}
+{"t": "2026-12-01T15:40:11Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3258753]}, "mem_avail_mib": 10761, "load1": 15.1591796875}
+{"t": "2026-12-01T15:40:12Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3259376]}, "mem_avail_mib": 10879, "load1": 15.1591796875}
+{"t": "2026-12-01T15:40:13Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3259376]}, "mem_avail_mib": 10878, "load1": 15.1591796875}
+{"t": "2026-12-01T15:40:14Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3259376]}, "mem_avail_mib": 10824, "load1": 15.1591796875}
+{"t": "2026-12-01T15:40:15Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3260183]}, "mem_avail_mib": 11003, "load1": 14.66552734375}
+{"t": "2026-12-01T15:40:16Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3260183]}, "mem_avail_mib": 10929, "load1": 14.66552734375}
+{"t": "2026-12-01T15:40:17Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3260183]}, "mem_avail_mib": 10988, "load1": 14.66552734375}
+{"t": "2026-12-01T15:40:18Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3260183]}, "mem_avail_mib": 10870, "load1": 14.66552734375}
+{"t": "2026-12-01T15:40:19Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3261162]}, "mem_avail_mib": 10997, "load1": 14.66552734375}
+{"t": "2026-12-01T15:40:20Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3261162]}, "mem_avail_mib": 10971, "load1": 14.45166015625}
+{"t": "2026-12-01T15:40:21Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3261597]}, "mem_avail_mib": 11087, "load1": 14.45166015625}
+{"t": "2026-12-01T15:40:22Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3261597]}, "mem_avail_mib": 10832, "load1": 14.45166015625}
+{"t": "2026-12-01T15:40:23Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3262762]}, "mem_avail_mib": 10612, "load1": 14.45166015625}
+{"t": "2026-12-01T15:40:24Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3262762]}, "mem_avail_mib": 10479, "load1": 14.45166015625}
+{"t": "2026-12-01T15:40:25Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3262762]}, "mem_avail_mib": 10575, "load1": 14.65576171875}
+{"t": "2026-12-01T15:40:26Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3262762]}, "mem_avail_mib": 10432, "load1": 14.65576171875}
+{"t": "2026-12-01T15:40:27Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3263626]}, "mem_avail_mib": 10817, "load1": 14.65576171875}
+{"t": "2026-12-01T15:40:28Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3263626]}, "mem_avail_mib": 10895, "load1": 14.65576171875}
+{"t": "2026-12-01T15:40:29Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3263626]}, "mem_avail_mib": 10810, "load1": 14.65576171875}
+{"t": "2026-12-01T15:40:30Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808, 3263626]}, "mem_avail_mib": 10680, "load1": 14.923828125}
+{"t": "2026-12-01T15:40:31Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3254808]}, "mem_avail_mib": 10699, "load1": 14.923828125}
+{"t": "2026-12-01T15:40:32Z", "sides": [], "pids": {}, "mem_avail_mib": 10774, "load1": 14.923828125}
+{"t": "2026-12-01T15:40:33Z", "sides": [], "pids": {}, "mem_avail_mib": 10693, "load1": 14.923828125}
+{"t": "2026-12-01T15:40:34Z", "sides": [], "pids": {}, "mem_avail_mib": 10973, "load1": 14.923828125}
+{"t": "2026-12-01T15:40:35Z", "sides": [], "pids": {}, "mem_avail_mib": 11146, "load1": 14.208984375}
+{"t": "2026-12-01T15:40:36Z", "sides": [], "pids": {}, "mem_avail_mib": 11240, "load1": 14.208984375}
+{"t": "2026-12-01T15:40:37Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3265689]}, "mem_avail_mib": 11176, "load1": 14.208984375}
+{"t": "2026-12-01T15:40:38Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3265689]}, "mem_avail_mib": 11110, "load1": 14.208984375}
+{"t": "2026-12-01T15:40:39Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3265689]}, "mem_avail_mib": 11135, "load1": 14.208984375}
+{"t": "2026-12-01T15:40:40Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3266167], "gate 1": [3266169]}, "mem_avail_mib": 11194, "load1": 14.2724609375}
+{"t": "2026-12-01T15:40:41Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3266167], "gate 1": [3266169, 3266389]}, "mem_avail_mib": 11125, "load1": 14.2724609375}
+{"t": "2026-12-01T15:40:42Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3266727], "gate 1": [3266169, 3266389]}, "mem_avail_mib": 11048, "load1": 14.2724609375}
+{"t": "2026-12-01T15:40:43Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3266727], "gate 1": [3266169, 3266926]}, "mem_avail_mib": 11088, "load1": 14.2724609375}
+{"t": "2026-12-01T15:40:44Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3267308], "gate 1": [3266169, 3266926]}, "mem_avail_mib": 11021, "load1": 14.2724609375}
+{"t": "2026-12-01T15:40:45Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3267308], "gate 1": [3266169, 3267447]}, "mem_avail_mib": 11058, "load1": 13.77001953125}
+{"t": "2026-12-01T15:40:46Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3267591], "gate 1": [3266169, 3267447]}, "mem_avail_mib": 11117, "load1": 13.77001953125}
+{"t": "2026-12-01T15:40:47Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3267591], "gate 1": [3266169, 3267828]}, "mem_avail_mib": 11162, "load1": 13.77001953125}
+{"t": "2026-12-01T15:40:48Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3267591], "gate 1": [3266169, 3267828]}, "mem_avail_mib": 11095, "load1": 13.77001953125}
+{"t": "2026-12-01T15:40:49Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3268053], "gate 1": [3266169, 3268135]}, "mem_avail_mib": 11045, "load1": 13.77001953125}
+{"t": "2026-12-01T15:40:50Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3268053], "gate 1": [3266169, 3268286]}, "mem_avail_mib": 10999, "load1": 14.66943359375}
+{"t": "2026-12-01T15:40:51Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3265577, 3268053], "gate 1": [3266169, 3268286]}, "mem_avail_mib": 11106, "load1": 14.66943359375}
+{"t": "2026-12-01T15:40:52Z", "sides": ["gate 1"], "pids": {"gate 1": [3266169, 3268286]}, "mem_avail_mib": 11163, "load1": 14.66943359375}
+{"t": "2026-12-01T15:40:53Z", "sides": ["gate 1"], "pids": {"gate 1": [3266169, 3268779]}, "mem_avail_mib": 11187, "load1": 14.66943359375}
+{"t": "2026-12-01T15:40:54Z", "sides": ["gate 1"], "pids": {"gate 1": [3266169]}, "mem_avail_mib": 11199, "load1": 14.66943359375}
+{"t": "2026-12-01T15:40:55Z", "sides": ["gate 1"], "pids": {"gate 1": [3266169, 3269020]}, "mem_avail_mib": 11161, "load1": 13.97509765625}
+{"t": "2026-12-01T15:40:56Z", "sides": ["gate 1"], "pids": {"gate 1": [3266169, 3269391]}, "mem_avail_mib": 11135, "load1": 13.97509765625}
+{"t": "2026-12-01T15:40:57Z", "sides": ["gate 1"], "pids": {"gate 1": [3266169, 3269702]}, "mem_avail_mib": 11242, "load1": 13.97509765625}
+{"t": "2026-12-01T15:40:58Z", "sides": ["gate 1", "lever skills-loaded-try1"], "pids": {"gate 1": [3266169], "lever skills-loaded-try1": [3269907, 3269916]}, "mem_avail_mib": 11289, "load1": 13.97509765625}
+{"t": "2026-12-01T15:40:59Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907]}, "mem_avail_mib": 11284, "load1": 13.97509765625}
+{"t": "2026-12-01T15:41:00Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3270234]}, "mem_avail_mib": 11233, "load1": 13.41650390625}
+{"t": "2026-12-01T15:41:01Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3270234]}, "mem_avail_mib": 11163, "load1": 13.41650390625}
+{"t": "2026-12-01T15:41:02Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3270234]}, "mem_avail_mib": 11035, "load1": 13.41650390625}
+{"t": "2026-12-01T15:41:03Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3270623]}, "mem_avail_mib": 11118, "load1": 13.41650390625}
+{"t": "2026-12-01T15:41:04Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3270623]}, "mem_avail_mib": 11116, "load1": 13.41650390625}
+{"t": "2026-12-01T15:41:05Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907]}, "mem_avail_mib": 11093, "load1": 13.94384765625}
+{"t": "2026-12-01T15:41:06Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3271380]}, "mem_avail_mib": 11065, "load1": 13.94384765625}
+{"t": "2026-12-01T15:41:07Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3271380]}, "mem_avail_mib": 11003, "load1": 13.94384765625}
+{"t": "2026-12-01T15:41:08Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3272214]}, "mem_avail_mib": 10961, "load1": 13.94384765625}
+{"t": "2026-12-01T15:41:09Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3272214]}, "mem_avail_mib": 10915, "load1": 13.94384765625}
+{"t": "2026-12-01T15:41:10Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3272214]}, "mem_avail_mib": 10861, "load1": 14.34912109375}
+{"t": "2026-12-01T15:41:11Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3273631]}, "mem_avail_mib": 10880, "load1": 14.34912109375}
+{"t": "2026-12-01T15:41:12Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3273631]}, "mem_avail_mib": 10837, "load1": 14.34912109375}
+{"t": "2026-12-01T15:41:13Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3274612]}, "mem_avail_mib": 10925, "load1": 14.34912109375}
+{"t": "2026-12-01T15:41:14Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3274612]}, "mem_avail_mib": 10952, "load1": 14.34912109375}
+{"t": "2026-12-01T15:41:15Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3274612]}, "mem_avail_mib": 10930, "load1": 14.32080078125}
+{"t": "2026-12-01T15:41:16Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907, 3274612]}, "mem_avail_mib": 11034, "load1": 14.32080078125}
+{"t": "2026-12-01T15:41:17Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3269907]}, "mem_avail_mib": 10980, "load1": 14.32080078125}
+{"t": "2026-12-01T15:41:18Z", "sides": [], "pids": {}, "mem_avail_mib": 11088, "load1": 14.32080078125}
+{"t": "2026-12-01T15:41:19Z", "sides": [], "pids": {}, "mem_avail_mib": 11176, "load1": 14.32080078125}
+{"t": "2026-12-01T15:41:20Z", "sides": [], "pids": {}, "mem_avail_mib": 11222, "load1": 14.21484375}
+{"t": "2026-12-01T15:41:21Z", "sides": [], "pids": {}, "mem_avail_mib": 11131, "load1": 14.21484375}
+{"t": "2026-12-01T15:41:22Z", "sides": [], "pids": {}, "mem_avail_mib": 11047, "load1": 14.21484375}
+{"t": "2026-12-01T15:41:23Z", "sides": [], "pids": {}, "mem_avail_mib": 10915, "load1": 14.21484375}
+{"t": "2026-12-01T15:41:24Z", "sides": [], "pids": {}, "mem_avail_mib": 10829, "load1": 14.21484375}
+{"t": "2026-12-01T15:41:25Z", "sides": [], "pids": {}, "mem_avail_mib": 10892, "load1": 13.95703125}
+{"t": "2026-12-01T15:41:26Z", "sides": [], "pids": {}, "mem_avail_mib": 11127, "load1": 13.95703125}
+{"t": "2026-12-01T15:41:27Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3279497]}, "mem_avail_mib": 11131, "load1": 13.95703125}
+{"t": "2026-12-01T15:41:28Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3279497]}, "mem_avail_mib": 11065, "load1": 13.95703125}
+{"t": "2026-12-01T15:41:29Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3279497]}, "mem_avail_mib": 10977, "load1": 13.95703125}
+{"t": "2026-12-01T15:41:30Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3279497]}, "mem_avail_mib": 10828, "load1": 14.361328125}
+{"t": "2026-12-01T15:41:31Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205]}, "mem_avail_mib": 10714, "load1": 14.361328125}
+{"t": "2026-12-01T15:41:32Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3281085]}, "mem_avail_mib": 10793, "load1": 14.361328125}
+{"t": "2026-12-01T15:41:33Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3281085]}, "mem_avail_mib": 10708, "load1": 14.361328125}
+{"t": "2026-12-01T15:41:34Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205]}, "mem_avail_mib": 10858, "load1": 14.361328125}
+{"t": "2026-12-01T15:41:35Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3281954]}, "mem_avail_mib": 10728, "load1": 13.931640625}
+{"t": "2026-12-01T15:41:36Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3281954]}, "mem_avail_mib": 10598, "load1": 13.931640625}
+{"t": "2026-12-01T15:41:37Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3281954]}, "mem_avail_mib": 10664, "load1": 13.931640625}
+{"t": "2026-12-01T15:41:38Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3282834]}, "mem_avail_mib": 10809, "load1": 13.931640625}
+{"t": "2026-12-01T15:41:39Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3282834]}, "mem_avail_mib": 10807, "load1": 13.931640625}
+{"t": "2026-12-01T15:41:40Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3282834]}, "mem_avail_mib": 10790, "load1": 14.41796875}
+{"t": "2026-12-01T15:41:41Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3283583]}, "mem_avail_mib": 10917, "load1": 14.41796875}
+{"t": "2026-12-01T15:41:42Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3283583]}, "mem_avail_mib": 10905, "load1": 14.41796875}
+{"t": "2026-12-01T15:41:43Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3284203]}, "mem_avail_mib": 11101, "load1": 14.41796875}
+{"t": "2026-12-01T15:41:44Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3284519]}, "mem_avail_mib": 11165, "load1": 14.41796875}
+{"t": "2026-12-01T15:41:45Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3284519]}, "mem_avail_mib": 11070, "load1": 14.06396484375}
+{"t": "2026-12-01T15:41:46Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3284519]}, "mem_avail_mib": 11090, "load1": 14.06396484375}
+{"t": "2026-12-01T15:41:47Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3285002]}, "mem_avail_mib": 11140, "load1": 14.06396484375}
+{"t": "2026-12-01T15:41:48Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3285216]}, "mem_avail_mib": 11029, "load1": 14.06396484375}
+{"t": "2026-12-01T15:41:49Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3285491]}, "mem_avail_mib": 11030, "load1": 14.06396484375}
+{"t": "2026-12-01T15:41:50Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205, 3285491]}, "mem_avail_mib": 11002, "load1": 13.8984375}
+{"t": "2026-12-01T15:41:51Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205]}, "mem_avail_mib": 11130, "load1": 13.8984375}
+{"t": "2026-12-01T15:41:52Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205]}, "mem_avail_mib": 11156, "load1": 13.8984375}
+{"t": "2026-12-01T15:41:53Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205]}, "mem_avail_mib": 11106, "load1": 13.8984375}
+{"t": "2026-12-01T15:41:54Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205]}, "mem_avail_mib": 11081, "load1": 13.8984375}
+{"t": "2026-12-01T15:41:55Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205]}, "mem_avail_mib": 10997, "load1": 14.22705078125}
+{"t": "2026-12-01T15:41:56Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3279205]}, "mem_avail_mib": 11044, "load1": 14.22705078125}
+{"t": "2026-12-01T15:41:57Z", "sides": [], "pids": {}, "mem_avail_mib": 11140, "load1": 14.22705078125}
+{"t": "2026-12-01T15:41:58Z", "sides": [], "pids": {}, "mem_avail_mib": 11075, "load1": 14.22705078125}
+{"t": "2026-12-01T15:41:59Z", "sides": [], "pids": {}, "mem_avail_mib": 11054, "load1": 14.22705078125}
+{"t": "2026-12-01T15:42:00Z", "sides": [], "pids": {}, "mem_avail_mib": 11037, "load1": 13.80810546875}
+{"t": "2026-12-01T15:42:01Z", "sides": [], "pids": {}, "mem_avail_mib": 11013, "load1": 13.80810546875}
+{"t": "2026-12-01T15:42:02Z", "sides": [], "pids": {}, "mem_avail_mib": 10928, "load1": 13.80810546875}
+{"t": "2026-12-01T15:42:03Z", "sides": [], "pids": {}, "mem_avail_mib": 10909, "load1": 13.80810546875}
+{"t": "2026-12-01T15:42:04Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3289649]}, "mem_avail_mib": 10920, "load1": 13.80810546875}
+{"t": "2026-12-01T15:42:05Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 10858, "load1": 14.38427734375}
+{"t": "2026-12-01T15:42:06Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3290208]}, "mem_avail_mib": 10892, "load1": 14.38427734375}
+{"t": "2026-12-01T15:42:07Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3290208]}, "mem_avail_mib": 10827, "load1": 14.38427734375}
+{"t": "2026-12-01T15:42:08Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3290208]}, "mem_avail_mib": 10911, "load1": 14.38427734375}
+{"t": "2026-12-01T15:42:09Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3290208]}, "mem_avail_mib": 10953, "load1": 14.38427734375}
+{"t": "2026-12-01T15:42:10Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3290208]}, "mem_avail_mib": 10958, "load1": 14.03271484375}
+{"t": "2026-12-01T15:42:11Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3291188]}, "mem_avail_mib": 10867, "load1": 14.03271484375}
+{"t": "2026-12-01T15:42:12Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3291188]}, "mem_avail_mib": 10920, "load1": 14.03271484375}
+{"t": "2026-12-01T15:42:13Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3291188]}, "mem_avail_mib": 10919, "load1": 14.03271484375}
+{"t": "2026-12-01T15:42:14Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3291188]}, "mem_avail_mib": 10993, "load1": 14.02978515625}
+{"t": "2026-12-01T15:42:15Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3291188]}, "mem_avail_mib": 10932, "load1": 14.02978515625}
+{"t": "2026-12-01T15:42:16Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3291188]}, "mem_avail_mib": 10995, "load1": 14.02978515625}
+{"t": "2026-12-01T15:42:17Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3291188]}, "mem_avail_mib": 10937, "load1": 14.02978515625}
+{"t": "2026-12-01T15:42:18Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3291188]}, "mem_avail_mib": 10901, "load1": 14.02978515625}
+{"t": "2026-12-01T15:42:19Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3291188]}, "mem_avail_mib": 10868, "load1": 14.02978515625}
+{"t": "2026-12-01T15:42:20Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3291188]}, "mem_avail_mib": 11027, "load1": 16.67041015625}
+{"t": "2026-12-01T15:42:21Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 11051, "load1": 16.67041015625}
+{"t": "2026-12-01T15:42:22Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 10914, "load1": 16.67041015625}
+{"t": "2026-12-01T15:42:23Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 10923, "load1": 16.67041015625}
+{"t": "2026-12-01T15:42:24Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 10943, "load1": 18.05859375}
+{"t": "2026-12-01T15:42:25Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 10968, "load1": 18.05859375}
+{"t": "2026-12-01T15:42:26Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 10944, "load1": 18.05859375}
+{"t": "2026-12-01T15:42:27Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3295176]}, "mem_avail_mib": 10905, "load1": 18.05859375}
+{"t": "2026-12-01T15:42:28Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3295176]}, "mem_avail_mib": 10846, "load1": 18.05859375}
+{"t": "2026-12-01T15:42:29Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 11049, "load1": 18.05859375}
+{"t": "2026-12-01T15:42:30Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3296310]}, "mem_avail_mib": 11144, "load1": 17.5732421875}
+{"t": "2026-12-01T15:42:31Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3296310]}, "mem_avail_mib": 11141, "load1": 17.5732421875}
+{"t": "2026-12-01T15:42:32Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3296310]}, "mem_avail_mib": 11152, "load1": 17.5732421875}
+{"t": "2026-12-01T15:42:33Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 11114, "load1": 17.5732421875}
+{"t": "2026-12-01T15:42:34Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3297258]}, "mem_avail_mib": 11152, "load1": 17.5732421875}
+{"t": "2026-12-01T15:42:35Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3297258]}, "mem_avail_mib": 11095, "load1": 19.048828125}
+{"t": "2026-12-01T15:42:36Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3298614]}, "mem_avail_mib": 11118, "load1": 19.048828125}
+{"t": "2026-12-01T15:42:37Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3298614]}, "mem_avail_mib": 11153, "load1": 19.048828125}
+{"t": "2026-12-01T15:42:38Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3298614]}, "mem_avail_mib": 11092, "load1": 19.048828125}
+{"t": "2026-12-01T15:42:39Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3299864]}, "mem_avail_mib": 11176, "load1": 19.048828125}
+{"t": "2026-12-01T15:42:40Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3299864]}, "mem_avail_mib": 11144, "load1": 18.40380859375}
+{"t": "2026-12-01T15:42:41Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3299864]}, "mem_avail_mib": 11002, "load1": 18.40380859375}
+{"t": "2026-12-01T15:42:42Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 11031, "load1": 18.40380859375}
+{"t": "2026-12-01T15:42:43Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3301194]}, "mem_avail_mib": 11027, "load1": 18.40380859375}
+{"t": "2026-12-01T15:42:44Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3301194]}, "mem_avail_mib": 10849, "load1": 18.40380859375}
+{"t": "2026-12-01T15:42:45Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3301194]}, "mem_avail_mib": 10877, "load1": 18.69189453125}
+{"t": "2026-12-01T15:42:46Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3302080]}, "mem_avail_mib": 11070, "load1": 18.69189453125}
+{"t": "2026-12-01T15:42:47Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 11014, "load1": 18.69189453125}
+{"t": "2026-12-01T15:42:48Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3302700]}, "mem_avail_mib": 10988, "load1": 18.69189453125}
+{"t": "2026-12-01T15:42:49Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3302700]}, "mem_avail_mib": 10969, "load1": 18.69189453125}
+{"t": "2026-12-01T15:42:50Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633, 3303678]}, "mem_avail_mib": 11112, "load1": 18.07568359375}
+{"t": "2026-12-01T15:42:51Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 11227, "load1": 18.07568359375}
+{"t": "2026-12-01T15:42:52Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 11233, "load1": 18.07568359375}
+{"t": "2026-12-01T15:42:53Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 11057, "load1": 18.07568359375}
+{"t": "2026-12-01T15:42:54Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 11084, "load1": 18.07568359375}
+{"t": "2026-12-01T15:42:55Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 11076, "load1": 17.5087890625}
+{"t": "2026-12-01T15:42:56Z", "sides": ["lever skills-loaded-try1"], "pids": {"lever skills-loaded-try1": [3289633]}, "mem_avail_mib": 10961, "load1": 17.5087890625}
+{"t": "2026-12-01T15:42:57Z", "sides": [], "pids": {}, "mem_avail_mib": 11025, "load1": 17.5087890625}
+{"t": "2026-12-01T15:42:58Z", "sides": [], "pids": {}, "mem_avail_mib": 11003, "load1": 17.5087890625}
+{"t": "2026-12-01T15:42:59Z", "sides": [], "pids": {}, "mem_avail_mib": 11297, "load1": 17.5087890625}
+{"t": "2026-12-01T15:43:00Z", "sides": [], "pids": {}, "mem_avail_mib": 11293, "load1": 16.9873046875}
+{"t": "2026-12-01T15:43:01Z", "sides": [], "pids": {}, "mem_avail_mib": 11273, "load1": 16.9873046875}
+{"t": "2026-12-01T15:43:02Z", "sides": [], "pids": {}, "mem_avail_mib": 11201, "load1": 16.9873046875}
+{"t": "2026-12-01T15:43:03Z", "sides": [], "pids": {}, "mem_avail_mib": 11087, "load1": 16.9873046875}
+{"t": "2026-12-01T15:43:04Z", "sides": [], "pids": {}, "mem_avail_mib": 11039, "load1": 17.06884765625}
+{"t": "2026-12-01T15:43:05Z", "sides": [], "pids": {}, "mem_avail_mib": 10987, "load1": 17.06884765625}
+{"t": "2026-12-01T15:43:06Z", "sides": [], "pids": {}, "mem_avail_mib": 11111, "load1": 17.06884765625}
+{"t": "2026-12-01T15:43:07Z", "sides": [], "pids": {}, "mem_avail_mib": 11075, "load1": 17.06884765625}
+{"t": "2026-12-01T15:43:08Z", "sides": [], "pids": {}, "mem_avail_mib": 11054, "load1": 17.06884765625}
+{"t": "2026-12-01T15:43:09Z", "sides": [], "pids": {}, "mem_avail_mib": 11121, "load1": 16.82275390625}
+{"t": "2026-12-01T15:43:10Z", "sides": [], "pids": {}, "mem_avail_mib": 11174, "load1": 16.82275390625}
+{"t": "2026-12-01T15:43:11Z", "sides": [], "pids": {}, "mem_avail_mib": 11039, "load1": 16.82275390625}
+{"t": "2026-12-01T15:43:12Z", "sides": [], "pids": {}, "mem_avail_mib": 11042, "load1": 16.82275390625}
+{"t": "2026-12-01T15:43:13Z", "sides": [], "pids": {}, "mem_avail_mib": 11148, "load1": 16.82275390625}
+{"t": "2026-12-01T15:43:14Z", "sides": [], "pids": {}, "mem_avail_mib": 11050, "load1": 16.5166015625}
+{"t": "2026-12-01T15:43:15Z", "sides": [], "pids": {}, "mem_avail_mib": 11120, "load1": 16.5166015625}
+{"t": "2026-12-01T15:43:16Z", "sides": [], "pids": {}, "mem_avail_mib": 11152, "load1": 16.5166015625}
+{"t": "2026-12-01T15:43:17Z", "sides": [], "pids": {}, "mem_avail_mib": 11133, "load1": 16.5166015625}
+{"t": "2026-12-01T15:43:18Z", "sides": [], "pids": {}, "mem_avail_mib": 11156, "load1": 16.5166015625}
+{"t": "2026-12-01T15:43:19Z", "sides": [], "pids": {}, "mem_avail_mib": 11213, "load1": 16.15478515625}
+{"t": "2026-12-01T15:43:20Z", "sides": [], "pids": {}, "mem_avail_mib": 11179, "load1": 16.15478515625}
+{"t": "2026-12-01T15:43:21Z", "sides": [], "pids": {}, "mem_avail_mib": 11218, "load1": 16.15478515625}
+{"t": "2026-12-01T15:43:22Z", "sides": [], "pids": {}, "mem_avail_mib": 11116, "load1": 16.15478515625}
+{"t": "2026-12-01T15:43:23Z", "sides": [], "pids": {}, "mem_avail_mib": 11065, "load1": 16.15478515625}
+{"t": "2026-12-01T15:43:24Z", "sides": [], "pids": {}, "mem_avail_mib": 11090, "load1": 15.90185546875}
+{"t": "2026-12-01T15:43:25Z", "sides": [], "pids": {}, "mem_avail_mib": 11110, "load1": 15.90185546875}
+{"t": "2026-12-01T15:43:26Z", "sides": [], "pids": {}, "mem_avail_mib": 11090, "load1": 15.90185546875}
+{"t": "2026-12-01T15:43:27Z", "sides": [], "pids": {}, "mem_avail_mib": 11172, "load1": 15.90185546875}
+{"t": "2026-12-01T15:43:28Z", "sides": [], "pids": {}, "mem_avail_mib": 11245, "load1": 15.90185546875}
+{"t": "2026-12-01T15:43:29Z", "sides": [], "pids": {}, "mem_avail_mib": 11123, "load1": 16.791015625}
+{"t": "2026-12-01T15:43:30Z", "sides": [], "pids": {}, "mem_avail_mib": 11117, "load1": 16.791015625}
+{"t": "2026-12-01T15:43:31Z", "sides": [], "pids": {}, "mem_avail_mib": 11103, "load1": 16.791015625}
+{"t": "2026-12-01T15:43:32Z", "sides": [], "pids": {}, "mem_avail_mib": 11105, "load1": 16.791015625}
+{"t": "2026-12-01T15:43:33Z", "sides": [], "pids": {}, "mem_avail_mib": 11111, "load1": 16.791015625}
+{"t": "2026-12-01T15:43:34Z", "sides": [], "pids": {}, "mem_avail_mib": 11109, "load1": 17.36865234375}
+{"t": "2026-12-01T15:43:35Z", "sides": [], "pids": {}, "mem_avail_mib": 11110, "load1": 17.36865234375}
+{"t": "2026-12-01T15:43:36Z", "sides": [], "pids": {}, "mem_avail_mib": 11006, "load1": 17.36865234375}
+{"t": "2026-12-01T15:43:37Z", "sides": [], "pids": {}, "mem_avail_mib": 10901, "load1": 17.36865234375}
+{"t": "2026-12-01T15:43:38Z", "sides": [], "pids": {}, "mem_avail_mib": 11059, "load1": 17.36865234375}
+{"t": "2026-12-01T15:43:39Z", "sides": [], "pids": {}, "mem_avail_mib": 11104, "load1": 17.0185546875}
+{"t": "2026-12-01T15:43:40Z", "sides": [], "pids": {}, "mem_avail_mib": 11181, "load1": 17.0185546875}
+{"t": "2026-12-01T15:43:41Z", "sides": [], "pids": {}, "mem_avail_mib": 11188, "load1": 17.0185546875}
+{"t": "2026-12-01T15:43:42Z", "sides": [], "pids": {}, "mem_avail_mib": 11073, "load1": 17.0185546875}
+{"t": "2026-12-01T15:43:43Z", "sides": [], "pids": {}, "mem_avail_mib": 11041, "load1": 17.0185546875}
+{"t": "2026-12-01T15:43:44Z", "sides": [], "pids": {}, "mem_avail_mib": 11045, "load1": 16.6962890625}
+{"t": "2026-12-01T15:43:45Z", "sides": [], "pids": {}, "mem_avail_mib": 11102, "load1": 16.6962890625}
+{"t": "2026-12-01T15:43:46Z", "sides": [], "pids": {}, "mem_avail_mib": 11215, "load1": 16.6962890625}
+{"t": "2026-12-01T15:43:47Z", "sides": [], "pids": {}, "mem_avail_mib": 11266, "load1": 16.6962890625}
+{"t": "2026-12-01T15:43:48Z", "sides": [], "pids": {}, "mem_avail_mib": 11264, "load1": 16.6962890625}
+{"t": "2026-12-01T15:43:49Z", "sides": [], "pids": {}, "mem_avail_mib": 11122, "load1": 16.23974609375}
+{"t": "2026-12-01T15:43:50Z", "sides": [], "pids": {}, "mem_avail_mib": 11134, "load1": 16.23974609375}
+{"t": "2026-12-01T15:43:51Z", "sides": [], "pids": {}, "mem_avail_mib": 11146, "load1": 16.23974609375}
+{"t": "2026-12-01T15:43:52Z", "sides": [], "pids": {}, "mem_avail_mib": 11247, "load1": 16.23974609375}
+{"t": "2026-12-01T15:43:53Z", "sides": [], "pids": {}, "mem_avail_mib": 11204, "load1": 16.23974609375}
+{"t": "2026-12-01T15:43:54Z", "sides": [], "pids": {}, "mem_avail_mib": 11227, "load1": 17.181640625}
+{"t": "2026-12-01T15:43:55Z", "sides": [], "pids": {}, "mem_avail_mib": 11291, "load1": 17.181640625}
+{"t": "2026-12-01T15:43:56Z", "sides": [], "pids": {}, "mem_avail_mib": 11327, "load1": 17.181640625}
+{"t": "2026-12-01T15:43:57Z", "sides": [], "pids": {}, "mem_avail_mib": 11342, "load1": 17.181640625}
+{"t": "2026-12-01T15:43:58Z", "sides": [], "pids": {}, "mem_avail_mib": 11265, "load1": 17.181640625}
+{"t": "2026-12-01T15:43:59Z", "sides": [], "pids": {}, "mem_avail_mib": 11168, "load1": 17.0869140625}
+{"t": "2026-12-01T15:44:00Z", "sides": [], "pids": {}, "mem_avail_mib": 11236, "load1": 17.0869140625}
+{"t": "2026-12-01T15:44:01Z", "sides": [], "pids": {}, "mem_avail_mib": 11230, "load1": 17.0869140625}
+{"t": "2026-12-01T15:44:02Z", "sides": [], "pids": {}, "mem_avail_mib": 11086, "load1": 17.0869140625}
+{"t": "2026-12-01T15:44:03Z", "sides": [], "pids": {}, "mem_avail_mib": 11194, "load1": 17.0869140625}
+{"t": "2026-12-01T15:44:04Z", "sides": [], "pids": {}, "mem_avail_mib": 11279, "load1": 16.67919921875}
+{"t": "2026-12-01T15:44:05Z", "sides": [], "pids": {}, "mem_avail_mib": 11113, "load1": 16.67919921875}
+{"t": "2026-12-01T15:44:06Z", "sides": [], "pids": {}, "mem_avail_mib": 11183, "load1": 16.67919921875}
+{"t": "2026-12-01T15:44:07Z", "sides": [], "pids": {}, "mem_avail_mib": 11176, "load1": 16.67919921875}
+{"t": "2026-12-01T15:44:08Z", "sides": [], "pids": {}, "mem_avail_mib": 11101, "load1": 16.67919921875}
+{"t": "2026-12-01T15:44:09Z", "sides": [], "pids": {}, "mem_avail_mib": 10998, "load1": 16.62451171875}
+{"t": "2026-12-01T15:44:10Z", "sides": [], "pids": {}, "mem_avail_mib": 11048, "load1": 16.62451171875}
+{"t": "2026-12-01T15:44:11Z", "sides": [], "pids": {}, "mem_avail_mib": 11082, "load1": 16.62451171875}
+{"t": "2026-12-01T15:44:12Z", "sides": [], "pids": {}, "mem_avail_mib": 11164, "load1": 16.62451171875}
+{"t": "2026-12-01T15:44:13Z", "sides": [], "pids": {}, "mem_avail_mib": 11137, "load1": 16.62451171875}
+{"t": "2026-12-01T15:44:14Z", "sides": [], "pids": {}, "mem_avail_mib": 11043, "load1": 17.29541015625}
+{"t": "2026-12-01T15:44:15Z", "sides": [], "pids": {}, "mem_avail_mib": 11083, "load1": 17.29541015625}
+{"t": "2026-12-01T15:44:16Z", "sides": [], "pids": {}, "mem_avail_mib": 11179, "load1": 17.29541015625}
+{"t": "2026-12-01T15:44:17Z", "sides": [], "pids": {}, "mem_avail_mib": 11014, "load1": 17.29541015625}
+{"t": "2026-12-01T15:44:18Z", "sides": [], "pids": {}, "mem_avail_mib": 11000, "load1": 17.29541015625}
+{"t": "2026-12-01T15:44:19Z", "sides": [], "pids": {}, "mem_avail_mib": 11119, "load1": 17.43212890625}
+{"t": "2026-12-01T15:44:20Z", "sides": [], "pids": {}, "mem_avail_mib": 11114, "load1": 17.43212890625}
+{"t": "2026-12-01T15:44:21Z", "sides": [], "pids": {}, "mem_avail_mib": 11008, "load1": 17.43212890625}
+{"t": "2026-12-01T15:44:22Z", "sides": [], "pids": {}, "mem_avail_mib": 11142, "load1": 17.43212890625}
+{"t": "2026-12-01T15:44:23Z", "sides": [], "pids": {}, "mem_avail_mib": 11217, "load1": 17.43212890625}
+{"t": "2026-12-01T15:44:24Z", "sides": [], "pids": {}, "mem_avail_mib": 11172, "load1": 17.1572265625}
+{"t": "2026-12-01T15:44:25Z", "sides": [], "pids": {}, "mem_avail_mib": 11177, "load1": 17.1572265625}
+{"t": "2026-12-01T15:44:26Z", "sides": [], "pids": {}, "mem_avail_mib": 11073, "load1": 17.1572265625}
+{"t": "2026-12-01T15:44:27Z", "sides": [], "pids": {}, "mem_avail_mib": 10992, "load1": 17.1572265625}
+{"t": "2026-12-01T15:44:28Z", "sides": [], "pids": {}, "mem_avail_mib": 10914, "load1": 17.1572265625}
+{"t": "2026-12-01T15:44:29Z", "sides": [], "pids": {}, "mem_avail_mib": 10843, "load1": 16.904296875}
+{"t": "2026-12-01T15:44:30Z", "sides": [], "pids": {}, "mem_avail_mib": 10916, "load1": 16.904296875}
+{"t": "2026-12-01T15:44:31Z", "sides": [], "pids": {}, "mem_avail_mib": 10897, "load1": 16.904296875}
+{"t": "2026-12-01T15:44:32Z", "sides": [], "pids": {}, "mem_avail_mib": 10920, "load1": 16.904296875}
+{"t": "2026-12-01T15:44:33Z", "sides": [], "pids": {}, "mem_avail_mib": 11032, "load1": 16.904296875}
+{"t": "2026-12-01T15:44:34Z", "sides": [], "pids": {}, "mem_avail_mib": 11091, "load1": 16.59130859375}
+{"t": "2026-12-01T15:44:35Z", "sides": [], "pids": {}, "mem_avail_mib": 11022, "load1": 16.59130859375}
+{"t": "2026-12-01T15:44:36Z", "sides": [], "pids": {}, "mem_avail_mib": 11127, "load1": 16.59130859375}
+{"t": "2026-12-01T15:44:37Z", "sides": [], "pids": {}, "mem_avail_mib": 11212, "load1": 16.59130859375}
+{"t": "2026-12-01T15:44:38Z", "sides": [], "pids": {}, "mem_avail_mib": 11110, "load1": 16.59130859375}
+{"t": "2026-12-01T15:44:39Z", "sides": [], "pids": {}, "mem_avail_mib": 11153, "load1": 16.5439453125}
+{"t": "2026-12-01T15:44:40Z", "sides": [], "pids": {}, "mem_avail_mib": 11166, "load1": 16.5439453125}
+{"t": "2026-12-01T15:44:41Z", "sides": [], "pids": {}, "mem_avail_mib": 11083, "load1": 16.5439453125}
+{"t": "2026-12-01T15:44:42Z", "sides": [], "pids": {}, "mem_avail_mib": 11182, "load1": 16.5439453125}
+{"t": "2026-12-01T15:44:43Z", "sides": [], "pids": {}, "mem_avail_mib": 11211, "load1": 16.5439453125}
+{"t": "2026-12-01T15:44:44Z", "sides": [], "pids": {}, "mem_avail_mib": 11162, "load1": 15.939453125}
+{"t": "2026-12-01T15:44:45Z", "sides": [], "pids": {}, "mem_avail_mib": 11199, "load1": 15.939453125}
+{"t": "2026-12-01T15:44:46Z", "sides": [], "pids": {}, "mem_avail_mib": 11232, "load1": 15.939453125}
+{"t": "2026-12-01T15:44:47Z", "sides": [], "pids": {}, "mem_avail_mib": 11254, "load1": 15.939453125}
+{"t": "2026-12-01T15:44:48Z", "sides": [], "pids": {}, "mem_avail_mib": 11206, "load1": 15.939453125}
+{"t": "2026-12-01T15:44:49Z", "sides": [], "pids": {}, "mem_avail_mib": 11247, "load1": 15.46337890625}
+{"t": "2026-12-01T15:44:50Z", "sides": [], "pids": {}, "mem_avail_mib": 11193, "load1": 15.46337890625}
+{"t": "2026-12-01T15:44:51Z", "sides": [], "pids": {}, "mem_avail_mib": 11216, "load1": 15.46337890625}
+{"t": "2026-12-01T15:44:52Z", "sides": [], "pids": {}, "mem_avail_mib": 11159, "load1": 15.46337890625}
+{"t": "2026-12-01T15:44:53Z", "sides": [], "pids": {}, "mem_avail_mib": 11167, "load1": 15.46337890625}
+{"t": "2026-12-01T15:44:54Z", "sides": [], "pids": {}, "mem_avail_mib": 11064, "load1": 15.34619140625}
+{"t": "2026-12-01T15:44:55Z", "sides": [], "pids": {}, "mem_avail_mib": 11149, "load1": 15.34619140625}
+{"t": "2026-12-01T15:44:56Z", "sides": [], "pids": {}, "mem_avail_mib": 11137, "load1": 15.34619140625}
+{"t": "2026-12-01T15:44:57Z", "sides": [], "pids": {}, "mem_avail_mib": 11258, "load1": 15.34619140625}
+{"t": "2026-12-01T15:44:58Z", "sides": [], "pids": {}, "mem_avail_mib": 11327, "load1": 15.34619140625}
+{"t": "2026-12-01T15:44:59Z", "sides": [], "pids": {}, "mem_avail_mib": 11242, "load1": 15.71923828125}
+{"t": "2026-12-01T15:45:01Z", "sides": [], "pids": {}, "mem_avail_mib": 11224, "load1": 15.71923828125}
+{"t": "2026-12-01T15:45:02Z", "sides": [], "pids": {}, "mem_avail_mib": 11270, "load1": 15.71923828125}
+{"t": "2026-12-01T15:45:03Z", "sides": [], "pids": {}, "mem_avail_mib": 11176, "load1": 15.71923828125}
+{"t": "2026-12-01T15:45:04Z", "sides": [], "pids": {}, "mem_avail_mib": 11177, "load1": 15.71923828125}
+{"t": "2026-12-01T15:45:05Z", "sides": [], "pids": {}, "mem_avail_mib": 11216, "load1": 15.58154296875}
+{"t": "2026-12-01T15:45:06Z", "sides": [], "pids": {}, "mem_avail_mib": 11193, "load1": 15.58154296875}
+{"t": "2026-12-01T15:45:07Z", "sides": [], "pids": {}, "mem_avail_mib": 11244, "load1": 15.58154296875}
+{"t": "2026-12-01T15:45:08Z", "sides": [], "pids": {}, "mem_avail_mib": 11217, "load1": 15.58154296875}
+{"t": "2026-12-01T15:45:09Z", "sides": [], "pids": {}, "mem_avail_mib": 11404, "load1": 15.58154296875}
+{"t": "2026-12-01T15:45:10Z", "sides": [], "pids": {}, "mem_avail_mib": 11369, "load1": 16.416015625}
+{"t": "2026-12-01T15:45:11Z", "sides": [], "pids": {}, "mem_avail_mib": 11246, "load1": 16.416015625}
+{"t": "2026-12-01T15:45:12Z", "sides": [], "pids": {}, "mem_avail_mib": 11262, "load1": 16.416015625}
+{"t": "2026-12-01T15:45:13Z", "sides": [], "pids": {}, "mem_avail_mib": 11238, "load1": 16.416015625}
+{"t": "2026-12-01T15:45:14Z", "sides": [], "pids": {}, "mem_avail_mib": 11094, "load1": 16.416015625}
+{"t": "2026-12-01T15:45:15Z", "sides": [], "pids": {}, "mem_avail_mib": 11120, "load1": 16.06201171875}
+{"t": "2026-12-01T15:45:16Z", "sides": [], "pids": {}, "mem_avail_mib": 11036, "load1": 16.06201171875}
+{"t": "2026-12-01T15:45:17Z", "sides": [], "pids": {}, "mem_avail_mib": 10906, "load1": 16.06201171875}
+{"t": "2026-12-01T15:45:18Z", "sides": [], "pids": {}, "mem_avail_mib": 10945, "load1": 16.06201171875}
+{"t": "2026-12-01T15:45:19Z", "sides": [], "pids": {}, "mem_avail_mib": 11008, "load1": 16.06201171875}
+{"t": "2026-12-01T15:45:20Z", "sides": [], "pids": {}, "mem_avail_mib": 11023, "load1": 16.37744140625}
+{"t": "2026-12-01T15:45:21Z", "sides": [], "pids": {}, "mem_avail_mib": 10969, "load1": 16.37744140625}
+{"t": "2026-12-01T15:45:22Z", "sides": [], "pids": {}, "mem_avail_mib": 10981, "load1": 16.37744140625}
+{"t": "2026-12-01T15:45:23Z", "sides": [], "pids": {}, "mem_avail_mib": 11009, "load1": 16.37744140625}
+{"t": "2026-12-01T15:45:24Z", "sides": [], "pids": {}, "mem_avail_mib": 11124, "load1": 16.37744140625}
+{"t": "2026-12-01T15:45:25Z", "sides": [], "pids": {}, "mem_avail_mib": 11062, "load1": 15.86669921875}
+{"t": "2026-12-01T15:45:26Z", "sides": [], "pids": {}, "mem_avail_mib": 11147, "load1": 15.86669921875}
+{"t": "2026-12-01T15:45:27Z", "sides": [], "pids": {}, "mem_avail_mib": 11171, "load1": 15.86669921875}
+{"t": "2026-12-01T15:45:28Z", "sides": [], "pids": {}, "mem_avail_mib": 11166, "load1": 15.86669921875}
+{"t": "2026-12-01T15:45:29Z", "sides": [], "pids": {}, "mem_avail_mib": 11175, "load1": 15.86669921875}
+{"t": "2026-12-01T15:45:30Z", "sides": [], "pids": {}, "mem_avail_mib": 11146, "load1": 15.556640625}
+{"t": "2026-12-01T15:45:31Z", "sides": [], "pids": {}, "mem_avail_mib": 11170, "load1": 15.556640625}
+{"t": "2026-12-01T15:45:32Z", "sides": [], "pids": {}, "mem_avail_mib": 11189, "load1": 15.556640625}
+{"t": "2026-12-01T15:45:33Z", "sides": [], "pids": {}, "mem_avail_mib": 11052, "load1": 15.556640625}
+{"t": "2026-12-01T15:45:34Z", "sides": [], "pids": {}, "mem_avail_mib": 10970, "load1": 15.556640625}
+{"t": "2026-12-01T15:45:35Z", "sides": [], "pids": {}, "mem_avail_mib": 10917, "load1": 15.431640625}
+{"t": "2026-12-01T15:45:36Z", "sides": [], "pids": {}, "mem_avail_mib": 10957, "load1": 15.431640625}
+{"t": "2026-12-01T15:45:37Z", "sides": [], "pids": {}, "mem_avail_mib": 11029, "load1": 15.431640625}
+{"t": "2026-12-01T15:45:38Z", "sides": [], "pids": {}, "mem_avail_mib": 11028, "load1": 15.431640625}
+{"t": "2026-12-01T15:45:39Z", "sides": [], "pids": {}, "mem_avail_mib": 11023, "load1": 15.431640625}
+{"t": "2026-12-01T15:45:40Z", "sides": [], "pids": {}, "mem_avail_mib": 10964, "load1": 15.07666015625}
+{"t": "2026-12-01T15:45:41Z", "sides": [], "pids": {}, "mem_avail_mib": 11157, "load1": 15.07666015625}
+{"t": "2026-12-01T15:45:42Z", "sides": [], "pids": {}, "mem_avail_mib": 11146, "load1": 15.07666015625}
+{"t": "2026-12-01T15:45:43Z", "sides": [], "pids": {}, "mem_avail_mib": 11237, "load1": 15.07666015625}
+{"t": "2026-12-01T15:45:44Z", "sides": [], "pids": {}, "mem_avail_mib": 11203, "load1": 15.07666015625}
+{"t": "2026-12-01T15:45:45Z", "sides": [], "pids": {}, "mem_avail_mib": 11203, "load1": 15.47119140625}
+{"t": "2026-12-01T15:45:46Z", "sides": [], "pids": {}, "mem_avail_mib": 11227, "load1": 15.47119140625}
+{"t": "2026-12-01T15:45:47Z", "sides": [], "pids": {}, "mem_avail_mib": 11161, "load1": 15.47119140625}
+{"t": "2026-12-01T15:45:48Z", "sides": [], "pids": {}, "mem_avail_mib": 11235, "load1": 15.47119140625}
+{"t": "2026-12-01T15:45:49Z", "sides": [], "pids": {}, "mem_avail_mib": 11270, "load1": 15.47119140625}
+{"t": "2026-12-01T15:45:50Z", "sides": [], "pids": {}, "mem_avail_mib": 11291, "load1": 14.95263671875}
+{"t": "2026-12-01T15:45:51Z", "sides": [], "pids": {}, "mem_avail_mib": 11195, "load1": 14.95263671875}
+{"t": "2026-12-01T15:45:52Z", "sides": [], "pids": {}, "mem_avail_mib": 11208, "load1": 14.95263671875}
+{"t": "2026-12-01T15:45:53Z", "sides": [], "pids": {}, "mem_avail_mib": 11224, "load1": 14.95263671875}
+{"t": "2026-12-01T15:45:54Z", "sides": [], "pids": {}, "mem_avail_mib": 11158, "load1": 14.95263671875}
+{"t": "2026-12-01T15:45:55Z", "sides": [], "pids": {}, "mem_avail_mib": 11221, "load1": 14.6357421875}
+{"t": "2026-12-01T15:45:56Z", "sides": [], "pids": {}, "mem_avail_mib": 11249, "load1": 14.6357421875}
+{"t": "2026-12-01T15:45:57Z", "sides": [], "pids": {}, "mem_avail_mib": 11197, "load1": 14.6357421875}
+{"t": "2026-12-01T15:45:58Z", "sides": [], "pids": {}, "mem_avail_mib": 11211, "load1": 14.6357421875}
+{"t": "2026-12-01T15:45:59Z", "sides": [], "pids": {}, "mem_avail_mib": 11243, "load1": 14.6357421875}
+{"t": "2026-12-01T15:46:00Z", "sides": [], "pids": {}, "mem_avail_mib": 11142, "load1": 14.34423828125}
+{"t": "2026-12-01T15:46:01Z", "sides": [], "pids": {}, "mem_avail_mib": 11127, "load1": 14.34423828125}
+{"t": "2026-12-01T15:46:02Z", "sides": [], "pids": {}, "mem_avail_mib": 11175, "load1": 14.34423828125}
+{"t": "2026-12-01T15:46:03Z", "sides": [], "pids": {}, "mem_avail_mib": 11365, "load1": 14.34423828125}
+{"t": "2026-12-01T15:46:04Z", "sides": [], "pids": {}, "mem_avail_mib": 11213, "load1": 14.34423828125}
+{"t": "2026-12-01T15:46:05Z", "sides": [], "pids": {}, "mem_avail_mib": 11201, "load1": 15.27783203125}
+{"t": "2026-12-01T15:46:06Z", "sides": [], "pids": {}, "mem_avail_mib": 11330, "load1": 15.27783203125}
+{"t": "2026-12-01T15:46:07Z", "sides": [], "pids": {}, "mem_avail_mib": 11298, "load1": 15.27783203125}
+{"t": "2026-12-01T15:46:08Z", "sides": [], "pids": {}, "mem_avail_mib": 11210, "load1": 15.27783203125}
+{"t": "2026-12-01T15:46:09Z", "sides": [], "pids": {}, "mem_avail_mib": 11357, "load1": 15.27783203125}
+{"t": "2026-12-01T15:46:10Z", "sides": [], "pids": {}, "mem_avail_mib": 11148, "load1": 15.17529296875}
+{"t": "2026-12-01T15:46:11Z", "sides": [], "pids": {}, "mem_avail_mib": 11320, "load1": 15.17529296875}
+{"t": "2026-12-01T15:46:12Z", "sides": [], "pids": {}, "mem_avail_mib": 11261, "load1": 15.17529296875}
+{"t": "2026-12-01T15:46:13Z", "sides": [], "pids": {}, "mem_avail_mib": 11329, "load1": 15.17529296875}
+{"t": "2026-12-01T15:46:14Z", "sides": [], "pids": {}, "mem_avail_mib": 11178, "load1": 15.17529296875}
+{"t": "2026-12-01T15:46:15Z", "sides": [], "pids": {}, "mem_avail_mib": 11151, "load1": 15.0009765625}
+{"t": "2026-12-01T15:46:16Z", "sides": [], "pids": {}, "mem_avail_mib": 11260, "load1": 15.0009765625}
+{"t": "2026-12-01T15:46:17Z", "sides": [], "pids": {}, "mem_avail_mib": 11238, "load1": 15.0009765625}
+{"t": "2026-12-01T15:46:18Z", "sides": [], "pids": {}, "mem_avail_mib": 11307, "load1": 15.0009765625}
+{"t": "2026-12-01T15:46:19Z", "sides": [], "pids": {}, "mem_avail_mib": 11181, "load1": 15.0009765625}
+{"t": "2026-12-01T15:46:20Z", "sides": [], "pids": {}, "mem_avail_mib": 11229, "load1": 15.1611328125}
+{"t": "2026-12-01T15:46:21Z", "sides": [], "pids": {}, "mem_avail_mib": 11211, "load1": 15.1611328125}
+{"t": "2026-12-01T15:46:22Z", "sides": [], "pids": {}, "mem_avail_mib": 11175, "load1": 15.1611328125}
+{"t": "2026-12-01T15:46:23Z", "sides": [], "pids": {}, "mem_avail_mib": 11158, "load1": 15.1611328125}
+{"t": "2026-12-01T15:46:24Z", "sides": [], "pids": {}, "mem_avail_mib": 11145, "load1": 15.1611328125}
+{"t": "2026-12-01T15:46:25Z", "sides": [], "pids": {}, "mem_avail_mib": 11078, "load1": 16.26953125}
+{"t": "2026-12-01T15:46:26Z", "sides": [], "pids": {}, "mem_avail_mib": 11055, "load1": 16.26953125}
+{"t": "2026-12-01T15:46:27Z", "sides": [], "pids": {}, "mem_avail_mib": 10813, "load1": 16.26953125}
+{"t": "2026-12-01T15:46:28Z", "sides": [], "pids": {}, "mem_avail_mib": 10616, "load1": 16.26953125}
+{"t": "2026-12-01T15:46:29Z", "sides": [], "pids": {}, "mem_avail_mib": 10510, "load1": 16.26953125}
+{"t": "2026-12-01T15:46:30Z", "sides": [], "pids": {}, "mem_avail_mib": 10321, "load1": 18.41015625}
+{"t": "2026-12-01T15:46:31Z", "sides": [], "pids": {}, "mem_avail_mib": 10159, "load1": 18.41015625}
+{"t": "2026-12-01T15:46:32Z", "sides": [], "pids": {}, "mem_avail_mib": 9894, "load1": 18.41015625}
+{"t": "2026-12-01T15:46:33Z", "sides": [], "pids": {}, "mem_avail_mib": 9893, "load1": 18.41015625}
+{"t": "2026-12-01T15:46:34Z", "sides": [], "pids": {}, "mem_avail_mib": 9837, "load1": 18.41015625}
+{"t": "2026-12-01T15:46:35Z", "sides": [], "pids": {}, "mem_avail_mib": 9835, "load1": 19.65869140625}
+{"t": "2026-12-01T15:46:36Z", "sides": [], "pids": {}, "mem_avail_mib": 9732, "load1": 19.65869140625}
+{"t": "2026-12-01T15:46:37Z", "sides": [], "pids": {}, "mem_avail_mib": 9593, "load1": 19.65869140625}
+{"t": "2026-12-01T15:46:38Z", "sides": [], "pids": {}, "mem_avail_mib": 9492, "load1": 19.65869140625}
+{"t": "2026-12-01T15:46:39Z", "sides": [], "pids": {}, "mem_avail_mib": 9473, "load1": 19.65869140625}
+{"t": "2026-12-01T15:46:40Z", "sides": [], "pids": {}, "mem_avail_mib": 9471, "load1": 20.96728515625}
+{"t": "2026-12-01T15:46:41Z", "sides": [], "pids": {}, "mem_avail_mib": 9442, "load1": 20.96728515625}
+{"t": "2026-12-01T15:46:42Z", "sides": [], "pids": {}, "mem_avail_mib": 9581, "load1": 20.96728515625}
+{"t": "2026-12-01T15:46:43Z", "sides": [], "pids": {}, "mem_avail_mib": 9554, "load1": 20.96728515625}
+{"t": "2026-12-01T15:46:44Z", "sides": [], "pids": {}, "mem_avail_mib": 9598, "load1": 20.96728515625}
+{"t": "2026-12-01T15:46:45Z", "sides": [], "pids": {}, "mem_avail_mib": 9552, "load1": 21.29052734375}
+{"t": "2026-12-01T15:46:46Z", "sides": [], "pids": {}, "mem_avail_mib": 9419, "load1": 21.29052734375}
+{"t": "2026-12-01T15:46:47Z", "sides": [], "pids": {}, "mem_avail_mib": 9197, "load1": 21.29052734375}
+{"t": "2026-12-01T15:46:48Z", "sides": [], "pids": {}, "mem_avail_mib": 9133, "load1": 21.29052734375}
+{"t": "2026-12-01T15:46:49Z", "sides": [], "pids": {}, "mem_avail_mib": 9050, "load1": 21.29052734375}
+{"t": "2026-12-01T15:46:50Z", "sides": [], "pids": {}, "mem_avail_mib": 9007, "load1": 21.5078125}
