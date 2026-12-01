@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""octo-feather-spec-pr: an owner-accepted spec on its shaping branch to an open, ready spec PR
+with its CI read (issue-lifecycle #lc-spec-pr, #acceptance-spec-pr; design: #275).
+
+  octo-feather-spec-pr [SPEC] [--notes FILE] [--title TITLE] [--dry-run]
+
+Run by the director in the worktree of the spec's shaping branch. SPEC defaults to the one
+docs/specs/*.spec.html the branch changes against origin's default branch. Each step prints one
+line, `<step>: ok ...`, or `<step>: refused: <why>; fix: <what>` and exits 1 there. Every step is
+a no-op when already done, so the fix is: do it, then rerun; a run on a done state changes
+nothing and exits 0. The steps, in order:
+
+  accepted  octo-feather-accepted SPEC exits 0 (the owner's Accept spec at an exact commit).
+  spec      SPEC is identical to the accepted commit, in HEAD and the working tree, and every
+            commit after the accepted one changes only SPEC's status file.
+  status    octo-feather-spec-status init SPEC <accepted commit>, compared with the status file
+            on origin's default branch (none: every criterion new): added, removed and kept ids
+            printed; a kept row whose content changed refuses, the file restored. Then
+            octo-feather-spec-status check on its dir.
+  commit    the status file changed: one commit of it alone, subject `spec status: <slug>
+            accepted at <short>, <N new criteria planned | no criterion added or removed>`, body
+            `Owners: none` (as octo-feather-qc writes its status commit). Checked on the commit:
+            it is the only commit after the accepted one and changes only the status file; when
+            the repo has scripts/check-owner-field, that runs on it and must pass.
+  push      git push -u origin <branch>; origin's branch must then read HEAD. --dry-run stops
+            before this step and prints the PR body.
+  pr        no open PR for the branch: gh pr create, ready (a draft skips the kit's CI scope
+            job), the title TITLE (default `spec: <slug>`); then gh pr view must show it open,
+            not draft, at HEAD, with the body as written. An open PR with another body refuses
+            (its update on rerun: not yet).
+  ci        the repo's active .github/workflows (gh api .../actions/workflows; GitHub's dynamic
+            ones aside): none prints so and exits 0.
+            Else the runs on HEAD, waited for until one shows (10 s steps, 3 minutes at most),
+            each printed with its URL and state, running, passed or failed (its conclusion);
+            it never waits for a run to end: a rerun reads the conclusion.
+
+The PR body: the acceptance line (the owner's Accept time, the acceptance id and the accepted
+commit, from octo-feather-accepted), the criteria line, and the --notes FILE text verbatim: the
+command writes no prose about the change. It reads and writes no tracker.
+
+Exit: 0 done, 1 a step refused, 2 usage.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import NoReturn
+
+KIT = Path(__file__).resolve().parent
+ACCEPTED = KIT / "octo-feather-accepted"
+STATUS = KIT / "octo-feather-spec-status"
+ACCEPT_RE = re.compile(r"^accepted (\S+) slug=(\S*) at=(\S*) session=.* id=(\S*) handoff=\S*$")
+# A run shows on GitHub within seconds of its event: short steps print it soon, the bound keeps a
+# target whose triggers miss the PR from hanging the director.
+WAIT_STEP, WAIT_STEPS = 10, 18
+
+
+@dataclass(frozen=True)
+class Acceptance:
+    """octo-feather-accepted's line: the accepted commit, slug, Accept time and acceptance id."""
+
+    commit: str
+    slug: str
+    at: str
+    id: str
+
+
+@dataclass(frozen=True)
+class Change:
+    """The status file against the default branch's: criterion ids by what happened to them."""
+
+    added: list[str]
+    removed: list[str]
+    kept: list[str]
+    built: list[str]
+
+
+def refuse(step: str, why: str, fix: str) -> NoReturn:
+    sys.stdout.write(f"{step}: refused: {why}; fix: {fix}\n")
+    sys.exit(1)
+
+
+def ok(step: str, what: str) -> None:
+    sys.stdout.write(f"{step}: ok {what}\n")
+    sys.stdout.flush()
+
+
+def run(cmd: list[str], stdin: str | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, input=stdin, capture_output=True, text=True, check=False)
+
+
+def git(*args: str) -> str:
+    p = run(["git", *args])
+    if p.returncode:
+        refuse("git", f"git {' '.join(args)} failed: {p.stderr.strip()}", "see git's message")
+    return p.stdout.strip()
+
+
+def gh(step: str, *args: str, stdin: str | None = None) -> str:
+    p = run(["gh", *args], stdin)
+    if p.returncode:
+        why = f"gh {' '.join(args[:3])} failed: {(p.stderr or p.stdout).strip()}"
+        refuse(step, why, "fix gh's access to the repo (gh auth status, gh repo view)")
+    return p.stdout
+
+
+def short(sha: str) -> str:
+    return sha[:12]
+
+
+def changed(rev: str) -> list[str]:
+    return git("diff-tree", "--no-commit-id", "--name-only", "-r", rev).splitlines()
+
+
+def default_branch() -> str:
+    p = run(["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
+    return p.stdout.strip() if p.returncode == 0 else "origin/main"
+
+
+def pick_spec(given: list[str], main: str) -> str:
+    if len(given) > 1:
+        refuse("spec", f"{len(given)} specs named", "name one spec per run")
+    if given:
+        return str(Path(given[0]).relative_to(Path.cwd().resolve()))
+    names = git("diff", "--name-only", f"{main}...HEAD", "--", "docs/specs/*.spec.html").split()
+    if len(names) != 1:
+        why = f"the branch changes {len(names)} specs against {main} ({', '.join(names) or 'none'})"
+        refuse("spec", why, "name the one spec: octo-feather-spec-pr SPEC")
+    return names[0]
+
+
+def accepted(spec: str) -> Acceptance:
+    p = run([str(ACCEPTED), spec])
+    m = ACCEPT_RE.match(p.stdout.strip())
+    if p.returncode or not m:
+        why = (p.stdout + p.stderr).strip()
+        refuse("accepted", why, "the owner presses Accept spec as that says, then rerun")
+    a = Acceptance(*m.groups())
+    ok("accepted", f"{spec} at {short(a.commit)} (owner Accept {a.at}, id {a.id})")
+    return a
+
+
+def spec_as_accepted(spec: str, status: str, commit: str) -> None:
+    if run(["git", "merge-base", "--is-ancestor", commit, "HEAD"]).returncode:
+        refuse("spec", f"accepted commit {short(commit)} is not in HEAD", "check out its branch")
+    for what, args in (("HEAD", [commit, "HEAD"]), ("the working tree", [commit])):
+        if run(["git", "diff", "--quiet", *args, "--", spec]).returncode:
+            why = f"{spec} in {what} differs from the accepted commit {short(commit)}"
+            refuse("spec", why, "restore the accepted text, or the owner accepts the new one")
+    for rev in git("rev-list", f"{commit}..HEAD").split():
+        if set(changed(rev)) - {status}:
+            why = f"commit {short(rev)} after the accepted one changes {', '.join(changed(rev))}"
+            refuse("spec", why, "move it off the branch: the spec PR adds only the status file")
+    ok("spec", f"{spec} identical to the accepted commit {short(commit)}")
+
+
+def rows(text: str) -> dict[str, dict[str, object]]:
+    return json.loads(text)["criteria"] if text else {}
+
+
+def status_file(spec: str, status: str, commit: str, main: str) -> Change:
+    p = run([str(STATUS), "init", spec, commit])
+    if p.returncode:
+        refuse("status", (p.stderr or p.stdout).strip(), "as octo-feather-spec-status says")
+    on_main = run(["git", "show", f"{main}:{status}"])
+    old = rows(on_main.stdout if on_main.returncode == 0 else "")
+    new = rows(Path(status).read_text())
+    kept = [i for i in new if i in old]
+    diff = Change(
+        added=[i for i in new if i not in old],
+        removed=[i for i in old if i not in new],
+        kept=kept,
+        built=[i for i in kept if old[i]["status"] == "built"],
+    )
+    bad = [i for i in kept if old[i] != new[i]]
+    if bad:
+        if run(["git", "cat-file", "-e", f"HEAD:{status}"]).returncode == 0:
+            git("checkout", "HEAD", "--", status)
+        else:
+            Path(status).unlink()
+        why = f"kept rows {', '.join(bad)} differ from {main}'s {status}"
+        refuse("status", why, "a kept row keeps its status as on main; see the spec-status init")
+    p = run([str(STATUS), "check", str(Path(status).parent)])
+    if p.returncode:
+        refuse("status", (p.stderr or p.stdout).strip(), "as octo-feather-spec-status check says")
+    ok(
+        "status",
+        f"{status}: added {', '.join(diff.added) or 'none'}; removed "
+        f"{', '.join(diff.removed) or 'none'}; {len(kept)} kept unchanged; check passed",
+    )
+    return diff
+
+
+def subject(a: Acceptance, diff: Change) -> str:
+    n, gone = len(diff.added), len(diff.removed)
+    parts = [f"{n} new {'criterion' if n == 1 else 'criteria'} planned"] if n else []
+    parts += [f"{gone} {'criterion' if gone == 1 else 'criteria'} removed"] if gone else []
+    what = ", ".join(parts) or "no criterion added or removed"
+    return f"spec status: {a.slug} accepted at {a.commit[:8]}, {what}"
+
+
+def status_commit(status: str, a: Acceptance, diff: Change) -> None:
+    done = "already committed"
+    if git("status", "--porcelain", "--", status):
+        git("add", "--", status)
+        # who owes the Owners field: scripts/check-owner-field --help, Who owes it
+        git(
+            "commit",
+            "-q",
+            "-m",
+            subject(a, diff),
+            "-m",
+            "Owners: none",
+            "--",
+            status,
+        )
+        done = "committed"
+    after = git("rev-list", f"{a.commit}..HEAD").split()
+    if len(after) > 1 or (after and changed(after[0]) != [status]):
+        why = f"{len(after)} commits after the accepted one, not one changing only {status}"
+        refuse("commit", why, "squash them into one status commit")
+    if after and Path("scripts/check-owner-field").is_file():
+        p = run(["scripts/check-owner-field", "--repo", ".", "--base", "HEAD~1", "--head", "HEAD"])
+        if p.returncode:
+            refuse("commit", (p.stdout + p.stderr).strip(), "as check-owner-field says")
+        done += ", check-owner-field passed"
+    sha, said = git("log", "-1", "--format=%H %s").split(" ", 1)
+    ok(
+        "commit",
+        f"{short(sha)} {said} ({done}; the only commit after the accepted one, {status} alone)",
+    )
+
+
+def body(a: Acceptance, diff: Change, notes: str) -> str:
+    added = diff.added
+    new = f"{len(added)} new, all planned ({', '.join(added)})" if added else "no new criterion"
+    kept = f"{len(diff.kept)} existing rows kept as they were ({len(diff.built)} built)"
+    accept = f"({a.at}), id {a.id}, commit {a.commit}."
+    lines = [
+        f'Spec acceptance: owner "Accept spec" on the review page {accept}',
+        f"Criteria: {a.slug}: {new}; {kept}; removed: {', '.join(diff.removed) or 'none'}.",
+    ]
+    return "\n".join(lines) + ("\n\n" + notes if notes else "\n")
+
+
+def push(branch: str, head: str) -> None:
+    def remote() -> str:
+        return git("ls-remote", "origin", f"refs/heads/{branch}").split("\t")[0]
+
+    done = "already there"
+    if remote() != head:
+        p = run(["git", "push", "-q", "-u", "origin", branch])
+        if p.returncode:
+            refuse("push", p.stderr.strip(), "bring origin's branch into this one, then rerun")
+        done = "pushed"
+    if remote() != head:
+        refuse("push", f"origin/{branch} does not read HEAD {short(head)}", "push it, rerun")
+    ok("push", f"origin/{branch} at {short(head)} ({done})")
+
+
+def same(x: str, y: str) -> bool:
+    return x.replace("\r\n", "\n").strip() == y.replace("\r\n", "\n").strip()
+
+
+def pr(branch: str, base: str, head: str, title: str, text: str) -> str:
+    fields = "number,url,headRefOid,body,isDraft"
+    found = json.loads(
+        gh("pr", "pr", "list", "--head", branch, "--state", "open", "--json", fields)
+    )
+    done = "already open"
+    if not found:
+        made = gh(
+            "pr",
+            "pr",
+            "create",
+            "--base",
+            base,
+            "--head",
+            branch,
+            "--title",
+            title,
+            "--body-file",
+            "-",
+            stdin=text,
+        )
+        ref, done = made.strip().splitlines()[-1], "opened"
+    else:
+        ref = str(found[0]["number"])
+    p = json.loads(gh("pr", "pr", "view", ref, "--json", f"{fields},state"))
+    n = p["number"]
+    if p["isDraft"]:
+        refuse("pr", f"#{n} is a draft (the CI scope job skips drafts)", f"gh pr ready {n}, rerun")
+    if p["headRefOid"] != head:
+        refuse("pr", f"#{n} is at {short(p['headRefOid'])}, not HEAD {short(head)}", "push, rerun")
+    if not same(p["body"], text):
+        why = f"#{n}'s body is not the one this run writes (its update on rerun is not built yet)"
+        refuse("pr", why, f"gh pr edit {n} --body-file with the body --dry-run prints, rerun")
+    state = f"{p['state'].lower()}, ready, head {short(head)}, body as written"
+    ok("pr", f"#{n} {p['url']} ({done}; {state})")
+    return p["url"]
+
+
+def ci(repo: str, head: str) -> None:
+    flows = json.loads(gh("ci", "api", "repos/{owner}/{repo}/actions/workflows"))["workflows"]
+    # the repo's own: GitHub lists its dynamic ones too (path dynamic/..., Copilot review), on
+    # every repo, which no pull request of the target's runs
+    own = [
+        w for w in flows if w["path"].startswith(".github/workflows/") and w["state"] == "active"
+    ]
+    if not own:
+        ok("ci", f"none in {repo}: no active workflow in .github/workflows, no run to read")
+        return
+    fields = "databaseId,workflowName,event,status,conclusion,url"
+    for i in range(WAIT_STEPS):
+        runs = json.loads(gh("ci", "run", "list", "--commit", head, "--json", fields))
+        if runs:
+            break
+        if i < WAIT_STEPS - 1:
+            time.sleep(WAIT_STEP)
+    else:
+        why = f"no run on {short(head)} in {repo} after {WAIT_STEP * WAIT_STEPS} s"
+        refuse("ci", why, "check the workflows' pull_request triggers, then rerun")
+    for r in runs:
+        state = (
+            "running"
+            if r["status"] != "completed"
+            else {"success": "passed"}.get(r["conclusion"], f"failed ({r['conclusion']})")
+        )
+        ok("ci", f"{r['workflowName']} ({r['event']}) {state} {r['url']}")
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("spec", nargs="*", metavar="SPEC")
+    ap.add_argument("--notes", metavar="FILE", help="the shaper's notes, put in the body verbatim")
+    ap.add_argument("--title", help="the PR title (default: spec: <slug>)")
+    ap.add_argument("--dry-run", action="store_true", help="stop before the push; print the body")
+    args = ap.parse_args(argv)
+    notes = Path(args.notes).read_text() if args.notes else ""
+    given = [str(Path(s).resolve()) for s in args.spec]
+    top = run(["git", "rev-parse", "--show-toplevel"])
+    if top.returncode:
+        refuse("branch", "not in a git work tree", "run it in the spec branch's worktree")
+    branch = run(["git", "symbolic-ref", "-q", "--short", "HEAD"]).stdout.strip()
+    if not branch:
+        refuse("branch", "HEAD is detached", "check out the spec's shaping branch")
+    os.chdir(top.stdout.strip())
+    if run(["git", "fetch", "-q", "origin"]).returncode:
+        refuse("branch", "git fetch origin failed", "fix the origin remote, rerun")
+    main_ref = default_branch()
+    spec = pick_spec(given, main_ref)
+    status = re.sub(r"\.spec\.html$", ".status.json", spec)
+    a = accepted(spec)
+    spec_as_accepted(spec, status, a.commit)
+    diff = status_file(spec, status, a.commit, main_ref)
+    status_commit(status, a, diff)
+    text = body(a, diff, notes)
+    if args.dry_run:
+        sys.stdout.write("push: dry run, stopped before the push; the PR body:\n")
+        sys.stdout.write(text)
+        return 0
+    head = git("rev-parse", "HEAD")
+    # GitHub's name for origin, before any push: a remote gh cannot name refuses here
+    repo = gh("push", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
+    push(branch, head)
+    pr(branch, main_ref.removeprefix("origin/"), head, args.title or f"spec: {a.slug}", text)
+    ci(repo, head)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
