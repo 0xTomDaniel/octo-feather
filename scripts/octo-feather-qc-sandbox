@@ -43,7 +43,12 @@ Setup (this process, outside the judge's namespaces):
         record's git ls-files 23 ms and its 651 watches 10 ms (median; max 19); a no-op judge's whole run unchanged
         within its noise. Python's PYTHONPYCACHEPREFIX, an empty per-run dir for the judge only (step 8), costs each
         module's first import in the run its compile: 0.35 s CPU and 2.2 MB on the private /tmp for octo-feather-qa's
-        imports, removed with the run. The worktree becomes an
+        imports, removed with the run. With Pi (no QC_PI=none) the live kit is also bound read-only at $SCR/ov/sk,
+        before the view is mounted: the spend-ledger extension's writer (extensions/spend-ledger.ts, every model
+        message) runs from there, named by OCTO_FEATHER_SPEND_WRITER (6), so its startup's opens, kit modules it loads
+        and never calls, reach no watch and the open record holds only what Pi and the agent open (#1381); its
+        ledger is the run's as before (XDG_STATE_HOME, 6). Its cost per run: the bind 0.1 ms, no copy, no disk, gone
+        with the run tmpfs (factory box, 5 runs). The worktree becomes an
         overlay whose upper and work dirs sit there (userxattr, #395: in a user namespace overlayfs cannot write
         trusted.overlay.* on a tmpfs upper, so removing a directory the lower holds failed with EIO; needs kernel
         >= 5.11 and tmpfs user xattrs >= 6.6, else exit 66); uv's cache (as `uv --color never cache dir` names it) the same
@@ -65,7 +70,8 @@ Setup (this process, outside the judge's namespaces):
      default seccomp filter refuses socket(AF_UNIX)); allowNestedUserNamespaces (a qc run inside the sandbox); the
      network: no host at all for a run with no Pi, else the model hosts of Pi's models.json and auth.json and the
      kit's web-mcp.json
-  6. env scrubbed (gh, git and Linear credentials, the parent route); the herdr shim pins the per-run Herdr session
+  6. env scrubbed (gh, git and Linear credentials, the parent route, a caller's OCTO_FEATHER_SPEND_WRITER; with Pi,
+     OCTO_FEATHER_SPEND_WRITER the spend writer at $SCR/ov/sk, step 2); the herdr shim pins the per-run Herdr session
      (OCTO_FEATHER_QC_HERDR names the real binary, for a nested qc); the pi shim counts agents; MISE_STATE_DIR an
      empty per-run dir (#428); the offline gh first on PATH (serving QC_GHSNAP, or refusing every call with
      QC_GHSNAP_OFF, each refusal sent to the recorder); git's only credential helper records each request and
@@ -157,6 +163,7 @@ SCRUB = (
     "OCTO_FEATHER_SESSION_ID",
     "OCTO_FEATHER_ROLE",
     "OCTO_FEATHER_SPEND_SPACE",
+    "OCTO_FEATHER_SPEND_WRITER",
     "HERDR_PANE_ID",
     "HERDR_TAB_ID",
     "HERDR_WORKSPACE_ID",
@@ -1105,6 +1112,19 @@ def setup(judge: list[str]) -> NoReturn:
         os.removexattr(f"{OV}/u", "user.qc.probe")
     except OSError:
         die(f"run tmpfs takes no user.* xattrs: the worktree overlay {kreq}")
+    # The spend writer's kit (step 2): the real kit bound read-only at the run tmpfs before its view is mounted.
+    SKC = f"{OV}/sk"
+    if not nopi:
+        t0 = time.monotonic()
+        try:
+            os.mkdir(SKC)
+            mount(KUT, SKC, None, MS_BIND)
+            ro(SKC)
+        except OSError as e:
+            die(f"spend writer's kit: read-only bind of {KUT} at {SKC} ({e})")
+        say(
+            f"ok   spend writer: {SKC}/scripts/octo-feather-lane, the kit bound read-only on the hidden run tmpfs in {(time.monotonic() - t0) * 1000:.1f} ms (no copy, no disk; gone with the run), outside the open record's watched kit view"
+        )
     if kview:  # the kit's own read-only view (step 2), before the worktree overlay, which may lie inside it
         if "," in KUT or ":" in KUT:
             die(f"kit under test path {KUT} holds , or : (overlay options)")
@@ -1254,6 +1274,8 @@ def setup(judge: list[str]) -> NoReturn:
     ]
     # srt's own temp dir (its proxy bridge sockets): carved back read-only, as its denyRead /tmp would cover the sockets it binds
     allow_r += [f"{SCR}/bin", f"{SCR}/rbin", f"{SCR}/rec", f"{SCR}/srt", *hro]
+    if not nopi:  # the spend writer's kit copy, read-only
+        allow_r.append(SKC)
     VC = f"{CACHE}/octo-feather/skillfile"
     if os.path.isdir(CACHE):
         deny.append(CACHE)
@@ -1306,6 +1328,8 @@ def setup(judge: list[str]) -> NoReturn:
         MISE_NOT_FOUND_SYSTEM_FALLBACK="0",
         **menv,
     )
+    if not nopi:  # the spend-ledger extension's writer (extensions/spend-ledger.ts)
+        jenv["OCTO_FEATHER_SPEND_WRITER"] = f"{SKC}/scripts/octo-feather-lane"
     open(f"{SCR}/bin/pi", "w").write(pishim(realpi, SCR))
     if HERDR:
         open(f"{SCR}/bin/herdr", "w").write(
