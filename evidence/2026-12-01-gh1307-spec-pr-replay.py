@@ -65,8 +65,7 @@ Fact = int | str | list[str] | None
 
 @dataclass(frozen=True)
 class Pub:
-    """One replay: its PR, slug, accepted commit, the main replayed against and why, and the
-    specs the refusal's fix initializes before the rerun, when the first run refuses."""
+    """One replay: its PR, slug, accepted commit, and the main replayed against and why."""
 
     run: str
     pr: int
@@ -74,7 +73,6 @@ class Pub:
     accepted: str
     main: str
     why_main: str
-    fix: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -150,7 +148,6 @@ PUBS = (
         why_main="main's tip (since 21:31Z) when the status commit 03c12dd6 was made (23:43Z) "
         "and the branch's base. The merge's first parent, f91867d7 (#1265, 23:46Z), landed 3 "
         "minutes after the status commit: replayed too, as run 1270-f91867d7.",
-        fix=("docs/specs/quality.spec.html",),
     ),
     Pub(
         run="1270-f91867d7",
@@ -160,7 +157,6 @@ PUBS = (
         main="f91867d7",
         why_main="the first parent of merge a386a1fc, as the ticket names it; main 3 minutes "
         "after the publication.",
-        fix=("docs/specs/quality.spec.html",),
     ),
     Pub(
         run="1282",
@@ -296,20 +292,7 @@ NOT_REMOVED = (
 )
 NOT_REWORDED = (
     f"{HAND} (omission): the body names no criterion whose text changed; the command names them "
-    "(how wide its list is: the 'vs the PR's own' difference, when there is one)"
-)
-WIDE = (
-    f"{DEFECT} (#1305, status step): 'criterion text changed' counts every kept criterion whose "
-    "text differs from the spec at main's status accepted_commit, so it also names criteria "
-    "lanes already reworded on main (spec calls) since that spec was last accepted; the PR's own "
-    "change (main's tip vs the accepted commit) is the reference here"
-)
-FIRST_RUN = (
-    f"{DEFECT} (#1305, status step, several specs): after the first spec's init the step runs "
-    "octo-feather-spec-status check on the whole docs/specs dir, before the later specs' init, so "
-    "a later spec that adds criteria fails the check (missing criterion, no call names it); the "
-    "refusal's fix (init that spec) and a rerun pass. The original director ran init on every "
-    "spec before any check"
+    "(each run checks that list against the PR's own change: a 'vs the PR's own' difference)"
 )
 NO_COUNTS_1270 = (
     f"{HAND} (omission): 'every existing row kept as it was', no counts; the command counts kept "
@@ -320,7 +303,6 @@ NO_COUNTS_1282 = (
     "built rows"
 )
 CAUSES_1270: dict[str, str] = {
-    "first run exit": FIRST_RUN,
     "at": (
         f"{HAND} (merging and rounding): one line naming both specs' Accept times to the second; "
         "the command gives one line per distinct acceptance (the two rows' ids differ), "
@@ -331,10 +313,7 @@ CAUSES_1270: dict[str, str] = {
         "(quality and issue-lifecycle)); the command names each row's id"
     ),
     "commit": "same commit on both acceptance lines (one line per row id)",
-    "quality.reworded": NOT_REWORDED,
     f"{IL}.reworded": NOT_REWORDED,
-    f"quality.reworded{OWN}": WIDE
-    + " (the PR rewords no quality criterion; all named were reworded on main since 44c4b559)",
     **dict.fromkeys(
         (
             "quality.kept",
@@ -371,8 +350,6 @@ EXPLAINED: dict[tuple[str, str], str] = {
     ("1248", f"{IL}.removed"): NOT_REMOVED,
     ("1264", f"{IL}.removed"): NOT_REMOVED,
     ("1248", f"{IL}.reworded"): NOT_REWORDED,
-    ("1248", f"{IL}.reworded{OWN}"): WIDE
-    + " (29 of the 31 named were already reworded on main since 2f2a4d69)",
     **{(r, f): c for r in ("1270", "1270-f91867d7") for f, c in CAUSES_1270.items()},
     ("1270-f91867d7", "main"): (
         f"{CTX}: main f91867d7 (#1265) landed 3 min after the status commit; replayed against it "
@@ -395,11 +372,6 @@ EXPLAINED: dict[tuple[str, str], str] = {
         f"{HAND} (omission): 'main merged in by git' names no commit; the command names a386a1fc"
     ),
     **{("1282", f"{s}.reworded"): NOT_REWORDED for s in ("quality", "roles", "skills")},
-    ("1282", f"skills.reworded{OWN}"): WIDE
-    + (
-        " (acceptance-launch-refuses-unloaded and acceptance-browser were reworded on main since"
-        " 72636f5e)"
-    ),
     **{
         ("1282", f"{s}.{k}"): NO_COUNTS_1282
         for s in ("quality", "roles", IL, "skills")
@@ -630,8 +602,8 @@ def compare_body(pub: Pub, c: Clone, pr: PrView, text: str, res: Result) -> None
 
 
 def replay(pub: Pub, root: Path, mirror: Path, pr: PrView) -> Result:
-    """One publication replayed: the command run (its refusal's fix and rerun when PUB names
-    one), then the status files and the body compared."""
+    """One publication replayed: the command run, then the status files and the body
+    compared."""
     d = root / pub.run
     d.mkdir(parents=True)
     c = scratch_clone(pub, d, mirror)
@@ -642,15 +614,6 @@ def replay(pub: Pub, root: Path, mirror: Path, pr: PrView) -> Result:
     shown = f"$ cd {w} && GH_REPO={REPO} {SPEC_PR} --dry-run --notes {d / 'notes.md'}\n"
     p = run(cmd, w)
     res = Result(shown + said(p), [], [f"main replayed: {c.main[:12]} ({pub.why_main})"])
-    if p.returncode and pub.fix:
-        # the refusal's own fix ("as octo-feather-spec-status check says": the spec it names
-        # initialized at the accepted commit), then the rerun the command's help prescribes
-        res.diffs.append(Diff("first run exit", "0", str(p.returncode)))
-        for spec in pub.fix:
-            fix = [str(SPEC_STATUS), "init", spec, pub.accepted]
-            res.out += f"$ {' '.join(fix)}\n" + said(run(fix, w))
-        p = run(cmd, w)
-        res.out += shown + said(p)
     if p.returncode:
         res.diffs.append(Diff("exit", "0", str(p.returncode)))
         return res
@@ -688,13 +651,9 @@ def report(pub: Pub, res: Result, seen: set[tuple[str, str]]) -> tuple[str, int]
     out()
     named = {d.fact for d in res.diffs}
     exits = "1" if "exit" in named else "0"
-    if "first run exit" in named:
-        exits = "1 then 0 (fix, rerun)"
     files = [line for line in res.info if line.startswith("status docs/")]
     equal = sum("byte for byte equal" in line for line in files)
-    body = [
-        d for d in res.diffs if not d.fact.startswith("status ") and "exit" not in d.fact.split()
-    ]
+    body = [d for d in res.diffs if not d.fact.startswith("status ") and d.fact != "exit"]
     matched = sum(line.startswith("match: ") for line in res.info)
     row = (
         f"| {pub.run} | #{pub.pr} | {exits} | {equal}/{len(files)} byte equal | {matched} | "
