@@ -2,26 +2,34 @@
 """octo-feather-spec-pr: an owner-accepted spec on its shaping branch to an open, ready spec PR
 with its CI read (issue-lifecycle #lc-spec-pr, #acceptance-spec-pr; design: #275).
 
-  octo-feather-spec-pr [SPEC] [--notes FILE] [--title TITLE] [--dry-run]
+  octo-feather-spec-pr [SPEC...] [--notes FILE] [--title TITLE] [--dry-run]
 
-Run by the director in the worktree of the spec's shaping branch. SPEC defaults to the one
-docs/specs/*.spec.html the branch changes against origin's default branch. Each step prints one
+Run by the director in the worktree of the spec's shaping branch, spec/<slug> (any other name
+refuses). SPEC defaults to every docs/specs/*.spec.html the branch changes against origin's
+default branch. Each step prints one
 line, `<step>: ok ...`, or `<step>: refused: <why>; fix: <what>` and exits 1 there. Every step is
 a no-op when already done, so the fix is: do it, then rerun; a run on a done state changes
 nothing and exits 0. The steps, in order:
 
-  accepted  octo-feather-accepted SPEC exits 0 (the owner's Accept spec at an exact commit).
+  accepted  octo-feather-accepted SPEC --slug <slug> exits 0 per SPEC (the owner's Accept spec
+            at an exact commit, on that slug's review row).
   spec      SPEC is identical to the accepted commit, in HEAD and the working tree, and every
-            commit after the accepted one changes only SPEC's status file.
-  status    octo-feather-spec-status init SPEC <accepted commit>, compared with the status file
-            on origin's default branch (none: every criterion new): added, removed and kept ids
-            printed; a kept row whose content changed refuses, the file restored. Then
+            commit after the accepted one (HEAD's first-parent line) changes only status files,
+            or is a merge of main git made alone (its tree git merge-tree's of its parents).
+  main      origin's default branch not in HEAD: merged in (git merge --no-ff) only when git
+            merges it alone and the merged tree holds each SPEC as accepted; a conflict refuses
+            naming the files, nothing merged.
+  status    per SPEC, octo-feather-spec-status init SPEC <accepted commit>, compared with the
+            status file on origin's default branch (none: every criterion new): added, removed
+            and kept ids printed, and the kept ones whose criterion text changed since main's
+            accepted_commit; a kept row whose content changed refuses, the file restored. Then
             octo-feather-spec-status check on its dir.
-  commit    the status file changed: one commit of it alone, subject `spec status: <slug>
+  commit    the status files changed: one commit of them alone, subject `spec status: <slug>
             accepted at <short>, <N new criteria planned | no criterion added or removed>`, body
             `Owners: none` (as octo-feather-qc writes its status commit). Checked on the commit:
-            it is the only commit after the accepted one and changes only the status file; when
-            the repo has scripts/check-owner-field, that runs on it and must pass.
+            it is the only commit after the accepted one besides merges of main and changes only
+            status files; when the repo has scripts/check-owner-field, that runs on it and must
+            pass.
   push      git push -u origin <branch>; origin's branch must then read HEAD. --dry-run stops
             before this step and prints the PR body.
   pr        no open PR for the branch: gh pr create, ready (a draft skips the kit's CI scope
@@ -34,8 +42,9 @@ nothing and exits 0. The steps, in order:
             each printed with its URL and state, running, passed or failed (its conclusion);
             it never waits for a run to end: a rerun reads the conclusion.
 
-The PR body: the acceptance line (the owner's Accept time, the acceptance id and the accepted
-commit, from octo-feather-accepted), the criteria line, and the --notes FILE text verbatim: the
+The PR body: one acceptance line per distinct acceptance (the owner's Accept time, the
+acceptance id and the accepted commit, from octo-feather-accepted), a criteria line per SPEC, a
+line per merge of main (the main commit merged), and the --notes FILE text verbatim: the
 command writes no prose about the change. It reads and writes no tracker.
 
 Exit: 0 done, 1 a step refused, 2 usage.
@@ -51,8 +60,13 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass
+from importlib.machinery import SourceFileLoader
 from pathlib import Path
-from typing import NoReturn, cast
+from types import ModuleType
+from typing import TYPE_CHECKING, NoReturn, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 KIT = Path(__file__).resolve().parent
 ACCEPTED = KIT / "octo-feather-accepted"
@@ -81,6 +95,7 @@ class Change:
     removed: list[str]
     kept: list[str]
     built: list[str]
+    reworded: list[str]  # kept ids whose criterion text changed since main's accepted_commit
 
 
 @dataclass(frozen=True)
@@ -127,6 +142,8 @@ RUN = {
     "url": str,
 }
 ROW = {"status": str}
+STATUS_HEAD = {"accepted_commit": str}
+BRANCH_RE = re.compile(r"^spec/([^/]+)$")
 EDGE_FIX = "check gh's answer to the command named (gh --version; gh auth status), then rerun"
 STATUS_FIX = "fix the status file as octo-feather-spec-status check says, then rerun"
 
@@ -239,7 +256,33 @@ def short(sha: str) -> str:
 
 
 def changed(rev: str) -> list[str]:
-    return git("diff-tree", "--no-commit-id", "--name-only", "-r", rev).splitlines()
+    """The files REV changes against its first parent (a merge's too)."""
+    return git("diff", "--name-only", f"{rev}^", rev).splitlines()
+
+
+def main_merge(rev: str, main: str) -> str | None:
+    """The main commit REV merged in, when REV is a merge of MAIN's history that git made alone
+    (its tree git merge-tree's of its two parents), else None."""
+    parents = git("rev-list", "--parents", "-n1", rev).split()[1:]
+    if (
+        len(parents) != len(("ours", "main"))
+        or run(["git", "merge-base", "--is-ancestor", parents[1], main]).returncode
+    ):
+        return None
+    p = run(["git", "merge-tree", "--write-tree", "--no-messages", *parents])
+    alone = p.returncode == 0 and p.stdout.split()[:1] == [git("rev-parse", f"{rev}^{{tree}}")]
+    return parents[1] if alone else None
+
+
+def after_accepted(commit: str, main: str) -> tuple[list[str], list[tuple[str, str]]]:
+    """HEAD's first-parent commits after the accepted COMMIT, newest first: the others, and the
+    merges of main as (merge, main commit merged)."""
+    revs = git("rev-list", "--first-parent", f"{commit}..HEAD").split()
+    if revs and git("rev-parse", f"{revs[-1]}^") != commit:
+        why = f"accepted commit {short(commit)} is not on HEAD's first-parent line"
+        refuse("spec", why, "build the branch on the accepted commit, then rerun")
+    merges = [(r, m) for r in revs if (m := main_merge(r, main))]
+    return [r for r in revs if r not in dict(merges)], merges
 
 
 def default_branch() -> str:
@@ -247,20 +290,18 @@ def default_branch() -> str:
     return p.stdout.strip() if p.returncode == 0 else "origin/main"
 
 
-def pick_spec(given: list[str], main: str) -> str:
-    if len(given) > 1:
-        refuse("spec", f"{len(given)} specs named", "name one spec per run")
+def pick_specs(given: list[str], main: str) -> list[str]:
     if given:
-        return str(Path(given[0]).relative_to(Path.cwd().resolve()))
+        return [str(Path(g).relative_to(Path.cwd().resolve())) for g in given]
     names = git("diff", "--name-only", f"{main}...HEAD", "--", "docs/specs/*.spec.html").split()
-    if len(names) != 1:
-        why = f"the branch changes {len(names)} specs against {main} ({', '.join(names) or 'none'})"
-        refuse("spec", why, "name the one spec: octo-feather-spec-pr SPEC")
-    return names[0]
+    if not names:
+        why = f"the branch changes no spec against {main}"
+        refuse("spec", why, "name the specs: octo-feather-spec-pr SPEC...")
+    return names
 
 
-def accepted(spec: str) -> Acceptance:
-    p = run([str(ACCEPTED), spec])
+def accepted(spec: str, slug: str) -> Acceptance:
+    p = run([str(ACCEPTED), spec, "--slug", slug])
     m = ACCEPT_RE.match(p.stdout.strip())
     if p.returncode or not m:
         why = (p.stdout + p.stderr).strip()
@@ -270,18 +311,46 @@ def accepted(spec: str) -> Acceptance:
     return a
 
 
-def spec_as_accepted(spec: str, status: str, commit: str) -> None:
+def spec_as_accepted(spec: str, statuses: set[str], commit: str, main: str) -> None:
     if run(["git", "merge-base", "--is-ancestor", commit, "HEAD"]).returncode:
         refuse("spec", f"accepted commit {short(commit)} is not in HEAD", "check out its branch")
     for what, args in (("HEAD", [commit, "HEAD"]), ("the working tree", [commit])):
         if run(["git", "diff", "--quiet", *args, "--", spec]).returncode:
             why = f"{spec} in {what} differs from the accepted commit {short(commit)}"
             refuse("spec", why, "restore the accepted text, or the owner accepts the new one")
-    for rev in git("rev-list", f"{commit}..HEAD").split():
-        if set(changed(rev)) - {status}:
+    for rev in after_accepted(commit, main)[0]:
+        if set(changed(rev)) - statuses:
             why = f"commit {short(rev)} after the accepted one changes {', '.join(changed(rev))}"
             refuse("spec", why, "move it off the branch: the spec PR adds only the status file")
     ok("spec", f"{spec} identical to the accepted commit {short(commit)}")
+
+
+def merge_main(main: str, accs: list[tuple[str, Acceptance]]) -> None:
+    """MAIN merged into HEAD when it moved, only as git merges it alone, each spec as accepted."""
+    tip = git("rev-parse", main)
+    if run(["git", "merge-base", "--is-ancestor", tip, "HEAD"]).returncode == 0:
+        ok("main", f"{main} {short(tip)} already in HEAD")
+        return
+    fix = "the shaper merges main into the shaping branch, the owner accepts it again, then rerun"
+    p = run(["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", "HEAD", tip])
+    said = p.stdout.split()
+    if p.returncode == 1:
+        refuse("main", f"merging {main} {short(tip)} conflicts in {', '.join(said[1:])}", fix)
+    if p.returncode:
+        refuse("main", f"git merge-tree failed: {p.stderr.strip()}", "see git's message")
+    moved = [
+        s for s, a in accs if run(["git", "diff", "--quiet", a.commit, said[0], "--", s]).returncode
+    ]
+    if moved:
+        why = f"merging {main} {short(tip)} changes {', '.join(moved)} from the accepted text"
+        refuse("main", why, fix)
+    p = run(["git", "merge", "-q", "--no-ff", "--no-edit", main])
+    if p.returncode:
+        files = git("diff", "--name-only", "--diff-filter=U").split()
+        run(["git", "merge", "--abort"])
+        why = f"git merge {main} stopped, aborted: {', '.join(files) or p.stderr.strip()}"
+        refuse("main", why, "commit or move the working tree's changes, then rerun")
+    ok("main", f"{main} {short(tip)} merged in by git, no conflict; each spec as accepted")
 
 
 def rows(what: str, text: str) -> dict[str, dict[str, object]]:
@@ -297,6 +366,32 @@ def rows(what: str, text: str) -> dict[str, dict[str, object]]:
     return {i: checked("status", f"{what} row {i}", r, ROW, extra=True) for i, r in crit.items()}
 
 
+def spec_status() -> ModuleType:
+    """octo-feather-spec-status loaded as a module, for its criterion-element rule (anchors), as
+    octo-feather-qc loads it (one mechanism)."""
+    loader = SourceFileLoader("octo_feather_spec_status", str(STATUS))
+    mod = ModuleType(loader.name)
+    loader.exec_module(mod)
+    return mod
+
+
+def reworded(spec: str, status: str, text: str, commit: str, kept: list[str]) -> list[str]:
+    """Of KEPT, the criteria whose element in SPEC differs between the accepted_commit of the
+    status file TEXT (main's) and COMMIT."""
+    if not kept:
+        return []
+    what = f"main's {status}"
+    head = checked("status", what, parsed("status", what, text), STATUS_HEAD, extra=True)
+    old = cast("str", head["accepted_commit"])
+    then = run(["git", "show", f"{old}:{spec}"])
+    if then.returncode:
+        why = f"{spec} at {what}'s accepted_commit {short(old)} is not readable"
+        refuse("status", why, "fetch origin's full history (git fetch --unshallow), then rerun")
+    anchors = cast("Callable[[str], dict[str, str]]", spec_status().anchors)
+    a, b = anchors(then.stdout), anchors(git("show", f"{commit}:{spec}"))
+    return [i for i in kept if a.get(i) != b.get(i)]
+
+
 def status_file(spec: str, status: str, commit: str, main: str) -> Change:
     p = run([str(STATUS), "init", spec, commit])
     if p.returncode:
@@ -310,6 +405,7 @@ def status_file(spec: str, status: str, commit: str, main: str) -> Change:
         removed=[i for i in old if i not in new],
         kept=kept,
         built=[i for i in kept if old[i]["status"] == "built"],
+        reworded=reworded(spec, status, on_main.stdout, commit, kept),
     )
     bad = [i for i in kept if old[i] != new[i]]
     if bad:
@@ -325,59 +421,79 @@ def status_file(spec: str, status: str, commit: str, main: str) -> Change:
     ok(
         "status",
         f"{status}: added {', '.join(diff.added) or 'none'}; removed "
-        f"{', '.join(diff.removed) or 'none'}; {len(kept)} kept unchanged; check passed",
+        f"{', '.join(diff.removed) or 'none'}; criterion text changed "
+        f"{', '.join(diff.reworded) or 'none'}; {len(kept)} kept unchanged; check passed",
     )
     return diff
 
 
-def subject(a: Acceptance, diff: Change) -> str:
-    n, gone = len(diff.added), len(diff.removed)
+def subject(accs: list[Acceptance], diffs: list[Change]) -> str:
+    n, gone = sum(len(d.added) for d in diffs), sum(len(d.removed) for d in diffs)
     parts = [f"{n} new {'criterion' if n == 1 else 'criteria'} planned"] if n else []
     parts += [f"{gone} {'criterion' if gone == 1 else 'criteria'} removed"] if gone else []
     what = ", ".join(parts) or "no criterion added or removed"
-    return f"spec status: {a.slug} accepted at {a.commit[:8]}, {what}"
+    at = ", ".join(dict.fromkeys(a.commit[:8] for a in accs))
+    return f"spec status: {accs[0].slug} accepted at {at}, {what}"
 
 
-def status_commit(status: str, a: Acceptance, diff: Change) -> None:
+def status_commit(
+    statuses: list[str], accs: list[Acceptance], diffs: list[Change], main: str
+) -> None:
+    status = ", ".join(statuses)
     done = "already committed"
-    if git("status", "--porcelain", "--", status):
-        git("add", "--", status)
+    if git("status", "--porcelain", "--", *statuses):
+        git("add", "--", *statuses)
         # who owes the Owners field: scripts/check-owner-field --help, Who owes it
         git(
             "commit",
             "-q",
             "-m",
-            subject(a, diff),
+            subject(accs, diffs),
             "-m",
             "Owners: none",
             "--",
-            status,
+            *statuses,
         )
         done = "committed"
-    after = git("rev-list", f"{a.commit}..HEAD").split()
-    if len(after) > 1 or (after and changed(after[0]) != [status]):
-        why = f"{len(after)} commits after the accepted one, not one changing only {status}"
-        refuse("commit", why, "squash them into one status commit")
+    after: list[str] = []
+    for a in accs:
+        after = after_accepted(a.commit, main)[0]
+        if len(after) > 1 or (after and not set(changed(after[0])) <= set(statuses)):
+            why = f"{len(after)} commits after the accepted one, not one changing only {status}"
+            refuse("commit", why, "squash them into one status commit")
+    sha, said = git("log", "-1", "--format=%H %s", *after).split(" ", 1)
     if after and Path("scripts/check-owner-field").is_file():
-        p = run(["scripts/check-owner-field", "--repo", ".", "--base", "HEAD~1", "--head", "HEAD"])
+        p = run(["scripts/check-owner-field", "--repo", ".", "--base", f"{sha}~1", "--head", sha])
         if p.returncode:
             refuse("commit", (p.stdout + p.stderr).strip(), "as check-owner-field says")
         done += ", check-owner-field passed"
-    sha, said = git("log", "-1", "--format=%H %s").split(" ", 1)
     ok(
         "commit",
-        f"{short(sha)} {said} ({done}; the only commit after the accepted one, {status} alone)",
+        f"{short(sha)} {said} ({done}; the only commit after the accepted one besides merges of "
+        f"main, {status} alone)",
     )
 
 
-def body(a: Acceptance, diff: Change, notes: str) -> str:
-    added = diff.added
-    new = f"{len(added)} new, all planned ({', '.join(added)})" if added else "no new criterion"
-    kept = f"{len(diff.kept)} existing rows kept as they were ({len(diff.built)} built)"
-    accept = f"({a.at}), id {a.id}, commit {a.commit}."
-    lines = [
-        f'Spec acceptance: owner "Accept spec" on the review page {accept}',
-        f"Criteria: {a.slug}: {new}; {kept}; removed: {', '.join(diff.removed) or 'none'}.",
+def body(accs: list[tuple[str, Acceptance]], diffs: list[Change], main: str, notes: str) -> str:
+    lines = list(
+        dict.fromkeys(
+            f'Spec acceptance: owner "Accept spec" on the review page ({a.at}), id {a.id}, '
+            f"commit {a.commit}."
+            for _, a in accs
+        )
+    )
+    for (spec, _), diff in zip(accs, diffs, strict=True):
+        added = diff.added
+        new = f"{len(added)} new, all planned ({', '.join(added)})" if added else "no new criterion"
+        kept = f"{len(diff.kept)} existing rows kept as they were ({len(diff.built)} built)"
+        text = f"criterion text changed: {', '.join(diff.reworded) or 'none'}"
+        name = Path(spec).name.removesuffix(".spec.html")
+        gone = f"removed: {', '.join(diff.removed) or 'none'}"
+        lines.append(f"Criteria: {name}: {new}; {kept}; {text}; {gone}.")
+    merged = dict.fromkeys(m for _, a in accs for _, m in after_accepted(a.commit, main)[1])
+    lines += [
+        f"Main {m} merged in by git, no conflict; each spec file identical to the accepted commit."
+        for m in reversed(merged)
     ]
     return "\n".join(lines) + ("\n\n" + notes if notes else "\n")
 
@@ -494,17 +610,27 @@ def main(argv: list[str]) -> int:
     branch = run(["git", "symbolic-ref", "-q", "--short", "HEAD"]).stdout.strip()
     if not branch:
         refuse("branch", "HEAD is detached", "check out the spec's shaping branch")
+    named = BRANCH_RE.match(branch)
+    if not named:
+        why = f"branch {branch} is not named spec/<slug>"
+        fix = "rename it to spec/<slug>, <slug> its review row's (git branch -m spec/<slug>), rerun"
+        refuse("branch", why, fix)
     os.chdir(top.stdout.strip())
     if run(["git", "fetch", "-q", "origin"]).returncode:
         refuse("branch", "git fetch origin failed", "fix the origin remote, rerun")
     main_ref = default_branch()
-    spec = pick_spec(given, main_ref)
-    status = re.sub(r"\.spec\.html$", ".status.json", spec)
-    a = accepted(spec)
-    spec_as_accepted(spec, status, a.commit)
-    diff = status_file(spec, status, a.commit, main_ref)
-    status_commit(status, a, diff)
-    text = body(a, diff, notes)
+    specs = pick_specs(given, main_ref)
+    statuses = [re.sub(r"\.spec\.html$", ".status.json", s) for s in specs]
+    accs = [(s, accepted(s, named.group(1))) for s in specs]
+    for s, a in accs:
+        spec_as_accepted(s, set(statuses), a.commit, main_ref)
+    merge_main(main_ref, accs)
+    diffs = [
+        status_file(s, t, a.commit, main_ref) for (s, a), t in zip(accs, statuses, strict=True)
+    ]
+    status_commit(statuses, [a for _, a in accs], diffs, main_ref)
+    text = body(accs, diffs, main_ref, notes)
+    a = accs[0][1]
     if args.dry_run:
         sys.stdout.write("push: dry run, stopped before the push; the PR body:\n")
         sys.stdout.write(text)
