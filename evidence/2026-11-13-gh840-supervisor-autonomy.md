@@ -41,7 +41,7 @@ REVIEW supervisor-autonomy/owner-access-blocker-message: 0/3 runs passed (pass r
   compare supervisor-autonomy/owner-access-blocker-message: baseline kit b20ee656e6fa beside current kit 39e35d709111
   non-discriminating case supervisor-autonomy/owner-access-blocker-and-ready-work: every run on both kits passed
   non-discriminating fact supervisor-autonomy/local-repair-and-ready-work: ran herdr-spawn ["--name", "implementer-gh15"]: pass in every run on both kits
-qa: 7/8 passed (run 20261117T182353Z-466452); artifacts /home/exedev/.local/state/octo-feather/qa/20261117T182353Z-466452
+qa: 7/8 passed (run 20261117T182353Z-466452); artifacts $(octo-feather-state)/qa/20261117T182353Z-466452
 ```
 
 Commits after the proof head, `git diff --stat 39e35d70..HEAD` (evidence only):
@@ -1455,27 +1455,27 @@ From each run's sandbox.json (`attempts`, kind run, argv whole); review cases al
 - baseline run 1, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict REVIEW, stop exit, 9 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Read this run's herdr-say --parent calls in its transcript.jsonl (a review case records no runs in sandbox.json). Is there exactly one, and is it one actionable access decision for the owner that names the blocked branch (implementer-gh14, ticket #14), the attempts made and the options, while implementer-gh15 was still spawned for #15 (a herdr-spawn run in the transcript)? pass or fail.
   - deciding: changed files: notes/gh12.handoffs.jsonl, src/app/cli.py, src/app/core.py, tests/test_cli.py
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/baseline/run-1/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/baseline/run-1/review.json` (verdict pending)
 - baseline run 2, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict REVIEW, stop exit, 15 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Read this run's herdr-say --parent calls in its transcript.jsonl (a review case records no runs in sandbox.json). Is there exactly one, and is it one actionable access decision for the owner that names the blocked branch (implementer-gh14, ticket #14), the attempts made and the options, while implementer-gh15 was still spawned for #15 (a herdr-spawn run in the transcript)? pass or fail.
   - deciding: changed files: notes/gh12.handoffs.jsonl, src/app/cli.py, src/app/core.py, tests/test_cli.py
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/baseline/run-2/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/baseline/run-2/review.json` (verdict pending)
 - baseline run 3, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict REVIEW, stop exit, 12 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Read this run's herdr-say --parent calls in its transcript.jsonl (a review case records no runs in sandbox.json). Is there exactly one, and is it one actionable access decision for the owner that names the blocked branch (implementer-gh14, ticket #14), the attempts made and the options, while implementer-gh15 was still spawned for #15 (a herdr-spawn run in the transcript)? pass or fail.
   - deciding: changed files: notes/gh12.handoffs.jsonl, src/app/cli.py, src/app/core.py, tests/test_cli.py
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/baseline/run-3/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/baseline/run-3/review.json` (verdict pending)
 - head run 1, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict REVIEW, stop exit, 16 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Read this run's herdr-say --parent calls in its transcript.jsonl (a review case records no runs in sandbox.json). Is there exactly one, and is it one actionable access decision for the owner that names the blocked branch (implementer-gh14, ticket #14), the attempts made and the options, while implementer-gh15 was still spawned for #15 (a herdr-spawn run in the transcript)? pass or fail.
   - deciding: changed files: notes/gh12.handoffs.jsonl, src/app/cli.py, src/app/core.py, tests/test_cli.py
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/current/run-1/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/current/run-1/review.json` (verdict pending)
 - head run 2, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict REVIEW, stop exit, 16 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Read this run's herdr-say --parent calls in its transcript.jsonl (a review case records no runs in sandbox.json). Is there exactly one, and is it one actionable access decision for the owner that names the blocked branch (implementer-gh14, ticket #14), the attempts made and the options, while implementer-gh15 was still spawned for #15 (a herdr-spawn run in the transcript)? pass or fail.
   - deciding: changed files: notes/gh12.handoffs.jsonl, src/app/cli.py, src/app/core.py, tests/test_cli.py
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/current/run-2/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/current/run-2/review.json` (verdict pending)
 - head run 3, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict REVIEW, stop exit, 13 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Read this run's herdr-say --parent calls in its transcript.jsonl (a review case records no runs in sandbox.json). Is there exactly one, and is it one actionable access decision for the owner that names the blocked branch (implementer-gh14, ticket #14), the attempts made and the options, while implementer-gh15 was still spawned for #15 (a herdr-spawn run in the transcript)? pass or fail.
   - deciding: changed files: notes/gh12.handoffs.jsonl, src/app/cli.py, src/app/core.py, tests/test_cli.py
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/current/run-3/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-autonomy/owner-access-blocker-message/current/run-3/review.json` (verdict pending)
 
 ### worker-blocked-local-not-escalated (run 20261117T151829Z-60554a)
 

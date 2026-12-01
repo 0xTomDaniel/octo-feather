@@ -19,7 +19,7 @@ say rc=1 dt=10.0 out: pane=w7K:pA
 {"error":{"code":"agent_prompt_stalled","message":"agent prompt produced no observed working or blocked state within 5000 ms; current status is idle"},...}
 herdr-say: prompt to w7K:p9 (pane w7K:pA, state idle) stalled: typed but never seen to land (agent_prompt_stalled); it may sit unsent in that pane
 --- pane w7K:pA bottom (launch command still on screen, the text under it, Pi's TUI not drawn):
-...--append-system-prompt /home/exedev/.cache/octo-feather/roles/code-reviewer-4404bcb8c4ba.md --session-id a39ec68c-...
+...--append-system-prompt ~/.cache/octo-feather/roles/code-reviewer-4404bcb8c4ba.md --session-id a39ec68c-...
 Resumed from park as pane=w7K:pA. reply ok
 {"agent_status":"idle"}
 === resume 2  (fresh spawn, then herdr-say at once: the prime)

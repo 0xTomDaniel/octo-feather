@@ -12,7 +12,7 @@ The drive (each case's scratch env prefix and the exclude note cut):
 verify-octo-feather: scratch Herdr session verify-relaunch: socket /tmp/vof-p_7j8yoy/herdr/sessions/verify-relaunch/herdr.sock
 verify-octo-feather: start: director w1:p2 session 6fd5e34a-b76e-4239-8701-8163a23b3495; director.toml pane = "w1:p2"
 PASS start: octo-feather-start --director --cwd /tmp/verify-octo-feather.1000.2285739392/run/scratch/director-relaunch/target 
-    stderr: octo-feather-start: next, send the director its /goal, then a kickoff brief filled from /home/exedev/src/octo-feather-gh1141-1311/docs/kickoff-brief.md
+    stderr: octo-feather-start: next, send the director its /goal, then a kickoff brief filled from <worktree>/docs/kickoff-brief.md
     exit: 0
 PASS busy: octo-feather-start --director --relaunch --wait 20 --cwd /tmp/verify-octo-feather.1000.2285739392/run/scratch/director-relaunch/target 
     stderr: octo-feather-start: refused: the director at pane w1:p2 is busy (last read working): not idle or done for 4 reads 15 s apart within --wait 20 s; its turn is never interrupted. Retry once it is idle; nothing changed
@@ -48,7 +48,7 @@ PASS replace-own-pane: env HERDR_PANE_ID=w2:p2 octo-feather-start --director --r
     exit: 64
 verify-octo-feather: replace: fresh director w2:p3; w2:p2 now director-outgoing-20261125t2248z; agent get, director.toml and both messages: /tmp/verify-octo-feather.1000.2285739392/evidence/director-relaunch
 PASS replace: octo-feather-start --director --replace --wait 120 --cwd /tmp/verify-octo-feather.1000.2285739392/run/scratch/director-relaunch/target 
-    stderr: octo-feather-start: next, send the director its /goal, then a kickoff brief filled from /home/exedev/src/octo-feather-gh1141-1311/docs/kickoff-brief.md
+    stderr: octo-feather-start: next, send the director its /goal, then a kickoff brief filled from <worktree>/docs/kickoff-brief.md
     exit: 0
 verify-octo-feather: director-relaunch: scratch Herdr verify-relaunch and the dead model stopped; evidence: /tmp/verify-octo-feather.1000.2285739392/evidence/director-relaunch
 verify-octo-feather: drive director-relaunch PASS

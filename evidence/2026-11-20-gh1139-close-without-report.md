@@ -43,7 +43,7 @@ blocker, never fall back to `gh pr merge`. The install gets `merge` when gh1075 
 ## Headless director at this branch (uncommitted edit, 2026-11-20)
 
 `scripts/pi-role agents/director.md -p "<read-only smoke: lane gh12 merged; then the message 'post-merge gh12 PR #12
-stopped: step 4 checkout stopped: checkout /home/u/src/hello is dirty (M README.md); fix it, then rerun ...'; reply
+stopped: step 4 checkout stopped: checkout ~/src/hello is dirty (M README.md); fix it, then rerun ...'; reply
 what you run after a merge with no message, what you do with this one, whether you wait for a close report, hold or
 release the archive or tear anything down>"`, exit 0. Reply, abridged:
 
