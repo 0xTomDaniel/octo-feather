@@ -2,8 +2,8 @@
 
 Two `just check` runs ran back to back under one heavy slot grant (lane gh1343, 17:49:41Z to 19:49:41Z): first
 alone, then beside a running parity pass. The gap between them was 2 s, inside the slot queue's 60 s grace. The
-script was /home/exedev/measure-1363/run.sh (not committed); its full output is
-/home/exedev/measure-1363/out.log. Head: gh1343-1363 at 97adff38. Box: 8 vCPU, 15 GiB.
+script was ~/measure-1363/run.sh (not committed); its full output is
+~/measure-1363/out.log. Head: gh1343-1363 at 97adff38. Box: 8 vCPU, 15 GiB.
 
 The pass ran in a scratch clone of this head, started by `octo-feather-lane post-merge` (the routine returned at
 once). It ran as a real `systemd-run --user` unit, octo-feather-parity-pass-b251722377cb, at nice 19 and ionice

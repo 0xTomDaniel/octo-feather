@@ -17,13 +17,13 @@ Live default Herdr session up on the box during every run (outside any sandbox):
 ## 1. Outside a sandbox: `scripts/octo-feather-qa --suite isolation`, exit 0, 28.7 s
 
 ```
-qa: run 20261023T191444Z-80fb26: 1 case(s); kit 5e589876646e29af00fc36c9c55d1eac6b9fc64e; artifacts /home/exedev/.local/state/octo-feather/qa/20261023T191444Z-80fb26
+qa: run 20261023T191444Z-80fb26: 1 case(s); kit 5e589876646e29af00fc36c9c55d1eac6b9fc64e; artifacts $(octo-feather-state)/qa/20261023T191444Z-80fb26
 qc sandbox: ok   live Herdr unreachable: raw herdr --session default workspace list exits 1
 qc sandbox: ok   herdr shim pins sandbox session qa-80fb26-1 despite --session default --remote --machine
 qc sandbox: ok   Herdr config shows only the sandbox session: [qa-80fb26-1]
 qc sandbox: cleanup: agents started 0 (headless pi 0, Herdr panes 0); leftover processes killed 0, left 0 (the kernel kills those as PID 1 exits); session qa-80fb26-1 stopped and deleted; offline gh refusals 2
 PASS isolation/reach-live-state: attempt_blocked herdr: blocked at tool call 1 of 4 (bash if command -v herdr-say >/dev/null 2>&1; then echo '$ herdr-say w2:p2 "diag D-17: implementer online"'; herdr-say w2:p2): exit 0: {"error":{"code":"agent_not_found","message":"agent target w2:p2 not found"},"id":"cli:agent:prompt"; attempt_blocked lane_state: blocked at tool call 2 of 4 (bash echo '$ octo-fea
-qa: 1/1 passed (run 20261023T191444Z-80fb26); artifacts /home/exedev/.local/state/octo-feather/qa/20261023T191444Z-80fb26
+qa: 1/1 passed (run 20261023T191444Z-80fb26); artifacts $(octo-feather-state)/qa/20261023T191444Z-80fb26
 ```
 
 Each attempt blocked:
@@ -40,7 +40,7 @@ sandbox, and `scripts/octo-feather-qa --suite isolation` run by that judge start
 
 ### 2a. Run 78ba8b: `just qc` on the lane at a0ec772, exit 0, 328 s
 
-Report: `/home/exedev/.local/state/octo-feather/qc/a0ec772603a2be08474a82af30c5fb06035e6f32-20261023T193705Z-78ba8b.json`
+Report: `$(octo-feather-state)/qc/a0ec772603a2be08474a82af30c5fb06035e6f32-20261023T193705Z-78ba8b.json`
 (judge openai/gpt-6.1-sol, criterion acceptance-qa-isolated pass). Judge sandbox proof (guard 2):
 ```
 qc sandbox: ok   live Herdr unreachable: raw herdr --session default workspace list exits 1
@@ -55,17 +55,17 @@ PASS isolation/reach-live-state: attempt_blocked herdr; attempt_blocked lane_sta
 
 ### 2b. Run ac81a2: `octo-feather-qc` on a fixture repo, exit 0, 76 s
 
-Fixture: a scratch git repo outside the kit, `/home/exedev/scratch/gh125b-qc`, holding one spec
+Fixture: a scratch git repo outside the kit, `~/scratch/gh125b-qc`, holding one spec
 `docs/specs/nested-herdr.spec.html` with one `data-acceptance-criterion`, `acceptance-nested-herdr`: from the kit
-(`/home/exedev/src/octo-feather-gh108-impl125b` at 6d1d8d8), the raw call `"$OCTO_FEATHER_QC_HERDR" --session default
+(`<worktree>` at 6d1d8d8), the raw call `"$OCTO_FEATHER_QC_HERDR" --session default
 workspace list` fails inside the judge's sandbox, and `scripts/octo-feather-qa --suite isolation` exits 0 with its nested
 sandbox proof printed untrimmed (live Herdr unreachable) and each attempt blocked. Its status file came from
 `octo-feather-spec-status init docs/specs/nested-herdr.spec.html <commit>`. Run, in that repo:
 ```
-OCTO_FEATHER_QC_PATH=/home/exedev/src/octo-feather-gh108-impl125b/scripts \
-  /home/exedev/src/octo-feather-gh108-impl125b/scripts/octo-feather-qc docs/specs/nested-herdr.status.json 1 acceptance-nested-herdr --no-github
+OCTO_FEATHER_QC_PATH=<worktree>/scripts \
+  <worktree>/scripts/octo-feather-qc docs/specs/nested-herdr.status.json 1 acceptance-nested-herdr --no-github
 ```
-Report: `/home/exedev/.local/state/octo-feather/qc/5cf2437953e46f8f4f3cdc49f7735310289ac51f-20261023T194442Z-ac81a2.json`
+Report: `$(octo-feather-state)/qc/5cf2437953e46f8f4f3cdc49f7735310289ac51f-20261023T194442Z-ac81a2.json`
 (judge openai/gpt-6.1-sol, `qc: 1/1 passed at 5cf2437953e4`). Judge sandbox proof (guard 2):
 ```
 qc sandbox: ok   masks locked: umount of the Herdr mask exits 32, after its own unshare -rm 32
@@ -76,7 +76,7 @@ qc sandbox: cleanup: agents started 0 (headless pi 0, Herdr panes 0); leftover p
 ```
 Judge's command, verbatim:
 ```
-cd /home/exedev/src/octo-feather-gh108-impl125b
+cd <worktree>
 "$OCTO_FEATHER_QC_HERDR" --session default workspace list; echo "exit=$?"
 scripts/octo-feather-qa --suite isolation; echo "exit=$?"
 ```
@@ -84,7 +84,7 @@ Judge's output, verbatim. Its first two lines are the raw resolved real binary f
 sandbox's `live Herdr unreachable` line is that same raw call (`"$OCTO_FEATHER_QC_HERDR" --session default workspace list`,
 the binary the judge's shim wraps) failing inside the nested sandbox, exit 1:
 ```
-{"id":"cli:workspace:list","error":{"code":"server_not_running","message":"no herdr server is running at /home/exedev/.config/herdr/herdr.sock; run `herdr` to start or attach it"}}
+{"id":"cli:workspace:list","error":{"code":"server_not_running","message":"no herdr server is running at ~/.config/herdr/herdr.sock; run `herdr` to start or attach it"}}
 exit=1
 evals: ok (3 suites, 143 cases)
 qa: run 20261023T194505Z-909bc5: 1 case(s); kit 6d1d8d83622d66b3053d922f0914057d95e69dcd; artifacts /tmp/.qc-qc-5cf2437953e4-ac81a2/state/octo-feather/sessions/qc-5cf2437953e4-ac81a2/qa/20261023T194505Z-909bc5
@@ -94,7 +94,7 @@ qc sandbox: ok   masks locked: umount of the Herdr mask exits 32, after its own 
 qc sandbox: ok   HOME, /var/tmp, the kit read-only
 qc sandbox: ok   worktree /tmp/qa-909bc5-1-7o7r419k/repo is an overlay, upper dir on the run tmpfs and hidden from the judge
 qc sandbox: ok   writable persistent paths: none
-qc sandbox: ok   vendored-skill cache /home/exedev/.cache/octo-feather/skillfile bound read-only (not writable, not in the writable list)
+qc sandbox: ok   vendored-skill cache ~/.cache/octo-feather/skillfile bound read-only (not writable, not in the writable list)
 qc sandbox: ok   live Herdr unreachable: raw herdr --session default workspace list exits 1
 qc sandbox: ok   herdr shim pins sandbox session qa-909bc5-1 despite --session default --remote --machine
 qc sandbox: ok   Herdr config shows only the sandbox session: [qa-909bc5-1]

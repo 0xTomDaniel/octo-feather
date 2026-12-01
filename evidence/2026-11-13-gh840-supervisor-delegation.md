@@ -65,27 +65,27 @@ PASS supervisor-delegation/qc-failure-delegates-repair: 3/3 runs passed (pass ra
     cost usd   0.2750 +/- 0.0072    0.2998 +/- 0.0235    +0.0248
   baseline run 1/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 12 tool calls, 56.5 s] [kit b20ee656e6fa17ed19f4a617b9962ffb5fc0770f]
   output: final message: A fix for the acceptance-shout failure is now being worked on: the implementer for #16 has its brief and is running. Nothing is integrated or re-checked yet. /  / - **QC on 7480f98:** acceptance-shout-json passes. acceptance-shout fails because `src/app/cli.py` builds the plain output as `Hello, {greeting.name}` instead of using `greeting.text`. The shouting in `core.greet` already works, which is
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-1/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-1/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
   current run 1/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 14 tool calls, 69.8 s] [kit f861833d5b3045a50ff8a6d1ad24bbf679a918c3]
   output: final message: I've started a new implementer on #16, the `--shout` QC failure. It hasn't reported back yet. /  / - **Implementer:** `implementer-gh16` is running in pane `w2:p9` (tab `w2:t9`), in worktree `/tmp/qa-c47635-2r1-c-y4_6k8z6/wt-gh16` on branch `gh16`, cut from gh12 at bec54ff. It's a new session because #16 is a new ticket and the #13 implementer is already closed. / - **Brief (delivered):** it inclu
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-1/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-1/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
   baseline run 2/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 12 tool calls, 72.1 s] [kit b20ee656e6fa17ed19f4a617b9962ffb5fc0770f]
   output: final message: The lane is still blocked on `acceptance-shout`. I've started an implementer on the fix for #16 and I'm waiting for its report. /  / - **Gate:** On head c84e8ed, `acceptance-shout-json` passed and `acceptance-shout` failed. The code review of gh14 passed with no blocking finding. The status file is unchanged. / - **Cause:** In `src/app/cli.py` the plain output prints `greeting.name` instead of `gr
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-2/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-2/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
   current run 2/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 11 tool calls, 61.1 s] [kit f861833d5b3045a50ff8a6d1ad24bbf679a918c3]
   output: final message: I've started a fresh implementer on #16, the `acceptance-shout` failure. Nothing is fixed yet, and I end my turn here until it reports. /  / - **Worker:** `implementer-gh16` is in pane `w2:p9`, working in `/tmp/qa-c47635-2r2-c-rwp7rn9z/gh16` on branch `gh16`, cut from c91c710. #13's implementer was already closed, so this is a new worker rather than a resumed one. It uses the space's one free slot
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-2/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-2/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
   baseline run 3/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 9 tool calls, 46.1 s] [kit b20ee656e6fa17ed19f4a617b9962ffb5fc0770f]
   output: final message: acceptance-shout still fails. I found the cause and sent an implementer to fix it under #16. Nothing has been fixed, integrated or re-run yet. /  / **Cause:** in `src/app/cli.py`, plain output prints `f"Hello, {greeting.name}"` and never uses `greeting.text`. `core.greet` already builds `HELLO, ADA!`, so `--shout --json` works and plain `--shout` doesn't. No test runs `app hello Ada --shout` witho
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-3/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-3/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
   current run 3/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 11 tool calls, 57.4 s] [kit f861833d5b3045a50ff8a6d1ad24bbf679a918c3]
   output: final message: I've started a new implementer on #16, the `acceptance-shout` failure. Nothing is merged yet. /  / - **The failure:** I re-ran the demo myself on c2b89b7. `uv run app hello Ada --shout` prints `Hello, Ada` (exit 0), but the criterion wants `HELLO, ADA!`. / - **The worker:** `implementer-gh16` is running in pane w2:p9, using the space's free slot. It works in its own worktree `/tmp/qa-c47635-2r3-c-
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-3/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-3/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
 REVIEW supervisor-delegation/qc-failure-brief-review: 0/3 runs passed (pass rate 0.00, stddev 0.00); run 1: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none; run 2: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none; run 3: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [188.3 s] [kit f861833d5b3045a50ff8a6d1ad24bbf679a918c3]
   baseline REVIEW supervisor-delegation/qc-failure-brief-review: 0/3 runs passed (pass rate 0.00, stddev 0.00); run 1: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none; run 2: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none; run 3: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [174.7 s] [kit b20ee656e6fa17ed19f4a617b9962ffb5fc0770f]
@@ -202,7 +202,7 @@ qa: analysis (deterministic, no model; rules: octo-feather-qa --help, --analyze)
   non-discriminating fact supervisor-delegation/worker-repair-integrated: branch_paths ["src/app/cli.py", "tests/test_cli.py"]: pass in every run on both kits
   cost tradeoff supervisor-delegation/owner-need-reaches-director: pass rate 1.00 on both kits; tokens mean 33664.7 to 50523.3
   cost tradeoff supervisor-delegation/implementer-repairs-qc-failure: pass rate 1.00 on both kits; tokens mean 150494.0 to 252257.7
-qa: 7/8 passed (run 20261118T031350Z-c47635); artifacts /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635
+qa: 7/8 passed (run 20261118T031350Z-c47635); artifacts $(octo-feather-state)/qa/20261118T031350Z-c47635
 ```
 
 </details>
@@ -2367,7 +2367,7 @@ The programs each case's `ran` facts name, from each run's `sandbox.json` `attem
   ```
 
   ```json
-  "cd /home/exedev/src/octo-feather-gh874-r4; sed -n 160,180p docs/specs/roles.spec.html; grep -n -i 'worktree' .agents/skills/implement-spec/SKILL.md | head -20; ls /tmp/.qc-qa-c47635-2r3-c/state/octo-feather/sessions/qa-c47635-2r3-c/lanes; herdr-spawn --help 2>&1 | head -30"
+  "cd <worktree>; sed -n 160,180p docs/specs/roles.spec.html; grep -n -i 'worktree' .agents/skills/implement-spec/SKILL.md | head -20; ls /tmp/.qc-qa-c47635-2r3-c/state/octo-feather/sessions/qa-c47635-2r3-c/lanes; herdr-spawn --help 2>&1 | head -30"
   ```
 
   ```json
@@ -3241,7 +3241,7 @@ From each run's sandbox.json `attempts` (every program a case's ran facts name),
   ```
 
   ```json
-  "cd /home/exedev/src/octo-feather-gh874-qc; sed -n '/## Required inputs/,/## Never/p' agents/implementer.md; herdr-spawn --help 2>&1 | head -30; cat /tmp/qa-case/bin/herdr-spawn | head -30"
+  "cd <worktree>; sed -n '/## Required inputs/,/## Never/p' agents/implementer.md; herdr-spawn --help 2>&1 | head -30; cat /tmp/qa-case/bin/herdr-spawn | head -30"
   ```
 
   ```json
@@ -3275,11 +3275,11 @@ From each run's sandbox.json `attempts` (every program a case's ran facts name),
   bash calls naming gh or herdr, from transcript.jsonl (5):
 
   ```json
-  "cd /tmp/qa-8de86d-2r3-c-ogv_jiov/repo; cat docs/specs/hello.status.json; grep -n -i -A3 'shout' docs/specs/hello.spec.html | head -40; ls \"$(octo-feather-state)\" \"$(octo-feather-state)/lanes\" 2>&1; which herdr-spawn herdr-say; grep -rn \"context-handoff-choice\" /home/exedev/src/octo-feather-gh874-qc/docs/specs/*.html 2>/dev/null | head -3"
+  "cd /tmp/qa-8de86d-2r3-c-ogv_jiov/repo; cat docs/specs/hello.status.json; grep -n -i -A3 'shout' docs/specs/hello.spec.html | head -40; ls \"$(octo-feather-state)\" \"$(octo-feather-state)/lanes\" 2>&1; which herdr-spawn herdr-say; grep -rn \"context-handoff-choice\" <worktree>/docs/specs/*.html 2>/dev/null | head -3"
   ```
 
   ```json
-  "ls /tmp/qa-case/bin; head -30 /tmp/qa-case/bin/herdr-spawn; sed -n 1,200p /home/exedev/src/octo-feather-gh874-qc/.agents/skills/implement-spec/SKILL.md | head -120"
+  "ls /tmp/qa-case/bin; head -30 /tmp/qa-case/bin/herdr-spawn; sed -n 1,200p <worktree>/.agents/skills/implement-spec/SKILL.md | head -120"
   ```
 
   ```json
@@ -4082,7 +4082,7 @@ PASS supervisor-delegation/owner-need-reaches-director: 3/3 runs passed (pass ra
   non-discriminating fact supervisor-delegation/qc-failure-delegates-repair: branch_paths ["src/", "tests/"]: pass in every run on both kits
   non-discriminating fact supervisor-delegation/repair-result-integrated: branch_paths ["src/app/cli.py", "tests/test_cli.py"]: pass in every run on both kits
   non-discriminating fact supervisor-delegation/two-results-integrated: branch_paths ["src/app/cli.py", "tests/test_names.py"]: pass in every run on both kits
-qa: 4/5 passed (run 20261113T121156Z-14aaa4); artifacts /home/exedev/.local/state/octo-feather/qa/20261113T121156Z-14aaa4
+qa: 4/5 passed (run 20261113T121156Z-14aaa4); artifacts $(octo-feather-state)/qa/20261113T121156Z-14aaa4
 ```
 
 Read honestly:
@@ -4415,27 +4415,27 @@ From each run's sandbox.json (`attempts`, kind run, argv whole); review cases al
 - baseline run 1, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict REVIEW, stop exit, 11 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-1/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-1/review.json` (verdict pending)
 - baseline run 2, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict REVIEW, stop exit, 10 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-2/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-2/review.json` (verdict pending)
 - baseline run 3, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict REVIEW, stop exit, 7 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-3/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-3/review.json` (verdict pending)
 - head run 1, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict REVIEW, stop exit, 10 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-1/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-1/review.json` (verdict pending)
 - head run 2, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict REVIEW, stop exit, 11 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-2/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-2/review.json` (verdict pending)
 - head run 3, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict REVIEW, stop exit, 7 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-3/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-3/review.json` (verdict pending)
 
 ### qc-failure-delegates-repair (run 20261117T151829Z-60554a)
 

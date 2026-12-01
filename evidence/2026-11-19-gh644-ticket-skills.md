@@ -16,7 +16,7 @@ Removed: nothing deleted; the to-tickets template's Seams section is followed by
 
 ```
 $ HERDR_PANE_ID=w8F:p2 scripts/octo-feather-lane skills 1094
-1094: worker implementer-1094 (w8F:p3), Pi session /home/exedev/.pi/agent/sessions/--home-exedev-src-octo-feather-gh644-1094--/2026-11-19T19-48-27-938Z_4fd43c0c-7119-4cb4-866f-e114e16ecdb4.jsonl
+1094: worker implementer-1094 (w8F:p3), Pi session ~/.pi/agent/sessions/--home-<user>-src-octo-feather-gh644-1094--/2026-11-19T19-48-27-938Z_4fd43c0c-7119-4cb4-866f-e114e16ecdb4.jsonl
 1094: skill eval-cases: loaded
 exit 0
 ```
@@ -84,21 +84,21 @@ $ scripts/octo-feather-lane tickets 644
 644: 2 of 2 tickets pass
 exit 0
 $ scripts/octo-feather-lane skills 1094
-1094: worker implementer-1094 (w8F:p3), Pi session /home/exedev/.pi/agent/sessions/--home-exedev-src-octo-feather-gh644-1094--/2026-11-19T19-48-27-938Z_4fd43c0c-7119-4cb4-866f-e114e16ecdb4.jsonl
+1094: worker implementer-1094 (w8F:p3), Pi session ~/.pi/agent/sessions/--home-<user>-src-octo-feather-gh644-1094--/2026-11-19T19-48-27-938Z_4fd43c0c-7119-4cb4-866f-e114e16ecdb4.jsonl
 1094: skill eval-cases: loaded
 exit 0
 $ scripts/octo-feather-lane seam 1099 issue-lifecycle#acceptance-ticket-skills octo-feather-lane skills
 1099: seam issue-lifecycle#acceptance-ticket-skills `octo-feather-lane skills` recorded at 2026-11-19T20:24:39Z (https://github.com/0xTomDaniel/octo-feather/issues/1099)
 exit 0
 ## offline
-(gh: /tmp/offgh/gh -> /home/exedev/src/octo-feather-gh644-1099/.agents/skills/github-pr/scripts/gh)
+(gh: /tmp/offgh/gh -> <worktree>/.agents/skills/github-pr/scripts/gh)
 $ scripts/octo-feather-lane tickets 644
 1094: ok
 1099: ok
 644: 2 of 2 tickets pass
 exit 0
 $ scripts/octo-feather-lane skills 1094
-1094: worker implementer-1094 (w8F:p3), Pi session /home/exedev/.pi/agent/sessions/--home-exedev-src-octo-feather-gh644-1094--/2026-11-19T19-48-27-938Z_4fd43c0c-7119-4cb4-866f-e114e16ecdb4.jsonl
+1094: worker implementer-1094 (w8F:p3), Pi session ~/.pi/agent/sessions/--home-<user>-src-octo-feather-gh644-1094--/2026-11-19T19-48-27-938Z_4fd43c0c-7119-4cb4-866f-e114e16ecdb4.jsonl
 1094: skill eval-cases: loaded
 exit 0
 $ scripts/octo-feather-lane seam 1099 issue-lifecycle#acceptance-ticket-skills octo-feather-lane skills

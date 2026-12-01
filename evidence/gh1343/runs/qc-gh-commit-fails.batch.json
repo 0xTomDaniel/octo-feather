@@ -8,5 +8,5 @@
  "fast_wait": null,
  "memory": [],
  "logs": "/tmp/parity-qc-gh-commit-fails-g2aar3ls",
- "first_failing": "AssertionError: unshare -cn timeout -k 5 180 /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-4u6i96h0/scripts/octo-feather-qc docs/specs/demo.status.json 5 acceptance-a: exit 2, want 0"
+ "first_failing": "AssertionError: unshare -cn timeout -k 5 180 <worktree>/.git/octo-feather/parity-kit-4u6i96h0/scripts/octo-feather-qc docs/specs/demo.status.json 5 acceptance-a: exit 2, want 0"
 }

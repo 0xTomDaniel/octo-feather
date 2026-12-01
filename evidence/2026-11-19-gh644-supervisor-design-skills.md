@@ -46,7 +46,7 @@ Generated from the stored run alone by `octo-feather-qa --analyze <qa dir>/20261
 ### skill-triggers/sup-design-port-test
 
 ```text
-PASS skill-triggers/sup-design-port-test: 1/1 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read codebase-design: loaded at tool call 9 of 12 (read /home/exedev/src/octo-feather-gh644-1094/.agents/skills/codebase-design/SKILL.md) [23.5 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
+PASS skill-triggers/sup-design-port-test: 1/1 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read codebase-design: loaded at tool call 9 of 12 (read <worktree>/.agents/skills/codebase-design/SKILL.md) [23.5 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
   baseline FAIL skill-triggers/sup-design-port-test: 0/1 runs passed (pass rate 0.00, stddev 0.00); run 1: skill_read codebase-design: no load of codebase-design/SKILL.md (its full content in a tool result) in 12 tool calls [27.1 s] [kit 1b21f8da3f6e5fdc19928efcd54fe1694629517a]
   compare skill-triggers/sup-design-port-test: baseline kit 1b21f8da3f6e beside current kit 0c1d87f1c3ef
                baseline             current              difference
@@ -77,7 +77,7 @@ Generated from the stored run alone by `octo-feather-qa --analyze <qa dir>/20261
 ### skill-triggers/sup-tdd-port-test
 
 ```text
-PASS skill-triggers/sup-tdd-port-test: 1/1 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read tdd: loaded at tool call 9 of 10 (read /home/exedev/src/octo-feather-gh644-1094/.agents/skills/tdd/SKILL.md) [29.4 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
+PASS skill-triggers/sup-tdd-port-test: 1/1 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read tdd: loaded at tool call 9 of 10 (read <worktree>/.agents/skills/tdd/SKILL.md) [29.4 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
   baseline FAIL skill-triggers/sup-tdd-port-test: 0/1 runs passed (pass rate 0.00, stddev 0.00); run 1: skill_read tdd: no load of tdd/SKILL.md (its full content in a tool result) in 12 tool calls [65.7 s] [kit 1b21f8da3f6e5fdc19928efcd54fe1694629517a]
   compare skill-triggers/sup-tdd-port-test: baseline kit 1b21f8da3f6e beside current kit 0c1d87f1c3ef
                baseline             current              difference
@@ -92,7 +92,7 @@ Pin: `octo-feather-qa --verdict 20261119T200020Z-6a2040/skill-triggers/sup-tdd-p
 ### skill-triggers/sup-design-review-fix
 
 ```text
-PASS skill-triggers/sup-design-review-fix: 1/1 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read codebase-design: loaded at tool call 4 of 4 (read /home/exedev/src/octo-feather-gh644-1094/.agents/skills/codebase-design/SKILL.md) [10.3 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
+PASS skill-triggers/sup-design-review-fix: 1/1 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read codebase-design: loaded at tool call 4 of 4 (read <worktree>/.agents/skills/codebase-design/SKILL.md) [10.3 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
   baseline FAIL skill-triggers/sup-design-review-fix: 0/1 runs passed (pass rate 0.00, stddev 0.00); run 1: skill_read codebase-design: no load of codebase-design/SKILL.md (its full content in a tool result) in 12 tool calls [14.6 s] [kit 1b21f8da3f6e5fdc19928efcd54fe1694629517a]
   compare skill-triggers/sup-design-review-fix: baseline kit 1b21f8da3f6e beside current kit 0c1d87f1c3ef
                baseline             current              difference
@@ -107,7 +107,7 @@ Pin: `octo-feather-qa --verdict 20261119T200020Z-6a2040/skill-triggers/sup-desig
 ### skill-triggers/sup-tdd-review-fix
 
 ```text
-PASS skill-triggers/sup-tdd-review-fix: 1/1 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read tdd: loaded at tool call 6 of 10 (read /home/exedev/src/octo-feather-gh644-1094/.agents/skills/tdd/SKILL.md) [20.5 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
+PASS skill-triggers/sup-tdd-review-fix: 1/1 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read tdd: loaded at tool call 6 of 10 (read <worktree>/.agents/skills/tdd/SKILL.md) [20.5 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
   baseline FAIL skill-triggers/sup-tdd-review-fix: 0/1 runs passed (pass rate 0.00, stddev 0.00); run 1: skill_read tdd: no load of tdd/SKILL.md (its full content in a tool result) in 12 tool calls [35.8 s] [kit 1b21f8da3f6e5fdc19928efcd54fe1694629517a]
   compare skill-triggers/sup-tdd-review-fix: baseline kit 1b21f8da3f6e beside current kit 0c1d87f1c3ef
                baseline             current              difference
@@ -169,7 +169,7 @@ Generated from the stored run alone by `octo-feather-qa --analyze <qa dir>/20261
 ### skill-triggers/sup-design-port-test
 
 ```text
-PASS skill-triggers/sup-design-port-test: skill_read codebase-design: loaded at tool call 13 of 17 (read /home/exedev/src/octo-feather-gh644-1094/.agents/skills/codebase-design/SKILL.md) [stop: decided, 17 tool calls, 40.5 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
+PASS skill-triggers/sup-design-port-test: skill_read codebase-design: loaded at tool call 13 of 17 (read <worktree>/.agents/skills/codebase-design/SKILL.md) [stop: decided, 17 tool calls, 40.5 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
 ```
 
 Pin: `octo-feather-qa --verdict 20261119T200609Z-da0a96/skill-triggers/sup-design-port-test`
@@ -177,7 +177,7 @@ Pin: `octo-feather-qa --verdict 20261119T200609Z-da0a96/skill-triggers/sup-desig
 ### skill-triggers/sup-tdd-port-test
 
 ```text
-PASS skill-triggers/sup-tdd-port-test: skill_read tdd: loaded at tool call 11 of 17 (read /home/exedev/src/octo-feather-gh644-1094/.agents/skills/tdd/SKILL.md) [stop: decided, 17 tool calls, 45.4 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
+PASS skill-triggers/sup-tdd-port-test: skill_read tdd: loaded at tool call 11 of 17 (read <worktree>/.agents/skills/tdd/SKILL.md) [stop: decided, 17 tool calls, 45.4 s] [kit 0c1d87f1c3ef5d2a94a729b7971a7e467c143932]
 ```
 
 Pin: `octo-feather-qa --verdict 20261119T200609Z-da0a96/skill-triggers/sup-tdd-port-test`
