@@ -477,9 +477,9 @@
     },
     "acceptance-parity-pass-due": {
       "status": "built",
-      "pr": 1366,
-      "record": "20261128T213418Z-3e7f4be2",
-      "commit": "dd42edd9761483d15c3115b4533d32a4816351fe",
+      "pr": 1400,
+      "record": "20261201T232404Z-8a00f324",
+      "commit": "985bf2fea0b1cb351acf8536cf072df6ae7c2fb2",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_parity.py"
       ]
