@@ -1,0 +1,12 @@
+{
+ "case": "qc",
+ "exit": 2,
+ "seconds": 60,
+ "started": "2026-11-28T20:04:18Z",
+ "ended": "2026-11-28T20:05:19Z",
+ "peak_mib": 238,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-qc-vb2puz3_",
+ "first_failing": "qc test: offline: no route to any network (user+network namespace)"
+}

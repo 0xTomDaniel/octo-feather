@@ -1,0 +1,12 @@
+{
+ "case": "qc-uv-cache",
+ "exit": 3,
+ "seconds": 10,
+ "peak_mib": 239,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qc-uv-cache-2ja0pu3i",
+ "first_failing": null
+}

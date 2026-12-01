@@ -1,0 +1,11 @@
+{
+ "case": "lane-merge-ask-failed-triage",
+ "exit": 2,
+ "seconds": 35,
+ "peak_mib": 235,
+ "memory": [
+  "lever: memory: MemAvailable 11.9 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-merge-ask-failed-triage-ovngda85",
+ "first_failing": "main("
+}

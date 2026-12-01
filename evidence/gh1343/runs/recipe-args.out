@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait
+restored from 644fad70: tests/recipe-args.sh
+  old ran (clean tree): justfile (run just new-repo), templates/python/justfile (run just integrate)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: new-repo-resplit  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: just new-repo re-splits its arguments (an unquoted $@): a DEST with a space reaches octo-feather-new-repo as several.)
+defect: template-integrate-resplit  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the python template's just integrate re-splits its arguments (an unquoted $@): a REF with a space reaches octo-feather-integrate as several.)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-recipe-args-o0_vjylm

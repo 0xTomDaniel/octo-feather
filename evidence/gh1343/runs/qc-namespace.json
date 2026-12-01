@@ -1,0 +1,12 @@
+{
+ "case": "qc-namespace",
+ "exit": 3,
+ "seconds": 10,
+ "peak_mib": 237,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qc-namespace-joxuej1x",
+ "first_failing": null
+}

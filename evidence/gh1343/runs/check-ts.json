@@ -1,0 +1,11 @@
+{
+ "case": "check-ts",
+ "exit": 0,
+ "seconds": 671,
+ "peak_mib": 520,
+ "memory": [
+  "lever: memory: MemAvailable 11.0 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-check-ts-vr2xt3sw",
+ "first_failing": null
+}

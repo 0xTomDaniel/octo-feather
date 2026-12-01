@@ -1,0 +1,7 @@
+lever: background: nice 19, idle IO, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 11.7 GiB, the floor 3 GiB: no wait
+restored from 5f7536d4: tests/gate/kit/lane_correction.py tests/gate/kit/test_lane_correction.py
+  old ran (clean tree): scripts/correction_lanes.py (coverage)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: bool-number  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: gh's issue list item numbered true passes as gh's issue JSON (spec comms #reflection-correction).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-lane-correction-malformed-tizu6ma8

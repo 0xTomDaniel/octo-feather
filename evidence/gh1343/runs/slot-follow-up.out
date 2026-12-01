@@ -1,0 +1,7 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait
+restored from ea1a922e: tests/gate/kit/slot.py tests/gate/kit/test_slot.py
+  old ran (clean tree): scripts/slot_queue.py (coverage)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: running-ignored  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a run holding the slot's lock after its grant's last run end does not keep the slot: the hand-over after the grace ignores it (--help, the queue: a follow-up run inside the grace keeps the slot).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-slot-follow-up-034dadad

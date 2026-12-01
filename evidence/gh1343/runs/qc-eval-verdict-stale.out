@@ -1,0 +1,7 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait
+restored from 6a5291da: tests/gate/kit/qc_eval_verdict.py tests/gate/kit/test_qc_eval_verdict.py
+  old ran (clean tree): scripts/eval_grading.py (coverage)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: fixture-change-ignored  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: --verdict calls a stored run fresh when a fixture it ran on changed.)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-qc-eval-verdict-stale-r354p4mn

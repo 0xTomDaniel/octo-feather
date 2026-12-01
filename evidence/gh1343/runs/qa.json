@@ -1,0 +1,12 @@
+{
+ "case": "qa",
+ "exit": 0,
+ "seconds": 411,
+ "peak_mib": 288,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.4 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qa-8lwxot71",
+ "first_failing": null
+}

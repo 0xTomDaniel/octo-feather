@@ -1,0 +1,4 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait
+restored from 7efa40cb: tests/fixtures/spend-ledger/nested-tool.ts tests/lib/spend-ledger.sh tests/spend-ledger.sh tests/spend-out
+lever: refused: e2e family not proved beside a full gate: spend-ledger: new tests/gate/test_gate.py::test_script[tests/spend-ledger.sh]; case.toml names no e2e_family (--help, E2e families)

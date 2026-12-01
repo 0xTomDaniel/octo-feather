@@ -1,0 +1,5 @@
+restored from a00d2e09: tests/gate/kit/qc_advisory.py tests/gate/kit/test_qc_advisory.py
+  old ran (clean tree): scripts/octo-feather-qc-sandbox (exec scripts/octo-feather-qc-sandbox)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: judge-mise-data-moved  old: FAIL (exit 2)  new: FAIL (exit 2)  (Seeded defect: the judge's mise data dir is not the one mise reports: mise finds none of the box's installs, so the kit's pinned node is gone and the bare node on PATH (a mise shim from a bare pane) runs (#465, #496; scripts/octo-feather-qc-sandbox 6b).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-qc-advisory-node-shim-9651v6e8

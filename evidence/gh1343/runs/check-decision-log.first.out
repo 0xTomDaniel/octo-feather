@@ -1,0 +1,9 @@
+restored from d0a8c3ba: tests/check-decision-log.sh
+  old ran (clean tree): scripts/decision_log.py (open scripts/decision_log.py)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: duplicate-key  old: FAIL (exit 2)  new: FAIL (exit 2)  (Seeded defect: a duplicate key in a log line is accepted, its last value kept (check_decision_logs).)
+defect: extra-field  old: FAIL (exit 2)  new: FAIL (exit 2)  (Seeded defect: a field the schema does not list is accepted (check_decision_logs, additionalProperties).)
+defect: final-newline-line  old: FAIL (exit 2)  new: FAIL (exit 2)  (Seeded defect: the final newline counts as one more, empty, line, so a valid log fails (check_decision_logs).)
+defect: python-re  old: FAIL (exit 2)  new: FAIL (exit 2)  (Seeded defect: patterns run in Python re, not node RegExp, so \S passes U+FEFF (check_decision_logs, #142).)
+defect: unusable-schema-ok  old: FAIL (exit 2)  new: FAIL (exit 2)  (Seeded defect: a schema the contract refuses reads as usable, so its logs are checked against it (check_decision_logs).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-check-decision-log-0czdusk_

@@ -1,0 +1,12 @@
+{
+ "case": "qc-advisory-loop",
+ "exit": 0,
+ "seconds": 60,
+ "started": "2026-11-28T20:08:55Z",
+ "ended": "2026-11-28T20:09:55Z",
+ "peak_mib": 350,
+ "fast_wait": null,
+ "memory": [],
+ "logs": "/tmp/parity-qc-advisory-loop-ss79nnh8",
+ "first_failing": null
+}

@@ -1,0 +1,11 @@
+{
+ "case": "install-check",
+ "exit": 0,
+ "seconds": 548,
+ "peak_mib": 819,
+ "memory": [
+  "lever: memory: MemAvailable 12.3 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-install-check-5wofk6nj",
+ "first_failing": null
+}
