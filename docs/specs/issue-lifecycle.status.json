@@ -7,8 +7,13 @@
       "pr": null
     },
     "acceptance-spec-pr": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1380,
+      "record": "20261201T023843Z-a855c874",
+      "commit": "17006024ad88f65259b701997667ebb171926ae7",
+      "tests": [
+        "tests/gate/kit/spec_pr.py"
+      ]
     },
     "acceptance-revision-preserve": {
       "status": "built",
