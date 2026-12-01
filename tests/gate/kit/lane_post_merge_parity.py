@@ -12,28 +12,39 @@ tests/gate/kit/lane_post_merge.py), so no gh is asked. The Herdr stand-in holds 
 w9:p99 under the kit's own herdr-say; the systemd stand-in answers as systemd-run and systemctl; a
 scratch state dir, its slots dir holding the box's fast-run turns. The target has no fast-map recipe
 (the map is skipped: its own scenarios prove it). At B it holds five parity cases, a to e (b's patch
-changes scripts/x, c needs tests/fixtures/c, e's new test is end-to-end, its family not proved: the
-lever refuses it under --background, exit 3), its gate-budget.toml's pass period (7 days), a wall
+changes scripts/x, c needs tests/fixtures/c, e's new test is end-to-end, its family not proved: its
+lever waits while a run holds the heavy slot), its gate-budget.toml's pass period (7 days), a wall
 cap of 60 s (10 s from M2 on) and a CPU cap of 1 s, and a stand-in lever (tests/parity/lever.py,
 committed): it logs each call (case, switches, HEAD, nice value, checkout, the agent identity it was
-given) to LEVER_LOG, then does what LEVER_PLAN's entry for the case says (burn: CPU seconds; sleep:
-seconds; exit: 0 parity holds, 1 parity fails, 2 refused, 3 refused as an e2e case of no proved
-family), printing a line as the lever does. M1 changes scripts/x, M2 tests/fixtures/c/f and the wall
-cap, M3 the README. The real lever's run is proven at its own seam (tests/gate/kit/parity_lever.py);
-network_free runs it through the pass, in a target holding it.
+given, and with heavy the run it sees holding the heavy slot, read under the slot's files lock as
+the lever reads it, "" for none) to LEVER_LOG, then does what LEVER_PLAN's entry for the case says
+(heavy: as the lever on an e2e case of no proved family, it says it waits while a run holds the
+heavy slot, and waits; burn: CPU seconds; sleep: seconds; exit: 0 parity holds, 1 parity fails, 2
+refused), printing a line as the lever does. Gate: a full gate's run holding the heavy slot. M1
+changes scripts/x, M2 tests/fixtures/c/f and the wall cap, M3 the README. The real lever's run is
+proven at its own seam (tests/gate/kit/parity_lever.py); network_free runs it through the pass, in a
+target holding it.
 
 due: the last pass began 8 days before, cases b and c proved 3 days and 1 day before, every fast-run
 turn held: PR 7's routine (run from a supervisor's pane) starts the pass and goes on (exit 3), the
 pass says it waits for a turn and runs no case; once a turn is free it runs a, d, e, b, c (never
 proved first), each with --background, at nice 19, at M1 in a scratch worktree (removed after), with
-no agent identity, so none of its runs asks a slot; e is refused by the lever (exit 3): unproved,
-owed; the rest hold: nothing told. PR 8's routine, inside the period, starts none.
+no agent identity, so none of its runs asks a slot; e, no run holding the heavy slot, runs too;
+all hold: nothing told. PR 8's routine, inside the period, starts none.
+heavy: as due, but a gate run holds the heavy slot: e's lever says it waits, the pass holds e back
+and runs b and c, then waits for the slot, printing the wait and the run holding it; a take under
+way (the slot's files lock held) as the gate run ends finds the slot free (its flock never
+refused) and the pass does not look meanwhile; once free the pass runs e again, which holds. 8 days
+on (PR 8, wall cap 10 s) the gate holds the slot the whole pass: e held back to the wall cap, owed
+(one pass in a row); 8 days on again (PR 9) e runs first.
 capped: no pass ever; a and b burn 0.6 s of CPU each, d sleeps past the wall cap. PR 7's pass stops
 at the CPU cap after a and b, c, d and e owed; a pass 8 days later (PR 8) runs c and d first, d
 stopped at the wall cap, so d, e, a and b stay owed.
 told: the last pass, 8 days before, proved a to d at B; at M3 (PR 9) b fails and c is refused: the
 director gets one message naming each with its lever line and its suspect merges (M1 for b's patch
-target, M2 for c's needs), neither naming M3, then e as owed and unproved; a and d are not named.
+target, M2 for c's needs), neither naming M3, then e as owed and, owed by the two passes before and
+held back by a gate run holding the heavy slot the whole pass, owed more than 2 passes in a row; a
+and d are not named.
 unit_limit: the unit's own end under a lever still running, the fallback unit's (no systemd
 manager): the record holds the pass running at M1 (as step 5 writes it), a sleeping 120 s; the
 unit's command, `scripts/post_merge.py --pass-job LANES --unit-run 2`, run with a 2 s limit. It is
@@ -49,6 +60,7 @@ holds no connection.
 from __future__ import annotations
 
 import datetime as dt
+import fcntl
 import json
 import os
 import re
@@ -57,7 +69,7 @@ import socket
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from herdr_messaging import ASSETS, agent, herdr_world, lines
 from lane_post_merge_map import DIRECTOR, GREEN, H, Turns
@@ -81,21 +93,40 @@ call["nice"] = os.getpriority(os.PRIO_PROCESS, 0)
 agent = ("HERDR_PANE_ID", "OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT")
 call["agent"] = sorted(k for k in agent if k in os.environ)
 call["pid"] = os.getpid()
+slots = Path(os.environ["XDG_STATE_HOME"]) / "octo-feather" / "slots"
+
+
+def holder():
+    # as the real lever reads the heavy slot: under its files lock; the run holding it, else ""
+    import fcntl
+    with open(slots / "heavy.files.lock", "a") as files:
+        fcntl.flock(files, fcntl.LOCK_EX)
+        with open(slots / "heavy-0.lock", "a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return (slots / "heavy-0.run.json").read_text().strip()
+            return ""
+
+
+call["heavy"] = holder() if plan.get("heavy") else None
 with open(os.environ["LEVER_LOG"], "a") as f:
     f.write(json.dumps(call) + "\\n")
 t = time.process_time()
 while time.process_time() - t < plan.get("burn", 0):
     pass
 time.sleep(plan.get("sleep", 0))
+print("restored from b: tests/old.sh", flush=True)
+if call["heavy"]:
+    print("lever: heavy slot: waiting from now: held by " + call["heavy"], flush=True)
+    while holder():
+        time.sleep(0.2)
+    print("lever: heavy slot: wait ended", flush=True)
 rc, logs = plan.get("exit", 0), tempfile.mkdtemp(prefix="parity-" + case + "-")
-print("restored from b: tests/old.sh")
 if rc == 2:
     sys.stderr.write("lever: refused: (a) on the clean tree the old test did not run scripts/x")
     sys.stderr.write(" (exit 1)\\n")
     sys.exit(2)
-if rc == 3:
-    sys.stderr.write("lever: refused: e2e family not proved beside a full gate: " + case + "\\n")
-    sys.exit(3)
 old = ("pass" if rc == 0 else "FAIL") + " (exit " + str(rc) + ")"
 print("defect: none  old: " + old + "  new: pass (exit 0)")
 print("parity " + ("holds" if rc == 0 else "FAILS") + ": want both pass with no defect, ", end="")
@@ -198,8 +229,8 @@ class World:
         (self.state / "octo-feather" / "director.toml").write_text(f'pane = "{DIRECTOR}"\n')
         (s.bin / "systemd-run").symlink_to(HERE / "systemd.py")
         self.syslog, self.log = s.root / "systemd.log", s.root / "lever.log"
-        # e: the lever's --background refusal of an e2e case of no proved family (exit 3)
-        (s.root / "plan.json").write_text(json.dumps({"e": {"exit": 3}} | plan))
+        # e: an e2e case of no proved family: its lever waits while a run holds the heavy slot
+        (s.root / "plan.json").write_text(json.dumps({"e": {"heavy": True}} | plan))
         for k in ("VIRTUAL_ENV", "GH_REPO"):
             s.env.pop(k, None)
         s.env |= {
@@ -279,12 +310,14 @@ class World:
         log = self.d / "pass.log"
         sys.stdout.write(f"# the pass's lines\n{log.read_text() if log.exists() else ''}")
 
-    def waiting(self) -> None:
-        log, said = self.d / "pass.log", "parity pass: waiting for a free fast-run turn (held: "
+    def waiting(self, said: str = "parity pass: waiting for a free fast-run turn (held: ") -> str:
+        """Waits until the pass's lines say SAID; its lines then."""
+        log = self.d / "pass.log"
         end = time.monotonic() + 60
-        while said not in (log.read_text() if log.exists() else ""):
-            assert time.monotonic() < end, f"the pass never said it waits: {lines(log)}"
+        while said not in (text := log.read_text() if log.exists() else ""):
+            assert time.monotonic() < end, f"the pass never said {said!r}: {lines(log)}"
             time.sleep(0.1)
+        return text
 
     def calls(self) -> list[dict[str, Any]]:
         return [json.loads(x) for x in lines(self.log)]
@@ -304,6 +337,29 @@ class World:
     def trees(self) -> list[str]:
         out = self.s.git(self.t, "worktree", "list", "--porcelain")
         return [x for x in out.split("\n") if x.startswith("worktree ")]
+
+
+class Gate:
+    """A full gate's run holding the box's heavy slot in the state dir STATE, as
+    octo-feather-slot hold's take leaves it (heavy-0.lock flocked, heavy-0.run.json its run),
+    until release."""
+
+    RUN: ClassVar[dict[str, object]] = {
+        "lane": "gh5",
+        "since": "2026-12-01T10:00:00Z",
+        "items": 400,
+    }
+
+    def __init__(self, state: Path) -> None:
+        self.slots = state / "octo-feather" / "slots"
+        self.f = (self.slots / "heavy-0.lock").open("a")
+        fcntl.flock(self.f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        (self.slots / "heavy-0.run.json").write_text(json.dumps({"pid": os.getpid()} | self.RUN))
+        self.shown = f"pid {os.getpid()} of lane gh5 since 2026-12-01T10:00:00Z, 400 items"
+
+    def release(self) -> None:
+        (self.slots / "heavy-0.run.json").unlink(missing_ok=True)
+        self.f.close()
 
 
 def ago(days: float) -> str:
@@ -331,14 +387,14 @@ def due(s: Scratch) -> None:
         assert (c["head"], c["agent"], c["flags"]) == (m1, [], ["--background"]), calls
         assert c["top"] != str(w.t), f"run in the checkout, not a scratch worktree: {calls}"
     rec = w.record()
-    for c in "abcd":
+    for c in "abcde":  # e, of no proved family, run: no run held the heavy slot
         e = rec["cases"][c]
         assert (e["result"], e["exit"], e["merge"]) == ("pass", 0, m1), rec
         assert e["line"].startswith("parity holds: "), rec
         assert Path(e["log"]).is_file(), rec
     last = rec["last"]
-    assert (last["result"], last["owed"], last["unproved"]) == ("done", ["e"], ["e"]), rec
-    assert ("e" in rec["cases"], rec["running"]) == (False, None), rec
+    assert (last["result"], last["owed"], last["held"]) == ("done", [], []), rec
+    assert rec["running"] is None, rec
     assert len(w.trees()) == 1, w.trees()
     assert w.said() == [], f"told with no dead case: {w.said()}"
     r = w.post_merge(8)
@@ -374,12 +430,86 @@ def capped(s: Scratch) -> None:
     assert w.said() == [], w.said()
 
 
+def heavy(s: Scratch) -> None:
+    w = World(s, {})
+    m1, m2, m3 = w.m
+    _held_back(w, m1)
+    # the slot held for a whole pass: e held back at the wall cap, owed, run first in the next
+    w.age(8)
+    gate = Gate(w.state)
+    try:
+        w.started(w.post_merge(8), m2, 0, wall=10)
+        w.ended(2)
+    finally:
+        gate.release()
+    calls = [c["case"] for c in w.calls()[6:]]  # e, run last in the pass before, last
+    assert (sorted(calls[:4]), calls[4:]) == (["a", "b", "c", "d"], ["e"]), calls
+    w.show()
+    last = w.record()["last"]
+    assert (last["result"], last["owed"], last["held"]) == ("capped", ["e"], ["e"]), last
+    assert last["owed_for"] == {"e": 1}, last
+    w.age(8)
+    w.started(w.post_merge(9), m3, 1, wall=10)
+    w.ended(3)
+    calls = [c["case"] for c in w.calls()[11:]]  # e, owed, first
+    assert (calls[:1], sorted(calls[1:])) == (["e"], ["a", "b", "c", "d"]), calls
+    assert w.record()["last"]["owed"] == [], w.record()
+    assert w.said() == [], w.said()
+
+
+def _held_back(w: World, m1: str) -> None:
+    """heavy's first pass, PR 7's at M1 (its scenario in the module docstring)."""
+    w.seed(8, {"b": 3, "c": 1})
+    gate = Gate(w.state)
+    try:
+        w.started(w.post_merge(7), m1, 3)  # a, d and e, never proved
+        text = w.waiting("parity pass: heavy slot: waiting from ")
+        calls = w.calls()
+        assert [c["case"] for c in calls] == ["a", "d", "e", "b", "c"], calls
+        assert calls[2]["heavy"] == json.dumps({"pid": os.getpid()} | Gate.RUN), calls
+        held = "parity pass: e: held back: lever: heavy slot: waiting from now: held by "
+        assert held in text, text
+        assert text.index(held) < text.index("parity pass: b: pass (exit 0)"), text
+        assert "parity pass: c: pass (exit 0)" in text, text  # not blocked behind e
+        wait = [x for x in text.splitlines() if x.startswith("parity pass: heavy slot: waiting")]
+        assert wait[0].endswith(f": held by {gate.shown}"), text
+        assert "e" not in w.record()["cases"], w.record()
+        # a take under way (its files lock held) as the gate run ends: the pass looks at no slot
+        # lock meanwhile, so the take's own flock of the slot is never refused
+        with (gate.slots / "heavy.files.lock").open("a") as files:
+            fcntl.flock(files, fcntl.LOCK_EX)
+            gate.release()
+            time.sleep(2.5)  # past the pass's next look
+            with (gate.slots / "heavy-0.lock").open("a") as take:
+                fcntl.flock(take, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            log = (w.d / "pass.log").read_text()
+            assert "parity pass: heavy slot: wait ended" not in log, log
+    finally:
+        gate.release()
+    w.ended(1)
+    calls = w.calls()
+    assert [c["case"] for c in calls] == ["a", "d", "e", "b", "c", "e"], calls
+    assert calls[-1]["heavy"] == "", calls  # started with no run holding the heavy slot
+    log = (w.d / "pass.log").read_text()
+    assert f"no run holds it (last held by {gate.shown})" in log, log
+    rec = w.record()
+    assert (rec["cases"]["e"]["result"], rec["cases"]["e"]["merge"]) == ("pass", m1), rec
+    assert (rec["last"]["result"], rec["last"]["owed"], rec["last"]["held"]) == ("done", [], [])
+
+
 def told(s: Scratch) -> None:
     w = World(s, {"b": {"exit": 1}, "c": {"exit": 2}})
     m1, m2, m3 = w.m
     w.seed(8, dict.fromkeys("abcd", 8))
-    w.started(w.post_merge(9), m3, 1, wall=10)  # e, never proved
-    w.ended(1)
+    rec = w.record()
+    rec["last"] = {"owed": ["e"], "owed_for": {"e": 2}}  # e owed by the last two passes
+    (w.d / "pass.json").write_text(json.dumps(rec))
+    gate = Gate(w.state)  # held the whole pass: e held back to the wall cap
+    try:
+        w.started(w.post_merge(9), m3, 1, wall=10)  # e, never proved
+        w.ended(1)
+    finally:
+        gate.release()
     w.show()
     said = w.said()
     sys.stdout.write("# the director's messages\n" + "\n".join(said) + "\n")
@@ -402,10 +532,8 @@ def told(s: Scratch) -> None:
     ), c
     assert re.search(rf": {m1[:7]}[0-9a-f]* c1$", b), f"want M1 alone, b's patch target: {b}"
     assert re.search(rf": {m2[:7]}[0-9a-f]* c2$", c), f"want M2 alone, c's needs: {c}"
-    assert parts[3:] == [
-        "owed to the next pass: e",
-        "unproved, not run (lever exit 3: e2e, family not proved beside a full gate): e",
-    ], said
+    owed = ["owed to the next pass: e", "owed more than 2 passes in a row: e (3 passes)"]
+    assert parts[3:] == owed, said
     rec = w.record()
     assert [rec["cases"][x]["result"] for x in "abcd"] == ["pass", "fails", "refused", "pass"]
 
@@ -419,7 +547,7 @@ def unit_limit(s: Scratch) -> None:
     began = ago(0)
     rec["began"] = began
     rec["running"] = {"merge": m1, "lane": "gh7", "pr": 7, "unit": "u", "how": "start_new_session"}
-    rec["running"] |= {"began": began, "wall": 60, "cpu": 1, "tree": "", "dead": [], "unproved": []}
+    rec["running"] |= {"began": began, "wall": 60, "cpu": 1, "tree": "", "dead": [], "held": []}
     (w.d / "pass.json").write_text(json.dumps(rec))
     lanes = str(w.state / "octo-feather" / "lanes")
     pm = str(ROOT / "scripts" / "post_merge.py")
@@ -475,4 +603,4 @@ def network_free(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(due, capped, told, unit_limit, network_free)
+    main(due, heavy, capped, told, unit_limit, network_free)
