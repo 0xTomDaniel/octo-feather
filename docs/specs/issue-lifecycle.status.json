@@ -9,8 +9,8 @@
     "acceptance-spec-pr": {
       "status": "built",
       "pr": 1380,
-      "record": "20261201T023843Z-a855c874",
-      "commit": "17006024ad88f65259b701997667ebb171926ae7",
+      "record": "20261201T032344Z-5283dc25",
+      "commit": "37bb09475aaded315eb1015d5892653290bcb2e9",
       "tests": [
         "tests/gate/kit/spec_pr.py"
       ]
