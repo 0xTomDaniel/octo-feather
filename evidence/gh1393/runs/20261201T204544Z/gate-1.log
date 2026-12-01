@@ -1,0 +1,1301 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.1.1, pluggy-1.7.0
+rootdir: /home/exedev/src/octo-feather-gh1393-1396
+configfile: pyproject.toml
+testpaths: tests/gate
+plugins: xdist-3.8.0
+created: 8/8 workers
+heavy slot: nested: under the heavy run pid 3538748 of lane gh1393 since 2026-12-01T20:45:44Z, 999 items, which holds the slot
+8 workers [619 items]
+
+.................F.                                                      [  3%]
+=================================== FAILURES ===================================
+___________________________ test_recipe[check-types] ___________________________
+[gw1] linux -- Python 3.12.15 /home/exedev/src/octo-feather-gh1393-1396/.venv/bin/python
+just check-types exited 1 (its output: Captured stdout/stderr below)
+----------------------------- Captured stdout call -----------------------------
+.agents/skills/github-pr/scripts/gh:19: reportUnknownParameterType Type of parameter "argv" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:19: reportMissingParameterType Type annotation is missing for parameter "argv"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:22: reportUnknownVariableType Type of "a" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:22: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "iterable" in function "__new__"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:23: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "obj" in function "len"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:23: reportUnknownVariableType Type of "want" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:24: reportUnknownMemberType Type of "startswith" is partially unknown
+  Type of "startswith" is "Unknown | ((prefix: str | tuple[str, ...], start: SupportsIndex | None = None, end: SupportsIndex | None = None, /) -> bool)"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:24: reportUnknownVariableType Type of "want" is partially unknown
+  Type of "want" is "Unknown | LiteralString"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:26: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "string" in function "search"
+  Argument type is "Unknown | Literal['-R', '--repo']"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:26: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "string" in function "match"
+  Argument type is "Unknown | Literal['-R', '--repo']"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:29: reportUnknownVariableType Type of "want" is partially unknown
+  Type of "want" is "LiteralString | str | Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:29: reportUnknownMemberType Type of "split" is partially unknown
+  Type of "split" is "Unknown | Overload[(sep: LiteralString | None = None, maxsplit: SupportsIndex = -1) -> list[LiteralString], (sep: str | None = None, maxsplit: SupportsIndex = -1) -> list[str]] | ((sep: str | None = None, maxsplit: SupportsIndex = -1) -> list[str]) | Any"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:29: reportUnknownMemberType Type of "strip" is partially unknown
+  Type of "strip" is "Overload[(chars: LiteralString | None = None, /) -> LiteralString, (chars: str | None = None, /) -> str] | ((chars: str | None = None, /) -> str) | Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:29: reportUnknownMemberType Type of "removesuffix" is partially unknown
+  Type of "removesuffix" is "Overload[(suffix: LiteralString, /) -> LiteralString, (suffix: str, /) -> str] | ((suffix: str, /) -> str) | Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:30: reportUnknownMemberType Type of "lower" is partially unknown
+  Type of "lower" is "Overload[() -> LiteralString, () -> str] | (() -> str) | Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:30: reportUnknownMemberType Type of "lower" is partially unknown
+  Type of "lower" is "Unknown | Any | Overload[() -> LiteralString, () -> str]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:34: reportUnknownParameterType Type of parameter "why" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:34: reportMissingParameterType Type annotation is missing for parameter "why"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:34: reportMissingParameterType Type annotation is missing for parameter "code"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:50: reportUnknownParameterType Type of parameter "p" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:50: reportMissingParameterType Type annotation is missing for parameter "p"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:51: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "paths" in function "join"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:55: reportUnknownParameterType Type of parameter "obj" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:55: reportMissingParameterType Type annotation is missing for parameter "obj"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:55: reportUnknownParameterType Type of parameter "jq" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:55: reportMissingParameterType Type annotation is missing for parameter "jq"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:57: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "args" in function "run"
+  Argument type is "list[Unknown | str]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:62: reportUnknownParameterType Return type, "tuple[dict[Unknown, Unknown], list[Unknown]]", is partially unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:62: reportUnknownParameterType Type of parameter "args" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:62: reportMissingParameterType Type annotation is missing for parameter "args"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:62: reportUnknownParameterType Type of parameter "flags" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:62: reportMissingParameterType Type annotation is missing for parameter "flags"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:62: reportUnknownParameterType Type of parameter "bools" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:62: reportMissingParameterType Type annotation is missing for parameter "bools"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:65: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "obj" in function "len"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:66: reportUnknownVariableType Type of "a" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:66: reportUnknownVariableType Type of "k" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:66: reportUnknownVariableType Type of "eq" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:66: reportUnknownVariableType Type of "v" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:66: reportUnknownMemberType Type of "partition" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:68: reportUnknownVariableType Type of "v" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:68: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "obj" in function "len"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:69: reportUnknownMemberType Type of "setdefault" is partially unknown
+  Type of "setdefault" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:69: reportUnknownMemberType Type of "append" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:69: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "key" in function "setdefault"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:71: reportUnknownMemberType Type of "startswith" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:72: reportUnknownMemberType Type of "append" is partially unknown
+  Type of "append" is "(object: Unknown, /) -> None"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:72: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "object" in function "append"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:74: reportUnknownVariableType Return type, "tuple[dict[Unknown, Unknown], list[Unknown]]", is partially unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:74: reportUnknownVariableType Type of "k" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:74: reportUnknownVariableType Type of "v" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:77: reportUnknownParameterType Return type, "Unknown | dict[Unknown, Unknown]", is partially unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:77: reportUnknownParameterType Type of parameter "obj" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:77: reportMissingParameterType Type annotation is missing for parameter "obj"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:77: reportUnknownParameterType Type of parameter "fields" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:77: reportMissingParameterType Type annotation is missing for parameter "fields"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:79: reportUnknownVariableType Return type, "Unknown | dict[Unknown, Unknown]", is partially unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:79: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "fields" in function "picks"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:82: reportUnknownParameterType Return type, "Unknown | list[dict[Unknown, Unknown]]", is partially unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:82: reportUnknownParameterType Type of parameter "rows" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:82: reportMissingParameterType Type annotation is missing for parameter "rows"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:82: reportUnknownParameterType Type of parameter "fields" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:82: reportMissingParameterType Type annotation is missing for parameter "fields"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:83: reportUnknownVariableType Return type is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:84: reportUnknownVariableType Type of "want" is partially unknown
+  Type of "want" is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:84: reportUnknownVariableType Type of "f" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:84: reportUnknownMemberType Type of "split" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:85: reportUnknownVariableType Type of "gone" is partially unknown
+  Type of "gone" is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:85: reportUnknownVariableType Type of "f" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:85: reportUnknownVariableType Type of "r" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:86: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "iterable" in function "join"
+  Argument type is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:86: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "iterable" in function "sorted"
+  Argument type is "set[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:86: reportUnknownVariableType Type of "r" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:86: reportUnknownVariableType Type of "k" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:87: reportUnknownVariableType Return type, "list[dict[Unknown, Unknown]]", is partially unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:87: reportUnknownVariableType Type of "f" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:87: reportUnknownVariableType Type of "r" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:90: reportUnknownParameterType Type of parameter "o" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:90: reportMissingParameterType Type annotation is missing for parameter "o"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:91: reportUnknownVariableType Type of "r" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:91: reportUnknownMemberType Type of "get" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:92: reportUnknownMemberType Type of "split" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:92: reportUnknownMemberType Type of "strip" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:92: reportUnknownMemberType Type of "removesuffix" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:92: reportUnknownMemberType Type of "lower" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:92: reportUnknownMemberType Type of "lower" is partially unknown
+  Type of "lower" is "Unknown | Any | Overload[() -> LiteralString, () -> str]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:95: reportUnknownParameterType Type of parameter "ref" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:95: reportMissingParameterType Type annotation is missing for parameter "ref"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:96: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "object" in function "__new__"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:103: reportUnknownParameterType Return type is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:103: reportUnknownParameterType Type of parameter "kind" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:103: reportMissingParameterType Type annotation is missing for parameter "kind"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:103: reportUnknownParameterType Type of parameter "args" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:103: reportMissingParameterType Type annotation is missing for parameter "args"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:104: reportUnknownVariableType Type of "o" is partially unknown
+  Type of "o" is "dict[Unknown, Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:104: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "args" in function "parse"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:106: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:107: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:109: reportUnknownVariableType Type of "ref" is partially unknown
+  Type of "ref" is "Unknown | str"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:110: reportUnknownMemberType Type of "split" is partially unknown
+  Type of "split" is "Unknown | ((sep: str | None = None, maxsplit: SupportsIndex = -1) -> list[str])"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:110: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "string" in function "search"
+  Argument type is "str | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:112: reportUnknownVariableType Type of "hits" is partially unknown
+  Type of "hits" is "list[Any | Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:112: reportUnknownVariableType Type of "p" is partially unknown
+  Type of "p" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:114: reportUnknownVariableType Type of "n" is partially unknown
+  Type of "n" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:118: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "ref" in function "num"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:120: reportUnknownVariableType Type of "rows" is partially unknown
+  Type of "rows" is "list[Any | Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:120: reportUnknownVariableType Type of "r" is partially unknown
+  Type of "r" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:121: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:121: reportUnknownVariableType Type of "f" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:121: reportUnknownMemberType Type of "split" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:121: reportUnknownVariableType Type of "d" is partially unknown
+  Type of "d" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:122: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "iterable" in function "join"
+  Argument type is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:124: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:124: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "fields" in function "pick"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:124: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:125: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:125: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:125: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:125: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "iterable" in function "join"
+  Argument type is "Generator[Any | Unknown, None, None]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:125: reportUnknownVariableType Type of "l" is partially unknown
+  Type of "l" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:125: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:125: reportOptionalMemberAccess "get" is not a known attribute of "None"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalMemberAccess
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:125: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:125: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:126: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:126: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:126: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:126: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:126: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:126: reportOptionalMemberAccess "get" is not a known attribute of "None"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalMemberAccess
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:127: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "values" in function "print"
+  Argument type is "Any | Unknown | LiteralString"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:127: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:127: reportOptionalMemberAccess "get" is not a known attribute of "None"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalMemberAccess
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:128: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:129: reportUnknownVariableType Type of "c" is partially unknown
+  Type of "c" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:129: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:129: reportOptionalMemberAccess "get" is not a known attribute of "None"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalMemberAccess
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:133: reportUnknownParameterType Type of parameter "kind" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:133: reportMissingParameterType Type annotation is missing for parameter "kind"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:133: reportUnknownParameterType Type of parameter "args" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:133: reportMissingParameterType Type annotation is missing for parameter "args"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:134: reportUnknownVariableType Type of "o" is partially unknown
+  Type of "o" is "dict[Unknown, Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:134: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "args" in function "parse"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:139: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:140: reportOptionalIterable Object of type "None" cannot be used as iterable value
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalIterable
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:142: reportUnknownVariableType Type of "st" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:142: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:142: reportUnknownMemberType Type of "lower" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:143: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "key" in function "get"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:145: reportOptionalIterable Object of type "None" cannot be used as iterable value
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalIterable
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:146: reportUnknownVariableType Type of "f" is partially unknown
+  Type of "f" is "((r: Unknown, v: Unknown) -> Unknown) | ((r: Unknown, v: Unknown) -> bool)"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:146: reportUnknownLambdaType Type of parameter "r" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:146: reportUnknownLambdaType Type of parameter "v" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:146: reportUnknownLambdaType Return type of lambda is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:146: reportUnknownLambdaType Type of parameter "r" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:146: reportUnknownLambdaType Type of parameter "v" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:146: reportUnknownLambdaType Return type of lambda is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:147: reportUnknownLambdaType Type of parameter "r" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:147: reportUnknownLambdaType Type of parameter "v" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:147: reportUnknownVariableType Type of "l" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:147: reportUnknownMemberType Type of "get" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:147: reportUnknownLambdaType Type of parameter "r" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:147: reportUnknownLambdaType Type of parameter "v" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:147: reportUnknownLambdaType Return type of lambda is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:148: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "v"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:149: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:150: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:150: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "x" in function "__new__"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:151: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:151: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "fields" in function "picks"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:151: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:157: reportUnknownParameterType Return type, "list[dict[str, str | int]] | dict[str, str | Unknown | int]", is partially unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:157: reportUnknownParameterType Type of parameter "path" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:157: reportMissingParameterType Type annotation is missing for parameter "path"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:157: reportUnknownParameterType Type of parameter "ref" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:157: reportMissingParameterType Type annotation is missing for parameter "ref"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:158: reportUnknownVariableType Type of "ref" is partially unknown
+  Type of "ref" is "Unknown | Any | Literal['main']"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:158: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Unknown | Any | Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:158: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:159: reportUnknownVariableType Type of "rev" is partially unknown
+  Type of "rev" is "str | Unknown | Any"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:166: reportUnknownMemberType Type of "rstrip" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:169: reportUnknownVariableType Return type, "dict[str, str | Unknown | int]", is partially unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:169: reportUnknownMemberType Type of "split" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:173: reportUnknownParameterType Type of parameter "sha" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:173: reportMissingParameterType Type annotation is missing for parameter "sha"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:173: reportUnknownParameterType Type of parameter "git_style" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:173: reportMissingParameterType Type annotation is missing for parameter "git_style"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:174: reportUnknownVariableType Type of "g" is partially unknown
+  Type of "g" is "(*a: Unknown) -> str"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:174: reportUnknownLambdaType Type of parameter "a" is partially unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:174: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "args" in function "run"
+  Argument type is "list[str | Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:183: reportUnknownMemberType Type of "append" is partially unknown
+  Type of "append" is "(object: Unknown, /) -> None"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:187: reportUnknownParameterType Type of parameter "args" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:187: reportMissingParameterType Type annotation is missing for parameter "args"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:188: reportUnknownVariableType Type of "o" is partially unknown
+  Type of "o" is "dict[Unknown, Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:188: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "args" in function "parse"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:192: reportUnknownMemberType Type of "lstrip" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:192: reportUnknownMemberType Type of "startswith" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:193: reportUnknownVariableType Type of "m" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:193: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:193: reportUnknownMemberType Type of "upper" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:194: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:195: reportUnknownVariableType Type of "fields" is partially unknown
+  Type of "fields" is "Unknown | list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:195: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:195: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:198: reportUnknownVariableType Type of "p" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:198: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "iterable" in function "join"
+  Argument type is "Unknown | list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:199: reportUnknownVariableType Type of "p" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:199: reportUnknownMemberType Type of "replace" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:199: reportUnknownMemberType Type of "replace" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:199: reportUnknownMemberType Type of "lstrip" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:199: reportUnknownMemberType Type of "split" is partially unknown
+  Type of "split" is "Unknown | Any | Overload[(sep: LiteralString | None = None, maxsplit: SupportsIndex = -1) -> list[LiteralString], (sep: str | None = None, maxsplit: SupportsIndex = -1) -> list[str]]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:199: reportUnknownMemberType Type of "split" is partially unknown
+  Type of "split" is "Unknown | Any | Overload[(sep: LiteralString | None = None, maxsplit: SupportsIndex = -1) -> list[LiteralString], (sep: str | None = None, maxsplit: SupportsIndex = -1) -> list[str]]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:200: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "string" in function "sub"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:203: reportCallIssue No overloads for "__init__" match the provided arguments
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportCallIssue
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:203: reportArgumentType Argument of type "Generator[tuple[str, ...], None, None]" cannot be assigned to parameter "iterable" of type "Iterable[list[bytes]]" in function "__init__"
+  "Generator[tuple[str, ...], None, None]" is not assignable to "Iterable[list[bytes]]"
+    Type parameter "_T_co@Iterable" is covariant, but "tuple[str, ...]" is not a subtype of "list[bytes]"
+      "tuple[str, ...]" is not assignable to "list[bytes]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:205: reportArgumentType Argument of type "Literal['ref']" cannot be assigned to parameter "key" of type "bytes" in function "get"
+  "Literal['ref']" is not assignable to "bytes"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:205: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:206: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "pattern" in function "escape"
+  Argument type is "Unknown | Any | Literal['']"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:207: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:214: reportUnnecessaryContains Expression will always evaluate to False since the types "bytes | None" and "Literal['open', 'closed']" have no overlap
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnnecessaryContains
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:214: reportArgumentType Argument of type "Literal['state']" cannot be assigned to parameter "key" of type "bytes" in function "get"
+  "Literal['state']" is not assignable to "bytes"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:215: reportUnknownVariableType Type of "d" is partially unknown
+  Type of "d" is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:215: reportUnknownVariableType Type of "x" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:215: reportUnknownMemberType Type of "get" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:215: reportArgumentType Argument of type "Literal['state']" cannot be assigned to parameter "key" of type "bytes" in function "__getitem__"
+  "Literal['state']" is not assignable to "bytes"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:220: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:242: reportUnknownParameterType Type of parameter "sub" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:242: reportMissingParameterType Type annotation is missing for parameter "sub"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:242: reportUnknownParameterType Type of parameter "args" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:242: reportMissingParameterType Type annotation is missing for parameter "args"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:243: reportUnknownVariableType Type of "o" is partially unknown
+  Type of "o" is "dict[Unknown, Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:243: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "args" in function "parse"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:247: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:248: reportUnknownVariableType Type of "rows" is partially unknown
+  Type of "rows" is "Any | list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:251: reportUnknownVariableType Type of "rows" is partially unknown
+  Type of "rows" is "list[Any | Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:251: reportUnknownVariableType Type of "r" is partially unknown
+  Type of "r" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:251: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "object" in function "__new__"
+  Argument type is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:253: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:253: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "fields" in function "pick"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:253: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:256: reportUnknownVariableType Type of "rows" is partially unknown
+  Type of "rows" is "list[Any | Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:256: reportUnknownVariableType Type of "r" is partially unknown
+  Type of "r" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:256: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:256: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:257: reportUnknownVariableType Type of "rows" is partially unknown
+  Type of "rows" is "list[Any | Unknown] | Any"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:257: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:257: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "x" in function "__new__"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:258: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:258: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "fields" in function "picks"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:258: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:259: reportUnknownVariableType Type of "r" is partially unknown
+  Type of "r" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:259: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "iterable" in function "__new__"
+  Argument type is "list[Any | Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:263: reportUnknownParameterType Type of parameter "a" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:263: reportMissingParameterType Type annotation is missing for parameter "a"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportMissingParameterType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:267: reportConstantRedefinition "REPO" is constant (because it is uppercase) and cannot be redefined
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportConstantRedefinition
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:267: reportUnknownVariableType Type of "REPO" is partially unknown
+  Type of "REPO" is "Unknown | Any"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:267: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:269: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "argv" in function "select_repo"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:270: reportUnknownVariableType Type of "a" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:272: reportOptionalOperand Operator "+" not supported for "None"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalOperand
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:272: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "values" in function "print"
+  Argument type is "str | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:272: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:272: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:272: reportOptionalSubscript Object of type "None" is not subscriptable
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportOptionalSubscript
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:272: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "iterable" in function "join"
+  Argument type is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:273: reportUnknownVariableType Type of "c" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:273: reportUnknownVariableType Type of "s" is partially unknown
+  Type of "s" is "Unknown | Literal['']"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:273: reportUnknownVariableType Type of "rest" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:273: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "obj" in function "len"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:275: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "args" in function "item_view"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:276: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "args" in function "item_list"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:278: reportUnknownVariableType Type of "o" is partially unknown
+  Type of "o" is "dict[Unknown, Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:278: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "args" in function "parse"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:279: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "ref" in function "num"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:282: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:282: reportPossiblyUnboundVariable "t" is possibly unbound
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportPossiblyUnboundVariable
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:283: reportPossiblyUnboundVariable "t" is possibly unbound
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportPossiblyUnboundVariable
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:285: reportUnknownVariableType Type of "o" is partially unknown
+  Type of "o" is "dict[Unknown, Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:285: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "args" in function "parse"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:286: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "ref" in function "num"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:287: reportUnknownVariableType Type of "rows" is partially unknown
+  Type of "rows" is "Any | list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownMemberType Type of "lower" is partially unknown
+  Type of "lower" is "Any | Unknown | Overload[() -> LiteralString, () -> str]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownVariableType Type of "r" is partially unknown
+  Type of "r" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "fields" in function "picks"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:288: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:289: reportUnknownVariableType Type of "r" is partially unknown
+  Type of "r" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:289: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:289: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:289: reportUnknownMemberType Type of "lower" is partially unknown
+  Type of "lower" is "Any | Unknown | Overload[() -> LiteralString, () -> str]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:289: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:289: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:289: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:289: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:289: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:290: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:290: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:290: reportUnknownVariableType Type of "r" is partially unknown
+  Type of "r" is "Any | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:291: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "args" in function "api"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:292: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "args" in function "run_cmd"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:294: reportUnknownVariableType Type of "o" is partially unknown
+  Type of "o" is "dict[Unknown, Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:294: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "args" in function "parse"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:295: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:295: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "fields" in function "pick"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:295: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/github-pr/scripts/gh:297: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "iterable" in function "join"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:50: reportUnknownMemberType Type of "append" is partially unknown
+  Type of "append" is "(object: Unknown, /) -> None"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:53: reportUnknownVariableType Type of "b" is partially unknown
+  Type of "b" is "int | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:54: reportUnknownVariableType Type of "crc" is partially unknown
+  Type of "crc" is "int | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:56: reportUnknownVariableType Type of "crc" is partially unknown
+  Type of "crc" is "int | Unknown"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:57: reportUnknownVariableType Return type, "int | Unknown", is partially unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:141: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:143: reportUnknownMemberType Type of "get" is partially unknown
+  Type of "get" is "Overload[(key: Unknown, default: None = None, /) -> (Unknown | None), (key: Unknown, default: Unknown, /) -> Unknown, (key: Unknown, default: _T@get, /) -> (Unknown | _T@get)]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:143: reportUnknownVariableType Type of "f" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:144: reportUnknownVariableType Type of "v" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:147: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "entry" in function "__init__"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:147: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "iterable" in function "__init__"
+  Argument type is "dict[Unknown, Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:148: reportUnknownVariableType Type of "k" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:148: reportUnknownVariableType Type of "f" is unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownVariableType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:148: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "map" in function "__init__"
+  Argument type is "dict[Unknown, Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:619: reportUnknownLambdaType Return type of lambda, "Unknown | bool", is partially unknown
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownLambdaType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:619: reportUnknownMemberType Type of "j" is partially unknown
+  Type of "j" is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:619: reportUnknownArgumentType Argument type is partially unknown
+  Argument corresponds to parameter "obj" in function "len"
+  Argument type is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:620: reportUnknownMemberType Type of "j" is partially unknown
+  Type of "j" is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:621: reportUnknownMemberType Type of "j" is partially unknown
+  Type of "j" is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:622: reportUnknownMemberType Type of "j" is partially unknown
+  Type of "j" is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:622: reportUnknownArgumentType Argument type is unknown
+  Argument corresponds to parameter "obj" in function "len"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownArgumentType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:623: reportUnknownMemberType Type of "j" is partially unknown
+  Type of "j" is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:623: reportUnknownMemberType Type of "j" is partially unknown
+  Type of "j" is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+.agents/skills/verify-octo-feather/scripts/verify-octo-feather:624: reportUnknownMemberType Type of "j" is partially unknown
+  Type of "j" is "list[Unknown]"
+  fix: change the code so basedpyright accepts it; rule: https://docs.basedpyright.com/latest/configuration/config-files/#reportUnknownMemberType
+  its baseline .basedpyright/baseline.json only shrinks: never --writebaseline to hide it
+stale entries in .basedpyright/baseline.json: errors it holds no longer occur; fix: run `octo-feather-lint shrink`
+----------------------------- Captured stderr call -----------------------------
+types: 338 new diagnostics, baseline stale: yes
+error: Recipe `check-types` failed on line 189 with exit code 1
+- generated xml file: /home/exedev/src/octo-feather-gh1393-1396/.pytest_cache/junit.xml -
+====== CPU seconds per item (its processes and their waited-for children) ======
+ 128.163s cpu   25.164s wall  tests/gate/test_gate.py::test_recipe[check-types]
+  14.521s cpu   19.666s wall  tests/gate/test_gate.py::test_recipe[check-ts]
+  12.352s cpu    8.506s wall  tests/gate/test_gate.py::test_recipe[check-scripts]
+   2.836s cpu    7.289s wall  tests/gate/test_gate.py::test_recipe[check-lint]
+   2.503s cpu    6.614s wall  tests/gate/test_gate.py::test_recipe[check-skills]
+   2.097s cpu    4.913s wall  tests/gate/test_gate.py::test_recipe[check-evals]
+   2.032s cpu    1.741s wall  tests/gate/test_gate.py::test_recipe[check-languages]
+   1.786s cpu    3.609s wall  tests/gate/test_gate.py::test_recipe[check-owner-field]
+   1.737s cpu    4.698s wall  tests/gate/test_gate.py::test_recipe[check-roles]
+   1.626s cpu    2.404s wall  tests/gate/test_gate.py::test_recipe[check-refs]
+   1.582s cpu    3.186s wall  tests/gate/test_gate.py::test_recipe[check-fake-gh]
+   1.291s cpu    1.603s wall  tests/gate/test_gate.py::test_recipe[check-parity]
+   1.131s cpu    3.886s wall  tests/gate/test_gate.py::test_recipe[check-vendored]
+   1.017s cpu    2.286s wall  tests/gate/test_gate.py::test_recipe[check-dashes]
+   0.993s cpu    1.832s wall  tests/gate/test_gate.py::test_recipe[check-spec-status]
+   0.849s cpu    2.445s wall  tests/gate/test_gate.py::test_recipe[check-format]
+   0.838s cpu    1.814s wall  tests/gate/test_gate.py::test_recipe[check-templates]
+   0.348s cpu    1.039s wall  tests/gate/test_gate.py::test_recipe[check-decision-log]
+   0.228s cpu     0.57s wall  tests/gate/test_gate.py::test_recipe[check-behavior-smoke]
+OVER CPU BUDGET: tests/gate/test_gate.py::test_recipe[check-types] 128.163s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_recipe[check-ts] 14.521s CPU, budget 10s (report-only)
+OVER CPU BUDGET: tests/gate/test_gate.py::test_recipe[check-scripts] 12.352s CPU, budget 10s (report-only)
+cpu budget: changed test items judged by octo-feather-gate: changed: 254 files since e8f98031ff94, the merge base with refs/remotes/origin/main
+cpu budget: 10s per non-e2e test (gate-budget.toml test_cpu_seconds): 3 over, report-only
+======================== static checks red: check-types ========================
+no other item ran, and the heavy slot was not asked (quality #recipes-static-first)
+============================== slowest durations ===============================
+25.16s call     tests/gate/test_gate.py::test_recipe[check-types]
+19.64s call     tests/gate/test_gate.py::test_recipe[check-ts]
+8.50s call     tests/gate/test_gate.py::test_recipe[check-scripts]
+7.29s call     tests/gate/test_gate.py::test_recipe[check-lint]
+6.61s call     tests/gate/test_gate.py::test_recipe[check-skills]
+4.91s call     tests/gate/test_gate.py::test_recipe[check-evals]
+4.70s call     tests/gate/test_gate.py::test_recipe[check-roles]
+3.89s call     tests/gate/test_gate.py::test_recipe[check-vendored]
+3.61s call     tests/gate/test_gate.py::test_recipe[check-owner-field]
+3.17s call     tests/gate/test_gate.py::test_recipe[check-fake-gh]
+2.44s call     tests/gate/test_gate.py::test_recipe[check-format]
+2.40s call     tests/gate/test_gate.py::test_recipe[check-refs]
+2.27s call     tests/gate/test_gate.py::test_recipe[check-dashes]
+1.83s call     tests/gate/test_gate.py::test_recipe[check-spec-status]
+1.81s call     tests/gate/test_gate.py::test_recipe[check-templates]
+1.74s call     tests/gate/test_gate.py::test_recipe[check-languages]
+1.60s call     tests/gate/test_gate.py::test_recipe[check-parity]
+1.04s call     tests/gate/test_gate.py::test_recipe[check-decision-log]
+0.53s call     tests/gate/test_gate.py::test_recipe[check-behavior-smoke]
+0.04s setup    tests/gate/test_gate.py::test_recipe[check-behavior-smoke]
+0.02s setup    tests/gate/test_gate.py::test_recipe[check-ts]
+0.02s setup    tests/gate/test_gate.py::test_recipe[check-dashes]
+0.01s setup    tests/gate/test_gate.py::test_recipe[check-fake-gh]
+0.01s setup    tests/gate/test_gate.py::test_recipe[check-spec-status]
+
+(33 durations < 0.005s hidden.  Use -vv to show these durations.)
+=========================== short test summary info ============================
+FAILED tests/gate/test_gate.py::test_recipe[check-types] - Failed: just check...
+!! static checks red: check-types; no other item ran, the slot was not asked !!!
+======================== 1 failed, 18 passed in 30.36s =========================
+check-tests: unchanged by the gate: /home/exedev/.local/state/mise/tracked-configs (980 entries), /home/exedev/.local/state/mise/trusted-configs (14 entries), /home/exedev/src/octo-feather/.git/config (11 keys, branch.* aside)
+error: Recipe `check-tests` failed with exit code 1

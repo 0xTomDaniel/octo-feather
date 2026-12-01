@@ -1,0 +1,7 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 11.1 GiB, the floor 3 GiB: no wait
+restored from a00d2e09: tests/gate/kit/qc_advisory.py tests/gate/kit/test_qc_advisory.py
+  old ran (clean tree): scripts/octo-feather-qc-sandbox (exec scripts/octo-feather-qc-sandbox)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: loop-exit-1  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the qc sandbox pi shim refuses a pi leading back to it with exit 1, not 127 (#493 AC1; scripts/octo-feather-qc-sandbox, its pi shim).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-qc-advisory-loop-wyqifnwb

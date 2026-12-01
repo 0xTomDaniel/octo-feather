@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 11.3 GiB, the floor 3 GiB: no wait
+restored from 3e8c414: tests/fixtures/classify-stub/pi tests/fixtures/qc-advisory/check.py tests/fixtures/spec-status/good/demo.spec.html tests/qc-advisory.sh
+  old ran (clean tree): scripts/octo-feather-qc (coverage)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: advisory-decides  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a model answer of does-not-show fails the criterion: the advisory decides the result (judgment spec #rule-advisory).)
+defect: state-without-output  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the criterion-evidence state omits the evidence output: the model judges the criterion and command alone (quality spec #qc-judgment).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-qc-advisory-5j8oppj5

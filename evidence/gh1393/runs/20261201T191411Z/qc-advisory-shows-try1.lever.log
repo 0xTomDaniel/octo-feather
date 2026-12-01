@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 11.3 GiB, the floor 3 GiB: no wait
+restored from a00d2e09: tests/gate/kit/qc_advisory.py tests/gate/kit/test_qc_advisory.py
+  old ran (clean tree): scripts/octo-feather-qc (exec scripts/octo-feather-qc)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: confidence-unscaled  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the advisory line shows the answer with a confidence other than the model gave (quality spec #qc-results).)
+defect: state-without-output  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the criterion-evidence state omits the evidence output: the model judges the criterion and command alone (quality spec #qc-judgment).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-qc-advisory-shows-2ppmqjo8

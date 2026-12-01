@@ -8,14 +8,26 @@ evidence/gh1343/e2e-families.md. Brief: #1394, lane brief on #1393. The test bel
 - **Window.** The family's gate item time (`new` in its case.toml) in the 30 newest full green gates on main started
   before the family's first kept beside run, plus the two newest same-tree alone controls. "On main": the gate's
   head is reachable from main. "Same tree": the repo path and head of the newest kept run; no kept run's own gate
-  counts. The range is their min to max. Each gate is named: its start, repo, head and item time.
+  counts. The range is their min to max. Each gate is named: its start, repo, head and item time. The item is an
+  exact pytest id, or a file or a parametrized function (`::test_no_pi`), its items summed.
+- **Beside measurement** (director's terms on #1396). A try is a beside measurement only when overlap was seen
+  in it, whatever its time. A try with none is excluded: it stays listed with its time and `no overlap: excluded`,
+  and gives no beside time. Its lever and gate exits, leftovers and peak memory still count.
 - **Pass.** Every beside run is green: the lever exits 0 (parity holds) and every gate overlapping it exits 0.
-  Overlap is seen. Nothing is shared and nothing is left behind (no leftover in any kept run, peak memory
-  recorded). The window is whole. Every beside time of the item is inside the range.
+  Nothing is shared and nothing is left behind (no leftover in any kept run, peak memory recorded). The window is
+  whole. No beside time of the item is above the range's max. One below its min passes, reported as `faster
+  beside`: it is no failure on its own account.
+- **No verdict yet.** No try with overlap seen: no beside measurement at all.
 - **Not proved beside a full gate: runs only with the heavy slot free** (#1399's route; named "not runnable in
-  the background" until #1395). Any beside time of the item outside the range. The family is never rerun until it
-  fits: `beside.py run` refuses it (exit 2).
+  the background" until #1395). Any beside time of the item above the range's max. The family is never rerun
+  until it fits: `beside.py run` refuses it (exit 2).
 - **Not proved.** Any other condition failing, each named.
+- **Void.** A kept run whose dir holds `void.txt` is judged by nothing and listed as `void: <cause>` with its
+  times. Only for a red gate shown caused outside the lever and the case, and only on the director's word with
+  the failing item's output (#1396). A run is never deleted or moved.
+- **Proof tree** (director's terms on #1396). Proof runs only in a detached worktree at the head under test that
+  nobody edits while they run: `beside.py run` creates or takes it, refuses to start when it is dirty, and fails
+  a try when it is dirty at the try's end, printing the diff.
 - **Reported, not only judged.** Item time, the item's own CPU and gate wall: median and max alone (the window)
   against beside.
 
