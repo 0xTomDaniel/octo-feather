@@ -292,25 +292,28 @@ answer on #1395.
 | case | item s alone: median, max | item s beside: median, max | item CPU s alone | item CPU s beside | gate wall s alone | gate wall s beside |
 | --- | --- | --- | --- | --- | --- | --- |
 | skills-loaded | 23.5, 34.0 | 19.1, 19.6 | 17.7, 30.1 | 19.0, 20.9 | 559.7, 700.9 | 522.7, 525.6 |
-| qa-history | 10.9, 16.2 | 11.8, 14.2 | 6.8, 13.0 | 8.6, 9.4 | 559.7, 700.9 | 542.6, 613.5 |
+| qa-history | 10.9, 16.2 | 11.8, 12.7 | 6.8, 13.0 | 8.8, 9.4 | 559.7, 700.9 | 560.4, 613.5 |
 | qc-gh-snapshot | 44.7, 64.2 | 37.5, 40.5 | 26.7, 40.4 | 30.0, 32.4 | 559.7, 700.9 | 508.5, 526.6 |
+
+Beside columns: overlapping tries only (#1396's beside.py).
 
 Peak memory per lever run: skills-loaded 252 to 267 MiB, qa-history 279 to 291 MiB, qc-gh-snapshot 371 to 372
 MiB.
 
-**skills-loaded and qc-gh-snapshot are out of the window because they ran faster beside:**
+**skills-loaded and qc-gh-snapshot ran faster beside:**
 - skills-loaded's gate item took 18.6 s beside, against a window of 18.8 to 34.0 s;
 - qc-gh-snapshot's took 35.3 s, against 36.9 to 64.2 s.
 
-The fixed test counts below the range as outside it, the same as above it, so `run` refuses both cases from now
-on. Every gate beside ran faster than the alone median. While these runs held the heavy slot, no other lane's
-gate could run, whereas the window's gates ran on a box shared with other lanes.
+The first verdict (#1395) counted below the range as outside it. Under #1396's beside.py, below the window is a
+pass, "faster beside", so both now pass (Verdicts, below). Every gate beside ran faster than the alone median.
+While these runs held the heavy slot, no other lane's gate could run, whereas the window's gates ran on a box
+shared with other lanes.
 
-### Verdict: skills-loaded (exit 1)
+### Verdict: skills-loaded (exit 0)
 
-#### skills-loaded (family (unmarked)): not proved beside a full gate: runs only with the heavy slot free: item beside 20261201T155225Z try 1 gate 1: 18.6 s outside the window 18.8 to 34.0 s
+#### skills-loaded (family skills-loaded): pass; faster beside: 20261201T155225Z try 1 gate 1: 18.6 s below the window's min 18.8 s
 
-Window: 30 full green gates on e8f98031 (e8f98031) before 2026-12-01T15:37:57Z, plus 2 same-tree controls; range 18.8 to 34.0 s.
+Window: 30 full green gates on e8f98031 (e8f98031) before 2026-12-01T15:37:57Z, plus 2 same-tree controls; tries with overlap 2; range 18.8 to 34.0 s.
 
 | measure | alone (window): median, max | beside: median, max |
 | --- | --- | --- |
@@ -356,44 +359,43 @@ Window gates (start, repo, head, item s, item cpu s):
 - control 2026-12-01T16:01:37Z octo-feather-gh1393-1395 891ba686 18.8 18.0
 - control 2026-12-01T15:52:32Z octo-feather-gh1393-1395 891ba686 23.8 20.4
 
-
 ### Verdict: qa-history (exit 0)
 
 #### qa-history (family qa-history): pass
 
-Window: 30 full green gates on e8f98031 (e8f98031) before 2026-12-01T16:20:14Z, plus 2 same-tree controls; range 8.0 to 16.2 s.
+Window: 30 full green gates on e8f98031 (e8f98031) before 2026-12-01T16:20:14Z, plus 2 same-tree controls; tries with overlap 3; range 8.0 to 16.2 s.
 
 | measure | alone (window): median, max | beside: median, max |
 | --- | --- | --- |
-| item s | median 10.9, max 16.2 | median 11.8, max 14.2 |
-| item cpu s | median 6.8, max 13.0 | median 8.6, max 9.4 |
-| gate wall s | median 559.7, max 700.9 | median 542.6, max 613.5 |
+| item s | median 10.9, max 16.2 | median 11.8, max 12.7 |
+| item cpu s | median 6.8, max 13.0 | median 8.8, max 9.4 |
+| gate wall s | median 559.7, max 700.9 | median 560.4, max 613.5 |
 
 Beside tries:
-- 20261201T162014Z try 1: lever exit 0, 2026-12-01T16:20:18Z to 2026-12-01T16:22:59Z, cpu 57.0 s, peak 279 MiB, overlap 0 ticks; gate 1 exit 0, item 10.8 s, cpu 8.6 s, wall 497 s
-- 20261201T162014Z try 2: lever exit 0, 2026-12-01T16:22:59Z to 2026-12-01T16:25:09Z, cpu 57.9 s, peak 281 MiB, overlap 0 ticks; gate 1 exit 0, item 10.8 s, cpu 8.6 s, wall 497 s
-- 20261201T162014Z try 3: lever exit 0, 2026-12-01T16:25:09Z to 2026-12-01T16:27:41Z, cpu 58.9 s, peak 281 MiB, overlap 0 ticks; gate 1 exit 0, item 10.8 s, cpu 8.6 s, wall 497 s
-- 20261201T162852Z try 1: lever exit 0, 2026-12-01T16:28:55Z to 2026-12-01T16:31:21Z, cpu 65.3 s, peak 284 MiB, overlap 0 ticks; gate 1 exit 0, item 9.8 s, cpu 7.5 s, wall 543 s
-- 20261201T162852Z try 2: lever exit 0, 2026-12-01T16:31:21Z to 2026-12-01T16:34:00Z, cpu 70.0 s, peak 285 MiB, overlap 0 ticks; gate 1 exit 0, item 9.8 s, cpu 7.5 s, wall 543 s
-- 20261201T162852Z try 3: lever exit 0, 2026-12-01T16:34:00Z to 2026-12-01T16:36:52Z, cpu 62.5 s, peak 280 MiB, overlap 0 ticks; gate 1 exit 0, item 9.8 s, cpu 7.5 s, wall 543 s
-- 20261201T163815Z try 1: lever exit 0, 2026-12-01T16:38:18Z to 2026-12-01T16:40:42Z, cpu 63.1 s, peak 283 MiB, overlap 0 ticks; gate 1 exit 0, item 11.9 s, cpu 8.6 s, wall 525 s
-- 20261201T163815Z try 2: lever exit 0, 2026-12-01T16:40:42Z to 2026-12-01T16:43:22Z, cpu 66.8 s, peak 282 MiB, overlap 0 ticks; gate 1 exit 0, item 11.9 s, cpu 8.6 s, wall 525 s
-- 20261201T163815Z try 3: lever exit 0, 2026-12-01T16:43:22Z to 2026-12-01T16:45:50Z, cpu 56.8 s, peak 283 MiB, overlap 0 ticks; gate 1 exit 0, item 11.9 s, cpu 8.6 s, wall 525 s
-- 20261201T164720Z try 1: lever exit 0, 2026-12-01T16:47:23Z to 2026-12-01T16:50:08Z, cpu 72.0 s, peak 288 MiB, overlap 0 ticks; gate 1 exit 0, item 14.2 s, cpu 6.7 s, wall 554 s
-- 20261201T164720Z try 2: lever exit 0, 2026-12-01T16:50:08Z to 2026-12-01T16:52:59Z, cpu 65.5 s, peak 282 MiB, overlap 0 ticks; gate 1 exit 0, item 14.2 s, cpu 6.7 s, wall 554 s
-- 20261201T164720Z try 3: lever exit 0, 2026-12-01T16:52:59Z to 2026-12-01T16:55:56Z, cpu 65.9 s, peak 285 MiB, overlap 0 ticks; gate 1 exit 0, item 14.2 s, cpu 6.7 s, wall 554 s
-- 20261201T172343Z try 1: lever exit 0, 2026-12-01T17:23:46Z to 2026-12-01T17:26:08Z, cpu 66.5 s, peak 284 MiB, overlap 0 ticks; gate 1 exit 0, item 13.3 s, cpu 9.2 s, wall 524 s
-- 20261201T172343Z try 2: lever exit 0, 2026-12-01T17:26:08Z to 2026-12-01T17:28:25Z, cpu 60.1 s, peak 291 MiB, overlap 0 ticks; gate 1 exit 0, item 13.3 s, cpu 9.2 s, wall 524 s
-- 20261201T172343Z try 3: lever exit 0, 2026-12-01T17:28:25Z to 2026-12-01T17:31:13Z, cpu 63.5 s, peak 287 MiB, overlap 0 ticks; gate 1 exit 0, item 13.3 s, cpu 9.2 s, wall 524 s
-- 20261201T173247Z try 1: lever exit 0, 2026-12-01T17:32:49Z to 2026-12-01T17:35:24Z, cpu 68.4 s, peak 288 MiB, overlap 0 ticks; gate 1 exit 0, item 10.7 s, cpu 8.8 s, wall 530 s
+- 20261201T162014Z try 1: lever exit 0, 2026-12-01T16:20:18Z to 2026-12-01T16:22:59Z, cpu 57.0 s, peak 279 MiB, overlap 0 ticks; gate 1 exit 0, item 10.8 s, cpu 8.6 s, wall 497 s; no overlap: excluded, no beside measurement
+- 20261201T162014Z try 2: lever exit 0, 2026-12-01T16:22:59Z to 2026-12-01T16:25:09Z, cpu 57.9 s, peak 281 MiB, overlap 0 ticks; gate 1 exit 0, item 10.8 s, cpu 8.6 s, wall 497 s; no overlap: excluded, no beside measurement
+- 20261201T162014Z try 3: lever exit 0, 2026-12-01T16:25:09Z to 2026-12-01T16:27:41Z, cpu 58.9 s, peak 281 MiB, overlap 0 ticks; gate 1 exit 0, item 10.8 s, cpu 8.6 s, wall 497 s; no overlap: excluded, no beside measurement
+- 20261201T162852Z try 1: lever exit 0, 2026-12-01T16:28:55Z to 2026-12-01T16:31:21Z, cpu 65.3 s, peak 284 MiB, overlap 0 ticks; gate 1 exit 0, item 9.8 s, cpu 7.5 s, wall 543 s; no overlap: excluded, no beside measurement
+- 20261201T162852Z try 2: lever exit 0, 2026-12-01T16:31:21Z to 2026-12-01T16:34:00Z, cpu 70.0 s, peak 285 MiB, overlap 0 ticks; gate 1 exit 0, item 9.8 s, cpu 7.5 s, wall 543 s; no overlap: excluded, no beside measurement
+- 20261201T162852Z try 3: lever exit 0, 2026-12-01T16:34:00Z to 2026-12-01T16:36:52Z, cpu 62.5 s, peak 280 MiB, overlap 0 ticks; gate 1 exit 0, item 9.8 s, cpu 7.5 s, wall 543 s; no overlap: excluded, no beside measurement
+- 20261201T163815Z try 1: lever exit 0, 2026-12-01T16:38:18Z to 2026-12-01T16:40:42Z, cpu 63.1 s, peak 283 MiB, overlap 0 ticks; gate 1 exit 0, item 11.9 s, cpu 8.6 s, wall 525 s; no overlap: excluded, no beside measurement
+- 20261201T163815Z try 2: lever exit 0, 2026-12-01T16:40:42Z to 2026-12-01T16:43:22Z, cpu 66.8 s, peak 282 MiB, overlap 0 ticks; gate 1 exit 0, item 11.9 s, cpu 8.6 s, wall 525 s; no overlap: excluded, no beside measurement
+- 20261201T163815Z try 3: lever exit 0, 2026-12-01T16:43:22Z to 2026-12-01T16:45:50Z, cpu 56.8 s, peak 283 MiB, overlap 0 ticks; gate 1 exit 0, item 11.9 s, cpu 8.6 s, wall 525 s; no overlap: excluded, no beside measurement
+- 20261201T164720Z try 1: lever exit 0, 2026-12-01T16:47:23Z to 2026-12-01T16:50:08Z, cpu 72.0 s, peak 288 MiB, overlap 0 ticks; gate 1 exit 0, item 14.2 s, cpu 6.7 s, wall 554 s; no overlap: excluded, no beside measurement
+- 20261201T164720Z try 2: lever exit 0, 2026-12-01T16:50:08Z to 2026-12-01T16:52:59Z, cpu 65.5 s, peak 282 MiB, overlap 0 ticks; gate 1 exit 0, item 14.2 s, cpu 6.7 s, wall 554 s; no overlap: excluded, no beside measurement
+- 20261201T164720Z try 3: lever exit 0, 2026-12-01T16:52:59Z to 2026-12-01T16:55:56Z, cpu 65.9 s, peak 285 MiB, overlap 0 ticks; gate 1 exit 0, item 14.2 s, cpu 6.7 s, wall 554 s; no overlap: excluded, no beside measurement
+- 20261201T172343Z try 1: lever exit 0, 2026-12-01T17:23:46Z to 2026-12-01T17:26:08Z, cpu 66.5 s, peak 284 MiB, overlap 0 ticks; gate 1 exit 0, item 13.3 s, cpu 9.2 s, wall 524 s; no overlap: excluded, no beside measurement
+- 20261201T172343Z try 2: lever exit 0, 2026-12-01T17:26:08Z to 2026-12-01T17:28:25Z, cpu 60.1 s, peak 291 MiB, overlap 0 ticks; gate 1 exit 0, item 13.3 s, cpu 9.2 s, wall 524 s; no overlap: excluded, no beside measurement
+- 20261201T172343Z try 3: lever exit 0, 2026-12-01T17:28:25Z to 2026-12-01T17:31:13Z, cpu 63.5 s, peak 287 MiB, overlap 0 ticks; gate 1 exit 0, item 13.3 s, cpu 9.2 s, wall 524 s; no overlap: excluded, no beside measurement
+- 20261201T173247Z try 1: lever exit 0, 2026-12-01T17:32:49Z to 2026-12-01T17:35:24Z, cpu 68.4 s, peak 288 MiB, overlap 0 ticks; gate 1 exit 0, item 10.7 s, cpu 8.8 s, wall 530 s; no overlap: excluded, no beside measurement
 - 20261201T173247Z try 2: lever exit 0, 2026-12-01T17:35:24Z to 2026-12-01T17:37:31Z, cpu 60.4 s, peak 284 MiB, overlap 10 ticks; gate 1 exit 0, item 10.7 s, cpu 8.8 s, wall 530 s
-- 20261201T174157Z try 1: lever exit 0, 2026-12-01T17:42:00Z to 2026-12-01T17:45:08Z, cpu 71.7 s, peak 286 MiB, overlap 0 ticks; gate 1 exit 0, item 9.2 s, cpu 7.2 s, wall 597 s
-- 20261201T174157Z try 2: lever exit 0, 2026-12-01T17:45:08Z to 2026-12-01T17:47:31Z, cpu 67.4 s, peak 287 MiB, overlap 0 ticks; gate 1 exit 0, item 9.2 s, cpu 7.2 s, wall 597 s
-- 20261201T174157Z try 3: lever exit 0, 2026-12-01T17:47:31Z to 2026-12-01T17:50:42Z, cpu 67.8 s, peak 288 MiB, overlap 0 ticks; gate 1 exit 0, item 9.2 s, cpu 7.2 s, wall 597 s
-- 20261201T175215Z try 1: lever exit 0, 2026-12-01T17:52:18Z to 2026-12-01T17:55:31Z, cpu 75.4 s, peak 289 MiB, overlap 0 ticks; gate 1 exit 0, item 12.7 s, cpu 9.4 s, wall 613 s
-- 20261201T175215Z try 2: lever exit 0, 2026-12-01T17:55:31Z to 2026-12-01T17:58:29Z, cpu 74.1 s, peak 287 MiB, overlap 0 ticks; gate 1 exit 0, item 12.7 s, cpu 9.4 s, wall 613 s
+- 20261201T174157Z try 1: lever exit 0, 2026-12-01T17:42:00Z to 2026-12-01T17:45:08Z, cpu 71.7 s, peak 286 MiB, overlap 0 ticks; gate 1 exit 0, item 9.2 s, cpu 7.2 s, wall 597 s; no overlap: excluded, no beside measurement
+- 20261201T174157Z try 2: lever exit 0, 2026-12-01T17:45:08Z to 2026-12-01T17:47:31Z, cpu 67.4 s, peak 287 MiB, overlap 0 ticks; gate 1 exit 0, item 9.2 s, cpu 7.2 s, wall 597 s; no overlap: excluded, no beside measurement
+- 20261201T174157Z try 3: lever exit 0, 2026-12-01T17:47:31Z to 2026-12-01T17:50:42Z, cpu 67.8 s, peak 288 MiB, overlap 0 ticks; gate 1 exit 0, item 9.2 s, cpu 7.2 s, wall 597 s; no overlap: excluded, no beside measurement
+- 20261201T175215Z try 1: lever exit 0, 2026-12-01T17:52:18Z to 2026-12-01T17:55:31Z, cpu 75.4 s, peak 289 MiB, overlap 0 ticks; gate 1 exit 0, item 12.7 s, cpu 9.4 s, wall 613 s; no overlap: excluded, no beside measurement
+- 20261201T175215Z try 2: lever exit 0, 2026-12-01T17:55:31Z to 2026-12-01T17:58:29Z, cpu 74.1 s, peak 287 MiB, overlap 0 ticks; gate 1 exit 0, item 12.7 s, cpu 9.4 s, wall 613 s; no overlap: excluded, no beside measurement
 - 20261201T175215Z try 3: lever exit 0, 2026-12-01T17:58:29Z to 2026-12-01T18:01:46Z, cpu 69.9 s, peak 288 MiB, overlap 9 ticks; gate 1 exit 0, item 12.7 s, cpu 9.4 s, wall 613 s
-- 20261201T180249Z try 1: lever exit 0, 2026-12-01T18:02:52Z to 2026-12-01T18:05:44Z, cpu 71.2 s, peak 289 MiB, overlap 0 ticks; gate 1 exit 0, item 11.8 s, cpu 8.8 s, wall 560 s
+- 20261201T180249Z try 1: lever exit 0, 2026-12-01T18:02:52Z to 2026-12-01T18:05:44Z, cpu 71.2 s, peak 289 MiB, overlap 0 ticks; gate 1 exit 0, item 11.8 s, cpu 8.8 s, wall 560 s; no overlap: excluded, no beside measurement
 - 20261201T180249Z try 2: lever exit 0, 2026-12-01T18:05:44Z to 2026-12-01T18:08:19Z, cpu 67.3 s, peak 286 MiB, overlap 8 ticks; gate 1 exit 0, item 11.8 s, cpu 8.8 s, wall 560 s
 
 Window gates (start, repo, head, item s, item cpu s):
@@ -430,12 +432,11 @@ Window gates (start, repo, head, item s, item cpu s):
 - control 2026-12-01T16:01:37Z octo-feather-gh1393-1395 891ba686 12.2 8.5
 - control 2026-12-01T15:52:32Z octo-feather-gh1393-1395 891ba686 9.1 6.6
 
+### Verdict: qc-gh-snapshot (exit 0)
 
-### Verdict: qc-gh-snapshot (exit 1)
+#### qc-gh-snapshot (family qc-gh-snapshot): pass; faster beside: 20261201T171447Z try 1 gate 1: 35.3 s below the window's min 36.9 s
 
-#### qc-gh-snapshot (family (unmarked)): not proved beside a full gate: runs only with the heavy slot free: item beside 20261201T171447Z try 1 gate 1: 35.3 s outside the window 36.9 to 64.2 s
-
-Window: 30 full green gates on e8f98031 (e8f98031) before 2026-12-01T16:56:52Z, plus 2 same-tree controls; range 36.9 to 64.2 s.
+Window: 30 full green gates on e8f98031 (e8f98031) before 2026-12-01T16:56:52Z, plus 2 same-tree controls; tries with overlap 3; range 36.9 to 64.2 s.
 
 | measure | alone (window): median, max | beside: median, max |
 | --- | --- | --- |
@@ -482,36 +483,22 @@ Window gates (start, repo, head, item s, item cpu s):
 - control 2026-12-01T16:01:37Z octo-feather-gh1393-1395 891ba686 42.7 29.7
 - control 2026-12-01T15:52:32Z octo-feather-gh1393-1395 891ba686 44.3 31.9
 
-
-### Overlap bound for the two cases not proved
-
-Neither case is proved beside a full gate, so its lever starts it only while no run holds the heavy slot. A full
-gate overlaps it only by taking the slot after the case has started, so for at most that case's one lever run.
-
-| case | its lever run alone | its lever run beside a full gate (`--background`) | overlap bound |
-| --- | --- | --- | --- |
-| skills-loaded | 88 s (`lever.py skills-loaded`, 891ba686, above); 126 s (evidence/gh1343/survey.md) | 298 to 503 s (the two beside tries above) | one lever run: at most 503 s seen |
-| qc-gh-snapshot | 55 s (`lever.py qc-gh-snapshot`, 891ba686, above); 90 s (evidence/gh1343/survey.md) | 239 to 264 s (the three beside tries above) | one lever run: at most 264 s seen |
-
 ### Status (#1395)
 
-- **qa-history: pass.** `e2e_family = "qa-history"` is set in tests/parity/qa-history/case.toml.
-- **skills-loaded: not proved beside a full gate: runs only with the heavy slot free.** Run 20261201T155225Z's gate
-  item ran faster beside (18.6 s) than every alone gate in the window. No marker. `beside.py run` refuses it. Runs
-  3 to 5 were refused (exit 2) and never ran.
-- **qc-gh-snapshot: not proved beside a full gate: runs only with the heavy slot free.** Run 20261201T171447Z's gate
-  item ran faster beside (35.3 s) than every alone gate in the window. No marker. `beside.py run` refuses it. Runs
-  4 and 5 were refused (exit 2) and never ran.
-- `beside.py verdict` prints this class as "not proved beside a full gate: runs only with the heavy slot free"
-  (#1399's route). It used to print "not runnable in the background".
+- **qa-history, skills-loaded, qc-gh-snapshot: pass** (`beside.py verdict --main e8f98031`, exit 0 each, #1396's
+  beside.py). `e2e_family` set to the case's own name in each case.toml.
+- skills-loaded and qc-gh-snapshot pass "faster beside". No new runs: their kept runs (2 and 3) are those above.
+  Runs 3 to 5 of skills-loaded and 4 and 5 of qc-gh-snapshot were refused under the first verdict and never ran.
+- Superseded: the first verdict's status of these two, "not proved beside a full gate: runs only with the heavy
+  slot free", and its overlap bound rows (lever run alone 88 s and 55 s, beside 298 to 503 s and 239 to 264 s).
 
-### Demo (#1395, head 3ee0e5b6 with gh1393 merged, 2026-12-01 18:2xZ)
+### Demo (#1395, gh1393 tip 16f5490e merged, the three markers in the tree, 2026-12-01 23:02Z)
 
 - `scripts/check-parity`: exit 0 (`parity: ok (156 patches)`).
-- `tests/parity/lever.py --background qa-history`: marked; parity holds, exit 0.
-- `tests/parity/lever.py --background skills-loaded`: unmarked, so it waited for the heavy slot (`lever: heavy slot:
-  no run holds it: no wait`); parity holds, exit 0.
-- `tests/parity/lever.py --background qc-gh-snapshot`: the same route; parity holds, exit 0.
+- `tests/parity/lever.py --background skills-loaded`: marked; parity holds, exit 0, 84 s.
+- `tests/parity/lever.py --background qa-history`: marked; parity holds, exit 0, 46 s.
+- `tests/parity/lever.py --background qc-gh-snapshot`: marked; parity holds, exit 0, 92 s.
+- None printed the unproved e2e line or a heavy slot wait: each case names its family.
 
 ## Family of #1396: qc-advisory (qc-advisory, -loop, -node-shim, -shows)
 
