@@ -12,14 +12,14 @@ test; it runs nothing there (step 0b).
 run, in order:
   0. Refused for a CASE already recorded above the window (its verdict below, from its kept
      runs): it is never rerun until it fits (ruling #1394, c).
-  0b. The proof tree (director's terms, #1396): a detached worktree of HEAD, beside-proof-<this
-     worktree's name> in the git common dir's octo-feather/, created or taken; nobody edits it
-     while a run goes. Refused (exit 2, its diff printed) when it is dirty. Each CASE and each
-     --mark CASE still unmarked at HEAD gets `e2e_family = --family` in one proof commit on HEAD
-     (identity and dates fixed: the same marks on the same HEAD are the same commit, so its
-     same-tree controls count again; never on a branch). Then `uv sync --offline` and `mise
-     trust` there. Every gate and lever below runs in it; a try after which it is dirty fails
-     (its diff printed and kept in run.json).
+  0b. The proof tree (director's terms, #1396): a detached worktree of HEAD, <this worktree>-proof
+     beside it (a short path: a gate item quotes kit paths cut at 120 characters), created or
+     taken; nobody edits it while a run goes. Refused (exit 2, its diff printed) when it is
+     dirty. Each CASE and each --mark CASE still unmarked at HEAD gets `e2e_family = --family`
+     in one proof commit on HEAD (identity and dates fixed: the same marks on the same HEAD are
+     the same commit, so its same-tree controls count again; never on a branch). Then `uv sync
+     --offline` and `mise trust` there. Every gate and lever below runs in it; a try after which
+     it is dirty fails (its diff printed and kept in run.json).
   1. The heavy slot: `octo-feather-slot hold --kind heavy --items 999`, its stdin kept open for
      the whole run, so every gate below runs nested under it (octo-feather-slot --help, hold). On
      a refusal (the lane queued) it asks again every 60 s until held.
@@ -868,12 +868,15 @@ def tree_state(tree: Path) -> str:
     return f"{status}\n{git('diff', 'HEAD', cwd=tree)}".strip() if status else ""
 
 
-def proof_tree(common: Path, src: Path, family: str | None, marks: list[str]) -> Path:
+def proof_tree(src: Path, family: str | None, marks: list[str]) -> Path:
     """The detached proof worktree of SRC's HEAD (director's terms, #1396), created or taken: one
     nobody edits while a run goes. Refused (exit 2) when it is dirty. MARKS: cases given
     `e2e_family = FAMILY` in one proof commit on HEAD, its identity and dates fixed, so the same
     marks on the same HEAD are the same commit, and its same-tree controls count again."""
-    tree = common / "octo-feather" / f"beside-proof-{src.name}"
+    # Beside SRC, not under the common dir: a gate item quotes kit paths cut at 120 characters
+    # (scripts/eval_grading.py show; tests/gate/kit/test_qa_grading.py::test_qa_rt), so a long
+    # kit path fails it.
+    tree = src.parent / f"{src.name}-proof"
     head = git("rev-parse", "HEAD", cwd=src)
     if not tree.is_dir():
         git("worktree", "add", "-q", "--detach", str(tree), head, cwd=src)
@@ -1167,9 +1170,8 @@ def main() -> int:
 
         signal.signal(signal.SIGTERM, on_signal)
         signal.signal(signal.SIGINT, on_signal)
-        common = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
         marks = [c.name for c in cases] + cast("list[str]", args.mark)
-        tree = proof_tree(common, root, cast("str | None", args.family), marks)
+        tree = proof_tree(root, cast("str | None", args.family), marks)
         Run(args, [load_case(tree, c.name) for c in cases], tree).main()
     verdicts = judge()
     for v in verdicts:
