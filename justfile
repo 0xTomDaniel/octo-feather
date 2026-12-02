@@ -58,7 +58,7 @@ default:
 
 # The recipes the gate runs, in order, each one pytest item of check-tests (tests/gate/). Only check-* recipes,
 # so check-gate-free's scan of them sees every recipe the gate runs.
-export GATE_RECIPES := "check-languages check-scripts check-refs check-dashes check-fake-gh check-skills check-decision-log check-roles check-behavior-smoke check-owner-field check-vendored check-spec-status check-templates check-evals check-parity check-lint check-format check-types check-ts"
+export GATE_RECIPES := "check-languages check-scripts check-refs check-dashes check-lane-dispatch check-fake-gh check-skills check-decision-log check-roles check-behavior-smoke check-owner-field check-vendored check-spec-status check-templates check-evals check-parity check-lint check-format check-types check-ts"
 
 # Every GATE_RECIPES recipe and every tests/*.sh, through check-tests (#201, #224).
 # The gate: every tracked language gated, script syntax, Pi-only references, no dashes, skill frontmatter, decision logs, vendored skills, eval case shape, kit Python lint, format and types, kit tests.
@@ -161,6 +161,10 @@ check-refs:
 # Dash rule and its upstream carve-outs: #121 D7 (check_dashes in scripts/check_rules.py).
 check-dashes:
     @python3 "$root/scripts/check-dashes"
+
+# The lazy dispatcher rule: owner ruling 2026-11-28 #1274 (check_lane_dispatch in scripts/check_rules.py).
+check-lane-dispatch:
+    @python3 "$root/scripts/check-lane-dispatch"
 
 # The freeze on the fake gh's store (owner-fakes-ratchet, #1252): scripts/check-fake-gh, its header.
 check-fake-gh:
@@ -497,7 +501,7 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     elif not os.access(lanes, os.W_OK): print(f"state  NOT WRITABLE {lanes} (the session state folder, octo-feather-state); sudo chown -R $(id -un) {st}"); bad = 1
     else: print(f"state  ok  {st} (octo-feather-state)")
     sys.path.insert(0, os.path.join(root, "scripts"))  # its own imports (kit modules: handoff_log, correction_lanes, tracker_calls), as when it runs
-    s = iu.spec_from_loader("octo_feather_lane", im.SourceFileLoader("octo_feather_lane", os.path.join(root, "scripts", "octo-feather-lane"))); lane = iu.module_from_spec(s); s.loader.exec_module(lane)
+    s = iu.spec_from_loader("lane_cli", im.SourceFileLoader("lane_cli", os.path.join(root, "scripts", "lane_cli.py"))); lane = iu.module_from_spec(s); s.loader.exec_module(lane)
     kit, src = str(lane.kit_install()), "OCTO_FEATHER_KIT_INSTALL" if os.environ.get("OCTO_FEATHER_KIT_INSTALL") else "the kit dir"
     def git(*a): return run("git", "-C", kit, *a)
     url = run("git", "-C", root, "config", "--get", "remote.origin.url")[1] or "<kit url>"
