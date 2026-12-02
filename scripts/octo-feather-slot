@@ -90,17 +90,13 @@ the next check, handed over as above (its reason `lane HOLDER's run gone, its en
 a lane waits. Nobody is told; KIND.log gets `TIME KIND: lane LANE's self-grant ended (its run
 ended, no run within the GRACE s grace)`, or `(no run holds it and none recorded its end)`. A
 grant made by the director or by the queue ends with its run too, a bound later (#1412): once its
-last run's end is the bound old and no run of its lane holds the slot, a check (any command's:
-hold, status, queue, settle, or the release's own) removes it, the queue empty or not (with a
-queue it was handed over a grace after that end, above). The bound, not the grace: a lane the
-director chose gets the pass-over's 20 minutes to fix and rerun after a red run (a follow-up
-run inside it keeps the grant, its end starting the bound again), and a lane waiting on the
-owner longer frees the slot hours before its expiry; no new bound, the one that already says how
-long an idle grant is kept from others. Nobody is told (#1327); KIND.log gets `TIME KIND: lane
-LANE's grant by BY ended (its run ended, no run within the BOUND s bound)`. No new check is
-started for it: the release's check a grace on finds it inside the bound, so the next command's
-check ends it. A grant no run started under keeps its hours with the queue empty (Pass-over
-below).
+last run's end is the bound old and no run of its lane holds the slot, a check removes it (with a
+queue it passed a grace after that end, above). Why the bound (the pass-over's, 20 minutes by
+default), not the grace: a lane the director chose keeps its slot to fix and rerun after a red
+run (a run inside the bound keeps the grant, its end starting the bound again), while one waiting
+on the owner frees it hours before its expiry. No check is started for it: the next command's
+ends it. Nobody is told (#1327); KIND.log gets `TIME KIND: lane LANE's grant by BY ended (its run
+ended, no run within the BOUND s bound)`. A grant no run started under: Pass-over below.
 A queued lane whose lane record (LANE.toml in the lanes dir it was queued from) is gone (the lane
 archived) is dropped from the queue at the next check, never granted; KIND.log gets `TIME KIND:
 lane LANE dropped from the queue: RECORD gone`.

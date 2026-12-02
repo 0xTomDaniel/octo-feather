@@ -563,17 +563,17 @@ class SlotQueue:
             for q in dropped
         ]
         for g, why in ended:
-            wait, bnd = self.rule.grace_ms // 1000, self.rule.bound_ms // 1000
-            if why == "bound":  # a director's or the queue's grant (#1412)
-                how = f"its run ended, no run within the {bnd} s bound"
-                steps.append(self._event(t, f"lane {g.lane}'s grant by {g.by} ended ({how})"))
-                continue
+            wait = self.rule.grace_ms // 1000
             how = (
                 f"its run ended, no run within the {wait} s grace"
                 if why == "ended"
                 else "no run holds it and none recorded its end"
             )
-            steps.append(self._event(t, f"lane {g.lane}'s self-grant ended ({how})"))
+            whose = "self-grant"
+            if why == "bound":  # a director's or the queue's grant (#1412)
+                how = f"its run ended, no run within the {self.rule.bound_ms // 1000} s bound"
+                whose = f"grant by {g.by}"
+            steps.append(self._event(t, f"lane {g.lane}'s {whose} ended ({how})"))
         for p in passes:
             steps += self._notices(p, left, t)
         return Outcome(tuple(steps), tuple(wakes))
