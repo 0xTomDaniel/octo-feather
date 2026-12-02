@@ -3436,7 +3436,7 @@ def relay_left(s: "Snapshot", approved: str, head: str) -> list[str]:
     if g is None or approved not in g.walks or head not in g.walks:
         return []
     gone, out = set(g.walks[approved]), list[str]()
-    status = g.status if isinstance(g.status, frozenset) else frozenset()
+    status: frozenset[str] = g.status if isinstance(g.status, frozenset) else frozenset()
     verdicts = merge_ask.resolution_verdicts(s.comments)
     for c in (c for c in g.walks[head] if c not in gone):
         k, m = g.commits[c], g.commits[c].merge
@@ -3452,7 +3452,8 @@ def relay_left(s: "Snapshot", approved: str, head: str) -> list[str]:
                 f"resolution verdict: {said}"
             )
         elif m is not None and m.wrap is not None:
-            if left := merge_ask._unwrapped(m.wrap, g.base):  # noqa: SLF001 (merge-ask's own wrapper rule)
+            left = merge_ask._unwrapped(m.wrap, g.base)  # noqa: SLF001  # pyright: ignore[reportPrivateUsage] (merge-ask's own wrapper rule, merge_ask.py unchanged)
+            if left:
                 out.append(f"  {c[:12]} wrapper merge {k.subject!r}: {'; '.join(left)}")
         elif m is None or not m.onto:
             out.append(
