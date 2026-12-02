@@ -1,0 +1,34 @@
+{
+ "tape": "lane-ci-start.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "group": "carried",
+ "about": "scratch PR 1418 (base gh930-recording-base at ROOT, head gh1413-recording at Q: the final head H, then a qc status-only commit), ready, its CI run started: the reads `octo-feather-lane ci-start 1418` makes there, twice (tests/gate/kit/lane_ci_start.py, carried)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "1418",
+   "--json",
+   "isDraft,headRefOid,baseRefName,headRefName"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/actions/runs?head_sha=2d767e047eb2866cc2fed62eb4762d42a49457db&per_page=100"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/actions/runs/46829127892/jobs?per_page=100"
+  ],
+  [
+   "gh",
+   "pr",
+   "view",
+   "1418",
+   "--json",
+   "isDraft,headRefOid,baseRefName,headRefName"
+  ]
+ ]
+}
