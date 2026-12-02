@@ -774,7 +774,8 @@ def self_grant_ends(s: Scratch) -> None:
 
 def grant_ends(s: Scratch) -> None:
     """A director's grant ends a bound after its lane's last run (#1412): a follow-up run of gh7
-    past the grace, inside the bound, runs under it still; a status past the bound shows no holder
+    past the grace, inside the bound, runs under it still; a status past the bound (its grace
+    longer, the queue empty) shows no holder
     and the slot log's line why, nobody told; gh8's run is then granted the slot at once."""
     world(s)  # grace 0, the bound BOUND
     s.run([SLOT, "grant", "gh7", "--kind", "heavy"], env=DIRECTOR)
@@ -783,8 +784,10 @@ def grant_ends(s: Scratch) -> None:
     st = holder(s)
     assert "holder: gh7 (granted " in st, st
     assert " by w1:p1, " in st, st
-    time.sleep(1.2)  # past a bound of 1 s, set below on the status's check
-    out = s.run([SLOT, "status"], env={"OCTO_FEATHER_SLOT_BOUND": "1"}).out
+    time.sleep(1.2)  # past a bound of 1 s, set below on the status's check, its grace longer
+    out = s.run(
+        [SLOT, "status"], env={"OCTO_FEATHER_SLOT_BOUND": "1", "OCTO_FEATHER_SLOT_GRACE": "3"}
+    ).out
     heavy = out.split("\neval (", 1)[0].splitlines()
     assert "  holder: none" in heavy, out
     why = " heavy: lane gh7's grant by w1:p1 ended (its run ended, no run within the 1 s bound)"

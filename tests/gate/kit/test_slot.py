@@ -109,5 +109,6 @@ def test_self_grant_ends(case: Case) -> None:
     case(self_grant_ends)
 
 
+@pytest.mark.e2e  # waits out a real 1 s bound (quality spec #test-kinds)
 def test_grant_ends(case: Case) -> None:
     case(grant_ends)
