@@ -1,0 +1,9 @@
+every control and gate red at static checks from my own build of the proof tree: no test reached, nothing measured (director's word on #1396)
+Evidence (control-1.log and every gate-N.log of this run, the same two lines; raw logs: run.json, logs):
+- check-owner-field: d56f46f5a77d beside: proof marks qc-advisory: qc-advisory-loop qc-advisory-node-shim: report names no owned rule: add `Owners: none`, or one `Owner:` line per owned rule the diff writes or changes
+  (the proof commit beside.py made had no Owner field; fixed: the proof commit's message ends with `Owners: none`).
+- check-refs: a retired word in a raw gate log committed in 00dcc1db (evidence/gh1393/runs/20261201T204544Z/gate-1.log line 930)
+  (fixed: raw logs are no longer committed, director's word on #1396).
+- Each gate stopped at its static checks ("no other item ran, the slot was not asked"), about 30 s each.
+not void: try 1
+(its lever exit 1, parity failing on "socat not installed" in the old test: a real red, judged, #1402; director's word on #1396)
