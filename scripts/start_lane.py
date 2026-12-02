@@ -27,7 +27,7 @@ import lane_brake
 import merge_digest
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode
-from lane_cli import Refuse, kit_install, lanes_dir
+from lane_cli import Refuse, lanes_dir, live_install
 from tracker_calls import gh, tracker
 
 KIT = Path(__file__).resolve().parent.parent
@@ -602,7 +602,7 @@ def cmd_start(args: list[str]) -> int:
         print(doc.rstrip())  # noqa: T201
         return 0
 
-    current_kit(kit_install(), Refuse)
+    current_kit(live_install(Refuse), Refuse)
     print(start(args, lanes_dir(), Refuse), flush=True)  # noqa: T201
     return 0
 
@@ -617,7 +617,8 @@ HELP = {
   octo-feather-lane start -h|--help this entry alone, nothing read or made
 
 `start` (spec issue-lifecycle #acceptance-lane-start) first fetches the kit install's origin (the kit dir this command
-runs from, or OCTO_FEATHER_KIT_INSTALL: the install post-merge's step 3 refreshes) and refuses, exit 1 with nothing
+runs from, or OCTO_FEATHER_KIT_INSTALL: the install post-merge's step 3 refreshes, by its rule, never a lane's
+worktree) and refuses, exit 1 with nothing
 made, when main there has a commit the install lacks, naming the install, its commit, main's and the fix (post-merge's
 kit refresh, or a fast-forward of the install; #acceptance-lane-start-current-kit). Then, when a merge digest is due, it
 prints `merge digest due for ...` (`digest`, below; issue 1340), whatever it does after. Then it reads the lane key (the target's tracker skill's lane-key, as

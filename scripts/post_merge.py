@@ -123,6 +123,7 @@ from lane_cli import (
     kit_install,
     lane_name,
     lanes_dir,
+    live_install,
     pr_number,
     state_dir,
     take_repo,
@@ -790,10 +791,10 @@ def _superseded(pm: PostMerge, gone: dict[str, str]) -> str:
         return via
 
 
-# Step 3 (issue 397): the live kit install, the kit dir this module runs from, or
-# OCTO_FEATHER_KIT_INSTALL (tests and demos name a throwaway clone). Never a branch checkout there:
-# live install clones stay on main, detached or not. The kit's own locked mise tools only
-# (octo-feather-mise-install, beside this module, run on the install: #493 AC5).
+# Step 3 (issue 397): the live kit install, lane_cli.live_install's (tests and demos set
+# OCTO_FEATHER_KIT_INSTALL to a throwaway clone; never a lane's worktree, #1414). Never a branch
+# checkout there: live install clones stay on main, detached or not. The kit's own locked mise
+# tools only (octo-feather-mise-install, beside this module, run on the install: #493 AC5).
 REFRESH = (
     ("octo-feather-mise-install", "."),
     ("just", "vendored-fetch"),
@@ -843,7 +844,7 @@ def _repo(target: str | None, what: str) -> str:
 def _kit(pm: PostMerge) -> str:
     """Step 3: fast-forward the live kit install to the merge commit, then refresh its tools; any
     failure stops."""
-    kit = kit_install()
+    kit = live_install(Refused)
     if not (kit / ".git").exists():
         msg = (
             f"kit install {kit} is not a git clone: set OCTO_FEATHER_KIT_INSTALL to the install "
@@ -3769,7 +3770,10 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    then workflows) finds no
                    .github/workflows/*.yml or *.yaml file; then step 2 is ok at once, `no CI: no workflow file
                    ...`, with no wait. merge-ask reads the same fact at the PR head
-  step 3 kit refresh  the live kit install (this script's kit dir, or env OCTO_FEATHER_KIT_INSTALL): only when
+  step 3 kit refresh  the live kit install (env OCTO_FEATHER_KIT_INSTALL, else this script's kit dir; when that dir is
+                   a lane's worktree, a linked worktree on a branch other than main, the kit dir of the
+                   octo-feather-lane first on PATH, through symlinks, never the clone's main checkout; a lane's
+                   worktree named by either, or none on PATH, stops, nothing changed, naming each): only when
                    `gh repo view` names the PR's repo and the install's origin alike, else `kit install unchanged:
                    PR in <repo>, install is <repo>`. The live-run rule (issue-lifecycle #gates-main-moved): a
                    live run of the box's slots (heavy: gate and qc runs; eval: octo-feather-qa; live while its
