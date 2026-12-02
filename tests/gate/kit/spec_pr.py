@@ -245,8 +245,8 @@ def oks(out: str, steps: tuple[str, ...]) -> None:
 
 def dry_run(s: Scratch) -> None:
     """A refusal names its fix and changes nothing; `--dry-run` stops before the push and prints
-    the body. Scratch target: main holds the kit's scripts/check-owner-field (so the status
-    commit is checked by it), spec/a-flow adds tests/fixtures/accepted/a.spec.html (one
+    the body. Scratch target: main holds the kit's scripts/check-owner-field (so the range is
+    checked by it), spec/a-flow adds tests/fixtures/accepted/a.spec.html (one
     criterion). Before the Accept: exit 1, `accepted: refused: <octo-feather-accepted's reason>;
     fix: ...`, no commit. After it: `--dry-run --notes` exits 0, each step ok through commit
     (check-owner-field passed), then `push: dry run...` and the body: the acceptance line citing
@@ -268,7 +268,7 @@ def dry_run(s: Scratch) -> None:
     (t.w / "docs" / "specs").mkdir(parents=True)
     shutil.copy(FIXTURES / "accepted" / "a.spec.html", t.w / "docs" / "specs")
     t.git("add", "-A")
-    t.git("commit", "-q", "-m", "spec")
+    t.git("commit", "-q", "-m", "spec", "-m", "Owners: none")
     c = t.git("rev-parse", "HEAD")
     overlaps(s)
     r = t.run(1, "--notes", str(t.notes))
@@ -310,6 +310,40 @@ def dry_run(s: Scratch) -> None:
     files = "docs/specs/a.calls.jsonl, docs/specs/a.spec.html, docs/specs/a.status.json"
     assert r.out.startswith(f"overlap: ok none: no other open PR touches {files}\n"), r.out
     assert s.gh.log() == [OVERLAP, OVERLAP], s.gh.log()
+
+
+def owner_range(s: Scratch) -> None:
+    """The rule (#1415; scripts/octo-feather-spec-pr --help, commit). Scratch target: main
+    holds the kit's scripts/check-owner-field; spec/a-flow holds a writer commit editing README
+    with no Owners field, then a.spec.html, accepted. The run (no --dry-run): exit 1, refused at
+    commit with check-owner-field's line for the writer commit, `check-owner-field: <short>
+    readme: <why>` (its reason its own); origin has no spec/a-flow; the only gh call the open PR
+    list (no PR opened). `--help` names the range checked."""
+    t = Target(s, "spec/a-flow")
+    spec = "docs/specs/a.spec.html"
+    t.scratch("spec/a-flow", {"README": "r\n"})
+    t.git("checkout", "-q", "main")
+    (t.w / "scripts").mkdir()
+    (t.w / "scripts" / "check-owner-field").symlink_to(ROOT / "scripts" / "check-owner-field")
+    t.git("add", "-A")
+    t.git("commit", "-q", "-m", "check", "-m", "Owners: none")
+    t.git("push", "-q", "origin", "main")
+    t.git("checkout", "-q", "spec/a-flow")
+    t.git("merge", "-q", "--ff-only", "main")
+    (t.w / "README").write_text("writer\n")
+    t.git("commit", "-q", "-am", "readme")
+    writer = t.git("rev-parse", "HEAD")
+    c = t.commit("spec", {spec: fixture("a.spec.html")})
+    t.accept(spec, "a-flow", "spec:a-flow:p::" + spec, c, acc("acc1", V1))
+    overlaps(s)
+    r = t.run(1, "--notes", str(t.notes))
+    oks(r.out, DRY[:-1])
+    said = f"commit: refused: check-owner-field: {writer[:12]} readme: "
+    assert any(x.startswith(said) for x in r.out.splitlines()), r.out
+    assert "refs/heads/spec/a-flow" not in t.on_origin(), t.on_origin()
+    assert s.gh.log() == [OVERLAP], s.gh.log()
+    usage = t.run(0, "--help").out
+    assert "check-owner-field --base <origin's default branch> --head HEAD" in usage, usage
 
 
 def acc(hid: str, version: str) -> tuple[str, str]:
@@ -751,5 +785,14 @@ def no_ci(s: Scratch) -> None:
 
 if __name__ == "__main__":
     main(
-        dry_run, merge_rules, kept_row, several, revised_pair, spec_pr, revision, status_push, no_ci
+        dry_run,
+        owner_range,
+        merge_rules,
+        kept_row,
+        several,
+        revised_pair,
+        spec_pr,
+        revision,
+        status_push,
+        no_ci,
     )
