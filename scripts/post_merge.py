@@ -3772,8 +3772,7 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
            1 or 2 waiting for nobody goes, `allowed: PR #<n> at <sha12>, its merge ask (<the tier block>)` on stderr
            (`on the director's relay ...` when a relay let it). Any other goes only on the director's relay of lane NAME's merge on
            record (relay, below) naming HEAD, or naming an earlier head when the commits between are only merges
-           of main the one-head check proves clean, or resolved with a clear `verdict --resolution` naming it
-           (#lanes-one-head; printed `relay carried: ...`). No relay
+           of main the one-head check proves clean (#lanes-one-head; printed `relay carried: ...`). No relay
            refuses, `its merge waits for <whom>` (the owner; the director's order, naming each set-back PR) with
            the tier block (its form: merge-ask) and `PR #<n> stays open`; a relay naming another head refuses
            naming the head it allows, the head given and why it does not carry
@@ -3807,9 +3806,10 @@ the last relay of PR on record (director.handoffs.jsonl, above); else HEAD itsel
 post_merge asked(), is written only once the PR merged: never a relay's source.) An approved head other than
 HEAD must carry to it, proved by merge-ask's own relay proof (merge_ask.relay_proof, the one merge's `relay
 carried` runs; spec issue-lifecycle #lanes-one-head, #gates-merge-guard) over the PR read as merge reads it
-(--repo, else the lane record's `repository`), run in a checkout holding both heads: only merges of main
-between them, each clean or with a clear `verdict --resolution` naming it, an integrate wrapper tree-equal, the
-lane's hunks identical. Carried: `, carried: <proof>` on that line and the line records "approved", "from"
+(--repo, else the lane record's `repository`), run in a checkout holding both heads: only clean merges of main
+between them (or integrate's wrapper of one, tree-equal), the lane's hunks identical. A merge that resolved a
+conflict or changed anything beyond git's automatic merge does not carry (a new merge ask, #gates-merge), nor
+does any commit that is no merge, a qc status-only commit included. Carried: `, carried: <proof>` on that line and the line records "approved", "from"
 (--approved or relay) and "proof". Not carried: refused, nothing recorded, naming why, then each commit after
 the approved head that is no merge with its files (`  <sha12> <subject>: <files>`, what the director takes to
 the owner) and the rerun once the owner approves them. --owner-approved LINK (an http(s) link to the owner's
