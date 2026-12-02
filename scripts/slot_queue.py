@@ -19,7 +19,8 @@ Interface:
     SlotQueue(kind, home, rule, clock)    home: the slots dir (the box's, or a test's scratch dir)
       settle(*, quiet) -> Outcome         the queue check, one transaction: hand-over after the
                                           grace, pass-over after the bound, a free slot to the head,
-                                          a self-grant ended with its run, a queued lane whose lane
+                                          a self-grant ended with its run, a director's or the
+                                          queue's a bound after it, a queued lane whose lane
                                           record is gone dropped; the director told of a pass-over
                                           only
       grant(lane, by, hours) -> Outcome   Refused(75) when the kind is full
@@ -64,7 +65,7 @@ call takes it); nothing here reads env or cwd, prints, sleeps, starts a process 
 herdr-say. Each mutating call on KIND.json, KIND.queue.json, KIND.runs.json is one
 read-modify-write under KIND.files.lock; the files keep their shapes (the command's --help,
 Files) and are written only when something changed. KIND.log gets one line per grant at once
-or queue a run makes for its own lane, and per pass, self-grant ended or queued lane dropped a
+or queue a run makes for its own lane, and per pass, grant ended or queued lane dropped a
 check makes; status shows its last. Precise stamps (a run's end,
 `freed`) are written from milliseconds, their last three digits 000, a shape every reader parses.
 home and box read only the env the command hands them.
@@ -562,7 +563,11 @@ class SlotQueue:
             for q in dropped
         ]
         for g, why in ended:
-            wait = self.rule.grace_ms // 1000
+            wait, bnd = self.rule.grace_ms // 1000, self.rule.bound_ms // 1000
+            if why == "bound":  # a director's or the queue's grant (#1412)
+                how = f"its run ended, no run within the {bnd} s bound"
+                steps.append(self._event(t, f"lane {g.lane}'s grant by {g.by} ended ({how})"))
+                continue
             how = (
                 f"its run ended, no run within the {wait} s grace"
                 if why == "ended"
@@ -581,9 +586,10 @@ class SlotQueue:
     def _check(
         self,
     ) -> tuple[list[_Pass], list[tuple[Grant, str]], list[Queued], list[Queued], list[Wake], Ms]:
-        """The check under KIND's files lock: its hand-overs, the self-grants it ended with nobody
-        to hand to (and why: ended, or gone), the queued lanes it dropped (lane record gone), the
-        queue left, the wakes it starts, and its time. Writes nothing unless something changed."""
+        """The check under KIND's files lock: its hand-overs, the grants it ended with nobody to
+        hand to (and why: a self-grant's run ended, or gone; another's run ended a bound ago), the
+        queued lanes it dropped (lane record gone), the queue left, the wakes it starts, and its
+        time. Writes nothing unless something changed."""
         wait, bnd = self.rule.grace_ms, self.rule.bound_ms
         with self._locked():
             t = self.clock()
@@ -622,8 +628,14 @@ class SlotQueue:
                 new = self._queue_grant(q.lane, t)
                 gs = [*[x for x in gs if x.lane not in (g.lane, q.lane)], new]
                 passes.append(_Pass(g, why, q, new))
-            # nobody to hand to: a self-grant ends with its run, a director's keeps its hours
-            ended = [(g, why) for g, why in due[len(passes) :] if g.by.startswith("self ")]
+            # nobody to hand to: a self-grant ends with its run, a director's or the queue's once
+            # its last run ended a bound ago (#1412); one never run under keeps its hours
+            ended = [
+                (g, why if g.by.startswith("self ") else "bound")
+                for g, why in due[len(passes) :]
+                if g.by.startswith("self ")
+                or (why == "ended" and t - _parse_precise(ends[g.lane, g.since]) >= bnd)
+            ]
             gs = [g for g in gs if g not in {e for e, _ in ended}]
             rest = qs[len(passes) :]
             free = self.rule.count - len(gs)

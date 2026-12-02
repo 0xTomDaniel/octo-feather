@@ -129,14 +129,22 @@ def test_self_grant_ends(tmp_path: Path) -> None:
     q.release(take_self(q, lanes))
 
 
-def test_director_grant_kept(tmp_path: Path) -> None:
-    """A director's grant with nobody queued keeps its hours after its run ended (#1327)."""
+def test_director_grant_ends(tmp_path: Path) -> None:
+    """A director's grant with nobody queued keeps the slot past the grace, inside the bound after
+    its run ended; a bound after it, ended, nobody told, a log line (#1412)."""
     q, clock, _lanes = world(tmp_path, 1, 2)
     q.grant("gh7", "w1:p1", 2.0)
     q.release(take(q))
-    clock.now += 3000
+    clock.now += 1999
     assert q.settle(quiet=True).steps == ()
     assert q.status()[1].startswith("  holder: gh7 (granted 2027-01-15T08:00:00Z by w1:p1")
+    clock.now += 1
+    o = q.settle(quiet=True)
+    why = "lane gh7's grant by w1:p1 ended (its run ended, no run within the 2 s bound)"
+    assert o.steps == (Line(f"2027-01-15T08:00:02Z settle heavy: {why}"),), o
+    st = q.status()
+    assert st[1] == "  holder: none", st
+    assert st[-1] == f"  last: 2027-01-15T08:00:02Z heavy: {why}", st
 
 
 def test_archived_dropped(tmp_path: Path) -> None:
