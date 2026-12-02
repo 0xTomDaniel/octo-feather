@@ -106,7 +106,7 @@ import time
 from collections.abc import Callable, Generator, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any, Literal, Protocol, TypeVar, cast, get_args
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar, cast, get_args
 
 import slot_queue
 import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-party
@@ -139,6 +139,9 @@ from tracker_calls import (
     pr_view,
     tracker,
 )
+
+if TYPE_CHECKING:
+    from merge_ask import Snapshot
 
 Outcome = Literal["ok", "stopped", "pending"]
 Allowed = Literal["tier", "relay", "relay carried"]  # how a merge went: Ask.allowed
@@ -3396,7 +3399,7 @@ def relay_carry(
     pr: int, head: str, approved: str, repo: str | None
 ) -> tuple[str, str | None, list[str], list[str]]:
     """Whether the approval of APPROVED carries to PR's HEAD (--help, relay): (APPROVED in full, merge-ask's
-    relay proof line or None, why not, a line per commit after APPROVED that is no merge, with its files).
+    relay proof line or None, why not, a line per commit after APPROVED that does not carry: relay_left).
     The PR read as merge reads it (ask_of); refuses naming why, nothing recorded."""  # noqa: E501
     import merge_ask  # noqa: PLC0415
     from merge_ask import ask_of  # noqa: PLC0415
@@ -3418,15 +3421,44 @@ def relay_carry(
             f"PR #{pr}'s head is {oid[:12]}, not HEAD {head}: nothing recorded; relay the head its merge ask names"  # noqa: E501, EM102
         )
     proof, why = merge_ask.relay_proof(s, full, oid)
-    g, beyond = s.git, list[str]()
-    if g is not None and full in g.walks and oid in g.walks:
-        gone = set(g.walks[full])
-        beyond = [
-            f"  {c[:12]} {k.subject}: {', '.join(sorted(k.files)) or 'no file'}"
-            for c in g.walks[oid]
-            if c not in gone and len((k := g.commits[c]).parents) == 1
-        ]
-    return full, proof, why, beyond
+    return full, proof, why, relay_left(s, full, oid)
+
+
+def relay_left(s: "Snapshot", approved: str, head: str) -> list[str]:
+    """A line per commit after APPROVED up to HEAD that does not carry a relay (--help, relay), over S's git
+    facts as merge_ask read them: a non-merge commit, a qc status-only commit (merge-ask's QC_COMMIT, only the
+    status files), each with its files; a resolved main merge with its resolution files and the clear `verdict
+    --resolution` comment naming it (merge_ask.resolution_verdicts); a merge not of main; a wrapper that is not
+    tree-equal. A clean main merge and a tree-equal wrapper are not listed."""  # noqa: E501
+    import merge_ask  # noqa: PLC0415
+
+    g = s.git
+    if g is None or approved not in g.walks or head not in g.walks:
+        return []
+    gone, out = set(g.walks[approved]), list[str]()
+    status = g.status if isinstance(g.status, frozenset) else frozenset()
+    verdicts = merge_ask.resolution_verdicts(s.comments)
+    for c in (c for c in g.walks[head] if c not in gone):
+        k, m = g.commits[c], g.commits[c].merge
+        files = ", ".join(sorted(k.files)) or "no file"
+        if len(k.parents) == 1:
+            q = merge_ask.QC_COMMIT.match(k.subject)
+            what = "qc status-only commit" if q and q.group(2) and k.files <= status else "commit"
+            out.append(f"  {c[:12]} {what} {k.subject!r}: {files}")
+        elif m is not None and m.onto and (m.conflict or m.beyond is not None):
+            said = verdicts.get(c, "none on the PR")
+            out.append(
+                f"  {c[:12]} resolved main merge {k.subject!r}: {', '.join(m.resolution) or 'no file'}; "  # noqa: E501
+                f"resolution verdict: {said}"
+            )
+        elif m is not None and m.wrap is not None:
+            if left := merge_ask._unwrapped(m.wrap, g.base):  # noqa: SLF001 (merge-ask's own wrapper rule)
+                out.append(f"  {c[:12]} wrapper merge {k.subject!r}: {'; '.join(left)}")
+        elif m is None or not m.onto:
+            out.append(
+                f"  {c[:12]} merge not of main {k.subject!r}: brings in {' '.join(p[:12] for p in k.parents[1:])}"  # noqa: E501
+            )
+    return out
 
 
 def cmd_relay(args: list[str]) -> int:
@@ -3478,7 +3510,7 @@ def cmd_relay(args: list[str]) -> int:
                     [
                         f"PR #{pr} at {head[:12]}: the approval of {a[:12]} ({source}) does not carry, nothing recorded:",  # noqa: E501
                         *(f"  {w}" for w in why),
-                        f"commits after {a[:12]} that are no merge, for the owner:",
+                        f"commits after {a[:12]} that do not carry, for the owner:",
                         *(beyond or ["  none"]),
                         f"once the owner approves them: {rerun}",
                     ]
@@ -3809,12 +3841,18 @@ carried` runs; spec issue-lifecycle #lanes-one-head, #gates-merge-guard) over th
 (--repo, else the lane record's `repository`), run in a checkout holding both heads: only clean merges of main
 between them (or integrate's wrapper of one, tree-equal), the lane's hunks identical. A merge that resolved a
 conflict or changed anything beyond git's automatic merge does not carry (a new merge ask, #gates-merge), nor
-does any commit that is no merge, a qc status-only commit included. Carried: `, carried: <proof>` on that line and the line records "approved", "from"
-(--approved or relay) and "proof". Not carried: refused, nothing recorded, naming why, then each commit after
-the approved head that is no merge with its files (`  <sha12> <subject>: <files>`, what the director takes to
-the owner) and the rerun once the owner approves them. --owner-approved LINK (an http(s) link to the owner's
-word, required: none or another value refuses) records it anyway, `not carried; the owner approved the commits
-after it: <LINK>` and those commits printed, the line holding "owner": LINK. HEAD not the PR's head refuses.
+does any commit that is no merge, a qc status-only commit included. Carried: `, carried: <proof>` on that line,
+and the line records "approved", "from" (--approved or relay) and "proof". Not carried: refused, nothing
+recorded, naming why, then `commits after <sha12> that do not carry, for the owner:` (what the director takes
+to the owner), one line each, git's order: `  <sha12> commit '<subject>': <files>`, `  <sha12> qc status-only
+commit '<subject>': <files>` (merge-ask's qc commit, only the status files), `  <sha12> resolved main merge
+'<subject>': <resolution files>; resolution verdict: <URL>|none on the PR` (the clear `verdict --resolution`
+comment naming it, read as merge-ask reads them), `  <sha12> merge not of main ...`, `  <sha12> wrapper merge
+...: <each wrapper condition it fails>`; a clean main merge and a tree-equal wrapper are not listed. Then the
+rerun once the owner approves them.
+--owner-approved LINK (an http(s) link to the owner's word, required: none or another value refuses) records it
+anyway, `not carried; the owner approved the commits after it: <LINK>` and those commits printed, the line
+holding "owner": LINK. HEAD not the PR's head refuses.
 
   octo-feather-lane post-merge PR HEAD --lane NAME [--wait SECONDS] [--repo O/R]
                                    the post-merge routine for lane NAME, its steps in order

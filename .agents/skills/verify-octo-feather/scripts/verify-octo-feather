@@ -3183,7 +3183,7 @@ def drive_merge_tiers(f: Feature) -> None:
     lane_cmd("relay-refused", wt, env, director, "relay", "36", fix, "--repo", REALCASE)
     f.obs("relay-refused", "relays", relays(st))
     f.check("relay-refused", lambda c: c.code == 1 and "does not carry, nothing recorded" in c.err
-            and f"  {fix[:12]} [gh1255] fix: d (#1266): d.py" in c.err.splitlines() and len(c.o["relays"].splitlines()) == 1)
+            and f"  {fix[:12]} commit '[gh1255] fix: d (#1266)': d.py" in c.err.splitlines() and len(c.o["relays"].splitlines()) == 1)
     tape("merge-guard-1266", "head")
     said = "https://github.com/0xTomDaniel/octo-feather-realcase/pull/36#issuecomment-1"
     lane_cmd("relay-owner", wt, env, director, "relay", "36", fix, "--approved", r36, "--owner-approved", said,

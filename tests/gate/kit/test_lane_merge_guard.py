@@ -9,6 +9,7 @@ from lane_merge_guard import (
     carried,
     carry,
     head,
+    left,
     on_record,
     order,
     owner,
@@ -71,3 +72,7 @@ def test_relay_refused(case: Case) -> None:
 
 def test_relay_owner_approved(case: Case) -> None:
     case(owner_approved)
+
+
+def test_relay_left_kinds(case: Case) -> None:
+    case(left)
