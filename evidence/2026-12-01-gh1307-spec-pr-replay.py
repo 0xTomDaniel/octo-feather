@@ -23,7 +23,7 @@ Only the command's public output and git are read: no kit script is loaded or im
 Every difference must be in EXPLAINED with its cause, and every EXPLAINED entry must be seen
 (a stale explanation fails too). Exit 0: no unexplained difference; 1: some; 2: setup failed.
 
-The mirror (DIR/mirror.git, default /home/exedev/scratch/gh1307) is a cache of GitHub, fetched
+The mirror (DIR/mirror.git, default ~/scratch/gh1307) is a cache of GitHub, fetched
 on each run; everything else under DIR/run is deleted and rebuilt. Reads GitHub only (git
 fetch, gh pr view, gh pr list); writes nothing outside DIR. Kept with its evidence file under
 evidence/ (frozen records of past runs, outside the kit's lint and type sets: pyproject.toml);
@@ -669,7 +669,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--scratch", default="/home/exedev/scratch/gh1307")
+    ap.add_argument("--scratch", default="~/scratch/gh1307")
     scratch = Path(cast("str", ap.parse_args().scratch))
     mirror, root = scratch / "mirror.git", scratch / "run"
     seen: set[tuple[str, str]] = set()
