@@ -1,0 +1,4 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 13.8 GiB, the floor 3 GiB: no wait
+restored from 7efa40cb: tests/fixtures/herdr-spawn/herdr tests/fixtures/herdr-spawn/other-dialog.txt tests/fixtures/herdr-spawn/pi-trust-dialog.txt tests/web-tools.sh
+lever: refused: e2e family not proved beside a full gate: web-tools: new tests/gate/test_gate.py::test_script[tests/web-tools.sh]; case.toml names no e2e_family (--help, E2e families)

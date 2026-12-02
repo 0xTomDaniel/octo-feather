@@ -1,0 +1,11 @@
+{
+ "case": "lane-correction-legacy-quote",
+ "exit": 0,
+ "seconds": 81,
+ "peak_mib": 237,
+ "memory": [
+  "lever: memory: MemAvailable 11.5 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-correction-legacy-quote-yoyrou24",
+ "first_failing": null
+}

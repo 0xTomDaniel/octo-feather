@@ -1,0 +1,12 @@
+{
+ "case": "qc-one-execution",
+ "exit": 3,
+ "seconds": 10,
+ "peak_mib": 238,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 13.9 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-qc-one-execution-24qhxfyb",
+ "first_failing": null
+}

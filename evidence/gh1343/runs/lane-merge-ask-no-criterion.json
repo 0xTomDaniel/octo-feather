@@ -1,0 +1,11 @@
+{
+ "case": "lane-merge-ask-no-criterion",
+ "exit": 2,
+ "seconds": 20,
+ "peak_mib": 234,
+ "memory": [
+  "lever: memory: MemAvailable 11.9 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-merge-ask-no-criterion-o705os44",
+ "first_failing": "main("
+}
