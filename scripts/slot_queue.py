@@ -605,7 +605,9 @@ class SlotQueue:
                 for g in gs
                 if (g.lane, g.since) in ends
                 and g.lane not in running
-                and t - _parse_precise(ends[g.lane, g.since]) >= wait
+                # nobody queued: a director's or the queue's waits its bound (--help, #1412)
+                and t - _parse_precise(ends[g.lane, g.since])
+                >= (wait if qs or g.by.startswith("self ") else bnd)
             ]
             # a self-grant no run holds and none recorded the end of: its hold killed, due now
             due += [
