@@ -20,8 +20,45 @@ dtm = datetime   # the hub's `import datetime as dtm`
 
 def kit_install() -> Path:
     """The live kit install, the one rule for which dir it is: just install-check asks this too
-    (#422)."""
-    return Path(os.environ.get("OCTO_FEATHER_KIT_INSTALL") or KIT)
+    (#422), start and post-merge's step 3 through live_install. The kit dir run from a lane's
+    worktree is no install: its clone's main checkout is (_lane_clone; #1414)."""
+    named = os.environ.get("OCTO_FEATHER_KIT_INSTALL")
+    return Path(named) if named else _lane_clone(KIT) or KIT
+
+
+def live_install(err: type[Exception]) -> Path:
+    """kit_install(), the install start fetches and post-merge's step 3 refreshes; ERR, nothing
+    moved, when OCTO_FEATHER_KIT_INSTALL names a lane's worktree (#1414)."""
+    kit = kit_install()
+    if clone := _lane_clone(kit):
+        msg = (
+            f"kit install {kit} (OCTO_FEATHER_KIT_INSTALL) is a lane's worktree of the kit install"
+            f" clone {clone}, never the install: nothing was changed; set OCTO_FEATHER_KIT_INSTALL"
+            f" to the install ({clone}) or unset it, then rerun"
+        )
+        raise err(msg)
+    return kit
+
+
+def _lane_clone(at: Path) -> Path | None:
+    """The main checkout (git worktree list, first entry) of the clone AT is a lane's worktree of:
+    a linked worktree on a branch other than main; else None (a main checkout, a detached
+    worktree as the box's install, #422, or no clone)."""
+
+    def git(*args: str) -> str:
+        p = subprocess.run(
+            ["git", "-C", str(at), *args],  # noqa: S607 (git from PATH)
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            check=False,
+        )
+        return "" if p.returncode else p.stdout.strip()
+
+    first = git("worktree", "list", "--porcelain").split("\n", 1)[0].removeprefix("worktree ")
+    if not first or Path(first).resolve() == at.resolve():
+        return None
+    return Path(first) if git("symbolic-ref", "-q", "--short", "HEAD") not in ("", "main") else None
 
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
