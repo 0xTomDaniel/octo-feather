@@ -3452,8 +3452,7 @@ def relay_left(s: "Snapshot", approved: str, head: str) -> list[str]:
                 f"resolution verdict: {said}"
             )
         elif m is not None and m.wrap is not None:
-            left = merge_ask._unwrapped(m.wrap, g.base)  # noqa: SLF001  # pyright: ignore[reportPrivateUsage] (merge-ask's own wrapper rule, merge_ask.py unchanged)
-            if left:
+            if left := merge_ask.unwrapped(m.wrap, g.base):  # merge-ask's own wrapper rule
                 out.append(f"  {c[:12]} wrapper merge {k.subject!r}: {'; '.join(left)}")
         elif m is None or not m.onto:
             out.append(
