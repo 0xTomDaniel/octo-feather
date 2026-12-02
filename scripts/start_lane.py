@@ -27,6 +27,7 @@ import lane_brake
 import merge_digest
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode
+from lane_cli import Refuse, kit_install, lanes_dir
 from tracker_calls import gh, tracker
 
 KIT = Path(__file__).resolve().parent.parent
@@ -588,3 +589,110 @@ def supervisor(ticket: str, wt: Path, made: str, err: type[Exception]) -> dict[s
         )
         raise err(msg)
     return {"pane": pane, "name": name, "workspace": spawned.get("workspace", "?")}
+
+
+# --- moved from scripts/octo-feather-lane (ticket #1333, evidence/gh1274-split/split.py): start; help: octo-feather-lane --help ---  # noqa: E501
+
+
+def cmd_start(args: list[str]) -> int:
+    """`start` (--help): the logic in scripts/start_lane.py. -h or --help prints its --help entry
+    alone, before anything is read (issue 1159: agents/director.md points to it for the steps)."""
+    if "-h" in args or "--help" in args:
+        doc = HELP["start"]
+        print(doc.rstrip())  # noqa: T201
+        return 0
+
+    current_kit(kit_install(), Refuse)
+    print(start(args, lanes_dir(), Refuse), flush=True)  # noqa: T201
+    return 0
+
+
+# This module's chunks of octo-feather-lane --help, joined in lane_cli.HELP_ORDER by lane_cli.help_doc.  # noqa: E501
+HELP = {
+    "start": """\
+  octo-feather-lane start TICKET|--new TITLE --body-file FILE --goal TITLE --outcome TEXT --brief-file FILE
+                                   the director's lane start, one command, in its checkout of a target
+  octo-feather-lane start ... [--shown goal|brief] [--absent goal|brief]
+                                   its rerun after an unknown send, naming what the supervisor's pane shows
+  octo-feather-lane start -h|--help this entry alone, nothing read or made
+
+`start` (spec issue-lifecycle #acceptance-lane-start) first fetches the kit install's origin (the kit dir this command
+runs from, or OCTO_FEATHER_KIT_INSTALL: the install post-merge's step 3 refreshes) and refuses, exit 1 with nothing
+made, when main there has a commit the install lacks, naming the install, its commit, main's and the fix (post-merge's
+kit refresh, or a fast-forward of the install; #acceptance-lane-start-current-kit). Then, when a merge digest is due, it
+prints `merge digest due for ...` (`digest`, below; issue 1340), whatever it does after. Then it reads the lane key (the target's tracker skill's lane-key, as
+octo-feather-start resolves it), the ticket (issue-view), the repository (gh repo view) and the caller's
+$HERDR_PANE_ID (the director pane), each answer validated and refused naming its field before anything is made
+(arguments by argparse). The lane's parent ticket: TICKET, or with --new TITLE --body-file FILE instead (spec
+issue-lifecycle #acceptance-lane-start-files) one filed once the director pane, checkout and repository are read: the
+tracker skill's issue-create with that title and FILE, a top-level issue, never --parent; it prints `filed=<key>` at
+once, so a start that stops later is rerun naming that key as TICKET. A ticket issue-view shows with a parent (a
+sub-issue of another issue) is refused naming that parent, before anything is made (#acceptance-lane-start-sub-issue).
+It refuses a lane that exists (spec #acceptance-lane-start-exists): when any of lanes/<key>.toml,
+the worktree, the branch `<key>` or a Herdr workspace labelled <key> (herdr workspace list) is there and no stopped
+start left it, exit 1 naming each, nothing changed, no supervisor started; fetches origin and adds the worktree `<checkout>-<key>` beside the checkout on a
+new branch `<key>` from origin's main; starts the supervisor with the octo-feather-start beside this command
+(`--issue TICKET --cwd WORKTREE`); writes lanes/<supervisor name>.toml (comms spec #lane-record: supervisor,
+repository, issue, goal TITLE, started_at, waiting_on ""); sends the supervisor with herdr-say `/goal TEXT for <key>,
+delivered through implement-spec; done when ...`, then the brief: a header (lane key, parent issue, director pane,
+worktree, branch, main commit), then FILE's text; appends one director log line (comms spec
+#handoff-director-prod: issue, note); prints `key=<key> pane=<pane> issue=<TICKET>` (with --new, the filed key). Each step that fails stops it,
+exit 1, naming the step and what it made so far; a failed herdr-say is never retried within a run. A stopped start keeps
+lanes/<key>.start.json beside the record (its ticket, title, outcome and brief's sha256, then each done step's fact:
+main commit, supervisor pane, name and workspace, started_at, goal_sent, brief_sent, and goal_unknown or
+brief_unknown: a send begun, or one herdr-say ended neither delivered nor rejected); the same start run again
+(spec #acceptance-lane-start-rerun) continues from the step that stopped, skipping each done one, so the lane gets one
+worktree, one supervisor, one record, the goal and the brief once each and one director log line; a rerun with
+another title, outcome or brief is refused naming that file. A send herdr-say rejected (exit 64, 69, 75 or 77: nothing
+typed) is sent on the rerun. A send left unknown (any other failure, a timeout 124 or a stall among them; comms spec
+#delivery-unknown) is never sent again blind: the rerun refuses, exit 1, naming the step, the supervisor's pane and
+what to look at there; look, then rerun the same start with --shown STEP when the pane shows the message (counted
+sent), or --absent STEP when it does not and the pane is not compacting (sent once more). Naming either for a step
+with no unknown send is refused. Once the start finishes the file is gone, and a rerun
+is refused as any existing lane.
+
+The brake (spec issue-lifecycle #lanes-start, #boundary-lane-start-brake) runs once the kit, the director pane and
+the repository are read, before the ticket is read or filed, on every start but the rerun of a stopped one (its
+lanes/<key>.start.json there). First the room, before any read: the open lanes, each lane record not archived
+(lanes/*.toml in ${XDG_STATE_HOME:-~/.local/state}/octo-feather and in each of its sessions/*/lanes/), against
+lane_limit in the kit install's gate-budget.toml (7 when unset); at or over it the start is refused, exit 1, in one
+line, `refused (room): <n> of <limit> lanes open (lane_limit <limit>, <install>/gate-budget.toml): <each open lane's
+key, a session's named>; nothing made: archive a lane (octo-feather-lane archive NAME) or raise lane_limit in
+<install>/gate-budget.toml, then rerun`. Else
+it prints `room: <n> of <limit> lanes open`, then reads the Claude account's weekly use from the box's model route:
+Pi's config ($PI_CODING_AGENT_DIR, else ~/.pi/agent), models.json providers.anthropic baseUrl and apiKey, the key resolved as Pi
+resolves it (a leading `!` runs the rest in the shell, its stdout trimmed; else a literal with $NAME and ${NAME} from
+the environment), never printed, logged or stored; then GET <baseUrl>/v1/models and one POST <baseUrl>/v1/messages,
+max_tokens 1, on the newest listed model whose id holds haiku (else the newest listed), 20 s each. The reading is that
+answer's anthropic-ratelimit-unified-7d*-utilization and -reset headers, one weekly window each (7d; 7d_opus or
+7d_sonnet when sent), and its Date header is now. Each reading is appended to
+${XDG_STATE_HOME:-~/.local/state}/octo-feather/usage-readings.jsonl, one line holding that time and each window's
+utilization and reset. Each window is projected to its reset: the burn the higher of the week's average (the share
+over the time since the week began, the reset less 7 days, taken over no less than its first 6 hours) and the last
+hours' (from the oldest stored reading of the same window and reset at least 1 and at most 6 hours old; none, not
+counted), the course the share plus the burn to the reset. The tightest window's course is set against the line, 1 less
+usage_reserve in the kit install's gate-budget.toml (0.1 when unset). Under it, printed before `key=...`: `usage:
+<window> <share> used at <Date> (<route host>), burn <rate>/h (week average <rate>/h, last 6h <rate>/h or none), reset
+<time>, course <share> at reset, under <line> ...`. Over it, in any window, the start is refused, exit 1 before the
+ticket is read or filed, nothing made, no supervisor (the reading still stored), in one line: `refused (usage): <the
+same figures>, over <line> (reserve <share>, usage_reserve in <install>/gate-budget.toml); no lane started, nothing
+made: wait for the reset at <time>, or change usage_reserve in <install>/gate-budget.toml`, the time the latest reset
+of the windows over the line. When the usage cannot be read (no providers.anthropic route or key, a key that is no
+printable ASCII, a baseUrl no request can be built on, a refused connection or a timeout, a non-2xx answer, an answer
+cut short, no model listed, no Date, a utilization that is no finite share from 0 to 2 or a reset not a whole epoch
+second after the Date and within a week and an hour of it (the header named), no unified weekly limit headers: an
+API-key route, or a route to another provider; any other failure of the read or the brake alike, named by its type
+alone) nothing is stored, and each window of this week stored (its reset still ahead of now) is
+carried forward from its last reading: the course that reading's share plus the burn measured then (from the readings
+stored before it) to the reset. A carried course over the line refuses the start the same way: `refused (usage,
+carried): usage not read now (<why>); last reading <window> <share> at <time>, carried at its burn then: burn ...,
+course <share> at reset, over <line> ...`; under it, it prints `usage: not read (<why>); last reading ..., under <line>
+...: the brake did not stop this start`; with no reading this week, `usage: not read (<why>); no reading this week: the
+brake did not stop this start`. Now, with no answer had, is the box's clock, or OCTO_FEATHER_NOW (an ISO time, UTC
+unless it says so) when set, and said: the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>`. With an
+answer had, its Date is now: the override is ignored, the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>
+ignored, the answer's Date is now` and the stored line also records that, as its clock. Whatever the brake cannot read,
+the start is refused only on the room or a course over the line, and otherwise the start goes on.
+
+""",  # noqa: E501
+}
