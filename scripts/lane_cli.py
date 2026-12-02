@@ -8,6 +8,7 @@ import importlib.machinery
 import importlib.util
 import os
 import re
+import shutil
 import subprocess
 from collections.abc import Iterable
 from pathlib import Path
@@ -20,24 +21,51 @@ dtm = datetime   # the hub's `import datetime as dtm`
 
 def kit_install() -> Path:
     """The live kit install, the one rule for which dir it is: just install-check asks this too
-    (#422), start and post-merge's step 3 through live_install. The kit dir run from a lane's
-    worktree is no install: its clone's main checkout is (_lane_clone; #1414)."""
-    named = os.environ.get("OCTO_FEATHER_KIT_INSTALL")
-    return Path(named) if named else _lane_clone(KIT) or KIT
+    (#422), start and post-merge's step 3 through live_install, which refuses what _resolved
+    says is no install."""
+    return _resolved()[0]
 
 
 def live_install(err: type[Exception]) -> Path:
     """kit_install(), the install start fetches and post-merge's step 3 refreshes; ERR, nothing
-    moved, when OCTO_FEATHER_KIT_INSTALL names a lane's worktree (#1414)."""
-    kit = kit_install()
-    if clone := _lane_clone(kit):
-        msg = (
-            f"kit install {kit} (OCTO_FEATHER_KIT_INSTALL) is a lane's worktree of the kit install"
-            f" clone {clone}, never the install: nothing was changed; set OCTO_FEATHER_KIT_INSTALL"
-            f" to the install ({clone}) or unset it, then rerun"
-        )
-        raise err(msg)
+    moved, when it is no install (_resolved; #1414)."""
+    kit, why = _resolved()
+    if why:
+        raise err(why)
     return kit
+
+
+def _resolved() -> tuple[Path, str]:
+    """The install and, when it is none, why (#1414): OCTO_FEATHER_KIT_INSTALL, never a lane's
+    worktree; else the kit dir this runs from, unless that is a lane's worktree: then the kit dir
+    of the `octo-feather-lane` first on PATH (resolved through symlinks; herdr-spawn and
+    octo-feather-start put the install's scripts dir there), never a lane's worktree itself and
+    never the clone's main checkout (the box's install is a detached worktree beside it, #422)."""
+    fix = "nothing was changed; set OCTO_FEATHER_KIT_INSTALL to the install, then rerun"
+    if named := os.environ.get("OCTO_FEATHER_KIT_INSTALL"):
+        kit = Path(named)
+        if clone := _lane_clone(kit):
+            return kit, (
+                f"kit install {kit} (OCTO_FEATHER_KIT_INSTALL) is a lane's worktree of the kit"
+                f" install clone {clone}, never the install: nothing was changed; unset"
+                " OCTO_FEATHER_KIT_INSTALL (the install is then the kit dir of the"
+                " octo-feather-lane first on PATH) or set it to the install, then rerun"
+            )
+        return kit, ""
+    clone = _lane_clone(KIT)
+    if not clone:
+        return KIT, ""
+    lane = f"kit dir {KIT} is a lane's worktree of the kit install clone {clone}, never the install"
+    on = shutil.which("octo-feather-lane")
+    if not on:
+        return KIT, f"{lane}, and no octo-feather-lane is on PATH to name the install: {fix}"
+    kit = Path(on).resolve().parent.parent
+    if other := _lane_clone(kit):
+        return KIT, (
+            f"{lane}, and the octo-feather-lane first on PATH ({on}) is in {kit}, a lane's"
+            f" worktree of the kit install clone {other} too: {fix}"
+        )
+    return kit, ""
 
 
 def _lane_clone(at: Path) -> Path | None:

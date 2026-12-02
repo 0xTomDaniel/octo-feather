@@ -617,7 +617,8 @@ HELP = {
   octo-feather-lane start -h|--help this entry alone, nothing read or made
 
 `start` (spec issue-lifecycle #acceptance-lane-start) first fetches the kit install's origin (the kit dir this command
-runs from, or OCTO_FEATHER_KIT_INSTALL: the install post-merge's step 3 refreshes, by its rule) and refuses, exit 1 with nothing
+runs from, or OCTO_FEATHER_KIT_INSTALL: the install post-merge's step 3 refreshes, by its rule, never a lane's
+worktree) and refuses, exit 1 with nothing
 made, when main there has a commit the install lacks, naming the install, its commit, main's and the fix (post-merge's
 kit refresh, or a fast-forward of the install; #acceptance-lane-start-current-kit). Then, when a merge digest is due, it
 prints `merge digest due for ...` (`digest`, below; issue 1340), whatever it does after. Then it reads the lane key (the target's tracker skill's lane-key, as
