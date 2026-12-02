@@ -114,7 +114,7 @@ import subprocess
 import sys
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -488,11 +488,21 @@ def attribute(
     return left, load
 
 
+def expand_repo(row: GateRow) -> GateRow:
+    """A committed run.json's gate record: its repo as ~/... (#237), expanded."""
+    return replace(row, repo=os.path.expanduser(row.repo))
+
+
+def expanded(xs: list[str]) -> list[str]:
+    """A committed run.json's snapshot entries: each ~/... (#237) expanded."""
+    return [os.path.expanduser(x) for x in xs]
+
+
 def kept(path: Path) -> Kept:
     w = str(path)
     d = obj(cast("object", json.loads(path.read_text())), RUN_KEYS, w)
     logs = obj(d.get("logs", {"dir": str(path.parent)}), frozenset({"dir", "sha256"}), w)
-    raw = Path(text(logs, "dir", w))
+    raw = Path(text(logs, "dir", w)).expanduser()  # committed as ~/... (#237)
     gates: list[Gate] = []
     for x in items(d.get("gates"), w):
         g = obj(x, frozenset({"n", "start", "exit", "end", "record"}), w)
@@ -503,7 +513,7 @@ def kept(path: Path) -> Kept:
                 num(g, "start", w),
                 opt_whole(g, "exit", w),
                 opt_num(g, "end", w),
-                None if rec is None else gate_row(rec),
+                None if rec is None else expand_repo(gate_row(rec)),
             )
         )
     tries: list[Try] = []
@@ -526,8 +536,8 @@ def kept(path: Path) -> Kept:
             )
         )
     kinds = frozenset({KEPT, *SNAPSHOT_KINDS})
-    before = {k: texts(v, w) for k, v in obj(d.get("before"), kinds, w).items()}
-    after = {k: texts(v, w) for k, v in obj(d.get("after"), kinds, w).items()}
+    before = {k: expanded(texts(v, w)) for k, v in obj(d.get("before"), kinds, w).items()}
+    after = {k: expanded(texts(v, w)) for k, v in obj(d.get("after"), kinds, w).items()}
     new = {k: [x for x in v if x not in before.get(k, [])] for k, v in after.items()}
     pids, paths = own_evidence(raw)
     units = tuple(f"beside-{t.case}-try{t.attempt}-" for t in tries)
