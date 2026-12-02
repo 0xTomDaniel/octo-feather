@@ -1595,9 +1595,10 @@ def opens(kit: Path, files: list[str], call: str | None = None) -> dict[str, obj
 def drive_qc_eval_verdict(f: Feature) -> None:
     """`just qc` on a scratch target whose declared demo is `octo-feather-qa --verdict` over a scratch stored eval run
     pinned at the target's first commit: pass at one head and at a second head leaving the run's files unchanged,
-    insufficient evidence naming the role file at a head that changes it, naming NOTES.md, a file the runs opened, at a
-    head that changes it (`--verdict --json` there naming the call that opened it and its command), and naming the rerun
-    when the runs hold no open record (octo-feather-qa --help, Verdict)."""
+    insufficient evidence naming the role file at a head that changes it; the pass at a head changing NOTES.md, a file the
+    runs opened, the demo's information line naming it (`--verdict --json` there: no stale path, its information naming
+    the call that opened it and its command), and when the runs hold no open record, the information naming that
+    (octo-feather-qa --help, Verdict)."""
     sc = RUN_DIR / "scratch" / "qc-eval-verdict"
     r = sc / "repo"
     shutil.rmtree(sc, ignore_errors=True)
@@ -1678,14 +1679,16 @@ def drive_qc_eval_verdict(f: Feature) -> None:
     f.check("second-head", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out) and re.search(fresh, c.o["demo"]))
     f.check("stale", lambda c: c.code == 2 and re.search(r"(?m)^INSUFFICIENT EVIDENCE acceptance-a", c.out)
             and "agents/worker.md changed" in c.out and not re.search(r"(?m)^FAIL ", c.out))
-    f.check("opened", lambda c: c.code == 2 and re.search(r"(?m)^INSUFFICIENT EVIDENCE acceptance-a", c.out)
-            and "NOTES.md changed (opened by the run)" in c.out)
+    info = r"(?m)^open record \(information, #1383\) " + re.escape(pin) + ": "
+    f.check("opened", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out) and re.search(fresh, c.o["demo"])
+            and re.search(info + r"would stale at HEAD \w+: NOTES\.md changed \(opened by the run\) \(by run-1 call t1: cat NOTES\.md",
+                          c.o["demo"]))
     want = [{"path": "NOTES.md", "reason": "changed (opened by the run)", "dir": None,
              "windows": [{"run": f"run-{k}", "call": f"t{k}", "command": "cat NOTES.md"} for k in (1, 2)]}]
-    f.check("json", lambda c: c.code == 77 and [(x["pin"], x["verdict"], x["stale"]) for x in json.loads(c.out)]
-            == [(pin, "INSUFFICIENT", want)])
-    f.check("no-record", lambda c: c.code == 2 and re.search(r"(?m)^INSUFFICIENT EVIDENCE acceptance-a", c.out)
-            and "run-1, run-2: no open record (stored before #1229): rerun" in c.out)
+    f.check("json", lambda c: c.code == 0 and [(x["pin"], x["verdict"], x["stale"], x["info"]) for x in json.loads(c.out)]
+            == [(pin, "PASS", [], {"would_stale": want, "open_record": []})])
+    f.check("no-record", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-a", c.out) and re.search(fresh, c.o["demo"])
+            and re.search(info + "would stale: none; run-1, run-2: no open record$", c.o["demo"]))
     f.pre, f.env = [], {}
     say(f"qc-eval-verdict evidence: {f.d}")
 

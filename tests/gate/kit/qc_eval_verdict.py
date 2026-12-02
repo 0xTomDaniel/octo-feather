@@ -204,8 +204,8 @@ def insufficient(s: Scratch) -> None:
 
 def carry(s: Scratch) -> None:
     """The demo passed at one head, its runs having opened README.md: at a later head changing
-    another file it is carried; at one changing README.md it is judged again, stderr naming the
-    pinned run and the file, and reads insufficient evidence naming it (quality #qc-carry)."""
+    another file, and at one changing README.md, a file outside the launch set, it is carried as
+    on main (quality #qc-carry): the open record decides no carry (owner ruling on #1229)."""
     r, _ = world(s, ("README.md",))
     judged(s, r, 0)
     s.git(r, "commit", "-q", "--allow-empty", "-m", "another change")
@@ -213,17 +213,9 @@ def carry(s: Scratch) -> None:
     assert "qc: carried demo#acceptance-a" in ran.err, ran.err
     (r / "README.md").write_text("target, changed\n")
     s.git(r, "commit", "-qam", "README.md changed")
-    head = s.git(r, "rev-parse", "HEAD")
-    ran = qc(s, r, "5", "acceptance-a", want=2)
-    want = (
-        f"qc: judging demo#acceptance-a again: pinned run {RUN} s1/c1 stale at HEAD {head[:12]}: "
-        "README.md changed (opened by the run)"
-    )
-    assert want in ran.err, ran.err
-    results = cast("list[dict[str, object]]", reports(s, head)[-1]["results"])
-    [res] = [x for x in results if x["id"] == "acceptance-a"]
-    assert res["verdict"] == "insufficient evidence", res
-    assert "README.md changed (opened by the run)" in str(res["why"]), res
+    ran = qc(s, r, "5", "acceptance-a", want=0)
+    assert "qc: carried demo#acceptance-a" in ran.err, ran.err
+    assert "judging demo#acceptance-a again" not in ran.err, ran.err
 
 
 # The --verdict command's world: the implementer's role (the kit's pi-role launches it), its case
@@ -259,7 +251,8 @@ def verdict(q: Qa, r: Path, *pins: str, want: int) -> str:
     """`octo-feather-qa --verdict PINS` run in R, exiting WANT; its stdout, then its stderr."""
     ran = q.s.run([kit("octo-feather-qa"), "--verdict", *pins], cwd=r, want=want)
     if want == INSUFFICIENT:
-        assert ran.err.startswith("octo-feather-qa: insufficient evidence: "), ran.err
+        last = ran.err.splitlines()[-1]  # after the open record's information lines
+        assert last.startswith("octo-feather-qa: insufficient evidence: "), ran.err
     return f"{ran.out}\n{ran.err}"
 
 

@@ -2323,7 +2323,7 @@ def evidence_block(run_dir: Path, sm: Result) -> str:
         )
         cdir = run_dir / str(c.get("suite")) / str(c.get("id"))
         ran = ran_cited(cdir, f"{rid}/{name}", [*bruns, *runs])
-        refused = (
+        missed = (
             open_records(cdir, runs, tree)[0]
             if tree is not None
             else [f"kit sha {sha} is not a commit here nor in {KIT}: no cross-check"]
@@ -2334,9 +2334,8 @@ def evidence_block(run_dir: Path, sm: Result) -> str:
             "",
             *fenced(shown),
             "",
-            f"No pin: {'; '.join(refused)}"
-            if refused
-            else f"Pin: `octo-feather-qa --verdict {rid}/{name}`",
+            f"Pin: `octo-feather-qa --verdict {rid}/{name}`",
+            *([f"Open record (information, #1383): {'; '.join(missed)}"] if missed else []),
         ]
         if ran:
             out += [
@@ -2634,11 +2633,11 @@ def windows_of(rd: Path, dn: str, o: Result) -> tuple[Opened, Opened]:
 def open_records(
     d: Path, runs: list[Result], tree: dict[str, str]
 ) -> tuple[list[str], Opened, Opened]:
-    """(refusals, files, dirs): the open records (schema.md, Open record) of the case runs RUNS
+    """(misses, files, dirs): the open records (schema.md, Open record) of the case runs RUNS
     stored under D, their files and dirs united, each path with the windows that opened it
     (windows_of), each record cross-checked (cross_check) against TREE, the run's kit; a run with
-    none, one not whole or one the cross-check rejects is a refusal, the runs with the same one
-    named together (--help, Verdict)."""
+    none, one not whole or one the cross-check misses is a miss, the runs with the same one named
+    together: information only, never a verdict's (--help, Verdict)."""
     whys: dict[str, list[str]] = {}
     files: Opened = {}
     dirs: Opened = {}
@@ -2647,18 +2646,14 @@ def open_records(
         sb = stored(d / dn / "sandbox.json") or {}
         o = sb.get("opens")
         if not isinstance(o, dict):
-            why = "no open record (stored before #1229): rerun"
+            why = "no open record"
         elif cast("Result", o).get("whole") is not True:
-            why = f"open record not whole ({cast('Result', o).get('why')}): rerun"
+            why = f"open record not whole ({cast('Result', o).get('why')})"
         else:
             o = cast("Result", o)
             fs = {str(x) for x in cast("list[object]", o.get("files") or [])}
             miss = cross_check(d / dn, sb, fs, tree)
-            why = (
-                f"open record refused by the cross-check, not in it: {', '.join(miss)}: rerun"
-                if miss
-                else ""
-            )
+            why = f"cross-check miss, not in the open record: {', '.join(miss)}" if miss else ""
             fw, dw = windows_of(d / dn, dn, o)
             for got, into in ((fw, files), (dw, dirs)):
                 for path, refs in got.items():
@@ -2666,18 +2661,6 @@ def open_records(
         if why:
             whys.setdefault(why, []).append(dn)
     return [f"{', '.join(dns)}: {why}" for why, dns in whys.items()], files, dirs
-
-
-def kit_opens(
-    top: str, sha: str, d: Path, runs: list[Result], pin: tuple[str, str]
-) -> tuple[list[str], tuple[Opened, Opened]]:
-    """(refusals, (files, dirs)) of open_records at kit SHA in the repo TOP, each refusal naming
-    PIN (run id, SUITE/CASE); one refusal when TOP holds no commit SHA."""
-    tree = kit_tree(top, sha)
-    if tree is None:
-        return [f"kit sha {sha} of run {pin[0]} is not a commit in {top}"], ({}, {})
-    refused, files, dirs = open_records(d, runs, tree)
-    return [f"run {pin[0]} {pin[1]} {x}" for x in refused], (files, dirs)
 
 
 def listing(top: str, rev: str, d: str) -> set[str]:
@@ -2688,8 +2671,9 @@ def listing(top: str, rev: str, d: str) -> set[str]:
 
 @dataclass(frozen=True)
 class Stale:
-    """One reason a pin is stale (--help, Verdict): PATH and REASON (its text `PATH REASON`), the
-    dir a call listed for a listed entry, the windows that opened PATH (or listed DIR)."""
+    """One reason a pin is stale, or would be by the open record (information only; --help,
+    Verdict): PATH and REASON (its text `PATH REASON`), the dir a call listed for a listed entry,
+    the windows that opened PATH (or listed DIR)."""
 
     path: str
     reason: str
@@ -2698,6 +2682,20 @@ class Stale:
 
     def __str__(self) -> str:
         return f"{self.path} {self.reason}"
+
+    def told(self) -> str:
+        """Its text with the windows that opened it: `run-1 call ID: COMMAND` (the command's first
+        line, cut at 80), `run-1 outside every call`, or `run-1` for a run with no windows."""
+        by = [
+            str(w.get("run"))
+            if w.get("call") is None
+            else f"{w.get('run')} outside every call"
+            if w.get("call") == "outside"
+            else f"{w.get('run')} call {w.get('call')}"
+            + (f": {str(w['command']).splitlines()[0][:80]}" if w.get("command") else "")
+            for w in self.windows
+        ]
+        return f"{self} (by {', '.join(by)})" if by else str(self)
 
     def json(self) -> Fact:
         return {
@@ -2753,26 +2751,71 @@ def opened_changed(
 @dataclass(frozen=True)
 class Pinned:
     """One RUN_ID/SUITE/CASE judged (pinned): its verdict (PASS, FAIL or INSUFFICIENT), its line,
-    what makes it insufficient, and its freshness text (`fresh at HEAD h`, `stale at HEAD h: ...`
-    or `missing: ...`); for --json, the record it prints (Pinned.json)."""
+    what makes it insufficient, the open record's information line (None when none: --help,
+    Verdict); for --json, the record it prints (Pinned.json)."""
 
     word: str
     line: str
     why: list[str]
-    fresh: str
+    info: str | None
     record: Fact
 
     @staticmethod
-    def json(pin: str, word: str, missing: list[str], stale: list[Stale], **more: object) -> Fact:
+    def json(
+        pin: str,
+        word: str,
+        missing: list[str],
+        stale: list[Stale],
+        info: Fact | None,
+        **more: object,
+    ) -> Fact:
         """--verdict --json's record of PIN: its verdict WORD, each MISSING reason, each STALE
-        path with its reason and windows, and MORE (the stored verdict, run, kit, runs)."""
+        path with its reason, MORE (the stored verdict, run, kit, runs), and INFO, the open
+        record's information."""
         return {
             "pin": pin,
             "verdict": word,
             **more,
             "insufficient": missing,
             "stale": [x.json() for x in stale],
+            "info": info,
         }
+
+
+def informed(
+    arg: str,
+    top: str,
+    revs: tuple[str, str],
+    case: tuple[Path, list[Result]],
+    compared: list[str] | None,
+) -> tuple[str | None, Fact | None]:
+    """The open record's information on pin ARG (--help, Verdict): its line and its --json
+    `info`, from the open records of the case runs CASE (its dir, its runs) at the kit REVS[0] in
+    the repo TOP: what the built rule would call stale at HEAD REVS[1] outside COMPARED (None:
+    main's rule never reached the comparison, so neither does this), and each run with no whole
+    open record or a cross-check miss, named with its run dirs. (None, None) when TOP holds no
+    commit REVS[0]."""
+    (sha, head), (d, runs) = revs, case
+    tree = kit_tree(top, sha)
+    if tree is None:
+        return None, None
+    missed, files, dirs = open_records(d, runs, tree)
+    would = None if compared is None else opened_changed(top, sha, head, compared, (files, dirs))
+    parts = (
+        []
+        if would is None
+        else [
+            f"would stale at HEAD {head[:12]}: {'; '.join(x.told() for x in would)}"
+            if would
+            else "would stale: none"
+        ]
+    )
+    parts += missed or ["cross-check: ok"]
+    rec: Fact = {
+        "would_stale": None if would is None else [x.json() for x in would],
+        "open_record": missed,
+    }
+    return f"open record (information, #1383) {arg}: {'; '.join(parts)}", rec
 
 
 def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
@@ -2784,8 +2827,10 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
     if res is None:
         why = [f"run {rid} has no readable {suite}/{cid}/result.json in {root}"]
         line = f"INSUFFICIENT {suite}/{cid}: run {rid}: missing: {why[0]}"
-        rec = Pinned.json(arg, "INSUFFICIENT", why, [], stored=None, run=rid, kit=None, runs=None)
-        return Pinned("INSUFFICIENT", line, why, f"missing: {why[0]}", rec)
+        rec = Pinned.json(
+            arg, "INSUFFICIENT", why, [], None, stored=None, run=rid, kit=None, runs=None
+        )
+        return Pinned("INSUFFICIENT", line, why, None, rec)
     runs = [
         cast("Result", r)
         for r in cast("list[object]", res.get("runs") or [{"dir": "."}])
@@ -2813,8 +2858,8 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
             f"run {rid} ran with --kit-ref {res.get('kit_ref')}: its fixtures' commit is "
             "not recorded"
         )
-    refused, opened = kit_opens(top, sha, d, runs, (rid, f"{suite}/{cid}"))
-    missing += refused
+    if run(["git", "-C", top, "cat-file", "-e", f"{sha}^{{commit}}"]).returncode:
+        missing.append(f"kit sha {sha} of run {rid} is not a commit in {top}")
     review = isinstance(res.get("review"), dict)
     if review:
         mine = [x for x in review_records(root / "reviews", suite, cid) if x.get("run_id") == rid]
@@ -2838,6 +2883,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
             f"runs {ok}/{len(runs)} passed",
         )
     stale: list[Stale] = []
+    paths: list[str] | None = None  # the files compared, once main's rule reaches them
     if not missing:
         role = sorted({str(i.get("role")) for i, _, _ in got})
         fx = sorted(
@@ -2870,7 +2916,6 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
             for rel in (f"evals/{suite}/cases.json", f"evals/{suite}/reference/expectations.json")
             if (c := entry_change(top, sha, head, rel, cid))
         ]
-        stale += opened_changed(top, sha, head, paths, opened)
     fresh = (
         f"missing: {'; '.join(missing)}"
         if missing
@@ -2879,24 +2924,27 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
         else f"fresh at HEAD {head[:12]}"
     )
     word = "INSUFFICIENT" if missing or stale else verdict
+    info, irec = informed(arg, top, (sha, head), (d, runs), paths)
     return Pinned(
         word,
         f"{word} {suite}/{cid}: stored {verdict}, run {rid}, kit {sha[:12]}, {count}; {fresh}",
         missing + [str(x) for x in stale],
-        fresh,
-        Pinned.json(arg, word, missing, stale, stored=verdict, run=rid, kit=sha, runs=count),
+        info,
+        Pinned.json(arg, word, missing, stale, irec, stored=verdict, run=rid, kit=sha, runs=count),
     )
 
 
 @dataclass(frozen=True)
 class Judged:
     """--verdict's outcome: a line per pin, the insufficient-evidence line for stderr (None when
-    none), the exit."""
+    none), the exit, the --json records, and the open record's information lines for stderr
+    (--help, Verdict)."""
 
     lines: list[str]
     insufficient: str | None
     code: int
     records: list[Fact]
+    info: list[str]
 
 
 def verdict(pins: list[str], *, cwd: str, qa_dir: Path) -> Judged:
@@ -2920,7 +2968,8 @@ def verdict(pins: list[str], *, cwd: str, qa_dir: Path) -> Judged:
     short = [f"{a}: {'; '.join(j.why)}" for a, j in zip(pins, done, strict=True) if j.why]
     lines = [j.line for j in done]
     records = [j.record for j in done]
+    info = [j.info for j in done if j.info]
     if short:
         why = f"octo-feather-qa: insufficient evidence: {' | '.join(short)}"
-        return Judged(lines, why, INSUFFICIENT, records)
-    return Judged(lines, None, 1 if any(j.word == "FAIL" for j in done) else 0, records)
+        return Judged(lines, why, INSUFFICIENT, records, info)
+    return Judged(lines, None, 1 if any(j.word == "FAIL" for j in done) else 0, records, info)

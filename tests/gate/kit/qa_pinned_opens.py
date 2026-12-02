@@ -1,17 +1,18 @@
-"""A pinned eval run judged on the kit files its runs opened (spec quality
-#acceptance-qc-eval-verdict; the rules: scripts/octo-feather-qa --help, Verdict and Evidence; the
-open record: eval-cases schema, Open record), through the command, `octo-feather-qa --verdict`
-and `--analyze RUN_DIR --evidence`, on two stored real runs of
-supervisor-ticket-skills/missed-skill-sent-back (tests/fixtures/qa-open-record, the files a
-verdict reads copied whole): RUN_A stored before the open record, RUN_B made with it (3 runs, PASS
-3/3, each record whole). Each is judged in a scratch clone of this kit at the run's own kit
-commit K, then at heads committed on it. A mismatch and a record not whole derive from RUN_B
-inside the scenario, visibly: one field of a run's sandbox.json changed. Windows (stored runs
-with them come only from runs made after #1382) derive from RUN_B the same way: its records
-partitioned by hand into call windows and an outside one, the union kept; a dir listed only
-outside every call stales nothing, one a call listed stales naming the dir and the call, and
-`--verdict --json` names each stale path's reason and windows, each call's command from the
-transcript."""
+"""A pinned eval run judged by main's rule whatever its open record holds, the record reported as
+information only (spec quality#acceptance-qc-eval-verdict; the rules: scripts/octo-feather-qa
+--help, Verdict and Evidence; owner ruling on #1229, 2026-12-02; the open record: eval-cases
+schema, Open record), through the command, `octo-feather-qa --verdict` and `--analyze RUN_DIR
+--evidence`, on two stored real runs of supervisor-ticket-skills/missed-skill-sent-back
+(tests/fixtures/qa-open-record, the files a verdict reads copied whole): RUN_A stored before the
+open record, RUN_B made with it (3 runs, PASS 3/3, each record whole). Each is judged in a scratch
+clone of this kit at the run's own kit commit K, then at heads committed on it: the verdict line
+and exit stay main's, the information line after it names what a rule on the opened files would
+call stale and each record missing or missed. A cross-check miss and a record not whole derive
+from RUN_B inside the scenario, visibly: one field of a run's sandbox.json changed. Windows
+(stored runs with them come only from runs made after #1382) derive from RUN_B the same way: its
+records partitioned by hand into call windows and an outside one, the union kept; `--verdict
+--json` keeps `stale` main's and names each would-be stale path's reason and windows under
+`info`, each call's command from the transcript."""
 
 from __future__ import annotations
 
@@ -58,68 +59,87 @@ def commit(s: Scratch, r: Path, base: str, path: str, text: str) -> None:
     s.git(r, "commit", "-qm", f"change {path}")
 
 
+def info(out: str) -> str:
+    """The open record's information line in OUT (--help, Verdict)."""
+    (line,) = [ln for ln in out.splitlines() if ln.startswith("open record (information, #1383) ")]
+    return line
+
+
 def no_record(s: Scratch) -> None:
-    """RUN_A, stored before the open record: insufficient, naming the rerun, at its own kit."""
+    """RUN_A, stored before the open record: PASS and fresh by main's rule, at its own kit and at
+    a head changing a file it opened outside the launch set; the information names no record."""
     _, r = world(s, RUN_A)
-    out = verdict(s, r, RUN_A, 77)
+    k = s.git(r, "rev-parse", "HEAD")
+    commit(s, r, k, OPENED, (r / OPENED).read_text() + "# changed\n")
+    out = verdict(s, r, RUN_A, 0)
+    h = s.git(r, "rev-parse", "HEAD")[:12]
+    assert (
+        f"PASS {CASE}: stored PASS, run {RUN_A}, kit {k[:12]}, runs 3/3 passed; fresh at HEAD {h}"
+        in out
+    ), out
     runs = "current/run-1, current/run-2, current/run-3"
-    assert f"INSUFFICIENT {CASE}: stored PASS, run {RUN_A}" in out, out
-    assert f"{runs}: no open record (stored before #1229): rerun" in out, out
-    assert "fresh at HEAD" not in out, out
-    assert "stale at HEAD" not in out, out
+    assert info(out).endswith(f"would stale: none; {runs}: no open record"), out
 
 
 def opened(s: Scratch) -> None:
-    """RUN_B fresh at K and at a head changing a file it never opened; insufficient at a head
-    changing a file it opened outside the launch set, and at one adding an entry to a dir it
-    listed, each named; a run's record not whole names its why."""
+    """RUN_B PASS and fresh at a head changing a file it opened outside the launch set, and at one
+    adding an entry to a dir it listed, the information naming each; a run's record not whole
+    changes nothing but the information, naming its why."""
     qa, r = world(s, RUN_B)
     k = s.git(r, "rev-parse", "HEAD")
-    assert f"PASS {CASE}: stored PASS, run {RUN_B}" in verdict(s, r, RUN_B, 0)
-    commit(s, r, k, "docs/future.md", "changed\n")
-    assert "; fresh at HEAD" in verdict(s, r, RUN_B, 0)
+    out = verdict(s, r, RUN_B, 0)
+    assert f"PASS {CASE}: stored PASS, run {RUN_B}" in out, out
+    assert info(out).endswith(": would stale: none; cross-check: ok"), out
     commit(s, r, k, OPENED, (r / OPENED).read_text() + "# changed\n")
-    out = verdict(s, r, RUN_B, 77)
+    out = verdict(s, r, RUN_B, 0)
     h = s.git(r, "rev-parse", "HEAD")[:12]
-    assert f"stale at HEAD {h}: {OPENED} changed (opened by the run)" in out, out
+    assert f"run {RUN_B}, kit {k[:12]}, runs 3/3 passed; fresh at HEAD {h}" in out, out
+    assert f"would stale at HEAD {h}: {OPENED} changed (opened by the run) (by run-1" in info(out)
     commit(s, r, k, "scripts/new-command", "new\n")
-    assert "scripts/new-command added (listed by the run)" in verdict(s, r, RUN_B, 77)
+    out = verdict(s, r, RUN_B, 0)
+    assert "; fresh at HEAD" in out, out
+    assert "scripts/new-command added (listed by the run)" in info(out), out
     s.git(r, "reset", "-q", "--hard", k)
     sb = qa / RUN_B / CASE / "run-2" / "sandbox.json"
     rec = json.loads(sb.read_text())
     why = "inotify queue overflowed (IN_Q_OVERFLOW): opens lost"
     rec["opens"] = {"whole": False, "why": why}  # the derived record: not whole
     sb.write_text(json.dumps(rec))
-    out = verdict(s, r, RUN_B, 77)
-    assert f"run-2: open record not whole ({why}): rerun" in out, out
+    out = verdict(s, r, RUN_B, 0)
+    assert "; fresh at HEAD" in out, out
+    assert info(out).endswith(f"run-2: open record not whole ({why})"), out
 
 
 def mismatch(s: Scratch) -> None:
     """RUN_B's run-1 record without the skill its transcript shows the read tool reading: the
-    cross-check refuses the pin, --verdict insufficient naming it, --evidence no pin line."""
+    verdict and the pin as before, the information naming the cross-check miss, --evidence its
+    note under the pin."""
     qa, r = world(s, RUN_B)
     rd = qa / RUN_B / CASE / "run-1"
     lines = (rd / "transcript.jsonl").read_text().splitlines()
     starts = [json.loads(ln) for ln in lines if '"tool_execution_start"' in ln]
     reads = [e["args"]["path"] for e in starts if e["toolName"] == "read"]
     assert any(p.endswith(f"/{READ}") for p in reads), reads
+    pin = f"Pin: `octo-feather-qa --verdict {RUN_B}/{CASE}`"
     shown = s.run([kit("octo-feather-qa"), "--analyze", str(qa / RUN_B), "--evidence"], cwd=r).out
-    assert f"Pin: `octo-feather-qa --verdict {RUN_B}/{CASE}`" in shown.splitlines(), shown
+    assert pin in shown.splitlines(), shown
+    assert "Open record (information" not in shown, shown
     rec = json.loads((rd / "sandbox.json").read_text())
     rec["opens"]["files"].remove(READ)  # the derived mismatch: one read path dropped
     (rd / "sandbox.json").write_text(json.dumps(rec))
-    out = verdict(s, r, RUN_B, 77)
-    want = f"run-1: open record refused by the cross-check, not in it: {READ} (read): rerun"
-    assert want in out, out
+    out = verdict(s, r, RUN_B, 0)
+    assert f"PASS {CASE}: stored PASS, run {RUN_B}" in out, out
+    miss = f"run-1: cross-check miss, not in the open record: {READ} (read)"
+    assert info(out).endswith(f"would stale: none; {miss}"), out
     shown = s.run([kit("octo-feather-qa"), "--analyze", str(qa / RUN_B), "--evidence"], cwd=r).out
-    assert f"No pin: {want}" in shown.splitlines(), shown
-    assert "Pin: `" not in shown, shown
+    k = shown.splitlines().index(pin)
+    assert shown.splitlines()[k + 1] == f"Open record (information, #1383): {miss}", shown
 
 
 def ran_mismatch(s: Scratch) -> None:
     """RUN_B's run-2 with one more Run record, of octo-feather-integrate (a tracked kit executable,
-    no stand-in of the case), which its open record does not hold: the cross-check refuses the pin,
-    --verdict insufficient naming the program and the kit file it resolves to."""
+    no stand-in of the case), which its open record does not hold: the verdict as before, the
+    information naming the program and the kit file it resolves to."""
     qa, r = world(s, RUN_B)
     sb = qa / RUN_B / CASE / "run-2" / "sandbox.json"
     rec = json.loads(sb.read_text())
@@ -134,12 +154,13 @@ def ran_mismatch(s: Scratch) -> None:
     rec["attempts"].append(ran)
     rec["recorded"] += 1
     sb.write_text(json.dumps(rec))
-    out = verdict(s, r, RUN_B, 77)
+    out = verdict(s, r, RUN_B, 0)
+    assert f"PASS {CASE}: stored PASS, run {RUN_B}" in out, out
     want = (
-        "run-2: open record refused by the cross-check, not in it: "
-        "octo-feather-integrate (ran: scripts/octo-feather-integrate): rerun"
+        "run-2: cross-check miss, not in the open record: "
+        "octo-feather-integrate (ran: scripts/octo-feather-integrate)"
     )
-    assert want in out, out
+    assert info(out).endswith(want), out
 
 
 def windowed(qa: Path, run: str, calls: dict[str, dict[str, list[str]]]) -> None:
@@ -164,9 +185,9 @@ def json_verdict(s: Scratch, r: Path, run: str, want: int) -> dict[str, Any]:
 
 def windows(s: Scratch) -> None:
     """RUN_B with windows: scripts/ listed only outside every call, so a head adding an entry to
-    it stays fresh; scripts/octo-feather-handoff in run-1's first call: changed, stale naming that
-    call and its command; scripts/ then listed by run-2's second call: an added entry stale,
-    naming the dir, the call and its command."""
+    it would stale nothing; scripts/octo-feather-handoff in run-1's first call: changed, the
+    verdict fresh, --json `stale` empty and `info` naming that call and its command; scripts/ then
+    listed by run-2's second call: an added entry named the same way, with the dir."""
     qa, r = world(s, RUN_B)
     k = s.git(r, "rev-parse", "HEAD")
     first, second = "toolu_01DKX5UYzYKnV9sRzioQ9NvG", "toolu_01A45xPccrsCNmuqjzd8E91c"
@@ -174,11 +195,12 @@ def windows(s: Scratch) -> None:
     windowed(qa, "run-2", {})
     windowed(qa, "run-3", {})
     commit(s, r, k, "scripts/new-command", "new\n")
-    assert "; fresh at HEAD" in verdict(s, r, RUN_B, 0)
+    assert info(verdict(s, r, RUN_B, 0)).endswith(": would stale: none; cross-check: ok")
     commit(s, r, k, OPENED, (r / OPENED).read_text() + "# changed\n")
-    got = json_verdict(s, r, RUN_B, 77)
-    assert (got["verdict"], got["insufficient"]) == ("INSUFFICIENT", []), got
-    (st,) = [x for x in got["stale"] if x["path"] == OPENED]
+    got = json_verdict(s, r, RUN_B, 0)
+    assert (got["verdict"], got["insufficient"], got["stale"]) == ("PASS", [], []), got
+    assert got["info"]["open_record"] == [], got
+    (st,) = [x for x in got["info"]["would_stale"] if x["path"] == OPENED]
     assert st["reason"] == "changed (opened by the run)", st
     by_call = {w["call"]: w for w in st["windows"]}
     assert set(by_call) == {first, "outside"}, st  # run-2 and run-3 opened it outside
@@ -187,9 +209,12 @@ def windows(s: Scratch) -> None:
     assert by_call["outside"]["command"] is None, st
     windowed(qa, "run-2", {second: {"dirs": ["scripts/"]}})
     commit(s, r, k, "scripts/new-command", "new\n")
-    assert "scripts/new-command added (listed by the run)" in verdict(s, r, RUN_B, 77)
-    got = json_verdict(s, r, RUN_B, 77)
-    (st,) = got["stale"]
+    out = verdict(s, r, RUN_B, 0)
+    assert "; fresh at HEAD" in out, out
+    assert f"scripts/new-command added (listed by the run) (by run-2 call {second}: " in info(out)
+    got = json_verdict(s, r, RUN_B, 0)
+    assert got["stale"] == [], got
+    (st,) = got["info"]["would_stale"]
     assert (st["path"], st["dir"]) == ("scripts/new-command", "scripts/"), st
     assert st["reason"] == "added (listed by the run)", st
     (w,) = st["windows"]
@@ -199,14 +224,15 @@ def windows(s: Scratch) -> None:
 
 
 def json_no_record(s: Scratch) -> None:
-    """--verdict --json on RUN_A: its record, insufficient with the no-open-record reason."""
+    """--verdict --json on RUN_A: PASS as on main, nothing insufficient or stale, its information
+    naming the runs with no open record."""
     _, r = world(s, RUN_A)
-    got = json_verdict(s, r, RUN_A, 77)
-    want = (f"{RUN_A}/{CASE}", "INSUFFICIENT", "PASS")
+    got = json_verdict(s, r, RUN_A, 0)
+    want = (f"{RUN_A}/{CASE}", "PASS", "PASS")
     assert (got["pin"], got["verdict"], got["stored"]) == want, got
-    (why,) = got["insufficient"]
-    assert why.endswith("no open record (stored before #1229): rerun"), got
-    assert got["stale"] == [], got
+    assert (got["insufficient"], got["stale"]) == ([], []), got
+    runs = "current/run-1, current/run-2, current/run-3"
+    assert got["info"] == {"would_stale": [], "open_record": [f"{runs}: no open record"]}, got
 
 
 if __name__ == "__main__":
