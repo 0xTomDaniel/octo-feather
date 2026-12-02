@@ -6,6 +6,7 @@ rewrite is a committed script's output, not hand edits. This is that script, kep
 
     generalize_paths.py           rewrite every tracked file in scope in place, and `git mv` each
                                   tracked path whose name holds a cwd-encoded home; rerun: no change
+                                  (a refused tape, below: exit 1, nothing written)
     generalize_paths.py --check   change nothing; print `path:line` for each hit left in scope
                                   (`path:0` for a hit in a file's own name); exit 1 on any, else 0
 
@@ -37,9 +38,14 @@ So an absolute session file /home/<name>/.pi/agent/sessions/--home-<name>-src-X-
 is a session's own (octo-feather-state prints it for that session; the default session's is the
 root, which is why the root's contents map to `$(octo-feather-state)` too).
 
-Checked, never rewritten: tests/gate/kit/testkit/recordings/ (the tapes, #1388). A tape stays a
-real recording (owner ruling 2026-12-01 #237): it changes only by regeneration from a real run or
-by its recorder's own filter, so --check lists its hits and the rewrite leaves it as it is.
+The tapes, tests/gate/kit/testkit/recordings/ (#1388): a tape stays a real recording (owner ruling
+2026-12-01 #237): its calls and answers change only by regeneration from a real run or by its
+recorder's own filter. Each recording's `source` is the recorder's note of where it was taken, not
+recorded bytes (director ruling 2026-12-02 on #1390), so the rewrite, by the same table as every
+file, may change it, whatever its JSON value, and nothing else: a tape whose calls or answers (the
+tape's JSON with each recording's `source` dropped) would change is refused, its path on stderr,
+and the run writes nothing and exits 1. --check lists a tape's hits as any file's. A tape is never
+renamed.
 
 Out of scope (never read, never rewritten): vendored skills (.agents/skills/NAME/ for each Skillfile `github` entry), .skillfile/,
 LICENSE, NOTICE, docs/specs/.viz/, docs/specs/.style/, scripts/check_rules.py (#1389) and this
@@ -59,6 +65,7 @@ Python standard library only (AGENTS.md Rules, kit scripts).
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -67,7 +74,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 SELF = "evidence/gh237/generalize_paths.py"
 SKIP_FILES = {"LICENSE", "NOTICE", "scripts/check_rules.py", SELF}
-TAPES = "tests/gate/kit/testkit/recordings/"  # checked, never rewritten (docstring)
+TAPES = "tests/gate/kit/testkit/recordings/"  # only each recording's source rewritten (docstring)
 SKIP_DIRS = (
     ".skillfile/",
     "docs/specs/.viz/",
@@ -122,6 +129,25 @@ def rewrite(text: str) -> str:
     return ENCODED.sub(ENCODED_FORM, ABS.sub(generalize, text))
 
 
+def calls(text: str) -> object:
+    """A tape's calls and answers: its JSON with each recording's `source` dropped (a list of
+    recordings, or an object of named lists: testkit/gh.py); text that is no JSON, itself."""
+    try:
+        doc: object = json.loads(text)
+    except ValueError:
+        return text
+
+    def drop(rows: object) -> object:
+        if not isinstance(rows, list):
+            return rows
+        return [
+            {k: v for k, v in r.items() if k != "source"} if isinstance(r, dict) else r
+            for r in rows
+        ]
+
+    return {k: drop(v) for k, v in doc.items()} if isinstance(doc, dict) else drop(doc)
+
+
 def hits(text: str) -> list[int]:
     lines = enumerate(text.splitlines(), 1)
     return [n for n, line in lines if ABS.search(line) or ENCODED.search(line)]
@@ -149,6 +175,15 @@ def read(path: str) -> str | None:
         return None  # binary, or a submodule/symlink to a dir: no text to rewrite
 
 
+def apply(writes: list[tuple[str, str]], moves: list[tuple[str, str]]) -> None:
+    """Each file's new text, then each rename, once nothing was refused."""
+    for path, new in writes:
+        (ROOT / path).write_bytes(new.encode("utf-8"))
+    for path, to in moves:
+        (ROOT / to).parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "-C", str(ROOT), "mv", path, to], check=True)  # noqa: S607
+
+
 def main(argv: list[str]) -> int:
     check = argv == ["--check"]
     if argv and not check:
@@ -156,22 +191,31 @@ def main(argv: list[str]) -> int:
         return 2
     vendored = vendored_dirs()
     found: list[str] = []
+    writes: list[tuple[str, str]] = []
+    moves: list[tuple[str, str]] = []
+    refused: list[tuple[str, str]] = []
     for path in [p for p in tracked() if in_scope(p, vendored)]:
         text = read(path)
         if text is not None:
             if check:
                 found += [f"{path}:{n}" for n in hits(text)]
-            elif not path.startswith(TAPES):
-                new = rewrite(text)
-                if new != text:
-                    (ROOT / path).write_bytes(new.encode("utf-8"))
+            elif (new := rewrite(text)) != text:
+                tape_call = path.startswith(TAPES) and calls(new) != calls(text)
+                (refused if tape_call else writes).append((path, new))
         if ENCODED.search(path) or ABS.search(path):
             if check:
                 found.append(f"{path}:0")
             elif not path.startswith(TAPES):
-                to = rewrite(path)
-                (ROOT / to).parent.mkdir(parents=True, exist_ok=True)
-                subprocess.run(["git", "-C", str(ROOT), "mv", path, to], check=True)  # noqa: S607
+                moves.append((path, rewrite(path)))
+    if refused:
+        sys.stderr.writelines(
+            f"generalize_paths.py: {path}: a recorded call or answer holds a home path; only a"
+            " tape's source is rewritten (director ruling 2026-12-02 #1390): re-record it\n"
+            for path, _ in refused
+        )
+        sys.stderr.write("generalize_paths.py: refused, nothing written\n")
+        return 1
+    apply(writes, moves)
     sys.stdout.writelines(f"{line}\n" for line in found)
     return 1 if found else 0
 
