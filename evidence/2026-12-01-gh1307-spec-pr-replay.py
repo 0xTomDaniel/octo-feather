@@ -670,7 +670,7 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--scratch", default="~/scratch/gh1307")
-    scratch = Path(cast("str", ap.parse_args().scratch))
+    scratch = Path(cast("str", ap.parse_args().scratch)).expanduser()
     mirror, root = scratch / "mirror.git", scratch / "run"
     seen: set[tuple[str, str]] = set()
     unexplained = 0
