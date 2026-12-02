@@ -42,7 +42,7 @@ with the pinned jsonschema, unknown fields rejected, into typed records.
   placed by the nearest unchanged line around it that one split file holds (its module header or help chunk), else
   dropped.
 - Lane-command files and the pairs stale through them alone, the top triggers per set: printed by `counts`.
-- p90 nearest rank, as /home/exedev/scratch/change2/w1/stale.py.
+- p90 nearest rank, as ~/scratch/change2/w1/stale.py.
 
 ## Why (b) exceeds (a) (why.md)
 

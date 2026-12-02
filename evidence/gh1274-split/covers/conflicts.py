@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """conflicts.py: real merge conflicts when main is merged into a lane, replayed with git merge-tree, and the hub's
 conflicts replayed against the split (#1334, the architecture shaper's addition; reuses its
-/home/exedev/scratch/arch-lane-split-20261128/conflicts2.py). Run from the kit root, after `git fetch origin`:
+~/scratch/arch-lane-split-20261128/conflicts2.py). Run from the kit root, after `git fetch origin`:
 `uv run --locked --offline --no-sync python3 evidence/gh1274-split/covers/conflicts.py --since 2026-11-12 --split REF`.
 
 Merges: every merge commit in origin/main's history since --since that is not on main's first-parent line; a merge of
