@@ -60,6 +60,12 @@ word. Files touched by this run:
     evals/judgment-exact-or-proxy/REPORT.md
     evals/judgment-exact-or-proxy/reference/expectations.json
 
+Recorded-run data (director ruling 2026-12-02 #1390): every tracked file under evidence/*/runs/
+is a run record an evidence script reads back by identity (evidence/gh1393/beside.py joins its
+repo with the gate's own record and reads its logs dir), so only the home prefix is redacted
+there, /home/<name>/REST and /Users/<name>/REST to ~/REST, never <worktree> or
+$(octo-feather-state): distinct repos and dirs stay distinct, and the reader expands `~`.
+
 Python standard library only (AGENTS.md Rules, kit scripts).
 """
 
@@ -90,6 +96,7 @@ ENCODED = re.compile(r"(?<![A-Za-z0-9_.])-home-[A-Za-z0-9_.]+-")
 ENCODED_FORM = "-home-<user>-"
 
 STATE = "/.local/state/octo-feather"
+RUNS = re.compile(r"evidence/[^/]+/runs/")  # recorded-run data: prefix only (docstring)
 COMMAND = re.compile(r'"command"\s*:\s*"((?:[^"\\]|\\.)*)"')  # a JSON bash call's command string
 
 
@@ -125,8 +132,9 @@ def on_any_box(whole: str) -> str:
     return "~" + rest
 
 
-def rewrite(text: str) -> str:
-    return ENCODED.sub(ENCODED_FORM, ABS.sub(generalize, text))
+def rewrite(text: str, run: bool = False) -> str:
+    to = (lambda m: "~" + rest_of(m.group(0))) if run else generalize
+    return ENCODED.sub(ENCODED_FORM, ABS.sub(to, text))
 
 
 def calls(text: str) -> object:
@@ -199,7 +207,7 @@ def main(argv: list[str]) -> int:
         if text is not None:
             if check:
                 found += [f"{path}:{n}" for n in hits(text)]
-            elif (new := rewrite(text)) != text:
+            elif (new := rewrite(text, bool(RUNS.match(path)))) != text:
                 tape_call = path.startswith(TAPES) and calls(new) != calls(text)
                 (refused if tape_call else writes).append((path, new))
         if ENCODED.search(path) or ABS.search(path):
