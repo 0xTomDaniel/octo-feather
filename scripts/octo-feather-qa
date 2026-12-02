@@ -122,9 +122,10 @@ stored run, never transcribed by hand): `--analyze RUN_DIR --evidence` prints, f
 and each case run's grading.json, sandbox.json, input.json and transcript.jsonl), nothing run or written, a markdown block for the
 evidence file: the run id, the current and baseline kit shas, cases passed; per fact case its lines as the run printed
 them (case line; with --baseline the baseline's line and the compare table, with --runs N its cost line), its pin
-`octo-feather-qa --verdict RUN_ID/SUITE/CASE` (the argument a qc.toml demo pins, Verdict), or instead `No pin: <why>`
-when a current-kit run holds no whole open record the cross-check accepts (Verdict; the kit's files read at K from the
-repo at the working directory, else this kit), and each graded `ran` fact
+`octo-feather-qa --verdict RUN_ID/SUITE/CASE` (the argument a qc.toml demo pins, Verdict), then, when a current-kit
+run holds no whole open record or the cross-check misses something (Verdict, Open record), an information note
+`Open record (information, #1383): <runs>: <why>` that changes no pin (the kit's files read at K from the repo at the
+working directory, else this kit), and each graded `ran` fact
 of each run on each kit, cited RUN_ID/SUITE/CASE/<run dir>, with its status and every sandbox.json `attempts` run
 matching it (the Run record rule) as program, argv whole as JSON, and exit; then the analysis, and the `Smoke:` and
 `Removed:` lines check-behavior-smoke reads, as stubs to fill. Deterministic: the same run prints the same bytes.
@@ -158,35 +159,40 @@ naming it. Fixture trees: for each fixture the case names at any depth (every st
 history fixture {repo, commit} is pinned by its commit), its materialized tree (schema.md, Fixtures) at K and at HEAD,
 each rev's evals/ exported from git into scratch and built by this kit's materializer, hashed as `check-evals --trees`
 hashes it: a different hash is stale, `evals/fixtures/<name> tree changed`; a materializer refusal on either side is
-insufficient evidence, naming it. So a fixture rewritten onto a base or pool with the same tree stays fresh. Opened
-files: every kit file and dir the current-kit runs opened, read, ran or listed, united from each run's open record
-(sandbox.json `opens`; schema, Open record), outside evals/ (its own rules above) and outside the role file and launch
-set: a file git diff names between K and HEAD is stale, `<path> changed (opened by the run)` (added, deleted alike);
-a dir the run listed is stale when a tracked entry directly in it was added or deleted at HEAD, `<entry> added (listed
-by the run)`. A run whose record holds windows (schema, Open record, Windows) counts a dir only when a tool call's
-window listed it: a dir listed only outside every call (Pi's launch, extensions, between calls) stales nothing on its
-own, its files compared as above; a run with no windows (one stored before them, the fixture runs of
-tests/fixtures/qa-open-record) counts every dir it listed. A run's record counts only whole and cross-checked against the run's own records: each kit path (tracked
-at K) Pi's read tool read with success in its transcript.jsonl (codemode nested reads included), relative paths from
-the case repo (the proof's worktree line), and each Run record whose program names a tracked executable at K (a
-stand-in, fake gh or fake octo-feather-qa of the case aside) must be in it, the kit root the proof's `kit under test`
-line. Else insufficient evidence naming the run dirs and why: `no open record (stored before #1229): rerun` (every run
-stored before the record), `open record not whole (<its why>): rerun`, or `open record refused by the cross-check, not
-in it: <path> (read), <program> (ran: <path>): rerun`; never fresh, never stale. The grader (this
+insufficient evidence, naming it. So a fixture rewritten onto a base or pool with the same tree stays fresh. The grader (this
 script) is not in the set: a grading change shows as an expectations change or a rerun. Prints one line per
 argument: the verdict (PASS, FAIL, or INSUFFICIENT when not fresh or not readable), SUITE/CASE, the stored verdict,
-the run id, kit sha, runs passed/total, and its freshness against HEAD, each stale file named. With --json, stdout is
-instead one JSON array, an object per argument: pin, verdict, stored (the stored verdict), run, kit, runs, insufficient
-(each reason it cannot be judged, the stale ones aside) and stale, one {path, reason, dir, windows} per stale path
-(reason as the line's text after the path; dir the listed dir of a listed entry, else null; windows the open-record
-windows that opened the path or listed its dir, a listed dir's outside window aside, each {run, call, command}: call
-the tool call id and command its command in the run's transcript.jsonl (bash its command, read `read PATH`, another
-tool its name and args as JSON; null when the transcript shows none), call "outside" with command null, or call null
-for a run with no windows; [] for a path not from the open record). Exit and stderr as without it. Insufficient
+the run id, kit sha, runs passed/total, and its freshness against HEAD, each stale file named. Open record (owner
+ruling on #1229, 2026-12-02; information only, the input of #1383: it never changes a verdict, an exit, a pin or qc's
+carry; stdout stays one line per argument): when the repo holds K, stderr gets, before any insufficient-evidence
+line, `open record (information, #1383) RUN_ID/SUITE/CASE: ` and its parts, `; `-joined. First, once the rule above
+compared the files (no missing reason), what a rule on the opened files would call stale, `would stale at HEAD <h>: <path> <reason> (by <windows>)`, or `would stale: none`: every kit
+file and dir the current-kit runs opened, read, ran or listed, united from each run's open record (sandbox.json
+`opens`; schema, Open record), outside evals/ and outside the role file and launch set; a file git diff names between
+K and HEAD, `<path> changed (opened by the run)` (added, deleted alike); a tracked entry added or deleted at HEAD
+directly in a dir a run listed, `<entry> added (listed by the run)`; a run whose record holds windows (schema, Open
+record, Windows) counts a dir only when a tool call's window listed it, a run with no windows every dir it listed;
+each window `<run dir> call <id>: <its command's first line, cut at 80>`, `<run dir> outside every call`, or `<run
+dir>` for a run with no windows. Then each run whose record is missing or misses something, its run dirs named
+together: `no open record` (every run stored before it), `open record not whole (<its why>)`, or `cross-check miss,
+not in the open record: <path> (read), <program> (ran: <path>)`, the cross-check being each kit path (tracked at K)
+Pi's read tool read with success in its transcript.jsonl (codemode nested reads included), relative paths from the
+case repo (the proof's worktree line), and each Run record whose program names a tracked executable at K (a stand-in,
+fake gh or fake octo-feather-qa of the case aside), against the record, the kit root the proof's `kit under test`
+line; else `cross-check: ok`. With --json, stdout is instead one JSON array, an object per argument: pin, verdict,
+stored (the stored verdict), run, kit, runs, insufficient (each reason it cannot be judged, the stale ones aside),
+stale, one {path, reason, dir, windows} per stale path (reason as the line's text after the path; dir and windows
+null and []), and info, the open record's information (null when it has no information line): would_stale (null
+when not compared), one {path, reason, dir, windows} per path (dir the listed dir of a listed entry, else null; windows the
+open-record windows that opened the path or listed its dir, a listed dir's outside window aside, each {run, call,
+command}: call the tool call id and command its command in the run's transcript.jsonl (bash its command, read `read
+PATH`, another tool its name and args as JSON; null when the transcript shows none), call "outside" with command
+null, or call null for a run with no windows), and open_record, each run's miss as in the line. Exit as without it;
+stderr only its insufficient-evidence line. Insufficient
 evidence (exit 77, schemas/qc.v2.schema.json demo command: did not run to its end) when any run is missing or
 unreadable (no result.json, a run's input.json, grading.json or result.json, a kit sha the repo does not hold, a
 run made with --kit-ref, whose fixtures' commit it does not record, a review case with no verdict recorded for the
-run, a run with no whole, cross-checked open record) or stale; the last stderr line names each. Not refused inside a `just check` run, as --analyze and --review are
+run) or stale; the last stderr line names each. Not refused inside a `just check` run, as --analyze and --review are
 not: it calls no model, runs no eval and decides from stored data only, so the gate stays deterministic and free.
 Exit: 0 every named case PASS and fresh, 1 any FAIL (none insufficient), 77 any insufficient, 64 usage (no
 argument, one not RUN_ID/SUITE/CASE, an option other than a first --json, or not in a git repo).
@@ -1002,6 +1008,8 @@ def verdicts(argv: list[str]) -> int:
         print(json.dumps(judged.records, indent=2), flush=True)
     for line in [] if argv[:1] == ["--json"] else judged.lines:
         print(line, flush=True)
+    for line in [] if argv[:1] == ["--json"] else judged.info:
+        print(line, file=sys.stderr, flush=True)
     if judged.insufficient:
         print(judged.insufficient, file=sys.stderr)
     return judged.code
