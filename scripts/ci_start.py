@@ -5,6 +5,7 @@ import functools
 import json
 import re
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import lane_cli
@@ -52,6 +53,9 @@ def cmd_ci_start(args: list[str]) -> int:
     local = git("rev-parse", "HEAD")[1].strip().lower()
     if local != head:
         raise Refuse(f"local HEAD {local[:12]} is not PR #{pr}'s head {h}: push it (git push), then rerun in the lane worktree")
+    if not files:   # no --status: every spec's status file at the repo's top, as merge reads them (#1413)
+        top = Path(git("rev-parse", "--show-toplevel")[1].strip())
+        files = [str(p) for p in sorted((top / "docs" / "specs").glob("*.status.json"))]
     why = full_pass(head, files, pr_base(cast("str | None", d["baseRefName"]) or "", base_arg))
     if why:
         raise Refuse("; ".join(why))
@@ -134,6 +138,9 @@ HELP = {
                                    CI on the lane's final head (when: issue-lifecycle #lanes-one-head): refuse unless
                                    the local HEAD is the PR head with a current full gate pass, mark the PR
                                    ready (gh pr ready), wait (default 120s) until CI's full run on it has
-                                   started (when that is: #acceptance-ci-alongside) and print its jobs
+                                   started (when that is: #acceptance-ci-alongside) and print its jobs.
+                                   The full pass carries over qc's status-only commits by merge-ask's rule,
+                                   the status files those of --status, else every docs/specs/*.status.json
+                                   at the worktree's top (as merge reads them)
 """,
 }

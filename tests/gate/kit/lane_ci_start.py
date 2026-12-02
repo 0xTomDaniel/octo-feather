@@ -10,7 +10,9 @@ The lane repo rebuilds, byte for byte, the commits the recording pushed (fixed i
 dates, GIT_ENV): ROOT, the scratch base branch, holding only the workflow (WORKFLOW: check.yml's
 shape, a scope job, then check needing it, made trivial); B, the old test's base commit; the
 final head H; U, an unpushed commit on H; S, a status-only head on ROOT; K, a head on H whose
-message skips CI. Prepared once per gate run; a scenario records the full gate passes it needs.
+message skips CI; Q and X, each H then a `qc: built ... (judged <H>)` commit, Q's changing only
+the status file STATUS, X's also app.py (#1413: the full pass carried with no --status).
+Prepared once per gate run; a scenario records the full gate passes it needs.
 """
 
 from __future__ import annotations
@@ -41,6 +43,7 @@ GIT_ENV = {
     "GIT_COMMITTER_DATE": DATE,
 }
 WF = ".github/workflows/ci.yml"
+STATUS = "docs/specs/demo.status.json"
 WORKFLOW = """\
 # The gh930 recording's CI (tests/gate/kit/lane_ci_start.py): check.yml's shape, made trivial.
 on:
@@ -99,9 +102,14 @@ def build(p: Scratch) -> None:
     h["u"] = commit(p, r, "feat: y", {"app.py": "one\ntwo\nthree\n"})
     p.git(r, "checkout", "-q", "--detach", h["h"])
     h["k"] = commit(p, r, "chore: z [skip ci]", {"app.py": "one\ntwo\nz\n"})
-    p.git(r, "checkout", "-q", "--detach", h["root"])
     status = '{"spec": "demo.spec.html", "criteria": {}}\n'
-    h["s"] = commit(p, r, "qc: status only", {"docs/specs/demo.status.json": status})
+    qc = f"qc: built demo-x (judged {h['h'][:12]})"
+    p.git(r, "checkout", "-q", "--detach", h["h"])
+    h["q"] = commit(p, r, qc, {STATUS: status})
+    p.git(r, "checkout", "-q", "--detach", h["h"])
+    h["x"] = commit(p, r, qc, {STATUS: status, "app.py": "one\ntwo\nx\n"})
+    p.git(r, "checkout", "-q", "--detach", h["root"])
+    h["s"] = commit(p, r, "qc: status only", {STATUS: status})
     p.git(r, "update-ref", f"refs/remotes/origin/{BASE}", h["root"])
     (p.root / "heads.json").write_text(json.dumps(h))
 
@@ -109,14 +117,14 @@ def build(p: Scratch) -> None:
 class Lane:
     """The prepared lane repo in S, its heads, and S's gh on this scenario's tape."""
 
-    def __init__(self, s: Scratch, scenario: str) -> None:
+    def __init__(self, s: Scratch, scenario: str, pr: int = PR) -> None:
         s.prepare("lane-ci-start", build)
         s.env.pop("HERDR_SESSION", None)
         s.env["XDG_STATE_HOME"] = str(s.root / "xdg")
         self.s, self.repo = s, s.root / "repo"
         self.h: dict[str, str] = json.loads((s.root / "heads.json").read_text())
         self.tape = cast("list[dict[str, object]]", json.loads(TAPE.read_text())[scenario])
-        self.since = 0
+        self.since, self.pr = 0, pr
         s.gh.store("tape.json", self.tape)
 
     def at(self, head: str, *, record: bool = False) -> None:
@@ -129,8 +137,8 @@ class Lane:
     def github(self, head: str, *, draft: bool, ci: str) -> None:
         """The recorded moment the next ci-start reads: PR at HEAD, a DRAFT or not, its CI as
         CI says. Its next `pr view` answer on the tape holds that head and draft state."""
-        views = [r for r in self.tape if str(r["request"]).startswith(f"pr view {PR} ")]
-        seen = sum(x.startswith(f"pr view {PR} ") for x in self.s.gh.log())
+        views = [r for r in self.tape if str(r["request"]).startswith(f"pr view {self.pr} ")]
+        seen = sum(x.startswith(f"pr view {self.pr} ") for x in self.s.gh.log())
         assert len(views) > seen, f"no recorded PR view for the moment: {ci}"
         d = json.loads(str(views[seen]["out"]))
         got = (d["headRefOid"], d["isDraft"])
@@ -139,7 +147,7 @@ class Lane:
 
     def ci_start(self, want: int, *args: str) -> Ran:
         return self.s.run(
-            [kit("octo-feather-lane"), "ci-start", str(PR), *args], want=want, cwd=self.repo
+            [kit("octo-feather-lane"), "ci-start", str(self.pr), *args], want=want, cwd=self.repo
         )
 
     def unready(self, what: str) -> None:
@@ -221,6 +229,43 @@ def not_started(s: Scratch) -> None:
     assert "within 1s: no workflow run on it yet" in r.err, f"no run: {r.err}"
 
 
+def carried(s: Scratch) -> None:
+    """issue-lifecycle#lanes-checkpoints, #1413: the full pass recorded at H carries over qc's
+    status-only commit Q (`qc: built ... (judged <H>)`, the status file alone) with no --status,
+    the status files read from the worktree: started, the jobs printed; with --status naming
+    another file, that file alone is the status file, so Q's breaks the carry."""
+    lane = Lane(s, "carried", PR2)
+    h12, q12 = lane.h["h"][:12], lane.h["q"][:12]
+    lane.at("h", record=True)
+    lane.at("q")
+    lane.github("q", draft=False, ci="Q pushed, ready: run 1's scope done, its check running")
+    r = lane.ci_start(0, "--wait", "0")
+    want = f"- scope success on {q12}: {JOBS2[0]}\n- check in_progress on {q12}: {JOBS2[1]}"
+    assert r.out.endswith(want), f"Q's full pass not carried: {r.err}{r.out}"
+    lane.github("q", draft=False, ci="the same moment, --status another file")
+    r = lane.ci_start(1, "--status", "docs/specs/other.status.json")
+    want = f"changes {STATUS}, not only the status file qc writes (docs/specs/other.status.json)"
+    assert f"full pass recorded at {h12} does not carry over" in r.err, r.err
+    assert want in r.err, f"--status not the status files: {r.err}"
+
+
+def broken(s: Scratch) -> None:
+    """#1413: X, H's full pass then a commit with qc's subject that also changes app.py, no
+    --status: refused naming X and app.py, the PR left as it was."""
+    lane = Lane(s, "broken", PR2)
+    h12 = lane.h["h"][:12]
+    lane.at("h", record=True)
+    lane.at("x")
+    lane.github("x", draft=False, ci="X force-pushed")
+    r = lane.ci_start(1)
+    want = (
+        f"commit {lane.h['x'][:12]} 'qc: built demo-x (judged {h12})' after the full pass {h12} "
+        f"changes app.py, not only the status file qc writes ({STATUS})"
+    )
+    assert want in r.err, f"X not refused naming it and app.py: {r.err}"
+    lane.unready("a head whose qc commit changes app.py")
+
+
 # The recording's runs on H: 1 (opened as a draft, its jobs skipped), RUN2 (marked ready; its
 # jobs read POLLS times while ci-start waited, scope running alone 3 times), RUN3 (reopened); on
 # S, RUN4; and RUN2's scope and check jobs.
@@ -228,6 +273,11 @@ RUN2, RUN3, RUN4 = 44009368075, 44009439029, 44009515195
 POLLS = 4
 ACTIONS = "https://github.com/0xTomDaniel/octo-feather/actions/runs"
 JOBS = (f"{ACTIONS}/{RUN2}/job/133792374396", f"{ACTIONS}/{RUN2}/job/133792516055")
+# Scratch PR 1418 (PR2), 2026-12-02 (testkit/scenarios/lane-ci-start-{carried,broken}.json), base
+# BASE at ROOT, head branch gh1413-recording, ready: at Q, its run's jobs (JOBS2); then
+# force-pushed to X. Closed, both branches deleted.
+PR2 = 1418
+JOBS2 = (f"{ACTIONS}/46829127892/job/143281522568", f"{ACTIONS}/46829127892/job/143281743235")
 
 if __name__ == "__main__":
-    main(refusals, started, not_started)
+    main(refusals, started, not_started, carried, broken)
