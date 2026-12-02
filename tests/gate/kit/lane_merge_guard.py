@@ -21,7 +21,9 @@ another repo's), Herdr's stand-in. Each command runs in the lane worktree, with 
 Recorded in this order, each a real run from such a world (2026-11-24): owner and order (each
 refused, nothing merged); #33 and #34 merged (B2); the fix F pushed to #36, head (refused); B2
 merged into #36 as M2, carry (#36 merged, B3); #35 closed (it conflicts with B3), self_merge (#39
-merged, B4), relayed (#40 refused, then merged on the relay).
+merged, B4), relayed (#40 refused, then merged on the relay). The relay's carry proof (#1416)
+replays the same tapes: carried and on_record read PR #36 at M2 as carry's merge did, refused and
+owner_approved at F as head's merge did.
 """
 
 from __future__ import annotations
@@ -121,8 +123,8 @@ class World:
     def merge(self, want: int, head: str | None = None) -> Ran:
         return self.run(want, "merge", str(self.pr), head or self.head, "--repo", REPO)
 
-    def relay(self, want: int, head: str | None = None, pane: str = DIRECTOR) -> Ran:
-        return self.run(want, "relay", str(self.pr), head or self.head, pane=pane)
+    def relay(self, want: int, head: str | None = None, *more: str, pane: str = DIRECTOR) -> Ran:
+        return self.run(want, "relay", str(self.pr), head or self.head, *more, pane=pane)
 
     def relays(self) -> list[dict[str, object]]:
         """The relay lines in the director's hand-off log."""
@@ -248,5 +250,93 @@ def carry(s: Scratch) -> None:
     went(w, r, M2)
 
 
+LINK = "https://github.com/0xTomDaniel/octo-feather-realcase/pull/36#issuecomment-1"
+FROM_R = f"the director's relay of PR #36 at {R[:12]}"
+
+
+def carried(s: Scratch) -> None:
+    """The relay's carry proof (#1416): `relay 36 M2 --approved F`, M2 a clean merge of the base
+    after F: the proof printed and in the relay line."""
+    w = World(s, "carry", "owner", 36, 32, M2, B2)
+    r = w.relay(0, M2, "--approved", F, "--repo", REPO)
+    out = r.out.splitlines()
+    assert out[0].startswith(f"relayed: PR #36 at head {M2[:12]} (lane {w.lane}); recorded in "), (
+        r.out
+    )
+    proof = f"clean merge of main {M2[:12]}: lane hunks identical"
+    assert out[1].startswith(
+        f"approved head: {F[:12]} (--approved), carried: {F[:12]} to {M2[:12]}: "
+    ), r.out
+    assert proof in out[1], r.out
+    (x,) = w.relays()
+    assert (x["head"], x["approved"], x["from"]) == (M2, F, "--approved"), x
+    assert proof in str(x["proof"]), x
+    assert "owner" not in x, x
+
+
+def on_record(s: Scratch) -> None:
+    """With no --approved the approved head is the last relay of the PR on record: `relay 36 F`,
+    then `relay 36 M2`, carried from F."""
+    w = World(s, "carry", "owner", 36, 32, M2, B2)
+    r = w.relay(0, F)
+    assert r.out.splitlines()[1] == (
+        f"approved head: {F[:12]} (HEAD itself: no --approved, no relay of PR #36 on record)"
+    ), r.out
+    assert not s.gh.log(), s.gh.log()
+    r = w.relay(0, M2, "--repo", REPO)
+    last = f"approved head: {F[:12]} (the director's relay of PR #36 at {F[:12]}, "
+    assert r.out.splitlines()[1].startswith(last), r.out
+    assert f"carried: {F[:12]} to {M2[:12]}: " in r.out, r.out
+    assert [x["head"] for x in w.relays()] == [F, M2], w.relays()
+
+
+def refused(s: Scratch) -> None:
+    """`relay 36 F` on the relay of R, F a fix commit after it: refused, nothing recorded, F named
+    with its file; an owner flag with no link refused too."""
+    w = World(s, "head", "owner", 36, 32, F, B2)
+    w.relay(0, R)
+    r = w.relay(1, F, "--repo", REPO)
+    assert f"PR #36 at {F[:12]}: the approval of {R[:12]} ({FROM_R}, " in r.err, r.err
+    assert "does not carry, nothing recorded" in r.err, r.err
+    assert f"  {F[:12]} [gh1255] fix: d (#1266): d.py" in r.err.splitlines(), r.err
+    assert "--owner-approved <link" in r.err, r.err
+    assert [x["head"] for x in w.relays()] == [R], w.relays()
+    r = w.relay(1, F, "--approved", R, "--owner-approved")
+    assert "--owner-approved needs a value" in r.err, r.err
+    r = w.relay(1, F, "--approved", R, "--owner-approved", "yes")
+    assert "--owner-approved needs the link" in r.err, r.err
+    assert [x["head"] for x in w.relays()] == [R], w.relays()
+
+
+def owner_approved(s: Scratch) -> None:
+    """`relay 36 F --approved R --owner-approved LINK`, F not carried: recorded with the link."""
+    w = World(s, "head", "owner", 36, 32, F, B2)
+    r = w.relay(0, F, "--approved", R, "--owner-approved", LINK, "--repo", REPO)
+    out = r.out.splitlines()
+    assert out[0].startswith(f"relayed: PR #36 at head {F[:12]} (lane {w.lane}); recorded in "), (
+        r.out
+    )
+    assert out[1] == (
+        f"approved head: {R[:12]} (--approved), not carried; the owner approved the commits after "
+        f"it: {LINK}"
+    ), r.out
+    assert f"  {F[:12]} [gh1255] fix: d (#1266): d.py" in out, r.out
+    (x,) = w.relays()
+    assert (x["head"], x["approved"], x["owner"]) == (F, R, LINK), x
+    assert "proof" not in x, x
+
+
 if __name__ == "__main__":
-    main(owner, order, relay_director_only, self_merge, relayed, head, carry)
+    main(
+        owner,
+        order,
+        relay_director_only,
+        self_merge,
+        relayed,
+        head,
+        carry,
+        carried,
+        on_record,
+        refused,
+        owner_approved,
+    )

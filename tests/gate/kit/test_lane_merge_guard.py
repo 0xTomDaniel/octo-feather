@@ -5,7 +5,19 @@ items proving a criterion carry its tag, their source that file (quality #qc-cap
 from collections.abc import Callable
 
 import pytest
-from lane_merge_guard import carry, head, order, owner, relay_director_only, relayed, self_merge
+from lane_merge_guard import (
+    carried,
+    carry,
+    head,
+    on_record,
+    order,
+    owner,
+    owner_approved,
+    refused,
+    relay_director_only,
+    relayed,
+    self_merge,
+)
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/lane_merge_guard.py"
@@ -43,3 +55,19 @@ def test_merge_guard_head(case: Case) -> None:
 
 def test_merge_relay_carried(case: Case) -> None:
     case(carry)
+
+
+def test_relay_carried(case: Case) -> None:
+    case(carried)
+
+
+def test_relay_approved_on_record(case: Case) -> None:
+    case(on_record)
+
+
+def test_relay_refused(case: Case) -> None:
+    case(refused)
+
+
+def test_relay_owner_approved(case: Case) -> None:
+    case(owner_approved)

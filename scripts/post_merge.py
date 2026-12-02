@@ -3392,19 +3392,101 @@ def relays_of(lane: str, pr: int) -> list[dict[str, object]]:
     ]
 
 
-def cmd_relay(args: list[str]) -> int:
-    """`relay` (--help): the director's record of a merge it relays."""
-    args, link = take_opt(args, "--link")
-    if len(args) != 2 or not SHA.fullmatch(args[1]):  # noqa: PLR2004
+def relay_carry(
+    pr: int, head: str, approved: str, repo: str | None
+) -> tuple[str, str | None, list[str], list[str]]:
+    """Whether the approval of APPROVED carries to PR's HEAD (--help, relay): (APPROVED in full, merge-ask's
+    relay proof line or None, why not, a line per commit after APPROVED that is no merge, with its files).
+    The PR read as merge reads it (ask_of); refuses naming why, nothing recorded."""  # noqa: E501
+    import merge_ask  # noqa: PLC0415
+    from merge_ask import ask_of  # noqa: PLC0415
+    from merge_ask import lane_git as git  # noqa: PLC0415
+
+    try:
+        full = git("rev-parse", "--verify", "--quiet", f"{approved}^{{commit}}")[1].strip().lower()
+    except Refuse as e:
+        raise Refuse(  # noqa: B904, TRY003
+            f"the approved head {approved} is not a commit in this repo ({e}): run the relay in a checkout of "  # noqa: E501, EM102
+            "PR's repo after git fetch origin; nothing recorded"
+        )
+    top = Path(git("rev-parse", "--show-toplevel")[1].strip())
+    files = [str(p) for p in sorted((top / "docs" / "specs").glob("*.status.json"))]  # as merge's
+    s, _ = ask_of(pr, repo, files, None)
+    oid = s.head.lower()
+    if not head_matches(head, oid):
         raise Refuse(  # noqa: TRY003
-            "usage: octo-feather-lane relay PR HEAD [--link <where the word is written>] (the lane's PR and the "  # noqa: E501, EM102
-            f"head its merge ask named, 7 to 40 hex; got {' '.join(args) or 'nothing'})"
+            f"PR #{pr}'s head is {oid[:12]}, not HEAD {head}: nothing recorded; relay the head its merge ask names"  # noqa: E501, EM102
+        )
+    proof, why = merge_ask.relay_proof(s, full, oid)
+    g, beyond = s.git, list[str]()
+    if g is not None and full in g.walks and oid in g.walks:
+        gone = set(g.walks[full])
+        beyond = [
+            f"  {c[:12]} {k.subject}: {', '.join(sorted(k.files)) or 'no file'}"
+            for c in g.walks[oid]
+            if c not in gone and len((k := g.commits[c]).parents) == 1
+        ]
+    return full, proof, why, beyond
+
+
+def cmd_relay(args: list[str]) -> int:
+    """`relay` (--help): the director's record of a merge it relays, the approval carried to HEAD or the owner's
+    word on the commits it does not carry over."""  # noqa: E501
+    args, link = take_opt(args, "--link")
+    args, approved = take_opt(args, "--approved")
+    args, owner = take_opt(args, "--owner-approved")
+    args, repo = take_repo(args)
+    if (
+        len(args) != 2  # noqa: PLR2004
+        or not SHA.fullmatch(args[1])
+        or (approved is not None and not SHA.fullmatch(approved))
+    ):
+        raise Refuse(  # noqa: TRY003
+            "usage: octo-feather-lane relay PR HEAD [--approved SHA] [--owner-approved LINK] [--link <where the word "  # noqa: E501, EM102
+            "is written>] [--repo O/R] (the lane's PR, the head its merge ask named and the head the owner "  # noqa: E501
+            f"approved, 7 to 40 hex; got {' '.join(args) or 'nothing'})"
+        )
+    if owner is not None and not re.fullmatch(r"https?://\S+", owner):
+        raise Refuse(  # noqa: TRY003
+            f"--owner-approved needs the link to where the owner approved the commits after the approved head, got {owner!r}: "  # noqa: E501, EM102
+            "nothing recorded"
         )
     director_only(
         "relays a merge", "no relay is on record: send the merge ask up (herdr-say --parent)"
     )
     pr, head = pr_number(args[0]), args[1].lower()
-    lane, _ = merge_lane(pr, "nothing recorded")
+    lane, rec = merge_lane(pr, "nothing recorded")
+    relays = [] if approved else relays_of(lane, pr)
+    if approved:
+        a, came, source = approved.lower(), "--approved", "--approved"
+    elif relays:
+        a, came = str(relays[-1]["head"]).lower(), "relay"
+        source = f"the director's relay of PR #{pr} at {a[:12]}, {relays[-1].get('at', '')}"
+    else:
+        a, came, source = head, "", f"HEAD itself: no --approved, no relay of PR #{pr} on record"
+    said, beyond, extra = f"approved head: {a[:12]} ({source})", list[str](), dict[str, object]()
+    if not (a.startswith(head) or head.startswith(a)):
+        where = repo or (str(rec["repository"]) if isinstance(rec.get("repository"), str) else None)
+        a, proof, why, beyond = relay_carry(pr, head, a, where)
+        extra = {"approved": a, "from": came}
+        if proof:
+            said, beyond, extra["proof"] = f"{said}, carried: {proof}", [], proof
+        elif owner is None:
+            rerun = f"octo-feather-lane relay {pr} {head} --approved {a[:12]} --owner-approved <link to the owner's word>"  # noqa: E501
+            raise Refuse(
+                "\n".join(
+                    [
+                        f"PR #{pr} at {head[:12]}: the approval of {a[:12]} ({source}) does not carry, nothing recorded:",  # noqa: E501
+                        *(f"  {w}" for w in why),
+                        f"commits after {a[:12]} that are no merge, for the owner:",
+                        *(beyond or ["  none"]),
+                        f"once the owner approves them: {rerun}",
+                    ]
+                )
+            )
+        else:
+            said += f", not carried; the owner approved the commits after it: {owner}"
+        extra |= {"owner": owner} if owner else {}
     line: dict[str, object] = {
         "at": f"{dtm.datetime.now(dtm.timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
         "kind": "relay",
@@ -3412,6 +3494,7 @@ def cmd_relay(args: list[str]) -> int:
         "pr": pr,
         "head": head,
         **({"link": link} if link else {}),
+        **extra,
     }
     log = lanes_dir().parent / DIRECTOR_LOG
     with log.open("a", encoding="utf-8") as f:
@@ -3419,6 +3502,7 @@ def cmd_relay(args: list[str]) -> int:
     print(  # noqa: T201
         f"relayed: PR #{pr} at head {head[:12]} (lane {lane}){', link ' + link if link else ''}; recorded in {log}"  # noqa: E501
     )
+    print("\n".join([said, *beyond]))  # noqa: T201
     return 0
 
 
@@ -3688,7 +3772,8 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
            1 or 2 waiting for nobody goes, `allowed: PR #<n> at <sha12>, its merge ask (<the tier block>)` on stderr
            (`on the director's relay ...` when a relay let it). Any other goes only on the director's relay of lane NAME's merge on
            record (relay, below) naming HEAD, or naming an earlier head when the commits between are only merges
-           of main the one-head check proves clean (#lanes-one-head; printed `relay carried: ...`). No relay
+           of main the one-head check proves clean, or resolved with a clear `verdict --resolution` naming it
+           (#lanes-one-head; printed `relay carried: ...`). No relay
            refuses, `its merge waits for <whom>` (the owner; the director's order, naming each set-back PR) with
            the tier block (its form: merge-ask) and `PR #<n> stays open`; a relay naming another head refuses
            naming the head it allows, the head given and why it does not carry
@@ -3705,8 +3790,10 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
 Exit 0 when merged, done, and steps 1-7 ok (step 8 pending or ok); 1 otherwise. A merged lane's routine resumes
 with `post-merge PR HEAD --lane <name>`.
 
-  octo-feather-lane relay PR HEAD [--link <where the word is written>]
-                                   the director's relay of lane PR's merge at HEAD, on record
+  octo-feather-lane relay PR HEAD [--approved SHA] [--owner-approved LINK] [--link <where the word is written>]
+                          [--repo O/R]
+                                   the director's relay of lane PR's merge at HEAD, on record, the owner's
+                                   approval carried to HEAD or the owner's word on what it does not carry
 
 `relay` (issue 1266; issue-lifecycle #gates-merge-guard, #gates-tier-relay) runs only in the director's pane:
 HERDR_PANE_ID must be the `pane` of $(octo-feather-state)/director.toml, else it refuses, `only the director relays
@@ -3715,6 +3802,19 @@ one line to $(octo-feather-state)/director.handoffs.jsonl, {"at", "kind": "relay
 "link" when given (stored, never required or checked), and prints `relayed: PR #<n> at head <sha12> (lane
 <name>)`. merge reads these lines (above). Check class: declaration (docs/adr/0008): for a tier 3 ask the line
 proves the director's relay, not the owner's word. Exit 0 recorded; 1 refused or bad arguments.
+The approved head (issue 1416), printed `approved head: <sha12> (<source>)`: --approved SHA; else the head of
+the last relay of PR on record (director.handoffs.jsonl, above); else HEAD itself. (The post-merge record's ask,
+post_merge asked(), is written only once the PR merged: never a relay's source.) An approved head other than
+HEAD must carry to it, proved by merge-ask's own relay proof (merge_ask.relay_proof, the one merge's `relay
+carried` runs; spec issue-lifecycle #lanes-one-head, #gates-merge-guard) over the PR read as merge reads it
+(--repo, else the lane record's `repository`), run in a checkout holding both heads: only merges of main
+between them, each clean or with a clear `verdict --resolution` naming it, an integrate wrapper tree-equal, the
+lane's hunks identical. Carried: `, carried: <proof>` on that line and the line records "approved", "from"
+(--approved or relay) and "proof". Not carried: refused, nothing recorded, naming why, then each commit after
+the approved head that is no merge with its files (`  <sha12> <subject>: <files>`, what the director takes to
+the owner) and the rerun once the owner approves them. --owner-approved LINK (an http(s) link to the owner's
+word, required: none or another value refuses) records it anyway, `not carried; the owner approved the commits
+after it: <LINK>` and those commits printed, the line holding "owner": LINK. HEAD not the PR's head refuses.
 
   octo-feather-lane post-merge PR HEAD --lane NAME [--wait SECONDS] [--repo O/R]
                                    the post-merge routine for lane NAME, its steps in order

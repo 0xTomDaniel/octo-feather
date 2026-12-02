@@ -2950,10 +2950,12 @@ def tier(s: Snapshot) -> Tier:
 def relay_proof(s: Snapshot, relayed: str, head: str) -> tuple[str | None, list[str]]:
     """(proof line, []) when the director's relay recorded for the full head RELAYED carries to
     the full HEAD over S's git facts, else (None, why) (when it carries: octo-feather-lane --help,
-    merge, allowed)."""
+    merge, allowed; relay). A merge of main a clear `verdict --resolution` names carries as
+    merge-ask's Judged line carries it (spec #lanes-one-head)."""
     r, h = relayed.lower(), head.lower()
     rerun = f"send a new merge ask for {h[:12]}"
-    p = _why(_proved(s, r, h, at="relayed head", kept="the director's relay", rerun=rerun))
+    kw = {"at": "relayed head", "kept": "the director's relay", "rerun": rerun}
+    p = _why(_proved(s, r, h, **kw, resolved=resolution_verdicts(s.comments)))
     if p[0] is None or r == h:
         return p
     g = s.git or Git("")
