@@ -49,18 +49,17 @@ row() { # OUT TITLE KEY USD CALLS UNKNOWN IN OUT: the KEY row under "By TITLE:" 
   local r; r="$("$kit/tests/spend-out" row "${@:2}" <<<"$1")" || fail "$r in: $1"; }
 spendcmd=(env -i PATH="$PATH" HOME="$t/home" XDG_STATE_HOME="$t/state" "$L" spend)
 spend() { "${spendcmd[@]}"; }
-# calls N: wait up to 10 s for `spend` to count N calls in all (the writer runs detached; tests/spend-out).
+# calls N: `spend` counts N calls in all, now, nothing waited for (tests/spend-out).
 calls() { local r; r="$("$kit/tests/spend-out" calls "$1" -- "${spendcmd[@]}")" || fail "$r"; }
 # ended N: the moment a Pi run has exited, with nothing waited for: `spend` counts N calls in all and no process of
 # this item's Pi environment (its XDG_STATE_HOME; a spend writer is one) still runs (#1429).
 ended() {
-  local h p live=""
+  local p live=""
   for p in $(grep -lzxF "XDG_STATE_HOME=$t/state" /proc/[0-9]*/environ 2>/dev/null || true); do
     p="${p#/proc/}"; live+=" ${p%/environ}: $(tr '\0' ' ' < "/proc/${p%/environ}/cmdline" 2>/dev/null || true);"
   done
   [[ -z "$live" ]] || fail "on exit, still running:$live"
-  h="$(spend | head -1)"
-  [[ "$h" == *"($1 calls)" ]] || fail "on exit, want $1 calls in the ledger: $h"; }
+  calls "$1"; }
 gitenv=(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t)
 # seed N: the ledger's first N records as the cases before leave it (each through `spend record`, the extension's
 # writer): 8, the spend-ledger.sh cases agents to zero-priced (gh149 implementer: fake/fake 100 in 20 out $0.14,
