@@ -43,7 +43,8 @@ Interface:
         The code owners files at the head and the merge base (Owned, #1260; _code_owners): their
         lines, the repository owner's login (REPO, else gh repo view; read only when a file
         exists) and the lane's changed paths each gives them, matched by git check-ignore
-        (_owned).
+        (_owned). The built criteria the lane's own commits make stale (Snapshot.stale, #1422):
+        qc's set (lane_commits.stale) at the PR head, then at the judged head when it differs.
     check(s) -> Ask
         Pure, no I/O. Each refusal line the merge ask prints for S, in order, by rule, in the
         parts the command's own item goes between; none when S passes; with what a passing ask
@@ -447,6 +448,11 @@ class Snapshot:
     # the lane's spec calls (#1258, spec #gates-tiers): CALLS, those its diff adds, read at the
     # head, and their rulings' times; Unread naming why not (no merge base among them)
     calls: "Calls | Unread | None" = None
+    # made stale by this lane (quality spec #qc-reprove, #1422): STALE, each built criterion
+    # (<spec>#<id>) the lane's own commits make stale at the judged head (the PR head while none
+    # is known), with the changed paths its qc.toml entry covers, as qc finds them
+    # (lane_commits.stale); Unread naming why not; None when not read
+    stale: "dict[str, tuple[str, ...]] | Unread | None" = None
 
 
 @dataclass(frozen=True)
@@ -466,7 +472,8 @@ class Ask:
     could not be made); CARRIED_OK, a line per skipped check carried; TIER, the ask's tier
     (Tier, spec #gates-tiers: on any Ask check returns); GATE_TIME, the gate time
     lines (shown only, spec #lanes-checkpoints); ROUNDS, the verdict comment's review rounds, one
-    line each, its check lines indented under it."""
+    line each, its check lines indented under it; PROVED, the criteria made stale by this lane
+    with a pass at the judged head, one line each (shown only, quality spec #qc-reprove)."""
 
     head: list[str]
     checks: list[str] = dataclasses.field(default_factory=list)
@@ -490,6 +497,7 @@ class Ask:
     rounds: list[str] = dataclasses.field(default_factory=list)
     replay: str = ""  # the correction lane's `Replay:` line (#1222), '' for none
     tier: "Tier | None" = None  # the ask's tier (spec #gates-tiers), on any Ask check returns
+    proved: list[str] = dataclasses.field(default_factory=list)
 
     @property
     def gaps(self) -> list[str]:
@@ -573,10 +581,14 @@ def snapshot(  # noqa: PLR0913  each read's input, the command's reader among th
         optouts=_optouts(head, fork) if fork else Unread("no merge base of the head and the base"),
         owners=_code_owners(head, fork, repo),
         calls=calls,
+        stale=_stale_set(head, pr_base(base_branch, base)),
     )
     # the judged head's check runs: read only when a check skipped on the head and a Judged proof
     # carries it (the rules' own judged head and proof, over the facts read above)
     a = _check(s)
+    if a.judged_head and a.judged_head != head.lower():  # made stale at the judged head
+        s = dataclasses.replace(s, stale=_stale_set(a.judged_head, pr_base(base_branch, base)))
+        a = _check(s)
     s = dataclasses.replace(s, replay=_replay(s, a.classes, repo, lanes))
     if a.refusal or a.abort or not _skipped(a.current) or not a.proof:
         return s
@@ -687,6 +699,18 @@ def _git_facts(head: str, base: str, files: list[str], err: type[Exception]) -> 
             raw = {f: m for m, f in zip(out[0::2], out[1::2], strict=False) if f and f not in aside}
             diffs[c] = _lane_diff(raw, _patch(mb, c, err))
     return Git(base, here, topo, commits, walks, diffs, status)
+
+
+def _stale_set(at: str, base: str) -> dict[str, tuple[str, ...]] | Unread:
+    """Each built criterion the lane's own commits over BASE make stale at AT, with the changed
+    paths its qc.toml entry covers: qc's own set (lane_commits.stale, quality spec #qc-reprove),
+    read in this repo; Unread naming why not."""
+    try:
+        top = git("rev-parse", "--show-toplevel", err=_Unread)[1].strip()
+        found = lane_commits.stale(top, at, base)
+    except (_Unread, OSError, ValueError, subprocess.SubprocessError) as e:
+        return Unread(f"{type(e).__name__}: {e}")
+    return {cid: tuple(paths) for _status, _anchor, cid, paths in found}
 
 
 def _patch(old: str, new: str, err: type[Exception]) -> str:
@@ -1051,7 +1075,8 @@ def _check(s: Snapshot) -> Ask:
             "no arguments)"
         )
     lines = sec or []
-    no_crit = no_criterion(lines, s.commits, s.specs, pr)
+    stale = s.stale if isinstance(s.stale, dict) else {}
+    no_crit = no_criterion(lines, s.commits, s.specs, pr, {c.split("#", 1)[1] for c in stale})
     if not s.named and not no_crit:  # a lane that claims a criterion names its status files
         return Ask([], checks, no_ci, current, refusal=NO_STATUS)
     h = field(lines, "Head")
@@ -1067,6 +1092,8 @@ def _check(s: Snapshot) -> Ask:
     resolved = resolution_verdicts(s.comments)
     judged, proof, why = judged_proof(s, lines, judged, resolved, no_crit=no_crit)
     judged_gaps += why
+    why, proved = made_stale(s, lines, judged)
+    judged_gaps += why
     # --- the checks skipped on the head, carried from the judged head; the full pass ---
     carried, carried_ok = carried_checks(current, head, judged, proof, s.runs)
     try:
@@ -1080,7 +1107,7 @@ def _check(s: Snapshot) -> Ask:
     gaps, fails = failed(s, lines)
     rest += gaps
     if t is not None:
-        rest += rows_against(rows, built, fails)
+        rest += rows_against(rows, built, fails, set(proved))
     gaps, replayed = replay(s)
     rest += gaps
     rest += code_owner_gaps(s.owners)
@@ -1103,6 +1130,7 @@ def _check(s: Snapshot) -> Ask:
         gate_time=gate_time(s.git, s.trend, head) if s.trend else [],
         rounds=rounds,
         replay=replayed,
+        proved=[PROVED.format(judged=(judged or "")[:12]), *proved.values()] if proved else [],
     )
 
 
@@ -1317,8 +1345,11 @@ def failed(s: Snapshot, lines: list[str]) -> tuple[list[str], dict[str, str]]:
     return miss, fails
 
 
-def rows_against(rows: dict[str, str], built: set[str], fails: dict[str, str]) -> list[str]:
-    """The criterion rows' gaps against Built and Failed: a row each, pass in Built, fail
+def rows_against(
+    rows: dict[str, str], built: set[str], fails: dict[str, str], reproved: set[str]
+) -> list[str]:
+    """The criterion rows' gaps against Built and Failed: a row each, pass in Built (or REPROVED:
+    made stale by this lane and passed again, its row keeping the PR that built it), fail
     triaged and not built."""
     miss = [
         f"criterion row {cid}: missing (it is in Built); add `| {cid} | pass | judged <sha> | "
@@ -1331,7 +1362,7 @@ def rows_against(rows: dict[str, str], built: set[str], fails: dict[str, str]) -
         for cid in sorted(fails.keys() - rows.keys())
     ]
     for cid, v in sorted(rows.items()):
-        if v == "pass" and cid not in built:
+        if v == "pass" and cid not in built and cid not in reproved:
             miss.append(
                 f"criterion row {cid}: pass but not in Built; qc flips each pass to built, so "
                 "rerun just qc or correct the row"
@@ -1344,6 +1375,53 @@ def rows_against(rows: dict[str, str], built: set[str], fails: dict[str, str]) -
         if v == "fail" and cid in built:
             miss.append(f"criterion row {cid}: fail but in Built; rerun just qc on it")
     return miss
+
+
+def made_stale(
+    s: Snapshot, lines: list[str], judged: str | None
+) -> tuple[list[str], dict[str, str]]:
+    """(the gaps, {criterion: its shown line} of those passed again) of each built criterion the
+    lane's own commits made stale (S.stale), by its latest qc result at the JUDGED head (quality
+    spec #qc-reprove, #acceptance-reprove-missing): none fails naming it and the changed paths;
+    insufficient evidence fails as a claimed one does (qc_insufficient names those of a --status
+    spec); a fail needs its triage under Failed; a pass is proved again."""
+    if s.stale is None or not judged:
+        return [], {}
+    if isinstance(s.stale, Unread):
+        why = (
+            "made stale: the built criteria this lane's own commits make stale not read "
+            f"({s.stale.why}): run merge-ask in the lane worktree with the base fetched"
+        )
+        return [why], {}
+    latest, fails = s.qc.get(judged, {}), failed(s, lines)[1]
+    miss: list[str] = []
+    passed: dict[str, str] = {}
+    for cid, paths in sorted(s.stale.items()):
+        changed = ", ".join(paths)
+        if cid not in latest:
+            miss.append(
+                f"made stale: {cid} (changed by this lane: {changed}): no qc result at the "
+                f"judged head {judged[:12]}; run just qc on that head, which judges it again "
+                "(quality spec #qc-reprove)"
+            )
+            continue
+        r, name = latest[cid]
+        v = str(r.get("verdict"))
+        if v == "pass":
+            passed[cid] = f"- {cid}: pass (changed by this lane: {changed}; qc report {name})"
+        elif v == "fail" and cid not in fails:
+            miss.append(
+                f"made stale: {cid} (changed by this lane: {changed}) failed at the judged head "
+                f"{judged[:12]} (qc report {name}): repair it, or list it under Failed with its "
+                f"triage, `- {cid}: <triage>`, naming its --status (spec #delivery-qa-triage)"
+            )
+        elif v not in ("pass", "fail") and cid.split("#", 1)[0] not in s.specs:
+            miss.append(
+                f"made stale: {cid} (changed by this lane: {changed}): {v} at the judged head "
+                f"{judged[:12]} (qc report {name}): never triaged; rerun just qc on it until it "
+                "gives pass or fail"
+            )
+    return miss, passed
 
 
 def sources(s: Snapshot, rows: dict[str, str], judged: str | None) -> list[str]:
@@ -2295,9 +2373,11 @@ def no_criterion(
     commits: list[tuple[str, str]],
     specs: dict[str, dict[str, dict[str, object]]],
     pr: int,
+    reproved: set[str],
 ) -> bool:
     """The lane builds no criterion (spec #lanes-one-head): `Built: none`, `Failed: none`, no
-    criterion row, no `qc: built` commit on the PR and no status entry built with it."""
+    criterion row, no `qc: built` commit on the PR but one naming only ids in REPROVED (those
+    its own commits made stale, quality spec #qc-reprove), and no status entry built with it."""
     b, f = field(lines, "Built"), field(lines, "Failed")
     if not b or b[1].strip("`").lower() != "none" or not f or f[1].strip("`").lower() != "none":
         return False
@@ -2314,8 +2394,13 @@ def no_criterion(
             break
         if not all(re.fullmatch(r":?-+:?", c.strip()) for c in ln.strip().strip("|").split("|")):
             return False
-    if any(QC_COMMIT.match(sj) for _, sj in commits):
-        return False
+    for _, sj in commits:
+        q = QC_COMMIT.match(sj)
+        if not q:
+            continue
+        ids = {x for x in str(q.group(1)).split() if x != "(none)"}
+        if not ids or not ids <= reproved:
+            return False
     return not any(
         v.get("status") == "built" and v.get("pr") == pr
         for cr in specs.values()
@@ -2453,6 +2538,10 @@ JUDGMENT_FIELDS = (
 )
 ROW_CELLS = 4  # criterion | qc verdict | judged <sha> | evidence
 NO_STATUS = "name the lane's status file: --status docs/specs/<slug>.status.json (once per spec)"
+PROVED = (
+    "Proved again (built criteria this lane's own commits made stale, each passed at the judged "
+    "head {judged}; quality spec #qc-reprove):"
+)
 
 
 # The Markdown this module reads, no more. scope: .agents/skills/code-review/SKILL.md (Verdict
@@ -4016,6 +4105,8 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
         )
     if a.sources:
         print("\n" + "\n".join(a.sources))  # noqa: T201
+    if a.proved:  # shown only (quality spec #qc-reprove)
+        print("\n" + "\n".join(a.proved))  # noqa: T201
     if a.judgments:  # shown only, after the pass was decided above
         print(  # noqa: T201
             "\nModel judgments (advisory, spec judgment#rule-advisory: no gate reads them; this merge ask is ready or not without them):"  # noqa: E501
@@ -4099,6 +4190,15 @@ record is clean and whose gate_config and list are the head's own (`octo-feather
 Insufficient evidence (quality spec #qc-results) is never triaged: the check fails naming each criterion whose row
 says it, or whose latest result in the qc reports at the judged head says it (octo-feather-qc --help, Report;
 OCTO_FEATHER_QC_DIR as there), with what is missing, until a rerun of just qc gives it pass or fail.
+Made stale by this lane (quality spec #qc-reprove): each built criterion the lane's own commits (merges of BASE
+aside) make stale at the judged head, as qc finds them (scripts/lane_commits.py stale: a built row of any
+docs/specs/*.status.json, named or not, whose qc.toml entry covers a changed path), is judged by its latest result
+in the qc reports at the judged head: none fails naming it and the changed paths (`made stale: <spec>#<id>
+(changed by this lane: <paths>): no qc result ...`), insufficient evidence fails as above, a fail needs its
+`- <id>: <triage>` line under Failed (its --status named), and a pass is proved again: its row keeps the PR that
+built it, a pass row of it needs no Built entry, and a pass prints `Proved again`, one `- <spec>#<id>: pass
+(changed by this lane: <paths>; qc report <name>)` line each, after `Decision sources`, shown only. The set not
+read fails naming why.
 The verdict comment must also carry its check classes (`Checks: none` or `Check:` lines, no
 `class: proxy`), and its rounds (verdict, above) must chain from BASE to its Head: walking back from the last round
 while each starts where the one before it ended, the first is a full round starting off the PR's commits or a
@@ -4197,8 +4297,8 @@ after `Review rounds`, then one line per row: what its run showed and the worktr
 discarded; a low k is never refused: the owner judges it. Not detected: a parent with no marker.
 
 A lane that builds no criterion (spec #lanes-one-head) says `Built: none` and `Failed: none` with no
-criterion row (no table, or its header alone), and its PR holds no `qc: built` commit and no --status
-entry built with it; --status is then optional. Its judged head H is the review verdict comment's Head:
+criterion row (no table, or its header alone), and its PR holds no `qc: built` commit (but one naming only
+criteria its own commits made stale, proved again) and no --status entry built with it; --status is then optional. Its judged head H is the review verdict comment's Head:
 the check needs Head, Checks, the parent line and Review verdict, and `Judged:` only when H is not the
 PR head (the same proof as above).
 

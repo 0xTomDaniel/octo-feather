@@ -1,0 +1,10 @@
+{
+ "tape": "merge-ask-reprove-1372.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "the gh calls `octo-feather-lane merge-ask 1372 --status docs/specs/quality.status.json` makes at its merged head f9fe4bca, base its merge commit's first parent 67fc426d: a lane that builds no criterion whose change to scripts/octo-feather-spec-status made 7 built criteria stale, no qc run (#1422, quality#acceptance-reprove-missing)",
+ "commands": [
+  ["gh", "pr", "view", "1372", "--json", "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments"],
+  ["gh", "pr", "list", "--state", "open", "--base", "main", "--limit", "200", "--json", "number,headRefName,headRefOid"],
+  ["gh", "issue", "view", "1370", "--json", "number,title,body,state,url,parent,subIssues,blockedBy"]
+ ]
+}
