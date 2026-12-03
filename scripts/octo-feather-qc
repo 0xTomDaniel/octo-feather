@@ -9,10 +9,10 @@
 Run in a lane worktree at its integrated head. STATUS...: the first argument, then each next one ending .status.json;
 which status files and ids one run names: issue-lifecycle spec #qc-interim. Each ID is judged against the spec of
 the STATUS holding it. Beside the IDs, qc judges each built criterion this lane's own commits make stale (quality spec
-#qc-reprove; code: made_stale below), with no ID named too: a built row of any docs/specs/*.status.json whose qc.toml
-entry covers a path (a file, or a folder and all under it) a one-parent commit of HEAD not on the default branch
-changes (octo-feather-gate base names that branch; scripts/lane_commits.py lists the commits), so a merge of main, the
-main commits it brings and its resolution make none stale. With no ID and none made stale, nothing is judged (exit 0). Which named criteria keep an earlier head's result: quality spec
+#qc-reprove; code: made_stale below), with no ID named too: a row built on the default branch (octo-feather-gate base
+names it) whose qc.toml entry there covers a path (a file, or a folder and all under it) a one-parent commit of HEAD
+not on that branch changes (scripts/lane_commits.py, stale), so a merge of main, the main commits it brings and its
+resolution make none stale, and one a lane's qc set planned stays in the set until it passes. With no ID and none made stale, nothing is judged (exit 0). Which named criteria keep an earlier head's result: quality spec
 #qc-carry (code: carry below); stderr names why each other one with a built row is judged again. A named criterion a tagged test proves is judged from the record its
 head's full gate captured, never rerun, nor sent to the demo (rules: quality spec #qc-capture,
 #qc-judgment, #qc-fallback; code: capture_store, tested, tagged_cases, unrecorded below). Capture first, no model: each other
@@ -85,6 +85,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 import lane_commits
+from lane_commits import Stale
 from eval_grading import DEFAULT_TIMEOUT
 
 Result = dict[str, Any]   # one claimed criterion's result (quality spec #qc-results)
@@ -108,15 +109,6 @@ class Named:
     report: Path = Path()
     stale: dict[str, list[str]] = field(default_factory=dict)   # made stale by this lane: id -> changed covered paths
 
-
-@dataclass(frozen=True)
-class Stale:
-    """A built criterion this lane's own commits make stale (made_stale): its STATUS file, ANCHOR, id CID and the
-    changed PATHS its qc.toml entry covers."""
-    status: Path
-    anchor: str
-    cid: str
-    paths: list[str]
 
 KIT = Path(__file__).resolve().parent.parent
 STATUS_TOOL = KIT / "scripts" / "octo-feather-spec-status"
@@ -854,27 +846,15 @@ def carry(ids: list[str], data: dict[str, Any], pr: int, spec: Path, stem: str, 
 
 
 def made_stale(root: str, head: str) -> list[Stale]:
-    """Each built criterion this lane's own commits make stale (quality spec #qc-reprove): a built row of a
-    docs/specs/*.status.json whose qc.toml entry (contract_demos) covers a path one of the lane's own commits changes,
-    read by scripts/lane_commits.py over the default branch (octo-feather-gate base: none, none stale)."""
+    """Each built criterion this lane's own commits make stale (lane_commits.stale, quality spec #qc-reprove), over the
+    default branch octo-feather-gate base names (none: none stale)."""
     p = subprocess.run([str(KIT / "scripts" / "octo-feather-gate"), "base"], capture_output=True, text=True, cwd=root)
     if p.returncode:
         print(f"qc: no lane commits read, so none made stale: {p.stderr.strip()}", file=sys.stderr)
         return []
-    def run(*a: str) -> str:
-        return git(*a)
-    own = lane_commits.own_paths(lane_commits.commits(head, p.stdout.split()[1], run))
-    declared = contract_demos(root)
-    out: list[Stale] = []
-    for status in sorted(Path(root, "docs", "specs").glob("*.status.json")):
-        data: dict[str, Any] = json.loads(status.read_text(encoding="utf-8"))
-        stem = str(data.get("spec", "")).removesuffix(".spec.html")
-        for anchor, row in data.get("criteria", {}).items():
-            covers = [str(c).rstrip("/") for c in declared.get(f"{stem}#{anchor}", {}).get("covers", [])]
-            paths = sorted(f for f in own if any(f == c or f.startswith(f"{c}/") for c in covers))
-            if row.get("status") == "built" and paths:
-                out.append(Stale(status, anchor, f"{stem}#{anchor}", paths))
-                print(f"qc: made stale by this lane: {stem}#{anchor} ({', '.join(paths)})", file=sys.stderr)
+    out = lane_commits.stale(root, head, p.stdout.split()[1])
+    for x in out:
+        print(f"qc: made stale by this lane: {x.cid} ({', '.join(x.paths)})", file=sys.stderr)
     return out
 
 

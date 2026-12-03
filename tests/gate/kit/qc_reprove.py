@@ -9,6 +9,10 @@ tests/gate/conftest.py); `just qc STATUS 9` with no id then judges both at the h
 demo, b from that gate's record, and its report and output mark each made stale by this lane,
 naming the changed path.
 
+failed_again: a lane whose commit breaks src/a: `just qc` fails acceptance-a, its row now
+planned; the next `just qc`, after an unrelated commit, still judges it made stale by this lane
+(the built rows read as the default branch has them), and once a commit fixes src/a it passes.
+
 main_merge: a lane whose only change to a covered path (src/a) came by a merge of main: `just qc`
 with no id judges nothing and writes no report. Its next own commit changes lib/b: qc judges b
 alone, marked with lib/b; a, whose path only the merge changed, is not in the report. The fake
@@ -44,7 +48,7 @@ command = "true"
 [fixture]
 [values]
 [demo."demo#acceptance-a"]
-command = "cat src/a"
+command = "cat src/a && ! grep -q broken src/a"
 covers = ["src/a"]
 [demo."demo#acceptance-b"]
 covers = ["lib/"]
@@ -175,6 +179,27 @@ def reproved(s: Scratch) -> None:
     assert res["acceptance-b"]["record"] == m.group(1), res
 
 
+def failed_again(s: Scratch) -> None:
+    """A reproved criterion that failed reads planned at the lane head, yet the next `just qc`
+    judges it again, as long as the lane's commits make it stale; a fix makes it pass."""
+    r = world(s)
+    s.git(r, "checkout", "-qb", "lane")
+    head = change(s, r, "lane: a broken", {"src/a": "a broken\n"})
+    qc(s, r, "9", want=1)
+    x = results(s, head)["acceptance-a"]
+    assert (x["verdict"], x["reprove"]) == ("fail", {"paths": ["src/a"]}), x
+    assert row(r, "a") == {"status": "planned", "pr": None}, row(r, "a")
+    head = change(s, r, "lane: notes", {"notes": "lane notes\n"})
+    qc(s, r, "9", want=1)
+    x = results(s, head)["acceptance-a"]
+    assert (x["verdict"], x["reprove"]) == ("fail", {"paths": ["src/a"]}), x
+    head = change(s, r, "lane: a fixed", {"src/a": "a fixed\n"})
+    qc(s, r, "9", want=0)
+    x = results(s, head)["acceptance-a"]
+    assert (x["verdict"], x["reprove"]) == ("pass", {"paths": ["src/a"]}), x
+    assert (row(r, "a")["status"], row(r, "a")["commit"]) == ("built", head), row(r, "a")
+
+
 def main_merge(s: Scratch) -> None:
     """src/a changed only by a merge of main: nothing judged, no report. An own commit changing
     lib/b then: b alone judged, marked lib/b; a not in the report."""
@@ -201,4 +226,4 @@ def main_merge(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(reproved, main_merge)
+    main(reproved, failed_again, main_merge)
