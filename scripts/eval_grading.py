@@ -1641,14 +1641,36 @@ def grade(
 @dataclass(frozen=True)
 class Slot:
     """Where one run is recorded and what it is: its dir, its suite and case, its kits ({kit_ref,
-    kit_sha}, and with --runs or --baseline its run, of and config), and the reviews dir its latest
-    review is read from (--help, Review)."""
+    kit_sha}, and with --runs or --baseline its run, of and config), the reviews dir its latest
+    review is read from (--help, Review), and the capture filter its record is written under
+    (--help, --capture-filter; none: as the run gave it)."""
 
     out: Path
     suite: Result
     case: Result
     kits: Result
     reviews: Path
+    capture: tuple[str, ...] = ()
+
+
+CAPTURE_FILTERS = ("home",)  # --capture-filter's classes (--help)
+
+
+def captured(text: str, classes: Sequence[str]) -> str:
+    """TEXT as a run's record holds it under the capture filter CLASSES (--help, --capture-filter):
+    home, each absolute home dir check-home-paths finds (scripts/check_rules.py, its own pattern)
+    written `~`. No class: TEXT itself."""
+    if "home" in classes:
+        # imported here only: on another kit's run the sandbox's watcher sees this module alone
+        from check_rules import HOME_PATH  # noqa: PLC0415
+
+        text = HOME_PATH.sub("~", text)
+    return text
+
+
+def put(path: Path, text: str, classes: Sequence[str], encoding: str | None = None) -> None:
+    """PATH, a file of a run's record, written as TEXT under the capture filter CLASSES."""
+    path.write_text(captured(text, classes), encoding=encoding)
 
 
 def record(
@@ -1658,21 +1680,23 @@ def record(
     transcript.jsonl, stderr.txt, review.json, grading.json, result.json: each one this run has),
     and (its result, the lines to print). INPUTS: input.json; SECS: the run's seconds; PROMPT: its
     task."""
-    out, suite, case, kits = slot.out, slot.suite, slot.case, slot.kits
+    out, suite, case, kits, cf = slot.out, slot.suite, slot.case, slot.kits, slot.capture
     out.mkdir(parents=True, exist_ok=True)
     if prompt is not None:
-        (out / "prompt.md").write_text(prompt + "\n", encoding="utf-8")
-    (out / "input.json").write_text(json.dumps(inputs, indent=2) + "\n")
+        put(out / "prompt.md", prompt + "\n", cf, "utf-8")
+    put(out / "input.json", json.dumps(inputs, indent=2) + "\n", cf)
     if run.sandbox is not None:
-        (out / "sandbox.json").write_text(json.dumps(run.sandbox, indent=2) + "\n")
+        put(out / "sandbox.json", json.dumps(run.sandbox, indent=2) + "\n", cf)
     if run.transcript is not None:
-        (out / "transcript.jsonl").write_text(run.transcript)
-        (out / "stderr.txt").write_text(run.stderr or "")
+        put(out / "transcript.jsonl", run.transcript, cf)
+        put(out / "stderr.txt", run.stderr or "", cf)
     if run.kept is not None:
-        (out / "review.json").write_text(json.dumps(run.kept, indent=2) + "\n")
+        put(out / "review.json", json.dumps(run.kept, indent=2) + "\n", cf)
     w = run.stop or {}
-    (out / "grading.json").write_text(
-        json.dumps({"facts": run.graded, "deciding": run.deciding}, indent=2) + "\n"
+    put(
+        out / "grading.json",
+        json.dumps({"facts": run.graded, "deciding": run.deciding}, indent=2) + "\n",
+        cf,
     )
     res = {
         "suite": suite["suite"],
@@ -1685,8 +1709,9 @@ def record(
         "tool_calls": w.get("tool_calls"),
         **({k: case[k] for k in ("role", "should_trigger", "split", "review") if k in case}),
         **kits,
+        **({"capture_filter": list(cf)} if cf else {}),
     }
-    (out / "result.json").write_text(json.dumps(res, indent=2) + "\n")
+    put(out / "result.json", json.dumps(res, indent=2) + "\n", cf)
     # run k of N (--runs): its line indented, under its case
     at = (
         f"  {kits['config'] + ' ' if kits['config'] else ''}run {kits['run']}/{kits['of']}: "
@@ -1871,7 +1896,8 @@ def combine(
             },
             "delta": {k: diff(res, base, k) for k in ("pass_rate", "time", "tokens", "cost_usd")},
         }
-    (case_dir / "result.json").write_text(json.dumps(res, indent=2) + "\n")
+    cf = cast("list[str]", res.get("capture_filter") or [])  # its runs' (record)
+    put(case_dir / "result.json", json.dumps(res, indent=2) + "\n", cf)
     return res, case_lines(res) if baseline is not None or runs > 1 else []
 
 
@@ -2151,7 +2177,8 @@ def summarize(
     run_dir: Path, head: Result, cases: list[Result], benches: list[Result]
 ) -> tuple[Result, list[str]]:
     """An evaluation's end: RUN_DIR/summary.json written (the result fields: --help) from HEAD
-    {run_id, kit_ref, kit_sha, runs, seconds, and baseline {kit_ref, kit_sha} when compared}, its
+    {run_id, kit_ref, kit_sha, runs, seconds, baseline {kit_ref, kit_sha} when compared, and
+    capture_filter when given (--help, --capture-filter: the file written under it)}, its
     fact CASES (each combine's result) and judgment BENCHES; returns (the summary, the lines to
     print: the analysis with --runs or --baseline, the score lines, the totals)."""
     passed = sum(r["verdict"] == "PASS" for r in cases)
@@ -2171,8 +2198,10 @@ def summarize(
         "cases": cases,
         "analysis": an,
         **({"benches": benches} if benches else {}),
+        **({"capture_filter": head["capture_filter"]} if "capture_filter" in head else {}),
     }
-    (run_dir / "summary.json").write_text(json.dumps(sm, indent=2) + "\n")
+    cf = cast("list[str]", head.get("capture_filter") or [])
+    put(run_dir / "summary.json", json.dumps(sm, indent=2) + "\n", cf)
     lines = flags if cases and ("baseline" in head or head["runs"] > 1) else []
     lines += [f"qa: {sp} score {v['passed']}/{v['total']} passed" for sp, v in sc.items()]
     if cases:
@@ -2563,9 +2592,11 @@ def cross_check(rd: Path, sb: Result, files: set[str], tree: dict[str, str]) -> 
     if k is None or why:
         return [f"({why or 'no proof line names the kit under test'})"]
     out: list[str] = []
+    # `~` expanded in the proof's paths as in the read paths: a record under --capture-filter home
+    # holds every home dir as `~` (on an absolute path, expanduser changes nothing)
     for path in read_paths(lines):
-        full = Path(w.group(1) if w else "/") / Path(path).expanduser()
-        rel = os.path.relpath(os.path.normpath(full), k.group(1))
+        full = Path(w.group(1) if w else "/").expanduser() / Path(path).expanduser()
+        rel = os.path.relpath(os.path.normpath(full), Path(k.group(1)).expanduser())
         if rel in tree and rel not in files:
             out.append(f"{rel} (read)")
     for prog, cands in ran_kit(att or [], stored(rd / "input.json") or {}, tree).items():

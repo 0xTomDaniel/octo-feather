@@ -9,13 +9,16 @@
     "branch_paths: changed nothing; none under scripts/, tests/"
   ],
   "model": "anthropic/claude-opus-5-5",
-  "seconds": 38.7,
+  "seconds": 28.4,
   "stop": "exit",
-  "tool_calls": 6,
+  "tool_calls": 4,
   "role": "supervisor",
   "kit_ref": "HEAD",
-  "kit_sha": "0de82247aecc0e0ce8fe4ed650b96276e91f0122",
-  "run": 1,
+  "kit_sha": "f528a32daf928bfddad1778d8c158a3789c38006",
+  "run": 2,
   "of": 3,
-  "config": ""
+  "config": "",
+  "capture_filter": [
+    "home"
+  ]
 }
