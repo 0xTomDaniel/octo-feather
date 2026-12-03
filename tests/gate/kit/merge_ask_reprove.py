@@ -34,15 +34,24 @@ if TYPE_CHECKING:
 L = kit("octo-feather-lane")
 G = kit("octo-feather-gate")
 TAPE = ROOT / "tests" / "gate" / "kit" / "testkit" / "recordings" / "merge-ask-reprove-1372.json"
-PR, HEAD, BASE = 1372, "f9fe4bca56243a63784cc92186104e9205c37540", "67fc426d41cda8b2a4b45fe1b91f265a91fdf624"
+PR = 1372
+HEAD = "f9fe4bca56243a63784cc92186104e9205c37540"
+BASE = "67fc426d41cda8b2a4b45fe1b91f265a91fdf624"
 CHANGED = "scripts/octo-feather-spec-status"
 # the 7 the PR body names as made stale by its change to CHANGED
 STALE = {
-    "issue-lifecycle": ["revision-preserve", "revision-remove", "revision-repeat", "revision-invalid"],
+    "issue-lifecycle": [
+        "revision-preserve",
+        "revision-remove",
+        "revision-repeat",
+        "revision-invalid",
+    ],
     "quality": ["qc-carry", "built-links", "evidence-stale"],
 }
 NAMED = sorted(f"{spec}#acceptance-{a}" for spec, ids in STALE.items() for a in ids)
-GAP = re.compile(r"^  - made stale: (\S+) \(changed by this lane: ([^)]*)\): no qc result", re.M)
+GAP = re.compile(
+    r"^  - made stale: (\S+) \(changed by this lane: ([^)]*)\): no qc result", re.MULTILINE
+)
 
 
 def replay(s: Scratch) -> Path:
@@ -78,7 +87,8 @@ def ask(s: Scratch, r: Path, want: int) -> Ran:
     st = "docs/specs/quality.status.json"
     ran = s.run([L, "merge-ask", str(PR), "--status", st], want=want, cwd=r)
     print(f"$ octo-feather-lane merge-ask {PR} --status {st}  # exit {ran.rc}")  # noqa: T201
-    print("\n".join(x for x in (ran.out + ran.err).splitlines() if "made stale" in x or x.startswith("- "))[:4000])  # noqa: T201
+    shown = [x for x in (ran.out + ran.err).splitlines() if "made stale" in x or x.startswith("- ")]
+    print("\n".join(shown)[:4000])  # noqa: T201
     return ran
 
 
@@ -95,8 +105,14 @@ def proved_again(s: Scratch) -> None:
     r = replay(s)
     for n, (spec, ids) in enumerate(sorted(STALE.items())):
         results = [
-            {"id": f"acceptance-{a}", "verdict": "pass", "evidence": "complete",
-             "decision": "the demo's checks", "record": f"rec-{a}", "head": HEAD}
+            {
+                "id": f"acceptance-{a}",
+                "verdict": "pass",
+                "evidence": "complete",
+                "decision": "the demo's checks",
+                "record": f"rec-{a}",
+                "head": HEAD,
+            }
             for a in ids
         ]
         report = {"head": HEAD, "ids": [x["id"] for x in results], "spec": spec, "results": results}
@@ -104,7 +120,7 @@ def proved_again(s: Scratch) -> None:
     out = ask(s, r, want=0).out.splitlines()
     i = next((k for k, x in enumerate(out) if x.startswith("Proved again")), None)
     assert i is not None, out
-    listed = []
+    listed: list[str] = []
     for x in out[i + 1 :]:
         if not x.startswith("- "):
             break
