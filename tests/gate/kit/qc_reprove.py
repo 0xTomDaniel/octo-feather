@@ -9,6 +9,10 @@ tests/gate/conftest.py); `just qc STATUS 9` with no id then judges both at the h
 demo, b from that gate's record, and its report and output mark each made stale by this lane,
 naming the changed path.
 
+failed_again: a lane whose commit breaks src/a: `just qc` fails acceptance-a, its row now
+planned; the next `just qc`, after an unrelated commit, still judges it made stale by this lane
+(the built rows read as the default branch has them), and once a commit fixes src/a it passes.
+
 kept: a lane whose one commit changes src/a: `just qc STATUS 9` passes a again, and its row, read
 through `octo-feather-spec-status show`, is built with PR 5, the new record and the lane head.
 
@@ -51,7 +55,7 @@ command = "true"
 [fixture]
 [values]
 [demo."demo#acceptance-a"]
-command = "cat src/a"
+command = "cat src/a && ! grep -q broken src/a"
 covers = ["src/a"]
 [demo."demo#acceptance-b"]
 covers = ["lib/"]
@@ -182,6 +186,28 @@ def reproved(s: Scratch) -> None:
     assert res["acceptance-b"]["record"] == m.group(1), res
 
 
+def failed_again(s: Scratch) -> None:
+    """A reproved criterion that failed reads planned at the lane head, yet the next `just qc`
+    judges it again, as long as the lane's commits make it stale; a fix makes it pass."""
+    r = world(s)
+    s.git(r, "checkout", "-qb", "lane")
+    head = change(s, r, "lane: a broken", {"src/a": "a broken\n"})
+    qc(s, r, "9", want=1)
+    x = results(s, head)["acceptance-a"]
+    assert (x["verdict"], x["reprove"]) == ("fail", {"paths": ["src/a"]}), x
+    assert row(r, "a") == {"status": "planned", "pr": None}, row(r, "a")
+    head = change(s, r, "lane: notes", {"notes": "lane notes\n"})
+    qc(s, r, "9", want=1)
+    x = results(s, head)["acceptance-a"]
+    assert (x["verdict"], x["reprove"]) == ("fail", {"paths": ["src/a"]}), x
+    head = change(s, r, "lane: a fixed", {"src/a": "a fixed\n"})
+    qc(s, r, "9", want=0)
+    x = results(s, head)["acceptance-a"]
+    assert (x["verdict"], x["reprove"]) == ("pass", {"paths": ["src/a"]}), x
+    a = row(r, "a")
+    assert (a["status"], a["pr"], a["commit"]) == ("built", 5, head), a
+
+
 def shown(s: Scratch, r: Path, i: str) -> str:
     """Criterion I's line in `octo-feather-spec-status show STATUS` in R."""
     out = s.run([str(ROOT / "scripts" / "octo-feather-spec-status"), "show", STATUS], cwd=r).out
@@ -252,4 +278,4 @@ def main_merge(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(reproved, kept, carried, main_merge)
+    main(reproved, failed_again, kept, carried, main_merge)
