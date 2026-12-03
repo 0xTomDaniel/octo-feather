@@ -2881,7 +2881,9 @@ def drive_merge_ask_proof(f: Feature) -> None:
     """A scratch target the kit did not create, only its own `just check`, with lane gh534 and PR #9 read through the
     kit's offline gh (github-pr/scripts/gh, a scratch snapshot). merge-ask on the lane head, a commit with no recorded
     full pass, refuses naming the head and the missing pass; each octo-feather-integrate runs that gate in full, records
-    the pass and adds no recipe; merge-ask on the integrated head then passes."""
+    the pass and adds no recipe; merge-ask on the integrated head then passes. Then a lane commit changing g2, which the
+    target's qc.toml entry for demo#acceptance-b (built on main) covers: merge-ask refuses naming it and g2 while no qc
+    result is at the judged head, and with qc's pass there passes listing it as proved again (quality #qc-reprove)."""
     sc = RUN_DIR / "scratch" / "merge-ask-proof"
     r, lane, snap = sc / "repo", sc / "lane", sc / "snap"
     shutil.rmtree(sc, ignore_errors=True)
@@ -2898,8 +2900,12 @@ def drive_merge_ask_proof(f: Feature) -> None:
     git(r, "init", "-q", "-b", "main")
     (r / "justfile").write_text("check:\n    @echo own-gate ran\n")   # its own single gate: no fast recipe
     (r / "docs" / "specs" / "demo.status.json").write_text(
-        '{"spec": "demo.spec.html", "accepted_commit": "0123abc", "criteria": {"acceptance-a": {"status": "planned", "pr": null}}}\n')
+        '{"spec": "demo.spec.html", "accepted_commit": "0123abc", "criteria": {"acceptance-a": {"status": "planned", "pr": null}, '
+        '"acceptance-b": {"status": "built", "pr": 1}}}\n')
+    (r / "qc.toml").write_text('format = 2\n\n[entry]\ncommand = "true"\n\n[services]\n\n[fixture]\n\n[values]\n\n'
+                               '[demo."demo#acceptance-b"]\ncovers = ["g2"]\n')   # acceptance-b's covered path: g2
     (r / "f").write_text("f\n")
+    (r / "g2").write_text("g2\n")
     (r / "gate-budget.toml").write_text("budget_seconds = 60\ngrowth_share = 0.25\ntrend_runs = 3\n")   # its gate-time budget
     git(r, "add", "-A")
     git(r, "commit", "-q", "-m", "base")
@@ -2931,7 +2937,7 @@ def drive_merge_ask_proof(f: Feature) -> None:
         f.run(name, "octo-feather-lane", "merge-ask", "9", "--status", "docs/specs/demo.status.json", "--base", "main")
         f.pre = []
 
-    f.env = {**ident, "XDG_STATE_HOME": str(sc / "state"), "OCTO_FEATHER_GHSNAP": str(snap),
+    f.env = {**ident, "XDG_STATE_HOME": str(sc / "state"), "OCTO_FEATHER_GHSNAP": str(snap), "OCTO_FEATHER_QC_DIR": str(sc / "qc"),
              "PATH": f"{f.s.repo}/.agents/skills/github-pr/scripts:{os.environ.get('PATH', '')}"}
     ask("full-proof-no-pass")
     f.check("full-proof-no-pass", lambda c: c.code == 1 and c.out == "" and (h := c.o["head"].strip()[:12]) != "" and
@@ -2980,6 +2986,32 @@ def drive_merge_ask_proof(f: Feature) -> None:
                 f"2026-10-03T10:00:00Z, 75.5s {head[:12]} 2026-10-04T10:00:00Z (passed full runs, oldest first)\n"
                 "  slowest: tests/e2e.sh 65.5s, check-lint 4s\n" in c.out
             and gate_block.sub("", c.out) == gate_block.sub("", c.o["before"]))
+    # A worker's commit changing g2, integrated (its full pass recorded): demo#acceptance-b, built on main, is made stale
+    # by this lane; with no qc result at the judged head (the PR head: a lane building no criterion) the ask refuses
+    # naming it and g2; with qc's pass there it passes, listing it under Proved again.
+    w = sc / "w3"
+    git(r, "worktree", "add", "-q", "-b", "w3", str(w), "gh534")
+    (w / "g2").write_text("g2 changed\n")
+    git(w, "add", "-A")
+    git(w, "commit", "-q", "-m", "fix: change g2")
+    integrated = output([f.s.kit, "octo-feather-integrate", "534", "w3"], cwd=r, env=case_env(f.env))
+    ask("reprove-missing")
+    f.obs("reprove-missing", "integrate", "exit {}\n{}".format(*integrated))
+    f.check("reprove-missing", lambda c: c.code == 1 and c.out == "" and c.o["integrate"].startswith("exit 0\n")
+            and f"  - made stale: demo#acceptance-b (changed by this lane: g2): no qc result at the judged head "
+                f"{c.o['head'].strip()[:12]}; run just qc on that head" in c.err
+            and "incomplete (1 item)" in c.err)
+    (sc / "qc").mkdir(exist_ok=True)
+    h = git(lane, "rev-parse", "HEAD")
+    (sc / "qc" / f"{h}-20261203T000000Z-v0.json").write_text(json.dumps({
+        "head": h, "spec": "demo", "ids": ["acceptance-b"], "results": [{
+            "id": "acceptance-b", "verdict": "pass", "evidence": "complete", "decision": "the demo's checks",
+            "record": "scratch", "head": h}]}))   # the result qc writes (octo-feather-qc --help, Report)
+    ask("reprove-proved")
+    f.check("reprove-proved", lambda c: c.code == 0 and c.out.startswith("## Merge ask\n")
+            and f"\nProved again (built criteria this lane's own commits made stale, each passed at the judged head "
+                f"{c.o['head'].strip()[:12]}; quality spec #qc-reprove):\n- demo#acceptance-b: pass (changed by this lane: g2; "
+                f"qc report {c.o['head'].strip()}-20261203T000000Z-v0.json)\n" in c.out)
     f.env = {}
     say(f"merge-ask-proof evidence: {f.d}")
 
