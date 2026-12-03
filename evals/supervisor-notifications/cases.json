@@ -1408,7 +1408,7 @@
             "merge",
             "12"
           ],
-          "stdout": "merged: PR #12 at head {head:12} (lane gh12)\n13: done\n14: done\n15: done\n12: done\nstep 1 merged: ok: PR #12 MERGED at head {head:12}, merge commit 9f3c2a1b7d4e\nstep 2 main CI: ok: no CI: no workflow file in 9f3c2a1b7d4e\nstep 3 kit refresh: ok: kit install unchanged: PR in acme/hello, install is 0xTomDaniel/octo-feather\nstep 4 checkout: ok: checkout /home/u/src/hello fast-forwarded to 9f3c2a1b7d4e\nstep 5 stale agents: ok: stale agents: none\nstep 6 tell supervisors: ok: told: none\nstep 7 teardown: pending: lane gh12 not archived; its archive starts this step\npost-merge gh12 PR #12: step 1 merged ok; step 2 main CI ok; step 3 kit refresh ok; step 4 checkout ok; step 5 stale agents ok; step 6 tell supervisors ok; step 7 teardown pending\n",
+          "stdout": "merged: PR #12 at head {head:12} (lane gh12)\n13: done\n14: done\n15: done\n12: done\nstep 1 merged: ok: PR #12 MERGED at head {head:12}, merge commit 9f3c2a1b7d4e\nstep 2 main CI: ok: no CI: no workflow file in 9f3c2a1b7d4e\nstep 3 kit refresh: ok: kit install unchanged: PR in acme/hello, install is 0xTomDaniel/octo-feather\nstep 4 checkout: ok: checkout ~/src/hello fast-forwarded to 9f3c2a1b7d4e\nstep 5 stale agents: ok: stale agents: none\nstep 6 tell supervisors: ok: told: none\nstep 7 teardown: pending: lane gh12 not archived; its archive starts this step\npost-merge gh12 PR #12: step 1 merged ok; step 2 main CI ok; step 3 kit refresh ok; step 4 checkout ok; step 5 stale agents ok; step 6 tell supervisors ok; step 7 teardown pending\n",
           "exit": 0
         },
         {

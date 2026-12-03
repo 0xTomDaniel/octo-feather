@@ -7,7 +7,7 @@ Removed: nothing.
 ```
 verify-octo-feather: start: director w1:p2 session 9581d89b-655b-48e3-95ed-767bfc1c5c73; director.toml pane = "w1:p2"
 PASS start: octo-feather-start --director --cwd /tmp/verify-octo-feather.1000.1512332380/run/scratch/director-relaunch/target 
-    stderr: octo-feather-start: next, send the director its /goal, then a kickoff brief filled from /home/exedev/src/octo-feather-gh1141-1310/docs/kickoff-brief.md
+    stderr: octo-feather-start: next, send the director its /goal, then a kickoff brief filled from <worktree>/docs/kickoff-brief.md
     exit: 0
 PASS busy: octo-feather-start --director --relaunch --wait 20 --cwd /tmp/verify-octo-feather.1000.1512332380/run/scratch/director-relaunch/target 
     stderr: octo-feather-start: refused: the director at pane w1:p2 is busy (last read working): not idle or done for 4 reads 15 s apart within --wait 20 s; its turn is never interrupted. Retry once it is idle; nothing changed

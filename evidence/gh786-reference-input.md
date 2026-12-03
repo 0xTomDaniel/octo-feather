@@ -451,8 +451,8 @@ bundle and run state removed; retained sessions are synthetic only, outside clea
 Command resolution verified, not inferred from PATH position: parsed exact
 reflect-live.cmd PATH plus contract entry's kit/scripts prefix, enumerated actual
 executable pi candidates with shutil.which/os.access. FIRST resolving executable
-is /home/varelaseb/.local/state/octo-feather/sessions/feather/gpt-only/bin/pi;
-only later candidate /home/varelaseb/.local/bin/pi points at installed native CLI.
+is $(octo-feather-state)/gpt-only/bin/pi;
+only later candidate ~/.local/bin/pi points at installed native CLI.
 Earlier kit/fake-Herdr/tracker/mise entries contain no executable pi. The approved
 wrapper is late textually but first resolving; actual assistant metadata matches.
 No provider switch or role default change. Coherent-input PASS does not prove

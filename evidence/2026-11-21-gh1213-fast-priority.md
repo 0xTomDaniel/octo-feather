@@ -54,7 +54,7 @@ Each fast run (worst case, 322 items, all passed): wall = waiting for a turn + r
 | D fast4 | 988.3 | 632 | 356.3 | 0 |
 | D fast5 | 659.0 | 0 | 659.0 | 0 |
 
-A waiting run said, e.g.: `fast tier: waiting my turn, 2 fast runs at once (fast_runs, gate-budget.toml), held by: pid 3617145 in /home/exedev/src/octo-feather-gh1186-g5 since 2026-11-21T08:52:21Z; pid 3617359 in ...`, then `fast tier: my turn after 642 s waiting, fast-0.lock taken`.
+A waiting run said, e.g.: `fast tier: waiting my turn, 2 fast runs at once (fast_runs, gate-budget.toml), held by: pid 3617145 in <worktree> since 2026-11-21T08:52:21Z; pid 3617359 in ...`, then `fast tier: my turn after 642 s waiting, fast-0.lock taken`.
 
 Against the pass line: no failure anywhere, gate or fast, no earlyoom kill, MemAvailable never under 6.3 GiB (pass). Full gate +19.2% at C and +17.0% at D over mean(A, E): over "about 15%" by 2 to 4 points (miss, narrowly; steal was 15% in A and E, 10% in C and D). Fast runs all finish, but not in a few minutes: running 4.8 to 11.0 min, wall up to 21.0 min with waiting (miss on "a few minutes").
 

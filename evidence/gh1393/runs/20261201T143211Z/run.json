@@ -16,7 +16,7 @@
    "end": 1796136160.8363168,
    "record": {
     "start": "2026-12-01T14:32:13Z",
-    "repo": "/home/exedev/src/octo-feather-gh1393-1394",
+    "repo": "~/src/octo-feather-gh1393-1394",
     "head": "e8f98031ff940b21da82ad0838f6be6d2eaba190",
     "total_s": 622.866,
     "exit": 0,
@@ -4506,7 +4506,7 @@
    "runs": [
     {
      "start": "2026-12-01T14:18:51Z",
-     "repo": "/home/exedev/src/octo-feather-gh1393-1394",
+     "repo": "~/src/octo-feather-gh1393-1394",
      "s": 29.431,
      "cpu_s": 28.392,
      "gate_s": 580.737,
@@ -4514,7 +4514,7 @@
     },
     {
      "start": "2026-12-01T14:08:55Z",
-     "repo": "/home/exedev/src/octo-feather-gh1393-1394",
+     "repo": "~/src/octo-feather-gh1393-1394",
      "s": 35.447,
      "cpu_s": 30.186,
      "gate_s": 589.008,
@@ -4522,7 +4522,7 @@
     },
     {
      "start": "2026-12-01T12:14:21Z",
-     "repo": "/home/exedev/src/octo-feather-gh237",
+     "repo": "~/src/octo-feather-gh237",
      "s": 27.26,
      "cpu_s": 24.284,
      "gate_s": 472.563,
@@ -4530,7 +4530,7 @@
     },
     {
      "start": "2026-12-01T11:44:31Z",
-     "repo": "/home/exedev/src/octo-feather-gh237",
+     "repo": "~/src/octo-feather-gh237",
      "s": 27.633,
      "cpu_s": 22.625,
      "gate_s": 480.006,
@@ -4538,7 +4538,7 @@
     },
     {
      "start": "2026-12-01T11:01:07Z",
-     "repo": "/home/exedev/src/octo-feather-gh237",
+     "repo": "~/src/octo-feather-gh237",
      "s": 27.916,
      "cpu_s": 24.807,
      "gate_s": 482.121,
@@ -4546,7 +4546,7 @@
     },
     {
      "start": "2026-12-01T10:45:37Z",
-     "repo": "/home/exedev/src/octo-feather-gh1384",
+     "repo": "~/src/octo-feather-gh1384",
      "s": 28.953,
      "cpu_s": 22.419,
      "gate_s": 516.523,
@@ -4554,7 +4554,7 @@
     },
     {
      "start": "2026-12-01T10:36:17Z",
-     "repo": "/home/exedev/src/octo-feather-gh237",
+     "repo": "~/src/octo-feather-gh237",
      "s": 26.738,
      "cpu_s": 20.75,
      "gate_s": 512.858,
@@ -4562,7 +4562,7 @@
     },
     {
      "start": "2026-12-01T10:02:59Z",
-     "repo": "/home/exedev/src/octo-feather-gh1384-1385",
+     "repo": "~/src/octo-feather-gh1384-1385",
      "s": 33.91,
      "cpu_s": 21.392,
      "gate_s": 617.277,
@@ -4570,7 +4570,7 @@
     },
     {
      "start": "2026-12-01T09:47:56Z",
-     "repo": "/home/exedev/src/octo-feather-gh1384-1385",
+     "repo": "~/src/octo-feather-gh1384-1385",
      "s": 27.132,
      "cpu_s": 19.158,
      "gate_s": 653.713,
@@ -4578,7 +4578,7 @@
     },
     {
      "start": "2026-12-01T09:33:40Z",
-     "repo": "/home/exedev/src/octo-feather-gh237",
+     "repo": "~/src/octo-feather-gh237",
      "s": 22.78,
      "cpu_s": 21.669,
      "gate_s": 486.047,
@@ -4586,7 +4586,7 @@
     },
     {
      "start": "2026-12-01T07:59:54Z",
-     "repo": "/home/exedev/src/octo-feather-gh275",
+     "repo": "~/src/octo-feather-gh275",
      "s": 29.596,
      "cpu_s": 25.984,
      "gate_s": 547.922,
@@ -4594,7 +4594,7 @@
     },
     {
      "start": "2026-12-01T07:42:47Z",
-     "repo": "/home/exedev/src/octo-feather-gh1274",
+     "repo": "~/src/octo-feather-gh1274",
      "s": 29.94,
      "cpu_s": 26.028,
      "gate_s": 549.591,
@@ -4617,11 +4617,11 @@
    "/tmp/parity-spend-ledger-rtp3zin1"
   ],
   "scratch dirs": [
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
    "/tmp/lever-old-b7way_lh",
    "/tmp/lever-old-bcto6k1l",
    "/tmp/lever-old-ki7wmpjy",
@@ -4630,9 +4630,9 @@
    "/tmp/lever-old-vu3cnmad"
   ],
   "slot records": [
-   "/home/exedev/.local/state/octo-feather/slots/fast-0.run.json",
-   "/home/exedev/.local/state/octo-feather/slots/fast-1.run.json",
-   "/home/exedev/.local/state/octo-feather/slots/heavy-0.run.json"
+   "~/.local/state/octo-feather/slots/fast-0.run.json",
+   "~/.local/state/octo-feather/slots/fast-1.run.json",
+   "~/.local/state/octo-feather/slots/heavy-0.run.json"
   ],
   "units": [
    "-.mount",
@@ -4708,11 +4708,11 @@
    "/tmp/parity-spend-ledger-rtp3zin1"
   ],
   "scratch dirs": [
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
    "/tmp/lever-old-b7way_lh",
    "/tmp/lever-old-bcto6k1l",
    "/tmp/lever-old-ki7wmpjy",
@@ -4721,8 +4721,8 @@
    "/tmp/lever-old-vu3cnmad"
   ],
   "slot records": [
-   "/home/exedev/.local/state/octo-feather/slots/fast-0.run.json",
-   "/home/exedev/.local/state/octo-feather/slots/fast-1.run.json"
+   "~/.local/state/octo-feather/slots/fast-0.run.json",
+   "~/.local/state/octo-feather/slots/fast-1.run.json"
   ],
   "units": [
    "-.mount",
@@ -4804,7 +4804,7 @@
   }
  },
  "logs": {
-  "dir": "/home/exedev/.local/state/octo-feather/beside-runs/20261201T143211Z",
+  "dir": "~/.local/state/octo-feather/beside-runs/20261201T143211Z",
   "sha256": {
    "gate-1.log": "021b21181ff95873139e119e6d8439f4a33854fe1e282402c44be23ae1896886",
    "sampler.log": "f3d0e1f64b6adbb38d8b9c70dea70f20040a3c3875495daa4433700c4fc18505",

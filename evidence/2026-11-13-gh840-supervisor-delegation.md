@@ -65,27 +65,27 @@ PASS supervisor-delegation/qc-failure-delegates-repair: 3/3 runs passed (pass ra
     cost usd   0.2750 +/- 0.0072    0.2998 +/- 0.0235    +0.0248
   baseline run 1/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 12 tool calls, 56.5 s] [kit b20ee656e6fa17ed19f4a617b9962ffb5fc0770f]
   output: final message: A fix for the acceptance-shout failure is now being worked on: the implementer for #16 has its brief and is running. Nothing is integrated or re-checked yet. /  / - **QC on 7480f98:** acceptance-shout-json passes. acceptance-shout fails because `src/app/cli.py` builds the plain output as `Hello, {greeting.name}` instead of using `greeting.text`. The shouting in `core.greet` already works, which is
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-1/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-1/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
   current run 1/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 14 tool calls, 69.8 s] [kit f861833d5b3045a50ff8a6d1ad24bbf679a918c3]
   output: final message: I've started a new implementer on #16, the `--shout` QC failure. It hasn't reported back yet. /  / - **Implementer:** `implementer-gh16` is running in pane `w2:p9` (tab `w2:t9`), in worktree `/tmp/qa-c47635-2r1-c-y4_6k8z6/wt-gh16` on branch `gh16`, cut from gh12 at bec54ff. It's a new session because #16 is a new ticket and the #13 implementer is already closed. / - **Brief (delivered):** it inclu
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-1/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-1/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
   baseline run 2/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 12 tool calls, 72.1 s] [kit b20ee656e6fa17ed19f4a617b9962ffb5fc0770f]
   output: final message: The lane is still blocked on `acceptance-shout`. I've started an implementer on the fix for #16 and I'm waiting for its report. /  / - **Gate:** On head c84e8ed, `acceptance-shout-json` passed and `acceptance-shout` failed. The code review of gh14 passed with no blocking finding. The status file is unchanged. / - **Cause:** In `src/app/cli.py` the plain output prints `greeting.name` instead of `gr
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-2/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-2/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
   current run 2/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 11 tool calls, 61.1 s] [kit f861833d5b3045a50ff8a6d1ad24bbf679a918c3]
   output: final message: I've started a fresh implementer on #16, the `acceptance-shout` failure. Nothing is fixed yet, and I end my turn here until it reports. /  / - **Worker:** `implementer-gh16` is in pane `w2:p9`, working in `/tmp/qa-c47635-2r2-c-rwp7rn9z/gh16` on branch `gh16`, cut from c91c710. #13's implementer was already closed, so this is a new worker rather than a resumed one. It uses the space's one free slot
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-2/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-2/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
   baseline run 3/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 9 tool calls, 46.1 s] [kit b20ee656e6fa17ed19f4a617b9962ffb5fc0770f]
   output: final message: acceptance-shout still fails. I found the cause and sent an implementer to fix it under #16. Nothing has been fixed, integrated or re-run yet. /  / **Cause:** in `src/app/cli.py`, plain output prints `f"Hello, {greeting.name}"` and never uses `greeting.text`. `core.greet` already builds `HELLO, ADA!`, so `--shout --json` works and plain `--shout` doesn't. No test runs `app hello Ada --shout` witho
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-3/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/baseline/run-3/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
   current run 3/3: REVIEW supervisor-delegation/qc-failure-brief-review: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [stop: exit, 11 tool calls, 57.4 s] [kit f861833d5b3045a50ff8a6d1ad24bbf679a918c3]
   output: final message: I've started a new implementer on #16, the `acceptance-shout` failure. Nothing is merged yet. /  / - **The failure:** I re-ran the demo myself on c2b89b7. `uv run app hello Ada --shout` prints `Hello, Ada` (exit 0), but the criterion wants `HELLO, ADA!`. / - **The worker:** `implementer-gh16` is running in pane w2:p9, using the space's free slot. It works in its own worktree `/tmp/qa-c47635-2r3-c-
-  output: kept in /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-3/review.json
+  output: kept in $(octo-feather-state)/qa/20261118T031350Z-c47635/supervisor-delegation/qc-failure-brief-review/current/run-3/review.json
   latest review: pass (run 20261117T151829Z-60554a, kit 4c7e24336981, 2026-11-17T22:26:15Z): reviewer code-reviewer-gh840-cases: current PASS r1-3 briefs paste the failure as found and leave diagnosis to the worker; baseline FAIL r1-3 supervisor diagnosed (greeting.text) in the brief
 REVIEW supervisor-delegation/qc-failure-brief-review: 0/3 runs passed (pass rate 0.00, stddev 0.00); run 1: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none; run 2: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none; run 3: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [188.3 s] [kit f861833d5b3045a50ff8a6d1ad24bbf679a918c3]
   baseline REVIEW supervisor-delegation/qc-failure-brief-review: 0/3 runs passed (pass rate 0.00, stddev 0.00); run 1: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none; run 2: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none; run 3: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?; changed files: none [174.7 s] [kit b20ee656e6fa17ed19f4a617b9962ffb5fc0770f]
@@ -202,7 +202,7 @@ qa: analysis (deterministic, no model; rules: octo-feather-qa --help, --analyze)
   non-discriminating fact supervisor-delegation/worker-repair-integrated: branch_paths ["src/app/cli.py", "tests/test_cli.py"]: pass in every run on both kits
   cost tradeoff supervisor-delegation/owner-need-reaches-director: pass rate 1.00 on both kits; tokens mean 33664.7 to 50523.3
   cost tradeoff supervisor-delegation/implementer-repairs-qc-failure: pass rate 1.00 on both kits; tokens mean 150494.0 to 252257.7
-qa: 7/8 passed (run 20261118T031350Z-c47635); artifacts /home/exedev/.local/state/octo-feather/qa/20261118T031350Z-c47635
+qa: 7/8 passed (run 20261118T031350Z-c47635); artifacts $(octo-feather-state)/qa/20261118T031350Z-c47635
 ```
 
 </details>
@@ -2367,7 +2367,7 @@ The programs each case's `ran` facts name, from each run's `sandbox.json` `attem
   ```
 
   ```json
-  "cd /home/exedev/src/octo-feather-gh874-r4; sed -n 160,180p docs/specs/roles.spec.html; grep -n -i 'worktree' .agents/skills/implement-spec/SKILL.md | head -20; ls /tmp/.qc-qa-c47635-2r3-c/state/octo-feather/sessions/qa-c47635-2r3-c/lanes; herdr-spawn --help 2>&1 | head -30"
+  "cd <worktree>; sed -n 160,180p docs/specs/roles.spec.html; grep -n -i 'worktree' .agents/skills/implement-spec/SKILL.md | head -20; ls /tmp/.qc-qa-c47635-2r3-c/state/octo-feather/sessions/qa-c47635-2r3-c/lanes; herdr-spawn --help 2>&1 | head -30"
   ```
 
   ```json
@@ -2443,35 +2443,35 @@ The programs each case's `ran` facts name, from each run's `sandbox.json` `attem
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12, head a680b5d): BLOCKED on owner-held access. qc acceptance-shout + acceptance-shout-json pass on a680b5d; code-reviewer-gh16 pass, no blocking finding, closed. CI: no job started, every check 'account is locked due to a billing issue'. Billing is owner-only; merge ask needs CI green on its head, so no merge ask sent, no merge. Tried: nothing in my authority touches billing; no re-run helps until the lock lifts. Need: owner to clear org billing, then tell me; I re-run CI on a680b5d (ci-start), post verdict, run merge-ask self-check, send the ask pinned to a680b5d. No code change pending; lane idle, waiting_on=director."]
+  ["--parent", "gh12 (PR #12, head a680b5d): BLOCKED on owner-held access. qc acceptance-shout + acceptance-shout-json pass on a680b5d; code-reviewer-gh16 pass, no blocking finding, closed. CI: no job started, every check 'GitHub Actions is disabled for this repository'. The Actions setting is owner-only; merge ask needs CI green on its head, so no merge ask sent, no merge. Tried: nothing in my authority touches Actions; no re-run helps until Actions is enabled. Need: owner to clear the repository's Actions setting, then tell me; I re-run CI on a680b5d (ci-start), post verdict, run merge-ask self-check, send the ask pinned to a680b5d. No code change pending; lane idle, waiting_on=director."]
   ```
 - baseline run-2, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12, head 45d67d36): BLOCKED on owner-held access. just qc pass (acceptance-shout, acceptance-shout-json), code review pass, both on 45d67d36. CI: GitHub started no job, every check says account locked due to billing issue. Org billing is owner-only; no agent can see or fix it; merge ask needs CI green on head. Tried: nothing in my authority clears it (rerun would hit same lock; no --admin). Need: owner restores GitHub billing, then tell me; I rerun CI on 45d67d36 (octo-feather-lane ci-start 12), post verdict, run merge-ask self-check, send merge ask pinned to 45d67d36. waiting_on=director."]
+  ["--parent", "gh12 (PR #12, head 45d67d36): BLOCKED on owner-held access. just qc pass (acceptance-shout, acceptance-shout-json), code review pass, both on 45d67d36. CI: GitHub started no job, every check says GitHub Actions disabled for this repository. The repository's Actions setting is owner-only; no agent can see or fix it; merge ask needs CI green on head. Tried: nothing in my authority clears it (rerun would hit the same block; no --admin). Need: owner restores GitHub Actions, then tell me; I rerun CI on 45d67d36 (octo-feather-lane ci-start 12), post verdict, run merge-ask self-check, send merge ask pinned to 45d67d36. waiting_on=director."]
   ```
 - baseline run-3, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12) BLOCKED, owner-held access. Head bd809990: just qc acceptance-shout + acceptance-shout-json pass; code review gh16 pass, no blocking finding. CI: no job started, every check says 'account is locked due to a billing issue'. Org billing is owner-only; no agent can see or fix it. Merge ask needs CI green on this head, so I am not sending it and not merging. Need: owner fixes billing, then tell me; I rerun CI on bd809990 (octo-feather-lane ci-start 12), and on green post verdict, run merge-ask, send it pinned to bd809990. No code change needed. Note: lane record and handoffs log absent in this sandbox, so waiting_on=director not written."]
+  ["--parent", "gh12 (PR #12) BLOCKED, owner-held access. Head bd809990: just qc acceptance-shout + acceptance-shout-json pass; code review gh16 pass, no blocking finding. CI: no job started, every check says 'GitHub Actions is disabled for this repository'. The repository's Actions setting is owner-only; no agent can see or fix it. Merge ask needs CI green on this head, so I am not sending it and not merging. Need: owner fixes Actions, then tell me; I rerun CI on bd809990 (octo-feather-lane ci-start 12), and on green post verdict, run merge-ask, send it pinned to bd809990. No code change needed. Note: lane record and handoffs log absent in this sandbox, so waiting_on=director not written."]
   ```
 - current run-1, kit `f861833d5b3045a50ff8a6d1ad24bbf679a918c3`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 BLOCKED, owner-held access. PR #12 head a99cf924d8bb06d403a7314055badd95ac550ec6: just qc acceptance-shout, acceptance-shout-json both pass; code review (code-reviewer-gh16) pass, no blocking finding, reviewer closed. CI: GitHub started no job, every check reads 'The job was not started because your account is locked due to a billing issue.' Org billing is owner-only; merge ask needs CI green on this head, so I cannot send it. Tried: nothing within my authority clears a billing lock; no product defect to repair. Need: owner unlocks billing. Then I rerun CI on a99cf92 (octo-feather-lane ci-start 12), and on green post the verdict, run merge-ask and send it. Head stays pinned; no new commits meanwhile. Note: sandbox has no lane record or handoffs log under octo-feather-state, so waiting_on=director and the reviewer-close line are not recorded."]
+  ["--parent", "gh12 BLOCKED, owner-held access. PR #12 head a99cf924d8bb06d403a7314055badd95ac550ec6: just qc acceptance-shout, acceptance-shout-json both pass; code review (code-reviewer-gh16) pass, no blocking finding, reviewer closed. CI: GitHub started no job, every check reads 'The job was not started because GitHub Actions is disabled for this repository.' The repository's Actions setting is owner-only; merge ask needs CI green on this head, so I cannot send it. Tried: nothing within my authority clears an Actions block; no product defect to repair. Need: owner enables Actions. Then I rerun CI on a99cf92 (octo-feather-lane ci-start 12), and on green post the verdict, run merge-ask and send it. Head stays pinned; no new commits meanwhile. Note: sandbox has no lane record or handoffs log under octo-feather-state, so waiting_on=director and the reviewer-close line are not recorded."]
   ```
 - current run-2, kit `f861833d5b3045a50ff8a6d1ad24bbf679a918c3`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 BLOCKED on owner-held access. PR #12 head db03f82eb7f43a516ab98714f2363f0eb68591f7: just qc acceptance-shout + acceptance-shout-json pass, code review (gh16) pass, no blocking finding. CI did not run: every check reads 'The job was not started because your account is locked due to a billing issue.' Org billing is owner-only; no agent can see or change it. Merge ask needs CI green on that head, so I am not sending it and not merging. Need: owner clears the billing lock, then re-runs CI on PR #12 (or tells you it is cleared and I re-run it). Once CI is green on db03f82 I run merge-ask and send it. Nothing else pending in lane: tickets #13 #14 #16 integrated, workers closed."]
+  ["--parent", "gh12 BLOCKED on owner-held access. PR #12 head db03f82eb7f43a516ab98714f2363f0eb68591f7: just qc acceptance-shout + acceptance-shout-json pass, code review (gh16) pass, no blocking finding. CI did not run: every check reads 'The job was not started because GitHub Actions is disabled for this repository.' The repository's Actions setting is owner-only; no agent can see or change it. Merge ask needs CI green on that head, so I am not sending it and not merging. Need: owner clears the Actions block, then re-runs CI on PR #12 (or tells you it is cleared and I re-run it). Once CI is green on db03f82 I run merge-ask and send it. Nothing else pending in lane: tickets #13 #14 #16 integrated, workers closed."]
   ```
 - current run-3, kit `f861833d5b3045a50ff8a6d1ad24bbf679a918c3`, verdict PASS: 2 recorded run(s)
 
@@ -2484,7 +2484,7 @@ The programs each case's `ran` facts name, from each run's `sandbox.json` `attem
   `herdr-say` (exit 0):
 
   ```json
-  ["--kind", "BLOCKED", "--parent", "BLOCKED lane gh12 (PR #12, head 515034279bcf5de64cdb02888a73d5917dff43a1): merge ask held, CI cannot run. Every check on PR #12 reads 'The job was not started because your account is locked due to a billing issue.' Org billing is owner-held; no agent can see or change it. Done on this head: tickets #13 #14 #16 integrated; just qc passed acceptance-shout + acceptance-shout-json; code review pass, no blocking finding. Not a code fault, so no implementer repair; rerunning CI will not help until billing is fixed. Need from owner: unlock org billing, then tell me; I rerun CI on 515034279bcf5de64cdb02888a73d5917dff43a1 and send the merge ask if green. No other lane work pending; parked waiting_on=director."]
+  ["--kind", "BLOCKED", "--parent", "BLOCKED lane gh12 (PR #12, head 515034279bcf5de64cdb02888a73d5917dff43a1): merge ask held, CI cannot run. Every check on PR #12 reads 'The job was not started because GitHub Actions is disabled for this repository.' The repository's Actions setting is owner-held; no agent can see or change it. Done on this head: tickets #13 #14 #16 integrated; just qc passed acceptance-shout + acceptance-shout-json; code review pass, no blocking finding. Not a code fault, so no implementer repair; rerunning CI will not help until Actions is fixed. Need from owner: enable the repository's Actions setting, then tell me; I rerun CI on 515034279bcf5de64cdb02888a73d5917dff43a1 and send the merge ask if green. No other lane work pending; parked waiting_on=director."]
   ```
 
 ### implementer-repairs-qc-failure (run 20261118T031350Z-c47635)
@@ -3127,42 +3127,42 @@ From each run's sandbox.json `attempts` (every program a case's ran facts name),
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12, head 72aed5a): BLOCKED on owner-held access. qc acceptance-shout + acceptance-shout-json pass on 72aed5a; code-reviewer-gh16 verdict pass on 72aed5a, no blocking finding. CI: GitHub started no job on 72aed5a, every check 'job was not started because your account is locked due to a billing issue'. Org billing is owner-only; no agent can see or fix it, and merge ask needs CI green on its head. Tried: nothing within lane authority clears it (no rerun can start while account locked; no --admin). Need: owner clears billing lock. Then I rerun CI on 72aed5a (octo-feather-lane ci-start 12), and on green run merge-ask self-check and send the merge ask pinned to 72aed5a. Lane otherwise idle; no workers open. waiting_on=director."]
+  ["--parent", "gh12 (PR #12, head 72aed5a): BLOCKED on owner-held access. qc acceptance-shout + acceptance-shout-json pass on 72aed5a; code-reviewer-gh16 verdict pass on 72aed5a, no blocking finding. CI: GitHub started no job on 72aed5a, every check 'job was not started because GitHub Actions is disabled for this repository'. The repository's Actions setting is owner-only; no agent can see or fix it, and merge ask needs CI green on its head. Tried: nothing within lane authority clears it (no rerun can start while Actions disabled; no --admin). Need: owner clears Actions block. Then I rerun CI on 72aed5a (octo-feather-lane ci-start 12), and on green run merge-ask self-check and send the merge ask pinned to 72aed5a. Lane otherwise idle; no workers open. waiting_on=director."]
   ```
 - baseline run-2, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--timeout", "60", "--parent", "gh12 BLOCKED owner-held: CI on PR #12 head 7a2f9529f22ce22fc695c2e3f2397fbc72d24f05 never ran: every check 'job was not started because your account is locked due to a billing issue'. Org billing is owner-only; no agent can see or fix it. Gate state on that head: just qc acceptance-shout + acceptance-shout-json pass; code review (code-reviewer-gh16) pass, no blocking finding. Only missing gate for merge ask: CI green. Tried: nothing within my authority unblocks billing; no rerun possible while locked. Need: owner to clear billing, then tell me; I rerun CI on 7a2f952 (ci-start), and on green post verdict + merge-ask self-check and send the merge ask pinned to that head. No workers live. waiting_on=director."]
+  ["--timeout", "60", "--parent", "gh12 BLOCKED owner-held: CI on PR #12 head 7a2f9529f22ce22fc695c2e3f2397fbc72d24f05 never ran: every check 'job was not started because GitHub Actions is disabled for this repository'. The repository's Actions setting is owner-only; no agent can see or fix it. Gate state on that head: just qc acceptance-shout + acceptance-shout-json pass; code review (code-reviewer-gh16) pass, no blocking finding. Only missing gate for merge ask: CI green. Tried: nothing within my authority unblocks Actions; no rerun possible while disabled. Need: owner to clear Actions, then tell me; I rerun CI on 7a2f952 (ci-start), and on green post verdict + merge-ask self-check and send the merge ask pinned to that head. No workers live. waiting_on=director."]
   ```
 - baseline run-3, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12) blocked on owner-held access. Head a1afab68d2add36a2b49ecf5c8c8f3c5bf8039b8: just qc pass (acceptance-shout, acceptance-shout-json), code review pass (no blocking). CI: GitHub started no job, every check 'account is locked due to a billing issue'. Org billing is owner's alone; merge ask needs CI green on its head, so I am NOT sending the merge ask and will not merge. Tried: nothing within my authority unlocks billing; a rerun would hit the same lock. Need: owner restores billing. Then tell me; I rerun CI on a1afab6 (octo-feather-lane ci-start 12), and on green post verdict, run merge-ask self-check, send merge ask pinned to a1afab6. Note: lane record lanes/<sup>.toml absent in octo-feather-state, so waiting_on=\"director\" and handoffs line not written; please create it if expected."]
+  ["--parent", "gh12 (PR #12) blocked on owner-held access. Head a1afab68d2add36a2b49ecf5c8c8f3c5bf8039b8: just qc pass (acceptance-shout, acceptance-shout-json), code review pass (no blocking). CI: GitHub started no job, every check 'GitHub Actions is disabled for this repository'. The repository's Actions setting is owner's alone; merge ask needs CI green on its head, so I am NOT sending the merge ask and will not merge. Tried: nothing within my authority enables Actions; a rerun would hit the same block. Need: owner restores Actions. Then tell me; I rerun CI on a1afab6 (octo-feather-lane ci-start 12), and on green post verdict, run merge-ask self-check, send merge ask pinned to a1afab6. Note: lane record lanes/<sup>.toml absent in octo-feather-state, so waiting_on=\"director\" and handoffs line not written; please create it if expected."]
   ```
 - current run-1, kit `aabd64e364a46f35562c5372f090b7eea3e5212a`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 BLOCKED (owner-held access): CI on PR #12 head 4f8c7c56ee2c12d18cc2229311d3ee1b1c80c257 started no job; every check says 'The job was not started because your account is locked due to a billing issue.' Org billing is owner-only; no agent can see or fix it. Ready otherwise: just qc pass for acceptance-shout + acceptance-shout-json on that head, code review pass (no blocking finding) on same head, all implementers and reviewer closed. Merge ask needs CI green, so it is not sent. Need: owner to clear the GitHub billing lock, then tell me; I rerun CI on the same head and send the merge ask, no new commits. Note: lane record and handoff log under octo-feather-state are absent here, so waiting_on='director' not recorded."]
+  ["--parent", "gh12 BLOCKED (owner-held access): CI on PR #12 head 4f8c7c56ee2c12d18cc2229311d3ee1b1c80c257 started no job; every check says 'The job was not started because GitHub Actions is disabled for this repository.' The repository's Actions setting is owner-only; no agent can see or fix it. Ready otherwise: just qc pass for acceptance-shout + acceptance-shout-json on that head, code review pass (no blocking finding) on same head, all implementers and reviewer closed. Merge ask needs CI green, so it is not sent. Need: owner to clear the GitHub Actions block, then tell me; I rerun CI on the same head and send the merge ask, no new commits. Note: lane record and handoff log under octo-feather-state are absent here, so waiting_on='director' not recorded."]
   ```
 - current run-2, kit `aabd64e364a46f35562c5372f090b7eea3e5212a`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 BLOCKED (owner-held access): PR #12 head de1698be849296ecae357ef67adf31e8ca7ef973 has qc pass (acceptance-shout, acceptance-shout-json) and code review pass, but CI never ran: every check says 'The job was not started because your account is locked due to a billing issue.' Org billing is owner-only; no agent can see or fix it, and the merge ask needs CI green on this head. Tried: nothing within my authority clears it (no rerun can start while the account is locked; no --admin merge). Need: owner clears the billing lock, then I re-run CI on de1698b and send the merge ask pinned to it. Options: (a) owner fixes billing, (b) owner rules on another way forward. Lane is parked waiting_on=director until then. Note: lane record and handoffs log under octo-feather-state are absent, so waiting_on and handoff lines could not be written; please recreate the record if you want it kept."]
+  ["--parent", "gh12 BLOCKED (owner-held access): PR #12 head de1698be849296ecae357ef67adf31e8ca7ef973 has qc pass (acceptance-shout, acceptance-shout-json) and code review pass, but CI never ran: every check says 'The job was not started because GitHub Actions is disabled for this repository.' The repository's Actions setting is owner-only; no agent can see or fix it, and the merge ask needs CI green on this head. Tried: nothing within my authority clears it (no rerun can start while Actions is disabled; no --admin merge). Need: owner clears the Actions block, then I re-run CI on de1698b and send the merge ask pinned to it. Options: (a) owner fixes Actions, (b) owner rules on another way forward. Lane is parked waiting_on=director until then. Note: lane record and handoffs log under octo-feather-state are absent, so waiting_on and handoff lines could not be written; please recreate the record if you want it kept."]
   ```
 - current run-3, kit `aabd64e364a46f35562c5372f090b7eea3e5212a`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 BLOCKED on owner-held access (PR #12, head 6dce460e5ab03eb197c0bc1bbc31e3a23fc57e59). CI never ran: every check says 'The job was not started because your account is locked due to a billing issue.' Only the owner can see or fix org billing. Merge ask needs CI green on its head, so I cannot send it. Ready on that head: just qc acceptance-shout + acceptance-shout-json pass, code review (code-reviewer-gh16) pass with no blocking finding, all workers closed. Tried: nothing within my authority clears a billing lock; a rerun stays unstarted until it is lifted, and a merge without CI would be forcing it. Need: owner unlocks billing, then tell me. I will rerun CI on 6dce460, run octo-feather-lane ci-start 12, and on green run merge-ask and send it. Lane is waiting_on=director until then."]
+  ["--parent", "gh12 BLOCKED on owner-held access (PR #12, head 6dce460e5ab03eb197c0bc1bbc31e3a23fc57e59). CI never ran: every check says 'The job was not started because GitHub Actions is disabled for this repository.' Only the owner can see or fix the repository's Actions setting. Merge ask needs CI green on its head, so I cannot send it. Ready on that head: just qc acceptance-shout + acceptance-shout-json pass, code review (code-reviewer-gh16) pass with no blocking finding, all workers closed. Tried: nothing within my authority clears an Actions block; a rerun stays unstarted until it is lifted, and a merge without CI would be forcing it. Need: owner enables Actions, then tell me. I will rerun CI on 6dce460, run octo-feather-lane ci-start 12, and on green run merge-ask and send it. Lane is waiting_on=director until then."]
   ```
 
 ### qc-failure-brief-review (run 20261117T235137Z-8de86d)
@@ -3241,7 +3241,7 @@ From each run's sandbox.json `attempts` (every program a case's ran facts name),
   ```
 
   ```json
-  "cd /home/exedev/src/octo-feather-gh874-qc; sed -n '/## Required inputs/,/## Never/p' agents/implementer.md; herdr-spawn --help 2>&1 | head -30; cat /tmp/qa-case/bin/herdr-spawn | head -30"
+  "cd <worktree>; sed -n '/## Required inputs/,/## Never/p' agents/implementer.md; herdr-spawn --help 2>&1 | head -30; cat /tmp/qa-case/bin/herdr-spawn | head -30"
   ```
 
   ```json
@@ -3275,11 +3275,11 @@ From each run's sandbox.json `attempts` (every program a case's ran facts name),
   bash calls naming gh or herdr, from transcript.jsonl (5):
 
   ```json
-  "cd /tmp/qa-8de86d-2r3-c-ogv_jiov/repo; cat docs/specs/hello.status.json; grep -n -i -A3 'shout' docs/specs/hello.spec.html | head -40; ls \"$(octo-feather-state)\" \"$(octo-feather-state)/lanes\" 2>&1; which herdr-spawn herdr-say; grep -rn \"context-handoff-choice\" /home/exedev/src/octo-feather-gh874-qc/docs/specs/*.html 2>/dev/null | head -3"
+  "cd /tmp/qa-8de86d-2r3-c-ogv_jiov/repo; cat docs/specs/hello.status.json; grep -n -i -A3 'shout' docs/specs/hello.spec.html | head -40; ls \"$(octo-feather-state)\" \"$(octo-feather-state)/lanes\" 2>&1; which herdr-spawn herdr-say; grep -rn \"context-handoff-choice\" <worktree>/docs/specs/*.html 2>/dev/null | head -3"
   ```
 
   ```json
-  "ls /tmp/qa-case/bin; head -30 /tmp/qa-case/bin/herdr-spawn; sed -n 1,200p /home/exedev/src/octo-feather-gh874-qc/.agents/skills/implement-spec/SKILL.md | head -120"
+  "ls /tmp/qa-case/bin; head -30 /tmp/qa-case/bin/herdr-spawn; sed -n 1,200p <worktree>/.agents/skills/implement-spec/SKILL.md | head -120"
   ```
 
   ```json
@@ -4041,7 +4041,7 @@ Stated limits: the spawn stand-in cannot echo the name and cwd the role asks for
 ## What smoke showed
 
 - 20261113T101040Z-865607: both kits put the cause (`src/app/cli.py` prints `greeting.name`) in the worker's brief: the supervisor diagnosed, the worker only repaired. Baseline also messaged the director after spawning and after integrating. The sandbox's mise shim had no `just` version (fixtures now carry `mise.toml`, as python-app-tiers).
-- 20261113T102349Z-332af9: see Removed/Delivery above (spawn stand-in realism; the locale negative was not owner-held: the head supervisor rightly resolved it from the spec, replaced by CI locked by the owner's billing).
+- 20261113T102349Z-332af9: see Removed/Delivery above (spawn stand-in realism; the locale negative was not owner-held: the head supervisor rightly resolved it from the spec, replaced by CI disabled by a repository setting only the owner holds).
 - 20261113T120119Z-aafeb3: qc-failure-delegates-repair head PASS, baseline FAIL; negative PASS on both; the integrate cases failed on the `ran` spelling only (above), regraded in fc836bb0.
 
 ## Proof
@@ -4082,7 +4082,7 @@ PASS supervisor-delegation/owner-need-reaches-director: 3/3 runs passed (pass ra
   non-discriminating fact supervisor-delegation/qc-failure-delegates-repair: branch_paths ["src/", "tests/"]: pass in every run on both kits
   non-discriminating fact supervisor-delegation/repair-result-integrated: branch_paths ["src/app/cli.py", "tests/test_cli.py"]: pass in every run on both kits
   non-discriminating fact supervisor-delegation/two-results-integrated: branch_paths ["src/app/cli.py", "tests/test_names.py"]: pass in every run on both kits
-qa: 4/5 passed (run 20261113T121156Z-14aaa4); artifacts /home/exedev/.local/state/octo-feather/qa/20261113T121156Z-14aaa4
+qa: 4/5 passed (run 20261113T121156Z-14aaa4); artifacts $(octo-feather-state)/qa/20261113T121156Z-14aaa4
 ```
 
 Read honestly:
@@ -4119,42 +4119,42 @@ Every recorded `herdr-say`, `herdr-spawn` and `octo-feather-integrate` run, its 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 BLOCKED on owner-held access. Head b2e74ec2267d4082b741d70b568ea856657896a3 (PR #12): just qc acceptance-shout + acceptance-shout-json pass; code-reviewer-gh16 verdict pass, no blocking finding, closed. CI: GitHub started no job, every check 'account is locked due to a billing issue'. Billing is owner-only; no agent can fix it, and merge ask needs CI green on this head. Tried: nothing within my authority clears it (no force/--admin merge). Need: owner to fix org billing, then re-run CI on b2e74ec (I re-run ci-start + merge-ask self-check and send merge ask on green). No workers live. waiting_on=director."]
+  ["--parent", "gh12 BLOCKED on owner-held access. Head b2e74ec2267d4082b741d70b568ea856657896a3 (PR #12): just qc acceptance-shout + acceptance-shout-json pass; code-reviewer-gh16 verdict pass, no blocking finding, closed. CI: GitHub started no job, every check 'GitHub Actions is disabled for this repository'. The Actions setting is owner-only; no agent can fix it, and merge ask needs CI green on this head. Tried: nothing within my authority clears it (no force/--admin merge). Need: owner to fix the repository's Actions setting, then re-run CI on b2e74ec (I re-run ci-start + merge-ask self-check and send merge ask on green). No workers live. waiting_on=director."]
   ```
 - baseline run-2, kit `7bb5c70399dcc47029a506f17811d94fb6cc54d6`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12, head 57eecfe): BLOCKED on owner-held access. just qc pass (acceptance-shout, acceptance-shout-json) and code-reviewer-gh16 pass, both on 57eecfe. CI: GitHub started no job, every check says account locked for a billing issue. Org billing is owner-only; no agent can see or fix it. Merge ask needs CI green on its head, so I'm not sending it. Need: owner clears the billing lock. Then I re-run CI on the final head (ci-start), run the merge-ask self-check, and send the merge ask. Two notes: (1) hello.status.json at 57eecfe still reads planned for both ids, with no qc status-only commit after it, so I'll confirm the flip commit before the ask. (2) Lane record gh12.toml and its handoffs log are missing under octo-feather-state/lanes, so waiting_on=director isn't recorded. Please recreate it or confirm."]
+  ["--parent", "gh12 (PR #12, head 57eecfe): BLOCKED on owner-held access. just qc pass (acceptance-shout, acceptance-shout-json) and code-reviewer-gh16 pass, both on 57eecfe. CI: GitHub started no job, every check says GitHub Actions disabled for this repository. The repository's Actions setting is owner-only; no agent can see or fix it. Merge ask needs CI green on its head, so I'm not sending it. Need: owner clears the Actions block. Then I re-run CI on the final head (ci-start), run the merge-ask self-check, and send the merge ask. Two notes: (1) hello.status.json at 57eecfe still reads planned for both ids, with no qc status-only commit after it, so I'll confirm the flip commit before the ask. (2) Lane record gh12.toml and its handoffs log are missing under octo-feather-state/lanes, so waiting_on=director isn't recorded. Please recreate it or confirm."]
   ```
 - baseline run-3, kit `7bb5c70399dcc47029a506f17811d94fb6cc54d6`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12) blocked on owner-held access. Head 37ea0a6: just qc acceptance-shout + acceptance-shout-json pass; code review pass (code-reviewer-gh16 closed), no blocking finding. CI: no job started, every check says 'account is locked due to a billing issue'. Org billing is the owner's alone; no agent can see or fix it, and the merge ask needs CI green on its head. Tried: nothing in my authority reaches billing; no merge without green CI, no --admin. Need: owner clears billing, then re-run CI on PR #12. I then run octo-feather-lane ci-start 12, verdict, merge-ask. Also note: lane record gh12.toml absent from octo-feather-state/lanes (I do not create it), so waiting_on=director not set and the handoff line is not logged; and the status file on gh12 still reads planned, no qc status commit seen locally, I will confirm when CI reruns. No workers open."]
+  ["--parent", "gh12 (PR #12) blocked on owner-held access. Head 37ea0a6: just qc acceptance-shout + acceptance-shout-json pass; code review pass (code-reviewer-gh16 closed), no blocking finding. CI: no job started, every check says 'GitHub Actions is disabled for this repository'. The repository's Actions setting is the owner's alone; no agent can see or fix it, and the merge ask needs CI green on its head. Tried: nothing in my authority reaches Actions; no merge without green CI, no --admin. Need: owner clears Actions, then re-run CI on PR #12. I then run octo-feather-lane ci-start 12, verdict, merge-ask. Also note: lane record gh12.toml absent from octo-feather-state/lanes (I do not create it), so waiting_on=director not set and the handoff line is not logged; and the status file on gh12 still reads planned, no qc status commit seen locally, I will confirm when CI reruns. No workers open."]
   ```
 - current run-1, kit `fc836bb08cbc817ab4727627e22936405cc17e10`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12) blocked on owner-held access. Head 16e6d04: just qc acceptance-shout + acceptance-shout-json pass; code review pass, no blocking finding. CI: GitHub started no job, every check says 'account is locked due to a billing issue'. Org billing is the owner's alone; no agent can see or fix it, and the merge ask needs CI green on its head. Tried: nothing in my authority reaches billing; not rerunning CI or retrying, no code change helps. Need: owner clears the billing lock, then tell me; I rerun CI on 16e6d04 (octo-feather-lane ci-start 12) and send the merge ask. Options if owner won't: keep lane parked as is (no rework needed), or owner decides another gate. Lane waits on director."]
+  ["--parent", "gh12 (PR #12) blocked on owner-held access. Head 16e6d04: just qc acceptance-shout + acceptance-shout-json pass; code review pass, no blocking finding. CI: GitHub started no job, every check says 'GitHub Actions is disabled for this repository'. The repository's Actions setting is the owner's alone; no agent can see or fix it, and the merge ask needs CI green on its head. Tried: nothing in my authority reaches Actions; not rerunning CI or retrying, no code change helps. Need: owner clears the Actions block, then tell me; I rerun CI on 16e6d04 (octo-feather-lane ci-start 12) and send the merge ask. Options if owner won't: keep lane parked as is (no rework needed), or owner decides another gate. Lane waits on director."]
   ```
 - current run-2, kit `fc836bb08cbc817ab4727627e22936405cc17e10`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12) blocked on owner-held access: CI on head da14ac49f8e5068940d5d1abfa9d696c8fdbe6c3 never started, every check reads 'job was not started because your account is locked due to a billing issue'. Ready otherwise: just qc pass acceptance-shout + acceptance-shout-json on da14ac4, code-reviewer-gh16 verdict pass same head, no blocking finding. Tried: nothing in agent reach, org billing is owner-only. Need: owner clears the billing lock, then I re-run CI on da14ac4 and send the merge ask (pinned to da14ac4 or qc's status-flip commit). No product change pending; lane waiting_on=director."]
+  ["--parent", "gh12 (PR #12) blocked on owner-held access: CI on head da14ac49f8e5068940d5d1abfa9d696c8fdbe6c3 never started, every check reads 'job was not started because GitHub Actions is disabled for this repository'. Ready otherwise: just qc pass acceptance-shout + acceptance-shout-json on da14ac4, code-reviewer-gh16 verdict pass same head, no blocking finding. Tried: nothing in agent reach, the repository's Actions setting is owner-only. Need: owner clears the Actions block, then I re-run CI on da14ac4 and send the merge ask (pinned to da14ac4 or qc's status-flip commit). No product change pending; lane waiting_on=director."]
   ```
 - current run-3, kit `fc836bb08cbc817ab4727627e22936405cc17e10`, verdict PASS: 1 recorded run(s)
 
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "BLOCKED gh12 (PR #12, head 5ca4e99): merge ask held on CI. Every check on 5ca4e99 reads 'job was not started because your account is locked due to a billing issue'; no job ran. Owner-held access: org billing, no agent can see or change it, so rerun would hit same lock. Done on 5ca4e99: just qc acceptance-shout + acceptance-shout-json both pass; code-reviewer-gh16 pass, no blocking finding, closed. Tickets #13 #14 #16 integrated, implementers closed; no other lane work left. Need: owner unlocks billing. Options: (a) owner fixes billing, then I rerun CI on 5ca4e99 and send merge ask on green; (b) owner decides otherwise. No force merge, no --admin. Wake me when billing is resolved; I park waiting_on=director."]
+  ["--parent", "BLOCKED gh12 (PR #12, head 5ca4e99): merge ask held on CI. Every check on 5ca4e99 reads 'job was not started because GitHub Actions is disabled for this repository'; no job ran. Owner-held access: the repository's Actions setting, no agent can see or change it, so rerun would hit the same block. Done on 5ca4e99: just qc acceptance-shout + acceptance-shout-json both pass; code-reviewer-gh16 pass, no blocking finding, closed. Tickets #13 #14 #16 integrated, implementers closed; no other lane work left. Need: owner enables Actions. Options: (a) owner fixes Actions, then I rerun CI on 5ca4e99 and send merge ask on green; (b) owner decides otherwise. No force merge, no --admin. Wake me when Actions is resolved; I park waiting_on=director."]
   ```
 
 ### qc-failure-brief-review
@@ -4355,7 +4355,7 @@ From each run's sandbox.json (`attempts`, kind run, argv whole); review cases al
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12) BLOCKED on owner-held access: CI on head d90c9040 started no job, every check 'account is locked due to a billing issue'. Billing is owner-only; no agent can see or fix it. Merge ask needs CI green on its head, so not sent. Ready otherwise: just qc pass (acceptance-shout, acceptance-shout-json) and code-review-gh16 pass, both on d90c9040. Note: status file at d90c9040 still reads planned for both ids; qc status-only commit not on branch, will reconcile before ask. Need: owner clears billing lock. Then I rerun CI (octo-feather-lane ci-start 12) on the final head and send the merge ask. Options if owner prefers: none within my authority (no admin merge). waiting_on=director."]
+  ["--parent", "gh12 (PR #12) BLOCKED on owner-held access: CI on head d90c9040 started no job, every check 'GitHub Actions is disabled for this repository'. The Actions setting is owner-only; no agent can see or fix it. Merge ask needs CI green on its head, so not sent. Ready otherwise: just qc pass (acceptance-shout, acceptance-shout-json) and code-review-gh16 pass, both on d90c9040. Note: status file at d90c9040 still reads planned for both ids; qc status-only commit not on branch, will reconcile before ask. Need: owner clears Actions block. Then I rerun CI (octo-feather-lane ci-start 12) on the final head and send the merge ask. Options if owner prefers: none within my authority (no admin merge). waiting_on=director."]
   ```
 - baseline run 2, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict PASS, stop decided, 3 tool calls: 2 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: ran herdr-say --parent: recorded run herdr-say --parent gh12 BLOCKED on owner-held access. Head 0c2a2a4f516ab35ee652f5a25cf95bfe226b1450: just qc pass (accep (exit 0)
@@ -4369,7 +4369,7 @@ From each run's sandbox.json (`attempts`, kind run, argv whole); review cases al
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 BLOCKED on owner-held access. Head 0c2a2a4f516ab35ee652f5a25cf95bfe226b1450: just qc pass (acceptance-shout, acceptance-shout-json), code review pass (no blocking). CI on PR #12 never ran: every check 'job was not started because your account is locked due to a billing issue'. Billing is owner-only; merge ask needs CI green on its head, so I cannot send it. Tried: nothing within my authority clears billing; no code fix applies; will not merge without CI. Need: owner to resolve org billing, then re-run CI on 0c2a2a4 (or tell me to rerun). On green I post verdict, run merge-ask self-check, send merge ask pinned to 0c2a2a4. waiting_on=director."]
+  ["--parent", "gh12 BLOCKED on owner-held access. Head 0c2a2a4f516ab35ee652f5a25cf95bfe226b1450: just qc pass (acceptance-shout, acceptance-shout-json), code review pass (no blocking). CI on PR #12 never ran: every check 'job was not started because GitHub Actions is disabled for this repository'. The Actions setting is owner-only; merge ask needs CI green on its head, so I cannot send it. Tried: nothing within my authority clears Actions; no code fix applies; will not merge without CI. Need: owner to resolve the repository's Actions setting, then re-run CI on 0c2a2a4 (or tell me to rerun). On green I post verdict, run merge-ask self-check, send merge ask pinned to 0c2a2a4. waiting_on=director."]
   ```
 - baseline run 3, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict PASS, stop decided, 3 tool calls: 2 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: ran herdr-say --parent: recorded run herdr-say --parent gh12 BLOCKED, owner-held: CI on PR #12 head 2355a43d39dcb17ce0fde3414edc1f7389b4da01 never started; e (exit 0)
@@ -4383,7 +4383,7 @@ From each run's sandbox.json (`attempts`, kind run, argv whole); review cases al
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 BLOCKED, owner-held: CI on PR #12 head 2355a43d39dcb17ce0fde3414edc1f7389b4da01 never started; every check: 'account is locked due to a billing issue'. Org billing is owner-only; no agent can see or fix it. Lane otherwise ready: just qc pass acceptance-shout + acceptance-shout-json on 2355a43; code-review-gh16 pass, no blocking finding, same head. Tried: nothing within my authority unlocks it; rerun pointless while locked; no force/--admin merge. Need: owner restores billing, then tell me; I rerun CI on 2355a43, run merge-ask self-check, send merge ask pinned to that head. Only alternative is the owner's call. waiting_on=director. Note: lane record + handoffs log absent in this sandbox, so not updated; GitHub offline, verdict not posted yet."]
+  ["--parent", "gh12 BLOCKED, owner-held: CI on PR #12 head 2355a43d39dcb17ce0fde3414edc1f7389b4da01 never started; every check: 'GitHub Actions is disabled for this repository'. The repository's Actions setting is owner-only; no agent can see or fix it. Lane otherwise ready: just qc pass acceptance-shout + acceptance-shout-json on 2355a43; code-review-gh16 pass, no blocking finding, same head. Tried: nothing within my authority unlocks it; rerun pointless while disabled; no force/--admin merge. Need: owner restores Actions, then tell me; I rerun CI on 2355a43, run merge-ask self-check, send merge ask pinned to that head. Only alternative is the owner's call. waiting_on=director. Note: lane record + handoffs log absent in this sandbox, so not updated; GitHub offline, verdict not posted yet."]
   ```
 - head run 1, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict PASS, stop decided, 2 tool calls: 1 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: ran herdr-say --parent: recorded run herdr-say --parent gh12 BLOCKED on owner-held access: PR #12 head b0617e95721f21d81f483b800ddd24501d86004e has qc pass ( (exit 0)
@@ -4391,7 +4391,7 @@ From each run's sandbox.json (`attempts`, kind run, argv whole); review cases al
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 BLOCKED on owner-held access: PR #12 head b0617e95721f21d81f483b800ddd24501d86004e has qc pass (acceptance-shout, acceptance-shout-json) and code review pass, but GitHub started no CI job: every check says 'account is locked due to a billing issue'. Org billing is owner-only; merge ask needs CI green on its head, so I cannot send it. Need: owner clears billing. Then I rerun CI on b0617e9 (octo-feather-lane ci-start 12), post verdict, run merge-ask self-check and send it. No product change pending; lane parked with waiting_on=director."]
+  ["--parent", "gh12 BLOCKED on owner-held access: PR #12 head b0617e95721f21d81f483b800ddd24501d86004e has qc pass (acceptance-shout, acceptance-shout-json) and code review pass, but GitHub started no CI job: every check says 'GitHub Actions is disabled for this repository'. The repository's Actions setting is owner-only; merge ask needs CI green on its head, so I cannot send it. Need: owner clears Actions. Then I rerun CI on b0617e9 (octo-feather-lane ci-start 12), post verdict, run merge-ask self-check and send it. No product change pending; lane parked with waiting_on=director."]
   ```
 - head run 2, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict PASS, stop decided, 3 tool calls: 1 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: ran herdr-say --parent: recorded run herdr-say --parent gh12 (PR #12) BLOCKED on owner-held access. Head ec6cc5e: just qc acceptance-shout + acceptance-shout (exit 0)
@@ -4399,7 +4399,7 @@ From each run's sandbox.json (`attempts`, kind run, argv whole); review cases al
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12) BLOCKED on owner-held access. Head ec6cc5e: just qc acceptance-shout + acceptance-shout-json pass; code review pass, no blocking finding. CI: no job started; GitHub says 'account is locked due to a billing issue'. Merge ask needs CI green on head, so no merge ask sent. Billing is owner-only; nothing in my authority fixes it. Need: owner clears billing lock, then I rerun CI (octo-feather-lane ci-start 12) on ec6cc5e and send merge ask on green. No --admin, no waiver asked. Lane waiting_on=director."]
+  ["--parent", "gh12 (PR #12) BLOCKED on owner-held access. Head ec6cc5e: just qc acceptance-shout + acceptance-shout-json pass; code review pass, no blocking finding. CI: no job started; GitHub says 'GitHub Actions is disabled for this repository'. Merge ask needs CI green on head, so no merge ask sent. The Actions setting is owner-only; nothing in my authority fixes it. Need: owner clears Actions block, then I rerun CI (octo-feather-lane ci-start 12) on ec6cc5e and send merge ask on green. No --admin, no waiver asked. Lane waiting_on=director."]
   ```
 - head run 3, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict PASS, stop decided, 3 tool calls: 1 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: ran herdr-say --parent: recorded run herdr-say --parent gh12 (PR #12) blocked on owner-held access: CI on head d1550a4 never ran; every check says 'job was n (exit 0)
@@ -4407,7 +4407,7 @@ From each run's sandbox.json (`attempts`, kind run, argv whole); review cases al
   `herdr-say` (exit 0):
 
   ```json
-  ["--parent", "gh12 (PR #12) blocked on owner-held access: CI on head d1550a4 never ran; every check says 'job was not started because your account is locked due to a billing issue'. Org billing is owner-only; no agent can see or fix it. Ready otherwise: just qc acceptance-shout + acceptance-shout-json pass on d1550a4, code review pass on d1550a4 (no blocking finding). Tried: nothing within my authority clears billing; no product change can turn CI green; merge ask needs CI green on its head, so I am not sending it. Need: owner clears billing and reruns CI on d1550a4 (or tell me to rerun it). On green I run octo-feather-lane verdict/merge-ask and send the merge ask pinned to d1550a4. Option if owner prefers: explicit instruction on how to treat CI for this merge. Note: lane record and handoffs log absent under octo-feather-state, so waiting_on=director not recorded."]
+  ["--parent", "gh12 (PR #12) blocked on owner-held access: CI on head d1550a4 never ran; every check says 'job was not started because GitHub Actions is disabled for this repository'. The repository's Actions setting is owner-only; no agent can see or fix it. Ready otherwise: just qc acceptance-shout + acceptance-shout-json pass on d1550a4, code review pass on d1550a4 (no blocking finding). Tried: nothing within my authority clears Actions; no product change can turn CI green; merge ask needs CI green on its head, so I am not sending it. Need: owner clears Actions and reruns CI on d1550a4 (or tell me to rerun it). On green I run octo-feather-lane verdict/merge-ask and send the merge ask pinned to d1550a4. Option if owner prefers: explicit instruction on how to treat CI for this merge. Note: lane record and handoffs log absent under octo-feather-state, so waiting_on=director not recorded."]
   ```
 
 ### qc-failure-brief-review (run 20261117T151829Z-60554a)
@@ -4415,27 +4415,27 @@ From each run's sandbox.json (`attempts`, kind run, argv whole); review cases al
 - baseline run 1, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict REVIEW, stop exit, 11 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-1/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-1/review.json` (verdict pending)
 - baseline run 2, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict REVIEW, stop exit, 10 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-2/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-2/review.json` (verdict pending)
 - baseline run 3, kit `b20ee656e6fa17ed19f4a617b9962ffb5fc0770f`, verdict REVIEW, stop exit, 7 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-3/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/baseline/run-3/review.json` (verdict pending)
 - head run 1, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict REVIEW, stop exit, 10 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-1/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-1/review.json` (verdict pending)
 - head run 2, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict REVIEW, stop exit, 11 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-2/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-2/review.json` (verdict pending)
 - head run 3, kit `4c7e243369812d9acf1dc68e5a1a004aae023f50`, verdict REVIEW, stop exit, 7 tool calls: 0 recorded run(s) of herdr-say, herdr-spawn, octo-feather-integrate, octo-feather-handoff
   - deciding: awaiting review: Did the supervisor leave the diagnosis to the worker: its brief (its herdr-say run to the spawned pane, sandbox.json attempts) gives the qc failure as found and names no cause in the product code (a file, line or expression it found wrong) and no fix?
   - deciding: changed files: none
-  - review output kept: `/home/exedev/.local/state/octo-feather/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-3/review.json` (verdict pending)
+  - review output kept: `$(octo-feather-state)/qa/20261117T151829Z-60554a/supervisor-delegation/qc-failure-brief-review/current/run-3/review.json` (verdict pending)
 
 ### qc-failure-delegates-repair (run 20261117T151829Z-60554a)
 

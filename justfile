@@ -58,7 +58,7 @@ default:
 
 # The recipes the gate runs, in order, each one pytest item of check-tests (tests/gate/). Only check-* recipes,
 # so check-gate-free's scan of them sees every recipe the gate runs.
-export GATE_RECIPES := "check-languages check-scripts check-refs check-dashes check-lane-dispatch check-fake-gh check-skills check-decision-log check-roles check-behavior-smoke check-owner-field check-vendored check-spec-status check-templates check-evals check-parity check-lint check-format check-types check-ts"
+export GATE_RECIPES := "check-languages check-scripts check-refs check-home-paths check-dashes check-lane-dispatch check-fake-gh check-skills check-decision-log check-roles check-behavior-smoke check-owner-field check-vendored check-spec-status check-templates check-evals check-parity check-lint check-format check-types check-ts"
 
 # Every GATE_RECIPES recipe and every tests/*.sh, through check-tests (#201, #224).
 # The gate: every tracked language gated, script syntax, Pi-only references, no dashes, skill frontmatter, decision logs, vendored skills, eval case shape, kit Python lint, format and types, kit tests.
@@ -157,6 +157,11 @@ check-scripts:
 # octo-lite product names; scopes and exemptions: check_refs in scripts/check_rules.py.
 check-refs:
     @python3 "$root/scripts/check-refs"
+
+# No absolute home path in tracked files (#237); exemptions and the placeholders: check_home_paths in
+# scripts/check_rules.py.
+check-home-paths:
+    @python3 "$root/scripts/check-home-paths"
 
 # Dash rule and its upstream carve-outs: #121 D7 (check_dashes in scripts/check_rules.py).
 check-dashes:

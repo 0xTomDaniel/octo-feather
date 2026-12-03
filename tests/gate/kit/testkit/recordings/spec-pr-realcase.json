@@ -9,7 +9,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh pr list --state open --limit 1000 --json number,headRefName,files",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:38.210135+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:19:38.210135+00:00"
   }
  },
  {
@@ -22,7 +22,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh repo view --json nameWithOwner --jq .nameWithOwner",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:40.722748+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:19:40.722748+00:00"
   }
  },
  {
@@ -35,7 +35,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh pr list --head spec/gh275-demo --state open --json number,url,headRefOid,body,isDraft",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:43.411350+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:19:43.411350+00:00"
   }
  },
  {
@@ -48,7 +48,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh pr create --base main --head spec/gh275-demo --title spec: gh275-demo --body-file \"Spec acceptance: owner \\\"Accept spec\\\" on the review page (2026-12-01T01:33:46.744Z), id spec:gh275-demo:octo-feather-realcase::docs/specs/gh275-demo.spec.html, commit 8074386d74a2750d4136de7022a469358c295a0e.\\nCriteria: gh275-demo: 2 new, all planned (acceptance-greet-default, acceptance-greet-name); 0 existing rows kept as they were (0 built); criterion text changed: none; removed: none.\\nMain 53b6fa9e50f5d6726c87f02c46a483a2d1e92f5a merged in by git, no conflict; each spec file identical to the accepted commit.\\nOpen PRs on the same specs: #44 (gh275-other) conflicts in docs/specs/gh275-demo.spec.html; #56 (gh275-a) clean; #58 (spec/gh275-demo-rev) clean.\\n\\nBuild notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\\nOne lane: greet with no name first, then --name.\\n\"",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:45.966387+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:19:45.966387+00:00"
   }
  },
  {
@@ -61,7 +61,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh pr view https://github.com/0xTomDaniel/octo-feather-realcase/pull/61 --json number,url,headRefOid,body,isDraft,state",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:46.562091+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:19:46.562091+00:00"
   }
  },
  {
@@ -74,7 +74,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh api repos/{owner}/{repo}/actions/workflows",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:47.131594+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:19:47.131594+00:00"
   }
  },
  {
@@ -87,7 +87,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh run list --commit 84ecd3913d5ef5944f4eebe4e3e5caa363b37095 --json databaseId,workflowName,event,status,conclusion,url",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:47.574703+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:19:47.574703+00:00"
   }
  },
  {
@@ -100,7 +100,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh run list --commit 84ecd3913d5ef5944f4eebe4e3e5caa363b37095 --json databaseId,workflowName,event,status,conclusion,url",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:58.358821+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:19:58.358821+00:00"
   }
  },
  {
@@ -113,7 +113,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh run view 46582141509 --json jobs",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:19:59.421855+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:19:59.421855+00:00"
   }
  },
  {
@@ -126,7 +126,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh pr list --state open --limit 1000 --json number,headRefName,files",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:05.912808+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:20:05.912808+00:00"
   }
  },
  {
@@ -139,7 +139,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh repo view --json nameWithOwner --jq .nameWithOwner",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:07.572242+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:20:07.572242+00:00"
   }
  },
  {
@@ -152,7 +152,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh pr list --head spec/gh275-demo --state open --json number,url,headRefOid,body,isDraft",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:08.852562+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:20:08.852562+00:00"
   }
  },
  {
@@ -165,7 +165,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh pr view 61 --json number,url,headRefOid,body,isDraft,state",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:09.353464+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:20:09.353464+00:00"
   }
  },
  {
@@ -178,7 +178,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh api repos/{owner}/{repo}/actions/workflows",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:09.873385+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:20:09.873385+00:00"
   }
  },
  {
@@ -191,7 +191,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh run list --commit 84ecd3913d5ef5944f4eebe4e3e5caa363b37095 --json databaseId,workflowName,event,status,conclusion,url",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:10.808450+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:20:10.808450+00:00"
   }
  },
  {
@@ -204,7 +204,7 @@
    "repo": "0xTomDaniel/octo-feather-realcase",
    "command": "gh run view 46582141509 --json jobs",
    "date": "2026-12-01",
-   "caller": "implementer gh275-1305, octo-feather-spec-pr run in /home/exedev/src/gh275-realcase, 2026-12-01T05:20:11.813885+00:00"
+   "caller": "implementer gh275-1305, octo-feather-spec-pr run in ~/src/gh275-realcase, 2026-12-01T05:20:11.813885+00:00"
   }
  }
 ]

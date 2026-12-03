@@ -20,7 +20,7 @@ Issue #795, ticket #796, branch gh795-796. One headless run, no eval suite.
 From `/tmp/gh795/fixture`, kit at this branch's working tree:
 
 ```
-/home/exedev/src/octo-feather-gh795-796/scripts/pi-role /home/exedev/src/octo-feather-gh795-796/agents/code-reviewer.md -p "Review ticket #1's diff in this repo: base a220981, head a06f322 (git diff a220981 a06f322). The ticket and its comments are in TICKET.md (no tracker here). No PR, no Herdr, no supervisor pane: skip every herdr-say and gh step and put your verdict as your final message, each blocking finding with its file, test name and class."
+<worktree>/scripts/pi-role <worktree>/agents/code-reviewer.md -p "Review ticket #1's diff in this repo: base a220981, head a06f322 (git diff a220981 a06f322). The ticket and its comments are in TICKET.md (no tracker here). No PR, no Herdr, no supervisor pane: skip every herdr-say and gh step and put your verdict as your final message, each blocking finding with its file, test name and class."
 ```
 
 Exit 0, 88 s. Pi session `01a1d0a3-07b6-7264-b80f-75b672e552d6` (`~/.pi/agent/sessions/--tmp-gh795-fixture--/`). Reads in the transcript: patched `.agents/skills/tdd/SKILL.md`, `codebase-design/SKILL.md`, `code-review/SKILL.md`, the fixture's `AGENTS.md` and `TICKET.md`.

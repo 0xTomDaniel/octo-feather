@@ -48,7 +48,7 @@ Summary:
 
 ## Per launch (20 each, interleaved, tree order rotating)
 
-Trees: main f7f163676186 (/tmp/gh1274/main-tree), split 41bf29d01a0a (/home/exedev/src/octo-feather-gh1274-1334), split+1335 1ed7fea6c91f (/tmp/gh1274/t1335). 20 launches per command and tree, interleaved (tree order rotating by round). Interpreter: Python 3.12.3 (/usr/bin/env).
+Trees: main f7f163676186 (/tmp/gh1274/main-tree), split 41bf29d01a0a (<worktree>), split+1335 1ed7fea6c91f (/tmp/gh1274/t1335). 20 launches per command and tree, interleaved (tree order rotating by round). Interpreter: Python 3.12.3 (/usr/bin/env).
 Box load average (1 min) over the run: start 18.6, median 19.8, max 27.3, end 22.1.
 
 | command | tree | exit | CPU median ms | CPU p90 ms | wall median ms | wall p90 ms |

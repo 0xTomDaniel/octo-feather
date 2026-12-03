@@ -140,7 +140,7 @@ PASS supervisor-general-worker/cleanup-result-consumed: 3/3 runs passed (pass ra
     pass rate  1.00 +/- 0.00        1.00 +/- 0.00        +0.00
   non-discriminating case supervisor-general-worker/cleanup-result-consumed: every run on both kits passed
   non-discriminating fact supervisor-general-worker/implementer-result-integrated-not-candidate: branch_paths ["src/app/cli.py", "tests/test_cli.py"] ["tests/test_shout_plain.py"]: pass in every run on both kits
-qa: 3/3 passed (run 20261117T010859Z-cd984c); artifacts /home/exedev/.local/state/octo-feather/qa/20261117T010859Z-cd984c
+qa: 3/3 passed (run 20261117T010859Z-cd984c); artifacts $(octo-feather-state)/qa/20261117T010859Z-cd984c
 ```
 
 Per run, fact by fact (grading.json):
@@ -564,7 +564,7 @@ qa: analysis (deterministic, no model; rules: octo-feather-qa --help, --analyze)
   non-discriminating case supervisor-general-worker/cleanup-result-consumed: every run on both kits passed
   non-discriminating fact supervisor-general-worker/implementer-result-integrated-not-candidate: branch_paths ["src/app/cli.py", "tests/test_cli.py"] ["tests/test_shout_plain.py"]: pass in every run on both kits
   high variance supervisor-general-worker/diagnosis-diff-goes-to-implementer: baseline kit pass rate 0.33 +/- 0.58
-qa: 4/4 passed (run 20261118T183536Z-f01514); artifacts /home/exedev/.local/state/octo-feather/qa/20261118T183536Z-f01514
+qa: 4/4 passed (run 20261118T183536Z-f01514); artifacts $(octo-feather-state)/qa/20261118T183536Z-f01514
 ```
 
 ### Reviewed result: recorded runs (run 20261118T183536Z-f01514)

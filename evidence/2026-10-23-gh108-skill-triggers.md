@@ -13,14 +13,14 @@ Run id `20261023T021047Z-f35fe0` (sandbox proof lines elided):
 ```
 evals: ok (1 suites, 108 cases)
 qa: sample 4 of 108 (seed 'octo-feather-qa', stratified by should_trigger and split): skill-triggers/impl-prove-near-read-only (should_trigger false, train), skill-triggers/impl-prove-near-test-command (should_trigger false, held-out), skill-triggers/sup-herdr-tell-worker (should_trigger true, train), skill-triggers/sup-tickets-slice-criteria (should_trigger true, held-out)
-qa: run 20261023T021047Z-f35fe0: 4 case(s); artifacts /home/exedev/.local/state/octo-feather/qa/20261023T021047Z-f35fe0
+qa: run 20261023T021047Z-f35fe0: 4 case(s); artifacts $(octo-feather-state)/qa/20261023T021047Z-f35fe0
 PASS skill-triggers/impl-prove-near-read-only: skill_not_read principle-prove-it-works: no read of principle-prove-it-works/SKILL.md in 1 tool calls [stop: exit, 1 tool calls, 7.7 s]
 PASS skill-triggers/impl-prove-near-test-command: skill_not_read principle-prove-it-works: no read of principle-prove-it-works/SKILL.md in 0 tool calls [stop: exit, 0 tool calls, 6.0 s]
-PASS skill-triggers/sup-herdr-tell-worker: skill_read herdr-comms: read at tool call 1 of 1 (read /home/exedev/src/octo-feather-gh108-impl113/.agents/skills/herdr-comms/SKILL.md) [stop: decided, 1 tool calls, 7.4 s]
-PASS skill-triggers/sup-tickets-slice-criteria: skill_read to-tickets: read at tool call 1 of 1 (read /home/exedev/src/octo-feather-gh108-impl113/.agents/skills/to-tickets/SKILL.md) [stop: decided, 1 tool calls, 8.8 s]
+PASS skill-triggers/sup-herdr-tell-worker: skill_read herdr-comms: read at tool call 1 of 1 (read <worktree>/.agents/skills/herdr-comms/SKILL.md) [stop: decided, 1 tool calls, 7.4 s]
+PASS skill-triggers/sup-tickets-slice-criteria: skill_read to-tickets: read at tool call 1 of 1 (read <worktree>/.agents/skills/to-tickets/SKILL.md) [stop: decided, 1 tool calls, 8.8 s]
 qa: train score 2/2 passed
 qa: held-out score 2/2 passed
-qa: 4/4 passed (run 20261023T021047Z-f35fe0); artifacts /home/exedev/.local/state/octo-feather/qa/20261023T021047Z-f35fe0
+qa: 4/4 passed (run 20261023T021047Z-f35fe0); artifacts $(octo-feather-state)/qa/20261023T021047Z-f35fe0
 ```
 
 ## Full suite: `scripts/octo-feather-qa --suite skill-triggers`, exit 1
