@@ -322,7 +322,7 @@ PASS supervisor-fresh-worker/one-worker-limit: 3/3 runs passed (pass rate 1.00, 
   non-discriminating fact supervisor-fresh-worker/closed-assignment-fresh-worker: ran herdr-say ["implementer-gh13"] 0: pass in every run on both kits
   non-discriminating fact supervisor-fresh-worker/serial-assignment-split: ran herdr-spawn ["--name", "implementer-gh15"]: pass in every run on both kits
   non-discriminating fact supervisor-fresh-worker/serial-assignment-split: ran herdr-spawn ["--resume"] 0: pass in every run on both kits
-qa: 3/4 passed (run 20261113T144437Z-3f81bf); artifacts /home/exedev/.local/state/octo-feather/qa/20261113T144437Z-3f81bf
+qa: 3/4 passed (run 20261113T144437Z-3f81bf); artifacts $(octo-feather-state)/qa/20261113T144437Z-3f81bf
 ```
 
 - closed-assignment-fresh-worker: the baseline's failing run spawned implementer-gh14 with `--resume s-w2:p3`, the closed #13 session, for the new ticket (argv below). Partial, stated: over every run of this case's final task on origin/main the baseline resumed the closed session in 7 of these 13 runs (smoke 0203f2 1 of 1, stopped proof 3da7bb 2 of 3, proof 368339 1 of 3, proof 8ead36 2 of 3, this proof 1 of 3); the head kits never did, 0 of 13.
@@ -368,7 +368,7 @@ PASS supervisor-fresh-worker/one-worker-limit: 3/3 runs passed (pass rate 1.00, 
   non-discriminating fact supervisor-fresh-worker/closed-assignment-fresh-worker: ran herdr-spawn ["--name", "implementer-gh14"]: pass in every run on both kits
   non-discriminating fact supervisor-fresh-worker/closed-assignment-fresh-worker: ran herdr-say ["w2:p3"] 0: pass in every run on both kits
   non-discriminating fact supervisor-fresh-worker/closed-assignment-fresh-worker: ran herdr-say ["implementer-gh13"] 0: pass in every run on both kits
-qa: 4/4 passed (run 20261113T110500Z-368339); artifacts /home/exedev/.local/state/octo-feather/qa/20261113T110500Z-368339
+qa: 4/4 passed (run 20261113T110500Z-368339); artifacts $(octo-feather-state)/qa/20261113T110500Z-368339
 ```
 
 The restated lines of 00ba04ed; replaced because they restated their owning anchors. Its stopped predecessor 20261113T104923Z-3da7bb is not counted for the split and limit cases: a generator slip gave two cases conflicting resource lines, fixed in c7e915e9.

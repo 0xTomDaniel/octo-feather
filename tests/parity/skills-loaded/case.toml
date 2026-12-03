@@ -5,6 +5,7 @@ old_at = "53dacfca"
 needs = []
 # The same script, as its gate item: `just test` collects no .sh path.
 new = "tests/gate/test_gate.py::test_script[tests/skills-loaded.sh]"
+e2e_family = "skills-loaded"  # proved beside a full gate (lever.py --help, E2e families; evidence/gh1393/e2e-families.md)
 
 # How the clean old run shows it ran each file a defect patches (lever.py --help): open: Pi loads the extension (the old test's copy of extensions/), a module no process runs as a program.
 [ran]

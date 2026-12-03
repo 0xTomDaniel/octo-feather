@@ -1,0 +1,10 @@
+gates red from my own basedpyright call rewriting .basedpyright/baseline.json in the tree under test, then the run stopped by me; not the lever or the case (director's ruling on #1396)
+Evidence:
+- Gate 1 (2026-12-01T20:45:48Z to 20:46:22Z, this worktree) failed its static check
+  tests/gate/test_gate.py::test_recipe[check-types], gate-1.log lines 13 to 25:
+  .agents/skills/github-pr/scripts/gh:19: reportUnknownParameterType ..., errors the committed baseline holds.
+- In those seconds I ran `uv run --offline basedpyright evidence/gh1393/beside.py` in this worktree, which printed
+  `updated ./.basedpyright/baseline.json with 2736 errors (went down by 338)`: it rewrote the baseline the gate
+  reads. I restored it with `git checkout .basedpyright/baseline.json`; `just check-types` then printed `types: ok`.
+- Gate 2 (exit 130) and the lever's try 1 (exit -15, no overlap, no peak) ended because I stopped the run (SIGTERM
+  to its process group, about 20:46:47Z) once gate 1 showed red; nothing of the case ran to its end.

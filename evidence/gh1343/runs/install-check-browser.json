@@ -7,8 +7,8 @@
   "since": "2026-11-28T18:13:55Z",
   "seconds": 340,
   "held": [
-   "fast-0.lock {\"pid\": 3492880, \"cwd\": \"/home/exedev/src/octo-feather-gh1370-1371\", \"since\": \"2026-11-28T18:10:27Z\"}",
-   "fast-1.lock {\"pid\": 3098933, \"cwd\": \"/home/exedev/src/octo-feather-gh1343\", \"since\": \"2026-11-28T17:49:54Z\"}"
+   "fast-0.lock {\"pid\": 3492880, \"cwd\": \"<worktree>\", \"since\": \"2026-11-28T18:10:27Z\"}",
+   "fast-1.lock {\"pid\": 3098933, \"cwd\": \"<worktree>\", \"since\": \"2026-11-28T17:49:54Z\"}"
   ]
  },
  "memory": [
