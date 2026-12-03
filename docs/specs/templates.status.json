@@ -20,9 +20,9 @@
     },
     "acceptance-same-gate": {
       "status": "built",
-      "pr": 608,
-      "record": "20261105T220447Z-b1776377",
-      "commit": "f4db698035ec2278227c19a499f9156fdfbfc456",
+      "pr": 1432,
+      "record": "20261203T035802Z-8278b646",
+      "commit": "110df0f3436e9d0dcd1cafa47fb776f4ec307961",
       "tests": []
     },
     "acceptance-target-agents-md": {
@@ -35,37 +35,34 @@
     },
     "acceptance-fresh-fast": {
       "status": "built",
-      "pr": 546,
-      "record": "20261105T171537Z-7d90ccb4",
-      "commit": "d83e0d111f5ec0132b2ca196a98043807a52bd34",
+      "pr": 1432,
+      "record": "20261203T035955Z-254b55bc",
+      "commit": "110df0f3436e9d0dcd1cafa47fb776f4ec307961",
       "tests": []
     },
     "acceptance-test-kinds": {
       "status": "built",
-      "pr": 546,
-      "record": "20261105T171705Z-81c351ec",
-      "commit": "d83e0d111f5ec0132b2ca196a98043807a52bd34",
+      "pr": 1432,
+      "record": "20261203T040138Z-2b4c666b",
+      "commit": "110df0f3436e9d0dcd1cafa47fb776f4ec307961",
       "tests": []
     },
     "acceptance-shared-fixture": {
       "status": "built",
-      "pr": 546,
-      "record": "20261105T171835Z-cfbecc8c",
-      "commit": "d83e0d111f5ec0132b2ca196a98043807a52bd34",
+      "pr": 1432,
+      "record": "20261203T040316Z-6ae4b2cf",
+      "commit": "110df0f3436e9d0dcd1cafa47fb776f4ec307961",
       "tests": []
     },
     "acceptance-starter-acceptance-test": {
-      "status": "built",
-      "pr": 546,
-      "record": "20261105T172039Z-c6b3dc1c",
-      "commit": "d83e0d111f5ec0132b2ca196a98043807a52bd34",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-edge-rejects": {
       "status": "built",
-      "pr": 899,
-      "record": "20261114T034838Z-f15f1ed8",
-      "commit": "d25bf8b44a4dadd81b8e452038b16291ecf2f86f",
+      "pr": 1432,
+      "record": "20261203T040410Z-cb689d25",
+      "commit": "110df0f3436e9d0dcd1cafa47fb776f4ec307961",
       "tests": []
     }
   }
