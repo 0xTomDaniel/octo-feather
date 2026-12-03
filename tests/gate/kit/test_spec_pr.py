@@ -11,6 +11,7 @@ from spec_pr import (
     kept_row,
     merge_rules,
     no_ci,
+    owner_range,
     revised_pair,
     revision,
     several,
@@ -23,6 +24,10 @@ Case = Callable[..., None]
 
 def test_spec_pr_dry_run(case: Case) -> None:
     case(dry_run)
+
+
+def test_spec_pr_owner_range(case: Case) -> None:
+    case(owner_range)
 
 
 def test_spec_pr_merge_rules(case: Case) -> None:

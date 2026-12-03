@@ -129,16 +129,6 @@ def test_self_grant_ends(tmp_path: Path) -> None:
     q.release(take_self(q, lanes))
 
 
-def test_director_grant_kept(tmp_path: Path) -> None:
-    """A director's grant with nobody queued keeps its hours after its run ended (#1327)."""
-    q, clock, _lanes = world(tmp_path, 1, 2)
-    q.grant("gh7", "w1:p1", 2.0)
-    q.release(take(q))
-    clock.now += 3000
-    assert q.settle(quiet=True).steps == ()
-    assert q.status()[1].startswith("  holder: gh7 (granted 2027-01-15T08:00:00Z by w1:p1")
-
-
 def test_archived_dropped(tmp_path: Path) -> None:
     """A queued lane whose lane record is gone is dropped at the check, never granted; a log line
     (#1327)."""

@@ -35,8 +35,11 @@ nothing and exits 0. The steps, in order:
             accepted at <short>, <N new criteria planned | no criterion added or removed>`, body
             `Owners: none` (as octo-feather-qc writes its status commit). Checked on the commit:
             it is the only commit after the accepted one besides merges of main and changes only
-            status files; when the repo has scripts/check-owner-field, that runs on it and must
-            pass.
+            status files. Then, when the repo has scripts/check-owner-field, the whole range the
+            PR publishes is checked before any push, the PR base to HEAD:
+            `scripts/check-owner-field --base <origin's default branch> --head HEAD` (it reads
+            their merge base to HEAD; which commits pass is its rule alone); a failure refuses
+            with its output, nothing pushed.
   push      git push -u origin <branch>; origin's branch must then read HEAD. --dry-run stops
             before this step and prints the PR body.
   pr        no open PR for the branch: gh pr create, ready (a draft skips the kit's CI scope
@@ -530,11 +533,11 @@ def status_commit(
             why = f"{len(after)} commits after the accepted one, not one changing only {status}"
             refuse("commit", why, "squash them into one status commit")
     sha, said = git("log", "-1", "--format=%H %s", *after).split(" ", 1)
-    if after and Path("scripts/check-owner-field").is_file():
-        p = run(["scripts/check-owner-field", "--repo", ".", "--base", f"{sha}~1", "--head", sha])
+    if Path("scripts/check-owner-field").is_file():
+        p = run(["scripts/check-owner-field", "--repo", ".", "--base", main, "--head", "HEAD"])
         if p.returncode:
             refuse("commit", (p.stdout + p.stderr).strip(), "as check-owner-field says")
-        done += ", check-owner-field passed"
+        done += f", check-owner-field passed on {main}..HEAD"
     ok(
         "commit",
         f"{short(sha)} {said} ({done}; the only commit after the accepted one besides merges of "
