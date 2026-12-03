@@ -1,34 +1,34 @@
 {
   "spec": "roles.spec.html",
-  "accepted_commit": "d08cd606cc897be8a132accd612449f2f92047b0",
+  "accepted_commit": "bfef2f428571fb62c71a5df0454adaec0f9d3916",
   "criteria": {
     "acceptance-tab-headless-same": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-family-guard": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-unknown-key": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-unresolved-skill": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-unknown-model": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-no-skill-leak": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-director-tools": {
-      "status": "built",
-      "pr": 271
+      "status": "planned",
+      "pr": null
     },
     "acceptance-codemode-every-role": {
       "status": "built",
@@ -61,12 +61,12 @@
       "pr": null
     },
     "acceptance-web-no-other-mcp": {
-      "status": "built",
-      "pr": 271
+      "status": "planned",
+      "pr": null
     },
     "acceptance-web-list-once": {
-      "status": "built",
-      "pr": 271
+      "status": "planned",
+      "pr": null
     },
     "acceptance-delegated-pr": {
       "status": "planned",
@@ -142,16 +142,16 @@
       "pr": null
     },
     "acceptance-supervise-layout": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-supervise-layout-linear": {
-      "status": "built",
-      "pr": 103
+      "status": "planned",
+      "pr": null
     },
     "acceptance-worker-in-lane": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-stash-guard": {
       "status": "built",
