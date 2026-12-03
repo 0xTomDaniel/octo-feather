@@ -16,7 +16,7 @@
    "end": 1796156790.6097014,
    "record": {
     "start": "2026-12-01T20:16:53Z",
-    "repo": "/home/exedev/src/octo-feather-gh1393-1396",
+    "repo": "~/src/octo-feather-gh1393-1396",
     "head": "5737e2f9e7de6998b5a71f7b9ff1fb380b619fe5",
     "tier": "full",
     "exit": 0,
@@ -3787,11 +3787,11 @@
    "/tmp/parity-qc-advisory-uo57te_i"
   ],
   "scratch dirs": [
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
    "/tmp/lever-old-b7way_lh",
    "/tmp/lever-old-bcto6k1l",
    "/tmp/lever-old-ki7wmpjy",
@@ -3800,9 +3800,9 @@
    "/tmp/lever-old-vu3cnmad"
   ],
   "slot records": [
-   "/home/exedev/.local/state/octo-feather/slots/fast-0.run.json pid 2018525",
-   "/home/exedev/.local/state/octo-feather/slots/fast-1.run.json pid 478257",
-   "/home/exedev/.local/state/octo-feather/slots/heavy-0.run.json pid 3057171"
+   "~/.local/state/octo-feather/slots/fast-0.run.json pid 2018525",
+   "~/.local/state/octo-feather/slots/fast-1.run.json pid 478257",
+   "~/.local/state/octo-feather/slots/heavy-0.run.json pid 3057171"
   ],
   "units": [
    "-.mount",
@@ -3890,11 +3890,11 @@
    "/tmp/parity-qc-advisory-uo57te_i"
   ],
   "scratch dirs": [
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
-   "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
    "/tmp/lever-old-b7way_lh",
    "/tmp/lever-old-bcto6k1l",
    "/tmp/lever-old-ki7wmpjy",
@@ -3903,8 +3903,8 @@
    "/tmp/lever-old-vu3cnmad"
   ],
   "slot records": [
-   "/home/exedev/.local/state/octo-feather/slots/fast-0.run.json pid 2018525",
-   "/home/exedev/.local/state/octo-feather/slots/fast-1.run.json pid 478257"
+   "~/.local/state/octo-feather/slots/fast-0.run.json pid 2018525",
+   "~/.local/state/octo-feather/slots/fast-1.run.json pid 478257"
   ],
   "units": [
    "-.mount",
@@ -3987,7 +3987,7 @@
   "processes": []
  },
  "logs": {
-  "dir": "/home/exedev/.local/state/octo-feather/beside-runs/20261201T201647Z",
+  "dir": "~/.local/state/octo-feather/beside-runs/20261201T201647Z",
   "sha256": {
    "gate-1.log": "d96e6ddfd076a7e84bceb92a38e379e0db08cafd74c0560a13330b4f40a4fe0f",
    "qc-advisory-try1.cpu": "c61820c4fbe9c9d24e05114653c7f527a5775114a13307c6541d3574fa3e034a",

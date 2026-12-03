@@ -64,7 +64,7 @@ test-quality's best is now jev-1.13 itself (span-02 ties it on train accuracy 0.
 
 ```
 evals: ok (8 suites, 272 cases)
-qa: run 20261025T144418Z-980cc7: 3 case(s); kit e19b3c8ada566378f6edd48b94942ed00c1d6105; artifacts /home/exedev/.local/state/octo-feather/qa/20261025T144418Z-980cc7
+qa: run 20261025T144418Z-980cc7: 3 case(s); kit e19b3c8ada566378f6edd48b94942ed00c1d6105; artifacts $(octo-feather-state)/qa/20261025T144418Z-980cc7
 qc sandbox: cleanup: agents started 0 (headless pi 0, Herdr panes 0); leftover processes killed 0, left 0 (the kernel kills those as PID 1 exits); session qa-980cc7-bench stopped and deleted; offline gh refusals 0
 bench judgment-test-quality: question a-test-quality, labels tautological, implementation-coupled, ok; 3 cases (train 2, held-out 1); every answer is a model judgment (classifier output, advisory: no gate reads it)
 bench judgment-test-quality: classifiers available (32): openai/gpt-6-luna, openrouter/~perplexity/pplx-decider-latest, openrouter/~typesafe/jev-latest, openrouter/cloudflare/clef, openrouter/cloudflare/clef-flash, openrouter/cloudflare/clef-omni, openrouter/inception/mercury-decide, openrouter/inception/mercury-decide:free, openrouter/jaredpalmer/kev-4b, openrouter/liquid/d1, openrouter/microsoft/microsoft-decision-1, openrouter/nace-ai/drex-v1.5, openrouter/nace-ai/drex-v2.0, openrouter/openai/gpt-6-luna-decisions, openrouter/perplexity/pplx-decider-v1.1-27b, openrouter/respan/span-01, openrouter/respan/span-01-lite, openrouter/respan/span-01-lite:free, openrouter/scaledown/classify-1, openrouter/togethercomputer/tev1-4b-experimental, openrouter/typesafe/jev-1.13, openrouter/typesafe/jev-1.14, openrouter/upstage/solar-decide, openrouter/upstage/solar-decide-flash, openrouter/~perplexity/pplx-decider-flash-latest, openrouter/baseten/elephant-1:free, openrouter/baseten/mammoth-1:free, openrouter/liquid/d1-ultra, openrouter/nace-ai/drex-max, openrouter/perplexity/pplx-decider-flash-v1.2, openrouter/perplexity/pplx-decider-v1.2, openrouter/respan/span-02
@@ -88,7 +88,7 @@ held-out now: accuracy 1.000 (1/1 of 1), brier 0.245, ece 0.350: meets the propo
 kit model calibration train (top probability bucket: n, mean top probability, accuracy): [0.7, 0.8) n 1 p 0.700 acc 1.000; [0.8, 0.9) n 1 p 0.870 acc 1.000
 kit model calibration held-out (top probability bucket: n, mean top probability, accuracy): [0.6, 0.7) n 1 p 0.650 acc 1.000
 DONE bench judgment-test-quality: kit model openrouter/typesafe/jev-1.13, best openrouter/typesafe/jev-1.13 [50.1 s]
-qa: 1/1 bench(es) done (run 20261025T144418Z-980cc7); artifacts /home/exedev/.local/state/octo-feather/qa/20261025T144418Z-980cc7
+qa: 1/1 bench(es) done (run 20261025T144418Z-980cc7); artifacts $(octo-feather-state)/qa/20261025T144418Z-980cc7
 ```
 
 Respan span-01, span-01-lite, span-01-lite:free are "skipped: yes/no only": the tiny choice probe came back with the
@@ -102,7 +102,7 @@ classifier, held-out apart, and the yes/no-only skip lines. Full output, sandbox
 
 ```
 evals: ok (8 suites, 272 cases)
-qa: run 20261025T144513Z-79e9f1: 27 case(s); kit e19b3c8ada566378f6edd48b94942ed00c1d6105; artifacts /home/exedev/.local/state/octo-feather/qa/20261025T144513Z-79e9f1
+qa: run 20261025T144513Z-79e9f1: 27 case(s); kit e19b3c8ada566378f6edd48b94942ed00c1d6105; artifacts $(octo-feather-state)/qa/20261025T144513Z-79e9f1
 qc sandbox: cleanup: agents started 0 (headless pi 0, Herdr panes 0); leftover processes killed 0, left 0 (the kernel kills those as PID 1 exits); session qa-79e9f1-bench stopped and deleted; offline gh refusals 0
 bench judgment-test-quality: question a-test-quality, labels tautological, implementation-coupled, ok; 27 cases (train 20, held-out 7); every answer is a model judgment (classifier output, advisory: no gate reads it)
 bench judgment-test-quality: classifiers available (32): openai/gpt-6-luna, openrouter/~perplexity/pplx-decider-latest, openrouter/~typesafe/jev-latest, openrouter/cloudflare/clef, openrouter/cloudflare/clef-flash, openrouter/cloudflare/clef-omni, openrouter/inception/mercury-decide, openrouter/inception/mercury-decide:free, openrouter/jaredpalmer/kev-4b, openrouter/liquid/d1, openrouter/microsoft/microsoft-decision-1, openrouter/nace-ai/drex-v1.5, openrouter/nace-ai/drex-v2.0, openrouter/openai/gpt-6-luna-decisions, openrouter/perplexity/pplx-decider-v1.1-27b, openrouter/respan/span-01, openrouter/respan/span-01-lite, openrouter/respan/span-01-lite:free, openrouter/scaledown/classify-1, openrouter/togethercomputer/tev1-4b-experimental, openrouter/typesafe/jev-1.13, openrouter/typesafe/jev-1.14, openrouter/upstage/solar-decide, openrouter/upstage/solar-decide-flash, openrouter/~perplexity/pplx-decider-flash-latest, openrouter/baseten/elephant-1:free, openrouter/baseten/mammoth-1:free, openrouter/liquid/d1-ultra, openrouter/nace-ai/drex-max, openrouter/perplexity/pplx-decider-flash-v1.2, openrouter/perplexity/pplx-decider-v1.2, openrouter/respan/span-02
@@ -174,5 +174,5 @@ held-out now: accuracy 1.000 (7/7 of 7), brier 0.123, ece 0.206: meets the propo
 kit model calibration train (top probability bucket: n, mean top probability, accuracy): [0.0, 0.5) n 1 p 0.470 acc 1.000; [0.5, 0.6) n 2 p 0.550 acc 0.500; [0.6, 0.7) n 1 p 0.640 acc 1.000; [0.7, 0.8) n 4 p 0.725 acc 1.000; [0.8, 0.9) n 4 p 0.857 acc 1.000; [0.9, 1.0] n 8 p 0.955 acc 0.875
 kit model calibration held-out (top probability bucket: n, mean top probability, accuracy): [0.5, 0.6) n 1 p 0.550 acc 1.000; [0.6, 0.7) n 1 p 0.670 acc 1.000; [0.7, 0.8) n 2 p 0.740 acc 1.000; [0.9, 1.0] n 3 p 0.953 acc 1.000
 DONE bench judgment-test-quality: kit model openrouter/typesafe/jev-1.13, best openrouter/typesafe/jev-1.13 [208.2 s]
-qa: 1/1 bench(es) done (run 20261025T144513Z-79e9f1); artifacts /home/exedev/.local/state/octo-feather/qa/20261025T144513Z-79e9f1
+qa: 1/1 bench(es) done (run 20261025T144513Z-79e9f1); artifacts $(octo-feather-state)/qa/20261025T144513Z-79e9f1
 ```

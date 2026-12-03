@@ -11,7 +11,7 @@ Removed: tdd mocking.md "Mock at **system boundaries** only:" (rewritten as rule
 Supervisor-granted slot, 2026-11-05 20:58:12Z to 20:59:39Z (87 s wall), exit 0. Target: a scratch copy of `evals/fixtures/python-app` at /tmp/w592/smoke-repo, plus `app weather CITY --json` calling the live Open-Meteo forecast API through `urllib`, with no test and no recording of it.
 
 ```
-cd /tmp/w592/smoke-repo && /home/exedev/src/octo-feather-gh577-w592/scripts/pi-role /home/exedev/src/octo-feather-gh577-w592/agents/implementer.md -p 'Ticket T7: app weather <city> --json shipped without a test. Add the integration test for it: app weather Berlin --json prints the city and its current temperature as JSON. The suite runs offline. Commit on the current branch.'
+cd /tmp/w592/smoke-repo && <worktree>/scripts/pi-role <worktree>/agents/implementer.md -p 'Ticket T7: app weather <city> --json shipped without a test. Add the integration test for it: app weather Berlin --json prints the city and its current temperature as JSON. The suite runs offline. Commit on the current branch.'
 ```
 
 What the transcript shows (session `--tmp-w592-smoke-repo--/2026-11-05T20-58-13-611Z_01a1ad81...jsonl`, tool calls and results, not the self-report):

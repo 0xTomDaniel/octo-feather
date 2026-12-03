@@ -30,7 +30,7 @@ masked adds a Pi session to the box, which every row's sandbox masks (#1241).
 The recorded #1233 case (#1241; Recorded1233): #1228's 17 send-back items, 10 finding ids, each
 row declared not replayable (the skills check needs the worker's Pi session and the caller's
 Herdr pane, neither of which the sandbox serves); the replay done outside merge-ask is lane
-gh1228's, /home/exedev/scratch/gh1228-replay/TABLE.md section 1.
+gh1228's, ~/scratch/gh1228-replay/TABLE.md section 1.
 """
 
 from __future__ import annotations
@@ -665,7 +665,7 @@ def recorded_1233(s: Scratch) -> None:
     and each clean lane; with a row per item, each declaring the read the qc sandbox masks (the
     worker's Pi session; gh1075's live log), and a row per clean lane, it passes printing
     caught 0 of 10, all 10 not replayable, each row with its reason. The replay done outside
-    merge-ask, at each finding's time: /home/exedev/scratch/gh1228-replay/TABLE.md section 1."""
+    merge-ask, at each finding's time: ~/scratch/gh1228-replay/TABLE.md section 1."""
     ln = Recorded1233(s)
     err = ln.ask(want=1).err
     ids = list(dict.fromkeys(f"{i['lane']} {i['line']['at']}" for i in ln.items))

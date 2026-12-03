@@ -1,0 +1,72 @@
+{
+ "tape": "correction-replay-1216.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "the github-issues issue-view --notes of PR #1216's parent #1121 and of each ticket a replay row checks (tests/gate/kit/lane_correction_replay.py)",
+ "commands": [
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "990",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1097",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1013",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1090",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1099",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1182",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1210",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1199",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1193",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1155",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1147",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1140",
+   "--notes"
+  ],
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1121",
+   "--notes"
+  ]
+ ]
+}

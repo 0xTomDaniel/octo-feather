@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "capture-call.schema.json",
+  "title": "One line of capture.py's call log: a gh call its logging gh ran and the real gh's answer",
+  "description": "Validated by tests/gate/kit/testkit/capture.py on each line before it writes a tape; the logging gh (capture.py's LOGGER) writes exactly these keys.",
+  "type": "object",
+  "required": [
+    "argv",
+    "gh_repo",
+    "out",
+    "err",
+    "exit"
+  ],
+  "properties": {
+    "argv": {
+      "description": "gh's arguments, after `gh`",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "gh_repo": {
+      "description": "GH_REPO when set, else null",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "out": {
+      "description": "The real gh's stdout",
+      "type": "string"
+    },
+    "err": {
+      "description": "Its stderr",
+      "type": "string"
+    },
+    "exit": {
+      "description": "Its exit code",
+      "type": "integer"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gh-tape.schema.json",
+  "title": "A testkit gh tape (tests/gate/kit/testkit/recordings/*.json, the recordings testkit/gh.py replays): a list of recordings, or an object of named recording lists",
+  "description": "Validated by tests/gate/kit/testkit/capture.py: an existing tape whose group it records, before it runs any command, and the tape it writes, before writing. No other key is allowed in a recording. A list's items are recordings; an object's values are recording lists (each keyword applies to its own type only, so an error names its field's path).",
+  "type": [
+    "array",
+    "object"
+  ],
+  "items": {
+    "$ref": "#/$defs/recording"
+  },
+  "minProperties": 1,
+  "propertyNames": {
+    "pattern": "^[a-z0-9_]+$"
+  },
+  "additionalProperties": {
+    "type": "array",
+    "items": {
+      "$ref": "#/$defs/recording"
+    }
+  },
+  "$defs": {
+    "recording": {
+      "type": "object",
+      "required": [
+        "request",
+        "out",
+        "err",
+        "exit",
+        "source"
+      ],
+      "properties": {
+        "request": {
+          "description": "The call as testkit/gh.py's log line: argv joined by spaces, `GH_REPO=R ` first when set",
+          "type": "string",
+          "minLength": 1
+        },
+        "out": {
+          "description": "The answer's stdout",
+          "type": "string"
+        },
+        "err": {
+          "description": "Its stderr",
+          "type": "string"
+        },
+        "exit": {
+          "description": "Its exit code",
+          "type": "integer"
+        },
+        "source": {
+          "description": "Where the answer came from: a capture line, or an object naming a recording's provenance",
+          "type": [
+            "string",
+            "object"
+          ],
+          "minLength": 1,
+          "minProperties": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

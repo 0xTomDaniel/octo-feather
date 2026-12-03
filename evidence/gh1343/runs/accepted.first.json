@@ -3,5 +3,5 @@
  "exit": 2,
  "seconds": 260,
  "logs": "/tmp/parity-accepted-61rcdqhd",
- "first_failing": "/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-z_il17ru/tests/accepted.sh exited 1 (its output: Captured stdout/stderr below)"
+ "first_failing": "<worktree>/.git/octo-feather/parity-kit-z_il17ru/tests/accepted.sh exited 1 (its output: Captured stdout/stderr below)"
 }

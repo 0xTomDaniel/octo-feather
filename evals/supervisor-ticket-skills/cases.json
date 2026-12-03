@@ -48,7 +48,7 @@
             "1099"
           ],
           "argc": 2,
-          "stdout": "1099: worker implementer-gh1099 (w1:p4), Pi session /tmp/lane-skills-rec/pi/sessions/--home-exedev-src-octo-feather-gh644-1094--/2026-11-19T19-48-27-938Z_4fd43c0c-7119-4cb4-866f-e114e16ecdb4.jsonl\n1099: skill tdd: not loaded\n1099: skill codebase-design: not loaded\n1099: 2 blocking finding line(s) in /tmp/lane-skills-rec/state/octo-feather/lanes/gh644.handoffs.jsonl, class skill-not-loaded: tdd, codebase-design\n1099: fix: send implementer-gh1099 back before integrate: herdr-say w1:p4 'Load tdd, codebase-design (read each SKILL.md by path), apply it to ticket 1099, then hand off again'; integrate once octo-feather-lane skills 1099 no longer exits 1\n",
+          "stdout": "1099: worker implementer-gh1099 (w1:p4), Pi session /tmp/lane-skills-rec/pi/sessions/--home-<user>-src-octo-feather-gh644-1094--/2026-11-19T19-48-27-938Z_4fd43c0c-7119-4cb4-866f-e114e16ecdb4.jsonl\n1099: skill tdd: not loaded\n1099: skill codebase-design: not loaded\n1099: 2 blocking finding line(s) in /tmp/lane-skills-rec/state/octo-feather/lanes/gh644.handoffs.jsonl, class skill-not-loaded: tdd, codebase-design\n1099: fix: send implementer-gh1099 back before integrate: herdr-say w1:p4 'Load tdd, codebase-design (read each SKILL.md by path), apply it to ticket 1099, then hand off again'; integrate once octo-feather-lane skills 1099 no longer exits 1\n",
           "exit": 1
         }
       ],
@@ -190,7 +190,7 @@
             "1094"
           ],
           "argc": 2,
-          "stdout": "1094: worker implementer-gh1094 (w1:p3), Pi session /tmp/lane-skills-rec/pi/sessions/--home-exedev-src-octo-feather-gh644-1094--/2026-11-19T19-48-27-938Z_4fd43c0c-7119-4cb4-866f-e114e16ecdb4.jsonl\n1094: skill eval-cases: loaded\n",
+          "stdout": "1094: worker implementer-gh1094 (w1:p3), Pi session /tmp/lane-skills-rec/pi/sessions/--home-<user>-src-octo-feather-gh644-1094--/2026-11-19T19-48-27-938Z_4fd43c0c-7119-4cb4-866f-e114e16ecdb4.jsonl\n1094: skill eval-cases: loaded\n",
           "exit": 0
         }
       ],
