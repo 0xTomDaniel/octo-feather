@@ -291,8 +291,7 @@ def sandboxed(judge: list[str], session: str, gh: dict[str, Any], *, history: bo
                 break
             time.sleep(0.01)
         raise
-    finally:
-        LIVE.discard(p.pid)
+    LIVE.discard(p.pid)   # a killed one's group is gone already (above)
     for th in threads:
         th.join(timeout=10)   # a writer outliving the PID namespace cannot exist; do not hang if it did
     read = lambda n: b"".join(got[n]).decode(errors="replace")
