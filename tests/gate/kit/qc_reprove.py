@@ -22,8 +22,13 @@ record and head.
 
 main_merge: a lane whose only change to a covered path (src/a) came by a merge of main: `just qc`
 with no id judges nothing and writes no report. Its next own commit changes lib/b: qc judges b
-alone, marked with lib/b; a, whose path only the merge changed, is not in the report. The fake
-herdr, a pi that only logs: no model."""
+alone, marked with lib/b; a, whose path only the merge changed, is not in the report.
+
+shared: another target whose two criteria declare the same demo command, one printing a random
+token (a run of its own prints its own), acceptance-a covering src/a and acceptance-b src/b, both
+built on main by PR 5. A lane commit changing both: `just qc STATUS 9` judges both from one run
+of that command, the report naming that run for each and both records holding its one token. The
+fake herdr, a pi that only logs: no model."""
 
 from __future__ import annotations
 
@@ -36,6 +41,7 @@ from testkit import ROOT, Ran, Scratch, main, tool_homes
 from testkit.qc import LIMIT_S, STATUS, qc, reports, target
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 CLAIMS = "OCTO_FEATHER_QC_CLAIMS"
@@ -61,6 +67,20 @@ covers = ["src/a"]
 covers = ["lib/"]
 """
 B = "#!/usr/bin/env bash\n# criterion: demo#acceptance-b\ncat lib/b\n"
+SHARED = "cat src/a src/b; echo token $(od -An -N8 -tx8 /dev/urandom)"
+SHARED_TOML = f"""format = 2
+[entry]
+command = "true"
+[services]
+[fixture]
+[values]
+[demo."demo#acceptance-a"]
+command = "{SHARED}"
+covers = ["src/a"]
+[demo."demo#acceptance-b"]
+command = "{SHARED}"
+covers = ["src/b"]
+"""
 
 
 def build(p: Scratch) -> None:
@@ -86,11 +106,25 @@ def build(p: Scratch) -> None:
     qc(p, r, "5", "acceptance-a", "acceptance-b", want=0)
 
 
-def world(s: Scratch, *, prepared: bool = True) -> Path:
-    """S's world, filled with the prepared target when PREPARED: a pi that only logs (any model
-    call shows in pi.log), the box's uv cache kept while HOME moves; its repo."""
+def built_shared(p: Scratch) -> None:
+    """The shared target on main, both criteria built by PR 5 through `just qc`."""
+    r = world(p, prepared=False)
+    target(p, {"qc.toml": SHARED_TOML, "src/a": "a v1\n", "src/b": "b v1\n"})
+    qc(p, r, "5", "acceptance-a", "acceptance-b", want=0)
+
+
+def world(
+    s: Scratch,
+    *,
+    prepared: bool = True,
+    name: str = "reprove",
+    make: Callable[[Scratch], None] = build,
+) -> Path:
+    """S's world, filled with the prepared target NAME (MAKE fills it) when PREPARED: a pi that
+    only logs (any model call shows in pi.log), the box's uv cache kept while HOME moves; its
+    repo."""
     if prepared:
-        s.prepare("reprove", build)
+        s.prepare(name, make)
     (s.bin / "pi").unlink(missing_ok=True)
     (s.bin / "pi").write_text(
         f'#!/usr/bin/env bash\n[[ "${{1:-}}" == --version ]] && exit 0\n'
@@ -277,5 +311,27 @@ def main_merge(s: Scratch) -> None:
     assert "src/a" not in q.out + q.err, q.out + q.err
 
 
+def shared(s: Scratch) -> None:
+    """One lane commit making stale two criteria of one demo command: both judged from one run."""
+    r = world(s, name="reprove-once", make=built_shared)
+    s.git(r, "checkout", "-qb", "lane")
+    head = change(s, r, "lane: a and b", {"src/a": "a v2\n", "src/b": "b v2\n"})
+    just_qc(s, r, "9", want=0)
+    [rep] = reports(s, head)
+    res = {str(x["id"]): x for x in cast("list[dict[str, Any]]", rep["results"])}
+    a, b = res["acceptance-a"], res["acceptance-b"]
+    for x, path in ((a, "src/a"), (b, "src/b")):
+        assert (x["verdict"], x["head"], x["command"]) == ("pass", head, SHARED), x
+        assert x["reprove"] == {"paths": [path]}, x
+    assert a["record"] != b["record"], "one evidence record per criterion"
+    tokens = {re.findall(r"^token .+$", x["output"], re.MULTILINE)[0] for x in (a, b)}
+    assert len(tokens) == 1, f"want both judged from one run, got {tokens}"
+    runs = cast("list[dict[str, Any]]", rep["runs"])
+    assert [(x["command"], x["criteria"]) for x in runs] == [
+        (SHARED, ["demo#acceptance-a", "demo#acceptance-b"])
+    ], runs
+    assert a["run"] == b["run"] == runs[0]["run"], (a, b, runs)
+
+
 if __name__ == "__main__":
-    main(reproved, failed_again, kept, carried, main_merge)
+    main(reproved, failed_again, kept, carried, main_merge, shared)

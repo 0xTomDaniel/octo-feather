@@ -17,6 +17,11 @@ fast_workers = 3
 # fast_runs: how many fast-tier runs may run at once on the box (quality #recipes-static-first, #1213;
 # tests/gate/heavy_slot.py); one over it waits its turn. From the guard measurement: evidence/2026-11-21-gh1213-fast-priority.md.
 fast_runs = 2
+# qc_demo_runs: how many distinct demo commands one `just qc` runs at once, each in its own qc sandbox; 1 runs them one
+# by one (quality #qc-reprove, #1420; scripts/octo-feather-qc reads it, demo_runs). From the peak memory per qc
+# sandbox measured on the factory's 8-vCPU, 16 GB box (worst demo about 1 GB with its sandbox), four keep qc under a
+# third of the box's free memory: evidence/2026-12-03-gh1420-qc-demo-memory.md.
+qc_demo_runs = 4
 heavy_slots = 1
 eval_slots = 1
 # slot_grace_seconds: the slot queue's grace (#976), what it means: octo-feather-slot --help.

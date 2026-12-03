@@ -17,8 +17,9 @@ resolution make none stale, and one a lane's qc set planned stays in the set unt
 head's full gate captured, never rerun, nor sent to the demo (rules: quality spec #qc-capture,
 #qc-judgment, #qc-fallback; code: capture_store, tested, tagged_cases, unrecorded below). Capture first, no model: each other
 named criterion whose contract (qc.toml, validated by octo-feather-contract) declares a demo command under
-[demo."<spec>#<id>"] (an entry without one is metadata only) has that demo's command run at the head in the sandbox below, one sandbox per demo,
-and its command, exit status, stdout and stderr appended to the target's evidence store
+[demo."<spec>#<id>"] (an entry without one is metadata only) has that demo's command run at the head in the sandbox below, one sandbox per
+distinct command, run once however many criteria declare it (quality spec #qc-reprove), distinct ones at once up to the kit's
+gate-budget.toml qc_demo_runs (1 without it; code: demo_runs), and, for each criterion, its command, exit status, stdout and stderr appended to the target's evidence store
 (octo-feather-evidence append: demo.cmd, demo.exit, demo.stdout, demo.stderr, and screenshots/<name> for each file
 the demo wrote to $QC_SCREENSHOTS; qc.expect.json when its entry declares fixtures or artifacts: those names, and each
 artifact with whether the run left it). A demo with browser = true gets PLAYWRIGHT_BROWSERS_PATH, the box's
@@ -67,8 +68,10 @@ Report: $(octo-feather-state)/qc/<head>-<UTC stamp>-<runid>.json, new per run an
 (each demo's capture;
 `spec`, the status file's spec slug; `pr`, the PR; `results`, one per criterion: verdict (pass, fail or insufficient evidence), evidence
 state (incomplete: `missing` names what), decision source, evidence record id, judged head, `carried` true on a carried one,
-`reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), and with a record `advisory`:
-the model's answer and confidence, or unavailable with why). OCTO_FEATHER_QC_DIR: another folder for them.
+`reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), `run` on a demo's, the session of
+the run it was judged from, and with a record `advisory`:
+the model's answer and confidence, or unavailable with why; `runs`, each demo run its results were judged from: `run`,
+`command`, `exit` and `criteria`, every <spec>#<id> judged from it). OCTO_FEATHER_QC_DIR: another folder for them.
 Exit: 0 all passed, 1 some failed (or --no-sandbox), 2 none failed but some got insufficient evidence, 3 an evidence
 record or the status commit could not be written, 64 usage (PR not a
 positive integer, a STATUS named twice or holding none of the ids, an id in no STATUS or in more than one,
@@ -80,6 +83,7 @@ run it; 0, or 3 when a record could not be written). On 64 to 70 no demo
 started; after one ran, no status file is ever left modified and uncommitted.
 """
 import base64, fcntl, hashlib, importlib.machinery, importlib.util, json, os, re, secrets, shlex, shutil, signal, subprocess, sys, tempfile, threading, time, tomllib, types
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
@@ -193,6 +197,7 @@ def pi_auth():
 
 
 WARNED: set[str] = set()   # the warnings this run has printed
+LIVE: set[int] = set()   # the process groups of the sandboxes running now (demo_runs takes them down if qc is killed)
 
 
 def oauth_warning():
@@ -265,6 +270,7 @@ def sandboxed(judge: list[str], session: str, gh: dict[str, Any], *, history: bo
     p = subprocess.Popen([str(KIT / "scripts" / "octo-feather-qc-sandbox"), "--", *judge],
                          env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=pipes["stderr"][1],
                          pass_fds=[pipes[n][1] for n in ("proof", "post", "err")], process_group=0)
+    LIVE.add(p.pid)
     for n in names:
         os.close(pipes[n][1])
     try:
@@ -278,6 +284,7 @@ def sandboxed(judge: list[str], session: str, gh: dict[str, Any], *, history: bo
                 break
             time.sleep(0.01)
         raise
+    LIVE.discard(p.pid)   # a killed one's group is gone already (above)
     for th in threads:
         th.join(timeout=10)   # a writer outliving the PID namespace cannot exist; do not hang if it did
     read = lambda n: b"".join(got[n]).decode(errors="replace")
@@ -369,41 +376,133 @@ def expected(cap: dict[str, Any], r: dict[str, Any]) -> list[str]:
             + [f"artifact {a['path']} not left by the run" for a in cap.get("artifacts", []) if not a["left"]])
 
 
+@dataclass
+class DemoRun:
+    """One run of a demo command at the head in its own qc sandbox (session SESSION), shared by every criterion CIDS
+    whose qc.toml entry declares that command (quality spec #qc-reprove: a demo run once however many criteria declare
+    its command). Its outputs: RUN (None: the sandbox never ran it, or it never started after an earlier run's sandbox
+    failed), the sandbox record, the overlay upper and the screenshots."""
+    command: str
+    browser: str | None
+    session: str
+    cids: list[str]
+    run: subprocess.CompletedProcess[str] | None = None
+    sandbox: dict[str, Any] | bool = False
+    upper: list[list[str]] = field(default_factory=list)
+    shots: list[list[str]] = field(default_factory=list)
+
+    @property
+    def exit(self) -> int | None:
+        rc = None if self.run is None else self.run.returncode
+        return None if rc is None else 128 - rc if rc < 0 else rc
+
+    def view(self) -> dict[str, Any]:
+        """The run as a report names it: its session, command, exit status and the criteria judged from it."""
+        return {"run": self.session, "command": self.command, "exit": self.exit, "criteria": self.cids}
+
+
+def alive(pg: int) -> bool:
+    try:
+        os.killpg(pg, 0)
+    except OSError:
+        return False
+    return True
+
+
+BUDGET_KEY = "qc_demo_runs"   # the kit's gate-budget.toml key: demo runs at once in one qc run (demo_runs)
+
+
+def demo_bound() -> int:
+    """How many demo runs one qc run runs at once: the kit's gate-budget.toml qc_demo_runs (what it is and its
+    measurement: that file's comment), 1 without the key; a value not a positive integer is refused (64)."""
+    path = KIT / "gate-budget.toml"
+    n = tomllib.loads(path.read_text(encoding="utf-8")).get(BUDGET_KEY, 1) if path.is_file() else 1
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        die(64, f"{path}: {BUDGET_KEY} {n!r} is not a positive integer; nothing ran")
+    return n
+
+
+def demo_runs(groups: list[Named], head: str, *, nosb: bool) -> dict[str, DemoRun]:
+    """Each distinct demo command GROUPS' demos declare (a browser demo's apart: its sandbox differs), run once at
+    HEAD, at most demo_bound() at once, each in its own qc sandbox; the run each criterion id <spec>#<anchor> is
+    judged from. A sandbox that never ran its demo starts no further run. qc killed: every running sandbox's group
+    is taken down before it exits. --no-sandbox: run with this shell's access."""
+    root = git("rev-parse", "--show-toplevel")
+    shared: dict[tuple[str, bool], DemoRun] = {}
+    by: dict[str, DemoRun] = {}
+    for g in groups:
+        folder = browsers(root, [i for i in g.ids if i in g.demos and g.demos[i].get("browser")], g.stem)
+        for i in (i for i in g.ids if i in g.demos):
+            line, br = str(g.demos[i]["command"]), folder if g.demos[i].get("browser") else None
+            key = (line, br is not None)
+            if key not in shared:
+                shared[key] = DemoRun(line, br, f"qc-{head[:12]}-{groups[0].runid}-d{len(shared)}", [])
+            shared[key].cids.append(f"{g.stem}#{i}")
+            by[f"{g.stem}#{i}"] = shared[key]
+    stop = threading.Event()
+
+    def one(d: DemoRun) -> None:
+        if stop.is_set():
+            return
+        br = d.browser   # never downloads one: the box's, read-only
+        cmd = ["env", f"QC_REPO={root}", *([f"PLAYWRIGHT_BROWSERS_PATH={br}", "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1"] if br else []),
+               "sh", "-c", 'cd "$QC_REPO" || exit 127; exec sh -c "$1"', "qc-demo", d.command]
+        print(f"qc: demo {', '.join(d.cids)}: $ {d.command} (run {d.session})", file=sys.stderr)
+        if nosb:
+            d.run = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            return
+        d.run, sandbox = sandboxed(cmd, d.session, {"off": "github: none (a declared demo, no agent judge)"},
+                                   browser=br, shots=True, pi=False, qa=True)
+        d.upper = sandbox.pop("upper", [])
+        sandbox["discarded_writes"] = len(d.upper)   # the demo's writes died with its overlay
+        d.shots = sandbox.pop("shots", [])   # the screenshots it took, for the record
+        d.sandbox = sandbox
+        if d.run is None:
+            stop.set()
+
+    pool = ThreadPoolExecutor(max_workers=demo_bound() if shared else 1, thread_name_prefix="qc-demo")
+    try:
+        for f in [pool.submit(one, d) for d in shared.values()]:
+            f.result()   # a run's own exit (sandboxed's die) is qc's
+    except BaseException:   # qc killed, or a run refused: no sandbox left judging unwatched (issue #235)
+        stop.set()
+        up = list(LIVE)
+        for pg in up:
+            try:
+                os.killpg(pg, signal.SIGKILL)
+            except OSError:
+                pass
+        for _ in range(300):   # exit only once those groups are gone, their demos included (as sandboxed does)
+            if not any(alive(pg) for pg in up):
+                break
+            time.sleep(0.01)
+        pool.shutdown(wait=True, cancel_futures=True)
+        raise
+    pool.shutdown(wait=True)
+    return by
+
+
 def capture(ids: list[str], demos: dict[str, dict[str, Any]], head: str, text: dict[str, str], stem: str, runid: str,
-            report_path: Path, *, nosb: bool) -> tuple[dict[str, Result], list[dict[str, Any]]]:
-    """Capture (quality spec #qc-capture), no model, deciding nothing: each declared demo run at HEAD in its own qc
-    sandbox, what it captured appended to the target's evidence store; then each result judged from its stored
-    record alone (judged). --no-sandbox: run with this shell's access, stored nowhere. Returns (results by id, captures)."""
+            report_path: Path, runs: dict[str, DemoRun], *, nosb: bool) -> tuple[dict[str, Result], list[dict[str, Any]]]:
+    """Capture (quality spec #qc-capture), no model, deciding nothing: each declared demo's run at HEAD (RUNS, by
+    criterion id: one run per distinct command, demo_runs), what it captured appended to the target's evidence store
+    as one record per criterion; then each result judged from its stored record alone (judged), naming its run.
+    --no-sandbox: stored nowhere. Returns (results by id, captures)."""
     root = git("rev-parse", "--show-toplevel")
     done: dict[str, Result] = {}
     caps: list[dict[str, Any]] = []
-    folder = browsers(root, [i for i in ids if i in demos and demos[i].get("browser")], stem)
-    for n, i in enumerate(i for i in ids if i in demos):
-        cid, line = f"{stem}#{i}", str(demos[i]["command"])
-        br = folder if demos[i].get("browser") else None   # never downloads one: the box's, read-only
-        cmd = ["env", f"QC_REPO={root}", *([f"PLAYWRIGHT_BROWSERS_PATH={br}", "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1"] if br else []),
-               "sh", "-c", 'cd "$QC_REPO" || exit 127; exec sh -c "$1"', "qc-demo", line]
-        print(f"qc: demo {cid}: $ {line}", file=sys.stderr)
-        run: subprocess.CompletedProcess[str] | None
-        sandbox: dict[str, Any] | bool
-        upper: list[list[str]] = []
-        if nosb:
-            run, sandbox = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True), False
-        else:
-            run, sandbox = sandboxed(cmd, f"qc-{head[:12]}-{runid}-d{n}", {"off": "github: none (a declared demo, no agent judge)"},
-                                     browser=br, shots=True, pi=False, qa=True)
-            assert isinstance(sandbox, dict)
-            upper = sandbox.pop("upper", [])
-            sandbox["discarded_writes"] = len(upper)   # the demo's writes died with its overlay
-        shots: list[list[str]] = sandbox.pop("shots", []) if sandbox else []   # the screenshots it took, for the record
-        rc = None if run is None else 128 - run.returncode if run.returncode < 0 else run.returncode
-        caps.append({"id": cid, "command": line, "exit": rc, "sandbox": sandbox, "screenshots": [s for s, _ in shots]})
+    for i in (i for i in ids if i in demos):
+        cid, dr = f"{stem}#{i}", runs[f"{stem}#{i}"]
+        line, run, sandbox, upper, shots, rc = dr.command, dr.run, dr.sandbox, dr.upper, dr.shots, dr.exit
+        caps.append({"id": cid, "command": line, "exit": rc, "sandbox": sandbox, "screenshots": [s for s, _ in shots],
+                     "run": dr.session})
         if run is None:
             report_path.write_text(json.dumps({"head": head, "ids": ids, "run_id": runid, "captures": caps}, indent=2))
             die(66, f"sandbox proof failed or sandbox unavailable; demo of {cid} not run (report {report_path})")
         if nosb:
             done[i] = {"id": i, "verdict": "pass" if rc == 0 else "fail", "command": line, "exit": rc, "output": tail(run.stdout + run.stderr),
-                       "why": f"demo exit status {rc}", "evidence": "unrecorded (--no-sandbox)", "decision": "demo checks", "record": None, "head": head}
+                       "why": f"demo exit status {rc}", "evidence": "unrecorded (--no-sandbox)", "decision": "demo checks", "record": None, "head": head,
+                       "run": dr.session}
             continue
         with tempfile.TemporaryDirectory(prefix=f"qc-demo-{runid}-") as d:
             for name, body in zip(DEMO_OUTPUTS, (line + "\n", f"{rc}\n", run.stdout, run.stderr), strict=True):
@@ -420,7 +519,7 @@ def capture(ids: list[str], demos: dict[str, dict[str, Any]], head: str, text: d
             report_path.write_text(json.dumps({"head": head, "ids": ids, "run_id": runid, "captures": caps}, indent=2))
             die(3, f"evidence record for {cid} not appended: {p.stderr.strip()}; report {report_path}")
         caps[-1]["record"] = rid = p.stdout.strip()
-        done[i] = judged(i, cid, rid, head, text[i], root)
+        done[i] = judged(i, cid, rid, head, text[i], root) | {"run": dr.session}   # the run it shares (DemoRun)
         if done[i]["evidence"] == "incomplete":   # a result, never a failure to triage (quality spec #qc-results)
             done[i] |= {"verdict": "insufficient evidence", "command": line, "why": f"missing: {'; '.join(done[i]['missing'])}"}
     return done, caps
@@ -973,19 +1072,20 @@ def main(argv: list[str]) -> int:
     for s in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(s, killed)
     try:
+        runs = demo_runs(groups, head, nosb=nosb)   # every demo command once, before any result is written
         for g in groups:   # every result first: a status file written before a later demo runs would fail its read-only check
-            judge(g, head, nosb=nosb)
+            judge(g, head, runs, nosb=nosb)
         return settle(groups, pr, head, nosb=nosb)
     finally:   # never leave a status file modified and uncommitted
         restore(*(g.status for g in groups))
 
 
-def judge(g: Named, head: str, *, nosb: bool) -> None:
+def judge(g: Named, head: str, runs: dict[str, DemoRun], *, nosb: bool) -> None:
     """G's results (g.done) and its report's run record (g.raw, g.report); its status file untouched (settle)."""
     ids, text, runid, demos, stem, tests = g.ids, g.text, g.runid, g.demos, g.stem, g.tests
     out_dir = reports(); out_dir.mkdir(parents=True, exist_ok=True)
     report_path = out_dir / f"{head}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{runid}.json"
-    done, caps = capture(ids, demos, head, text, stem, runid, report_path, nosb=nosb)
+    done, caps = capture(ids, demos, head, text, stem, runid, report_path, runs, nosb=nosb)
     for i, r in tests.items():
         if r.get("carried"):   # carried (quality spec #qc-carry)
             done[i] = r
@@ -1004,7 +1104,9 @@ def judge(g: Named, head: str, *, nosb: bool) -> None:
         done[i] = done[i] | {"reprove": {"paths": paths}}
     g.done, g.report = done, report_path
     advise(done, text, stem, head, runid)
-    g.raw = {"head": head, "ids": ids, "run_id": runid, "sandbox": not nosb, "captures": caps}
+    shared = {id(d): d for i in ids if (d := runs.get(f"{stem}#{i}"))}   # the demo runs its results were judged from
+    g.raw = {"head": head, "ids": ids, "run_id": runid, "sandbox": not nosb, "captures": caps,
+             "runs": [d.view() for d in shared.values()]}
 
 
 def restore(*statuses: Path) -> None:
