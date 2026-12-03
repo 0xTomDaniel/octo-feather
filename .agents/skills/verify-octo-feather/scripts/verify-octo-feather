@@ -36,7 +36,7 @@ from typing import Any, NoReturn, cast
 import tomllib
 
 ME = "verify-octo-feather"
-FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
+FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
@@ -2572,6 +2572,86 @@ def drive_qc_stale(f: Feature) -> None:
         c.out) is not None and "2 built: 1 current, 1 stale, 0 no evidence link" in c.out)
     f.env = {}
     say(f"qc-stale evidence: {f.d}")
+
+
+def drive_qc_reprove(f: Feature) -> None:
+    """Two scratch target lanes through `just qc` with no id, PR 9: a target whose qc.toml declares a passing demo for
+    acceptance-a covering src/a and for acceptance-b covering src/b, both built on main by PR 5 (`just qc` there). The
+    lane `stale` commits a change to src/a: qc judges acceptance-a again at its head, its report marking it made stale
+    by this lane with src/a, acceptance-b not judged. The lane `main` commits only notes, then merges main, which
+    changed src/b: qc marks nothing made stale and judges nothing. Each report's marks are printed (observed as
+    `marks`)."""
+    v = f.s.contract.values
+    if "qc_demo_pass" not in v:
+        die("qc.toml [values] needs qc_demo_pass: the qc-reprove drive's scratch demos")
+    sc = RUN_DIR / "scratch" / "qc-reprove"
+    r = sc / "repo"
+    shutil.rmtree(sc, ignore_errors=True)
+    for d in ("docs/specs", "src"):
+        (r / d).mkdir(parents=True)
+    (sc / "state").mkdir()
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    for k, val in (("user.name", "verify-octo-feather"), ("user.email", "verify@octo-feather.invalid"), ("core.hooksPath", "/dev/null")):
+        git("config", k, val)
+    shutil.copy(f"{f.s.repo}/tests/fixtures/spec-status/good/demo.spec.html", r / "docs" / "specs")
+    for x in ("a", "b"):
+        (r / "src" / x).write_text(f"src/{x} v1\n")
+    (r / "qc.toml").write_text('format = 2\n[entry]\ncommand = "true"\n[services]\n[fixture]\n[values]\n' + "".join(
+        f'[demo."demo#acceptance-{x}"]\ncommand = {json.dumps(v["qc_demo_pass"])}\ncovers = ["src/{x}"]\n' for x in ("a", "b")))
+    git("add", "-A")
+    git("commit", "-q", "-m", "spec, code and contract")
+    init = subprocess.run([f.s.kit, "octo-feather-spec-status", "init", str(r / "docs" / "specs" / "demo.spec.html"),
+                           git("rev-parse", "--short", "HEAD")], capture_output=True, text=True, check=False)
+    if init.returncode:
+        die(f"qc-reprove: scratch status file not made: {init.stderr.strip()}")
+    git("add", "-A")
+    git("commit", "-q", "-m", "status")
+    f.env = {"XDG_STATE_HOME": str(sc / "state"), "OCTO_FEATHER_QC_PATH": classify_stub(f, sc)}
+    f.pre = ["env", "-C", str(r)]
+    qc = ["just", "--justfile", f"{f.s.repo}/justfile", "qc", "docs/specs/demo.status.json"]
+    f.run("built", *qc, "5", "acceptance-a", "acceptance-b")
+    f.check("built", lambda c: c.code == 0 and all(
+        json.loads(git("show", "HEAD:docs/specs/demo.status.json"))["criteria"][a]["pr"] == 5 for a in ("acceptance-a", "acceptance-b")))
+
+    def marks(name: str) -> None:
+        rep = qc_report(f, name)
+        got = {x["id"]: x["reprove"]["paths"] for x in rep.get("results", []) if x.get("reprove")}
+        f.obs(name, "marks", json.dumps(got))
+        say(f"qc-reprove {name}: report {'none' if not rep else rep.get('head', '')[:12]}; made stale by this lane: "
+            + (", ".join(f"{i} ({' '.join(ps)})" for i, ps in got.items()) or "none"))
+
+    git("checkout", "-q", "-b", "stale")
+    (r / "src" / "a").write_text("src/a v2\n")
+    git("commit", "-q", "-am", "lane stale: src/a")
+    head = git("rev-parse", "HEAD")
+    f.run("stale", *qc, "9")
+    marks("stale")
+    f.check("stale", lambda c: c.code == 0 and json.loads(c.o["marks"]) == {"acceptance-a": ["src/a"]}
+            and [(x["id"], x["verdict"], x["head"]) for x in qc_report(f, "stale")["results"]] == [("acceptance-a", "pass", head)]
+            and "  made stale by this lane: src/a" in c.out)
+    git("checkout", "-q", "main")
+    git("checkout", "-q", "-b", "lane-main")
+    (r / "notes").write_text("lane notes\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "lane main: notes")
+    git("checkout", "-q", "main")
+    (r / "src" / "b").write_text("src/b v2 from main\n")
+    git("commit", "-q", "-am", "main: src/b")
+    git("checkout", "-q", "lane-main")
+    git("merge", "-q", "--no-edit", "main")
+    head = git("rev-parse", "HEAD")
+    f.run("main", *qc, "9")
+    marks("main")
+    f.pre = []
+    f.check("main", lambda c: c.code == 0 and json.loads(c.o["marks"]) == {} and not qc_report(f, "main")
+            and f"no built criterion made stale by this lane's own commits at {head[:12]}" in c.out
+            and git("rev-parse", "HEAD") == head)
+    f.env = {}
+    say(f"qc-reprove evidence: {f.d}")
 
 
 RUNNER = "tests/gate/test_gate.py::test_script"   # the gate runner's tests/*.sh items, the gate-tiers kit copy's map
@@ -5233,6 +5313,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "template-tiers": drive_template_tiers,
     "one-execution": drive_one_execution,
     "one-execution-incomplete": drive_one_execution_incomplete,
+    "qc-reprove": drive_qc_reprove,
     "starter-acceptance": drive_starter_acceptance,
     "template-edge": drive_template_edge,
     "qa-runs": drive_qa_runs,
