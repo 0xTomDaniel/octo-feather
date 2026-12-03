@@ -34,6 +34,9 @@ until a rerun gives it pass or fail.
 A named criterion with neither a tagged test nor a declared demo gets, with no sandbox, model or judge started, the
 result insufficient evidence naming that it has neither (quality spec #qc-fallback, ADR 0035): no record, the judged
 head; it stays planned like any other insufficient evidence.
+A pass for a criterion whose contract (qc.toml at the head) declares no path it covers, no [demo."<spec>#<id>"] entry
+there, is insufficient evidence naming the covered paths as missing (quality spec #qc-results, #acceptance-built-needs-paths;
+code: sources, judge below): it stays planned, as built needs an evidence record and the paths it covers.
 Each result with a record then gets the kit's judgment model's advisory answer (advise; no gate reads it).
 Then this script sets each passed criterion to built in
 PR, or, one the default branch's status file has built, in the PR that built it there (quality spec #qc-reprove;
@@ -113,6 +116,7 @@ class Named:
     raw: dict[str, Any] = field(default_factory=dict)
     report: Path = Path()
     stale: dict[str, list[str]] = field(default_factory=dict)   # made stale by this lane: id -> changed covered paths
+    bare: list[str] = field(default_factory=list)   # ids whose contract declares no covered path (sources)
 
 
 KIT = Path(__file__).resolve().parent.parent
@@ -121,6 +125,7 @@ EVIDENCE_TOOL = KIT / "scripts" / "octo-feather-evidence"
 CONTRACT_TOOL = KIT / "scripts" / "octo-feather-contract"
 DEMO_OUTPUTS = ("demo.cmd", "demo.exit", "demo.stdout", "demo.stderr")
 NEITHER = "no tagged acceptance test and no declared demo"   # what a criterion with neither lacks (quality spec #qc-fallback)
+NO_COVERS = "covered paths: the contract (qc.toml) declares no code path this criterion covers"   # quality spec #qc-results
 
 
 def die(code: int, msg: str) -> NoReturn:
@@ -1017,8 +1022,9 @@ def named(statuses: list[Path], ids: list[str], stale: list[Stale]) -> list[Name
 
 def sources(g: Named, pr: int, head: str, root: str, declared: dict[str, dict[str, Any]], tags: dict[str, list[str]]) -> None:
     """Of G's ids, each carried or judged from a tagged test's record (g.tests), and each with a declared demo (g.demos);
-    the rest have neither (judge)."""
+    the rest have neither (judge); each whose contract declares no covered path (g.bare), so it never passes (judge)."""
     stem, text = g.stem, g.text
+    g.bare = [i for i in g.ids if not declared.get(f"{stem}#{i}", {}).get("covers")]
     carried = carry(g.ids, g.data, pr, g.spec, stem, head, root, tags)
     found = {i: tested(i, f"{stem}#{i}", head, text[i], root, tags.get(f"{stem}#{i}", [])) for i in g.ids if i not in carried}
     tests = {i: r for i, r in found.items() if r is not None}   # judged from the gate's record: no demo
@@ -1100,6 +1106,11 @@ def judge(g: Named, head: str, runs: dict[str, DemoRun], *, nosb: bool) -> None:
             print(f"qc: {stem}#{i}: {NEITHER}: insufficient evidence, nothing run", file=sys.stderr)
             done[i] = {"id": i, "verdict": "insufficient evidence", "evidence": "incomplete", "decision": None,
                        "record": None, "head": head, "missing": [NEITHER], "command": "none", "why": f"missing: {NEITHER}"}
+    for i in g.bare:   # a pass with no covered path declared is insufficient evidence (quality spec #qc-results)
+        if done[i]["verdict"] == "pass":
+            print(f"qc: {stem}#{i}: passed, but {NO_COVERS}: insufficient evidence", file=sys.stderr)
+            done[i] = done[i] | {"verdict": "insufficient evidence", "evidence": "incomplete", "missing": [NO_COVERS],
+                                 "why": f"missing: {NO_COVERS}; {done[i].get('why', '')}"}
     for i, paths in g.stale.items():   # made stale by this lane (quality spec #qc-reprove)
         done[i] = done[i] | {"reprove": {"paths": paths}}
     g.done, g.report = done, report_path

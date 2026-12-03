@@ -34,7 +34,7 @@ done
 i="$t/init"; mkdir -p "$i"; cp "$F/good/demo.spec.html" "$i/"
 git init -q "$i"; git -C "$i" add -A; git -C "$i" commit -qm spec
 "$S" init "$i/demo.spec.html" "$(git -C "$i" rev-parse HEAD)" >/dev/null
-"$S" built "$i/demo.status.json" 7 acceptance-a
+"$S" built "$i/demo.status.json" 7 acceptance-a --record 20261029T100000Z-0a0a0a0a --commit "$(git -C "$i" rev-parse HEAD)"
 "$S" check "$i" >/dev/null || fail "init + built produced a bad file"
 grep -q '"pr": 7' "$i/demo.status.json" || fail "built did not record the PR"
 
@@ -158,7 +158,7 @@ git -C "$c" update-ref refs/remotes/origin/main "$base"
 list; want 0 "default base" "4 calls"
 
 # Evidence links (quality #qc-results, #acceptance-built-links): built names its record, the commit it was captured at
-# and its demo's tests; check accepts that shape and a legacy built row, and refuses a partial or malformed link.
+# and its demo's tests; check accepts that shape, and refuses a partial or malformed link and a built row with none.
 # Staleness (#qc-stale, #acceptance-evidence-stale): `show` names each built criterion current or stale.
 e="$t/stale"; mkdir -p "$e/docs/specs" "$e/src" "$e/tests"; es="$e/docs/specs"; ES="$es/demo.status.json"
 cp "$F/good/demo.spec.html" "$es/"
@@ -204,10 +204,11 @@ perl -0pi -e 's/\[demo."demo#acceptance-b"\].*//s' "$e/qc.toml"; git -C "$e" com
 echo v3 >"$e/src/b"; git -C "$e" commit -qam "change b's code"
 show; crit_line acceptance-b | grep -qF "current: record 20261029T100000Z-0c0c0c0c captured at ${fb:0:12}, no declared demo (no covers or tests" \
   || fail "built with no declared demo not current: $out"
-# A legacy built row (status and PR only) passes check and shows as no evidence link, never stale.
-"$S" built "$ES" 7 acceptance-b; run "$e"; want 0 "legacy built row"
-show; crit_line acceptance-b | grep -qF "acceptance-b: built (PR #7), no evidence link" || fail "legacy row: $out"
-grep -qF "2 built: 0 current, 1 stale, 1 no evidence link" <<<"$out" || fail "show summary: $out"
+# A legacy built row (status and PR only) fails check, and show, naming the file and the criterion (issue-lifecycle
+# #acceptance-status-record).
+"$S" built "$ES" 7 acceptance-b; run "$e"; want 1 "legacy built row" "demo.status.json: acceptance-b: a built criterion names its evidence record"
+show; want 1 "legacy built row, show" "demo.status.json: acceptance-b: a built criterion names its evidence record"
+git -C "$e" checkout -q -- docs/specs
 # check refuses a partial or malformed link, and a planned criterion with one.
 link() { perl -0pi -e "s/\"acceptance-b\": \\{[^}]*\\}/\"acceptance-b\": $1/" "$ES"; run "$e"; want 1 "$2" "demo.status.json: acceptance-b: $3"; git -C "$e" checkout -q -- docs/specs; }
 link '{"status": "built", "pr": 7, "record": "20261029T100000Z-0a0a0a0a"}' "partial link" "names record without commit, tests"
