@@ -65,14 +65,18 @@ CREATED = RUN_DIR / "created"
 # The driving agent's own Herdr, session and state variables, never a drive's: with them a case would resolve the
 # driver's real parent, spawn line or result file and write there (#1193).
 DRIVER_LEAKS = ("HERDR_", "OCTO_FEATHER_", "XDG_STATE_HOME", "XDG_CACHE_HOME")
+# Kept although it starts OCTO_FEATHER_: inside a qc sandbox (`just qc` running a drive) it names the real herdr past the
+# sandbox's shim, which a nested qc sandbox needs; dropped, the nested sandbox wraps the outer shim, whose record socket
+# it cannot reach, and its proof fails (octo-feather-qc-sandbox --help, OCTO_FEATHER_QC_HERDR).
+DRIVER_KEEPS = ("OCTO_FEATHER_QC_HERDR",)
 
 
 def case_env(env: dict[str, str] | None = None) -> dict[str, str]:
-    """The environment of every command a drive runs: the helper's own without DRIVER_LEAKS, octo-feather state in
+    """The environment of every command a drive runs: the helper's own without DRIVER_LEAKS (DRIVER_KEEPS kept), octo-feather state in
     the run's scratch (XDG_STATE_HOME) unless ENV names one or a scratch HOME, then ENV. A drive never writes under
     the caller's state."""
     env = env or {}
-    own = {k: v for k, v in os.environ.items() if not k.startswith(DRIVER_LEAKS)}
+    own = {k: v for k, v in os.environ.items() if k in DRIVER_KEEPS or not k.startswith(DRIVER_LEAKS)}
     state = {} if "HOME" in env else {"XDG_STATE_HOME": str(RUN_DIR / "scratch" / "state")}
     return own | state | env
 
