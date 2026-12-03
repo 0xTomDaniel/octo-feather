@@ -12,6 +12,7 @@ from fast_map import (
     full_pass,
     incremental,
     listed,
+    no_venv,
     one_script,
     slot_free,
     unchanged,
@@ -43,6 +44,11 @@ def test_fast_counts_since_main(case: Case) -> None:
 @pytest.mark.criterion("quality#acceptance-map-after-merge")
 def test_fast_map_since_newest(case: Case) -> None:
     case(incremental)
+
+
+@pytest.mark.criterion("quality#acceptance-map-after-merge")
+def test_fast_map_since_newest_no_venv(case: Case) -> None:
+    case(no_venv)
 
 
 @pytest.mark.parametrize("scenario", [unchanged, one_script, listed, absent, full_pass])
