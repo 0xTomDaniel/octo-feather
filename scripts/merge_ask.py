@@ -99,6 +99,7 @@ __all__ = [  # check's interface, then the helpers octo-feather-lane's other com
     "resolution_files",
     "snapshot",
     "stamp",
+    "unwrapped",
 ]
 
 import contextlib
@@ -760,7 +761,7 @@ def _wrap(c: str, ours: str, theirs: str, base: str, err: type[Exception]) -> Wr
     )
 
 
-def _unwrapped(w: Wrap, base: str) -> list[str]:
+def unwrapped(w: Wrap, base: str) -> list[str]:
     """Each condition wrapper W fails (spec #lanes-one-head, #1332), naming the commits."""
     m = w.merge[:12]
     failed: list[str] = []
@@ -1531,12 +1532,12 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
             else:
                 qc.append(c)
                 touched |= k.files
-        elif (w := k.merge.wrap if k.merge else None) and not _unwrapped(w, base):
+        elif (w := k.merge.wrap if k.merge else None) and not unwrapped(w, base):
             wrapped.append((c, w.merge))  # it counts as M, which the walk checks
         elif w:
             why.append(
                 f"merge {c[:12]} {s[:60]!r} wraps merge {w.merge[:12]}, but "
-                f"{'; '.join(_unwrapped(w, base))}: only a merge of main, or integrate's merge of "
+                f"{'; '.join(unwrapped(w, base))}: only a merge of main, or integrate's merge of "
                 f"a worker's merge of main adding nothing and dropping nothing, keeps {kept}; "
                 f"{rerun}"
             )

@@ -7,6 +7,7 @@ from collections.abc import Callable
 import pytest
 from slot import (
     back_to_back,
+    grant_ends,
     granted,
     new_reads_old,
     old_reads_new,
@@ -106,3 +107,8 @@ def test_self_asked(case: Case) -> None:
 @pytest.mark.criterion("quality#acceptance-slot-self-grant-ends")
 def test_self_grant_ends(case: Case) -> None:
     case(self_grant_ends)
+
+
+@pytest.mark.e2e  # waits out a real 1 s bound (quality spec #test-kinds)
+def test_grant_ends(case: Case) -> None:
+    case(grant_ends)

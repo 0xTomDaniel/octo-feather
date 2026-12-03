@@ -21,6 +21,9 @@ self_grant_ends (quality #acceptance-slot-self-grant-ends, #1327): through `just
 implementer's run, granted at once, ends red; once its hold is gone (the grace 0, so no wall
 clock) gh8's implementer's run is granted the slot at once and runs its tests; nobody told. The
 grace's own timing and the killed hold: tests/gate/kit/test_slot_queue.py's self_grant_ends.
+grant_ends (#1412): a director's grant, its run's follow-up inside the bound kept, ends at a
+status a bound after its last run, KIND.log naming why, nobody told; the next lane's run is granted
+at once.
 sandboxed: a 31-item run inside the qc sandbox (a `just qc` demo, as qa runs its cases there)
 from that same ungranted agent runs.
 
@@ -769,6 +772,35 @@ def self_grant_ends(s: Scratch) -> None:
     assert said(s) == [], said(s)  # nobody told, the director's pane included
 
 
+def grant_ends(s: Scratch) -> None:
+    """A director's grant ends a bound after its lane's last run (#1412): a follow-up run of gh7
+    past the grace, inside the bound, runs under it still; a status past the bound (its grace
+    longer, the queue empty) shows no holder
+    and the slot log's line why, nobody told; gh8's run is then granted the slot at once."""
+    world(s)  # grace 0, the bound BOUND
+    s.run([SLOT, "grant", "gh7", "--kind", "heavy"], env=DIRECTOR)
+    end(holding(s))
+    end(holding(s))  # the follow-up run, under the director's grant still
+    st = holder(s)
+    assert "holder: gh7 (granted " in st, st
+    assert " by w1:p1, " in st, st
+    time.sleep(1.2)  # past a bound of 1 s, set below on the status's check, its grace longer
+    out = s.run(
+        [SLOT, "status"], env={"OCTO_FEATHER_SLOT_BOUND": "1", "OCTO_FEATHER_SLOT_GRACE": "3"}
+    ).out
+    heavy = out.split("\neval (", 1)[0].splitlines()
+    assert "  holder: none" in heavy, out
+    why = " heavy: lane gh7's grant by w1:p1 ended (its run ended, no run within the 1 s bound)"
+    assert heavy[-1].startswith("  last: "), out
+    assert heavy[-1].endswith(why), out
+    p = holding(s, "gh8")
+    try:
+        assert " by self w8:p3, " in holder(s), holder(s)  # granted at once: the slot was free
+    finally:
+        end(p)
+    assert said(s) == [], said(s)  # nobody told, the director's pane included
+
+
 def two_sessions(s: Scratch) -> None:
     """Holder gh7 in the default session, gh8 queued from session sb: both notices go to sb."""
     world(s)
@@ -804,4 +836,5 @@ if __name__ == "__main__":
         back_to_back,
         self_asked,
         self_grant_ends,
+        grant_ends,
     )
