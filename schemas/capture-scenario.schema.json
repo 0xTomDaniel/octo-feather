@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "capture-scenario.schema.json",
+  "title": "A capture scenario: tests/gate/kit/testkit/scenarios/NAME.json, the commands tests/gate/kit/testkit/capture.py runs against the real gh to record a tape",
+  "description": "Validated by capture.py before it runs any command or writes a tape (quality spec #acceptance-edge-validated); field meanings: capture.py's docstring. No other key is allowed.",
+  "type": "object",
+  "required": [
+    "tape",
+    "repo",
+    "about",
+    "commands"
+  ],
+  "properties": {
+    "tape": {
+      "description": "The tape's file name under testkit/recordings/",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]*\\.json$"
+    },
+    "repo": {
+      "description": "OWNER/NAME of the GitHub repository the scratch clone's origin names",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "about": {
+      "description": "What the run records, into each recording's source",
+      "type": "string",
+      "minLength": 1
+    },
+    "commands": {
+      "description": "Each command an argv; {kit} stands for the kit root",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "group": {
+      "description": "For a tape of named recording lists: the one list this scenario records",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    }
+  },
+  "additionalProperties": false
+}

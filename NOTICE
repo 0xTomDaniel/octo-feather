@@ -97,3 +97,6 @@ Vendored, not from octo-lite, under .agents/skills/ with patches in .skillfile/p
     transcript facts as the grade. Rewritten for Pi and the kit's factory evals; no
     skill-creator code or text is copied (its runner, description loop and viewer
     assume Claude Code, docs/adr/0001).
+
+The vendored skills' upstream licence files, byte for byte at their Skillfile pins, are in
+LICENSES/ (LICENSES/README.md names each file's source repo, path and commit).

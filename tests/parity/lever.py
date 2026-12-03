@@ -110,15 +110,22 @@ issuecomment-7241141982): a run selecting an e2e item is no fast-tier run, so he
 as every lever run's is (one item, or one kit file), the slot answers `free:` (its --help, The
 rule) and nothing keeps that run from sharing what a full gate's same e2e test assumes it has alone
 (ports, a systemd unit name, a Herdr session, a state dir, time limits inside the test). So under
---background the lever refuses (exit 3, its own: E2E_UNPROVED; `lever: refused: e2e family not
-proved beside a full gate: CASE: SIDE ID ...`, each e2e item named) a case whose old or new test
-holds an item marked e2e, unless its case.toml names its family (`e2e_family`): set only on the
-cases of a family whose case ran under --background beside a full `just check` running the same
-test, both green, sharing no resource, the gate's time for that item unchanged within noise
-(evidence/gh1343/e2e-families.md, the family table). Which items are e2e: the gate's own
-collection in the copy (`just test --collect-only` with OCTO_FEATHER_GATE_ITEMS,
-tests/gate/conftest.py), the old test restored from old_at first; refused (exit 2) when it fails.
-Nothing of either side runs before. Without --background nothing changes.
+--background a case whose old or new test holds an item marked e2e, unless its case.toml names its
+family (`e2e_family`: set only on the cases of a family whose case ran under --background beside a
+full `just check` running the same test, both green, sharing no resource, the gate's time for that
+item unchanged within noise; evidence/gh1343/e2e-families.md, the family table), starts only while
+no run holds the heavy slot (#1399, director's ruling 2026-12-01, lane gh1393), so it overlaps a
+full gate for at most its own run. The lever says so (`lever: e2e family not proved beside a full
+gate: CASE: SIDE ID ...; ...`, each e2e item named), then reads the heavy slot's runs as
+octo-feather-slot does (scripts/slot_queue.py, held: under the slot's files lock, the lock every
+take holds while it flocks a slot, never a bare flock on a slot's lock, so a gate's take is never
+refused because the lever looked) and, as at the memory floor, prints its check and waits while a
+run holds it, printing each wait's start, end and the run seen holding it (`lever: heavy slot:
+waiting from TIME: held by pid P of lane L since S, N items`; read every 5 s). A gate taking the
+slot once the case started is not waited for. Which items are e2e: the gate's own collection in the
+copy (`just test --collect-only` with OCTO_FEATHER_GATE_ITEMS, tests/gate/conftest.py), the old
+test restored from old_at first; refused (exit 2) when it fails. Nothing of either side runs
+before. Without --background nothing changes.
 
 Stopping (#1363 review): on SIGTERM or SIGINT (a pass's unit ended under it, its wall cap, a
 hand's Ctrl-C) the lever stops its runs and removes what it made, its run record (--background),
@@ -170,7 +177,6 @@ KIT_PATH = re.compile(r'\$\{?kit\}?"?/(tests/[A-Za-z0-9_./-]+)')
 BACKGROUND = "--background"
 FLOOR_GIB = 3
 POLL_SECONDS = 5
-E2E_UNPROVED = 3  # --background on an e2e case whose family is not proved (--help, E2e families)
 
 
 class RefusedError(Exception):
@@ -256,6 +262,36 @@ def memory_floor() -> None:
     sys.stdout.write(
         f"lever: memory: wait ended {time.strftime('%Y-%m-%dT%H:%M:%S%z')} after "
         f"{time.monotonic() - start:.0f} s: MemAvailable {seen:.1f} GiB, {floor}\n"
+    )
+    sys.stdout.flush()
+
+
+def heavy_slot() -> None:
+    """Waited while a run holds the heavy slot, its runs read under its files lock (slot_queue's
+    held), the check and each wait printed as the memory floor's (--help, E2e families)."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import slot_queue  # noqa: PLC0415 (the kit's slot module, beside its commands)
+
+    try:
+        q = slot_queue.box("heavy", ROOT / "gate-budget.toml", os.environ)
+        seen = q.held()
+    except slot_queue.Refused as e:
+        refuse(f"the heavy slot cannot be read: {e}")
+    if not seen:
+        sys.stdout.write("lever: heavy slot: no run holds it: no wait\n")
+        sys.stdout.flush()
+        return
+    start, since = time.monotonic(), time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    holder = "; ".join(r.show() for r in seen)
+    sys.stdout.write(f"lever: heavy slot: waiting from {since}: held by {holder}\n")
+    sys.stdout.flush()
+    while seen:
+        holder = "; ".join(r.show() for r in seen)
+        time.sleep(POLL_SECONDS)
+        seen = q.held()
+    sys.stdout.write(
+        f"lever: heavy slot: wait ended {time.strftime('%Y-%m-%dT%H:%M:%S%z')} after "
+        f"{time.monotonic() - start:.0f} s: no run holds it (last held by {holder})\n"
     )
     sys.stdout.flush()
 
@@ -658,11 +694,13 @@ def main() -> int:
             sys.stdout.write(f"restored from {old_at}: {' '.join(sorted(files))}\n")
             lever = Lever(k, logs, case, files)
             if background and "e2e_family" not in case and (e2e := lever.e2e()):
-                sys.stderr.write(
-                    f"lever: refused: e2e family not proved beside a full gate: {args[0]}: "
-                    f"{'; '.join(e2e)}; case.toml names no e2e_family (--help, E2e families)\n"
+                sys.stdout.write(
+                    f"lever: e2e family not proved beside a full gate: {args[0]}: "
+                    f"{'; '.join(e2e)}; case.toml names no e2e_family: started only while no "
+                    "run holds the heavy slot (--help, E2e families)\n"
                 )
-                return E2E_UNPROVED
+                sys.stdout.flush()
+                heavy_slot()
             results = [lever.run(None, how)]
             results += [lever.run(p, None) for p in defects]
             if defects and all(o == 0 for o, _ in results[1:]):

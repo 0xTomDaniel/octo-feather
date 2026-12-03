@@ -6,6 +6,7 @@ needs = [
     "tests/gate/kit/qc_gh.py",
 ]
 new = "tests/gate/kit/test_qc_gh.py"
+e2e_family = "qc-gh-snapshot"  # proved beside a full gate (lever.py --help, E2e families; evidence/gh1393/e2e-families.md)
 
 # How the clean old run shows it ran each file a defect patches (lever.py --help): coverage: a Python kit script run by the kit venv's python: coverage.py measures it.
 [ran]

@@ -13,13 +13,14 @@ them at old_at, and parity holds. `net`: the old and new tests connect to a list
 caller's loopback; both fail, and the listener counts no connection. `pyt`: a pytest old item and
 new file, run with --background while the box's one fast-run turn is held and MemAvailable reads
 under the floor (a file bound over /proc/meminfo by bwrap, the reading the box's kernel gives).
-`e2e` and `e2e-proved`: an old item marked e2e (#1369); the first names no e2e_family, the second
-one, each run with --background.
+`e2e` and `e2e-proved`: an old item marked e2e (#1369); the first names no e2e_family (it starts
+only while no run holds the heavy slot, #1399), the second one, each run with --background.
 """
 
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import re
 import shutil
@@ -227,19 +228,57 @@ def background_run(s: Scratch) -> None:
 
 
 def e2e_family(s: Scratch) -> None:
-    """--background on a case whose old test is e2e: with no e2e_family the lever refuses it,
-    exit 3, naming the e2e item, and runs neither side; with one it runs, its old run an e2e one
-    asking the heavy slot as any, and parity holds."""
+    """--background on a case whose old test is e2e. With no e2e_family: while a take holds the
+    heavy slot's files lock (as octo-feather-slot's take holds it while it flocks the slot) the
+    lever looks at no slot lock, so the take's own flock (LOCK_NB) of the slot is never refused;
+    that take's run then holding the slot, the lever waits, printing the wait from and the run it
+    sees holding it, and runs no side; once that run ends the lever says the wait ended and runs
+    the case, and parity holds. With one it runs, its old run an e2e one asking the heavy slot as
+    any, and parity holds."""
     k = _kit(s)
+    slots = s.home / ".local" / "state" / "octo-feather" / "slots"
+    slots.mkdir(parents=True)
     mem = s.root / "meminfo"
     _meminfo(mem, 8)
     bind = ["bwrap", "--dev-bind", "/", "/", "--bind", str(mem), "/proc/meminfo", "--"]
     lever = [*bind, "python3", str(k / "tests" / "parity" / "lever.py"), "--background"]
-    no = s.run([*lever, "e2e"], cwd=k, want=3)
-    said = "lever: refused: e2e family not proved beside a full gate: e2e: old tests/test_e2e.py::"
-    assert said in no.err, no
-    assert "defect: none" not in no.out, no
+    env = s.env | {"PYTHONUNBUFFERED": "1"}
+    p = subprocess.Popen([*lever, "e2e"], cwd=k, env=env, stdout=subprocess.PIPE, text=True)
+    assert p.stdout is not None
+    out = ""
+    said = "lever: e2e family not proved beside a full gate: e2e: old tests/test_e2e.py::"
+    run = {"pid": os.getpid(), "lane": "gh5", "since": "2026-12-01T10:00:00Z", "items": 400}
+    with (slots / "heavy.files.lock").open("a") as files:
+        fcntl.flock(files, fcntl.LOCK_EX)  # a take under way: its files lock held
+        while said not in out:
+            line = p.stdout.readline()
+            assert line, f"the lever ended before its heavy-slot check: {out}"
+            out += line
+        time.sleep(2)  # the lever at its check now, its look at the slot due
+        gate = (slots / "heavy-0.lock").open("a")
+        fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)  # the take's flock: never refused
+        (slots / "heavy-0.run.json").write_text(json.dumps(run))
+    try:
+        while "lever: heavy slot: " not in out:
+            line = p.stdout.readline()
+            assert line, f"the lever ended before its heavy-slot check: {out}"
+            out += line
+        held = "held by pid {pid} of lane gh5 since 2026-12-01T10:00:00Z, 400 items".format(**run)
+        assert re.search(f"\nlever: heavy slot: waiting from [^\n]*: {held}\n$", out), out
+        time.sleep(1)
+        assert p.poll() is None, out
+    finally:
+        (slots / "heavy-0.run.json").unlink()
+        gate.close()  # the gate run ended
+    rest, _ = p.communicate(timeout=120)
+    out += rest
+    assert p.returncode == 0, out
+    assert f"no run holds it (last {held})" in out, out
+    ended = out.index("lever: heavy slot: wait ended ")  # no side ran before it
+    assert ended < out.index("defect: none  old: pass (exit 0)  new: pass (exit 0)"), out
+    assert "parity holds" in out, out
     yes = s.run([*lever, "e2e-proved"], cwd=k)
+    assert "lever: heavy slot:" not in yes.out, yes  # a proved family: no heavy-slot check
     assert "defect: none  old: pass (exit 0)  new: pass (exit 0)" in yes.out, yes
     assert "parity holds" in yes.out, yes
     assert "heavy slot: free:" in _log(yes.out, "none.old.log"), yes  # an e2e run, as ever

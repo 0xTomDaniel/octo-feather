@@ -2,7 +2,7 @@
 
 Commands, exact. At 67ce2d7b: in a scratch git repo of 67ce2d7b's files (`git archive 67ce2d7b | tar -x`, committed, this worktree fetched as its origin for the kit history the lever reads), with the kit venv:
 
-    GATE_WORKERS=4 uv run --project /home/exedev/src/octo-feather-gh1274-1333 --locked --offline python tests/parity/lever.py CASE
+    GATE_WORKERS=4 uv run --project <worktree> --locked --offline python tests/parity/lever.py CASE
 
 At the split (d52c6e79; the split commit on this branch differs from it in post_merge.py's docstring interface line only): the same command in this worktree.
 
@@ -36,7 +36,7 @@ restored from cc7f6b7: tests/lane-judge.sh tests/spend-out
 Clean old run fails with:
 
 ```
-/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-fzhdbstx/tests/lane-judge.sh exited 1 (its output: Captured stdout/stderr below)
+<worktree>/.git/octo-feather/parity-kit-fzhdbstx/tests/lane-judge.sh exited 1 (its output: Captured stdout/stderr below)
 lane-judge test: 'verdict 7 01db278 /tmp/gate.Vuy9Iz/tmp.LOTlXXsaVO/report' want exit 0, got 1:  octo-feather-lane verdict: report names no Range: add `Range: <from>..<to>`, the commit the review diffed from and the head it reviewed (scope: .agents/skills/code-review/SKILL.md (Verdict step)), then rerun
 ```
 
@@ -76,9 +76,9 @@ parity FAILS: want both pass with no defect, both fail on each; logs: /tmp/parit
 Clean old run fails with:
 
 ```
-/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-eqh8pium/.venv/bin/python /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-eqh8pium/tests/gate/kit/lane_judge.py real_suite call-evidence exited 1 (its output: Captured stdout/stderr below)
+<worktree>/.git/octo-feather/parity-kit-eqh8pium/.venv/bin/python <worktree>/.git/octo-feather/parity-kit-eqh8pium/tests/gate/kit/lane_judge.py real_suite call-evidence exited 1 (its output: Captured stdout/stderr below)
     assert p.returncode == want, said
-AssertionError: /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-eqh8pium/scripts/octo-feather-lane verdict 7 34faae6 /tmp/gate.YtdFQZ/pytest-of-exedev/pytest-0/prepared-base/report: exit 1, want 0
+AssertionError: <worktree>/.git/octo-feather/parity-kit-eqh8pium/scripts/octo-feather-lane verdict 7 34faae6 /tmp/gate.YtdFQZ/pytest-of-exedev/pytest-0/prepared-base/report: exit 1, want 0
 octo-feather-lane verdict: report names no Range: add `Range: <from>..<to>`, the commit the review diffed from and the head it reviewed (scope: .agents/skills/code-review/SKILL.md (Verdict step)), then rerun
 ```
 
@@ -118,9 +118,9 @@ parity FAILS: want both pass with no defect, both fail on each; logs: /tmp/parit
 Clean old run fails with:
 
 ```
-/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-89192s3i/.venv/bin/python /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-89192s3i/tests/gate/kit/lane_judge.py real_suite ticket-slice exited 1 (its output: Captured stdout/stderr below)
+<worktree>/.git/octo-feather/parity-kit-89192s3i/.venv/bin/python <worktree>/.git/octo-feather/parity-kit-89192s3i/tests/gate/kit/lane_judge.py real_suite ticket-slice exited 1 (its output: Captured stdout/stderr below)
     assert p.returncode == want, said
-AssertionError: /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-89192s3i/scripts/octo-feather-lane verdict 7 f0593e8 /tmp/gate.xkqGMZ/pytest-of-exedev/pytest-0/prepared-base/report: exit 1, want 0
+AssertionError: <worktree>/.git/octo-feather/parity-kit-89192s3i/scripts/octo-feather-lane verdict 7 f0593e8 /tmp/gate.xkqGMZ/pytest-of-exedev/pytest-0/prepared-base/report: exit 1, want 0
 octo-feather-lane verdict: report names no Range: add `Range: <from>..<to>`, the commit the review diffed from and the head it reviewed (scope: .agents/skills/code-review/SKILL.md (Verdict step)), then rerun
 ```
 
@@ -160,9 +160,9 @@ parity FAILS: want both pass with no defect, both fail on each; logs: /tmp/parit
 Clean old run fails with:
 
 ```
-/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-v9_yz7sy/.venv/bin/python /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-v9_yz7sy/tests/gate/kit/lane_judge.py rerun_in_place exited 1 (its output: Captured stdout/stderr below)
+<worktree>/.git/octo-feather/parity-kit-v9_yz7sy/.venv/bin/python <worktree>/.git/octo-feather/parity-kit-v9_yz7sy/tests/gate/kit/lane_judge.py rerun_in_place exited 1 (its output: Captured stdout/stderr below)
     assert p.returncode == want, said
-AssertionError: /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-v9_yz7sy/scripts/octo-feather-lane verdict 7 0210937 /tmp/gate.qvSnhA/pytest-of-exedev/pytest-0/prepared-base/report: exit 1, want 0
+AssertionError: <worktree>/.git/octo-feather/parity-kit-v9_yz7sy/scripts/octo-feather-lane verdict 7 0210937 /tmp/gate.qvSnhA/pytest-of-exedev/pytest-0/prepared-base/report: exit 1, want 0
 octo-feather-lane verdict: report names no Range: add `Range: <from>..<to>`, the commit the review diffed from and the head it reviewed (scope: .agents/skills/code-review/SKILL.md (Verdict step)), then rerun
 ```
 
@@ -202,9 +202,9 @@ parity FAILS: want both pass with no defect, both fail on each; logs: /tmp/parit
 Clean old run fails with:
 
 ```
-/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-iwgymki6/.venv/bin/python /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-iwgymki6/tests/gate/kit/lane_judge.py threshold below exited 1 (its output: Captured stdout/stderr below)
+<worktree>/.git/octo-feather/parity-kit-iwgymki6/.venv/bin/python <worktree>/.git/octo-feather/parity-kit-iwgymki6/tests/gate/kit/lane_judge.py threshold below exited 1 (its output: Captured stdout/stderr below)
     assert p.returncode == want, said
-AssertionError: /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-iwgymki6/scripts/octo-feather-lane verdict 7 aee171b /tmp/gate.ogkI0r/pytest-of-exedev/pytest-0/prepared-base/report: exit 1, want 0
+AssertionError: <worktree>/.git/octo-feather/parity-kit-iwgymki6/scripts/octo-feather-lane verdict 7 aee171b /tmp/gate.ogkI0r/pytest-of-exedev/pytest-0/prepared-base/report: exit 1, want 0
 octo-feather-lane verdict: report names no Range: add `Range: <from>..<to>`, the commit the review diffed from and the head it reviewed (scope: .agents/skills/code-review/SKILL.md (Verdict step)), then rerun
 ```
 
@@ -244,9 +244,9 @@ parity FAILS: want both pass with no defect, both fail on each; logs: /tmp/parit
 Clean old run fails with:
 
 ```
-/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-w4fstsqy/.venv/bin/python /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-w4fstsqy/tests/gate/kit/lane_judge.py threshold meets exited 1 (its output: Captured stdout/stderr below)
+<worktree>/.git/octo-feather/parity-kit-w4fstsqy/.venv/bin/python <worktree>/.git/octo-feather/parity-kit-w4fstsqy/tests/gate/kit/lane_judge.py threshold meets exited 1 (its output: Captured stdout/stderr below)
     assert p.returncode == want, said
-AssertionError: /home/exedev/src/octo-feather/.git/octo-feather/parity-kit-w4fstsqy/scripts/octo-feather-lane verdict 7 0df4cfc /tmp/gate.MlIVbt/pytest-of-exedev/pytest-0/prepared-base/report: exit 1, want 0
+AssertionError: <worktree>/.git/octo-feather/parity-kit-w4fstsqy/scripts/octo-feather-lane verdict 7 0df4cfc /tmp/gate.MlIVbt/pytest-of-exedev/pytest-0/prepared-base/report: exit 1, want 0
 octo-feather-lane verdict: report names no Range: add `Range: <from>..<to>`, the commit the review diffed from and the head it reviewed (scope: .agents/skills/code-review/SKILL.md (Verdict step)), then rerun
 ```
 
@@ -285,7 +285,7 @@ restored from 3e8c414: tests/fixtures/lane-tickets/bodies/10.json tests/fixtures
 Clean old run fails with:
 
 ```
-/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-uqef08zc/tests/lane-tickets.sh exited 127 (its output: Captured stdout/stderr below)
+<worktree>/.git/octo-feather/parity-kit-uqef08zc/tests/lane-tickets.sh exited 127 (its output: Captured stdout/stderr below)
 git (kit stash guard /tmp/gate.7STYzA/tmp.0YB3eJlw3f/sys/git): no git on PATH after this guard, and OCTO_FEATHER_GIT is unset
 git (kit stash guard /tmp/gate.7STYzA/tmp.0YB3eJlw3f/sys/git): no git on PATH after this guard, and OCTO_FEATHER_GIT is unset
 ```
@@ -318,6 +318,6 @@ restored from 644fad70: tests/fixtures/lane-spend/curl tests/lane-spend.sh tests
 Clean old run fails with:
 
 ```
-/home/exedev/src/octo-feather/.git/octo-feather/parity-kit-n_x44eeu/tests/lane-spend.sh exited 1 (its output: Captured stdout/stderr below)
+<worktree>/.git/octo-feather/parity-kit-n_x44eeu/tests/lane-spend.sh exited 1 (its output: Captured stdout/stderr below)
 lane-spend test: reconcile row for today, want '  today          $1.500000    $0.250000    $1.250000  (1 ledger calls of unknown cost)' in: Spend ledger: /tmp/gate.6rLfwJ/tmp.l4y2KLdtz2/state/octo-feather/sessions/rc/spend.jsonl (4 calls)
 ```

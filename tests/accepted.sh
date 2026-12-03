@@ -97,6 +97,13 @@ set +e; out="$("$A" 2>&1)"; rc=$?; set -e
 printf '{"id": "ag1", "event": "handoff", "actor": "agent", "createdAt": "2026-10-20T15:59:00.000Z", "version": "%s"}\n' "$V1" \
   > "$spool/1792509686764211199-handoff-ag1.json"
 run 0 "$s"; [[ "$out" == "accepted $c2 "*"handoff=acc3" ]] || fail "an agent-actor hand-off counted: $out"
+# #1305: --slug reads only that slug's rows of the spec path (a shaping branch spec/<slug>), never
+# the newest Accept over all of them: a-old's row at c1 is not accepted though a-flow's at c2 is.
+row "$c1" 2026-10-20T15:20:00Z | sed 's/a-flow/a-old/g' > "$state/hosting/other/registry.toml"
+run 0 "$s" --slug a-flow; [[ "$out" == "accepted $c2 slug=a-flow "*"session=default"* ]] || fail "--slug a-flow: $out"
+run 1 "$s" --slug a-old; [[ "$out" == "not accepted: $s: a-old: Accept spec was pressed on version "* ]] || fail "--slug a-old took another row's Accept: $out"
+run 1 "$s" --slug a-new
+[[ "$out" == "not accepted: $s has no review row of slug a-new (its rows' slugs: a-flow, a-old); register it as a-new, then press Accept spec" ]] || fail "--slug with no row: $out"
 row 0123456789abcdef0123456789abcdef01234567 2026-10-20T16:00:00Z > "$state/hosting/other/registry.toml"
 run 0 "$s"; [[ "$out" == "accepted $c2 "*"session=default"* ]] || fail "a missing commit in another session hid the accepted row: $out"
 row 0123456789abcdef0123456789abcdef01234567 2026-10-20T16:00:00Z > "$state/hosting/default/registry.toml"
@@ -116,4 +123,4 @@ real; [[ "$rc" == 1 && "$out" == *"a-flow: no hand-off"* ]] || fail "row review-
 handoff 1792509686764211301 real1 "$V1"
 real; [[ "$rc" == 0 && "$out" == "accepted $c0 slug=a-flow "*" session=default "*"handoff=real1" ]] || fail "Accept on the registered row: rc=$rc $out"
 (cd "$r0" && python3 "$host" stop >/dev/null) || fail "pinned review-host stop"
-echo "accepted: ok (unregistered, no hand-off, hand-written key, Accept at base, newer comments, stale base, re-accept, absolute/./subdir SPEC_PATH, unregistered reason, no argument, agent actor, missing commit; versions and registry from pinned Spec Chat: review-host register, then Accept)"
+echo "accepted: ok (unregistered, no hand-off, hand-written key, Accept at base, newer comments, stale base, re-accept, absolute/./subdir SPEC_PATH, unregistered reason, no argument, agent actor, --slug, missing commit; versions and registry from pinned Spec Chat: review-host register, then Accept)"

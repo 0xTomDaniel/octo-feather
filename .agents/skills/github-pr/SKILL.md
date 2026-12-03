@@ -70,6 +70,15 @@ durable workflow artifacts.
 - Do not depend on the formal Review API, reviewer identity, checks, or labels.
 - Never merge or approve as the owner reviewer.
 
+## Spec PR
+
+- When: director, on the owner's `build <spec>` once `octo-feather-accepted`
+  exits 0 on it, before any lane code, in the spec's shaping branch's worktree.
+- How: run `octo-feather-spec-pr`; its `--help` owns its steps, flags, body
+  and refusals. On a refusal, do its fix, then rerun it.
+- The open PRs on the same spec it prints are your input for merge order; the
+  command never acts on them.
+
 ## Merge And Issue Sync
 
 - Merge: who merges, when, and at which head is spec `#gates-merge` alone

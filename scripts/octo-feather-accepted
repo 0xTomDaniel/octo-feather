@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""octo-feather-accepted SPEC_PATH [--repo DIR]
+"""octo-feather-accepted SPEC_PATH [--repo DIR] [--slug SLUG]
 
 Kickoff check (docs/adr/0021): did the owner press Accept spec on SPEC_PATH at
 an exact commit?
@@ -21,6 +21,11 @@ base commit must exist in --repo (default: cwd) and hold the spec.
 
 A registry `accepted` key is ignored: only the page's Accept counts.
 
+--slug SLUG reads only the rows of that slug: the same spec path can have several rows (a
+revision shaped beside an earlier one, each its own slug and base), and a shaping branch
+spec/<slug> takes its own row's Accept, not the newest over all rows. No row of that slug for
+SPEC_PATH is not accepted, naming the slugs it has.
+
 This is an accident guard, not a security boundary. Spec Chat refuses agent
 writes to the owner's side of a spool over HTTP, and no kit role or skill writes there,
 but any local process can write a file into it.
@@ -32,6 +37,7 @@ exits 1. Reads only.
 import hashlib, html, json, os, re, subprocess, sys, tomllib
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import Any, cast
 
 # Spec Chat's served page (skill/review-spec/assets/review-serve.py, _share_meta and
 # _spec_page): the file with any missing description and Open Graph meta added
@@ -121,11 +127,30 @@ def row_spec(row) -> str:
     return os.path.normpath(spec).replace(os.sep, "/")
 
 
+def option(args: list[Any], name: str) -> str | None:
+    """The value of option NAME, taken out of ARGS, or None."""
+    if name not in args[:-1]:
+        return None
+    i = args.index(name); value = args[i + 1]; del args[i:i + 2]
+    return value
+
+
+def of_slug(rows: list[Any], slug: str, spec: str) -> list[Any]:
+    """The (session, row) pairs of ROWS whose slug is SLUG; none prints why SPEC is not accepted."""
+    got = [(s, r) for s, r in rows if r.get("slug") == slug]
+    if not got:
+        slugs = sorted({str(r.get("slug", "?")) for _, r in rows})
+        print(f"not accepted: {spec} has no review row of slug {slug} (its rows' slugs: {', '.join(slugs)}); "
+              f"register it as {slug}, then press Accept spec")
+    return got
+
+
 def main(argv):
     args = list(argv)
     repo = "."
     if "--repo" in args:
         i = args.index("--repo"); repo = args[i + 1]; del args[i:i + 2]
+    slug = option(cast("list[Any]", args), "--slug")
     if len(args) != 1 or args[0] in ("-h", "--help"):
         print(__doc__.strip(), file=sys.stderr); return 64
     top, spec = repo_relative(args[0], repo)
@@ -144,6 +169,8 @@ def main(argv):
     if not rows:
         print(f"not accepted: SPEC_PATH {args[0]} (tried {spec} relative to {top}) is not registered with the review service "
               f"(registered: {', '.join(sorted(seen)) or 'none'}); register it, then press Accept spec"); return 1
+    if slug is not None and not (rows := of_slug(cast("list[Any]", rows), slug, spec)):
+        return 1
     accepted, why = [], []
     for session, row in rows:
         slug, base = row.get("slug", "?"), str(row.get("base", ""))

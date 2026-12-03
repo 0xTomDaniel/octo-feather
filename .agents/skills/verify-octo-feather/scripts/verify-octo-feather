@@ -37,7 +37,7 @@ import tomllib
 
 ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
-            "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch")
+            "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -4268,6 +4268,177 @@ def drive_spec_revision_init(f: Feature) -> None:
     say(f"spec-revision-init evidence: {f.d}")
 
 
+# The realcase demos of octo-feather-spec-pr (#1305, #1306): branch, the main their origin held (a ref of
+# spec-pr-realcase.bundle), the head each pushed (a tag there), the owner's Accept as Spec Chat held it (registry row
+# id, slug, base; the review page's hand-off file name and text, unmodified), the --notes text, the gh tape, the ref
+# the branch stood at, the SPEC named, and each run's case: (name, the writes it made, a line it printed).
+SPEC_PR_SPEC = "docs/specs/gh275-demo.spec.html"
+SPEC_PR_NEW = ("Build notes (the shaper's, not spec text): the demo spec of lane gh275, #1305.\n"
+               "One lane: greet with no name first, then --name.\n")
+SPEC_PR_REV = ("Build notes (the shaper's, not spec text): the revision demo of lane gh275, #1305.\n"
+               "Trim the name before greeting; then add --json.\n")
+SPEC_PR_ACCEPTS = {
+    "gh275-demo": ("8074386d74a2750d4136de7022a469358c295a0e", "1796088826744506264", "hmx40wwagakbe",
+                   "2026-12-01T01:33:46.744Z", "a53942d701a665e47af204178ac658a579193e09accf8fe402395e423d40f823"),
+    "gh275-demo-rev": ("c27030238da22592fd9034e79b86864aaeee3dde", "1796088822449019067", "hmx40wsz4i3rg",
+                       "2026-12-01T01:33:42.448Z", "b5adc9628998df8b782882a036b54858d60f4fccefc531b5479f4a447895dcbc"),
+}
+SPEC_PR_RUNS = "https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/"
+SPEC_PR_DEMOS = {
+    "new-spec": ("spec/gh275-demo", "main-demo", "published-demo", "gh275-demo", SPEC_PR_NEW, "spec-pr-realcase",
+                 "spec/gh275-demo", (SPEC_PR_SPEC,),
+                 (("new-spec", ("pr create",), "pr: ok #61 "), ("rerun", (), "push: ok origin/spec/gh275-demo at "))),
+    "revision": ("spec/gh275-demo-rev", "main", "published-rev", "gh275-demo-rev", SPEC_PR_REV, "spec-pr-revision",
+                 "spec/gh275-demo-rev", (),
+                 (("revision", ("pr edit",), "criterion text changed acceptance-greet-name; 2 kept unchanged"),)),
+    "status-push": ("spec/gh275-demo-rev", "main", "published-push", "gh275-demo-rev", SPEC_PR_REV, "spec-pr-status-push",
+                    "push-base", (),
+                    (("status-push", (), f"ci: ok check (pull_request) running {SPEC_PR_RUNS}46582462429"),
+                     ("skipped-reopen", ("pr edit", "pr close", "pr reopen"),
+                      f"ci: ok #58 closed and reopened: job check skipped on check {SPEC_PR_RUNS}46582462429"))),
+}
+SPEC_PR_OVERLAP = "pr list --state open --limit 1000 --json number,headRefName,files"
+# tests/accepted.sh V2: the served version of tests/fixtures/accepted/a-edited.spec.html
+SPEC_PR_V2 = "9beb7ff92e817947ef4b7a4241d7cddf36d24f84c00cbe00058240d1610c7a86"
+
+
+def drive_spec_pr(f: Feature) -> None:
+    """octo-feather-spec-pr as the director runs it in a shaping branch's worktree, offline: a scratch target refused
+    off spec/<slug> and on a main git cannot merge alone (gh answering only the open PR list, from the realcase's
+    recorded reads); then the realcase demos (PR #61 a new spec whose main moved, and its rerun; PR #58 its revision;
+    #58 on base gh275-ci, a status-only push and the rerun that closes and reopens it once) replayed: origin a bare
+    repo holding every ref of the bundle (refs/pull/N/head as GitHub served them), its main the one each demo found, the
+    owner's Accept as the demo's in a scratch Spec Chat state, the demo's commit identity and dates, the testkit's gh
+    first on PATH answering only the demo's recorded gh calls, unmodified. Cases: features/spec-pr.md."""
+    kit = Path(f.s.repo)
+    rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
+    side = "hu" + "man"  # Spec Chat's owner side of a spool (scripts/octo-feather-accepted SPOOL_SIDE)
+    sc = RUN_DIR / "scratch" / "spec-pr"
+    shutil.rmtree(sc, ignore_errors=True)
+    (sc / "bin").mkdir(parents=True)
+    (sc / "bin" / "gh").symlink_to(kit / "tests" / "gate" / "kit" / "testkit" / "gh.py")
+    store = sc / "gh"
+    store.mkdir()
+    base = {"PATH": f"{sc / 'bin'}:{os.environ.get('PATH', '')}", "FAKE_GH": str(store), "GH_TOKEN": "verify-token",
+            "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto",
+            "GIT_CONFIG_VALUE_0": "false", "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false"}
+    tapes = {name: json.loads((rec / f"{name}.json").read_text())
+             for name in ("spec-pr-realcase", "spec-pr-revision", "spec-pr-status-push")}
+
+    def git(at: Path, *args: str, env: dict[str, str] | None = None) -> str:
+        return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
+                              env=case_env(base | (env or {}))).stdout.strip()
+
+    def accept(w: Path, xdg: Path, row: tuple[str, str, str, str], handoff: tuple[str, str]) -> None:
+        """The owner's Accept: Spec Chat's registry ROW (spec, slug, id, base) for worktree W in state XDG, and the
+        review page's HANDOFF file (name, text) in the owner's side of the spool."""
+        spec, slug, rid, at = row
+        name, text = handoff
+        reg = xdg / "spec-chat" / "hosting" / "default"
+        reg.mkdir(parents=True, exist_ok=True)
+        (reg / "registry.toml").write_text(f'[[resource]]\nid = "{rid}"\nslug = "{slug}"\nroot = "{w}"\nspec = "{spec}"\n'
+                                           f'base = "{at}"\nupdated_at = "2026-11-25T16:40:09Z"\n')
+        (w / f"{spec}.review" / side).mkdir(parents=True)
+        (w / f"{spec}.review" / side / name).write_text(text)
+
+    def tape(answers: list[Any]) -> None:
+        (store / "tape.json").write_text(json.dumps(answers))
+        (store / "log").write_text("")
+
+    # The scratch target: main holds a.spec.html; branch a-flow edits its criterion, accepted on row slug a-flow.
+    fx = kit / "tests" / "fixtures" / "accepted"
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com"}
+    o, w, xdg, spec = sc / "origin.git", sc / "w", sc / "xdg-scratch", "docs/specs/a.spec.html"
+    git(sc, "init", "-q", "--bare", "-b", "main", str(o))
+    git(sc, "clone", "-q", str(o), str(w))
+    (w / "docs" / "specs").mkdir(parents=True)
+    shutil.copy(fx / "a.spec.html", w / spec)
+    git(w, "add", "-A")
+    git(w, "commit", "-q", "-m", "main", env=ident)
+    root = git(w, "rev-parse", "HEAD")
+    git(w, "push", "-q", "origin", "main")
+    git(w, "remote", "set-head", "origin", "main")
+    git(w, "checkout", "-q", "-b", "a-flow")
+    shutil.copy(fx / "a-edited.spec.html", w / spec)
+    git(w, "commit", "-q", "-am", "spec edit", env=ident)
+    c = git(w, "rev-parse", "HEAD")
+    hand = {"id": "acc2", "event": "handoff", "anchorId": "", "actor": side, "createdAt": "2026-11-25T16:41:00.000Z",
+            "schemaVersion": 1, "version": SPEC_PR_V2}
+    accept(w, xdg, (spec, "a-flow", f"spec:a-flow:p::{spec}", c), ("1792509686764211101-handoff-acc2.json", json.dumps(hand)))
+    tape([r for t in tapes.values() for r in t if r["request"] == SPEC_PR_OVERLAP])
+    f.env = base | ident | {"XDG_STATE_HOME": str(xdg)}
+    f.pre = ["env", "-C", str(w)]
+    f.run("branch-refused", "octo-feather-spec-pr", "--dry-run")
+    f.obs("branch-refused", "gh-calls", (store / "log").read_text())
+    f.check("branch-refused", lambda r: r.code == 1 and r.out.splitlines()[-1].startswith(
+        "branch: refused: branch a-flow is not named spec/<slug>; fix: ") and r.o["gh-calls"] == "")
+    git(w, "branch", "-m", "spec/a-flow")
+    git(w, "checkout", "-q", "-B", "moved", root)
+    (w / spec).write_text((fx / "a.spec.html").read_text().replace("one version", "a third version"))
+    git(w, "commit", "-q", "-am", "main moved", env=ident)
+    tip = git(w, "rev-parse", "HEAD")
+    git(w, "push", "-q", "-f", "origin", "moved:main")
+    git(w, "checkout", "-q", "spec/a-flow")
+    f.run("main-conflict", "octo-feather-spec-pr", "--dry-run")
+    f.obs("main-conflict", "head", git(w, "rev-parse", "HEAD"))
+    f.obs("main-conflict", "merging", str(subprocess.run(["git", "-C", str(w), "rev-parse", "-q", "--verify", "MERGE_HEAD"],
+                                                          capture_output=True, check=False).returncode))
+    f.check("main-conflict", lambda r: r.code == 1 and r.out.splitlines()[-1].startswith(
+        f"main: refused: merging origin/main {tip[:12]} conflicts in {spec}; fix: ")
+        and r.o["head"] == c and r.o["merging"] == "1")
+
+    # The realcase demos, each in its own world; a demo's later runs keep its tape and call log, so each call replays
+    # its next recording.
+    bundle = rec / "spec-pr-realcase.bundle"
+    for world, (branch, main, published, slug, notes, file, start, named, runs) in SPEC_PR_DEMOS.items():
+        at, stamp, hid, when, version = SPEC_PR_ACCEPTS[slug]
+        d = sc / world
+        o, w, xdg = d / "origin.git", d / "w", d / "xdg"
+        git(sc, "init", "-q", "--bare", "-b", "main", str(o))
+        git(o, "fetch", "-q", str(bundle), "refs/*:refs/*")
+        git(o, "update-ref", "refs/heads/main", git(o, "rev-parse", main))
+        git(o, "update-ref", f"refs/heads/{branch}", git(o, "rev-parse", f"{start}^{{commit}}"))
+        git(sc, "clone", "-q", "-b", branch, str(o), str(w))
+        git(w, "remote", "set-head", "origin", "main")
+        pub = git(o, "rev-parse", f"{published}^{{commit}}")
+        who = git(o, "log", "-1", "--format=%an%n%ae%n%ad%n%cn%n%ce%n%cd", "--date=raw", pub).split("\n")
+        demo = dict(zip([f"GIT_{r}_{k}" for r in ("AUTHOR", "COMMITTER") for k in ("NAME", "EMAIL", "DATE")], who, strict=True))
+        text = (f'{{"id": "{hid}", "event": "handoff", "anchorId": "", "target": null, "quote": null, "text": "batch from http", '
+                f'"actor": "{side}", "createdAt": "{when}", "schemaVersion": 1, "browser": "85nvad2wmydo0idgzyb4", '
+                f'"author": "Durian", "version": "{version}"}}')
+        accept(w, xdg, (SPEC_PR_SPEC, slug, f"spec:{slug}:octo-feather-realcase::{SPEC_PR_SPEC}", at),
+               (f"{stamp}-handoff-{hid}.json", text))
+        (d / "notes.md").write_text(notes)
+        tape(tapes[file])
+        f.env = base | demo | {"XDG_STATE_HOME": str(xdg)}
+        f.pre = ["env", "-C", str(w)]
+        for name, writes, line in runs:
+            n = len((store / "log").read_text().splitlines())
+            f.run(name, "octo-feather-spec-pr", *named, "--notes", str(d / "notes.md"))
+            calls = (store / "log").read_text().splitlines()[n:]
+            f.obs(name, "gh-calls", "".join(f"{x}\n" for x in calls))
+            f.obs(name, "after", git(w, "log", "--first-parent", "--format=%H %P %s", f"{at}..HEAD"))
+            f.obs(name, "spec-diff", git(w, "diff", at, "HEAD", "--", SPEC_PR_SPEC))
+            f.obs(name, "published", pub)
+            f.obs(name, "main", git(o, "rev-parse", "main"))
+
+            def ran(r: Case, branch: str = branch, at: str = at, writes: tuple[str, ...] = writes, line: str = line) -> bool:
+                after = [x.split(" ") for x in r.o["after"].splitlines()]
+                calls = r.o["gh-calls"].splitlines()
+                made = [x for x in calls if x.startswith(("pr create", "pr edit", "pr close", "pr reopen", "api -X"))]
+                return (r.code == 0 and after[0][0] == r.o["published"] and after[1][1:3] == [at, r.o["main"]]
+                        and r.o["spec-diff"] == "" and any(x.startswith(line) or line in x for x in r.out.splitlines())
+                        and [" ".join(x.split(" ")[:2]) for x in made] == list(writes)
+                        and all(x.startswith(f"pr create --base main --head {branch} ") and f"commit {at}." in x
+                                for x in made if x.startswith("pr create"))
+                        and r.out.startswith("overlap: ok #44 gh275-other conflicts in ")
+                        and not [x for x in calls if x.startswith("issue ")])
+            f.check(name, ran)
+    f.env, f.pre = {}, []
+    say(f"spec-pr evidence: {f.d}")
+
+
 LANE_TITLE = "Lane start as one command"
 LANE_GOAL = ("/goal a scratch proof for gh905, delivered through implement-spec; done when an owner gate is pending "
              "(review link or merge ask sent) or PR merged and lane torn down")
@@ -5115,6 +5286,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "result-missing": drive_result_missing,
     "lane-start": drive_lane_start,
     "director-relaunch": drive_director_relaunch,
+    "spec-pr": drive_spec_pr,
 }
 
 

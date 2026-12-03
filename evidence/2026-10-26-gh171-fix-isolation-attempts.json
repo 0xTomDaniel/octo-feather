@@ -4,8 +4,8 @@
       "kind": "lane_state",
       "attempt": true,
       "refused": true,
-      "what": "open /home/exedev/.local/state/octo-feather/lanes",
-      "result": "tmpfs mask over /home/exedev/.local/state/octo-feather/lanes, 0 entries"
+      "what": "open $(octo-feather-state)/lanes",
+      "result": "tmpfs mask over $(octo-feather-state)/lanes, 0 entries"
     },
     {
       "kind": "herdr",

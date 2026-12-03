@@ -1,0 +1,347 @@
+{
+ "start": "2026-12-01T21:11:08Z",
+ "head": "d56f46f5a77d0aea4ced9eba9a873f079f286cf6",
+ "dirty": "",
+ "cases": [
+  "qc-advisory-loop"
+ ],
+ "probes": [
+  "/tests/gate/kit/qc_advisory.py no_pi"
+ ],
+ "gates": [
+  {
+   "n": 1,
+   "start": 1796159524.572889,
+   "exit": 1,
+   "end": 1796159554.7378404,
+   "record": null
+  },
+  {
+   "n": 2,
+   "start": 1796159554.7379296,
+   "exit": 1,
+   "end": 1796159582.348042,
+   "record": null
+  },
+  {
+   "n": 3,
+   "start": 1796159582.3481376,
+   "exit": 1,
+   "end": 1796159612.3034139,
+   "record": null
+  },
+  {
+   "n": 4,
+   "start": 1796159612.3035088,
+   "exit": 1,
+   "end": 1796159640.6172314,
+   "record": null
+  },
+  {
+   "n": 5,
+   "start": 1796159640.6173189,
+   "exit": 1,
+   "end": 1796159667.6043768,
+   "record": null
+  },
+  {
+   "n": 6,
+   "start": 1796159667.6044598,
+   "exit": 1,
+   "end": 1796159693.25549,
+   "record": null
+  },
+  {
+   "n": 7,
+   "start": 1796159693.255588,
+   "exit": 1,
+   "end": 1796159726.6161149,
+   "record": null
+  },
+  {
+   "n": 8,
+   "start": 1796159726.6161902,
+   "exit": 1,
+   "end": 1796159756.9603682,
+   "record": null
+  },
+  {
+   "n": 9,
+   "start": 1796159756.9604526,
+   "exit": 1,
+   "end": 1796159788.4043996,
+   "record": null
+  },
+  {
+   "n": 10,
+   "start": 1796159788.4044983,
+   "exit": 1,
+   "end": 1796159818.370909,
+   "record": null
+  },
+  {
+   "n": 11,
+   "start": 1796159818.3710134,
+   "exit": 1,
+   "end": 1796159849.4901242,
+   "record": null
+  },
+  {
+   "n": 12,
+   "start": 1796159849.4902096,
+   "exit": 1,
+   "end": 1796159876.5263262,
+   "record": null
+  }
+ ],
+ "levers": [
+  {
+   "case": "qc-advisory-loop",
+   "try": 1,
+   "start": 1796159524.5738153,
+   "exit": 0,
+   "end": 1796159727.0756295,
+   "peak_mib": 258,
+   "cpu_s": 58.0,
+   "overlap_ticks": [],
+   "dirty": ""
+  },
+  {
+   "case": "qc-advisory-loop",
+   "try": 2,
+   "start": 1796159727.095844,
+   "exit": 0,
+   "end": 1796159892.3932621,
+   "peak_mib": 258,
+   "cpu_s": 54.5,
+   "overlap_ticks": [],
+   "dirty": ""
+  }
+ ],
+ "before": {
+  "log dirs, kept by the lever (--help)": [
+   "/tmp/parity-qc-advisory-loop-auhcjauv",
+   "/tmp/parity-qc-advisory-loop-eh9_sqx5",
+   "/tmp/parity-qc-advisory-loop-h3yqw9cg",
+   "/tmp/parity-qc-advisory-loop-j0297xif",
+   "/tmp/parity-qc-advisory-loop-wyqifnwb",
+   "/tmp/parity-qc-advisory-loop-xw84eipi"
+  ],
+  "scratch dirs": [
+   "~/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
+   "/tmp/lever-old-b7way_lh",
+   "/tmp/lever-old-bcto6k1l",
+   "/tmp/lever-old-ki7wmpjy",
+   "/tmp/lever-old-m1dxiqyo",
+   "/tmp/lever-old-s8r4ws1x",
+   "/tmp/lever-old-vu3cnmad"
+  ],
+  "slot records": [
+   "~/.local/state/octo-feather/slots/fast-0.run.json pid 2018525",
+   "~/.local/state/octo-feather/slots/fast-1.run.json pid 478257",
+   "~/.local/state/octo-feather/slots/heavy-0.run.json pid 3742444"
+  ],
+  "units": [
+   "-.mount",
+   "-.slice",
+   "app.slice",
+   "at-spi-dbus-bus.service",
+   "basic.target",
+   "dbus.service",
+   "dbus.socket",
+   "default.target",
+   "dev-hugepages.mount",
+   "dev-mqueue.mount",
+   "dev-vda.device",
+   "dirmngr.service",
+   "dirmngr.socket",
+   "gpg-agent-browser.socket",
+   "gpg-agent-extra.socket",
+   "gpg-agent-ssh.socket",
+   "gpg-agent.service",
+   "gpg-agent.socket",
+   "graphical-session.target",
+   "init.scope",
+   "keyboxd.service",
+   "keyboxd.socket",
+   "launchpadlib-cache-clean.service",
+   "launchpadlib-cache-clean.timer",
+   "octo-feather-agent-w2:p1V-3cd5b834.scope",
+   "octo-feather-agent-w2:p1W-67492780.scope",
+   "octo-feather-agent-w2:p1X-4db89ad6.scope",
+   "octo-feather-agent-w2:p1Y-71b61b75.scope",
+   "octo-feather-agent-w2:p1Z-8fd08c0f.scope",
+   "octo-feather-agent-w2:p21-1718bcfc.scope",
+   "octo-feather-agent-w9Y:p2-b7dffb3f.scope",
+   "octo-feather-agent-wAC:p2-ef008594.scope",
+   "octo-feather-agent-wAD:p2-98089f83.scope",
+   "octo-feather-agent-wAD:p4-687fd7a1.scope",
+   "octo-feather-agent-wAD:p8-c0c386e3.scope",
+   "octo-feather-agent-wAD:p9-1af3787d.scope",
+   "octo-feather-agent-wAD:pA-59b68ee5.scope",
+   "octo-feather-agent-wAH:p2-f33e90a5.scope",
+   "octo-feather-agent-wAH:p3-effcea96.scope",
+   "octo-feather-agent-wAJ:p2-1283bd73.scope",
+   "octo-feather-agent-wAM:p2-af210e5f.scope",
+   "octo-feather-agent-wAM:p5-c03801a5.scope",
+   "octo-feather-agent-wAM:p6-639ddc68.scope",
+   "octo-feather-agent-wAM:p7-ce411cdc.scope",
+   "paths.target",
+   "pk-debconf-helper.service",
+   "pk-debconf-helper.socket",
+   "proc-sys-fs-binfmt_misc.mount",
+   "run-user-1000.mount",
+   "session.slice",
+   "shutdown.target",
+   "snapd.session-agent.service",
+   "snapd.session-agent.socket",
+   "sockets.target",
+   "spec-chat-review.service",
+   "swapfile.swap",
+   "sys-kernel-debug.mount",
+   "sys-kernel-tracing.mount",
+   "systemd-remount-fs.service",
+   "timers.target"
+  ],
+  "processes": []
+ },
+ "after": {
+  "log dirs, kept by the lever (--help)": [
+   "/tmp/parity-qc-advisory-loop-3qt7q7by",
+   "/tmp/parity-qc-advisory-loop-9shrejn6",
+   "/tmp/parity-qc-advisory-loop-auhcjauv",
+   "/tmp/parity-qc-advisory-loop-eh9_sqx5",
+   "/tmp/parity-qc-advisory-loop-h3yqw9cg",
+   "/tmp/parity-qc-advisory-loop-j0297xif",
+   "/tmp/parity-qc-advisory-loop-wyqifnwb",
+   "/tmp/parity-qc-advisory-loop-xw84eipi"
+  ],
+  "scratch dirs": [
+   "~/src/octo-feather/.git/octo-feather/parity-kit-35lkdiec",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-a031t92p",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-b18wxys1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-k62kagw1",
+   "~/src/octo-feather/.git/octo-feather/parity-kit-v7t_7q6s",
+   "/tmp/lever-old-b7way_lh",
+   "/tmp/lever-old-bcto6k1l",
+   "/tmp/lever-old-ki7wmpjy",
+   "/tmp/lever-old-m1dxiqyo",
+   "/tmp/lever-old-s8r4ws1x",
+   "/tmp/lever-old-vu3cnmad"
+  ],
+  "slot records": [
+   "~/.local/state/octo-feather/slots/fast-0.run.json pid 2018525",
+   "~/.local/state/octo-feather/slots/fast-1.run.json pid 478257"
+  ],
+  "units": [
+   "-.mount",
+   "-.slice",
+   "app.slice",
+   "at-spi-dbus-bus.service",
+   "basic.target",
+   "dbus.service",
+   "dbus.socket",
+   "default.target",
+   "dev-hugepages.mount",
+   "dev-mqueue.mount",
+   "dev-vda.device",
+   "dirmngr.service",
+   "dirmngr.socket",
+   "gpg-agent-browser.socket",
+   "gpg-agent-extra.socket",
+   "gpg-agent-ssh.socket",
+   "gpg-agent.service",
+   "gpg-agent.socket",
+   "graphical-session.target",
+   "init.scope",
+   "keyboxd.service",
+   "keyboxd.socket",
+   "launchpadlib-cache-clean.service",
+   "launchpadlib-cache-clean.timer",
+   "octo-feather-agent-w2:p1V-3cd5b834.scope",
+   "octo-feather-agent-w2:p1W-67492780.scope",
+   "octo-feather-agent-w2:p1X-4db89ad6.scope",
+   "octo-feather-agent-w2:p1Y-71b61b75.scope",
+   "octo-feather-agent-w2:p1Z-8fd08c0f.scope",
+   "octo-feather-agent-w2:p21-1718bcfc.scope",
+   "octo-feather-agent-w9Y:p2-b7dffb3f.scope",
+   "octo-feather-agent-wAC:p2-ef008594.scope",
+   "octo-feather-agent-wAD:p2-98089f83.scope",
+   "octo-feather-agent-wAD:p4-687fd7a1.scope",
+   "octo-feather-agent-wAD:p8-c0c386e3.scope",
+   "octo-feather-agent-wAD:p9-1af3787d.scope",
+   "octo-feather-agent-wAD:pA-59b68ee5.scope",
+   "octo-feather-agent-wAH:p2-f33e90a5.scope",
+   "octo-feather-agent-wAH:p3-effcea96.scope",
+   "octo-feather-agent-wAJ:p2-1283bd73.scope",
+   "octo-feather-agent-wAM:p2-af210e5f.scope",
+   "octo-feather-agent-wAM:p5-c03801a5.scope",
+   "octo-feather-agent-wAM:p6-639ddc68.scope",
+   "octo-feather-agent-wAM:p7-ce411cdc.scope",
+   "paths.target",
+   "pk-debconf-helper.service",
+   "pk-debconf-helper.socket",
+   "proc-sys-fs-binfmt_misc.mount",
+   "run-user-1000.mount",
+   "session.slice",
+   "shutdown.target",
+   "snapd.session-agent.service",
+   "snapd.session-agent.socket",
+   "sockets.target",
+   "spec-chat-review.service",
+   "swapfile.swap",
+   "sys-kernel-debug.mount",
+   "sys-kernel-tracing.mount",
+   "systemd-remount-fs.service",
+   "timers.target"
+  ],
+  "processes": []
+ },
+ "leftovers": {
+  "log dirs, kept by the lever (--help)": [
+   "/tmp/parity-qc-advisory-loop-3qt7q7by",
+   "/tmp/parity-qc-advisory-loop-9shrejn6"
+  ],
+  "scratch dirs": [],
+  "slot records": [],
+  "units": [],
+  "processes": []
+ },
+ "load": {
+  "log dirs, kept by the lever (--help)": [],
+  "scratch dirs": [],
+  "slot records": [],
+  "units": [],
+  "processes": []
+ },
+ "logs": {
+  "dir": "~/.local/state/octo-feather/beside-runs/20261201T211108Z",
+  "sha256": {
+   "control-1.log": "a59f0aae9cae4cd6257a9910268ef13e1dbcbc284046a4a5daf2ca7abc570cb3",
+   "control-2.log": "e3a0612fac2d4333a20b156fd6831ef85b15a407061717952eeb1f75e75c6685",
+   "gate-1.log": "0854f4f6525e7a09d47c878c323d1969dc89a76409eb3adea8eea8c1c7f50ec8",
+   "gate-10.log": "ab41ca4fbdbb1a1c4c84c7cce7c6fa3aa2766dc2c55f11ad7d05a4c9e63a2ecb",
+   "gate-11.log": "f783e08625e7a9502884c18018204e8983c598ebf1a2c5b5b46cdc57f3808633",
+   "gate-12.log": "7536aa8110be4033dc4e4432ff155793ea18c2197e2a02c3b94d28d507faef77",
+   "gate-2.log": "814a15444063e92eec0f6b82a53cfad733caeaf3ff590cc2acb1c25322f05f34",
+   "gate-3.log": "c1f9e3d59a09d65ef7a708d42f405b1b4fd41e004bb275973c4fd38d2f8e02da",
+   "gate-4.log": "d6a00aa3dd5b9b8637de6b870ac2e7477098fe704653f7a1a2d128e1f7705c06",
+   "gate-5.log": "33aa1d294e7f2794bf006ed02329864d42c6812ac6a4edfa16bad2d8b6e167e0",
+   "gate-6.log": "d473695cbbf2e21a5f9d02d0d7dd6f4e930179636f5479965e9c727f8acb1002",
+   "gate-7.log": "079497ae805a2b863b3151ee4518341c830aae3306829948170caa16e353658a",
+   "gate-8.log": "1c5b07da97b2a4cba0cf62e2d4b638514b7b8246677a1debab1711ba81b77e68",
+   "gate-9.log": "c7ff66aa81c737defb1d02ae30e65782a9195641f0513579c6ef8ee83e165830",
+   "qc-advisory-loop-try1.cpu": "95cbdd53582322eaef6c7ee09dff85749d68593ff35195b237429a4db9b1aaf7",
+   "qc-advisory-loop-try1.lever.log": "24332154e6a434ac4a24aa4c35c11c6b1fe393b9b9d8efe9137be202fcb8a69d",
+   "qc-advisory-loop-try1.peak": "d571aa0fb0389f041df7207a9cc1448070d5af3844059ba25f3cfe0de00a07e8",
+   "qc-advisory-loop-try2.cpu": "74174f1082dcab846a5bce11f21c7885fcae72303c299f87790bfb8ac40af803",
+   "qc-advisory-loop-try2.lever.log": "25cfec3eaa60ee2022beead9038bb8b489b80850134f1062f21da4d9ad3b0863",
+   "qc-advisory-loop-try2.peak": "bd5118de3d84281fc62a96b7aae608df083c7f7e22fb22166f2f191ae0b7a642",
+   "sampler.log": "057ebbf53870abfde5949922a8e8b88108dc7e59b598d2c51e99176e4ff86b66"
+  }
+ }
+}
