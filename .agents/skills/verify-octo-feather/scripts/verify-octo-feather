@@ -2582,7 +2582,8 @@ def drive_qc_reprove(f: Feature) -> None:
     """Two scratch target lanes through `just qc` with no id, PR 9: a target whose qc.toml declares a passing demo for
     acceptance-a covering src/a and for acceptance-b covering src/b, both built on main by PR 5 (`just qc` there). The
     lane `stale` commits a change to src/a: qc judges acceptance-a again at its head, its report marking it made stale
-    by this lane with src/a, acceptance-b not judged. The lane `main` commits only notes, then merges main, which
+    by this lane with src/a, acceptance-b not judged; its row, at the head the run left, read through
+    `octo-feather-spec-status show` and printed: built with PR 5, the new record and the lane head (`row`). The lane `main` commits only notes, then merges main, which
     changed src/b: qc marks nothing made stale and judges nothing. Each report's marks are printed (observed as
     `marks`)."""
     v = f.s.contract.values
@@ -2637,6 +2638,14 @@ def drive_qc_reprove(f: Feature) -> None:
     f.check("stale", lambda c: c.code == 0 and json.loads(c.o["marks"]) == {"acceptance-a": ["src/a"]}
             and [(x["id"], x["verdict"], x["head"]) for x in qc_report(f, "stale")["results"]] == [("acceptance-a", "pass", head)]
             and "  made stale by this lane: src/a" in c.out)
+    got: list[dict[str, Any]] = qc_report(f, "stale").get("results") or [{}]
+    rid = str(got[0].get("record"))
+    first = json.loads(git("show", "main:docs/specs/demo.status.json"))["criteria"]["acceptance-a"]["record"]
+    f.run("row", "octo-feather-spec-status", "show", "docs/specs/demo.status.json")
+    line = next((ln for ln in (f.d / "row.stdout").read_text().splitlines() if ln.startswith("  acceptance-a: ")), "")
+    say(f"qc-reprove row at {git('rev-parse', 'HEAD')[:12]}:{line}")
+    f.check("row", lambda c: c.code == 0 and rid != str(first) and line.startswith(
+        f"  acceptance-a: built (PR #5), current: record {rid} captured at {head[:12]}"))
     git("checkout", "-q", "main")
     git("checkout", "-q", "-b", "lane-main")
     (r / "notes").write_text("lane notes\n")
