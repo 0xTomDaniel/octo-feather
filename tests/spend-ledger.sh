@@ -11,8 +11,8 @@
 #   pi-role     the implementer role launched through scripts/pi-role (which loads the extension) as
 #               a pane launch does, JSON mode, in lane gh149's space, no OCTO_FEATHER_ROLE: its message under
 #               gh149 and implementer (spend#writer-agent)
-#   on exit     after each pi-role run (pi-role, headless, inherited), the moment it returns: its calls already in the
-#               ledger and no spend writer of it running, nothing waited for (#1429; tests/lib/spend-ledger.sh, ended)
+#   on exit     after each pi-role run (pi-role, headless, inherited), as it returns: its calls in the ledger, no
+#               spend writer of it running (rule: extensions/spend-ledger.ts header; tests/lib/spend-ledger.sh, ended)
 #   headless    pi-role -p (issue #189), no OCTO_FEATHER_ROLE: implementer in lane gh149's space records
 #               under gh149 and implementer; code-reviewer in space w99, no lane's, under no lane and
 #               code-reviewer (spend#rule-lane, spend#writer-agent)
