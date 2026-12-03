@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""The kit's check rules: each a function of a repo dir and its tracked files, returning a Report.
+"""The kit's check rules: each a function of a repo dir (and its tracked files, for a rule that
+scans them), returning a Report.
 
 A kit module, imported by name, never loaded by file path: by its commands (scripts/check-dashes,
-scripts/check-refs; how: correction_lanes.py's docstring) and by tests (how: pyproject.toml,
-[tool.pytest.ini_options] pythonpath). Standard library only (AGENTS.md Rules, kit scripts).
+scripts/check-refs, scripts/check-home-paths, scripts/check-lane-dispatch; how:
+correction_lanes.py's docstring) and by tests (how: pyproject.toml, [tool.pytest.ini_options]
+pythonpath). Standard library only (AGENTS.md Rules, kit scripts).
 
 Interface:
 
@@ -42,15 +44,54 @@ Interface:
         the err line `check-refs: PATH: binary file matches` after its lines: a finding in every
         scan, a retired word refused by name whatever the file's bytes (#1117). No finding: the
         out line `refs: ok (N files)`, N the files of scan 5, code 0.
+    check_home_paths(root, tracked) -> Report
+        No absolute home path (/home/<user>/ or /Users/<user>/; #237, owner rulings 2026-10-27
+        and 2026-11-19: paths that resolve on any box) in a tracked file, outside its exemptions,
+        each upstream text the kit never edits: vendored skills (.agents/skills/NAME/ for each
+        Skillfile `github` entry) and .skillfile/ (upstream wording, patches quoting it),
+        docs/specs/.viz/ and .style/ (Spec Chat's vendored runtime and style, NOTICE), LICENSE and
+        LICENSES/*.txt (licence texts, verbatim upstream). The judgment suites' label data and the
+        tapes are scanned (their path prefixes were redacted, the tapes are re-captured scrubbed:
+        tests/gate/kit/testkit/capture.py). A hit is a path's start: `/home` or `/Users` after no
+        path character (letter, digit, `_ . - $ } / \\ ~`: so /tmp/x/home/src/, $t/home/x and
+        ~/home/x are not) or after a JSON `\\n` or `\\t` escape, then a user name of real shape
+        (a letter, digit or `_`, then those or `. -`; so /home/<user>/, /home/$USER/ and $HOME are
+        not), then `/` or the name's end. ROOT, TRACKED and a Skillfile that cannot be read as
+        check_dashes. Each hit an out line `path:n:line` as check_refs prints it, a binary file
+        (as check_refs) the err line `check-home-paths: PATH: binary file matches` after its
+        lines; then the err line asking for the fix, naming the placeholders
+        ($(octo-feather-state)/..., <worktree>/..., ~/...) and the codemod that writes them
+        (evidence/gh237/generalize_paths.py), code 1. A file in scope that cannot be read: an err
+        line naming it, code 1, never ok (fail closed). Else the out line
+        `home-paths: ok (N files)`, N the files in scope, code 0.
+    check_lane_dispatch(root) -> Report
+        The lazy dispatcher (owner ruling 2026-11-28 #1274, design #1274 section 1): ROOT's
+        scripts/octo-feather-lane, read by ast from its source, imports only lane_cli and the
+        standard library (sys.stdlib_module_names, by first dotted part) at module level: every
+        Import and ImportFrom that runs on import, under top-level if, try, with or class bodies
+        too, but none inside a function (loading a command's module when that command
+        runs is the laziness). A relative import fails. Each other import an out line
+        `scripts/octo-feather-lane:n:line`, then the err line asking for the fix, code 1. A
+        dispatcher that cannot be read or parsed: an err line naming it, code 1 (fail closed).
+        Else the out line `lane-dispatch: ok (N imports)`, N the module-level imports, code 0.
     Report: the exact lines the command prints, each with its stream, in order (no newline), and
         the exit code.
 """
 
-__all__ = ["Report", "Stream", "check_dashes", "check_refs"]
+__all__ = [
+    "Report",
+    "Stream",
+    "check_dashes",
+    "check_home_paths",
+    "check_lane_dispatch",
+    "check_refs",
+]
 
+import ast
 import os
 import re
-from collections.abc import Callable, Sequence
+import sys
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -132,11 +173,6 @@ EXEMPT: dict[str, tuple[re.Pattern[str], ...]] = {
     # SPOOL_SIDE value per file.
     "scripts/octo-feather-accepted": (re.compile(r'^SPOOL_SIDE = "[h]uman"(?=\s)'),),
     "tests/accepted.sh": (re.compile(r"^SPOOL_SIDE=[h]uman(?=;)"),),
-    # A recorded real gh answer (#1069): a 2026-11-04 director finding, quoted word for word in
-    # issue comment 6997429551.
-    "tests/gate/kit/testkit/recordings/reflection-missed-372.json": (
-        re.compile(r"an unresolved [h]uman decision, and do completion"),
-    ),
 }
 PROJECTION_FIX = (
     "Claude/Codex instruction files or projections above are not allowed; Pi is the only runtime,"
@@ -263,3 +299,85 @@ def check_refs(root: Path, tracked: Sequence[str]) -> Report:
     if not bad:
         lines.append(("out", f"refs: ok ({len(files)} files)".encode()))
     return Report(tuple(lines), 1 if bad else 0)
+
+
+# An absolute home path's start (check_home_paths' docstring); `/(?:home|Users)/` keeps this file
+# clean under the check it holds.
+HOME_PATH = re.compile(
+    r"(?:(?<=\\[nt])|(?<![A-Za-z0-9_.$}/\\~-]))/(?:home|Users)/[A-Za-z0-9_][A-Za-z0-9_.-]*"
+    r"(?![A-Za-z0-9_.-])"
+)
+HOME_PATHS_FIX = (
+    b"check-home-paths: absolute home paths above; write $(octo-feather-state)/... for octo-feather"
+    b" state, <worktree>/... for a kit clone or worktree, ~/... for any other home path"
+    b" (evidence/gh237/generalize_paths.py rewrites them)"
+)
+
+
+def check_home_paths(root: Path, tracked: Sequence[str]) -> Report:
+    skillfile = (root / "Skillfile").read_text(encoding="utf-8")
+    entries = (line.split() for line in skillfile.splitlines())
+    vendored = "|".join(re.escape(e[2]) for e in entries if e[:1] == ["github"] and e[2:])
+    exempt = (
+        rf"(\.agents/skills/({vendored})/|\.skillfile/|docs/specs/\.(viz|style)/|LICENSE$"
+        r"|LICENSES/[^/]+\.txt$)"
+    )
+    files = [p for p in tracked if not re.match(exempt, p)]
+    lines: list[tuple[Stream, bytes]] = []
+    hit = unread = False
+    for path in files:
+        text = read(root / path)
+        if isinstance(text, OSError):
+            why = f"cannot read {path} ({text.strerror or text}); the check cannot pass"
+            lines.append(("err", f"check-home-paths: {why}".encode()))
+            unread = True
+            continue
+        hits, binary = grep(path, text, HOME_PATH)
+        lines += [out(h) for h in hits]
+        if binary:
+            lines.append(("err", f"check-home-paths: {path}: binary file matches".encode()))
+        hit = hit or bool(hits) or binary
+    if hit:
+        lines.append(("err", HOME_PATHS_FIX))
+    elif not unread:
+        lines.append(("out", f"home-paths: ok ({len(files)} files)".encode()))
+    return Report(tuple(lines), 1 if hit or unread else 0)
+
+
+DISPATCHER = "scripts/octo-feather-lane"
+DISPATCH_FIX = (
+    "check-lane-dispatch: the dispatcher imports only lane_cli and the standard library at module"
+    " level (owner ruling 2026-11-28 #1274): move it into the module of the command that uses it,"
+    " which the dispatcher loads when that command runs (COMMANDS)"
+)
+
+
+def module_level(node: ast.AST) -> Iterator[ast.Import | ast.ImportFrom]:
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.Import | ast.ImportFrom):
+            yield child
+        elif not isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+            yield from module_level(child)  # a function body runs only when called
+
+
+def check_lane_dispatch(root: Path) -> Report:
+    try:
+        text = (root / DISPATCHER).read_bytes()
+        tree = ast.parse(text, DISPATCHER)
+    except (OSError, SyntaxError) as e:
+        why = f"check-lane-dispatch: cannot read {DISPATCHER}: {e}; the check cannot pass"
+        return Report((("err", why.encode()),), 1)
+    rows = text.split(b"\n")
+    imports = list(module_level(tree))
+    lines: list[tuple[Stream, bytes]] = []
+    for node in imports:
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        else:
+            names = [(node.module or "") if node.level == 0 else ""]  # a relative import: "" fails
+        if any(n != "lane_cli" and n.split(".")[0] not in sys.stdlib_module_names for n in names):
+            row = rows[node.lineno - 1]
+            lines.append(("out", DISPATCHER.encode() + f":{node.lineno}:".encode() + row))
+    if lines:
+        return Report((*lines, ("err", DISPATCH_FIX.encode())), 1)
+    return Report((("out", f"lane-dispatch: ok ({len(imports)} imports)".encode()),), 0)

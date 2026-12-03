@@ -1,0 +1,12 @@
+gate 1 red from my own edit of beside.py in the tree under test during the gate, not the lever or the case (director's ruling on #1396)
+Evidence:
+- Gate 1 (2026-12-01T20:35:53Z to 20:45:29Z, this worktree, octo-feather-gh1393-1396) failed one item:
+  tests/gate/kit/test_director_reflect.py::test_director_reflect_verify_counts[two-digit], gate-1.log lines 20 to 104:
+  AssertionError: two-digit: ... "PASS refuse-unreachable:" missing. Its verify drive's refuse-unreachable step
+  (20:44:47Z to 20:44:48Z) recorded refuse-unreachable.kit-status non-empty (197 bytes): the kit tree, this
+  worktree, changed during that step. Every other step's kit-status was empty (0 bytes).
+- I edited evidence/gh1393/beside.py in this worktree from about 20:44:40Z; the last edit's mtime is
+  2026-12-01 20:44:57.57Z (stat). No other writer touched the tree then.
+- The `503 model openai/gpt-6.1-sol unreachable` in that output is the test's own stand-in reflector in another
+  network namespace (MODEL_DOWN, tests/gate/kit/director_reflect.py verify_counts): no model was called.
+- The lever's tries 1 and 2 exited 0 (parity holds); the item it runs, test_no_pi, is not the failing item.

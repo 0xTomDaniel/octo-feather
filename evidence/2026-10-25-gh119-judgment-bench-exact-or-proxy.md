@@ -24,14 +24,14 @@ Same as the pilot (evidence/2026-10-23-gh119-judgment-bench.md, Harness): `scrip
 ```
 $ scripts/octo-feather-qa --suite judgment-exact-or-proxy --case justfile-check-scripts --case check-refs-linear-word --case gh82-tracker-prose --classifier openrouter/typesafe/jev-1.13
 evals: ok (7 suites, 250 cases)
-qa: run 20261025T013839Z-e2b9b5: 3 case(s); kit b5ed8aa369d8f582e456e64dc00ffb0d3ab7e3d0; artifacts /home/exedev/.local/state/octo-feather/qa/20261025T013839Z-e2b9b5
+qa: run 20261025T013839Z-e2b9b5: 3 case(s); kit b5ed8aa369d8f582e456e64dc00ffb0d3ab7e3d0; artifacts $(octo-feather-state)/qa/20261025T013839Z-e2b9b5
 qc sandbox: ok   /tmp is private (nothing the judge writes there outlives the run)
 qc sandbox: ok   judge holds no capabilities (CapEff 0000000000000000), no_new_privs 1, uid 1000
 qc sandbox: ok   masks locked: umount of the Herdr mask exits 32, after its own unshare -rm 32
 qc sandbox: ok   HOME, /var/tmp, the kit read-only
 qc sandbox: ok   worktree /tmp/qa-e2b9b5-bench-k14c4c79 is an overlay, upper dir on the run tmpfs and hidden from the judge
 qc sandbox: ok   writable persistent paths: none
-qc sandbox: ok   vendored-skill cache /home/exedev/.cache/octo-feather/skillfile bound read-only (not writable, not in the writable list)
+qc sandbox: ok   vendored-skill cache ~/.cache/octo-feather/skillfile bound read-only (not writable, not in the writable list)
 qc sandbox: ok   live Herdr unreachable: raw herdr --session default workspace list exits 1
 qc sandbox: ok   herdr shim pins sandbox session qa-e2b9b5-bench despite --session default --remote --machine
 qc sandbox: ok   Herdr config shows only the sandbox session: [qa-e2b9b5-bench]
@@ -59,7 +59,7 @@ held-out now: accuracy 0.000 (0/1 of 1), brier 0.871, ece 0.660: does not meet t
 chosen calibration train (top probability bucket: n, mean top probability, accuracy): [0.6, 0.7) n 1 p 0.600 acc 1.000; [0.8, 0.9) n 1 p 0.800 acc 1.000
 chosen calibration held-out (top probability bucket: n, mean top probability, accuracy): [0.6, 0.7) n 1 p 0.660 acc 0.000
 DONE bench judgment-exact-or-proxy: chosen openrouter/typesafe/jev-1.13 [2.1 s]
-qa: 1/1 bench(es) done (run 20261025T013839Z-e2b9b5); artifacts /home/exedev/.local/state/octo-feather/qa/20261025T013839Z-e2b9b5
+qa: 1/1 bench(es) done (run 20261025T013839Z-e2b9b5); artifacts $(octo-feather-state)/qa/20261025T013839Z-e2b9b5
 ```
 
 Pipeline real: 3 classify results with cost from usage; the hidden reference (labelled_by, relabel, reason) absent from input.json, extension.js and stdout.txt (grep count 0). jev-1.13 answers: check-refs-linear-word proxy (right, p 0.80), gh82-tracker-prose proxy (right, p 0.60), justfile-check-scripts proxy (wrong, p 0.66).
@@ -71,14 +71,14 @@ Artifacts: $(octo-feather-state)/qa/20261025T013852Z-21c7ad/judgment-exact-or-pr
 ```
 $ scripts/octo-feather-qa --suite judgment-exact-or-proxy
 evals: ok (7 suites, 250 cases)
-qa: run 20261025T013852Z-21c7ad: 31 case(s); kit b5ed8aa369d8f582e456e64dc00ffb0d3ab7e3d0; artifacts /home/exedev/.local/state/octo-feather/qa/20261025T013852Z-21c7ad
+qa: run 20261025T013852Z-21c7ad: 31 case(s); kit b5ed8aa369d8f582e456e64dc00ffb0d3ab7e3d0; artifacts $(octo-feather-state)/qa/20261025T013852Z-21c7ad
 qc sandbox: ok   /tmp is private (nothing the judge writes there outlives the run)
 qc sandbox: ok   judge holds no capabilities (CapEff 0000000000000000), no_new_privs 1, uid 1000
 qc sandbox: ok   masks locked: umount of the Herdr mask exits 32, after its own unshare -rm 32
 qc sandbox: ok   HOME, /var/tmp, the kit read-only
 qc sandbox: ok   worktree /tmp/qa-21c7ad-bench-lwb_l9q7 is an overlay, upper dir on the run tmpfs and hidden from the judge
 qc sandbox: ok   writable persistent paths: none
-qc sandbox: ok   vendored-skill cache /home/exedev/.cache/octo-feather/skillfile bound read-only (not writable, not in the writable list)
+qc sandbox: ok   vendored-skill cache ~/.cache/octo-feather/skillfile bound read-only (not writable, not in the writable list)
 qc sandbox: ok   live Herdr unreachable: raw herdr --session default workspace list exits 1
 qc sandbox: ok   herdr shim pins sandbox session qa-21c7ad-bench despite --session default --remote --machine
 qc sandbox: ok   Herdr config shows only the sandbox session: [qa-21c7ad-bench]
@@ -157,7 +157,7 @@ held-out now: accuracy 0.727 (8/11 of 11), brier 0.344, ece 0.196: meets the pro
 chosen calibration train (top probability bucket: n, mean top probability, accuracy): [0.5, 0.6) n 7 p 0.543 acc 0.571; [0.6, 0.7) n 5 p 0.660 acc 0.800; [0.7, 0.8) n 2 p 0.715 acc 1.000; [0.8, 0.9) n 5 p 0.870 acc 1.000; [0.9, 1.0] n 1 p 0.909 acc 1.000
 chosen calibration held-out (top probability bucket: n, mean top probability, accuracy): [0.5, 0.6) n 3 p 0.541 acc 0.667; [0.6, 0.7) n 3 p 0.633 acc 0.333; [0.7, 0.8) n 2 p 0.757 acc 1.000; [0.8, 0.9) n 3 p 0.870 acc 1.000
 DONE bench judgment-exact-or-proxy: chosen openrouter/cloudflare/clef [137.2 s]
-qa: 1/1 bench(es) done (run 20261025T013852Z-21c7ad); artifacts /home/exedev/.local/state/octo-feather/qa/20261025T013852Z-21c7ad
+qa: 1/1 bench(es) done (run 20261025T013852Z-21c7ad); artifacts $(octo-feather-state)/qa/20261025T013852Z-21c7ad
 ```
 
 ## Cost (per-model cost_usd and the run total; no spend ledger)
@@ -215,7 +215,7 @@ now "skipped: yes/no only" by the probe (a tiny choice question refused, a tiny 
 
 ```
 evals: ok (8 suites, 272 cases)
-qa: run 20261025T145239Z-a5d4b6: 31 case(s); kit e19b3c8ada566378f6edd48b94942ed00c1d6105; artifacts /home/exedev/.local/state/octo-feather/qa/20261025T145239Z-a5d4b6
+qa: run 20261025T145239Z-a5d4b6: 31 case(s); kit e19b3c8ada566378f6edd48b94942ed00c1d6105; artifacts $(octo-feather-state)/qa/20261025T145239Z-a5d4b6
 qc sandbox: cleanup: agents started 0 (headless pi 0, Herdr panes 0); leftover processes killed 0, left 0 (the kernel kills those as PID 1 exits); session qa-a5d4b6-bench stopped and deleted; offline gh refusals 0
 bench judgment-exact-or-proxy: question b-exact-or-proxy, labels exact, proxy; 31 cases (train 20, held-out 11); every answer is a model judgment (classifier output, advisory: no gate reads it)
 bench judgment-exact-or-proxy: classifiers available (32): openai/gpt-6-luna, openrouter/~perplexity/pplx-decider-latest, openrouter/~typesafe/jev-latest, openrouter/cloudflare/clef, openrouter/cloudflare/clef-flash, openrouter/cloudflare/clef-omni, openrouter/inception/mercury-decide, openrouter/inception/mercury-decide:free, openrouter/jaredpalmer/kev-4b, openrouter/liquid/d1, openrouter/microsoft/microsoft-decision-1, openrouter/nace-ai/drex-v1.5, openrouter/nace-ai/drex-v2.0, openrouter/openai/gpt-6-luna-decisions, openrouter/perplexity/pplx-decider-v1.1-27b, openrouter/respan/span-01, openrouter/respan/span-01-lite, openrouter/respan/span-01-lite:free, openrouter/scaledown/classify-1, openrouter/togethercomputer/tev1-4b-experimental, openrouter/typesafe/jev-1.13, openrouter/typesafe/jev-1.14, openrouter/upstage/solar-decide, openrouter/upstage/solar-decide-flash, openrouter/~perplexity/pplx-decider-flash-latest, openrouter/baseten/elephant-1:free, openrouter/baseten/mammoth-1:free, openrouter/liquid/d1-ultra, openrouter/nace-ai/drex-max, openrouter/perplexity/pplx-decider-flash-v1.2, openrouter/perplexity/pplx-decider-v1.2, openrouter/respan/span-02
@@ -287,5 +287,5 @@ held-out now: accuracy 0.818 (9/11 of 11), brier 0.218, ece 0.125: meets the pro
 kit model calibration train (top probability bucket: n, mean top probability, accuracy): [0.5, 0.6) n 6 p 0.550 acc 0.833; [0.6, 0.7) n 4 p 0.655 acc 0.500; [0.7, 0.8) n 2 p 0.725 acc 1.000; [0.8, 0.9) n 4 p 0.843 acc 0.750; [0.9, 1.0] n 4 p 0.948 acc 1.000
 kit model calibration held-out (top probability bucket: n, mean top probability, accuracy): [0.5, 0.6) n 2 p 0.545 acc 0.500; [0.6, 0.7) n 2 p 0.660 acc 0.500; [0.7, 0.8) n 1 p 0.730 acc 1.000; [0.8, 0.9) n 3 p 0.833 acc 1.000; [0.9, 1.0] n 3 p 0.933 acc 1.000
 DONE bench judgment-exact-or-proxy: kit model openrouter/typesafe/jev-1.13, best openrouter/typesafe/jev-1.14 [221.8 s]
-qa: 1/1 bench(es) done (run 20261025T145239Z-a5d4b6); artifacts /home/exedev/.local/state/octo-feather/qa/20261025T145239Z-a5d4b6
+qa: 1/1 bench(es) done (run 20261025T145239Z-a5d4b6); artifacts $(octo-feather-state)/qa/20261025T145239Z-a5d4b6
 ```

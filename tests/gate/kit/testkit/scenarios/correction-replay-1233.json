@@ -1,0 +1,12 @@
+{
+ "tape": "correction-replay-1233.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "the github-issues issue-view 1228 --notes (tests/gate/kit/lane_correction_replay.py, Recorded1233)",
+ "commands": [
+  [
+   "{kit}/.agents/skills/github-issues/scripts/issue-view",
+   "1228",
+   "--notes"
+  ]
+ ]
+}

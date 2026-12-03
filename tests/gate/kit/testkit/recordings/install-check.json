@@ -1,13 +1,14 @@
 [
  {
   "request": "auth status",
-  "out": "github.com\n  \u2713 Logged in to github.com account 0xTomDaniel (/home/exedev/.config/gh/hosts.yml)\n  - Active account: true\n  - Git operations protocol: https\n  - Token: gho_************************************\n  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'\n",
+  "out": "github.com\n  \u2713 Logged in to github.com account 0xTomDaniel (/tmp/box/.config/gh/hosts.yml)\n  - Active account: true\n  - Git operations protocol: https\n  - Token: gho_************************************\n  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'\n",
   "err": "",
   "exit": 0,
   "source": {
    "gh": "2.102.0",
    "command": "gh auth status",
-   "date": "2026-11-18"
+   "date": "2026-12-01",
+   "how": "regenerated (#1388): real gh run under env -i with HOME=/tmp/box, a neutral dir holding a copy of the box's gh config"
   }
  }
 ]

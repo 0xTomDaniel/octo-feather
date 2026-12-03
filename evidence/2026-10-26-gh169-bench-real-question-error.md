@@ -10,7 +10,7 @@ Smoke (one case) first, then the demo, at kit 39f817b plus this change (sandbox 
 
 ```
 evals: ok (8 suites, 273 cases)
-qa: run 20261026T170608Z-ee9ae7: 1 case(s); kit 39f817becbee6e8387a7ba2a26270af7d5089522; artifacts /home/exedev/.local/state/octo-feather/qa/20261026T170608Z-ee9ae7
+qa: run 20261026T170608Z-ee9ae7: 1 case(s); kit 39f817becbee6e8387a7ba2a26270af7d5089522; artifacts $(octo-feather-state)/qa/20261026T170608Z-ee9ae7
 bench judgment-ticket-slice: question c-ticket-slice, labels slice, layer-only; 1 cases (train 1, held-out 0); every answer is a model judgment (classifier output, advisory: no gate reads it)
 bench judgment-ticket-slice: classifiers available (32): openai/gpt-6-luna, openrouter/~perplexity/pplx-decider-latest, openrouter/~typesafe/jev-latest, openrouter/cloudflare/clef, openrouter/cloudflare/clef-flash, openrouter/cloudflare/clef-omni, openrouter/inception/mercury-decide, openrouter/inception/mercury-decide:free, openrouter/jaredpalmer/kev-4b, openrouter/liquid/d1, openrouter/microsoft/microsoft-decision-1, openrouter/nace-ai/drex-v1.5, openrouter/nace-ai/drex-v2.0, openrouter/openai/gpt-6-luna-decisions, openrouter/perplexity/pplx-decider-v1.1-27b, openrouter/respan/span-01, openrouter/respan/span-01-lite, openrouter/respan/span-01-lite:free, openrouter/scaledown/classify-1, openrouter/togethercomputer/tev1-4b-experimental, openrouter/typesafe/jev-1.13, openrouter/typesafe/jev-1.14, openrouter/upstage/solar-decide, openrouter/upstage/solar-decide-flash, openrouter/~perplexity/pplx-decider-flash-latest, openrouter/baseten/elephant-1:free, openrouter/baseten/mammoth-1:free, openrouter/liquid/d1-ultra, openrouter/nace-ai/drex-max, openrouter/perplexity/pplx-decider-flash-v1.2, openrouter/perplexity/pplx-decider-v1.2, openrouter/respan/span-02
 bench judgment-ticket-slice: benched only --classifier openrouter/respan/span-01, openrouter/typesafe/jev-1.13
@@ -32,14 +32,14 @@ held-out now: accuracy - (0/0 of 0), brier -, ece -: does not meet the proposed 
 kit model calibration train (top probability bucket: n, mean top probability, accuracy): [0.9, 1.0] n 1 p 0.990 acc 1.000
 kit model calibration held-out (top probability bucket: n, mean top probability, accuracy): no answers
 DONE bench judgment-ticket-slice: kit model openrouter/typesafe/jev-1.13, best openrouter/typesafe/jev-1.13 [11.5 s]
-qa: 1/1 bench(es) done (run 20261026T170608Z-ee9ae7); artifacts /home/exedev/.local/state/octo-feather/qa/20261026T170608Z-ee9ae7
+qa: 1/1 bench(es) done (run 20261026T170608Z-ee9ae7); artifacts $(octo-feather-state)/qa/20261026T170608Z-ee9ae7
 ```
 
 ## Demo: `scripts/octo-feather-qa --suite judgment-ticket-slice --classifier openrouter/respan/span-01 --classifier openrouter/typesafe/jev-1.13` (exit 0)
 
 ```
 evals: ok (8 suites, 273 cases)
-qa: run 20261026T170625Z-83d123: 22 case(s); kit 39f817becbee6e8387a7ba2a26270af7d5089522; artifacts /home/exedev/.local/state/octo-feather/qa/20261026T170625Z-83d123
+qa: run 20261026T170625Z-83d123: 22 case(s); kit 39f817becbee6e8387a7ba2a26270af7d5089522; artifacts $(octo-feather-state)/qa/20261026T170625Z-83d123
 bench judgment-ticket-slice: question c-ticket-slice, labels slice, layer-only; 22 cases (train 14, held-out 8); every answer is a model judgment (classifier output, advisory: no gate reads it)
 bench judgment-ticket-slice: classifiers available (32): openai/gpt-6-luna, openrouter/~perplexity/pplx-decider-latest, openrouter/~typesafe/jev-latest, openrouter/cloudflare/clef, openrouter/cloudflare/clef-flash, openrouter/cloudflare/clef-omni, openrouter/inception/mercury-decide, openrouter/inception/mercury-decide:free, openrouter/jaredpalmer/kev-4b, openrouter/liquid/d1, openrouter/microsoft/microsoft-decision-1, openrouter/nace-ai/drex-v1.5, openrouter/nace-ai/drex-v2.0, openrouter/openai/gpt-6-luna-decisions, openrouter/perplexity/pplx-decider-v1.1-27b, openrouter/respan/span-01, openrouter/respan/span-01-lite, openrouter/respan/span-01-lite:free, openrouter/scaledown/classify-1, openrouter/togethercomputer/tev1-4b-experimental, openrouter/typesafe/jev-1.13, openrouter/typesafe/jev-1.14, openrouter/upstage/solar-decide, openrouter/upstage/solar-decide-flash, openrouter/~perplexity/pplx-decider-flash-latest, openrouter/baseten/elephant-1:free, openrouter/baseten/mammoth-1:free, openrouter/liquid/d1-ultra, openrouter/nace-ai/drex-max, openrouter/perplexity/pplx-decider-flash-v1.2, openrouter/perplexity/pplx-decider-v1.2, openrouter/respan/span-02
 bench judgment-ticket-slice: benched only --classifier openrouter/respan/span-01, openrouter/typesafe/jev-1.13
@@ -61,7 +61,7 @@ held-out now: accuracy 1.000 (8/8 of 8), brier 0.004, ece 0.027: meets the propo
 kit model calibration train (top probability bucket: n, mean top probability, accuracy): [0.5, 0.6) n 2 p 0.580 acc 0.000; [0.8, 0.9) n 1 p 0.820 acc 1.000; [0.9, 1.0] n 11 p 0.985 acc 1.000
 kit model calibration held-out (top probability bucket: n, mean top probability, accuracy): [0.8, 0.9) n 1 p 0.880 acc 1.000; [0.9, 1.0] n 7 p 0.986 acc 1.000
 DONE bench judgment-ticket-slice: kit model openrouter/typesafe/jev-1.13, best openrouter/typesafe/jev-1.13 [23.6 s]
-qa: 1/1 bench(es) done (run 20261026T170625Z-83d123); artifacts /home/exedev/.local/state/octo-feather/qa/20261026T170625Z-83d123
+qa: 1/1 bench(es) done (run 20261026T170625Z-83d123); artifacts $(octo-feather-state)/qa/20261026T170625Z-83d123
 ```
 
 Facts read from the artifacts (run 20261026T170625Z-83d123/judgment-ticket-slice): extension.js contains no "colour"
@@ -97,7 +97,7 @@ Smoke (one case) first, then the demo, at kit 92fa2e6 plus this change (sandbox 
 
 ```
 evals: ok (8 suites, 273 cases)
-qa: run 20261026T190839Z-a6499b: 1 case(s); kit 92fa2e6145ad319d0416eff39262f218ca95cefc; artifacts /home/exedev/.local/state/octo-feather/qa/20261026T190839Z-a6499b
+qa: run 20261026T190839Z-a6499b: 1 case(s); kit 92fa2e6145ad319d0416eff39262f218ca95cefc; artifacts $(octo-feather-state)/qa/20261026T190839Z-a6499b
 bench judgment-ticket-slice: question c-ticket-slice, labels slice, layer-only; 1 cases (train 1, held-out 0); every answer is a model judgment (classifier output, advisory: no gate reads it)
 bench judgment-ticket-slice: classifiers available (32): openai/gpt-6-luna, openrouter/~perplexity/pplx-decider-latest, openrouter/~typesafe/jev-latest, openrouter/cloudflare/clef, openrouter/cloudflare/clef-flash, openrouter/cloudflare/clef-omni, openrouter/inception/mercury-decide, openrouter/inception/mercury-decide:free, openrouter/jaredpalmer/kev-4b, openrouter/liquid/d1, openrouter/microsoft/microsoft-decision-1, openrouter/nace-ai/drex-v1.5, openrouter/nace-ai/drex-v2.0, openrouter/openai/gpt-6-luna-decisions, openrouter/perplexity/pplx-decider-v1.1-27b, openrouter/respan/span-01, openrouter/respan/span-01-lite, openrouter/respan/span-01-lite:free, openrouter/scaledown/classify-1, openrouter/togethercomputer/tev1-4b-experimental, openrouter/typesafe/jev-1.13, openrouter/typesafe/jev-1.14, openrouter/upstage/solar-decide, openrouter/upstage/solar-decide-flash, openrouter/~perplexity/pplx-decider-flash-latest, openrouter/baseten/elephant-1:free, openrouter/baseten/mammoth-1:free, openrouter/liquid/d1-ultra, openrouter/nace-ai/drex-max, openrouter/perplexity/pplx-decider-flash-v1.2, openrouter/perplexity/pplx-decider-v1.2, openrouter/respan/span-02
 bench judgment-ticket-slice: benched only --classifier openrouter/respan/span-01, openrouter/typesafe/jev-1.13
@@ -118,14 +118,14 @@ held-out now: accuracy - (0/0 of 0), brier -, ece -: does not meet the proposed 
 kit model calibration train (top probability bucket: n, mean top probability, accuracy): [0.9, 1.0] n 1 p 0.990 acc 1.000
 kit model calibration held-out (top probability bucket: n, mean top probability, accuracy): no answers
 DONE bench judgment-ticket-slice: kit model openrouter/typesafe/jev-1.13, best openrouter/typesafe/jev-1.13 [2.1 s]
-qa: 1/1 bench(es) done (run 20261026T190839Z-a6499b); artifacts /home/exedev/.local/state/octo-feather/qa/20261026T190839Z-a6499b
+qa: 1/1 bench(es) done (run 20261026T190839Z-a6499b); artifacts $(octo-feather-state)/qa/20261026T190839Z-a6499b
 ```
 
 ## Demo: `scripts/octo-feather-qa --suite judgment-ticket-slice --classifier openrouter/respan/span-01 --classifier openrouter/typesafe/jev-1.13` (exit 0)
 
 ```
 evals: ok (8 suites, 273 cases)
-qa: run 20261026T190848Z-9296c1: 22 case(s); kit 92fa2e6145ad319d0416eff39262f218ca95cefc; artifacts /home/exedev/.local/state/octo-feather/qa/20261026T190848Z-9296c1
+qa: run 20261026T190848Z-9296c1: 22 case(s); kit 92fa2e6145ad319d0416eff39262f218ca95cefc; artifacts $(octo-feather-state)/qa/20261026T190848Z-9296c1
 bench judgment-ticket-slice: question c-ticket-slice, labels slice, layer-only; 22 cases (train 14, held-out 8); every answer is a model judgment (classifier output, advisory: no gate reads it)
 bench judgment-ticket-slice: classifiers available (32): openai/gpt-6-luna, openrouter/~perplexity/pplx-decider-latest, openrouter/~typesafe/jev-latest, openrouter/cloudflare/clef, openrouter/cloudflare/clef-flash, openrouter/cloudflare/clef-omni, openrouter/inception/mercury-decide, openrouter/inception/mercury-decide:free, openrouter/jaredpalmer/kev-4b, openrouter/liquid/d1, openrouter/microsoft/microsoft-decision-1, openrouter/nace-ai/drex-v1.5, openrouter/nace-ai/drex-v2.0, openrouter/openai/gpt-6-luna-decisions, openrouter/perplexity/pplx-decider-v1.1-27b, openrouter/respan/span-01, openrouter/respan/span-01-lite, openrouter/respan/span-01-lite:free, openrouter/scaledown/classify-1, openrouter/togethercomputer/tev1-4b-experimental, openrouter/typesafe/jev-1.13, openrouter/typesafe/jev-1.14, openrouter/upstage/solar-decide, openrouter/upstage/solar-decide-flash, openrouter/~perplexity/pplx-decider-flash-latest, openrouter/baseten/elephant-1:free, openrouter/baseten/mammoth-1:free, openrouter/liquid/d1-ultra, openrouter/nace-ai/drex-max, openrouter/perplexity/pplx-decider-flash-v1.2, openrouter/perplexity/pplx-decider-v1.2, openrouter/respan/span-02
 bench judgment-ticket-slice: benched only --classifier openrouter/respan/span-01, openrouter/typesafe/jev-1.13
@@ -146,7 +146,7 @@ held-out now: accuracy 1.000 (8/8 of 8), brier 0.005, ece 0.030: meets the propo
 kit model calibration train (top probability bucket: n, mean top probability, accuracy): [0.5, 0.6) n 2 p 0.540 acc 0.000; [0.8, 0.9) n 1 p 0.820 acc 1.000; [0.9, 1.0] n 11 p 0.984 acc 1.000
 kit model calibration held-out (top probability bucket: n, mean top probability, accuracy): [0.8, 0.9) n 1 p 0.870 acc 1.000; [0.9, 1.0] n 7 p 0.984 acc 1.000
 DONE bench judgment-ticket-slice: kit model openrouter/typesafe/jev-1.13, best openrouter/typesafe/jev-1.13 [3.2 s]
-qa: 1/1 bench(es) done (run 20261026T190848Z-9296c1); artifacts /home/exedev/.local/state/octo-feather/qa/20261026T190848Z-9296c1
+qa: 1/1 bench(es) done (run 20261026T190848Z-9296c1); artifacts $(octo-feather-state)/qa/20261026T190848Z-9296c1
 ```
 
 Facts read from the artifacts (run 20261026T190848Z-9296c1/judgment-ticket-slice): the command's stdout bench line has
