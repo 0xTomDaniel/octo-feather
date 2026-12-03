@@ -1,0 +1,12 @@
+{
+ "tape": "post-merge-lane-worktree.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "about": "the gh reads `octo-feather-lane post-merge 14 HEAD --repo 0xTomDaniel/octo-feather-realcase` makes through step 7 for merged PR #14 (gh1249's realcase, bundle realcase-gh1249), its kit install a clone of that repo (tests/gate/kit/lane_post_merge_worktree.py, #1414)",
+ "commands": [
+  ["gh", "pr", "view", "14", "--json", "state,headRefOid,mergeCommit,baseRefName,headRefName", "-R", "0xTomDaniel/octo-feather-realcase"],
+  ["gh", "run", "list", "--commit", "5b0274b8b2c4cd896a4d34de47ab76119cffb7fa", "--event", "push", "--json", "databaseId,status,conclusion,workflowName,url", "-R", "0xTomDaniel/octo-feather-realcase"],
+  ["gh", "repo", "view", "0xTomDaniel/octo-feather-realcase", "--json", "nameWithOwner"],
+  ["gh", "repo", "view", "https://github.com/0xTomDaniel/octo-feather-realcase", "--json", "nameWithOwner"],
+  ["gh", "pr", "view", "14", "--json", "title,url", "-R", "0xTomDaniel/octo-feather-realcase"]
+ ]
+}

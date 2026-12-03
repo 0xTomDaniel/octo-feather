@@ -89,7 +89,15 @@ one with no run holding it and no end recorded (its `hold` killed before recordi
 the next check, handed over as above (its reason `lane HOLDER's run gone, its end unrecorded`) when
 a lane waits. Nobody is told; KIND.log gets `TIME KIND: lane LANE's self-grant ended (its run
 ended, no run within the GRACE s grace)`, or `(no run holds it and none recorded its end)`. A
-grant made by the director or by the queue keeps its hours.
+grant made by the director or by the queue ends with its run too, a bound later (#1412): once its
+last run's end is the bound old and no run of its lane holds the slot, a check removes it, the
+grace shorter or longer (with a queue it passed a grace after that end, above). Why the bound (the
+pass-over's, 20 minutes by default), not the grace: a lane the director chose keeps its slot to fix
+and rerun after a red run (a run inside the bound keeps the grant, its end starting the bound
+again), while one waiting on the owner frees it hours before its expiry. No check is started for
+it: the next command's ends it. Nobody is told (#1327); KIND.log gets `TIME KIND: lane LANE's grant
+by BY ended (its run ended, no run within the BOUND s bound)`. A grant no run started under:
+Pass-over below.
 A queued lane whose lane record (LANE.toml in the lanes dir it was queued from) is gone (the lane
 archived) is dropped from the queue at the next check, never granted; KIND.log gets `TIME KIND:
 lane LANE dropped from the queue: RECORD gone`.
@@ -158,14 +166,14 @@ settle check's output). KIND.json and KIND-I.run.json keep the shape every older
 octo-feather-slot reads and writes ({"grants": [{lane, since, expires, by}]}; {pid, lane, since,
 items}): every worktree on the box runs its own copy against these one files. KIND.json is
 written only to grant or revoke (a hand-over or pass-over is both, a free slot's grant one, a
-self-grant ended a revoke); with an empty queue, nothing but `grant`, `revoke`, a run's grant at
-once and a self-grant's end writes it, and a check that ends none writes nothing. An older
+grant ended a revoke); with an empty queue, nothing but `grant`, `revoke`, a run's grant at
+once and a grant's end writes it, and a check that ends none writes nothing. An older
 copy's grant and revoke take no files lock: what they write is read fresh by the next check, a
 grant they removed never written back. Also there, never opened by this command: the gate's
 fast-run turns, fast-I.lock and fast-I.run.json (fast_runs; tests/gate/heavy_slot.py).
 And KIND.log, which older copies never open: one line appended per grant at once or queue a run
 made for its own lane (`TIME KIND: lane LANE granted at once, by self PANE`, `TIME KIND: lane LANE
-queued, position N, by self PANE`), and per hand-over, pass-over, free slot granted, self-grant
+queued, position N, by self PANE`), and per hand-over, pass-over, free slot granted, grant
 ended and queued lane dropped (the queue above); `status` prints its last line as `  last: ...`.
 """
 
