@@ -1,0 +1,11 @@
+results-on-wake.sh cleanup race with the spend-ledger writer (#1428), fixed on main by PR #1431 at 9aadb251, after this proof tree (director's word on #1436)
+Evidence (gate-1.log of this run; raw logs: run.json, logs):
+- Gate 1 (2026-12-03T11:56:13Z, proof tree at ec9ebedf) failed one item, 1 failed, 644 passed, 5 skipped:
+  tests/gate/test_gate.py::test_script[tests/results-on-wake.sh]. Every case of it printed ok ("results-on-wake: ok
+  (pi 1.3.0, empty environment, the testkit's provider and Herdr)"), then its stderr: `rm: cannot remove
+  '/tmp/gate.0XCcKQ/tmp.hgaLkR4qeL': Directory not empty`, exit 1.
+- The flake was seen in a real gate beside the lever; it did not reproduce in gh1428's ten alone runs.
+- The case's own item, test_template_languages.py, was green in gate 1 (69.8 s). Gate 2 exit 0.
+- Further template-languages tries run on a proof tree at main 9aadb251 or later (director's term on #1436).
+not void: try 1
+(its lever exit 0, overlap 57 ticks: judged; only gate 1 is void)
