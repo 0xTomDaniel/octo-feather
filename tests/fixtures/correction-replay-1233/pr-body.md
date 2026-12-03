@@ -9,7 +9,7 @@ Closes #1228
 
 ## Replay (read-only, scratch state; before = 30086cb1, after = 0310af8c)
 
-Command: `python3 /home/exedev/scratch/gh1228-replay/replay.py`; full table: /home/exedev/scratch/gh1228-replay/TABLE.md (rerun clean by the code reviewer). Each session cut at its finding time; each ticket read as it stood then.
+Command: `python3 ~/scratch/gh1228-replay/replay.py`; full table: ~/scratch/gh1228-replay/TABLE.md (rerun clean by the code reviewer). Each session cut at its finding time; each ticket read as it stood then.
 
 | Ticket | Worker session | Skill | Verdict (#1228 report) | Exit before | Exit after | After says |
 |---|---|---|---|---|---|---|
@@ -45,7 +45,7 @@ Checks: scope and check SUCCESS on judged head 0310af8c; on 0b665281 scope SUCCE
 Judged: 0310af8c5494 to 0b665281fec8: qc status commits 0b665281fec8 change only docs/specs/issue-lifecycle.status.json
 | criterion | qc verdict | judged | evidence |
 |---|---|---|---|
-| issue-lifecycle#acceptance-ticket-skills | pass | judged 0310af8c | /home/exedev/.local/state/octo-feather/qc/0310af8c5494b5320e37274893ea4b824edf399c-20261122T214206Z-977fdc.json, scripts/octo-feather-qa --verdict ... && python3 tests/gate/kit/lane_skills.py demo |
+| issue-lifecycle#acceptance-ticket-skills | pass | judged 0310af8c | $(octo-feather-state)/qc/0310af8c5494b5320e37274893ea4b824edf399c-20261122T214206Z-977fdc.json, scripts/octo-feather-qa --verdict ... && python3 tests/gate/kit/lane_skills.py demo |
 Review verdict: https://github.com/0xTomDaniel/octo-feather/pull/1233#issuecomment-7085862927
 Built: acceptance-ticket-skills
 Failed: none
