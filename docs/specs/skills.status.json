@@ -3,8 +3,8 @@
   "accepted_commit": "bfef2f428571fb62c71a5df0454adaec0f9d3916",
   "criteria": {
     "acceptance-patch-only": {
-      "status": "built",
-      "pr": 51
+      "status": "planned",
+      "pr": null
     },
     "acceptance-skill-frontmatter": {
       "status": "built",
@@ -32,36 +32,36 @@
       "pr": null
     },
     "acceptance-repo-skill-roles": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-verification-pi": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-tracker-linear": {
-      "status": "built",
-      "pr": 103
+      "status": "planned",
+      "pr": null
     },
     "acceptance-tracker-default": {
-      "status": "built",
-      "pr": 103
+      "status": "planned",
+      "pr": null
     },
     "acceptance-tracker-unknown": {
-      "status": "built",
-      "pr": 103
+      "status": "planned",
+      "pr": null
     },
     "acceptance-tracker-scripts": {
-      "status": "built",
-      "pr": 103
+      "status": "planned",
+      "pr": null
     },
     "acceptance-browser": {
       "status": "planned",
       "pr": null
     },
     "acceptance-notice": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     }
   }
 }

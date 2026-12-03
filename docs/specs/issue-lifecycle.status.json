@@ -60,20 +60,20 @@
       "pr": null
     },
     "acceptance-status-check": {
-      "status": "built",
-      "pr": 24
+      "status": "planned",
+      "pr": null
     },
     "acceptance-status-record": {
       "status": "planned",
       "pr": null
     },
     "acceptance-sub-issues": {
-      "status": "built",
-      "pr": 24
+      "status": "planned",
+      "pr": null
     },
     "acceptance-tracer-tickets": {
-      "status": "built",
-      "pr": 180
+      "status": "planned",
+      "pr": null
     },
     "acceptance-ticket-skills": {
       "status": "built",
@@ -96,8 +96,8 @@
       ]
     },
     "acceptance-one-head": {
-      "status": "built",
-      "pr": 91
+      "status": "planned",
+      "pr": null
     },
     "acceptance-one-head-hunks": {
       "status": "built",
@@ -122,12 +122,12 @@
       "pr": null
     },
     "acceptance-integrate-conflict": {
-      "status": "built",
-      "pr": 24
+      "status": "planned",
+      "pr": null
     },
     "acceptance-integrate-red": {
-      "status": "built",
-      "pr": 24
+      "status": "planned",
+      "pr": null
     },
     "acceptance-integrate-fast": {
       "status": "built",
@@ -236,8 +236,8 @@
       ]
     },
     "acceptance-merge-ask-evidence": {
-      "status": "built",
-      "pr": 49
+      "status": "planned",
+      "pr": null
     },
     "acceptance-merge-ask-siblings": {
       "status": "built",
@@ -249,8 +249,8 @@
       ]
     },
     "acceptance-merge-ask-no-criterion": {
-      "status": "built",
-      "pr": 180
+      "status": "planned",
+      "pr": null
     },
     "acceptance-verdict-covers-lane": {
       "status": "built",
@@ -289,8 +289,8 @@
       ]
     },
     "acceptance-merge-approved-head": {
-      "status": "built",
-      "pr": 103
+      "status": "planned",
+      "pr": null
     },
     "acceptance-merge-linear": {
       "status": "planned",
@@ -337,16 +337,16 @@
       "pr": null
     },
     "acceptance-call-guard": {
-      "status": "built",
-      "pr": 68
+      "status": "planned",
+      "pr": null
     },
     "acceptance-call-evidence": {
-      "status": "built",
-      "pr": 68
+      "status": "planned",
+      "pr": null
     },
     "acceptance-on-main": {
-      "status": "built",
-      "pr": 24
+      "status": "planned",
+      "pr": null
     },
     "acceptance-repeat-lane": {
       "status": "planned",
