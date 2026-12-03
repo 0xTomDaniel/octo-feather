@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """spend-out: reads `octo-feather-lane spend` output for the spend tests (tests/gate/kit/lane_spend.py, spend-ledger*.sh,
-gate/kit/test_lane_judge.py, qa-bench.sh). A test helper run as a command; it never reads the ledger, only `spend`'s output.
+gate/kit/test_lane_judge.py, qa-bench.sh). A test helper run as a command; it never reads the ledger, only `spend`'s output (and /proc, for `ended`).
 
   spend-out row TITLE KEY USD CALLS UNKNOWN IN OUT < OUTPUT
       exit 0 when the section "By TITLE:" holds the row KEY $USD calls CALLS unknown cost UNKNOWN tokens in IN out OUT
       (every value literal); else exit 1 naming the row it wanted.
   spend-out calls N -- SPEND-COMMAND...
-      runs SPEND-COMMAND once, never waiting (a Pi run's spend writers end before it exits, #1429): exit 0 when its
-      "Spend ledger: PATH (N calls)" header counts exactly N, else exit 1 with the count and the output.
+      runs SPEND-COMMAND once, never waiting: exit 0 when its "Spend ledger: PATH (N calls)" header counts exactly N,
+      else exit 1 with the count and the output.
+  spend-out ended STATE-DIR
+      exit 0 when no process runs with XDG_STATE_HOME=STATE-DIR in its environment (a test's Pi run and the spend
+      writers it started carry it; processes this user may not read are not seen), else exit 1 naming each by pid and
+      command line. Linux: reads /proc.
   spend-out windows
       prints the UTC epoch seconds: now, today's first second, this ISO week's (Monday) and this month's.
 """
 import datetime, re, subprocess, sys
+from pathlib import Path
 
 
 def row(title, key, usd, calls, unknown, tin, tout):
@@ -47,6 +52,26 @@ def calls(n, cmd):
     return 1
 
 
+def proc_line(d: Path, want: bytes) -> str | None:
+    """Process dir D's "pid: command line" when its environment holds WANT; None when not, gone, or unreadable."""
+    try:
+        env, cmd = (d / "environ").read_bytes(), (d / "cmdline").read_bytes()
+    except OSError:
+        return None
+    if want not in env.split(b"\0"):
+        return None
+    return d.name + ": " + cmd.replace(b"\0", b" ").decode(errors="replace").strip()
+
+
+def ended(state: str) -> int:
+    want = f"XDG_STATE_HOME={state}".encode()
+    live = [x for d in Path("/proc").iterdir() if d.name.isdigit() and (x := proc_line(d, want))]
+    if not live:
+        return 0
+    print("still running: " + "; ".join(live))
+    return 1
+
+
 def windows():
     now = datetime.datetime.now(datetime.timezone.utc)
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -60,6 +85,8 @@ if a[:1] == ["row"] and len(a) == 8:
     sys.exit(row(*a[1:]))
 if a[:1] == ["calls"] and len(a) > 3 and a[1].isdigit() and a[2] == "--":
     sys.exit(calls(int(a[1]), a[3:]))
+if a[:1] == ["ended"] and len(a) == 2:
+    sys.exit(ended(a[1]))
 if a == ["windows"]:
     sys.exit(windows())
 sys.exit(__doc__)
