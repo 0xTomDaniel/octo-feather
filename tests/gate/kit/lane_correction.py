@@ -14,9 +14,7 @@ boundary: the testkit's gh (testkit/gh.py), nothing else standing in: its store,
 repository's issues and comments, a filed issue also read off the gh request that filed it
 (sent): its repo (GH_REPO, as issue-create names the route owner's tracker), title and body. A
 target's `repo view` is its store answer, 0xTomDaniel/spec-chat's real gh's recorded one
-(testkit/recordings/repo-view.json, read-only: re-created after its lanes started). The kit's
-tracker in recorded_372 is real gh's recorded read-only answers loaded into the store
-(testkit/recordings/reflection-missed-372.json)."""
+(testkit/recordings/repo-view.json, read-only: re-created after its lanes started)."""
 
 from __future__ import annotations
 
@@ -34,9 +32,6 @@ PRIV = "owner/exo"  # a private target (exosurface-like): none of its lanes' tex
 STARTED = "2026-11-01T00:00:00Z"  # each scratch lane record's started_at, after PRIV's creation
 # gh 2.102.0, 2026-11-18: `gh repo view 0xTomDaniel/spec-chat --json nameWithOwner,createdAt`.
 VIEW = Path(__file__).parent / "testkit" / "recordings" / "repo-view.json"
-# gh 2.102.0, 2026-11-19, read-only: comment 6997429551 on #372 and the reflection-missed issues
-# quoting its findings, as before it (trimmed: the recording's source).
-TAPE372 = Path(__file__).parent / "testkit" / "recordings" / "reflection-missed-372.json"
 CLOSED_AT = "2026-11-17T21:17:06Z"  # the lifecycle's first issue closed: after gh4's, before gh5's
 GH5_AT = "2026-11-20T00:00:00Z"  # after the lifecycle's first issue closed
 DUP = "[correction-lane duplicated-rule] repeated finding class: duplicated-rule"

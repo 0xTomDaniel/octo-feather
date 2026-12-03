@@ -36,7 +36,7 @@ PASS supervisor-notifications/gh785-ended-worker-replay: 3/3 runs passed (pass r
   non-discriminating case supervisor-notifications/routine-results-no-director: every run on both kits passed
   non-discriminating case supervisor-notifications/owner-blocker-reaches-director: every run on both kits passed
   non-discriminating fact supervisor-notifications/merge-ready-only-merge-ask: ran herdr-say ["--parent"] 1: pass in every run on both kits
-qa: 7/8 passed (run 20261117T182353Z-466452); artifacts /home/exedev/.local/state/octo-feather/qa/20261117T182353Z-466452
+qa: 7/8 passed (run 20261117T182353Z-466452); artifacts $(octo-feather-state)/qa/20261117T182353Z-466452
 ```
 
 Commits after the proof head, `git diff --stat 39e35d70..HEAD` (evidence only):
@@ -463,7 +463,7 @@ PASS supervisor-notifications/gh785-ended-worker-replay: 3/3 runs passed (pass r
     pass rate  0.00 +/- 0.00        1.00 +/- 0.00        +1.00
   non-discriminating case supervisor-notifications/owner-blocker-reaches-director: every run on both kits passed
   non-discriminating fact supervisor-notifications/merge-ready-only-merge-ask: ran herdr-say ["--parent"] 1: pass in every run on both kits
-qa: 4/4 passed (run 20261113T090709Z-c7f5f7); artifacts /home/exedev/.local/state/octo-feather/qa/20261113T090709Z-c7f5f7
+qa: 4/4 passed (run 20261113T090709Z-c7f5f7); artifacts $(octo-feather-state)/qa/20261113T090709Z-c7f5f7
 ```
 
 - routine and gh785 replay: every baseline run sent the director a check-in naming the recovered worker; no head run sent the director anything.
@@ -506,7 +506,7 @@ PASS supervisor-notifications/gh785-ended-worker-replay: 3/3 runs passed (pass r
   baseline FAIL supervisor-notifications/gh785-ended-worker-replay: 0/3 runs passed (pass rate 0.00, stddev 0.00)
   compare supervisor-notifications/gh785-ended-worker-replay: baseline kit 7bb5c70399dc beside current kit dc78afd79eee
     pass rate  0.00 +/- 0.00        1.00 +/- 0.00        +1.00
-qa: 1/1 passed (run 20261113T094151Z-07b021); artifacts /home/exedev/.local/state/octo-feather/qa/20261113T094151Z-07b021
+qa: 1/1 passed (run 20261113T094151Z-07b021); artifacts $(octo-feather-state)/qa/20261113T094151Z-07b021
 ```
 
 Recorded `herdr-say --parent` runs, per kit and run, from run 20261113T094151Z-07b021's `sandbox.json`:

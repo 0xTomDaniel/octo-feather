@@ -19,18 +19,20 @@ Deviations from tests/lane-report.sh (director rulings 2026-11-17), each because
 replace the old invented o/a and o/b:
 - Two real repos, octo-feather for o/a and spec-chat for o/b: lanes a, b and c on
   0xTomDaniel/octo-feather, lane-d (no PR) on 0xTomDaniel/spec-chat, which has no PR at all.
-  Lane records and check-runs.jsonl heads bent to real shas: PR 943's head 6f48fa199bd1 for
-  aaaa5..., its commit d1473c1968cc for a5c1..., main b20ee656e6fa for 1111a..., main
-  2ea8800580f3 for 0000a..., PR 946's head 30466b874223 for bbbb5..., spec-chat's one commit
-  09d5286f16b9 for 1111b.... Every head, repo name and PR number in the report changes so.
-- PR states and checks are real: lane-a's PR 943 is a draft with 2 skipped checks (not ready, 1
-  in_progress, 1 success); lane-b's 946 (a closed scratch PR) is CLOSED, ready, 1 failure, 2
-  success, the failure a StatusContext (was OPEN draft, 1 failure, 1 success, the success the
-  StatusContext): its commit status gh930-recording, state failure, written once on its head for
-  this recording (director ruling B, 2026-11-17), as neither repo has another; lane-c's 942
-  (recorded while its CI ran) is ready with 1 in_progress, 2 skipped, 1 success, and carries the
-  in-progress check wait (`waits: check check in_progress`, lane-a's `waits: check e2e
-  in_progress` before).
+  Lane records and check-runs.jsonl heads bent to real shas: PR 943's commit 6f48fa199bd1 (its
+  head when first recorded) for aaaa5..., its commit d1473c1968cc for a5c1..., main
+  078a378e0ae6 for 1111a..., main ce16bca17092 for 0000a..., PR 946's head 30466b874223 for
+  bbbb5..., spec-chat's one commit 09d5286f16b9 for 1111b.... Every head, repo name and PR
+  number in the report changes so.
+- PR states and checks are real, as captured (re-captured 2026-12-01, #1388; the main heads
+  re-bent to that capture's default-branch commits): lane-a's PR 943 is MERGED, ready, 2 skipped,
+  2 success; lane-b's 946 (a closed scratch PR) is CLOSED, ready, 1 failure, 2 success, the
+  failure a StatusContext (was OPEN draft, 1 failure, 1 success, the success the StatusContext):
+  its commit status gh930-recording, state failure, written once on its head for the first
+  recording (director ruling B, 2026-11-17), as neither repo has another; lane-c's PR, #1391
+  (captured while its CI ran; was #942, merged since), is ready with 1 in_progress, 2 skipped, 1
+  success, and carries the in-progress check wait (`waits: check check in_progress`, lane-a's
+  `waits: check e2e in_progress` before).
 - Lane-b moved from o/b to o/a (spec-chat has no PR): its main gate time is octo-feather's
   260.75s line; the main line with no tier that counts is lane-d's, on spec-chat (was both b's
   and d's on o/b).
@@ -40,8 +42,9 @@ replace the old invented o/a and o/b:
   to 5 of 6 earlier runs, comes from local runs the gate_budget scenario adds (380.25s, over by
   80.25s, +52.1% over 250s), not from a 240s file. No budget file is spec-chat's real 404 (not
   o/a's file removed), with local passed full runs on spec-chat's commit. The invalid file is the
-  lane's one constructed answer (its recording's source says so): the real octo-feather contents
-  response's envelope, its bytes replaced by `budget_seconds = "fast"`.
+  lane's one constructed answer, CONSTRUCTED below (its source says so; the tape holds only real
+  answers): the real octo-feather contents response's envelope, its bytes replaced by
+  `budget_seconds = "fast"`.
 - GitHub down is testkit gh.py's `down` file (its text the old fake's)."""
 
 from __future__ import annotations
@@ -56,20 +59,27 @@ from pathlib import Path
 from testkit import FIXTURES, Scratch, kit, main
 
 FX = FIXTURES / "lane-report"
-# gh 2.102.0, 2026-11-17 (each recording's source): one real `octo-feather-lane report` over these
-# lanes through a recording wrapper around real gh: PR views of 0xTomDaniel/octo-feather#943 and
-# #942, both repos' default-branch commits, octo-feather's gate-budget.toml and spec-chat's 404;
-# #946's view from a second run, lane-b alone, after its status was written; plus the one
-# constructed answer (the docstring).
+# Real gh's answers to the calls `octo-feather-lane report` makes over these lanes (each
+# recording's source): captured by testkit/capture.py from testkit/scenarios/lane-report.json.
 TAPE = Path(__file__).parent / "testkit" / "recordings" / "lane-report.json"
 KIT, SPEC = "0xTomDaniel/octo-feather", "0xTomDaniel/spec-chat"
 BUDGET = f"api repos/{KIT}/contents/gate-budget.toml -H Accept: application/vnd.github.raw"
+# The one constructed answer (the docstring): the real contents response's envelope (gh 2.102.0,
+# 0xTomDaniel/octo-feather, `gh api repos/0xTomDaniel/octo-feather/contents/gate-budget.toml -H
+# Accept: application/vnd.github.raw`, 2026-11-17), its bytes an invalid budget.
+CONSTRUCTED: dict[str, object] = {
+    "request": BUDGET,
+    "out": 'budget_seconds = "fast"\n',
+    "err": "",
+    "exit": 0,
+    "source": {"constructed": "no public repo holds an invalid gate-budget.toml"},
+}
 # gate_budget's blocks, the report's own lines (ages normalized)
 OVER = f"""\
 gate budget {KIT}: the latest passed full gate run against gate-budget.toml on {KIT}'s default branch
   full gate: 380.25s, head 6f48fa199bd1, started 2026-10-20T11:00:00Z (AGE ago): OVER BUDGET by 80.25s (budget 300s)
   growth: +52.1% over the trend's median 250s (the 5 passed full runs before it); set share 25%: GROWN
-  trend: 230s 2ea8800580f3 2026-10-18T09:00:00Z, 240s 2ea8800580f3 2026-10-19T08:00:00Z, 250s 2ea8800580f3 2026-10-19T12:00:00Z, 260.75s b20ee656e6fa 2026-10-20T07:00:00Z, 280.25s 6f48fa199bd1 2026-10-20T10:00:00Z, 380.25s 6f48fa199bd1 2026-10-20T11:00:00Z (passed full runs, oldest first)
+  trend: 230s ce16bca17092 2026-10-18T09:00:00Z, 240s ce16bca17092 2026-10-19T08:00:00Z, 250s ce16bca17092 2026-10-19T12:00:00Z, 260.75s 078a378e0ae6 2026-10-20T07:00:00Z, 280.25s 6f48fa199bd1 2026-10-20T10:00:00Z, 380.25s 6f48fa199bd1 2026-10-20T11:00:00Z (passed full runs, oldest first)
   slowest: t2 190s, t3 100.25s, t1 90s"""  # noqa: E501
 NO_BUDGET = """\
   full gate: 280.25s, head 09d5286f16b9, started 2026-10-20T10:00:00Z (AGE ago): no budget (gate-budget.toml: none)
@@ -84,10 +94,8 @@ def stamp(days: float, fmt: str = "%Y-%m-%dT%H:%M:%SZ") -> str:
 
 def recordings(*, invalid: bool = False) -> list[dict[str, object]]:
     """The real recordings; INVALID: octo-feather's gate-budget.toml answer the constructed one."""
-    recs = json.loads(TAPE.read_text())
-    made = [r for r in recs if "constructed" in r["source"]]
-    real = [r for r in recs if "constructed" not in r["source"]]
-    return [made[0] if invalid and r["request"] == BUDGET else r for r in real]
+    real: list[dict[str, object]] = json.loads(TAPE.read_text())
+    return [CONSTRUCTED if invalid and r["request"] == BUDGET else r for r in real]
 
 
 def run(head: str, total: float, start: str, steps: dict[str, float]) -> str:
@@ -208,7 +216,7 @@ def gate_budget(s: Scratch) -> None:
     A report fact: the exit stays 0. (Within budget and share: expected.txt.)"""
     r = Report(s)
     main_old, pr_head = (
-        "2ea8800580f316908a981a87d41a404878c50b24",
+        "ce16bca17092743cdf888b45479c139277d9d5c4",
         "6f48fa199bd18b911216980958cd23504419913a",
     )
     with (r.state / "check-runs.jsonl").open("a") as f:

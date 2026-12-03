@@ -27,9 +27,9 @@ exit=130
 `journalctl --user -u octo-feather-agent-probe-gate-da07af0a.scope`:
 
 ```
-2026-11-19T02:22:56.634914+00:00 octo-feather systemd[407]: Started octo-feather-agent-probe-gate-da07af0a.scope - /home/exedev/.local/share/mise/shims/just test -k "herdr-close or handoff-park".
-2026-11-19T02:23:00.463806+00:00 octo-feather systemd[407]: Stopping octo-feather-agent-probe-gate-da07af0a.scope - /home/exedev/.local/share/mise/shims/just test -k "herdr-close or handoff-park"...
-2026-11-19T02:23:00.483053+00:00 octo-feather systemd[407]: Stopped octo-feather-agent-probe-gate-da07af0a.scope - /home/exedev/.local/share/mise/shims/just test -k "herdr-close or handoff-park".
+2026-11-19T02:22:56.634914+00:00 octo-feather systemd[407]: Started octo-feather-agent-probe-gate-da07af0a.scope - ~/.local/share/mise/shims/just test -k "herdr-close or handoff-park".
+2026-11-19T02:23:00.463806+00:00 octo-feather systemd[407]: Stopping octo-feather-agent-probe-gate-da07af0a.scope - ~/.local/share/mise/shims/just test -k "herdr-close or handoff-park"...
+2026-11-19T02:23:00.483053+00:00 octo-feather systemd[407]: Stopped octo-feather-agent-probe-gate-da07af0a.scope - ~/.local/share/mise/shims/just test -k "herdr-close or handoff-park".
 2026-11-19T02:23:00.483105+00:00 octo-feather systemd[407]: octo-feather-agent-probe-gate-da07af0a.scope: Consumed 6.856s CPU time.
 ```
 
@@ -123,9 +123,9 @@ some gate item left behind still in it), `inactive` after `systemctl --user stop
 `journalctl --user -u octo-feather-agent-probe-gate-ff0430bd.scope`:
 
 ```
-2026-11-19T02:37:05+00:00 octo-feather systemd[407]: Started octo-feather-agent-probe-gate-ff0430bd.scope - /home/exedev/.local/share/mise/shims/just check.
-2026-11-19T02:43:32+00:00 octo-feather systemd[407]: Stopping octo-feather-agent-probe-gate-ff0430bd.scope - /home/exedev/.local/share/mise/shims/just check...
-2026-11-19T02:43:32+00:00 octo-feather systemd[407]: Stopped octo-feather-agent-probe-gate-ff0430bd.scope - /home/exedev/.local/share/mise/shims/just check.
+2026-11-19T02:37:05+00:00 octo-feather systemd[407]: Started octo-feather-agent-probe-gate-ff0430bd.scope - ~/.local/share/mise/shims/just check.
+2026-11-19T02:43:32+00:00 octo-feather systemd[407]: Stopping octo-feather-agent-probe-gate-ff0430bd.scope - ~/.local/share/mise/shims/just check...
+2026-11-19T02:43:32+00:00 octo-feather systemd[407]: Stopped octo-feather-agent-probe-gate-ff0430bd.scope - ~/.local/share/mise/shims/just check.
 2026-11-19T02:43:32+00:00 octo-feather systemd[407]: octo-feather-agent-probe-gate-ff0430bd.scope: Consumed 34min 53.363s CPU time.
 ```
 

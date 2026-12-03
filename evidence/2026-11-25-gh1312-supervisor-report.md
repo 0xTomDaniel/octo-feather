@@ -13,7 +13,7 @@ One harness, `/tmp/gh1312/harness.sh KIT TAG` (+ `msgs.py`, `isochk.py`; adapted
 | | Kit (run in place) | Run dir | Window (UTC, 2026-11-25) | Wall |
 |---|---|---|---|---|
 | BEFORE | `/tmp/gh1312/kit-main`, a clone at main 32130e87, 0 status lines | `/tmp/gh1312/run-before` | 23:29:10-23:29:38 | 28 s |
-| AFTER | `/home/exedev/src/octo-feather-gh1141-1312` at ff2a9472 (lane gh1141 2ce1f870 + #1312), 0 status lines | `/tmp/gh1312/run-after` | 23:26:14-23:28:24 | 130 s |
+| AFTER | `<worktree>` at ff2a9472 (lane gh1141 2ce1f870 + #1312), 0 status lines | `/tmp/gh1312/run-after` | 23:26:14-23:28:24 | 130 s |
 
 How it runs (both):
 

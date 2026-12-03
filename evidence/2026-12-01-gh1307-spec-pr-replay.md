@@ -10,7 +10,7 @@ The script lives beside this file because evidence/ is the kit's place for froze
 
 ## Setup
 
-- Scratch only, /home/exedev/scratch/gh1307: `mirror.git` (git clone --mirror of 0xTomDaniel/octo-feather, refs/pull/* included; fetched each run), and per run `run/<run>/origin.git` (a --shared mirror clone, its main reset to the replayed main) and `run/<run>/w` (a clone of it, branch spec/<slug> at the accepted commit). The command's own `git fetch origin` then reads that main. `GH_REPO=0xTomDaniel/octo-feather` names GitHub's repo for the command's gh reads (origin is a local path); the only gh call before `--dry-run` stops is the overlap step's `gh pr list`.
+- Scratch only, ~/scratch/gh1307: `mirror.git` (git clone --mirror of 0xTomDaniel/octo-feather, refs/pull/* included; fetched each run), and per run `run/<run>/origin.git` (a --shared mirror clone, its main reset to the replayed main) and `run/<run>/w` (a clone of it, branch spec/<slug> at the accepted commit). The command's own `git fetch origin` then reads that main. `GH_REPO=0xTomDaniel/octo-feather` names GitHub's repo for the command's gh reads (origin is a local path); the only gh call before `--dry-run` stops is the overlap step's `gh pr list`.
 - The command is this worktree's `scripts/octo-feather-spec-pr` by absolute path (it is not in the 24 Nov tree); it calls this worktree's octo-feather-accepted and octo-feather-spec-status, and the clone's own scripts/check-owner-field.
 - Accepts: the live review rows (read only) of slugs merge-tiers, merge-guard, proven-built, retire-fallback; their bases equal the accepted commits.
 - Notes: each PR body after its first paragraph, verbatim, as notes.md (the first paragraph holds the facts the command writes). The body is read live (gh pr view); the facts read from it by hand are in the script's ORIGINAL, each pinned by a quote that must still be in the body.
@@ -42,7 +42,7 @@ The acceptance id, accepted commit, new-criteria count and ids and built/kept co
 
 ## Reworded criteria, read from git
 
-The script's REWORDED holds, per run and spec, the kept criteria whose text the publication changes, read by hand in the mirror (/home/exedev/scratch/gh1307/mirror.git) and compared as sets with the --dry-run body's `criterion text changed`. How:
+The script's REWORDED holds, per run and spec, the kept criteria whose text the publication changes, read by hand in the mirror (~/scratch/gh1307/mirror.git) and compared as sets with the --dry-run body's `criterion text changed`. How:
 
 1. Every criterion is one line: `git show <rev>:docs/specs/<spec>.spec.html | grep -c '<[a-z]* data-acceptance-criterion'` equals `grep -c '^<p data-acceptance-criterion'` at each accepted commit (issue-lifecycle 94, 98, 99, 99; quality 64, 64; roles 32; skills 13), and no criterion line lacks its closing `</p>`, at main and at the accepted commit. So a criterion's text changed exactly when its line is in the diff.
 2. Per run and spec: `git diff -U0 <main> <accepted> -- docs/specs/<spec>.spec.html | grep -E '^[-+]<p data-acceptance-criterion'`, each line's `data-anchor` read off its opening tag. An anchor with an added line only is a new criterion; with both a removed and an added line, a reworded one. (A first, looser grep for `data-acceptance-criterion` anywhere in the line also caught the prose paragraph `spec-status-file`, which names the attribute in its text: not a criterion.)
@@ -75,7 +75,7 @@ Not a defect, noted: the command writes the status commit subject with the slug 
 ## run 1248 (#1248 spec/merge-tiers)
 
 ```
-$ cd /home/exedev/scratch/gh1307/run/1248/w && GH_REPO=0xTomDaniel/octo-feather /home/exedev/src/octo-feather-gh275-1307/scripts/octo-feather-spec-pr --dry-run --notes /home/exedev/scratch/gh1307/run/1248/notes.md
+$ cd ~/scratch/gh1307/run/1248/w && GH_REPO=0xTomDaniel/octo-feather <worktree>/scripts/octo-feather-spec-pr --dry-run --notes ~/scratch/gh1307/run/1248/notes.md
 overlap: ok #1380 gh275 clean (trial merge with HEAD, not acted on)
 accepted: ok docs/specs/issue-lifecycle.spec.html at 387211490351 (owner Accept 2026-11-24T19:44:23.581Z, id spec:merge-tiers:octo-feather::docs/specs/issue-lifecycle.spec.html)
 spec: ok docs/specs/issue-lifecycle.spec.html identical to the accepted commit 387211490351
@@ -114,7 +114,7 @@ exit 0
 ## run 1264 (#1264 spec/merge-guard)
 
 ```
-$ cd /home/exedev/scratch/gh1307/run/1264/w && GH_REPO=0xTomDaniel/octo-feather /home/exedev/src/octo-feather-gh275-1307/scripts/octo-feather-spec-pr --dry-run --notes /home/exedev/scratch/gh1307/run/1264/notes.md
+$ cd ~/scratch/gh1307/run/1264/w && GH_REPO=0xTomDaniel/octo-feather <worktree>/scripts/octo-feather-spec-pr --dry-run --notes ~/scratch/gh1307/run/1264/notes.md
 overlap: ok #1380 gh275 clean (trial merge with HEAD, not acted on)
 accepted: ok docs/specs/issue-lifecycle.spec.html at 3e23fd46c7f0 (owner Accept 2026-11-24T20:52:07.083Z, id spec:merge-guard:octo-feather::docs/specs/issue-lifecycle.spec.html)
 spec: ok docs/specs/issue-lifecycle.spec.html identical to the accepted commit 3e23fd46c7f0
@@ -151,7 +151,7 @@ exit 0
 ## run 1270 (#1270 spec/proven-built)
 
 ```
-$ cd /home/exedev/scratch/gh1307/run/1270/w && GH_REPO=0xTomDaniel/octo-feather /home/exedev/src/octo-feather-gh275-1307/scripts/octo-feather-spec-pr --dry-run --notes /home/exedev/scratch/gh1307/run/1270/notes.md
+$ cd ~/scratch/gh1307/run/1270/w && GH_REPO=0xTomDaniel/octo-feather <worktree>/scripts/octo-feather-spec-pr --dry-run --notes ~/scratch/gh1307/run/1270/notes.md
 overlap: ok #1367 gh1229 clean (trial merge with HEAD, not acted on)
 overlap: ok #1380 gh275 clean (trial merge with HEAD, not acted on)
 accepted: ok docs/specs/issue-lifecycle.spec.html at 5e2116385f4b (owner Accept 2026-11-24T23:42:05.343Z, id spec:proven-built:octo-feather::docs/specs/issue-lifecycle.spec.html)
@@ -169,7 +169,7 @@ Criteria: issue-lifecycle: 1 new, all planned (acceptance-status-record); 98 exi
 Criteria: quality: 6 new, all planned (acceptance-reprove-stale, acceptance-reprove-row, acceptance-reprove-missing, acceptance-reprove-main, acceptance-reprove-once, acceptance-built-needs-paths); 58 existing rows kept as they were (48 built); criterion text changed: none; removed: none.
 Open PRs on the same specs: #1367 (gh1229) clean; #1380 (gh275) clean.
 
-Carries docs/adr/0034 and a GLOSSARY edit. One commit on main e3f772dc. No code. Build notes that are not spec text (the shaper's lists: /home/exedev/scratch/change2/w2/REPORT.md): the lane that builds the status check flips the 93 record-less built rows to planned in the same change; qc.toml covers for 23 built rows; 8 built rows name test files gone from main.
+Carries docs/adr/0034 and a GLOSSARY edit. One commit on main e3f772dc. No code. Build notes that are not spec text (the shaper's lists: ~/scratch/change2/w2/REPORT.md): the lane that builds the status check flips the 93 record-less built rows to planned in the same change; qc.toml covers for 23 built rows; 8 built rows name test files gone from main.
 exit 0
 ```
 
@@ -201,7 +201,7 @@ exit 0
 ## run 1270-f91867d7 (#1270 spec/proven-built)
 
 ```
-$ cd /home/exedev/scratch/gh1307/run/1270-f91867d7/w && GH_REPO=0xTomDaniel/octo-feather /home/exedev/src/octo-feather-gh275-1307/scripts/octo-feather-spec-pr --dry-run --notes /home/exedev/scratch/gh1307/run/1270-f91867d7/notes.md
+$ cd ~/scratch/gh1307/run/1270-f91867d7/w && GH_REPO=0xTomDaniel/octo-feather <worktree>/scripts/octo-feather-spec-pr --dry-run --notes ~/scratch/gh1307/run/1270-f91867d7/notes.md
 overlap: ok #1367 gh1229 clean (trial merge with HEAD, not acted on)
 overlap: ok #1380 gh275 clean (trial merge with HEAD, not acted on)
 accepted: ok docs/specs/issue-lifecycle.spec.html at 5e2116385f4b (owner Accept 2026-11-24T23:42:05.343Z, id spec:proven-built:octo-feather::docs/specs/issue-lifecycle.spec.html)
@@ -220,7 +220,7 @@ Criteria: quality: 6 new, all planned (acceptance-reprove-stale, acceptance-repr
 Main f91867d7237984581d38deb58ae3acc0be1b6bf1 merged in by git, no conflict; each spec file identical to the accepted commit.
 Open PRs on the same specs: #1367 (gh1229) clean; #1380 (gh275) clean.
 
-Carries docs/adr/0034 and a GLOSSARY edit. One commit on main e3f772dc. No code. Build notes that are not spec text (the shaper's lists: /home/exedev/scratch/change2/w2/REPORT.md): the lane that builds the status check flips the 93 record-less built rows to planned in the same change; qc.toml covers for 23 built rows; 8 built rows name test files gone from main.
+Carries docs/adr/0034 and a GLOSSARY edit. One commit on main e3f772dc. No code. Build notes that are not spec text (the shaper's lists: ~/scratch/change2/w2/REPORT.md): the lane that builds the status check flips the 93 record-less built rows to planned in the same change; qc.toml covers for 23 built rows; 8 built rows name test files gone from main.
 exit 0
 ```
 
@@ -254,7 +254,7 @@ exit 0
 ## run 1282 (#1282 spec/retire-fallback)
 
 ```
-$ cd /home/exedev/scratch/gh1307/run/1282/w && GH_REPO=0xTomDaniel/octo-feather /home/exedev/src/octo-feather-gh275-1307/scripts/octo-feather-spec-pr --dry-run --notes /home/exedev/scratch/gh1307/run/1282/notes.md
+$ cd ~/scratch/gh1307/run/1282/w && GH_REPO=0xTomDaniel/octo-feather <worktree>/scripts/octo-feather-spec-pr --dry-run --notes ~/scratch/gh1307/run/1282/notes.md
 overlap: ok #1367 gh1229 clean (trial merge with HEAD, not acted on)
 overlap: ok #1380 gh275 clean (trial merge with HEAD, not acted on)
 accepted: ok docs/specs/issue-lifecycle.spec.html at d08cd606cc89 (owner Accept 2026-11-25T01:35:50.647Z, id spec:retire-fallback:octo-feather::docs/specs/issue-lifecycle.spec.html)

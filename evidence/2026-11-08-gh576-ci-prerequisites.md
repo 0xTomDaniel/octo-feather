@@ -2,7 +2,7 @@
 
 ## Session and baseline
 
-Actual session record: `/home/exedev/.pi/agent/sessions/--home-exedev-src-octo-feather-gh576-w689--/2026-11-08T17-39-05-084Z_9c6fc99f-2305-4384-abff-cab11dd24f4b.jsonl`, model_change `0b8c1154`, provider `openai`, modelId `gpt-6.1-sol`.
+Actual session record: `~/.pi/agent/sessions/--home-<user>-src-octo-feather-gh576-w689--/2026-11-08T17-39-05-084Z_9c6fc99f-2305-4384-abff-cab11dd24f4b.jsonl`, model_change `0b8c1154`, provider `openai`, modelId `gpt-6.1-sol`.
 
 Worker branch `implementer-gh689` fast-forwarded from e4628b2 to integration head 6e2ee8af1a842d7d324fe3c0fd545b56c29ad454 before edits. Integration branch not written.
 
@@ -56,7 +56,7 @@ Smoke: .agents/skills/verify-octo-feather/features/install-check.md exercised it
 Evidence: install-check 20261108T181248Z-73e2b4a5
 Evidence: install-check 20261108T181248Z-d9561adc
 
-Read THIS checkout's stored `offline.cmd` and `offline.stdout`: command `unshare -Un --map-current-user just --justfile /home/exedev/src/octo-feather-gh576-w689/justfile install-check /home/exedev/src/octo-feather-gh576-w689`; output includes `rg ok (srt, the qc sandbox, needs it)` and `herdr  ok  /home/exedev/.local/bin/herdr`. These prove local executable/tool reporting only, not CI installer execution, Herdr version or checksum provenance. Offline command exit 1 is the documented expected result (including gh not authenticated and worktree kit NOT ON MAIN), not a wrapper failure. Empty `.files` and `.kit-status` records show no cwd or checkout side effects.
+Read THIS checkout's stored `offline.cmd` and `offline.stdout`: command `unshare -Un --map-current-user just --justfile <worktree>/justfile install-check <worktree>`; output includes `rg ok (srt, the qc sandbox, needs it)` and `herdr  ok  ~/.local/bin/herdr`. These prove local executable/tool reporting only, not CI installer execution, Herdr version or checksum provenance. Offline command exit 1 is the documented expected result (including gh not authenticated and worktree kit NOT ON MAIN), not a wrapper failure. Empty `.files` and `.kit-status` records show no cwd or checkout side effects.
 
 The models-offline case retained `unshare -Un --map-current-user`, exit 1 as expected, every named provider UNREACHABLE and `models spend 0.0000 USD (3 calls, Pi usage cost)`; no provider could be reached in the namespace. No key/credential validity is proved. No new real model, judge or eval worker was spawned. No installer, full integration, QC or cost timing run was performed in this correction turn.
 

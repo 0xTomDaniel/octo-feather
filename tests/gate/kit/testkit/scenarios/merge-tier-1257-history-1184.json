@@ -1,0 +1,42 @@
+{
+ "tape": "merge-tier-1257.json",
+ "group": "history_1184",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "the gh calls octo-feather-lane merge-ask 1184 makes at its merged head, base its merge commit's first parent (#1257)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "1184",
+   "--json",
+   "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments"
+  ],
+  [
+   "gh",
+   "pr",
+   "list",
+   "--state",
+   "open",
+   "--base",
+   "main",
+   "--limit",
+   "200",
+   "--json",
+   "number,headRefName,headRefOid"
+  ],
+  [
+   "gh",
+   "issue",
+   "view",
+   "1176",
+   "--json",
+   "number,title,body,state,url,parent,subIssues,blockedBy"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/commits/b35abd9766253051006c1e6f1cc07578ef42c5b5/check-runs?per_page=100"
+  ]
+ ]
+}

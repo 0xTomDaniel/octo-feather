@@ -22,14 +22,14 @@ Same as the pilot (evidence/2026-10-23-gh119-judgment-bench.md, Harness): `scrip
 ```
 $ scripts/octo-feather-qa --suite judgment-call-evidence --case gh54-public-surfaces-library --case gh80-prompt-eval-owed-evals-home --case gh56-signed-in-accept-record --classifier openrouter/typesafe/jev-1.13
 evals: ok (5 suites, 203 cases)
-qa: run 20261024T021613Z-1a537e: 3 case(s); kit 1f2017bbe7336fa9ff1a29d8dedde00f8d302d7b; artifacts /home/exedev/.local/state/octo-feather/qa/20261024T021613Z-1a537e
+qa: run 20261024T021613Z-1a537e: 3 case(s); kit 1f2017bbe7336fa9ff1a29d8dedde00f8d302d7b; artifacts $(octo-feather-state)/qa/20261024T021613Z-1a537e
 qc sandbox: ok   /tmp is private (nothing the judge writes there outlives the run)
 qc sandbox: ok   judge holds no capabilities (CapEff 0000000000000000), no_new_privs 1, uid 1000
 qc sandbox: ok   masks locked: umount of the Herdr mask exits 32, after its own unshare -rm 32
 qc sandbox: ok   HOME, /var/tmp, the kit read-only
 qc sandbox: ok   worktree /tmp/qa-1a537e-bench-y4or79xt is an overlay, upper dir on the run tmpfs and hidden from the judge
 qc sandbox: ok   writable persistent paths: none
-qc sandbox: ok   vendored-skill cache /home/exedev/.cache/octo-feather/skillfile bound read-only (not writable, not in the writable list)
+qc sandbox: ok   vendored-skill cache ~/.cache/octo-feather/skillfile bound read-only (not writable, not in the writable list)
 qc sandbox: ok   live Herdr unreachable: raw herdr --session default workspace list exits 1
 qc sandbox: ok   herdr shim pins sandbox session qa-1a537e-bench despite --session default --remote --machine
 qc sandbox: ok   Herdr config shows only the sandbox session: [qa-1a537e-bench]
@@ -57,7 +57,7 @@ held-out now: accuracy 1.000 (1/1 of 1), brier 0.125, ece 0.250: meets the propo
 chosen calibration train (top probability bucket: n, mean top probability, accuracy): [0.8, 0.9) n 1 p 0.840 acc 1.000; [0.9, 1.0] n 1 p 0.900 acc 0.000
 chosen calibration held-out (top probability bucket: n, mean top probability, accuracy): [0.7, 0.8) n 1 p 0.750 acc 1.000
 DONE bench judgment-call-evidence: chosen openrouter/typesafe/jev-1.13 [2.2 s]
-qa: 1/1 bench(es) done (run 20261024T021613Z-1a537e); artifacts /home/exedev/.local/state/octo-feather/qa/20261024T021613Z-1a537e
+qa: 1/1 bench(es) done (run 20261024T021613Z-1a537e); artifacts $(octo-feather-state)/qa/20261024T021613Z-1a537e
 ```
 
 Pipeline real: 3 classify results with cost from usage; the hidden reference (labelled_by, relabel, reason) absent from input.json, extension.js and stdout.txt (grep count 0). jev-1.13 answers: gh54 shows (right, p 0.75), gh80 shows (right, p 0.84), gh56 shows (wrong, p 0.90).
@@ -69,14 +69,14 @@ Artifacts: $(octo-feather-state)/qa/20261024T021628Z-d09cbc/judgment-call-eviden
 ```
 $ scripts/octo-feather-qa --suite judgment-call-evidence
 evals: ok (5 suites, 203 cases)
-qa: run 20261024T021628Z-d09cbc: 33 case(s); kit 1f2017bbe7336fa9ff1a29d8dedde00f8d302d7b; artifacts /home/exedev/.local/state/octo-feather/qa/20261024T021628Z-d09cbc
+qa: run 20261024T021628Z-d09cbc: 33 case(s); kit 1f2017bbe7336fa9ff1a29d8dedde00f8d302d7b; artifacts $(octo-feather-state)/qa/20261024T021628Z-d09cbc
 qc sandbox: ok   /tmp is private (nothing the judge writes there outlives the run)
 qc sandbox: ok   judge holds no capabilities (CapEff 0000000000000000), no_new_privs 1, uid 1000
 qc sandbox: ok   masks locked: umount of the Herdr mask exits 32, after its own unshare -rm 32
 qc sandbox: ok   HOME, /var/tmp, the kit read-only
 qc sandbox: ok   worktree /tmp/qa-d09cbc-bench-9po8zpbh is an overlay, upper dir on the run tmpfs and hidden from the judge
 qc sandbox: ok   writable persistent paths: none
-qc sandbox: ok   vendored-skill cache /home/exedev/.cache/octo-feather/skillfile bound read-only (not writable, not in the writable list)
+qc sandbox: ok   vendored-skill cache ~/.cache/octo-feather/skillfile bound read-only (not writable, not in the writable list)
 qc sandbox: ok   live Herdr unreachable: raw herdr --session default workspace list exits 1
 qc sandbox: ok   herdr shim pins sandbox session qa-d09cbc-bench despite --session default --remote --machine
 qc sandbox: ok   Herdr config shows only the sandbox session: [qa-d09cbc-bench]
@@ -156,7 +156,7 @@ held-out now: accuracy 0.917 (11/12 of 12), brier 0.235, ece 0.158: meets the pr
 chosen calibration train (top probability bucket: n, mean top probability, accuracy): [0.5, 0.6) n 2 p 0.546 acc 1.000; [0.6, 0.7) n 2 p 0.664 acc 0.000; [0.8, 0.9) n 1 p 0.872 acc 1.000; [0.9, 1.0] n 16 p 0.970 acc 0.812
 chosen calibration held-out (top probability bucket: n, mean top probability, accuracy): [0.5, 0.6) n 2 p 0.554 acc 1.000; [0.8, 0.9) n 1 p 0.872 acc 1.000; [0.9, 1.0] n 9 p 0.986 acc 0.889
 DONE bench judgment-call-evidence: chosen openrouter/nace-ai/drex-max [135.3 s]
-qa: 1/1 bench(es) done (run 20261024T021628Z-d09cbc); artifacts /home/exedev/.local/state/octo-feather/qa/20261024T021628Z-d09cbc
+qa: 1/1 bench(es) done (run 20261024T021628Z-d09cbc); artifacts $(octo-feather-state)/qa/20261024T021628Z-d09cbc
 ```
 
 ## Cost (per-model cost_usd and the run total; no spend ledger)
@@ -214,7 +214,7 @@ now "skipped: yes/no only" by the probe (a tiny choice question refused, a tiny 
 
 ```
 evals: ok (8 suites, 272 cases)
-qa: run 20261025T144846Z-9643eb: 33 case(s); kit e19b3c8ada566378f6edd48b94942ed00c1d6105; artifacts /home/exedev/.local/state/octo-feather/qa/20261025T144846Z-9643eb
+qa: run 20261025T144846Z-9643eb: 33 case(s); kit e19b3c8ada566378f6edd48b94942ed00c1d6105; artifacts $(octo-feather-state)/qa/20261025T144846Z-9643eb
 qc sandbox: cleanup: agents started 0 (headless pi 0, Herdr panes 0); leftover processes killed 0, left 0 (the kernel kills those as PID 1 exits); session qa-9643eb-bench stopped and deleted; offline gh refusals 0
 bench judgment-call-evidence: question d-call-evidence, labels shows, does-not-show; 33 cases (train 21, held-out 12); every answer is a model judgment (classifier output, advisory: no gate reads it)
 bench judgment-call-evidence: classifiers available (32): openai/gpt-6-luna, openrouter/~perplexity/pplx-decider-latest, openrouter/~typesafe/jev-latest, openrouter/cloudflare/clef, openrouter/cloudflare/clef-flash, openrouter/cloudflare/clef-omni, openrouter/inception/mercury-decide, openrouter/inception/mercury-decide:free, openrouter/jaredpalmer/kev-4b, openrouter/liquid/d1, openrouter/microsoft/microsoft-decision-1, openrouter/nace-ai/drex-v1.5, openrouter/nace-ai/drex-v2.0, openrouter/openai/gpt-6-luna-decisions, openrouter/perplexity/pplx-decider-v1.1-27b, openrouter/respan/span-01, openrouter/respan/span-01-lite, openrouter/respan/span-01-lite:free, openrouter/scaledown/classify-1, openrouter/togethercomputer/tev1-4b-experimental, openrouter/typesafe/jev-1.13, openrouter/typesafe/jev-1.14, openrouter/upstage/solar-decide, openrouter/upstage/solar-decide-flash, openrouter/~perplexity/pplx-decider-flash-latest, openrouter/baseten/elephant-1:free, openrouter/baseten/mammoth-1:free, openrouter/liquid/d1-ultra, openrouter/nace-ai/drex-max, openrouter/perplexity/pplx-decider-flash-v1.2, openrouter/perplexity/pplx-decider-v1.2, openrouter/respan/span-02
@@ -286,5 +286,5 @@ held-out now: accuracy 0.750 (9/12 of 12), brier 0.436, ece 0.173: meets the pro
 kit model calibration train (top probability bucket: n, mean top probability, accuracy): [0.5, 0.6) n 2 p 0.580 acc 1.000; [0.6, 0.7) n 2 p 0.665 acc 0.500; [0.7, 0.8) n 4 p 0.750 acc 0.500; [0.8, 0.9) n 6 p 0.850 acc 0.667; [0.9, 1.0] n 7 p 0.946 acc 0.571
 kit model calibration held-out (top probability bucket: n, mean top probability, accuracy): [0.6, 0.7) n 3 p 0.647 acc 0.667; [0.7, 0.8) n 2 p 0.720 acc 1.000; [0.8, 0.9) n 2 p 0.850 acc 0.500; [0.9, 1.0] n 5 p 0.952 acc 0.800
 DONE bench judgment-call-evidence: kit model openrouter/typesafe/jev-1.13, best openrouter/nace-ai/drex-max [232.9 s]
-qa: 1/1 bench(es) done (run 20261025T144846Z-9643eb); artifacts /home/exedev/.local/state/octo-feather/qa/20261025T144846Z-9643eb
+qa: 1/1 bench(es) done (run 20261025T144846Z-9643eb); artifacts $(octo-feather-state)/qa/20261025T144846Z-9643eb
 ```

@@ -10,7 +10,7 @@ The existing verify CLI reads entry.command from a scratch qc.toml. An unchanged
 
 Each case checks actual exit artifacts, finite nonnegative CPU, srt proof, Herdr session isolation and stopped/deleted session cleanup with left_after_kill zero. No CPU/time/accounting data is synthesized, and no owned measurement is patched.
 
-Smoke: `just test -k installed_herdr` exited 0, 1 passed. Real Herdr 0.9.5 at /home/exedev/.local/bin/herdr. The subsequent baseline-only public selection passed before adding the controlled case.
+Smoke: `just test -k installed_herdr` exited 0, 1 passed. Real Herdr 0.9.5 at ~/.local/bin/herdr. The subsequent baseline-only public selection passed before adding the controlled case.
 
 ## Red and green, accurately characterized
 
