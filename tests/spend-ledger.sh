@@ -11,6 +11,8 @@
 #   pi-role     the implementer role launched through scripts/pi-role (which loads the extension) as
 #               a pane launch does, JSON mode, in lane gh149's space, no OCTO_FEATHER_ROLE: its message under
 #               gh149 and implementer (spend#writer-agent)
+#   on exit     after each pi-role run (pi-role, headless, inherited), the moment it returns: its calls already in the
+#               ledger and no spend writer of it running, nothing waited for (#1429; tests/lib/spend-ledger.sh, ended)
 #   headless    pi-role -p (issue #189), no OCTO_FEATHER_ROLE: implementer in lane gh149's space records
 #               under gh149 and implementer; code-reviewer in space w99, no lane's, under no lane and
 #               code-reviewer (spend#rule-lane, spend#writer-agent)
@@ -51,7 +53,7 @@ out="$(cd "$t/repo" && pienv HERDR_WORKSPACE_ID=w37 "$kit/scripts/pi-role" "$kit
   --no-session --mode json "answer" 2>"$t/err")"; rc=$?
 set -e
 [[ "$rc" == 0 && "$out" == *fake-answer-ok* ]] || fail "pi-role: exit $rc: $(cat "$t/err")"
-calls 5
+ended 5
 s="$(spend)"
 row "$s" lane gh149 0.484000 4 0 407 43
 row "$s" purpose implementer 0.484000 4 0 407 43
@@ -66,12 +68,12 @@ headless() { local space="$1" role="$2"; shift 2
   set -e
   [[ "$rc" == 0 && "$out" == fake-answer-ok ]] || fail "headless $role: exit $rc, answer '$out': $(cat "$t/err")"; }
 headless w37 implementer
-calls 6
+ended 6
 s="$(spend)"
 row "$s" lane gh149 0.654000 5 0 557 53
 row "$s" purpose implementer 0.654000 5 0 557 53
 headless w99 code-reviewer
-calls 7
+ended 7
 s="$(spend)"
 row "$s" lane '(no lane)' 0.340000 2 0 300 20
 row "$s" purpose code-reviewer 0.170000 1 0 150 10
@@ -101,7 +103,7 @@ rm -r "$ledger"; mv "$t/ledger.bak" "$ledger"
 # inherited: a supervisor's headless worker keeps the parent's OCTO_FEATHER_ROLE=supervisor; the role pi-role launches
 # wins (spend#writer-agent). One more fake/fake answer (150 in, 10 out, $0.17) on gh149 implementer's 6 calls.
 headless w37 implementer OCTO_FEATHER_ROLE=supervisor
-calls 9
+ended 9
 s="$(spend)"
 row "$s" 'lane and purpose' 'gh149 implementer' 0.824000 7 1 857 73
 ! grep -q supervisor <<<"$s" || fail "inherited: a supervisor row: $s"

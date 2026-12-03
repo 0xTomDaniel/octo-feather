@@ -6,12 +6,12 @@ gate/kit/test_lane_judge.py, qa-bench.sh). A test helper run as a command; it ne
       exit 0 when the section "By TITLE:" holds the row KEY $USD calls CALLS unknown cost UNKNOWN tokens in IN out OUT
       (every value literal); else exit 1 naming the row it wanted.
   spend-out calls N -- SPEND-COMMAND...
-      runs SPEND-COMMAND until its "Spend ledger: PATH (N calls)" header counts N or more (up to 10 s; the writer runs
-      detached), then 0.3 s more; exit 0 when it counts exactly N, else exit 1 with the count and the output.
+      runs SPEND-COMMAND once, never waiting (a Pi run's spend writers end before it exits, #1429): exit 0 when its
+      "Spend ledger: PATH (N calls)" header counts exactly N, else exit 1 with the count and the output.
   spend-out windows
       prints the UTC epoch seconds: now, today's first second, this ISO week's (Monday) and this month's.
 """
-import datetime, re, subprocess, sys, time
+import datetime, re, subprocess, sys
 
 
 def row(title, key, usd, calls, unknown, tin, tout):
@@ -39,11 +39,6 @@ def total(cmd):
 
 
 def calls(n, cmd):
-    for _ in range(100):
-        if total(cmd) >= n:
-            break
-        time.sleep(0.1)
-    time.sleep(0.3)
     got = total(cmd)
     if got == n:
         return 0
