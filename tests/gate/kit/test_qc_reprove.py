@@ -1,0 +1,23 @@
+"""The pytest items of tests/gate/kit/qc_reprove.py's scenarios (what they prove: its docstring),
+each run as that file's command through `case` (tests/gate/kit/conftest.py)."""
+
+import sys
+from collections.abc import Callable
+
+import pytest
+from qc_reprove import main_merge, reproved
+
+Case = Callable[..., None]
+pytestmark = pytest.mark.skipif(sys.platform == "darwin", reason="the qc sandbox needs Linux")
+
+
+@pytest.mark.criterion("quality#acceptance-reprove-stale")
+@pytest.mark.e2e  # the real qc sandbox runs (quality spec #test-kinds)
+def test_reproved(case: Case) -> None:
+    case(reproved)
+
+
+@pytest.mark.criterion("quality#acceptance-reprove-main")
+@pytest.mark.e2e  # the real qc sandbox runs (quality spec #test-kinds)
+def test_main_merge(case: Case) -> None:
+    case(main_merge)

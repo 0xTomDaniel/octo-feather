@@ -124,6 +124,7 @@ from pathlib import Path
 from typing import Any, Literal, NamedTuple, ParamSpec, Protocol, TypedDict, TypeVar, cast
 
 import lane_cli
+import lane_commits
 import tomllib
 from correction_lanes import MARK, Refused, lane_logs, lane_record, quoted
 from kit_env import kit_python
@@ -652,9 +653,6 @@ def _git_facts(head: str, base: str, files: list[str], err: type[Exception]) -> 
     except _Unread as e:
         return Git(base, here, Unread(str(e)))
     status = _status(files)
-    walk = [
-        ln.split() for ln in run("rev-list", "--reverse", "--parents", head, f"^{base}").split("\n")
-    ]
     subjects = dict(
         cast("tuple[str, str]", tuple(ln.split("\0", 1)))
         for ln in run("log", "--format=%H%x00%s", head, f"^{base}").split("\n")
@@ -662,11 +660,11 @@ def _git_facts(head: str, base: str, files: list[str], err: type[Exception]) -> 
     )
     commits: dict[str, Commit] = {}
     walks: dict[str, tuple[str, ...]] = {}
-    for c, *parents in filter(None, walk):
+    for k in lane_commits.commits(head, base, run):
+        c, parents = k.sha, k.parents
         subject = subjects[c].strip()
         if len(parents) == 1:
-            diff = run("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", c)
-            commits[c] = Commit(tuple(parents), subject, frozenset(filter(None, diff.split("\0"))))
+            commits[c] = Commit(parents, subject, k.files)
         elif len(parents) == MERGE_PARENTS:
             commits[c] = Commit(
                 tuple(parents), subject, merge=_merge(c, parents[0], parents[1], base, err)

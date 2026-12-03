@@ -187,6 +187,15 @@ covers = ["scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts
 [demo."quality#acceptance-qc-carry"]
 covers = ["scripts/check-gate-free", "scripts/eval_grading.py", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/gate/conftest.py", "tests/gate/test_gate.py"]
 
+# Proven by tests/gate/kit/test_qc_reprove.py's tagged cases (the rule: quality #qc-reprove). Covers: the coverage of
+# those items (covers.py's run_items, evidence/gh1274-split/covers/) plus, declared where coverage cannot see, the
+# justfile's qc recipe and scripts/octo-feather-qc-sandbox (it runs sandboxed, where coverage cannot write).
+[demo."quality#acceptance-reprove-stale"]
+covers = ["justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scripts/kit_env.py", "scripts/lane_commits.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-spec-status", "tests/gate/conftest.py", "tests/gate/kit/qc_reprove.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py", "tests/gate/test_gate.py"]
+
+[demo."quality#acceptance-reprove-main"]
+covers = ["justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scripts/kit_env.py", "scripts/lane_commits.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-spec-status", "tests/gate/conftest.py", "tests/gate/kit/qc_reprove.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py", "tests/gate/test_gate.py"]
+
 [demo."quality#acceptance-one-execution-incomplete"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 one-execution-incomplete"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "scripts/check-gate-free", "scripts/eval_grading.py", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-qc", "scripts/octo-feather-spec-status", "tests/gate/conftest.py", "tests/gate/test_gate.py"]

@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""octo-feather-qc STATUS... PR ID... [--no-sandbox]   interim product QC (`just qc`, docs/adr/0022)
+"""octo-feather-qc STATUS... PR [ID...] [--no-sandbox]   interim product QC (`just qc`, docs/adr/0022)
 
   octo-feather-qc --capture-case NOTE -- CMD...   (a capturing gate's tagged case; tests/gate/conftest.py)
   octo-feather-qc --capture-store SESSION         (that gate's records, after its run)
+  octo-feather-qc --stale                         (the criteria this lane's own commits make stale, one
+                                                  <spec>#<anchor> per line; the gate's capture claims them)
 
 Run in a lane worktree at its integrated head. STATUS...: the first argument, then each next one ending .status.json;
 which status files and ids one run names: issue-lifecycle spec #qc-interim. Each ID is judged against the spec of
-the STATUS holding it. Which named criteria keep an earlier head's result: quality spec
+the STATUS holding it. Beside the IDs, qc judges each built criterion this lane's own commits make stale (quality spec
+#qc-reprove; code: made_stale below), with no ID named too: a built row of any docs/specs/*.status.json whose qc.toml
+entry covers a path (a file, or a folder and all under it) a one-parent commit of HEAD not on the default branch
+changes (octo-feather-gate base names that branch; scripts/lane_commits.py lists the commits), so a merge of main, the
+main commits it brings and its resolution make none stale. With no ID and none made stale, nothing is judged (exit 0). Which named criteria keep an earlier head's result: quality spec
 #qc-carry (code: carry below); stderr names why each other one with a built row is judged again. A named criterion a tagged test proves is judged from the record its
 head's full gate captured, never rerun, nor sent to the demo (rules: quality spec #qc-capture,
 #qc-judgment, #qc-fallback; code: capture_store, tested, tagged_cases, unrecorded below). Capture first, no model: each other
@@ -59,7 +65,8 @@ sandbox proof fails if it is set.
 Report: $(octo-feather-state)/qc/<head>-<UTC stamp>-<runid>.json, new per run and STATUS (its own runid each)
 (each demo's capture;
 `spec`, the status file's spec slug; `results`, one per criterion: verdict (pass, fail or insufficient evidence), evidence
-state (incomplete: `missing` names what), decision source, evidence record id, judged head, `carried` true on a carried one, and with a record `advisory`:
+state (incomplete: `missing` names what), decision source, evidence record id, judged head, `carried` true on a carried one,
+`reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), and with a record `advisory`:
 the model's answer and confidence, or unavailable with why). OCTO_FEATHER_QC_DIR: another folder for them.
 Exit: 0 all passed, 1 some failed (or --no-sandbox), 2 none failed but some got insufficient evidence, 3 an evidence
 record or the status commit could not be written, 64 usage (PR not a
@@ -77,6 +84,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, NoReturn
 
+import lane_commits
 from eval_grading import DEFAULT_TIMEOUT
 
 Result = dict[str, Any]   # one claimed criterion's result (quality spec #qc-results)
@@ -98,6 +106,17 @@ class Named:
     done: dict[str, Result] = field(default_factory=dict)
     raw: dict[str, Any] = field(default_factory=dict)
     report: Path = Path()
+    stale: dict[str, list[str]] = field(default_factory=dict)   # made stale by this lane: id -> changed covered paths
+
+
+@dataclass(frozen=True)
+class Stale:
+    """A built criterion this lane's own commits make stale (made_stale): its STATUS file, ANCHOR, id CID and the
+    changed PATHS its qc.toml entry covers."""
+    status: Path
+    anchor: str
+    cid: str
+    paths: list[str]
 
 KIT = Path(__file__).resolve().parent.parent
 STATUS_TOOL = KIT / "scripts" / "octo-feather-spec-status"
@@ -834,9 +853,35 @@ def carry(ids: list[str], data: dict[str, Any], pr: int, spec: Path, stem: str, 
     return out
 
 
-def named(statuses: list[Path], ids: list[str]) -> list[Named]:
-    """Each of STATUSES with the IDS it holds and its spec's criteria; a usage error (64) unless every id is in exactly one
-    of them and in that one's spec, and every one holds one of them."""
+def made_stale(root: str, head: str) -> list[Stale]:
+    """Each built criterion this lane's own commits make stale (quality spec #qc-reprove): a built row of a
+    docs/specs/*.status.json whose qc.toml entry (contract_demos) covers a path one of the lane's own commits changes,
+    read by scripts/lane_commits.py over the default branch (octo-feather-gate base: none, none stale)."""
+    p = subprocess.run([str(KIT / "scripts" / "octo-feather-gate"), "base"], capture_output=True, text=True, cwd=root)
+    if p.returncode:
+        print(f"qc: no lane commits read, so none made stale: {p.stderr.strip()}", file=sys.stderr)
+        return []
+    def run(*a: str) -> str:
+        return git(*a)
+    own = lane_commits.own_paths(lane_commits.commits(head, p.stdout.split()[1], run))
+    declared = contract_demos(root)
+    out: list[Stale] = []
+    for status in sorted(Path(root, "docs", "specs").glob("*.status.json")):
+        data: dict[str, Any] = json.loads(status.read_text(encoding="utf-8"))
+        stem = str(data.get("spec", "")).removesuffix(".spec.html")
+        for anchor, row in data.get("criteria", {}).items():
+            covers = [str(c).rstrip("/") for c in declared.get(f"{stem}#{anchor}", {}).get("covers", [])]
+            paths = sorted(f for f in own if any(f == c or f.startswith(f"{c}/") for c in covers))
+            if row.get("status") == "built" and paths:
+                out.append(Stale(status, anchor, f"{stem}#{anchor}", paths))
+                print(f"qc: made stale by this lane: {stem}#{anchor} ({', '.join(paths)})", file=sys.stderr)
+    return out
+
+
+def named(statuses: list[Path], ids: list[str], stale: list[Stale]) -> list[Named]:
+    """Each of STATUSES with the IDS it holds and its spec's criteria, then each STALE one beside them, in its own status
+    file; a usage error (64) unless every id is in exactly one of them and in that one's spec, and, IDS given, every one
+    holds one of them or a stale one."""
     datas = [json.loads(s.read_text(encoding="utf-8")) for s in statuses]
     dup = sorted({i for i in ids if ids.count(i) > 1})
     if dup:
@@ -853,9 +898,16 @@ def named(statuses: list[Path], ids: list[str]) -> list[Named]:
     if twice:
         die(64, f"in more than one named status file: {'; '.join(twice)}")
     groups = [Named(s, d, [i for i in ids if held[i] == [k]]) for k, (s, d) in enumerate(zip(statuses, datas, strict=True))]
+    for x in stale:
+        g = next((g for g in groups if g.status.resolve() == x.status.resolve()), None)
+        if g is None:
+            groups.append(g := Named(x.status, json.loads(x.status.read_text(encoding="utf-8")), []))
+        g.ids += [] if x.anchor in g.ids else [x.anchor]
+        g.stale[x.anchor] = x.paths
     idle = [str(g.status) for g in groups if not g.ids]
-    if idle:
+    if idle and ids:
         die(64, f"no id given is in {' '.join(idle)}")
+    groups = [g for g in groups if g.ids]
     for g in groups:
         g.spec = g.status.with_name(g.data["spec"])
         g.text = criteria_text(g.spec)
@@ -881,11 +933,14 @@ def sources(g: Named, pr: int, head: str, root: str, declared: dict[str, dict[st
 def main(argv: list[str]) -> int:
     if argv[:1] in (["--capture-case"], ["--capture-store"]):
         return captured(argv)
+    if argv == ["--stale"]:   # read only, no model: it runs inside the gate (tests/gate/conftest.py)
+        print("".join(f"{x.cid}\n" for x in made_stale(git("rev-parse", "--show-toplevel"), git("rev-parse", "HEAD"))), end="")
+        return 0
     gate_free()
     nosb = "--no-sandbox" in argv
     argv = [a for a in argv if a != "--no-sandbox"]
     n = next((k for k, a in enumerate(argv) if k and not a.endswith(".status.json")), len(argv))   # STATUS...
-    if len(argv) < n + 2:
+    if len(argv) < n + 1:
         print(__doc__.strip(), file=sys.stderr); return 64
     if not re.fullmatch(r"[1-9][0-9]*", argv[n]):
         die(64, f"PR must be a positive integer, got {argv[n]!r}")
@@ -893,8 +948,12 @@ def main(argv: list[str]) -> int:
     if git("status", "--porcelain"):
         die(65, "worktree is dirty; QC judges a committed head")
     head = git("rev-parse", "HEAD")
-    groups = named(statuses, ids)
     root = git("rev-parse", "--show-toplevel")
+    stale = made_stale(root, head)
+    if not ids and not stale:
+        print(f"qc: no id named and no built criterion made stale by this lane's own commits at {head[:12]}: nothing judged")
+        return 0
+    groups = named(statuses, ids, stale)
     declared = contract_demos(root)
     tags = tagged_cases(root)   # the head's tagged cases, from the gate's own collector
     for g in groups:
@@ -905,7 +964,7 @@ def main(argv: list[str]) -> int:
     scope = os.environ.get("OCTO_FEATHER_QC_ADVISORY_SCOPE")
     if (authority is not None or scope is not None) and (
             authority != "gpt-only-sprint-2026-11-08" or scope not in
-            ("sandbox", "light-test", "revision-repair", "final-cleanup") or nosb or len(demos) != len(ids)):
+            ("sandbox", "light-test", "revision-repair", "final-cleanup") or nosb or len(demos) != sum(len(g.ids) for g in groups)):
         die(64, "advisory authorization requires its named authority and authorized scope, sandboxed declared-demo-only QC; no tagged or carried results")
 
     def killed(n, _f):   # a timeout or a closed pane: exit through the finally block, so no status file is left
@@ -943,6 +1002,8 @@ def judge(g: Named, head: str, *, nosb: bool) -> None:
             print(f"qc: {stem}#{i}: {NEITHER}: insufficient evidence, nothing run", file=sys.stderr)
             done[i] = {"id": i, "verdict": "insufficient evidence", "evidence": "incomplete", "decision": None,
                        "record": None, "head": head, "missing": [NEITHER], "command": "none", "why": f"missing: {NEITHER}"}
+    for i, paths in g.stale.items():   # made stale by this lane (quality spec #qc-reprove)
+        done[i] = done[i] | {"reprove": {"paths": paths}}
     g.done, g.report = done, report_path
     advise(done, text, stem, head, runid)
     g.raw = {"head": head, "ids": ids, "run_id": runid, "sandbox": not nosb, "captures": caps}
@@ -1008,7 +1069,8 @@ def shown(g: Named, verdicts: dict[str, Result], passed: list[str], head: str) -
     """G's result lines and summary printed (settle); its ids of insufficient evidence."""
     for i in g.ids:
         v = verdicts[i]
-        print(f"{v['verdict'].upper()} {i}: $ {v['command']}\n  {v.get('why', '')}\n  {decided(v)}")
+        print(f"{v['verdict'].upper()} {i}: $ {v['command']}\n  {v.get('why', '')}\n  {decided(v)}"
+              + (f"\n  made stale by this lane: {', '.join(v['reprove']['paths'])}" if v.get("reprove") else ""))
     short = [i for i in g.ids if verdicts[i]["verdict"] == "insufficient evidence"]
     if short:
         print(f"qc: insufficient evidence, never a failure to triage: {' '.join(short)} (planned; merge-ask fails naming them "
