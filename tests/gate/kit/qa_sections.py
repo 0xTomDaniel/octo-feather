@@ -34,6 +34,7 @@ from testkit.qa_box import (
     fail,
     grep,
     has,
+    home_paths,
     ic,
     lines,
     load,
@@ -1879,6 +1880,51 @@ def runs(s: Scratch) -> None:
     )
 
 
+def capture(s: Scratch) -> None:
+    """tests/qa-capture.sh: --capture-filter home over a run's record, and the record without it."""
+    q, t = Qa(s), s.root
+    home = "/ho" + "me/alice"  # split, so this file stays clean under check-home-paths
+    task = f"Build it in {home}/notes. STUB-READ-TDD"
+    edit(t / "evals" / "trig" / "cases.json", f"c[0]['task'] = {task!r}", "c")
+    args = (Q, "--evals", str(t / "evals"), "--case", "reads", "--runs", "2")
+
+    def results(d: Path) -> list[Path]:
+        return [
+            d / "trig" / "reads" / "result.json",
+            *(d / "trig" / "reads").glob("run-*/result.json"),
+        ]
+
+    # Filtered: no file of the run's record holds a home path; the task's own written `~/notes`.
+    q.run(0, *args, "--capture-filter", "home")
+    d = q.last()
+    assert not home_paths(d), home_paths(d)
+    assert len(results(d)) == 3, results(d)
+    for r in results(d):
+        assert at(load(r), "capture_filter") == ["home"], r
+    assert at(load(d / "summary.json"), "capture_filter") == ["home"], d
+    for k in (1, 2):
+        prompt = (d / "trig" / "reads" / f"run-{k}" / "prompt.md").read_text()
+        assert prompt == task.replace(home, "~") + "\n", prompt
+    # Without the flag: the home path as given, no capture_filter anywhere.
+    q.run(0, *args)
+    d = q.last()
+    for r in [*results(d), d / "summary.json"]:
+        assert "capture_filter" not in keys(load(r)), r
+    for k in (1, 2):
+        prompt = (d / "trig" / "reads" / f"run-{k}" / "prompt.md").read_text()
+        assert prompt == task + "\n", prompt
+    # Usage: an unknown filter or none exits 64 before any run; --help documents it.
+    q.run(64, *args, "--capture-filter", "email")
+    if "--capture-filter: unknown filter 'email' (have: home)" not in q.out:
+        fail(f"unknown filter not named: {q.out}")
+    q.run(64, *args, "--capture-filter")
+    if not grep("^  --capture-filter home  ", q.run(0, Q, "--help")):
+        fail(f"--help does not document --capture-filter: {q.out}")
+    say(
+        "qa-capture: ok (--capture-filter home: no home path in the record, capture_filter named; without it the record as given; unknown 64; --help)"
+    )
+
+
 def shape(s: Scratch) -> None:
     """tests/qa-shape.sh."""
     q, t = Qa(s), s.root
@@ -2229,5 +2275,5 @@ def shape_facts(q: Qa) -> None:
 
 if __name__ == "__main__":
     skip_on_macos()
-    main(qa, baseline, before_tool, bench, declared, fixture_base, history, isolation, judgment_shape,
+    main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, isolation, judgment_shape,
          kit_ref, ran, review, rt, rt_targets, runs, shape)  # fmt: skip

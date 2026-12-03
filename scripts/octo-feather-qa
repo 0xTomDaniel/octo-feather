@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""octo-feather-qa [--suite NAME]... [--case ID]... [--classifier P/ID]... [--sample N] [--runs N] [--model MODEL] [--evals DIR] [--kit-ref COMMIT] [--baseline COMMIT]   factory evals (`just qa`)
+"""octo-feather-qa [--suite NAME]... [--case ID]... [--classifier P/ID]... [--sample N] [--runs N] [--model MODEL] [--evals DIR] [--kit-ref COMMIT] [--baseline COMMIT] [--capture-filter home]   factory evals (`just qa`)
 octo-feather-qa --analyze RUN_DIR [--evidence]   the analysis of a stored run (Analysis, below), or its evidence block (Evidence)
 octo-feather-qa --review RUN_DIR SUITE/CASE [pass|fail NOTE]   show or record a maintainer's verdict (Review, below)
 octo-feather-qa --verdict [--json] RUN_ID/SUITE/CASE...   a qc verdict from pinned stored runs (Verdict, below)
@@ -88,6 +88,15 @@ runs, stddev as for the pass rate; summary.json `runs` is the runs per case.
                             (pass_rate, time, tokens, cost_usd); summary.json `baseline` {kit_ref, kit_sha}. The
                             verdicts, scores and exit status are the current kit's only. An unknown COMMIT exits 64.
                             A judgment bench is not compared.
+  --capture-filter home     write the run's record under a capture filter, for a run kept as a fixture (#1229, #237;
+                            as capture.py scrubs a gh tape): as each fact case's run dir files, its case result.json
+                            and summary.json are written, each absolute home dir check-home-paths finds (its own
+                            pattern, scripts/check_rules.py) is written `~`; each of those result.json files and
+                            summary.json name it, `capture_filter` ["home"]. What the run prints, a judgment bench's
+                            artifacts and a review are not filtered. An unknown class, or none, exits 64. Without it
+                            the record is written as the run gave it, with no capture_filter. A filtered record's
+                            paths are no longer the box's: a reader of them (--verdict's cross-check, --evidence)
+                            gets `~` paths.
 A judgment suite (kind judgment, spec judgment#acceptance; schema: Judgment suite) is a bench, not facts: its
 selected cases run in the same sandbox as one Pi extension command, no agent: `pi --no-session --no-skills --no-mcp
 --no-extensions --no-tools -e <bench extension> -p "/octo-feather-bench <input>"` runs the command and exits, no
@@ -468,12 +477,13 @@ def fixture_src(evals: Path, fixture: object, scratch: Path) -> Path:
 
 def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: list[Result], model: str | None, runid: str,
              n: int | str, out: Path, reviews: Path, kit: Path = KIT, kit_ref: str | None = None, kit_sha: str | None = None,
-             rep: tuple[int, int, str] | None = None) -> Result:
+             rep: tuple[int, int, str] | None = None, capture: tuple[str, ...] = ()) -> Result:
     """One run of a case; rep: (k, N, config), run k of N (--runs) on config ("" alone, else --baseline's baseline or
-    current), recorded in its input.json and result.json; reviews: the reviews dir (--help, Review)."""
+    current), recorded in its input.json and result.json; reviews: the reviews dir (--help, Review); capture: the
+    capture filter its record is written under (--help, --capture-filter)."""
     kits = {"kit_ref": kit_ref or "HEAD", "kit_sha": kit_sha, **({"run": rep[0], "of": rep[1], "config": rep[2]} if rep else {})}
 
-    slot = grading.Slot(out, suite, case, kits, reviews)
+    slot = grading.Slot(out, suite, case, kits, reviews, capture)
 
     def recorded(run: grading.Run, inputs: Result, secs: float = 0.0, prompt: str | None = None) -> Result:
         res, lines = grading.record(slot, run, inputs=inputs, secs=secs, prompt=prompt)
@@ -539,7 +549,7 @@ Config = tuple[str, Path, "str | None", "str | None"]   # (name: "" alone, else 
 
 
 def run_runs(qc: object, evals: Path, suite: Result, case: Result, facts: list[Result], model: str | None, runid: str, n: int,
-             out: Path, runs: int, configs: list[Config], reviews: Path) -> Result:
+             out: Path, runs: int, configs: list[Config], reviews: Path, capture: tuple[str, ...] = ()) -> Result:
     """A case run RUNS times on each config, interleaved, and its result (--runs, --baseline and the result fields: --help)."""
     one = cast("Callable[..., Result]", run_case)
     alone = len(configs) == 1
@@ -547,11 +557,12 @@ def run_runs(qc: object, evals: Path, suite: Result, case: Result, facts: list[R
     for k in range(1, runs + 1):
         for name, kit, ref, sha in configs:   # run k on each config before run k + 1
             if alone and runs == 1:
-                done[name].append((".", one(qc, evals, suite, case, facts, model, runid, n, out, reviews, kit, ref, sha)))
+                done[name].append((".", one(qc, evals, suite, case, facts, model, runid, n, out, reviews, kit, ref, sha,
+                                            capture=capture)))
                 continue
             d = f"{name}/run-{k}" if name else f"run-{k}"
             done[name].append((d, one(qc, evals, suite, case, facts, model, runid, f"{n}r{k}" + (f"-{name[0]}" if name else ""),
-                                      out / d, reviews, kit, ref, sha, rep=(k, runs, name))))
+                                      out / d, reviews, kit, ref, sha, rep=(k, runs, name), capture=capture)))
     res, lines = grading.combine(out, done, runs=runs, baseline=None if alone else (configs[0][2], configs[0][3]))
     if lines:
         print("\n".join(lines), flush=True)
@@ -937,12 +948,14 @@ def eval_slot():
 
 
 def parse(argv):
-    opts = {"suite": [], "case": [], "classifier": [], "model": None, "evals": None, "sample": None, "runs": None, "kit-ref": None, "baseline": None}
+    opts = {"suite": [], "case": [], "classifier": [], "model": None, "evals": None, "sample": None, "runs": None, "kit-ref": None, "baseline": None,
+            "capture-filter": None}
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
             print(__doc__.strip()); sys.exit(0)
-        k = a[2:] if a in ("--suite", "--case", "--classifier", "--model", "--evals", "--sample", "--runs", "--kit-ref", "--baseline") else None
+        k = a[2:] if a in ("--suite", "--case", "--classifier", "--model", "--evals", "--sample", "--runs", "--kit-ref", "--baseline",
+                           "--capture-filter") else None
         if k is None:
             die(64, f"unknown argument {a!r} (see --help)")
         v = next(it, None)
@@ -954,6 +967,9 @@ def parse(argv):
             opts[k] = v
     if opts["sample"] is not None and not (opts["sample"].isdigit() and int(opts["sample"]) > 0):
         die(64, f"--sample needs a positive integer, got {opts['sample']!r}")
+    cf = cast("str | None", opts["capture-filter"])
+    if cf is not None and cf not in grading.CAPTURE_FILTERS:
+        die(64, f"--capture-filter: unknown filter {cf!r} (have: {' '.join(grading.CAPTURE_FILTERS)})")
     r = cast("str | None", opts["runs"])
     if isinstance(r, str) and not (r.isdigit() and int(r) > 0):
         die(64, f"--runs needs a positive integer, got {r!r}")
@@ -1085,9 +1101,11 @@ def run_all(o, evals, picked, kit, sha, base: "tuple[Path, str | None] | None" =
           + (f"; baseline kit {base[1]} (--baseline {o['baseline']}), runs interleaved" if base else "") + f"; artifacts {run_dir}", flush=True)
     qc = qc_sandbox()
     t0 = time.time()
+    cf = cast("str | None", o["capture-filter"])
+    capture: tuple[str, ...] = (cf,) if cf else ()
     results = [run_runs(qc, evals, s, c, f, o["model"], runid.split("-")[-1], n, run_dir / s["suite"] / c["id"], runs,
                         [*([("baseline", base[0], o["baseline"], base[1])] if base else []),
-                         ("current" if base else "", kit, o["kit-ref"], sha)], root / "reviews")
+                         ("current" if base else "", kit, o["kit-ref"], sha)], root / "reviews", capture)
                for n, (s, c, f) in enumerate(picked, 1) if s["kind"] != "judgment"]
     benches = []
     for name in dict.fromkeys(s["suite"] for s, _, _ in picked if s["kind"] == "judgment"):
@@ -1095,7 +1113,8 @@ def run_all(o, evals, picked, kit, sha, base: "tuple[Path, str | None] | None" =
         benches.append(run_bench(qc, evals / name, s, [(c, e) for x, c, e in picked if x is s], o["classifier"],
                                  runid.split("-")[-1], run_dir / name, judgment_model(evals)))
     head: Result = {"run_id": runid, "kit_ref": o["kit-ref"] or "HEAD", "kit_sha": sha, "runs": runs,
-            **({"baseline": {"kit_ref": o["baseline"], "kit_sha": base[1]}} if base else {}), "seconds": round(time.time() - t0, 1)}
+            **({"baseline": {"kit_ref": o["baseline"], "kit_sha": base[1]}} if base else {}), "seconds": round(time.time() - t0, 1),
+            **({"capture_filter": list(capture)} if capture else {})}
     benched = cast("list[Result]", benches)
     sm, lines = grading.summarize(run_dir, head, results, benched)
     if lines:
