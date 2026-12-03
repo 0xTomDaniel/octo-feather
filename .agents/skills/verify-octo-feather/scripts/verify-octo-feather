@@ -2579,8 +2579,9 @@ def drive_qc_reprove(f: Feature) -> None:
     acceptance-a covering src/a and for acceptance-b covering src/b, both built on main by PR 5 (`just qc` there). The
     lane `stale` commits a change to src/a: qc judges acceptance-a again at its head, its report marking it made stale
     by this lane with src/a, acceptance-b not judged. The lane `main` commits only notes, then merges main, which
-    changed src/b: qc marks nothing made stale and judges nothing. Each report's marks are printed (observed as
-    `marks`)."""
+    changed src/b: qc marks nothing made stale and judges nothing. The lane `shared`, cut from main then, commits a
+    change to src/a and src/b: qc judges both again from one run of their one demo command, the report naming that
+    run for each (observed as `runs`). Each report's marks are printed (observed as `marks`)."""
     v = f.s.contract.values
     if "qc_demo_pass" not in v:
         die("qc.toml [values] needs qc_demo_pass: the qc-reprove drive's scratch demos")
@@ -2650,6 +2651,28 @@ def drive_qc_reprove(f: Feature) -> None:
     f.check("main", lambda c: c.code == 0 and json.loads(c.o["marks"]) == {} and not qc_report(f, "main")
             and f"no built criterion made stale by this lane's own commits at {head[:12]}" in c.out
             and git("rev-parse", "HEAD") == head)
+    git("checkout", "-q", "main")
+    git("checkout", "-q", "-b", "shared")
+    for x in ("a", "b"):
+        (r / "src" / x).write_text(f"src/{x} v3\n")
+    git("commit", "-q", "-am", "lane shared: src/a and src/b")
+    head = git("rev-parse", "HEAD")
+    f.pre = ["env", "-C", str(r)]
+    f.run("shared", *qc, "9")
+    f.pre = []
+    marks("shared")
+    rep = qc_report(f, "shared")
+    runs = rep.get("runs", [])
+    f.obs("shared", "runs", json.dumps(runs))
+    by = {x["id"]: x for x in rep.get("results", [])}
+    say(f"qc-reprove shared: {len(runs)} demo run(s) at {head[:12]}: " + "; ".join(
+        f"{x['run']} judged {', '.join(x['criteria'])}" for x in runs))
+    f.check("shared", lambda c: c.code == 0
+            and json.loads(c.o["marks"]) == {"acceptance-a": ["src/a"], "acceptance-b": ["src/b"]}
+            and [(x["command"], x["criteria"]) for x in runs] == [(v["qc_demo_pass"], ["demo#acceptance-a", "demo#acceptance-b"])]
+            and all((by[i]["verdict"], by[i]["head"], by[i]["run"]) == ("pass", head, runs[0]["run"]) for i in ("acceptance-a", "acceptance-b"))
+            and by["acceptance-a"]["record"] != by["acceptance-b"]["record"]
+            and c.err.count("qc: demo ") == 1)
     f.env = {}
     say(f"qc-reprove evidence: {f.d}")
 

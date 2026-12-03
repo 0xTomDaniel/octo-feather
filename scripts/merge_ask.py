@@ -1878,6 +1878,7 @@ def budget_parse(text: str | None) -> tuple[Budget | None, str]:
         "slot_bound_seconds",
         "fast_workers",  # the fast tier's cap: tests/gate/heavy_slot.py reads it
         "fast_runs",  # fast-tier runs at once on the box: tests/gate/heavy_slot.py reads it
+        "qc_demo_runs",  # demo runs at once in one qc run: scripts/octo-feather-qc reads it
         "usage_reserve",  # the lane start's usage reserve: scripts/lane_brake.py reads it
         "lane_limit",  # the box's open lanes at most: scripts/lane_brake.py reads it
         # the post-merge parity pass's period and caps: scripts/post_merge.py reads and checks them

@@ -4,15 +4,18 @@ Criteria:
 
 - [quality#acceptance-reprove-stale](../../../../docs/specs/quality.spec.html#acceptance-reprove-stale)
 - [quality#acceptance-reprove-main](../../../../docs/specs/quality.spec.html#acceptance-reprove-main)
+- [quality#acceptance-reprove-once](../../../../docs/specs/quality.spec.html#acceptance-reprove-once)
 
 Drive criterion: `quality#acceptance-reprove-stale`
 Drive criterion: `quality#acceptance-reprove-main`
+Drive criterion: `quality#acceptance-reprove-once`
 
 ## Sub-features
 
 - `built` `just qc` on the scratch target's main, PR 5, naming acceptance-a and acceptance-b: both built by PR 5.
 - `stale` a lane whose one commit changes src/a, acceptance-a's covered path: `just qc` with no id judges acceptance-a again at the lane head, its report marking it made stale by this lane with src/a; acceptance-b is not judged.
 - `main` a lane whose own commit changes only notes, then merges main, which changed src/b, acceptance-b's covered path: `just qc` with no id marks nothing made stale, judges nothing and writes no report.
+- `shared` a lane whose one commit changes src/a and src/b, the covered paths of two criteria declaring one demo command: `just qc` with no id judges both from one run of that command.
 
 ## How to get to it (user POV)
 
@@ -32,6 +35,7 @@ The drive makes a scratch target on main: the kit's `tests/fixtures/spec-status/
 - **built** (`built`). In the target on main, run `just --justfile <kit>/justfile qc docs/specs/demo.status.json 5 acceptance-a acceptance-b`. Observe exit 0 and both rows built with PR 5.
 - **stale** (`stale`). On branch `stale` from main, commit a change to `src/a`, then run `just --justfile <kit>/justfile qc docs/specs/demo.status.json 9`. Observe exit 0; the report's one result, acceptance-a, pass at the lane head, `reprove` `{"paths": ["src/a"]}`; the output line `  made stale by this lane: src/a`; the marks printed as `qc-reprove stale: report <head12>; made stale by this lane: acceptance-a (src/a)` (observed as `marks`).
 - **main** (`main`). On branch `lane-main` from main, commit `notes`; on main commit a change to `src/b`; merge main into `lane-main`, then run the same `just qc`. Observe exit 0, `qc: no id named and no built criterion made stale by this lane's own commits at <head12>: nothing judged`, no report, the head unchanged; the marks printed as `qc-reprove main: report none; made stale by this lane: none` (observed as `marks`).
+- **shared** (`shared`). On branch `shared` from main (after the `main` case), commit a change to `src/a` and `src/b`, then run the same `just qc`. Observe exit 0; one `qc: demo demo#acceptance-a, demo#acceptance-b: $ <qc_demo_pass> (run <session>)` line on stderr; the report's `runs` one entry, that command with `criteria` both ids (observed as `runs`); both results pass at the lane head, each with its own record and `run` that entry's session, marked made stale with src/a and src/b; printed as `qc-reprove shared: 1 demo run(s) at <head12>: <session> judged demo#acceptance-a, demo#acceptance-b`.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged; the scratch records stay in the scratch store.
 
 ## Gotchas

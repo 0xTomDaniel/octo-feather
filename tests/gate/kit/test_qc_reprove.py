@@ -5,7 +5,7 @@ import sys
 from collections.abc import Callable
 
 import pytest
-from qc_reprove import main_merge, reproved
+from qc_reprove import main_merge, reproved, shared
 
 Case = Callable[..., None]
 pytestmark = pytest.mark.skipif(sys.platform == "darwin", reason="the qc sandbox needs Linux")
@@ -21,3 +21,9 @@ def test_reproved(case: Case) -> None:
 @pytest.mark.e2e  # the real qc sandbox runs (quality spec #test-kinds)
 def test_main_merge(case: Case) -> None:
     case(main_merge)
+
+
+@pytest.mark.criterion("quality#acceptance-reprove-once")
+@pytest.mark.e2e  # the real qc sandbox runs (quality spec #test-kinds)
+def test_shared(case: Case) -> None:
+    case(shared)
