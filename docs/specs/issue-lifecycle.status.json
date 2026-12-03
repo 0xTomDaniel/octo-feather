@@ -1,6 +1,6 @@
 {
   "spec": "issue-lifecycle.spec.html",
-  "accepted_commit": "d08cd606cc897be8a132accd612449f2f92047b0",
+  "accepted_commit": "a5f7afbd4bb55451c61f3e5f5ae3416306d13b69",
   "criteria": {
     "acceptance-kickoff-refuses": {
       "status": "planned",
@@ -454,6 +454,10 @@
       "tests": [
         "tests/gate/kit/lane_merge_calls.py"
       ]
+    },
+    "acceptance-tier-interface-call": {
+      "status": "planned",
+      "pr": null
     },
     "acceptance-tier-ruled": {
       "status": "built",

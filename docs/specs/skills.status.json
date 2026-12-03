@@ -1,6 +1,6 @@
 {
   "spec": "skills.spec.html",
-  "accepted_commit": "d08cd606cc897be8a132accd612449f2f92047b0",
+  "accepted_commit": "bfef2f428571fb62c71a5df0454adaec0f9d3916",
   "criteria": {
     "acceptance-patch-only": {
       "status": "built",
