@@ -2101,6 +2101,20 @@ def drive_qa_runs(f: Feature) -> None:
             and json.loads(c.o["result"]).get("pass_rate") == 1.0 and c.o["stub"].count(" stub_argv\n") == 2)
     f.run("bad-runs", *qa, "--runs", "0")
     f.check("bad-runs", lambda c: c.code == 64 and "--runs needs a positive integer" in c.err and "qa: run " not in c.out)
+    # --capture-filter home: the kit's path, under a home dir, recorded from it as `~`, the filter named.
+    f.run("capture-filter", *qa, "--case", "steady", "--runs", "2", "--capture-filter", "home")
+    last_run("capture-filter", "steady")
+    kit = str(f.s.repo)
+    m = re.match(r"/(?:home|Users)/[^/]+", kit)
+    tilde = "~" + kit[m.end():] if m else kit
+    runs = sorted((sc / "out").iterdir())
+    files = [p for p in runs[-1].rglob("*") if p.is_file()]
+    f.obs("capture-filter", "kit", f"{kit}\n{tilde}\n")
+    f.obs("capture-filter", "paths", "".join(f"{p.relative_to(runs[-1])} kit:{kit in p.read_text()} tilde:{tilde in p.read_text()}\n"
+                                             for p in sorted(files)))
+    f.check("capture-filter", lambda c: c.code == 0 and json.loads(c.o["result"]).get("capture_filter") == ["home"]
+            and (m is None or (" kit:True" not in c.o["paths"]  # a kit under no home dir: nothing to write as `~`
+                               and "vq/steady/run-1/sandbox.json kit:False tilde:True" in c.o["paths"])))
     f.env = {}
     say(f"qa-runs evidence: {f.d}")
 

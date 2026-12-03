@@ -2592,9 +2592,11 @@ def cross_check(rd: Path, sb: Result, files: set[str], tree: dict[str, str]) -> 
     if k is None or why:
         return [f"({why or 'no proof line names the kit under test'})"]
     out: list[str] = []
+    # `~` expanded in the proof's paths as in the read paths: a record under --capture-filter home
+    # holds every home dir as `~` (on an absolute path, expanduser changes nothing)
     for path in read_paths(lines):
-        full = Path(w.group(1) if w else "/") / Path(path).expanduser()
-        rel = os.path.relpath(os.path.normpath(full), k.group(1))
+        full = Path(w.group(1) if w else "/").expanduser() / Path(path).expanduser()
+        rel = os.path.relpath(os.path.normpath(full), Path(k.group(1)).expanduser())
         if rel in tree and rel not in files:
             out.append(f"{rel} (read)")
     for prog, cands in ran_kit(att or [], stored(rd / "input.json") or {}, tree).items():
