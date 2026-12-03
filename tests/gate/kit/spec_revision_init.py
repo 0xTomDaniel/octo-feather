@@ -2,8 +2,8 @@
 (issue-lifecycle #spec-status-file, #acceptance-revision-preserve, -remove, -repeat, -invalid;
 #1189), as scenarios (testkit.main). Driven only through the CLI, on one scratch git repo: a spec
 accepted with criteria a, b, c (tests/fixtures/spec-status/revision/accepted.spec.html) is
-initialized, a built with an evidence link, b with a fallback's (no tests), a logged call names c; the owner
-accepts a revision dropping c and adding d (revised.spec.html). What init does then:
+initialized, a built with an evidence link, b with a fallback's (no tests), a logged call names
+c; the owner accepts a revision dropping c and adding d (revised.spec.html). What init does then:
 `octo-feather-spec-status` usage, its init paragraph.
 
 Also `planned` (docs/adr/0035; #1320), on the same accepted spec. What planned does: that usage's
@@ -180,10 +180,9 @@ def revision(s: Scratch) -> None:
 
 
 def planned(s: Scratch) -> None:
-    """a built with a fallback's link (no tests), b built without (a row check refuses: issue-lifecycle
-    #acceptance-status-record), c built with a link: `planned` a b drops their PRs and links, c's row
-    byte for byte, check passes; then each refusal leaves the file
-    as it was."""
+    """a built with a fallback's link (no tests), b built without (a row check refuses:
+    issue-lifecycle #acceptance-status-record), c built with a link: `planned` a b drops their PRs
+    and links, c's row byte for byte, check passes; then each refusal leaves the file as it was."""
     r = Repo(s)
     c1 = r.spec_from("accepted.spec.html", "accepted")
     r.init(c1)
