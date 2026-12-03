@@ -3,20 +3,20 @@
   "accepted_commit": "cbd9bfadcaf3aa1b47f3bfa9c215b6d315155483",
   "criteria": {
     "acceptance-fresh-green": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-type-error": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-layer-break": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-cli-json": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-same-gate": {
       "status": "built",
@@ -26,12 +26,12 @@
       "tests": []
     },
     "acceptance-target-agents-md": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-starter-verify": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-fresh-fast": {
       "status": "built",

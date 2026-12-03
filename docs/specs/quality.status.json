@@ -142,12 +142,12 @@
       ]
     },
     "acceptance-gate-no-model": {
-      "status": "built",
-      "pr": 50
+      "status": "planned",
+      "pr": null
     },
     "acceptance-public-surfaces": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-edge-validated": {
       "status": "planned",
@@ -180,24 +180,24 @@
       "pr": null
     },
     "acceptance-prompt-eval": {
-      "status": "built",
-      "pr": 111
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qa-per-case": {
-      "status": "built",
-      "pr": 111
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qa-isolated": {
-      "status": "built",
-      "pr": 111
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qa-fails-before": {
-      "status": "built",
-      "pr": 111
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qa-skill-triggers": {
-      "status": "built",
-      "pr": 111
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qa-repeats": {
       "status": "built",
@@ -260,56 +260,56 @@
       "pr": null
     },
     "acceptance-qa-role-cases": {
-      "status": "built",
-      "pr": 111
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qa-cases-checked": {
-      "status": "built",
-      "pr": 111
+      "status": "planned",
+      "pr": null
     },
     "acceptance-finding-class": {
       "status": "planned",
       "pr": null
     },
     "acceptance-verify-declared": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-verify-created": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-verify-used": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-verify-view-model": {
       "status": "planned",
       "pr": null
     },
     "acceptance-verify-launch-fails": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qc-contract": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-evidence-record": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-evidence-read": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-verify-map-current": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-verify-maintain": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qc-capture": {
       "status": "planned",
@@ -439,8 +439,8 @@
       "pr": null
     },
     "acceptance-decision-log-schema": {
-      "status": "built",
-      "pr": 50
+      "status": "planned",
+      "pr": null
     },
     "acceptance-parity-pass-due": {
       "status": "built",
