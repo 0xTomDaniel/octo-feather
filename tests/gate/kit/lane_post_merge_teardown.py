@@ -374,8 +374,9 @@ def worktree_in_use(s: Scratch) -> None:
 def kept(s: Scratch) -> None:
     """Refused and kept, exit 1, nothing retargeted: a dirty worktree (git's words; the
     director told, the rerun keeping --wait), a review
-    row's root, the kit install, the main worktree (step 4 stops first); a local branch past the
-    merge commit."""
+    row's root, the main worktree (step 4 stops first); a local branch past the merge commit. The
+    lane's worktree as the kit install never reaches step 8: step 3 refuses it (#1414,
+    tests/gate/kit/lane_post_merge_worktree.py)."""
 
     def refused(w: World, what: str, want: str, **env: str) -> None:
         r, s5 = w.run(1, **env)
@@ -407,15 +408,6 @@ def kept(s: Scratch) -> None:
         f"worktree {w.wt} kept: it is the root of Spec Chat review row s in {w.reg}/registry.toml"
     )
     refused(w, "review root", want)
-    w = World(s, "install")
-    w.archived()
-    # the worktree as the install: its origin (r's) another GitHub repo, so step 3 leaves it
-    other = "https://github.com/o/other.git"
-    w.s.git(w.r, "remote", "set-url", "origin", other)
-    w.s.git(w.r, "config", f"url.{w.origin}.insteadOf", other)
-    w.s.gh.store("api/repos/o/other.json", {"nameWithOwner": "o/other"})
-    want = f"worktree {w.wt} kept: it is the kit install"
-    refused(w, "kit install", want, OCTO_FEATHER_KIT_INSTALL=str(w.wt))
     w = World(s, "main-wt")
     w.archived()
     w.s.git(w.r, "worktree", "remove", str(w.wt))
