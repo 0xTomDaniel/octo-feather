@@ -21,6 +21,11 @@ evidence/gh1343/e2e-families.md. Brief: #1394, lane brief on #1393. The test bel
 - **A real red try** (director's word on #1396; #1402). A lever try not exiting 0, or a gate beside it not green,
   in a run not void: the case is not proved and runs only with the heavy slot free, unless three clean
   overlapping tries (overlap seen, the lever and every gate beside green) pass under the rest of this test.
+- **Minimum of three overlapping tries** (stated addition, 2026-12-03; owner ruling 2026-12-02 on #1404, director's
+  lane brief on #1404, item 2). Applied to every family alike: a family is proved only on at least three
+  overlapping tries (overlap seen, the lever and every gate beside green). On fewer, passing every other condition,
+  it is not proved, its count named against the three wanted. Window and pass rule otherwise unchanged; a red
+  try's rule above unchanged.
 - **Not proved beside a full gate: runs only with the heavy slot free** (#1399's route; named "not runnable in
   the background" until #1395). Any beside time of the item above the range's max. The family is never rerun
   until it fits: `beside.py run` refuses it (exit 2).
@@ -702,6 +707,24 @@ lever run: qc-advisory 412 s, -loop 169 to 178 s, -shows 123 to 211 s.
 - skills-loaded: was outside the window (18.6 s below 18.8 s), now pass, faster beside; 2 overlapping tries.
 - qc-gh-snapshot: was outside the window (35.3 s below 36.9 s), now pass, faster beside; 3 overlapping tries.
 - No marker changed for them; their tries are the director's to assign.
+
+### Minimum of three (2026-12-03)
+
+The test's addition above (#1433), computed by `beside.py verdict --main e8f98031` (counts: overlapping tries,
+overlap seen, lever and every gate beside green). Verdicts it changes, pass to not proved:
+
+- qc-advisory: 1 of the 3 wanted.
+- qc-advisory-loop: 2 of the 3 wanted.
+- qc-advisory-shows: 2 of the 3 wanted.
+- skills-loaded: 2 of the 3 wanted (still reported faster beside).
+- install-check, qa, template-languages (evidence/gh1343/e2e-families.md, The family table): proved on 1 lever
+  run each under gh1343's rule, not yet run under this test (`beside.py verdict`: no kept run), so not proved
+  under it.
+
+Unchanged: qa-history pass (3), qc-gh-snapshot pass (3, faster beside), spend-ledger not proved beside a full gate
+(above the window), qc-advisory-node-shim not proved (a red try, 1 clean overlapping try of 3).
+
+Markers unchanged: the top-up ticket #1436 decides them.
 
 ### Status (#1396)
 
