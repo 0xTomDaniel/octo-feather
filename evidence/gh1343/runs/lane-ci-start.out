@@ -1,0 +1,10 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 12.0 GiB, the floor 3 GiB: no wait
+restored from b20ee656: tests/lane-ci-start.sh
+lever: e2e family not proved beside a full gate: lane-ci-start: new tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_started; new tests/gate/kit/test_lane_ci_start.py::test_lane_ci_start_not_started; case.toml names no e2e_family: started only while no run holds the heavy slot (--help, E2e families)
+lever: heavy slot: no run holds it: no wait
+  old ran (clean tree): scripts/ci_start.py (coverage)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: late-job-ignored  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a run listing fewer jobs than its workflow defines counts as started, though a job waiting on needs is not created yet (issue-lifecycle #acceptance-ci-alongside).)
+defect: skipped-started  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a skipped job counts as CI's full run started (issue-lifecycle #acceptance-ci-alongside).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-lane-ci-start-ug9ai8bp

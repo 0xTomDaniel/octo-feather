@@ -1,0 +1,14 @@
+{
+ "case": "lane-report",
+ "exit": 0,
+ "seconds": 50,
+ "started": "2026-12-03T07:43:13Z",
+ "ended": "2026-12-03T07:44:03Z",
+ "peak_mib": 250,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 12.0 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-report-8ajvya4t",
+ "first_failing": null
+}
