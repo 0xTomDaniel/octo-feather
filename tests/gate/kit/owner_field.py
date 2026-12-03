@@ -6,10 +6,15 @@ brings in the commit adding the check, then a writer commit with the message of 
 with its notice line, refuses the new one naming the fix, and passes once the fix its refusal names
 is done: `git commit --amend` on the last commit, `git rebase -i --rebase-merges <sha>^` with
 `reword` on an older one. What the field is: .agents/skills/code-review/SKILL.md, Verdict step.
+
+A spec branch shaped like PR #1405 (shaper commits without the field, main merges, a status
+commit moving accepted_commit) passes its accepted history with a notice per commit, while a
+writer commit without the field is still refused (scripts/check-owner-field --help, Who owes it).
 """
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 from testkit import ROOT, Scratch, kit, main
@@ -133,5 +138,93 @@ def qc_status_commit(s: Scratch) -> None:
     assert "a writer commit with no field" in err, err
 
 
+def _write(s: Scratch, repo: Path, files: dict[str, str], msg: str) -> str:
+    for name, text in files.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text)
+    s.git(repo, "add", "-A")
+    s.git(repo, "commit", "-q", "-m", msg)
+    return s.git(repo, "rev-parse", "HEAD")
+
+
+def _status(accepted: str, criteria: dict[str, object] | None = None) -> str:
+    return json.dumps(
+        {"spec": "a.spec.html", "accepted_commit": accepted, "criteria": criteria or {}}
+    )
+
+
+def _spec(s: Scratch) -> tuple[Path, str]:
+    """A repo whose main holds an accepted spec a (its status file naming the base commit) and
+    the check, and a branch spec/x cut from it; the base sha."""
+    repo = s.root / "repo"
+    s.git(s.root, "init", "-q", "-b", "main", str(repo))
+    base = _write(s, repo, {"docs/specs/a.spec.html": "a\n"}, "base")
+    src = (ROOT / "scripts" / "check-owner-field").read_text()
+    files = {"docs/specs/a.status.json": _status(base), "scripts/check-owner-field": src}
+    _write(s, repo, files, "feat: check-owner-field\n\nOwners: none")
+    s.git(repo, "checkout", "-q", "-b", "spec/x")
+    return repo, base
+
+
+def _main_merge(s: Scratch, repo: Path, name: str) -> None:
+    s.git(repo, "checkout", "-q", "main")
+    _write(s, repo, {name: name + "\n"}, f"feat: {name} on main\n\nOwners: none")
+    s.git(repo, "checkout", "-q", "spec/x")
+    s.git(repo, "merge", "-q", "--no-edit", "main")
+
+
+def accepted_history(s: Scratch) -> None:
+    """PR #1405's shape: shaper commits without the field (spec html, an ADR, GLOSSARY.md) around
+    main merges, then a status commit with `Owners: none` moving a's accepted_commit and adding
+    b's: exit 0, one notice line per passed commit naming its accepted_commit (an accepted commit
+    its own, one under it the one it sits under)."""
+    repo, _ = _spec(s)
+    first = _write(
+        s,
+        repo,
+        {"docs/specs/b.spec.html": "b\n", "docs/adr/0001-b.md": "b\n", "GLOSSARY.md": "b\n"},
+        "spec(b): seed",
+    )
+    _main_merge(s, repo, "one")
+    mid = _write(s, repo, {"docs/specs/a.spec.html": "a2\n"}, "spec(a): review batch 1")
+    second = _write(s, repo, {"docs/specs/a.spec.html": "a3\n"}, "spec(a): review batch 2")
+    _main_merge(s, repo, "two")
+    status = {
+        "docs/specs/a.status.json": _status(second),
+        "docs/specs/b.status.json": _status(first),
+    }
+    _write(s, repo, status, "spec status: a and b accepted\n\nOwners: none")
+    out, _ = check(s, repo, 0)
+    notices = [ln for ln in out.splitlines() if "accepted_commit" in ln]
+    assert len(notices) == 3, out
+    for sha, acc in ((first, first), (mid, second), (second, second)):
+        assert any(
+            f"{sha[:12]} " in ln and f"accepted_commit {acc[:12]}" in ln for ln in notices
+        ), out
+    assert "ok (1 commit(s)" in out, out
+
+
+def writer_refused(s: Scratch) -> None:
+    """A commit without the field is still refused when it touches a file outside the shaper set
+    under a moved accepted_commit, when it is doc-only and no accepted_commit moved, and when it
+    is doc-only but no ancestor of the moved accepted_commit."""
+    repo, base = _spec(s)
+    outside = _write(
+        s, repo, {"docs/specs/a.spec.html": "a2\n", "scripts/x": "x\n"}, "feat: spec and a script"
+    )
+    later = _write(s, repo, {"docs/adr/0002-c.md": "c\n"}, "docs: an ADR after the acceptance")
+    _write(s, repo, {"docs/specs/a.status.json": _status(outside)}, "status\n\nOwners: none")
+    _, err = check(s, repo, 1)
+    assert "spec and a script" in err, err
+    assert "an ADR after the acceptance" in err, err
+    assert later[:12] in err, err
+    s.git(repo, "reset", "-q", "--hard", "main")
+    _write(s, repo, {"docs/specs/a.spec.html": "a3\n"}, "spec(a): doc-only, nothing accepted")
+    planned = _status(base, {"c": {"status": "planned"}})
+    _write(s, repo, {"docs/specs/a.status.json": planned}, "spec status: c planned\n\nOwners: none")
+    _, err = check(s, repo, 1)
+    assert "doc-only, nothing accepted" in err, err
+
+
 if __name__ == "__main__":
-    main(refuse_then_amend, reword_older, qc_status_commit)
+    main(refuse_then_amend, reword_older, qc_status_commit, accepted_history, writer_refused)

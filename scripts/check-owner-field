@@ -19,6 +19,15 @@ pushed before qc wrote the field (#1096) passes without it, with one notice line
 changed: its whole message is qc's one line `qc: built <ids or (none)> (judged <sha>)` (the form
 octo-feather-lane's merge-ask reads) and it changes only docs/specs/<name>.status.json files. The
 same message on a commit that changes any other file, and every writer commit, need the field.
+A shaper's commit an acceptance names (docs/adr/0021: the acceptance names the exact commit, so a
+reword would void it) passes without it, with one notice line naming the accepted_commit it sits
+under, when all hold (#1406): some docs/specs/<name>.status.json's accepted_commit A at HEAD
+differs from its value at the merge base (or the file is new there), so the range itself moves
+the acceptance; the commit is A or an ancestor of A not reachable from the merge base; and it
+changes only docs/specs/** (save *.status.json and *.calls.jsonl), docs/adr/** and GLOSSARY.md.
+accepted_commit is a declaration anyone with push can write: what ties it to the owner's press is
+octo-feather-accepted and the spec-PR command, which this check cannot see; a range that moves it
+shows in its diff to review.
 
 Base: --base REF, else $OCTO_FEATHER_BASE, else origin/$GITHUB_BASE_REF, else origin/main, else
 main. None: skip with a note locally, fail in CI.
@@ -44,6 +53,8 @@ LANE = Path(__file__).resolve().parent / "octo-feather-lane"
 # (the subject form: octo-feather-lane's QC_COMMIT, with its judged sha).
 QC_MSG = re.compile(r"qc: built .*? \(judged [0-9a-f]+\)")
 QC_FILE = re.compile(r"docs/specs/[^/]+\.status\.json")
+# The files a shaper's commit before Accept changes (Who owes it, the acceptance rule).
+SHAPED = re.compile(r"(docs/specs/(?!.*\.(status\.json|calls\.jsonl)$).+|docs/adr/.+|GLOSSARY\.md)")
 
 ap = argparse.ArgumentParser(
     description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -109,6 +120,50 @@ def qc_status(sha: str) -> bool:
     return bool(files) and all(QC_FILE.fullmatch(f) for f in files)
 
 
+def changed(sha: str) -> list[str]:
+    files = (git("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha) or "").split("\0")
+    return [f for f in files if f]
+
+
+def shaped(sha: str, under: dict[str, tuple[str, str]]) -> bool:
+    """Whether SHA is a shaper's commit under an accepted_commit the range moves (UNDER, from
+    accepted), changing only shaper files; if so its notice line is printed."""
+    files = changed(sha) if sha in under else []
+    if not files or not all(SHAPED.fullmatch(f) for f in files):
+        return False
+    acc, path = under[sha]
+    subj = (git("log", "-1", "--format=%s", sha) or "").strip()
+    out(
+        f"owner field: {sha[:12]} {subj}: passed without it, shaped under accepted_commit "
+        f"{acc[:12]} ({path}), which this range moves; only shaper files changed"
+    )
+    return True
+
+
+def accepted_at(rev: str, path: str) -> str | None:
+    """The accepted_commit the status file PATH holds at REV, or None."""
+    try:
+        v = json.loads(git("show", f"{rev}:{path}") or "").get("accepted_commit")
+    except (ValueError, AttributeError):
+        return None
+    return v if isinstance(v, str) and v else None
+
+
+def accepted(mb: str, head: str) -> dict[str, tuple[str, str]]:
+    """Each commit under an accepted_commit the range moves (Who owes it): sha to (A, its status
+    file); a commit that is itself an A keeps its own."""
+    names = (git("ls-tree", "-z", "--name-only", head, "docs/specs/") or "").split("\0")
+    under: dict[str, tuple[str, str]] = {}
+    for path in sorted(n for n in names if QC_FILE.fullmatch(n)):
+        acc = accepted_at(head, path)
+        if not acc or acc == accepted_at(mb, path) or not (sha := commit(acc)):
+            continue
+        for c in (git("rev-list", "--no-merges", sha, f"^{mb}") or "").split():
+            if c not in under or c == sha:
+                under[c] = (sha, path)
+    return under
+
+
 def base_ref() -> str:
     """The base ref (Base above), or no_base."""
     cands: list[str]
@@ -124,6 +179,20 @@ def base_ref() -> str:
     )
 
 
+def passed(old: int, qc: int, intro: str) -> None:
+    """The notice lines for the OLD commits not read and the QC status commits passed."""
+    if old:
+        out(
+            f"owner field: {old} commit(s) older than the check ({intro[:12]}) not read; "
+            f"the field they owe: {FIELD}"
+        )
+    if qc:
+        out(
+            f"owner field: {qc} qc status commit(s) without it passed: qc's message, only "
+            "docs/specs/*.status.json changed (new qc commits carry `Owners: none`)"
+        )
+
+
 def main() -> None:
     want = str(a.head)
     head = commit(want) or no_base(f"no commit {want}")
@@ -135,6 +204,7 @@ def main() -> None:
         return
     intro = added[-1]
     bad: list[tuple[str, str]] = []
+    under = accepted(mb, head)
     n = old = qc = 0
     for sha in (git("rev-list", "--no-merges", f"{mb}..{head}") or "").split():
         if run(["git", "-C", root, "merge-base", "--is-ancestor", intro, sha]).returncode:
@@ -144,19 +214,12 @@ def main() -> None:
         if why and qc_status(sha):
             qc += 1
             continue
+        if why and shaped(sha, under):
+            continue
         n += 1
         if why:
             bad.append((sha, why))
-    if old:
-        out(
-            f"owner field: {old} commit(s) older than the check ({intro[:12]}) not read; "
-            f"the field they owe: {FIELD}"
-        )
-    if qc:
-        out(
-            f"owner field: {qc} qc status commit(s) without it passed: qc's message, only "
-            "docs/specs/*.status.json changed (new qc commits carry `Owners: none`)"
-        )
+    passed(old, qc, intro)
     for sha, why in bad:
         subj = (git("log", "-1", "--format=%s", sha) or "").strip()
         out(f"{TAG}: {sha[:12]} {subj}: {why}", err=True)
