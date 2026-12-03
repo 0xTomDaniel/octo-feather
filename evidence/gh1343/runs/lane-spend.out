@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 12.1 GiB, the floor 3 GiB: no wait
+restored from 644fad70: tests/fixtures/lane-spend/curl tests/lane-spend.sh tests/spend-out
+  old ran (clean tree): scripts/lane_reporting.py (coverage)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: lane-from-pane  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the lane is found by the whole supervisor pane id, not its workspace, so a call in a lane's space gets no lane (spec spend#rule-lane).)
+defect: window-start-excluded  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a call at a reconcile window's first second falls outside the window (octo-feather-lane --help, spend; spec spend#acceptance-spend-reconcile).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-lane-spend-nz0u3x9r

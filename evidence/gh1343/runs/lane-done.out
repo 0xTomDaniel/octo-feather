@@ -1,0 +1,9 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 12.1 GiB, the floor 3 GiB: no wait
+restored from 71a2022b: tests/fixtures/linear-lane-done/close/tape.json tests/fixtures/linear-lane-done/no-done-state/tape.json tests/gate/kit/testkit/linear.py tests/gate/kit/testkit/linear/linear tests/lane-done.sh
+  old ran (clean tree): .agents/skills/linear/scripts/issue-done (exec .agents/skills/linear/scripts/issue-done), scripts/lane_ticketing.py (coverage)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: failure-stops  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the first ticket the tracker cannot move stops the close, the others not tried (octo-feather-lane --help, done).)
+defect: parent-first  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: the lane close moves the parent first, before its tickets (octo-feather-lane --help, done: the parent last).)
+defect: refusal-swallowed  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: linear's issue-done swallows linear's refusal of the move, exiting 0 as if the issue moved (the script's header).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-lane-done-xa940kxd
