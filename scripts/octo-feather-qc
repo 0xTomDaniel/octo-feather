@@ -13,7 +13,7 @@ the STATUS holding it. Beside the IDs, qc judges each built criterion this lane'
 entry covers a path (a file, or a folder and all under it) a one-parent commit of HEAD not on the default branch
 changes (octo-feather-gate base names that branch; scripts/lane_commits.py lists the commits), so a merge of main, the
 main commits it brings and its resolution make none stale. With no ID and none made stale, nothing is judged (exit 0). Which named criteria keep an earlier head's result: quality spec
-#qc-carry (code: carry below); stderr names why each other one with a built row is judged again. A named criterion a tagged test proves is judged from the record its
+#qc-carry (code: carry below; a row built in an earlier PR, a reproved one, is carried by a report of this PR's own); stderr names why each other one with a built row is judged again. A named criterion a tagged test proves is judged from the record its
 head's full gate captured, never rerun, nor sent to the demo (rules: quality spec #qc-capture,
 #qc-judgment, #qc-fallback; code: capture_store, tested, tagged_cases, unrecorded below). Capture first, no model: each other
 named criterion whose contract (qc.toml, validated by octo-feather-contract) declares a demo command under
@@ -35,7 +35,8 @@ result insufficient evidence naming that it has neither (quality spec #qc-fallba
 head; it stays planned like any other insufficient evidence.
 Each result with a record then gets the kit's judgment model's advisory answer (advise; no gate reads it).
 Then this script sets each passed criterion to built in
-PR (through octo-feather-spec-status built: its record, the commit that record was captured at, and the tests its
+PR, or, one the default branch's status file has built, in the PR that built it there (quality spec #qc-reprove;
+code: first_prs below), through octo-feather-spec-status built (its record, the commit that record was captured at, and the tests its
 demo declares) and each other one to planned, and commits only the status files, in one commit.
 
 Each demo runs in a sandbox (scripts/octo-feather-qc-sandbox, on anthropics/sandbox-runtime,
@@ -64,7 +65,7 @@ sandbox proof fails if it is set.
                          read-only into the sandbox / put first on its PATH
 Report: $(octo-feather-state)/qc/<head>-<UTC stamp>-<runid>.json, new per run and STATUS (its own runid each)
 (each demo's capture;
-`spec`, the status file's spec slug; `results`, one per criterion: verdict (pass, fail or insufficient evidence), evidence
+`spec`, the status file's spec slug; `pr`, the PR; `results`, one per criterion: verdict (pass, fail or insufficient evidence), evidence
 state (incomplete: `missing` names what), decision source, evidence record id, judged head, `carried` true on a carried one,
 `reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), and with a record `advisory`:
 the model's answer and confidence, or unavailable with why). OCTO_FEATHER_QC_DIR: another folder for them.
@@ -789,23 +790,39 @@ def reports() -> Path:
     return Path(os.environ.get("OCTO_FEATHER_QC_DIR") or state / "qc")
 
 
-def earlier(at: str, stem: str, i: str, rid: str) -> Result | None:
-    """I's latest result in the qc reports at head AT that passed from record RID, or None."""
+def earlier(at: str, stem: str, i: str, rid: str, pr: int | None = None) -> Result | None:
+    """I's latest result in the qc reports at head AT that passed from record RID, or None; with PR, only in a report of
+    that PR's run."""
     got: Result | None = None
     for p in sorted(reports().glob(f"{at}-*.json")):   # <head>-<UTC stamp>-<runid>.json: oldest first
         try:
             rep: dict[str, Any] = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        results: list[Result] = rep.get("results") or [] if rep.get("spec") == stem else []
+        results: list[Result] = rep.get("results") or [] if rep.get("spec") == stem and pr in (None, rep.get("pr")) else []
         got = next((r for r in results if (r.get("id"), r.get("record"), r.get("verdict"), r.get("head")) == (i, rid, "pass", at)), got)
     return got
+
+
+def first_prs(status: Path, root: str) -> dict[str, int]:
+    """Each criterion built in STATUS as the default branch has it (octo-feather-gate base names that branch), by the
+    pull request that built it there: a lane's pass of one keeps that PR (quality spec #qc-reprove), whatever the lane's
+    own head has written in its row."""
+    b = subprocess.run([str(KIT / "scripts" / "octo-feather-gate"), "base"], capture_output=True, text=True, cwd=root)
+    ref = None if b.returncode else b.stdout.split()[1]
+    rel = status.resolve().relative_to(Path(root).resolve()).as_posix()
+    p = subprocess.run(["git", "show", f"{ref}:{rel}"], capture_output=True, text=True, cwd=root) if ref else None
+    if p is None or p.returncode:
+        return {}
+    rows: dict[str, dict[str, Any]] = json.loads(p.stdout).get("criteria", {})
+    return {i: r["pr"] for i, r in rows.items() if r.get("status") == "built" and isinstance(r.get("pr"), int)}
 
 
 def carry(ids: list[str], data: dict[str, Any], pr: int, spec: Path, stem: str, head: str, root: str,
           tags: dict[str, list[str]]) -> dict[str, Result]:
     """Of IDS, each quality spec #qc-carry carries, its earlier result labelled carried, read from:
-    the head from its built row, the result from that head's qc report, what moved from octo-feather-spec-status's stale()
+    the head from its built row, the result from that head's qc report (a row built in an earlier PR, a reproved pass
+    (quality spec #qc-reprove), only from a report of PR's own run), what moved from octo-feather-spec-status's stale()
     and the record's own versions, a test newly tagged from TAGS (tagged_cases). Each other one with a built row is named with why it is judged again."""
     st, ev = script("octo-feather-spec-status"), script("octo-feather-evidence")
     top, now = Path(root).resolve(), st.anchors(spec.read_text(encoding="utf-8"))
@@ -817,8 +834,9 @@ def carry(ids: list[str], data: dict[str, Any], pr: int, spec: Path, stem: str, 
         cid, at = f"{stem}#{i}", str(row.get("commit") or "")
         if row.get("status") != "built" or "record" not in row or at == head:
             continue   # not passed at an earlier head: judged as before
-        prior = earlier(at, stem, i, row["record"])
-        why = (f"built in PR #{row.get('pr')}, not this lane's #{pr}" if row.get("pr") != pr else
+        prior = earlier(at, stem, i, row["record"], None if row.get("pr") == pr else pr)
+        why = (f"built in PR #{row.get('pr')}, not this lane's #{pr}, and no report of #{pr} at {at[:12]} passed it"
+               if row.get("pr") != pr and prior is None else
                f"judged at {at[:12]}, a head {head[:12]} does not contain"
                if subprocess.run(["git", "merge-base", "--is-ancestor", at, head], capture_output=True).returncode else
                f"no passing result from record {row['record']} in a qc report at {at[:12]}" if prior is None else
@@ -1022,6 +1040,7 @@ def settle(groups: list[Named], pr: int, head: str, *, nosb: bool) -> int:
     for g in groups:
         g.raw["results"] = [g.done[i] for i in g.ids]
         g.raw["spec"] = g.data["spec"].removesuffix(".spec.html")   # merge-ask reads results by <spec>#<id>
+        g.raw["pr"] = pr   # carry reads a reproved row's pass from this PR's own report
         g.report.write_text(json.dumps(g.raw, indent=2))
 
     verdicts = {i: r for g in groups for i, r in g.done.items()}
@@ -1051,15 +1070,17 @@ def settle(groups: list[Named], pr: int, head: str, *, nosb: bool) -> int:
 
 
 def write_status(g: Named, pr: int, passed: list[str], verdicts: dict[str, Result]) -> None:
-    """G's status file: its passed ids built in PR, the others planned (settle)."""
+    """G's status file: its passed ids built in PR, or in the PR that built one on the default branch (first_prs), the
+    others planned (settle)."""
     status, data = g.status, g.data
+    first = first_prs(status, git("rev-parse", "--show-toplevel"))
     for i in g.ids:
         if i not in passed:
             data["criteria"][i] = {"status": "planned", "pr": None}
     status.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     for i in (i for i in g.ids if i in passed):   # built with its evidence link (quality spec #qc-results): complete evidence was captured at the head
         tests = [a for t in verdicts[i].get("tests") or g.demos.get(i, {}).get("tests", []) for a in ("--test", str(t))]
-        b = subprocess.run([str(STATUS_TOOL), "built", str(status), str(pr), i, "--record", verdicts[i]["record"],
+        b = subprocess.run([str(STATUS_TOOL), "built", str(status), str(first.get(i, pr)), i, "--record", verdicts[i]["record"],
                             "--commit", verdicts[i]["head"], *tests], capture_output=True, text=True)
         if b.returncode:
             die(3, f"status entry for {i} not written: {b.stderr.strip()}; report {g.report}")
