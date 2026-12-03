@@ -3,7 +3,13 @@ run as that file's command through `case` (tests/gate/kit/conftest.py)."""
 
 from collections.abc import Callable
 
-from owner_field import qc_status_commit, refuse_then_amend, reword_older
+from owner_field import (
+    accepted_history,
+    qc_status_commit,
+    refuse_then_amend,
+    reword_older,
+    writer_refused,
+)
 
 Case = Callable[..., None]
 
@@ -18,3 +24,11 @@ def test_reword_older(case: Case) -> None:
 
 def test_qc_status_commit(case: Case) -> None:
     case(qc_status_commit)
+
+
+def test_accepted_history(case: Case) -> None:
+    case(accepted_history)
+
+
+def test_writer_refused(case: Case) -> None:
+    case(writer_refused)
