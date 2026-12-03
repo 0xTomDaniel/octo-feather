@@ -7,5 +7,5 @@
   "lever: memory: MemAvailable 12.2 GiB, the floor 3 GiB: no wait"
  ],
  "logs": "/tmp/parity-lane-merge-ask-gate-time-g1bchqat",
- "first_failing": "main("
+ "first_failing": "AssertionError: <worktree>/.git/octo-feather/parity-kit-2la35jml/scripts/octo-feather-lane verdict 7 6fb0df35741bb03d487def7fa16d97b106c529a1 /tmp/gate.wqrUa7/pytest-of-exedev/pytest-0/prepared-lane-merge-ask/report: exit 1, want 0"
 }
