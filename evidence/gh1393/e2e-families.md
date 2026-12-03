@@ -737,3 +737,125 @@ Markers unchanged: the top-up ticket #1436 decides them.
 - `scripts/check-parity`: exit 0 (`parity: ok (156 patches)`).
 - `tests/parity/lever.py --background qc-advisory-shows`: marked (`e2e_family = "qc-advisory"`, its proof runs
   20261201T192809Z and 20261201T202642Z above); parity holds, exit 0, 45 s.
+
+## Family of #1435: lane-ci-start
+
+Brief: #1435 (parent #1404, director's lane brief on #1404, item 1). The fixed test above with its minimum of three
+overlapping tries (#1433). One case, its family its own name. The verdict below is `beside.py verdict
+lane-ci-start` at the default `--main`, origin/main, read as e34dde8d; pasted as printed, none by hand.
+
+### Clean tree first
+
+`tests/parity/lever.py lane-ci-start` alone at ec9ebedf, clean tree (2026-12-03 08:19Z to 08:21Z): parity holds,
+exit 0, 95 s wall, 78 s user CPU (both seeded defects fail old and new). Alone in evidence/gh1343/survey.md
+(#1434): 90 s, 249 MiB.
+
+### Resources claimed (from reading the tests)
+
+- New, tests/gate/kit/lane_ci_start.py (each item its own command through conftest `case`): a Scratch dir; HOME,
+  TMPDIR and the caches in it; XDG_STATE_HOME set to its own `xdg`; HERDR_SESSION dropped. The lane repo built
+  once per gate run (`prepare("lane-ci-start")` under the run's GATE_RUN_DIR, the lever's runs their own copy and
+  run dir), copied into each scratch. The testkit's gh answers only the recorded tape (testkit/recordings/
+  lane-ci-start.json), no network. `octo-feather-gate record` writes its git note in the scratch repo and its
+  record under the scratch state dir. Time limits: ci-start's own `--wait` 30, 0 and 1 s, polling the tape.
+- Old, tests/lane-ci-start.sh at b20ee656: `mktemp -d` for HOME, XDG_STATE_HOME, the fake gh (inline, python
+  over JSON files there) and the repo; a trap removes it. `--wait 30` and `--wait 1`.
+- No fixed port, no systemd unit, no Herdr session, no model. Shared read only: the kit's scripts, the kit venv.
+
+### Probes (gate side: the scenario module run as a command)
+
+The items are pytest-native, so the default probe (the old test path) never shows on the gate's side. Each item
+runs `python3 .../tests/gate/kit/lane_ci_start.py SCENARIO` (bare, or after `octo-feather-qc --capture-case ...
+--`); tests/gate/kit/lane_review_resolution.py only imports it, so no other gate item has that file in argv.
+Probes: `--probe /tests/lane-ci-start.sh --probe /tests/gate/kit/lane_ci_start.py` (the old path as the default,
+plus the module). Proved in the smoke before the first full run: its sampler.log shows the probe on the gate's
+side in 58 ticks (08:22:13Z to 08:31:49Z), 14 of them under the lever too.
+
+### Runs
+
+- Box: 8 vCPU, 15 GiB. Load 3.6 to 20.9 (sampler). Lowest MemAvailable seen: 7624 MiB.
+- Head ec9ebedf, in the proof tree (`<worktree>-proof`, detached, proof commit 6d6ebc96 marking lane-ci-start).
+- The heavy slot self-granted to gh1404; runs 2 and 3 queued behind #1436's run (08:33Z to 08:44Z, 09:21Z to
+  09:43Z) as beside.py asks every 60 s.
+- 20261203T082157Z: the smoke (`--controls 0 --max-gates 1 --tries 1`): green, overlap 14 ticks.
+- 20261203T083348Z: two same-tree alone controls (08:45Z, 08:54Z), then gate 1 and try 1: green, overlap 20 ticks.
+- 20261203T092145Z: gate 1 and try 1: green, overlap 18 ticks.
+- Every try overlapped on its first go, so each run had one try. No red, no void.
+- Leftovers: none (only the lever's own log dirs, /tmp/parity-lane-ci-start-*, kept by design).
+- run.json home paths generalized by evidence/gh237/generalize_paths.py (as fdb6b243); the verdict is the same
+  before and after.
+
+### Effect seen
+
+| measure | alone (window): median, max | beside: median, max |
+| --- | --- | --- |
+| item s | 32.9, 45.3 | 37.9, 38.0 |
+| item cpu s | 8.9, 16.3 | 11.8, 12.4 |
+| gate wall s | 577.3, 790.8 | 585.0, 627.4 |
+
+Beside, the item ran 36.6 to 38.0 s, inside the window (28.2 to 45.3 s), above its median: the same direction as
+spend-ledger and qc-advisory (its own CPU up, the lever at SCHED_IDLE still sharing caches and SMT siblings). The
+two same-tree controls alone took 36.6 and 36.8 s, so most of the move is this tree, not the lever. Peak memory
+per lever try: 246 to 250 MiB.
+
+### Verdict: `beside.py verdict lane-ci-start` (origin/main e34dde8d; exit 0)
+
+#### lane-ci-start (family lane-ci-start): pass on 3 overlapping tries
+
+Window: 30 full green gates on origin/main (e34dde8d) before 2026-12-03T08:21:57Z, plus 2 same-tree controls; tries with overlap 3; range 28.2 to 45.3 s.
+
+| measure | alone (window): median, max | beside: median, max |
+| --- | --- | --- |
+| item s | median 32.9, max 45.3 | median 37.9, max 38.0 |
+| item cpu s | median 8.9, max 16.3 | median 11.8, max 12.4 |
+| gate wall s | median 577.3, max 790.8 | median 585.0, max 627.4 |
+
+Beside tries:
+- 20261203T082157Z try 1: lever exit 0, 2026-12-03T08:22:03Z to 2026-12-03T08:26:11Z, cpu 88.8 s, peak 250 MiB, overlap 14 ticks; gate 1 exit 0, item 36.6 s, cpu 11.8 s, wall 627 s
+- 20261203T083348Z try 1: lever exit 0, 2026-12-03T09:05:12Z to 2026-12-03T09:08:59Z, cpu 88.5 s, peak 246 MiB, overlap 20 ticks; gate 1 exit 0, item 37.9 s, cpu 11.8 s, wall 585 s
+- 20261203T092145Z try 1: lever exit 0, 2026-12-03T09:44:00Z to 2026-12-03T09:47:11Z, cpu 79.6 s, peak 250 MiB, overlap 18 ticks; gate 1 exit 0, item 38.0 s, cpu 12.4 s, wall 550 s
+
+Window gates (start, repo, head, item s, item cpu s):
+- main 2026-12-03T02:17:58Z octo-feather-gh1411 426697f5 40.8 13.2
+- main 2026-12-03T01:28:40Z octo-feather-gh1411 1ca7a780 40.5 10.9
+- main 2026-12-03T01:06:31Z octo-feather-gh1406 e84c25c2 31.4 5.7
+- main 2026-12-02T08:01:41Z octo-feather-gh1411 b86efb87 34.3 11.4
+- main 2026-12-02T07:48:07Z octo-feather-gh1411 7e6e5b76 34.9 10.2
+- main 2026-12-02T07:17:41Z octo-feather-gh1411 5b3e51a8 33.8 8.9
+- main 2026-12-02T06:48:26Z octo-feather-gh1411 6a88acc6 31.5 8.9
+- main 2026-12-02T05:10:53Z octo-feather-gh237 cafce8e4 28.2 6.2
+- main 2026-12-02T04:35:20Z octo-feather-gh237 daa55b06 29.2 7.1
+- main 2026-12-02T04:17:09Z octo-feather-gh237 013ebc46 31.7 8.9
+- main 2026-12-02T04:02:26Z octo-feather-gh1393 9a7abee6 45.3 16.3
+- main 2026-12-02T03:22:37Z octo-feather-gh237 bb3e1ef7 37.4 11.0
+- main 2026-12-02T02:57:31Z octo-feather-gh275 2868f0df 33.2 7.5
+- main 2026-12-02T02:16:51Z octo-feather-gh1274 7c1ef2bc 32.9 7.7
+- main 2026-12-02T02:05:12Z octo-feather-gh1406 7c07308e 33.0 9.3
+- main 2026-12-01T23:14:59Z octo-feather-gh1393 985bf2fe 30.8 7.9
+- main 2026-12-01T19:38:53Z octo-feather-gh1393-1396 5737e2f9 32.5 9.8
+- main 2026-12-01T19:28:15Z octo-feather-gh1393-1396 5737e2f9 34.5 10.4
+- main 2026-12-01T16:01:37Z octo-feather-gh1393-1395 891ba686 30.1 7.0
+- main 2026-12-01T15:52:32Z octo-feather-gh1393-1395 891ba686 30.6 7.2
+- main 2026-12-01T15:19:28Z octo-feather-gh1393 bf479e84 29.2 7.1
+- main 2026-12-01T14:59:49Z octo-feather-gh1393-1394 55f6e483 29.3 7.2
+- main 2026-12-01T14:18:51Z octo-feather-gh1393-1394 e8f98031 33.1 9.3
+- main 2026-12-01T14:08:55Z octo-feather-gh1393-1394 e8f98031 33.2 9.0
+- main 2026-12-01T12:14:21Z octo-feather-gh237 1127f5ac 30.9 8.2
+- main 2026-12-01T11:44:31Z octo-feather-gh237 2bd86564 31.4 8.8
+- main 2026-12-01T11:01:07Z octo-feather-gh237 9feba3f9 31.0 8.6
+- main 2026-12-01T10:45:37Z octo-feather-gh1384 3211de48 33.1 9.7
+- main 2026-12-01T10:36:17Z octo-feather-gh237 4e12bae5 30.8 7.2
+- main 2026-12-01T10:02:59Z octo-feather-gh1384-1385 250554e8 33.2 7.0
+- control 2026-12-03T08:54:39Z octo-feather-gh1404-1435-proof 6d6ebc96 36.6 11.7
+- control 2026-12-03T08:45:00Z octo-feather-gh1404-1435-proof 6d6ebc96 36.8 12.9
+
+
+### Status (#1435)
+
+- **lane-ci-start: pass on 3 overlapping tries.** `e2e_family = "lane-ci-start"` set in its case.toml.
+
+### Demo (#1435, head ec9ebedf plus the marker, 2026-12-03 09:54Z)
+
+- `tests/parity/lever.py --background lane-ci-start`: marked; parity holds, exit 0, 184 s, started at once while
+  #1436's run held the heavy slot (no unproved e2e line, no heavy slot wait).
+- `evidence/gh1393/beside.py verdict lane-ci-start`: exit 0, the verdict above.
