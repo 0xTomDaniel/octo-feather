@@ -4,8 +4,8 @@ into the candidate the owner may accept (prototyping spec #states, #states-candi
 #states-settled, #boundary-freeze; ADR 0032); and a spike's or a throwaway prototype's session,
 whose code the target never holds (prototyping #kinds, #kinds-disposable).
 
-  octo-feather-prototype start SLUG SPEC --owner PANE [--prototype ADDRESS]
-  octo-feather-prototype start spike|throwaway SLUG
+  octo-feather-prototype start SLUG SPEC --owner PANE --question TEXT [--prototype ADDRESS]
+  octo-feather-prototype start spike|throwaway SLUG --question TEXT
   octo-feather-prototype freeze SLUG
   octo-feather-prototype restart SLUG
   octo-feather-prototype stop SLUG
@@ -21,10 +21,11 @@ start   Run by the shaper in its own checkout, the worktree with spec/SLUG check
         #role-prototyper; prototyping #who-worktrees); keeps Spec Chat's review state out of git
         (octo-feather-exclude); registers the session's Spec Chat row, `review-host register
         --slug SLUG --owner PANE SPEC`, with --prototype ADDRESS when given (where the live
-        prototype answers); writes the session's record. Prints the checkout, the branch and the
-        review link. Refuses, changing nothing, when spec/SLUG is not checked out here, or the
-        branch, its checkout or the record already exists. Spawning the prototyper's pane and
-        running the live prototype are the shaper's and the prototyper's, not this command's.
+        prototype answers); starts the session's one prototyper (The prototyper, below); writes
+        the session's record. Prints the checkout, the branch, the prototyper's pane and the
+        review link. Refuses, changing nothing, when spec/SLUG is not checked out here, the
+        branch, its checkout or the record already exists, or the caller is no Herdr pane.
+        Running the live prototype is the prototyper's, not this command's.
 
 freeze  Run from any checkout of the target. Refuses (exit 2), naming each, while any note of the
         session is not settled: each thread of Spec Chat's record of the spec and of each mockup of
@@ -83,29 +84,39 @@ state   Run from any checkout of the target. Prints the session's state (prototy
         Refuses (exit 2) on a spike's or a throwaway's session.
 
 start spike|throwaway SLUG
-        A disposable session: a spike (one technical question) or a throwaway prototype (one
-        design question), named by the kind word; with --owner, the word is an evolutionary
-        session's SLUG. Run from any checkout of the target; no spec, shaping branch or review
-        row is needed. Makes the prototyper's checkout <main worktree>-KIND-SLUG: a repository
-        of its own (git init, then a fetch of this checkout's HEAD commit, the session's base),
-        on its own branch KIND/SLUG at the base, with no remote; writes the session's record.
-        Prints the checkout, its branch and the base. Refuses, changing nothing, when the
-        record or the checkout exists already. Why there: the code of a spike or a throwaway
+        A disposable session: a spike (one technical question) or a throwaway prototype (one design
+        question), named by the kind word; with --owner, the word is an evolutionary session's SLUG.
+        Run from any checkout of the target; no spec, shaping branch or review row is needed. Makes
+        the prototyper's checkout <main worktree>-KIND-SLUG: a repository of its own (git init, then
+        a fetch of this checkout's HEAD commit, the session's base), on its own branch KIND/SLUG at
+        the base, with no remote; starts the session's one prototyper (The prototyper, below);
+        writes the session's record. Prints the checkout, its branch and the base, and the
+        prototyper's pane. Refuses, changing nothing, when the record or the checkout exists
+        already, or the caller is no Herdr pane. Why there: the code of a spike or a throwaway
         prototype never reaches the product and no build lane reads it (prototyping
-        #kinds-disposable), so the target must hold none of it. A separate repository, not a
-        linked worktree, keeps every commit made there in that repository's own objects: no
-        branch, ref, reflog or object of the target reaches it, and `git worktree list` and
-        `git branch -a` in the target never name it; with no remote, a push from there has
-        nowhere to go. Beside the main worktree, not inside any worktree of the target nor its
-        git dir, so no `git status` or clean of the target walks into it; machine-local, as
-        the session is, and found by its path in the record.
+        #kinds-disposable), so the target must hold none of it. A separate repository, not a linked
+        worktree, keeps every commit made there in that repository's own objects: no branch, ref,
+        reflog or object of the target reaches it, and `git worktree list` and `git branch -a` in
+        the target never name it; with no remote, a push from there has nowhere to go. Beside the
+        main worktree, not inside any worktree of the target nor its git dir, so no `git status` or
+        clean of the target walks into it; machine-local, as the session is, and found by its path
+        in the record.
 
-end     Ends a spike's or a throwaway prototype's session: stops the prototype restart serves
-        from its checkout, if it runs (no review row: a disposable session has none), then
-        removes its checkout, whatever it holds, and its record. What the session found
+end     Ends a spike's or a throwaway prototype's session: closes its prototyper's tab
+        (`herdr-close PANE`; a close that fails ends nothing, exit 1), stops the prototype
+        restart serves from its checkout, if it runs (no review row: a disposable session has
+        none), then removes its checkout, whatever it holds, and its record. What the session found
         reaches the spec or an ADR through the shaper before end (prototyping
         #kinds-disposable). Refuses on an evolutionary prototype's session. freeze refuses on
         a disposable session: it has no candidate and no promotion.
+
+The prototyper (roles spec #role-prototyper; prototyping #who-shaper): start, run in the
+shaper's pane, spawns it once the checkout exists, `herdr-spawn --role prototyper --workspace
+$HERDR_WORKSPACE_ID --name prototyper-SLUG --label prototyper --cwd <checkout>`, so the caller's
+pane is its parent (herdr-spawn), then sends it its brief with `herdr-say PANE`: the kind
+(evolutionary, spike or throwaway), the --question, the spec (an evolutionary session's), the
+checkout and its branch, and this command's --help for the session's commands. Its pane is in
+the record. A spawn or a brief that fails closes what was spawned and undoes the start (exit 1).
 
 The candidate on disk: one merge commit C on spec/SLUG's first-parent line.
   - First parent C^1: the spec-only state, the spec, its mockup files and the rest of spec/SLUG
@@ -179,6 +190,7 @@ if TYPE_CHECKING:
 ME = "octo-feather-prototype"
 KIT = Path(__file__).resolve().parent.parent
 REVIEW_HOST = KIT / "scripts" / "review-host"
+HERDR = KIT / ".agents" / "skills" / "herdr-comms" / "assets"
 EXCLUDE = KIT / "scripts" / "octo-feather-exclude"
 COMMAND_LINE = re.compile(r"^Prototype command:[ \t]*(\S.*?)\s*$", re.MULTILINE)
 SERVE_SECONDS = 30
@@ -275,6 +287,56 @@ def register(slug: str, owner: str, spec: Path, prototype: str | None) -> str:
             return found.group(1)
     msg = f"review-host printed no review link for {spec}: {out.strip()}"
     raise FailedError(msg)
+
+
+def herdr_caller() -> str:
+    """The caller's Herdr workspace; refused when the caller is no Herdr pane."""
+    workspace, pane = os.environ.get("HERDR_WORKSPACE_ID"), os.environ.get("HERDR_PANE_ID")
+    if not (workspace and pane):
+        msg = "run start in the shaper's Herdr pane: it parents the session's prototyper"
+        raise RefusedError(msg)
+    return workspace
+
+
+def spawn_prototyper(workspace: str, slug: str, checkout: Path, brief: str) -> str:
+    """The session's prototyper spawned at CHECKOUT and sent BRIEF (--help, The prototyper);
+    its pane."""
+    spawn = [str(HERDR / "herdr-spawn"), "--role", "prototyper", "--workspace", workspace]
+    spawn += ["--name", f"prototyper-{slug}", "--label", "prototyper", "--cwd", str(checkout)]
+    done = run(spawn)
+    pane = dict(f.split("=", 1) for f in done.stdout.split() if "=" in f).get("pane", "")
+    if done.returncode != 0 or not pane:
+        msg = (
+            f"herdr-spawn of the prototyper failed (exit {done.returncode}): {done.stderr.strip()}"
+        )
+        raise FailedError(msg)
+    said = run([str(HERDR / "herdr-say"), pane, brief])
+    if said.returncode != 0:
+        close_prototyper(pane)
+        why = said.stderr.strip()
+        msg = f"herdr-say of the prototyper's brief failed (exit {said.returncode}): {why}"
+        raise FailedError(msg)
+    return pane
+
+
+def close_prototyper(pane: str) -> None:
+    done = run([str(HERDR / "herdr-close"), pane])
+    if done.returncode != 0:
+        msg = f"herdr-close {pane} failed (exit {done.returncode}): {done.stderr.strip()}"
+        raise FailedError(msg)
+
+
+def brief(kind: str, slug: str, question: str, checkout: Path, spec: str = "") -> str:
+    """The prototyper's brief (--help, The prototyper)."""
+    return " ".join(
+        [
+            f"From your parent, the shaper. Session: {kind}, slug {slug}.",
+            f"Question: {question}",
+            *([f"Spec: {spec} (in your checkout)"] if spec else []),
+            f"Your checkout: {checkout}, branch {branch_at(checkout)}.",
+            f"The session's commands: {ME} --help.",
+        ]
+    )
 
 
 def load_source(name: str, path: Path) -> ModuleType:
@@ -541,6 +603,7 @@ def start(args: argparse.Namespace) -> list[str]:
     if not spec.is_file() or top not in spec.parents or not spec.name.endswith(".spec.html"):
         msg = f"{args.spec} is no spec file (*.spec.html) in {top}"
         raise RefusedError(msg)
+    workspace = herdr_caller()
     session = Session(top, slug)
     with session.locked():
         checkout = beside_main(top, f"prototype-{slug}")
@@ -555,9 +618,20 @@ def start(args: argparse.Namespace) -> list[str]:
         run([str(EXCLUDE), str(top)])
         base = git(top, "rev-parse", "HEAD")
         git(top, "worktree", "add", "-q", "-b", branch, str(checkout), base)
+        pane = ""
         try:
+            said = brief(
+                "evolutionary prototype",
+                slug,
+                args.question,
+                checkout,
+                spec.relative_to(top).as_posix(),
+            )
+            pane = spawn_prototyper(workspace, slug, checkout, said)
             link = register(slug, args.owner, spec, args.prototype)
         except FailedError:
+            if pane:
+                close_prototyper(pane)
             git(top, "worktree", "remove", "--force", str(checkout))
             git(top, "branch", "-D", branch)
             raise
@@ -570,14 +644,21 @@ def start(args: argparse.Namespace) -> list[str]:
             "checkout": str(checkout),
             "base": base,
             "frozen": None,
+            "prototyper": pane,
         }
         session.save()
-    return [f"checkout: {checkout}", f"branch: {branch} at {base}", f"review: {link}"]
+    return [
+        f"checkout: {checkout}",
+        f"branch: {branch} at {base}",
+        f"prototyper: {pane}",
+        f"review: {link}",
+    ]
 
 
-def start_disposable(kind: str, slug: str) -> list[str]:
+def start_disposable(kind: str, slug: str, question: str) -> list[str]:
     """`start spike|throwaway SLUG` (module docstring)."""
     top = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    workspace = herdr_caller()
     session = Session(top, slug)
     with session.locked():
         checkout = beside_main(top, f"{kind}-{slug}")
@@ -593,6 +674,9 @@ def start_disposable(kind: str, slug: str) -> list[str]:
             git(top, "init", "-q", str(checkout))
             git(checkout, "fetch", "-q", "--no-tags", str(top), base)
             git(checkout, "checkout", "-q", "-b", branch, base)
+            pane = spawn_prototyper(
+                workspace, slug, checkout, brief(kind, slug, question, checkout)
+            )
         except FailedError:
             shutil.rmtree(checkout, ignore_errors=True)
             raise
@@ -603,9 +687,14 @@ def start_disposable(kind: str, slug: str) -> list[str]:
             "checkout": str(checkout),
             "branch": branch,
             "base": base,
+            "prototyper": pane,
         }
         session.save()
-    return [f"checkout: {checkout}", f"branch: {branch} at {base} (in the checkout only)"]
+    return [
+        f"checkout: {checkout}",
+        f"branch: {branch} at {base} (in the checkout only)",
+        f"prototyper: {pane}",
+    ]
 
 
 def end(args: argparse.Namespace) -> list[str]:
@@ -619,6 +708,10 @@ def end(args: argparse.Namespace) -> list[str]:
                 "or a throwaway prototype's"
             )
             raise RefusedError(msg)
+        if session.data.get("prototyper"):
+            close_prototyper(session.data["prototyper"])
+            session.data["prototyper"] = None
+            session.save()
         live = Live.read(session.data.get("live"))
         if live and live.pid:
             stop_group(live.pid)
@@ -850,14 +943,15 @@ def main(argv: list[str]) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     sub = commands.add_parser(
         "start",
-        help="start a session: branch, checkout, row, record",
-        usage=f"{ME} start SLUG SPEC --owner PANE [--prototype ADDRESS]\n"
-        f"       {ME} start spike|throwaway SLUG",
+        help="start a session: branch, checkout, row, prototyper, record",
+        usage=f"{ME} start SLUG SPEC --owner PANE --question TEXT [--prototype ADDRESS]\n"
+        f"       {ME} start spike|throwaway SLUG --question TEXT",
     )
     sub.add_argument("slug", metavar="SLUG|KIND")
     sub.add_argument("spec", metavar="SPEC|SLUG")
     sub.add_argument("--owner", help="the pane the row wakes with the owner's notes")
     sub.add_argument("--prototype", metavar="ADDRESS", help="where the live prototype answers")
+    sub.add_argument("--question", required=True, help="the session's question, the brief's")
     sub = commands.add_parser("freeze", help="make the candidate, serve it, point the row at it")
     sub.add_argument("slug")
     sub = commands.add_parser("restart", help="stop the live prototype and start it again")
@@ -884,7 +978,7 @@ def main(argv: list[str]) -> int:
     }
     try:
         if disposable:
-            lines = start_disposable(args.slug, args.spec)
+            lines = start_disposable(args.slug, args.spec, args.question)
         else:
             lines = actions[args.command](args)
     except RefusedError as why:

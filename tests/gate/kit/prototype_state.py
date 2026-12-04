@@ -12,7 +12,7 @@ disposable: state on a spike's session (`start spike q`, a scratch repo) refuses
 from __future__ import annotations
 
 from prototype_freeze import MOCKUP, SLUG, P, Target, target
-from testkit import Scratch, main
+from testkit import Scratch, main, shaper_pane
 
 
 def state(t: Target) -> str:
@@ -63,7 +63,8 @@ def disposable(s: Scratch) -> None:
     repo.mkdir()
     s.git(repo, "init", "-q", "-b", "main")
     s.git(repo, "commit", "-q", "--allow-empty", "-m", "main")
-    s.run([P, "start", "spike", "q"], cwd=repo)
+    shaper_pane(s)
+    s.run([P, "start", "spike", "q", "--question", "Can it work?"], cwd=repo)
     try:
         r = s.run([P, "state", "q"], cwd=repo, want=2)
         assert "spike session: live and frozen are an evolutionary prototype's" in r.err, r.err

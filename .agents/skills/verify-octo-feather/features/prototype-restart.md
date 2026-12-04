@@ -29,7 +29,7 @@ Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather d
 
 Scratch: a copy of the fixture target as a git repo under the run state, `spec/screen` in a shaper's worktree beside it, the pinned Spec Chat extracted there (`SPEC_CHAT_CLONE`), its state in a scratch `XDG_STATE_HOME`, on loopback only.
 
-- **Start** (`start`). Observe exit 0, the `checkout:` line naming `target-prototype-screen`, a review link.
+- **Start** (`start`). Observe exit 0, the `checkout:` line naming `target-prototype-screen`, a `prototyper:` pane, a review link.
 - **First restart** (`restart-first`). Observe `prototype: <address> from <checkout>`; the screen through Spec Chat `200 fixture value`; the save `303`; then the screen `200 owner saved this`.
 - **Restart again** (`restart-again`). Observe the same line as the first; the screen `200 fixture value`.
 - **Stop** (`stop`). Observe `stopped: <address> (<checkout>)`; a request to the address gets no answer.

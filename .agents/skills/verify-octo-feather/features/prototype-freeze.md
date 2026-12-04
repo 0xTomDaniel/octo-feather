@@ -20,7 +20,7 @@ What a candidate is, what freeze refuses and what it prints: `octo-feather-proto
 
 ## How to get to it (user POV)
 
-- The shaper, in its own checkout (spec/SLUG checked out): `octo-feather-prototype start SLUG SPEC --owner PANE`, then, once the owner asks to review the screen, `octo-feather-prototype freeze SLUG`; `stop SLUG` stops the served candidate.
+- The shaper, in its own checkout (spec/SLUG checked out): `octo-feather-prototype start SLUG SPEC --owner PANE --question <the question>` (it spawns and briefs the prototyper), then, once the owner asks to review the screen, `octo-feather-prototype freeze SLUG`; `stop SLUG` stops the served candidate.
 - The owner writes notes on the screen's mockup page in Spec Chat's review page, and resolves them there.
 
 ## Driving it with verify-octo-feather
@@ -29,10 +29,10 @@ Preconditions: `verify-octo-feather launch` printed `ready`; `verify-octo-feathe
 
 Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive prototype-freeze`. Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/prototype-freeze/`.
 
-The world: a scratch copy of `tests/fixtures/prototype-target` on main, spec/screen in the shaper's checkout, Spec Chat extracted at the kit's pin (`check-vendored --extract`), its state in a scratch `XDG_STATE_HOME` and its service on loopback. Each case runs from the shaper's checkout (`env -C <checkout>`); the owner's events are `curl` posts to `/api/events`, as the page posts them; the prototyper's commit is the drive's own git step.
+The world: a scratch copy of `tests/fixtures/prototype-target` on main, spec/screen in the shaper's checkout, Spec Chat extracted at the kit's pin (`check-vendored --extract`), its state in a scratch `XDG_STATE_HOME` and its service on loopback; the shaper's pane w1:p1 of a testkit Herdr world, as `prototype-spike.md` says. Each case runs from the shaper's checkout (`env -C <checkout>`); the owner's events are `curl` posts to `/api/events`, as the page posts them; the prototyper's commit is the drive's own git step.
 
 - **Help** (`help`). `--help` names freeze, the candidate's trailer and the record's path.
-- **Start** (`start`). Exit 0, the prototyper's checkout and a review link on loopback.
+- **Start** (`start`). Exit 0, the prototyper's checkout, its `prototyper:` pane and a review link on loopback.
 - **Note** (`note`, `note-sent`, `acknowledge`). The owner's comment on `#value` and its hand-off, then the agent's acknowledgement by Spec Chat's own `emit-reply.sh`.
 - **Open note** (`open-note`). Exit 2, `01-screen.mockup.html: note u1 on #value is acknowledged` and the note's text on stderr; spec/screen unmoved, no frozen checkout.
 - **Freeze** (`resolve`, `freeze`). The owner's resolve, then exit 0: `candidate:` at spec/screen's head, a `screen:` line for the mockup page.

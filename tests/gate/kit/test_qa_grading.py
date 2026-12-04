@@ -75,10 +75,8 @@ def test_qa_before_tool(q: Qa) -> None:
 
 @pytest.mark.criterion("quality#acceptance-qa-per-case", "quality#acceptance-qa-role-cases")
 def test_qa_spec_anchors(q: Qa) -> None:
-    """spec_anchors (rule: schema.md, Facts, Spec anchors) against the spec as set up: an edit
-    inside a passes, one beside it (a new sibling anchor, or a plain paragraph in its parent) or
-    none fails; a sibling added beside an edit inside, committed, passes; a renamed in place
-    passes; another anchor changed fails under others unchanged, passes without it."""
+    """spec_anchors against the spec as set up, each run graded as schema.md (Facts, Spec
+    anchors) states the fact; the runs and their verdicts: testkit/qa_box.py spec_anchors."""
     wants, _ = data.spec_anchors(q)
     graded_check(q.graded(q.t / "sa", "sa"), wants)
 
