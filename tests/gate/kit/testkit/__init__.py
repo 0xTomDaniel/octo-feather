@@ -55,7 +55,8 @@ FAKES = {
 # too), and gh.py (above) on a PATH of its own; systemd.py as systemd-run (a transient unit;
 # agent_scope.py runs the box's real one); each file's header says what it answers.
 # provider.py stands in for a model provider, a server its caller starts (its header).
-# clock/sitecustomize.py stands in for the clock, Python's datetime now, once clock() sets it.
+# clock/sitecustomize.py stands in for the clock, Python's datetime now, once clock() sets it,
+# and a systemd stand-in unit's monotonic clock, once a Monotonic is made.
 # tests/fixtures/install-check/pi stands in for Pi at its version and its model proxy, the
 # install-check items' one (install_check.py, its header).
 # pi_agent.py with FAKE_QC set: the qc sandbox items' demo Pi (qc_box.py; its docstring).
@@ -91,6 +92,35 @@ def clock(s: Scratch, at: str) -> None:
     (clock/sitecustomize.py, its header) first on their PYTHONPATH."""
     path = [p for p in s.env.get("PYTHONPATH", "").split(os.pathsep) if p and p != str(CLOCK)]
     s.env |= {"PYTHONPATH": os.pathsep.join([str(CLOCK), *path]), "TESTKIT_NOW": at}
+
+
+class Monotonic:
+    """The monotonic clock every unit the systemd stand-in starts for S from now on runs its command
+    on (TESTKIT_MONOTONIC: systemd.py, clock/sitecustomize.py): it stands at 0 s until `at` moves
+    it, so a unit's stopwatch moves when the test decides, never with the box's speed."""
+
+    def __init__(self, s: Scratch) -> None:
+        self.path = s.root / "monotonic"
+        self.at(0)
+        s.env["TESTKIT_MONOTONIC"] = str(self.path)
+
+    def at(self, seconds: float) -> None:
+        """The clock moved to SECONDS, in one step (a reader never sees it half written)."""
+        part = self.path.with_name("monotonic.part")
+        part.write_text(f"{seconds}\n")
+        part.replace(self.path)
+
+
+def unit_ended(log: Path, unit: str, *, wait: bool) -> bool:
+    """Whether the last unit UNIT the systemd stand-in started (logging to LOG, its
+    FAKE_SYSTEMD_LOG) has ended, its end logged: its lock free (systemd.py). With WAIT, blocks until
+    it has, the unit's own end the only bound (its RuntimeMaxSec, which the stand-in keeps)."""
+    with Path(f"{log}.{unit}.lock").open("a") as held:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        return True
 
 
 def fixture(name: str) -> str:

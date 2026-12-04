@@ -36,7 +36,10 @@ and runs b and c, then waits for the slot, printing the wait and the run holding
 way (the slot's files lock held) as the gate run ends finds the slot free (its flock never
 refused) and the pass does not look meanwhile; once free the pass runs e again, which holds. 8 days
 on (PR 8, wall cap 10 s) the gate holds the slot the whole pass: e held back to the wall cap, owed
-(one pass in a row); 8 days on again (PR 9) e runs first.
+(one pass in a row); 8 days on again (PR 9) e runs first. Each pass's stopwatch is the test's (its
+unit's monotonic clock stands still until the test moves it: testkit.Monotonic), so no cap is
+reached by the box's speed: PR 8's pass reaches its wall cap when, a to d run and e held back, it
+waits for the slot and the test moves the clock to the cap.
 capped: no pass ever; a and b burn 0.6 s of CPU each, d sleeps past the wall cap. PR 7's pass stops
 at the CPU cap after a and b, c, d and e owed; a pass 8 days later (PR 8) runs c and d first, d
 stopped at the wall cap, so d, e, a and b stay owed.
@@ -74,7 +77,7 @@ from typing import Any, ClassVar
 from herdr_messaging import ASSETS, agent, herdr_world, lines
 from lane_post_merge_map import DIRECTOR, GREEN, H, Turns
 from parity_lever import CONFTEST, JUSTFILE
-from testkit import HERE, ROOT, Ran, Scratch, kit, main
+from testkit import HERE, ROOT, Monotonic, Ran, Scratch, kit, main, unit_ended
 
 BUDGET = (
     "parity_pass_period_days = 7\n"
@@ -223,6 +226,7 @@ class World:
         s.git(self.t, "checkout", "-q", "-B", "main", self.b)
         self.d = self.t / ".git" / "octo-feather" / "parity-pass"
         self.unit = ""
+        self.mark = 0  # the pass's lines before the last routine's: its pass's start
         self.herdr = herdr_world(s, {DIRECTOR: agent(DIRECTOR, "director", "idle")})
         self.state = s.root / "state"
         (self.state / "octo-feather" / "slots").mkdir(parents=True)
@@ -277,6 +281,8 @@ class World:
         records = self.state / "octo-feather" / "post-merge"
         records.mkdir(parents=True, exist_ok=True)
         (records / f"gh{n}.json").write_text(json.dumps(rec | {"close": None, "unit": None}))
+        log = self.d / "pass.log"
+        self.mark = len(log.read_text()) if log.exists() else 0
         r = self.s.run(
             [kit("octo-feather-lane"), "post-merge", str(n), H, "--lane", f"gh{n}"],
             want=3,
@@ -302,20 +308,23 @@ class World:
         assert got[1] == self.unit, line
 
     def ended(self, units: int) -> None:
-        """Waits until UNITS pass units have ended (each logged after its stop hook ran)."""
-        end = time.monotonic() + 60
-        while sum(f"unit {self.unit} ended" in x for x in lines(self.syslog)) < units:
-            assert time.monotonic() < end, f"units never ended: {lines(self.syslog)}"
-            time.sleep(0.1)
+        """Waits until the last pass unit has ended (logged after its stop hook ran: unit_ended,
+        bound only by the unit's own limit), then UNITS pass units have."""
+        unit_ended(self.syslog, self.unit, wait=True)
+        got = sum(f"unit {self.unit} ended" in x for x in lines(self.syslog))
+        assert got == units, f"want {units} units ended, {got}: {lines(self.syslog)}"
         log = self.d / "pass.log"
         sys.stdout.write(f"# the pass's lines\n{log.read_text() if log.exists() else ''}")
 
     def waiting(self, said: str = "parity pass: waiting for a free fast-run turn (held: ") -> str:
-        """Waits until the pass's lines say SAID; its lines then."""
+        """Waits until the last routine's pass's lines say SAID, failing once its unit has ended
+        without; those lines then."""
         log = self.d / "pass.log"
-        end = time.monotonic() + 60
-        while said not in (text := log.read_text() if log.exists() else ""):
-            assert time.monotonic() < end, f"the pass never said {said!r}: {lines(log)}"
+        while said not in (text := log.read_text()[self.mark :] if log.exists() else ""):
+            if unit_ended(self.syslog, self.unit, wait=False):
+                text = log.read_text()[self.mark :] if log.exists() else ""
+                assert said in text, f"the pass ended, never saying {said!r}: {text}"
+                break
             time.sleep(0.1)
         return text
 
@@ -432,6 +441,7 @@ def capped(s: Scratch) -> None:
 
 def heavy(s: Scratch) -> None:
     w = World(s, {})
+    clock = Monotonic(s)  # each pass's stopwatch: no cap reached until the test moves it
     m1, m2, m3 = w.m
     _held_back(w, m1)
     # the slot held for a whole pass: e held back at the wall cap, owed, run first in the next
@@ -439,6 +449,8 @@ def heavy(s: Scratch) -> None:
     gate = Gate(w.state)
     try:
         w.started(w.post_merge(8), m2, 0, wall=10)
+        w.waiting("parity pass: heavy slot: waiting from ")  # a to d run, e held back
+        clock.at(10)  # the wall cap reached while the pass waits for the slot
         w.ended(2)
     finally:
         gate.release()
@@ -447,6 +459,7 @@ def heavy(s: Scratch) -> None:
     w.show()
     last = w.record()["last"]
     assert (last["result"], last["owed"], last["held"]) == ("capped", ["e"], ["e"]), last
+    assert last["why"].startswith("the wall cap, 10 s, reached ("), last
     assert last["owed_for"] == {"e": 1}, last
     # e's last proof in the same second as the others' (#1399 rework: a busy box): still first
     rec = w.record()
