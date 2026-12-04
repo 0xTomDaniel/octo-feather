@@ -386,18 +386,6 @@
         "tests/qc-fallback.sh"
       ]
     },
-    "acceptance-qc-review-verdict": {
-      "status": "planned",
-      "pr": null
-    },
-    "acceptance-qc-review-ask": {
-      "status": "planned",
-      "pr": null
-    },
-    "acceptance-qc-review-digest": {
-      "status": "planned",
-      "pr": null
-    },
     "acceptance-qc-eval-verdict": {
       "status": "built",
       "pr": 1367,
