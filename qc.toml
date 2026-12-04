@@ -551,3 +551,8 @@ covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/oct
 
 [demo."prototyping#acceptance-freeze-open-note"]
 covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/octo-feather-prototype", "scripts/review-host", "tests/fixtures/prototype-target/AGENTS.md", "tests/fixtures/prototype-target/app.py", "tests/fixtures/prototype-target/docs/specs/mockups/screen/01-screen.mockup.html", "tests/fixtures/prototype-target/docs/specs/screen.spec.html", "tests/fixtures/prototype-target/fixtures/value.json"]
+
+# prototyping (#1443): proved by tests/gate/kit/test_prototype_disposable.py's tagged item, through
+# octo-feather-prototype start spike and end over a scratch copy of the fixture target tests/fixtures/prototype-target.
+[demo."prototyping#acceptance-disposable-outside"]
+covers = ["scripts/octo-feather-prototype", "tests/gate/kit/prototype_disposable.py", "tests/gate/kit/testkit/__init__.py"]
