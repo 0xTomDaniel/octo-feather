@@ -575,6 +575,17 @@ covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/oct
 [demo."prototyping#acceptance-freeze-open-note"]
 covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/octo-feather-prototype", "scripts/review-host", "tests/fixtures/prototype-target/AGENTS.md", "tests/fixtures/prototype-target/app.py", "tests/fixtures/prototype-target/docs/specs/mockups/screen/01-screen.mockup.html", "tests/fixtures/prototype-target/docs/specs/screen.spec.html", "tests/fixtures/prototype-target/fixtures/value.json", "tests/gate/kit/prototype_freeze.py", "tests/gate/kit/test_prototype_freeze.py", "tests/gate/kit/testkit/__init__.py"]
 
+# prototyping (#1461): acceptance-spec-pr-artifacts proved by tests/gate/kit/test_spec_pr.py::test_spec_pr_prototype
+# (realcase PR #62 replayed), ::test_spec_pr_prototype_rules and tests/gate/kit/test_owner_field.py::test_prototype_history,
+# their criterion marks, through octo-feather-spec-pr's strip and check-owner-field (via octo-feather-lane fields).
+[demo."prototyping#acceptance-spec-pr-artifacts"]
+covers = ["scripts/check-owner-field", "scripts/eval_grading.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/tracker_calls.py", "tests/gate/kit/owner_field.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/prototype.py", "tests/gate/kit/testkit/recordings/prototype-realcase.bundle", "tests/gate/kit/testkit/recordings/spec-pr-prototype.json"]
+
+# prototyping (#1461): proved by tests/gate/kit/test_prototype_promote.py::test_promote_realcase (its criterion mark;
+# realcase draft PR #65's first commit), through octo-feather-lane promote.
+[demo."prototyping#acceptance-promotion"]
+covers = ["scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feather-lane", "scripts/tracker_calls.py", "tests/gate/kit/prototype_promote.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/prototype.py", "tests/gate/kit/testkit/recordings/prototype-realcase.bundle", "tests/gate/kit/testkit/recordings/lane-promote-realcase.json"]
+
 # prototyping (#1442): proved by tests/gate/kit/test_prototype_restart.py (its criterion tag), through
 # octo-feather-prototype restart over the fixture target tests/fixtures/prototype-target and the pinned Spec Chat.
 [demo."prototyping#acceptance-fixture-write"]
