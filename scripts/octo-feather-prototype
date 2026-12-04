@@ -6,6 +6,7 @@ into the candidate the owner may accept (prototyping spec #states, #states-candi
   octo-feather-prototype start SLUG SPEC --owner PANE [--prototype ADDRESS]
   octo-feather-prototype freeze SLUG
   octo-feather-prototype stop SLUG
+  octo-feather-prototype state SLUG
 
 SLUG is the spec's slug: its shaping branch is spec/SLUG, its Spec Chat review row is under SLUG.
 
@@ -47,6 +48,24 @@ freeze  Run from any checkout of the target. Refuses (exit 2), naming each, whil
 
 stop    Stops the prototype freeze served, if it runs. The live prototype is the prototyper's.
 
+state   Run from any checkout of the target. Prints the session's state (prototyping #states),
+        derived at each call from the record's frozen candidate and Spec Chat's record of the
+        session's notes (the spools freeze reads, by the same reader); nothing keeps it.
+            state: live                       no candidate frozen yet
+            state: frozen                     the frozen candidate stands
+            candidate: <commit>
+            state: live                       a note was sent while frozen (#states-withdrawn)
+            withdrawn: <commit>
+            note: <page>: <id> on #<anchor>: <its text>   one line per such note
+        A note sent while frozen: an owner's note event (a `comment`, `reply` or `edit` in the
+        owner's side of the spool, Spec Chat's event schema) that a hand-off covers (not a draft,
+        Spec Chat's draft_ids), whose file was not in that spool when the candidate's freeze
+        read it (freeze records each spool's note files before its settled check). Files are
+        immutable and never removed, so the rule needs no clock: a browser's skewed time in a
+        file name changes nothing. Its candidate is then withdrawn; the next freeze makes a new
+        one, and only the newest can be accepted. A `status` or an Accept
+        spec hand-off is no note. State changes nothing: no commit, no process stopped.
+
 The candidate on disk: one merge commit C on spec/SLUG's first-parent line.
   - First parent C^1: the spec-only state, the spec, its mockup files and the rest of spec/SLUG
     with none of the prototype's change, so `git revert -m 1 C` removes exactly the
@@ -75,11 +94,11 @@ freeze; its output goes to SLUG.frozen.log beside the record.
 
 The session's record: <git common dir>/octo-feather/prototype/SLUG.json (git rev-parse
 --git-common-dir), JSON naming the spec, the shaper's checkout, the owner pane, the
-prototyper's branch, checkout and base, and the frozen candidate, its checkout and served
-process. Why there: a session is machine-local (checkouts, processes, a pane), so its record
-lives with the clone holding them, seen from each of its worktrees, never tracked or pushed,
-gone with the clone; the base it keeps makes "the prototype's whole change" exact after any
-number of freezes.
+prototyper's branch, checkout and base, and the frozen candidate, its checkout, its served
+process and the owner's note files each spool held at its freeze (for state). Why there: a
+session is machine-local (checkouts, processes, a pane), so its record lives with the clone
+holding them, seen from each of its worktrees, never tracked or pushed, gone with the clone;
+the base it keeps makes "the prototype's whole change" exact after any number of freezes.
 
 Needs git 2.40 or later (merge-tree --merge-base) and Spec Chat's clone where review-host finds
 it ($SPEC_CHAT_CLONE). Exit: 0 done; 1 an error; 2 refused, nothing changed.
@@ -119,6 +138,8 @@ SERVE_SECONDS = 30
 STOP_SECONDS = 5
 # A spool has two sides (Spec Chat's read_events): the agent's, and the owner's, every other event.
 AGENT_SIDE = "agent"
+# The owner's note events (Spec Chat's event schema): a status or a hand-off is none.
+NOTE_EVENTS = ("comment", "reply", "edit")
 
 
 class RefusedError(Exception):
@@ -266,6 +287,22 @@ def unsettled(spec: Path) -> list[str]:
             name = page.relative_to(spec.parent).as_posix()
             lines.append(f"{name}: note {thread['id']}{on} is {status}: {text[:120]!r}")
     return lines
+
+
+def owner_notes(spec: Path) -> dict[str, list[dict[str, Any]]]:
+    """Per page of the session (its path from the spec's folder), the owner's note events in its
+    spool, each with `sent`: a hand-off covers it (module docstring, state)."""
+    spool = spool_reader()
+    found: dict[str, list[dict[str, Any]]] = {}
+    for page in [spec, *mockups(spool, spec)]:
+        events = spool.read_events(str(page) + ".review")
+        drafts = spool.draft_ids(events)
+        found[page.relative_to(spec.parent).as_posix()] = [
+            {**e, "sent": e["body"].get("id") not in drafts}
+            for e in events
+            if e["actor"] != AGENT_SIDE and e["body"].get("event") in NOTE_EVENTS
+        ]
+    return found
 
 
 def dirty(checkout: Path) -> list[str]:
@@ -528,6 +565,7 @@ def freeze(args: argparse.Namespace) -> list[str]:
         record = session.data
         shaper = Path(record["shaper"])
         spec = shaper / record["spec"]
+        seen = {page: sorted(e["name"] for e in es) for page, es in owner_notes(spec).items()}
         refuse_unready(record, shaper, spec)
         candidate = make_candidate(record, shaper)
         stop_frozen(shaper, session, remove=True)
@@ -546,6 +584,7 @@ def freeze(args: argparse.Namespace) -> list[str]:
             "checkout": str(clean),
             "pid": pid,
             "address": address,
+            "notes": seen,
         }
         session.save()
         try:
@@ -573,6 +612,31 @@ def stop(args: argparse.Namespace) -> list[str]:
     return [f"nothing served for {args.slug}"]
 
 
+def state(args: argparse.Namespace) -> list[str]:
+    session = Session(Path.cwd(), args.slug)
+    session.load()
+    frozen = session.data.get("frozen")
+    if not frozen:
+        return ["state: live"]
+    candidate = frozen["candidate"]
+    if "notes" not in frozen:
+        msg = f"the record of {args.slug} holds no notes of its freeze: freeze again"
+        raise FailedError(msg)
+    spec = Path(session.data["shaper"]) / session.data["spec"]
+    lines: list[str] = []
+    for page, events in owner_notes(spec).items():
+        seen = set(frozen["notes"].get(page, []))
+        for e in sorted(events, key=lambda e: e["name"]):
+            if e["sent"] and e["name"] not in seen:
+                body = e["body"]
+                on = f" on #{body['anchorId']}" if body.get("anchorId") else ""
+                text = " ".join(str(body.get("text") or "").split())
+                lines.append(f"note: {page}: {body.get('id')}{on}: {text[:120]!r}")
+    if not lines:
+        return ["state: frozen", f"candidate: {candidate}"]
+    return ["state: live", f"withdrawn: {candidate}", *lines]
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog=ME, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -587,8 +651,10 @@ def main(argv: list[str]) -> int:
     sub.add_argument("slug")
     sub = commands.add_parser("stop", help="stop the prototype freeze served")
     sub.add_argument("slug")
+    sub = commands.add_parser("state", help="live or frozen, naming the candidate")
+    sub.add_argument("slug")
     args = parser.parse_args(argv)
-    actions = {"start": start, "freeze": freeze, "stop": stop}
+    actions = {"start": start, "freeze": freeze, "stop": stop, "state": state}
     try:
         lines = actions[args.command](args)
     except RefusedError as why:
