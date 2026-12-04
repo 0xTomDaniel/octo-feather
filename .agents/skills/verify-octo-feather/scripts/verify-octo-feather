@@ -4630,13 +4630,13 @@ def drive_spec_pr(f: Feature) -> None:
 
 # The prototype demo (#1461): realcase spec PR #62 from a candidate accepted after a second freeze; its git side
 # prototype-realcase.bundle (main-before, accepted, published, merged), its gh side the reads of the run's rerun.
-PROTO_SPEC = "docs/specs/gh1459-demo.spec.html"
-PROTO_ACCEPTED = "50429368a030ad7ef48fd948591bfe614215562e"
-PROTO_HANDOFF = ("1796492000000000000-handoff-hgh1459demo1.json",
+SPEC_PR_PROTO_SPEC = "docs/specs/gh1459-demo.spec.html"
+SPEC_PR_PROTO_ACCEPTED = "50429368a030ad7ef48fd948591bfe614215562e"
+SPEC_PR_PROTO_HANDOFF = ("1796492000000000000-handoff-hgh1459demo1.json",
                  ('{{"id": "hgh1459demo1", "event": "handoff", "anchorId": "", "target": null, "quote": null, '
                  '"text": "batch from http", "actor": "{side}", "createdAt": "2026-12-04T17:31:00.000Z", '
                  '"schemaVersion": 1, "version": "8d88720df59f8c9808eb5e2f433576ea331fe9d1893ed79501668b98e8aff461"}}'))
-PROTO_NOTES = ("Build notes (the shaper's, not spec text): the prototype demo of lane gh1459, #1461.\n"
+SPEC_PR_PROTO_NOTES = ("Build notes (the shaper's, not spec text): the prototype demo of lane gh1459, #1461.\n"
                "One lane owns the prototype: it promotes it first.\n")
 
 
@@ -4662,33 +4662,33 @@ def spec_pr_prototype(f: Feature, sc: Path, base: dict[str, str], side: str,  # 
     git(o, "fetch", "-q", str(rec / "prototype-realcase.bundle"), "refs/*:refs/*")
     main = git(o, "rev-parse", "main-before^{commit}")
     git(o, "update-ref", "refs/heads/main", main)
-    git(o, "update-ref", "refs/heads/spec/gh1459-demo", PROTO_ACCEPTED)
+    git(o, "update-ref", "refs/heads/spec/gh1459-demo", SPEC_PR_PROTO_ACCEPTED)
     git(sc, "clone", "-q", "-b", "spec/gh1459-demo", str(o), str(w))
     git(w, "remote", "set-head", "origin", "main")
     pub = git(o, "rev-parse", "published^{commit}")
-    accept(w, xdg, (PROTO_SPEC, "gh1459-demo", f"spec:gh1459-demo:octo-feather-realcase::{PROTO_SPEC}", PROTO_ACCEPTED),
-           (PROTO_HANDOFF[0], PROTO_HANDOFF[1].format(side=side)))
-    (d / "notes.md").write_text(PROTO_NOTES)
+    accept(w, xdg, (SPEC_PR_PROTO_SPEC, "gh1459-demo", f"spec:gh1459-demo:octo-feather-realcase::{SPEC_PR_PROTO_SPEC}", SPEC_PR_PROTO_ACCEPTED),
+           (SPEC_PR_PROTO_HANDOFF[0], SPEC_PR_PROTO_HANDOFF[1].format(side=side)))
+    (d / "notes.md").write_text(SPEC_PR_PROTO_NOTES)
     tape(json.loads((rec / "spec-pr-prototype.json").read_text()))
     f.env = base | demo_identity(git, o, pub) | {"XDG_STATE_HOME": str(xdg)}
     f.pre = ["env", "-C", str(w)]
     f.run("prototype", "octo-feather-spec-pr", "--notes", str(d / "notes.md"))
-    after = git(w, "rev-list", "--first-parent", f"{PROTO_ACCEPTED}..HEAD").split()
+    after = git(w, "rev-list", "--first-parent", f"{SPEC_PR_PROTO_ACCEPTED}..HEAD").split()
     removing = after[-1] if after else ""
     f.obs("prototype", "gh-calls", (store / "log").read_text())
     f.obs("prototype", "after", "\n".join(after))
     f.obs("prototype", "published", pub)
     f.obs("prototype", "removing-parents", git(w, "rev-list", "--parents", "-n1", removing).split(" ", 1)[1] if removing else "")
     f.obs("prototype", "removing-tree", git(w, "rev-parse", f"{removing}^{{tree}}") if removing else "")
-    f.obs("prototype", "spec-only-tree", git(w, "rev-parse", f"{PROTO_ACCEPTED}^1^{{tree}}"))
+    f.obs("prototype", "spec-only-tree", git(w, "rev-parse", f"{SPEC_PR_PROTO_ACCEPTED}^1^{{tree}}"))
     f.obs("prototype", "removing-trailer", git(w, "log", "-1", "--format=%(trailers:key=Prototype-Removed,valueonly)",
                                                removing) if removing else "")
     f.obs("prototype", "pr-files", git(w, "diff", "--name-only", f"{main}...HEAD"))
     f.check("prototype", lambda r: r.code == 0 and r.o["after"].split() == [r.o["published"], removing]
-            and r.o["removing-parents"] == PROTO_ACCEPTED and r.o["removing-tree"] == r.o["spec-only-tree"]
-            and r.o["removing-trailer"].strip() == PROTO_ACCEPTED
-            and r.o["pr-files"].split() == [PROTO_SPEC, PROTO_SPEC.replace(".spec.html", ".status.json")]
-            and any(x.startswith(f"strip: ok {removing[:12]} removes candidate {PROTO_ACCEPTED[:12]}'s change")
+            and r.o["removing-parents"] == SPEC_PR_PROTO_ACCEPTED and r.o["removing-tree"] == r.o["spec-only-tree"]
+            and r.o["removing-trailer"].strip() == SPEC_PR_PROTO_ACCEPTED
+            and r.o["pr-files"].split() == [SPEC_PR_PROTO_SPEC, SPEC_PR_PROTO_SPEC.replace(".spec.html", ".status.json")]
+            and any(x.startswith(f"strip: ok {removing[:12]} removes candidate {SPEC_PR_PROTO_ACCEPTED[:12]}'s change")
                     for x in r.out.splitlines())
             and not [x for x in r.o["gh-calls"].splitlines()
                      if x.startswith(("pr create", "pr edit", "pr close", "pr reopen", "api -X", "issue "))])

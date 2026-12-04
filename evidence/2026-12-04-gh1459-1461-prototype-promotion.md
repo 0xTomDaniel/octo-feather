@@ -13,3 +13,8 @@ Smoke: agents/supervisor.md the pilot's first step it names, `octo-feather-lane 
 Smoke: agents/director.md wording only ("a release's promotion"); `just check-roles` passes on it.
 Smoke: .agents/skills/verify-octo-feather/features/ spec-pr.md (prototype) and lane-promote.md cases run as the live runs above and as tests/gate/kit/spec_pr.py prototype, prototype_promote.py promote_realcase, promote_refused (all pass); README.md lists lane-promote.
 Removed: the bare word "promote" in the supervisor's Never list and the director's acceptance lines (release sense), which collided with `octo-feather-lane promote`.
+
+## Verify drives
+
+- `verify-octo-feather drive lane-promote`: realcase, rerun, own-commit, not-found PASS.
+- `verify-octo-feather drive spec-pr`: the seven earlier cases and prototype PASS.
