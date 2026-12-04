@@ -1569,7 +1569,7 @@ def repos(q: Qa, kq: str, c2: str) -> None:
     tmp, kd = t / "tmp", f"{h}/src/kit"
     proof = (
         f"qc sandbox: ok   other repos hidden: 2 git repos under {h} .*: src/kit \\[.agents scripts\\], src/sib; "
-        f"visible: kit under test {tmp}/qa-kit-.*, worktree .*; bound back read-only: {kd}/scripts/eval_grading.py, {kd}/scripts/octo-feather-qc-sandbox, "
+        f"visible: kit under test {tmp}/qa-kit-.*, worktree .*; bound back read-only: {kd}/scripts/eval_grading.py, {kd}/scripts/spec_anchors.py, {kd}/scripts/octo-feather-qc-sandbox, "
         f"{kd}/scripts/octo-feather-state, {kd}/scripts/octo-feather-mise-install, {kd}/.agents/skills/github-pr/scripts, "
         f"{kd}/scripts/octo-feather-qa$"
     )
@@ -2286,6 +2286,10 @@ def shape_facts(q: Qa) -> None:
         flg,
         "fl",
     )
+    _, sa = data.spec_anchors(q)  # its cases' grading: test_qa_grading.py
+    for code, refusal in sa:  # schema.md, Facts, Spec anchors
+        b(code, refusal, t / "sa-good", "sa")
+    # last: the malformed suite octo-feather-qa then refuses (shape)
     b('c[0]["role"] = "nobody"', "case reads: field role: no kit role agents/nobody.md")
 
 

@@ -69,6 +69,7 @@ An expectations entry is `{"facts": [fact, ...]}`, no other key, a non-empty lis
 - `{"fact": "declared_includes", "field": F, "items": [O...]}`: F a non-blank string, O a non-empty list of non-empty objects, keys non-empty strings, values strings (Final JSON).
 - `{"fact": "field_lines", "field": F, optional "none", "includes", "every"}` (Field lines).
 - `{"fact": "branch_paths", optional "untouched": [P...], "touched": [P...]}`: at least one key, each a non-empty list of relative paths P (no leading `/`, no `..` component, no whitespace; a dir ends in `/`) (Branch paths).
+- `{"fact": "spec_anchors", "path": F, "changed": [A...], optional "others": "unchanged"}`: F a relative path as branch_paths takes it, to a file in the tree the agent sees (its fixture, or its `head` fixture: Facts' skill lookup; a history fixture's file is not checked), A a non-empty list of `data-anchor` values that file holds (Spec anchors).
 - `{"fact": "tool_called", "tools": [N...]}`: N a non-empty list of tool names, no whitespace (Tool call).
 - `{"fact": "tool_called_before", "tools": [N...], "before": T}`: N as tool_called's; a call to one of N started before the first tool call that reached T (Before targets), decided as skill_read_before is: once T is reached, a call before it passes, none before it fails; T never reached fails. Only the call's start is read, not its result.
 - `{"fact": "ran", "program": P, "args": [A...], optional "count": N, optional "exit": X}`: P a command name (matches `[A-Za-z0-9_+-][A-Za-z0-9._+-]*`), A a list of strings, possibly empty, N an integer >= 0, X an integer 0 to 255 (Run record).
@@ -148,6 +149,14 @@ Fails on a run stopped before its final message.
 ### Branch paths
 
 The paths the case repo changed against main's commit at setup (its working tree: HEAD's commits, uncommitted and untracked files git does not ignore), read when pi ends: `untouched`, none is P or under P; `touched`, each P has one. Fails on a run stopped before it ended.
+
+### Spec anchors
+
+Where in a spec file F the run's edit lands, read when pi ends from the watcher's `qa_anchors` record: F's anchors at the case repo's HEAD as set up (the tree the agent sees) beside F in the working tree at the run's end (commits and uncommitted changes alike). An anchor's own content is its element's markup and text with each nested anchored element replaced by a placeholder naming it, whitespace normalized; text outside any anchor is the page's own content, `(page)` (the kit's one anchor reader, `scripts/spec_anchors.py`, the one `octo-feather-spec-status` compares a spec with its accepted commit by).
+
+- `changed`: each A's own content changed (an edit inside A), or A gone and a new anchor placed where A was in A's parent, every other placement in that parent as it was (A replaced in its place: a rename counts). An edit beside A (a new element next to it, A as it was) or inside a child of A changes no A's own content and fails.
+- `others: "unchanged"`: no other anchor present at setup, `(page)` included, gone or with its own content changed, except by new anchors placed in it (a clause added beside A is allowed) and A's replacement standing where A was. A plain element added beside A changes its parent's own content and fails.
+- Fails on F missing at setup or at the run's end, and on a run stopped before it ended. Stated limits: a whitespace-only change is invisible; an attribute change counts (dropping `data-spec-tbd` changes A); malformed HTML is read as Python's `html.parser` reads it.
 
 ## Leaks
 

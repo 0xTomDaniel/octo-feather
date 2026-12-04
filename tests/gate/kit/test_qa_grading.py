@@ -73,6 +73,16 @@ def test_qa_before_tool(q: Qa) -> None:
     graded_check(q.graded(q.t / "tb", "tb"), wants)
 
 
+@pytest.mark.criterion("quality#acceptance-qa-per-case", "quality#acceptance-qa-role-cases")
+def test_qa_spec_anchors(q: Qa) -> None:
+    """spec_anchors (rule: schema.md, Facts, Spec anchors) against the spec as set up: an edit
+    inside a passes, one beside it (a new sibling anchor, or a plain paragraph in its parent) or
+    none fails; a sibling added beside an edit inside, committed, passes; a renamed in place
+    passes; another anchor changed fails under others unchanged, passes without it."""
+    wants, _ = data.spec_anchors(q)
+    graded_check(q.graded(q.t / "sa", "sa"), wants)
+
+
 @pytest.mark.criterion("quality#acceptance-qa-skill-triggers")
 def test_qa_cap_batch(q: Qa) -> None:
     """The max_tool_calls stop rule (its owner: octo-feather-qa --help) at bound 3: inbatch's

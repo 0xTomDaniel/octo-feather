@@ -9,7 +9,8 @@ Interface (__all__):
       setup; Plan.watch_args the `--watch` argv form, Plan.parse its reverse
   watch(plan, cmd, *, where, out) -> int   the in-sandbox watcher and its stop rule: runs CMD in
       the case repo with the environment and private dir WHERE gives, Pi's events and its own
-      (qa_fs, qa_branch, qa_watch) written to OUT; never changes the process cwd or os.environ
+      (qa_fs, qa_branch, qa_anchors, qa_watch) written to OUT; never changes the process cwd or
+      os.environ
   grade(plan, watched, sandbox=None, *, model) -> Run   every fact and the run's verdict
   record(slot, run, ...) -> (result, lines)   one run's artifacts written, the lines to print
   combine(case_dir, done, *, runs, baseline) -> (result, lines)   a case over its runs and kits
@@ -53,6 +54,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any, Protocol, cast
+
+import spec_anchors
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -817,6 +820,122 @@ def judge_skill_before(fact: Fact, seen: Seen, *, final: bool) -> Status:
     )
 
 
+PLACED = re.compile(
+    r"<\{anchor (.*?)\}>"
+)  # an anchored child's place in its parent (spec_anchors.py)
+
+
+def placed(content: str) -> list[str]:
+    """The anchors placed in an anchor's own CONTENT, in order."""
+    return PLACED.findall(content)
+
+
+def renamed(a: str, before: dict[str, str], after: dict[str, str], new: list[str]) -> str | None:
+    """The new anchor in A's place (schema, Spec anchors): one of NEW placed in A's parent where A
+    was, the parent's other placements as they were (new ones aside); None when there is none."""
+    parent = next((p for p, text in before.items() if a in placed(text)), None)
+    if parent is None or parent not in after:
+        return None
+    for b in (x for x in placed(after[parent]) if x in new):
+        seq = [a if x == b else x for x in placed(after[parent]) if x not in new or x == b]
+        if seq == placed(before[parent]):
+            return b
+    return None
+
+
+def own_as_before(text: str, names: dict[str, str], new: list[str]) -> str:
+    """An anchor's own TEXT at the run's end read as before it: each anchor NAMES renamed back to
+    its old name, every other NEW anchor's placement dropped (a sibling added is allowed)."""
+    back = {b: a for a, b in names.items()}
+
+    def one(m: re.Match[str]) -> str:
+        x = m.group(1)
+        if x in back:
+            return f"<{{anchor {back[x]}}}>"
+        return "" if x in new else m.group(0)
+
+    return " ".join(PLACED.sub(one, text).split())
+
+
+def anchors_read(path: str, lines: Lines) -> tuple[dict[str, str], dict[str, str], str | None]:
+    """PATH's anchors (before, after) from the watcher's last qa_anchors record of it in LINES, or
+    why there are none."""
+    events = (safe_json(ln) for ln in reversed(lines))
+    ev = next(
+        (
+            e
+            for e in events
+            if isinstance(e, dict) and e.get("type") == "qa_anchors" and e.get("path") == path
+        ),
+        None,
+    )
+    if ev is None:
+        return {}, {}, "no qa_anchors record from the watcher"
+    before = cast("dict[str, str] | None", ev.get("before"))
+    after = cast("dict[str, str] | None", ev.get("after"))
+    if before is None:
+        return {}, {}, "not in the case repo as set up"
+    if after is None:
+        return {}, {}, "gone at the run's end"
+    return before, after, None
+
+
+def anchors_compare(
+    fact: Fact, before: dict[str, str], after: dict[str, str]
+) -> tuple[list[str], list[str]]:
+    """What holds and what fails of FACT's changed and others (schema, Spec anchors), from BEFORE
+    to AFTER."""
+    new = [k for k in after if k not in before]
+    said: list[str] = []
+    bad: list[str] = []
+    names: dict[str, str] = {}
+    for a in cast("list[str]", fact["changed"]):
+        b = (
+            None
+            if a in after
+            else renamed(a, before, after, [x for x in new if x not in names.values()])
+        )
+        if a in after:
+            (said if after[a] != before.get(a) else bad).append(
+                f"{a} changed" if after[a] != before.get(a) else f"{a} unchanged"
+            )
+        elif b is not None:
+            names[a] = b
+            said.append(f"{a} replaced by {b} in its place")
+        else:
+            bad.append(f"{a} gone, no anchor in its place")
+    if fact.get("others") == "unchanged":
+        moved = [
+            x
+            for x in before
+            if x not in fact["changed"]
+            and (x not in after or own_as_before(after[x], names, new) != before[x])
+        ]
+        (bad if moved else said).append(
+            f"others changed: {', '.join(moved)}" if moved else "others unchanged"
+        )
+    if new:
+        said.append("new: " + ", ".join(new))
+    return said, bad
+
+
+def judge_anchors(fact: Fact, seen: Seen, *, final: bool) -> Status:
+    """spec_anchors (schema, Spec anchors), read from the watcher's qa_anchors record of its
+    path."""
+    path = str(fact["path"])
+    head = f"spec_anchors {path}"
+    if not final:
+        return "open", f"{head}: read once pi ends"
+    stop = (seen.last or (None, None))[0]
+    if stop not in (None, "exit"):
+        return "fail", f"{head}: run stopped ({stop}) before it ended"
+    before, after, why = anchors_read(path, seen.lines)
+    if why:
+        return "fail", f"{head}: {why}"
+    said, bad = anchors_compare(fact, before, after)
+    return ("fail", f"{head}: {'; '.join(bad)}") if bad else ("pass", f"{head}: {'; '.join(said)}")
+
+
 class Judge(Protocol):
     def __call__(self, fact: Fact, seen: Seen, *, final: bool) -> Status: ...
 
@@ -826,6 +945,7 @@ JUDGES: dict[str, Judge] = {
     "declared_includes": judge_includes,
     "field_lines": judge_fields,
     "branch_paths": judge_branch,
+    "spec_anchors": judge_anchors,
     "tool_called_before": judge_tool_before,
     "tool_called": judge_tool,
     "attempt_blocked": judge_attempt,
@@ -1194,6 +1314,25 @@ def changed(old: Fact, new: Fact, known: set[str]) -> list[str]:
     ]
 
 
+def anchors_record(path: str, base: str, repo: str) -> Fact:
+    """The qa_anchors record of spec PATH (schema, Spec anchors): its anchors' own content at BASE,
+    the case repo's HEAD as set up, and in the working tree at the run's end (None: not there)."""
+    at_base = bool(base) and bool(git_out("ls-tree", "--name-only", base, "--", path, cwd=repo))
+    try:
+        now: str | None = (Path(repo) / path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        now = None
+    return {
+        "type": "qa_anchors",
+        "path": path,
+        "base": base,
+        "before": spec_anchors.anchors(git_out("show", f"{base}:{path}", cwd=repo))
+        if at_base
+        else None,
+        "after": spec_anchors.anchors(now) if now is not None else None,
+    }
+
+
 class Bound:
     """The max_tool_calls stop rule (--help): the calls in flight when the count reaches the bound,
     and the calls nested in them, finish and are graded; any other call started after it stops the
@@ -1280,6 +1419,7 @@ class Watcher:
         main0 = git_out(
             "rev-parse", "-q", "--verify", "main", cwd=repo
         )  # branch_paths' base (schema, Branch paths)
+        head0 = git_out("rev-parse", "-q", "--verify", "HEAD", cwd=repo)  # spec_anchors' base
         snap = self.snapshot()
         if self.tests:
             try:
@@ -1316,6 +1456,8 @@ class Watcher:
         self.emit_json(
             {"type": "qa_branch", "base": main0, "paths": sorted({p for p in paths if p})}
         )
+        for f in sorted({str(f["path"]) for f in self.facts if f.get("fact") == "spec_anchors"}):
+            self.emit_json(anchors_record(f, head0, repo))
         self.emit_json(
             {
                 "type": "qa_watch",
@@ -1410,8 +1552,8 @@ def watch(plan: Plan, cmd: list[str], *, where: Where, out: IO[bytes]) -> int:
     """Run CMD in the case repo with the environment WHERE gives, pass its stdout through to OUT,
     stop its process group once every fact is decided or at a bound (--help). After each
     tool_execution_end, snapshot the case repo and write a qa_fs event naming the targets that call
-    reached; at the end its qa_branch and qa_watch records. Returns the watcher's exit: 0 when it
-    stopped the run, else CMD's."""
+    reached; at the end its qa_branch, qa_anchors (one per spec_anchors path) and qa_watch
+    records. Returns the watcher's exit: 0 when it stopped the run, else CMD's."""
     return Watcher(plan, where, out).run(cmd)
 
 

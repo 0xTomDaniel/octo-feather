@@ -855,10 +855,9 @@ covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-
 # prototyping (#1445): proved by a model eval, scripts/octo-feather-qa --suite shaper-spike-findings --runs 3, which
 # needs the eval slot, a real model route and the director's go. No proof yet: planned; once its runs are stored, a
 # command `scripts/octo-feather-qa --verdict RUN/shaper-spike-findings/CASE...` names them (rule: scripts/octo-feather-qa
-# --help, Verdict). findings-agreed-clause is a review case (no fact reads where in a file an edit lands): its verdict
-# is the owner's (ADR 0035).
+# --help, Verdict). findings-agreed-clause is graded by the spec_anchors fact (where in the spec the edit lands, #1452).
 [demo."prototyping#acceptance-disposable-findings"]
 covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/py-mini", "evals/fixtures/shape-mini", "evals/fixtures/shape-spike", "evals/shaper-spike-findings", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 [demo."prototyping#acceptance-findings-in-spec"]
-covers = ["agents/shaper.md", "evals/fixtures/py-mini", "evals/fixtures/shape-mini", "evals/fixtures/shape-spike", "evals/shaper-spike-findings", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
+covers = ["agents/shaper.md", "evals/fixtures/py-mini", "evals/fixtures/shape-mini", "evals/fixtures/shape-spike", "evals/shaper-spike-findings", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role", "scripts/spec_anchors.py"]

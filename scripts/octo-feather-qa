@@ -516,8 +516,8 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
                *(["--model", model] if model else []), "--mode", "json", "--session-dir", "/tmp/qa-session", "-p", task]
         here = os.getcwd(); os.chdir(repo)
         ro = os.environ.get("OCTO_FEATHER_QC_RO_BINDS")
-        if kit != KIT:   # the older kit read-only in the sandbox, as the head kit is, and the grading module on the head kit's mask
-            os.environ["OCTO_FEATHER_QC_RO_BINDS"] = ":".join(p for p in (ro, str(kit), grading.__file__) if p)
+        if kit != KIT:   # the older kit read-only in the sandbox, as the head kit is, and the grading module (and the spec anchor reader it imports) on the head kit's mask
+            os.environ["OCTO_FEATHER_QC_RO_BINDS"] = ":".join(p for p in (ro, str(kit), grading.__file__, grading.spec_anchors.__file__) if p)
         # the sandbox's run shims: only the programs this case's ran facts name (schema, Run record)
         os.environ["QC_RECORD"] = planned.shims
         os.environ["QC_OPENS"] = "judge"   # the open record starts as the watcher starts Pi (Opens.starts)
