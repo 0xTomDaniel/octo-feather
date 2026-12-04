@@ -4660,43 +4660,16 @@ def http_ask(address: str, method: str, path: str, host: str = "", form: str = "
 
 
 def drive_prototype_restart(f: Feature) -> None:
-    """octo-feather-prototype restart as the prototyper runs it for the owner, in a scratch copy of the fixture target
-    (tests/fixtures/prototype-target) with the pinned Spec Chat on loopback (check-vendored --extract), its state in
-    the scratch: the shaper's start, a first restart serving the screen, the owner's save through the screen's form,
+    """octo-feather-prototype restart as the prototyper runs it for the owner, in proto_world's scratch fixture
+    target: the shaper's start, a first restart serving the screen, the owner's save through the screen's form,
     a restart showing the fixture's value again, stop. Every process stopped (octo-feather-prototype stop, review-host
     stop). Cases: features/prototype-restart.md."""
-    kit = Path(f.s.repo)
-    sc = RUN_DIR / "scratch" / "prototype-restart"
-    shutil.rmtree(sc, ignore_errors=True)
-    sc.mkdir(parents=True)
-    clone, target, shape = sc / "sc", sc / "target", sc / "shape"
-    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
-             "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_GLOBAL": "/dev/null"}
-    for pin in ("spec-chat", "spec-chat-installer"):  # review-serve.py loads the installer's design-set-sync
-        subprocess.run([f.s.kit, "check-vendored", "--extract", pin, str(clone)], check=True, capture_output=True,
-                       env=case_env())
-    shutil.copytree(kit / "tests" / "fixtures" / "prototype-target", target)
-    shutil.copytree(clone / "skill" / "review-spec" / "assets" / "viz", target / "docs" / "specs" / ".viz")
-
-    def git(at: Path, *args: str) -> str:
-        return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
-                              env=case_env(ident)).stdout.strip()
-
-    git(target, "init", "-q", "-b", "main")
-    git(target, "add", "-A")
-    git(target, "commit", "-qm", "main")
-    git(target, "worktree", "add", "-q", "-b", "spec/screen", str(shape))
-    f.env = ident | {"SPEC_CHAT_CLONE": str(clone), "XDG_STATE_HOME": str(sc / "xdg"),
-                     "SPEC_CHAT_APPROVED_INGRESS_PORTS": ""}  # loopback, any free port
-    f.pre = ["env", "-C", str(shape)]
-    checkout = sc / "target-prototype-screen"
+    w = proto_world(f, "prototype-restart")
+    checkout = w.proto
     try:
-        f.run("start", "octo-feather-prototype", "start", "screen", "docs/specs/screen.spec.html", "--owner", "w1:p1")
-        out = (f.d / "start.stdout").read_text()
-        review = next((ln.removeprefix("review: ") for ln in out.splitlines() if ln.startswith("review: ")), "")
-        service = review.split("/screen/", 1)[0]
+        proto_start(f, w)
+        service = w.service
         host = f"screen-prototype.localhost:{urllib.parse.urlsplit(service).port}" if service else ""
-        f.check("start", lambda r: r.code == 0 and f"checkout: {checkout}" in r.out and review.startswith("http://"))
 
         def screen(name: str, key: str) -> None:
             """What the owner sees: the screen through Spec Chat's prototype origin, its status and value."""
@@ -4725,7 +4698,7 @@ def drive_prototype_restart(f: Feature) -> None:
         f.check("stop", lambda r: r.code == 0 and r.out.strip() == f"stopped: {address} ({checkout})"
                 and r.o["answers"] == "0")
     finally:
-        subprocess.run([f.s.kit, "octo-feather-prototype", "stop", "screen"], cwd=shape, capture_output=True,
+        subprocess.run([f.s.kit, "octo-feather-prototype", "stop", "screen"], cwd=w.shape, capture_output=True,
                        env=case_env(f.env), check=False)
         subprocess.run([f.s.kit, "review-host", "stop"], capture_output=True, env=case_env(f.env), check=False)
         f.env, f.pre = {}, []
