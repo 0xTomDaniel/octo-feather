@@ -32,6 +32,10 @@ slot_bound_seconds = 1200
 # lanes at most. What reads them and what each means: octo-feather-lane --help (start); issue-lifecycle #lanes-start.
 usage_reserve = 0.1
 lane_limit = 7
+# usage_brake_off_until: the owner's dated switch-off of the lane start's usage refusal; what it means and what reads
+# it: octo-feather-lane --help (start); issue-lifecycle #lanes-start. Owner ruling 2026-12-04 (#1450, #1456): the
+# account's weekly reset.
+usage_brake_off_until = "2026-12-10T03:00:00Z"
 # parity_pass_period_days, parity_pass_wall_seconds, parity_pass_cpu_seconds: the post-merge parity pass (#1363;
 # quality #acceptance-parity-pass-due, #acceptance-parity-pass-capped; what each means: octo-feather-lane --help,
 # post-merge step 5), read at the merge commit. The period: the first merge more than this many days after the last
