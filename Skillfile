@@ -30,6 +30,8 @@ github  skill  writing-for-agents mattpocock/skills@49dd158d1076134a641b33efb035
 github  skill  correct          cursor/plugins@0b8e952052d482ee6de06deebf14d590d77b1b34  pstack/skills/correct
 github  skill  improve-codebase-architecture mattpocock/skills@49dd158d1076134a641b33efb035946536778336  skills/engineering/improve-codebase-architecture
 github  skill  codebase-design  mattpocock/skills@49dd158d1076134a641b33efb035946536778336  skills/engineering/codebase-design
+# prototype: agents/prototyper.md loads it for a spike or a throwaway prototype (skills spec #skill-prototype, docs/adr/0032).
+github  skill  prototype        mattpocock/skills@49dd158d1076134a641b33efb035946536778336  skills/engineering/prototype
 github  skill  principle-prove-it-works cursor/plugins@0b8e952052d482ee6de06deebf14d590d77b1b34  pstack/skills/principle-prove-it-works
 github  skill  blast-radius     cursor/plugins@0b8e952052d482ee6de06deebf14d590d77b1b34  pstack/skills/blast-radius
 github  skill  sharpen          cursor/plugins@0b8e952052d482ee6de06deebf14d590d77b1b34  pstack/skills/sharpen
