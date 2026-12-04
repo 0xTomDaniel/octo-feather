@@ -3,6 +3,7 @@
 Criteria:
 
 - [prototyping#acceptance-promotion](../../../../docs/specs/prototyping.spec.html#acceptance-promotion)
+- [prototyping#acceptance-disposable-no-promotion](../../../../docs/specs/prototyping.spec.html#acceptance-disposable-no-promotion) (the `not-found` case's refusal; its realcase proof, spec PR #66 shaped with a throwaway prototype: tests/gate/kit/test_prototype_promote.py::test_promote_throwaway)
 
 Drive criterion: `prototyping#acceptance-promotion`
 
@@ -12,7 +13,7 @@ The rules the command applies (what it finds, what it commits, its refusals): `o
 
 - `realcase` the realcase demo (0xTomDaniel/octo-feather-realcase): spec PR #62 merged with a merge commit, main moved by #64 (README.md only), a fresh clone's lane branch from main; the promotion commit is draft PR #65's first commit; the prototype accepted after a second freeze, so only the newest candidate's change comes back.
 - `rerun` the same command again on that branch: it prints the same commit, nothing changed.
-- `not-found` a main with no removing commit for the slug: refused, the branch unchanged.
+- `not-found` a main with no removing commit for the slug (a spec shaped with a spike or a throwaway prototype, or a spec PR not merged with a merge commit): refused, saying a spike and a throwaway prototype have no promotion, the branch unchanged.
 - `own-commit` a lane branch with a commit of its own past main: refused, the branch unchanged.
 
 ## How to get to it (user POV)
@@ -30,7 +31,7 @@ Offline: git's origin is a scratch bare repo holding every ref of `tests/gate/ki
 
 - **Realcase** (`realcase`). `octo-feather-lane promote gh1459-demo`: observe exit 0, `promote: ok <sha> ...`, `<sha>` HEAD, the tag `promoted`, and the first commit `pr view 65 --json ...commits` recorded; `git diff --name-status origin/main HEAD` exactly `A realcase/app/greet.py`, `A realcase/app/test_greet.sh`; no `realcase/app/notes.txt`.
 - **Rerun** (`rerun`). The same command: exit 0, `(already gh1459-promote-demo's first commit)`, HEAD unchanged.
-- **Not found** (`not-found`). A scratch origin whose main holds a candidate merged as is (a merge commit with `Prototype-Candidate: p`, no removing commit), on lane branch `lane` from it: exit 1, `no commit in origin/main's history removes a prototype candidate of <slug>`.
+- **Not found** (`not-found`). A scratch origin whose main holds a candidate merged as is (a merge commit with `Prototype-Candidate: p`, no removing commit), on lane branch `lane` from it: exit 1, `no commit in origin/main's history removes a prototype candidate of <slug> (trailer Prototype-Removed): a spike and a throwaway prototype have no promotion, ...`.
 - **Own commit** (`own-commit`). A branch `own` from the realcase's origin/main with one commit of its own: exit 1, `the promotion is the lane branch's first commit`, HEAD unchanged.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged.
 

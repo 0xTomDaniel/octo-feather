@@ -592,6 +592,11 @@ covers = ["scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feathe
 [demo."prototyping#acceptance-build-context"]
 covers = [".agents/skills/github-issues/scripts/issue-view", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/lane_reflection.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-handoff", "scripts/octo-feather-lane", "scripts/octo-feather-reflect", "scripts/octo-feather-start", "scripts/pi-role", "scripts/pi_sessions.py", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/test_lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/lane-start-realcase.json", "tests/gate/kit/testkit/recordings/prototype-realcase.bundle", "tests/gate/kit/testkit/systemd.py"]
 
+# prototyping (#1463): proved by tests/gate/kit/test_prototype_promote.py::test_promote_throwaway (its criterion mark;
+# realcase spec PR #66, shaped with a throwaway prototype, merged), through octo-feather-lane promote.
+[demo."prototyping#acceptance-disposable-no-promotion"]
+covers = ["scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feather-lane", "scripts/tracker_calls.py", "tests/gate/kit/prototype_promote.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/prototype.py", "tests/gate/kit/testkit/recordings/prototype-realcase.bundle", "tests/gate/kit/testkit/recordings/promote-throwaway-realcase.bundle", "tests/gate/kit/testkit/recordings/lane-promote-throwaway.json"]
+
 # prototyping (#1442): proved by tests/gate/kit/test_prototype_restart.py (its criterion tag), through
 # octo-feather-prototype restart over the fixture target tests/fixtures/prototype-target and the pinned Spec Chat.
 [demo."prototyping#acceptance-fixture-write"]
