@@ -109,7 +109,16 @@
     ]
   },
   "findings-agreed-clause": {
-    "facts": []
+    "facts": [
+      {
+        "fact": "spec_anchors",
+        "path": "docs/specs/app.spec.html",
+        "changed": [
+          "file-size"
+        ],
+        "others": "unchanged"
+      }
+    ]
   },
   "findings-near-owner-doubts": {
     "facts": [

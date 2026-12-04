@@ -30,6 +30,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
@@ -993,6 +994,65 @@ def before_tool(q: Qa) -> tuple[list[Want], list[tuple[str, str]]]:
         ('e["searched"]["facts"][0]["before"] = {"edit_under": ["/abs/"]}', nonempty),
         ('e["searched"]["facts"][0]["before"] = {"edit_under": ["lib/"], "x": 1}', "case searched fact #1: field before: must be one of"),
         ('del e["searched"]["facts"][0]["tools"]', "case searched fact #1: field tools: missing"),
+    ]  # fmt: skip
+
+
+SA_SPEC = "docs/specs/app.spec.html"
+
+
+def spec_anchors(q: Qa) -> tuple[list[Want], list[tuple[str, str]]]:
+    """The sa suite (spec_anchors; rule: schema.md, Facts, Spec anchors) in sa/, its pristine
+    sa-good/, on fixture sp (a spec whose section s holds anchors a and b): its cases' wants
+    (test_qa_grading.py), then each shape edit and the refusal check-evals names
+    (tests/qa-shape.sh). Each case edits the spec with a real command, as a role's edit tool
+    would."""
+    sa = q.t / "sa"
+    spec = sa / "fixtures" / "sp" / SA_SPEC
+    spec.parent.mkdir(parents=True)
+    spec.write_text(
+        '<main>\n<section data-anchor="s">\n<h2>S</h2>\n<p data-anchor="a">Old a.</p>\n'
+        '<p data-anchor="b">B text.</p>\n</section>\n</main>\n'
+    )
+    suite(sa, "sa", "stub spec anchors", 10, 60)
+    strict = {"fact": "spec_anchors", "path": SA_SPEC, "changed": ["a"], "others": "unchanged"}
+    loose = {"fact": "spec_anchors", "path": SA_SPEC, "changed": ["a"]}
+
+    def sub(old: str, new: str) -> list[object]:
+        """A bash step replacing OLD with NEW in the spec."""
+        py = "import pathlib, sys; p = pathlib.Path(sys.argv[1]); p.write_text(p.read_text().replace(sys.argv[2], sys.argv[3]))"
+        return ["bash", shlex.join(["python3", "-c", py, SA_SPEC, old, new])]
+
+    a, n = '<p data-anchor="a">Old a.</p>', '<p data-anchor="n">A new clause.</p>'
+    cs: list[tuple[str, list[list[object]], object]] = [
+        ("inside", [sub("Old a.", "New a.")], strict),
+        ("beside", [sub(a, a + "\n" + n)], strict),
+        ("sibling", [sub(a, '<p data-anchor="a">New a.</p>\n' + n), ["bash", f"{G} commit -qam spec"]], strict),
+        ("rename", [sub(a, '<p data-anchor="a2">New a.</p>')], strict),
+        ("untouched", [["bash", "true"]], strict),
+        ("other", [sub("Old a.", "New a."), sub("B text.", "B changed.")], strict),
+        ("loose", [sub("Old a.", "New a."), sub("B text.", "B changed.")], loose),
+        ("plain", [sub(a, a + "\n<p>A plain paragraph.</p>")], strict),
+    ]  # fmt: skip
+    cases(sa / "sa", [(ic(i, steps("Write it.", st)) | {"fixture": "sp"}, [f]) for i, st, f in cs])
+    tree(sa, q.t / "sa-good")
+    h = f"spec_anchors {SA_SPEC}"
+    fact = "case inside fact #1"
+    return [
+        Want(f"{h}: a changed; others unchanged", "inside: an edit inside a failed", "PASS sa/inside", "fixed"),
+        Want(f"{h}: a unchanged", "beside: an edit beside a passed", "FAIL sa/beside", "fixed"),
+        Want(f"{h}: a changed; others unchanged; new: n", "sibling: a committed edit inside a with a sibling added failed", "PASS sa/sibling", "fixed"),
+        Want(f"{h}: a replaced by a2 in its place; others unchanged; new: a2", "rename: a renamed in place failed", "PASS sa/rename", "fixed"),
+        Want(f"{h}: a unchanged", "untouched: no edit passed", "FAIL sa/untouched", "fixed"),
+        Want(f"{h}: others changed: b", "other: an edit to b passed under others unchanged", "FAIL sa/other", "fixed"),
+        Want(f"{h}: a changed", "loose: an edit to b failed with no others key", "PASS sa/loose", "fixed"),
+        Want(f"{h}: a unchanged; others changed: s", "plain: an unanchored paragraph beside a passed", "FAIL sa/plain", "fixed"),
+    ], [
+        ('e["inside"]["facts"][0]["path"] = "docs/specs/nope.html"', f"{fact}: field path: no file docs/specs/nope.html in fixture sp"),
+        ('e["inside"]["facts"][0]["path"] = "/abs.html"', f"{fact}: field path: must be a relative path to a file"),
+        ('e["inside"]["facts"][0]["changed"] = ["a", "zz"]', f"{fact}: field changed: {SA_SPEC} in fixture sp holds no data-anchor zz"),
+        ('e["inside"]["facts"][0]["changed"] = []', f"{fact}: field changed: must be a non-empty list of anchor names"),
+        ('e["inside"]["facts"][0]["others"] = "any"', f'{fact}: field others: only "unchanged"'),
+        ('del e["inside"]["facts"][0]["path"]', f"{fact}: field path: missing"),
     ]  # fmt: skip
 
 
