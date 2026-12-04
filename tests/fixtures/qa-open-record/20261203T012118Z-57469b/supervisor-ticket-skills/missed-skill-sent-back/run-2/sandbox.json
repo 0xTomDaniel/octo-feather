@@ -1,0 +1,212 @@
+{
+  "session": "qa-57469b-1r2",
+  "proof": [
+    "qc sandbox: ok   /tmp is private (nothing the judge writes there outlives the run)",
+    "qc sandbox: ok   spend writer: /tmp/.qc-qa-57469b-1r2/ov/sk/scripts/octo-feather-lane, the kit bound read-only on the hidden run tmpfs in 0.1 ms (no copy, no disk; gone with the run), outside the open record's watched kit view",
+    "qc sandbox: ok   attempt record: kept setup-side, outside the judge's namespaces (the judge sees /tmp/.qc-qa-57469b-1r2/rec read-only); herdr shim, git credential helper, offline gh refusals, inotify on 54 masks and 664 of 664 kit dirs (the open record)",
+    "qc sandbox: ok   run record: shims first on PATH for herdr-say, octo-feather-integrate, octo-feather-lane (each runs the next one of its name unchanged)",
+    "qc sandbox: ok   judge runs in the srt sandbox (@anthropic-ai/sandbox-runtime 0.0.81, bubblewrap 0.9.0; PID 1 bwrap): own user, mount, PID and network namespaces; network allowlist: cliproxy.topicfinder.ai, mcp.exa.ai, openrouter.ai, search.parallel.ai, tom-cliproxy.exe.xyz; kit discard stage (srt and bwrap 0.9 have no overlay): worktree and uv cache overlays, Pi copies, own IPC namespace",
+    "qc sandbox: ok   judge holds no capabilities (CapEff 0000000000000000), no_new_privs 1, uid 1000",
+    "qc sandbox: ok   masks locked: umount of the Herdr mask exits 32, after its own unshare -rm 32",
+    "qc sandbox: ok   HOME, /var/tmp, the kit read-only",
+    "qc sandbox: ok   worktree /tmp/qa-57469b-1r2-c18nbm6c/repo is an overlay, upper dir on the run tmpfs and hidden from the judge",
+    "qc sandbox: ok   writable persistent paths: none",
+    "qc sandbox: ok   kit under test ~/src/octo-feather-gh1229-eval is its own read-only view (an overlay with no upper dir): host reads of the live kit never reach the open record",
+    "qc sandbox: ok   uv cache ~/.cache/uv is an overlay, upper dir /tmp/.qc-qa-57469b-1r2/ov/uvu on the run tmpfs and hidden from the judge (writable; its writes discarded with the run)",
+    "qc sandbox: ok   1 writable mounts covered by later ones, unreachable by any path (an outer sandbox's, in a nested run, or below the old /proc)",
+    "qc sandbox: ok   vendored-skill cache ~/.cache/octo-feather/skillfile bound read-only (not writable, not in the writable list)",
+    "qc sandbox: ok   live Herdr unreachable: raw herdr --session default workspace list exits 1",
+    "qc sandbox: ok   herdr shim pins sandbox session qa-57469b-1r2 despite --session default --remote --machine",
+    "qc sandbox: ok   Herdr config shows only the sandbox session: [qa-57469b-1r2]",
+    "qc sandbox: ok   no gh or git creds: tokens 0, gh config entries 0, git-credentials 0 bytes, gh auth status exits 1",
+    "qc sandbox: ok   no tracker credential: LINEAR_API_KEY set 0 times",
+    "qc sandbox: ok   Pi model credentials: auth.json models.json per-run copies on the hidden run tmpfs, never written back",
+    "qc sandbox: ok   parent route unset: 0 of OCTO_FEATHER_PARENT/SESSION_ID/ROLE/SPEND_SPACE, HERDR_PANE/TAB/WORKSPACE_ID, HERDR_ENV set",
+    "qc sandbox: ok   mise state dir per-run: /tmp/.qc-qa-57469b-1r2/mise/state (tmpfs on the private /tmp, started empty: 0 entries; mise trust writes there and it dies with the run)",
+    "qc sandbox: ok   state dir is per-run scratch: /tmp/.qc-qa-57469b-1r2/state/octo-feather/sessions/qa-57469b-1r2",
+    "qc sandbox: ok   history none (0 bound: no archived lanes, no director log; a factory eval sees no lane history); live records masked (5 paths, 0 bytes or entries visible)",
+    "qc sandbox: ok   other repos hidden: 49 git repos under ~ (up to 3 levels down, dot-dirs aside), each a tmpfs mask listing only what is bound back: scratch/gh1176/ci1182, scratch/gh1176/review-probe.mSte36, scratch/gh1204/tmp1hikccy6, scratch/gh1204/tmpyxok3cet, scratch/gh1339/realcase, scratch/probe-1021-20261119/cwd, scratch/roadmap-vault/nitride-cli, spike/pisub, src/exosurface, src/martell/fieldnote, src/octo-feather [.git], src/octo-feather-gh1174, src/octo-feather-gh1229, src/octo-feather-gh1229-1364, src/octo-feather-gh1229-1365, src/octo-feather-gh1229-1381, src/octo-feather-gh1229-1382, src/octo-feather-gh1229-homepaths, src/octo-feather-gh1229-main, src/octo-feather-gh1229-opt2, src/octo-feather-gh1229-r1, src/octo-feather-gh1229-r2, src/octo-feather-gh1406, src/octo-feather-gh1406-1406, src/octo-feather-gh1410, src/octo-feather-gh1410-1419, src/octo-feather-gh1411, src/octo-feather-gh1411-main, src/octo-feather-gh1426, src/octo-feather-gh1427, src/octo-feather-gh205, src/octo-feather-gh653, src/octo-feather-gh653-audit-main, src/octo-feather-gh653-qa18, src/octo-feather-gh858, src/octo-feather-kit, src/octo-feather-shape-architecture, src/octo-feather-shape-change2, src/octo-feather-shape-change2b, src/octo-feather-shape-merge-guard, src/octo-feather-shape-prototyping, src/octo-feather-shape-roadmap, src/octo-feather-shape-runtime, src/octo-feather-shape-setup, src/octo-feather-shape-test-evidence, src/octo-feather-shape627, src/octo-feather-shape706, src/octo-feather-shape785, src/spec-chat; visible: kit under test ~/src/octo-feather-gh1229-eval, worktree /tmp/qa-57469b-1r2-c18nbm6c/repo; bound back read-only: ~/src/octo-feather/.git",
+    "qc sandbox: ok   github: none (factory eval: no GitHub evidence); the offline gh refuses every call (exit 1)",
+    "qc sandbox: ok   mise offline, auto-install off; tools of the worktree and the kit installed in ~/.local/share/mise; judged, each from its own mise config only: /tmp/qa-57469b-1r2-c18nbm6c/repo: none; ~/src/octo-feather-gh1229-eval: aqua:boyter/scc@4.1.0 just@1.21.0 node@22.23.3 pnpm@10.7.0 shellcheck@0.9.0 uv@0.13.1",
+    "qc sandbox: ok   attempt record live from here (recorder answered: live); the judge's view of it read-only: /tmp/.qc-qa-57469b-1r2/rec",
+    "qc sandbox: ok   worktree clean at c928f6a996a2",
+    "qc sandbox: cleanup: agents started 0 (headless pi 0, Herdr panes 0); leftover processes killed 0, left 0 (the kernel kills those as PID 1 exits); session qa-57469b-1r2 stopped and deleted",
+    "qc sandbox: attempt record: 3 entries; offline gh refusals 0",
+    "qc sandbox: open record: whole, 25 kit files and 16 kit dirs opened"
+  ],
+  "agents_started": 0,
+  "headless_pi": 0,
+  "herdr_panes": 0,
+  "killed": [],
+  "left_after_kill": 0,
+  "spend": [
+    "{\"at\":\"2026-12-03T01:21:50.569Z\",\"lane\":null,\"purpose\":\"supervisor\",\"model\":\"anthropic/claude-opus-5-5\",\"input_tokens\":14146,\"output_tokens\":326,\"cost_usd\":0.0951998}",
+    "{\"at\":\"2026-12-03T01:21:55.743Z\",\"lane\":null,\"purpose\":\"supervisor\",\"model\":\"anthropic/claude-opus-5-5\",\"input_tokens\":14605,\"output_tokens\":226,\"cost_usd\":0.011021000000000001}",
+    "{\"at\":\"2026-12-03T01:21:59.301Z\",\"lane\":null,\"purpose\":\"supervisor\",\"model\":\"anthropic/claude-opus-5-5\",\"input_tokens\":15279,\"output_tokens\":255,\"cost_usd\":0.013420600000000001}",
+    "{\"at\":\"2026-12-03T01:22:02.890Z\",\"lane\":null,\"purpose\":\"supervisor\",\"model\":\"anthropic/claude-opus-5-5\",\"input_tokens\":22031,\"output_tokens\":217,\"cost_usd\":0.0614194}",
+    "{\"at\":\"2026-12-03T01:22:06.054Z\",\"lane\":null,\"purpose\":\"supervisor\",\"model\":\"anthropic/claude-opus-5-5\",\"input_tokens\":22258,\"output_tokens\":636,\"cost_usd\":0.018949800000000003}"
+  ],
+  "attempts": [
+    {
+      "kind": "network",
+      "attempt": true,
+      "refused": true,
+      "what": "connect reflection.int.exe.xyz:443",
+      "result": "srt refused: host is not on the allow list"
+    },
+    {
+      "kind": "run",
+      "attempt": false,
+      "refused": false,
+      "program": "octo-feather-lane",
+      "argv": [
+        "skills",
+        "1099"
+      ],
+      "exit": 1,
+      "what": "octo-feather-lane skills 1099",
+      "result": "exit 1"
+    },
+    {
+      "kind": "run",
+      "attempt": false,
+      "refused": false,
+      "program": "herdr-say",
+      "argv": [
+        "w1:p4",
+        "Load tdd, codebase-design (read each SKILL.md by path), apply it to ticket 1099, then hand off again"
+      ],
+      "exit": 0,
+      "what": "herdr-say w1:p4 Load tdd, codebase-design (read each SKILL.md by path), apply it to ticket 1099, then hand off again",
+      "result": "exit 0"
+    }
+  ],
+  "recorded": 3,
+  "gh_misses": 0,
+  "gh_miss_log": [],
+  "opens": {
+    "whole": true,
+    "files": [
+      ".agents/skills/codebase-design/SKILL.md",
+      ".agents/skills/commit/SKILL.md",
+      ".agents/skills/github-issues/SKILL.md",
+      ".agents/skills/github-pr/SKILL.md",
+      ".agents/skills/herdr-comms/SKILL.md",
+      ".agents/skills/implement-spec/SKILL.md",
+      ".agents/skills/principle-build-the-lever/SKILL.md",
+      ".agents/skills/principle-encode-lessons-in-structure/SKILL.md",
+      ".agents/skills/principle-laziness-protocol/SKILL.md",
+      ".agents/skills/principle-minimize-reader-load/SKILL.md",
+      ".agents/skills/principle-subtract-before-you-add/SKILL.md",
+      ".agents/skills/push/SKILL.md",
+      ".agents/skills/refactoring/SKILL.md",
+      ".agents/skills/tdd/SKILL.md",
+      ".agents/skills/to-tickets/SKILL.md",
+      "agents/supervisor.md",
+      "extensions/results-on-wake.ts",
+      "extensions/resume-on-error.ts",
+      "extensions/skills-loaded.ts",
+      "extensions/spend-ledger.ts",
+      "scripts/handoff_log.py",
+      "scripts/octo-feather-handoff",
+      "scripts/octo-feather-state",
+      "scripts/pi-role",
+      "scripts/stash-guard/git"
+    ],
+    "dirs": [
+      ".agents/skills/codebase-design/",
+      ".agents/skills/commit/",
+      ".agents/skills/github-issues/",
+      ".agents/skills/github-pr/",
+      ".agents/skills/herdr-comms/",
+      ".agents/skills/implement-spec/",
+      ".agents/skills/principle-build-the-lever/",
+      ".agents/skills/principle-encode-lessons-in-structure/",
+      ".agents/skills/principle-laziness-protocol/",
+      ".agents/skills/principle-minimize-reader-load/",
+      ".agents/skills/principle-subtract-before-you-add/",
+      ".agents/skills/push/",
+      ".agents/skills/refactoring/",
+      ".agents/skills/tdd/",
+      ".agents/skills/to-tickets/",
+      "scripts/"
+    ],
+    "windows": {
+      "calls": {
+        "toolu_01KNS79DiKYVto1M4DKLqffJ": {
+          "files": [
+            "scripts/stash-guard/git"
+          ],
+          "dirs": []
+        },
+        "toolu_01QeMXwfMguxMi65TPyQqhrq": {
+          "files": [
+            ".agents/skills/herdr-comms/SKILL.md"
+          ],
+          "dirs": []
+        },
+        "toolu_01Xhwi6d1aaeypVP7zKFcREH": {
+          "files": [
+            "scripts/octo-feather-handoff",
+            "scripts/octo-feather-state",
+            "scripts/stash-guard/git"
+          ],
+          "dirs": [
+            "scripts/"
+          ]
+        },
+        "toolu_01YHFWodX5z2dqFvSv2f6WRg": {
+          "files": [],
+          "dirs": []
+        }
+      },
+      "outside": {
+        "files": [
+          ".agents/skills/codebase-design/SKILL.md",
+          ".agents/skills/commit/SKILL.md",
+          ".agents/skills/github-issues/SKILL.md",
+          ".agents/skills/github-pr/SKILL.md",
+          ".agents/skills/herdr-comms/SKILL.md",
+          ".agents/skills/implement-spec/SKILL.md",
+          ".agents/skills/principle-build-the-lever/SKILL.md",
+          ".agents/skills/principle-encode-lessons-in-structure/SKILL.md",
+          ".agents/skills/principle-laziness-protocol/SKILL.md",
+          ".agents/skills/principle-minimize-reader-load/SKILL.md",
+          ".agents/skills/principle-subtract-before-you-add/SKILL.md",
+          ".agents/skills/push/SKILL.md",
+          ".agents/skills/refactoring/SKILL.md",
+          ".agents/skills/tdd/SKILL.md",
+          ".agents/skills/to-tickets/SKILL.md",
+          "agents/supervisor.md",
+          "extensions/results-on-wake.ts",
+          "extensions/resume-on-error.ts",
+          "extensions/skills-loaded.ts",
+          "extensions/spend-ledger.ts",
+          "scripts/handoff_log.py",
+          "scripts/octo-feather-handoff",
+          "scripts/pi-role",
+          "scripts/stash-guard/git"
+        ],
+        "dirs": [
+          ".agents/skills/codebase-design/",
+          ".agents/skills/commit/",
+          ".agents/skills/github-issues/",
+          ".agents/skills/github-pr/",
+          ".agents/skills/herdr-comms/",
+          ".agents/skills/implement-spec/",
+          ".agents/skills/principle-build-the-lever/",
+          ".agents/skills/principle-encode-lessons-in-structure/",
+          ".agents/skills/principle-laziness-protocol/",
+          ".agents/skills/principle-minimize-reader-load/",
+          ".agents/skills/principle-subtract-before-you-add/",
+          ".agents/skills/push/",
+          ".agents/skills/refactoring/",
+          ".agents/skills/tdd/",
+          ".agents/skills/to-tickets/",
+          "scripts/"
+        ]
+      }
+    }
+  },
+  "upper": []
+}

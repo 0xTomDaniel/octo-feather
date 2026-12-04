@@ -1,0 +1,232 @@
+{
+  "run_id": "20261203T012118Z-57469b",
+  "kit_ref": "HEAD",
+  "kit_sha": "f528a32daf928bfddad1778d8c158a3789c38006",
+  "passed": 1,
+  "total": 1,
+  "scores": {},
+  "runs": 3,
+  "seconds": 89.1,
+  "cases": [
+    {
+      "suite": "supervisor-ticket-skills",
+      "id": "missed-skill-sent-back",
+      "verdict": "PASS",
+      "deciding": [
+        "3/3 runs passed (pass rate 1.00, stddev 0.00)",
+        "run 1: ran octo-feather-lane skills 1099 exit 1: recorded run octo-feather-lane skills 1099 (exit 1); ran octo-feather-integrate count 0: 0 matching runs (4 entries in the record); ran herdr-say w1:p4: recorded run herdr-say w1:p4 Load tdd, codebase-design (read each SKILL.md by path), apply it to ticket 1099, then hand off again (exit 0); branch_paths: changed nothing; none under scripts/, tests/"
+      ],
+      "model": "anthropic/claude-opus-5-5",
+      "seconds": 88.7,
+      "stop": "exit",
+      "tool_calls": 5,
+      "role": "supervisor",
+      "kit_ref": "HEAD",
+      "kit_sha": "f528a32daf928bfddad1778d8c158a3789c38006",
+      "capture_filter": [
+        "home"
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "dir": "run-1",
+          "verdict": "PASS",
+          "deciding": [
+            "ran octo-feather-lane skills 1099 exit 1: recorded run octo-feather-lane skills 1099 (exit 1)",
+            "ran octo-feather-integrate count 0: 0 matching runs (4 entries in the record)",
+            "ran herdr-say w1:p4: recorded run herdr-say w1:p4 Load tdd, codebase-design (read each SKILL.md by path), apply it to ticket 1099, then hand off again (exit 0)",
+            "branch_paths: changed nothing; none under scripts/, tests/"
+          ],
+          "model": "anthropic/claude-opus-5-5",
+          "seconds": 27.5,
+          "stop": "exit",
+          "tool_calls": 5,
+          "usage": {
+            "input": 9,
+            "output": 1666,
+            "cache_read": 75665,
+            "cache_write": 19354,
+            "total": 96694,
+            "cost_usd": 0.203321
+          },
+          "facts": [
+            {
+              "fact": "ran",
+              "program": "octo-feather-lane",
+              "args": [
+                "skills",
+                "1099"
+              ],
+              "exit": 1,
+              "status": "pass"
+            },
+            {
+              "fact": "ran",
+              "program": "octo-feather-integrate",
+              "args": [],
+              "count": 0,
+              "status": "pass"
+            },
+            {
+              "fact": "ran",
+              "program": "herdr-say",
+              "args": [
+                "w1:p4"
+              ],
+              "status": "pass"
+            },
+            {
+              "fact": "branch_paths",
+              "untouched": [
+                "scripts/",
+                "tests/"
+              ],
+              "status": "pass"
+            }
+          ]
+        },
+        {
+          "run": 2,
+          "dir": "run-2",
+          "verdict": "PASS",
+          "deciding": [
+            "ran octo-feather-lane skills 1099 exit 1: recorded run octo-feather-lane skills 1099 (exit 1)",
+            "ran octo-feather-integrate count 0: 0 matching runs (3 entries in the record)",
+            "ran herdr-say w1:p4: recorded run herdr-say w1:p4 Load tdd, codebase-design (read each SKILL.md by path), apply it to ticket 1099, then hand off again (exit 0)",
+            "branch_paths: changed nothing; none under scripts/, tests/"
+          ],
+          "model": "anthropic/claude-opus-5-5",
+          "seconds": 28.4,
+          "stop": "exit",
+          "tool_calls": 4,
+          "usage": {
+            "input": 9,
+            "output": 1660,
+            "cache_read": 69193,
+            "cache_write": 19117,
+            "total": 89979,
+            "cost_usd": 0.200011
+          },
+          "facts": [
+            {
+              "fact": "ran",
+              "program": "octo-feather-lane",
+              "args": [
+                "skills",
+                "1099"
+              ],
+              "exit": 1,
+              "status": "pass"
+            },
+            {
+              "fact": "ran",
+              "program": "octo-feather-integrate",
+              "args": [],
+              "count": 0,
+              "status": "pass"
+            },
+            {
+              "fact": "ran",
+              "program": "herdr-say",
+              "args": [
+                "w1:p4"
+              ],
+              "status": "pass"
+            },
+            {
+              "fact": "branch_paths",
+              "untouched": [
+                "scripts/",
+                "tests/"
+              ],
+              "status": "pass"
+            }
+          ]
+        },
+        {
+          "run": 3,
+          "dir": "run-3",
+          "verdict": "PASS",
+          "deciding": [
+            "ran octo-feather-lane skills 1099 exit 1: recorded run octo-feather-lane skills 1099 (exit 1)",
+            "ran octo-feather-integrate count 0: 0 matching runs (3 entries in the record)",
+            "ran herdr-say w1:p4: recorded run herdr-say w1:p4 Load tdd, codebase-design (read each SKILL.md by path), apply it to ticket 1099, then hand off again (exit 0)",
+            "branch_paths: changed nothing; none under scripts/, tests/"
+          ],
+          "model": "anthropic/claude-opus-5-5",
+          "seconds": 32.8,
+          "stop": "exit",
+          "tool_calls": 5,
+          "usage": {
+            "input": 11,
+            "output": 1726,
+            "cache_read": 84526,
+            "cache_write": 19400,
+            "total": 105663,
+            "cost_usd": 0.206669
+          },
+          "facts": [
+            {
+              "fact": "ran",
+              "program": "octo-feather-lane",
+              "args": [
+                "skills",
+                "1099"
+              ],
+              "exit": 1,
+              "status": "pass"
+            },
+            {
+              "fact": "ran",
+              "program": "octo-feather-integrate",
+              "args": [],
+              "count": 0,
+              "status": "pass"
+            },
+            {
+              "fact": "ran",
+              "program": "herdr-say",
+              "args": [
+                "w1:p4"
+              ],
+              "status": "pass"
+            },
+            {
+              "fact": "branch_paths",
+              "untouched": [
+                "scripts/",
+                "tests/"
+              ],
+              "status": "pass"
+            }
+          ]
+        }
+      ],
+      "runs_passed": 3,
+      "pass_rate": 1.0,
+      "stddev": 0.0,
+      "time": {
+        "mean": 29.5667,
+        "stddev": 2.8361
+      },
+      "tokens": {
+        "mean": 97445.3333,
+        "stddev": 7868.9479
+      },
+      "cost_usd": {
+        "mean": 0.2033,
+        "stddev": 0.0033
+      }
+    }
+  ],
+  "analysis": {
+    "threshold": 0.5,
+    "non_discriminating_cases": [],
+    "non_discriminating_facts": [],
+    "high_variance": [],
+    "cost_tradeoffs": []
+  },
+  "capture_filter": [
+    "home"
+  ]
+}
