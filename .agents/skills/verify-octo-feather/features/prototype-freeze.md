@@ -29,7 +29,7 @@ Preconditions: `verify-octo-feather launch` printed `ready`; `verify-octo-feathe
 
 Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive prototype-freeze`. Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/prototype-freeze/`.
 
-The world: a scratch copy of `tests/fixtures/prototype-target` on main, spec/screen in the shaper's checkout, Spec Chat extracted at the kit's pin (`check-vendored --extract`), its state in a scratch `XDG_STATE_HOME` and its service on loopback. Each prototype case runs `octo-feather-prototype` from the shaper's checkout (`sh -c 'cd ... && exec octo-feather-prototype ...'`); the owner's events are `curl` posts to `/api/events`, as the page posts them; the prototyper's commit is the drive's own git step.
+The world: a scratch copy of `tests/fixtures/prototype-target` on main, spec/screen in the shaper's checkout, Spec Chat extracted at the kit's pin (`check-vendored --extract`), its state in a scratch `XDG_STATE_HOME` and its service on loopback. Each case runs from the shaper's checkout (`env -C <checkout>`); the owner's events are `curl` posts to `/api/events`, as the page posts them; the prototyper's commit is the drive's own git step.
 
 - **Help** (`help`). `--help` names freeze, the candidate's trailer and the record's path.
 - **Start** (`start`). Exit 0, the prototyper's checkout and a review link on loopback.
