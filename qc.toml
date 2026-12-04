@@ -552,6 +552,11 @@ covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/oct
 [demo."prototyping#acceptance-freeze-open-note"]
 covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/octo-feather-prototype", "scripts/review-host", "tests/fixtures/prototype-target/AGENTS.md", "tests/fixtures/prototype-target/app.py", "tests/fixtures/prototype-target/docs/specs/mockups/screen/01-screen.mockup.html", "tests/fixtures/prototype-target/docs/specs/screen.spec.html", "tests/fixtures/prototype-target/fixtures/value.json", "tests/gate/kit/prototype_freeze.py", "tests/gate/kit/test_prototype_freeze.py", "tests/gate/kit/testkit/__init__.py"]
 
+# prototyping (#1442): proved by tests/gate/kit/test_prototype_restart.py (its criterion tag), through
+# octo-feather-prototype restart over the fixture target tests/fixtures/prototype-target and the pinned Spec Chat.
+[demo."prototyping#acceptance-fixture-write"]
+covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/octo-feather-prototype", "scripts/review-host", "tests/fixtures/prototype-target/AGENTS.md", "tests/fixtures/prototype-target/app.py", "tests/fixtures/prototype-target/docs/specs/screen.spec.html", "tests/fixtures/prototype-target/fixtures/value.json", "tests/gate/kit/prototype_freeze.py", "tests/gate/kit/prototype_restart.py", "tests/gate/kit/test_prototype_restart.py", "tests/gate/kit/testkit/__init__.py"]
+
 # prototyping (#1444): proved by a model eval, scripts/octo-feather-qa --suite prototyper-messages --runs 3, which
 # needs the eval slot and a real model route. No proof yet: planned; once its runs are stored, a command
 # `scripts/octo-feather-qa --verdict RUN/prototyper-messages/CASE...` names them (rule: scripts/octo-feather-qa --help,
