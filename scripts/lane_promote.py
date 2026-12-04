@@ -93,8 +93,10 @@ def found(main: str, slug: str) -> tuple[str, str]:
             return sha, c
     msg = (
         f"no commit in {main}'s history removes a prototype candidate of {slug} (trailer "
-        f"{REMOVED}); fix: the spec PR of spec/{slug} (octo-feather-spec-pr) merges with a merge "
-        "commit first, then rerun"
+        f"{REMOVED}): a spike and a throwaway prototype have no promotion, only an evolutionary "
+        f"prototype accepted in its spec PR (prototyping #kinds-disposable); fix: a spec shaped "
+        f"with one builds from the spec alone; spec/{slug} accepted at a candidate: its spec PR "
+        "(octo-feather-spec-pr) merges with a merge commit first, then rerun"
     )
     raise Refuse(msg)
 
@@ -196,9 +198,11 @@ main. It prints `promote: ok <commit> <subject> (candidate <C>, removed by <comm
 comes from origin's history, so a fresh clone needs nothing else; after a second freeze the
 removing commit names only the accepted candidate, whose first parent already withdrew the earlier
 one, so only the newest candidate's change comes back.
-Refuses (exit 1, the branch unchanged), naming the fix: no such commit (the spec PR not merged, or
-not with a merge commit); main already holding a promotion of it; a branch with commits not on main
-(unless its first one is this promotion: it prints that commit, exit 0) or behind main; uncommitted
-changes; a conflict, naming each file.
+Refuses (exit 1, the branch unchanged), naming the fix: no such commit, saying a spike and a
+throwaway prototype have no promotion (a spec shaped with one, whose spec PR holds no removing
+commit; or the spec PR not merged, or not with a merge commit; only main's history is read, never
+a prototype session's checkout); main already holding a promotion of it; a branch with commits not
+on main (unless its first one is this promotion: it prints that commit, exit 0) or behind main;
+uncommitted changes; a conflict, naming each file.
 """,
 }

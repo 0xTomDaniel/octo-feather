@@ -586,6 +586,11 @@ covers = ["scripts/check-owner-field", "scripts/eval_grading.py", "scripts/lane_
 [demo."prototyping#acceptance-promotion"]
 covers = ["scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feather-lane", "scripts/tracker_calls.py", "tests/gate/kit/prototype_promote.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/prototype.py", "tests/gate/kit/testkit/recordings/prototype-realcase.bundle", "tests/gate/kit/testkit/recordings/lane-promote-realcase.json"]
 
+# prototyping (#1463): proved by tests/gate/kit/test_prototype_promote.py::test_promote_throwaway (its criterion mark;
+# realcase spec PR #66, shaped with a throwaway prototype, merged), through octo-feather-lane promote.
+[demo."prototyping#acceptance-disposable-no-promotion"]
+covers = ["scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feather-lane", "scripts/tracker_calls.py", "tests/gate/kit/prototype_promote.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/prototype.py", "tests/gate/kit/testkit/recordings/prototype-realcase.bundle", "tests/gate/kit/testkit/recordings/promote-throwaway-realcase.bundle", "tests/gate/kit/testkit/recordings/lane-promote-throwaway.json"]
+
 # prototyping (#1442): proved by tests/gate/kit/test_prototype_restart.py (its criterion tag), through
 # octo-feather-prototype restart over the fixture target tests/fixtures/prototype-target and the pinned Spec Chat.
 [demo."prototyping#acceptance-fixture-write"]
