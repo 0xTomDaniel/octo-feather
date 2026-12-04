@@ -1,0 +1,14 @@
+{
+ "case": "lane-done",
+ "exit": 0,
+ "seconds": 55,
+ "started": "2026-12-03T07:40:42Z",
+ "ended": "2026-12-03T07:41:37Z",
+ "peak_mib": 248,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 12.1 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-done-xa940kxd",
+ "first_failing": null
+}
