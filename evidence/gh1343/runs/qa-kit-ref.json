@@ -8,5 +8,5 @@
   "lever: memory: MemAvailable 13.7 GiB, the floor 3 GiB: no wait"
  ],
  "logs": "/tmp/parity-qa-kit-ref-37_wqqkw",
- "first_failing": "qa test: repos: no proof line naming the masks and what stays visible: qa: eval slot: free: outside a Herdr agent (no HERDR_PANE_ID or OCTO_FEATHER_ROLE), no eval slot"
+ "first_failing": "coverage.exceptions.DataError: Couldn't use data file '/tmp/lever-old-3gejn_lu/cov/tests/qa-kit-ref.sh/cov.octo-feather.pid3956570.XRhZtFpx': unable to open database file: (SQLITE_CANTOPEN)"
 }
