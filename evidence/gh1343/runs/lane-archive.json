@@ -1,0 +1,14 @@
+{
+ "case": "lane-archive",
+ "exit": 0,
+ "seconds": 70,
+ "started": "2026-12-03T07:41:37Z",
+ "ended": "2026-12-03T07:42:47Z",
+ "peak_mib": 247,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 12.1 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-archive-8k097xsc",
+ "first_failing": null
+}

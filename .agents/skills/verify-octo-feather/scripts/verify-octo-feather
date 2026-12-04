@@ -2412,7 +2412,8 @@ def drive_tagged(f: Feature, feature: str, anchor: str, *, two: bool = False) ->
         shutil.copy(f"{kit}/tests/gate/{g}", r / "tests" / "gate")
     (r / ".gitignore").write_text(".pytest_cache/\n__pycache__/\n")
     (r / "pytest.ini").write_text("[pytest]\ntestpaths = tests/gate\naddopts = --strict-markers --junitxml=.pytest_cache/junit.xml\n")
-    (r / "qc.toml").write_text('format = 1\n[entry]\ncommand = "true"\n[services]\n[fixture]\n[values]\n')
+    (r / "qc.toml").write_text('format = 2\n[entry]\ncommand = "true"\n[services]\n[fixture]\n[values]\n' + "".join(   # each passing
+        f'[demo."{c}"]\ncovers = ["tests"]\n' for c in ("demo#acceptance-a", "other#acceptance-c")))   # one's paths (#qc-results)
     (r / "justfile").write_text('export GATE_RECIPES := "check-ok"\nexport OCTO_FEATHER_CHECK_RUN := `check-gate-free --run`\n'
                                 "check: check-tests\ncheck-ok:\n    @true\ncheck-tests *args:\n"
                                 f'    uv run --project {shlex.quote(kit)} --locked --offline --no-sync pytest -n 2 "$@"\n')
@@ -4365,7 +4366,7 @@ def drive_spec_revision_init(f: Feature) -> None:
     f.check("fresh", lambda c: c.code == 0 and list(json.loads(c.o["after"])["criteria"]) == ["acceptance-a", "acceptance-b", "acceptance-c"]
             and all(v == {"status": "planned", "pr": None} for v in json.loads(c.o["after"])["criteria"].values()))
     status("built", str(st), "7", "acceptance-a", "--record", "20261029T100000Z-0a0a0a0a", "--commit", c1, "--test", "tests/a.sh")
-    status("built", str(st), "8", "acceptance-b")
+    status("built", str(st), "8", "acceptance-b", "--record", "20261029T100000Z-0b0b0b0b", "--commit", c1)   # a fallback's link
     (d / "demo.calls.jsonl").write_text(json.dumps({
         "at": "2026-10-21T10:00:00Z", "lane": "gh62", "role": "supervisor", "kind": "clarifies", "anchors": ["acceptance-c"],
         "criteria": ["acceptance-c"], "what": "w", "why": "y", "passes_as_written": False, "evidence": "e"}) + "\n")

@@ -4,5 +4,5 @@ The director, supervisors and workers are Pi sessions in Herdr panes that messag
 
 ## Considered options
 
-- scaling-octo-engine's Symphony plus Linear control plane. Rejected: too many moving parts for one person.
+- A prior factory's orchestrator plus Linear control plane. Rejected: too many moving parts for one person.
 - A2A between agents. Deferred (docs/future.md).

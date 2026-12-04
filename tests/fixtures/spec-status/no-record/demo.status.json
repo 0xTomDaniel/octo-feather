@@ -1,0 +1,17 @@
+{
+  "spec": "demo.spec.html",
+  "accepted_commit": "0123abc",
+  "criteria": {
+    "acceptance-a": {
+      "status": "built",
+      "pr": 12,
+      "record": "20261029T100000Z-0a0a0a0a",
+      "commit": "0123abc",
+      "tests": []
+    },
+    "acceptance-b": {
+      "status": "built",
+      "pr": 12
+    }
+  }
+}
