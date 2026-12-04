@@ -28,6 +28,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 import urllib.parse
 from collections.abc import Callable, Sequence
@@ -41,7 +42,7 @@ import tomllib
 ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
-            "prototype-restart")
+            "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -4530,6 +4531,98 @@ def drive_prototype_restart(f: Feature) -> None:
     say(f"prototype-restart evidence: {f.d}")
 
 
+def drive_prototype_spike(f: Feature) -> None:
+    """octo-feather-prototype start spike|throwaway SLUG and end SLUG as a shaper runs them in its checkout of a target:
+    a scratch copy of the fixture target tests/fixtures/prototype-target, main and spec/demo checked out in the shaper's
+    worktree; the prototyper's commit in the spike's checkout made between the cases. Cases: features/prototype-spike.md."""
+    kit = Path(f.s.repo)
+    sc = RUN_DIR / "scratch" / "prototype-spike"
+    shutil.rmtree(sc, ignore_errors=True)
+    sc.mkdir(parents=True)
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_COUNT": "1",
+             "GIT_CONFIG_KEY_0": "maintenance.auto", "GIT_CONFIG_VALUE_0": "false"}
+
+    def git(at: Path, *args: str, check: bool = True) -> str:
+        return subprocess.run(["git", "-C", str(at), *args], check=check, capture_output=True, text=True,
+                              env=case_env(ident)).stdout.strip()
+
+    main, shape = sc / "target", sc / "shape"
+    shutil.copytree(kit / "tests" / "fixtures" / "prototype-target", main)
+    git(main, "init", "-q", "-b", "main")
+    git(main, "add", "-A")
+    git(main, "commit", "-q", "-m", "main")
+    git(main, "worktree", "add", "-q", "-b", "spec/demo", str(shape))
+    f.env, f.pre = ident, ["env", "-C", str(shape)]
+
+    def target(name: str) -> None:
+        f.obs(name, "worktrees", git(main, "worktree", "list", "--porcelain"))
+        f.obs(name, "branches", git(main, "branch", "-a", "--format=%(refname:short)"))
+
+    def checkout(r: Case) -> Path:
+        named = [ln.removeprefix("checkout: ") for ln in r.out.splitlines() if ln.startswith("checkout: ")]
+        return Path(named[0])
+
+    def outside(r: Case) -> bool:
+        trees = [Path(ln.removeprefix("worktree ")) for ln in r.o["worktrees"].splitlines() if ln.startswith("worktree ")]
+        c = checkout(r)
+        return trees == [main, shape] and all(t != c and t not in c.parents for t in trees)
+
+    f.run("help", "octo-feather-prototype", "--help")
+    f.check("help", lambda r: r.code == 0 and "start spike|throwaway SLUG" in r.out and "Why there:" in r.out
+            and "\nend " in r.out)
+
+    f.run("start-spike", "octo-feather-prototype", "start", "spike", "demo")
+    target("start-spike")
+    out = (f.d / "start-spike.stdout").read_text()
+    spike = Path(next((ln.removeprefix("checkout: ") for ln in out.splitlines() if ln.startswith("checkout: ")), sc / "none"))
+    f.obs("start-spike", "remotes", git(spike, "remote", check=False) if spike.is_dir() else "no checkout")
+    f.check("start-spike", lambda r: r.code == 0 and checkout(r).is_dir() and outside(r) and r.o["remotes"] == ""
+            and r.o["branches"].splitlines() == ["main", "spec/demo"])
+
+    # The prototyper's code, committed in the spike's checkout.
+    (spike / "spike.py").write_text("ANSWER = 42\n")
+    git(spike, "add", "spike.py")
+    git(spike, "commit", "-q", "-m", "spike: can it work")
+    made = git(spike, "rev-parse", "HEAD")
+
+    f.run("freeze-refused", "octo-feather-prototype", "freeze", "demo")
+    f.check("freeze-refused", lambda r: r.code == 2 and "no candidate" in r.err)
+
+    f.run("end-spike", "octo-feather-prototype", "end", "demo")
+    target("end-spike")
+    f.obs("end-spike", "spike-commit", str(subprocess.run(["git", "-C", str(main), "cat-file", "-e", f"{made}^{{commit}}"],
+                                                          capture_output=True, check=False).returncode))
+    f.obs("end-spike", "touched", git(main, "log", "--all", "--format=", "--name-only"))
+    f.check("end-spike", lambda r: r.code == 0 and not spike.exists() and r.o["spike-commit"] != "0"
+            and "spike.py" not in r.o["touched"].splitlines() and r.o["branches"].splitlines() == ["main", "spec/demo"]
+            and [ln for ln in r.o["worktrees"].splitlines() if ln.startswith("worktree ")]
+            == [f"worktree {main}", f"worktree {shape}"])
+
+    f.run("throwaway", "octo-feather-prototype", "start", "throwaway", "demo")
+    target("throwaway")
+    f.check("throwaway", lambda r: r.code == 0 and checkout(r).is_dir() and outside(r))
+    out = (f.d / "throwaway.stdout").read_text()
+    thrown = Path(next((ln.removeprefix("checkout: ") for ln in out.splitlines() if ln.startswith("checkout: ")), sc / "none"))
+    f.run("restart-throwaway", "octo-feather-prototype", "restart", "demo")
+    served = (f.d / "restart-throwaway.stdout").read_text().strip()
+    address = served.split()[1] if served.startswith("prototype: ") else ""
+    f.obs("restart-throwaway", "answers", str(http_ask(address, "GET", "/")[0]) if address else "")
+    f.check("restart-throwaway", lambda r: r.code == 0 and served == f"prototype: {address} from {thrown}"
+            and r.o["answers"] == "200")
+    try:
+        f.run("end-throwaway", "octo-feather-prototype", "end", "demo")
+        f.obs("end-throwaway", "answers", str(http_ask(address, "GET", "/")[0]) if address else "")
+        f.check("end-throwaway", lambda r: r.code == 0 and not thrown.exists() and r.o["answers"] == "0")
+    finally:  # a no-op once end ran
+        subprocess.run([f.s.kit, "octo-feather-prototype", "stop", "demo"], cwd=shape, capture_output=True,
+                       env=case_env(f.env), check=False)
+    f.run("end-again", "octo-feather-prototype", "end", "demo")
+    f.check("end-again", lambda r: r.code == 2 and "no prototype session demo" in r.err)
+    f.env, f.pre = {}, []
+    say(f"prototype-spike evidence: {f.d}")
+
+
 LANE_TITLE = "Lane start as one command"
 LANE_GOAL = ("/goal a scratch proof for gh905, delivered through implement-spec; done when an owner gate is pending "
              "(review link or merge ask sent) or PR merged and lane torn down")
@@ -5331,6 +5424,166 @@ def drive_director_relaunch(f: Feature) -> None:
         say(f"director-relaunch: scratch Herdr {session} and the dead model stopped; evidence: {f.d}")
 
 
+PROTO_SLUG = "screen"
+PROTO_SPEC = "docs/specs/screen.spec.html"
+PROTO_MOCKUP = f"/{PROTO_SLUG}/docs/specs/mockups/screen/01-screen.mockup.html"
+
+
+@dataclass
+class ProtoWorld:
+    """A prototype session's scratch world: the fixture target tests/fixtures/prototype-target (kit-only: its
+    AGENTS.md) on main, spec/screen checked out in the shaper's worktree, the real Spec Chat at the kit's pin
+    (`check-vendored --extract`, from the caller's vendored cache, never the box's clone), its state in the scratch
+    XDG_STATE_HOME. Its processes, the review service and a frozen prototype, are stopped by proto_stop."""
+
+    sc: Path
+    shape: Path
+    proto: Path
+    spool: Path
+    clone: Path
+    service: str = ""
+
+
+def proto_world(f: Feature, name: str) -> ProtoWorld:
+    sc = RUN_DIR / "scratch" / name
+    shutil.rmtree(sc, ignore_errors=True)
+    sc.mkdir(parents=True)
+    kit = Path(f.s.repo)
+    clone = sc / "sc"
+    for entry in ("spec-chat", "spec-chat-installer"):  # review-serve loads the installer's design-set-sync
+        subprocess.run([str(kit / "scripts" / "check-vendored"), "--extract", entry, str(clone)],
+                       check=True, capture_output=True, text=True)
+    target, shape = sc / "target", sc / "shape"
+    shutil.copytree(kit / "tests" / "fixtures" / "prototype-target", target)
+    shutil.copytree(clone / "skill/review-spec/assets/viz", target / "docs/specs/.viz")
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    f.env = ident | {"SPEC_CHAT_CLONE": str(clone), "XDG_STATE_HOME": str(sc / "xdg"),
+                     "SPEC_CHAT_APPROVED_INGRESS_PORTS": ""}  # loopback, any free port
+    f.pre = ["env", "-C", str(shape)]  # every case run from the shaper's checkout, as the shaper types it there
+    for argv in (["git", "init", "-q", "-b", "main", str(target)], ["git", "-C", str(target), "add", "-A"],
+                 ["git", "-C", str(target), "commit", "-qm", "main"],
+                 ["git", "-C", str(target), "worktree", "add", "-q", "-b", f"spec/{PROTO_SLUG}", str(shape)]):
+        subprocess.run(argv, env=case_env(f.env), check=True, capture_output=True)
+    say(f"target {target}: the fixture on main, spec/{PROTO_SLUG} in the shaper's checkout {shape}")
+    return ProtoWorld(sc=sc, shape=shape, proto=sc / f"target-prototype-{PROTO_SLUG}",
+                      spool=shape / (PROTO_MOCKUP.removeprefix(f"/{PROTO_SLUG}/") + ".review"), clone=clone)
+
+
+def proto_start(f: Feature, w: ProtoWorld) -> None:
+    f.run("start", "octo-feather-prototype", "start", PROTO_SLUG, PROTO_SPEC, "--owner", "w1:p1")
+    review = next((ln.removeprefix("review: ") for ln in (f.d / "start.stdout").read_text().splitlines()
+                   if ln.startswith("review: ")), "")
+    w.service = review.split(f"/{PROTO_SLUG}/", 1)[0]
+    f.check("start", lambda c: c.code == 0 and f"checkout: {w.proto}\n" in c.out
+            and re.fullmatch(rf"http://127\.0\.0\.1:\d+/{PROTO_SLUG}/{re.escape(PROTO_SPEC)}", review) is not None)
+
+
+def proto_commit(f: Feature, w: ProtoWorld, title: str) -> None:
+    """The prototyper's change on prototype/screen: the screen's title."""
+    app = w.proto / "app.py"
+    app.write_text(re.sub(r"^TITLE = .*$", f'TITLE = "{title}"', app.read_text(), flags=re.MULTILINE))
+    subprocess.run(["git", "-C", str(w.proto), "commit", "-qam", f"prototype: {title}"], env=case_env(f.env),
+                   check=True, capture_output=True)
+    say(f"the prototyper committed the title {title!r} on prototype/{PROTO_SLUG}")
+
+
+def proto_post(f: Feature, w: ProtoWorld, name: str, event: dict[str, object]) -> None:
+    """The owner's EVENT posted to the screen's spool as the page posts it (`POST /api/events`, its file name chosen
+    before the send), a case of its own."""
+    body = {**event, "createdAt": now(), "schemaVersion": 1}
+    file = f"{time.time_ns()}-{event['event']}-{event['id']}.json"
+    f.run(name, "curl", "-fsS", "-X", "POST", "-H", "Content-Type: application/json", "--data", json.dumps(body),
+          f"{w.service}/api/events?dir={PROTO_MOCKUP}.review&name={file}")
+    f.check(name, lambda c: c.code == 0 and json.loads(c.out).get("ok") is True)
+
+
+def proto_freeze(f: Feature, w: ProtoWorld, name: str) -> str:
+    """A freeze that must pass; its candidate."""
+    f.run(name, "octo-feather-prototype", "freeze", PROTO_SLUG)
+    out = (f.d / f"{name}.stdout").read_text()
+    candidate = next((ln.removeprefix("candidate: ") for ln in out.splitlines() if ln.startswith("candidate: ")), "")
+    f.obs(name, "spec-head", output(["git", "-C", str(w.shape), "rev-parse", f"spec/{PROTO_SLUG}"])[1])
+    f.check(name, lambda c: c.code == 0 and re.fullmatch(r"[0-9a-f]{40}", candidate) is not None
+            and c.o["spec-head"].strip() == candidate and f"screen: {w.service}{PROTO_MOCKUP}\n" in c.out)
+    return candidate
+
+
+def proto_stop(f: Feature, w: ProtoWorld) -> None:
+    """Every process the drive started, stopped through its own command: the frozen prototype, the review service."""
+    if w.proto.exists():
+        f.run("stop", "octo-feather-prototype", "stop", PROTO_SLUG)
+        f.check("stop", lambda c: c.code == 0)
+    f.run("review-host-stop", "review-host", "stop")
+    f.check("review-host-stop", lambda c: c.code == 0)
+    f.env, f.pre = {}, []
+
+
+def drive_prototype_freeze(f: Feature) -> None:
+    """prototyping#acceptance-freeze-open-note, then #acceptance-freeze: the shaper's `octo-feather-prototype freeze`
+    in the fixture target, refused while the owner's note on the screen is only acknowledged, then, the owner having
+    resolved it, the candidate served and named by the screen's page. Cases: features/prototype-freeze.md."""
+    w = proto_world(f, "prototype-freeze")
+    try:
+        f.run("help", "octo-feather-prototype", "--help")
+        f.check("help", lambda c: c.code == 0 and all(w_ in c.out for w_ in (
+            "freeze  ", "Prototype-Candidate: SLUG", "<git common dir>/octo-feather/prototype/SLUG.json")))
+        proto_start(f, w)
+        proto_commit(f, w, "Candidate one")
+        note = "Make the title say Candidate one"
+        proto_post(f, w, "note", {"id": "u1", "event": "comment", "anchorId": "value", "target": None,
+                                  "quote": None, "text": note})
+        proto_post(f, w, "note-sent", {"id": "h1", "event": "handoff", "events": ["u1"], "anchorId": "",
+                                       "target": None, "text": ""})
+        f.run("acknowledge", "sh", str(w.clone / "skill/review-spec/scripts/emit-reply.sh"), str(w.spool), "u1",
+              "value", "null", "acknowledged", "title changed", "Done: the title reads Candidate one")
+        f.check("acknowledge", lambda c: c.code == 0)
+        before = output(["git", "-C", str(w.shape), "rev-parse", f"spec/{PROTO_SLUG}"])[1]
+        f.run("open-note", "octo-feather-prototype", "freeze", PROTO_SLUG)
+        f.obs("open-note", "spec-head", output(["git", "-C", str(w.shape), "rev-parse", f"spec/{PROTO_SLUG}"])[1])
+        f.obs("open-note", "frozen-checkout", str((w.sc / f"target-frozen-{PROTO_SLUG}").exists()))
+        f.check("open-note", lambda c: c.code == 2 and c.out == ""
+                and "01-screen.mockup.html: note u1 on #value is acknowledged" in c.err and repr(note) in c.err
+                and c.o["spec-head"] == before and c.o["frozen-checkout"] == "False")
+        proto_post(f, w, "resolve", {"id": "s1", "event": "status", "respondsTo": "u1", "status": "resolved"})
+        candidate = proto_freeze(f, w, "freeze")
+        f.run("page", "curl", "-sS", "-o", "/dev/null", "-D", "-", f"{w.service}{PROTO_MOCKUP}")
+        f.check("page", lambda c: c.code == 0 and f"x-spec-chat-commit: {candidate}" in c.out.lower())
+        port = w.service.rsplit(":", 1)[1]
+        f.run("screen", "curl", "-sS", "-H", f"Host: {PROTO_SLUG}-prototype.localhost:{port}", f"{w.service}/")
+        f.check("screen", lambda c: c.code == 0 and "<h1>Candidate one</h1>" in c.out)
+    finally:
+        proto_stop(f, w)
+    say(f"prototype-freeze evidence: {f.d}")
+
+
+def drive_prototype_state(f: Feature) -> None:
+    """prototyping#acceptance-unfreeze: the shaper's `octo-feather-prototype state` in the fixture target, live before
+    any freeze, frozen naming the candidate after one, still frozen with the owner's note on the screen only a draft,
+    live with that candidate withdrawn once the owner sends it. Cases: features/prototype-state.md."""
+    w = proto_world(f, "prototype-state")
+    try:
+        proto_start(f, w)
+        f.run("state-started", "octo-feather-prototype", "state", PROTO_SLUG)
+        f.check("state-started", lambda c: c.code == 0 and c.out == "state: live\n")
+        proto_commit(f, w, "Candidate one")
+        candidate = proto_freeze(f, w, "freeze")
+        f.run("state-frozen", "octo-feather-prototype", "state", PROTO_SLUG)
+        f.check("state-frozen", lambda c: c.code == 0 and c.out == f"state: frozen\ncandidate: {candidate}\n")
+        proto_post(f, w, "note-draft", {"id": "u1", "event": "comment", "anchorId": "value", "target": None,
+                                        "quote": None, "text": "Make the value bold"})
+        f.run("state-draft", "octo-feather-prototype", "state", PROTO_SLUG)
+        f.check("state-draft", lambda c: c.code == 0 and c.out == f"state: frozen\ncandidate: {candidate}\n")
+        proto_post(f, w, "note-sent", {"id": "h1", "event": "handoff", "events": ["u1"], "anchorId": "",
+                                       "target": None, "text": ""})
+        f.run("state-live", "octo-feather-prototype", "state", PROTO_SLUG)
+        f.check("state-live", lambda c: c.code == 0 and c.out == (
+            f"state: live\nwithdrawn: {candidate}\n"
+            "note: mockups/screen/01-screen.mockup.html: u1 on #value: 'Make the value bold'\n"))
+    finally:
+        proto_stop(f, w)
+    say(f"prototype-state evidence: {f.d}")
+
+
 DRIVES: dict[str, Callable[[Feature], None]] = {
     "new-repo": drive_new_repo,
     "install-check": drive_install_check,
@@ -5379,6 +5632,9 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "director-relaunch": drive_director_relaunch,
     "spec-pr": drive_spec_pr,
     "prototype-restart": drive_prototype_restart,
+    "prototype-spike": drive_prototype_spike,
+    "prototype-freeze": drive_prototype_freeze,
+    "prototype-state": drive_prototype_state,
 }
 
 
