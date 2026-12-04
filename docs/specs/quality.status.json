@@ -400,8 +400,8 @@
     "acceptance-qc-eval-verdict": {
       "status": "built",
       "pr": 1367,
-      "record": "20261203T024222Z-70174372",
-      "commit": "77ea60edad99543cc65627c799688a9a3f83b301",
+      "record": "20261204T011230Z-61cb14a5",
+      "commit": "337a721e78774d41ae5fb3cf2773f3af8b9147f4",
       "tests": [
         "tests/gate/kit/test_qa_pinned_opens.py",
         "tests/gate/kit/test_qc_eval_verdict.py",
