@@ -3,7 +3,9 @@
 promotion (#1461). One merge commit C on spec/SLUG's first-parent line: C^1 the spec-only state,
 C^2 the frozen prototype commit, trailers `Prototype-Candidate: SLUG` and `Prototype-Base: <base>`;
 a second freeze first commits W withdrawing the standing candidate (`Prototype-Withdrawn: <it>`).
-The messages are the command's, word for word.
+`strip` makes the spec PR's removing commit on it as `octo-feather-spec-pr --help`, strip, does
+(#1462: promote's items need main to hold one, with no gh and no Accept registry).
+The messages are the commands', word for word.
 
 Why not the command itself (`octo-feather-prototype freeze`, as tests/gate/kit/prototype_freeze.py
 drives it): its freeze needs a started session and the pinned Spec Chat serving the fixture target,
@@ -77,3 +79,24 @@ def freeze(git: Callable[..., str], slug: str, base: str, prototype: str) -> str
     )
     git("merge", "-q", "--ff-only", c)
     return c
+
+
+def strip(git: Callable[..., str], slug: str) -> str:
+    """The spec PR's removing commit of the candidate C of SLUG at the checked-out branch's HEAD:
+    C's first parent's tree on C, trailers `Owners: none` and `Prototype-Removed: <C>`; the
+    branch moved to it."""
+    c = git("rev-parse", "HEAD")
+    r = git(
+        "commit-tree",
+        f"{c}^1^{{tree}}",
+        "-p",
+        c,
+        "-m",
+        f"Remove prototype {slug} from the spec PR\n\n"
+        f"Candidate {c[:12]} reverted against its first parent (git revert -m 1): main's tree "
+        "holds none of the prototype's code, which got no review and no QC (prototyping "
+        "#to-main-why); the owning lane's first ticket promotes it: octo-feather-lane promote "
+        f"{slug}.\n\nOwners: none\nPrototype-Removed: {c}",
+    )
+    git("merge", "-q", "--ff-only", r)
+    return r
