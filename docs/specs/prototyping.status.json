@@ -1,0 +1,86 @@
+{
+  "spec": "prototyping.spec.html",
+  "accepted_commit": "a5f7afbd4bb55451c61f3e5f5ae3416306d13b69",
+  "criteria": {
+    "acceptance-live-change": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-live-second-note": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-freeze": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-freeze-open-note": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-unfreeze": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-spec-pr-artifacts": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-merge-mode": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-promotion": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-promotion-conflict": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-qc-compare": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-qc-compare-within": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-interface-call": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-disposable-findings": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-disposable-outside": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-findings-in-spec": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-disposable-no-promotion": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-fixture-write": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shaper-discovery": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-shaper-quiet": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-build-context": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

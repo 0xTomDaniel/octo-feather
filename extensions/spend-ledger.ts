@@ -18,15 +18,24 @@
 // 2026-10-26). A model the registry does not find keeps Pi's cost. A tool result has no model to
 // look up, so its reported cost is kept as is.
 //
-// Never slows or fails the agent (spec spend#rule-write-fails): the writer runs detached, not
-// awaited, and every error here is swallowed. The writer's stderr line on unrecorded spend
-// passes through; in the terminal UI it becomes a warning notice instead, so the screen stays whole.
+// Never fails the agent (spec spend#rule-write-fails): every error here is swallowed. The writer's
+// stderr line on unrecorded spend passes through; in the terminal UI it becomes a warning notice
+// instead, so the screen stays whole. Never slows a turn: each writer runs in its own process group,
+// not awaited by its message. A run writes nothing after it has ended (#1429): its end waits for
+// the writers still running, at agent_settled (Pi awaits it before it reports the run settled and
+// before a -p run returns) and at session_shutdown (a run cut short: Pi awaits it before exit, in
+// every mode). A writer still running after WAIT_MS is killed with its group and its spend named
+// unrecorded on stderr (a notice in the terminal UI), so a hung writer never holds Pi for longer.
 
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const WRITER = join(dirname(fileURLToPath(import.meta.url)), "..", "scripts", "octo-feather-lane");
+const WAIT_MS = 10_000;
+
+// Each writer still running: its process and the line it writes.
+const running = new Map<ChildProcess, Line>();
 
 type Line = {
   model: string;
@@ -81,6 +90,8 @@ function record(l: Line, ctx: any): void {
     const child = spawn("sh", ["-c", 'printf "%s\\n" "$1" | exec "$2" spend record', "sh", JSON.stringify(l), process.env["OCTO_FEATHER_SPEND_WRITER"] ?? WRITER],
       { detached: true, stdio: ["ignore", "ignore", tui ? "pipe" : "inherit"] });
     child.on("error", () => {});
+    running.set(child, l);
+    child.on("close", () => running.delete(child));
     if (tui && child.stderr) {
       let err = "";
       child.stderr.on("data", (d: Buffer) => { err += d.toString(); });
@@ -89,10 +100,34 @@ function record(l: Line, ctx: any): void {
         try { if (err.trim()) ctx.ui.notify(err.trim(), "warning"); } catch { /* the UI is gone */ }
       });
     }
-    child.unref();
   } catch {
     // No shell or no process slot: the spend goes unrecorded; the reconcile shows the gap.
   }
+}
+
+// What settle reads of Pi's handler context.
+type Ctx = { mode?: string; ui?: { notify(message: string, kind: "warning"): void } } | undefined;
+
+// Waits for every writer still running, up to WAIT_MS; then kills each left with its process group.
+async function settle(ctx: Ctx): Promise<void> {
+  const live = (c: ChildProcess) => c.pid !== undefined && c.exitCode === null && c.signalCode === null;
+  const left = [...running.keys()].filter(live);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  if (left.length > 0) {
+    await Promise.race([
+      Promise.all(left.map((c) => new Promise((done) => c.once("close", done)))),
+      new Promise((done) => { timer = setTimeout(done, WAIT_MS); }),
+    ]);
+  }
+  clearTimeout(timer);
+  for (const [c, l] of running) {
+    if (!live(c) || c.pid === undefined) continue;
+    try { process.kill(-c.pid, "SIGKILL"); } catch { /* gone meanwhile */ }
+    const msg = `spend-ledger: spend unrecorded (1 call(s), ${l.cost_usd === null ? "unknown cost" : `$${l.cost_usd.toFixed(6)}`}): ` +
+      `${l.model}, its writer did not finish in ${String(WAIT_MS / 1000)} s and was stopped`;
+    try { if (ctx?.mode === "tui") ctx.ui?.notify(msg, "warning"); else process.stderr.write(msg + "\n"); } catch { /* no output left */ }
+  }
+  running.clear();
 }
 
 export default function (pi: any) {
@@ -107,4 +142,10 @@ export default function (pi: any) {
       // A message of a shape this file does not know: never the agent's problem.
     }
   });
+  const host = pi as { on(event: string, handler: (event: unknown, ctx: Ctx) => Promise<void>): void };
+  const end = async (_event: unknown, ctx: Ctx) => {
+    try { await settle(ctx); } catch { /* never the agent's problem */ }
+  };
+  host.on("agent_settled", end);
+  host.on("session_shutdown", end);
 }

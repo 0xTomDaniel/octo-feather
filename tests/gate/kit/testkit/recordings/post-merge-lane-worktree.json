@@ -1,0 +1,37 @@
+[
+ {
+  "request": "pr view 14 --json state,headRefOid,mergeCommit,baseRefName,headRefName -R 0xTomDaniel/octo-feather-realcase",
+  "out": "{\"baseRefName\":\"main\",\"headRefName\":\"gh1249-after-a-ci\",\"headRefOid\":\"7d7155984818c5a34a76e1dc1d7b6ab8b8793331\",\"mergeCommit\":{\"oid\":\"5b0274b8b2c4cd896a4d34de47ab76119cffb7fa\"},\"state\":\"MERGED\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-02: the gh reads `octo-feather-lane post-merge 14 HEAD --repo 0xTomDaniel/octo-feather-realcase` makes through step 7 for merged PR #14 (gh1249's realcase, bundle realcase-gh1249), its kit install a clone of that repo (tests/gate/kit/lane_post_merge_worktree.py, #1414); captured by tests/gate/kit/testkit/capture.py from scenarios/post-merge-lane-worktree.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "run list --commit 5b0274b8b2c4cd896a4d34de47ab76119cffb7fa --event push --json databaseId,status,conclusion,workflowName,url -R 0xTomDaniel/octo-feather-realcase",
+  "out": "[{\"conclusion\":\"success\",\"databaseId\":45494659057,\"status\":\"completed\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/45494659057\",\"workflowName\":\"check\"}]\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-02: the gh reads `octo-feather-lane post-merge 14 HEAD --repo 0xTomDaniel/octo-feather-realcase` makes through step 7 for merged PR #14 (gh1249's realcase, bundle realcase-gh1249), its kit install a clone of that repo (tests/gate/kit/lane_post_merge_worktree.py, #1414); captured by tests/gate/kit/testkit/capture.py from scenarios/post-merge-lane-worktree.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "repo view 0xTomDaniel/octo-feather-realcase --json nameWithOwner",
+  "out": "{\"nameWithOwner\":\"0xTomDaniel/octo-feather-realcase\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-02: the gh reads `octo-feather-lane post-merge 14 HEAD --repo 0xTomDaniel/octo-feather-realcase` makes through step 7 for merged PR #14 (gh1249's realcase, bundle realcase-gh1249), its kit install a clone of that repo (tests/gate/kit/lane_post_merge_worktree.py, #1414); captured by tests/gate/kit/testkit/capture.py from scenarios/post-merge-lane-worktree.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "repo view https://github.com/0xTomDaniel/octo-feather-realcase --json nameWithOwner",
+  "out": "{\"nameWithOwner\":\"0xTomDaniel/octo-feather-realcase\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-02: the gh reads `octo-feather-lane post-merge 14 HEAD --repo 0xTomDaniel/octo-feather-realcase` makes through step 7 for merged PR #14 (gh1249's realcase, bundle realcase-gh1249), its kit install a clone of that repo (tests/gate/kit/lane_post_merge_worktree.py, #1414); captured by tests/gate/kit/testkit/capture.py from scenarios/post-merge-lane-worktree.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "pr view 14 --json title,url -R 0xTomDaniel/octo-feather-realcase",
+  "out": "{\"title\":\"[gh1249] realcase after: lane A (gh10), ci\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/14\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-02: the gh reads `octo-feather-lane post-merge 14 HEAD --repo 0xTomDaniel/octo-feather-realcase` makes through step 7 for merged PR #14 (gh1249's realcase, bundle realcase-gh1249), its kit install a clone of that repo (tests/gate/kit/lane_post_merge_worktree.py, #1414); captured by tests/gate/kit/testkit/capture.py from scenarios/post-merge-lane-worktree.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ }
+]

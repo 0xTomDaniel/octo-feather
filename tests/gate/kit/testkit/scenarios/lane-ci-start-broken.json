@@ -1,0 +1,16 @@
+{
+ "tape": "lane-ci-start.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "group": "broken",
+ "about": "scratch PR 1418 with head gh1413-recording at X (the final head H, then a qc-subject commit changing a status file and app.py), ready: the read `octo-feather-lane ci-start 1418` makes there before it refuses (tests/gate/kit/lane_ci_start.py, broken)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "1418",
+   "--json",
+   "isDraft,headRefOid,baseRefName,headRefName"
+  ]
+ ]
+}
