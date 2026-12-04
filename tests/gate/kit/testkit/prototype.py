@@ -1,0 +1,75 @@
+"""A prototype candidate built with plain git, by lane 1's layout (#1439; its owner text:
+scripts/octo-feather-prototype --help on branch gh1439, The candidate on disk), for the items of
+the spec PR's strip and the lane's promotion (#1461) until lane 1's command lands; then they switch
+to it. One merge commit C on spec/SLUG's first-parent line: C^1 the spec-only state, C^2 the frozen
+prototype commit, its tree the prototype's whole change since the session's base joined with C^1,
+trailers `Prototype-Candidate: SLUG` and `Prototype-Base: <base>`. A second freeze first commits W
+removing the standing candidate's change (trailer `Prototype-Withdrawn: <that candidate>`), W the
+new candidate's first parent. The messages are lane 1's, word for word.
+
+`freeze` takes GIT, a git runner in the shaper's checkout (args to stdout), so the realcase demo's
+history (testkit/recordings/prototype-realcase.bundle) was built by this same code."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+
+def _tree(git: Callable[..., str], base: str, ours: str, theirs: str) -> str:
+    return git("merge-tree", "--write-tree", "--merge-base", base, ours, theirs).split()[0]
+
+
+def _standing(git: Callable[..., str], slug: str, tip: str) -> str | None:
+    """The newest candidate of SLUG on TIP's first-parent line no later commit there withdraws."""
+    fmt = (
+        "--format=%H%x1f%(trailers:key=Prototype-Candidate,valueonly,separator=%x2C)"
+        "%x1f%(trailers:key=Prototype-Withdrawn,valueonly,separator=%x2C)%x1e"
+    )
+    withdrawn: set[str] = set()
+    for record in git("log", "--first-parent", fmt, tip).split("\x1e"):
+        parts = record.strip("\n").split("\x1f")
+        if len(parts) != len(("sha", "candidate", "withdrawn")):
+            continue
+        sha, candidate, gone = parts
+        withdrawn.update(x for x in gone.split(",") if x)
+        if candidate == slug and sha not in withdrawn:
+            return sha
+    return None
+
+
+def freeze(git: Callable[..., str], slug: str, base: str, prototype: str) -> str:
+    """The candidate of prototype/SLUG at commit PROTOTYPE (session base BASE) on the checked-out
+    spec/SLUG, after a withdrawing commit when a candidate stands; the branch moved to it."""
+    tip = first = git("rev-parse", "HEAD")
+    earlier = _standing(git, slug, tip)
+    if earlier:
+        tree = _tree(git, earlier, tip, earlier + "^1")
+        first = git(
+            "commit-tree",
+            tree,
+            "-p",
+            tip,
+            "-m",
+            f"Withdraw prototype candidate {earlier[:12]} from spec/{slug}\n\n"
+            "Removes that candidate's prototype change, so the next candidate's first "
+            f"parent is the spec-only state.\n\nPrototype-Withdrawn: {earlier}",
+        )
+    tree = _tree(git, base, first, prototype)
+    c = git(
+        "commit-tree",
+        tree,
+        "-p",
+        first,
+        "-p",
+        prototype,
+        "-m",
+        f"Prototype candidate of spec/{slug}\n\nThe spec-only state {first[:12]} joined "
+        f"with prototype/{slug} at {prototype[:12]}: the prototype's whole change since the "
+        f"session's base {base[:12]}.\n\nPrototype-Candidate: {slug}\n"
+        f"Prototype-Base: {base}",
+    )
+    git("merge", "-q", "--ff-only", c)
+    return c

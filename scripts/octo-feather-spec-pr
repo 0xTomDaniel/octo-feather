@@ -21,7 +21,19 @@ nothing and exits 0. The steps, in order:
             at an exact commit, on that slug's review row).
   spec      SPEC is identical to the accepted commit, in HEAD and the working tree, and every
             commit after the accepted one (HEAD's first-parent line) changes only status files,
-            or is a merge of main git made alone (its tree git merge-tree's of its parents).
+            or is a merge of main git made alone (its tree git merge-tree's of its parents), or
+            is the accepted candidate's removing commit (strip): the one commit besides status
+            files and main merges that the spec PR publishes, because it is the one that keeps
+            the prototype's code, which no review or QC judged, out of main's tree (prototyping
+            #to-main-why); any other commit refuses.
+  strip     only when the accepted commit is a prototype candidate (a merge commit with the
+            trailer `Prototype-Candidate: <slug>`; octo-feather-prototype --help, The candidate
+            on disk; prototyping #to-main-strip): the commit right after it removes exactly the
+            prototype's change, `git revert -m 1` of the candidate on it (its tree the
+            candidate's first parent's, the spec-only state), its message ending in the trailers
+            `Owners: none` and `Prototype-Removed: <candidate>`, by which a lane finds it in
+            main's history (octo-feather-lane promote <slug>). Made on HEAD when HEAD is the
+            candidate; already there, nothing made; another commit there refuses.
   main      origin's default branch not in HEAD: merged in (git merge --no-ff) only when git
             merges it alone and the merged tree holds each SPEC as accepted; a conflict refuses
             naming the files, nothing merged.
@@ -34,8 +46,9 @@ nothing and exits 0. The steps, in order:
   commit    the status files changed: one commit of them alone, subject `spec status: <slug>
             accepted at <short>, <N new criteria planned | no criterion added or removed>`, body
             `Owners: none` (as octo-feather-qc writes its status commit). Checked on the commit:
-            it is the only commit after the accepted one besides merges of main and changes only
-            status files. Then, when the repo has scripts/check-owner-field, the whole range the
+            it is the only commit after the accepted one besides merges of main and the removing
+            commit (strip), and changes only status files. Then, when the repo has
+            scripts/check-owner-field, the whole range the
             PR publishes is checked before any push, the PR base to HEAD:
             `scripts/check-owner-field --base <origin's default branch> --head HEAD` (it reads
             their merge base to HEAD; which commits pass is its rule alone); a failure refuses
@@ -59,7 +72,8 @@ nothing and exits 0. The steps, in order:
 
 The PR body: one acceptance line per distinct acceptance (the owner's Accept time, the
 acceptance id and the accepted commit, from octo-feather-accepted), a criteria line per SPEC, a
-line per merge of main (the main commit merged), the overlap line (each open PR on the same
+prototype line when the accepted commit is a candidate (its removing commit), a line per merge of
+main (the main commit merged), the overlap line (each open PR on the same
 specs and its trial merge, or none), and the --notes FILE text verbatim: the command writes no
 prose about the change. It reads and writes no tracker.
 
@@ -85,6 +99,11 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 KIT = Path(__file__).resolve().parent
+# The kit modules beside this script (scripts/correction_lanes.py docstring): the prototype history
+# octo-feather-lane promote reads, one rule for the removing commit both sides check.
+sys.path.insert(0, str(KIT))
+from lane_promote import candidate_slug, removed, removing_commit  # noqa: E402
+
 ACCEPTED = KIT / "octo-feather-accepted"
 STATUS = KIT / "octo-feather-spec-status"
 ACCEPT_RE = re.compile(r"^accepted (\S+) slug=(\S*) at=(\S*) session=.* id=(\S*) handoff=\S*$")
@@ -374,10 +393,40 @@ def spec_as_accepted(spec: str, statuses: set[str], commit: str, main: str) -> N
             why = f"{spec} in {what} differs from the accepted commit {short(commit)}"
             refuse("spec", why, "restore the accepted text, or the owner accepts the new one")
     for rev in after_accepted(commit, main)[0]:
+        if removed(rev) == commit:
+            continue
         if set(changed(rev)) - statuses:
             why = f"commit {short(rev)} after the accepted one changes {', '.join(changed(rev))}"
             refuse("spec", why, "move it off the branch: the spec PR adds only the status file")
     ok("spec", f"{spec} identical to the accepted commit {short(commit)}")
+
+
+def strip(commit: str, main: str) -> None:
+    """The removing commit of the accepted COMMIT when it is a prototype candidate: already right
+    after it, or made on HEAD at it (--help, strip); nothing when COMMIT is no candidate."""
+    slug = candidate_slug(commit)
+    if slug is None:
+        return
+    after = after_accepted(commit, main)[0]
+    done = "already there"
+    if after and removed(after[-1]) == commit:
+        r = after[-1]
+    elif after:
+        why = f"commit {short(after[-1])} after the accepted candidate {short(commit)} is not "
+        why += "its removing commit"
+        fix = f"git reset --hard {short(commit)} (the status commit is made again), rerun"
+        refuse("strip", why, fix)
+    else:
+        msg = removing_commit(commit, slug)
+        r = git("commit-tree", f"{commit}^1^{{tree}}", "-p", commit, "-m", msg)
+        p = run(["git", "merge", "-q", "--ff-only", r])
+        if p.returncode:
+            why = f"git merge --ff-only {short(r)} failed: {p.stderr.strip()}"
+            refuse("strip", why, "commit or move the working tree's changes, rerun")
+        done = "committed"
+    files = len(git("diff", "--name-only", commit, r).splitlines())
+    what = f"{files} files; {done}; its tree the candidate's first parent's"
+    ok("strip", f"{short(r)} removes candidate {short(commit)}'s change ({what})")
 
 
 def merge_main(main: str, accs: list[tuple[str, Acceptance]]) -> None:
@@ -528,7 +577,7 @@ def status_commit(
         done = "committed"
     after: list[str] = []
     for a in accs:
-        after = after_accepted(a.commit, main)[0]
+        after = [r for r in after_accepted(a.commit, main)[0] if removed(r) != a.commit]
         if len(after) > 1 or (after and not set(changed(after[0])) <= set(statuses)):
             why = f"{len(after)} commits after the accepted one, not one changing only {status}"
             refuse("commit", why, "squash them into one status commit")
@@ -582,7 +631,11 @@ def overlap(specs: list[str], branch: str) -> str:
 
 
 def body(
-    accs: list[tuple[str, Acceptance]], diffs: list[Change], main: str, notes: str, overlaps: str
+    accs: list[tuple[str, Acceptance]],
+    diffs: list[Change],
+    main: str,
+    notes: str,
+    overlaps: str,
 ) -> str:
     lines = list(
         dict.fromkeys(
@@ -599,6 +652,14 @@ def body(
         name = Path(spec).name.removesuffix(".spec.html")
         gone = f"removed: {', '.join(diff.removed) or 'none'}"
         lines.append(f"Criteria: {name}: {new}; {kept}; {text}; {gone}.")
+    c, slug = accs[0][1].commit, accs[0][1].slug
+    stripped = next((r for r in after_accepted(c, main)[0] if removed(r) == c), None)
+    if stripped:
+        lines.append(
+            f"Prototype: candidate {c} removed by {stripped} (its tree the candidate's first "
+            f"parent's): main's tree gets none of the prototype's code; the owning lane's first "
+            f"ticket promotes it (octo-feather-lane promote {slug})."
+        )
     merged = dict.fromkeys(m for _, a in accs for _, m in after_accepted(a.commit, main)[1])
     lines += [
         f"Main {m} merged in by git, no conflict; each spec file identical to the accepted commit."
@@ -775,6 +836,10 @@ def main(argv: list[str]) -> int:
     accs = [(s, accepted(s, named.group(1))) for s in specs]
     for s, a in accs:
         spec_as_accepted(s, set(statuses), a.commit, main_ref)
+    if len({a.commit for _, a in accs}) > 1 and any(candidate_slug(a.commit) for _, a in accs):
+        why = "the specs name several accepted commits, one a prototype candidate"
+        refuse("strip", why, "the owner accepts every spec at the candidate commit, then rerun")
+    strip(accs[0][1].commit, main_ref)
     merge_main(main_ref, accs)
     diffs = status_files(accs, statuses, main_ref)
     status_commit(statuses, [a for _, a in accs], diffs, main_ref)
