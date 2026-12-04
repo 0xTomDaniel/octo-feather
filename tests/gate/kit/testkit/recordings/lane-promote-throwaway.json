@@ -1,0 +1,9 @@
+[
+ {
+  "request": "pr view 66 --json state,mergeCommit,headRefName,commits",
+  "out": "{\"commits\":[{\"authoredDate\":\"2026-12-04T21:38:00Z\",\"authors\":[{\"email\":\"scrubbed@example.invalid\",\"id\":\"\",\"login\":\"\",\"name\":\"octo-feather demo\"}],\"committedDate\":\"2026-12-04T21:38:00Z\",\"messageBody\":\"The throwaway prototype's finding is the spec's farewell criterion; its code stays in its own session, never on this branch (prototyping #kinds-disposable).\\n\\nOwners: none\",\"messageHeadline\":\"Seed spec gh1459-throwaway (shaped with a throwaway prototype)\",\"oid\":\"85570aa726243d9dad58aaa3cd6a4014cee66bdd\"},{\"authoredDate\":\"2026-12-04T21:38:00Z\",\"authors\":[{\"email\":\"scrubbed@example.invalid\",\"id\":\"\",\"login\":\"\",\"name\":\"octo-feather demo\"}],\"committedDate\":\"2026-12-04T21:38:00Z\",\"messageBody\":\"…lanned\\n\\nOwners: none\",\"messageHeadline\":\"spec status: gh1459-throwaway accepted at 85570aa7, 1 new criterion p…\",\"oid\":\"f526e01ccec0c55a7e324246ded353f16906c375\"}],\"headRefName\":\"spec/gh1459-throwaway\",\"mergeCommit\":{\"oid\":\"ac274eb3b632323a8ad551d4e34dee3454c3c877\"},\"state\":\"MERGED\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: realcase after the #1463 demo: spec PR #66 (spec/gh1459-throwaway, a spec shaped with a throwaway prototype: no candidate, no removing commit) merged with a merge commit onto main after #64: its merge and its commits as gh lists them (tests/gate/kit/prototype_promote.py); captured by tests/gate/kit/testkit/capture.py from scenarios/lane-promote-throwaway.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: commit e-mail (2)"
+ }
+]

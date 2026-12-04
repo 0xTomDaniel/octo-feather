@@ -1,0 +1,8 @@
+{
+ "tape": "lane-promote-throwaway.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "about": "realcase after the #1463 demo: spec PR #66 (spec/gh1459-throwaway, a spec shaped with a throwaway prototype: no candidate, no removing commit) merged with a merge commit onto main after #64: its merge and its commits as gh lists them (tests/gate/kit/prototype_promote.py)",
+ "commands": [
+  ["gh", "pr", "view", "66", "--json", "state,mergeCommit,headRefName,commits"]
+ ]
+}

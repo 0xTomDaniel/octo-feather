@@ -9,6 +9,7 @@ from prototype_promote import (
     promote_conflict_realcase,
     promote_realcase,
     promote_refused,
+    promote_throwaway,
     promote_whole,
 )
 
@@ -49,3 +50,11 @@ def test_promote_conflict_realcase(case: Case) -> None:
 )
 def test_promote_whole(case: Case) -> None:
     case(promote_whole)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion(
+    "prototyping#acceptance-disposable-no-promotion", source="tests/gate/kit/prototype_promote.py"
+)
+def test_promote_throwaway(case: Case) -> None:
+    case(promote_throwaway)
