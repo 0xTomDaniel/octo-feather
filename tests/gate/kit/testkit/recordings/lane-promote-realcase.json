@@ -1,0 +1,16 @@
+[
+ {
+  "request": "pr view 62 --json state,mergeCommit,headRefOid",
+  "out": "{\"headRefOid\":\"1435b7d4294ec9d3217b0074ffbca2f101ea4b1f\",\"mergeCommit\":{\"oid\":\"d5be7e659b987ce37c460aef08147c772c308aaa\"},\"state\":\"MERGED\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: realcase after the #1461 demo: spec PR #62 merged (a merge commit), main advanced by #64 (README only), then lane branch gh1459-promote-demo from that main, its first commit octo-feather-lane promote gh1459-demo's, pushed, its draft PR #65 opened: the spec PR's merge and the draft PR's commits as gh lists them (tests/gate/kit/prototype_promote.py); captured by tests/gate/kit/testkit/capture.py from scenarios/lane-promote-realcase.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: commit e-mail (1)"
+ },
+ {
+  "request": "pr view 65 --json isDraft,baseRefName,headRefName,commits",
+  "out": "{\"baseRefName\":\"main\",\"commits\":[{\"authoredDate\":\"2026-12-05T19:06:40Z\",\"authors\":[{\"email\":\"scrubbed@example.invalid\",\"id\":\"\",\"login\":\"\",\"name\":\"octo-feather demo\"}],\"committedDate\":\"2026-12-05T19:06:40Z\",\"messageBody\":\"Undoes 2b3ff66bafec, the spec PR's commit removing candidate 50429368a030: the prototype's whole change (the candidate against its first parent) applied on current main, for the lane to harden or rewrite under the full gate and review (prototyping #to-main-promote).\\n\\nOwners: none\\nPrototype-Promoted: 2b3ff66bafec861066568840e6e6f25291e59b90\",\"messageHeadline\":\"Promote prototype gh1459-demo onto main bbd04a71d95e\",\"oid\":\"4d59722414db7e231858b04e546c07e00818dd50\"}],\"headRefName\":\"gh1459-promote-demo\",\"isDraft\":true}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: realcase after the #1461 demo: spec PR #62 merged (a merge commit), main advanced by #64 (README only), then lane branch gh1459-promote-demo from that main, its first commit octo-feather-lane promote gh1459-demo's, pushed, its draft PR #65 opened: the spec PR's merge and the draft PR's commits as gh lists them (tests/gate/kit/prototype_promote.py); captured by tests/gate/kit/testkit/capture.py from scenarios/lane-promote-realcase.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: commit e-mail (1)"
+ }
+]

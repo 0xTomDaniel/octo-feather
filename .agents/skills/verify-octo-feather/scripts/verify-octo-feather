@@ -42,7 +42,7 @@ import tomllib
 ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
-            "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state")
+            "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -4496,7 +4496,8 @@ def drive_spec_pr(f: Feature) -> None:
     #58 on base gh275-ci, a status-only push and the rerun that closes and reopens it once) replayed: origin a bare
     repo holding every ref of the bundle (refs/pull/N/head as GitHub served them), its main the one each demo found, the
     owner's Accept as the demo's in a scratch Spec Chat state, the demo's commit identity and dates, the testkit's gh
-    first on PATH answering only the demo's recorded gh calls, unmodified. Cases: features/spec-pr.md."""
+    first on PATH answering only the demo's recorded gh calls, unmodified; last the prototype demo (PR #62, its strip;
+    spec_pr_prototype). Cases: features/spec-pr.md."""
     kit = Path(f.s.repo)
     rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
     side = "hu" + "man"  # Spec Chat's owner side of a spool (scripts/octo-feather-accepted SPOOL_SIDE)
@@ -4622,8 +4623,156 @@ def drive_spec_pr(f: Feature) -> None:
                         and r.out.startswith("overlap: ok #44 gh275-other conflicts in ")
                         and not [x for x in calls if x.startswith("issue ")])
             f.check(name, ran)
+    spec_pr_prototype(f, sc, base, side, tape, accept)
     f.env, f.pre = {}, []
     say(f"spec-pr evidence: {f.d}")
+
+
+# The prototype demo (#1461): realcase spec PR #62 from a candidate accepted after a second freeze; its git side
+# prototype-realcase.bundle (main-before, accepted, published, merged), its gh side the reads of the run's rerun.
+SPEC_PR_PROTO_SPEC = "docs/specs/gh1459-demo.spec.html"
+SPEC_PR_PROTO_ACCEPTED = "50429368a030ad7ef48fd948591bfe614215562e"
+SPEC_PR_PROTO_HANDOFF = ("1796492000000000000-handoff-hgh1459demo1.json",
+                 ('{{"id": "hgh1459demo1", "event": "handoff", "anchorId": "", "target": null, "quote": null, '
+                 '"text": "batch from http", "actor": "{side}", "createdAt": "2026-12-04T17:31:00.000Z", '
+                 '"schemaVersion": 1, "version": "8d88720df59f8c9808eb5e2f433576ea331fe9d1893ed79501668b98e8aff461"}}'))
+SPEC_PR_PROTO_NOTES = ("Build notes (the shaper's, not spec text): the prototype demo of lane gh1459, #1461.\n"
+               "One lane owns the prototype: it promotes it first.\n")
+
+
+def demo_identity(git: Callable[..., str], o: Path, rev: str) -> dict[str, str]:
+    """The commit identity and dates of REV in repo O, as git's environment."""
+    who = git(o, "log", "-1", "--format=%an%n%ae%n%ad%n%cn%n%ce%n%cd", "--date=raw", rev).split("\n")
+    return dict(zip([f"GIT_{r}_{k}" for r in ("AUTHOR", "COMMITTER") for k in ("NAME", "EMAIL", "DATE")], who, strict=True))
+
+
+def spec_pr_prototype(f: Feature, sc: Path, base: dict[str, str], side: str,  # noqa: PLR0913, PLR0917
+                      tape: Callable[[list[Any]], None], accept: Callable[..., None]) -> None:
+    """The spec-pr `prototype` case (features/spec-pr.md): the strip step on the realcase demo, replayed."""
+    rec = Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "recordings"
+    store = Path(base["FAKE_GH"])
+    d = sc / "prototype"
+    o, w, xdg = d / "origin.git", d / "w", d / "xdg"
+
+    def git(at: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
+                              env=case_env(base)).stdout.strip()
+
+    git(sc, "init", "-q", "--bare", "-b", "main", str(o))
+    git(o, "fetch", "-q", str(rec / "prototype-realcase.bundle"), "refs/*:refs/*")
+    main = git(o, "rev-parse", "main-before^{commit}")
+    git(o, "update-ref", "refs/heads/main", main)
+    git(o, "update-ref", "refs/heads/spec/gh1459-demo", SPEC_PR_PROTO_ACCEPTED)
+    git(sc, "clone", "-q", "-b", "spec/gh1459-demo", str(o), str(w))
+    git(w, "remote", "set-head", "origin", "main")
+    pub = git(o, "rev-parse", "published^{commit}")
+    accept(w, xdg, (SPEC_PR_PROTO_SPEC, "gh1459-demo", f"spec:gh1459-demo:octo-feather-realcase::{SPEC_PR_PROTO_SPEC}", SPEC_PR_PROTO_ACCEPTED),
+           (SPEC_PR_PROTO_HANDOFF[0], SPEC_PR_PROTO_HANDOFF[1].format(side=side)))
+    (d / "notes.md").write_text(SPEC_PR_PROTO_NOTES)
+    tape(json.loads((rec / "spec-pr-prototype.json").read_text()))
+    f.env = base | demo_identity(git, o, pub) | {"XDG_STATE_HOME": str(xdg)}
+    f.pre = ["env", "-C", str(w)]
+    f.run("prototype", "octo-feather-spec-pr", "--notes", str(d / "notes.md"))
+    after = git(w, "rev-list", "--first-parent", f"{SPEC_PR_PROTO_ACCEPTED}..HEAD").split()
+    removing = after[-1] if after else ""
+    f.obs("prototype", "gh-calls", (store / "log").read_text())
+    f.obs("prototype", "after", "\n".join(after))
+    f.obs("prototype", "published", pub)
+    f.obs("prototype", "removing-parents", git(w, "rev-list", "--parents", "-n1", removing).split(" ", 1)[1] if removing else "")
+    f.obs("prototype", "removing-tree", git(w, "rev-parse", f"{removing}^{{tree}}") if removing else "")
+    f.obs("prototype", "spec-only-tree", git(w, "rev-parse", f"{SPEC_PR_PROTO_ACCEPTED}^1^{{tree}}"))
+    f.obs("prototype", "removing-trailer", git(w, "log", "-1", "--format=%(trailers:key=Prototype-Removed,valueonly)",
+                                               removing) if removing else "")
+    f.obs("prototype", "pr-files", git(w, "diff", "--name-only", f"{main}...HEAD"))
+    f.check("prototype", lambda r: r.code == 0 and r.o["after"].split() == [r.o["published"], removing]
+            and r.o["removing-parents"] == SPEC_PR_PROTO_ACCEPTED and r.o["removing-tree"] == r.o["spec-only-tree"]
+            and r.o["removing-trailer"].strip() == SPEC_PR_PROTO_ACCEPTED
+            and r.o["pr-files"].split() == [SPEC_PR_PROTO_SPEC, SPEC_PR_PROTO_SPEC.replace(".spec.html", ".status.json")]
+            and any(x.startswith(f"strip: ok {removing[:12]} removes candidate {SPEC_PR_PROTO_ACCEPTED[:12]}'s change")
+                    for x in r.out.splitlines())
+            and not [x for x in r.o["gh-calls"].splitlines()
+                     if x.startswith(("pr create", "pr edit", "pr close", "pr reopen", "api -X", "issue "))])
+
+
+def drive_lane_promote(f: Feature) -> None:
+    """octo-feather-lane promote as the supervisor runs it first in the pilot of a lane owning an accepted prototype,
+    offline: the realcase demo (prototype-realcase.bundle: main after spec PR #62 and #64; tags accepted, promoted)
+    in a fresh clone on a lane branch from origin/main, with the demo's identity and date (the tag promoted's), then its
+    rerun; refusals on a scratch main with no removing commit and on a lane branch with a commit of its own. No gh call:
+    draft PR #65's first commit is read from lane-promote-realcase.json. Cases: features/lane-promote.md."""
+    kit = Path(f.s.repo)
+    rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
+    sc = RUN_DIR / "scratch" / "lane-promote"
+    shutil.rmtree(sc, ignore_errors=True)
+    sc.mkdir(parents=True)
+    base = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto",
+            "GIT_CONFIG_VALUE_0": "false", "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false"}
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com"}
+
+    def git(at: Path, *args: str, env: dict[str, str] | None = None) -> str:
+        return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
+                              env=case_env(base | (env or {}))).stdout.strip()
+
+    o, w = sc / "origin.git", sc / "w"
+    git(sc, "init", "-q", "--bare", "-b", "main", str(o))
+    git(o, "fetch", "-q", str(rec / "prototype-realcase.bundle"), "refs/*:refs/*")
+    git(sc, "clone", "-q", str(o), str(w))
+    git(w, "switch", "-q", "-c", "gh1459-promote-demo", "origin/main")
+    main = git(w, "rev-parse", "origin/main")
+    promoted = git(o, "rev-parse", "promoted^{commit}")
+    tape = json.loads((rec / "lane-promote-realcase.json").read_text())
+    draft = json.loads(next(x["out"] for x in tape if x["request"].startswith("pr view 65 ")))
+    f.env = base | demo_identity(git, o, promoted)
+    f.pre = ["env", "-C", str(w)]
+    f.run("realcase", "octo-feather-lane", "promote", "gh1459-demo")
+    head = git(w, "rev-parse", "HEAD")
+    f.obs("realcase", "head", head)
+    f.obs("realcase", "own", git(w, "rev-list", f"{main}..HEAD"))
+    f.obs("realcase", "draft-first", f"{draft['isDraft']} {draft['commits'][0]['oid']}")
+    f.obs("realcase", "diff", git(w, "diff", "--name-status", main, "HEAD"))
+    f.check("realcase", lambda r: r.code == 0 and r.out.startswith(f"promote: ok {r.o['head']} ")
+            and r.o["head"] == promoted and r.o["own"].split() == [promoted]
+            and r.o["draft-first"] == f"True {promoted}"
+            and r.o["diff"].splitlines() == ["A\trealcase/app/greet.py", "A\trealcase/app/test_greet.sh"])
+    f.run("rerun", "octo-feather-lane", "promote", "gh1459-demo")
+    f.obs("rerun", "head", git(w, "rev-parse", "HEAD"))
+    f.check("rerun", lambda r: r.code == 0 and r.out.startswith(f"promote: ok {promoted} ") and "already" in r.out
+            and r.o["head"] == promoted)
+    git(w, "switch", "-q", "-c", "own", "origin/main")
+    (w / "x.txt").write_text("x\n")
+    git(w, "add", "-A")
+    git(w, "commit", "-q", "-m", "x", env=ident)
+    own = git(w, "rev-parse", "HEAD")
+    f.run("own-commit", "octo-feather-lane", "promote", "gh1459-demo")
+    f.obs("own-commit", "head", git(w, "rev-parse", "HEAD"))
+    f.check("own-commit", lambda r: r.code == 1 and "the promotion is the lane branch's first commit" in r.err
+            and r.o["head"] == own)
+    # not-found: a scratch main holding a candidate merged as is, with no removing commit
+    o2, t = sc / "scratch.git", sc / "t"
+    git(sc, "init", "-q", "--bare", "-b", "main", str(o2))
+    git(sc, "clone", "-q", str(o2), str(t))
+    (t / "README").write_text("r\n")
+    git(t, "add", "-A")
+    git(t, "commit", "-q", "-m", "base", env=ident)
+    git(t, "switch", "-q", "-c", "prototype/p")
+    (t / "app.py").write_text("v1\n")
+    git(t, "add", "-A")
+    git(t, "commit", "-q", "-m", "prototype", env=ident)
+    git(t, "switch", "-q", "main")
+    git(t, "merge", "-q", "--no-ff", "-m", "Prototype candidate of spec/p\n\nPrototype-Candidate: p", "prototype/p",
+        env=ident)
+    git(t, "push", "-q", "origin", "main")
+    git(t, "switch", "-q", "-c", "lane", "origin/main")
+    lane = git(t, "rev-parse", "HEAD")
+    f.env = base | ident
+    f.pre = ["env", "-C", str(t)]
+    f.run("not-found", "octo-feather-lane", "promote", "p")
+    f.obs("not-found", "head", git(t, "rev-parse", "HEAD"))
+    f.check("not-found", lambda r: r.code == 1
+            and "no commit in origin/main's history removes a prototype candidate of p" in r.err and r.o["head"] == lane)
+    f.env, f.pre = {}, []
+    say(f"lane-promote evidence: {f.d}")
 
 
 class _ShownValue(html.parser.HTMLParser):
@@ -5853,6 +6002,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "lane-start": drive_lane_start,
     "director-relaunch": drive_director_relaunch,
     "spec-pr": drive_spec_pr,
+    "lane-promote": drive_lane_promote,
     "prototype-restart": drive_prototype_restart,
     "prototype-spike": drive_prototype_spike,
     "prototype-freeze": drive_prototype_freeze,

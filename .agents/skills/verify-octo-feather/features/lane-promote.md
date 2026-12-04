@@ -1,0 +1,41 @@
+# lane-promote
+
+Criteria:
+
+- [prototyping#acceptance-promotion](../../../../docs/specs/prototyping.spec.html#acceptance-promotion)
+
+Drive criterion: `prototyping#acceptance-promotion`
+
+The rules the command applies (what it finds, what it commits, its refusals): `octo-feather-lane --help`, promote. The spec PR's removing commit it undoes: `octo-feather-spec-pr --help`, strip.
+
+## Sub-features
+
+- `realcase` the realcase demo (0xTomDaniel/octo-feather-realcase): spec PR #62 merged with a merge commit, main moved by #64 (README.md only), a fresh clone's lane branch from main; the promotion commit is draft PR #65's first commit; the prototype accepted after a second freeze, so only the newest candidate's change comes back.
+- `rerun` the same command again on that branch: it prints the same commit, nothing changed.
+- `not-found` a main with no removing commit for the slug: refused, the branch unchanged.
+- `own-commit` a lane branch with a commit of its own past main: refused, the branch unchanged.
+
+## How to get to it (user POV)
+
+- The supervisor, first step of the pilot of the lane that owns an accepted evolutionary prototype (`agents/supervisor.md`, Pilot first), in the lane's checkout on its branch made from origin's default branch: `octo-feather-lane promote <slug>`, `<slug>` the spec branch's (`spec/<slug>`).
+- It prints `promote: ok <commit> Promote prototype <slug> onto main <short> (candidate <short>, removed by <short>)`, or `octo-feather-lane promote: <why>; fix: ...`, exit 1.
+
+## Driving it with verify-octo-feather
+
+Preconditions: `verify-octo-feather launch` printed `ready`; `verify-octo-feather doctor` exits 0.
+
+Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive lane-promote`. Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/lane-promote/`; each case's HEAD as `<case>.obs.head`, the realcase's diff to main as `realcase.obs.diff` and draft PR #65's recorded first commit as `realcase.obs.draft-first`.
+
+Offline: git's origin is a scratch bare repo holding every ref of `tests/gate/kit/testkit/recordings/prototype-realcase.bundle` (main after #64; tags `accepted`, `promoted`); the lane is a fresh `git clone` of it on `git switch -c gh1459-promote-demo origin/main`, with the commit identity and date of the tag `promoted`. No gh call: the draft PR's commits are read from `lane-promote-realcase.json`.
+
+- **Realcase** (`realcase`). `octo-feather-lane promote gh1459-demo`: observe exit 0, `promote: ok <sha> ...`, `<sha>` HEAD, the tag `promoted`, and the first commit `pr view 65 --json ...commits` recorded; `git diff --name-status origin/main HEAD` exactly `A realcase/app/greet.py`, `A realcase/app/test_greet.sh`; no `realcase/app/notes.txt`.
+- **Rerun** (`rerun`). The same command: exit 0, `(already gh1459-promote-demo's first commit)`, HEAD unchanged.
+- **Not found** (`not-found`). A scratch origin whose main holds a candidate merged as is (a merge commit with `Prototype-Candidate: p`, no removing commit), on lane branch `lane` from it: exit 1, `no commit in origin/main's history removes a prototype candidate of <slug>`.
+- **Own commit** (`own-commit`). A branch `own` from the realcase's origin/main with one commit of its own: exit 1, `the promotion is the lane branch's first commit`, HEAD unchanged.
+- **Side effects.** Every cwd stays empty and the kit's `git status` unchanged.
+
+## Gotchas
+
+- The promotion commit is the demo's to the byte only with the demo's identity and date (the tag `promoted`'s); another date gives another commit, and the draft PR's recorded first commit no longer matches.
+- The removing commit is found in origin's default branch's history, so the spec PR must merge with a merge commit; a squash or rebase merge leaves nothing to find (prototyping #to-main-strip).
+- The demo's PR #65 is a draft never merged: realcase main keeps none of the prototype's code.
