@@ -5,6 +5,7 @@ into the candidate the owner may accept (prototyping spec #states, #states-candi
 
   octo-feather-prototype start SLUG SPEC --owner PANE [--prototype ADDRESS]
   octo-feather-prototype freeze SLUG
+  octo-feather-prototype restart SLUG
   octo-feather-prototype stop SLUG
 
 SLUG is the spec's slug: its shaping branch is spec/SLUG, its Spec Chat review row is under SLUG.
@@ -45,7 +46,18 @@ freeze  Run from any checkout of the target. Refuses (exit 2), naming each, whil
         prototype is stopped first. A prototype that does not answer is stopped, its checkout
         removed, and freeze exits 1 with spec/SLUG unmoved.
 
-stop    Stops the prototype freeze served, if it runs. The live prototype is the prototyper's.
+restart Run from any checkout of the target. Stops the live prototype restart started for the
+        session, if it runs, and starts it again: the target's prototype command (below) from the
+        prototyper's checkout as it stands, uncommitted edits included. So the scratch state it
+        kept, a value the owner saved, ends with it, and the screen answers from the target's
+        fixtures again (prototyping #safety-fixtures, #safety-target); a first restart starts it.
+        It keeps its address while the port is free, else takes another; while no candidate
+        stands it points the session's Spec Chat row at it (`review-host register ... --prototype
+        <address>`). Prints `prototype: <address> from <checkout>`. The kit only stops and starts
+        the target's command; the prototyper writes the prototype and asks for a restart
+        (prototyping #who, #boundary-target).
+
+stop    Stops the prototypes the kit serves for the session, freeze's and restart's, if they run.
 
 The candidate on disk: one merge commit C on spec/SLUG's first-parent line.
   - First parent C^1: the spec-only state, the spec, its mockup files and the rest of spec/SLUG
@@ -68,18 +80,20 @@ as the first line whose second field is SLUG in
 and the accepted one as the commit the owner's Accept spec names (Spec Chat's hand-off).
 
 The target's prototype command (prototyping #boundary-target, #safety-target): the one line
-`Prototype command: <command>` in the AGENTS.md at the candidate's root, run by `sh -c` from
-that checkout's root with PORT set to a free loopback port; it serves the prototype at the root
-of http://127.0.0.1:$PORT/ on fixture data. Its process group runs until stop or the next
-freeze; its output goes to SLUG.frozen.log beside the record.
+`Prototype command: <command>` in the AGENTS.md at the root of the checkout it serves (the
+candidate's for freeze, the prototyper's for restart), run by `sh -c` from that root with PORT
+set to a free loopback port; it serves the prototype at the root of http://127.0.0.1:$PORT/ on
+fixture data, keeping what it is sent in scratch state that ends when it stops. Its process
+group runs until stop or the next freeze (restart: the next restart); its output goes to
+SLUG.frozen.log (SLUG.live.log) beside the record.
 
 The session's record: <git common dir>/octo-feather/prototype/SLUG.json (git rev-parse
 --git-common-dir), JSON naming the spec, the shaper's checkout, the owner pane, the
-prototyper's branch, checkout and base, and the frozen candidate, its checkout and served
-process. Why there: a session is machine-local (checkouts, processes, a pane), so its record
-lives with the clone holding them, seen from each of its worktrees, never tracked or pushed,
-gone with the clone; the base it keeps makes "the prototype's whole change" exact after any
-number of freezes.
+prototyper's branch, checkout and base, the frozen candidate, its checkout and served
+process, and the live prototype restart serves. Why there: a session is machine-local
+(checkouts, processes, a pane), so its record lives with the clone holding them, seen from each
+of its worktrees, never tracked or pushed, gone with the clone; the base it keeps makes "the
+prototype's whole change" exact after any number of freezes.
 
 Needs git 2.40 or later (merge-tree --merge-base) and Spec Chat's clone where review-host finds
 it ($SPEC_CHAT_CLONE). Exit: 0 done; 1 an error; 2 refused, nothing changed.
@@ -352,10 +366,11 @@ def answers(address: str) -> bool:
         return False
 
 
-def serve(checkout: Path, log: Path) -> tuple[int, str]:
-    """The target's prototype command from CHECKOUT in a process group of its own: (its pid, its
-    address) once it answers; FailedError, the group stopped, when it exits or never answers."""
-    command, port = prototype_command(checkout), free_port()
+def serve(checkout: Path, log: Path, port: int | None = None) -> tuple[int, str]:
+    """The target's prototype command from CHECKOUT in a process group of its own, at PORT or a
+    free one: (its pid, its address) once it answers; FailedError, the group stopped, when it exits
+    or never answers."""
+    command, port = prototype_command(checkout), port or free_port()
     address = f"http://127.0.0.1:{port}"
     with log.open("ab") as out:
         process = subprocess.Popen(
@@ -562,15 +577,43 @@ def freeze(args: argparse.Namespace) -> list[str]:
     return [f"candidate: {candidate}", f"review: {link}", *screens]
 
 
+def restart(args: argparse.Namespace) -> list[str]:
+    session = Session(Path.cwd(), args.slug)
+    with session.locked():
+        session.load()
+        record = session.data
+        checkout = Path(record["checkout"])
+        live: dict[str, Any] = record.get("live") or {}
+        if live.get("pid"):
+            stop_group(int(live["pid"]))
+        before: str | None = live.get("address")
+        port = int(before.rsplit(":", 1)[1]) if before and not answers(before) else None
+        session.data["live"] = None
+        session.save()
+        pid, address = serve(checkout, session.folder / f"{args.slug}.live.log", port)
+        session.data["live"] = {"checkout": str(checkout), "pid": pid, "address": address}
+        session.save()
+        if address != before and not record.get("frozen"):
+            register(args.slug, record["owner"], Path(record["shaper"]) / record["spec"], address)
+    return [f"prototype: {address} from {checkout}"]
+
+
 def stop(args: argparse.Namespace) -> list[str]:
     session = Session(Path.cwd(), args.slug)
     with session.locked():
         session.load()
-        frozen = session.data.get("frozen")
+        frozen, live = session.data.get("frozen"), session.data.get("live")
         stop_frozen(Path(session.data["shaper"]), session, remove=False)
-    if frozen and frozen.get("pid"):
-        return [f"stopped: {frozen['address']} ({frozen['candidate']})"]
-    return [f"nothing served for {args.slug}"]
+        if live and live.get("pid"):
+            stop_group(int(live["pid"]))
+            session.data["live"] = {**live, "pid": None}
+            session.save()
+    lines = [
+        f"stopped: {served['address']} ({served.get('candidate') or served['checkout']})"
+        for served in (frozen, live)
+        if served and served.get("pid")
+    ]
+    return lines or [f"nothing served for {args.slug}"]
 
 
 def main(argv: list[str]) -> int:
@@ -585,10 +628,12 @@ def main(argv: list[str]) -> int:
     sub.add_argument("--prototype", metavar="ADDRESS", help="where the live prototype answers")
     sub = commands.add_parser("freeze", help="make the candidate, serve it, point the row at it")
     sub.add_argument("slug")
-    sub = commands.add_parser("stop", help="stop the prototype freeze served")
+    sub = commands.add_parser("restart", help="stop the live prototype and start it again")
+    sub.add_argument("slug")
+    sub = commands.add_parser("stop", help="stop the prototypes freeze and restart serve")
     sub.add_argument("slug")
     args = parser.parse_args(argv)
-    actions = {"start": start, "freeze": freeze, "stop": stop}
+    actions = {"start": start, "freeze": freeze, "restart": restart, "stop": stop}
     try:
         lines = actions[args.command](args)
     except RefusedError as why:

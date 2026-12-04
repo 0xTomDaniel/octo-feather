@@ -551,3 +551,8 @@ covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/oct
 
 [demo."prototyping#acceptance-freeze-open-note"]
 covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/octo-feather-prototype", "scripts/review-host", "tests/fixtures/prototype-target/AGENTS.md", "tests/fixtures/prototype-target/app.py", "tests/fixtures/prototype-target/docs/specs/mockups/screen/01-screen.mockup.html", "tests/fixtures/prototype-target/docs/specs/screen.spec.html", "tests/fixtures/prototype-target/fixtures/value.json"]
+
+# prototyping (#1442): proved by tests/gate/kit/test_prototype_restart.py (its criterion tag), through
+# octo-feather-prototype restart over the fixture target tests/fixtures/prototype-target and the pinned Spec Chat.
+[demo."prototyping#acceptance-fixture-write"]
+covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/octo-feather-prototype", "scripts/review-host", "tests/fixtures/prototype-target/AGENTS.md", "tests/fixtures/prototype-target/app.py", "tests/fixtures/prototype-target/docs/specs/screen.spec.html", "tests/fixtures/prototype-target/fixtures/value.json"]
