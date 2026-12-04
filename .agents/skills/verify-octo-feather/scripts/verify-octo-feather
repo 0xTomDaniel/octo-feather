@@ -3229,6 +3229,20 @@ def drive_merge_tiers(f: Feature) -> None:
     lane_cmd("merge-head", wt, env, sup, "merge", "36", fix, "--repo", REALCASE)
     f.check("merge-head", lambda c: stays_open(c, 36) and f"the director's relay on record allows head {r36[:12]}, the merge "
             f"was given head {fix[:12]}" in c.err)
+    # The relay's carry proof (#1416), each on the same recorded read as merge's: refused past a fix commit, then the
+    # owner's word on it recorded with its link.
+    tape("merge-guard-1266", "head")
+    lane_cmd("relay-refused", wt, env, director, "relay", "36", fix, "--repo", REALCASE)
+    f.obs("relay-refused", "relays", relays(st))
+    f.check("relay-refused", lambda c: c.code == 1 and "does not carry, nothing recorded" in c.err
+            and f"  {fix[:12]} commit '[gh1255] fix: d (#1266)': d.py" in c.err.splitlines() and len(c.o["relays"].splitlines()) == 1)
+    tape("merge-guard-1266", "head")
+    said = "https://github.com/0xTomDaniel/octo-feather-realcase/pull/36#issuecomment-1"
+    lane_cmd("relay-owner", wt, env, director, "relay", "36", fix, "--approved", r36, "--owner-approved", said,
+             "--repo", REALCASE)
+    f.obs("relay-owner", "relays", relays(st))
+    f.check("relay-owner", lambda c: c.code == 0 and f"the owner approved the commits after it: {said}" in c.out
+            and json.loads(c.o["relays"].splitlines()[-1]).get("owner") == said)
 
     m2 = "16dc9236b3d097aa39d0c67b437855adcb9c84cb"
     wt, st, env = world("carry", "owner", 36, 32, m2, b2)
@@ -3239,6 +3253,11 @@ def drive_merge_tiers(f: Feature) -> None:
     f.check("merge-carry", lambda c: went(c, 36, m2, "owner") and any(
         x.startswith(f"relay carried: the director's relay of PR #36 at {fix[:12]} carries to {m2[:12]}: ")
         and f"clean merge of main {m2[:12]}: lane hunks identical" in x for x in c.out.splitlines()))
+    tape("merge-guard-1266", "carry")
+    lane_cmd("relay-carried", wt, env, director, "relay", "36", m2, "--approved", fix, "--repo", REALCASE)
+    f.obs("relay-carried", "relays", relays(st))
+    f.check("relay-carried", lambda c: c.code == 0 and f"approved head: {fix[:12]} (--approved), carried: " in c.out
+            and f"clean merge of main {m2[:12]}: lane hunks identical" in json.loads(c.o["relays"].splitlines()[-1])["proof"])
 
     digest_cases(f, sc, rec, base, store, git, lane_cmd)
     f.env, f.pre = {}, []

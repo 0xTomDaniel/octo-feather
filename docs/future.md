@@ -48,7 +48,7 @@ Jev shadow on one question, "Does this ticket change something a user can see or
 
 ## Landing agent
 
-A dedicated landing role that takes an approved head to main: rebases, reruns gates, queues merges across lanes, as scaling-octo-engine's Symphony landing role does. Today the lane's supervisor runs the merge itself, per spec `#gates-merge` (ADR 0007). Trigger: post-approval conflicts become common, or parallel lanes need merge queueing.
+A dedicated landing role that takes an approved head to main: rebases, reruns gates, queues merges across lanes, as a prior factory's landing role does. Today the lane's supervisor runs the merge itself, per spec `#gates-merge` (ADR 0007). Trigger: post-approval conflicts become common, or parallel lanes need merge queueing.
 
 ## Criterion status on the spec page
 

@@ -89,6 +89,9 @@ verdict: computed from every kept run of each CASE (runs/*/run.json) and the gat
            the case is not proved and runs only with the heavy slot free, unless 3 clean
            overlapping tries (overlap seen, the lever and every gate beside green) pass by the
            rest of this rule.
+  minimum  (stated addition, 2026-12-03, owner ruling 2026-12-02 on #1404; every family alike)
+           a case passes only on at least 3 overlapping tries (overlap seen, the lever and every
+           gate beside green); on fewer it is not proved, naming its count and the 3 wanted.
   not proved beside a full gate: runs only with the heavy slot free
            a beside item time above the range's max (c): `run` refuses the CASE
            from then on; unmarked, its lever starts it only while no run holds the heavy slot
@@ -409,6 +412,8 @@ RUN_KEYS = frozenset(
 )
 # A case with a real red try passes only on this many clean overlapping tries (director, #1402).
 CLEAN_AFTER_RED = 3
+# Every case passes only on this many clean overlapping tries (addition 2026-12-03, owner, #1404).
+MIN_OVERLAPPING = 3
 # Raw logs are never committed (director, #1396): each run's stay here, run.json names them.
 RAW = STATE / "beside-runs"
 
@@ -683,6 +688,11 @@ def verdict(case: Case, main_ref: str, controls_n: int, runs: list[Kept]) -> Ver
         why.append(f"window holds {len(window)} main gates, not {WINDOW}")
     if len(controls) < controls_n:
         why.append(f"{len(controls)} same-tree controls, not {controls_n}")
+    if clean < MIN_OVERLAPPING and not red:  # a red try's own rule already names its count
+        why.append(
+            f"{clean} overlapping tries of the {MIN_OVERLAPPING} wanted "
+            "(overlap seen, lever and every gate beside green; minimum of three, 2026-12-03)"
+        )
     for k in void:  # void (director's ruling, #1396): listed with its times, judged by nothing
         for t in (t for t in k.tries if t.case == case.name):
             name = f"{k.path.parent.name} try {t.attempt}"
@@ -715,6 +725,8 @@ def verdict(case: Case, main_ref: str, controls_n: int, runs: list[Kept]) -> Ver
     else:
         status = "pass"
     passed = status == "pass"
+    if passed:
+        status += f" on {clean} overlapping tries"
     if red and passed:
         status += f"; {clean} clean overlapping tries beside the red ({'; '.join(red)})"
     if faster:
