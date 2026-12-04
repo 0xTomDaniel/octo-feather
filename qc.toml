@@ -569,11 +569,12 @@ covers = ["scripts/octo-feather-prototype", "tests/gate/kit/prototype_disposable
 
 # prototyping (#1444): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict), run
 # 20261204T040934Z-eec005, 3 runs per case; its generated evidence: evidence/2026-12-04-gh1444-prototyper-messages.md.
-# discovery-spec-conflict-message is a review case (no fact reads the message's text): its verdict is the owner's
+# discovery-spec-conflict-message is a review case (no fact reads the message's text), from run 20261204T045528Z-ceb03a,
+# whose review.json keeps each run's sent herdr-say (octo-feather-qa --help, Review): its verdict is the owner's
 # (ADR 0035), recorded with `scripts/octo-feather-qa --review`; until then this demo is insufficient evidence.
 # herdr-say's delivery is proven by the tagged tests in tests/gate/kit/test_herdr_messaging.py.
 [demo."prototyping#acceptance-shaper-discovery"]
-command = "scripts/octo-feather-qa --verdict 20261204T040934Z-eec005/prototyper-messages/discovery-spec-conflict 20261204T040934Z-eec005/prototyper-messages/discovery-spec-conflict-message 20261204T040934Z-eec005/prototyper-messages/discovery-near-clean-spec"
+command = "scripts/octo-feather-qa --verdict 20261204T040934Z-eec005/prototyper-messages/discovery-spec-conflict 20261204T045528Z-ceb03a/prototyper-messages/discovery-spec-conflict-message 20261204T040934Z-eec005/prototyper-messages/discovery-near-clean-spec"
 covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/fixtures/prototype-tally-conflict", "evals/prototyper-messages", "evidence/2026-12-04-gh1444-prototyper-messages.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 [demo."prototyping#acceptance-shaper-quiet"]
