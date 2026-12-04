@@ -44,6 +44,7 @@ import jsonschema
 from lane_verdict_rounds import PR, R2, R3, G, L, Lane
 from testkit import FIXTURES, HERE, ROOT, Ran, Scratch, fixture, main
 from testkit.qc_box import mise_dir
+from testkit.reproved import proved_again
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -565,7 +566,11 @@ class Recorded1233:
         self.s, self.r = s, s.root / "repo"
         s.env.pop("HERDR_SESSION", None)
         s.env["XDG_STATE_HOME"] = str(s.root / "xdg")
+        s.env["OCTO_FEATHER_QC_DIR"] = str(s.root / "qc")
         s.prepare("correction-replay-1233", Recorded1233.build)
+        # #1233's own commits made built criteria stale; its ask is judged here on its replay, at
+        # its judged head 0310af8c (its qc commit's)
+        proved_again(s, self.r, s.root / "qc", "0310af8c5494")
         at = FIXTURES / "correction-replay-1233"
         shutil.copytree(at / "lanes", s.root / "xdg" / "octo-feather" / "lanes")
         s.gh.store("repo.json", {"nameWithOwner": REPO})

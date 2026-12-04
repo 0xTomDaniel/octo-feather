@@ -7,12 +7,12 @@
       "pr": null
     },
     "acceptance-retired-words": {
-      "status": "built",
-      "pr": 50
+      "status": "planned",
+      "pr": null
     },
     "acceptance-pi-only": {
-      "status": "built",
-      "pr": 50
+      "status": "planned",
+      "pr": null
     },
     "acceptance-portable": {
       "status": "planned",

@@ -4,6 +4,8 @@ old_at = "b20ee656"
 # Every file under tests/ the old test sources, runs or reads at old_at (lever.py --help): none, its fake gh is inline.
 needs = []
 new = "tests/gate/kit/test_lane_ci_start.py"
+# Its e2e family, proved beside a full gate (lever.py --help, E2e families; evidence/gh1393/e2e-families.md, lane-ci-start).
+e2e_family = "lane-ci-start"
 
 # How the clean old run shows it ran each file a defect patches (lever.py --help): coverage: a Python kit script run by the kit venv's python: coverage.py measures it.
 [ran]

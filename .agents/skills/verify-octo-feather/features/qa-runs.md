@@ -11,6 +11,7 @@ Drive criterion: `quality#acceptance-qa-repeats`
 - `alternating` `octo-feather-qa --runs 4` on a case whose stub role passes on odd runs and fails on even ones: an indented `run k/4` line per run, then the case line `FAIL vq/alt: 2/4 runs passed (pass rate 0.50, stddev 0.58)` naming each failed run's deciding fact, exit 1; each run's artifacts in `<case>/run-<k>/`; the case's `result.json` holds `runs`, `runs_passed`, `pass_rate` and `stddev`.
 - `every-run` `octo-feather-qa --runs 2` on a case whose stub role passes every run: `PASS vq/steady: 2/2 runs passed (pass rate 1.00, stddev 0.00)`, exit 0.
 - `bad-runs` `octo-feather-qa --runs 0`: exit 64 before any run, naming the option.
+- `capture-filter` `octo-feather-qa --runs 2 --capture-filter home`, for a run kept as a fixture (#1229): the case's `result.json` names `capture_filter` ["home"], and no file of the run's record holds the kit's home-dir path, written from `~` instead (a kit under no home dir: only the field is checked). What the filter does: `octo-feather-qa --help`, `--capture-filter`.
 
 ## How to get to it (user POV)
 
@@ -30,6 +31,7 @@ The drive writes a scratch eval suite `vq` under `$VERIFY_OCTO_FEATHER_RUN_DIR/s
 - **Some runs pass** (`alternating`). Observe exit 1; lines `run 1/4: PASS`, `run 2/4: FAIL`, `run 3/4: PASS`, `run 4/4: FAIL`, then `FAIL vq/alt: 2/4 runs passed (pass rate 0.50, stddev 0.58); run 2: skill_read tdd: no load ...; run 4: ...`; `run-1` to `run-4` each with its transcript; `result.json` `pass_rate` 0.5, `stddev` 0.5774.
 - **Every run passes** (`every-run`). Observe exit 0 and `PASS vq/steady: 2/2 runs passed (pass rate 1.00, stddev 0.00)`.
 - **Bad value** (`bad-runs`). Observe exit 64 and `--runs needs a positive integer`.
+- **Capture filter** (`capture-filter`). Observe exit 0; `result.json` `capture_filter` ["home"]; `capture-filter.obs.paths` lists each record file with `kit:False`, `run-1/sandbox.json` with `tilde:True` (its proof's kit line).
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged; no live lane state, no model spend.
 
 ## Gotchas

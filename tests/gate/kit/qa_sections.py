@@ -34,6 +34,7 @@ from testkit.qa_box import (
     fail,
     grep,
     has,
+    home_paths,
     ic,
     lines,
     load,
@@ -1669,7 +1670,10 @@ def ran(s: Scratch) -> None:
     # call's run, shows only in a case with no other open fact (case ran's failing ones stay open).
     later: list[list[object]] = [["bash", f"runme --role shaper{nul}true"], ["bash", f"runme --x y{nul}true"], ["bash", f"runme --role shaper{nul}true"]]  # fmt: skip
     cl: list[object] = [{"fact": "ran", "program": "runme", "args": ["--role"], "count": 1}, {"fact": "ran", "program": "runme", "args": ["--role"]}]  # fmt: skip
-    cases(d / "ran", [(case, [{"fact": "ran"} | f for f, _, _ in want]), (ic("rclater", steps("Do it.", later)), cl)])  # fmt: skip
+    # rcreview: a review case (no facts) keeps each command it ran through its stand-ins in review.json, from the
+    # attempt record (octo-feather-qa --help, Review), and --evidence prints them per run.
+    rv: Case = ic("rcreview", steps("Tell your parent.", [["bash", f"herdr-say --parent 'Discovery: x, decide y'{nul}true"], ["say", "Sent."]])) | {"stand_ins": {"herdr-say": stands["herdr-say"]}, "review": {"question": "Does it name x?"}}  # fmt: skip
+    cases(d / "ran", [(case, [{"fact": "ran"} | f for f, _, _ in want]), (ic("rclater", steps("Do it.", later)), cl), (rv, [])])  # fmt: skip
     out = q.run(1, Q, "--evals", str(d))
     if not lines("^FAIL ran/ran: ", out):
         fail(f"ran: want FAIL on case ran's failing facts: {out}")
@@ -1706,9 +1710,22 @@ def ran(s: Scratch) -> None:
         fail(f"ran: run not in the record: {(rd / 'sandbox.json').read_text()}")
     stand_ins(outputs(tr, "s3"))
     fake_qa(outputs(tr, "s4"))
+    review_sent(q)
     say(
         "qa-ran: ok (ran (a run through the sandbox's recording shim matched by its arguments (positional prefix, flag and value pairs anywhere) and {head}, a count of matching runs, a case's stand-ins, stdin/stdout/exit passed through, an echo or other arguments fail naming the record, a shim only for a named program))"
     )
+
+
+def review_sent(q: Qa) -> None:
+    """Case rcreview of tests/qa-ran.sh's run: what it sent through its stand-in, kept in its
+    review.json from the attempt record and printed by --evidence (octo-feather-qa --help, Review)."""
+    sent = at(load(q.last() / "ran" / "rcreview" / "review.json"), "sent")
+    want = [{"program": "herdr-say", "argv": ["--parent", "Discovery: x, decide y"], "exit": 0}]
+    if sent != want:
+        fail(f"ran: a review case's review.json does not keep what its stand-in answered: {sent}")
+    ev = q.run(0, Q, "--analyze", str(q.last()), "--evidence")
+    if 'ran/rcreview: herdr-say ["--parent", "Discovery: x, decide y"] exit 0' not in ev:
+        fail(f"ran: --evidence does not print the review case's sent command: {ev}")
 
 
 def stand_ins(so: str) -> None:
@@ -1876,6 +1893,51 @@ def runs(s: Scratch) -> None:
         fail(f"--help does not document --runs: {out}")
     say(
         "qa-runs: ok (--runs: the run header, run-<k> sandbox.json, exit 1, bad value 64, --help; the case over its runs: test_qa_stored.py)"
+    )
+
+
+def capture(s: Scratch) -> None:
+    """tests/qa-capture.sh: --capture-filter home over a run's record, and the record without it."""
+    q, t = Qa(s), s.root
+    home = "/ho" + "me/alice"  # split, so this file stays clean under check-home-paths
+    task = f"Build it in {home}/notes. STUB-READ-TDD"
+    edit(t / "evals" / "trig" / "cases.json", f"c[0]['task'] = {task!r}", "c")
+    args = (Q, "--evals", str(t / "evals"), "--case", "reads", "--runs", "2")
+
+    def results(d: Path) -> list[Path]:
+        return [
+            d / "trig" / "reads" / "result.json",
+            *(d / "trig" / "reads").glob("run-*/result.json"),
+        ]
+
+    # Filtered: no file of the run's record holds a home path; the task's own written `~/notes`.
+    q.run(0, *args, "--capture-filter", "home")
+    d = q.last()
+    assert not home_paths(d), home_paths(d)
+    assert len(results(d)) == 3, results(d)
+    for r in results(d):
+        assert at(load(r), "capture_filter") == ["home"], r
+    assert at(load(d / "summary.json"), "capture_filter") == ["home"], d
+    for k in (1, 2):
+        prompt = (d / "trig" / "reads" / f"run-{k}" / "prompt.md").read_text()
+        assert prompt == task.replace(home, "~") + "\n", prompt
+    # Without the flag: the home path as given, no capture_filter anywhere.
+    q.run(0, *args)
+    d = q.last()
+    for r in [*results(d), d / "summary.json"]:
+        assert "capture_filter" not in keys(load(r)), r
+    for k in (1, 2):
+        prompt = (d / "trig" / "reads" / f"run-{k}" / "prompt.md").read_text()
+        assert prompt == task + "\n", prompt
+    # Usage: an unknown filter or none exits 64 before any run; --help documents it.
+    q.run(64, *args, "--capture-filter", "email")
+    if "--capture-filter: unknown filter 'email' (have: home)" not in q.out:
+        fail(f"unknown filter not named: {q.out}")
+    q.run(64, *args, "--capture-filter")
+    if not grep("^  --capture-filter home  ", q.run(0, Q, "--help")):
+        fail(f"--help does not document --capture-filter: {q.out}")
+    say(
+        "qa-capture: ok (--capture-filter home: no home path in the record, capture_filter named; without it the record as given; unknown 64; --help)"
     )
 
 
@@ -2229,5 +2291,5 @@ def shape_facts(q: Qa) -> None:
 
 if __name__ == "__main__":
     skip_on_macos()
-    main(qa, baseline, before_tool, bench, declared, fixture_base, history, isolation, judgment_shape,
+    main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, isolation, judgment_shape,
          kit_ref, ran, review, rt, rt_targets, runs, shape)  # fmt: skip

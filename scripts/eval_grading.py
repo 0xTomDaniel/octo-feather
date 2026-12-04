@@ -43,6 +43,7 @@ import queue
 import re
 import shutil
 import signal
+import socket
 import statistics
 import subprocess
 import tempfile
@@ -59,7 +60,9 @@ if TYPE_CHECKING:
 __all__ = [
     "DEFAULT_MAX_CALLS",
     "DEFAULT_TIMEOUT",
+    "PIN",
     "Judged",
+    "Pinned",
     "Plan",
     "Result",
     "Run",
@@ -72,6 +75,7 @@ __all__ = [
     "evidence",
     "export",
     "grade",
+    "pinned",
     "plan",
     "reanalysis",
     "record",
@@ -894,7 +898,12 @@ def run(
 
 
 def git_out(*a: str, cwd: str | None = None) -> str:
-    return run(["git", *a], cwd=cwd).stdout.strip()
+    """The grader's own read-only git, by OCTO_FEATHER_GIT when set (pi-role --help, Stash guard):
+    never through the kit's stash guard, whose exec a qc sandbox's open record would take for the
+    run's (eval-cases schema, Open record)."""
+    git = os.environ.get("OCTO_FEATHER_GIT", "")
+    exe = git if Path(git).is_absolute() and os.access(git, os.X_OK) else "git"
+    return run([exe, *a], cwd=cwd).stdout.strip()
 
 
 @dataclass(frozen=True)
@@ -912,6 +921,88 @@ def executable(path: Path, text: str) -> None:
     """TEXT written to PATH, executable (a fake or stand-in first on the role's PATH)."""
     path.write_text(text)
     path.chmod(0o755)
+
+
+class Opens:
+    """The qc sandbox's open record, told by the watcher (QC_OPENS_SOCK: octo-feather-qc-sandbox
+    --help, 8) that Pi starts (starts), then each tool call's window (mark). Outside the sandbox:
+    nothing told."""
+
+    def __init__(self) -> None:
+        self.sock: socket.socket | None = None
+        self.started: set[str] = set()
+        self.ended: set[str] = set()
+
+    def starts(self, env: dict[str, str]) -> dict[str, str]:
+        """ENV for Pi, the qc sandbox told first that Pi starts: its open record counts from here,
+        so the watcher's own startup opens (this script, this module) are never the run's, while
+        what pi-role, Pi and the agent open is. Pi's Python gets an empty pycache prefix of its
+        own: a kit module the watcher compiled hides no import of it from the record. No
+        QC_OPENS_SOCK (outside the sandbox): ENV as is."""
+        sock = env.pop("QC_OPENS_SOCK", None)
+        if not sock:
+            return env
+        if env.get("PYTHONPYCACHEPREFIX"):
+            env["PYTHONPYCACHEPREFIX"] = tempfile.mkdtemp(
+                prefix="pi-", dir=env["PYTHONPYCACHEPREFIX"]
+            )
+        c = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        try:
+            c.connect(sock)
+            c.send(b'{"t": "judge"}')
+            c.recv(16)
+        except OSError:
+            c.close()  # no answer: the open record reads not whole (the judge never started)
+            return env
+        self.sock = c  # kept open: the call marks go in order on this one connection
+        return env
+
+    def mark(self, raw: bytes) -> None:
+        """The windows a line RAW of Pi's stdout opens or closes (call_marks), told to the
+        recorder, each answered before the next line is read."""
+        if self.sock is None:
+            return
+        ids, on = call_marks(raw)
+        for i in ids:
+            if i in self.ended or (on == "start" and i in self.started):
+                continue
+            (self.ended if on == "end" else self.started).add(i)
+            try:
+                self.sock.send(json.dumps({"t": "call", "id": i, "on": on}).encode())
+                self.sock.recv(16)
+            except OSError:
+                self.sock = None  # the recorder gone: the run's record says why
+                return
+
+
+def call_marks(raw: bytes) -> tuple[list[str], str]:
+    """(call ids, "start" or "end") a line RAW of Pi's stdout marks. A call's window opens at the
+    first event naming it (its streamed toolcall_end, the assistant message_end holding it, its
+    tool_execution_start: Pi runs the tool right after the last, so an earlier mark keeps its first
+    opens in its window) and closes at its tool_execution_end."""
+    if not any(k in raw for k in (b'"toolcall_end"', b'"toolCall"', b'"tool_execution_')):
+        return [], ""
+    e = safe_json(raw)
+    if not isinstance(e, dict):
+        return [], ""
+    t = e.get("type")
+    ids: list[object] = []
+    if t in ("tool_execution_start", "tool_execution_end"):
+        ids = [e.get("toolCallId")]
+    elif t == "message_update" and isinstance(e.get("assistantMessageEvent"), dict):
+        a = cast("Fact", e["assistantMessageEvent"])
+        tc = a.get("toolCall") if a.get("type") == "toolcall_end" else None
+        ids = [cast("Fact", tc).get("id")] if isinstance(tc, dict) else []
+    elif t == "message_end" and isinstance(e.get("message"), dict):
+        content = cast("Fact", e["message"]).get("content")
+        items = cast("list[object]", content) if isinstance(content, list) else []
+        ids = [
+            cast("Fact", x).get("id")
+            for x in items
+            if isinstance(x, dict) and cast("Fact", x).get("type") == "toolCall"
+        ]
+    on = "end" if t == "tool_execution_end" else "start"
+    return [x for x in ids if isinstance(x, str) and x], on
 
 
 def prep(setup: Fact, where: Where, fake_qa: str) -> tuple[dict[str, str], str | None, str | None]:
@@ -1154,6 +1245,7 @@ class Watcher:
         self.raws: list[bytes] = []
         self.origin: str | None = None
         self.log: str | None = None
+        self.opens = Opens()
 
     def emit(self, line: bytes) -> None:
         self.out.write(line)
@@ -1204,7 +1296,11 @@ class Watcher:
                 )
                 return 1
         p = subprocess.Popen(
-            cmd, stdout=subprocess.PIPE, start_new_session=True, env=role_env, cwd=repo
+            cmd,
+            stdout=subprocess.PIPE,
+            start_new_session=True,
+            env=self.opens.starts(role_env),
+            cwd=repo,
         )
         timer = threading.Timer(self.plan.timeout_s, self.stop, args=(p, "timeout"))
         timer.daemon = True
@@ -1240,6 +1336,7 @@ class Watcher:
         # limit; #170)
         def pump() -> None:
             for raw in cast("IO[bytes]", p.stdout):
+                self.opens.mark(raw)  # before the snapshot: its own opens are outside the call
                 e = safe_json(raw) if b'"tool_execution_end"' in raw else None
                 end = e if isinstance(e, dict) and e.get("type") == "tool_execution_end" else None
                 events.put((raw, end, self.snapshot() if end else None))
@@ -1404,6 +1501,9 @@ def plan(
     HEAD, as set up), on the kit KIT."""
     facts = [skill_source(f, kit, repo[0]) if "skill" in f else f for f in facts]
     facts, shims = ran_setup(facts, repo[1])
+    if case.get("review"):  # it keeps what it sent through its stand-ins (--help, Review)
+        stands = cast("Result", case.get("stand_ins") or {})
+        shims = "\n".join(sorted({*filter(None, shims.split("\n")), *stands}))
     setup: Fact = {k: bool(case.get(k)) for k in ("fake_gh", "origin", "fake_qa")}
     setup["stand_ins"] = case.get("stand_ins") or {}
     bounds = (
@@ -1532,6 +1632,11 @@ def grade(
         "question": q,
         "final_message": last[1],
         "changed_files": (br or {}).get("paths", []),
+        "sent": [
+            {k: a.get(k) for k in ("program", "argv", "exit")}
+            for a in att or []
+            if a.get("kind") == "run"
+        ],
     }
     if not failed:
         deciding = [
@@ -1544,14 +1649,36 @@ def grade(
 @dataclass(frozen=True)
 class Slot:
     """Where one run is recorded and what it is: its dir, its suite and case, its kits ({kit_ref,
-    kit_sha}, and with --runs or --baseline its run, of and config), and the reviews dir its latest
-    review is read from (--help, Review)."""
+    kit_sha}, and with --runs or --baseline its run, of and config), the reviews dir its latest
+    review is read from (--help, Review), and the capture filter its record is written under
+    (--help, --capture-filter; none: as the run gave it)."""
 
     out: Path
     suite: Result
     case: Result
     kits: Result
     reviews: Path
+    capture: tuple[str, ...] = ()
+
+
+CAPTURE_FILTERS = ("home",)  # --capture-filter's classes (--help)
+
+
+def captured(text: str, classes: Sequence[str]) -> str:
+    """TEXT as a run's record holds it under the capture filter CLASSES (--help, --capture-filter):
+    home, each absolute home dir check-home-paths finds (scripts/check_rules.py, its own pattern)
+    written `~`. No class: TEXT itself."""
+    if "home" in classes:
+        # imported here only: on another kit's run the sandbox's watcher sees this module alone
+        from check_rules import HOME_PATH  # noqa: PLC0415
+
+        text = HOME_PATH.sub("~", text)
+    return text
+
+
+def put(path: Path, text: str, classes: Sequence[str], encoding: str | None = None) -> None:
+    """PATH, a file of a run's record, written as TEXT under the capture filter CLASSES."""
+    path.write_text(captured(text, classes), encoding=encoding)
 
 
 def record(
@@ -1561,21 +1688,23 @@ def record(
     transcript.jsonl, stderr.txt, review.json, grading.json, result.json: each one this run has),
     and (its result, the lines to print). INPUTS: input.json; SECS: the run's seconds; PROMPT: its
     task."""
-    out, suite, case, kits = slot.out, slot.suite, slot.case, slot.kits
+    out, suite, case, kits, cf = slot.out, slot.suite, slot.case, slot.kits, slot.capture
     out.mkdir(parents=True, exist_ok=True)
     if prompt is not None:
-        (out / "prompt.md").write_text(prompt + "\n", encoding="utf-8")
-    (out / "input.json").write_text(json.dumps(inputs, indent=2) + "\n")
+        put(out / "prompt.md", prompt + "\n", cf, "utf-8")
+    put(out / "input.json", json.dumps(inputs, indent=2) + "\n", cf)
     if run.sandbox is not None:
-        (out / "sandbox.json").write_text(json.dumps(run.sandbox, indent=2) + "\n")
+        put(out / "sandbox.json", json.dumps(run.sandbox, indent=2) + "\n", cf)
     if run.transcript is not None:
-        (out / "transcript.jsonl").write_text(run.transcript)
-        (out / "stderr.txt").write_text(run.stderr or "")
+        put(out / "transcript.jsonl", run.transcript, cf)
+        put(out / "stderr.txt", run.stderr or "", cf)
     if run.kept is not None:
-        (out / "review.json").write_text(json.dumps(run.kept, indent=2) + "\n")
+        put(out / "review.json", json.dumps(run.kept, indent=2) + "\n", cf)
     w = run.stop or {}
-    (out / "grading.json").write_text(
-        json.dumps({"facts": run.graded, "deciding": run.deciding}, indent=2) + "\n"
+    put(
+        out / "grading.json",
+        json.dumps({"facts": run.graded, "deciding": run.deciding}, indent=2) + "\n",
+        cf,
     )
     res = {
         "suite": suite["suite"],
@@ -1588,8 +1717,9 @@ def record(
         "tool_calls": w.get("tool_calls"),
         **({k: case[k] for k in ("role", "should_trigger", "split", "review") if k in case}),
         **kits,
+        **({"capture_filter": list(cf)} if cf else {}),
     }
-    (out / "result.json").write_text(json.dumps(res, indent=2) + "\n")
+    put(out / "result.json", json.dumps(res, indent=2) + "\n", cf)
     # run k of N (--runs): its line indented, under its case
     at = (
         f"  {kits['config'] + ' ' if kits['config'] else ''}run {kits['run']}/{kits['of']}: "
@@ -1626,11 +1756,22 @@ def show_review(r: Result) -> str:
     )
 
 
+def sent_commands(kept: Result) -> list[str]:
+    """Each command a review case's run sent through its stand-ins (review.json sent), as
+    `program argv-as-JSON exit N`."""
+    sent = cast("list[object]", kept.get("sent") or [])
+    return [
+        f"{x.get('program')} {json.dumps(x.get('argv'))} exit {x.get('exit')}"
+        for x in (cast("Result", y) for y in sent if isinstance(y, dict))
+    ]
+
+
 def review_lines(kept: Result, where: Path, latest: Result | None) -> list[str]:
     """A review case's output and its latest recorded verdict, as printed under its line."""
     msg = " / ".join(str(kept.get("final_message") or "(no final message)").splitlines())
     return [
         f"  output: final message: {msg[:400]}",
+        *(f"  output: sent: {x}" for x in sent_commands(kept)),
         f"  output: kept in {where}",
         f"  latest review: {show_review(latest) if latest else 'none'}",
     ]
@@ -1677,7 +1818,7 @@ def review(
     ]
     for f in sorted((run_dir / suite / cid).glob("**/review.json")):
         kept = cast("Result", json.loads(f.read_text()))
-        lines += review_lines(kept, f, None)[:2]
+        lines += review_lines(kept, f, None)[:-1]
     return lines
 
 
@@ -1774,7 +1915,8 @@ def combine(
             },
             "delta": {k: diff(res, base, k) for k in ("pass_rate", "time", "tokens", "cost_usd")},
         }
-    (case_dir / "result.json").write_text(json.dumps(res, indent=2) + "\n")
+    cf = cast("list[str]", res.get("capture_filter") or [])  # its runs' (record)
+    put(case_dir / "result.json", json.dumps(res, indent=2) + "\n", cf)
     return res, case_lines(res) if baseline is not None or runs > 1 else []
 
 
@@ -2054,7 +2196,8 @@ def summarize(
     run_dir: Path, head: Result, cases: list[Result], benches: list[Result]
 ) -> tuple[Result, list[str]]:
     """An evaluation's end: RUN_DIR/summary.json written (the result fields: --help) from HEAD
-    {run_id, kit_ref, kit_sha, runs, seconds, and baseline {kit_ref, kit_sha} when compared}, its
+    {run_id, kit_ref, kit_sha, runs, seconds, baseline {kit_ref, kit_sha} when compared, and
+    capture_filter when given (--help, --capture-filter: the file written under it)}, its
     fact CASES (each combine's result) and judgment BENCHES; returns (the summary, the lines to
     print: the analysis with --runs or --baseline, the score lines, the totals)."""
     passed = sum(r["verdict"] == "PASS" for r in cases)
@@ -2074,8 +2217,10 @@ def summarize(
         "cases": cases,
         "analysis": an,
         **({"benches": benches} if benches else {}),
+        **({"capture_filter": head["capture_filter"]} if "capture_filter" in head else {}),
     }
-    (run_dir / "summary.json").write_text(json.dumps(sm, indent=2) + "\n")
+    cf = cast("list[str]", head.get("capture_filter") or [])
+    put(run_dir / "summary.json", json.dumps(sm, indent=2) + "\n", cf)
     lines = flags if cases and ("baseline" in head or head["runs"] > 1) else []
     lines += [f"qa: {sp} score {v['passed']}/{v['total']} passed" for sp, v in sc.items()]
     if cases:
@@ -2175,6 +2320,23 @@ def ran_cited(case_dir: Path, cite: str, runs: list[Result]) -> list[str]:
     return out
 
 
+def sent_cited(case_dir: Path, cite: str, runs: list[Result]) -> list[str]:
+    """Each command a review case's RUNS (stored under CASE_DIR, cited as CITE/<dir>) ran through
+    its stand-ins, as its review.json keeps them from the attempt record (--help, Review, Evidence).
+    """
+    out: list[str] = []
+    for r in runs:
+        d = str(r.get("dir", "."))
+        where = cite if d == "." else f"{cite}/{d}"
+        kept = stored(case_dir / d / "review.json")
+        if kept is None:
+            continue
+        out += [f"{where}: {x}" for x in sent_commands(kept)] or [
+            f"{where}: nothing sent through its stand-ins"
+        ]
+    return out
+
+
 def evidence_block(run_dir: Path, sm: Result) -> str:
     """--analyze RUN_DIR --evidence: the stored run's markdown evidence block (--help, Evidence);
     the same run, the same bytes."""
@@ -2201,6 +2363,11 @@ def evidence_block(run_dir: Path, sm: Result) -> str:
         else "- baseline kit: none",
         f"- cases passed: {sm.get('passed')}/{sm.get('total')}",
     ]
+    sha = str(sm.get("kit_sha"))
+    here = git_out("rev-parse", "--show-toplevel", cwd=str(Path.cwd()))
+    tree = next(
+        (t for top in dict.fromkeys([here, str(KIT)]) if top and (t := kit_tree(top, sha))), None
+    )
     for c in cases:
         name = f"{c.get('suite')}/{c.get('id')}"
         runs = [
@@ -2219,8 +2386,12 @@ def evidence_block(run_dir: Path, sm: Result) -> str:
             if alone
             else case_lines(c)
         )
-        ran = ran_cited(
-            run_dir / str(c.get("suite")) / str(c.get("id")), f"{rid}/{name}", [*bruns, *runs]
+        cdir = run_dir / str(c.get("suite")) / str(c.get("id"))
+        ran = ran_cited(cdir, f"{rid}/{name}", [*bruns, *runs])
+        missed = (
+            open_records(cdir, runs, tree)[0]
+            if tree is not None
+            else [f"kit sha {sha} is not a commit here nor in {KIT}: no cross-check"]
         )
         out += [
             "",
@@ -2229,6 +2400,7 @@ def evidence_block(run_dir: Path, sm: Result) -> str:
             *fenced(shown),
             "",
             f"Pin: `octo-feather-qa --verdict {rid}/{name}`",
+            *([f"Open record (information, #1383): {'; '.join(missed)}"] if missed else []),
         ]
         if ran:
             out += [
@@ -2239,6 +2411,19 @@ def evidence_block(run_dir: Path, sm: Result) -> str:
                 ),
                 "",
                 *fenced(ran),
+            ]
+        sent = sent_cited(
+            run_dir / str(c.get("suite")) / str(c.get("id")), f"{rid}/{name}", [*bruns, *runs]
+        )
+        if sent and isinstance(c.get("review"), dict):
+            out += [
+                "",
+                (
+                    "Each command each run sent through the case's stand-ins (review.json sent, "
+                    "from sandbox.json attempts, argv whole as JSON):"
+                ),
+                "",
+                *fenced(sent),
             ]
     out += [
         "",
@@ -2334,7 +2519,7 @@ def launched(top: str, role: str) -> tuple[list[str], str | None]:
     return sorted(set(out)), None
 
 
-def entry_change(top: str, sha: str, head: str, rel: str, cid: str) -> str | None:
+def entry_change(top: str, sha: str, head: str, rel: str, cid: str) -> Stale | None:
     """How case CID's own entry in REL (cases.json: a list by id; expectations.json: an object by
     id) differs between the run's kit SHA and HEAD, None when equal."""
 
@@ -2355,12 +2540,12 @@ def entry_change(top: str, sha: str, head: str, rel: str, cid: str) -> str | Non
     was, now = entry(sha), entry(head)
     if was == now:
         return None
-    return f"{rel} case {cid} " + (
-        "added" if was is None else "deleted" if now is None else "changed"
+    return Stale(
+        rel, f"case {cid} " + ("added" if was is None else "deleted" if now is None else "changed")
     )
 
 
-def trees_changed(top: str, sha: str, head: str, names: list[str]) -> tuple[list[str], list[str]]:
+def trees_changed(top: str, sha: str, head: str, names: list[str]) -> tuple[list[str], list[Stale]]:
     """(refusals, changes) of fixtures NAMES' materialized trees between the run's kit SHA and HEAD:
     each rev's evals/ exported from git into scratch outside the repo, each tree built by this kit's
     materializer (check-evals fixture_tree) and hashed as `check-evals --trees` does (schema.md,
@@ -2387,18 +2572,345 @@ def trees_changed(top: str, sha: str, head: str, names: list[str]) -> tuple[list
                 bad.append(f"a fixture tree at {rev[:12]} refused: {e}")
     if bad:
         return bad, []
-    return [], [f"evals/fixtures/{n} tree changed" for n in names if seen[sha][n] != seen[head][n]]
+    return [], [
+        Stale(f"evals/fixtures/{n}", "tree changed") for n in names if seen[sha][n] != seen[head][n]
+    ]
 
 
-def pinned(root: Path, top: str, head: str, arg: str) -> tuple[str, str, list[str]]:
-    """(verdict PASS, FAIL or INSUFFICIENT, its line, what makes it insufficient) for one
-    RUN_ID/SUITE/CASE."""
+def kit_tree(top: str, sha: str) -> dict[str, str] | None:
+    """{path: git mode} of every file tracked at commit SHA in the repo TOP; None when TOP holds no
+    such commit."""
+    p = run(["git", "-C", top, "ls-tree", "-r", "-z", sha])
+    if p.returncode:
+        return None
+    return {
+        path: meta.split(" ")[0]
+        for meta, _, path in (e.partition("\t") for e in p.stdout.split("\0") if e)
+    }
+
+
+PROOF_KIT = re.compile(r"kit under test (.+?) (?:is its own read-only view|inside the worktree)")
+PROOF_WT = re.compile(r"worktree (.+?) is an overlay")
+
+
+def read_paths(lines: list[str]) -> list[str]:
+    """The path of each call of Pi's read tool in transcript LINES that ended with success
+    (codemode nested reads included: each is its own tool_execution_start)."""
+    reads: dict[str, str] = {}
+    failed: set[str] = set()
+    for line in lines:
+        e = safe_json(line)
+        if not isinstance(e, dict):
+            continue
+        a = cast("Fact", e["args"]) if isinstance(e.get("args"), dict) else {}
+        if e.get("type") == "tool_execution_start" and e.get("toolName") == "read":
+            reads[str(e.get("toolCallId", ""))] = str(a.get("path", ""))
+        elif e.get("type") == "tool_execution_end" and e.get("isError"):
+            failed.add(str(e.get("toolCallId", "")))
+    return [p for i, p in reads.items() if p and i not in failed]
+
+
+def ran_kit(att: list[Fact], inp: Result, tree: dict[str, str]) -> dict[str, list[str]]:
+    """{program: the tracked kit executables (TREE) it names} of each Run record in ATT, the case's
+    stand-ins and fakes (input INP) aside: what the program resolves to in the kit."""
+    fakes = {
+        *cast("Fact", inp.get("stand_ins") or {}),
+        *(["gh"] if inp.get("fake_gh") else []),
+        *(["octo-feather-qa"] if inp.get("fake_qa") else []),
+    }
+    progs = {str(r.get("program", "")) for r in att if r.get("kind") == "run"} - fakes - {""}
+    return {
+        prog: sorted(p for p, m in tree.items() if m == "100755" and Path(p).name == prog)
+        for prog in sorted(progs)
+    }
+
+
+def cross_check(rd: Path, sb: Result, files: set[str], tree: dict[str, str]) -> list[str]:
+    """The open record FILES of the run stored in RD (SB its sandbox.json) against the real
+    artifact (--help, Verdict): each tracked kit path (TREE, at the run's kit) its transcript shows
+    Pi's read tool reading (read_paths) and each kit file a Run record's program resolves to
+    (ran_kit) must be in it. Each one missing, named; a run whose own records cannot be read names
+    that instead."""
+    proof = "\n".join(str(x) for x in cast("list[object]", sb.get("proof") or []))
+    k, w = PROOF_KIT.search(proof), PROOF_WT.search(proof)
+    att, why = attempts(sb)
+    try:
+        lines = (rd / "transcript.jsonl").read_text().splitlines()
+    except OSError:
+        return ["(no readable transcript.jsonl)"]
+    if k is None or why:
+        return [f"({why or 'no proof line names the kit under test'})"]
+    out: list[str] = []
+    # `~` expanded in the proof's paths as in the read paths: a record under --capture-filter home
+    # holds every home dir as `~` (on an absolute path, expanduser changes nothing)
+    for path in read_paths(lines):
+        full = Path(w.group(1) if w else "/").expanduser() / Path(path).expanduser()
+        rel = os.path.relpath(os.path.normpath(full), Path(k.group(1)).expanduser())
+        if rel in tree and rel not in files:
+            out.append(f"{rel} (read)")
+    for prog, cands in ran_kit(att or [], stored(rd / "input.json") or {}, tree).items():
+        if cands and not set(cands) & files:
+            out.append(f"{prog} (ran: {' or '.join(cands)})")
+    return sorted(set(out))
+
+
+Opened = dict[str, list[Fact]]  # {kit path: the windows that opened it, each {run, call, command}}
+
+
+def call_commands(rd: Path) -> dict[str, str]:
+    """{tool call id: its command as the transcript in RD shows it}: a bash call's command, a read
+    call's `read PATH`, any other call its tool name and its args as JSON."""
+    try:
+        lines = (rd / "transcript.jsonl").read_text().splitlines()
+    except OSError:
+        return {}
+    out: dict[str, str] = {}
+    for line in lines:
+        e = safe_json(line) if '"tool_execution_start"' in line else None
+        if not isinstance(e, dict) or e.get("type") != "tool_execution_start":
+            continue
+        a = cast("Fact", e["args"]) if isinstance(e.get("args"), dict) else {}
+        name = str(e.get("toolName", ""))
+        out[str(e.get("toolCallId", ""))] = (
+            str(a.get("command", ""))
+            if name == "bash"
+            else f"read {a.get('path', '')}"
+            if name == "read"
+            else f"{name} {json.dumps(a, sort_keys=True)}"
+        )
+    return out
+
+
+def windows_of(rd: Path, dn: str, o: Result) -> tuple[Opened, Opened]:
+    """(files, dirs) of one whole open record O (the run DN, stored in RD), each path with the
+    windows that opened it (schema.md, Open record, Windows): {run, call, command} per call window,
+    the command from the transcript (None when it shows none), {run, call: "outside", command:
+    None} for the outside window; a record with no windows, {run, call: None, command: None} (the
+    whole run, one window)."""
+    files: Opened = {}
+    dirs: Opened = {}
+    w = o.get("windows")
+    wins: list[tuple[Fact, Result]] = []
+    if isinstance(w, dict):
+        w = cast("Result", w)
+        cmds = call_commands(rd)
+        calls = cast("Result", w.get("calls")) if isinstance(w.get("calls"), dict) else {}
+        for i, c in calls.items():
+            if isinstance(c, dict):
+                wins.append(({"run": dn, "call": i, "command": cmds.get(i)}, cast("Result", c)))
+        if isinstance(w.get("outside"), dict):
+            out = cast("Result", w["outside"])
+            wins.append(({"run": dn, "call": "outside", "command": None}, out))
+    else:
+        wins.append(({"run": dn, "call": None, "command": None}, o))
+    for ref, c in wins:
+        for key, into in (("files", files), ("dirs", dirs)):
+            for x in cast("list[object]", c.get(key) or []):
+                into.setdefault(str(x), []).append(ref)
+    return files, dirs
+
+
+def open_records(
+    d: Path, runs: list[Result], tree: dict[str, str]
+) -> tuple[list[str], Opened, Opened]:
+    """(misses, files, dirs): the open records (schema.md, Open record) of the case runs RUNS
+    stored under D, their files and dirs united, each path with the windows that opened it
+    (windows_of), each record cross-checked (cross_check) against TREE, the run's kit; a run with
+    none, one not whole or one the cross-check misses is a miss, the runs with the same one named
+    together: information only, never a verdict's (--help, Verdict)."""
+    whys: dict[str, list[str]] = {}
+    files: Opened = {}
+    dirs: Opened = {}
+    for r in runs:
+        dn = str(r.get("dir", "."))
+        sb = stored(d / dn / "sandbox.json") or {}
+        o = sb.get("opens")
+        if not isinstance(o, dict):
+            why = "no open record"
+        elif cast("Result", o).get("whole") is not True:
+            why = f"open record not whole ({cast('Result', o).get('why')})"
+        else:
+            o = cast("Result", o)
+            fs = {str(x) for x in cast("list[object]", o.get("files") or [])}
+            miss = cross_check(d / dn, sb, fs, tree)
+            why = f"cross-check miss, not in the open record: {', '.join(miss)}" if miss else ""
+            fw, dw = windows_of(d / dn, dn, o)
+            for got, into in ((fw, files), (dw, dirs)):
+                for path, refs in got.items():
+                    into.setdefault(path, []).extend(refs)
+        if why:
+            whys.setdefault(why, []).append(dn)
+    return [f"{', '.join(dns)}: {why}" for why, dns in whys.items()], files, dirs
+
+
+def listing(top: str, rev: str, d: str) -> set[str]:
+    """The tracked entries directly in dir D (kit-relative, "" the top) at REV."""
+    p = run(["git", "-C", top, "ls-tree", "--name-only", "-z", rev, *([f"{d}/"] if d else [])])
+    return {e for e in p.stdout.split("\0") if e}
+
+
+@dataclass(frozen=True)
+class Stale:
+    """One reason a pin is stale, or would be by the open record (information only; --help,
+    Verdict): PATH and REASON (its text `PATH REASON`), the dir a call listed for a listed entry,
+    the windows that opened PATH (or listed DIR)."""
+
+    path: str
+    reason: str
+    dir: str | None = None
+    windows: tuple[Fact, ...] = ()
+
+    def __str__(self) -> str:
+        return f"{self.path} {self.reason}"
+
+    def told(self) -> str:
+        """Its text with the windows that opened it: `run-1 call ID: COMMAND` (the command's first
+        line, cut at 80), `run-1 outside every call`, or `run-1` for a run with no windows."""
+        by = [
+            str(w.get("run"))
+            if w.get("call") is None
+            else f"{w.get('run')} outside every call"
+            if w.get("call") == "outside"
+            else f"{w.get('run')} call {w.get('call')}"
+            + (f": {str(w['command']).splitlines()[0][:80]}" if w.get("command") else "")
+            for w in self.windows
+        ]
+        return f"{self} (by {', '.join(by)})" if by else str(self)
+
+    def json(self) -> Fact:
+        return {
+            "path": self.path,
+            "reason": self.reason,
+            "dir": self.dir,
+            "windows": [*self.windows],
+        }
+
+
+def opened_changed(
+    top: str, sha: str, head: str, compared: list[str], opened: tuple[Opened, Opened]
+) -> list[Stale]:
+    """Each kit file the runs opened (OPENED: files, dirs) outside evals/ and outside COMPARED
+    (the role file and launch set, a dir ending in /) that differs between SHA and HEAD, and each
+    tracked entry added or deleted directly in a dir a call listed (a run with no windows: a dir it
+    listed; schema.md, Open record, Windows), each with its windows."""
+    files, listed = opened
+    dirs = {
+        d: [w for w in ws if w.get("call") != "outside"]
+        for d, ws in listed.items()
+        if any(w.get("call") != "outside" for w in ws)
+    }
+
+    def own(p: str) -> bool:
+        return not p.startswith("evals/") and not any(
+            p == c or (c.endswith("/") and p.startswith(c)) for c in compared
+        )
+
+    out: list[Stale] = []
+    paths = sorted(p for p in files if own(p))
+    if paths:
+        diff = run(
+            ["git", "-C", top, "diff", "--no-renames", "--name-status", sha, head, "--", *paths]
+        )
+        how = {"A": "added", "D": "deleted"}
+        out += [
+            Stale(p, f"{how.get(k[:1], 'changed')} (opened by the run)", None, (*files[p],))
+            for k, _, p in (ln.partition("\t") for ln in diff.stdout.splitlines())
+            if p
+        ]
+    for d in sorted(dirs):
+        rel = "" if d == "./" else d.rstrip("/")
+        if rel == "evals" or rel.startswith("evals/"):
+            continue
+        was, now = listing(top, sha, rel), listing(top, head, rel)
+        ws = (*dirs[d],)
+        out += [Stale(e, "added (listed by the run)", d, ws) for e in sorted(now - was)]
+        out += [Stale(e, "deleted (listed by the run)", d, ws) for e in sorted(was - now)]
+    return out
+
+
+@dataclass(frozen=True)
+class Pinned:
+    """One RUN_ID/SUITE/CASE judged (pinned): its verdict (PASS, FAIL or INSUFFICIENT), its line,
+    what makes it insufficient, the open record's information line (None when none: --help,
+    Verdict); for --json, the record it prints (Pinned.json)."""
+
+    word: str
+    line: str
+    why: list[str]
+    info: str | None
+    record: Fact
+
+    @staticmethod
+    def json(
+        pin: str,
+        word: str,
+        missing: list[str],
+        stale: list[Stale],
+        info: Fact | None,
+        **more: object,
+    ) -> Fact:
+        """--verdict --json's record of PIN: its verdict WORD, each MISSING reason, each STALE
+        path with its reason, MORE (the stored verdict, run, kit, runs), and INFO, the open
+        record's information."""
+        return {
+            "pin": pin,
+            "verdict": word,
+            **more,
+            "insufficient": missing,
+            "stale": [x.json() for x in stale],
+            "info": info,
+        }
+
+
+def informed(
+    arg: str,
+    top: str,
+    revs: tuple[str, str],
+    case: tuple[Path, list[Result]],
+    compared: list[str] | None,
+) -> tuple[str | None, Fact | None]:
+    """The open record's information on pin ARG (--help, Verdict): its line and its --json
+    `info`, from the open records of the case runs CASE (its dir, its runs) at the kit REVS[0] in
+    the repo TOP: what the built rule would call stale at HEAD REVS[1] outside COMPARED (None:
+    main's rule never reached the comparison, so neither does this), and each run with no whole
+    open record or a cross-check miss, named with its run dirs. (None, None) when TOP holds no
+    commit REVS[0]."""
+    (sha, head), (d, runs) = revs, case
+    tree = kit_tree(top, sha)
+    if tree is None:
+        return None, None
+    missed, files, dirs = open_records(d, runs, tree)
+    would = None if compared is None else opened_changed(top, sha, head, compared, (files, dirs))
+    parts = (
+        []
+        if would is None
+        else [
+            f"would stale at HEAD {head[:12]}: {'; '.join(x.told() for x in would)}"
+            if would
+            else "would stale: none"
+        ]
+    )
+    parts += missed or ["cross-check: ok"]
+    rec: Fact = {
+        "would_stale": None if would is None else [x.json() for x in would],
+        "open_record": missed,
+    }
+    return f"open record (information, #1383) {arg}: {'; '.join(parts)}", rec
+
+
+def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
+    """RUN_ID/SUITE/CASE ARG, stored under ROOT, judged at HEAD of the repo TOP (--help,
+    Verdict)."""
     rid, suite, cid = arg.split("/")
     d = root / rid / suite / cid
     res = stored(d / "result.json")
     if res is None:
         why = [f"run {rid} has no readable {suite}/{cid}/result.json in {root}"]
-        return "INSUFFICIENT", f"INSUFFICIENT {suite}/{cid}: run {rid}: missing: {why[0]}", why
+        line = f"INSUFFICIENT {suite}/{cid}: run {rid}: missing: {why[0]}"
+        rec = Pinned.json(
+            arg, "INSUFFICIENT", why, [], None, stored=None, run=rid, kit=None, runs=None
+        )
+        return Pinned("INSUFFICIENT", line, why, None, rec)
     runs = [
         cast("Result", r)
         for r in cast("list[object]", res.get("runs") or [{"dir": "."}])
@@ -2450,7 +2962,8 @@ def pinned(root: Path, top: str, head: str, arg: str) -> tuple[str, str, list[st
             ("PASS" if got and ok == len(runs) else "FAIL"),
             f"runs {ok}/{len(runs)} passed",
         )
-    stale: list[str] = []
+    stale: list[Stale] = []
+    paths: list[str] | None = None  # the files compared, once main's rule reaches them
     if not missing:
         role = sorted({str(i.get("role")) for i, _, _ in got})
         fx = sorted(
@@ -2474,7 +2987,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> tuple[str, str, list[st
         )
         how = {"A": "added", "D": "deleted"}
         stale += [
-            f"{p} {how.get(k[:1], 'changed')}"
+            Stale(p, how.get(k[:1], "changed"))
             for k, _, p in (ln.partition("\t") for ln in diff.stdout.splitlines())
             if p
         ]
@@ -2486,35 +2999,44 @@ def pinned(root: Path, top: str, head: str, arg: str) -> tuple[str, str, list[st
     fresh = (
         f"missing: {'; '.join(missing)}"
         if missing
-        else f"stale at HEAD {head[:12]}: {'; '.join(stale)}"
+        else f"stale at HEAD {head[:12]}: {'; '.join(map(str, stale))}"
         if stale
         else f"fresh at HEAD {head[:12]}"
     )
     word = "INSUFFICIENT" if missing or stale else verdict
-    return (
+    info, irec = informed(arg, top, (sha, head), (d, runs), paths)
+    return Pinned(
         word,
         f"{word} {suite}/{cid}: stored {verdict}, run {rid}, kit {sha[:12]}, {count}; {fresh}",
-        missing + stale,
+        missing + [str(x) for x in stale],
+        info,
+        Pinned.json(arg, word, missing, stale, irec, stored=verdict, run=rid, kit=sha, runs=count),
     )
 
 
 @dataclass(frozen=True)
 class Judged:
     """--verdict's outcome: a line per pin, the insufficient-evidence line for stderr (None when
-    none), the exit."""
+    none), the exit, the --json records, and the open record's information lines for stderr
+    (--help, Verdict)."""
 
     lines: list[str]
     insufficient: str | None
     code: int
+    records: list[Fact]
+    info: list[str]
 
 
 def verdict(pins: list[str], *, cwd: str, qa_dir: Path) -> Judged:
-    """--verdict RUN_ID/SUITE/CASE...: each pinned case's stored verdict under QA_DIR and its
-    freshness against the HEAD of the judged repo at CWD (--help, Verdict). Raises UsageError."""
+    """--verdict [--json] RUN_ID/SUITE/CASE...: each pinned case's stored verdict under QA_DIR and
+    its freshness against the HEAD of the judged repo at CWD (--help, Verdict). Raises
+    UsageError."""
+    pins = pins[1:] if pins[:1] == ["--json"] else pins
     bad = [a for a in pins if not PIN.fullmatch(a)]
     if not pins or bad:
         msg = (
-            "--verdict takes one or more RUN_ID/SUITE/CASE and no other option (got "
+            "--verdict takes one or more RUN_ID/SUITE/CASE, --json first or none, and no other "
+            "option (got "
             f"{' '.join(bad) or 'none'})"
         )
         raise UsageError(msg)
@@ -2523,10 +3045,11 @@ def verdict(pins: list[str], *, cwd: str, qa_dir: Path) -> Judged:
         msg = "--verdict runs in the judged repo: no git HEAD here"
         raise UsageError(msg)
     done = [pinned(qa_dir, top, head, a) for a in pins]
-    short = [f"{a}: {'; '.join(why)}" for a, (_, _, why) in zip(pins, done, strict=True) if why]
-    lines = [line for _, line, _ in done]
+    short = [f"{a}: {'; '.join(j.why)}" for a, j in zip(pins, done, strict=True) if j.why]
+    lines = [j.line for j in done]
+    records = [j.record for j in done]
+    info = [j.info for j in done if j.info]
     if short:
-        return Judged(
-            lines, f"octo-feather-qa: insufficient evidence: {' | '.join(short)}", INSUFFICIENT
-        )
-    return Judged(lines, None, 1 if any(w == "FAIL" for w, _, _ in done) else 0)
+        why = f"octo-feather-qa: insufficient evidence: {' | '.join(short)}"
+        return Judged(lines, why, INSUFFICIENT, records, info)
+    return Judged(lines, None, 1 if any(j.word == "FAIL" for j in done) else 0, records, info)

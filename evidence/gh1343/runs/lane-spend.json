@@ -1,0 +1,14 @@
+{
+ "case": "lane-spend",
+ "exit": 0,
+ "seconds": 45,
+ "started": "2026-12-03T07:44:03Z",
+ "ended": "2026-12-03T07:44:48Z",
+ "peak_mib": 412,
+ "fast_wait": null,
+ "memory": [
+  "lever: memory: MemAvailable 12.1 GiB, the floor 3 GiB: no wait"
+ ],
+ "logs": "/tmp/parity-lane-spend-nz0u3x9r",
+ "first_failing": null
+}

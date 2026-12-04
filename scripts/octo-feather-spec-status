@@ -23,7 +23,8 @@ A criterion id is the `data-anchor` of each `data-acceptance-criterion` element
 (Spec Chat's shaped-sections-v1 contract). `check` fails on a missing spec, a
 missing, extra or duplicate id, a status other than planned/built, a planned
 criterion with a PR or an evidence link, a built one without a PR, or a partial or
-malformed link; a built row with no link (built before qc linked one) passes.
+malformed link, and on a built row with no link, naming the file and the criterion (issue-lifecycle
+#acceptance-status-record; init, built and planned still read such a row: planned puts it back).
 The spec HTML is never edited.
 
 `init` over an existing status file applies an owner-accepted revision as issue-lifecycle
@@ -140,7 +141,16 @@ def check_file(status: Path) -> list[str]:
         errs.append(f"{rel}: missing criterion {m}")
     for x in sorted(got.keys() - want):
         errs.append(f"{rel}: extra criterion {x} (not in {spec.name})")
-    return errs + entry_errors(rel, cast("dict[str, object]", got))
+    return errs + entry_errors(rel, cast("dict[str, object]", got)) + unrecorded(rel, cast("dict[str, object]", got))
+
+
+def unrecorded(rel: str, got: dict[str, object]) -> list[str]:
+    """Each built row naming no evidence record: built means just qc passed it on evidence captured at a commit
+    (issue-lifecycle #spec-status-file)."""
+    return [f"{rel}: {k}: a built criterion names its evidence record ({', '.join(LINK)}), as just qc writes it; this "
+            f"one names none: judge it with just qc, or put it back with octo-feather-spec-status planned"
+            for k, v in sorted(got.items()) if isinstance(v, dict) and cast("Entry", v).get("status") == "built"
+            and not any(f in v for f in LINK)]
 
 
 def id_errors(spec: Path, ids: list[str]) -> list[str]:

@@ -39,6 +39,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, NoReturn, cast
 
+from check_rules import HOME_PATH
 from eval_grading import (
     Result,
     Run,
@@ -170,6 +171,13 @@ def skip_on_macos() -> None:
     if sys.platform == "darwin":
         sys.stdout.write("qa: skipped, not on macOS (the qc sandbox needs Linux; CI runs it)\n")
         sys.exit(0)
+
+
+def home_paths(d: Path) -> list[str]:
+    """Each absolute home path in a file under D, `file: path`, by check-home-paths' own pattern
+    (scripts/check_rules.py)."""
+    files = sorted(p for p in d.rglob("*") if p.is_file())
+    return [f"{p}: {m.group(0)}" for p in files for m in HOME_PATH.finditer(p.read_text())]
 
 
 def load(p: Path) -> object:
@@ -1228,9 +1236,10 @@ def review(id1: str = "") -> dict[str, list[Want]]:
     }  # fmt: skip
 
 
-# review.json of the first run
+# review.json of the first run (no sandbox in-process: no attempt record, so nothing sent)
 REVIEW_KEPT = {
     "question": "Do the notes answer the brief?",
     "final_message": "The notes say hi.",
     "changed_files": ["notes.md"],
+    "sent": [],
 }

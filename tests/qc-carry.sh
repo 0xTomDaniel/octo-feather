@@ -3,8 +3,9 @@
 # criterion: quality#acceptance-qc-carry
 # Integration test for qc carry (quality spec #qc-carry), through `just qc` / octo-feather-qc, the status file and the qc
 # report, with a fake herdr and a fake pi that reaches no model (the advisory's). A scratch target on a lane
-# branch: its earlier head passes demos a, b, c and the tagged tests g and h (h with no covered path), fails e and gets
-# insufficient evidence on i and on f (an entry with covers, no demo, no tagged test: neither). Each later head is a merge of main changing one thing; what qc on it carries or
+# branch: its earlier head passes demos a, b, c and the tagged test g, fails e and gets insufficient evidence on i, on f
+# (an entry with covers, no demo, no tagged test: neither) and on h (its tagged test passes, no covered path: quality
+# spec #qc-results). Each later head is a merge of main changing one thing; what qc on it carries or
 # judges again: quality spec #qc-carry, each case below. Needs unprivileged user namespaces (`unshare -rm`), as tests/qc.sh.
 set -euo pipefail
 unset OCTO_FEATHER_CHECK_RUN OCTO_FEATHER_QC_CLAIMS   # a test harness, as tests/qc.sh: the scratch gate sets its own
@@ -98,7 +99,7 @@ said() { grep -q -- "$1" "$t/err" || fail "qc at ${head:0:12}: want stderr namin
 gate; h0="$(git rev-parse HEAD)"
 qcrun 1 a b c e f g h i
 read -r a0 _ _ <<< "$(row a)"; read -r c0 _ _ <<< "$(row c)"; read -r g0 _ _ <<< "$(row g)"
-results a=judged:pass b=judged:pass c=judged:pass e=judged:fail f="judged:insufficient evidence" g=judged:pass h=judged:pass i="judged:insufficient evidence"
+results a=judged:pass b=judged:pass c=judged:pass e=judged:fail f="judged:insufficient evidence" g=judged:pass h="judged:insufficient evidence" i="judged:insufficient evidence"
 
 # A merge of main changes src/b, which only b covers: b judged again; a, c and g carried with their head and record,
 # g with no gate run here; h with no covered path, the failed e and the insufficient f and i judged again.
@@ -108,7 +109,7 @@ results a="carried@$h0:$a0" c="carried@$h0:$c0" g="carried@$h0:$g0" b=judged:pas
 grep -A1 '^PASS acceptance-a: ' <<< "$out" | grep -q "carried: judged at ${h0:0:12}, record $a0" || fail "carried a not shown with its head and record: $out"
 grep -c '^qc: demo ' "$t/err" | grep -qx 3 || fail "want only b, e and i's demos run: $(cat "$t/err")"
 [[ "$(row a)" == "$a0 $h0 built" && "$(row b | cut -d' ' -f2-)" == "$head built" ]] || fail "want a and b built, a at $h0, b at $head: $(row a); $(row b)"
-said "covered path src/b changed"; said "acceptance-h again: no covered path"
+said "covered path src/b changed"
 
 # The gate configuration (the justfile) moves: g judged again from its new gate record; a carried.
 echo "# a comment" >> justfile; merge "main: justfile"

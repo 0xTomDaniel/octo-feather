@@ -407,12 +407,14 @@ def spec_as(r: Path, s: Scratch, stem: str, anchors: dict[str, str]) -> None:
 
 def build_two(p: Scratch) -> None:
     """The target with a second spec, other (acceptance-c, acceptance-d), acceptance-c tagged on
-    tests/other.sh; its full gate told claims in both specs; its output in gate.json."""
+    tests/other.sh, its contract entry covering tests (built needs covered paths: quality spec
+    #qc-results); its full gate told claims in both specs; its output in gate.json."""
     r = world(p)
     (r / "tests" / "other.sh").write_text(
         "#!/usr/bin/env bash\n# criterion: other#acceptance-c\necho RAN-other\n"
     )
     (r / "tests" / "other.sh").chmod(0o755)
+    (r / "qc.toml").write_text(QC_TOML + '[demo."other#acceptance-c"]\ncovers = ["tests"]\n')
     spec_as(r, p, "other", {"acceptance-a": "acceptance-c", "acceptance-b": "acceptance-d"})
     g = gate(p, claims="demo#acceptance-a demo#acceptance-b other#acceptance-c")
     (p.root / "gate.json").write_text(

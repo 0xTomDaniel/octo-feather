@@ -11,6 +11,9 @@ Drive criterion: `quality#acceptance-qc-eval-verdict`
 - `fresh` `just qc` on a scratch target whose declared demo is `octo-feather-qa --verdict <run>/s1/c1`, the stored run pinned at the target's first commit: `PASS acceptance-a`, the demo's output (`fresh.obs.demo`, from the qc report) `PASS s1/c1: stored PASS, run <id>, kit <sha>, runs 2/2 passed; fresh at HEAD <head>`, the sandbox proof line `qa runs read-only: <qa dir> at ...`; exit 0.
 - `second-head` the same at a head that changes only `README.md`: the same pass; exit 0.
 - `stale` at a head that changes the run's role file `agents/worker.md`: `INSUFFICIENT EVIDENCE acceptance-a` naming `agents/worker.md changed`, no `FAIL` line; exit 2.
+- `opened` at a head that changes `NOTES.md`, a file the runs' open record holds outside the launch set: the same pass, the demo's output then the information line `open record (information, #1383) <run>/s1/c1: would stale at HEAD <head>: NOTES.md changed (opened by the run) (by run-1 call t1: cat NOTES.md, ...`; exit 0.
+- `json` at that head, `octo-feather-qa --verdict --json <run>/s1/c1` in the target: one record, verdict `PASS`, `stale` empty, `info` holding the one would-be stale path `NOTES.md`, reason `changed (opened by the run)`, its windows each run's tool call `t<k>` with the command its transcript shows, `cat NOTES.md`, and no open-record miss; exit 0.
+- `no-record` the runs' sandbox.json holding no open record, as every run stored before it: the same pass, the information line ending `would stale: none; run-1, run-2: no open record`; exit 0.
 
 ## How to get to it (user POV)
 
@@ -25,10 +28,11 @@ Preconditions:
 
 Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive qc-eval-verdict`. Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/qc-eval-verdict/`.
 
-The drive makes a scratch target (a role launching the skill `s` and the extension `e.ts`, the tracker skill pi-role needs, its `scripts/pi-role` a link to the kit's real one so the launcher answers `--launch-set` as `octo-feather-qa --verdict` asks it, suite `s1` with case `c1`, fixture `fx`, the kit's `tests/fixtures/spec-status/good/demo.spec.html` and its status file), scratch box state (`XDG_STATE_HOME` under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/qc-eval-verdict/state`) and, in its `qa/`, a stored run of `s1/c1` in `octo-feather-qa`'s layout (two passed runs, kit sha the target's first commit). Each case resets the target to that head, then makes its change.
+The drive makes a scratch target (a role launching the skill `s` and the extension `e.ts`, the tracker skill pi-role needs, its `scripts/pi-role` a link to the kit's real one so the launcher answers `--launch-set` as `octo-feather-qa --verdict` asks it, suite `s1` with case `c1`, fixture `fx`, the kit's `tests/fixtures/spec-status/good/demo.spec.html` and its status file), scratch box state (`XDG_STATE_HOME` under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/qc-eval-verdict/state`) and, in its `qa/`, a stored run of `s1/c1` in `octo-feather-qa`'s layout (two passed runs, kit sha the target's first commit, each run's sandbox.json a whole open record holding `NOTES.md` in the window of its one tool call and the proof line naming the target the kit under test, its transcript that call's start, `cat NOTES.md`). Each case resets the target to that head, then makes its change.
 
 - **Fresh** (`fresh`, `second-head`). Observe exit 0 and the lines Sub-features names.
 - **Stale** (`stale`). Observe exit 2 and the role file named.
+- **Open record as information** (`opened`, `no-record`, `json`). Observe exit 0, the pass, and the information naming the opened file with its opening calls, or the missing record.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged; the real qa runs dir is never read.
 
 ## Gotchas
