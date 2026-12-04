@@ -46,8 +46,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261204T012739Z-cea19e57",
-      "commit": "c9c3d0eaa9a3cb592707b7951f4a0e01cf04672a",
+      "record": "20261204T035349Z-6461357f",
+      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
       "tests": [
         "tests/shape.sh"
       ]
@@ -121,8 +121,8 @@
     "acceptance-general-worker-no-implementation": {
       "status": "built",
       "pr": 1021,
-      "record": "20261119T230055Z-533ee7d7",
-      "commit": "75e20744d16e8e234ee84fd37f66ad6f30aeb726",
+      "record": "20261204T040212Z-3047e9d4",
+      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
       "tests": []
     },
     "acceptance-supervisor-delegates-execution": {
