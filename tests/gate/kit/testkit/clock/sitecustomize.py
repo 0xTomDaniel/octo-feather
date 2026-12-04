@@ -1,9 +1,12 @@
 """The testkit's stand-in for the clock (time is a system the kit does not own: the tdd skill's
 mocking.md), loaded by every Python a scenario starts once testkit.clock put this dir first on its
 PYTHONPATH: `datetime.datetime.now` and `utcnow` read TESTKIT_NOW (UTC ISO 8601) plus the real time
-gone since this process started, so a kit command run under it sees that day. Nothing else moves:
-time.time, file times and sleeps stay real. No kit code reads TESTKIT_NOW; with it unset this file
-does nothing.
+gone since this process started, so a kit command run under it sees that day. `time.monotonic`
+reads the seconds the file TESTKIT_MONOTONIC names holds (testkit.Monotonic, which the systemd
+stand-in's units run on: systemd.py), so a command's stopwatch stands still until the test moves
+it; the standard library's own timeouts (subprocess's and threading's waits, imported here first)
+keep the real clock, so a wait still ends. Nothing else moves: time.time, file times and sleeps stay
+real. No kit code reads TESTKIT_NOW or TESTKIT_MONOTONIC; with both unset this file does nothing.
 
 Hand-written (AGENTS.md, infrastructure): time-machine and freezegun patch only the interpreter
 that imports them, and the kit's commands run stdlib-only under the box's python3, which cannot
@@ -14,6 +17,10 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import subprocess  # noqa: F401  # pyright: ignore[reportUnusedImport] (its waits: the real clock)
+import threading  # noqa: F401  # pyright: ignore[reportUnusedImport] (as subprocess)
+import time
+from pathlib import Path
 
 _AT = os.environ.get("TESTKIT_NOW")
 if _AT:
@@ -32,3 +39,12 @@ if _AT:
             return cls.now(dt.timezone.utc).replace(tzinfo=None)
 
     dt.datetime = _Clock  # pyright: ignore[reportAttributeAccessIssue] (the stand-in's one act)
+
+_MONOTONIC = os.environ.get("TESTKIT_MONOTONIC")
+if _MONOTONIC:
+    _ticks = Path(_MONOTONIC)
+
+    def _monotonic() -> float:
+        return float(_ticks.read_text())
+
+    time.monotonic = _monotonic
