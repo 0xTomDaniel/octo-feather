@@ -203,16 +203,17 @@ def clone(s: Scratch, origin: Path, name: str) -> Path:
     return w
 
 
-def snapshot(w: Path, branch: str = "lane") -> tuple[str, bytes, bytes, dict[str, bytes]]:
-    """W's lane branch BRANCH as bytes: HEAD (the symbolic ref), the branch's ref, the index, and
-    every file of the worktree outside .git."""
+def snapshot(s: Scratch, w: Path, branch: str = "lane") -> tuple[str, str, bytes, dict[str, bytes]]:
+    """W's lane branch BRANCH: what HEAD names and the branch's commit, as git reads them (loose or
+    packed), and as bytes the index and every file of the worktree outside .git."""
     files = {
         str(f.relative_to(w)): f.read_bytes()
         for f in sorted(w.rglob("*"))
         if f.is_file() and ".git" not in f.relative_to(w).parts
     }
-    ref = (w / ".git" / "refs" / "heads" / branch).read_bytes()
-    return (w / ".git" / "HEAD").read_text(), ref, (w / ".git" / "index").read_bytes(), files
+    head = s.git(w, "symbolic-ref", "HEAD")
+    ref = s.git(w, "rev-parse", "--verify", f"refs/heads/{branch}")
+    return head, ref, (w / ".git" / "index").read_bytes(), files
 
 
 def promote_conflict(s: Scratch) -> None:
@@ -229,11 +230,11 @@ def promote_conflict(s: Scratch) -> None:
     w = clone(s, target(s, base, proto, moved), "lane")
     later = (w / "a.py").stat().st_mtime + 5
     os.utime(w / "a.py", (later, later))  # its stat stale in the index, its content the same
-    before = snapshot(w)
+    before = snapshot(s, w)
     for _ in ("run", "rerun"):
         r = s.run([CMD, "promote", "p"], cwd=w, want=1)
         assert "promoting p conflicts in a.py, lib/b util.py; lane unchanged" in r.err, r.err
-        assert snapshot(w) == before, "the lane branch changed"
+        assert snapshot(s, w) == before, "the lane branch changed"
 
 
 def promote_conflict_realcase(s: Scratch) -> None:
@@ -270,11 +271,11 @@ def promote_conflict_realcase(s: Scratch) -> None:
     assert changed.splitlines() == list(CONFLICTS), changed
     s.run(["git", "clone", "-q", str(origin), str(w)])
     s.git(w, "switch", "-q", "-c", "gh1459-conflict-lane", "origin/main")
-    before = snapshot(w, "gh1459-conflict-lane")
+    before = snapshot(s, w, "gh1459-conflict-lane")
     r = s.run([CMD, "promote", "gh1459-conflict"], cwd=w, want=1)
     want = f"promoting gh1459-conflict conflicts in {', '.join(CONFLICTS)}; gh1459-conflict-lane "
     assert f"{want}unchanged" in r.err, r.err
-    assert snapshot(w, "gh1459-conflict-lane") == before, "the lane branch changed"
+    assert snapshot(s, w, "gh1459-conflict-lane") == before, "the lane branch changed"
 
 
 # The whole-change case: the prototype renames app/old.py to app/new.py (and edits it), deletes
@@ -387,10 +388,10 @@ def promote_whole(s: Scratch) -> None:
     assert n > 3, n
     for at in range(1, n + 1):
         w = clone(s, origin, f"killed{at}")
-        before = snapshot(w)
+        before = snapshot(s, w)
         count.write_text("0")
         s.run([CMD, "promote", "p"], cwd=w, env=env | {"KILL_AT": str(at)}, want=-9)
-        if snapshot(w) != before:
+        if snapshot(s, w) != before:
             promoted_whole(s, w, main_tip)
         s.run([CMD, "promote", "p"], cwd=w)
         promoted_whole(s, w, main_tip)
