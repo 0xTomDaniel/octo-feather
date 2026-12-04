@@ -3,8 +3,8 @@
   "accepted_commit": "bfef2f428571fb62c71a5df0454adaec0f9d3916",
   "criteria": {
     "acceptance-index-links": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     }
   }
 }

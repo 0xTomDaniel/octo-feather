@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 12.1 GiB, the floor 3 GiB: no wait
+restored from b20ee656: tests/fixtures/tracker-gh/gh tests/lane-intake.sh
+  old ran (clean tree): scripts/lane_reflection.py (coverage)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: closed-kept  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: intake lists closed correction-lane issues beside the open ones (spec comms #acceptance-correction-intake).)
+defect: kit-tracker-skipped  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: intake searches only the lanes' trackers, never the kit's own (spec comms #reflection-correction).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-lane-intake-kvw8ozv6

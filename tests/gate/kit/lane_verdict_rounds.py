@@ -29,6 +29,7 @@ import subprocess
 from typing import Any
 
 from testkit import ROOT, Ran, Scratch, fixture, kit, main
+from testkit.reproved import proved_again
 
 L = kit("octo-feather-lane")
 G = kit("octo-feather-gate")
@@ -67,6 +68,8 @@ class Lane:
         s.env["XDG_STATE_HOME"] = str(s.root / "xdg")
         s.env["OCTO_FEATHER_QC_DIR"] = str(s.root / "qc")
         s.prepare("lane-verdict-rounds", Lane.build)
+        # #1216's own commits made built criteria stale; its ask is judged here on its verdict
+        proved_again(s, self.r, s.root / "qc")
         url = "https://github.com/o/r/issues/1121"
         s.gh.store("issue/1121.json", {"number": 1121, "title": "a lane", "body": "", "url": url})
 

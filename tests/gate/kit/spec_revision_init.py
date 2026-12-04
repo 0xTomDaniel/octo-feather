@@ -2,8 +2,8 @@
 (issue-lifecycle #spec-status-file, #acceptance-revision-preserve, -remove, -repeat, -invalid;
 #1189), as scenarios (testkit.main). Driven only through the CLI, on one scratch git repo: a spec
 accepted with criteria a, b, c (tests/fixtures/spec-status/revision/accepted.spec.html) is
-initialized, a built with an evidence link, b built without, a logged call names c; the owner
-accepts a revision dropping c and adding d (revised.spec.html). What init does then:
+initialized, a built with an evidence link, b with a fallback's (no tests), a logged call names
+c; the owner accepts a revision dropping c and adding d (revised.spec.html). What init does then:
 `octo-feather-spec-status` usage, its init paragraph.
 
 Also `planned` (docs/adr/0035; #1320), on the same accepted spec. What planned does: that usage's
@@ -109,13 +109,13 @@ def preserve_remove(r: Repo, c1: str) -> str:
     """#acceptance-revision-preserve, -remove: a's and b's rows byte for byte, d planned, c gone."""
     r.built("7", "acceptance-a", "--record", "20261029T100000Z-0a0a0a0a", "--commit", c1,
             "--test", "tests/a.sh", "--test", "tests/a2.sh")  # fmt: skip
-    r.built("8", "acceptance-b")
+    r.built("8", "acceptance-b", "--record", "20261029T100000Z-0b0b0b0b", "--commit", c1)
     r.log.write_text(json.dumps(CALL) + "\n")
     r.commit("a and b built; a call names c")
     text = r.st.read_text()
     ra, rb = row(text, "acceptance-a"), row(text, "acceptance-b")
     assert '"record": "20261029T100000Z-0a0a0a0a"' in ra, ra
-    assert '"record"' not in rb, rb
+    assert '"tests": []' in rb, rb
     c2 = r.spec_from("revised.spec.html", "revision accepted")
     r.init(c2)
     text = r.st.read_text()
@@ -180,15 +180,15 @@ def revision(s: Scratch) -> None:
 
 
 def planned(s: Scratch) -> None:
-    """a built with a fallback's link (no tests), b built without, c built: `planned` a b drops
-    their PRs and links, c's row byte for byte, check passes; then each refusal leaves the file
-    as it was."""
+    """a built with a fallback's link (no tests), b built without (a row check refuses:
+    issue-lifecycle #acceptance-status-record), c built with a link: `planned` a b drops their PRs
+    and links, c's row byte for byte, check passes; then each refusal leaves the file as it was."""
     r = Repo(s)
     c1 = r.spec_from("accepted.spec.html", "accepted")
     r.init(c1)
     r.built("7", "acceptance-a", "--record", "20261029T100000Z-0a0a0a0a", "--commit", c1)
     r.built("8", "acceptance-b")
-    r.built("9", "acceptance-c")
+    r.built("9", "acceptance-c", "--record", "20261029T100000Z-0c0c0c0c", "--commit", c1)
     r.commit("a, b and c built")
     text = r.st.read_text()
     rc = row(text, "acceptance-c")

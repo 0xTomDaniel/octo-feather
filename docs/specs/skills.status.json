@@ -3,28 +3,28 @@
   "accepted_commit": "bfef2f428571fb62c71a5df0454adaec0f9d3916",
   "criteria": {
     "acceptance-patch-only": {
-      "status": "built",
-      "pr": 51
+      "status": "planned",
+      "pr": null
     },
     "acceptance-skill-frontmatter": {
       "status": "built",
       "pr": 570,
-      "record": "20261105T190228Z-3b660e50",
-      "commit": "709ef5032b0adecd0ae679e2a7a791063fca1680",
+      "record": "20261204T040217Z-339b377f",
+      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
       "tests": []
     },
     "acceptance-only-listed": {
       "status": "built",
       "pr": 570,
-      "record": "20261105T190218Z-f40f66b6",
-      "commit": "709ef5032b0adecd0ae679e2a7a791063fca1680",
+      "record": "20261204T040219Z-ba61a849",
+      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
       "tests": []
     },
     "acceptance-launch-refuses-unloaded": {
       "status": "built",
       "pr": 570,
-      "record": "20261105T190238Z-bdeb08ce",
-      "commit": "709ef5032b0adecd0ae679e2a7a791063fca1680",
+      "record": "20261204T040220Z-e3fd895b",
+      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
       "tests": []
     },
     "acceptance-external-skill": {
@@ -32,36 +32,36 @@
       "pr": null
     },
     "acceptance-repo-skill-roles": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-verification-pi": {
-      "status": "built",
-      "pr": 181
+      "status": "planned",
+      "pr": null
     },
     "acceptance-tracker-linear": {
-      "status": "built",
-      "pr": 103
+      "status": "planned",
+      "pr": null
     },
     "acceptance-tracker-default": {
-      "status": "built",
-      "pr": 103
+      "status": "planned",
+      "pr": null
     },
     "acceptance-tracker-unknown": {
-      "status": "built",
-      "pr": 103
+      "status": "planned",
+      "pr": null
     },
     "acceptance-tracker-scripts": {
-      "status": "built",
-      "pr": 103
+      "status": "planned",
+      "pr": null
     },
     "acceptance-browser": {
       "status": "planned",
       "pr": null
     },
     "acceptance-notice": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     }
   }
 }
