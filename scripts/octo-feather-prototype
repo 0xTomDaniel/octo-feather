@@ -1,0 +1,995 @@
+#!/usr/bin/env python3
+"""octo-feather-prototype: an evolutionary prototype's session in a target repository, frozen
+into the candidate the owner may accept (prototyping spec #states, #states-candidate,
+#states-settled, #boundary-freeze; ADR 0032); and a spike's or a throwaway prototype's session,
+whose code the target never holds (prototyping #kinds, #kinds-disposable).
+
+  octo-feather-prototype start SLUG SPEC --owner PANE --question TEXT [--prototype ADDRESS]
+  octo-feather-prototype start spike|throwaway SLUG --question TEXT
+  octo-feather-prototype freeze SLUG
+  octo-feather-prototype restart SLUG
+  octo-feather-prototype stop SLUG
+  octo-feather-prototype state SLUG
+  octo-feather-prototype end SLUG
+
+SLUG is the spec's slug: its shaping branch is spec/SLUG, its Spec Chat review row is under SLUG.
+
+start   Run by the shaper in its own checkout, the worktree with spec/SLUG checked out, SPEC a
+        spec file in it. Makes the prototyper's branch prototype/SLUG at spec/SLUG's commit (the
+        session's base) and the prototyper's own checkout of it, the worktree
+        <main worktree>-prototype-SLUG beside the target's main worktree (roles spec
+        #role-prototyper; prototyping #who-worktrees); keeps Spec Chat's review state out of git
+        (octo-feather-exclude); registers the session's Spec Chat row, `review-host register
+        --slug SLUG --owner PANE SPEC`, with --prototype ADDRESS when given (where the live
+        prototype answers); starts the session's one prototyper (The prototyper, below); writes
+        the session's record. Prints the checkout, the branch, the prototyper's pane and the
+        review link. Refuses, changing nothing, when spec/SLUG is not checked out here, the
+        branch, its checkout or the record already exists, or the caller is no Herdr pane.
+        Running the live prototype is the prototyper's, not this command's.
+
+freeze  Run from any checkout of the target. Refuses (exit 2), naming each, while any note of the
+        session is not settled: each thread of Spec Chat's record of the spec and of each mockup of
+        its set (the spools <spec>.review/ and <mockup>.review/ beside them in the shaper's
+        checkout), read by Spec Chat's own reader (assets/spool.py, read_events and fold_threads, in
+        the Spec Chat clone review-host uses). A note is settled when the owner resolved its thread
+        (the owner's own `status` event, resolved); draft, pending and acknowledged settle nothing
+        (prototyping #states-settled). It also refuses while the shaper's or the prototyper's
+        checkout has uncommitted changes (a candidate holds only commits), or when a merge it makes
+        conflicts, naming the files. A refusal makes no commit and leaves spec/SLUG where it was.
+        Otherwise it makes the candidate (below); checks it out clean, a detached worktree
+        <main worktree>-frozen-SLUG made anew on each freeze; serves the prototype from there with
+        the target's prototype command (below); moves spec/SLUG to the candidate (a fast-forward of
+        the shaper's checkout); points the session's Spec Chat row at the served prototype
+        (`review-host register ... --prototype <address>`: the row keeps its review and its spools);
+        and prints:
+            candidate: <commit>
+            review: <the spec page's review link>
+            screen: <each prototype mockup page's review link; the page frames the screen>
+        The row's checkout is then at the candidate, so each page of the row names it in its
+        answer's X-Spec-Chat-Commit header, and Accept spec names it as each prototype mockup's
+        version (Spec Chat's hand-off, with no round video). An earlier freeze's served
+        prototype is stopped first. A prototype that does not answer is stopped, its checkout
+        removed, and freeze exits 1 with spec/SLUG unmoved.
+
+restart Run from any checkout of the target. Stops the live prototype restart started for the
+        session, if it runs, and starts it again: the target's prototype command (below) from the
+        prototyper's checkout as it stands, uncommitted edits included. So the scratch state it
+        kept, a value the owner saved, ends with it, and the screen answers from the target's
+        fixtures again (prototyping #safety-fixtures, #safety-target); a first restart starts it.
+        It keeps its address while the port is free, else takes another; while no candidate
+        stands it points the session's Spec Chat row at it (`review-host register ... --prototype
+        <address>`). Prints `prototype: <address> from <checkout>`. The kit only stops and starts
+        the target's command; the prototyper writes the prototype and asks for a restart
+        (prototyping #who, #boundary-target).
+
+stop    Stops the prototypes the kit serves for the session, freeze's and restart's, if they run.
+
+state   Run from any checkout of the target. Prints the session's state (prototyping #states),
+        derived at each call from the record's frozen candidate and Spec Chat's record of the
+        session's notes (the spools freeze reads, by the same reader); nothing keeps it.
+            state: live                       no candidate frozen yet
+            state: frozen                     the frozen candidate stands
+            candidate: <commit>
+            state: live                       a note was sent while frozen (#states-withdrawn)
+            withdrawn: <commit>
+            note: <page>: <id> on #<anchor>: <its text>   one line per such note
+        A note sent while frozen: an owner's note event (a `comment`, `reply` or `edit` in the
+        owner's side of the spool, Spec Chat's event schema) that a hand-off covers (not a draft,
+        Spec Chat's draft_ids), whose file was not in that spool when the candidate's freeze
+        read it (freeze records each spool's note files before its settled check). Files are
+        immutable and never removed, so the rule needs no clock: a browser's skewed time in a
+        file name changes nothing. Its candidate is then withdrawn; the next freeze makes a new
+        one, and only the newest can be accepted. A `status` or an Accept
+        spec hand-off is no note. State changes nothing: no commit, no process stopped.
+        Refuses (exit 2) on a spike's or a throwaway's session.
+
+start spike|throwaway SLUG
+        A disposable session: a spike (one technical question) or a throwaway prototype (one design
+        question), named by the kind word; with --owner, the word is an evolutionary session's SLUG.
+        Run from any checkout of the target; no spec, shaping branch or review row is needed. Makes
+        the prototyper's checkout <main worktree>-KIND-SLUG: a repository of its own (git init, then
+        a fetch of this checkout's HEAD commit, the session's base), on its own branch KIND/SLUG at
+        the base, with no remote; starts the session's one prototyper (The prototyper, below);
+        writes the session's record. Prints the checkout, its branch and the base, and the
+        prototyper's pane. Refuses, changing nothing, when the record or the checkout exists
+        already, or the caller is no Herdr pane. Why there: the code of a spike or a throwaway
+        prototype never reaches the product and no build lane reads it (prototyping
+        #kinds-disposable), so the target must hold none of it. A separate repository, not a linked
+        worktree, keeps every commit made there in that repository's own objects: no branch, ref,
+        reflog or object of the target reaches it, and `git worktree list` and `git branch -a` in
+        the target never name it; with no remote, a push from there has nowhere to go. Beside the
+        main worktree, not inside any worktree of the target nor its git dir, so no `git status` or
+        clean of the target walks into it; machine-local, as the session is, and found by its path
+        in the record.
+
+end     Ends a spike's or a throwaway prototype's session: closes its prototyper's tab
+        (`herdr-close PANE`; a close that fails ends nothing, exit 1), stops the prototype
+        restart serves from its checkout, if it runs (no review row: a disposable session has
+        none), then removes its checkout, whatever it holds, and its record. What the session found
+        reaches the spec or an ADR through the shaper before end (prototyping
+        #kinds-disposable). Refuses on an evolutionary prototype's session. freeze refuses on
+        a disposable session: it has no candidate and no promotion.
+
+The prototyper (roles spec #role-prototyper; prototyping #who-shaper): start, run in the
+shaper's pane, spawns it once the checkout exists, `herdr-spawn --role prototyper --workspace
+$HERDR_WORKSPACE_ID --name prototyper-SLUG --label prototyper --cwd <checkout>`, so the caller's
+pane is its parent (herdr-spawn), then sends it its brief with `herdr-say PANE`: the kind
+(evolutionary, spike or throwaway), the --question, the spec (an evolutionary session's), the
+checkout and its branch, and this command's --help for the session's commands. Its pane is in
+the record. A spawn or a brief that fails closes what was spawned and undoes the start (exit 1).
+
+The candidate on disk: one merge commit C on spec/SLUG's first-parent line.
+  - First parent C^1: the spec-only state, the spec, its mockup files and the rest of spec/SLUG
+    with none of the prototype's change, so `git revert -m 1 C` removes exactly the
+    prototype's change (prototyping #to-main-strip).
+  - Second parent C^2: the prototype/SLUG commit frozen.
+  - Tree: C^1's with the prototype's whole change, prototype/SLUG's commit against the
+    session's base: `git merge-tree --write-tree --merge-base <base> C^1 C^2`.
+  - Trailers: `Prototype-Candidate: SLUG` and `Prototype-Base: <the session's base commit>`.
+A second freeze never builds on an earlier candidate's prototype tree. When spec/SLUG's
+first-parent line holds a candidate no later commit there withdraws, freeze first makes one
+ordinary commit W on spec/SLUG removing that candidate's change (its tree: spec/SLUG's with
+`git revert -m 1` of that candidate applied; trailer `Prototype-Withdrawn: <that candidate>`),
+and W is the new candidate's first parent. So every candidate's first parent is spec-only and
+its one revert leaves the spec-only state, however many freezes came before. No ref, note or
+file besides the branch names a candidate. From a fresh clone a lane finds the newest candidate
+as the first line whose second field is SLUG in
+  git log --first-parent --format='%H %(trailers:key=Prototype-Candidate,valueonly)' \\
+    origin/spec/SLUG
+and the accepted one as the commit the owner's Accept spec names (Spec Chat's hand-off).
+
+The target's prototype command (prototyping #boundary-target, #safety-target): the one line
+`Prototype command: <command>` in the AGENTS.md at the root of the checkout it serves (the
+candidate's for freeze, the prototyper's for restart), run by `sh -c` from that root with PORT
+set to a free loopback port; it serves the prototype at the root of http://127.0.0.1:$PORT/ on
+fixture data, keeping what it is sent in scratch state that ends when it stops. Its process
+group runs until stop or the next freeze (restart: the next restart); its output goes to
+SLUG.frozen.log (SLUG.live.log) beside the record.
+
+The session's record: <git common dir>/octo-feather/prototype/SLUG.json (git rev-parse
+--git-common-dir), JSON naming the spec, the shaper's checkout, the owner pane, the
+prototyper's branch, checkout and base, the frozen candidate, its checkout and served
+process, the owner's note files each spool held at its freeze (for state), and the live
+prototype restart serves. Why there: a session is machine-local (checkouts, processes, a pane),
+so its record lives with the clone holding them, seen from each of its worktrees, never tracked
+or pushed, gone with the clone; the base it keeps makes "the prototype's whole change" exact
+after any number of freezes.
+
+Needs git 2.40 or later (merge-tree --merge-base) and Spec Chat's clone where review-host finds
+it ($SPEC_CHAT_CLONE). Exit: 0 done; 1 an error; 2 refused, nothing changed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import dataclasses
+import fcntl
+import html.parser
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+    from types import ModuleType
+
+ME = "octo-feather-prototype"
+KIT = Path(__file__).resolve().parent.parent
+REVIEW_HOST = KIT / "scripts" / "review-host"
+HERDR = KIT / ".agents" / "skills" / "herdr-comms" / "assets"
+EXCLUDE = KIT / "scripts" / "octo-feather-exclude"
+COMMAND_LINE = re.compile(r"^Prototype command:[ \t]*(\S.*?)\s*$", re.MULTILINE)
+SERVE_SECONDS = 30
+STOP_SECONDS = 5
+# A spool has two sides (Spec Chat's read_events): the agent's, and the owner's, every other event.
+AGENT_SIDE = "agent"
+# The owner's note events (Spec Chat's event schema): a status or a hand-off is none.
+NOTE_EVENTS = ("comment", "reply", "edit")
+# The kinds of a disposable session (prototyping #kinds): no candidate, no promotion.
+DISPOSABLE = ("spike", "throwaway")
+
+
+class RefusedError(Exception):
+    """A refusal: nothing changed (exit 2)."""
+
+
+class FailedError(Exception):
+    """An error (exit 1)."""
+
+
+def run(cmd: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=False)
+
+
+def git(cwd: Path, *args: str, check: bool = True) -> str:
+    done = run(["git", *args], cwd)
+    if check and done.returncode != 0:
+        msg = f"git {' '.join(args)} failed in {cwd}: {done.stderr.strip()}"
+        raise FailedError(msg)
+    return done.stdout.strip()
+
+
+def common_dir(cwd: Path) -> Path:
+    done = run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd)
+    if done.returncode != 0:
+        msg = f"{cwd} is not in a git repository: run it in the target"
+        raise RefusedError(msg)
+    return Path(done.stdout.strip())
+
+
+def beside_main(cwd: Path, name: str) -> Path:
+    """<main worktree>-NAME: the first `worktree` of git worktree list --porcelain is the main."""
+    first = git(cwd, "worktree", "list", "--porcelain").splitlines()[0]
+    main = Path(first.removeprefix("worktree "))
+    return main.parent / f"{main.name}-{name}"
+
+
+def branch_at(checkout: Path) -> str:
+    return git(checkout, "symbolic-ref", "-q", "--short", "HEAD", check=False)
+
+
+class Session:
+    """The session's record (module docstring)."""
+
+    def __init__(self, cwd: Path, slug: str) -> None:
+        self.slug = slug
+        self.folder = common_dir(cwd) / "octo-feather" / "prototype"
+        self.path = self.folder / f"{slug}.json"
+        self.data: dict[str, Any] = {}
+
+    @contextlib.contextmanager
+    def locked(self) -> Generator[None]:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        with (self.folder / f"{self.slug}.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
+    def load(self) -> None:
+        if not self.path.is_file():
+            msg = (
+                f"no prototype session {self.slug} in this target: start it with `{ME} start "
+                f"{self.slug} SPEC --owner PANE` in spec/{self.slug}'s checkout"
+            )
+            raise RefusedError(msg)
+        self.data = json.loads(self.path.read_text(encoding="utf-8"))
+
+    def save(self) -> None:
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.data, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(self.path)
+
+
+def register(slug: str, owner: str, spec: Path, prototype: str | None) -> str:
+    """`review-host register` of the session's row; the spec page's review link it prints."""
+    cmd = [str(REVIEW_HOST), "register", "--slug", slug, "--owner", owner, str(spec)]
+    done = run([*cmd, *(["--prototype", prototype] if prototype else [])])
+    out = done.stdout + done.stderr
+    if done.returncode != 0:
+        msg = f"review-host register failed: {out.strip()}"
+        raise FailedError(msg)
+    for line in out.splitlines():  # `<row id> URL: <link> ...`
+        found = re.search(r" URL: (http\S+)", line)
+        if found and found.group(1).endswith("/" + spec.name):
+            return found.group(1)
+    msg = f"review-host printed no review link for {spec}: {out.strip()}"
+    raise FailedError(msg)
+
+
+def herdr_caller() -> str:
+    """The caller's Herdr workspace; refused when the caller is no Herdr pane."""
+    workspace, pane = os.environ.get("HERDR_WORKSPACE_ID"), os.environ.get("HERDR_PANE_ID")
+    if not (workspace and pane):
+        msg = "run start in the shaper's Herdr pane: it parents the session's prototyper"
+        raise RefusedError(msg)
+    return workspace
+
+
+def spawn_prototyper(workspace: str, slug: str, checkout: Path, brief: str) -> str:
+    """The session's prototyper spawned at CHECKOUT and sent BRIEF (--help, The prototyper);
+    its pane."""
+    spawn = [str(HERDR / "herdr-spawn"), "--role", "prototyper", "--workspace", workspace]
+    spawn += ["--name", f"prototyper-{slug}", "--label", "prototyper", "--cwd", str(checkout)]
+    done = run(spawn)
+    pane = dict(f.split("=", 1) for f in done.stdout.split() if "=" in f).get("pane", "")
+    if done.returncode != 0 or not pane:
+        msg = (
+            f"herdr-spawn of the prototyper failed (exit {done.returncode}): {done.stderr.strip()}"
+        )
+        raise FailedError(msg)
+    said = run([str(HERDR / "herdr-say"), pane, brief])
+    if said.returncode != 0:
+        close_prototyper(pane)
+        why = said.stderr.strip()
+        msg = f"herdr-say of the prototyper's brief failed (exit {said.returncode}): {why}"
+        raise FailedError(msg)
+    return pane
+
+
+def close_prototyper(pane: str) -> None:
+    done = run([str(HERDR / "herdr-close"), pane])
+    if done.returncode != 0:
+        msg = f"herdr-close {pane} failed (exit {done.returncode}): {done.stderr.strip()}"
+        raise FailedError(msg)
+
+
+def brief(kind: str, slug: str, question: str, checkout: Path, spec: str = "") -> str:
+    """The prototyper's brief (--help, The prototyper)."""
+    return " ".join(
+        [
+            f"From your parent, the shaper. Session: {kind}, slug {slug}.",
+            f"Question: {question}",
+            *([f"Spec: {spec} (in your checkout)"] if spec else []),
+            f"Your checkout: {checkout}, branch {branch_at(checkout)}.",
+            f"The session's commands: {ME} --help.",
+        ]
+    )
+
+
+def load_source(name: str, path: Path) -> ModuleType:
+    loader = importlib.machinery.SourceFileLoader(name, str(path))  # a script with no .py suffix
+    spec = importlib.util.spec_from_loader(name, loader)
+    if spec is None:
+        msg = f"cannot load {path}"
+        raise FailedError(msg)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def spool_reader() -> ModuleType:
+    """Spec Chat's own spool reader, assets/spool.py, from the clone review-host uses."""
+    clone = Path(load_source("kit_review_host", REVIEW_HOST).CLONE)
+    path = clone / "skill/review-spec/assets/spool.py"
+    if not path.is_file():
+        msg = f"no Spec Chat spool reader at {path}; clone Spec Chat there or set SPEC_CHAT_CLONE"
+        raise FailedError(msg)
+    return load_source("spec_chat_spool", path)
+
+
+def mockups(spool: ModuleType, spec: Path) -> list[Path]:
+    folder = Path(spool.mockup_set(str(spec)))
+    return sorted(folder.glob("*.mockup.html")) if folder.is_dir() else []
+
+
+def resolved_by_owner(thread: dict[str, Any]) -> bool:
+    """The thread's newest event naming `resolved` is the owner's own status event."""
+    naming = [e for e in thread["events"] if e["body"].get("status") == "resolved"]
+    return (
+        bool(naming)
+        and naming[-1]["actor"] != AGENT_SIDE
+        and naming[-1]["body"]["event"] == "status"
+    )
+
+
+def unsettled(spec: Path) -> list[str]:
+    """One line per note not settled: each thread of the spec's and its mockups' spools that its
+    owner has not resolved (prototyping #states-settled; Spec Chat's event schema, status)."""
+    spool = spool_reader()
+    lines: list[str] = []
+    for page in [spec, *mockups(spool, spec)]:
+        threads = spool.fold_threads(spool.read_events(str(page) + ".review")).values()
+        for thread in sorted(threads, key=lambda t: t["ev"]["name"]):
+            status = thread["status"]
+            if status == "resolved" and resolved_by_owner(thread):
+                continue
+            if status == "resolved":
+                status = "resolved by the agent, not the owner"
+            root = thread["ev"]["body"]
+            words = [
+                m for m in thread["messages"] if m["actor"] != AGENT_SIDE
+            ]  # the owner's newest
+            text = " ".join(str(words[-1]["body"].get("text") or "").split()) if words else ""
+            where = root.get("anchorId") or root.get("subject") or ""
+            on = f" on #{where}" if where else ""
+            name = page.relative_to(spec.parent).as_posix()
+            lines.append(f"{name}: note {thread['id']}{on} is {status}: {text[:120]!r}")
+    return lines
+
+
+@dataclasses.dataclass(frozen=True)
+class Note:
+    """One owner's note event of a session page's spool, narrowed from Spec Chat's event once."""
+
+    page: str  # the page's path from the spec's folder
+    file: str  # its spool file name: immutable, never removed (Spec Chat's event schema)
+    id: str
+    anchor: str
+    text: str
+    sent: bool  # a hand-off covers it (not in Spec Chat's draft_ids)
+
+
+def owner_notes(spec: Path) -> list[Note]:
+    """The owner's notes in the spools of the spec and each mockup of its set, by file name."""
+    spool = spool_reader()
+    notes: list[Note] = []
+    for page in [spec, *mockups(spool, spec)]:
+        events = spool.read_events(str(page) + ".review")
+        drafts = spool.draft_ids(events)
+        for e in events:
+            body = e["body"]
+            if e["actor"] == AGENT_SIDE or body.get("event") not in NOTE_EVENTS:
+                continue
+            notes.append(
+                Note(
+                    page=page.relative_to(spec.parent).as_posix(),
+                    file=e["name"],
+                    id=str(body.get("id")),
+                    anchor=str(body.get("anchorId") or ""),
+                    text=" ".join(str(body.get("text") or "").split()),
+                    sent=body.get("id") not in drafts,
+                )
+            )
+    return sorted(notes, key=lambda n: (n.page, n.file))
+
+
+def note_files(spec: Path) -> dict[str, list[str]]:
+    """What freeze records for state: per page, the owner's note files its spool holds now."""
+    seen: dict[str, list[str]] = {}
+    for note in owner_notes(spec):
+        seen.setdefault(note.page, []).append(note.file)
+    return seen
+
+
+def sent_while_frozen(spec: Path, seen: dict[str, list[str]]) -> list[Note]:
+    """The notes sent while frozen (module docstring, state): sent, and no file NOTE_FILES saw."""
+    return [n for n in owner_notes(spec) if n.sent and n.file not in seen.get(n.page, [])]
+
+
+def dirty(checkout: Path) -> list[str]:
+    return [line[3:] for line in git(checkout, "status", "--porcelain").splitlines()]
+
+
+def merged_tree(cwd: Path, base: str, ours: str, theirs: str, what: str) -> str:
+    """The tree of THEIRS merged into OURS against BASE; RefusedError naming each conflict."""
+    done = run(
+        [
+            "git",
+            "merge-tree",
+            "--write-tree",
+            "--name-only",
+            "--no-messages",
+            "--merge-base",
+            base,
+            ours,
+            theirs,
+        ],
+        cwd,
+    )
+    lines = done.stdout.splitlines()
+    if done.returncode == 1:
+        msg = f"{what} conflicts in: {', '.join(lines[1:]) or '(no file named)'}"
+        raise RefusedError(msg)
+    if done.returncode != 0 or not lines:
+        msg = f"git merge-tree failed: {done.stderr.strip()}"
+        raise FailedError(msg)
+    return lines[0]
+
+
+def commit(cwd: Path, tree: str, parents: list[str], message: str) -> str:
+    flags = [flag for parent in parents for flag in ("-p", parent)]
+    return git(cwd, "commit-tree", tree, *flags, "-m", message)
+
+
+def standing_candidate(cwd: Path, slug: str, tip: str) -> str | None:
+    """The newest candidate on TIP's first-parent line, unless a later commit there withdraws it."""
+    fields = (
+        "%H",
+        "%(trailers:key=Prototype-Candidate,valueonly,separator=%x2C)",
+        "%(trailers:key=Prototype-Withdrawn,valueonly,separator=%x2C)",
+    )
+    out = git(cwd, "log", "--first-parent", "--format=" + "%x1f".join(fields) + "%x1e", tip)
+    withdrawn: set[str] = set()
+    for record in out.split("\x1e"):
+        parts = record.strip("\n").split("\x1f")  # never strip(): Python counts \x1f as whitespace
+        if len(parts) != len(fields):
+            continue
+        sha, candidate, gone = parts
+        withdrawn.update(v.strip() for v in gone.split(",") if v.strip())
+        if slug in [v.strip() for v in candidate.split(",")]:
+            return None if sha in withdrawn else sha
+    return None
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+def prototype_command(checkout: Path) -> str:
+    agents = checkout / "AGENTS.md"
+    found = COMMAND_LINE.findall(agents.read_text(encoding="utf-8")) if agents.is_file() else []
+    if len(found) != 1:
+        msg = (
+            f"{agents} names {'more than one' if found else 'no'} `Prototype command: "
+            "<command>` line; the target names its one prototype command there "
+            "(prototyping #boundary-target)"
+        )
+        raise FailedError(msg)
+    return str(found[0])
+
+
+def answers(address: str) -> bool:
+    try:
+        with urllib.request.urlopen(address + "/", timeout=2):  # noqa: S310 (our own http address)
+            return True
+    except urllib.error.HTTPError:
+        return True  # it answers, whatever its root says
+    except OSError:
+        return False
+
+
+def serve(checkout: Path, log: Path, port: int | None = None) -> tuple[int, str]:
+    """The target's prototype command from CHECKOUT in a process group of its own, at PORT or a
+    free one: (its pid, its address) once it answers; FailedError, the group stopped, when it exits
+    or never answers."""
+    command, port = prototype_command(checkout), port or free_port()
+    address = f"http://127.0.0.1:{port}"
+    with log.open("ab") as out:
+        process = subprocess.Popen(
+            ["/bin/sh", "-c", command],
+            cwd=checkout,
+            stdin=subprocess.DEVNULL,
+            env={**os.environ, "PORT": str(port)},
+            stdout=out,
+            stderr=out,
+            start_new_session=True,
+        )
+    deadline = time.monotonic() + SERVE_SECONDS
+    while time.monotonic() < deadline and process.poll() is None:
+        if answers(address):
+            return process.pid, address
+        time.sleep(0.1)
+    stop_group(process.pid)
+    msg = f"the prototype command `{command}` did not answer at {address} from {checkout} ({log})"
+    raise FailedError(msg)
+
+
+def stop_group(pid: int) -> None:
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pid, signal.SIGTERM)
+        deadline = time.monotonic() + STOP_SECONDS
+        while time.monotonic() < deadline:
+            os.killpg(pid, 0)
+            time.sleep(0.05)
+        os.killpg(pid, signal.SIGKILL)
+    with contextlib.suppress(ChildProcessError):
+        os.waitpid(pid, os.WNOHANG)
+
+
+class _Meta(html.parser.HTMLParser):
+    """Whether a page holds <meta name="mockup-prototype">: a prototype mockup."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.prototype = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "meta" and dict(attrs).get("name") == "mockup-prototype":
+            self.prototype = True
+
+
+def prototype_mockups(spec: Path) -> list[Path]:
+    found: list[Path] = []
+    for page in mockups(spool_reader(), spec):
+        meta = _Meta()
+        meta.feed(page.read_text(encoding="utf-8"))
+        if meta.prototype:
+            found.append(page)
+    return found
+
+
+def start(args: argparse.Namespace) -> list[str]:
+    slug, shaping, branch = args.slug, f"spec/{args.slug}", f"prototype/{args.slug}"
+    top = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    if branch_at(top) != shaping:
+        msg = f"run start in the shaper's checkout, the worktree with {shaping} checked out"
+        raise RefusedError(msg)
+    spec = Path(args.spec).resolve()
+    if not spec.is_file() or top not in spec.parents or not spec.name.endswith(".spec.html"):
+        msg = f"{args.spec} is no spec file (*.spec.html) in {top}"
+        raise RefusedError(msg)
+    workspace = herdr_caller()
+    session = Session(top, slug)
+    with session.locked():
+        checkout = beside_main(top, f"prototype-{slug}")
+        taken = [
+            f"its record {session.path}" if session.path.exists() else "",
+            f"branch {branch}" if git(top, "branch", "--list", branch) else "",
+            str(checkout) if checkout.exists() else "",
+        ]
+        if any(taken):
+            msg = f"prototype session {slug} exists already: {', '.join(filter(None, taken))}"
+            raise RefusedError(msg)
+        run([str(EXCLUDE), str(top)])
+        base = git(top, "rev-parse", "HEAD")
+        git(top, "worktree", "add", "-q", "-b", branch, str(checkout), base)
+        pane = ""
+        try:
+            said = brief(
+                "evolutionary prototype",
+                slug,
+                args.question,
+                checkout,
+                spec.relative_to(top).as_posix(),
+            )
+            pane = spawn_prototyper(workspace, slug, checkout, said)
+            link = register(slug, args.owner, spec, args.prototype)
+        except FailedError:
+            if pane:
+                close_prototyper(pane)
+            git(top, "worktree", "remove", "--force", str(checkout))
+            git(top, "branch", "-D", branch)
+            raise
+        session.data = {
+            "slug": slug,
+            "spec": spec.relative_to(top).as_posix(),
+            "shaper": str(top),
+            "owner": args.owner,
+            "branch": branch,
+            "checkout": str(checkout),
+            "base": base,
+            "frozen": None,
+            "prototyper": pane,
+        }
+        session.save()
+    return [
+        f"checkout: {checkout}",
+        f"branch: {branch} at {base}",
+        f"prototyper: {pane}",
+        f"review: {link}",
+    ]
+
+
+def start_disposable(kind: str, slug: str, question: str) -> list[str]:
+    """`start spike|throwaway SLUG` (module docstring)."""
+    top = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    workspace = herdr_caller()
+    session = Session(top, slug)
+    with session.locked():
+        checkout = beside_main(top, f"{kind}-{slug}")
+        taken = [
+            f"its record {session.path}" if session.path.exists() else "",
+            str(checkout) if checkout.exists() else "",
+        ]
+        if any(taken):
+            msg = f"prototype session {slug} exists already: {', '.join(filter(None, taken))}"
+            raise RefusedError(msg)
+        base, branch = git(top, "rev-parse", "HEAD"), f"{kind}/{slug}"
+        try:
+            git(top, "init", "-q", str(checkout))
+            git(checkout, "fetch", "-q", "--no-tags", str(top), base)
+            git(checkout, "checkout", "-q", "-b", branch, base)
+            pane = spawn_prototyper(
+                workspace, slug, checkout, brief(kind, slug, question, checkout)
+            )
+        except FailedError:
+            shutil.rmtree(checkout, ignore_errors=True)
+            raise
+        session.data = {
+            "slug": slug,
+            "kind": kind,
+            "shaper": str(top),
+            "checkout": str(checkout),
+            "branch": branch,
+            "base": base,
+            "prototyper": pane,
+        }
+        session.save()
+    return [
+        f"checkout: {checkout}",
+        f"branch: {branch} at {base} (in the checkout only)",
+        f"prototyper: {pane}",
+    ]
+
+
+def end(args: argparse.Namespace) -> list[str]:
+    session = Session(Path.cwd(), args.slug)
+    with session.locked():
+        session.load()
+        kind = session.data.get("kind")
+        if kind not in DISPOSABLE:
+            msg = (
+                f"{args.slug} is an evolutionary prototype's session: end ends only a spike's "
+                "or a throwaway prototype's"
+            )
+            raise RefusedError(msg)
+        if session.data.get("prototyper"):
+            close_prototyper(session.data["prototyper"])
+            session.data["prototyper"] = None
+            session.save()
+        live = Live.read(session.data.get("live"))
+        if live and live.pid:
+            stop_group(live.pid)
+        checkout = Path(session.data["checkout"])
+        shutil.rmtree(checkout, ignore_errors=True)
+        if checkout.exists():
+            msg = f"could not remove {checkout}; the session's record is kept"
+            raise FailedError(msg)
+        session.path.unlink()
+    return [f"ended: {kind} {args.slug}, {checkout} removed"]
+
+
+def stop_frozen(cwd: Path, session: Session, *, remove: bool) -> None:
+    frozen = session.data.get("frozen")
+    if not frozen:
+        return
+    if frozen.get("pid"):
+        stop_group(int(frozen["pid"]))
+    if remove and Path(frozen["checkout"]).exists():
+        git(cwd, "worktree", "remove", "--force", frozen["checkout"])
+    session.data["frozen"] = None if remove else {**frozen, "pid": None}
+    session.save()
+
+
+def make_candidate(record: dict[str, Any], shaper: Path) -> str:
+    """The candidate commit (module docstring), after a withdrawing commit when one is due; only
+    objects: no ref moves."""
+    slug, prototype, base = record["slug"], record["branch"], record["base"]
+    tip, head = git(shaper, "rev-parse", "HEAD"), git(shaper, "rev-parse", prototype)
+    first = tip
+    earlier = standing_candidate(shaper, slug, tip)
+    if earlier:
+        what = f"withdrawing candidate {earlier[:12]}"
+        tree = merged_tree(shaper, earlier, tip, earlier + "^1", what)
+        first = commit(
+            shaper,
+            tree,
+            [tip],
+            f"Withdraw prototype candidate {earlier[:12]} from spec/{slug}\n\n"
+            "Removes that candidate's prototype change, so the next candidate's first "
+            f"parent is the spec-only state.\n\nPrototype-Withdrawn: {earlier}",
+        )
+    tree = merged_tree(shaper, base, first, head, f"joining {prototype} with spec/{slug}")
+    if tree == git(shaper, "rev-parse", first + "^{tree}"):
+        msg = f"not frozen: {prototype} holds no change against spec/{slug}"
+        raise RefusedError(msg)
+    return commit(
+        shaper,
+        tree,
+        [first, head],
+        f"Prototype candidate of spec/{slug}\n\nThe spec-only state {first[:12]} joined "
+        f"with {prototype} at {head[:12]}: the prototype's whole change since the "
+        f"session's base {base[:12]}.\n\nPrototype-Candidate: {slug}\n"
+        f"Prototype-Base: {base}",
+    )
+
+
+def refuse_unready(record: dict[str, Any], shaper: Path, spec: Path) -> None:
+    notes = unsettled(spec)
+    if notes:
+        msg = (
+            f"not frozen: {len(notes)} note(s) not settled (a note settles only when the owner "
+            "resolves it):\n  " + "\n  ".join(notes)
+        )
+        raise RefusedError(msg)
+    if branch_at(shaper) != f"spec/{record['slug']}":
+        msg = f"{shaper}, the session's shaper checkout, no longer has spec/{record['slug']}"
+        raise RefusedError(msg)
+    for who, where in (("the shaper's", shaper), ("the prototyper's", Path(record["checkout"]))):
+        changes = dirty(where)
+        if changes:
+            msg = (
+                f"not frozen: {who} checkout {where} has uncommitted changes (a candidate "
+                f"holds only commits): {', '.join(changes)}"
+            )
+            raise RefusedError(msg)
+
+
+def freeze(args: argparse.Namespace) -> list[str]:
+    session = Session(Path.cwd(), args.slug)
+    with session.locked():
+        session.load()
+        record = session.data
+        if record.get("kind") in DISPOSABLE:
+            msg = (
+                f"{args.slug} is a {record['kind']} session: it has no candidate and no "
+                "promotion (prototyping #kinds-disposable); end it with "
+                f"`{ME} end {args.slug}`"
+            )
+            raise RefusedError(msg)
+        shaper = Path(record["shaper"])
+        spec = shaper / record["spec"]
+        seen = note_files(spec)
+        refuse_unready(record, shaper, spec)
+        candidate = make_candidate(record, shaper)
+        stop_frozen(shaper, session, remove=True)
+        clean = beside_main(shaper, f"frozen-{args.slug}")
+        if clean.exists():
+            msg = f"{clean} exists and is no checkout this session made: remove it, then rerun"
+            raise FailedError(msg)
+        git(shaper, "worktree", "add", "-q", "--detach", str(clean), candidate)
+        try:
+            pid, address = serve(clean, session.folder / f"{args.slug}.frozen.log")
+        except FailedError:
+            git(shaper, "worktree", "remove", "--force", str(clean))
+            raise
+        session.data["frozen"] = {
+            "candidate": candidate,
+            "checkout": str(clean),
+            "pid": pid,
+            "address": address,
+            "notes": seen,
+        }
+        session.save()
+        try:
+            git(shaper, "merge", "--ff-only", "-q", candidate)
+        except FailedError:
+            stop_frozen(shaper, session, remove=True)
+            raise
+        link = register(args.slug, record["owner"], spec, address)
+    folder = link.rsplit("/", 1)[0]
+    screens = [
+        f"screen: {folder}/{page.relative_to(spec.parent).as_posix()}"
+        for page in prototype_mockups(spec)
+    ]
+    return [f"candidate: {candidate}", f"review: {link}", *screens]
+
+
+@dataclasses.dataclass(frozen=True)
+class Live:
+    """The live prototype restart serves, the record's `live` (module docstring), read once at
+    the record's edge: hand-checked, the kit's scripts being standard-library-only (AGENTS.md)."""
+
+    checkout: str
+    pid: int | None
+    address: str
+
+    @classmethod
+    def read(cls, raw: object) -> Live | None:
+        if raw is None:
+            return None
+        fields = {f.name for f in dataclasses.fields(cls)}
+        got = cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+        if set(got) != fields:
+            msg = f"the record's live is not an object of {', '.join(sorted(fields))}: {raw!r}"
+            raise FailedError(msg)
+        checkout, pid, address = got["checkout"], got["pid"], got["address"]
+        if not isinstance(checkout, str):
+            msg = f"the record's live.checkout is no path: {checkout!r}"
+            raise FailedError(msg)
+        if pid is not None and (not isinstance(pid, int) or isinstance(pid, bool)):
+            msg = f"the record's live.pid is no process id: {pid!r}"
+            raise FailedError(msg)
+        if not isinstance(address, str) or urllib.parse.urlsplit(address).port is None:
+            msg = f"the record's live.address is no http://127.0.0.1:PORT: {address!r}"
+            raise FailedError(msg)
+        return cls(checkout, pid, address)
+
+
+def restart(args: argparse.Namespace) -> list[str]:
+    session = Session(Path.cwd(), args.slug)
+    with session.locked():
+        session.load()
+        record = session.data
+        checkout = Path(record["checkout"])
+        live = Live.read(record.get("live"))
+        if live and live.pid:
+            stop_group(live.pid)
+        before = live.address if live else None
+        port = urllib.parse.urlsplit(before).port if before and not answers(before) else None
+        session.data["live"] = None
+        session.save()
+        pid, address = serve(checkout, session.folder / f"{args.slug}.live.log", port)
+        session.data["live"] = dataclasses.asdict(Live(str(checkout), pid, address))
+        session.save()
+        has_row = record.get("kind") not in DISPOSABLE  # a disposable session has no review row
+        if address != before and not record.get("frozen") and has_row:
+            register(args.slug, record["owner"], Path(record["shaper"]) / record["spec"], address)
+    return [f"prototype: {address} from {checkout}"]
+
+
+def stop(args: argparse.Namespace) -> list[str]:
+    session = Session(Path.cwd(), args.slug)
+    with session.locked():
+        session.load()
+        frozen = session.data.get("frozen")
+        stop_frozen(Path(session.data["shaper"]), session, remove=False)
+        live = Live.read(session.data.get("live"))
+        if live and live.pid:
+            stop_group(live.pid)
+            session.data["live"] = dataclasses.asdict(dataclasses.replace(live, pid=None))
+            session.save()
+    lines = [f"stopped: {live.address} ({live.checkout})"] if live and live.pid else []
+    if frozen and frozen.get("pid"):
+        lines.insert(0, f"stopped: {frozen['address']} ({frozen['candidate']})")
+    return lines or [f"nothing served for {args.slug}"]
+
+
+def state(args: argparse.Namespace) -> list[str]:
+    session = Session(Path.cwd(), args.slug)
+    session.load()
+    if session.data.get("kind") in DISPOSABLE:
+        msg = (
+            f"{args.slug} is a {session.data['kind']} session: live and frozen are an "
+            "evolutionary prototype's states (prototyping #states)"
+        )
+        raise RefusedError(msg)
+    frozen = session.data.get("frozen")
+    if not frozen:
+        return ["state: live"]
+    candidate = frozen["candidate"]
+    if "notes" not in frozen:
+        msg = f"the record of {args.slug} holds no notes of its freeze: freeze again"
+        raise FailedError(msg)
+    spec = Path(session.data["shaper"]) / session.data["spec"]
+    lines = [
+        f"note: {n.page}: {n.id}{f' on #{n.anchor}' if n.anchor else ''}: {n.text[:120]!r}"
+        for n in sent_while_frozen(spec, frozen["notes"])
+    ]
+    if not lines:
+        return ["state: frozen", f"candidate: {candidate}"]
+    return ["state: live", f"withdrawn: {candidate}", *lines]
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog=ME, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    sub = commands.add_parser(
+        "start",
+        help="start a session: branch, checkout, row, prototyper, record",
+        usage=f"{ME} start SLUG SPEC --owner PANE --question TEXT [--prototype ADDRESS]\n"
+        f"       {ME} start spike|throwaway SLUG --question TEXT",
+    )
+    sub.add_argument("slug", metavar="SLUG|KIND")
+    sub.add_argument("spec", metavar="SPEC|SLUG")
+    sub.add_argument("--owner", help="the pane the row wakes with the owner's notes")
+    sub.add_argument("--prototype", metavar="ADDRESS", help="where the live prototype answers")
+    sub.add_argument("--question", required=True, help="the session's question, the brief's")
+    sub = commands.add_parser("freeze", help="make the candidate, serve it, point the row at it")
+    sub.add_argument("slug")
+    sub = commands.add_parser("restart", help="stop the live prototype and start it again")
+    sub.add_argument("slug")
+    sub = commands.add_parser("stop", help="stop the prototypes freeze and restart serve")
+    sub.add_argument("slug")
+    sub = commands.add_parser("state", help="live or frozen, naming the candidate")
+    sub.add_argument("slug")
+    sub = commands.add_parser("end", help="end a spike's or a throwaway's session")
+    sub.add_argument("slug")
+    args = parser.parse_args(argv)
+    disposable = args.command == "start" and args.slug in DISPOSABLE and args.owner is None
+    if args.command == "start" and not disposable and args.owner is None:
+        parser.error("start SLUG SPEC needs --owner PANE")
+    if disposable and args.prototype:
+        parser.error("start spike|throwaway SLUG takes no --prototype")
+    actions = {
+        "start": start,
+        "freeze": freeze,
+        "restart": restart,
+        "stop": stop,
+        "end": end,
+        "state": state,
+    }
+    try:
+        if disposable:
+            lines = start_disposable(args.slug, args.spec, args.question)
+        else:
+            lines = actions[args.command](args)
+    except RefusedError as why:
+        sys.stderr.write(f"{ME}: refused: {why}\n{ME}: nothing changed\n")
+        return 2
+    except FailedError as why:
+        sys.stderr.write(f"{ME}: {why}\n")
+        return 1
+    sys.stdout.write("".join(line + "\n" for line in lines))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

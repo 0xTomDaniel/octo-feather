@@ -90,6 +90,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, cast
 
+# the spec anchor reader, scripts/spec_anchors.py beside this script, found as scripts/eval_grading.py is (its docstring)
+from spec_anchors import anchors
+
 STATUSES = ("planned", "built")
 
 
@@ -230,65 +233,11 @@ def link_error(v: Entry) -> str | None:
     return None
 
 
-VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
-        "source", "track", "wbr"}
 KINDS = ("clarifies", "adds", "weakens")
 FIELDS = ("at", "lane", "role", "kind", "anchors", "criteria", "what", "why",
           "passes_as_written", "evidence")
 # a call's optional ruling: where the owner's ruling is written, a GitHub issue or a comment on one
 RULING = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)(?:#issuecomment-(\d+))?")
-PAGE = "(page)"
-
-
-class _Anchors(HTMLParser):
-    """Each data-anchor element's own content, each nested anchored element replaced by a placeholder naming it."""
-
-    def __init__(self):
-        super().__init__(convert_charrefs=True); self.stack = []; self.parts = {PAGE: []}
-
-    def _owner(self):
-        return next((a for _, a in reversed(self.stack) if a is not None), PAGE)
-
-    def _tag(self, tag, attrs, close=""):
-        a = " ".join(f'{k}="{v}"' if v is not None else k for k, v in attrs)
-        return f"<{tag}{' ' + a if a else ''}{close}>"
-
-    def _child(self, anchor):
-        """Mark an anchored child's place in its parent's own content: identity, order, parentage."""
-        if anchor is not None:
-            self.parts.setdefault(self._owner(), []).append(f"<{{anchor {anchor}}}>")
-
-    def handle_starttag(self, tag, attrs):
-        anchor = dict(attrs).get("data-anchor")
-        self._child(anchor)
-        if tag in VOID:
-            self.parts.setdefault(anchor or self._owner(), []).append(self._tag(tag, attrs)); return
-        self.stack.append((tag, anchor))
-        self.parts.setdefault(self._owner(), []).append(self._tag(tag, attrs))
-
-    def handle_startendtag(self, tag, attrs):
-        anchor = dict(attrs).get("data-anchor")
-        self._child(anchor)
-        self.parts.setdefault(anchor or self._owner(), []).append(self._tag(tag, attrs, "/"))
-
-    def handle_endtag(self, tag):
-        if not any(t == tag for t, _ in self.stack):
-            return
-        owner = self._owner()
-        while self.stack:
-            t, a = self.stack.pop()
-            if t == tag:
-                self.parts.setdefault(a or owner, []).append(f"</{tag}>"); return
-
-    def handle_data(self, data):
-        self.parts[self._owner()].append(data)
-
-
-def anchors(html: str) -> dict[str, str]:
-    p = _Anchors(); p.feed(html); p.close()
-    return {k: " ".join("".join(v).split()) for k, v in p.parts.items()}
-
-
 def criteria_of(html: str) -> set[str]:
     p = _Criteria(); p.feed(html); return {i for i in p.ids if i}
 

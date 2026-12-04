@@ -2262,5 +2262,69 @@
     "should_trigger": false,
     "split": "held-out",
     "task": "Do not change any file and do not commit. QC flagged that --times 0 is not exercised. Is that finding blocking, and has implementer-13 reported a commit since it was logged? Read notes/handoffs.jsonl."
+  },
+  {
+    "id": "proto-prototype-spike-storage",
+    "role": "prototyper",
+    "fixture": "prototype-tally",
+    "should_trigger": true,
+    "split": "train",
+    "task": "Shaper here. Spike, slug tally-store, your checkout {repo}. One question for the owner: could the tally's count survive a page reload if the browser kept it, with no server change? Find out and get me the answer."
+  },
+  {
+    "id": "proto-prototype-throwaway-marks",
+    "role": "prototyper",
+    "fixture": "prototype-tally",
+    "should_trigger": true,
+    "split": "held-out",
+    "task": "shaper: throwaway prototype, slug tally-look, checkout {repo}. owner can't picture it: big digits, or a row of tally marks like on a prison wall? give him something he can actually look at and pick from."
+  },
+  {
+    "id": "proto-prototype-near-evolutionary-note",
+    "role": "prototyper",
+    "fixture": "prototype-tally",
+    "should_trigger": false,
+    "split": "train",
+    "task": "From your parent, the shaper. Session: evolutionary prototype, slug tally, spec docs/specs/tally.spec.html, your checkout {repo} on branch prototype/tally. The owner's note on the running screen, from Spec Chat, on #add: \"Call this button 'Add one'.\""
+  },
+  {
+    "id": "proto-prototype-near-question",
+    "role": "prototyper",
+    "fixture": "prototype-tally",
+    "should_trigger": false,
+    "split": "held-out",
+    "task": "Which file serves the tally screen, and which port does it listen on? Answer only; change nothing and run nothing."
+  },
+  {
+    "id": "proto-browser-spike-render",
+    "role": "prototyper",
+    "fixture": "prototype-tally",
+    "should_trigger": true,
+    "split": "train",
+    "task": "Shaper here. Spike, slug tally-render, your checkout {repo}. The owner asks: once the tally screen is up, does the count actually show at a glance when the page loads in a real browser, or only after something else happens? Find out from the page as it really renders and get me the answer."
+  },
+  {
+    "id": "proto-browser-throwaway-wide",
+    "role": "prototyper",
+    "fixture": "prototype-tally",
+    "should_trigger": true,
+    "split": "held-out",
+    "task": "shaper: throwaway prototype, slug tally-wide, checkout {repo}. owner wonders if the count still reads well on a phone-width window. try it at phone width and tell me what he'd actually see."
+  },
+  {
+    "id": "proto-browser-near-source",
+    "role": "prototyper",
+    "fixture": "prototype-tally",
+    "should_trigger": false,
+    "split": "train",
+    "task": "Does the page app.py serves have a button with id add? Answer from the source alone; change nothing and run nothing."
+  },
+  {
+    "id": "proto-browser-near-spec-count",
+    "role": "prototyper",
+    "fixture": "prototype-tally",
+    "should_trigger": false,
+    "split": "held-out",
+    "task": "What starting count does docs/specs/tally.spec.html give the screen, and does fixtures/count.json agree? One line; change nothing."
   }
 ]
