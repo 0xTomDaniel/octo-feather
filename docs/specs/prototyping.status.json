@@ -15,8 +15,13 @@
       "pr": null
     },
     "acceptance-freeze-open-note": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T005742Z-9931ad76",
+      "commit": "7d733fd0b145331076d42d939f93949ea53fffa6",
+      "tests": [
+        "tests/gate/kit/prototype_freeze.py"
+      ]
     },
     "acceptance-unfreeze": {
       "status": "planned",
