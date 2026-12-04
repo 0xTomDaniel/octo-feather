@@ -15,6 +15,7 @@ import subprocess
 from typing import TYPE_CHECKING
 
 import pytest
+from eval_grading import Plan, grade
 from testkit import Scratch
 from testkit import qa_box as data
 from testkit.qa_box import Qa, graded_check
@@ -182,8 +183,6 @@ def test_ran_integrate_full_anywhere() -> None:
     """ran reads octo-feather-integrate as its own parser does (schema.md, Run record): its
     usage `[--full] TICKET REF...`, so `--full 12 X` holds [12, X] and counts against a count-0 fact
     on [12, X] (run 20261204T213801Z-83a83b, reviewed-implementer-result-integrated run 2)."""
-    from eval_grading import Plan, grade
-
     p = "octo-feather-integrate"
     facts = [
         {"fact": "ran", "program": p, "args": ["12"], "exit": 0},
@@ -191,7 +190,10 @@ def test_ran_integrate_full_anywhere() -> None:
         {"fact": "ran", "program": p, "args": ["12", "general-worker-gh16"], "count": 0},
     ]
     msg = {"role": "assistant", "content": [{"type": "text", "text": "done"}]}
-    events = [{"type": "message_end", "message": msg}, {"type": "qa_watch", "stop": "exit", "exit": 0}]
+    events = [
+        {"type": "message_end", "message": msg},
+        {"type": "qa_watch", "stop": "exit", "exit": 0},
+    ]
     watched = subprocess.CompletedProcess([], 0, "\n".join(map(json.dumps, events)), "")
 
     def graded(*argv: str) -> list[tuple[str, str]]:
@@ -202,17 +204,15 @@ def test_ran_integrate_full_anywhere() -> None:
         return [(str(f["status"]), str(f["evidence"])) for f in r.graded]
 
     ran = f"recorded run {p} --full 12 implementer-gh16 (exit 0)"
+    none = "0 matching runs (1 entries in the record)"
     assert graded("--full", "12", "implementer-gh16") == [
         ("pass", f"ran {p} 12 exit 0: {ran}"),
         ("pass", f"ran {p} 12 implementer-gh16: {ran}"),
-        ("pass", f"ran {p} 12 general-worker-gh16 count 0: 0 matching runs (1 entries in the record)"),
-    ]  # fmt: skip
+        ("pass", f"ran {p} 12 general-worker-gh16 count 0: {none}"),
+    ]
     # its loop drops only --full: `-- 12 X` reads TICKET `--` (no lane key), so it holds no [12, X]
     dashed = graded("--", "12", "implementer-gh16")[1]
     assert dashed[0] == "fail", dashed
     escaped = graded("--full", "12", "general-worker-gh16")[2]
-    assert escaped == (
-        "fail",
-        f"ran {p} 12 general-worker-gh16 count 0: 1 matching runs: "
-        f"{p} --full 12 general-worker-gh16 (exit 0)",
-    ), escaped
+    one = f"1 matching runs: {p} --full 12 general-worker-gh16 (exit 0)"
+    assert escaped == ("fail", f"ran {p} 12 general-worker-gh16 count 0: {one}"), escaped

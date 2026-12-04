@@ -654,9 +654,8 @@ def usage_options(program: str) -> dict[str, bool] | None:
             [str(PARSED[program]), "--help"], capture_output=True, text=True, check=False
         )
         usage = next((ln for ln in (r.stdout + r.stderr).splitlines() if "usage:" in ln), "")
-        _OPTIONS[program] = {
-            o: bool(v) for o, v in re.findall(r"(?<![\w-])(--?[A-Za-z][-\w]*)( [A-Z][A-Z_]*)?", usage)
-        }
+        named = re.findall(r"(?<![\w-])(--?[A-Za-z][-\w]*)( [A-Z][A-Z_]*)?", usage)
+        _OPTIONS[program] = {o: bool(v) for o, v in named}
     return _OPTIONS[program]
 
 
