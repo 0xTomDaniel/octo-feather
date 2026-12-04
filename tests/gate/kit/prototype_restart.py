@@ -12,7 +12,7 @@ saved one, at the address the row still names.
 
 from __future__ import annotations
 
-import html
+import html.parser
 import http.client
 import urllib.parse
 
@@ -37,12 +37,32 @@ def save(address: str, value: str) -> None:
     assert status == 303, f"Save answered {status}, want 303 (back to the screen)"
 
 
+class _Value(html.parser.HTMLParser):
+    """The text of the screen's <p id="value">, read by the standard HTML parser."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.inside, self.text = False, ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.inside = tag == "p" and ("id", "value") in attrs
+
+    def handle_endtag(self, tag: str) -> None:
+        self.inside = self.inside and tag != "p"
+
+    def handle_data(self, data: str) -> None:
+        if self.inside:
+            self.text += data
+
+
 def shown(t: Target) -> str:
     """The value the screen shows, opened through Spec Chat as the owner opens it."""
     got = t.screen()
     assert got.status == 200, f"the screen through Spec Chat: {got}"
-    start = got.body.index('<p id="value">') + len('<p id="value">')
-    return html.unescape(got.body[start : got.body.index("</p>", start)])
+    value = _Value()
+    value.feed(got.body)
+    value.close()
+    return value.text
 
 
 def fixture_write(s: Scratch) -> None:

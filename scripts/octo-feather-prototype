@@ -103,6 +103,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import dataclasses
 import fcntl
 import html.parser
 import importlib.machinery
@@ -116,9 +117,10 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -577,21 +579,52 @@ def freeze(args: argparse.Namespace) -> list[str]:
     return [f"candidate: {candidate}", f"review: {link}", *screens]
 
 
+@dataclasses.dataclass(frozen=True)
+class Live:
+    """The live prototype restart serves, the record's `live` (module docstring), read once at
+    the record's edge: hand-checked, the kit's scripts being standard-library-only (AGENTS.md)."""
+
+    checkout: str
+    pid: int | None
+    address: str
+
+    @classmethod
+    def read(cls, raw: object) -> Live | None:
+        if raw is None:
+            return None
+        fields = {f.name for f in dataclasses.fields(cls)}
+        got = cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+        if set(got) != fields:
+            msg = f"the record's live is not an object of {', '.join(sorted(fields))}: {raw!r}"
+            raise FailedError(msg)
+        checkout, pid, address = got["checkout"], got["pid"], got["address"]
+        if not isinstance(checkout, str):
+            msg = f"the record's live.checkout is no path: {checkout!r}"
+            raise FailedError(msg)
+        if pid is not None and (not isinstance(pid, int) or isinstance(pid, bool)):
+            msg = f"the record's live.pid is no process id: {pid!r}"
+            raise FailedError(msg)
+        if not isinstance(address, str) or urllib.parse.urlsplit(address).port is None:
+            msg = f"the record's live.address is no http://127.0.0.1:PORT: {address!r}"
+            raise FailedError(msg)
+        return cls(checkout, pid, address)
+
+
 def restart(args: argparse.Namespace) -> list[str]:
     session = Session(Path.cwd(), args.slug)
     with session.locked():
         session.load()
         record = session.data
         checkout = Path(record["checkout"])
-        live: dict[str, Any] = record.get("live") or {}
-        if live.get("pid"):
-            stop_group(int(live["pid"]))
-        before: str | None = live.get("address")
-        port = int(before.rsplit(":", 1)[1]) if before and not answers(before) else None
+        live = Live.read(record.get("live"))
+        if live and live.pid:
+            stop_group(live.pid)
+        before = live.address if live else None
+        port = urllib.parse.urlsplit(before).port if before and not answers(before) else None
         session.data["live"] = None
         session.save()
         pid, address = serve(checkout, session.folder / f"{args.slug}.live.log", port)
-        session.data["live"] = {"checkout": str(checkout), "pid": pid, "address": address}
+        session.data["live"] = dataclasses.asdict(Live(str(checkout), pid, address))
         session.save()
         if address != before and not record.get("frozen"):
             register(args.slug, record["owner"], Path(record["shaper"]) / record["spec"], address)
@@ -602,17 +635,16 @@ def stop(args: argparse.Namespace) -> list[str]:
     session = Session(Path.cwd(), args.slug)
     with session.locked():
         session.load()
-        frozen, live = session.data.get("frozen"), session.data.get("live")
+        frozen = session.data.get("frozen")
         stop_frozen(Path(session.data["shaper"]), session, remove=False)
-        if live and live.get("pid"):
-            stop_group(int(live["pid"]))
-            session.data["live"] = {**live, "pid": None}
+        live = Live.read(session.data.get("live"))
+        if live and live.pid:
+            stop_group(live.pid)
+            session.data["live"] = dataclasses.asdict(dataclasses.replace(live, pid=None))
             session.save()
-    lines = [
-        f"stopped: {served['address']} ({served.get('candidate') or served['checkout']})"
-        for served in (frozen, live)
-        if served and served.get("pid")
-    ]
+    lines = [f"stopped: {live.address} ({live.checkout})"] if live and live.pid else []
+    if frozen and frozen.get("pid"):
+        lines.insert(0, f"stopped: {frozen['address']} ({frozen['candidate']})")
     return lines or [f"nothing served for {args.slug}"]
 
 
