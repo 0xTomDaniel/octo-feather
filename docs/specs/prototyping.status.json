@@ -97,8 +97,11 @@
       ]
     },
     "acceptance-shaper-discovery": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T163959Z-59e87c7a",
+      "commit": "dea988f5e8434be99c111e8d460af626c50f5310",
+      "tests": []
     },
     "acceptance-shaper-quiet": {
       "status": "built",
