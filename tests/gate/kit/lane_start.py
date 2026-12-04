@@ -133,6 +133,26 @@ gate-budget.toml, none there (usage_carried's usage_reserve alone), so 7.
            would refuse too (room first); nothing printed on stdout, no request to the provider,
            nothing more stored, no gh call but the repository's (no ticket read, the stored
            issue still the malformed one), no Herdr call, nothing made.
+
+Seams (ticket #1456, recorded before any test): issue-lifecycle#acceptance-lane-start-usage-off,
+#acceptance-lane-start-usage-off-ended and rule `octo-feather-lane start` (owner ruling
+2026-12-04, #1450), the same stand-ins and scratch Pi config and state. They ride `refused`
+(usage_off_ended, usage_off), adding no gh store entry, after its room refusal: two of its seven
+lane records removed (five open), issue 905 stored well-formed again, the install's
+gate-budget.toml usage_reserve 0.5 (the recording's 62% course over the line, USAGE) and
+usage_brake_off_until:
+
+  refused  the key 2026-11-28T07:00:00Z, the route at a closed port and OCTO_FEATHER_NOW (NOW)
+           after it: refused exactly as with no key (CARRIED), the line ending that the key passed
+           (PASSED); nothing stored. The key `2026-12-10 03:00 UTC` (no ISO time), the route
+           replaying: refused as with no key (USAGE), the line naming the key and its value
+           (MALFORMED). Each: nothing made, no supervisor. Then the key the owner's date,
+           2026-12-10T03:00:00Z, after the recording's Date: the lane starts, stdout the room line,
+           the usage line over the line ending `usage brake off until 2026-12-10T03:00:00Z
+           (gate-budget.toml usage_brake_off_until)` (OFF_LINE), then key=gh905; the reading
+           stored. Last the key's value bare in the file, so no TOML: the file named unreadable
+           and the key not read, the brake applying on usage_reserve's default (0.1, so under the
+           line, CLEAR); the start goes on to the lane gh905 that exists. The key nowhere.
 """
 
 from __future__ import annotations
@@ -187,6 +207,23 @@ CARRIED = (
     " ({why}); last reading 7d 19% at 2026-11-28T06:19:36Z, carried at its burn then: burn"
     " 0.37%/h (week average 0.37%/h, last 6h none), reset 2026-12-03T03:00:00Z, course 62% at"
     " reset, " + OVER
+)
+
+
+# The owner's dated switch (issue 1456): usage_brake_off_until in the install's gate-budget.toml.
+OFF_LINE = (
+    "usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h,"
+    " last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, over 50% (reserve 50%,"
+    " gate-budget.toml usage_reserve); usage brake off until 2026-12-10T03:00:00Z"
+    " (gate-budget.toml usage_brake_off_until)"
+)
+PASSED = (
+    "; usage brake off until 2026-11-28T07:00:00Z passed (usage_brake_off_until in {budget}):"
+    " the brake applies"
+)
+MALFORMED = (
+    "; usage_brake_off_until '2026-12-10 03:00 UTC' in {budget} is no ISO 8601 time"
+    " (as 2026-12-10T03:00:00Z): the brake applies"
 )
 
 
@@ -454,6 +491,8 @@ def refused(s: Scratch) -> None:
     show(f"issue-view malformed: exit 1, {err}")
     usage_carried(s, d, checkout)
     full(s, d, checkout, cmd)
+    usage_off_ended(s, d, checkout, cmd)
+    usage_off(s, d, checkout, cmd)
 
 
 NEW = "Scratch lane"
@@ -823,6 +862,72 @@ def usage_carried(s: Scratch, d: Path, checkout: Path) -> None:
     show("nothing made, no supervisor, nothing more stored")
 
 
+def usage_off_ended(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
+    """CMD, a start of 905 in CHECKOUT (Herdr world D), five lanes open, refused with
+    usage_brake_off_until past, then malformed (the module's docstring, refused)."""
+    state = s.home / ".local" / "state" / "octo-feather"
+    for k in ("gh10", "gh11"):
+        (state / "lanes" / f"{k}.toml").unlink()
+    issue = json.loads((s.gh.dir / "issue" / "905.json").read_text()) | {"title": TITLE}
+    s.gh.store("issue/905.json", issue)
+    budget = s.root / "kit-install" / "gate-budget.toml"
+
+    budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-11-28T07:00:00Z"\n')
+    before = readings(s).read_text()
+    host = closed(s)
+    r = s.run(cmd, cwd=checkout, env=DIRECTOR | {"OCTO_FEATHER_NOW": NOW}, want=1)
+    why = f"GET {host}/v1/models: [Errno 111] Connection refused"
+    assert CARRIED.format(why=why, budget=budget) + PASSED.format(budget=budget) in r.err, r.err
+    assert r.out == "", r.out
+    assert readings(s).read_text() == before
+    nothing_made(s, d, checkout)
+    no_supervisor(d)
+    show(f"key 2026-11-28T07:00:00Z, OCTO_FEATHER_NOW={NOW}: exit 1, {r.err}")
+    keyless(s, r.out, r.err)
+
+    budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-12-10 03:00 UTC"\n')
+    with replaying(s, RECORDED) as host:
+        r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
+    assert USAGE.format(host=host, budget=budget) + MALFORMED.format(budget=budget) in r.err
+    assert r.out == "", r.out
+    nothing_made(s, d, checkout)
+    no_supervisor(d)
+    show(f"key '2026-12-10 03:00 UTC': exit 1, {r.err}")
+    keyless(s, r.out, r.err)
+
+
+def usage_off(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
+    """CMD, a start of 905 in CHECKOUT (Herdr world D), started with usage_brake_off_until the
+    owner's date; then the key bare, no TOML (the module's docstring, refused)."""
+    budget = s.root / "kit-install" / "gate-budget.toml"
+    budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-12-10T03:00:00Z"\n')
+    before = readings(s).read_text()
+    with replaying(s, RECORDED) as host:
+        r = s.run(cmd, cwd=checkout, env=DIRECTOR)
+    room, usage, out = r.out.split("\n")
+    assert room == ROOM.format(n=5), r.out
+    assert usage == OFF_LINE.format(host=host), r.out
+    assert re.fullmatch(r"key=gh905 pane=\S+ issue=905", out), r.out
+    show(f"key 2026-12-10T03:00:00Z, the course over 50%: printed {r.out!r}")
+    show(f"supervisor gh905 at {supervised(d, 'gh905')}")
+    added = [json.loads(x) for x in readings(s).read_text()[len(before) :].splitlines()]
+    window = {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}
+    assert added == [{"at": "2026-11-28T06:19:36Z", "windows": {"7d": window}}], added
+    show(f"usage-readings.jsonl added: {added}")
+    keyless(s, r.out, r.err)
+
+    budget.write_text(RESERVE_HALF + "usage_brake_off_until = 2026-12-10 03:00 UTC\n")
+    with replaying(s, RECORDED) as host:
+        r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
+    room, usage = r.out.split("\n")
+    assert room == ROOM.format(n=6), r.out
+    assert usage.startswith(f"{CLEAR.format(host=host)}; {budget} unreadable ("), usage
+    assert usage.endswith("): usage_brake_off_until not read, the brake applies"), usage
+    assert "lane gh905 exists: " in r.err, r.err
+    show(f"key bare, no TOML: printed {r.out!r}, then {r.err}")
+    keyless(s, r.out, r.err)
+
+
 def help_(s: Scratch) -> None:
     d, checkout, _ = world(s)
     seed = s.root / "kit-seed"
@@ -858,6 +963,9 @@ def help_(s: Scratch) -> None:
         "lane_limit in the kit install's gate-budget.toml (7 when unset)",
         "`room: <n> of <limit> lanes open`",
         "`refused (room): ",
+        "The owner's dated switch-off (owner ruling 2026-12-04, #1450): usage_brake_off_until",
+        "; usage brake off until <time> (gate-budget.toml usage_brake_off_until)`",
+        "(usage_brake_off_until in <install>/gate-budget.toml): the brake applies`; a value",
     )
     for flag in ("--help", "-h"):
         out = s.run([kit("octo-feather-lane"), "start", flag], cwd=checkout, env=DIRECTOR).out

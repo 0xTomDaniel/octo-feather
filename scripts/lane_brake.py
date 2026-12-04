@@ -17,6 +17,7 @@ only (AGENTS.md), and the read is two plain calls.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import email.utils
 import http.client
@@ -398,6 +399,51 @@ def reserve(budget: Path) -> float:
     return float(v) if ok else RESERVE
 
 
+OFF = "usage_brake_off_until"  # the owner's dated switch-off of the usage refusal (#lanes-start)
+
+
+def off_until(budget: Path) -> tuple[dt.datetime | None, str]:
+    """OFF from the box's settings (BUDGET): its time (ISO 8601, a TOML date-time too, UTC unless it
+    says so) and '', or None and why it does not apply ('' when unset), naming OFF."""
+    try:
+        v = tomllib.loads(budget.read_text(encoding="utf-8")).get(OFF)
+    except FileNotFoundError:
+        return None, ""
+    except (OSError, ValueError) as e:
+        why = " ".join(str(e).split())[:200]
+        return (
+            None,
+            f"{budget} unreadable ({type(e).__name__}: {why}): {OFF} not read, the brake applies",
+        )
+    if v is None:
+        return None, ""
+    t = v if isinstance(v, dt.datetime) else None
+    if isinstance(v, str):
+        with contextlib.suppress(ValueError):
+            t = dt.datetime.fromisoformat(v.strip())
+    if t is None:
+        shown = " ".join(str(v).split())[:60]
+        return None, (
+            f"{OFF} {shown!r} in {budget} is no ISO 8601 time (as 2026-12-10T03:00:00Z): the brake"
+            " applies"
+        )
+    return (t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)), ""
+
+
+def switch(budget: Path, now: dt.datetime) -> tuple[bool, str]:
+    """Whether the usage refusal is off at NOW by OFF in BUDGET, and what the start says of OFF
+    ('' when unset): off until its time, or why it does not apply."""
+    until, why = off_until(budget)
+    if until is None:
+        return False, why
+    if now < until:
+        return True, f"usage brake off until {stamp(until)} (gate-budget.toml {OFF})"
+    return (
+        False,
+        f"usage brake off until {stamp(until)} passed ({OFF} in {budget}): the brake applies",
+    )
+
+
 def pct(x: float, places: int = 0) -> str:
     return f"{x * 100:.{places}f}%"
 
@@ -446,25 +492,34 @@ def under(keep: float) -> str:
     return f"under {pct(1 - keep)} (reserve {pct(keep)}, gate-budget.toml usage_reserve)"
 
 
+def beyond(keep: float) -> str:
+    """A course over the line said where the refusal is off (switch): no refusal's end."""
+    return f"over {pct(1 - keep)} (reserve {pct(keep)}, gate-budget.toml usage_reserve)"
+
+
 def tightest(said: Said) -> str:
     return max(said, key=lambda s: s[0])[2]
 
 
-def projection(r: Reading, past: Past, keep: float, budget: Path) -> Read | Refused:
+def projection(r: Reading, past: Past, keep: float, budget: Path, *, off: bool) -> Read | Refused:
     """R projected per window to its reset (course); the tightest window said, Refused when a
-    course passes 1 - KEEP (over)."""
+    course passes 1 - KEEP (over), unless the refusal is OFF."""
     said: Said = []
     for w in r.windows:
         c, figures = course(w, r.at, past)
         said.append((c, w, f"{w.name} {pct(w.used)} used at {stamp(r.at)} ({r.host}), {figures}"))
-    if end := over(said, keep, budget):
+    end = over(said, keep, budget)
+    if end and not off:
         return Refused(f"refused (usage): {tightest(said)}, {end}")
-    return Read(f"usage: {tightest(said)}, {under(keep)}")
+    return Read(f"usage: {tightest(said)}, {beyond(keep) if end else under(keep)}")
 
 
-def unread(why: str, past: Past, now: dt.datetime, keep: float, budget: Path) -> Unread | Refused:
+def unread(  # noqa: PLR0913 (the reading's inputs and the switch, keyword-only)
+    why: str, past: Past, now: dt.datetime, keep: float, budget: Path, *, off: bool
+) -> Unread | Refused:
     """WHY no reading, and PAST's windows of this week (reset after NOW) carried, each from its last
-    reading (course over PAST before it): Refused or Unread (`octo-feather-lane --help`, start)."""
+    reading (course over PAST before it): Refused, unless the refusal is OFF, or Unread
+    (`octo-feather-lane --help`, start)."""
     last: dict[tuple[str, dt.datetime], tuple[dt.datetime, float]] = {}
     for at, ws in past:
         for k, used in ws.items():
@@ -480,11 +535,13 @@ def unread(why: str, past: Past, now: dt.datetime, keep: float, budget: Path) ->
         c, figures = course(w, at, [p for p in past if p[0] < at])
         then = f"last reading {name} {pct(used)} at {stamp(at)}, carried at its burn then"
         said.append((c, w, f"{then}: {figures}"))
-    if end := over(said, keep, budget):
+    end = over(said, keep, budget)
+    if end and not off:
         why_now = f"usage not read now ({why})"
         return Refused(f"refused (usage, carried): {why_now}; {tightest(said)}, {end}")
     go = "the brake did not stop this start"
-    return Unread(f"usage: not read ({why}); {tightest(said)}, {under(keep)}: {go}")
+    side = beyond(keep) if end else under(keep)
+    return Unread(f"usage: not read ({why}); {tightest(said)}, {side}: {go}")
 
 
 NOW = "OCTO_FEATHER_NOW"  # its rule: `octo-feather-lane --help`, start
@@ -579,10 +636,15 @@ def judged(env: Mapping[str, str], budget: Path) -> Verdict:
     if isinstance(got, NotRead):
         why = got.why.replace(key, "[key]") if len(key) >= 8 else got.why  # noqa: PLR2004 (no real key is shorter)
         why = " ".join(why.split())[:300]  # one line, whatever the route said
-        v = unread(why, past, now, reserve(budget), budget)
+        off, said = switch(budget, now)
+        v = unread(why, past, now, reserve(budget), budget, off=off)
+        v = replace(v, line=f"{v.line}; {said}") if said else v
         return replace(v, line=f"clock overridden: {override}; {v.line}") if override else v
     ignored = f"{override} ignored, the answer's Date is now" if override else ""
-    verdict = projection(got, past, reserve(budget), budget)
+    off, said = switch(budget, got.at)
+    verdict = projection(got, past, reserve(budget), budget, off=off)
+    if said:
+        verdict = replace(verdict, line=f"{verdict.line}; {said}")
     if ignored:
         verdict = replace(verdict, line=f"clock overridden: {ignored}; {verdict.line}")
     if err := store(path, got, ignored):

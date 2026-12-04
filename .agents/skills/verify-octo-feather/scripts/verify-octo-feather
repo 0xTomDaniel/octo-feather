@@ -4746,6 +4746,7 @@ def drive_lane_start(f: Feature) -> None:
     lane_start_unknown(f, w, store, str(checkout), str(brief))
     lane_start_usage(f, w, store, checkout, kit)
     lane_start_room(f, w, store, str(checkout), str(brief))
+    lane_start_brake_off(f, w, store, checkout, kit)
     f.env, f.pre = {}, []
     say(f"lane-start evidence: {f.d}")
 
@@ -5016,6 +5017,91 @@ def lane_start_usage(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit
     f.check("carried", lambda c: c.code == 1 and c.out == "" and LANE_CARRIED.format(why=why, budget=budget) in c.err
             and c.err.count("\n") == 1 and c.o["readings"] == LANE_STORED and c.o["made"] == "" and LANE_KEY not in c.out + c.err)
 
+
+
+# The owner's dated switch-off (issue-lifecycle #acceptance-lane-start-usage-off, -usage-off-ended; issue 1456): the
+# same recording over the 50% line, worked by hand as tests/gate/kit/lane_start.py's OFF_LINE, PASSED and MALFORMED are.
+LANE_OFF = ("usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h, last 6h none), "
+            "reset 2026-12-03T03:00:00Z, course 62% at reset, over 50% (reserve 50%, gate-budget.toml usage_reserve); "
+            "usage brake off until 2026-12-10T03:00:00Z (gate-budget.toml usage_brake_off_until)")
+LANE_PASSED = ("; usage brake off until 2026-11-28T07:00:00Z passed (usage_brake_off_until in {budget}): the brake "
+               "applies")
+LANE_MALFORMED = ("; usage_brake_off_until '2026-12-10 03:00 UTC' in {budget} is no ISO 8601 time (as "
+                  "2026-12-10T03:00:00Z): the brake applies")
+
+
+def lane_start_brake_off(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit: Path) -> None:
+    """issue-lifecycle#acceptance-lane-start-usage-off, then #acceptance-lane-start-usage-off-ended: after the room case,
+    two of its records archived away (gh920, gh921), so five lanes open; usage_reserve 0.5 and usage_brake_off_until
+    in the kit install's gate-budget.toml, the route replaying the same recording (course 62%, over 50%). The key the
+    owner's date: `start 910` starts, printing the reading over the line and that the brake is off until then by that
+    key, the reading stored. The key past (OCTO_FEATHER_NOW after it, the route at a closed port): `start 911` refused
+    carried as with no key, ending that the key passed. The key no ISO time: refused as with no key, naming the key and
+    its value. Each refusal: nothing made."""
+    top = w.sc / "home" / ".local" / "state" / "octo-feather"
+    (top / "lanes" / "gh920.toml").unlink()
+    (top / "sessions" / "s2" / "lanes" / "gh921.toml").unlink()
+    issue = json.loads((store / "issue" / "905.json").read_text()) | {"number": 910, "title": "Over the line",
+                                                                       "url": "https://github.com/o/r/issues/910"}
+    (store / "issue" / "910.json").write_text(json.dumps(issue))
+    budget, brief = kit / "gate-budget.toml", str(w.sc / "brief.md")
+    readings = top / "usage-readings.jsonl"
+    provider = [sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
+                "--replay", str(Path(f.s.repo) / LANE_RECORDED)]
+
+    def made(key: str) -> str:
+        out = [str(p) for p in (checkout.with_name(f"target-{key}"), w.state / "lanes" / f"{key}.toml") if p.exists()]
+        out += output(["git", "-C", str(checkout), "branch", "--list", key])[1].split()
+        return "\n".join(out)
+
+    budget.write_text('usage_reserve = 0.5\nusage_brake_off_until = "2026-12-10T03:00:00Z"\n')
+    stored = readings.read_text() if readings.exists() else ""
+    replay = subprocess.Popen(provider, stdout=subprocess.PIPE, text=True)
+    try:
+        host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
+        lane_route(w.sc, host)
+        say(f"gh920, gh921 removed (five lanes open); {budget}: usage_reserve 0.5, usage_brake_off_until "
+            f"2026-12-10T03:00:00Z; brake route {host} replaying {LANE_RECORDED}")
+        f.run("brake-off", "sh", "-c", LANE_START, "sh", str(checkout), "910", "Over the line", "a scratch proof", brief)
+    finally:
+        replay.kill()
+        replay.wait()
+    f.obs("brake-off", "readings-added", readings.read_text()[len(stored):] if readings.exists() else "")
+    f.check("brake-off", lambda c: c.code == 0 and re.fullmatch(
+        re.escape(f"room: 5 of 7 lanes open\n{LANE_OFF.format(host=host)}\n") + r"key=gh910 pane=w\S+ issue=910\n", c.out)
+        is not None and c.o["readings-added"] == LANE_STORED and LANE_KEY not in c.out + c.err)
+
+    budget.write_text('usage_reserve = 0.5\nusage_brake_off_until = "2026-11-28T07:00:00Z"\n')
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        host = f"127.0.0.1:{sock.getsockname()[1]}"
+    lane_route(w.sc, host)
+    say(f"usage_brake_off_until 2026-11-28T07:00:00Z; brake route {host}, a closed port; OCTO_FEATHER_NOW={LANE_NOW}")
+    stored = readings.read_text()
+    f.run("brake-off-passed", "env", f"OCTO_FEATHER_NOW={LANE_NOW}", "sh", "-c", LANE_START, "sh", str(checkout), "911",
+          "Over the line", "a scratch proof", brief)
+    f.obs("brake-off-passed", "readings-added", readings.read_text()[len(stored):])
+    f.obs("brake-off-passed", "made", made("gh911"))
+    why = f"GET {host}/v1/models: [Errno 111] Connection refused"
+    f.check("brake-off-passed", lambda c: c.code == 1 and c.out == ""
+            and LANE_CARRIED.format(why=why, budget=budget) + LANE_PASSED.format(budget=budget) in c.err
+            and c.err.count("\n") == 1 and c.o["readings-added"] == "" and c.o["made"] == "")
+
+    budget.write_text('usage_reserve = 0.5\nusage_brake_off_until = "2026-12-10 03:00 UTC"\n')
+    replay = subprocess.Popen(provider, stdout=subprocess.PIPE, text=True)
+    try:
+        host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
+        lane_route(w.sc, host)
+        say(f"usage_brake_off_until '2026-12-10 03:00 UTC' (no ISO time); brake route {host} replaying")
+        f.run("brake-off-malformed", "sh", "-c", LANE_START, "sh", str(checkout), "911", "Over the line",
+              "a scratch proof", brief)
+    finally:
+        replay.kill()
+        replay.wait()
+    f.obs("brake-off-malformed", "made", made("gh911"))
+    f.check("brake-off-malformed", lambda c: c.code == 1 and c.out == ""
+            and LANE_USAGE.format(host=host, budget=budget) + LANE_MALFORMED.format(budget=budget) in c.err
+            and c.err.count("\n") == 1 and c.o["made"] == "" and LANE_KEY not in c.out + c.err)
 
 
 DEAD_MODEL = """import socket, sys

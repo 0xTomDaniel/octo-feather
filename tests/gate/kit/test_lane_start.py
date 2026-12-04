@@ -41,6 +41,8 @@ def test_lane_start_unicode_title(case: Case) -> None:
     "issue-lifecycle#acceptance-lane-start-usage",
     "issue-lifecycle#acceptance-lane-start-carried",
     "issue-lifecycle#acceptance-lane-start-room",
+    "issue-lifecycle#acceptance-lane-start-usage-off",
+    "issue-lifecycle#acceptance-lane-start-usage-off-ended",
     source="tests/gate/kit/lane_start.py",
 )
 def test_lane_start_refused(case: Case) -> None:
