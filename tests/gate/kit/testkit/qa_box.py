@@ -1236,9 +1236,10 @@ def review(id1: str = "") -> dict[str, list[Want]]:
     }  # fmt: skip
 
 
-# review.json of the first run
+# review.json of the first run (no sandbox in-process: no attempt record, so nothing sent)
 REVIEW_KEPT = {
     "question": "Do the notes answer the brief?",
     "final_message": "The notes say hi.",
     "changed_files": ["notes.md"],
+    "sent": [],
 }
