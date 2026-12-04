@@ -9,22 +9,28 @@ spike_outside: start spike q prints its checkout, outside every worktree of the 
 absent from `git worktree list`; the prototyper commits code there, which no ref of the target
 reaches; end q removes the checkout, and `git branch -a` and `git worktree list` in the target
 show main and the shaping branch spec/q only, with none of the spike's code in any of them or in
-the target's objects. throwaway_ends: a throwaway session refuses freeze (no candidate) and a
+the target's objects. prototyper_spawned: start spike q, run in the shaper's Herdr pane (the
+testkit's Herdr), spawns the session's one prototyper in the shaper's workspace at the printed
+checkout, the shaper its parent, and sends it a brief naming the kind, the question and the
+checkout; end q closes it and removes the checkout; a start from no Herdr pane refuses, exit 2,
+making nothing. throwaway_ends: a throwaway session refuses freeze (no candidate) and a
 second start of its slug, each exit 2 changing nothing; restart serves it from its checkout (the
 fixture's prototype command), and end stops that and removes its checkout; a second end refuses.
 """
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import urllib.error
 import urllib.request
 from pathlib import Path
 
-from testkit import FIXTURES, Scratch, kit, main
+from testkit import FIXTURES, SHAPER, Scratch, kit, main, shaper_pane
 
 PROTOTYPE = kit("octo-feather-prototype")
+QUESTION = "Can a greeting stream a million names?"
 
 
 class Target:
@@ -39,9 +45,11 @@ class Target:
         s.git(self.main, "add", "-A")
         s.git(self.main, "commit", "-qm", "main")
         s.git(self.main, "worktree", "add", "-q", "-b", "spec/q", str(self.shape))
+        self.herdr = shaper_pane(s)
 
     def start(self, kind: str) -> Path:
-        out = self.s.run([PROTOTYPE, "start", kind, "q"], cwd=self.shape).out.splitlines()
+        cmd = [PROTOTYPE, "start", kind, "q", "--question", QUESTION]
+        out = self.s.run(cmd, cwd=self.shape).out.splitlines()
         named = [ln.removeprefix("checkout: ") for ln in out if ln.startswith("checkout: ")]
         assert len(named) == 1, f"start {kind} named no one checkout: {out}"
         return Path(named[0])
@@ -110,7 +118,7 @@ def throwaway_ends(s: Scratch) -> None:
     r = s.run([PROTOTYPE, "freeze", "q"], cwd=t.shape, want=2)
     assert "no candidate" in r.err, r.err
     assert s.git(t.shape, "rev-parse", "HEAD") == spec_q, "freeze moved spec/q"
-    r = s.run([PROTOTYPE, "start", "throwaway", "q"], cwd=t.shape, want=2)
+    r = s.run([PROTOTYPE, "start", "throwaway", "q", "--question", QUESTION], cwd=t.shape, want=2)
     assert checkout.is_dir(), "a refused start removed the live checkout"
 
     served = s.run([PROTOTYPE, "restart", "q"], cwd=t.shape).out  # the owner sees the throwaway
@@ -128,5 +136,39 @@ def throwaway_ends(s: Scratch) -> None:
     assert t.branches() == ["main", "spec/q"], f"git branch -a: {t.branches()}"
 
 
+def prototyper_spawned(s: Scratch) -> None:
+    """The session's prototyper, spawned, briefed and closed by the command (this file's
+    docstring)."""
+    t = Target(s)
+    bare = {k: v for k, v in s.env.items() if not k.startswith("HERDR_")}
+    r = subprocess.run(
+        [PROTOTYPE, "start", "spike", "q", "--question", QUESTION],
+        cwd=t.shape, env=bare, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert r.returncode == 2, (r.returncode, r.stderr)
+    assert "Herdr pane" in r.stderr, r.stderr
+    assert not (t.main.parent / "target-spike-q").exists(), "a refused start made a checkout"
+
+    out = s.run([PROTOTYPE, "start", "spike", "q", "--question", QUESTION], cwd=t.shape).out
+    lines = dict(ln.split(": ", 1) for ln in out.splitlines())
+    checkout, pane = Path(lines["checkout"]), lines["prototyper"]
+    agents = json.loads((t.herdr / "agents.json").read_text())
+    got = agents[pane]
+    assert got["name"] == "prototyper-q", got
+    assert got["workspace_id"] == "w1", got
+    assert Path(got["cwd"]) == checkout, got
+    assert got["env"]["OCTO_FEATHER_PARENT"] == SHAPER, got["env"]
+    assert got["env"]["OCTO_FEATHER_ROLE"] == "prototyper", got["env"]
+    sent = [ln.split("\t", 1)[1] for ln in (t.herdr / "prompts").read_text().splitlines()
+            if ln.startswith(f"{pane}\t")]  # fmt: skip
+    assert len(sent) == 1, sent
+    for part in ("Session: spike, slug q.", f"Question: {QUESTION}", f"Your checkout: {checkout},"):
+        assert part in sent[0], (part, sent[0])
+
+    s.run([PROTOTYPE, "end", "q"], cwd=t.shape)
+    assert pane not in json.loads((t.herdr / "agents.json").read_text()), "end left the prototyper"
+    assert not checkout.exists(), f"end left the spike's checkout {checkout}"
+
+
 if __name__ == "__main__":
-    main(spike_outside, throwaway_ends)
+    main(spike_outside, throwaway_ends, prototyper_spawned)

@@ -4705,6 +4705,9 @@ def drive_prototype_restart(f: Feature) -> None:
     say(f"prototype-restart evidence: {f.d}")
 
 
+QUESTION = "Can a greeting stream a million names?"
+
+
 def drive_prototype_spike(f: Feature) -> None:
     """octo-feather-prototype start spike|throwaway SLUG and end SLUG as a shaper runs them in its checkout of a target:
     a scratch copy of the fixture target tests/fixtures/prototype-target, main and spec/demo checked out in the shaper's
@@ -4727,7 +4730,26 @@ def drive_prototype_spike(f: Feature) -> None:
     git(main, "add", "-A")
     git(main, "commit", "-q", "-m", "main")
     git(main, "worktree", "add", "-q", "-b", "spec/demo", str(shape))
-    f.env, f.pre = ident, ["env", "-C", str(shape)]
+    env, world = shaper_herdr(f, sc, ident)
+    f.env, f.pre = env, ["env", "-C", str(shape)]
+
+    def prototyper(name: str, r_out: str) -> None:
+        """The prototyper start spawned: its pane, its Herdr agent (name, workspace, cwd, parent) and its brief."""
+        pane = next((ln.removeprefix("prototyper: ") for ln in r_out.splitlines() if ln.startswith("prototyper: ")), "")
+        agents = json.loads((world / "agents.json").read_text())
+        got = agents.get(pane, {})
+        f.obs(name, "prototyper", json.dumps({"pane": pane, "name": got.get("name"), "workspace": got.get("workspace_id"),
+                                              "cwd": got.get("cwd"), "parent": got.get("env", {}).get("OCTO_FEATHER_PARENT"),
+                                              "role": got.get("env", {}).get("OCTO_FEATHER_ROLE")}))
+        prompts = (world / "prompts").read_text().splitlines() if (world / "prompts").exists() else []
+        f.obs(name, "brief", "".join(ln.split("\t", 1)[1] + "\n" for ln in prompts if ln.startswith(f"{pane}\t")))
+
+    def spawned(r: Case, kind: str) -> bool:
+        p = json.loads(r.o["prototyper"])
+        return (p["name"] == "prototyper-demo" and p["workspace"] == "w1" and p["cwd"] == str(checkout(r))
+                and p["parent"] == "w1:p1" and p["role"] == "prototyper" and len(r.o["brief"].splitlines()) == 1
+                and f"Session: {kind}, slug demo." in r.o["brief"] and f"Question: {QUESTION}" in r.o["brief"]
+                and f"Your checkout: {checkout(r)}," in r.o["brief"])
 
     def target(name: str) -> None:
         f.obs(name, "worktrees", git(main, "worktree", "list", "--porcelain"))
@@ -4746,13 +4768,15 @@ def drive_prototype_spike(f: Feature) -> None:
     f.check("help", lambda r: r.code == 0 and "start spike|throwaway SLUG" in r.out and "Why there:" in r.out
             and "\nend " in r.out)
 
-    f.run("start-spike", "octo-feather-prototype", "start", "spike", "demo")
+    f.run("start-spike", "octo-feather-prototype", "start", "spike", "demo", "--question", QUESTION)
     target("start-spike")
     out = (f.d / "start-spike.stdout").read_text()
+    prototyper("start-spike", out)
     spike = Path(next((ln.removeprefix("checkout: ") for ln in out.splitlines() if ln.startswith("checkout: ")), sc / "none"))
     f.obs("start-spike", "remotes", git(spike, "remote", check=False) if spike.is_dir() else "no checkout")
     f.check("start-spike", lambda r: r.code == 0 and checkout(r).is_dir() and outside(r) and r.o["remotes"] == ""
-            and r.o["branches"].splitlines() == ["main", "spec/demo"])
+            and r.o["branches"].splitlines() == ["main", "spec/demo"] and spawned(r, "spike"))
+    spike_pane = json.loads((f.d / "start-spike.obs.prototyper").read_text())["pane"] if (f.d / "start-spike.obs.prototyper").exists() else ""
 
     # The prototyper's code, committed in the spike's checkout.
     (spike / "spike.py").write_text("ANSWER = 42\n")
@@ -4765,17 +4789,20 @@ def drive_prototype_spike(f: Feature) -> None:
 
     f.run("end-spike", "octo-feather-prototype", "end", "demo")
     target("end-spike")
+    f.obs("end-spike", "agents", (world / "agents.json").read_text())
     f.obs("end-spike", "spike-commit", str(subprocess.run(["git", "-C", str(main), "cat-file", "-e", f"{made}^{{commit}}"],
                                                           capture_output=True, check=False).returncode))
     f.obs("end-spike", "touched", git(main, "log", "--all", "--format=", "--name-only"))
     f.check("end-spike", lambda r: r.code == 0 and not spike.exists() and r.o["spike-commit"] != "0"
+            and bool(spike_pane) and spike_pane not in json.loads(r.o["agents"])
             and "spike.py" not in r.o["touched"].splitlines() and r.o["branches"].splitlines() == ["main", "spec/demo"]
             and [ln for ln in r.o["worktrees"].splitlines() if ln.startswith("worktree ")]
             == [f"worktree {main}", f"worktree {shape}"])
 
-    f.run("throwaway", "octo-feather-prototype", "start", "throwaway", "demo")
+    f.run("throwaway", "octo-feather-prototype", "start", "throwaway", "demo", "--question", QUESTION)
     target("throwaway")
-    f.check("throwaway", lambda r: r.code == 0 and checkout(r).is_dir() and outside(r))
+    prototyper("throwaway", (f.d / "throwaway.stdout").read_text())
+    f.check("throwaway", lambda r: r.code == 0 and checkout(r).is_dir() and outside(r) and spawned(r, "throwaway"))
     out = (f.d / "throwaway.stdout").read_text()
     thrown = Path(next((ln.removeprefix("checkout: ") for ln in out.splitlines() if ln.startswith("checkout: ")), sc / "none"))
     f.run("restart-throwaway", "octo-feather-prototype", "restart", "demo")
@@ -5618,6 +5645,25 @@ class ProtoWorld:
     service: str = ""
 
 
+def shaper_herdr(f: Feature, sc: Path, env: dict[str, str]) -> tuple[dict[str, str], Path]:
+    """The shaper's Herdr pane w1:p1 a session's start runs in, in a testkit Herdr world under SC (tests/gate/kit/testkit/
+    herdr.py, FAKE_HERDR; the box's systemd user manager stood in by testkit/systemd.py, herdr-spawn's scope not this
+    drive's), Pi's agent dir scratch and the factory commit identity set in the state ENV names: ENV with it, and the
+    world's dir (agents.json: the spawned prototyper; prompts: its brief)."""
+    (sc / "bin").mkdir(exist_ok=True)
+    testkit = Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit"
+    (sc / "bin" / "herdr").symlink_to(testkit / "herdr.py")
+    for x in ("busctl", "systemctl"):
+        (sc / "bin" / x).symlink_to(testkit / "systemd.py")
+    world = sc / "herdr"
+    world.mkdir()
+    (world / "agents.json").write_text(json.dumps({"w1:p1": comms_agent("w1:p1", "shaper")}))
+    env = env | {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(world), "HERDR_PANE_ID": "w1:p1",
+                 "HERDR_WORKSPACE_ID": "w1", "PI_CODING_AGENT_DIR": str(sc / "pi"), "FAKE_SYSTEMD_LOG": str(sc / "systemd")}
+    subprocess.run([f.s.kit, "pi-role", "--set-identity", "t", "t@t"], env=case_env(env), check=True, capture_output=True)
+    return env, world
+
+
 def proto_world(f: Feature, name: str) -> ProtoWorld:
     sc = RUN_DIR / "scratch" / name
     shutil.rmtree(sc, ignore_errors=True)
@@ -5631,8 +5677,8 @@ def proto_world(f: Feature, name: str) -> ProtoWorld:
     shutil.copytree(kit / "tests" / "fixtures" / "prototype-target", target)
     shutil.copytree(clone / "skill/review-spec/assets/viz", target / "docs/specs/.viz")
     ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-    f.env = ident | {"SPEC_CHAT_CLONE": str(clone), "XDG_STATE_HOME": str(sc / "xdg"),
-                     "SPEC_CHAT_APPROVED_INGRESS_PORTS": ""}  # loopback, any free port
+    f.env, _ = shaper_herdr(f, sc, ident | {"SPEC_CHAT_CLONE": str(clone), "XDG_STATE_HOME": str(sc / "xdg"),
+                                            "SPEC_CHAT_APPROVED_INGRESS_PORTS": ""})  # loopback, any free port
     f.pre = ["env", "-C", str(shape)]  # every case run from the shaper's checkout, as the shaper types it there
     for argv in (["git", "init", "-q", "-b", "main", str(target)], ["git", "-C", str(target), "add", "-A"],
                  ["git", "-C", str(target), "commit", "-qm", "main"],
@@ -5644,11 +5690,12 @@ def proto_world(f: Feature, name: str) -> ProtoWorld:
 
 
 def proto_start(f: Feature, w: ProtoWorld) -> None:
-    f.run("start", "octo-feather-prototype", "start", PROTO_SLUG, PROTO_SPEC, "--owner", "w1:p1")
+    f.run("start", "octo-feather-prototype", "start", PROTO_SLUG, PROTO_SPEC, "--owner", "w1:p1",
+          "--question", "How should the saved value feel?")
     review = next((ln.removeprefix("review: ") for ln in (f.d / "start.stdout").read_text().splitlines()
                    if ln.startswith("review: ")), "")
     w.service = review.split(f"/{PROTO_SLUG}/", 1)[0]
-    f.check("start", lambda c: c.code == 0 and f"checkout: {w.proto}\n" in c.out
+    f.check("start", lambda c: c.code == 0 and f"checkout: {w.proto}\n" in c.out and "\nprototyper: w1:p" in c.out
             and re.fullmatch(rf"http://127\.0\.0\.1:\d+/{PROTO_SLUG}/{re.escape(PROTO_SPEC)}", review) is not None)
 
 

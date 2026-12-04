@@ -405,6 +405,27 @@ def main(*scenarios: Callable[..., None]) -> None:
 # The reflection's world and readers (the lane and director reflection tests): what
 # scripts/octo-feather-reflect shows its reflector and writes, read once into typed records (quality
 # #edge-validation-kit), each window checked as a reflector reads it.
+SHAPER = "w1:p1"  # the shaper's pane in shaper_pane's Herdr world
+
+
+def shaper_pane(s: Scratch) -> Path:
+    """S's caller a shaper's Herdr pane, SHAPER in workspace w1 of the testkit's Herdr world
+    (herdr.py, FAKE_HERDR; systemd.py the user manager), with Pi's agent dir scratch and the factory
+    commit identity set, so the real herdr-spawn launches a role from there; the world's dir, whose
+    `agents.json` and `prompts` show what was spawned and sent."""
+    d = s.root / "herdr"
+    d.mkdir()
+    shaper = {"name": "shaper", "pane_id": SHAPER, "workspace_id": "w1", "tab_id": "w1:t1"}
+    (d / "agents.json").write_text(json.dumps({SHAPER: shaper | {"agent_status": "idle"}}))
+    for k in [k for k in s.env if k.startswith("HERDR_")]:
+        del s.env[k]
+    s.env |= {"FAKE_HERDR": str(d), "PI_CODING_AGENT_DIR": str(s.root / "pi")}
+    s.env |= {"HERDR_PANE_ID": SHAPER, "HERDR_WORKSPACE_ID": "w1"}
+    s.env |= {"FAKE_SYSTEMD_LOG": str(s.root / "systemd")}
+    s.identity()
+    return d
+
+
 QUESTIONS = {
     "lane": [
         "caught-by-hand",

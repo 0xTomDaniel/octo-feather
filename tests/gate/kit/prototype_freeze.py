@@ -15,9 +15,10 @@ settled: the owner resolves it; freeze prints the candidate, the review link and
 through Spec Chat the page's answer names the candidate and the screen at the lane's prototype
 origin shows a title only the candidate's tree holds, from a clean checkout at it, whatever the
 prototyper's checkout holds. A second freeze after the shaper changes the spec and the prototype
-changes, deletes and renames files; after each, `git revert -m 1` of the candidate leaves the
-spec-only tree, built independently on a side branch; a fresh clone finds the newest candidate as
---help says; stop leaves Spec Chat answering Prototype not running.
+changes, deletes and renames files; after each, the candidate's revert and a fresh clone's
+search for the newest candidate hold as `octo-feather-prototype --help` says, the revert checked
+against a spec-only tree built independently on a side branch; stop leaves Spec Chat answering
+Prototype not running.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from testkit import FIXTURES, Scratch, kit, main
+from testkit import FIXTURES, Scratch, kit, main, shaper_pane
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -102,7 +103,9 @@ class Target:
         s.git(main_wt, "worktree", "add", "-q", "-b", "spec/screen", str(self.shape))
         self.edit_spec(self.shape, "Saved value, shaped")
         self.expect = self.head(self.shape)
-        out = s.run([P, "start", SLUG, SPEC, "--owner", "w1:p1"], cwd=self.shape).out
+        shaper_pane(s)
+        start = [P, "start", SLUG, SPEC, "--owner", "w1:p1", "--question", "How should it feel?"]
+        out = s.run(start, cwd=self.shape).out
         lines = dict(line.split(": ", 1) for line in out.splitlines())
         assert lines["checkout"] == str(self.proto), out
         assert self.s.git(self.proto, "symbolic-ref", "--short", "HEAD") == "prototype/screen"
@@ -271,7 +274,7 @@ def frozen(t: Target, title: str) -> Frozen:
 
 
 def reverts_to(t: Target, candidate: str, spec_only: str) -> None:
-    """`git revert -m 1 CANDIDATE` on CANDIDATE leaves SPEC_ONLY's tree."""
+    """CANDIDATE's revert leaves SPEC_ONLY's tree (the rule: octo-feather-prototype --help)."""
     w = t.s.root / "revert"
     t.s.git(t.shape, "worktree", "add", "-q", "--detach", str(w), candidate)
     t.s.git(w, "revert", "-m", "1", "--no-edit", candidate)

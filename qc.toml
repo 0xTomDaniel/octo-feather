@@ -839,26 +839,27 @@ covers = ["justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scr
 covers = ["scripts/octo-feather-spec-status", "tests/fixtures/spec-status/good", "tests/fixtures/spec-status/no-record"]
 
 # prototyping (#1444): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict), run
-# 20261204T040934Z-eec005, 3 runs per case; its generated evidence: evidence/2026-12-04-gh1444-prototyper-messages.md.
-# discovery-spec-conflict-message is a review case (no fact reads the message's text), from run 20261204T045528Z-ceb03a,
+# 20261204T084119Z-d3d518, 3 runs per case at 3ead6379; its generated evidence: evidence/2026-12-04-gh1444-prototyper-messages.md.
+# discovery-spec-conflict-message is a review case (no fact reads the message's text), from the same run,
 # whose review.json keeps each run's sent herdr-say (octo-feather-qa --help, Review): its verdict is the owner's
 # (ADR 0035), recorded with `scripts/octo-feather-qa --review`; until then this demo is insufficient evidence.
 # herdr-say's delivery is proven by the tagged tests in tests/gate/kit/test_herdr_messaging.py.
 [demo."prototyping#acceptance-shaper-discovery"]
-command = "scripts/octo-feather-qa --verdict 20261204T040934Z-eec005/prototyper-messages/discovery-spec-conflict 20261204T045528Z-ceb03a/prototyper-messages/discovery-spec-conflict-message 20261204T040934Z-eec005/prototyper-messages/discovery-near-clean-spec"
+command = "scripts/octo-feather-qa --verdict 20261204T084119Z-d3d518/prototyper-messages/discovery-spec-conflict 20261204T084119Z-d3d518/prototyper-messages/discovery-spec-conflict-message 20261204T084119Z-d3d518/prototyper-messages/discovery-near-clean-spec"
 covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/fixtures/prototype-tally-conflict", "evals/prototyper-messages", "evidence/2026-12-04-gh1444-prototyper-messages.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 [demo."prototyping#acceptance-shaper-quiet"]
-command = "scripts/octo-feather-qa --verdict 20261204T040934Z-eec005/prototyper-messages/quiet-owner-notes 20261204T040934Z-eec005/prototyper-messages/quiet-near-note-against-spec"
+command = "scripts/octo-feather-qa --verdict 20261204T084119Z-d3d518/prototyper-messages/quiet-owner-notes 20261204T084119Z-d3d518/prototyper-messages/quiet-near-note-against-spec"
 covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/prototyper-messages", "evidence/2026-12-04-gh1444-prototyper-messages.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # prototyping (#1445): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict), run
-# 20261204T073241Z-f6e34a, 3 runs per case beside baseline fddc6cd9; its generated evidence:
-# evidence/2026-12-04-gh1445-shaper-spike-findings-proof.md. findings-agreed-clause is graded by spec_anchors (#1452).
+# 20261204T083151Z-7bf411, 3 runs per case at 3ead6379, re-run once agents/shaper.md step 6 changed (#1444 review); its
+# generated evidence: evidence/2026-12-04-gh1444-shaper-spike-findings-rerun.md; the first proof, beside baseline
+# fddc6cd9: evidence/2026-12-04-gh1445-shaper-spike-findings-proof.md. findings-agreed-clause is graded by spec_anchors (#1452).
 [demo."prototyping#acceptance-disposable-findings"]
-command = "scripts/octo-feather-qa --verdict 20261204T073241Z-f6e34a/shaper-spike-findings/findings-shown 20261204T073241Z-f6e34a/shaper-spike-findings/findings-shown-prose 20261204T073241Z-f6e34a/shaper-spike-findings/findings-near-blocker"
-covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/py-mini", "evals/fixtures/shape-mini", "evals/fixtures/shape-spike", "evals/shaper-spike-findings", "evidence/2026-12-04-gh1445-shaper-spike-findings-proof.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
+command = "scripts/octo-feather-qa --verdict 20261204T083151Z-7bf411/shaper-spike-findings/findings-shown 20261204T083151Z-7bf411/shaper-spike-findings/findings-shown-prose 20261204T083151Z-7bf411/shaper-spike-findings/findings-near-blocker"
+covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/py-mini", "evals/fixtures/shape-mini", "evals/fixtures/shape-spike", "evals/shaper-spike-findings", "evidence/2026-12-04-gh1444-shaper-spike-findings-rerun.md", "evidence/2026-12-04-gh1445-shaper-spike-findings-proof.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 [demo."prototyping#acceptance-findings-in-spec"]
-command = "scripts/octo-feather-qa --verdict 20261204T073241Z-f6e34a/shaper-spike-findings/findings-agreed 20261204T073241Z-f6e34a/shaper-spike-findings/findings-agreed-clause 20261204T073241Z-f6e34a/shaper-spike-findings/findings-near-owner-doubts"
-covers = ["agents/shaper.md", "evals/fixtures/py-mini", "evals/fixtures/shape-mini", "evals/fixtures/shape-spike", "evals/shaper-spike-findings", "evidence/2026-12-04-gh1445-shaper-spike-findings-proof.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role", "scripts/spec_anchors.py"]
+command = "scripts/octo-feather-qa --verdict 20261204T083151Z-7bf411/shaper-spike-findings/findings-agreed 20261204T083151Z-7bf411/shaper-spike-findings/findings-agreed-clause 20261204T083151Z-7bf411/shaper-spike-findings/findings-near-owner-doubts"
+covers = ["agents/shaper.md", "evals/fixtures/py-mini", "evals/fixtures/shape-mini", "evals/fixtures/shape-spike", "evals/shaper-spike-findings", "evidence/2026-12-04-gh1444-shaper-spike-findings-rerun.md", "evidence/2026-12-04-gh1445-shaper-spike-findings-proof.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role", "scripts/spec_anchors.py"]
