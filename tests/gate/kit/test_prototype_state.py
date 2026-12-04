@@ -4,7 +4,7 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 from collections.abc import Callable
 
 import pytest
-from prototype_state import unfreeze
+from prototype_state import disposable, unfreeze
 
 Case = Callable[..., None]
 
@@ -14,3 +14,7 @@ Case = Callable[..., None]
 )
 def test_prototype_state_unfreeze(case: Case) -> None:
     case(unfreeze)
+
+
+def test_prototype_state_disposable(case: Case) -> None:
+    case(disposable)

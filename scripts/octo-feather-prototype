@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """octo-feather-prototype: an evolutionary prototype's session in a target repository, frozen
 into the candidate the owner may accept (prototyping spec #states, #states-candidate,
-#states-settled, #boundary-freeze; ADR 0032).
+#states-settled, #boundary-freeze; ADR 0032); and a spike's or a throwaway prototype's session,
+whose code the target never holds (prototyping #kinds, #kinds-disposable).
 
   octo-feather-prototype start SLUG SPEC --owner PANE [--prototype ADDRESS]
+  octo-feather-prototype start spike|throwaway SLUG
   octo-feather-prototype freeze SLUG
   octo-feather-prototype restart SLUG
   octo-feather-prototype stop SLUG
   octo-feather-prototype state SLUG
+  octo-feather-prototype end SLUG
 
 SLUG is the spec's slug: its shaping branch is spec/SLUG, its Spec Chat review row is under SLUG.
 
@@ -77,6 +80,32 @@ state   Run from any checkout of the target. Prints the session's state (prototy
         file name changes nothing. Its candidate is then withdrawn; the next freeze makes a new
         one, and only the newest can be accepted. A `status` or an Accept
         spec hand-off is no note. State changes nothing: no commit, no process stopped.
+        Refuses (exit 2) on a spike's or a throwaway's session.
+
+start spike|throwaway SLUG
+        A disposable session: a spike (one technical question) or a throwaway prototype (one
+        design question), named by the kind word; with --owner, the word is an evolutionary
+        session's SLUG. Run from any checkout of the target; no spec, shaping branch or review
+        row is needed. Makes the prototyper's checkout <main worktree>-KIND-SLUG: a repository
+        of its own (git init, then a fetch of this checkout's HEAD commit, the session's base),
+        on its own branch KIND/SLUG at the base, with no remote; writes the session's record.
+        Prints the checkout, its branch and the base. Refuses, changing nothing, when the
+        record or the checkout exists already. Why there: the code of a spike or a throwaway
+        prototype never reaches the product and no build lane reads it (prototyping
+        #kinds-disposable), so the target must hold none of it. A separate repository, not a
+        linked worktree, keeps every commit made there in that repository's own objects: no
+        branch, ref, reflog or object of the target reaches it, and `git worktree list` and
+        `git branch -a` in the target never name it; with no remote, a push from there has
+        nowhere to go. Beside the main worktree, not inside any worktree of the target nor its
+        git dir, so no `git status` or clean of the target walks into it; machine-local, as
+        the session is, and found by its path in the record.
+
+end     Ends a spike's or a throwaway prototype's session: stops the prototype restart serves
+        from its checkout, if it runs (no review row: a disposable session has none), then
+        removes its checkout, whatever it holds, and its record. What the session found
+        reaches the spec or an ADR through the shaper before end (prototyping
+        #kinds-disposable). Refuses on an evolutionary prototype's session. freeze refuses on
+        a disposable session: it has no candidate and no promotion.
 
 The candidate on disk: one merge commit C on spec/SLUG's first-parent line.
   - First parent C^1: the spec-only state, the spec, its mockup files and the rest of spec/SLUG
@@ -131,6 +160,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
@@ -157,6 +187,8 @@ STOP_SECONDS = 5
 AGENT_SIDE = "agent"
 # The owner's note events (Spec Chat's event schema): a status or a hand-off is none.
 NOTE_EVENTS = ("comment", "reply", "edit")
+# The kinds of a disposable session (prototyping #kinds): no candidate, no promotion.
+DISPOSABLE = ("spike", "throwaway")
 
 
 class RefusedError(Exception):
@@ -543,6 +575,62 @@ def start(args: argparse.Namespace) -> list[str]:
     return [f"checkout: {checkout}", f"branch: {branch} at {base}", f"review: {link}"]
 
 
+def start_disposable(kind: str, slug: str) -> list[str]:
+    """`start spike|throwaway SLUG` (module docstring)."""
+    top = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    session = Session(top, slug)
+    with session.locked():
+        checkout = beside_main(top, f"{kind}-{slug}")
+        taken = [
+            f"its record {session.path}" if session.path.exists() else "",
+            str(checkout) if checkout.exists() else "",
+        ]
+        if any(taken):
+            msg = f"prototype session {slug} exists already: {', '.join(filter(None, taken))}"
+            raise RefusedError(msg)
+        base, branch = git(top, "rev-parse", "HEAD"), f"{kind}/{slug}"
+        try:
+            git(top, "init", "-q", str(checkout))
+            git(checkout, "fetch", "-q", "--no-tags", str(top), base)
+            git(checkout, "checkout", "-q", "-b", branch, base)
+        except FailedError:
+            shutil.rmtree(checkout, ignore_errors=True)
+            raise
+        session.data = {
+            "slug": slug,
+            "kind": kind,
+            "shaper": str(top),
+            "checkout": str(checkout),
+            "branch": branch,
+            "base": base,
+        }
+        session.save()
+    return [f"checkout: {checkout}", f"branch: {branch} at {base} (in the checkout only)"]
+
+
+def end(args: argparse.Namespace) -> list[str]:
+    session = Session(Path.cwd(), args.slug)
+    with session.locked():
+        session.load()
+        kind = session.data.get("kind")
+        if kind not in DISPOSABLE:
+            msg = (
+                f"{args.slug} is an evolutionary prototype's session: end ends only a spike's "
+                "or a throwaway prototype's"
+            )
+            raise RefusedError(msg)
+        live = Live.read(session.data.get("live"))
+        if live and live.pid:
+            stop_group(live.pid)
+        checkout = Path(session.data["checkout"])
+        shutil.rmtree(checkout, ignore_errors=True)
+        if checkout.exists():
+            msg = f"could not remove {checkout}; the session's record is kept"
+            raise FailedError(msg)
+        session.path.unlink()
+    return [f"ended: {kind} {args.slug}, {checkout} removed"]
+
+
 def stop_frozen(cwd: Path, session: Session, *, remove: bool) -> None:
     frozen = session.data.get("frozen")
     if not frozen:
@@ -614,6 +702,13 @@ def freeze(args: argparse.Namespace) -> list[str]:
     with session.locked():
         session.load()
         record = session.data
+        if record.get("kind") in DISPOSABLE:
+            msg = (
+                f"{args.slug} is a {record['kind']} session: it has no candidate and no "
+                "promotion (prototyping #kinds-disposable); end it with "
+                f"`{ME} end {args.slug}`"
+            )
+            raise RefusedError(msg)
         shaper = Path(record["shaper"])
         spec = shaper / record["spec"]
         seen = note_files(spec)
@@ -699,7 +794,8 @@ def restart(args: argparse.Namespace) -> list[str]:
         pid, address = serve(checkout, session.folder / f"{args.slug}.live.log", port)
         session.data["live"] = dataclasses.asdict(Live(str(checkout), pid, address))
         session.save()
-        if address != before and not record.get("frozen"):
+        has_row = record.get("kind") not in DISPOSABLE  # a disposable session has no review row
+        if address != before and not record.get("frozen") and has_row:
             register(args.slug, record["owner"], Path(record["shaper"]) / record["spec"], address)
     return [f"prototype: {address} from {checkout}"]
 
@@ -724,6 +820,12 @@ def stop(args: argparse.Namespace) -> list[str]:
 def state(args: argparse.Namespace) -> list[str]:
     session = Session(Path.cwd(), args.slug)
     session.load()
+    if session.data.get("kind") in DISPOSABLE:
+        msg = (
+            f"{args.slug} is a {session.data['kind']} session: live and frozen are an "
+            "evolutionary prototype's states (prototyping #states)"
+        )
+        raise RefusedError(msg)
     frozen = session.data.get("frozen")
     if not frozen:
         return ["state: live"]
@@ -746,10 +848,15 @@ def main(argv: list[str]) -> int:
         prog=ME, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    sub = commands.add_parser("start", help="start a session: branch, checkout, row, record")
-    sub.add_argument("slug")
-    sub.add_argument("spec")
-    sub.add_argument("--owner", required=True, help="the pane the row wakes with the owner's notes")
+    sub = commands.add_parser(
+        "start",
+        help="start a session: branch, checkout, row, record",
+        usage=f"{ME} start SLUG SPEC --owner PANE [--prototype ADDRESS]\n"
+        f"       {ME} start spike|throwaway SLUG",
+    )
+    sub.add_argument("slug", metavar="SLUG|KIND")
+    sub.add_argument("spec", metavar="SPEC|SLUG")
+    sub.add_argument("--owner", help="the pane the row wakes with the owner's notes")
     sub.add_argument("--prototype", metavar="ADDRESS", help="where the live prototype answers")
     sub = commands.add_parser("freeze", help="make the candidate, serve it, point the row at it")
     sub.add_argument("slug")
@@ -759,10 +866,27 @@ def main(argv: list[str]) -> int:
     sub.add_argument("slug")
     sub = commands.add_parser("state", help="live or frozen, naming the candidate")
     sub.add_argument("slug")
+    sub = commands.add_parser("end", help="end a spike's or a throwaway's session")
+    sub.add_argument("slug")
     args = parser.parse_args(argv)
-    actions = {"start": start, "freeze": freeze, "restart": restart, "stop": stop, "state": state}
+    disposable = args.command == "start" and args.slug in DISPOSABLE and args.owner is None
+    if args.command == "start" and not disposable and args.owner is None:
+        parser.error("start SLUG SPEC needs --owner PANE")
+    if disposable and args.prototype:
+        parser.error("start spike|throwaway SLUG takes no --prototype")
+    actions = {
+        "start": start,
+        "freeze": freeze,
+        "restart": restart,
+        "stop": stop,
+        "end": end,
+        "state": state,
+    }
     try:
-        lines = actions[args.command](args)
+        if disposable:
+            lines = start_disposable(args.slug, args.spec)
+        else:
+            lines = actions[args.command](args)
     except RefusedError as why:
         sys.stderr.write(f"{ME}: refused: {why}\n{ME}: nothing changed\n")
         return 2

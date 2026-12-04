@@ -42,7 +42,7 @@ import tomllib
 ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
-            "prototype-restart", "prototype-freeze", "prototype-state")
+            "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -4531,6 +4531,98 @@ def drive_prototype_restart(f: Feature) -> None:
     say(f"prototype-restart evidence: {f.d}")
 
 
+def drive_prototype_spike(f: Feature) -> None:
+    """octo-feather-prototype start spike|throwaway SLUG and end SLUG as a shaper runs them in its checkout of a target:
+    a scratch copy of the fixture target tests/fixtures/prototype-target, main and spec/demo checked out in the shaper's
+    worktree; the prototyper's commit in the spike's checkout made between the cases. Cases: features/prototype-spike.md."""
+    kit = Path(f.s.repo)
+    sc = RUN_DIR / "scratch" / "prototype-spike"
+    shutil.rmtree(sc, ignore_errors=True)
+    sc.mkdir(parents=True)
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_COUNT": "1",
+             "GIT_CONFIG_KEY_0": "maintenance.auto", "GIT_CONFIG_VALUE_0": "false"}
+
+    def git(at: Path, *args: str, check: bool = True) -> str:
+        return subprocess.run(["git", "-C", str(at), *args], check=check, capture_output=True, text=True,
+                              env=case_env(ident)).stdout.strip()
+
+    main, shape = sc / "target", sc / "shape"
+    shutil.copytree(kit / "tests" / "fixtures" / "prototype-target", main)
+    git(main, "init", "-q", "-b", "main")
+    git(main, "add", "-A")
+    git(main, "commit", "-q", "-m", "main")
+    git(main, "worktree", "add", "-q", "-b", "spec/demo", str(shape))
+    f.env, f.pre = ident, ["env", "-C", str(shape)]
+
+    def target(name: str) -> None:
+        f.obs(name, "worktrees", git(main, "worktree", "list", "--porcelain"))
+        f.obs(name, "branches", git(main, "branch", "-a", "--format=%(refname:short)"))
+
+    def checkout(r: Case) -> Path:
+        named = [ln.removeprefix("checkout: ") for ln in r.out.splitlines() if ln.startswith("checkout: ")]
+        return Path(named[0])
+
+    def outside(r: Case) -> bool:
+        trees = [Path(ln.removeprefix("worktree ")) for ln in r.o["worktrees"].splitlines() if ln.startswith("worktree ")]
+        c = checkout(r)
+        return trees == [main, shape] and all(t != c and t not in c.parents for t in trees)
+
+    f.run("help", "octo-feather-prototype", "--help")
+    f.check("help", lambda r: r.code == 0 and "start spike|throwaway SLUG" in r.out and "Why there:" in r.out
+            and "\nend " in r.out)
+
+    f.run("start-spike", "octo-feather-prototype", "start", "spike", "demo")
+    target("start-spike")
+    out = (f.d / "start-spike.stdout").read_text()
+    spike = Path(next((ln.removeprefix("checkout: ") for ln in out.splitlines() if ln.startswith("checkout: ")), sc / "none"))
+    f.obs("start-spike", "remotes", git(spike, "remote", check=False) if spike.is_dir() else "no checkout")
+    f.check("start-spike", lambda r: r.code == 0 and checkout(r).is_dir() and outside(r) and r.o["remotes"] == ""
+            and r.o["branches"].splitlines() == ["main", "spec/demo"])
+
+    # The prototyper's code, committed in the spike's checkout.
+    (spike / "spike.py").write_text("ANSWER = 42\n")
+    git(spike, "add", "spike.py")
+    git(spike, "commit", "-q", "-m", "spike: can it work")
+    made = git(spike, "rev-parse", "HEAD")
+
+    f.run("freeze-refused", "octo-feather-prototype", "freeze", "demo")
+    f.check("freeze-refused", lambda r: r.code == 2 and "no candidate" in r.err)
+
+    f.run("end-spike", "octo-feather-prototype", "end", "demo")
+    target("end-spike")
+    f.obs("end-spike", "spike-commit", str(subprocess.run(["git", "-C", str(main), "cat-file", "-e", f"{made}^{{commit}}"],
+                                                          capture_output=True, check=False).returncode))
+    f.obs("end-spike", "touched", git(main, "log", "--all", "--format=", "--name-only"))
+    f.check("end-spike", lambda r: r.code == 0 and not spike.exists() and r.o["spike-commit"] != "0"
+            and "spike.py" not in r.o["touched"].splitlines() and r.o["branches"].splitlines() == ["main", "spec/demo"]
+            and [ln for ln in r.o["worktrees"].splitlines() if ln.startswith("worktree ")]
+            == [f"worktree {main}", f"worktree {shape}"])
+
+    f.run("throwaway", "octo-feather-prototype", "start", "throwaway", "demo")
+    target("throwaway")
+    f.check("throwaway", lambda r: r.code == 0 and checkout(r).is_dir() and outside(r))
+    out = (f.d / "throwaway.stdout").read_text()
+    thrown = Path(next((ln.removeprefix("checkout: ") for ln in out.splitlines() if ln.startswith("checkout: ")), sc / "none"))
+    f.run("restart-throwaway", "octo-feather-prototype", "restart", "demo")
+    served = (f.d / "restart-throwaway.stdout").read_text().strip()
+    address = served.split()[1] if served.startswith("prototype: ") else ""
+    f.obs("restart-throwaway", "answers", str(http_ask(address, "GET", "/")[0]) if address else "")
+    f.check("restart-throwaway", lambda r: r.code == 0 and served == f"prototype: {address} from {thrown}"
+            and r.o["answers"] == "200")
+    try:
+        f.run("end-throwaway", "octo-feather-prototype", "end", "demo")
+        f.obs("end-throwaway", "answers", str(http_ask(address, "GET", "/")[0]) if address else "")
+        f.check("end-throwaway", lambda r: r.code == 0 and not thrown.exists() and r.o["answers"] == "0")
+    finally:  # a no-op once end ran
+        subprocess.run([f.s.kit, "octo-feather-prototype", "stop", "demo"], cwd=shape, capture_output=True,
+                       env=case_env(f.env), check=False)
+    f.run("end-again", "octo-feather-prototype", "end", "demo")
+    f.check("end-again", lambda r: r.code == 2 and "no prototype session demo" in r.err)
+    f.env, f.pre = {}, []
+    say(f"prototype-spike evidence: {f.d}")
+
+
 LANE_TITLE = "Lane start as one command"
 LANE_GOAL = ("/goal a scratch proof for gh905, delivered through implement-spec; done when an owner gate is pending "
              "(review link or merge ask sent) or PR merged and lane torn down")
@@ -5540,6 +5632,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "director-relaunch": drive_director_relaunch,
     "spec-pr": drive_spec_pr,
     "prototype-restart": drive_prototype_restart,
+    "prototype-spike": drive_prototype_spike,
     "prototype-freeze": drive_prototype_freeze,
     "prototype-state": drive_prototype_state,
 }

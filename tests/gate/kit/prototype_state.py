@@ -6,6 +6,7 @@ loopback, the session started; every process stopped when the scenario ends).
 
 unfreeze: prototyping#acceptance-unfreeze on the candidate's screen, the owner's note posted
 first as a draft, then handed off (which of the two is a note sent while frozen: --help, state).
+disposable: state on a spike's session (`start spike q`, a scratch repo) refuses, exit 2.
 """
 
 from __future__ import annotations
@@ -56,5 +57,19 @@ def unfreeze(s: Scratch) -> None:
         assert state(t) == want, state(t)
 
 
+def disposable(s: Scratch) -> None:
+    """A spike's session has no live or frozen state (this file's docstring)."""
+    repo = s.root / "target"
+    repo.mkdir()
+    s.git(repo, "init", "-q", "-b", "main")
+    s.git(repo, "commit", "-q", "--allow-empty", "-m", "main")
+    s.run([P, "start", "spike", "q"], cwd=repo)
+    try:
+        r = s.run([P, "state", "q"], cwd=repo, want=2)
+        assert "spike session: live and frozen are an evolutionary prototype's" in r.err, r.err
+    finally:
+        s.run([P, "end", "q"], cwd=repo)
+
+
 if __name__ == "__main__":
-    main(unfreeze)
+    main(unfreeze, disposable)
