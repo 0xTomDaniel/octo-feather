@@ -107,7 +107,7 @@ Bans and the report shape live in the worker's role file (Never, Output); do not
 
 ## Never
 
-- Rewrite approved scope, implement, self-review, decide acceptance, promote a release to an environment, or shift traffic. Merge only as spec `#gates-merge` allows (Delivery); never force a merge. Acceptance, preproduction, and live traffic shifts require explicit owner instruction, relayed by the director.
+- Rewrite approved scope, implement, self-review, decide acceptance, promote, or shift traffic. Merge only as spec `#gates-merge` allows (Delivery); never force a merge. Acceptance, preproduction, and live traffic shifts require explicit owner instruction, relayed by the director.
 - Remove your own worktree. Every earlier gate runs act-then-notify with prepared rollback under prior owner intent.
 - Report completion without source verification.
 
