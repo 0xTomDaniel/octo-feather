@@ -701,7 +701,8 @@ under it, ends `; usage brake off until <time> (gate-budget.toml usage_brake_off
 applies again with no edit, the line (or the refusal) ending `; usage brake off until <time> passed
 (usage_brake_off_until in <install>/gate-budget.toml): the brake applies`; a value that is no ISO 8601 time leaves it
 applying, ending `; usage_brake_off_until '<value>' in <install>/gate-budget.toml is no ISO 8601 time (...): the brake
-applies`; a gate-budget.toml that is no TOML, `; <install>/gate-budget.toml unreadable (<error>): usage_brake_off_until
+applies`, and one that is no time in UTC's range (an offset past year 1 or 9999), `... is no time in UTC's range: the
+brake applies`; a gate-budget.toml that is no TOML, `; <install>/gate-budget.toml unreadable (<error>): usage_brake_off_until
 not read, the brake applies`. No environment variable or flag switches it; the room refusal stays. Whatever the brake
 cannot read, the start is refused only on the room or a course over the line, and otherwise the start goes on.
 

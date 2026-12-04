@@ -49,8 +49,8 @@ Drive criterion: `issue-lifecycle#acceptance-lane-start-usage-off-ended`
 - `usage` the box's usage_reserve 0.5 (the kit install's gate-budget.toml), the route replaying the same recording: `start 910` is refused, exit 1, naming the share, burn, reading time, reset, course 62% over the 50% line, the reset to wait for and the file to change; nothing made, the reading stored.
 - `carried` then the route at a closed port, OCTO_FEATHER_NOW an hour after the recorded Date: the same start is refused carried, naming the clock override, the last reading, its time and the course carried from it at its burn then; nothing made, nothing more stored.
 - `room` seven open lane records on the box (the top state dir's, session s2's and the director's session's): a start of 910 exits 1 on the room, before the usage, naming the count, the limit (lane_limit in the kit install's gate-budget.toml, 7 when unset), each open lane's key and the fix; the route asked nothing, no ticket read, nothing made.
-- `brake-off` the owner's dated switch-off, usage_brake_off_until in the kit install's gate-budget.toml a time still to come, the course over the line: the start of 910 goes on, its usage line the reading over the line and `usage brake off until <time> (gate-budget.toml usage_brake_off_until)`, the reading stored.
-- `brake-off-ended` the key a time past (OCTO_FEATHER_NOW after it) or no ISO 8601 time: the start is refused as with no key, the line ending that the key passed or naming the key and its value; nothing made.
+- `brake-off` usage_brake_off_until in the kit install's gate-budget.toml (what it does: `octo-feather-lane --help`, start) a time still to come, the course over the line: the start of 910; the case below.
+- `brake-off-ended` the same key a time past, then no ISO 8601 time: the start of 911; the cases below.
 - `unknown-send` a start of 909 whose goal send times out stops, delivery unknown; the same start again refuses naming the unknown send and the pane to look at, sending nothing; with `--shown goal` it finishes, the goal and the brief once each.
 
 ## How to get to it (user POV)

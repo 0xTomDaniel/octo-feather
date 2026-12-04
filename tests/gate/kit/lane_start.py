@@ -142,17 +142,25 @@ lane records removed (five open), issue 905 stored well-formed again, the instal
 gate-budget.toml usage_reserve 0.5 (the recording's 62% course over the line, USAGE) and
 usage_brake_off_until:
 
-  refused  the key 2026-11-28T07:00:00Z, the route at a closed port and OCTO_FEATHER_NOW (NOW)
-           after it: refused exactly as with no key (CARRIED), the line ending that the key passed
-           (PASSED); nothing stored. The key `2026-12-10 03:00 UTC` (no ISO time), the route
-           replaying: refused as with no key (USAGE), the line naming the key and its value
-           (MALFORMED). Each: nothing made, no supervisor. Then the key the owner's date,
-           2026-12-10T03:00:00Z, after the recording's Date: the lane starts, stdout the room line,
-           the usage line over the line ending `usage brake off until 2026-12-10T03:00:00Z
-           (gate-budget.toml usage_brake_off_until)` (OFF_LINE), then key=gh905; the reading
-           stored. Last the key's value bare in the file, so no TOML: the file named unreadable
-           and the key not read, the brake applying on usage_reserve's default (0.1, so under the
-           line, CLEAR); the start goes on to the lane gh905 that exists. The key nowhere.
+  refused  the key set to the owner's date before the room refusal (full): refused on the room
+           all the same. Then the key 2026-11-28T07:00:00Z, the route at a closed port and
+           OCTO_FEATHER_NOW (NOW) after it: refused exactly as with no key (CARRIED), the line
+           ending that the key passed (PASSED); nothing stored. The route replaying: the key
+           `2026-12-10 03:00 UTC` (no ISO time) refused as with no key (USAGE), the line naming the
+           key and its value (MALFORMED); the key the recording's Date itself, passed; the key
+           0001-01-01T00:00:00+01:00, before year 1 in UTC, refused naming it (RANGE: review B1 on
+           f7039a67, the brake had failed open). Each: nothing made, no supervisor. Then the key
+           the owner's date, 2026-12-10T03:00:00Z, after the recording's Date: the lane starts,
+           stdout the room line, the usage line over the line ending `usage brake off until
+           2026-12-10T03:00:00Z (gate-budget.toml usage_brake_off_until)` (OFF_LINE), then
+           key=gh905; the reading stored.
+  sub_issue  then (usage_off_forms) usage_reserve 0.5 and the recording's reading stored, each
+           start of 907 past the brake to its sub-issue refusal: a TOML date-time
+           2026-12-10T04:00:00+01:00, said as 2026-12-10T03:00:00Z (OFF_LINE);
+           `2026-12-10T03:00:00` (no zone, so UTC) with the route closed and NOW: carried over the
+           line, not refused (OFF_CARRIED); the value bare, so no TOML: the file named unreadable
+           and the key not read, usage_reserve's default (0.1) putting the carried course under
+           the line. The key nowhere.
 """
 
 from __future__ import annotations
@@ -220,6 +228,17 @@ OFF_LINE = (
 PASSED = (
     "; usage brake off until 2026-11-28T07:00:00Z passed (usage_brake_off_until in {budget}):"
     " the brake applies"
+)
+RANGE = (
+    "; usage_brake_off_until '0001-01-01T00:00:00+01:00' in {budget} is no time in UTC's range:"
+    " the brake applies"
+)
+OFF_CARRIED = (
+    f"clock overridden: OCTO_FEATHER_NOW={NOW}; usage: not read ({{why}}); last reading 7d 19% at"
+    " 2026-11-28T06:19:36Z, carried at its burn then: burn 0.37%/h (week average 0.37%/h, last 6h"
+    " none), reset 2026-12-03T03:00:00Z, course 62% at reset, over 50% (reserve 50%,"
+    " gate-budget.toml usage_reserve): the brake did not stop this start; usage brake off until"
+    " 2026-12-10T03:00:00Z (gate-budget.toml usage_brake_off_until)"
 )
 MALFORMED = (
     "; usage_brake_off_until '2026-12-10 03:00 UTC' in {budget} is no ISO 8601 time"
@@ -490,7 +509,9 @@ def refused(s: Scratch) -> None:
     nothing_made(s, d, checkout)
     show(f"issue-view malformed: exit 1, {err}")
     usage_carried(s, d, checkout)
-    full(s, d, checkout, cmd)
+    budget = s.root / "kit-install" / "gate-budget.toml"
+    budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-12-10T03:00:00Z"\n')
+    full(s, d, checkout, cmd)  # the room refusal, whatever the key says
     usage_off_ended(s, d, checkout, cmd)
     usage_off(s, d, checkout, cmd)
 
@@ -587,6 +608,7 @@ def sub_issue(s: Scratch) -> None:
     nothing_made(s, d, checkout, "gh907")
     assert not creates(s), s.gh.log()
     show(f"sub-issue 907: exit 1, {r.err}")
+    usage_off_forms(s, checkout, [*cmd, "--brief-file", str(brief)])
 
 
 def full(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
@@ -864,7 +886,8 @@ def usage_carried(s: Scratch, d: Path, checkout: Path) -> None:
 
 def usage_off_ended(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
     """CMD, a start of 905 in CHECKOUT (Herdr world D), five lanes open, refused with
-    usage_brake_off_until past, then malformed (the module's docstring, refused)."""
+    usage_brake_off_until past, at the Date, malformed or past UTC's range (the module's docstring,
+    refused)."""
     state = s.home / ".local" / "state" / "octo-feather"
     for k in ("gh10", "gh11"):
         (state / "lanes" / f"{k}.toml").unlink()
@@ -885,20 +908,32 @@ def usage_off_ended(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None
     show(f"key 2026-11-28T07:00:00Z, OCTO_FEATHER_NOW={NOW}: exit 1, {r.err}")
     keyless(s, r.out, r.err)
 
-    budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-12-10 03:00 UTC"\n')
+    ended(s, checkout, cmd, '"2026-12-10 03:00 UTC"', MALFORMED)
+    at_date = PASSED.replace("2026-11-28T07:00:00Z", "2026-11-28T06:19:36Z")
+    ended(s, checkout, cmd, '"2026-11-28T06:19:36Z"', at_date)  # the Date itself: passed
+    ended(s, checkout, cmd, '"0001-01-01T00:00:00+01:00"', RANGE)  # before 1 AD in UTC
+
+
+def ended(s: Scratch, checkout: Path, cmd: list[str], value: str, tail: str) -> None:
+    """CMD in CHECKOUT with usage_brake_off_until VALUE (TOML), the route replaying: refused as
+    with no key (USAGE), the line ending TAIL; nothing made, no supervisor (S's Herdr world, as
+    world made it), the key nowhere."""
+    d = s.root / "herdr"
+    budget = s.root / "kit-install" / "gate-budget.toml"
+    budget.write_text(RESERVE_HALF + f"usage_brake_off_until = {value}\n")
     with replaying(s, RECORDED) as host:
         r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
-    assert USAGE.format(host=host, budget=budget) + MALFORMED.format(budget=budget) in r.err
+    assert USAGE.format(host=host, budget=budget) + tail.format(budget=budget) in r.err, r.err
     assert r.out == "", r.out
     nothing_made(s, d, checkout)
     no_supervisor(d)
-    show(f"key '2026-12-10 03:00 UTC': exit 1, {r.err}")
+    show(f"key {value}: exit 1, {r.err}")
     keyless(s, r.out, r.err)
 
 
 def usage_off(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
     """CMD, a start of 905 in CHECKOUT (Herdr world D), started with usage_brake_off_until the
-    owner's date; then the key bare, no TOML (the module's docstring, refused)."""
+    owner's date (the module's docstring, refused)."""
     budget = s.root / "kit-install" / "gate-budget.toml"
     budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-12-10T03:00:00Z"\n')
     before = readings(s).read_text()
@@ -916,16 +951,44 @@ def usage_off(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
     show(f"usage-readings.jsonl added: {added}")
     keyless(s, r.out, r.err)
 
-    budget.write_text(RESERVE_HALF + "usage_brake_off_until = 2026-12-10 03:00 UTC\n")
+
+def usage_off_forms(s: Scratch, checkout: Path, cmd: list[str]) -> None:
+    """CMD, a start of the sub-issue 907 in CHECKOUT, usage_reserve 0.5 and a stored reading
+    (the recording's), against forms of usage_brake_off_until, each past the brake to the
+    sub-issue refusal (the module's docstring, sub_issue)."""
+    window = {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}
+    line = {"at": "2026-11-28T06:19:36Z", "windows": {"7d": window}}
+    readings(s).write_text(json.dumps(line) + "\n")
+    # A TOML date-time at +01:00: the same time, said in UTC.
     with replaying(s, RECORDED) as host:
-        r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
-    room, usage = r.out.split("\n")
-    assert room == ROOM.format(n=6), r.out
-    assert usage.startswith(f"{CLEAR.format(host=host)}; {budget} unreadable ("), usage
+        usage = past_brake(s, checkout, cmd, "2026-12-10T04:00:00+01:00", {})
+    assert usage == OFF_LINE.format(host=host), usage
+    # No zone, so UTC; the route at a closed port, so carried, over the line, and not refused.
+    host = closed(s)
+    usage = past_brake(s, checkout, cmd, '"2026-12-10T03:00:00"', {"OCTO_FEATHER_NOW": NOW})
+    why = f"GET {host}/v1/models: [Errno 111] Connection refused"
+    assert usage == OFF_CARRIED.format(why=why), usage
+    # Bare, so no TOML: usage_reserve unread too (0.1), the carried course under the line.
+    usage = past_brake(s, checkout, cmd, "2026-12-10 03:00 UTC", {"OCTO_FEATHER_NOW": NOW})
+    budget = s.root / "kit-install" / "gate-budget.toml"
+    assert "under 90% (reserve 10%, gate-budget.toml usage_reserve): the brake" in usage, usage
+    assert f"; {budget} unreadable (" in usage, usage
     assert usage.endswith("): usage_brake_off_until not read, the brake applies"), usage
-    assert "lane gh905 exists: " in r.err, r.err
-    show(f"key bare, no TOML: printed {r.out!r}, then {r.err}")
+
+
+def past_brake(s: Scratch, checkout: Path, cmd: list[str], value: str, env: dict[str, str]) -> str:
+    """CMD (a start of 907) with usage_brake_off_until VALUE (TOML) and ENV: the brake let it by
+    (the room line, one usage line), the start refused on 907 being a sub-issue; that usage
+    line, the key nowhere."""
+    budget = s.root / "kit-install" / "gate-budget.toml"
+    budget.write_text(RESERVE_HALF + f"usage_brake_off_until = {value}\n")
+    r = s.run(cmd, cwd=checkout, env=DIRECTOR | env, want=1)
+    room, usage = r.out.split("\n")
+    assert room == ROOM.format(n=0), r.out
+    assert "ticket 907 is a sub-issue of 905" in r.err, r.err
+    show(f"key {value}: printed {r.out!r}, then {r.err}")
     keyless(s, r.out, r.err)
+    return usage
 
 
 def help_(s: Scratch) -> None:

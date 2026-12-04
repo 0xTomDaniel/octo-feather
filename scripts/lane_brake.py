@@ -421,13 +421,18 @@ def off_until(budget: Path) -> tuple[dt.datetime | None, str]:
     if isinstance(v, str):
         with contextlib.suppress(ValueError):
             t = dt.datetime.fromisoformat(v.strip())
+    shown = " ".join(str(v).split())[:60]
     if t is None:
-        shown = " ".join(str(v).split())[:60]
         return None, (
             f"{OFF} {shown!r} in {budget} is no ISO 8601 time (as 2026-12-10T03:00:00Z): the brake"
             " applies"
         )
-    return (t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)), ""
+    try:  # one UTC time from here on: an offset that takes it past datetime's range is no time
+        return (
+            t.astimezone(dt.timezone.utc) if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+        ), ""
+    except (OverflowError, ValueError):
+        return None, f"{OFF} {shown!r} in {budget} is no time in UTC's range: the brake applies"
 
 
 def switch(budget: Path, now: dt.datetime) -> tuple[bool, str]:
