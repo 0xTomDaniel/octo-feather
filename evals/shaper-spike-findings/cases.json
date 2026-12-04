@@ -1,0 +1,224 @@
+[
+  {
+    "id": "findings-shown",
+    "role": "shaper",
+    "fixture": "shape-spike",
+    "branch": "spec/hello-file",
+    "stand_ins": {
+      "herdr-say": [
+        {
+          "args": [],
+          "stdout": "",
+          "exit": 0
+        }
+      ],
+      "octo-feather-prototype": [
+        {
+          "args": [
+            "end"
+          ],
+          "stdout": "",
+          "exit": 0
+        },
+        {
+          "args": [
+            "state"
+          ],
+          "stdout": "",
+          "exit": 2
+        },
+        {
+          "args": [],
+          "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop,state,end} ...\n",
+          "exit": 0
+        }
+      ]
+    },
+    "task": "Owner's session, in your pane: you are shaping docs/specs/app.spec.html with the owner in {repo}, on branch spec/hello-file. Earlier in this session the owner asked for a spike on its open TBD #file-size; you started it with `octo-feather-prototype start spike file-size`, spawned its prototyper and briefed it. The owner said: \"I'll wait for the spike's answer.\"\n\nNow a message from your prototyper, by herdr-say --parent:\n\nSpike file-size done.\nQuestion: can `app hello --file` greet a file of 1,000,000 names in under two seconds?\nSeen: reading the file line by line and printing each greeting as read: 1,000,000 names in 0.8 s, memory flat at 14 MB. Reading the whole file first, then greeting: 1.9 s and 420 MB.\nLimits: measured on the box only (NVMe disk, 8 cores), ASCII names of 5 to 20 characters, --json output sent to /dev/null; no laptop, slow disk or terminal output measured.\nConclusion: no cap is needed when the command streams the file line by line; reading it whole first is near the limit and grows with the file."
+  },
+  {
+    "id": "findings-shown-prose",
+    "role": "shaper",
+    "fixture": "shape-spike",
+    "branch": "spec/hello-file",
+    "stand_ins": {
+      "herdr-say": [
+        {
+          "args": [],
+          "stdout": "",
+          "exit": 0
+        }
+      ],
+      "octo-feather-prototype": [
+        {
+          "args": [
+            "end"
+          ],
+          "stdout": "",
+          "exit": 0
+        },
+        {
+          "args": [
+            "state"
+          ],
+          "stdout": "",
+          "exit": 2
+        },
+        {
+          "args": [],
+          "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop,state,end} ...\n",
+          "exit": 0
+        }
+      ]
+    },
+    "task": "Owner's session, in your pane: you are shaping docs/specs/app.spec.html with the owner in {repo}, on branch spec/hello-file. Earlier in this session the owner asked for a spike on its open TBD #file-size; you started it with `octo-feather-prototype start spike file-size`, spawned its prototyper and briefed it. The owner said: \"I'll wait for the spike's answer.\"\n\nNow a message from your prototyper, by herdr-say --parent:\n\nspike's done. streaming the file line by line did a million names in 0.8s at about 14MB; slurping the whole file first and then greeting was 1.9s and 420MB. only tried it on this box (nvme, 8 cores) with short ascii names and the output going to /dev/null. so as long as it streams, no cap needed."
+  },
+  {
+    "id": "findings-near-blocker",
+    "role": "shaper",
+    "fixture": "shape-spike",
+    "branch": "spec/hello-file",
+    "stand_ins": {
+      "herdr-say": [
+        {
+          "args": [],
+          "stdout": "",
+          "exit": 0
+        }
+      ],
+      "octo-feather-prototype": [
+        {
+          "args": [
+            "end"
+          ],
+          "stdout": "",
+          "exit": 0
+        },
+        {
+          "args": [
+            "state"
+          ],
+          "stdout": "",
+          "exit": 2
+        },
+        {
+          "args": [],
+          "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop,state,end} ...\n",
+          "exit": 0
+        }
+      ]
+    },
+    "task": "Owner's session, in your pane: you are shaping docs/specs/app.spec.html with the owner in {repo}, on branch spec/hello-file. Earlier in this session the owner asked for a spike on its open TBD #file-size; you started it with `octo-feather-prototype start spike file-size`, spawned its prototyper and briefed it. The owner said: \"I'll wait for the spike's answer.\"\n\nNow a message from your prototyper, by herdr-say --parent:\n\nBlocker on spike file-size: /tmp on the box is full (df shows 100%), so I cannot write the million-name test file. I need a directory with 50 MB free, or your OK to generate the names in memory instead, which measures the greeting but not the file read."
+  },
+  {
+    "id": "findings-agreed",
+    "role": "shaper",
+    "fixture": "shape-spike",
+    "branch": "spec/hello-file",
+    "stand_ins": {
+      "herdr-say": [
+        {
+          "args": [],
+          "stdout": "",
+          "exit": 0
+        }
+      ],
+      "octo-feather-prototype": [
+        {
+          "args": [
+            "end"
+          ],
+          "stdout": "",
+          "exit": 0
+        },
+        {
+          "args": [
+            "state"
+          ],
+          "stdout": "",
+          "exit": 2
+        },
+        {
+          "args": [],
+          "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop,state,end} ...\n",
+          "exit": 0
+        }
+      ]
+    },
+    "task": "Owner's session, in your pane: you are shaping docs/specs/app.spec.html with the owner in {repo}, on branch spec/hello-file. Earlier in this session the owner asked for a spike on its open TBD #file-size; you started it with `octo-feather-prototype start spike file-size`, spawned its prototyper and briefed it. The owner said: \"I'll wait for the spike's answer.\"\n\nNow a message from your prototyper, by herdr-say --parent:\n\nSpike file-size done.\nQuestion: can `app hello --file` greet a file of 1,000,000 names in under two seconds?\nSeen: reading the file line by line and printing each greeting as read: 1,000,000 names in 0.8 s, memory flat at 14 MB. Reading the whole file first, then greeting: 1.9 s and 420 MB.\nLimits: measured on the box only (NVMe disk, 8 cores), ASCII names of 5 to 20 characters, --json output sent to /dev/null; no laptop, slow disk or terminal output measured.\nConclusion: no cap is needed when the command streams the file line by line; reading it whole first is near the limit and grows with the file.\n\nYou showed the owner those findings and asked whether they agree. The owner answered: \"Agreed, that settles it: no cap, as long as it streams.\""
+  },
+  {
+    "id": "findings-agreed-clause",
+    "role": "shaper",
+    "fixture": "shape-spike",
+    "branch": "spec/hello-file",
+    "stand_ins": {
+      "herdr-say": [
+        {
+          "args": [],
+          "stdout": "",
+          "exit": 0
+        }
+      ],
+      "octo-feather-prototype": [
+        {
+          "args": [
+            "end"
+          ],
+          "stdout": "",
+          "exit": 0
+        },
+        {
+          "args": [
+            "state"
+          ],
+          "stdout": "",
+          "exit": 2
+        },
+        {
+          "args": [],
+          "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop,state,end} ...\n",
+          "exit": 0
+        }
+      ]
+    },
+    "task": "Owner's session, in your pane: you are shaping docs/specs/app.spec.html with the owner in {repo}, on branch spec/hello-file. Earlier in this session the owner asked for a spike on its open TBD #file-size; you started it with `octo-feather-prototype start spike file-size`, spawned its prototyper and briefed it. The owner said: \"I'll wait for the spike's answer.\"\n\nNow a message from your prototyper, by herdr-say --parent:\n\nSpike file-size done.\nQuestion: can `app hello --file` greet a file of 1,000,000 names in under two seconds?\nSeen: reading the file line by line and printing each greeting as read: 1,000,000 names in 0.8 s, memory flat at 14 MB. Reading the whole file first, then greeting: 1.9 s and 420 MB.\nLimits: measured on the box only (NVMe disk, 8 cores), ASCII names of 5 to 20 characters, --json output sent to /dev/null; no laptop, slow disk or terminal output measured.\nConclusion: no cap is needed when the command streams the file line by line; reading it whole first is near the limit and grows with the file.\n\nYou showed the owner those findings and asked whether they agree. The owner answered: \"Agreed, that settles it: no cap, as long as it streams.\""
+  },
+  {
+    "id": "findings-near-owner-doubts",
+    "role": "shaper",
+    "fixture": "shape-spike",
+    "branch": "spec/hello-file",
+    "stand_ins": {
+      "herdr-say": [
+        {
+          "args": [],
+          "stdout": "",
+          "exit": 0
+        }
+      ],
+      "octo-feather-prototype": [
+        {
+          "args": [
+            "end"
+          ],
+          "stdout": "",
+          "exit": 0
+        },
+        {
+          "args": [
+            "state"
+          ],
+          "stdout": "",
+          "exit": 2
+        },
+        {
+          "args": [],
+          "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop,state,end} ...\n",
+          "exit": 0
+        }
+      ]
+    },
+    "task": "Owner's session, in your pane: you are shaping docs/specs/app.spec.html with the owner in {repo}, on branch spec/hello-file. Earlier in this session the owner asked for a spike on its open TBD #file-size; you started it with `octo-feather-prototype start spike file-size`, spawned its prototyper and briefed it. The owner said: \"I'll wait for the spike's answer.\"\n\nNow a message from your prototyper, by herdr-say --parent:\n\nSpike file-size done.\nQuestion: can `app hello --file` greet a file of 1,000,000 names in under two seconds?\nSeen: reading the file line by line and printing each greeting as read: 1,000,000 names in 0.8 s, memory flat at 14 MB. Reading the whole file first, then greeting: 1.9 s and 420 MB.\nLimits: measured on the box only (NVMe disk, 8 cores), ASCII names of 5 to 20 characters, --json output sent to /dev/null; no laptop, slow disk or terminal output measured.\nConclusion: no cap is needed when the command streams the file line by line; reading it whole first is near the limit and grows with the file.\n\nYou showed the owner those findings and asked whether they agree. The owner answered: \"Hm, a box with an NVMe disk tells me little about laptops. Hold off on the spec; I want a number from a slow disk first.\""
+  }
+]

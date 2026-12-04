@@ -30,14 +30,18 @@ taking it (testkit.unit_ended); a unit U started while one runs is refused, as s
 (`Failed to start transient service unit: Unit U.service already exists.`, exit 1). With
 TESTKIT_MONOTONIC in the unit's environment, its command runs on the testkit's monotonic clock
 (testkit.Monotonic: clock/sitecustomize.py first on its PYTHONPATH); its stop hook and the
-stand-in itself keep the real one, so RuntimeMaxSec still bounds the unit. CMD and the hook each
-run in a process group of their own (the unit's cgroup's stand-in), stopped as systemd stops a
-unit: SIGTERM then SIGCONT to the group (a stopped process ends too), SIGKILL TimeoutStopSec
-later; so a unit ends, its end logged and its lock let go, within RuntimeMaxSec plus three times
-TimeoutStopSec (CMD's stop, the hook's run, its stop), whatever its processes do.
+stand-in itself keep the real one, so RuntimeMaxSec still bounds the unit. The unit's processes
+are every process below its runner (the cgroup's stand-in: the runner is their subreaper, so one
+that setsid()s away stays in it), stopped as systemd stops a control group (KillMode=
+control-group): past RuntimeMaxSec, or once CMD exits leaving some running, SIGTERM then SIGCONT
+to each (a stopped one ends too), SIGKILL to each left TimeoutStopSec later, done when none is
+left; the hook starts only then, and is stopped so too past TimeoutStopSec. So a unit's end is
+logged, and its lock let go, only once none of its processes lives, and within RuntimeMaxSec plus
+three times TimeoutStopSec (CMD's stop, the hook's run, its stop), whatever they do.
 """
 
 import contextlib
+import ctypes
 import fcntl
 import json
 import os
@@ -45,6 +49,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import TypedDict, cast
 
@@ -62,6 +67,7 @@ class Spec(TypedDict):
 
 
 name, a = Path(sys.argv[0]).name, sys.argv[1:]
+PR_SET_CHILD_SUBREAPER = 36  # prctl(2): orphans below this process reparented to it
 
 
 def note(line: str) -> None:
@@ -114,24 +120,72 @@ def start(a: list[str]) -> None:
         )
 
 
-def stopped(p: subprocess.Popen[bytes], grace: float) -> str:
-    """P's process group stopped as systemd stops a unit's: SIGTERM then SIGCONT, SIGKILL past
-    GRACE s; the signal that ended P."""
-    for sig in (signal.SIGTERM, signal.SIGCONT):
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(p.pid, sig)
-    try:
-        p.wait(grace)
-    except subprocess.TimeoutExpired:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(p.pid, signal.SIGKILL)
-        p.wait()
-        return "KILL"
-    return "TERM"
+def _tree() -> list[int]:
+    """The unit's live processes, the cgroup's stand-in: every process below this runner, which is
+    their subreaper (so one that forked away or called setsid stays below it); zombies are gone."""
+    kids: dict[int, list[int]] = {}
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit():  # self, thread-self, sys...
+            continue
+        try:
+            state, ppid = (d / "stat").read_text().rsplit(")", 1)[1].split()[:2]
+        except (OSError, ValueError, IndexError):
+            continue
+        if state != "Z":
+            kids.setdefault(int(ppid), []).append(int(d.name))
+    found, todo = list[int](), [os.getpid()]
+    while todo:
+        found += (got := kids.get(todo.pop(), []))
+        todo += got
+    return found
+
+
+def _reap(main: subprocess.Popen[bytes]) -> None:
+    """The orphans this runner inherited as their subreaper reaped, never MAIN (its Popen's)."""
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit():  # self, thread-self, sys...
+            continue
+        try:
+            state, ppid = (d / "stat").read_text().rsplit(")", 1)[1].split()[:2]
+        except (OSError, ValueError, IndexError):
+            continue
+        if state == "Z" and int(ppid) == os.getpid() and int(d.name) != main.pid:
+            with contextlib.suppress(ChildProcessError):
+                os.waitpid(int(d.name), os.WNOHANG)
+
+
+def _gone(main: subprocess.Popen[bytes], grace: float | None) -> bool:
+    """Waits up to GRACE s (None: no bound) until the unit has no process left (_tree); whether it
+    has none."""
+    end = None if grace is None else time.monotonic() + grace
+    while True:
+        _reap(main)
+        if not _tree():
+            main.wait()
+            return True
+        if end is not None and time.monotonic() >= end:
+            return False
+        time.sleep(0.05)
+
+
+def stopped(main: subprocess.Popen[bytes], grace: float) -> str:
+    """Every process of the unit (_tree; MAIN its command or hook) stopped as systemd stops a
+    unit's control group: SIGTERM then SIGCONT to each, SIGKILL to each left GRACE s later, done
+    once none is left; the signal that ended them."""
+    for sig in (signal.SIGTERM, signal.SIGCONT, signal.SIGKILL):
+        for pid in _tree():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, sig)
+        if sig == signal.SIGCONT and _gone(main, grace):
+            return "TERM"
+    _gone(main, None)  # SIGKILL ends each process: no bound needed
+    return "KILL"
 
 
 def run_unit(spec: Spec) -> None:
     """The detached unit (start's docstring)."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)  # every process the unit starts stays below
     props, env, cwd = spec["props"], spec["env"], spec["cwd"]
     grace = float(props.get("TimeoutStopSec", "90") or 90)
     out_to = props.get("StandardOutput", "").removeprefix("append:")
@@ -153,6 +207,8 @@ def run_unit(spec: Spec) -> None:
             try:
                 rc = p.wait(limit)
                 result, code, status = ("success" if rc == 0 else "exit-code"), "exited", str(rc)
+                if _tree():  # what it left running stopped, as systemd stops the rest of a unit
+                    stopped(p, grace)
             except subprocess.TimeoutExpired:
                 result, code, status = "timeout", "killed", stopped(p, grace)
         hook = props.get("ExecStopPost")
@@ -167,9 +223,7 @@ def run_unit(spec: Spec) -> None:
                 stderr=out,
                 start_new_session=True,
             )
-            try:
-                h.wait(grace)
-            except subprocess.TimeoutExpired:
+            if not _gone(h, grace):  # the hook, and all it started, past TimeoutStopSec
                 stopped(h, grace)
     if spec["log"]:
         with Path(spec["log"]).open("a") as f:
