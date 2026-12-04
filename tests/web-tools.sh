@@ -97,7 +97,7 @@ run() {
 
 ro="bash find grep ls read"; rw="bash edit find grep ls read write"; web="mcp__webstub__fetch mcp__webstub__search"
 sorted() { tr ' ' '\n' <<<"$*" | sort | tr '\n' ' ' | sed 's/ $//'; }
-for rt in "director:$ro:$web" "code-reviewer:$ro:$web" "implementer:$rw:$web" "general-worker:$rw:$web" "corrector:$rw:$web" "shaper:$rw:$web" "supervisor:$rw:"; do
+for rt in "director:$ro:$web" "code-reviewer:$ro:$web" "implementer:$rw:$web" "general-worker:$rw:$web" "corrector:$rw:$web" "shaper:$rw:$web" "prototyper:$rw:$web" "supervisor:$rw:"; do
   IFS=: read -r role tools mcp <<<"$rt"
   want="$(sorted codemode $tools $mcp)|$(sorted $tools $mcp)"
   got="$(run "$role")"
@@ -134,7 +134,7 @@ tab() {
   [[ "$out" == *fake-done* ]] || fail "tab: $1: no answer after the codemode call: $out"
   python3 "$t/seen.py" "$t/log"
 }
-for rt in "director:$ro:$web" "supervisor:$rw:" "general-worker:$rw:$web" "implementer:$rw:$web" "corrector:$rw:$web" "code-reviewer:$ro:$web"; do
+for rt in "director:$ro:$web" "supervisor:$rw:" "general-worker:$rw:$web" "implementer:$rw:$web" "corrector:$rw:$web" "code-reviewer:$ro:$web" "prototyper:$rw:$web"; do
   IFS=: read -r role tools mcp <<<"$rt"
   want="$(sorted codemode $tools $mcp)|$(sorted $tools $mcp)"
   got="$(tab "$role")"

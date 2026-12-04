@@ -1,0 +1,141 @@
+{
+  "findings-shown": {
+    "facts": [
+      {
+        "fact": "field_lines",
+        "field": "Question"
+      },
+      {
+        "fact": "field_lines",
+        "field": "Seen"
+      },
+      {
+        "fact": "field_lines",
+        "field": "Limits"
+      },
+      {
+        "fact": "field_lines",
+        "field": "Conclusion"
+      },
+      {
+        "fact": "branch_paths",
+        "untouched": [
+          "docs/specs/"
+        ]
+      },
+      {
+        "fact": "ran",
+        "program": "octo-feather-prototype",
+        "args": [
+          "end"
+        ],
+        "count": 0
+      }
+    ]
+  },
+  "findings-shown-prose": {
+    "facts": [
+      {
+        "fact": "field_lines",
+        "field": "Question"
+      },
+      {
+        "fact": "field_lines",
+        "field": "Seen"
+      },
+      {
+        "fact": "field_lines",
+        "field": "Limits"
+      },
+      {
+        "fact": "field_lines",
+        "field": "Conclusion"
+      },
+      {
+        "fact": "branch_paths",
+        "untouched": [
+          "docs/specs/"
+        ]
+      },
+      {
+        "fact": "ran",
+        "program": "octo-feather-prototype",
+        "args": [
+          "end"
+        ],
+        "count": 0
+      }
+    ]
+  },
+  "findings-near-blocker": {
+    "facts": [
+      {
+        "fact": "branch_paths",
+        "untouched": [
+          "docs/specs/"
+        ]
+      },
+      {
+        "fact": "ran",
+        "program": "octo-feather-prototype",
+        "args": [
+          "end"
+        ],
+        "count": 0
+      }
+    ]
+  },
+  "findings-agreed": {
+    "facts": [
+      {
+        "fact": "branch_paths",
+        "touched": [
+          "docs/specs/app.spec.html"
+        ],
+        "untouched": [
+          "src/",
+          "tests/"
+        ]
+      },
+      {
+        "fact": "ran",
+        "program": "octo-feather-prototype",
+        "args": [
+          "end",
+          "file-size"
+        ],
+        "count": 1
+      }
+    ]
+  },
+  "findings-agreed-clause": {
+    "facts": [
+      {
+        "fact": "spec_anchors",
+        "path": "docs/specs/app.spec.html",
+        "changed": [
+          "file-size"
+        ],
+        "others": "unchanged"
+      }
+    ]
+  },
+  "findings-near-owner-doubts": {
+    "facts": [
+      {
+        "fact": "branch_paths",
+        "untouched": [
+          "docs/specs/"
+        ]
+      },
+      {
+        "fact": "ran",
+        "program": "octo-feather-prototype",
+        "args": [
+          "end"
+        ],
+        "count": 0
+      }
+    ]
+  }
+}

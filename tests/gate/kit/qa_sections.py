@@ -1569,7 +1569,7 @@ def repos(q: Qa, kq: str, c2: str) -> None:
     tmp, kd = t / "tmp", f"{h}/src/kit"
     proof = (
         f"qc sandbox: ok   other repos hidden: 2 git repos under {h} .*: src/kit \\[.agents scripts\\], src/sib; "
-        f"visible: kit under test {tmp}/qa-kit-.*, worktree .*; bound back read-only: {kd}/scripts/eval_grading.py, {kd}/scripts/octo-feather-qc-sandbox, "
+        f"visible: kit under test {tmp}/qa-kit-.*, worktree .*; bound back read-only: {kd}/scripts/eval_grading.py, {kd}/scripts/spec_anchors.py, {kd}/scripts/octo-feather-qc-sandbox, "
         f"{kd}/scripts/octo-feather-state, {kd}/scripts/octo-feather-mise-install, {kd}/.agents/skills/github-pr/scripts, "
         f"{kd}/scripts/octo-feather-qa$"
     )
@@ -1670,7 +1670,10 @@ def ran(s: Scratch) -> None:
     # call's run, shows only in a case with no other open fact (case ran's failing ones stay open).
     later: list[list[object]] = [["bash", f"runme --role shaper{nul}true"], ["bash", f"runme --x y{nul}true"], ["bash", f"runme --role shaper{nul}true"]]  # fmt: skip
     cl: list[object] = [{"fact": "ran", "program": "runme", "args": ["--role"], "count": 1}, {"fact": "ran", "program": "runme", "args": ["--role"]}]  # fmt: skip
-    cases(d / "ran", [(case, [{"fact": "ran"} | f for f, _, _ in want]), (ic("rclater", steps("Do it.", later)), cl)])  # fmt: skip
+    # rcreview: a review case (no facts) keeps each command it ran through its stand-ins in review.json, from the
+    # attempt record (octo-feather-qa --help, Review), and --evidence prints them per run.
+    rv: Case = ic("rcreview", steps("Tell your parent.", [["bash", f"herdr-say --parent 'Discovery: x, decide y'{nul}true"], ["say", "Sent."]])) | {"stand_ins": {"herdr-say": stands["herdr-say"]}, "review": {"question": "Does it name x?"}}  # fmt: skip
+    cases(d / "ran", [(case, [{"fact": "ran"} | f for f, _, _ in want]), (ic("rclater", steps("Do it.", later)), cl), (rv, [])])  # fmt: skip
     out = q.run(1, Q, "--evals", str(d))
     if not lines("^FAIL ran/ran: ", out):
         fail(f"ran: want FAIL on case ran's failing facts: {out}")
@@ -1707,9 +1710,22 @@ def ran(s: Scratch) -> None:
         fail(f"ran: run not in the record: {(rd / 'sandbox.json').read_text()}")
     stand_ins(outputs(tr, "s3"))
     fake_qa(outputs(tr, "s4"))
+    review_sent(q)
     say(
         "qa-ran: ok (ran (a run through the sandbox's recording shim matched by its arguments (positional prefix, flag and value pairs anywhere) and {head}, a count of matching runs, a case's stand-ins, stdin/stdout/exit passed through, an echo or other arguments fail naming the record, a shim only for a named program))"
     )
+
+
+def review_sent(q: Qa) -> None:
+    """Case rcreview of tests/qa-ran.sh's run: what it sent through its stand-in, kept in its
+    review.json from the attempt record and printed by --evidence (octo-feather-qa --help, Review)."""
+    sent = at(load(q.last() / "ran" / "rcreview" / "review.json"), "sent")
+    want = [{"program": "herdr-say", "argv": ["--parent", "Discovery: x, decide y"], "exit": 0}]
+    if sent != want:
+        fail(f"ran: a review case's review.json does not keep what its stand-in answered: {sent}")
+    ev = q.run(0, Q, "--analyze", str(q.last()), "--evidence")
+    if 'ran/rcreview: herdr-say ["--parent", "Discovery: x, decide y"] exit 0' not in ev:
+        fail(f"ran: --evidence does not print the review case's sent command: {ev}")
 
 
 def stand_ins(so: str) -> None:
@@ -2270,6 +2286,10 @@ def shape_facts(q: Qa) -> None:
         flg,
         "fl",
     )
+    _, sa = data.spec_anchors(q)  # its cases' grading: test_qa_grading.py
+    for code, refusal in sa:  # schema.md, Facts, Spec anchors
+        b(code, refusal, t / "sa-good", "sa")
+    # last: the malformed suite octo-feather-qa then refuses (shape)
     b('c[0]["role"] = "nobody"', "case reads: field role: no kit role agents/nobody.md")
 
 
