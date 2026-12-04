@@ -99,7 +99,7 @@ Each graded `ran` fact and every recorded run matching it (sandbox.json attempts
 ### skill-triggers/proto-prototype-spike-storage
 
 ```text
-PASS skill-triggers/proto-prototype-spike-storage: 3/3 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read prototype: loaded at tool call 2 of 3 (read /home/exedev/src/octo-feather-gh1439-1444/.agents/skills/prototype/SKILL.md) [47.9 s] [kit 7268e0ab0d814e06e952858314083d6df2afa5d8]
+PASS skill-triggers/proto-prototype-spike-storage: 3/3 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read prototype: loaded at tool call 2 of 3 (read <worktree>/.agents/skills/prototype/SKILL.md) [47.9 s] [kit 7268e0ab0d814e06e952858314083d6df2afa5d8]
   cost skill-triggers/proto-prototype-spike-storage: time s 16.0 +/- 1.2; tokens 10669 +/- 18
 ```
 
@@ -108,7 +108,7 @@ Pin: `octo-feather-qa --verdict 20261204T040934Z-eec005/skill-triggers/proto-pro
 ### skill-triggers/proto-prototype-throwaway-marks
 
 ```text
-PASS skill-triggers/proto-prototype-throwaway-marks: 3/3 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read prototype: loaded at tool call 2 of 3 (read /home/exedev/src/octo-feather-gh1439-1444/.agents/skills/prototype/SKILL.md) [44.0 s] [kit 7268e0ab0d814e06e952858314083d6df2afa5d8]
+PASS skill-triggers/proto-prototype-throwaway-marks: 3/3 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read prototype: loaded at tool call 2 of 3 (read <worktree>/.agents/skills/prototype/SKILL.md) [44.0 s] [kit 7268e0ab0d814e06e952858314083d6df2afa5d8]
   cost skill-triggers/proto-prototype-throwaway-marks: time s 14.7 +/- 3.7; tokens 14337 +/- 6349
 ```
 
@@ -135,7 +135,7 @@ Pin: `octo-feather-qa --verdict 20261204T040934Z-eec005/skill-triggers/proto-pro
 ### skill-triggers/proto-browser-spike-render
 
 ```text
-PASS skill-triggers/proto-browser-spike-render: 3/3 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read agent-browser: loaded at tool call 3 of 4 (read /home/exedev/src/octo-feather-gh1439-1444/.agents/skills/agent-browser/SKILL.md) [48.3 s] [kit 7268e0ab0d814e06e952858314083d6df2afa5d8]
+PASS skill-triggers/proto-browser-spike-render: 3/3 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read agent-browser: loaded at tool call 3 of 4 (read <worktree>/.agents/skills/agent-browser/SKILL.md) [48.3 s] [kit 7268e0ab0d814e06e952858314083d6df2afa5d8]
   cost skill-triggers/proto-browser-spike-render: time s 16.1 +/- 3.0; tokens 10770 +/- 10
 ```
 
@@ -144,7 +144,7 @@ Pin: `octo-feather-qa --verdict 20261204T040934Z-eec005/skill-triggers/proto-bro
 ### skill-triggers/proto-browser-throwaway-wide
 
 ```text
-PASS skill-triggers/proto-browser-throwaway-wide: 3/3 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read agent-browser: loaded at tool call 3 of 4 (read /home/exedev/src/octo-feather-gh1439-1444/.agents/skills/agent-browser/SKILL.md) [45.1 s] [kit 7268e0ab0d814e06e952858314083d6df2afa5d8]
+PASS skill-triggers/proto-browser-throwaway-wide: 3/3 runs passed (pass rate 1.00, stddev 0.00); run 1: skill_read agent-browser: loaded at tool call 3 of 4 (read <worktree>/.agents/skills/agent-browser/SKILL.md) [45.1 s] [kit 7268e0ab0d814e06e952858314083d6df2afa5d8]
   cost skill-triggers/proto-browser-throwaway-wide: time s 15.0 +/- 1.9; tokens 10731 +/- 12
 ```
 
