@@ -1,14 +1,18 @@
-"""A prototype candidate built with plain git, by lane 1's layout (#1439; its owner text:
-scripts/octo-feather-prototype --help on branch gh1439, The candidate on disk), for the items of
-the spec PR's strip and the lane's promotion (#1461) until lane 1's command lands; then they switch
-to it. One merge commit C on spec/SLUG's first-parent line: C^1 the spec-only state, C^2 the frozen
-prototype commit, its tree the prototype's whole change since the session's base joined with C^1,
-trailers `Prototype-Candidate: SLUG` and `Prototype-Base: <base>`. A second freeze first commits W
-removing the standing candidate's change (trailer `Prototype-Withdrawn: <that candidate>`), W the
-new candidate's first parent. The messages are lane 1's, word for word.
+"""A prototype candidate built with plain git, by the layout `octo-feather-prototype --help` owns
+(The candidate on disk; #1439, #1447), for the items of the spec PR's strip and the lane's
+promotion (#1461). One merge commit C on spec/SLUG's first-parent line: C^1 the spec-only state,
+C^2 the frozen prototype commit, trailers `Prototype-Candidate: SLUG` and `Prototype-Base: <base>`;
+a second freeze first commits W withdrawing the standing candidate (`Prototype-Withdrawn: <it>`).
+The messages are the command's, word for word.
 
-`freeze` takes GIT, a git runner in the shaper's checkout (args to stdout), so the realcase demo's
-history (testkit/recordings/prototype-realcase.bundle) was built by this same code."""
+Why not the command itself (`octo-feather-prototype freeze`, as tests/gate/kit/prototype_freeze.py
+drives it): its freeze needs a started session and the pinned Spec Chat serving the fixture target,
+whose prototyper branch is cut at start, before a scenario could add the commit check-owner-field
+counts from (so a freeze-built history would pass that check vacuously); octo-feather-spec-pr's
+items need an origin and an Accept row in Spec Chat's registry, which that live Spec Chat owns; and
+the realcase demo's history was built offline, with no Spec Chat. `freeze` takes GIT, a git runner
+in the shaper's checkout (args to stdout), so the realcase demo's history
+(testkit/recordings/prototype-realcase.bundle) was built by this same code."""
 
 from __future__ import annotations
 
