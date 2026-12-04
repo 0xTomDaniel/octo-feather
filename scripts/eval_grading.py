@@ -640,36 +640,39 @@ PARSED = {
     "herdr-say": KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say",
     "octo-feather-integrate": KIT / "scripts" / "octo-feather-integrate",
 }
-_VALUED: dict[str, frozenset[str]] = {}
+_OPTIONS: dict[str, dict[str, bool]] = {}
 
 
-def valued_options(program: str) -> frozenset[str] | None:
-    """The options PROGRAM's usage line gives a value (`[--timeout SECONDS]`), asked of the program
-    itself once; None for a program PARSED does not name."""
+def usage_options(program: str) -> dict[str, bool] | None:
+    """Each option PROGRAM's usage line names, True when it takes a value (`[--timeout SECONDS]`,
+    `--parked TARGET`), asked of the program itself once; None for a program PARSED does not
+    name."""
     if program not in PARSED:
         return None
-    if program not in _VALUED:
+    if program not in _OPTIONS:
         r = subprocess.run(
             [str(PARSED[program]), "--help"], capture_output=True, text=True, check=False
         )
-        _VALUED[program] = frozenset(re.findall(r"\[(-[-\w]+) [A-Z][A-Z_]*\]", r.stdout + r.stderr))
-    return _VALUED[program]
+        usage = next((ln for ln in (r.stdout + r.stderr).splitlines() if "usage:" in ln), "")
+        _OPTIONS[program] = {
+            o: bool(v) for o, v in re.findall(r"(?<![\w-])(--?[A-Za-z][-\w]*)( [A-Z][A-Z_]*)?", usage)
+        }
+    return _OPTIONS[program]
 
 
 def operands(program: str | None, got: list[str]) -> list[str]:
-    """GOT's operands as PROGRAM parses them (rule: schema, Run record); GOT itself for a program
-    not PARSED."""
-    valued = valued_options(program) if program else None
-    if valued is None:
+    """GOT's operands as PROGRAM parses them (rule: schema, Run record): each option its usage line
+    names dropped wherever it stands, with its value; every other argument an operand. GOT itself
+    for a program not PARSED."""
+    named = usage_options(program) if program else None
+    if named is None:
         return got
     out: list[str] = []
     i = 0
     while i < len(got):
         a = got[i]
-        if a == "--":
-            return out + got[i + 1 :]
-        if a.startswith("-") and a != "-":
-            i += 2 if a in valued else 1
+        if a in named:
+            i += 2 if named[a] else 1
             continue
         out.append(a)
         i += 1

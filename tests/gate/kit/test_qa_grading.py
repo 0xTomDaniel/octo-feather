@@ -207,6 +207,9 @@ def test_ran_integrate_full_anywhere() -> None:
         ("pass", f"ran {p} 12 implementer-gh16: {ran}"),
         ("pass", f"ran {p} 12 general-worker-gh16 count 0: 0 matching runs (1 entries in the record)"),
     ]  # fmt: skip
+    # its loop drops only --full: `-- 12 X` reads TICKET `--` (no lane key), so it holds no [12, X]
+    dashed = graded("--", "12", "implementer-gh16")[1]
+    assert dashed[0] == "fail", dashed
     escaped = graded("--full", "12", "general-worker-gh16")[2]
     assert escaped == (
         "fail",
