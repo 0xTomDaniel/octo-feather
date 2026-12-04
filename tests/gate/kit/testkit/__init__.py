@@ -114,7 +114,8 @@ class Monotonic:
 def unit_ended(log: Path, unit: str, *, wait: bool) -> bool:
     """Whether the last unit UNIT the systemd stand-in started (logging to LOG, its
     FAKE_SYSTEMD_LOG) has ended, its end logged: its lock free (systemd.py). With WAIT, blocks until
-    it has, the unit's own end the only bound (its RuntimeMaxSec, which the stand-in keeps)."""
+    it has, the unit's own end the only bound (its RuntimeMaxSec and stop timeouts, which the
+    stand-in keeps: systemd.py)."""
     with Path(f"{log}.{unit}.lock").open("a") as held:
         try:
             fcntl.flock(held, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)

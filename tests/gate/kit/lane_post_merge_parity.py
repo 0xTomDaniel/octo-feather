@@ -309,7 +309,7 @@ class World:
 
     def ended(self, units: int) -> None:
         """Waits until the last pass unit has ended (logged after its stop hook ran: unit_ended,
-        bound only by the unit's own limit), then UNITS pass units have."""
+        bound only by the unit's own limits), then UNITS pass units have."""
         unit_ended(self.syslog, self.unit, wait=True)
         got = sum(f"unit {self.unit} ended" in x for x in lines(self.syslog))
         assert got == units, f"want {units} units ended, {got}: {lines(self.syslog)}"
