@@ -4,7 +4,7 @@ through `tests/parity/lever.py`, one table of the results.
 
   evidence/gh1343/survey.py [CASE...]
 
-Runs each case (all of tests/parity/*/case.toml but SKIP, or the CASEs named), one at a time
+Runs each case (all of tests/parity/*/case.toml, or the CASEs named), one at a time
 (director's terms, #1343 issuecomment-7240021242), from the repo root, as
 `chrt --idle 0 nice -n 19 ionice -c3 tests/parity/lever.py --background CASE` with
 GATE_WORKERS=0 (the lever's switch, #1368, #1369: single-process, no fast-run turn, its own
@@ -32,7 +32,8 @@ SCHED_IDLE, no fast-run wait. The same scope, hang rule and record, to runs/CASE
 runs/CASE.batch.json (started and ended added, so gaps between cases show); a case with a
 runs/CASE.batch.json is skipped on rerun. The table then shows the batch result in that case's
 row, the exit-3 record kept. A case whose dir is gone but has a record is shown as retired, its
-cause from causes.toml.
+cause from causes.toml; so is each of DELETED (gone before it had a survey run, #1434), with no
+run.
 """
 
 import contextlib
@@ -70,21 +71,15 @@ POLL_S = 5
 FAST_POLL_S = 10
 # Touched by hand: the survey ends before its next case (a case in flight finishes).
 STOP = Path(tempfile.gettempdir()) / "gh1343" / "survey-1362.stop"
-# PR #1344 (lane gh1274) changes these: surveyed after it lands.
-SKIP = frozenset(
+# Retired in PR #1344 (lane gh1274) before the survey ran them (#1434): 8b82a09d, fcd3cab2.
+DELETED = frozenset(
     [
-        "lane-archive",
-        "lane-ci-start",
-        "lane-done",
-        "lane-intake",
         "lane-judge",
         "lane-judge-real-call-evidence",
         "lane-judge-real-ticket-slice",
         "lane-judge-rerun",
         "lane-judge-threshold-below",
         "lane-judge-threshold-meets",
-        "lane-report",
-        "lane-spend",
         "lane-tickets",
     ]
 )
@@ -92,6 +87,7 @@ SKIP = frozenset(
 DEFECT = re.compile(
     r"^defect: (\S+)\s+old: (\S+) \(exit (-?\d+)\)\s+new: (\S+) \(exit (-?\d+)\)", re.MULTILINE
 )
+HEAVY = re.compile(r"^lever: (heavy slot: .*)$", re.MULTILINE)
 LOGS = re.compile(r"(?:logs: |log )(/tmp/parity-[^/\s,)]+)")
 # The clean old run's first failing line: in pytest's FAILURES section (up to its xml or summary
 # line), the first `E   ` line (an item's assertion), else the first raised exception's line (a
@@ -116,7 +112,7 @@ def cases(named: list[str]) -> list[str]:
         if bad:
             sys.exit(f"survey: no parity case {' '.join(bad)}")
         return named
-    return [c for c in every if c not in SKIP]
+    return every
 
 
 def first_failing(log: Path) -> str | None:
@@ -310,6 +306,11 @@ def table(every: list[str]) -> None:
     counts: dict[str, int] = {}
     for case in every:
         rec_f = RUNS / f"{case}.json"
+        if case in DELETED and not (ROOT / "tests/parity" / case).is_dir():
+            counts["retired"] = counts.get("retired", 0) + 1
+            cause = cell(str(causes.get(case, "(no cause recorded)")))
+            rows.append(f"| {case} | | retired: case deleted, no survey run (cause) | | | | {cause} |")
+            continue
         if not rec_f.is_file():
             counts["not run"] = counts.get("not run", 0) + 1
             rows.append(f"| {case} | | not run yet | | | | |")
@@ -322,6 +323,9 @@ def table(every: list[str]) -> None:
             out = (RUNS / f"{case}{BATCH}.out").read_text(errors="replace")
             kind, text = verdict(rec["exit"], out)
             text += f" (batch under heavy grant, no --background, {rec['started']})"
+        # An e2e case of no proved family waits for the heavy slot free (#1399), no exit 3.
+        if kind == "pass" and (m := HEAVY.search((RUNS / f"{case}.out").read_text())):
+            text += f" (e2e, no proved family: {m[1]})"
         if not (ROOT / "tests/parity" / case).is_dir():
             kind, text = "retired", f"retired: case deleted (cause); its lever run: {text}"
         counts[kind] = counts.get(kind, 0) + 1
@@ -363,7 +367,8 @@ def table(every: list[str]) -> None:
         (
             "Written by `evidence/gh1343/survey.py` (its docstring: how each case ran); each "
             "case's lever output in `runs/CASE.out`, its record in `runs/CASE.json`. "
-            f"Skipped until PR #1344 lands: {' '.join(sorted(SKIP))}."
+            "The cases PR #1344 (0c34706f) retargeted ran after it (#1434); those it retired "
+            f"before a survey run, gone from main, have no run: {' '.join(sorted(DELETED))}."
         ),
         "",
         (
@@ -420,7 +425,7 @@ def main() -> int:
     # A retired case (its dir deleted) keeps its row while its record stays.
     gone = {f.name.removesuffix(".json") for f in RUNS.glob("*.json")}
     gone = {c for c in gone if "." not in c and not (ROOT / "tests/parity" / c).is_dir()}
-    table(sorted(set(cases([])) | gone))
+    table(sorted(set(cases([])) | gone | DELETED))
     return 0
 
 

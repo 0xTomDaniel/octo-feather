@@ -1,0 +1,8 @@
+lever: background: nice 19, idle IO, SCHED_IDLE, GATE_WORKERS 0, no fast-run turn
+lever: memory: MemAvailable 12.1 GiB, the floor 3 GiB: no wait
+restored from 6c2bfbf9: tests/fixtures/reflection-director tests/fixtures/tracker-gh/gh tests/lane-archive.sh
+  old ran (clean tree): scripts/lane_reflection.py (coverage)
+defect: none  old: pass (exit 0)  new: pass (exit 0)
+defect: no-rollback  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a failed move leaves the files already linked into archive/ (spec comms #acceptance-lane-archive: no partial archive).)
+defect: symlink-followed  old: FAIL (exit 1)  new: FAIL (exit 1)  (Seeded defect: a symlinked lane record or log is archived instead of refused (spec comms #acceptance-lane-archive).)
+parity holds: want both pass with no defect, both fail on each; logs: /tmp/parity-lane-archive-8k097xsc

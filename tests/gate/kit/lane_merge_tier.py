@@ -259,7 +259,10 @@ def owner_decision(s: Scratch) -> None:
         "e43afc656d1117c7cce58b57f259f42566e9a707",
         "6adc851386f7a846346c37f28c87264e30a3dd3a",
     )
-    out = history_ask(s, history(s, 1184, head, base), 1184, 0).out
+    # it fails since #1422: its own commits made built criteria stale and no qc judged them again
+    # (quality spec #qc-reprove); a failing ask prints the same block on stderr
+    out = history_ask(s, history(s, 1184, head, base), 1184, 1).err
+    assert "made stale: " in out, out
     got = block(out)
     assert got[0] == "Tier: 3", out
     assert got[-1] == "Waits for: the owner", out
