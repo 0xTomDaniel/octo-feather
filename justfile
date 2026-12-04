@@ -342,7 +342,11 @@ fast-map *args:
     fi
     rc=0; [[ ${#junit[@]} -eq 0 ]] || env -u GATE_ITEM COV_MAP_DIR="$d" COVERAGE_PROCESS_START="$root/tests/gate/coverage.toml" GATE_WORKERS="$cap" \
       just check-tests --junitxml="$d/junit.xml" -p no:cpu-shown -m 'not e2e' --deselect tests/gate/test_gate.py::test_recipe "$@" || rc=$?
-    uv run --locked --offline --no-sync python3 "$root/scripts/octo-feather-gate" map "$d" "${junit[@]}" "${onto[@]}"
+    # pytest's 5, no tests collected: every changed item e2e, which -m deselects and the map never holds: none to re-map.
+    [[ "$rc" != 5 || ${#onto[@]} -eq 0 ]] || rc=0
+    # Synced here (offline, from the uv cache), not --no-sync: with no item to run, check-tests never synced the venv,
+    # and a fresh build dir's uv run --no-sync made a bare .venv without coverage (#1446).
+    uv run --locked --offline python3 "$root/scripts/octo-feather-gate" map "$d" "${junit[@]}" "${onto[@]}"
     exit "$rc"
 
 # The gate's pytest items, all or a subset by pytest arguments (`just test -k check-dashes`, `just test --lf`): check-tests.

@@ -49,6 +49,13 @@ shared-machinery.txt, one adding a file, one changing tests/b.sh), then branch l
 with fixture-a changed in a commit of its own: `just fast-list` names the diff base, lane's merge
 base with main, and chooses a.sh and test_one (coverage reaches fixture-a), b.sh (changed since
 the map), d.sh and e.sh (unmapped), each with why, and none for main's listed or added files.
+no_venv (quality #acceptance-map-after-merge): the mapped copy as the post-merge map job's build
+dir has it, no venv and none named (UV_PROJECT_ENVIRONMENT unset), after a docs-only commit:
+`just fast-map --since-newest` runs no item, ends 0 and writes the map for that commit, the newest
+map carried forward and named; its environment the kit's, synced offline from the uv cache.
+e2e_only (the same criterion): on the mapped copy, a commit changing only tests/c.sh, an e2e
+item the map never holds: `just fast-map --since-newest` runs no item, ends 0 and writes the map
+for that commit, the newest map carried forward and named.
 """
 
 from __future__ import annotations
@@ -417,6 +424,44 @@ def incremental(s: Scratch) -> None:
     assert (last["items"], last["not_passed"]) == (new["items"], new["not_passed"]), last
 
 
+def no_venv(s: Scratch) -> None:
+    k = kit(s, mapped=True)
+    s.env.pop("UV_PROJECT_ENVIRONMENT")
+    assert not (k / ".venv").exists(), "want a copy with no venv, as the map job's build dir"
+    maps = k / ".git" / "octo-feather" / "fast-map"
+    m0 = s.git(k, "rev-parse", "HEAD")
+    was = json.loads((maps / f"{m0}.json").read_text())
+    with (k / "GLOSSARY.md").open("a") as f:
+        f.write("\nA docs-only change.\n")
+    s.git(k, "commit", "-qam", "docs only")
+    h = s.git(k, "rev-parse", "HEAD")
+    rc, out, ran = just(s, k, "fast-map", "--since-newest")
+    said = f"just fast-map --since-newest, no venv, nothing changed: exit {rc}, ran {ran}\n{out}"
+    assert (rc, ran) == (0, []), said
+    line = f"fast-map: 0 test items re-mapped at {h[:12]} onto the map at {m0[:12]} (4 in the map)"
+    assert line in out, said
+    last = json.loads((maps / f"{h}.json").read_text())
+    assert (last["items"], last["not_passed"]) == (was["items"], was["not_passed"]), last
+
+
+def e2e_only(s: Scratch) -> None:
+    k = kit(s, mapped=True)
+    maps = k / ".git" / "octo-feather" / "fast-map"
+    m0 = s.git(k, "rev-parse", "HEAD")
+    was = json.loads((maps / f"{m0}.json").read_text())
+    with (k / "tests" / "c.sh").open("a") as f:
+        f.write("# an e2e item changed\n")
+    s.git(k, "commit", "-qam", "e2e only")
+    h = s.git(k, "rev-parse", "HEAD")
+    rc, out, ran = just(s, k, "fast-map", "--since-newest")
+    said = f"just fast-map --since-newest, only an e2e item changed: exit {rc}, ran {ran}\n{out}"
+    assert (rc, ran) == (0, []), said
+    line = f"fast-map: 0 test items re-mapped at {h[:12]} onto the map at {m0[:12]} (4 in the map)"
+    assert line in out, said
+    last = json.loads((maps / f"{h}.json").read_text())
+    assert (last["items"], last["not_passed"]) == (was["items"], was["not_passed"]), last
+
+
 if __name__ == "__main__":
     main(
         slot_free,
@@ -429,4 +474,6 @@ if __name__ == "__main__":
         full_pass,
         diff_base,
         incremental,
+        no_venv,
+        e2e_only,
     )
