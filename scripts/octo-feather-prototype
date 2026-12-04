@@ -7,6 +7,7 @@ whose code the target never holds (prototyping #kinds, #kinds-disposable).
   octo-feather-prototype start SLUG SPEC --owner PANE [--prototype ADDRESS]
   octo-feather-prototype start spike|throwaway SLUG
   octo-feather-prototype freeze SLUG
+  octo-feather-prototype restart SLUG
   octo-feather-prototype stop SLUG
   octo-feather-prototype end SLUG
 
@@ -48,7 +49,18 @@ freeze  Run from any checkout of the target. Refuses (exit 2), naming each, whil
         prototype is stopped first. A prototype that does not answer is stopped, its checkout
         removed, and freeze exits 1 with spec/SLUG unmoved.
 
-stop    Stops the prototype freeze served, if it runs. The live prototype is the prototyper's.
+restart Run from any checkout of the target. Stops the live prototype restart started for the
+        session, if it runs, and starts it again: the target's prototype command (below) from the
+        prototyper's checkout as it stands, uncommitted edits included. So the scratch state it
+        kept, a value the owner saved, ends with it, and the screen answers from the target's
+        fixtures again (prototyping #safety-fixtures, #safety-target); a first restart starts it.
+        It keeps its address while the port is free, else takes another; while no candidate
+        stands it points the session's Spec Chat row at it (`review-host register ... --prototype
+        <address>`). Prints `prototype: <address> from <checkout>`. The kit only stops and starts
+        the target's command; the prototyper writes the prototype and asks for a restart
+        (prototyping #who, #boundary-target).
+
+stop    Stops the prototypes the kit serves for the session, freeze's and restart's, if they run.
 
 start spike|throwaway SLUG
         A disposable session: a spike (one technical question) or a throwaway prototype (one
@@ -95,18 +107,20 @@ as the first line whose second field is SLUG in
 and the accepted one as the commit the owner's Accept spec names (Spec Chat's hand-off).
 
 The target's prototype command (prototyping #boundary-target, #safety-target): the one line
-`Prototype command: <command>` in the AGENTS.md at the candidate's root, run by `sh -c` from
-that checkout's root with PORT set to a free loopback port; it serves the prototype at the root
-of http://127.0.0.1:$PORT/ on fixture data. Its process group runs until stop or the next
-freeze; its output goes to SLUG.frozen.log beside the record.
+`Prototype command: <command>` in the AGENTS.md at the root of the checkout it serves (the
+candidate's for freeze, the prototyper's for restart), run by `sh -c` from that root with PORT
+set to a free loopback port; it serves the prototype at the root of http://127.0.0.1:$PORT/ on
+fixture data, keeping what it is sent in scratch state that ends when it stops. Its process
+group runs until stop or the next freeze (restart: the next restart); its output goes to
+SLUG.frozen.log (SLUG.live.log) beside the record.
 
 The session's record: <git common dir>/octo-feather/prototype/SLUG.json (git rev-parse
 --git-common-dir), JSON naming the spec, the shaper's checkout, the owner pane, the
-prototyper's branch, checkout and base, and the frozen candidate, its checkout and served
-process. Why there: a session is machine-local (checkouts, processes, a pane), so its record
-lives with the clone holding them, seen from each of its worktrees, never tracked or pushed,
-gone with the clone; the base it keeps makes "the prototype's whole change" exact after any
-number of freezes.
+prototyper's branch, checkout and base, the frozen candidate, its checkout and served
+process, and the live prototype restart serves. Why there: a session is machine-local
+(checkouts, processes, a pane), so its record lives with the clone holding them, seen from each
+of its worktrees, never tracked or pushed, gone with the clone; the base it keeps makes "the
+prototype's whole change" exact after any number of freezes.
 
 Needs git 2.40 or later (merge-tree --merge-base) and Spec Chat's clone where review-host finds
 it ($SPEC_CHAT_CLONE). Exit: 0 done; 1 an error; 2 refused, nothing changed.
@@ -116,6 +130,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import dataclasses
 import fcntl
 import html.parser
 import importlib.machinery
@@ -130,9 +145,10 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -382,10 +398,11 @@ def answers(address: str) -> bool:
         return False
 
 
-def serve(checkout: Path, log: Path) -> tuple[int, str]:
-    """The target's prototype command from CHECKOUT in a process group of its own: (its pid, its
-    address) once it answers; FailedError, the group stopped, when it exits or never answers."""
-    command, port = prototype_command(checkout), free_port()
+def serve(checkout: Path, log: Path, port: int | None = None) -> tuple[int, str]:
+    """The target's prototype command from CHECKOUT in a process group of its own, at PORT or a
+    free one: (its pid, its address) once it answers; FailedError, the group stopped, when it exits
+    or never answers."""
+    command, port = prototype_command(checkout), port or free_port()
     address = f"http://127.0.0.1:{port}"
     with log.open("ab") as out:
         process = subprocess.Popen(
@@ -652,15 +669,73 @@ def freeze(args: argparse.Namespace) -> list[str]:
     return [f"candidate: {candidate}", f"review: {link}", *screens]
 
 
+@dataclasses.dataclass(frozen=True)
+class Live:
+    """The live prototype restart serves, the record's `live` (module docstring), read once at
+    the record's edge: hand-checked, the kit's scripts being standard-library-only (AGENTS.md)."""
+
+    checkout: str
+    pid: int | None
+    address: str
+
+    @classmethod
+    def read(cls, raw: object) -> Live | None:
+        if raw is None:
+            return None
+        fields = {f.name for f in dataclasses.fields(cls)}
+        got = cast("dict[str, object]", raw) if isinstance(raw, dict) else {}
+        if set(got) != fields:
+            msg = f"the record's live is not an object of {', '.join(sorted(fields))}: {raw!r}"
+            raise FailedError(msg)
+        checkout, pid, address = got["checkout"], got["pid"], got["address"]
+        if not isinstance(checkout, str):
+            msg = f"the record's live.checkout is no path: {checkout!r}"
+            raise FailedError(msg)
+        if pid is not None and (not isinstance(pid, int) or isinstance(pid, bool)):
+            msg = f"the record's live.pid is no process id: {pid!r}"
+            raise FailedError(msg)
+        if not isinstance(address, str) or urllib.parse.urlsplit(address).port is None:
+            msg = f"the record's live.address is no http://127.0.0.1:PORT: {address!r}"
+            raise FailedError(msg)
+        return cls(checkout, pid, address)
+
+
+def restart(args: argparse.Namespace) -> list[str]:
+    session = Session(Path.cwd(), args.slug)
+    with session.locked():
+        session.load()
+        record = session.data
+        checkout = Path(record["checkout"])
+        live = Live.read(record.get("live"))
+        if live and live.pid:
+            stop_group(live.pid)
+        before = live.address if live else None
+        port = urllib.parse.urlsplit(before).port if before and not answers(before) else None
+        session.data["live"] = None
+        session.save()
+        pid, address = serve(checkout, session.folder / f"{args.slug}.live.log", port)
+        session.data["live"] = dataclasses.asdict(Live(str(checkout), pid, address))
+        session.save()
+        if address != before and not record.get("frozen"):
+            register(args.slug, record["owner"], Path(record["shaper"]) / record["spec"], address)
+    return [f"prototype: {address} from {checkout}"]
+
+
 def stop(args: argparse.Namespace) -> list[str]:
     session = Session(Path.cwd(), args.slug)
     with session.locked():
         session.load()
         frozen = session.data.get("frozen")
         stop_frozen(Path(session.data["shaper"]), session, remove=False)
+        live = Live.read(session.data.get("live"))
+        if live and live.pid:
+            stop_group(live.pid)
+            session.data["live"] = dataclasses.asdict(dataclasses.replace(live, pid=None))
+            session.save()
+    lines = [f"stopped: {live.address} ({live.checkout})"] if live and live.pid else []
     if frozen and frozen.get("pid"):
-        return [f"stopped: {frozen['address']} ({frozen['candidate']})"]
-    return [f"nothing served for {args.slug}"]
+        lines.insert(0, f"stopped: {frozen['address']} ({frozen['candidate']})")
+    return lines or [f"nothing served for {args.slug}"]
 
 
 def main(argv: list[str]) -> int:
@@ -680,7 +755,9 @@ def main(argv: list[str]) -> int:
     sub.add_argument("--prototype", metavar="ADDRESS", help="where the live prototype answers")
     sub = commands.add_parser("freeze", help="make the candidate, serve it, point the row at it")
     sub.add_argument("slug")
-    sub = commands.add_parser("stop", help="stop the prototype freeze served")
+    sub = commands.add_parser("restart", help="stop the live prototype and start it again")
+    sub.add_argument("slug")
+    sub = commands.add_parser("stop", help="stop the prototypes freeze and restart serve")
     sub.add_argument("slug")
     sub = commands.add_parser("end", help="end a spike's or a throwaway's session")
     sub.add_argument("slug")
@@ -690,7 +767,7 @@ def main(argv: list[str]) -> int:
         parser.error("start SLUG SPEC needs --owner PANE")
     if disposable and args.prototype:
         parser.error("start spike|throwaway SLUG takes no --prototype")
-    actions = {"start": start, "freeze": freeze, "stop": stop, "end": end}
+    actions = {"start": start, "freeze": freeze, "restart": restart, "stop": stop, "end": end}
     try:
         if disposable:
             lines = start_disposable(args.slug, args.spec)

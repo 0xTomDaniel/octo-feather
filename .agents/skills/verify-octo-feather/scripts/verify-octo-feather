@@ -12,6 +12,8 @@ from __future__ import annotations
 import difflib
 import glob
 import hashlib
+import html.parser
+import http.client
 import importlib.machinery
 import importlib.util
 import json
@@ -27,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
+import urllib.parse
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -38,7 +41,7 @@ import tomllib
 ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
-            "prototype-spike")
+            "prototype-restart", "prototype-spike")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -4421,6 +4424,112 @@ def drive_spec_pr(f: Feature) -> None:
     say(f"spec-pr evidence: {f.d}")
 
 
+class _ShownValue(html.parser.HTMLParser):
+    """The text of a page's <p id="value">, the fixture target's screen value (tests/fixtures/prototype-target)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.inside, self.text = False, ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.inside = tag == "p" and ("id", "value") in attrs
+
+    def handle_endtag(self, tag: str) -> None:
+        self.inside = self.inside and tag != "p"
+
+    def handle_data(self, data: str) -> None:
+        if self.inside:
+            self.text += data
+
+
+def http_ask(address: str, method: str, path: str, host: str = "", form: str = "") -> tuple[int, str]:
+    """The status and body of METHOD PATH at ADDRESS (http://127.0.0.1:PORT), HOST as its Host header when given, FORM
+    as a form body when given; a redirect answered, never followed."""
+    conn = http.client.HTTPConnection(urllib.parse.urlsplit(address).netloc, timeout=10)
+    headers = ({"Host": host} if host else {}) | ({"Content-Type": "application/x-www-form-urlencoded"} if form else {})
+    try:
+        conn.request(method, path, body=form or None, headers=headers)
+        answer = conn.getresponse()
+        return answer.status, answer.read().decode()
+    except OSError as e:
+        return 0, f"{type(e).__name__}: {e}"
+    finally:
+        conn.close()
+
+
+def drive_prototype_restart(f: Feature) -> None:
+    """octo-feather-prototype restart as the prototyper runs it for the owner, in a scratch copy of the fixture target
+    (tests/fixtures/prototype-target) with the pinned Spec Chat on loopback (check-vendored --extract), its state in
+    the scratch: the shaper's start, a first restart serving the screen, the owner's save through the screen's form,
+    a restart showing the fixture's value again, stop. Every process stopped (octo-feather-prototype stop, review-host
+    stop). Cases: features/prototype-restart.md."""
+    kit = Path(f.s.repo)
+    sc = RUN_DIR / "scratch" / "prototype-restart"
+    shutil.rmtree(sc, ignore_errors=True)
+    sc.mkdir(parents=True)
+    clone, target, shape = sc / "sc", sc / "target", sc / "shape"
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_GLOBAL": "/dev/null"}
+    for pin in ("spec-chat", "spec-chat-installer"):  # review-serve.py loads the installer's design-set-sync
+        subprocess.run([f.s.kit, "check-vendored", "--extract", pin, str(clone)], check=True, capture_output=True,
+                       env=case_env())
+    shutil.copytree(kit / "tests" / "fixtures" / "prototype-target", target)
+    shutil.copytree(clone / "skill" / "review-spec" / "assets" / "viz", target / "docs" / "specs" / ".viz")
+
+    def git(at: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
+                              env=case_env(ident)).stdout.strip()
+
+    git(target, "init", "-q", "-b", "main")
+    git(target, "add", "-A")
+    git(target, "commit", "-qm", "main")
+    git(target, "worktree", "add", "-q", "-b", "spec/screen", str(shape))
+    f.env = ident | {"SPEC_CHAT_CLONE": str(clone), "XDG_STATE_HOME": str(sc / "xdg"),
+                     "SPEC_CHAT_APPROVED_INGRESS_PORTS": ""}  # loopback, any free port
+    f.pre = ["env", "-C", str(shape)]
+    checkout = sc / "target-prototype-screen"
+    try:
+        f.run("start", "octo-feather-prototype", "start", "screen", "docs/specs/screen.spec.html", "--owner", "w1:p1")
+        out = (f.d / "start.stdout").read_text()
+        review = next((ln.removeprefix("review: ") for ln in out.splitlines() if ln.startswith("review: ")), "")
+        service = review.split("/screen/", 1)[0]
+        host = f"screen-prototype.localhost:{urllib.parse.urlsplit(service).port}" if service else ""
+        f.check("start", lambda r: r.code == 0 and f"checkout: {checkout}" in r.out and review.startswith("http://"))
+
+        def screen(name: str, key: str) -> None:
+            """What the owner sees: the screen through Spec Chat's prototype origin, its status and value."""
+            status, page = http_ask(service, "GET", "/", host) if service else (0, "no review link")
+            value = _ShownValue()
+            value.feed(page)
+            value.close()
+            f.obs(name, key, f"{status} {value.text}")
+
+        f.run("restart-first", "octo-feather-prototype", "restart", "screen")
+        first = (f.d / "restart-first.stdout").read_text().strip()
+        address = first.split()[1] if first.startswith("prototype: ") else ""
+        screen("restart-first", "screen")
+        status, _ = http_ask(address, "POST", "/save", form="value=owner+saved+this") if address else (0, "")
+        f.obs("restart-first", "save", str(status))
+        screen("restart-first", "screen-after-save")
+        f.check("restart-first", lambda r: r.code == 0 and r.out.strip() == f"prototype: {address} from {checkout}"
+                and r.o["screen"] == "200 fixture value" and r.o["save"] == "303"
+                and r.o["screen-after-save"] == "200 owner saved this")
+        f.run("restart-again", "octo-feather-prototype", "restart", "screen")
+        screen("restart-again", "screen")
+        f.check("restart-again", lambda r: r.code == 0 and r.out.strip() == first
+                and r.o["screen"] == "200 fixture value")
+        f.run("stop", "octo-feather-prototype", "stop", "screen")
+        f.obs("stop", "answers", str(http_ask(address, "GET", "/")[0]) if address else "")
+        f.check("stop", lambda r: r.code == 0 and r.out.strip() == f"stopped: {address} ({checkout})"
+                and r.o["answers"] == "0")
+    finally:
+        subprocess.run([f.s.kit, "octo-feather-prototype", "stop", "screen"], cwd=shape, capture_output=True,
+                       env=case_env(f.env), check=False)
+        subprocess.run([f.s.kit, "review-host", "stop"], capture_output=True, env=case_env(f.env), check=False)
+        f.env, f.pre = {}, []
+    say(f"prototype-restart evidence: {f.d}")
+
+
 def drive_prototype_spike(f: Feature) -> None:
     """octo-feather-prototype start spike|throwaway SLUG and end SLUG as a shaper runs them in its checkout of a target:
     a scratch copy of the fixture target tests/fixtures/prototype-target, main and spec/demo checked out in the shaper's
@@ -5350,6 +5459,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "lane-start": drive_lane_start,
     "director-relaunch": drive_director_relaunch,
     "spec-pr": drive_spec_pr,
+    "prototype-restart": drive_prototype_restart,
     "prototype-spike": drive_prototype_spike,
 }
 
