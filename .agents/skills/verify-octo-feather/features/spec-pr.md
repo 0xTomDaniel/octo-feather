@@ -6,6 +6,7 @@ Criteria:
 - [prototyping#acceptance-spec-pr-artifacts](../../../../docs/specs/prototyping.spec.html#acceptance-spec-pr-artifacts)
 
 Drive criterion: `issue-lifecycle#acceptance-spec-pr`
+Drive criterion: `prototyping#acceptance-spec-pr-artifacts`
 
 The rules the command applies (its steps, refusals, body lines): `octo-feather-spec-pr --help`. Which Accept counts: `octo-feather-accepted` usage (`--slug`).
 
@@ -18,7 +19,7 @@ The rules the command applies (its steps, refusals, body lines): `octo-feather-s
 - `revision` an accepted revision of that spec whose status is on main (PR #58): main merged, added and reworded criteria printed, kept rows as on main, the PR's body updated.
 - `status-push` #58 on base gh275-ci (the kit's scope job), its branch at its merge of main: the status-only push, its run still running.
 - `skipped-reopen` its rerun: the check job skipped on that run, #58 closed and reopened once, the new run read.
-- `prototype` a spec accepted at a prototype candidate after a second freeze (realcase PR #62, spec/gh1459-demo; #1461): the strip step's removing commit between the accepted commit and the status commit, the PR's files only the spec and its status file. Not in `drive spec-pr` yet (its drive code, scripts/verify-octo-feather, was outside #1461's scope): driven by `tests/gate/kit/spec_pr.py prototype`, and live on the realcase.
+- `prototype` a spec accepted at a prototype candidate after a second freeze (realcase PR #62, spec/gh1459-demo; #1461): the strip step's removing commit between the accepted commit and the status commit, the PR's files only the spec and its status file.
 
 ## How to get to it (user POV)
 
@@ -31,7 +32,7 @@ Preconditions: `verify-octo-feather launch` printed `ready`; `verify-octo-feathe
 
 Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive spec-pr`. Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/spec-pr/`; each case's gh calls as `<case>.obs.gh-calls`, its first-parent commits after the accepted one as `<case>.obs.after` (sha, parents, subject).
 
-Offline: the testkit's gh (`tests/gate/kit/testkit/gh.py`) first on PATH answers only real gh's recordings (`tests/gate/kit/testkit/recordings/spec-pr-realcase.json`, `spec-pr-revision.json`, `spec-pr-status-push.json`; the scratch cases get only their open PR list reads); git's origin is a scratch bare repo holding every ref of `spec-pr-realcase.bundle` (refs/pull/N/head as GitHub served them), its main set to the one each demo found; the owner's Accept is a registry row and the review page's hand-off in a scratch `XDG_STATE_HOME`, as the demo's.
+Offline: the testkit's gh (`tests/gate/kit/testkit/gh.py`) first on PATH answers only real gh's recordings (`tests/gate/kit/testkit/recordings/spec-pr-realcase.json`, `spec-pr-revision.json`, `spec-pr-status-push.json`, `spec-pr-prototype.json`; the scratch cases get only their open PR list reads); git's origin is a scratch bare repo holding every ref of `spec-pr-realcase.bundle` (refs/pull/N/head as GitHub served them), its main set to the one each demo found; the owner's Accept is a registry row and the review page's hand-off in a scratch `XDG_STATE_HOME`, as the demo's.
 
 - **Branch refused** (`branch-refused`). A scratch target on branch `a-flow`, its spec accepted: observe exit 1, the last line `branch: refused: branch a-flow is not named spec/<slug>; fix: ...`, no gh call.
 - **Main conflict** (`main-conflict`). The same target renamed `spec/a-flow`, origin's main moved to another edit of the spec's criterion line: observe exit 1, `main: refused: ... conflicts in docs/specs/a.spec.html`, HEAD the accepted commit, no merge in progress.
@@ -40,7 +41,7 @@ Offline: the testkit's gh (`tests/gate/kit/testkit/gh.py`) first on PATH answers
 - **Revision** (`revision`). `octo-feather-spec-pr --notes notes.md` on `spec/gh275-demo-rev`: exit 0, the same commit shape, the status line naming `criterion text changed acceptance-greet-name; 2 kept unchanged`, one gh write, `pr edit` (the body updated).
 - **Status push** (`status-push`). From the branch's merge of main: exit 0, no gh write, the last line `ci: ok check (pull_request) running ...`.
 - **Skipped, reopened** (`skipped-reopen`). Its rerun: writes `pr edit`, `pr close`, `pr reopen`, and the line `ci: ok #58 closed and reopened: job check skipped on check ...`.
-- **Prototype** (`prototype`, no drive case yet). `octo-feather-spec-pr --notes notes.md` on `spec/gh1459-demo` at the accepted candidate (origin from `prototype-realcase.bundle`, its main the tag `main-before`; tape `spec-pr-prototype.json`, the demo's rerun reads): observe exit 0, a `strip: ok <short> removes candidate <short>'s change (...)` line after `spec`, the first-parent commits after the candidate the removing commit (its shape: `octo-feather-spec-pr --help`, strip) then the status commit, `git diff --name-only <main>...HEAD` only the spec and its status file, no gh write.
+- **Prototype** (`prototype`). `octo-feather-spec-pr --notes notes.md` on `spec/gh1459-demo` at the accepted candidate (origin from `prototype-realcase.bundle`, its main the tag `main-before`; tape `spec-pr-prototype.json`, the demo's rerun reads): observe exit 0, HEAD the tag `published`, a `strip: ok <short> removes candidate <short>'s change (...)` line after `spec`, the first-parent commits after the candidate the removing commit (its shape: `octo-feather-spec-pr --help`, strip) then the status commit, `git diff --name-only <main>...HEAD` only the spec and its status file, no gh write.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged.
 
 ## Gotchas

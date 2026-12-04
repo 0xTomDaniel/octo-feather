@@ -24,14 +24,14 @@ The rules the command applies (what it finds, what it commits, its refusals): `o
 
 Preconditions: `verify-octo-feather launch` printed `ready`; `verify-octo-feather doctor` exits 0.
 
-No `drive lane-promote` yet: its drive code belongs in `scripts/verify-octo-feather`, which ticket #1461 did not reach; report each case unreachable with that precondition. Until then the cases run as `tests/gate/kit/prototype_promote.py promote_realcase` and `promote_refused` (offline), the recipe a drive would follow:
+Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive lane-promote`. Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/lane-promote/`; each case's HEAD as `<case>.obs.head`, the realcase's diff to main as `realcase.obs.diff` and draft PR #65's recorded first commit as `realcase.obs.draft-first`.
 
 Offline: git's origin is a scratch bare repo holding every ref of `tests/gate/kit/testkit/recordings/prototype-realcase.bundle` (main after #64; tags `accepted`, `promoted`); the lane is a fresh `git clone` of it on `git switch -c gh1459-promote-demo origin/main`, with the commit identity and date of the tag `promoted`. No gh call: the draft PR's commits are read from `lane-promote-realcase.json`.
 
 - **Realcase** (`realcase`). `octo-feather-lane promote gh1459-demo`: observe exit 0, `promote: ok <sha> ...`, `<sha>` HEAD, the tag `promoted`, and the first commit `pr view 65 --json ...commits` recorded; `git diff --name-status origin/main HEAD` exactly `A realcase/app/greet.py`, `A realcase/app/test_greet.sh`; no `realcase/app/notes.txt`.
 - **Rerun** (`rerun`). The same command: exit 0, `(already gh1459-promote-demo's first commit)`, HEAD unchanged.
-- **Not found** (`not-found`). A scratch origin whose main holds a candidate merged without its removing commit: exit 1, `no commit in origin/main's history removes a prototype candidate of <slug>`.
-- **Own commit** (`own-commit`). The realcase lane with one more commit: exit 1, `the promotion is the lane branch's first commit`, HEAD unchanged.
+- **Not found** (`not-found`). A scratch origin whose main holds a candidate merged as is (a merge commit with `Prototype-Candidate: p`, no removing commit), on lane branch `lane` from it: exit 1, `no commit in origin/main's history removes a prototype candidate of <slug>`.
+- **Own commit** (`own-commit`). A branch `own` from the realcase's origin/main with one commit of its own: exit 1, `the promotion is the lane branch's first commit`, HEAD unchanged.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged.
 
 ## Gotchas
