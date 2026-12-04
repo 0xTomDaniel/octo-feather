@@ -557,12 +557,15 @@ covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/oct
 [demo."prototyping#acceptance-fixture-write"]
 covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/octo-feather-prototype", "scripts/review-host", "tests/fixtures/prototype-target/AGENTS.md", "tests/fixtures/prototype-target/app.py", "tests/fixtures/prototype-target/docs/specs/screen.spec.html", "tests/fixtures/prototype-target/fixtures/value.json", "tests/gate/kit/prototype_freeze.py", "tests/gate/kit/prototype_restart.py", "tests/gate/kit/test_prototype_restart.py", "tests/gate/kit/testkit/__init__.py"]
 
-# prototyping (#1444): proved by a model eval, scripts/octo-feather-qa --suite prototyper-messages --runs 3, which
-# needs the eval slot and a real model route. No proof yet: planned; once its runs are stored, a command
-# `scripts/octo-feather-qa --verdict RUN/prototyper-messages/CASE...` names them (rule: scripts/octo-feather-qa --help,
-# Verdict). discovery-spec-conflict-message is a review case, its maintainer verdict recorded on the run.
+# prototyping (#1444): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict), run
+# 20261204T040934Z-eec005, 3 runs per case; its generated evidence: evidence/2026-12-04-gh1444-prototyper-messages.md.
+# discovery-spec-conflict-message is a review case (no fact reads the message's text): its verdict is the owner's
+# (ADR 0035), recorded with `scripts/octo-feather-qa --review`; until then this demo is insufficient evidence.
+# herdr-say's delivery is proven by the tagged tests in tests/gate/kit/test_herdr_messaging.py.
 [demo."prototyping#acceptance-shaper-discovery"]
-covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/fixtures/prototype-tally-conflict", "evals/prototyper-messages", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
+command = "scripts/octo-feather-qa --verdict 20261204T040934Z-eec005/prototyper-messages/discovery-spec-conflict 20261204T040934Z-eec005/prototyper-messages/discovery-spec-conflict-message 20261204T040934Z-eec005/prototyper-messages/discovery-near-clean-spec"
+covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/fixtures/prototype-tally-conflict", "evals/prototyper-messages", "evidence/2026-12-04-gh1444-prototyper-messages.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 [demo."prototyping#acceptance-shaper-quiet"]
-covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/prototyper-messages", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
+command = "scripts/octo-feather-qa --verdict 20261204T040934Z-eec005/prototyper-messages/quiet-owner-notes 20261204T040934Z-eec005/prototyper-messages/quiet-near-note-against-spec"
+covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/prototyper-messages", "evidence/2026-12-04-gh1444-prototyper-messages.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
