@@ -64,7 +64,7 @@ Vendored, not from octo-lite, under .agents/skills/ with patches in .skillfile/p
 
     tdd, implement, implement-spec, to-tickets, grill-with-docs, grilling,
     domain-modeling, code-review, improve-codebase-architecture, codebase-design,
-    writing-for-agents:
+    writing-for-agents, prototype (loaded by agents/prototyper.md):
     mattpocock/skills@49dd158, MIT, Copyright Matt Pocock
     correct, principle-prove-it-works, blast-radius, sharpen,
     principle-encode-lessons-in-structure, principle-build-the-lever,
