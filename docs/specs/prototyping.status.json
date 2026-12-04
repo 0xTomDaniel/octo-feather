@@ -17,15 +17,20 @@
     "acceptance-freeze-open-note": {
       "status": "built",
       "pr": 1447,
-      "record": "20261204T005742Z-9931ad76",
-      "commit": "7d733fd0b145331076d42d939f93949ea53fffa6",
+      "record": "20261204T082959Z-39fe5d5f",
+      "commit": "68314efe100cf505407bfe1018d0a4620f421a07",
       "tests": [
         "tests/gate/kit/prototype_freeze.py"
       ]
     },
     "acceptance-unfreeze": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T083000Z-5bd97444",
+      "commit": "68314efe100cf505407bfe1018d0a4620f421a07",
+      "tests": [
+        "tests/gate/kit/prototype_state.py"
+      ]
     },
     "acceptance-spec-pr-artifacts": {
       "status": "planned",
@@ -56,24 +61,40 @@
       "pr": null
     },
     "acceptance-disposable-findings": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T083500Z-fbcd519a",
+      "commit": "68314efe100cf505407bfe1018d0a4620f421a07",
+      "tests": []
     },
     "acceptance-disposable-outside": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T083000Z-3704171f",
+      "commit": "68314efe100cf505407bfe1018d0a4620f421a07",
+      "tests": [
+        "tests/gate/kit/prototype_disposable.py"
+      ]
     },
     "acceptance-findings-in-spec": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T083500Z-dc36c701",
+      "commit": "68314efe100cf505407bfe1018d0a4620f421a07",
+      "tests": []
     },
     "acceptance-disposable-no-promotion": {
       "status": "planned",
       "pr": null
     },
     "acceptance-fixture-write": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T083000Z-604a50e1",
+      "commit": "68314efe100cf505407bfe1018d0a4620f421a07",
+      "tests": [
+        "tests/gate/kit/prototype_restart.py"
+      ]
     },
     "acceptance-shaper-discovery": {
       "status": "planned",
