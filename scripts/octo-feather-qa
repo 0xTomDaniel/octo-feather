@@ -124,12 +124,15 @@ evidence file: the run id, the current and baseline kit shas, cases passed; per 
 them (case line; with --baseline the baseline's line and the compare table, with --runs N its cost line), its pin
 `octo-feather-qa --verdict RUN_ID/SUITE/CASE` (the argument a qc.toml demo pins, Verdict), and each graded `ran` fact
 of each run on each kit, cited RUN_ID/SUITE/CASE/<run dir>, with its status and every sandbox.json `attempts` run
-matching it (the Run record rule) as program, argv whole as JSON, and exit; then the analysis, and the `Smoke:` and
+matching it (the Run record rule) as program, argv whole as JSON, and exit; per review case each run's sent commands
+from its review.json (Review), cited the same way; then the analysis, and the `Smoke:` and
 `Removed:` lines check-behavior-smoke reads, as stubs to fill. Deterministic: the same run prints the same bytes.
 Review (spec quality#acceptance-qa-review): a role-transcript case with `review` {question} (schema: Case) has no graded
 facts: it runs to its end like any case, its output kept in review.json in its run's dir (question, final_message,
-changed_files: the paths its branch changed, as branch_paths reads them), and its line reads REVIEW (awaiting review:
-the question, the changed files), then indented: the final message, where review.json is, and the case's latest
+changed_files: the paths its branch changed, as branch_paths reads them; sent: each command it ran through the case's
+stand_ins, {program, argv, exit} from the attempt record, each stand-in program recorded as a ran fact's is, so the
+verdict rests on what the run sent, not on its own account), and its line reads REVIEW (awaiting review:
+the question, the changed files), then indented: the final message, each sent command, where review.json is, and the case's latest
 recorded verdict (`latest review: none` before any). A run that fails on its own (no answer, pi exited, sandbox) is
 FAIL. A review case is never a pass: it counts as not passed in the totals, scores and exit status, has pass rate 0
 with --runs (each run REVIEW, the case REVIEW unless one FAILS) and gets no analysis flag. A maintainer reads the output,

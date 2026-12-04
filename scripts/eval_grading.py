@@ -1404,6 +1404,9 @@ def plan(
     HEAD, as set up), on the kit KIT."""
     facts = [skill_source(f, kit, repo[0]) if "skill" in f else f for f in facts]
     facts, shims = ran_setup(facts, repo[1])
+    if case.get("review"):  # it keeps what it sent through its stand-ins (--help, Review)
+        stands = cast("Result", case.get("stand_ins") or {})
+        shims = "\n".join(sorted({*filter(None, shims.split("\n")), *stands}))
     setup: Fact = {k: bool(case.get(k)) for k in ("fake_gh", "origin", "fake_qa")}
     setup["stand_ins"] = case.get("stand_ins") or {}
     bounds = (
@@ -1532,6 +1535,11 @@ def grade(
         "question": q,
         "final_message": last[1],
         "changed_files": (br or {}).get("paths", []),
+        "sent": [
+            {k: a.get(k) for k in ("program", "argv", "exit")}
+            for a in att or []
+            if a.get("kind") == "run"
+        ],
     }
     if not failed:
         deciding = [
@@ -1626,11 +1634,22 @@ def show_review(r: Result) -> str:
     )
 
 
+def sent_commands(kept: Result) -> list[str]:
+    """Each command a review case's run sent through its stand-ins (review.json sent), as
+    `program argv-as-JSON exit N`."""
+    sent = cast("list[object]", kept.get("sent") or [])
+    return [
+        f"{x.get('program')} {json.dumps(x.get('argv'))} exit {x.get('exit')}"
+        for x in (cast("Result", y) for y in sent if isinstance(y, dict))
+    ]
+
+
 def review_lines(kept: Result, where: Path, latest: Result | None) -> list[str]:
     """A review case's output and its latest recorded verdict, as printed under its line."""
     msg = " / ".join(str(kept.get("final_message") or "(no final message)").splitlines())
     return [
         f"  output: final message: {msg[:400]}",
+        *(f"  output: sent: {x}" for x in sent_commands(kept)),
         f"  output: kept in {where}",
         f"  latest review: {show_review(latest) if latest else 'none'}",
     ]
@@ -1677,7 +1696,7 @@ def review(
     ]
     for f in sorted((run_dir / suite / cid).glob("**/review.json")):
         kept = cast("Result", json.loads(f.read_text()))
-        lines += review_lines(kept, f, None)[:2]
+        lines += review_lines(kept, f, None)[:-1]
     return lines
 
 
@@ -2175,6 +2194,23 @@ def ran_cited(case_dir: Path, cite: str, runs: list[Result]) -> list[str]:
     return out
 
 
+def sent_cited(case_dir: Path, cite: str, runs: list[Result]) -> list[str]:
+    """Each command a review case's RUNS (stored under CASE_DIR, cited as CITE/<dir>) ran through
+    its stand-ins, as its review.json keeps them from the attempt record (--help, Review, Evidence).
+    """
+    out: list[str] = []
+    for r in runs:
+        d = str(r.get("dir", "."))
+        where = cite if d == "." else f"{cite}/{d}"
+        kept = stored(case_dir / d / "review.json")
+        if kept is None:
+            continue
+        out += [f"{where}: {x}" for x in sent_commands(kept)] or [
+            f"{where}: nothing sent through its stand-ins"
+        ]
+    return out
+
+
 def evidence_block(run_dir: Path, sm: Result) -> str:
     """--analyze RUN_DIR --evidence: the stored run's markdown evidence block (--help, Evidence);
     the same run, the same bytes."""
@@ -2239,6 +2275,19 @@ def evidence_block(run_dir: Path, sm: Result) -> str:
                 ),
                 "",
                 *fenced(ran),
+            ]
+        sent = sent_cited(
+            run_dir / str(c.get("suite")) / str(c.get("id")), f"{rid}/{name}", [*bruns, *runs]
+        )
+        if sent and isinstance(c.get("review"), dict):
+            out += [
+                "",
+                (
+                    "Each command each run sent through the case's stand-ins (review.json sent, "
+                    "from sandbox.json attempts, argv whole as JSON):"
+                ),
+                "",
+                *fenced(sent),
             ]
     out += [
         "",
