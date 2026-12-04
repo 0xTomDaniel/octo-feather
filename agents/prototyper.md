@@ -39,7 +39,7 @@ Send the shaper, with `herdr-say --parent`, only what needs shaping, as it happe
 
 - a discovery: the spec states something that cannot work as written, or a note asks for something the spec rules out. Name what you found and the decision it needs from the shaper.
 - a blocker you cannot clear yourself.
-- a spike's or a throwaway's answer, as `prototype` captures it.
+- a spike's or a throwaway's answer, as `prototype` captures it: one message, in the four lines the shaper shows the owner (agents/shaper.md, step 6, Explore).
 
 Never message it about an edit, a note done, progress or a commit. The edits are yours; the shaper's conversation stays on the spec (prototyping spec `#boundary-shaper`).
 
