@@ -15,10 +15,11 @@ systemd-run (not in testkit FAKES: agent_scope.py runs the real one; a scenario 
 `--user [--quiet] [--collect] --unit=U [--working-directory=D] [-p K=V]... [--setenv=K=V]... --
 CMD...` returns at once, as systemd queues a transient service, and the unit runs detached (its
 own session): CMD in D with only the --setenv environment (a unit never inherits its starter's),
-its stdout and stderr appended to the file `-p StandardOutput=append:F` names, killed past `-p
+its stdout and stderr appended to the file `-p StandardOutput=append:F` names, stopped past `-p
 RuntimeMaxSec=N`; then its `-p ExecStopPost=` command line, as systemd runs a stop hook after any
-end, with SERVICE_RESULT (success, exit-code, timeout), EXIT_CODE (exited, killed) and EXIT_STATUS
-(the exit status or the signal) set. FAKE_SYSTEMD_KILLED set in systemd-run's environment: CMD
+end, bounded by `-p TimeoutStopSec=S` (default 90, systemd's), with SERVICE_RESULT (success,
+exit-code, timeout), EXIT_CODE (exited, killed) and EXIT_STATUS (the exit status or the signal)
+set. FAKE_SYSTEMD_KILLED set in systemd-run's environment: CMD
 outlives its runtime limit, so the unit is killed at its limit (the stand-in runs no CMD; result
 timeout, killed TERM). FAKE_SYSTEMD_RUN_FAILS set: the manager refuses the unit, as systemd-run
 does (`Failed to start transient service unit: ...` on stderr, exit 1), and nothing runs. With
@@ -29,13 +30,19 @@ taking it (testkit.unit_ended); a unit U started while one runs is refused, as s
 (`Failed to start transient service unit: Unit U.service already exists.`, exit 1). With
 TESTKIT_MONOTONIC in the unit's environment, its command runs on the testkit's monotonic clock
 (testkit.Monotonic: clock/sitecustomize.py first on its PYTHONPATH); its stop hook and the
-stand-in itself keep the real one, so RuntimeMaxSec still bounds the unit.
+stand-in itself keep the real one, so RuntimeMaxSec still bounds the unit. CMD and the hook each
+run in a process group of their own (the unit's cgroup's stand-in), stopped as systemd stops a
+unit: SIGTERM then SIGCONT to the group (a stopped process ends too), SIGKILL TimeoutStopSec
+later; so a unit ends, its end logged and its lock let go, within RuntimeMaxSec plus three times
+TimeoutStopSec (CMD's stop, the hook's run, its stop), whatever its processes do.
 """
 
+import contextlib
 import fcntl
 import json
 import os
 import shlex
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -107,9 +114,26 @@ def start(a: list[str]) -> None:
         )
 
 
+def stopped(p: subprocess.Popen[bytes], grace: float) -> str:
+    """P's process group stopped as systemd stops a unit's: SIGTERM then SIGCONT, SIGKILL past
+    GRACE s; the signal that ended P."""
+    for sig in (signal.SIGTERM, signal.SIGCONT):
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(p.pid, sig)
+    try:
+        p.wait(grace)
+    except subprocess.TimeoutExpired:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+        return "KILL"
+    return "TERM"
+
+
 def run_unit(spec: Spec) -> None:
     """The detached unit (start's docstring)."""
     props, env, cwd = spec["props"], spec["env"], spec["cwd"]
+    grace = float(props.get("TimeoutStopSec", "90") or 90)
     out_to = props.get("StandardOutput", "").removeprefix("append:")
     with Path(out_to or os.devnull).open("a") as out:
         if spec["killed"]:
@@ -123,26 +147,30 @@ def run_unit(spec: Spec) -> None:
                 clock = Path(__file__).resolve().parent / "clock"
                 path = [str(clock), *filter(None, env.get("PYTHONPATH", "").split(os.pathsep))]
                 run = env | {"PYTHONPATH": os.pathsep.join(path)}
-            p = subprocess.Popen(cmd, cwd=cwd, env=run, stdin=io, stdout=out, stderr=out)
+            p = subprocess.Popen(
+                cmd, cwd=cwd, env=run, stdin=io, stdout=out, stderr=out, start_new_session=True
+            )
             try:
                 rc = p.wait(limit)
                 result, code, status = ("success" if rc == 0 else "exit-code"), "exited", str(rc)
             except subprocess.TimeoutExpired:
-                p.terminate()
-                p.wait()
-                result, code, status = "timeout", "killed", "TERM"
+                result, code, status = "timeout", "killed", stopped(p, grace)
         hook = props.get("ExecStopPost")
         if hook:
             ended = {"SERVICE_RESULT": result, "EXIT_CODE": code, "EXIT_STATUS": status}
-            subprocess.run(
+            h = subprocess.Popen(
                 shlex.split(hook),
                 cwd=cwd,
                 env=env | ended,
                 stdin=subprocess.DEVNULL,
                 stdout=out,
                 stderr=out,
-                check=False,
+                start_new_session=True,
             )
+            try:
+                h.wait(grace)
+            except subprocess.TimeoutExpired:
+                stopped(h, grace)
     if spec["log"]:
         with Path(spec["log"]).open("a") as f:
             f.write(f"unit {spec['unit']} ended {result}\n")
