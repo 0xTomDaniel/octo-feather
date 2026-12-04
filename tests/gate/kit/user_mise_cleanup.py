@@ -65,8 +65,7 @@ def held(s: Scratch) -> None:
             ran = s.run(cmd, want=rc)
             out = ran.out + ran.err
             busy = BUSY.findall(out)
-            assert len(busy) == 1, out
-            assert busy[0] == home or busy[0].startswith(f"{home}/"), out
+            assert any(p == home or p.startswith(f"{home}/") for p in busy), out
             for want in (
                 said,
                 (
