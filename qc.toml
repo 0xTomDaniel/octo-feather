@@ -23,7 +23,7 @@ lang = "python"
 scratch_criterion = "scratch#acceptance-drive"
 scratch_criterion_text = "Given a scratch repo, When the verify-octo-feather evidence drive appends a record, Then it reads back by commit."
 # The role-launch drive's expected web roles and the servers of the kit's web list (roles spec #acceptance-web-roles).
-web_roles = "director implementer general-worker corrector code-reviewer shaper"
+web_roles = "director implementer general-worker corrector code-reviewer shaper prototyper"
 web_servers = "parallel exa"
 # The qc-capture drive's scratch demos: one whose checks pass, one whose checks fail (the pass one also the qc-fallback
 # drive's declared demo).
@@ -208,7 +208,7 @@ covers = ["agents/director.md", "evals/director-tier-relay", "evals/fixtures/pyt
 
 # Proven by its tagged test, tests/web-tools.sh (headless roles and herdr-spawn tab launches, real Pi, codemode).
 [demo."roles#acceptance-codemode-every-role"]
-covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/code-reviewer.md", "agents/corrector.md", "agents/director.md", "agents/general-worker.md", "agents/implementer.md", "agents/supervisor.md", "extensions/web-servers.ts", "pi-version", "scripts/check-roles", "scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/pi-role", "web-mcp.json"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/code-reviewer.md", "agents/corrector.md", "agents/director.md", "agents/general-worker.md", "agents/implementer.md", "agents/prototyper.md", "agents/supervisor.md", "extensions/web-servers.ts", "pi-version", "scripts/check-roles", "scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/pi-role", "web-mcp.json"]
 
 [demo."roles#acceptance-shaper-launch"]
 covers = ["agents/shaper.md", "justfile", "scripts/check-gate-free", "scripts/pi-role"]
@@ -566,3 +566,16 @@ covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/oct
 # octo-feather-prototype start spike and end over a scratch copy of the fixture target tests/fixtures/prototype-target.
 [demo."prototyping#acceptance-disposable-outside"]
 covers = ["scripts/octo-feather-prototype", "tests/gate/kit/prototype_disposable.py", "tests/gate/kit/test_prototype_disposable.py", "tests/gate/kit/testkit/__init__.py"]
+
+# prototyping (#1444): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict), run
+# 20261204T040934Z-eec005, 3 runs per case; its generated evidence: evidence/2026-12-04-gh1444-prototyper-messages.md.
+# discovery-spec-conflict-message is a review case (no fact reads the message's text): its verdict is the owner's
+# (ADR 0035), recorded with `scripts/octo-feather-qa --review`; until then this demo is insufficient evidence.
+# herdr-say's delivery is proven by the tagged tests in tests/gate/kit/test_herdr_messaging.py.
+[demo."prototyping#acceptance-shaper-discovery"]
+command = "scripts/octo-feather-qa --verdict 20261204T040934Z-eec005/prototyper-messages/discovery-spec-conflict 20261204T040934Z-eec005/prototyper-messages/discovery-spec-conflict-message 20261204T040934Z-eec005/prototyper-messages/discovery-near-clean-spec"
+covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/fixtures/prototype-tally-conflict", "evals/prototyper-messages", "evidence/2026-12-04-gh1444-prototyper-messages.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
+
+[demo."prototyping#acceptance-shaper-quiet"]
+command = "scripts/octo-feather-qa --verdict 20261204T040934Z-eec005/prototyper-messages/quiet-owner-notes 20261204T040934Z-eec005/prototyper-messages/quiet-near-note-against-spec"
+covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/prototyper-messages", "evidence/2026-12-04-gh1444-prototyper-messages.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
