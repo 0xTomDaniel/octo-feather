@@ -33,8 +33,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261114T035639Z-8ebcb039",
-      "commit": "cb4a3f3fc53acb8e46fba0d5c5b0149b38924202",
+      "record": "20261204T083020Z-7e919e93",
+      "commit": "68314efe100cf505407bfe1018d0a4620f421a07",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -46,8 +46,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261204T035349Z-6461357f",
-      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
+      "record": "20261204T083020Z-4d64e9f7",
+      "commit": "68314efe100cf505407bfe1018d0a4620f421a07",
       "tests": [
         "tests/shape.sh"
       ]
@@ -121,8 +121,8 @@
     "acceptance-general-worker-no-implementation": {
       "status": "built",
       "pr": 1021,
-      "record": "20261204T040212Z-3047e9d4",
-      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
+      "record": "20261204T083535Z-095474c7",
+      "commit": "68314efe100cf505407bfe1018d0a4620f421a07",
       "tests": []
     },
     "acceptance-supervisor-delegates-execution": {
