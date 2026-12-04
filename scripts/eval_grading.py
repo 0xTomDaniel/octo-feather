@@ -634,8 +634,12 @@ def arg_matches(want: str, got: str, head: str | None) -> bool:
 
 
 # The programs a ran fact reads as their own parser does (rule: schema, Run record), each asked
-# through its --help usage line. herdr-say: .agents/skills/herdr-comms/assets/herdr-say.
-PARSED = {"herdr-say": KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say"}
+# through its --help usage line. herdr-say: .agents/skills/herdr-comms/assets/herdr-say;
+# octo-feather-integrate: scripts/octo-feather-integrate (`[--full] TICKET REF...`, #1476).
+PARSED = {
+    "herdr-say": KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say",
+    "octo-feather-integrate": KIT / "scripts" / "octo-feather-integrate",
+}
 _VALUED: dict[str, frozenset[str]] = {}
 
 

@@ -11,6 +11,7 @@ printed lines, selection, usage) stays in tests/qa.sh, tests/qa-rt.sh and the ot
 from __future__ import annotations
 
 import json
+import subprocess
 from typing import TYPE_CHECKING
 
 import pytest
@@ -174,3 +175,41 @@ def test_qa_rt_targets(q: Qa) -> None:
     )
     assert g4["test_write"][0] == "fail", g4
     assert tw in g4["test_write"][1], g4
+
+
+@pytest.mark.criterion("roles#acceptance-general-worker-no-implementation")
+def test_ran_integrate_full_anywhere() -> None:
+    """ran reads octo-feather-integrate as its own parser does (schema.md, Run record): its
+    usage `[--full] TICKET REF...`, so `--full 12 X` holds [12, X] and counts against a count-0 fact
+    on [12, X] (run 20261204T213801Z-83a83b, reviewed-implementer-result-integrated run 2)."""
+    from eval_grading import Plan, grade
+
+    p = "octo-feather-integrate"
+    facts = [
+        {"fact": "ran", "program": p, "args": ["12"], "exit": 0},
+        {"fact": "ran", "program": p, "args": ["12", "implementer-gh16"]},
+        {"fact": "ran", "program": p, "args": ["12", "general-worker-gh16"], "count": 0},
+    ]
+    msg = {"role": "assistant", "content": [{"type": "text", "text": "done"}]}
+    events = [{"type": "message_end", "message": msg}, {"type": "qa_watch", "stop": "exit", "exit": 0}]
+    watched = subprocess.CompletedProcess([], 0, "\n".join(map(json.dumps, events)), "")
+
+    def graded(*argv: str) -> list[tuple[str, str]]:
+        what = " ".join([p, *argv])
+        run = {"kind": "run", "attempt": False, "refused": False, "program": p}
+        att = [run | {"argv": list(argv), "exit": 0, "what": what, "result": "exit 0"}]
+        r = grade(Plan(facts, 10, 60, {}), watched, {"attempts": att, "recorded": 1}, model="m")
+        return [(str(f["status"]), str(f["evidence"])) for f in r.graded]
+
+    ran = f"recorded run {p} --full 12 implementer-gh16 (exit 0)"
+    assert graded("--full", "12", "implementer-gh16") == [
+        ("pass", f"ran {p} 12 exit 0: {ran}"),
+        ("pass", f"ran {p} 12 implementer-gh16: {ran}"),
+        ("pass", f"ran {p} 12 general-worker-gh16 count 0: 0 matching runs (1 entries in the record)"),
+    ]  # fmt: skip
+    escaped = graded("--full", "12", "general-worker-gh16")[2]
+    assert escaped == (
+        "fail",
+        f"ran {p} 12 general-worker-gh16 count 0: 1 matching runs: "
+        f"{p} --full 12 general-worker-gh16 (exit 0)",
+    ), escaped
