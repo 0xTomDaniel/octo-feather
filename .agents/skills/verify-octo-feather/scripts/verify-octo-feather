@@ -4748,6 +4748,27 @@ def drive_lane_promote(f: Feature) -> None:
     f.obs("own-commit", "head", git(w, "rev-parse", "HEAD"))
     f.check("own-commit", lambda r: r.code == 1 and "the promotion is the lane branch's first commit" in r.err
             and r.o["head"] == own)
+    # conflict: the #1462 realcase demo, main moved in both files the gh1459-conflict prototype changed
+    o3, c = sc / "conflict.git", sc / "c"
+    git(sc, "init", "-q", "--bare", "-b", "main", str(o3))
+    git(o3, "fetch", "-q", str(rec / "prototype-realcase.bundle"), "refs/*:refs/*")
+    git(o3, "fetch", "-q", str(rec / "prototype-conflict-realcase.bundle"), "refs/*:refs/*")
+    git(sc, "clone", "-q", str(o3), str(c))
+    git(c, "switch", "-q", "-c", "gh1459-conflict-lane", "origin/main")
+
+    def state() -> str:
+        files = sorted(p for p in c.rglob("*") if p.is_file() and ".git" not in p.relative_to(c).parts)
+        sums = [hashlib.sha256(p.read_bytes()).hexdigest() + " " + str(p.relative_to(c)) for p in files]
+        index = hashlib.sha256((c / ".git" / "index").read_bytes()).hexdigest()
+        return "\n".join([git(c, "rev-parse", "HEAD"), "index " + index, *sums])
+
+    before = state()
+    f.pre = ["env", "-C", str(c)]
+    f.run("conflict", "octo-feather-lane", "promote", "gh1459-conflict")
+    f.obs("conflict", "state", state())
+    f.check("conflict", lambda r: r.code == 1 and r.o["state"] == before and (
+        "promoting gh1459-conflict conflicts in README.md, realcase/gh1459-conflict.txt; gh1459-conflict-lane "
+        "unchanged") in r.err)
     # not-found: a scratch main holding a candidate merged as is, with no removing commit
     o2, t = sc / "scratch.git", sc / "t"
     git(sc, "init", "-q", "--bare", "-b", "main", str(o2))
