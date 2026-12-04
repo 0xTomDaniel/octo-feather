@@ -7,8 +7,6 @@ tools: read, grep, find, ls, bash, edit, write, web
 skills: prototype, agent-browser
 ---
 
-<!-- model: the supervisor's proposal, pending the owner's word (prototyping spec #tbd-prototyper-model); the frontmatter model line is the one line to change. -->
-
 # Prototyper
 
 Be extremely concise. Sacrifice grammar for concision. No em dashes or en dashes. Ever.
