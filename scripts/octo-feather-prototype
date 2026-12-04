@@ -9,6 +9,7 @@ whose code the target never holds (prototyping #kinds, #kinds-disposable).
   octo-feather-prototype freeze SLUG
   octo-feather-prototype restart SLUG
   octo-feather-prototype stop SLUG
+  octo-feather-prototype state SLUG
   octo-feather-prototype end SLUG
 
 SLUG is the spec's slug: its shaping branch is spec/SLUG, its Spec Chat review row is under SLUG.
@@ -61,6 +62,25 @@ restart Run from any checkout of the target. Stops the live prototype restart st
         (prototyping #who, #boundary-target).
 
 stop    Stops the prototypes the kit serves for the session, freeze's and restart's, if they run.
+
+state   Run from any checkout of the target. Prints the session's state (prototyping #states),
+        derived at each call from the record's frozen candidate and Spec Chat's record of the
+        session's notes (the spools freeze reads, by the same reader); nothing keeps it.
+            state: live                       no candidate frozen yet
+            state: frozen                     the frozen candidate stands
+            candidate: <commit>
+            state: live                       a note was sent while frozen (#states-withdrawn)
+            withdrawn: <commit>
+            note: <page>: <id> on #<anchor>: <its text>   one line per such note
+        A note sent while frozen: an owner's note event (a `comment`, `reply` or `edit` in the
+        owner's side of the spool, Spec Chat's event schema) that a hand-off covers (not a draft,
+        Spec Chat's draft_ids), whose file was not in that spool when the candidate's freeze
+        read it (freeze records each spool's note files before its settled check). Files are
+        immutable and never removed, so the rule needs no clock: a browser's skewed time in a
+        file name changes nothing. Its candidate is then withdrawn; the next freeze makes a new
+        one, and only the newest can be accepted. A `status` or an Accept
+        spec hand-off is no note. State changes nothing: no commit, no process stopped.
+        Refuses (exit 2) on a spike's or a throwaway's session.
 
 start spike|throwaway SLUG
         A disposable session: a spike (one technical question) or a throwaway prototype (one
@@ -118,10 +138,11 @@ SLUG.frozen.log (SLUG.live.log) beside the record.
 The session's record: <git common dir>/octo-feather/prototype/SLUG.json (git rev-parse
 --git-common-dir), JSON naming the spec, the shaper's checkout, the owner pane, the
 prototyper's branch, checkout and base, the frozen candidate, its checkout and served
-process, and the live prototype restart serves. Why there: a session is machine-local
-(checkouts, processes, a pane), so its record lives with the clone holding them, seen from each
-of its worktrees, never tracked or pushed, gone with the clone; the base it keeps makes "the
-prototype's whole change" exact after any number of freezes.
+process, the owner's note files each spool held at its freeze (for state), and the live
+prototype restart serves. Why there: a session is machine-local (checkouts, processes, a pane),
+so its record lives with the clone holding them, seen from each of its worktrees, never tracked
+or pushed, gone with the clone; the base it keeps makes "the prototype's whole change" exact
+after any number of freezes.
 
 Needs git 2.40 or later (merge-tree --merge-base) and Spec Chat's clone where review-host finds
 it ($SPEC_CHAT_CLONE). Exit: 0 done; 1 an error; 2 refused, nothing changed.
@@ -164,6 +185,8 @@ SERVE_SECONDS = 30
 STOP_SECONDS = 5
 # A spool has two sides (Spec Chat's read_events): the agent's, and the owner's, every other event.
 AGENT_SIDE = "agent"
+# The owner's note events (Spec Chat's event schema): a status or a hand-off is none.
+NOTE_EVENTS = ("comment", "reply", "edit")
 # The kinds of a disposable session (prototyping #kinds): no candidate, no promotion.
 DISPOSABLE = ("spike", "throwaway")
 
@@ -313,6 +336,55 @@ def unsettled(spec: Path) -> list[str]:
             name = page.relative_to(spec.parent).as_posix()
             lines.append(f"{name}: note {thread['id']}{on} is {status}: {text[:120]!r}")
     return lines
+
+
+@dataclasses.dataclass(frozen=True)
+class Note:
+    """One owner's note event of a session page's spool, narrowed from Spec Chat's event once."""
+
+    page: str  # the page's path from the spec's folder
+    file: str  # its spool file name: immutable, never removed (Spec Chat's event schema)
+    id: str
+    anchor: str
+    text: str
+    sent: bool  # a hand-off covers it (not in Spec Chat's draft_ids)
+
+
+def owner_notes(spec: Path) -> list[Note]:
+    """The owner's notes in the spools of the spec and each mockup of its set, by file name."""
+    spool = spool_reader()
+    notes: list[Note] = []
+    for page in [spec, *mockups(spool, spec)]:
+        events = spool.read_events(str(page) + ".review")
+        drafts = spool.draft_ids(events)
+        for e in events:
+            body = e["body"]
+            if e["actor"] == AGENT_SIDE or body.get("event") not in NOTE_EVENTS:
+                continue
+            notes.append(
+                Note(
+                    page=page.relative_to(spec.parent).as_posix(),
+                    file=e["name"],
+                    id=str(body.get("id")),
+                    anchor=str(body.get("anchorId") or ""),
+                    text=" ".join(str(body.get("text") or "").split()),
+                    sent=body.get("id") not in drafts,
+                )
+            )
+    return sorted(notes, key=lambda n: (n.page, n.file))
+
+
+def note_files(spec: Path) -> dict[str, list[str]]:
+    """What freeze records for state: per page, the owner's note files its spool holds now."""
+    seen: dict[str, list[str]] = {}
+    for note in owner_notes(spec):
+        seen.setdefault(note.page, []).append(note.file)
+    return seen
+
+
+def sent_while_frozen(spec: Path, seen: dict[str, list[str]]) -> list[Note]:
+    """The notes sent while frozen (module docstring, state): sent, and no file NOTE_FILES saw."""
+    return [n for n in owner_notes(spec) if n.sent and n.file not in seen.get(n.page, [])]
 
 
 def dirty(checkout: Path) -> list[str]:
@@ -639,6 +711,7 @@ def freeze(args: argparse.Namespace) -> list[str]:
             raise RefusedError(msg)
         shaper = Path(record["shaper"])
         spec = shaper / record["spec"]
+        seen = note_files(spec)
         refuse_unready(record, shaper, spec)
         candidate = make_candidate(record, shaper)
         stop_frozen(shaper, session, remove=True)
@@ -657,6 +730,7 @@ def freeze(args: argparse.Namespace) -> list[str]:
             "checkout": str(clean),
             "pid": pid,
             "address": address,
+            "notes": seen,
         }
         session.save()
         try:
@@ -743,6 +817,32 @@ def stop(args: argparse.Namespace) -> list[str]:
     return lines or [f"nothing served for {args.slug}"]
 
 
+def state(args: argparse.Namespace) -> list[str]:
+    session = Session(Path.cwd(), args.slug)
+    session.load()
+    if session.data.get("kind") in DISPOSABLE:
+        msg = (
+            f"{args.slug} is a {session.data['kind']} session: live and frozen are an "
+            "evolutionary prototype's states (prototyping #states)"
+        )
+        raise RefusedError(msg)
+    frozen = session.data.get("frozen")
+    if not frozen:
+        return ["state: live"]
+    candidate = frozen["candidate"]
+    if "notes" not in frozen:
+        msg = f"the record of {args.slug} holds no notes of its freeze: freeze again"
+        raise FailedError(msg)
+    spec = Path(session.data["shaper"]) / session.data["spec"]
+    lines = [
+        f"note: {n.page}: {n.id}{f' on #{n.anchor}' if n.anchor else ''}: {n.text[:120]!r}"
+        for n in sent_while_frozen(spec, frozen["notes"])
+    ]
+    if not lines:
+        return ["state: frozen", f"candidate: {candidate}"]
+    return ["state: live", f"withdrawn: {candidate}", *lines]
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog=ME, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -764,6 +864,8 @@ def main(argv: list[str]) -> int:
     sub.add_argument("slug")
     sub = commands.add_parser("stop", help="stop the prototypes freeze and restart serve")
     sub.add_argument("slug")
+    sub = commands.add_parser("state", help="live or frozen, naming the candidate")
+    sub.add_argument("slug")
     sub = commands.add_parser("end", help="end a spike's or a throwaway's session")
     sub.add_argument("slug")
     args = parser.parse_args(argv)
@@ -772,7 +874,14 @@ def main(argv: list[str]) -> int:
         parser.error("start SLUG SPEC needs --owner PANE")
     if disposable and args.prototype:
         parser.error("start spike|throwaway SLUG takes no --prototype")
-    actions = {"start": start, "freeze": freeze, "restart": restart, "stop": stop, "end": end}
+    actions = {
+        "start": start,
+        "freeze": freeze,
+        "restart": restart,
+        "stop": stop,
+        "end": end,
+        "state": state,
+    }
     try:
         if disposable:
             lines = start_disposable(args.slug, args.spec)
