@@ -9,6 +9,7 @@ from fast_map import (
     behind,
     chooses,
     diff_base,
+    e2e_only,
     full_pass,
     incremental,
     listed,
@@ -49,6 +50,11 @@ def test_fast_map_since_newest(case: Case) -> None:
 @pytest.mark.criterion("quality#acceptance-map-after-merge")
 def test_fast_map_since_newest_no_venv(case: Case) -> None:
     case(no_venv)
+
+
+@pytest.mark.criterion("quality#acceptance-map-after-merge")
+def test_fast_map_since_newest_e2e_only(case: Case) -> None:
+    case(e2e_only)
 
 
 @pytest.mark.parametrize("scenario", [unchanged, one_script, listed, absent, full_pass])

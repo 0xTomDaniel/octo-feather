@@ -53,6 +53,9 @@ no_venv (quality #acceptance-map-after-merge): the mapped copy as the post-merge
 dir has it, no venv and none named (UV_PROJECT_ENVIRONMENT unset), after a docs-only commit:
 `just fast-map --since-newest` runs no item, ends 0 and writes the map for that commit, the newest
 map carried forward and named; its environment the kit's, synced offline from the uv cache.
+e2e_only (the same criterion): on the mapped copy, a commit changing only tests/c.sh, an e2e
+item the map never holds: `just fast-map --since-newest` runs no item, ends 0 and writes the map
+for that commit, the newest map carried forward and named.
 """
 
 from __future__ import annotations
@@ -441,6 +444,24 @@ def no_venv(s: Scratch) -> None:
     assert (last["items"], last["not_passed"]) == (was["items"], was["not_passed"]), last
 
 
+def e2e_only(s: Scratch) -> None:
+    k = kit(s, mapped=True)
+    maps = k / ".git" / "octo-feather" / "fast-map"
+    m0 = s.git(k, "rev-parse", "HEAD")
+    was = json.loads((maps / f"{m0}.json").read_text())
+    with (k / "tests" / "c.sh").open("a") as f:
+        f.write("# an e2e item changed\n")
+    s.git(k, "commit", "-qam", "e2e only")
+    h = s.git(k, "rev-parse", "HEAD")
+    rc, out, ran = just(s, k, "fast-map", "--since-newest")
+    said = f"just fast-map --since-newest, only an e2e item changed: exit {rc}, ran {ran}\n{out}"
+    assert (rc, ran) == (0, []), said
+    line = f"fast-map: 0 test items re-mapped at {h[:12]} onto the map at {m0[:12]} (4 in the map)"
+    assert line in out, said
+    last = json.loads((maps / f"{h}.json").read_text())
+    assert (last["items"], last["not_passed"]) == (was["items"], was["not_passed"]), last
+
+
 if __name__ == "__main__":
     main(
         slot_free,
@@ -454,4 +475,5 @@ if __name__ == "__main__":
         diff_base,
         incremental,
         no_venv,
+        e2e_only,
     )
