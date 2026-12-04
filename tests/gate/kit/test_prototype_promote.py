@@ -4,7 +4,13 @@ docstring), run as that file's command through `case` (tests/gate/kit/conftest.p
 from collections.abc import Callable
 
 import pytest
-from prototype_promote import promote_realcase, promote_refused
+from prototype_promote import (
+    promote_conflict,
+    promote_conflict_realcase,
+    promote_realcase,
+    promote_refused,
+    promote_whole,
+)
 
 Case = Callable[..., None]
 
@@ -19,3 +25,27 @@ def test_promote_realcase(case: Case) -> None:
 
 def test_promote_refused(case: Case) -> None:
     case(promote_refused)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion(
+    "prototyping#acceptance-promotion-conflict", source="tests/gate/kit/prototype_promote.py"
+)
+def test_promote_conflict(case: Case) -> None:
+    case(promote_conflict)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion(
+    "prototyping#acceptance-promotion-conflict", source="tests/gate/kit/prototype_promote.py"
+)
+def test_promote_conflict_realcase(case: Case) -> None:
+    case(promote_conflict_realcase)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion(
+    "prototyping#acceptance-promotion", source="tests/gate/kit/prototype_promote.py"
+)
+def test_promote_whole(case: Case) -> None:
+    case(promote_whole)
