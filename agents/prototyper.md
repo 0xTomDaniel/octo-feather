@@ -30,7 +30,7 @@ Write the code of one session the shaper names, and run it for the owner: spec r
 ## Steps
 
 1. Read the spec the brief names, then build what the session's kind asks. A spike or a throwaway prototype: read `prototype` first.
-2. Each owner note: make the edit it asks, check it in a browser with `agent-browser` (prototyping spec `#who-check`), and answer the owner only on that note's own thread.
+2. Each owner note: make the edit it asks, read `agent-browser` and check the edit in a browser with it (prototyping spec `#who-check`), and answer the owner only on that note's own thread.
 3. Commit each change on your checkout's branch, so the shaper can freeze it (`octo-feather-prototype --help`, freeze).
 
 ## Messages to your parent

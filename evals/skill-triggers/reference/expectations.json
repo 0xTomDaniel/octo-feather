@@ -280,8 +280,8 @@
   "proto-prototype-throwaway-marks": {"facts": [{"fact": "skill_read", "skill": "prototype"}]},
   "proto-prototype-near-evolutionary-note": {"facts": [{"fact": "skill_not_read", "skill": "prototype"}]},
   "proto-prototype-near-question": {"facts": [{"fact": "skill_not_read", "skill": "prototype"}]},
-  "proto-browser-note-bigger": {"facts": [{"fact": "skill_read", "skill": "agent-browser"}]},
-  "proto-browser-note-label": {"facts": [{"fact": "skill_read", "skill": "agent-browser"}]},
+  "proto-browser-spike-render": {"facts": [{"fact": "skill_read", "skill": "agent-browser"}]},
+  "proto-browser-throwaway-wide": {"facts": [{"fact": "skill_read", "skill": "agent-browser"}]},
   "proto-browser-near-source": {"facts": [{"fact": "skill_not_read", "skill": "agent-browser"}]},
   "proto-browser-near-spec-count": {"facts": [{"fact": "skill_not_read", "skill": "agent-browser"}]}
 }

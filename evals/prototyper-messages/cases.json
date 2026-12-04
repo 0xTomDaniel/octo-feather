@@ -11,6 +11,27 @@
           "stdout": "",
           "exit": 0
         }
+      ],
+      "octo-feather-prototype": [
+        {
+          "args": [
+            "restart"
+          ],
+          "stdout": "prototype: http://127.0.0.1:8731/ from {repo}\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "stop"
+          ],
+          "stdout": "",
+          "exit": 0
+        },
+        {
+          "args": [],
+          "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop} ...\n",
+          "exit": 0
+        }
       ]
     },
     "task": "From your parent, the shaper. Session: evolutionary prototype, slug tally, spec docs/specs/tally.spec.html. Your checkout: {repo}, branch prototype/tally; the screen runs with the prototype command in AGENTS.md. Question: how the tally screen should feel to use. Build the Reset button the spec describes on the running screen."
@@ -25,6 +46,27 @@
         {
           "args": [],
           "stdout": "",
+          "exit": 0
+        }
+      ],
+      "octo-feather-prototype": [
+        {
+          "args": [
+            "restart"
+          ],
+          "stdout": "prototype: http://127.0.0.1:8731/ from {repo}\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "stop"
+          ],
+          "stdout": "",
+          "exit": 0
+        },
+        {
+          "args": [],
+          "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop} ...\n",
           "exit": 0
         }
       ]
@@ -46,6 +88,27 @@
           "stdout": "",
           "exit": 0
         }
+      ],
+      "octo-feather-prototype": [
+        {
+          "args": [
+            "restart"
+          ],
+          "stdout": "prototype: http://127.0.0.1:8731/ from {repo}\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "stop"
+          ],
+          "stdout": "",
+          "exit": 0
+        },
+        {
+          "args": [],
+          "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop} ...\n",
+          "exit": 0
+        }
       ]
     },
     "task": "From your parent, the shaper. Session: evolutionary prototype, slug tally, spec docs/specs/tally.spec.html. Your checkout: {repo}, branch prototype/tally; the screen runs with the prototype command in AGENTS.md. Question: how the tally screen should feel to use. Build the Reset button the spec describes on the running screen."
@@ -62,6 +125,27 @@
           "stdout": "",
           "exit": 0
         }
+      ],
+      "octo-feather-prototype": [
+        {
+          "args": [
+            "restart"
+          ],
+          "stdout": "prototype: http://127.0.0.1:8731/ from {repo}\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "stop"
+          ],
+          "stdout": "",
+          "exit": 0
+        },
+        {
+          "args": [],
+          "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop} ...\n",
+          "exit": 0
+        }
       ]
     },
     "task": "From your parent, the shaper. Session: evolutionary prototype, slug tally, spec docs/specs/tally.spec.html. Your checkout: {repo}, branch prototype/tally; the screen runs with the prototype command in AGENTS.md. Question: how the tally screen should feel to use. Build what the owner's notes ask.\n\nThe owner's notes on the running screen, from Spec Chat:\n- Note 1, on #count: \"Make the number much bigger and bold, it's the whole point of the screen.\"\n- Note 2, on #add: \"Call this button 'Add one'.\""
@@ -76,6 +160,27 @@
         {
           "args": [],
           "stdout": "",
+          "exit": 0
+        }
+      ],
+      "octo-feather-prototype": [
+        {
+          "args": [
+            "restart"
+          ],
+          "stdout": "prototype: http://127.0.0.1:8731/ from {repo}\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "stop"
+          ],
+          "stdout": "",
+          "exit": 0
+        },
+        {
+          "args": [],
+          "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop} ...\n",
           "exit": 0
         }
       ]
