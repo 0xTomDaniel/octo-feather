@@ -23,9 +23,16 @@ outlives its runtime limit, so the unit is killed at its limit (the stand-in run
 timeout, killed TERM). FAKE_SYSTEMD_RUN_FAILS set: the manager refuses the unit, as systemd-run
 does (`Failed to start transient service unit: ...` on stderr, exit 1), and nothing runs. With
 FAKE_SYSTEMD_LOG set, each unit's end is logged there too (`unit U
-ended RESULT`), after its hook.
+ended RESULT`), after its hook, and the unit holds the lock `FAKE_SYSTEMD_LOG.U.lock` (flock,
+exclusive) from systemd-run's return until that line is written, so a test waits for its end by
+taking it (testkit.unit_ended); a unit U started while one runs is refused, as systemd refuses it
+(`Failed to start transient service unit: Unit U.service already exists.`, exit 1). With
+TESTKIT_MONOTONIC in the unit's environment, its command runs on the testkit's monotonic clock
+(testkit.Monotonic: clock/sitecustomize.py first on its PYTHONPATH); its stop hook and the
+stand-in itself keep the real one, so RuntimeMaxSec still bounds the unit.
 """
 
+import fcntl
 import json
 import os
 import shlex
@@ -81,7 +88,23 @@ def start(a: list[str]) -> None:
     spec = Spec(unit=unit, cmd=cmd, cwd=cwd, props=props, env=env, killed=killed, log=log)
     io = subprocess.DEVNULL
     runner = [sys.executable, str(Path(__file__).resolve()), "--run-unit", json.dumps(spec)]
-    subprocess.Popen(runner, stdin=io, stdout=io, stderr=io, start_new_session=True)
+    with Path(f"{log}.{unit}.lock" if log else os.devnull).open("a") as held:
+        if log:
+            try:
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                sys.exit(
+                    f"Failed to start transient service unit: Unit {unit}.service already exists."
+                )
+        # the runner inherits the lock and holds it until the unit's end is logged
+        subprocess.Popen(
+            runner,
+            stdin=io,
+            stdout=io,
+            stderr=io,
+            start_new_session=True,
+            pass_fds=(held.fileno(),),
+        )
 
 
 def run_unit(spec: Spec) -> None:
@@ -95,7 +118,12 @@ def run_unit(spec: Spec) -> None:
             cmd = spec["cmd"]
             limit = float(props.get("RuntimeMaxSec", "0") or 0) or None
             io = subprocess.DEVNULL
-            p = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=io, stdout=out, stderr=out)
+            run = env
+            if env.get("TESTKIT_MONOTONIC"):
+                clock = Path(__file__).resolve().parent / "clock"
+                path = [str(clock), *filter(None, env.get("PYTHONPATH", "").split(os.pathsep))]
+                run = env | {"PYTHONPATH": os.pathsep.join(path)}
+            p = subprocess.Popen(cmd, cwd=cwd, env=run, stdin=io, stdout=out, stderr=out)
             try:
                 rc = p.wait(limit)
                 result, code, status = ("success" if rc == 0 else "exit-code"), "exited", str(rc)
