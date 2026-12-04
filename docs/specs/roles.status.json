@@ -33,8 +33,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261204T203156Z-82ad8c9f",
-      "commit": "26cfb4a8e172f1a372e059a3ee5b1763a3fae8fd",
+      "record": "20261204T212829Z-49245db3",
+      "commit": "a1f6279b7e1478f4a9ba099f8bfde21f248732ba",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -75,8 +75,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261204T203156Z-8184808a",
-      "commit": "26cfb4a8e172f1a372e059a3ee5b1763a3fae8fd",
+      "record": "20261204T212829Z-4eb24b04",
+      "commit": "a1f6279b7e1478f4a9ba099f8bfde21f248732ba",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
