@@ -33,7 +33,7 @@ Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather d
 The drive makes a scratch git repo under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/spec-revision-init/repo`, its spec the kit's `tests/fixtures/spec-status/revision/accepted.spec.html` (criteria a, b, c), later `revised.spec.html` (a, b, d), each committed; every case runs in that repo (`env -C`).
 
 - **Fresh** (`fresh`). `init docs/specs/demo.spec.html <accepted>`. Observe exit 0 and a, b, c each `{"status": "planned", "pr": null}`.
-- Between cases the drive runs `octo-feather-spec-status built` as a lane would: a built in PR 7 with an evidence link, b in PR 8 with none, and logs a call naming c, then commits the revision.
+- Between cases the drive runs `octo-feather-spec-status built` as a lane would: a built in PR 7 with an evidence link, b in PR 8 with a fallback's (record and commit, no tests: a built row names its record, issue-lifecycle `#acceptance-status-record`), and logs a call naming c, then commits the revision.
 - **Revision** (`revision`). `init docs/specs/demo.spec.html <revised>`. Observe exit 0; a's and b's rows byte-identical to before; criteria exactly a, b, d, d planned; accepted_commit the revised commit.
 - **Check** (`check`). After the drive commits the status, `check docs/specs`. Observe exit 0, `spec-status: ok (1 status files)`: the call naming the dropped c was in the log at the accepted commit.
 - **Repeat** (`repeat`). The drive builds d with `--record`, `--commit` and `--test`; the same init. Observe exit 0 and the file byte-identical, d's evidence link in it.

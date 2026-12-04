@@ -1,0 +1,60 @@
+spec	anchor	pr	covers	source items
+comms	acceptance-close-line	1160	6	tests/gate/kit/test_herdr_close_log.py::test_close_line
+comms	acceptance-close-message	1153	34	tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_tears_down
+comms	acceptance-close-no-log	1160	6	tests/gate/kit/test_herdr_close_log.py::test_close_no_log
+comms	acceptance-parent-director-relaunched	1301	21	tests/gate/kit/test_herdr_messaging.py::test_director_relaunched tests/gate/kit/test_herdr_messaging.py::test_supervisor_parked_moved
+comms	acceptance-park-line	1160	6	tests/gate/kit/test_herdr_park_log.py::test_park_line
+comms	acceptance-shared-supervisor-kept	1153	31	tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_shared_supervisor_kept
+issue-lifecycle	acceptance-archive-tears-down	1265	34	tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_tears_down
+issue-lifecycle	acceptance-checkout-follows-main	1086	13	tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_checkout_follows
+issue-lifecycle	acceptance-checkout-kept	1086	10	tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_checkout_kept tests/gate/kit/test_lane_post_merge.py::test_lane_post_merge_install_kept
+issue-lifecycle	acceptance-merge-digest	1357	28	tests/gate/kit/test_lane_digest.py::test_lane_digest_due_from_merge tests/gate/kit/test_lane_digest.py::test_lane_digest_due_until_sent tests/gate/kit/test_lane_digest.py::test_lane_digest_lists_the_day
+issue-lifecycle	acceptance-merge-digest-veto	1357	27	tests/gate/kit/test_lane_veto.py::test_lane_veto_files_repair tests/gate/kit/test_lane_veto.py::test_lane_veto_refused
+issue-lifecycle	acceptance-merge-guard-head	1269	25	tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_head
+issue-lifecycle	acceptance-merge-guard-order	1269	25	tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_order
+issue-lifecycle	acceptance-merge-guard-owner	1269	25	tests/gate/kit/test_lane_merge_guard.py::test_merge_guard_owner
+issue-lifecycle	acceptance-merge-relay-director-only	1269	25	tests/gate/kit/test_lane_merge_guard.py::test_merge_relay_director_only
+issue-lifecycle	acceptance-merge-starts-routine	1265	28	tests/gate/kit/test_lane_merge.py::test_lane_merge_resume tests/gate/kit/test_lane_merge.py::test_lane_merge_starts_routine
+issue-lifecycle	acceptance-qc-interim	880	10	tests/gate/kit/test_qc_one_execution.py::test_ids_refused tests/gate/kit/test_qc_one_execution.py::test_two_specs
+issue-lifecycle	acceptance-red-main-stops	1153	32	tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_director_unread tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_red_main tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_watch_gh_gone
+issue-lifecycle	acceptance-refresh-waits-run	1153	28	tests/gate/kit/test_lane_live_run.py::test_lane_live_run_refresh_waits
+issue-lifecycle	acceptance-review-wrapper-clean	1342	20	tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_clean
+issue-lifecycle	acceptance-review-wrapper-refused	1342	20	tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_refused
+issue-lifecycle	acceptance-review-wrapper-resolved	1342	20	tests/gate/kit/test_lane_review_wrapper.py::test_review_wrapper_resolved
+issue-lifecycle	acceptance-spec-pr	1380	6	tests/gate/kit/test_spec_pr.py::test_spec_pr_realcase
+issue-lifecycle	acceptance-stale-agents	1145	14	tests/gate/kit/test_lane_stale.py::test_lane_stale_agents tests/gate/kit/test_lane_stale.py::test_lane_stale_herdr_extension tests/gate/kit/test_lane_stale.py::test_lane_stale_malformed
+issue-lifecycle	acceptance-tier-adds	1269	19	tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_adds
+issue-lifecycle	acceptance-tier-clarify	1269	19	tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_clarify
+issue-lifecycle	acceptance-tier-code-owner	1269	19	tests/gate/kit/test_lane_merge_code_owner.py::test_merge_tier_code_owner
+issue-lifecycle	acceptance-tier-declaration	1269	19	tests/gate/kit/test_lane_merge_declaration.py::test_merge_tier_declaration
+issue-lifecycle	acceptance-tier-failed	1269	18	tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_failed
+issue-lifecycle	acceptance-tier-highest	1269	19	tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_highest
+issue-lifecycle	acceptance-tier-one	1269	18	tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_one
+issue-lifecycle	acceptance-tier-optout-cleared	1269	19	tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_cleared
+issue-lifecycle	acceptance-tier-optout-uncleared	1269	19	tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_optout_uncleared
+issue-lifecycle	acceptance-tier-order-waits	1269	18	tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_order_waits
+issue-lifecycle	acceptance-tier-owner-decision	1269	19	tests/gate/kit/test_lane_merge_optout.py::test_merge_tier_owner_decision_verdict
+issue-lifecycle	acceptance-tier-relayed	1269	28	tests/gate/kit/test_lane_merge_guard.py::test_merge_tier_relayed
+issue-lifecycle	acceptance-tier-ruled	1269	19	tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_ruled
+issue-lifecycle	acceptance-tier-ruling-unconfirmed	1269	19	tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_ruling_unconfirmed
+issue-lifecycle	acceptance-tier-self-merge	1269	28	tests/gate/kit/test_lane_merge_guard.py::test_merge_tier_self_merge
+issue-lifecycle	acceptance-tier-spec-pr	1269	18	tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_spec_pr
+issue-lifecycle	acceptance-tier-weakens	1269	19	tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_weakens
+quality	acceptance-fast-hook	1212	4	tests/gate/kit/test_fast_hook.py::test_fixed_commit_goes_through tests/gate/kit/test_fast_hook.py::test_red_commit_refused
+quality	acceptance-fast-slot-free	1212	8	tests/gate/kit/test_fast_slot_free.py::test_fast_takes_no_slot tests/gate/kit/test_fast_slot_free.py::test_fast_waits_its_turn tests/gate/kit/test_fast_slot_free.py::test_heavy_run_asks[check] tests/gate/kit/test_fast_slot_free.py::test_heavy_run_asks[workers]
+quality	acceptance-gate-recipes-first	1126	11	tests/gate/kit/test_gate_recipes_first.py::test_green_recipes_go_on tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[check] tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[fast] tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[granted] tests/gate/kit/test_gate_recipes_first.py::test_red_recipe_stops[nested] tests/gate/kit/test_slot.py::test_back_to_back
+quality	acceptance-hook-machine-commit	1245	6	tests/gate/kit/test_hook_guards.py::test_implementer_red_commit_refused tests/gate/kit/test_hook_guards.py::test_machine_commit_skips_fast_tier tests/gate/kit/test_hook_guards.py::test_template_hook_writer_runs_machine_skips[python] tests/gate/kit/test_hook_guards.py::test_template_hook_writer_runs_machine_skips[typescript]
+quality	acceptance-parity-network-free	1366	18	tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_network_free tests/gate/kit/test_parity_lever.py::test_network_unreached
+quality	acceptance-parity-pass-capped	1366	18	tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_capped tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_unit_limit
+quality	acceptance-parity-pass-due	1400	18	tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_heavy_slot tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_starts_the_due_pass
+quality	acceptance-parity-pass-told	1366	18	tests/gate/kit/test_lane_post_merge_parity.py::test_post_merge_pass_told
+quality	acceptance-qa-evidence-block	1005	8	tests/gate/kit/test_qa_evidence.py::test_block
+quality	acceptance-qc-eval-verdict	1005	5	tests/gate/kit/test_qc_eval_verdict.py::test_insufficient tests/gate/kit/test_qc_eval_verdict.py::test_same_verdict tests/gate/kit/test_qc_eval_verdict.py::test_verdict_freshness tests/gate/kit/test_qc_eval_verdict.py::test_verdict_insufficient
+quality	acceptance-setup-not-factory	1245	5	tests/gate/kit/test_hook_guards.py::test_setup_refused_in_factory
+quality	acceptance-slot-self-grant	1329	10	tests/gate/kit/test_slot.py::test_self_asked
+quality	acceptance-slot-self-grant-ends	1329	10	tests/gate/kit/test_slot.py::test_self_grant_ends
+quality	acceptance-slot-self-queue	1329	10	tests/gate/kit/test_slot.py::test_self_asked
+quality	acceptance-test-cpu-budget	1184	2	tests/gate/kit/test_cpu_budget.py::test_changed tests/gate/kit/test_cpu_budget.py::test_e2e tests/gate/kit/test_cpu_budget.py::test_passes
+quality	acceptance-test-cpu-shown	605	4	tests/gate/test_cpu.py::test_cpu_shown
+roles	acceptance-stash-guard	1309	4	tests/gate/kit/test_launch_stash_guard.py::test_refused tests/gate/kit/test_launch_stash_guard.py::test_unchanged
+roles	acceptance-stash-guard-private-path	1324	3	tests/gate/kit/test_launch_stash_guard.py::test_blind_count tests/gate/kit/test_launch_stash_guard.py::test_private_path tests/gate/kit/test_launch_stash_guard.py::test_untrusted

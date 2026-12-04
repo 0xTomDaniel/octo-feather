@@ -3,32 +3,32 @@
   "accepted_commit": "bfef2f428571fb62c71a5df0454adaec0f9d3916",
   "criteria": {
     "acceptance-tab-headless-same": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-family-guard": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-unknown-key": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-unresolved-skill": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-unknown-model": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-no-skill-leak": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-director-tools": {
-      "status": "built",
-      "pr": 271
+      "status": "planned",
+      "pr": null
     },
     "acceptance-codemode-every-role": {
       "status": "built",
@@ -46,8 +46,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261105T023515Z-01ff8aa0",
-      "commit": "3b98ffc0dea282002b4392f7de585fe88617b3cc",
+      "record": "20261204T035349Z-6461357f",
+      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
       "tests": [
         "tests/shape.sh"
       ]
@@ -61,12 +61,12 @@
       "pr": null
     },
     "acceptance-web-no-other-mcp": {
-      "status": "built",
-      "pr": 271
+      "status": "planned",
+      "pr": null
     },
     "acceptance-web-list-once": {
-      "status": "built",
-      "pr": 271
+      "status": "planned",
+      "pr": null
     },
     "acceptance-delegated-pr": {
       "status": "planned",
@@ -121,8 +121,8 @@
     "acceptance-general-worker-no-implementation": {
       "status": "built",
       "pr": 1021,
-      "record": "20261119T230055Z-533ee7d7",
-      "commit": "75e20744d16e8e234ee84fd37f66ad6f30aeb726",
+      "record": "20261204T040212Z-3047e9d4",
+      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
       "tests": []
     },
     "acceptance-supervisor-delegates-execution": {
@@ -142,16 +142,16 @@
       "pr": null
     },
     "acceptance-supervise-layout": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-supervise-layout-linear": {
-      "status": "built",
-      "pr": 103
+      "status": "planned",
+      "pr": null
     },
     "acceptance-worker-in-lane": {
-      "status": "built",
-      "pr": 16
+      "status": "planned",
+      "pr": null
     },
     "acceptance-stash-guard": {
       "status": "built",
