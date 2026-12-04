@@ -42,9 +42,9 @@
     },
     "acceptance-map-after-merge": {
       "status": "built",
-      "pr": 1246,
-      "record": "20261204T012738Z-3dfec2a0",
-      "commit": "c9c3d0eaa9a3cb592707b7951f4a0e01cf04672a",
+      "pr": 1449,
+      "record": "20261204T015621Z-395238d9",
+      "commit": "78b38e490d66d24dfff09a1d82c7bd146b9f570a",
       "tests": [
         "tests/gate/kit/test_fast_map.py",
         "tests/gate/kit/test_lane_post_merge_map.py"
