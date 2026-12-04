@@ -80,11 +80,12 @@ start spike|throwaway SLUG
         git dir, so no `git status` or clean of the target walks into it; machine-local, as
         the session is, and found by its path in the record.
 
-end     Ends a spike's or a throwaway prototype's session: removes its checkout, whatever
-        it holds, and its record. What the session found reaches the spec or an ADR through
-        the shaper before end (prototyping #kinds-disposable). Refuses on an evolutionary
-        prototype's session. freeze refuses on a disposable session: it has no candidate
-        and no promotion.
+end     Ends a spike's or a throwaway prototype's session: stops the prototype restart serves
+        from its checkout, if it runs (no review row: a disposable session has none), then
+        removes its checkout, whatever it holds, and its record. What the session found
+        reaches the spec or an ADR through the shaper before end (prototyping
+        #kinds-disposable). Refuses on an evolutionary prototype's session. freeze refuses on
+        a disposable session: it has no candidate and no promotion.
 
 The candidate on disk: one merge commit C on spec/SLUG's first-parent line.
   - First parent C^1: the spec-only state, the spec, its mockup files and the rest of spec/SLUG
@@ -546,6 +547,9 @@ def end(args: argparse.Namespace) -> list[str]:
                 "or a throwaway prototype's"
             )
             raise RefusedError(msg)
+        live = Live.read(session.data.get("live"))
+        if live and live.pid:
+            stop_group(live.pid)
         checkout = Path(session.data["checkout"])
         shutil.rmtree(checkout, ignore_errors=True)
         if checkout.exists():
@@ -716,7 +720,8 @@ def restart(args: argparse.Namespace) -> list[str]:
         pid, address = serve(checkout, session.folder / f"{args.slug}.live.log", port)
         session.data["live"] = dataclasses.asdict(Live(str(checkout), pid, address))
         session.save()
-        if address != before and not record.get("frozen"):
+        has_row = record.get("kind") not in DISPOSABLE  # a disposable session has no review row
+        if address != before and not record.get("frozen") and has_row:
             register(args.slug, record["owner"], Path(record["shaper"]) / record["spec"], address)
     return [f"prototype: {address} from {checkout}"]
 

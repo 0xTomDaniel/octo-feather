@@ -10,13 +10,16 @@ absent from `git worktree list`; the prototyper commits code there, which no ref
 reaches; end q removes the checkout, and `git branch -a` and `git worktree list` in the target
 show main and the shaping branch spec/q only, with none of the spike's code in any of them or in
 the target's objects. throwaway_ends: a throwaway session refuses freeze (no candidate) and a
-second start of its slug, each exit 2 changing nothing; end removes its checkout, and a second
-end refuses.
+second start of its slug, each exit 2 changing nothing; restart serves it from its checkout (the
+fixture's prototype command), and end stops that and removes its checkout; a second end refuses.
 """
 
 from __future__ import annotations
 
 import shutil
+import subprocess
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from testkit import FIXTURES, Scratch, kit, main
@@ -55,6 +58,16 @@ class Target:
         """The target's objects do not hold COMMIT at all, so no ref of it reaches COMMIT."""
         peel = f"{commit}^{{commit}}"
         self.s.run(["git", "-C", str(self.main), "rev-parse", "--verify", "-q", peel], want=1)
+
+
+def answers(address: str) -> bool:
+    try:
+        with urllib.request.urlopen(address + "/", timeout=5):  # noqa: S310 (a loopback address)
+            return True
+    except urllib.error.HTTPError:
+        return True
+    except OSError:
+        return False
 
 
 def outside(checkout: Path, worktrees: list[Path]) -> None:
@@ -100,8 +113,17 @@ def throwaway_ends(s: Scratch) -> None:
     r = s.run([PROTOTYPE, "start", "throwaway", "q"], cwd=t.shape, want=2)
     assert checkout.is_dir(), "a refused start removed the live checkout"
 
-    s.run([PROTOTYPE, "end", "q"], cwd=t.main)
+    served = s.run([PROTOTYPE, "restart", "q"], cwd=t.shape).out  # the owner sees the throwaway
+    address = served.removeprefix("prototype: ").split(" ", 1)[0]
+    assert served == f"prototype: {address} from {checkout}", served
+    assert answers(address), f"restart printed {address}, nothing answers there"
+    try:
+        s.run([PROTOTYPE, "end", "q"], cwd=t.main)
+    finally:
+        stop = [PROTOTYPE, "stop", "q"]  # a no-op once end ran; stops the throwaway when it did not
+        subprocess.run(stop, cwd=t.main, env=s.env, capture_output=True, check=False)
     assert not checkout.exists(), f"end left the throwaway's checkout {checkout}"
+    assert not answers(address), f"end left the throwaway served at {address}"
     s.run([PROTOTYPE, "end", "q"], cwd=t.main, want=2)
     assert t.branches() == ["main", "spec/q"], f"git branch -a: {t.branches()}"
 

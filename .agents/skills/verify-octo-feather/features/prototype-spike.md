@@ -14,7 +14,7 @@ Where the checkout lives and why, what start, end and freeze do on a disposable 
 - `start-spike` `start spike demo`: its checkout printed, outside every worktree of the target, no remote; the target's branches and worktrees unchanged.
 - `freeze-refused` freeze on the spike's session refused, exit 2: it has no candidate.
 - `end-spike` `end demo` after the prototyper committed code in the checkout: the checkout gone; `git branch -a` and `git worktree list` in the target show main and the shaping branch only; the target holds neither the spike's commit nor its file.
-- `throwaway`, `end-throwaway` the same start and end for a throwaway prototype.
+- `throwaway`, `restart-throwaway`, `end-throwaway` the same start for a throwaway prototype, served by restart from its checkout, then end stopping it and removing the checkout.
 - `end-again` a second end refused, exit 2: no session.
 
 ## How to get to it (user POV)
@@ -33,7 +33,7 @@ The target: a scratch copy of `tests/fixtures/prototype-target` under the run's 
 - **Start a spike** (`start-spike`). Exit 0; the `checkout:` line names a directory that is no worktree of the target and lies inside none; `git remote` there prints nothing; `git branch -a` in the target prints `main`, `spec/demo`.
 - **Freeze refused** (`freeze-refused`). After the drive commits `spike.py` in the checkout: exit 2, stderr naming no candidate.
 - **End** (`end-spike`). Exit 0; the checkout gone; worktrees the target and the shaper's only, branches `main`, `spec/demo`; `git cat-file -e <spike commit>` in the target fails; no commit of any ref touches `spike.py`.
-- **Throwaway** (`throwaway`, `end-throwaway`). Start exit 0 with its checkout outside every worktree; end exit 0, the checkout gone.
+- **Throwaway** (`throwaway`, `restart-throwaway`, `end-throwaway`). Start exit 0 with its checkout outside every worktree; restart exit 0, `prototype: <address> from <checkout>`, the address answering 200; end exit 0, the checkout gone and the address answering nothing.
 - **End again** (`end-again`). Exit 2, stderr `no prototype session demo`.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged.
 

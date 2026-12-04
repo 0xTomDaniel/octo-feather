@@ -4603,8 +4603,19 @@ def drive_prototype_spike(f: Feature) -> None:
     f.check("throwaway", lambda r: r.code == 0 and checkout(r).is_dir() and outside(r))
     out = (f.d / "throwaway.stdout").read_text()
     thrown = Path(next((ln.removeprefix("checkout: ") for ln in out.splitlines() if ln.startswith("checkout: ")), sc / "none"))
-    f.run("end-throwaway", "octo-feather-prototype", "end", "demo")
-    f.check("end-throwaway", lambda r: r.code == 0 and not thrown.exists())
+    f.run("restart-throwaway", "octo-feather-prototype", "restart", "demo")
+    served = (f.d / "restart-throwaway.stdout").read_text().strip()
+    address = served.split()[1] if served.startswith("prototype: ") else ""
+    f.obs("restart-throwaway", "answers", str(http_ask(address, "GET", "/")[0]) if address else "")
+    f.check("restart-throwaway", lambda r: r.code == 0 and served == f"prototype: {address} from {thrown}"
+            and r.o["answers"] == "200")
+    try:
+        f.run("end-throwaway", "octo-feather-prototype", "end", "demo")
+        f.obs("end-throwaway", "answers", str(http_ask(address, "GET", "/")[0]) if address else "")
+        f.check("end-throwaway", lambda r: r.code == 0 and not thrown.exists() and r.o["answers"] == "0")
+    finally:  # a no-op once end ran
+        subprocess.run([f.s.kit, "octo-feather-prototype", "stop", "demo"], cwd=shape, capture_output=True,
+                       env=case_env(f.env), check=False)
     f.run("end-again", "octo-feather-prototype", "end", "demo")
     f.check("end-again", lambda r: r.code == 2 and "no prototype session demo" in r.err)
     f.env, f.pre = {}, []
