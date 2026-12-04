@@ -306,20 +306,53 @@ def unsettled(spec: Path) -> list[str]:
     return lines
 
 
-def owner_notes(spec: Path) -> dict[str, list[dict[str, Any]]]:
-    """Per page of the session (its path from the spec's folder), the owner's note events in its
-    spool, each with `sent`: a hand-off covers it (module docstring, state)."""
+@dataclasses.dataclass(frozen=True)
+class Note:
+    """One owner's note event of a session page's spool, narrowed from Spec Chat's event once."""
+
+    page: str  # the page's path from the spec's folder
+    file: str  # its spool file name: immutable, never removed (Spec Chat's event schema)
+    id: str
+    anchor: str
+    text: str
+    sent: bool  # a hand-off covers it (not in Spec Chat's draft_ids)
+
+
+def owner_notes(spec: Path) -> list[Note]:
+    """The owner's notes in the spools of the spec and each mockup of its set, by file name."""
     spool = spool_reader()
-    found: dict[str, list[dict[str, Any]]] = {}
+    notes: list[Note] = []
     for page in [spec, *mockups(spool, spec)]:
         events = spool.read_events(str(page) + ".review")
         drafts = spool.draft_ids(events)
-        found[page.relative_to(spec.parent).as_posix()] = [
-            {**e, "sent": e["body"].get("id") not in drafts}
-            for e in events
-            if e["actor"] != AGENT_SIDE and e["body"].get("event") in NOTE_EVENTS
-        ]
-    return found
+        for e in events:
+            body = e["body"]
+            if e["actor"] == AGENT_SIDE or body.get("event") not in NOTE_EVENTS:
+                continue
+            notes.append(
+                Note(
+                    page=page.relative_to(spec.parent).as_posix(),
+                    file=e["name"],
+                    id=str(body.get("id")),
+                    anchor=str(body.get("anchorId") or ""),
+                    text=" ".join(str(body.get("text") or "").split()),
+                    sent=body.get("id") not in drafts,
+                )
+            )
+    return sorted(notes, key=lambda n: (n.page, n.file))
+
+
+def note_files(spec: Path) -> dict[str, list[str]]:
+    """What freeze records for state: per page, the owner's note files its spool holds now."""
+    seen: dict[str, list[str]] = {}
+    for note in owner_notes(spec):
+        seen.setdefault(note.page, []).append(note.file)
+    return seen
+
+
+def sent_while_frozen(spec: Path, seen: dict[str, list[str]]) -> list[Note]:
+    """The notes sent while frozen (module docstring, state): sent, and no file NOTE_FILES saw."""
+    return [n for n in owner_notes(spec) if n.sent and n.file not in seen.get(n.page, [])]
 
 
 def dirty(checkout: Path) -> list[str]:
@@ -583,7 +616,7 @@ def freeze(args: argparse.Namespace) -> list[str]:
         record = session.data
         shaper = Path(record["shaper"])
         spec = shaper / record["spec"]
-        seen = {page: sorted(e["name"] for e in es) for page, es in owner_notes(spec).items()}
+        seen = note_files(spec)
         refuse_unready(record, shaper, spec)
         candidate = make_candidate(record, shaper)
         stop_frozen(shaper, session, remove=True)
@@ -699,15 +732,10 @@ def state(args: argparse.Namespace) -> list[str]:
         msg = f"the record of {args.slug} holds no notes of its freeze: freeze again"
         raise FailedError(msg)
     spec = Path(session.data["shaper"]) / session.data["spec"]
-    lines: list[str] = []
-    for page, events in owner_notes(spec).items():
-        seen = set(frozen["notes"].get(page, []))
-        for e in sorted(events, key=lambda e: e["name"]):
-            if e["sent"] and e["name"] not in seen:
-                body = e["body"]
-                on = f" on #{body['anchorId']}" if body.get("anchorId") else ""
-                text = " ".join(str(body.get("text") or "").split())
-                lines.append(f"note: {page}: {body.get('id')}{on}: {text[:120]!r}")
+    lines = [
+        f"note: {n.page}: {n.id}{f' on #{n.anchor}' if n.anchor else ''}: {n.text[:120]!r}"
+        for n in sent_while_frozen(spec, frozen["notes"])
+    ]
     if not lines:
         return ["state: frozen", f"candidate: {candidate}"]
     return ["state: live", f"withdrawn: {candidate}", *lines]
