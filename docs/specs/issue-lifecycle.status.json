@@ -756,6 +756,14 @@
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
+    },
+    "acceptance-lane-start-usage-off": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-lane-start-usage-off-ended": {
+      "status": "planned",
+      "pr": null
     }
   }
 }
