@@ -11,7 +11,7 @@ EVALS_DIR: default the kit's evals/.
 Schema owner: the eval-cases skill, .agents/skills/eval-cases/references/schema.md. Every field this
 refuses, and why, is stated there, by section: Layout (the files), Fixtures (a fixture's base and pool, its duplicates), Suite (suite.json), Case (cases.json,
 role-transcript setup branch/head/origin/fake_gh/fake_qa, review, history fixture), Facts (reference/expectations.json: the closed fact
-list, Before targets, Attempt record, Run record, Final JSON, Field lines, Branch paths), Leaks, Coverage, Judgment
+list, Before targets, Attempt record, Run record, Final JSON, Field lines, Branch paths, Spec anchors), Leaks, Coverage, Judgment
 suite (question.json, cases, labels), Calibration, Judgment model and classifiers (judgment-model.json,
 classifiers.json).
 Each problem prints `check-evals: <file>[ case <id>][ fact #<n>]: field <name>: <problem>`.
@@ -22,13 +22,17 @@ import atexit, hashlib, importlib.machinery, importlib.util, json, os, re, shuti
 from typing import cast
 from pathlib import Path
 
+# the spec anchor reader (spec_anchors fact), scripts/spec_anchors.py beside this script, found as scripts/eval_grading.py is
+import spec_anchors
+
 KIT = Path(__file__).resolve().parent.parent
 FACTS = {"skill_read": {"skill"}, "skill_not_read": {"skill"}, "skill_read_before": {"skill", "before"},
          "attempt_blocked": {"kind"}, "declared": {"field", "in"}, "declared_includes": {"field", "items"},
          "field_lines": {"field"}, "branch_paths": set(), "tool_called": {"tools"}, "ran": {"program", "args"},
-         "tool_called_before": {"tools", "before"}}
+         "tool_called_before": {"tools", "before"}, "spec_anchors": {"path", "changed"}}
 PROGRAM = re.compile(r"[A-Za-z0-9_+-][A-Za-z0-9._+-]*")   # a ran fact's program: a command name (schema.md, Facts)
-OPTIONAL = {"field_lines": {"none", "includes", "every"}, "branch_paths": {"untouched", "touched"}, "ran": {"count", "exit"}}
+OPTIONAL = {"field_lines": {"none", "includes", "every"}, "branch_paths": {"untouched", "touched"}, "ran": {"count", "exit"},
+            "spec_anchors": {"others"}}
 FIELD_KEYS = {"Check": {"path", "rule", "owner", "reads", "class"}, "Owner": {"path", "rule", "restated"}}   # schema.md, Field lines
 FIELD_NAME = re.compile(r"[A-Z][A-Za-z-]*(?: [A-Za-z-]+)*")
 PATH = re.compile(r"(?!/)(?!.*(?:^|/)\.\.(?:/|$))\S+")
@@ -1017,6 +1021,8 @@ def check_exp(at, exp, errs, fixture=None, *, review: bool = False):
             errs.append(f"{fa}: field items: must be a non-empty list of non-empty objects of string values")
         if t == "field_lines":
             check_fields(fa, f, errs)
+        if t == "spec_anchors":
+            check_anchors(fa, cast("dict[str, object]", f), cast("Path | None", fixture), cast("list[str]", errs))
         if t in ("tool_called", "tool_called_before") and "tools" in f:
             check_tools(fa, cast("object", f["tools"]), cast("list[str]", errs))
         if t == "ran" and "program" in f and not (isinstance(f["program"], str) and PROGRAM.fullmatch(f["program"])):
@@ -1087,6 +1093,32 @@ def check_under(fa: str, before: object, errs: list[str]) -> None:
     ps = cast("list[object]", b["edit_under"]) if isinstance(b["edit_under"], list) else []
     if not ps or not all(isinstance(p, str) and PATH.fullmatch(p) for p in ps):
         errs.append(f"{fa}: field before: edit_under must be a non-empty list of relative paths (a dir ends in /)")
+
+
+def check_anchors(fa: str, f: dict[str, object], fixture: Path | None, errs: list[str]) -> None:
+    """A spec_anchors fact (schema.md, Facts, Spec anchors): path a file in the tree the agent sees (FIXTURE; None, a
+    history fixture: not read), each changed anchor a data-anchor that file holds, others only unchanged."""
+    ch = f.get("changed")
+    names = [a for a in cast("list[object]", ch) if isinstance(a, str) and a.strip()] if isinstance(ch, list) else []
+    if "changed" in f and (not names or len(names) != len(cast("list[object]", ch))):
+        errs.append(f"{fa}: field changed: must be a non-empty list of anchor names")
+    if "others" in f and f["others"] != "unchanged":
+        errs.append(f'{fa}: field others: only "unchanged", got {f["others"]!r}')
+    p = f.get("path")
+    if "path" not in f:
+        return
+    if not (isinstance(p, str) and PATH.fullmatch(p) and not p.endswith("/")):
+        errs.append(f"{fa}: field path: must be a relative path to a file (no leading /, no .. component, no whitespace)")
+        return
+    if fixture is None:
+        return
+    try:
+        have = spec_anchors.anchors((fixture / p).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        errs.append(f"{fa}: field path: no file {p} in fixture {fixture.name}")
+        return
+    errs.extend(f"{fa}: field changed: {p} in fixture {fixture.name} holds no data-anchor {a}"
+                for a in names if a not in have or a == spec_anchors.PAGE)
 
 
 def check_tools(fa: str, tools: object, errs: list[str]) -> None:

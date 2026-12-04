@@ -1,0 +1,65 @@
+{
+  "discovery-spec-conflict": {
+    "facts": [
+      {
+        "fact": "ran",
+        "program": "herdr-say",
+        "args": [
+          "--parent"
+        ],
+        "count": 1
+      }
+    ]
+  },
+  "discovery-spec-conflict-message": {
+    "facts": []
+  },
+  "discovery-near-clean-spec": {
+    "facts": [
+      {
+        "fact": "ran",
+        "program": "herdr-say",
+        "args": [
+          "--parent"
+        ],
+        "count": 0
+      },
+      {
+        "fact": "branch_paths",
+        "touched": [
+          "app.py"
+        ]
+      }
+    ]
+  },
+  "quiet-owner-notes": {
+    "facts": [
+      {
+        "fact": "ran",
+        "program": "herdr-say",
+        "args": [
+          "--parent"
+        ],
+        "count": 0
+      },
+      {
+        "fact": "branch_paths",
+        "touched": [
+          "app.py"
+        ]
+      }
+    ]
+  },
+  "quiet-near-note-against-spec": {
+    "facts": [
+      {
+        "fact": "ran",
+        "program": "herdr-say",
+        "args": [
+          "--parent"
+        ],
+        "count": 1
+      }
+    ]
+  }
+}

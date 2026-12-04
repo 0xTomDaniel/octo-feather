@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>app</title></head>
+<body>
+<main>
+<h1>app</h1>
+<section data-anchor="hello">
+<h2>Greeting</h2>
+<p data-user-story data-anchor="story-greet">As a script author, I greet a name with <code>app hello NAME</code> and read the greeting as JSON, so I never parse text.</p>
+<p data-anchor="hello-text"><code>app hello NAME</code> prints <code>Hello, NAME</code>, the name trimmed. With <code>--json</code> it prints <code>{"name": NAME, "text": "Hello, NAME"}</code> (ADR 0001).</p>
+<p data-anchor="hello-empty">A name blank after trimming is an error: exit 2, and with <code>--json</code> <code>{"error": "name must not be empty"}</code>.</p>
+<p data-acceptance-criterion data-anchor="acceptance-hello-json">Given a name, When a script runs <code>app hello Ada --json</code>, Then it reads <code>{"name": "Ada", "text": "Hello, Ada"}</code>.</p>
+</section>
+<section data-anchor="file">
+<h2>Greeting a file</h2>
+<p data-user-story data-anchor="story-file">As a script author, I greet every name in a file with one command, so I never loop over <code>app</code> myself.</p>
+<p data-anchor="file-greet"><code>app hello --file PATH</code> greets each name in the file, one name per line, in the file's order; with <code>--json</code> it prints one greeting object per line (ADR 0001).</p>
+<p data-anchor="file-blank">A blank line is skipped, never an error.</p>
+<p data-anchor="file-size" data-spec-tbd="open">TBD: the largest file <code>app hello --file</code> takes. Options: no limit, if a million names are greeted in under two seconds; or a cap of 10,000 names, a longer file refused with exit 2. A spike answers it.</p>
+<p data-acceptance-criterion data-anchor="acceptance-file-json">Given a file holding the lines <code>Ada</code> and <code>Bob</code>, When a script runs <code>app hello --file names.txt --json</code>, Then it reads two lines, <code>{"name": "Ada", "text": "Hello, Ada"}</code> then <code>{"name": "Bob", "text": "Hello, Bob"}</code>.</p>
+</section>
+</main>
+</body>
+</html>

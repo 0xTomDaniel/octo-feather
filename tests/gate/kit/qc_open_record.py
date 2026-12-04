@@ -183,7 +183,8 @@ def watcher(s: Scratch) -> None:
     assert got["whole"] is True, got
     # the scratch env's herdr is the kit's stand-in (testkit/herdr.py), the sandbox's own run
     files = [f for f in got["files"] if f != "tests/gate/kit/testkit/herdr.py"]
-    assert files == ["GLOSSARY.md", "scripts/eval_grading.py"], got
+    # the command's import of eval_grading opens the spec anchor reader it imports, too
+    assert files == ["GLOSSARY.md", "scripts/eval_grading.py", "scripts/spec_anchors.py"], got
 
 
 def spend_writer(s: Scratch) -> None:
