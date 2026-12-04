@@ -11,6 +11,10 @@ its gh side, read by no command here, the draft PR that branch opened, #65, as g
 (lane-promote-realcase.json, recorded by testkit/capture.py): the test checks the commit the
 command makes here is the one GitHub shows first. The demo's identity and date are set, so the
 commit is the demo's to the byte.
+
+The throwaway demo (#1463): testkit/recordings/promote-throwaway-realcase.bundle, realcase main
+after spec PR #66 (spec/gh1459-throwaway, shaped with a throwaway prototype) merged onto the
+bundle above's main, as a thin bundle on it; lane-promote-throwaway.json, #66 as gh listed it.
 """
 
 from __future__ import annotations
@@ -30,6 +34,9 @@ CMD = kit("octo-feather-lane")
 RECORDINGS = HERE / "recordings"
 BUNDLE = RECORDINGS / "prototype-realcase.bundle"
 DRAFT = RECORDINGS / "lane-promote-realcase.json"
+THROWAWAY = RECORDINGS / "promote-throwaway-realcase.bundle"
+THROWAWAY_PR = RECORDINGS / "lane-promote-throwaway.json"
+NO_PROMOTION = "a spike and a throwaway prototype have no promotion"
 SLUG = "gh1459-demo"
 LANE = "gh1459-promote-demo"
 # The accepted candidate's change, and the file only the withdrawn first candidate held.
@@ -37,8 +44,8 @@ PROTO_FILES = ("realcase/app/greet.py", "realcase/app/test_greet.sh")
 WITHDRAWN = "realcase/app/notes.txt"
 
 
-def recorded(request: str) -> dict[str, object]:
-    tape = json.loads(DRAFT.read_text())
+def recorded(request: str, tape_file: Path = DRAFT) -> dict[str, object]:
+    tape = json.loads(tape_file.read_text())
     return json.loads(next(r["out"] for r in tape if r["request"] == request))
 
 
@@ -102,7 +109,8 @@ def promote_realcase(s: Scratch) -> None:
 def promote_refused(s: Scratch) -> None:
     """The refusals (`octo-feather-lane --help`, promote), each exit 1, the branch unchanged: on a
     scratch target whose main holds no removing commit (a candidate merged as is), `no commit in
-    origin/main's history removes a prototype candidate of p`; on the realcase demo's lane branch
+    origin/main's history removes a prototype candidate of p`, saying a spike and a throwaway
+    prototype have no promotion; on the realcase demo's lane branch
     with a commit of its own past main, `... the promotion is the lane branch's first commit`."""
     origin, w = s.root / "scratch.git", s.root / "t"
     s.git(s.root, "init", "-q", "--bare", "-b", "main", str(origin))
@@ -125,6 +133,7 @@ def promote_refused(s: Scratch) -> None:
     s.git(w, "switch", "-q", "-c", "lane", "origin/main")
     r = s.run([CMD, "promote", "p"], cwd=w, want=1)
     assert "no commit in origin/main's history removes a prototype candidate of p" in r.err, r.err
+    assert NO_PROMOTION in r.err, r.err
     w = lane(s)
     (w / "x.txt").write_text("x\n")
     s.git(w, "add", "-A")
@@ -135,5 +144,40 @@ def promote_refused(s: Scratch) -> None:
     assert s.git(w, "rev-parse", "HEAD") == head
 
 
+def promote_throwaway(s: Scratch) -> None:
+    """prototyping#acceptance-disposable-no-promotion on the realcase demo (#1463): a fresh clone
+    of realcase main after spec PR #66 merged (spec/gh1459-throwaway, shaped with a throwaway
+    prototype: as gh lists it, merged with a merge commit, none of its commits a candidate or a
+    removing commit; main still holds #62's removing commit of gh1459-demo), on a lane branch from
+    it. `octo-feather-lane promote gh1459-throwaway` exits 1 saying a spike and a throwaway
+    prototype have no promotion; the lane branch, every ref and the tree unchanged."""
+    origin, w = s.root / "origin.git", s.root / "w"
+    s.git(s.root, "init", "-q", "--bare", "-b", "main", str(origin))
+    s.git(origin, "fetch", "-q", str(BUNDLE), "refs/*:refs/*")
+    before = s.git(origin, "rev-parse", "main")
+    s.git(origin, "fetch", "-q", str(THROWAWAY), "main:main")
+    s.run(["git", "clone", "-q", str(origin), str(w)])
+    s.git(w, "switch", "-q", "-c", "gh1459-throwaway-lane", "origin/main")
+    pr = recorded("pr view 66 --json state,mergeCommit,headRefName,commits", THROWAWAY_PR)
+    commits = cast("list[dict[str, str]]", pr["commits"])
+    tip = s.git(w, "rev-parse", "HEAD")
+    assert (pr["state"], pr["headRefName"]) == ("MERGED", "spec/gh1459-throwaway"), pr
+    assert cast("dict[str, str]", pr["mergeCommit"])["oid"] == tip, (pr, tip)
+    assert s.git(w, "rev-list", "--parents", "-n1", tip).split()[1:] == [
+        before,
+        commits[-1]["oid"],
+    ]
+    assert not [c for c in commits if "Prototype-" in c["messageBody"]], commits
+    fmt = "--format=%(trailers:key=Prototype-Removed,valueonly)"
+    assert s.git(w, "log", fmt, "origin/main").split(), "no other slug's removing commit"
+    refs = s.git(w, "for-each-ref", "--format=%(refname) %(objectname)")
+    r = s.run([CMD, "promote", "gh1459-throwaway"], cwd=w, want=1)
+    assert NO_PROMOTION in r.err, r.err
+    assert r.out == "", r.out
+    assert s.git(w, "rev-parse", "HEAD") == tip
+    assert s.git(w, "for-each-ref", "--format=%(refname) %(objectname)") == refs
+    assert s.git(w, "status", "--porcelain", "--untracked-files=all") == ""
+
+
 if __name__ == "__main__":
-    main(promote_realcase, promote_refused)
+    main(promote_realcase, promote_refused, promote_throwaway)
