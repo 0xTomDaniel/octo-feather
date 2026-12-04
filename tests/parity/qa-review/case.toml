@@ -1,12 +1,17 @@
-# The parity lever's case for tests/qa-review.sh, its setup moved from tests/lib/qa.sh's bash, its assertions into typed Python
-# on the testkit's stand-ins (#998; tests/parity/lever.py --help).
-old = "tests/qa-review.sh"
-old_at = "0ba3d1db"
-# Every file under tests/ the old test sources, runs or reads at old_at (lever.py --help).
-needs = ["tests/lib/qa.sh", "tests/gate/kit/testkit/pi_agent.py"]
-# The in-process test it moved to (#1090): record, combine and review of scripts/eval_grading.py.
+# The parity lever's case for the review case's test (tests/parity/lever.py --help). Its first old side, tests/qa-review.sh
+# at 0ba3d1db (#998, moved in-process by #1090), asserts review.json without the `sent` key #1444 (a4e98805) added on
+# purpose; it is now the in-process test that replaced it, at 1c755207 (gh1439 with #1444), before #1452 ran its body as
+# a scenario command through `case` (tests/gate/kit/qa_stored.py) so a claims gate captures it.
+old = "tests/gate/kit/test_qa_stored.py::test_qa_review"
+old_at = "1c755207"
+# Every file under tests/ the old test needs at old_at (lever.py --help): its fixtures (kit conftest) and the testkit.
+needs = ["tests/gate/kit/conftest.py", "tests/gate/kit/testkit"]
+# The same item, its body now the scenario qa_review of tests/gate/kit/qa_stored.py: record, combine and review of
+# scripts/eval_grading.py.
 new = "tests/gate/kit/test_qa_stored.py::test_qa_review"
 
-# How the clean old run shows it ran each file a defect patches (lever.py --help): coverage: scripts/eval_grading.py, the module the Python kit script octo-feather-qa imports, run by the kit venv's python: coverage.py measures it.
+# How the clean old run shows it ran each file a defect patches (lever.py --help): open: the in-process test imports
+# scripts/eval_grading.py in the pytest process itself, which carries no item's GATE_ITEM, so coverage.py's map cannot
+# credit it to the item; the import's open of the module is the kernel's record.
 [ran]
-"scripts/eval_grading.py" = "coverage"
+"scripts/eval_grading.py" = "open scripts/eval_grading.py"

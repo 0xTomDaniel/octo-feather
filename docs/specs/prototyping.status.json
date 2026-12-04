@@ -15,12 +15,22 @@
       "pr": null
     },
     "acceptance-freeze-open-note": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T092905Z-77585a48",
+      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "tests": [
+        "tests/gate/kit/prototype_freeze.py"
+      ]
     },
     "acceptance-unfreeze": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T092905Z-ae219bf6",
+      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "tests": [
+        "tests/gate/kit/prototype_state.py"
+      ]
     },
     "acceptance-spec-pr-artifacts": {
       "status": "planned",
@@ -51,32 +61,54 @@
       "pr": null
     },
     "acceptance-disposable-findings": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T093341Z-04c986be",
+      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "tests": []
     },
     "acceptance-disposable-outside": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T092905Z-0e9fc49b",
+      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "tests": [
+        "tests/gate/kit/prototype_disposable.py"
+      ]
     },
     "acceptance-findings-in-spec": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T093341Z-1306ac95",
+      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "tests": []
     },
     "acceptance-disposable-no-promotion": {
       "status": "planned",
       "pr": null
     },
     "acceptance-fixture-write": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T092905Z-5b8cacad",
+      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "tests": [
+        "tests/gate/kit/prototype_restart.py"
+      ]
     },
     "acceptance-shaper-discovery": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T163959Z-59e87c7a",
+      "commit": "dea988f5e8434be99c111e8d460af626c50f5310",
+      "tests": []
     },
     "acceptance-shaper-quiet": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261204T093340Z-e3573ccc",
+      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "tests": []
     },
     "acceptance-build-context": {
       "status": "planned",
