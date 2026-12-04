@@ -586,6 +586,10 @@
         "tests/gate/kit/lane_merge_guard.py"
       ]
     },
+    "acceptance-merge-guard-qc-status": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-merge-guard-head": {
       "status": "built",
       "pr": 1269,
