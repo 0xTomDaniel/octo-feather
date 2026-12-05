@@ -23,12 +23,16 @@ LIMIT_S = "180"
 def target(s: Scratch, files: Mapping[str, str] = {}, exe: tuple[str, ...] = ()) -> Path:
     """S's repo: the good demo spec (tests/fixtures/spec-status/good) and FILES committed (those
     in EXE executable), its status file then initialized at that commit (octo-feather-spec-status
-    init) and committed."""
+    init) and committed, both on a branch off an empty main merged into it, as a spec PR's: the spec
+    is not on the default branch at init, so every criterion starts planned (issue-lifecycle
+    #spec-status-prior). Left on main."""
     r = s.root / "repo"
     (r / "docs" / "specs").mkdir(parents=True)
     s.git(r, "init", "-q", "-b", "main")
     for k, v in (("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false")):
         s.git(r, "config", k, v)
+    s.git(r, "commit", "-q", "--allow-empty", "-m", "main")
+    s.git(r, "checkout", "-q", "-b", "spec")
     shutil.copy(FIXTURES / "spec-status" / "good" / "demo.spec.html", r / "docs" / "specs")
     for name, text in files.items():
         (r / name).parent.mkdir(parents=True, exist_ok=True)
@@ -41,6 +45,9 @@ def target(s: Scratch, files: Mapping[str, str] = {}, exe: tuple[str, ...] = ())
     s.run([kit("octo-feather-spec-status"), "init", "docs/specs/demo.spec.html", short], cwd=r)
     s.git(r, "add", "-A")
     s.git(r, "commit", "-qm", "status")
+    s.git(r, "checkout", "-q", "main")
+    s.git(r, "merge", "-q", "--ff-only", "spec")
+    s.git(r, "branch", "-q", "-d", "spec")
     return r
 
 
