@@ -31,16 +31,26 @@
       "pr": null
     },
     "acceptance-codemode-every-role": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 833,
+      "record": "20261205T195932Z-9b75b444",
+      "commit": "7f04e7bf5a533dff89a0ec5d829c452785d71233",
+      "tests": [
+        "tests/web-tools.sh"
+      ]
     },
     "acceptance-reflector-tools": {
       "status": "planned",
       "pr": null
     },
     "acceptance-shaper-launch": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 531,
+      "record": "20261205T195933Z-c900df88",
+      "commit": "7f04e7bf5a533dff89a0ec5d829c452785d71233",
+      "tests": [
+        "tests/shape.sh"
+      ]
     },
     "acceptance-shaper-repair": {
       "status": "planned",
@@ -63,8 +73,13 @@
       "pr": null
     },
     "acceptance-fresh-independent-worker": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 882,
+      "record": "20261205T195934Z-97fc3bc0",
+      "commit": "7f04e7bf5a533dff89a0ec5d829c452785d71233",
+      "tests": [
+        "tests/gate/kit/herdr_messaging.py"
+      ]
     },
     "acceptance-task-contract-fit": {
       "status": "planned",
@@ -136,12 +151,22 @@
       "pr": null
     },
     "acceptance-stash-guard": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1309,
+      "record": "20261205T195935Z-2a89b0b2",
+      "commit": "7f04e7bf5a533dff89a0ec5d829c452785d71233",
+      "tests": [
+        "tests/gate/kit/launch_stash_guard.py"
+      ]
     },
     "acceptance-stash-guard-private-path": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1324,
+      "record": "20261205T195935Z-0a96b74e",
+      "commit": "7f04e7bf5a533dff89a0ec5d829c452785d71233",
+      "tests": [
+        "tests/gate/kit/launch_stash_guard.py"
+      ]
     }
   }
 }
