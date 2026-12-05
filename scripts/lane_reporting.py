@@ -762,14 +762,10 @@ repos/<repository>/contents/gate-budget.toml`; by merge-ask at the PR head), kep
 policy: TOML, read with the standard library, a file of its own so a budget change changes no gate configuration
 (octo-feather-gate config) and no qc contract. Keys: budget_seconds (a number > 0), growth_share (a number >= 0:
 GROWN when the run is more than that share over the trend's median), trend_runs (an integer >= 1: that many passed
-full runs before the latest make the trend; 5 shown with no file); optional test_cpu_seconds (a number > 0: the
-per-test CPU budget the gate's runner reads, tests/gate/conftest.py; not read here); optional heavy_items,
-heavy_slots, eval_slots, slot_grace_seconds, slot_bound_seconds (the box's run slots: octo-feather-slot --help;
-not read here); optional fast_workers and fast_runs (the fast tier's worker count and how many fast-tier
-runs run at once on the box: tests/gate/heavy_slot.py; not read here); optional qc_demo_runs (demo runs at once
-in one qc run: scripts/octo-feather-qc; not read here); optional parity_pass_period_days,
-parity_pass_wall_seconds and parity_pass_cpu_seconds (the post-merge parity pass: post-merge step 5; not read here).
-Anything else is `unread: gate-budget.toml (<repo>)`.
+full runs before the latest make the trend; 5 shown with no file). Every other key is another reader's, read and
+checked by it, never here (the per-test CPU budget, the run slots, the lane start's, the parity pass's: each in the
+file's comment beside it), so a new reader's key needs no change here. A file that is no TOML, or whose three keys are
+missing or out of range, is `unread: gate-budget.toml (<repo>)`.
 
 Every time prints as its UTC instant and `(<age> ago)` at the report's instant. A source it cannot
 read prints as `unread: <source>: <reason>` where its facts would be; a log's unparsable lines are
