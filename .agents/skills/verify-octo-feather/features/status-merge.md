@@ -17,7 +17,7 @@ Drive criterion: `issue-lifecycle#acceptance-status-rows-refuse`
 
 ## How to get to it (user POV)
 
-- A supervisor or worker, in a pane `pi-role` launched, runs `git merge main` (or `just integrate` does): every launch's env carries the driver's git config (`pi-role --help`, Merge driver), and `.gitattributes` names `docs/specs/*.status.json merge=octo-status`. The rule and its refusals: `octo-feather-spec-status --help`, merge.
+- A supervisor or worker, in a pane `pi-role` launched, runs `git merge main` (or `just integrate` does). The driver's git config: `pi-role --help`, Merge driver; its attribute: `.gitattributes`; the rule and its refusals: `octo-feather-spec-status --help`, merge.
 
 ## Driving it with verify-octo-feather
 
