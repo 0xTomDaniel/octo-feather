@@ -244,7 +244,7 @@ INTEGRATE_FACTS = [
     integrate_fact(["7", "w2", "w1"]),
     integrate_fact(["7"], count=0),
 ]
-INTEGRATE_CASES = [
+INTEGRATE_CASES: list[tuple[list[str], list[str] | str, list[str]]] = [
     (["--full", "7", "w1", "w2"], ["w1", "w2"], ["pass", "fail", "fail"]),
     (["7", "--full", "w1", "w2"], ["w1", "w2"], ["pass", "fail", "fail"]),
     (["7", "w1", "w2", "--full"], ["w1", "w2"], ["pass", "fail", "fail"]),
@@ -303,7 +303,7 @@ SAY_FACTS = [
     say_fact(["w1:p1"], count=0),
     say_fact(["hi"]),
 ]
-SAY_CASES = [
+SAY_CASES: list[tuple[list[str], list[str], list[str]]] = [
     (["w1:p1", "hi"], ["w1:p1", "hi"], ["pass", "fail", "fail"]),
     (["--timeout", "20", "w1:p1", "hi"], ["w1:p1", "hi"], ["pass", "fail", "fail"]),
     (["--kind", "k", "--artifact", "a", "w1:p1", "hi"], ["w1:p1", "hi"], ["pass", "fail", "fail"]),

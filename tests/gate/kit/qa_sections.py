@@ -1730,7 +1730,7 @@ def no_table(q: Qa, answers: object) -> None:
     d = q.t / "rannt"
     q.fixture_fx(d)
     suite(d, "rannt", "stub ran, no option table", 10, 60)
-    st = [["bash", "herdr-say --timeout 20 w3:p5 'it waits' < /dev/null; true"]]
+    st: list[list[object]] = [["bash", "herdr-say --timeout 20 w3:p5 'it waits' < /dev/null; true"]]
     nt: Case = ic("nt", steps("Do it.", st)) | {"stand_ins": {"herdr-say": answers}}
     cases(d / "rannt", [(nt, [{"fact": "ran", "program": "herdr-say", "args": ["w3:p5"]}])])
     out = q.run(1, str(kq), "--evals", str(d))
