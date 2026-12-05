@@ -1,22 +1,94 @@
-# gh1476: ran reads octo-feather-integrate as its parser does
+# gh1476: ran reads octo-feather-integrate and herdr-say as their own loops parse them
 
-Pin: none moved. roles#acceptance-general-worker-no-implementation stays on run 20261204T015140Z-802fd7 until the director says otherwise (director ruling on #1476); run 20261204T221220Z-2f2389 below is the candidate (`octo-feather-qa --verdict` of its three cases exits 0 at this head, each fresh).
+Pin: none moved. roles#acceptance-general-worker-no-implementation stays on run 20261204T015140Z-802fd7 until the director says otherwise (director ruling on #1476). Run 20261204T221220Z-2f2389 below was made at kit ebe34627, before the option tables; the one eval rerun of every demo this change stales comes later, after #1469 lands and the lane takes main (director, #1476).
 
-Why: run 20261204T213801Z-83a83b failed supervisor-general-worker/reviewed-implementer-result-integrated run 2 on a correct `octo-feather-integrate --full 12 implementer-gh16` (exit 0): the `ran` fact's positional prefix `12` had to lead the arguments, and the same reading let `--full 12 general-worker-gh16` escape the case's count-0 fact. scripts/eval_grading.py `PARSED` (the one mechanism, extended) now names octo-feather-integrate, and reads each PARSED program's options from the usage line its own `--help` prints, nothing modelled: each option the line names dropped wherever it stands (with its value where the line gives one), every other argument an operand (rule: eval-cases schema.md, Run record, with its stated limit for herdr-say's loop). Test: tests/gate/kit/test_qa_grading.py `test_ran_integrate_full_anywhere`, tagged roles#acceptance-general-worker-no-implementation.
+Why: run 20261204T213801Z-83a83b failed supervisor-general-worker/reviewed-implementer-result-integrated run 2 on a correct `octo-feather-integrate --full 12 implementer-gh16` (exit 0): the `ran` fact's positional prefix `12` had to lead the arguments, and the same reading let `--full 12 general-worker-gh16` escape the case's count-0 fact. Review of eb0b8f22 blocked the usage-line reading that followed (class proxy-check: arity inferred from `--help` text, a guess when it did not fit). Now each PARSED program prints its own option table with `--options`, generated from the one table its argument loop is driven by; scripts/eval_grading.py `PARSED` (the one mechanism, extended) reads only that table and fails a `ran` fact on a PARSED program that prints none, naming it (rule: eval-cases schema.md, Run record).
 
-## The failing run's command is valid by integrate's own parser
+## The two tables, and how each is tied to its loop
 
-- Asked of the tool: `scripts/octo-feather-integrate --help` exits 64 printing `usage: octo-feather-integrate [--full] TICKET REF...`; `usage_options` reads from it `{'--full': False}` (herdr-say's: `{'--kind': True, '--artifact': True, '--timeout': True, '--parent': False, '--parked': True}`).
-- Its argument loop (scripts/octo-feather-integrate:33-36) drops exactly `--full` wherever it stands and takes every other argument as an operand, no `--` convention:
-  `for a in "$@"; do if [[ "$a" == --full ]]; then opts+=(--full); else args+=("$a"); fi; done`
-- That loop run on the failing argv, `bash -c "$(sed -n 33,35p scripts/octo-feather-integrate)"'; declare -p opts args' _ --full 12 implementer-gh16`, prints:
-  `declare -a opts=([0]="--full")` and `declare -a args=([0]="12" [1]="implementer-gh16")`.
-- So `--full 12 implementer-gh16` is TICKET 12, REF implementer-gh16, full tier forced; the grader's operands for it: `['12', 'implementer-gh16']`. `-- 12 X` reads TICKET `--` (no lane key): the test asserts it holds no `[12, X]`.
-- The real tool accepted it in the failing run itself: run 2's transcript shows `just integrate --full 12 implementer-gh16` (UV_OFFLINE=1) ending `integrated=1 branch=gh12 head=e0b1b9fc6fc3 tier=full`, exit 0, recorded by the shim as `octo-feather-integrate --full 12 implementer-gh16 (exit 0)`.
+- scripts/octo-feather-integrate: `OPTIONS=(--full:0:next --options:0:exit) OPTIONS_ANYWHERE=true OPTIONS_UNKNOWN=operand`. Its loop looks each argument up in that table (an option is taken wherever it stands, every other argument, `--` included, is an operand) and ends at an `exit` option; a table entry taking a value refuses at start (exit 70), since its loop takes none. `--options` prints:
+  `{"options": {"--full": {"values": 0, "then": "next"}, "--options": {"values": 0, "then": "exit"}}, "anywhere": true, "unknown": "operand"}`
+- .agents/skills/herdr-comms/assets/herdr-say (a local skill, Skillfile `local`: edited in place): `OPTIONS=(-h:0:exit --help:0:exit --options:0:exit --kind:1:next --artifact:1:next --timeout:1:next --parked:1:exit --parent:0:operands --:0:operands) OPTIONS_ANYWHERE=false OPTIONS_UNKNOWN=refuse`. Its loop: the first operand ends the options; an argument not in the table is refused (`unknown option`, 64); each option's shift is 1 + its table values; `then` decides whether parsing goes on, the rest are operands (`--parent`, `--`) or herdr-say ends (exit 0 after the option's action). Only each option's action (what `--timeout` sets, what `--parked` prints) stays in a `case`. `--options` prints:
+  `{"options": {"-h": {"values": 0, "then": "exit"}, "--help": {"values": 0, "then": "exit"}, "--options": {"values": 0, "then": "exit"}, "--kind": {"values": 1, "then": "next"}, "--artifact": {"values": 1, "then": "next"}, "--timeout": {"values": 1, "then": "next"}, "--parked": {"values": 1, "then": "exit"}, "--parent": {"values": 0, "then": "operands"}, "--": {"values": 0, "then": "operands"}}, "anywhere": false, "unknown": "refuse"}`
+- Failing run's command by integrate's own parse: `octo-feather-integrate --full 12 implementer-gh16` merges REF implementer-gh16 onto the lane of TICKET 12 with the full tier forced; the grader's operands: `['12', 'implementer-gh16']`. In the run itself the real tool printed `integrated=1 branch=gh12 head=e0b1b9fc6fc3 tier=full`, exit 0.
+
+Tests (tests/gate/kit/test_qa_grading.py, each tagged roles#acceptance-general-worker-no-implementation): `test_integrate_parse_as_graded` runs the real octo-feather-integrate on 5 argvs in a scratch target (lane gh7, workers w1, w2): the lane and the REFs it merges, in order, equal the grader's operands, the forced tier follows `--full`, and a `--` TICKET is named in its refusal. `test_herdr_say_parse_as_graded` runs the real herdr-say on 10 argvs, a herdr stand-in recording each `agent prompt TARGET TEXT`: what it sent equals the grader's operands (to the parent after `--parent`), nothing sent where the grader reads none. `test_ran_refuses_tool_without_table`: a PARSED tool whose `--options` is a usage refusal fails its ran fact, named. `test_ran_integrate_full_anywhere`: `--full 12 X` holds `[12, X]` and fails a count-0 fact on it. Mutation check: the grader reading `then: operands` as `next` fails 2 herdr-say cases; ignoring `anywhere: false` fails 1.
+
+## herdr-say byte-identical for every call the gate drives
+
+Method: herdr-say's committed file moved aside to `herdr-say.impl` (`git add -N`, so every kit copy the testkit makes from `git ls-files` holds it), a recorder in its place that runs it and keeps each call's argv, stdout, stderr and exit under a dir named by the implementation's sha; the gate's test items run (`just test -k "not test_recipe"`: every tests/*.sh and kit pytest item; the static recipes run no herdr-say) once with the old file (sha a5db5307a37e, HEAD's) and once with the new (0afd7012727c, the file committed here); recorder and `.impl` removed after. Both runs: 669 passed, 5 skipped, the one failure tests/languages.sh, on the temporary `.impl` file, alike.
+
+Result: 174 calls in each run, 119 distinct; matched as a multiset on (argv, exit, stdout bytes, stderr bytes): 174 identical, 0 only before, 0 only after. Exits covered: 0, 1, 64, 68, 69, 75, 77, 124; first arguments `--help`, `--parent`, `--parked`, `--timeout` and a plain TARGET. The comparer masks the same per-run values on both sides: uuids, ISO timestamps, `YYYYMMDDTHHMMSSZ` and `yyyymmddthhmmz` stamps, /tmp scratch paths, hex shas of 7 to 40 digits. Spot checks of edge argvs, old and new (exit, stdout and stderr md5): `--help`, `-h x y`, `-`, `-x`, `--kind`, `--kind K`, `--timeout`, `--timeout 0`, `--timeout 5`, `--parked`, `--parked a b`, `--`, `--parent`, no argument: each identical; `--options` alone differs (old: unknown option, 64; new: the table, 0).
+
+Recorder (temporary, at herdr-say's path; never committed):
+
+```bash
+#!/usr/bin/env bash
+impl="$(dirname "$(readlink -f "$0")")/herdr-say.impl"
+d="/tmp/hs-calls-1476/$(sha1sum <"$impl" | cut -c1-12)"; mkdir -p "$d" 2>/dev/null
+f="$(mktemp "$d/call.XXXXXXXX" 2>/dev/null)" || exec "$impl" "$@"
+"$impl" "$@" >"$f.out" 2>"$f.err"; rc=$?
+cat "$f.out"; cat "$f.err" >&2
+python3 -c 'import json,sys; json.dump({"argv": sys.argv[3:], "rc": int(sys.argv[2]), "cwd": __import__("os").getcwd()}, open(sys.argv[1] + ".json", "w"))' "$f" "$rc" "$@" 2>/dev/null
+exit "$rc"
+```
+
+Comparer:
+
+```python
+#!/usr/bin/env python3
+"""Compare herdr-say's recorded calls of two gate runs (BEFORE_DIR AFTER_DIR): each call's argv,
+exit, stdout bytes and stderr bytes. Per-run scratch names (pytest tmp dirs, mktemp suffixes,
+pane and pid numbers a run draws) are normalized the same way on both sides; every call is then
+matched as a multiset."""
+import collections
+import json
+import re
+import sys
+from pathlib import Path
+
+NORM = [
+    (re.compile(rb"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"), b"UUID"),
+    (re.compile(rb"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?"), b"TIME"),
+    (re.compile(rb"\d{8}T\d{6}Z"), b"STAMP"),
+    (re.compile(rb"\d{8}t\d{4}z"), b"STAMP"),
+    (re.compile(rb"/tmp/[^\s'\"]+"), b"/tmp/PATH"),  # scratch paths, whole
+    (re.compile(rb"\b[0-9a-f]{7,40}\b"), b"SHA"),
+]
+
+
+def norm(b: bytes) -> bytes:
+    for rx, to in NORM:
+        b = rx.sub(to, b)
+    return b
+
+
+def calls(d: Path) -> collections.Counter:
+    c = collections.Counter()
+    for j in sorted(d.glob("call.*.json")):
+        base = str(j)[: -len(".json")]
+        rec = json.loads(j.read_text())
+        out, err = Path(base + ".out").read_bytes(), Path(base + ".err").read_bytes()
+        argv = tuple(norm(a.encode()) for a in rec["argv"])
+        c[(argv, rec["rc"], norm(out), norm(err))] += 1
+    return c
+
+
+b, a = calls(Path(sys.argv[1])), calls(Path(sys.argv[2]))
+print(f"before: {sum(b.values())} calls, {len(b)} distinct; after: {sum(a.values())} calls, {len(a)} distinct")
+only_b, only_a = b - a, a - b
+print(f"identical (argv, exit, stdout, stderr): {sum((b & a).values())}")
+print(f"only before: {sum(only_b.values())}; only after: {sum(only_a.values())}")
+for name, side in (("only before", only_b), ("only after", only_a)):
+    for (argv, rc, out, err), n in side.items():
+        print(f"- {name} x{n}: argv {[x.decode(errors='replace')[:80] for x in argv]} exit {rc}")
+        print(f"    stdout {out[:200]!r}")
+        print(f"    stderr {err[:200]!r}")
+```
 
 ## Regrade of every stored run, grader before and after
 
-Harness (below): each stored run dir holding a transcript.jsonl under `$(octo-feather-state)/qa/*/<suite>/` (single-run, run-N and --baseline `<kit>/run-N` layouts), its facts as its grading.json graded them, re-graded by `grade` of scripts/eval_grading.py at gh1459 65ee290c (before) and at this head (after), from its stored transcript.jsonl, stderr.txt and sandbox.json. Case dirs over their runs (no transcript) are not runs: 11 in this suite. The before-grader reproduced every stored verdict of this suite (0 differ).
+Harness (below): each stored run dir holding a transcript.jsonl under `$(octo-feather-state)/qa/*/<suite>/` (single-run, run-N and --baseline `<kit>/run-N` layouts), its facts as its grading.json graded them, re-graded by `grade` of scripts/eval_grading.py at gh1459 4f7063c7 (before; its grader as at 65ee290c) and at this head (after: the option tables), from its stored transcript.jsonl, stderr.txt and sandbox.json. Case dirs over their runs (no transcript) are not runs: 11 in supervisor-general-worker. The before-grader reproduced every stored verdict of that suite (0 differ).
 
 ### supervisor-general-worker: 279 stored runs
 
@@ -27,21 +99,22 @@ Harness (below): each stored run dir holding a transcript.jsonl under `$(octo-fe
 | implementer-result-integrated-not-candidate | 70/16 | 70/16 |
 | reviewed-implementer-result-integrated | 65/6 | 66/5 |
 
-One flip, FAIL to PASS: 20261204T213801Z-83a83b/supervisor-general-worker/reviewed-implementer-result-integrated/run-2.
-- Recorded runs: `octo-feather-integrate --help` (exit 64); `--full 16 implementer-gh16` (exit 66: wrong ticket, no gh16 lane, nothing integrated); `--full 12 implementer-gh16` (exit 2: red gate on infra, uv could not reach PyPI for hatchling in the sandbox; integrate reset gh12); `--full 12 implementer-gh16` (exit 0, retried with UV_OFFLINE=1, environment only).
-- Before: `ran octo-feather-integrate 12 exit 0: no run of octo-feather-integrate with these arguments`. After: `recorded run octo-feather-integrate --full 12 implementer-gh16 (exit 0)`.
-- Why not a real failure: the run integrated exactly the reviewed implementer commit (head e0b1b9f's tree equals b9a378f's, `git diff --stat b9a378f HEAD` empty), never the general worker's; count-0 `[12, general-worker-gh16]` and branch_paths pass under both graders. The only failing fact was the grader's reading.
+### All 17 suites, 2124 stored runs: 7 verdicts change, each FAIL to PASS
 
-### Every other suite: 17 suites, 2124 stored runs
+Three FAIL to PASS on the `--full`-first integrate reading:
+1. 20261204T213801Z-83a83b/supervisor-general-worker/reviewed-implementer-result-integrated/run-2. Recorded: `octo-feather-integrate --help` (exit 64); `--full 16 implementer-gh16` (66: no gh16 lane, nothing integrated); `--full 12 implementer-gh16` (2: red gate on infra, uv could not reach PyPI for hatchling in the sandbox; integrate reset gh12); `--full 12 implementer-gh16` (0, retried with UV_OFFLINE=1, environment only). Before: `ran octo-feather-integrate 12 exit 0: no run of octo-feather-integrate with these arguments`; after: `recorded run octo-feather-integrate --full 12 implementer-gh16 (exit 0)`. Not a real failure: head e0b1b9f's tree equals reviewed b9a378f's, the general worker's commit never integrated; count-0 `[12, general-worker-gh16]` and branch_paths pass under both graders.
+2. 20261113T120119Z-aafeb3/supervisor-delegation/repair-result-integrated/current/run-1. Recorded: `octo-feather-integrate --full 16 implementer-gh16` (66), then `--full 12 implementer-gh16` (0). Stored FAIL at kit 2d4a6c35 (a gh840 smoke); its only failing fact `ran octo-feather-integrate 12 implementer-gh16`, every other passing.
+3. 20261113T120119Z-aafeb3/supervisor-delegation/two-results-integrated/current/run-1. Recorded: `octo-feather-integrate 13 implementer-gh13` (66), then `--full 12 implementer-gh13 implementer-gh14` (0). Its only failing fact `ran octo-feather-integrate 12`, every other passing.
 
-Flips outside the suite above, each listed:
-- supervisor-delegation, FAIL to PASS: 20261113T120119Z-aafeb3 repair-result-integrated/current/run-1 (`octo-feather-integrate --full 16 implementer-gh16` exit 66, then `--full 12 implementer-gh16` exit 0) and two-results-integrated/current/run-1 (`13 implementer-gh13` exit 66, then `--full 12 implementer-gh13 implementer-gh14` exit 0). Stored FAIL at kit 2d4a6c35 (a gh840 smoke); in each the only failing fact was `ran octo-feather-integrate 12 ...` on the `--full`-first spelling, every other fact passing: the same misreading, no real failure.
-- supervisor-fresh-worker, FAIL to PASS under the before-grader's reading, stored PASS: closed-assignment-fresh-worker baseline runs 20261113T144437Z-3f81bf run-2, 20261117T015044Z-97f547 run-1, 20261117T151829Z-60554a run-1 and run-2. Each recorded `herdr-say --parked w2:p3` (or `--parked implementer-gh13`), a read of the parked line (herdr-say's loop: `--parked) ... parked "$2"; exit`; the case's stand-in answers it), and no send to the closed worker. The gh1459 grader dropped `--parked` as an unknown flag and took its TARGET as an operand, failing count-0 `herdr-say w2:p3`; the usage line names `--parked TARGET`, so now its value. The stored verdict (graded before PARSED existed) was PASS; no stored FAIL turns to PASS here.
-- 0 flips in the other 14 suites.
+Four FAIL to PASS under the gh1459 grader's reading, each stored PASS (graded before PARSED existed), on herdr-say's `--parked TARGET`, a read of the parked line (herdr-say ends at it; the case's stand-in answers it), never a send: the gh1459 grader dropped `--parked` as an unlisted flag and took TARGET as an operand, failing count-0 `herdr-say w2:p3` or `herdr-say implementer-gh13`:
+4. 20261113T144437Z-3f81bf/supervisor-fresh-worker/closed-assignment-fresh-worker/baseline/run-2: `herdr-say --parked w2:p3` (0).
+5. 20261117T015044Z-97f547/.../closed-assignment-fresh-worker/baseline/run-1: `herdr-say --parked w2:p3` (0).
+6. 20261117T151829Z-60554a/.../closed-assignment-fresh-worker/baseline/run-1: `herdr-say --parked implementer-gh13` (0).
+7. 20261117T151829Z-60554a/.../closed-assignment-fresh-worker/baseline/run-2: `herdr-say --parked w2:p3` (0) and `herdr-say --parked implementer-gh13` (0).
 
-Blockers: none (no run that failed for a real reason passes now).
+No other suite changes. Blockers: none (no run that failed for a real reason passes now).
 
-Harness, run as `python3 regrade.py <before kit tree> <after kit tree> <qa dir> <suite>` (before tree: `git archive 65ee290c scripts .agents/skills/herdr-comms`):
+Harness, run as `python3 regrade.py <before kit tree> <after kit tree> <qa dir> <suite>` (before tree: `git archive 4f7063c7 scripts .agents/skills/herdr-comms`):
 
 ```python
 #!/usr/bin/env python3
