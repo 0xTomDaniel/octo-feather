@@ -1549,6 +1549,14 @@ def review(  # noqa: C901  one branch per verdict gap, in the order printed
 # --- the head proof, the carried checks, the full pass and the gate time (#1150) ---
 
 
+def qc_status_only(k: Commit, status: frozenset[str]) -> bool:
+    """Whether one-parent commit K is qc's status-only commit, the one definition (spec
+    issue-lifecycle #lanes-one-head, #gates-merge-guard): its subject qc's one line `qc: built ...
+    (judged <sha>)`, its change only the status files STATUS."""
+    q = QC_COMMIT.match(k.subject)
+    return bool(q and q.group(2)) and k.files <= status
+
+
 def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit kind (moved whole)
     g: Git,
     judged: str,
@@ -1599,7 +1607,7 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
                     f"not only the status file{'s' * (len(status) > 1)} qc writes "
                     f"({', '.join(sorted(status))}): {rerun}"
                 )
-            elif not ((q := QC_COMMIT.match(s)) and q.group(2)):
+            elif not qc_status_only(k, status):
                 why.append(
                     f"commit {c[:12]} {s[:60]!r} after the {at} {j} is not a `qc: built ... "
                     f"(judged <sha>)` commit: only just qc writes the status file; drop it, then "
@@ -3022,18 +3030,7 @@ def relay_proof(s: Snapshot, relayed: str, head: str) -> tuple[str | None, list[
     merge, allowed)."""
     r, h = relayed.lower(), head.lower()
     rerun = f"send a new merge ask for {h[:12]}"
-    p = _why(_proved(s, r, h, at="relayed head", kept="the director's relay", rerun=rerun))
-    if p[0] is None or r == h:
-        return p
-    g = s.git or Git("")
-    gone = set(g.walks[r])
-    fixes = [c for c in g.walks[h] if c not in gone and len(g.commits[c].parents) == 1]
-    why = [
-        f"commit {c[:12]} {g.commits[c].subject[:60]!r} after the relayed head {r[:12]} is no "
-        f"merge of main: the director's relay does not carry over; {rerun}"
-        for c in fixes
-    ]
-    return (None, why) if why else p
+    return _why(_proved(s, r, h, at="relayed head", kept="the director's relay", rerun=rerun))
 
 
 def _opt_out_reasons(
