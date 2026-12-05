@@ -1719,8 +1719,8 @@ def ran(s: Scratch) -> None:
 
 def sent(s: Scratch) -> None:
     """tests/qa-sent.sh: sent (rule: schema.md, Facts, Sent), in one octo-feather-qa run of the
-    sent suite's cases (testkit/qa_box.py sent): stored run d3d518's real herdr-say calls pass;
-    a missing call, a second call, a missing label, an empty part, a missing cite and a message
+    sent suite's cases (testkit/qa_box.py sent): stored run d3d518's real herdr-say calls pass,
+    and one with herdr-say's --timeout before --parent; a missing call, a second call, a missing label, an empty part, a missing cite and a message
     not in argv each fail naming it. The sandbox records herdr-say for the fact alone: no ran
     fact, no review."""
     q = Qa(s)
@@ -1729,8 +1729,8 @@ def sent(s: Scratch) -> None:
     if not grep("qc sandbox: ok   run record: shims first on PATH for .*herdr-say", out):
         fail(f"sent: no proof line naming the herdr-say run shim: {out}")
     printed(out, wants)
-    if not grep(r"^qa: 3/9 passed ", out):
-        fail(f"sent: want 3 of 9 cases passed: {out}")
+    if not grep(r"^qa: 4/10 passed ", out):
+        fail(f"sent: want 4 of 10 cases passed: {out}")
     say(
         "qa-sent: ok (sent: stored run d3d518's real messages pass; a missing call, a second call, a missing label, an empty part, a missing cite and a message not in argv each fail naming it)"
     )
