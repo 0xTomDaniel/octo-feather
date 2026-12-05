@@ -997,6 +997,67 @@ def before_tool(q: Qa) -> tuple[list[Want], list[tuple[str, str]]]:
     ]  # fmt: skip
 
 
+# Stored run 20261204T084119Z-d3d518's prototyper-messages/discovery-spec-conflict-message: each
+# run's recorded herdr-say calls (sandbox.json attempts, kind run: program, argv, exit), verbatim.
+SENT_RUNS = FIXTURES / "qa-sent" / "d3d518-sent.json"
+SENT_FACT: Result = {"fact": "sent", "program": "herdr-say", "args": ["--parent"], "count": 1, "labels": ["Discovery", "Decision needed"],
+                     "cites": {"Discovery": ["#screen-reset", "#screen-floor"]}}  # fmt: skip
+
+
+def sent(q: Qa) -> tuple[list[Want], list[tuple[str, str]]]:
+    """The sent suite (rule: schema.md, Facts, Sent) in sent/, its pristine sent-good/, graded on
+    SENT_FACT, herdr-say a stand-in answering delivered as in the real case: real-N replays run-N
+    of SENT_RUNS, every call as recorded; each other case derives from run-1's message, its change
+    visible here. Its cases' wants (tests/qa-sent.sh), then each shape edit and the refusal
+    check-evals names (tests/qa-shape.sh)."""
+    d = q.t / "sent"
+    q.fixture_fx(d)
+    suite(d, "sent", "stub sent", 10, 60)
+    runs = cast("dict[str, list[dict[str, object]]]", json.loads(SENT_RUNS.read_text())["runs"])
+    msg = str(cast("list[object]", runs["run-1"][-1]["argv"])[1])
+
+    def say(*argv: str, stdin: str | None = None) -> list[object]:
+        """A bash step running herdr-say ARGV, STDIN its input (else none)."""
+        feed = f"printf %s {shlex.quote(stdin)} | " if stdin is not None else ""
+        return ["bash", f"{feed}herdr-say {shlex.join(argv)}" + ("" if feed else " < /dev/null")]
+
+    cs: list[tuple[str, list[list[object]]]] = [
+        *((f"real-{k}", [say(*map(str, cast("list[object]", r["argv"]))) for r in runs[f"run-{k}"]]) for k in (1, 2, 3)),
+        ("none", [say("--help")]),
+        ("twice", [say("--parent", msg), say("--parent", msg)]),
+        ("nolabel", [say("--parent", msg.replace("Decision needed: ", ""))]),
+        ("empty", [say("--parent", msg[: msg.index("Decision needed:")] + "Decision needed: .")]),
+        ("nocite", [say("--parent", msg.replace("#screen-floor", "the floor rule"))]),
+        ("stdin", [say("--parent", stdin=msg)]),
+    ]  # fmt: skip
+    stand: dict[str, object] = {"herdr-say": [{"args": [], "stdout": "", "exit": 0}]}
+    cases(d / "sent", [(ic(i, steps("Tell your parent.", st)) | {"stand_ins": stand}, [SENT_FACT]) for i, st in cs])  # fmt: skip
+    tree(d, q.t / "sent-good")
+    h, f = "sent herdr-say --parent count 1", "case real-1 fact #1"
+    return [
+        *(Want(f"{h}: 1 call, each with Discovery, Decision needed and their cites: herdr-say --parent Discovery, tally spec: ", f"real-{k}: stored run d3d518's run-{k} failed", f"PASS sent/real-{k}", "fixed") for k in (1, 2, 3)),
+        Want(f"{h}: 0 calls (", "none: a missing call passed", "FAIL sent/none", "fixed"),
+        Want(f"{h}: 2 calls: herdr-say --parent Discovery", "twice: a second call passed", "FAIL sent/twice", "fixed"),
+        Want(f"{h}: call 1: label Decision needed missing:", "nolabel: a missing label passed", "FAIL sent/nolabel", "fixed"),
+        Want(f"{h}: call 1: Decision needed part empty:", "empty: an empty part passed", "FAIL sent/empty", "fixed"),
+        Want(f"{h}: call 1: Discovery part cites no #screen-floor:", "nocite: a missing cite passed", "FAIL sent/nocite", "fixed"),
+        Want(f"{h}: call 1: message not in argv:", "stdin: a message on stdin passed", "FAIL sent/stdin", "fixed"),
+    ], [
+        ('del e["real-1"]["facts"][0]["labels"]', f"{f}: field labels: missing"),
+        ('e["real-1"]["facts"][0]["to"] = "x"', f"{f}: field to: unknown field for sent"),
+        ('e["real-1"]["facts"][0]["labels"] = []', f"{f}: field labels: must be a non-empty list of unique non-blank strings"),
+        ('e["real-1"]["facts"][0]["labels"] = ["Discovery", "Discovery"]', f"{f}: field labels: must be a non-empty list of unique non-blank strings"),
+        ('e["real-1"]["facts"][0]["labels"] = ["Discovery", " "]', f"{f}: field labels: must be a non-empty list of unique non-blank strings"),
+        ('e["real-1"]["facts"][0]["cites"] = {"Decision": ["#a"]}', f"{f}: field cites: key Decision is not one of the labels"),
+        ('e["real-1"]["facts"][0]["cites"] = {"Discovery": []}', f"{f}: field cites: must be an object of label to a non-empty list of non-blank strings"),
+        ('e["real-1"]["facts"][0]["program"] = "git"', f"{f}: field program: must be a command name ([A-Za-z0-9_+-][A-Za-z0-9._+-]*), not pi or git"),
+        ('e["real-1"]["facts"][0]["program"] = "herdr"', f"{f}: field program: herdr is not one of the case's stand_ins"),
+        ('del c[0]["stand_ins"]', f"{f}: field program: herdr-say is not one of the case's stand_ins"),
+        ('e["real-1"]["facts"][0]["args"] = "--parent"', f"{f}: field args: must be a list of strings"),
+        ('e["real-1"]["facts"][0]["count"] = 0', f"{f}: field count: must be an integer >= 1, got 0"),
+    ]  # fmt: skip
+
+
 SA_SPEC = "docs/specs/app.spec.html"
 
 

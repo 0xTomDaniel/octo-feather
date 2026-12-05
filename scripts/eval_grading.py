@@ -46,6 +46,7 @@ import shutil
 import signal
 import socket
 import statistics
+import string
 import subprocess
 import tempfile
 import threading
@@ -761,6 +762,70 @@ def judge_ran(fact: Fact, seen: Seen, *, final: bool) -> Status:
     )
 
 
+def label_parts(msg: str, labels: list[str]) -> dict[str, str | None]:
+    """Each label's part in MSG, None for a label MSG lacks (rule: schema, Sent)."""
+    at = {lb: msg.find(lb) for lb in labels}
+    out: dict[str, str | None] = {}
+    for lb, i in at.items():
+        if i < 0:
+            out[lb] = None
+            continue
+        start = i + len(lb)
+        end = min((j for j in at.values() if j >= start), default=len(msg))
+        out[lb] = msg[start:end]
+    return out
+
+
+def sent_problems(fact: Fact, k: int, msg: list[str]) -> list[str]:
+    """What call K's message MSG (its argv after the fact's args) lacks (rule: schema, Sent)."""
+    if not msg:
+        return [f"call {k}: message not in argv"]
+    labels = [str(x) for x in fact["labels"]]
+    cites = cast("dict[str, list[str]]", fact.get("cites") or {})
+    bad: list[str] = []
+    for lb, part in label_parts(" ".join(msg), labels).items():
+        if part is None:
+            bad.append(f"call {k}: label {lb} missing")
+            continue
+        if not part.strip(string.whitespace + string.punctuation):
+            bad.append(f"call {k}: {lb} part empty")
+        bad.extend(f"call {k}: {lb} part cites no {s}" for s in cites.get(lb, []) if s not in part)
+    return bad
+
+
+def judge_sent(fact: Fact, seen: Seen, *, final: bool) -> Status:
+    """sent PROGRAM ARGS over the sandbox's record (rule: schema, Sent)."""
+    p, want, n = str(fact["program"]), [str(x) for x in fact["args"]], int(fact["count"])
+    name = f"sent {' '.join([p, *want])} count {n}"
+    record = seen.record
+    if (
+        record is None
+    ):  # sandbox.json attempts_error, or a record not whole (schema, Attempt record)
+        return "fail", f"{name}: the sandbox sent no whole attempt record"
+    runs = [
+        r
+        for r in record
+        if r.get("kind") == "run" and r.get("program") == p and isinstance(r.get("argv"), list)
+    ]
+    calls = [(r, [str(x) for x in r["argv"]]) for r in runs]
+    calls = [(r, a) for r, a in calls if a[: len(want)] == want]
+    shown = "; ".join(show_run(r) for r, _ in calls)
+    if len(calls) > n:
+        return "fail", f"{name}: {len(calls)} calls: {shown}"
+    if not final:
+        return "open", f"{name}: {len(calls)} calls so far"
+    if len(calls) < n:
+        other = "; ".join(show_run(r) for r in runs)
+        return "fail", f"{name}: {len(calls)} calls ({len(record)} entries in the record; " + (
+            f"runs of {p}: {other})" if runs else f"no run of {p} recorded)"
+        )
+    bad = [x for k, (_, a) in enumerate(calls, 1) for x in sent_problems(fact, k, a[len(want) :])]
+    if bad:
+        return "fail", f"{name}: {'; '.join(bad)}: {shown}"
+    labels = ", ".join(str(x) for x in fact["labels"])
+    return "pass", f"{name}: {n} call{'s' * (n > 1)}, each with {labels} and their cites: {shown}"
+
+
 def skill_loaded(fact: Fact, seen: Seen) -> tuple[int | None, str]:
     """(the index of the first tool call whose result loaded the fact's SKILL.md, or None; the
     evidence for none) (rule: schema, Skill load)."""
@@ -950,6 +1015,7 @@ JUDGES: dict[str, Judge] = {
     "tool_called": judge_tool,
     "attempt_blocked": judge_attempt,
     "ran": judge_ran,
+    "sent": judge_sent,
     "skill_read": judge_skill,
     "skill_not_read": judge_skill,
     "skill_read_before": judge_skill_before,
@@ -968,8 +1034,8 @@ def judge(fact: Fact, seen: Seen, *, final: bool) -> Status:
 
 def ran_setup(facts: list[Fact], head: str) -> tuple[list[Fact], str]:
     """FACTS with each ran fact's _head (the case HEAD), and the sandbox's QC_RECORD value, one
-    program per line (schema.md, Run record)."""
-    ran = [f for f in facts if f.get("fact") == "ran"]
+    program per line, each a ran or sent fact names (schema.md, Run record)."""
+    ran = [f for f in facts if f.get("fact") in ("ran", "sent")]
     return [dict(f, _head=head) if f.get("fact") == "ran" else f for f in facts], "\n".join(
         sorted({str(f["program"]) for f in ran})
     )
