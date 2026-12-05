@@ -62,10 +62,10 @@ set -euo pipefail
 
 # The option table, the one statement of herdr-say's options, NAME:VALUES:THEN
 # (VALUES the arguments it takes; THEN next: parsing goes on, operands: the rest are
-# operands, exit: herdr-say ends at it). The loop below takes each option's arity and
-# what follows from it, and --options prints it, so the list cannot drift from the
-# parsing: options lead (the first operand ends them, OPTIONS_ANYWHERE) and an
-# unlisted -x is refused (OPTIONS_UNKNOWN).
+# operands, exit: herdr-say ends at it) and its two policies: OPTIONS_ANYWHERE (true:
+# an option stands anywhere; false: the first operand ends them) and OPTIONS_UNKNOWN
+# (refuse: an unlisted -x is refused; operand: it is an operand). The loop below reads
+# all of it and --options prints it, so nothing printed is stated apart from the parsing.
 OPTIONS=(-h:0:exit --help:0:exit --options:0:exit --kind:1:next --artifact:1:next --timeout:1:next
   --parked:1:exit --parent:0:operands --:0:operands) OPTIONS_ANYWHERE=false OPTIONS_UNKNOWN=refuse
 declare -A arity then_
@@ -85,10 +85,14 @@ parked() {
     "$("$here/../../../../scripts/octo-feather-state")/lanes"
 }
 
+operands=()
 while (($#)); do
   o="$1"
-  [[ "$o" == -* ]] || break   # the first operand ends the options (OPTIONS_ANYWHERE false)
-  [[ -n "${then_[$o]+x}" ]] || { echo "herdr-say: unknown option $o" >&2; exit 64; }   # OPTIONS_UNKNOWN refuse
+  if [[ "$o" != -* || -z "${then_[$o]+x}" ]]; then   # no listed option
+    [[ "$o" != -* || "$OPTIONS_UNKNOWN" != refuse ]] || { echo "herdr-say: unknown option $o" >&2; exit 64; }
+    [[ "$OPTIONS_ANYWHERE" == true ]] || break   # the first operand ends the options
+    operands+=("$o"); shift; continue
+  fi
   case "$o" in
     -h|--help) usage ;;
     --options) options_json ;;
@@ -102,6 +106,7 @@ while (($#)); do
   shift "$((1 + arity[$o]))"
   [[ "${then_[$o]}" != operands ]] || break
 done
+set -- "${operands[@]}" "$@"
 # The caller's parent, resolved once (header): a kit agent's, or the one --parent asks for.
 parent="${OCTO_FEATHER_PARENT:-}" kit=""
 case "${OCTO_FEATHER_ROLE:-}" in implementer|code-reviewer|corrector|general-worker|supervisor) kit=1 ;; esac

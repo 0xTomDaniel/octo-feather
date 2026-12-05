@@ -33,14 +33,17 @@
 set -euo pipefail
 
 # The option table, the one statement of this command's options, NAME:VALUES:THEN (VALUES the arguments the
-# option takes; THEN next: parsing goes on, exit: the command ends at it). The loop below is driven by it and
-# --options prints it, so the list cannot drift from the parsing: an option stands anywhere, and every other
-# argument is an operand, `--` and an unlisted `-x` included (OPTIONS_ANYWHERE, OPTIONS_UNKNOWN).
+# option takes; THEN next: parsing goes on, exit: the command ends at it) and its two policies: OPTIONS_ANYWHERE
+# (true: an option stands anywhere; false: the first operand ends them) and OPTIONS_UNKNOWN (operand: an unlisted
+# -x is an operand, `--` included; refuse: it is refused). The loop below reads all of it and --options prints
+# it, so nothing printed is stated apart from the parsing.
 OPTIONS=(--full:0:next --options:0:exit) OPTIONS_ANYWHERE=true OPTIONS_UNKNOWN=operand
 declare -A then_
 for o in "${OPTIONS[@]}"; do
   IFS=: read -r n k t <<<"$o"; then_[$n]="$t"
-  ((k == 0)) || { echo "octo-feather-integrate: option table: $n takes $k values, the loop takes none" >&2; exit 70; }
+  if ((k != 0)) || [[ "$t" == operands ]]; then
+    echo "octo-feather-integrate: option table: $n:$k:$t, the loop takes no values and no operands-then" >&2; exit 70
+  fi
 done
 options_json() {
   local o n k t s=""
@@ -49,8 +52,15 @@ options_json() {
 }
 
 opts=(); args=()
+taking() { [[ "$OPTIONS_ANYWHERE" == true ]] || ((${#args[@]} == 0)); }   # options still read here
 for a in "$@"; do
-  if [[ -n "$a" && -n "${then_[$a]+x}" ]]; then [[ "${then_[$a]}" != exit ]] || { options_json; exit 0; }; opts+=("$a"); else args+=("$a"); fi
+  if taking && [[ -n "$a" && -n "${then_[$a]+x}" ]]; then
+    [[ "${then_[$a]}" != exit ]] || { options_json; exit 0; }; opts+=("$a")
+  elif taking && [[ "$a" == -* && "$OPTIONS_UNKNOWN" == refuse ]]; then
+    echo "octo-feather-integrate: unknown option $a" >&2; exit 64
+  else
+    args+=("$a")
+  fi
 done
 set -- "${args[@]}"
 (($# >= 2)) || { echo "usage: octo-feather-integrate [--full] TICKET REF..." >&2; exit 64; }
