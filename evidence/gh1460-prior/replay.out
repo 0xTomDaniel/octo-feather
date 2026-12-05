@@ -1,0 +1,23 @@
+https://github.com/0xTomDaniel/spec-chat #25: head 9de401b504e69d4840bb11b385f6f529ef4522b8, accepted 7be40b7d35f6460ba27b1a109b6ae236b2a892b5, main merged 839a9fe53308d5234c862a11d009ed07263601ba, 17 specs
+status files in the merged tree before init: none
+spec                          prior    new  changed  removed
+comment-layer                    17      0       10        0
+compared-range                   13      0        4        0
+criterion-evidence               40      0        2        0
+host-wake                        20      1        0        0
+jev-suggestions                 151      0        4        0
+lane-hosting                      9      0        0        0
+mockups                          76     11       22        0
+portable-handoffs                 5      0        1        0
+project-rules                    65      0        0        0
+prompt-first-shaping             74      4       23        0
+review-index                     36      1        0        1
+review-service                   88      6        3        0
+review-state                      8      0       21        0
+served-pages                      9      0        9        0
+shell                            11      0        9        0
+spec-page-design                 20      0        1        0
+threads                          23      4       12        0
+total                           665     27      121        1
+planned 148 (27 new, 121 changed), prior 665, removed 1
+octo-feather-spec-status check docs/specs: exit 0: spec-status: ok (17 status files)

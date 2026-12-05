@@ -4554,7 +4554,7 @@ SPEC_PR_NEW = ("Build notes (the shaper's, not spec text): the demo spec of lane
 SPEC_PR_REV = ("Build notes (the shaper's, not spec text): the revision demo of lane gh275, #1305.\n"
                "Trim the name before greeting; then add --json.\n")
 SPEC_PR_ACCEPTS = {
-    "gh275-demo": ("8074386d74a2750d4136de7022a469358c295a0e", "1796088826744506264", "hmx40wwagakbe",
+    "gh275-demo": ("a09d58b5104abab5ecebd6c13df0f29e6b1398c4", "1796088826744506264", "hmx40wwagakbe",
                    "2026-12-01T01:33:46.744Z", "a53942d701a665e47af204178ac658a579193e09accf8fe402395e423d40f823"),
     "gh275-demo-rev": ("c27030238da22592fd9034e79b86864aaeee3dde", "1796088822449019067", "hmx40wsz4i3rg",
                        "2026-12-01T01:33:42.448Z", "b5adc9628998df8b782882a036b54858d60f4fccefc531b5479f4a447895dcbc"),
@@ -4563,15 +4563,15 @@ SPEC_PR_RUNS = "https://github.com/0xTomDaniel/octo-feather-realcase/actions/run
 SPEC_PR_DEMOS = {
     "new-spec": ("spec/gh275-demo", "main-demo", "published-demo", "gh275-demo", SPEC_PR_NEW, "spec-pr-realcase",
                  "spec/gh275-demo", (SPEC_PR_SPEC,),
-                 (("new-spec", ("pr create",), "pr: ok #61 "), ("rerun", (), "push: ok origin/spec/gh275-demo at "))),
+                 (("new-spec", ("pr create",), "pr: ok #73 "), ("rerun", (), "push: ok origin/spec/gh275-demo at "))),
     "revision": ("spec/gh275-demo-rev", "main", "published-rev", "gh275-demo-rev", SPEC_PR_REV, "spec-pr-revision",
                  "spec/gh275-demo-rev", (),
                  (("revision", ("pr edit",), "criterion text changed acceptance-greet-name; 2 kept unchanged"),)),
     "status-push": ("spec/gh275-demo-rev", "main", "published-push", "gh275-demo-rev", SPEC_PR_REV, "spec-pr-status-push",
                     "push-base", (),
-                    (("status-push", (), f"ci: ok check (pull_request) running {SPEC_PR_RUNS}46582462429"),
-                     ("skipped-reopen", ("pr edit", "pr close", "pr reopen"),
-                      f"ci: ok #58 closed and reopened: job check skipped on check {SPEC_PR_RUNS}46582462429"))),
+                    (("status-push", (), f"ci: ok check (pull_request) running {SPEC_PR_RUNS}47546714451"),
+                     ("skipped-reopen", ("pr close", "pr reopen"),
+                      f"ci: ok #58 closed and reopened: job check skipped on check {SPEC_PR_RUNS}47546714451"))),
 }
 SPEC_PR_OVERLAP = "pr list --state open --limit 1000 --json number,headRefName,files"
 # tests/accepted.sh V2: the served version of tests/fixtures/accepted/a-edited.spec.html
@@ -4581,7 +4581,7 @@ SPEC_PR_V2 = "9beb7ff92e817947ef4b7a4241d7cddf36d24f84c00cbe00058240d1610c7a86"
 def drive_spec_pr(f: Feature) -> None:
     """octo-feather-spec-pr as the director runs it in a shaping branch's worktree, offline: a scratch target refused
     off spec/<slug> and on a main git cannot merge alone (gh answering only the open PR list, from the realcase's
-    recorded reads); then the realcase demos (PR #61 a new spec whose main moved, and its rerun; PR #58 its revision;
+    recorded reads); then the realcase demos (PR #73 a new spec whose main moved, and its rerun; PR #58 its revision;
     #58 on base gh275-ci, a status-only push and the rerun that closes and reopens it once) replayed: origin a bare
     repo holding every ref of the bundle (refs/pull/N/head as GitHub served them), its main the one each demo found, the
     owner's Accept as the demo's in a scratch Spec Chat state, the demo's commit identity and dates, the testkit's gh
@@ -4663,6 +4663,45 @@ def drive_spec_pr(f: Feature) -> None:
     f.check("main-conflict", lambda r: r.code == 1 and r.out.splitlines()[-1].startswith(
         f"main: refused: merging origin/main {tip[:12]} conflicts in {spec}; fix: ")
         and r.o["head"] == c and r.o["merging"] == "1")
+
+    # prior-counts: a spec on main with no status file there (b.spec.html, criteria one, two, three); spec/prior
+    # rewords two and adds four. Every meta Spec Chat's served page adds is in the page, so its served version is
+    # the SHA-256 of its bytes (tests/gate/kit/spec_pr.py page).
+    def page(*crit: str) -> str:
+        meta = "".join(f'<meta {k}="{n}" content="{"article" if n == "og:type" else "B"}">\n' for k, n in (
+            ("name", "description"), ("property", "og:type"), ("property", "og:title"), ("property", "og:description")))
+        rows = "".join(f'<p data-acceptance-criterion data-anchor="{c.split("|")[0]}">{c.split("|")[1]}</p>\n' for c in crit)
+        return (f'<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n{meta}<title>B</title>\n</head>\n'
+                f"<body>\n{rows}</body>\n</html>\n")
+
+    po, pw, pxdg, b = sc / "prior" / "origin.git", sc / "prior" / "w", sc / "prior" / "xdg", "docs/specs/b.spec.html"
+    one, three = "acceptance-one|Then it is one.", "acceptance-three|Then it is three."
+    git(sc, "init", "-q", "--bare", "-b", "main", str(po))
+    git(sc, "clone", "-q", str(po), str(pw))
+    (pw / "docs" / "specs").mkdir(parents=True)
+    (pw / b).write_text(page(one, "acceptance-two|Then it is two.", three))
+    git(pw, "add", "-A")
+    git(pw, "commit", "-q", "-m", "main", env=ident)
+    git(pw, "push", "-q", "origin", "main")
+    git(pw, "remote", "set-head", "origin", "main")
+    git(pw, "checkout", "-q", "-b", "spec/prior")
+    now = page(one, "acceptance-two|Then it is two, reworded.", three, "acceptance-four|Four.")
+    (pw / b).write_text(now)
+    git(pw, "commit", "-q", "-am", "reword two, add four", env=ident)
+    pc = git(pw, "rev-parse", "HEAD")
+    hand = hand | {"id": "acc3", "version": hashlib.sha256(now.encode()).hexdigest()}
+    accept(pw, pxdg, (b, "prior", f"spec:prior:p::{b}", pc), ("1792509686764211101-handoff-acc3.json", json.dumps(hand)))
+    tape([r for t in tapes.values() for r in t if r["request"] == SPEC_PR_OVERLAP])
+    f.env = base | ident | {"XDG_STATE_HOME": str(pxdg)}
+    f.pre = ["env", "-C", str(pw)]
+    f.run("prior-counts", "octo-feather-spec-pr", "--dry-run")
+    f.obs("prior-counts", "subject", git(pw, "log", "-1", "--format=%s"))
+    f.obs("prior-counts", "status", (pw / "docs" / "specs" / "b.status.json").read_text())
+    f.check("prior-counts", lambda r: r.code == 0
+            and "Criteria: b: 1 new and 1 changed planned (acceptance-four, acceptance-two); 2 prior; " in r.out
+            and r.o["subject"] == f"spec status: prior accepted at {pc[:8]}, 1 new and 1 changed planned, 2 prior"
+            and [v["status"] for v in json.loads(r.o["status"])["criteria"].values()]
+            == ["prior", "planned", "prior", "planned"])
 
     # The realcase demos, each in its own world; a demo's later runs keep its tape and call log, so each call replays
     # its next recording.
