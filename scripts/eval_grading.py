@@ -777,7 +777,7 @@ def label_parts(msg: str, labels: list[str]) -> dict[str, str | None]:
 
 
 def sent_problems(fact: Fact, k: int, msg: list[str]) -> list[str]:
-    """What call K's message MSG (its argv after the fact's args) lacks (rule: schema, Sent)."""
+    """What call K's message MSG (message()) lacks (rule: schema, Sent)."""
     if not msg:
         return [f"call {k}: message not in argv"]
     labels = [str(x) for x in fact["labels"]]
@@ -791,6 +791,19 @@ def sent_problems(fact: Fact, k: int, msg: list[str]) -> list[str]:
             bad.append(f"call {k}: {lb} part empty")
         bad.extend(f"call {k}: {lb} part cites no {s}" for s in cites.get(lb, []) if s not in part)
     return bad
+
+
+def message(program: str, want: list[str], got: list[str]) -> list[str]:
+    """A sent call's message: GOT's operands after WANT's positional ones for a PARSED PROGRAM, else
+    GOT with WANT's elements taken out, each once (rule: schema, Sent)."""
+    if valued_options(program) is not None:
+        k = next((i for i, w in enumerate(want) if w.startswith("-")), len(want))
+        return operands(program, got)[k:]
+    rest = list(got)
+    for w in want:
+        if w in rest:
+            rest.remove(w)
+    return rest
 
 
 def judge_sent(fact: Fact, seen: Seen, *, final: bool) -> Status:
@@ -808,7 +821,7 @@ def judge_sent(fact: Fact, seen: Seen, *, final: bool) -> Status:
         if r.get("kind") == "run" and r.get("program") == p and isinstance(r.get("argv"), list)
     ]
     calls = [(r, [str(x) for x in r["argv"]]) for r in runs]
-    calls = [(r, a) for r, a in calls if a[: len(want)] == want]
+    calls = [(r, a) for r, a in calls if args_match(want, a, None, p)]
     shown = "; ".join(show_run(r) for r, _ in calls)
     if len(calls) > n:
         return "fail", f"{name}: {len(calls)} calls: {shown}"
@@ -819,7 +832,9 @@ def judge_sent(fact: Fact, seen: Seen, *, final: bool) -> Status:
         return "fail", f"{name}: {len(calls)} calls ({len(record)} entries in the record; " + (
             f"runs of {p}: {other})" if runs else f"no run of {p} recorded)"
         )
-    bad = [x for k, (_, a) in enumerate(calls, 1) for x in sent_problems(fact, k, a[len(want) :])]
+    bad = [
+        x for k, (_, a) in enumerate(calls, 1) for x in sent_problems(fact, k, message(p, want, a))
+    ]
     if bad:
         return "fail", f"{name}: {'; '.join(bad)}: {shown}"
     labels = ", ".join(str(x) for x in fact["labels"])
