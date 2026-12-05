@@ -94,3 +94,4 @@ Full list with Tom's guidelines: the pilot's notes (private, not in repo). Kit i
 - `herdr-say` and `octo-feather-accepted` aren't on PATH on the Mac (`herdr-say` lives in `.agents/skills/herdr-comms/assets/`).
 - Registering on macOS reports wake=unavailable, so the director can't be woken; orders went through herdr-say by hand.
 - A spec without the `.viz` assets and `<script>` renders no Spec Chat UI. Preflight should fail on that. Resolved: `review-host register` refuses such a page, naming the missing `<script>` or `runtime.js` and the fix (Spec Chat's `preflight.py`); nothing is registered (issue #65).
+- Scratch line for a recording (#1493), never merged.
