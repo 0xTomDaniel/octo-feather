@@ -41,6 +41,18 @@ and environment and reused while a record names that same environment; and per j
 one record at the head, prototype/<mockup>/<step>/<width>/{built,accepted,diff}.png beside
 prototype.compare.json (each step and width's figures, the tolerance, the environment and the
 accepted record), so the record shows the built screen beside the accepted one.
+
+An interface call (prototyping #after-accept; issue-lifecycle #gates-spec-calls, kind interface,
+its fields: octo-feather-spec-status --help) moves a step's baseline: a step the newest undenied
+interface call in the spec's `<slug>.calls.jsonl` at the head names is compared with that call's
+picture, the built pictures of its `after` record (prototype/<picture>/built.png, as
+`octo-feather-prototype call` takes them), not the accepted one; a denied call drops out, so the
+step goes back to the next newest undenied call's, else the accepted picture. Each row names the
+call (`call`, null on the accepted picture) and its record is the baseline's (`accepted_record`);
+the comparison record's accepted.png is that baseline. A call whose record this box's store does
+not hold, or holds taken in another browser environment, leaves the step's picture not taken,
+naming the call. `octo-feather-prototype call` takes a call's pictures through this module
+(compare, its ONLY step, MORE adding the call's page to the after record).
 """
 
 from __future__ import annotations
@@ -78,6 +90,9 @@ AB = shutil.which("agent-browser") or "agent-browser"
 WIDTHS = {1440: 900, 390: 844}  # each width the screen is laid out for: its viewport height
 ACCEPTED = "prototype.accepted.json"
 COMPARED = "prototype.compare.json"
+CALLED = "prototype.call.json"  # an interface call's page, in its after record: {page, file}
+RECORD_ID = re.compile(r"\d{8}T\d{6}Z-[0-9a-f]{8}")  # as octo-feather-evidence append names one
+SHA = re.compile(r"[0-9a-f]{7,40}")
 SERVE_S = 30  # how long a prototype command has to answer
 STEP_S = 60  # how long one agent-browser command may take
 SHOT_TRIES = 3  # captures of one step before its picture counts as not taken
@@ -289,6 +304,159 @@ def doctor_chrome(text: str) -> str:
     return path
 
 
+def _matching(d: dict[str, object], key: str, form: re.Pattern[str], where: str) -> str:
+    v = _str(d, key, where)
+    if not form.fullmatch(v):
+        msg = f"{where}.{key}: {v!r}, not of the form {form.pattern}"
+        raise RejectedError(msg)
+    return v
+
+
+@dataclass(frozen=True)
+class Call:
+    """An interface call of a spec's call log (module docstring): AT, the STEPS it names, the
+    COMMIT whose screen is their new baseline, its BEFORE and AFTER evidence records, and whether
+    the owner DENIED it."""
+
+    at: str
+    steps: tuple[str, ...]
+    commit: str
+    before: str
+    after: str
+    denied: bool
+
+    @staticmethod
+    def of_line(c: dict[str, object], where: str) -> Call:
+        """One interface call's line, validated once here: the fields this module reads (the
+        other fields of a call are octo-feather-spec-status check's)."""
+        steps = [_str({"step": x}, "step", f"{where}.steps") for x in _list(c.get("steps"), where)]
+        if not steps or not all("#" in x for x in steps):
+            msg = f"{where}.steps: {steps!r}, not a list of <mockup file>#<step>"
+            raise RejectedError(msg)
+        denied = c.get("denied")
+        if denied is not None:
+            _obj(denied, f"{where}.denied")
+        return Call(
+            _str(c, "at", where), tuple(steps), _matching(c, "commit", SHA, where),
+            _matching(c, "before", RECORD_ID, where), _matching(c, "after", RECORD_ID, where),
+            denied is not None,
+        )  # fmt: skip
+
+
+def interface_calls(log: Path) -> list[Call]:
+    """The interface calls of the call log LOG in its order (none without one), each line read
+    once here; RejectedError naming the line and field."""
+    return _calls_of(log.read_text(encoding="utf-8") if log.is_file() else "", log.name)
+
+
+def _calls_of(text: str, name: str) -> list[Call]:
+    out: list[Call] = []
+    for n, line in enumerate(text.splitlines(), 1):
+        where = f"{name}:{n}"
+        c = _obj(_json(line, where), where) if line.strip() else {}
+        if c.get("kind") == "interface":
+            out.append(Call.of_line(c, where))
+    return out
+
+
+def baseline_call(calls: list[Call], step: str) -> Call | None:
+    """The newest undenied call of CALLS naming STEP (the later line on a tie), or None."""
+    named = [(c.at, k, c) for k, c in enumerate(calls) if step in c.steps and not c.denied]
+    return max(named, key=lambda x: x[:2])[2] if named else None
+
+
+def baseline_moved(root: str, spec: str, status: dict[str, Any], since: str, criterion: str) -> str:
+    """Why CRITERION's comparison is not what it was at commit SINCE: a step of SPEC's accepted
+    prototype illustrating it has another baseline call at the head than at SINCE (a call logged,
+    denied or dropped since), or a call log either side rejects; else "" (qc's carry asks)."""
+    accepted = candidate(root, status)
+    walk = (
+        [s for s in steps(root, accepted, spec) if criterion in s.illustrates] if accepted else []
+    )
+    if not walk:
+        return ""
+    log = Path(spec).with_name(Path(spec).name.removesuffix(".spec.html") + ".calls.jsonl")
+    shown = _git(root, "show", f"{since}:{log.as_posix()}")
+    try:
+        now = interface_calls(Path(root, log))
+        then = _calls_of(shown.stdout if shown.returncode == 0 else "", log.name)
+    except RejectedError as e:
+        return f"its call log is unreadable: {e}"
+    moved = [s.id for s in walk if baseline_call(now, s.id) != baseline_call(then, s.id)]
+    return (
+        f"the interface call naming step {', '.join(moved)} changed since {since[:12]}"
+        if moved
+        else ""
+    )
+
+
+@dataclass(frozen=True)
+class Record:
+    """One evidence record as `octo-feather-evidence read --json` lists it: its ID, its OUTPUTS
+    folder and the names of the files there."""
+
+    id: str
+    outputs: Path
+    names: frozenset[str]
+
+
+def records(root: str, commit: str) -> list[Record]:
+    """The target's evidence records at COMMIT, `octo-feather-evidence read --json` validated once
+    here (the fields read: record.id, record.outputs, dir); RejectedError naming the field."""
+    p = _evidence("read", "--repo", root, "--commit", commit, "--json")
+    if p.returncode:
+        msg = f"octo-feather-evidence read: {' '.join(p.stderr.split())[:200]}"
+        raise RejectedError(msg)
+    out: list[Record] = []
+    for k, x in enumerate(_list(_json(p.stdout, "evidence read"), "evidence read")):
+        e = _obj(x, f"records[{k}]")
+        rec = _obj(e.get("record"), f"records[{k}].record")
+        names = _obj(rec.get("outputs"), f"records[{k}].record.outputs")
+        folder = Path(_str(e, "dir", f"records[{k}]")) / "outputs"
+        rid = _matching(rec, "id", RECORD_ID, f"records[{k}].record")
+        out.append(Record(rid, folder, frozenset(names)))
+    return out
+
+
+def call_record(root: str, call: Call) -> Record:
+    """CALL's after record, from the target's store; RejectedError when it holds none."""
+    found = [x for x in records(root, call.commit) if x.id == call.after]
+    if not found:
+        msg = f"its after record {call.after} is not in this box's evidence store"
+        raise RejectedError(msg)
+    return found[0]
+
+
+def call_baselines(root: str, call: Call, step: Step, env: dict[str, str]) -> dict[str, Path]:
+    """STEP's pictures CALL took, by picture name, when its record names environment ENV."""
+    rec = call_record(root, call)
+    if COMPARED not in rec.names:
+        msg = f"its after record {call.after} holds no {COMPARED}"
+        raise RejectedError(msg)
+    meta = _obj(_json((rec.outputs / COMPARED).read_text(), COMPARED), COMPARED)
+    if _obj(meta.get("environment"), f"{COMPARED}.environment") != env:
+        msg = (f"its pictures were taken in another browser environment "
+               f"({meta['environment']}, now {env}): log the call again")  # fmt: skip
+        raise RejectedError(msg)
+    out: dict[str, Path] = {}
+    for w in WIDTHS:
+        name = f"prototype/{step.picture(w)}/built.png"
+        if name not in rec.names:
+            msg = f"its after record {call.after} holds no {name}"
+            raise RejectedError(msg)
+        out[step.picture(w)] = rec.outputs / name
+    return out
+
+
+def call_page(root: str, call: Call) -> str:
+    """The link of CALL's page (octo-feather-prototype call), from its after record."""
+    rec = call_record(root, call)
+    if CALLED not in rec.names:
+        msg = f"its after record {call.after} holds no {CALLED}"
+        raise RejectedError(msg)
+    return _str(_obj(_json((rec.outputs / CALLED).read_text(), CALLED), CALLED), "page", CALLED)
+
+
 class _Mockup(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
@@ -420,8 +588,10 @@ def baselines(root: str, commit: str, env: dict[str, str]) -> dict[str, tuple[Pa
 @dataclass
 class _Run:
     """One comparison's facts: the head's ROOT and HEAD, the spec's STEM, the ACCEPTED commit,
-    the TOLerance, the ENVironment, the accepted pictures the store HAS, and what the picture run
-    gave: the FILES it took, its answer GOT, the accepted records it appended (TAKEN, by step)."""
+    the TOLerance, the ENVironment, the baseline pictures the store HAS (accepted, or a call's),
+    and what the picture run gave: the FILES it took, its answer GOT, the accepted records it
+    appended (TAKEN, by step); by step, the interface CALLS whose pictures are baselines, and why
+    a call's are not to be had (BAD)."""
 
     root: str
     head: str
@@ -433,6 +603,8 @@ class _Run:
     files: dict[str, bytes] = field(default_factory=dict)
     got: Shot = field(default_factory=lambda: Shot({}, {}))
     taken: dict[str, str] = field(default_factory=dict)
+    calls: dict[str, Call] = field(default_factory=dict)
+    bad: dict[str, str] = field(default_factory=dict)
 
     def accepted_bytes(self, pic: str) -> bytes | None:
         if f"accepted/{pic}.png" in self.files:
@@ -442,15 +614,16 @@ class _Run:
 
 def compare(  # noqa: PLR0913 (the head, the spec and its status, what is judged, the runner)
     root: str, head: str, spec: str, *, status: dict[str, Any], judged: dict[str, str],
-    run: Runner, record: bool,
+    run: Runner, record: bool, only: str | None = None, more: Callable[[Path], None] | None = None,
 ) -> dict[str, Outcome]:  # fmt: skip
     """Each criterion of JUDGED ({anchor: its text at the head}) a step of SPEC's accepted
     prototype illustrates, compared step by step and width by width (module docstring), by
     anchor; none when STATUS names no accepted prototype. RUN takes the pictures in the qc
-    sandbox; RECORD False (qc --no-sandbox): nothing appended to the store."""
+    sandbox; RECORD False (qc --no-sandbox): nothing appended to the store. ONLY: that one step
+    id alone. MORE: called with each comparison record's folder before it is appended."""
     accepted = candidate(root, status)
     walk = steps(root, accepted, spec) if accepted else []
-    wanted = [s for s in walk if set(s.illustrates) & set(judged)]
+    wanted = [s for s in walk if set(s.illustrates) & set(judged) and only in (None, s.id)]
     if accepted is None or not wanted:
         return {}
     out = {i: Outcome() for i in judged if any(i in s.illustrates for s in wanted)}
@@ -460,6 +633,7 @@ def compare(  # noqa: PLR0913 (the head, the spec and its status, what is judged
     env, chrome = found
     stem = Path(spec).name.removesuffix(".spec.html")
     r = _Run(root, head, stem, accepted, tolerance(root), env, baselines(root, accepted, env))
+    _call_baselines(r, Path(root, spec).with_name(f"{stem}.calls.jsonl"), wanted)
     with tempfile.TemporaryDirectory(prefix="qc-prototype-") as tmp:
         base, tree = Path(tmp, "baselines"), Path(tmp, "accepted")
         for name, (f, _) in r.has.items():
@@ -489,8 +663,25 @@ def compare(  # noqa: PLR0913 (the head, the spec and its status, what is judged
             _judge_step(r, s, out)
         for i, o in out.items():
             if o.rows and record:
-                o.record = _compare_record(r, i, judged[i], o)
+                o.record = _compare_record(r, i, judged[i], o, more)
     return out
+
+
+def _call_baselines(r: _Run, log: Path, wanted: list[Step]) -> None:
+    """Each WANTED step's baseline call, from the call log LOG, and its pictures into R, or why
+    they cannot be had (BAD: LOG unreadable, every step's)."""
+    try:
+        calls = interface_calls(log)
+    except RejectedError as e:
+        r.bad = {s.id: f"the call log is unreadable: {e}" for s in wanted}
+        return
+    for s in wanted:
+        if c := baseline_call(calls, s.id):
+            try:
+                r.has |= {n: (f, c.after) for n, f in call_baselines(r.root, c, s, r.env).items()}
+                r.calls[s.id] = c
+            except RejectedError as e:
+                r.bad[s.id] = f"interface call at {c.at}: {e}"
 
 
 def _unshot(out: dict[str, Outcome], wanted: list[Step], why: str) -> dict[str, Outcome]:
@@ -516,9 +707,10 @@ def _judge_step(r: _Run, s: Step, out: dict[str, Outcome]) -> None:
     for w in WIDTHS:
         pic = s.picture(w)
         fail, diff = r.got.failed.get(pic), r.got.diffs.get(pic)
+        bad, call = r.bad.get(s.id), r.calls.get(s.id)
         for i in (i for i in s.illustrates if i in out):
-            if fail or diff is None:
-                side, why = fail or ("built", "not compared")
+            if bad or fail or diff is None:
+                side, why = ("baseline", bad) if bad else fail or ("built", "not compared")
                 out[i].missing += [f"picture of step {s.id}, {side} side, at {w}: {why}"]
                 continue
             size, pct, n, of = diff.size, diff.percent, diff.different, diff.total
@@ -528,14 +720,16 @@ def _judge_step(r: _Run, s: Step, out: dict[str, Outcome]) -> None:
                 "step": s.id, "width": w, "mismatch_percent": pct, "within": within,
                 "different_pixels": n, "total_pixels": of, "size_differs": size,
                 "accepted_record": rec,
+                "call": {"at": call.at, "after": call.after} if call else None,
             })  # fmt: skip
             tol = r.tol
+            than = f" (baseline: interface call at {call.at})" if call else ""
             if size:
-                out[i].over += [f"step {s.id} at {w}: its picture's size differs ({size})"]
+                out[i].over += [f"step {s.id} at {w}: its picture's size differs ({size}){than}"]
             elif not within:
                 out[i].over += [
                     (f"step {s.id} at {w}: {pct:g}% of pixels differ ({n} of {of}, threshold "
-                     f"{tol.threshold:g}), over the tolerance {tol.max_mismatch_percent:g}%")
+                     f"{tol.threshold:g}), over the tolerance {tol.max_mismatch_percent:g}%{than}")
                 ]  # fmt: skip
 
 
@@ -567,9 +761,11 @@ def _accepted_records(r: _Run, tree: Path, wanted: list[Step]) -> dict[str, str]
     return rid
 
 
-def _compare_record(r: _Run, i: str, text: str, o: Outcome) -> str:
+def _compare_record(
+    r: _Run, i: str, text: str, o: Outcome, more: Callable[[Path], None] | None
+) -> str:
     """Criterion I's comparison record at the head: each compared step's built, accepted and diff
-    pictures, and the figures (module docstring)."""
+    pictures, and the figures (module docstring); MORE adds its files first."""
     with tempfile.TemporaryDirectory(prefix="qc-compare-") as d:
         for row in o.rows:
             mockup, name = row["step"].split("#", 1)
@@ -586,6 +782,8 @@ def _compare_record(r: _Run, i: str, text: str, o: Outcome) -> str:
         meta = {"head": r.head, "accepted_commit": r.accepted, "tolerance": vars(r.tol),
                 "environment": r.env, "steps": o.rows}  # fmt: skip
         Path(d, COMPARED).write_text(json.dumps(meta, indent=2) + "\n")
+        if more:
+            more(Path(d))
         cid = f"{r.stem}#{i}"
         p = _evidence(
             "append", "--repo", r.root, "--criterion", cid, "--criterion-text", text, "--outputs", d
