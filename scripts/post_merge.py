@@ -3427,10 +3427,10 @@ def relay_carry(
 
 def relay_left(s: "Snapshot", approved: str, head: str) -> list[str]:
     """A line per commit after APPROVED up to HEAD that does not carry a relay (--help, relay), over S's git
-    facts as merge_ask read them: a non-merge commit, a qc status-only commit (merge-ask's QC_COMMIT, only the
-    status files), each with its files; a resolved main merge with its resolution files and the clear `verdict
+    facts as merge_ask read them: a non-merge commit that is no qc status-only commit (merge_ask.qc_status_only),
+    with its files; a resolved main merge with its resolution files and the clear `verdict
     --resolution` comment naming it (merge_ask.resolution_verdicts); a merge not of main; a wrapper that is not
-    tree-equal. A clean main merge and a tree-equal wrapper are not listed."""  # noqa: E501
+    tree-equal. A clean main merge, a qc status-only commit and a tree-equal wrapper are not listed."""  # noqa: E501
     import merge_ask  # noqa: PLC0415
 
     g = s.git
@@ -3443,9 +3443,8 @@ def relay_left(s: "Snapshot", approved: str, head: str) -> list[str]:
         k, m = g.commits[c], g.commits[c].merge
         files = ", ".join(sorted(k.files)) or "no file"
         if len(k.parents) == 1:
-            q = merge_ask.QC_COMMIT.match(k.subject)
-            what = "qc status-only commit" if q and q.group(2) and k.files <= status else "commit"
-            out.append(f"  {c[:12]} {what} {k.subject!r}: {files}")
+            if not merge_ask.qc_status_only(k, status):
+                out.append(f"  {c[:12]} commit {k.subject!r}: {files}")
         elif m is not None and m.onto and (m.conflict or m.beyond is not None):
             said = verdicts.get(c, "none on the PR")
             out.append(
@@ -3805,7 +3804,8 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
            1 or 2 waiting for nobody goes, `allowed: PR #<n> at <sha12>, its merge ask (<the tier block>)` on stderr
            (`on the director's relay ...` when a relay let it). Any other goes only on the director's relay of lane NAME's merge on
            record (relay, below) naming HEAD, or naming an earlier head when the commits between are only merges
-           of main the one-head check proves clean (#lanes-one-head; printed `relay carried: ...`). No relay
+           of main the one-head check proves clean and qc's status-only commits (#lanes-one-head,
+           #gates-merge-guard; printed `relay carried: ...`, naming each). No relay
            refuses, `its merge waits for <whom>` (the owner; the director's order, naming each set-back PR) with
            the tier block (its form: merge-ask) and `PR #<n> stays open`; a relay naming another head refuses
            naming the head it allows, the head given and why it does not carry
@@ -3840,17 +3840,18 @@ post_merge asked(), is written only once the PR merged: never a relay's source.)
 HEAD must carry to it, proved by merge-ask's own relay proof (merge_ask.relay_proof, the one merge's `relay
 carried` runs; spec issue-lifecycle #lanes-one-head, #gates-merge-guard) over the PR read as merge reads it
 (--repo, else the lane record's `repository`), run in a checkout holding both heads: only clean merges of main
-between them (or integrate's wrapper of one, tree-equal), the lane's hunks identical. A merge that resolved a
-conflict or changed anything beyond git's automatic merge does not carry (a new merge ask, #gates-merge), nor
-does any commit that is no merge, a qc status-only commit included. Carried: `, carried: <proof>` on that line,
+between them (or integrate's wrapper of one, tree-equal), the lane's hunks identical, and qc's status-only
+commits (what one is: merge_ask.qc_status_only), the proof naming each merge and each qc commit. A merge that
+resolved a conflict or changed anything beyond git's automatic merge does not carry (a new merge ask,
+#gates-merge), nor does any other commit that is no merge: a status-file-only commit under another message, or
+qc's message on a commit changing another path. Carried: `, carried: <proof>` on that line,
 and the line records "approved", "from" (--approved or relay) and "proof". Not carried: refused, nothing
 recorded, naming why, then `commits after <sha12> that do not carry, for the owner:` (what the director takes
-to the owner), one line each, git's order: `  <sha12> commit '<subject>': <files>`, `  <sha12> qc status-only
-commit '<subject>': <files>` (merge-ask's qc commit, only the status files), `  <sha12> resolved main merge
+to the owner), one line each, git's order: `  <sha12> commit '<subject>': <files>`, `  <sha12> resolved main merge
 '<subject>': <resolution files>; resolution verdict: <URL>|none on the PR` (the clear `verdict --resolution`
 comment naming it, read as merge-ask reads them), `  <sha12> merge not of main ...`, `  <sha12> wrapper merge
-...: <each wrapper condition it fails>`; a clean main merge and a tree-equal wrapper are not listed. Then the
-rerun once the owner approves them.
+...: <each wrapper condition it fails>`; a clean main merge, a qc status-only commit and a tree-equal wrapper
+are not listed. Then the rerun once the owner approves them.
 --owner-approved LINK (an http(s) link to the owner's word, required: none or another value refuses) records it
 anyway, `not carried; the owner approved the commits after it: <LINK>` and those commits printed, the line
 holding "owner": LINK. HEAD not the PR's head refuses.
