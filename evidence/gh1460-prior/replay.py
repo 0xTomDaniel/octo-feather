@@ -12,9 +12,13 @@ commit, main merged in (git merge --no-ff), the scratch origin's default branch 
 `octo-feather-gate base` finds it, as on the spec PR's branch), `scripts/octo-feather-spec-status init SPEC
 <accepted>` per spec, then one `check`. Nothing is pushed; the scratch dir is removed.
 
-Printed per spec and in total, counted as octo-feather-spec-pr counts a written status file: prior (rows init wrote
-prior), new planned (planned, the id not in main's spec or its text there unchanged), changed planned (planned, its
-text on main differs from the accepted one) and removed (a criterion of main's spec the accepted one drops). Stdlib
+Every number comes from the kit's public CLI, never its code: each row's status and the counts line are what
+`octo-feather-spec-status show` prints for the file init wrote. Printed per spec and in total: prior; planned, split
+by this script alone into new (the id is no criterion of main's spec) and changed (it is one there: init wrote it
+planned, so its element there differs); removed (a criterion of main's spec the accepted one drops). Main's and the
+accepted spec's criterion ids are read here with the standard library's HTML parser (`data-acceptance-criterion`
+elements' `data-anchor`). The totals are then compared with the expected ones, established without the kit (ticket
+#1487, from the issue's text analysis): 666 unchanged and 147 owed by text (27 new, 120 changed), 1 removed. Stdlib
 only (a kit script's rule, AGENTS.md).
 """
 
@@ -27,9 +31,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from importlib.machinery import SourceFileLoader
+import re
+from html.parser import HTMLParser
 from pathlib import Path
-from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[2]
 STATUS = ROOT / "scripts" / "octo-feather-spec-status"
@@ -44,13 +48,36 @@ def git(w: Path, *args: str) -> str:
     return p.stdout.strip()
 
 
-def spec_status() -> ModuleType:
-    """octo-feather-spec-status as a module, for its criterion reader and anchors (as octo-feather-spec-pr loads it)."""
-    sys.path.insert(0, str(STATUS.parent))
-    loader = SourceFileLoader("octo_feather_spec_status", str(STATUS))
-    mod = ModuleType(loader.name)
-    loader.exec_module(mod)
-    return mod
+# The expected totals (ticket #1487, the issue's analysis by criterion text, not by this kit's code).
+EXPECTED = {"prior": 666, "new": 27, "changed": 120, "removed": 1}
+ROW = re.compile(r"^  (\S+): (planned|prior|built)\b")
+COUNTS = re.compile(r"^  (\d+) planned, (\d+) prior, (\d+) built")
+
+
+class Ids(HTMLParser):
+    """The data-anchor of each data-acceptance-criterion element of a spec page."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.ids: list[str] = []
+        self.feed(text)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        a = dict(attrs)
+        if "data-acceptance-criterion" in a and a.get("data-anchor"):
+            self.ids.append(str(a["data-anchor"]))
+
+
+def shown(w: Path, status: str) -> tuple[dict[str, str], tuple[int, int, int]]:
+    """`octo-feather-spec-status show STATUS`: each row's status, and its counts line (planned, prior, built)."""
+    p = subprocess.run([sys.executable, str(STATUS), "show", status], cwd=w, capture_output=True, text=True)
+    lines = p.stdout.splitlines()
+    rows = {m.group(1): m.group(2) for x in lines if (m := ROW.match(x))}
+    counts = [tuple(int(g) for g in m.groups()) for x in lines if (m := COUNTS.match(x))]
+    if len(counts) != 1:
+        sys.exit(f"show {status}: no counts line: {p.stdout}{p.stderr}")
+    c = counts[0]
+    return rows, (c[0], c[1], c[2])
 
 
 def main_merged(w: Path, head: str) -> str:
@@ -85,30 +112,32 @@ def replay(src: str, pr: int, tmp: Path) -> int:
             sys.exit(f"merging main changes {s} from the accepted text")
     had = [s for s in statuses if (w / s).exists()]
     print(f"status files in the merged tree before init: {', '.join(had) or 'none'}")
-    mod = spec_status()
     total = {"prior": 0, "new": 0, "changed": 0, "removed": 0}
     print(f"{'spec':<28} {'prior':>6} {'new':>6} {'changed':>8} {'removed':>8}")
     for s in specs:
         p = subprocess.run([sys.executable, str(STATUS), "init", s, acc], cwd=w, capture_output=True, text=True)
         if p.returncode:
             sys.exit(f"init {s}: {(p.stderr or p.stdout).strip()}")
-        rows = json.loads((w / s.replace(".spec.html", ".status.json")).read_text())["criteria"]
+        rows, (n_planned, n_prior, n_built) = shown(w, s.replace(".spec.html", ".status.json"))
         on_main = subprocess.run(["git", "-C", str(w), "show", f"{main}:{s}"], capture_output=True, text=True)
-        before = mod.anchors(on_main.stdout) if on_main.returncode == 0 else {}
-        now = mod.anchors(git(w, "show", f"{acc}:{s}"))
-        old = tmp / "main.spec.html"
-        old.write_text(on_main.stdout if on_main.returncode == 0 else "")
-        was = set(mod.criteria(old)) if on_main.returncode == 0 else set()
-        planned = [i for i, r in rows.items() if r["status"] == "planned"]
-        changed = [i for i in planned if i in before and before[i] != now.get(i)]
-        n = {"prior": sum(r["status"] == "prior" for r in rows.values()), "new": len(planned) - len(changed),
-             "changed": len(changed), "removed": len(was - set(rows))}
+        was = set(Ids(on_main.stdout).ids) if on_main.returncode == 0 else set()
+        now = set(Ids(git(w, "show", f"{acc}:{s}")).ids)
+        if set(rows) != now or n_built or [n_planned, n_prior] != [
+                sum(v == "planned" for v in rows.values()), sum(v == "prior" for v in rows.values())]:
+            sys.exit(f"show {s}: rows or counts disagree with the spec's criteria")
+        changed = [i for i, v in rows.items() if v == "planned" and i in was]
+        n = {"prior": n_prior, "new": n_planned - len(changed), "changed": len(changed), "removed": len(was - now)}
         total = {k: total[k] + v for k, v in n.items()}
         name = Path(s).name.removesuffix(".spec.html")
         print(f"{name:<28} {n['prior']:>6} {n['new']:>6} {n['changed']:>8} {n['removed']:>8}")
     print(f"{'total':<28} {total['prior']:>6} {total['new']:>6} {total['changed']:>8} {total['removed']:>8}")
     print(f"planned {total['new'] + total['changed']} ({total['new']} new, {total['changed']} changed), "
           f"prior {total['prior']}, removed {total['removed']}")
+    print(f"expected (by text, ticket #1487): planned {EXPECTED['new'] + EXPECTED['changed']} ({EXPECTED['new']} new, "
+          f"{EXPECTED['changed']} changed), prior {EXPECTED['prior']}, removed {EXPECTED['removed']}")
+    gap = {k: total[k] - EXPECTED[k] for k in total if total[k] != EXPECTED[k]}
+    print(f"difference: {gap or 'none'}" + (" (README.md: mockups#acceptance-reader-prototype, attribute only)"
+                                            if gap == {"prior": -1, "changed": 1} else ""))
     p = subprocess.run([sys.executable, str(STATUS), "check", "docs/specs"], cwd=w, capture_output=True, text=True)
     print(f"octo-feather-spec-status check docs/specs: exit {p.returncode}: {(p.stdout + p.stderr).strip()}")
     return p.returncode
