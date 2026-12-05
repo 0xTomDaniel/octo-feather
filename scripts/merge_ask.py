@@ -1932,7 +1932,8 @@ def budget_parse(text: str | None) -> tuple[Budget | None, str]:
     """gate-budget.toml's three numbers, or None and why: absent (text None) or invalid.
     budget_seconds: the full gate's wall-time budget; growth_share: the share of growth over the
     trend's median that is flagged; trend_runs: how many passed full runs before the latest make
-    the trend. Stdlib tomllib: the kit's scripts stay stdlib-only (AGENTS.md)."""
+    the trend. Any other key is left to its reader. Stdlib tomllib: the kit's scripts stay
+    stdlib-only (AGENTS.md)."""
     if text is None:
         return None, f"{BUDGET}: none"
     try:
@@ -1951,28 +1952,7 @@ def budget_parse(text: str | None) -> tuple[Budget | None, str]:
         ):
             ok[k] = v
     bad = [f"{k} {d.get(k)!r} is not a number of the right range" for k in least if k not in ok]
-    # the per-test CPU budget, optional: the gate's own (tests/gate/conftest.py) reads it
-    cpu = d.get("test_cpu_seconds")
-    if cpu is not None and (isinstance(cpu, bool) or not isinstance(cpu, (int, float)) or cpu <= 0):
-        bad.append(f"test_cpu_seconds {cpu!r} is not a number of the right range")
-    # octo-feather-slot reads and checks them
-    slots = {
-        "heavy_items",
-        "heavy_slots",
-        "eval_slots",
-        "slot_grace_seconds",
-        "slot_bound_seconds",
-        "fast_workers",  # the fast tier's cap: tests/gate/heavy_slot.py reads it
-        "fast_runs",  # fast-tier runs at once on the box: tests/gate/heavy_slot.py reads it
-        "qc_demo_runs",  # demo runs at once in one qc run: scripts/octo-feather-qc reads it
-        "usage_reserve",  # the lane start's usage reserve: scripts/lane_brake.py reads it
-        "lane_limit",  # the box's open lanes at most: scripts/lane_brake.py reads it
-        # the post-merge parity pass's period and caps: scripts/post_merge.py reads and checks them
-        "parity_pass_period_days",
-        "parity_pass_wall_seconds",
-        "parity_pass_cpu_seconds",
-    }
-    bad += [f"unknown key {k}" for k in sorted(set(d) - set(least) - {"test_cpu_seconds"} - slots)]
+    # Every other key is its own reader's, read and checked there (octo-feather-lane --help, report)
     return (None, f"{BUDGET}: " + "; ".join(bad)) if bad else (ok, "")
 
 
