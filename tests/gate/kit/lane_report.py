@@ -44,7 +44,9 @@ replace the old invented o/a and o/b:
   o/a's file removed), with local passed full runs on spec-chat's commit. The invalid file is the
   lane's one constructed answer, CONSTRUCTED below (its source says so; the tape holds only real
   answers): the real octo-feather contents response's envelope, its bytes replaced by
-  `budget_seconds = "fast"`.
+  `budget_seconds = "fast"`. The same real answer with keys the report does not read appended
+  (OTHERS: the lane start's usage_brake_off_until and a key no reader has yet, #1456) reads as
+  without them: those keys are their readers' (octo-feather-lane --help, report).
 - GitHub down is testkit gh.py's `down` file (its text the old fake's)."""
 
 from __future__ import annotations
@@ -92,9 +94,17 @@ def stamp(days: float, fmt: str = "%Y-%m-%dT%H:%M:%SZ") -> str:
     return (dt.datetime.now(dt.UTC) - dt.timedelta(days=days)).strftime(fmt)
 
 
-def recordings(*, invalid: bool = False) -> list[dict[str, object]]:
-    """The real recordings; INVALID: octo-feather's gate-budget.toml answer the constructed one."""
+# Keys the report does not read, each another reader's (octo-feather-lane --help, report): the lane
+# start's switch-off (#1456) and one no reader has yet. Added to the real budget answer's bytes.
+OTHERS = 'usage_brake_off_until = "2026-12-10T03:00:00Z"\nsome_later_reader_key = 1\n'
+
+
+def recordings(*, invalid: bool = False, others: str = "") -> list[dict[str, object]]:
+    """The real recordings; INVALID: octo-feather's gate-budget.toml answer the constructed one;
+    OTHERS: that answer's bytes with OTHERS appended."""
     real: list[dict[str, object]] = json.loads(TAPE.read_text())
+    if others:
+        real = [r | {"out": f"{r['out']}{others}"} if r["request"] == BUDGET else r for r in real]
     return [CONSTRUCTED if invalid and r["request"] == BUDGET else r for r in real]
 
 
@@ -235,6 +245,10 @@ def gate_budget(s: Scratch) -> None:
 
     got = "\n".join(block(r.report(), KIT))
     assert got == OVER, f"over budget and grown: want\n{OVER}\ngot\n{got}"
+    out = r.report(recordings(others=OTHERS))  # other readers' keys: the budget read all the same
+    got = "\n".join(block(out, KIT))
+    assert got == OVER, f"with other readers' keys: want\n{OVER}\ngot\n{got}"
+    assert f"unread: gate-budget.toml ({KIT})" not in out, out
     spec_main = "09d5286f16b93ff48c455cac1925085b2f236d48"
     with (r.state / "check-runs.jsonl").open("a") as f:
         for at, t in (

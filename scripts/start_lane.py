@@ -791,8 +791,19 @@ course <share> at reset, over <line> ...`; under it, it prints `usage: not read 
 brake did not stop this start`. Now, with no answer had, is the box's clock, or OCTO_FEATHER_NOW (an ISO time, UTC
 unless it says so) when set, and said: the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>`. With an
 answer had, its Date is now: the override is ignored, the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>
-ignored, the answer's Date is now` and the stored line also records that, as its clock. Whatever the brake cannot read,
-the start is refused only on the room or a course over the line, and otherwise the start goes on.
+ignored, the answer's Date is now` and the stored line also records that, as its clock.
+The owner's dated switch-off (owner ruling 2026-12-04, #1450): usage_brake_off_until in the kit install's
+gate-budget.toml, a time (an ISO 8601 string or a TOML date-time, UTC unless it says so). Before it (now as above), a
+course over the line refuses nothing: the usage line says `over <line> (reserve <share>, gate-budget.toml
+usage_reserve)` and the start goes on, the reading still taken and stored; every start's usage line, over the line or
+under it, ends `; usage brake off until <time> (gate-budget.toml usage_brake_off_until)`. From that time on the brake
+applies again with no edit, the line (or the refusal) ending `; usage brake off until <time> passed
+(usage_brake_off_until in <install>/gate-budget.toml): the brake applies`; a value that is no ISO 8601 time leaves it
+applying, ending `; usage_brake_off_until '<value>' in <install>/gate-budget.toml is no ISO 8601 time (...): the brake
+applies`, and one that is no time in UTC's range (an offset past year 1 or 9999), `... is no time in UTC's range: the
+brake applies`; a gate-budget.toml that is no TOML, `; <install>/gate-budget.toml unreadable (<error>): usage_brake_off_until
+not read, the brake applies`. No environment variable or flag switches it; the room refusal stays. Whatever the brake
+cannot read, the start is refused only on the room or a course over the line, and otherwise the start goes on.
 
 """,  # noqa: E501
 }
