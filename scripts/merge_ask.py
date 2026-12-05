@@ -4037,6 +4037,10 @@ def ask_of(
 
 @no_traceback
 def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
+    if "-h" in args or "--help" in args:  # its chunks of octo-feather-lane --help, in order
+        doc = "".join(HELP[c] for m, c in lane_cli.HELP_ORDER if m == "merge_ask")
+        print(doc.rstrip())  # noqa: T201
+        return 0
     args, repo = take_repo(args)
     files, rest, i, base_arg = [], [], 0, None
     while i < len(args):
