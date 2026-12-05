@@ -42,7 +42,7 @@ import tomllib
 ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
-            "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state")
+            "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state", "prototype-compare")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -5890,6 +5890,91 @@ def drive_prototype_state(f: Feature) -> None:
         proto_stop(f, w)
     say(f"prototype-state evidence: {f.d}")
 
+def drive_prototype_compare(f: Feature) -> None:
+    """`just qc` comparing a lane's built screen with its accepted evolutionary prototype by picture, on a scratch copy of
+    the fixture target: its candidate made by plain git as `octo-feather-prototype --help` lays one out, the spec PR's
+    removing commit merged to main with the status file accepted at it, then two lanes promoting it (a revert of that
+    commit) and hardening it, one over tolerance, one within. Cases: features/prototype-compare.md."""
+    sc = RUN_DIR / "scratch" / "prototype-compare"
+    r = sc / "target"
+    shutil.rmtree(sc, ignore_errors=True)
+    sc.mkdir(parents=True)
+    (sc / "state").mkdir()
+    shutil.copytree(Path(f.s.repo) / "tests" / "fixtures" / "prototype-target", r)
+    (r / "qc.toml").write_text('format = 2\n[entry]\ncommand = "true"\n[services]\n[fixture]\n[values]\n'
+                               '[demo."screen#acceptance-save"]\ncommand = "grep -q \'id=\\"value\\"\' app.py"\n'
+                               'covers = ["app.py"]\n')
+    app, spec = r / "app.py", r / "docs" / "specs" / "screen.spec.html"
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def edit(path: Path, old: str, new: str, msg: str) -> None:
+        path.write_text(path.read_text().replace(old, new, 1))
+        git("commit", "-qam", msg)
+
+    git("init", "-q", "-b", "main")
+    for k, val in (("user.name", "verify-octo-feather"), ("user.email", "verify@octo-feather.invalid"), ("core.hooksPath", "/dev/null")):
+        git("config", k, val)
+    git("add", "-A")
+    git("commit", "-qm", "main")
+    base = git("rev-parse", "HEAD")
+    git("checkout", "-qb", "prototype/screen")
+    edit(app, 'TITLE = "Saved value"', 'TITLE = "Saved value, prototyped"', "prototype: the title")
+    git("checkout", "-qb", "spec/screen", base)
+    edit(spec, "Saved value</h1>", "Saved value, shaped</h1>", "spec: shaped")
+    tree = git("merge-tree", "--write-tree", "--merge-base", base, "spec/screen", "prototype/screen")
+    cand = git("commit-tree", tree, "-p", "spec/screen", "-p", "prototype/screen", "-m",
+               f"prototype candidate\n\nPrototype-Candidate: screen\nPrototype-Base: {base}")
+    git("reset", "-q", "--hard", cand)
+    git("revert", "--no-edit", "-m", "1", cand)   # the spec PR's removing commit
+    init = subprocess.run([f.s.kit, "octo-feather-spec-status", "init", str(spec), cand], capture_output=True, text=True, check=False)
+    if init.returncode:
+        die(f"prototype-compare: scratch status file not made: {init.stderr.strip()}")
+    git("add", "-A")
+    git("commit", "-qm", "status: accepted at the candidate")
+    git("checkout", "-q", "main")
+    git("merge", "-q", "--no-ff", "-m", "spec PR", "spec/screen")
+    f.env = {"XDG_STATE_HOME": str(sc / "state"), "OCTO_FEATHER_QC_PATH": classify_stub(f, sc)}   # the store; no real classifier
+    qc = ["just", "--justfile", f"{f.s.repo}/justfile", "qc", "docs/specs/screen.status.json", "1", "acceptance-save"]
+    step = "01-screen.mockup.html#shown"
+    for lane, old, new, want in (("over", "<h1>{TITLE}</h1>", '<h1 style="color:#c00">{TITLE}</h1>', 1),
+                                 ("within", "def page() -> bytes:", "# Hardened: no pixel changes.\ndef page() -> bytes:", 0)):
+        git("checkout", "-qb", lane, "main")
+        git("revert", "--no-edit", "spec/screen~1")   # promote: undo the removing commit
+        edit(app, old, new, f"harden the screen ({lane})")
+        head = git("rev-parse", "HEAD")
+        f.pre = ["env", "-C", str(r)]
+        f.run(f"qc-{lane}", *qc)
+        f.pre = []
+        f.obs(f"qc-{lane}", "store", output([f.s.kit, "octo-feather-evidence", "read", "--repo", str(r), "--commit", head, "--json"],
+                                            env=case_env(f.env))[1])
+        results: list[dict[str, Any]] = qc_report(f, f"qc-{lane}").get("results", [])
+        none: dict[str, Any] = {}
+        res = next((x for x in results if x["id"] == "acceptance-save"), none)
+        f.obs(f"qc-{lane}", "result", json.dumps(res))
+        if lane == "over":
+            def over(c: Case, want: int = want) -> bool:
+                got = json.loads(c.o["result"])
+                rec = [x for x in json.loads(c.o["store"]) if x["record"]["id"] == got.get("record")]
+                pics = {f"prototype/01-screen/shown/{w}/{p}.png" for w in (1440, 390) for p in ("built", "accepted", "diff")}
+                return (c.code == want and re.search(r"(?m)^FAIL acceptance-save: ", c.out) is not None
+                        and all(f"step {step} at {w}: " in c.out for w in (1440, 390))
+                        and got.get("decision") == "picture comparison" and bool(rec) and pics <= set(rec[0]["record"]["outputs"]))
+            f.check(f"qc-{lane}", over)
+        else:
+            f.check(f"qc-{lane}", lambda c: c.code == 0 and re.search(r"(?m)^PASS acceptance-save: ", c.out) is not None
+                    and json.loads(c.o["result"]).get("decision") == "demo checks"
+                    and len(json.loads(c.o["result"])["compare"]["steps"]) == 2
+                    and all(x["within"] for x in json.loads(c.o["result"])["compare"]["steps"]))
+            f.pre = ["env", "-C", str(r)]
+            f.run("calls", "octo-feather-spec-status", "calls", "--since", "main", "docs/specs")
+            f.pre = []
+            f.check("calls", lambda c: c.code == 0 and c.out.splitlines()[-1].startswith("0 calls"))
+    f.env = {}
+    say(f"prototype-compare evidence: {f.d}")
+
+
 
 DRIVES: dict[str, Callable[[Feature], None]] = {
     "new-repo": drive_new_repo,
@@ -5943,6 +6028,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "prototype-spike": drive_prototype_spike,
     "prototype-freeze": drive_prototype_freeze,
     "prototype-state": drive_prototype_state,
+    "prototype-compare": drive_prototype_compare,
 }
 
 
