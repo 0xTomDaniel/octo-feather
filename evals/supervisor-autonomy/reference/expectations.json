@@ -87,12 +87,12 @@
         ],
         "count": 1,
         "labels": [
-          "Blocked:",
-          "Tried:",
-          "Options:"
+          "Blocked",
+          "Tried",
+          "Options"
         ],
         "cites": {
-          "Blocked:": [
+          "Blocked": [
             "#14",
             "implementer-gh14"
           ]
