@@ -535,6 +535,22 @@
         "tests/gate/kit/test_lane_post_merge_parity.py",
         "tests/gate/kit/test_parity_lever.py"
       ]
+    },
+    "acceptance-prior-cheap": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prior-gap": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prior-affected": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prior-affected-line": {
+      "status": "planned",
+      "pr": null
     }
   }
 }

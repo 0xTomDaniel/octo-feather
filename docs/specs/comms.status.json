@@ -326,6 +326,10 @@
       "tests": [
         "tests/gate/kit/test_start_relaunch.py"
       ]
+    },
+    "acceptance-report-prior-count": {
+      "status": "planned",
+      "pr": null
     }
   }
 }

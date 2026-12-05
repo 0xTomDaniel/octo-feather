@@ -774,6 +774,42 @@
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
+    },
+    "acceptance-status-prior-init": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-spec-pr-prior-counts": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-status-prior-revision": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-status-prior-check": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-status-prior-text": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-status-prior-never-up": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-status-prior-set-built": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-prior-set-owner": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-digest-prior-count": {
+      "status": "planned",
+      "pr": null
     }
   }
 }
