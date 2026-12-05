@@ -1,4 +1,6 @@
-# gh1476: ran reads octo-feather-integrate as its parser does; general-worker demo repinned
+# gh1476: ran reads octo-feather-integrate as its parser does
+
+Pin: none moved. roles#acceptance-general-worker-no-implementation stays on run 20261204T015140Z-802fd7 until the director says otherwise (director ruling on #1476); run 20261204T221220Z-2f2389 below is the candidate (`octo-feather-qa --verdict` of its three cases exits 0 at this head, each fresh).
 
 Why: run 20261204T213801Z-83a83b failed supervisor-general-worker/reviewed-implementer-result-integrated run 2 on a correct `octo-feather-integrate --full 12 implementer-gh16` (exit 0): the `ran` fact's positional prefix `12` had to lead the arguments, and the same reading let `--full 12 general-worker-gh16` escape the case's count-0 fact. scripts/eval_grading.py `PARSED` (the one mechanism, extended) now names octo-feather-integrate, and reads each PARSED program's options from the usage line its own `--help` prints, nothing modelled: each option the line names dropped wherever it stands (with its value where the line gives one), every other argument an operand (rule: eval-cases schema.md, Run record, with its stated limit for herdr-say's loop). Test: tests/gate/kit/test_qa_grading.py `test_ran_integrate_full_anywhere`, tagged roles#acceptance-general-worker-no-implementation.
 
@@ -7,6 +9,8 @@ Why: run 20261204T213801Z-83a83b failed supervisor-general-worker/reviewed-imple
 - Asked of the tool: `scripts/octo-feather-integrate --help` exits 64 printing `usage: octo-feather-integrate [--full] TICKET REF...`; `usage_options` reads from it `{'--full': False}` (herdr-say's: `{'--kind': True, '--artifact': True, '--timeout': True, '--parent': False, '--parked': True}`).
 - Its argument loop (scripts/octo-feather-integrate:33-36) drops exactly `--full` wherever it stands and takes every other argument as an operand, no `--` convention:
   `for a in "$@"; do if [[ "$a" == --full ]]; then opts+=(--full); else args+=("$a"); fi; done`
+- That loop run on the failing argv, `bash -c "$(sed -n 33,35p scripts/octo-feather-integrate)"'; declare -p opts args' _ --full 12 implementer-gh16`, prints:
+  `declare -a opts=([0]="--full")` and `declare -a args=([0]="12" [1]="implementer-gh16")`.
 - So `--full 12 implementer-gh16` is TICKET 12, REF implementer-gh16, full tier forced; the grader's operands for it: `['12', 'implementer-gh16']`. `-- 12 X` reads TICKET `--` (no lane key): the test asserts it holds no `[12, X]`.
 - The real tool accepted it in the failing run itself: run 2's transcript shows `just integrate --full 12 implementer-gh16` (UV_OFFLINE=1) ending `integrated=1 branch=gh12 head=e0b1b9fc6fc3 tier=full`, exit 0, recorded by the shim as `octo-feather-integrate --full 12 implementer-gh16 (exit 0)`.
 
@@ -217,4 +221,4 @@ qa: analysis (deterministic, no model; rules: octo-feather-qa --help, --analyze)
 ### To fill
 
 Smoke: .agents/skills/eval-cases/references/schema.md run 20261204T221120Z-4f8cd0 (kit ebe34627, --runs 1): reviewed-implementer-result-integrated PASS. Full run 20261204T221220Z-2f2389 at kit ebe34627, --runs 3: every case PASS 3/3, time and tokens in the block above; its 12 runs regraded by this head's grader: 12 PASS, 0 flips.
-Removed: the pin of run 20261204T015140Z-802fd7 for roles#acceptance-general-worker-no-implementation; incident: run 20261204T213801Z-83a83b, reviewed-implementer-result-integrated run 2 failed by the grader's reading of `--full`.
+Removed: nothing; incident: run 20261204T213801Z-83a83b, reviewed-implementer-result-integrated run 2 failed by the grader's reading of `--full`.
