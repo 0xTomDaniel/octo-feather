@@ -1,0 +1,12 @@
+{
+ "tape": "skipped-duplicate-1432.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "PR #1432's head c9c3d0ea (lane gh1410, #1493), where a skipped duplicate run 47243699435 (a push while the PR was a draft) came after run 47243697001 (green then; rerun, its attempt 2 cancelled at the next push): the head's rollup (GraphQL), its check runs and workflow runs, and both runs' jobs, the reads `octo-feather-lane merge-ask` and `ci-start` make on that head (tests/gate/kit/lane_skipped_duplicate.py)",
+ "commands": [
+  ["gh", "api", "graphql", "-f", "query=query($oid: GitObjectID!){repository(owner:\"0xTomDaniel\",name:\"octo-feather\"){object(oid:$oid){... on Commit{statusCheckRollup{contexts(first:100){nodes{__typename ... on CheckRun{name status conclusion detailsUrl checkSuite{workflowRun{workflow{name}}}} ... on StatusContext{context state}}}}}}}}", "-f", "oid=c9c3d0eaa9a3cb592707b7951f4a0e01cf04672a"],
+  ["gh", "api", "repos/{owner}/{repo}/commits/c9c3d0eaa9a3cb592707b7951f4a0e01cf04672a/check-runs?per_page=100"],
+  ["gh", "api", "repos/{owner}/{repo}/actions/runs?head_sha=c9c3d0eaa9a3cb592707b7951f4a0e01cf04672a&per_page=100"],
+  ["gh", "api", "repos/{owner}/{repo}/actions/runs/47243697001/jobs?per_page=100"],
+  ["gh", "api", "repos/{owner}/{repo}/actions/runs/47243699435/jobs?per_page=100"]
+ ]
+}
