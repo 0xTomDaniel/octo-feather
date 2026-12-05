@@ -9,8 +9,10 @@ The real case: scratch PR #1504 (lane gh1492, never merged) at its head 753332f0
 reader read the skipped one. GitHub's answers on that PR are real gh's, unmodified
 (testkit/recordings/skipped-duplicate-1504.json, recorded by testkit/capture.py from
 testkit/scenarios/skipped-duplicate-1504.json), replayed as the fake gh's tape. The lane repo
-borrows the kit's objects (git alternates) at 753332f0, origin/main at its first parent, a full
-gate pass recorded there.
+borrows the kit's objects (git alternates) for origin/main at 753332f0's first parent 657f2e09 (on
+main, so in every clone), and gets 753332f0, reachable only from refs/pull/1504/head, from
+testkit/recordings/skipped-duplicate-1504.bundle (`git bundle create` of 657f2e09..753332f0, the
+real commit, offline); a full gate pass recorded there.
 
 - merge_ask: `merge-ask 1504 --status docs/specs/quality.status.json` reads run 47553855913's
   check (success), never skipped.
@@ -22,7 +24,6 @@ any run, and no real answer to that write exists without changing the PR's runs.
 from __future__ import annotations
 
 import json
-import subprocess
 from typing import TYPE_CHECKING, cast
 
 from testkit import ROOT, Scratch, kit, main
@@ -37,12 +38,13 @@ PR = 1504
 HEAD = "753332f05ef3ce6f32632eec51bbd25c8699fff1"
 H = HEAD[:12]
 BASE = "657f2e09ebfcc816c64d6c25bc7bc2898aa4132d"  # HEAD's first parent
+BUNDLE = TAPE.with_suffix(".bundle")  # HEAD's objects, basis BASE
 STATUS = "docs/specs/quality.status.json"
 
 
 def replay(s: Scratch) -> Path:
-    """A scratch repo borrowing the kit's objects at HEAD, origin/main at BASE, a full pass
-    recorded there; S's gh on the captured tape, unmodified."""
+    """A scratch repo borrowing the kit's objects for BASE, HEAD from BUNDLE, origin/main at
+    BASE, a full pass recorded there; S's gh on the captured tape, unmodified."""
     s.env.pop("HERDR_SESSION", None)
     s.env |= {"XDG_STATE_HOME": str(s.root / "xdg"), "OCTO_FEATHER_QC_DIR": str(s.root / "qc")}
     (s.root / "qc").mkdir()
@@ -52,11 +54,9 @@ def replay(s: Scratch) -> Path:
     )
     s.run(["git", "init", "-q", "-b", "gh1492-scratch2", str(r)])
     (r / ".git" / "objects" / "info" / "alternates").write_text(common.out + "/objects\n")
-    has = subprocess.run(  # git from PATH
-        ["git", "-C", str(r), "cat-file", "-e", f"{HEAD}^{{commit}}"],  # noqa: S607
-        check=False,
-    )
-    assert has.returncode == 0, f"the kit repo lacks PR #{PR}'s head {H}: git fetch origin"
+    s.git(r, "fetch", "-q", str(BUNDLE), "refs/heads/pr-1504-head")
+    got = s.git(r, "rev-parse", "FETCH_HEAD^{commit}").strip()
+    assert got == HEAD, f"{BUNDLE.name} holds {got}, not PR #{PR}'s head {H}"
     for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("commit.gpgsign", "false")):
         s.git(r, "config", k, v)
     s.git(r, "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather.git")
