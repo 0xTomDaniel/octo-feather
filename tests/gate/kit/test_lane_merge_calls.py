@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 import pytest
 from lane_merge_calls import (
+    ruling_other_form,
     tier_adds,
     tier_clarify,
     tier_denied,
@@ -17,6 +18,10 @@ from lane_merge_calls import (
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/lane_merge_calls.py"
+
+
+def test_verdict_ruling_other_form(case: Case) -> None:
+    case(ruling_other_form)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-tier-clarify", source=SOURCE)

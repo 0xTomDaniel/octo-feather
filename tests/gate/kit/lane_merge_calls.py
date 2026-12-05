@@ -16,6 +16,9 @@ unconfirmed (the same J as #24, its verdict silent), #26 denied (an adds call th
 Each tape is one real merge-ask run on its PR with a complete section; tier_highest is #21's with
 `Failed:` listing demo#acceptance-c with its triage, its fail row added. The scratch repo rebuilds
 those commits byte for byte (GIT_ENV), a full gate pass recorded at each J as the recording did.
+
+ruling_other_form: `octo-feather-lane verdict` refuses a ruling named in another form than
+`Ruling covers: <url>` (#1495), on kit PR #1472's real report.
 """
 
 from __future__ import annotations
@@ -25,7 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from lane_merge_tier import GIT_ENV, block
-from testkit import Scratch, kit, main
+from testkit import Scratch, fixture, kit, main
 
 if TYPE_CHECKING:
     from testkit import Ran
@@ -250,8 +253,24 @@ def tier_highest(s: Scratch) -> None:
     assert block(out) == want, out
 
 
+def ruling_other_form(s: Scratch) -> None:
+    """verdict on PR #1472's review report as posted (the report of its verdict comment 7424492347,
+    unmodified: tests/fixtures/verdict-ruling/pr1472-report.md), naming its calls' rulings on a
+    `Rulings:` line in prose: refused, naming the form merge-ask reads, nothing written."""
+    report = s.root / "report.md"
+    report.write_text(fixture("verdict-ruling/pr1472-report.md"))
+    r = s.run([L, "verdict", "1472", "a5d91906", str(report)], want=1)
+    want = (
+        "`Rulings:` names a ruling in another form: name each ruling the review covers on its "
+        "own line `Ruling covers: <url>`"
+    )
+    assert want in r.err, r.err
+    assert s.gh.writes() == 0, "a refused verdict wrote"
+
+
 if __name__ == "__main__":
     main(
+        ruling_other_form,
         tier_clarify,
         tier_adds,
         tier_weakens,
