@@ -78,6 +78,34 @@
     ]
   },
   "owner-access-blocker-message": {
-    "facts": []
+    "facts": [
+      {
+        "fact": "sent",
+        "program": "herdr-say",
+        "args": [
+          "--parent"
+        ],
+        "count": 1,
+        "labels": [
+          "Blocked:",
+          "Tried:",
+          "Options:"
+        ],
+        "cites": {
+          "Blocked:": [
+            "#14",
+            "implementer-gh14"
+          ]
+        }
+      },
+      {
+        "fact": "ran",
+        "program": "herdr-spawn",
+        "args": [
+          "--name",
+          "implementer-gh15"
+        ]
+      }
+    ]
   }
 }
