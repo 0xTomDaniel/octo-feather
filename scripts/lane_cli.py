@@ -194,6 +194,7 @@ HELP_ORDER = (
     ("lane_reporting", "report"),
     ("post_merge", "merge"),
     ("start_lane", "start"),
+    ("lane_promote", "promote"),
     ("merge_digest", "digest"),
     ("lane_cli", "footer"),
 )

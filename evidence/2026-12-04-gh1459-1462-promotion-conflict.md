@@ -1,0 +1,24 @@
+# gh1459 #1462: promotion stops on a conflict, lane branch unchanged; renames, deletes, dependencies, interruption
+
+Rule: prototyping #to-main-promote ("names every conflict"), #boundary-promotion; debate consensus point 5.
+
+## Live demo (0xTomDaniel/octo-feather-realcase)
+
+- spec/gh1459-conflict built with plain git by `octo-feather-prototype --help`'s layout (tests/gate/kit/testkit/prototype.py): seed 2247433, prototype 0931e20 (README.md gains a line; adds realcase/gh1459-conflict.txt), candidate d0300704, accepted there (Spec Chat Accept fixture in a scratch XDG_STATE_HOME, `octo-feather-accepted` exit 0).
+- `octo-feather-spec-pr --notes notes.md`: every step ok, `strip: ok 15877b99abe6 removes candidate d0300704926f's change (2 files; ...)`, PR #67 opened, CI passed; `gh pr merge 67 --merge --match-head-commit 9e0ae473`: merge ac3e4b99.
+- #68 moved main in both prototype files (README.md the same spot, realcase/gh1459-conflict.txt added with other text): merge 141af3f4. It also committed the demo's local Accept spool file by mistake; #69 removed it (merge d4ef4d7a), the two files as #68 left them.
+- Fresh clone, `git switch -c gh1459-conflict-lane origin/main`, `scripts/octo-feather-lane promote gh1459-conflict`: exit 1, `octo-feather-lane promote: promoting gh1459-conflict conflicts in README.md, realcase/gh1459-conflict.txt; gh1459-conflict-lane unchanged`; HEAD d4ef4d7a and the sha256 of .git/index the same before and after, `git status --porcelain --untracked-files=all` empty.
+- Recorded: testkit/recordings/prototype-conflict-realcase.bundle (incremental on prototype-realcase.bundle's main; main, tags conflict-accepted, -published, -merged, -advanced) and lane-promote-conflict-realcase.json (`gh pr view 67|68|69`, testkit/capture.py, scenario lane-promote-conflict-realcase).
+
+## Fixes the tests found
+
+- A conflicting file whose name holds a space was named as two (`lib/b, util.py`): `git merge-tree -z`.
+- A refusal could rewrite the index (git status refreshing stale stat data): `git --no-optional-locks status`.
+
+## Interruption
+
+tests/gate/kit/prototype_promote.py promote_whole kills the command (SIGKILL) after each git call it makes, in a fresh clone each, then reruns: unchanged or promoted whole every time, the rerun promoted, the tree the clean run's. Limit: a kill inside git's own final checkout (`git merge --ff-only`) is git's atomicity (the ref moves last; a half-written worktree is git's state to recover), not proved here.
+
+## Verify drives
+
+- `verify-octo-feather drive lane-promote`: realcase, rerun, own-commit, conflict, not-found PASS.

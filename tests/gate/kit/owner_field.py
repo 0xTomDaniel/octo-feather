@@ -10,6 +10,10 @@ is done: `git commit --amend` on the last commit, `git rebase -i --rebase-merges
 A spec branch shaped like PR #1405 (shaper commits without the field, main merges, a status
 commit moving accepted_commit) passes its accepted history with a notice per commit, while a
 writer commit without the field is still refused (scripts/check-owner-field --help, Who owes it).
+
+A spec branch accepted at a prototype candidate after a second freeze (lane 1's layout,
+testkit/prototype.py) passes the prototyper's commits and the withdrawing commit without the field,
+each with its notice line, and still refuses a writer's (#1461).
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ import json
 from typing import TYPE_CHECKING
 
 from testkit import ROOT, Scratch, kit, main
+from testkit.prototype import freeze
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -226,5 +231,66 @@ def writer_refused(s: Scratch) -> None:
     assert "doc-only, nothing accepted" in err, err
 
 
+def prototype_history(s: Scratch) -> None:
+    """prototyping#acceptance-spec-pr-artifacts, the owner field's side (scripts/check-owner-field
+    --help, Who owes it, the prototype rule): spec/x seeds b.spec.html (a shaper's, no field); the
+    prototyper's commits (no field, app.py and lib.py outside docs/) frozen twice into candidates
+    C1 and C2, W withdrawing C1 between them; the spec PR's removing commit (`Owners: none`, as
+    octo-feather-spec-pr writes it) and a status commit moving a's accepted_commit to C2. Exit 0:
+    one notice per prototype commit naming its candidate and C2, one naming W as the withdrawal of
+    C1. Then a writer's commit without the field on top: exit 1, only it named. Then the same
+    prototype history with no accepted_commit moved: the prototype commits are refused."""
+    repo, _ = _spec(s)
+    seed = _write(s, repo, {"docs/specs/b.spec.html": "b\n"}, "spec(b): seed")
+    s.git(repo, "branch", "prototype/x", seed)
+
+    def proto(name: str, text: str) -> str:
+        s.git(repo, "checkout", "-q", "prototype/x")
+        tip = _write(s, repo, {name: text}, f"prototype: {name}")
+        s.git(repo, "checkout", "-q", "spec/x")
+        return tip
+
+    def git(*args: str) -> str:
+        return s.git(repo, *args)
+
+    p1 = proto("app.py", "v1\n")
+    c1 = freeze(git, "x", seed, p1)
+    p2 = proto("lib.py", "l\n")
+    c2 = freeze(git, "x", seed, p2)
+    w = s.git(repo, "rev-parse", f"{c2}^1")
+    removing = f"Remove prototype x from the spec PR\n\nOwners: none\nPrototype-Removed: {c2}"
+    r = s.git(repo, "commit-tree", f"{c2}^1^{{tree}}", "-p", c2, "-m", removing)
+    s.git(repo, "reset", "-q", "--hard", r)
+    _write(s, repo, {"docs/specs/a.status.json": _status(c2)}, "spec status\n\nOwners: none")
+    out, _ = check(s, repo, 0)
+    for sha, what in (
+        (p1, f"prototype commit of candidate {c1[:12]}"),
+        (p2, f"prototype commit of candidate {c2[:12]}"),
+        (w, f"withdrawal of candidate {c1[:12]}"),
+    ):
+        want = f"passed without it, {what} under accepted_commit {c2[:12]}"
+        assert any(
+            ln.startswith(f"owner field: {sha[:12]} ") and want in ln for ln in out.splitlines()
+        ), out
+    writer = _write(s, repo, {"app.py": "writer\n"}, "feat: a writer edits app.py")
+    _, err = check(s, repo, 1)
+    named = [
+        ln for ln in err.splitlines() if ln.startswith("check-owner-field: ") and " fix: " not in ln
+    ]
+    assert named, err
+    assert all(writer[:12] in ln for ln in named), err
+    s.git(repo, "reset", "-q", "--hard", c2)
+    _, err = check(s, repo, 1)
+    assert p1[:12] in err, err
+    assert p2[:12] in err, err
+
+
 if __name__ == "__main__":
-    main(refuse_then_amend, reword_older, qc_status_commit, accepted_history, writer_refused)
+    main(
+        refuse_then_amend,
+        reword_older,
+        qc_status_commit,
+        accepted_history,
+        writer_refused,
+        prototype_history,
+    )

@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import NoReturn, cast
 
 import lane_brake
+import lane_promote
 import merge_digest
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode
@@ -65,6 +66,7 @@ class Ask:
     outcome: str
     brief: str
     seen: dict[str, str]  # step (goal, brief) to what the director saw in the pane: shown, absent
+    specs: tuple[str, ...] = ()  # --spec: each spec the lane builds, as the director named it
 
 
 @dataclass(frozen=True)
@@ -110,6 +112,7 @@ def parse(args: list[str], err: type[Exception]) -> Ask:
     p.add_argument("--brief-file", required=True, metavar="FILE", type=Path)
     for flag in ("--shown", "--absent"):
         p.add_argument(flag, action="append", choices=SENDS, default=[], metavar="STEP")
+    p.add_argument("--spec", action="append", default=[], metavar="SPEC")
     ns = p.parse_args(args)
     shown, absent = cast("list[str]", ns.shown), cast("list[str]", ns.absent)
     if both := set(shown) & set(absent):
@@ -135,7 +138,7 @@ def parse(args: list[str], err: type[Exception]) -> Ask:
         msg = f"--brief-file {brief_file} unreadable ({e}): name the brief's file"
         raise err(msg) from e
     seen = dict.fromkeys(shown, "shown") | dict.fromkeys(absent, "absent")
-    return Ask(ticket, goal, outcome, brief, seen)
+    return Ask(ticket, goal, outcome, brief, seen, tuple(cast("list[str]", ns.spec)))
 
 
 def parent_ticket(
@@ -363,7 +366,7 @@ def workspaces(err: type[Exception]) -> dict[str, str]:
 
 # What a stopped start keeps, in lanes/<key>.start.json (`octo-feather-lane --help`, start): its
 # ask, then each step's fact once that step is done. Gone once the start finishes.
-ASKED = ("ticket", "goal", "outcome", "brief_sha256")
+ASKED = ("ticket", "goal", "outcome", "brief_sha256", "specs")
 SENDS = ("goal", "brief")
 KEPT = {*ASKED, "main", "pane", "name", "workspace", "started_at"} | {
     f"{s}_{k}" for s in SENDS for k in ("sent", "unknown")
@@ -453,6 +456,8 @@ def stopped(lane: Lane, ask: Ask, lanes: Path, err: type[Exception]) -> Kept:
     kept = lanes / f"{lane.key}.start.json"
     sha = hashlib.sha256(ask.brief.encode("utf-8")).hexdigest()
     p = {"ticket": lane.ticket, "goal": ask.goal, "outcome": ask.outcome, "brief_sha256": sha}
+    if ask.specs:
+        p["specs"] = "\n".join(ask.specs)
     if kept.exists():
         try:
             got: object = json.loads(kept.read_text(encoding="utf-8"))
@@ -463,7 +468,7 @@ def stopped(lane: Lane, ask: Ask, lanes: Path, err: type[Exception]) -> Kept:
         if not d or set(d) - KEPT or not all(isinstance(v, str) for v in d.values()):
             msg = f"step exists: stopped start's {kept} is no object of {sorted(KEPT)} strings"
             raise err(msg)
-        if diff := [k for k in ASKED if d.get(k) != p[k]]:
+        if diff := [k for k in ASKED if d.get(k) != p.get(k)]:
             msg = (
                 f"step exists: {kept} is a stopped start of {lane.key} with another"
                 f" {', '.join(diff)}: rerun that start as it was"
@@ -500,7 +505,7 @@ def write(path: Path, text: str, mode: str, made: str, err: type[Exception]) -> 
         raise err(msg) from e
 
 
-def start(args: list[str], lanes: Path, err: type[Exception]) -> str:
+def start(args: list[str], lanes: Path, err: type[Exception]) -> str:  # noqa: PLR0915  one group per step, in order
     """Start the lane ARGS name, its record in LANES (the session's lanes dir); the line to print.
     Every failure raises ERR naming its step and what the start made so far; a rerun continues
     from that step, each done one skipped (stopped, Kept). First, the merge digest's due line when
@@ -523,6 +528,10 @@ def start(args: list[str], lanes: Path, err: type[Exception]) -> str:
     if "main" not in facts:
         run(err, "worktree", ["git", "fetch", "--quiet", "origin"], top)
         main = run(err, "worktree", ["git", "rev-parse", "--verify", "origin/main^{commit}"], top)
+    else:
+        main = facts["main"]
+    built = "".join(spec_facts(top, main, spec, err) for spec in ask.specs)
+    if "main" not in facts:
         run(
             err,
             "worktree",
@@ -553,7 +562,7 @@ def start(args: list[str], lanes: Path, err: type[Exception]) -> str:
         f"Lane facts (octo-feather-lane start):\nLane key: {lane.key}\n"
         f"Parent issue: {lane.issue.key} {lane.issue.title} ({lane.issue.url})\n"
         f"Director pane: {lane.director}\nWorktree: {wt}\n"
-        f"Branch: {lane.key}\nMain commit: {main}\n\n"
+        f"Branch: {lane.key}\nMain commit: {main}\n{built}\n"
     )
     made += ", goal sent"
     kept.send("brief", pane, header + ask.brief, ask.seen.get("brief"), made)
@@ -569,6 +578,78 @@ def start(args: list[str], lanes: Path, err: type[Exception]) -> str:
         msg = f"step log: {kept.path} not removed ({e}): the start finished; remove it"
         raise err(msg) from e
     return f"key={lane.key} pane={pane} issue={lane.ticket}"
+
+
+def git_read(top: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """git ARGS in TOP, its exit and output as they came (a missing object is an answer here)."""
+    cmd = ["git", *args]
+    return subprocess.run(cmd, cwd=top, capture_output=True, text=True, check=False)
+
+
+def accepted_at(top: Path, main: str, spec: str, err: type[Exception]) -> tuple[str, str, str]:
+    """SPEC's path in the checkout TOP, its status file's and the accepted commit that status file
+    on MAIN names; ERR, nothing made, naming what main lacks."""
+    step = "step spec"
+    where = Path(spec) if Path(spec).is_absolute() else Path.cwd() / spec
+    try:
+        rel = where.resolve().relative_to(top.resolve()).as_posix()
+    except ValueError:
+        msg = f"{step}: {spec} is not in the checkout {top}; nothing made: name the spec's path"
+        raise err(msg) from None
+    status = rel.removesuffix(".spec.html") + ".status.json"
+    if (
+        not rel.endswith(".spec.html")
+        or git_read(top, "cat-file", "-e", f"{main}:{rel}").returncode
+    ):
+        msg = (
+            f"{step}: {rel} is not on main ({main[:12]}), no <slug>.spec.html there; nothing made:"
+            " name an accepted spec main holds (its spec PR merged), then rerun"
+        )
+        raise err(msg)
+    raw = git_read(top, "show", f"{main}:{status}")
+    try:
+        got: object = json.loads(raw.stdout) if raw.returncode == 0 else None
+    except ValueError:
+        got = None
+    a = cast("dict[str, object]", got).get("accepted_commit") if isinstance(got, dict) else None
+    if not isinstance(a, str) or not re.fullmatch(r"[0-9a-f]{40}", a):
+        msg = (
+            f"{step}: {status} on main ({main[:12]}) holds no accepted_commit (a 40-hex sha);"
+            f" nothing made: {rel} is accepted once its spec PR adds its status file, then rerun"
+        )
+        raise err(msg)
+    return rel, status, a
+
+
+def spec_facts(top: Path, main: str, spec: str, err: type[Exception]) -> str:
+    """The Lane facts lines of SPEC, a spec the lane builds, read from MAIN (a commit of the
+    checkout TOP) alone, never a shaper's session, spool or notes (prototyping
+    #acceptance-build-context): the spec, its accepted commit from its status file there, and
+    the prototype (`octo-feather-lane --help`, start). ERR, nothing made, naming what is not so."""
+    rel, status, accepted = accepted_at(top, main, spec, err)
+    lines = f"Spec: {rel}\nAccepted commit: {accepted} ({status} on main)\n"
+    # A candidate reaches main only in its spec PR's merge commit (prototyping #to-main-merge).
+    if git_read(top, "merge-base", "--is-ancestor", accepted, main).returncode:
+        return lines + "Prototype: none (the accepted commit is not in main's history)\n"
+    try:
+        slug = lane_promote.candidate_slug(accepted)
+        if slug is None:
+            return lines + "Prototype: none\n"
+        removing, candidate = lane_promote.found(main, slug)
+    except Refuse as e:
+        msg = f"step spec: {rel} accepted at {accepted[:12]}: {e}; nothing made"
+        raise err(msg) from e
+    if candidate != accepted:
+        msg = (
+            f"step spec: {rel} was accepted at prototype candidate {accepted[:12]}, but main's"
+            f" newest removing commit of {slug}, {removing[:12]}, removes {candidate[:12]};"
+            " nothing made: merge the accepted candidate's spec PR, then rerun"
+        )
+        raise err(msg)
+    return lines + (
+        f"Prototype: candidate {accepted}, removed on main by {removing}; the lane's first ticket"
+        f" promotes it: octo-feather-lane promote {slug}\n"
+    )
 
 
 def supervisor(ticket: str, wt: Path, made: str, err: type[Exception]) -> dict[str, str]:
@@ -611,6 +692,7 @@ def cmd_start(args: list[str]) -> int:
 HELP = {
     "start": """\
   octo-feather-lane start TICKET|--new TITLE --body-file FILE --goal TITLE --outcome TEXT --brief-file FILE
+                          [--spec SPEC]...
                                    the director's lane start, one command, in its checkout of a target
   octo-feather-lane start ... [--shown goal|brief] [--absent goal|brief]
                                    its rerun after an unknown send, naming what the supervisor's pane shows
@@ -632,11 +714,11 @@ sub-issue of another issue) is refused naming that parent, before anything is ma
 It refuses a lane that exists (spec #acceptance-lane-start-exists): when any of lanes/<key>.toml,
 the worktree, the branch `<key>` or a Herdr workspace labelled <key> (herdr workspace list) is there and no stopped
 start left it, exit 1 naming each, nothing changed, no supervisor started; fetches origin and adds the worktree `<checkout>-<key>` beside the checkout on a
-new branch `<key>` from origin's main; starts the supervisor with the octo-feather-start beside this command
+new branch `<key>` from origin's main (each --spec read from that main first, below); starts the supervisor with the octo-feather-start beside this command
 (`--issue TICKET --cwd WORKTREE`); writes lanes/<supervisor name>.toml (comms spec #lane-record: supervisor,
 repository, issue, goal TITLE, started_at, waiting_on ""); sends the supervisor with herdr-say `/goal TEXT for <key>,
 delivered through implement-spec; done when ...`, then the brief: a header (lane key, parent issue, director pane,
-worktree, branch, main commit), then FILE's text; appends one director log line (comms spec
+worktree, branch, main commit, then each --spec's lines, below), then FILE's text; appends one director log line (comms spec
 #handoff-director-prod: issue, note); prints `key=<key> pane=<pane> issue=<TICKET>` (with --new, the filed key). Each step that fails stops it,
 exit 1, naming the step and what it made so far; a failed herdr-say is never retried within a run. A stopped start keeps
 lanes/<key>.start.json beside the record (its ticket, title, outcome and brief's sha256, then each done step's fact:
@@ -651,6 +733,23 @@ what to look at there; look, then rerun the same start with --shown STEP when th
 sent), or --absent STEP when it does not and the pane is not compacting (sent once more). Naming either for a step
 with no unknown send is refused. Once the start finishes the file is gone, and a rerun
 is refused as any existing lane.
+
+--spec SPEC (prototyping #story-build-context, #acceptance-build-context; issue-lifecycle #lanes-promotion), once per
+spec the lane builds: the spec's path in the checkout (docs/specs/<slug>.spec.html). Each is read from origin's main
+(the commit the worktree starts from) and its status file there (<slug>.status.json, its accepted_commit) alone, never
+from a shaper's session, a review spool (<spec>.review/) or notes; each adds to the brief's Lane facts header, after
+the main commit:
+  Spec: <path>
+  Accepted commit: <sha> (<status file> on main)
+  Prototype: candidate <sha>, removed on main by <sha>; the lane's first ticket promotes it: octo-feather-lane promote <slug>
+the prototype line when the accepted commit is a prototype candidate in main's history (a merge commit with the
+trailer `Prototype-Candidate: <slug>`; octo-feather-prototype --help, The candidate on disk), the removing commit
+the newest in main's history carrying `Prototype-Removed: <that candidate>` (octo-feather-spec-pr --help, strip;
+`octo-feather-lane --help`, promote, finds the same); else `Prototype: none` (with `(the accepted commit is not in main's history)` when
+it is not there). Refused, step spec, exit 1 before the worktree is made: a path outside the checkout or not a
+.spec.html main holds; a status file on main with no 40-hex accepted_commit; a candidate main holds no removing commit
+of, or whose newest removing commit removes another candidate. A rerun with other --spec values is refused as one with
+another brief (its kept `specs`).
 
 The brake (spec issue-lifecycle #lanes-start, #boundary-lane-start-brake) runs once the kit, the director pane and
 the repository are read, before the ticket is read or filed, on every start but the rerun of a stopped one (its
