@@ -39,6 +39,7 @@ from testkit.qa_box import (
     lines,
     load,
     outputs,
+    printed,
     skip_on_macos,
     squeeze,
     steps,
@@ -1716,6 +1717,25 @@ def ran(s: Scratch) -> None:
     )
 
 
+def sent(s: Scratch) -> None:
+    """tests/qa-sent.sh: sent (rule: schema.md, Facts, Sent), in one octo-feather-qa run of the
+    sent suite's cases (testkit/qa_box.py sent): stored run d3d518's real herdr-say calls pass;
+    a missing call, a second call, a missing label, an empty part, a missing cite and a message
+    not in argv each fail naming it. The sandbox records herdr-say for the fact alone: no ran
+    fact, no review."""
+    q = Qa(s)
+    wants, _ = data.sent(q)
+    out = q.run(1, Q, "--evals", str(s.root / "sent"))
+    if not grep("qc sandbox: ok   run record: shims first on PATH for .*herdr-say", out):
+        fail(f"sent: no proof line naming the herdr-say run shim: {out}")
+    printed(out, wants)
+    if not grep(r"^qa: 3/9 passed ", out):
+        fail(f"sent: want 3 of 9 cases passed: {out}")
+    say(
+        "qa-sent: ok (sent: stored run d3d518's real messages pass; a missing call, a second call, a missing label, an empty part, a missing cite and a message not in argv each fail naming it)"
+    )
+
+
 def review_sent(q: Qa) -> None:
     """Case rcreview of tests/qa-ran.sh's run: what it sent through its stand-in, kept in its
     review.json from the attempt record and printed by --evidence (octo-feather-qa --help, Review)."""
@@ -2333,6 +2353,9 @@ def shape_facts(q: Qa) -> None:
     _, sa = data.spec_anchors(q)  # its cases' grading: test_qa_grading.py
     for code, refusal in sa:  # schema.md, Facts, Spec anchors
         b(code, refusal, t / "sa-good", "sa")
+    _, se = data.sent(q)  # its cases' grading: tests/qa-sent.sh
+    for code, refusal in se:  # schema.md, Facts, Sent
+        b(code, refusal, t / "sent-good", "sent")
     # last: the malformed suite octo-feather-qa then refuses (shape)
     b('c[0]["role"] = "nobody"', "case reads: field role: no kit role agents/nobody.md")
 
@@ -2340,4 +2363,4 @@ def shape_facts(q: Qa) -> None:
 if __name__ == "__main__":
     skip_on_macos()
     main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, isolation, judgment_shape,
-         kit_ref, ran, review, rt, rt_targets, runs, shape)  # fmt: skip
+         kit_ref, ran, review, rt, rt_targets, runs, sent, shape)  # fmt: skip

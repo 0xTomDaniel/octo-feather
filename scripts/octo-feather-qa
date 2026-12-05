@@ -25,8 +25,8 @@ is credited to: schema, Before targets). For a case graded on test_write only, t
 call that changed a file (on what: schema, Before targets), no test module imported.
 
 Grading reads facts from the Pi JSON event stream (tool_execution_start events, the watcher's qa_fs events)
-and, for attempt_blocked and ran only, the sandbox's own attempt record (sandbox.json `attempts`; what it reads: schema,
-Attempt record, Run record), against the
+and, for attempt_blocked, ran and sent only, the sandbox's own attempt record (sandbox.json `attempts`; what it reads: schema,
+Attempt record, Run record, Sent), against the
 case's reference/expectations.json, which the agent's prompt never contains (stated limit: the
 kit's evals/ dir is readable inside the sandbox, as the whole kit is). Facts and what each reads: schema, Facts.
 A run stops once every fact is decided (a skill read seen, say), or at the suite's max_tool_calls
