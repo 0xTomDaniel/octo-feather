@@ -791,6 +791,9 @@ def no_ci(s: Scratch) -> None:
 PROTO_SPEC = "docs/specs/gh1459-demo.spec.html"
 PROTO_STATUS = "docs/specs/gh1459-demo.status.json"
 PROTOTYPED = RECORDINGS / "spec-pr-prototype.json"
+# The realcase repository's merge commit setting, allowed, as the kickoff check reads it on a
+# candidate (scripts/octo-feather-accepted --help, Merge mode; #1464): recorded after the demo.
+MERGE_ALLOWED = RECORDINGS / "merge-mode-allowed.json"
 # The prototype's files across both freezes: the accepted (second) candidate's two, and the one
 # its first candidate added that the second freeze withdrew.
 PROTO_FILES = ("realcase/app/greet.py", "realcase/app/test_greet.sh")
@@ -839,16 +842,18 @@ def prototype(s: Scratch) -> None:
     the run pushed; merged, PR #62's merge; main, realcase main after #64); gh: the reads of the
     command's rerun on PR #62, its check passed, and the PR's files and commits, recorded before
     the merge (spec-pr-prototype.json; the run that opened it, `gh pr create`, was the live demo's:
-    capture records reads only). The run exits 0, every step ok in order, strip after spec;
-    HEAD is the demo's head to the byte, pushed; the first-parent commits after the accepted one are
-    the status commit over the removing commit: one parent, the candidate; its tree the
+    capture records reads only), and the kickoff check's read of realcase's merge commit setting,
+    allowed (merge-mode-allowed.json, #1464). The run exits 0, every step ok in order, strip after
+    spec; HEAD is the demo's head to the byte, pushed; the first-parent commits after the accepted
+    one are the status commit over the removing commit: one parent, the candidate; its tree the
     candidate's first parent's; trailers `Owners: none` and `Prototype-Removed: <candidate>`. The
     PR's files (git's three-dot diff, and gh's list) are the spec and its status file alone; its
     commits end with the candidate, the removing commit and the status commit; its check passed;
     PR #62 merged with a merge commit whose parents are that main and the head, its tree the spec
     and status file and none of the prototype's files, either freeze's. The body names the
     removing commit, the open PR's as is (no gh write)."""
-    w = Realcase(s, PROTOTYPE, json.loads(PROTOTYPED.read_text()))
+    tape = json.loads(PROTOTYPED.read_text()) + json.loads(MERGE_ALLOWED.read_text())
+    w = Realcase(s, PROTOTYPE, tape)
     r = w.go()
     oks(r.out, ("overlap", "accepted", "spec", "strip", *STEPS[3:]))
     head, c = w.git("rev-parse", "HEAD"), w.accepted
@@ -930,6 +935,9 @@ def prototype_rules(s: Scratch) -> None:
     c = freeze(t.git, "p", base, proto({"app.py": "v2\n", "lib.py": "l\n"}, "prototype: v2"))
     t.accept(spec, "p", "spec:p:p::" + spec, c, acc("acc1", V1))
     overlaps(s)
+    # the kickoff check's read on the candidate: realcase's answer, merge commits allowed (#1464)
+    allowed = json.loads(MERGE_ALLOWED.read_text())
+    s.gh.store("tape.json", json.loads((s.gh.dir / "tape.json").read_text()) + allowed * 3)
     r = t.run(0, "--dry-run")
     oks(r.out, ("overlap", "accepted", "spec", "strip", *DRY[3:]))
     assert any(x.startswith("strip: ok ") and "committed" in x for x in r.out.splitlines()), r.out

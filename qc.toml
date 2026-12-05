@@ -579,7 +579,13 @@ covers = ["scripts/check-vendored", "scripts/octo-feather-exclude", "scripts/oct
 # (realcase PR #62 replayed), ::test_spec_pr_prototype_rules and tests/gate/kit/test_owner_field.py::test_prototype_history,
 # their criterion marks, through octo-feather-spec-pr's strip and check-owner-field (via octo-feather-lane fields).
 [demo."prototyping#acceptance-spec-pr-artifacts"]
-covers = ["scripts/check-owner-field", "scripts/eval_grading.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/tracker_calls.py", "tests/gate/kit/owner_field.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/prototype.py", "tests/gate/kit/testkit/recordings/prototype-realcase.bundle", "tests/gate/kit/testkit/recordings/spec-pr-prototype.json"]
+covers = ["scripts/check-owner-field", "scripts/eval_grading.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/tracker_calls.py", "tests/gate/kit/owner_field.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/prototype.py", "tests/gate/kit/testkit/recordings/merge-mode-allowed.json", "tests/gate/kit/testkit/recordings/prototype-realcase.bundle", "tests/gate/kit/testkit/recordings/spec-pr-prototype.json"]
+
+# prototyping (#1464): proved by tests/gate/kit/test_merge_mode.py (its criterion marks: the refusal given a recorded
+# public repository's answer, merge commits off; the pass given realcase's; no read without a prototype), through
+# octo-feather-accepted and octo-feather-spec-pr's accepted step on a local bare origin.
+[demo."prototyping#acceptance-merge-mode"]
+covers = ["scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feather-accepted", "scripts/octo-feather-spec-pr", "scripts/tracker_calls.py", "tests/fixtures/accepted/a.spec.html", "tests/gate/kit/merge_mode.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/test_merge_mode.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/prototype.py", "tests/gate/kit/testkit/recordings/merge-mode-allowed.json", "tests/gate/kit/testkit/recordings/merge-mode-forbidden.json", "tests/gate/kit/testkit/recordings/spec-pr-realcase.json"]
 
 # prototyping (#1461): proved by tests/gate/kit/test_prototype_promote.py::test_promote_realcase (its criterion mark;
 # realcase draft PR #65's first commit), through octo-feather-lane promote.

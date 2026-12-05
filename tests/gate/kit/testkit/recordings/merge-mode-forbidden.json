@@ -1,0 +1,16 @@
+[
+ {
+  "request": "repo view --json mergeCommitAllowed",
+  "out": "{\"mergeCommitAllowed\":false}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on vercel/next.js, 2026-12-04: a public repository's merge commit setting as the kickoff check reads it in a clone of it, merge commits off; two projects we do not own, so a refresh survives one of them changing it (scripts/octo-feather-accepted; tests/gate/kit/merge_mode.py); captured by tests/gate/kit/testkit/capture.py from scenarios/merge-mode-forbidden.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "repo view --json mergeCommitAllowed",
+  "out": "{\"mergeCommitAllowed\":false}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on facebook/react, 2026-12-04: a public repository's merge commit setting as the kickoff check reads it in a clone of it, merge commits off; two projects we do not own, so a refresh survives one of them changing it (scripts/octo-feather-accepted; tests/gate/kit/merge_mode.py); captured by tests/gate/kit/testkit/capture.py from scenarios/merge-mode-forbidden.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ }
+]

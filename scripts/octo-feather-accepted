@@ -26,6 +26,14 @@ revision shaped beside an earlier one, each its own slug and base), and a shapin
 spec/<slug> takes its own row's Accept, not the newest over all rows. No row of that slug for
 SPEC_PATH is not accepted, naming the slugs it has.
 
+Merge mode (prototyping #to-main-merge-mode, ADR 0032 Consequences): when the accepted commit is
+a prototype candidate (octo-feather-spec-pr's strip step's detection, scripts/lane_promote.py
+candidate_slug), its spec PR merges only with a merge commit, so the check reads the repository's
+setting as gh reports it, `gh repo view --json mergeCommitAllowed` in the repo (its origin), and
+refuses (exit 1) a repository that does not allow merge commits, naming GitHub's "Allow merge
+commits" setting; a gh read that fails refuses too, with gh's message. A commit that is no
+candidate reads no setting.
+
 This is an accident guard, not a security boundary. Spec Chat refuses agent
 writes to the owner's side of a spool over HTTP, and no kit role or skill writes there,
 but any local process can write a file into it.
@@ -38,6 +46,12 @@ import hashlib, html, json, os, re, subprocess, sys, tomllib
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, cast
+
+# The kit modules beside this script: the prototype candidate's one detection (#1461).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lane_promote import candidate_slug
+
+SETTING = 'GitHub\'s "Allow merge commits" (the repository\'s Settings, General, Pull Requests)'
 
 # Spec Chat's served page (skill/review-spec/assets/review-serve.py, _share_meta and
 # _spec_page): the file with any missing description and Open Graph meta added
@@ -145,6 +159,32 @@ def of_slug(rows: list[Any], slug: str, spec: str) -> list[Any]:
     return got
 
 
+def merge_mode(top: str, commit: str, spec: str) -> str | None:
+    """Why the repository at TOP cannot take the spec PR of COMMIT, or None: a prototype candidate's
+    spec PR needs merge commits allowed (the docstring, Merge mode)."""
+    cwd = os.getcwd()
+    os.chdir(top)
+    try:
+        slug = candidate_slug(commit)
+    finally:
+        os.chdir(cwd)
+    if slug is None:
+        return None
+    what = f"{spec} is accepted at prototype candidate {commit[:12]} (spec/{slug}), whose spec PR merges only with a merge commit"
+    p = subprocess.run(["gh", "repo", "view", "--json", "mergeCommitAllowed"], cwd=top, capture_output=True, text=True)
+    try:
+        allowed = json.loads(p.stdout).get("mergeCommitAllowed") if p.returncode == 0 else None
+    except ValueError:
+        allowed = None
+    if allowed is True:
+        return None
+    if allowed is False:
+        return f"{what}, and this repository does not allow merge commits; turn on {SETTING}, then rerun"
+    said = (p.stderr or p.stdout).strip() or f"exit {p.returncode}"
+    return (f"{what}, and gh repo view --json mergeCommitAllowed did not read the repository's setting ({said}); "
+            f"fix gh's access to origin's GitHub repository (gh auth status), make sure {SETTING} is on, then rerun")
+
+
 def main(argv):
     args = list(argv)
     repo = "."
@@ -192,6 +232,8 @@ def main(argv):
     if not accepted:
         print(f"not accepted: {spec}: " + "; ".join(why)); return 1
     at, _, session, row, event = max(accepted, key=lambda a: (a[0], a[1]))
+    if why_not := merge_mode(top, str(cast("dict[str, object]", row).get("base", "")), spec):
+        print(f"kickoff refused: {why_not}"); return 1
     print(f"accepted {row.get('base', '')} slug={row.get('slug', '')} at={at} session={session} id={row.get('id', '')} handoff={event.get('id', '')}")
     return 0
 
