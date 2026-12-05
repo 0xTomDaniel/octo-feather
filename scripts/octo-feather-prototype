@@ -125,16 +125,18 @@ call    The supervisor's interface call (prototyping #after-accept; issue-lifecy
         where`): per width the baseline picture, the built one, the diff picture, the mismatch
         figure, and the call's text, in a git repo of its own there (box state, never the target's
         repo), with Spec Chat's runtime; registers it as a review row under the slug SLUG-calls,
-        owner the caller's pane (`review-host register`); appends one line to
+        owner the caller's session and pane, ${HERDR_SESSION:-default}/$HERDR_PANE_ID (comms
+        #session-wake-owner; `review-host register`); appends one line to
         docs/specs/SLUG.calls.jsonl, the call log, kind "interface": steps [STEP], commit, before
         and after (record ids), anchors and criteria (the criteria the step illustrates), what (the
         figures), --why, --evidence, at, lane, role supervisor, passes_as_written false. Prints the
         step, both records and the page's link; committing the log line is the supervisor's. Refuses
         (exit 2, nothing written) a spec with no status file or no accepted evolutionary prototype
         (its accepted_commit carries no Prototype-Candidate), a STEP not in its accepted mockups, a
-        step illustrating no criterion, a branch naming no lane, a caller that is no Herdr pane, and
-        uncommitted changes to tracked files. A picture not taken, an append or a register that
-        fails: exit 1, no line appended.
+        step illustrating no criterion, a branch naming no lane, a caller that is no Herdr pane,
+        uncommitted changes to tracked files, and a qc.toml octo-feather-contract refuses (its
+        [prototype] tolerance among them), naming the field. A picture not taken, an append or a
+        register that fails: exit 1, no line appended.
 
 The prototyper (roles spec #role-prototyper; prototyping #who-shaper): start, run in the
 shaper's pane, spawns it once the checkout exists, `herdr-spawn --role prototyper --workspace
@@ -223,6 +225,7 @@ if TYPE_CHECKING:
 ME = "octo-feather-prototype"
 KIT = Path(__file__).resolve().parent.parent
 REVIEW_HOST = KIT / "scripts" / "review-host"
+CONTRACT = KIT / "scripts" / "octo-feather-contract"
 HERDR = KIT / ".agents" / "skills" / "herdr-comms" / "assets"
 EXCLUDE = KIT / "scripts" / "octo-feather-exclude"
 COMMAND_LINE = re.compile(r"^Prototype command:[ \t]*(\S.*?)\s*$", re.MULTILINE)
@@ -1108,6 +1111,25 @@ class CallPage:
         )
 
 
+def ready(top: Path) -> tuple[str, str]:
+    """The caller of a call, refused unless ready (--help, call): its lane, its page row's owner."""
+    lane = lane_key(top)
+    pane = os.environ.get("HERDR_PANE_ID", "")
+    if not pane:
+        msg = "run call in the supervisor's Herdr pane: its page's review row wakes that pane"
+        raise RefusedError(msg)
+    owner = f"{os.environ.get('HERDR_SESSION') or 'default'}/{pane}"  # comms #session-wake-owner
+    if git(top, "status", "--porcelain", "--untracked-files=no"):
+        msg = "uncommitted changes: commit the screen first, as a call names the commit it pictures"
+        raise RefusedError(msg)
+    if (top / "qc.toml").is_file():  # its [prototype] tolerance, validated before any picture
+        checked = run([str(CONTRACT), str(top / "qc.toml")])
+        if checked.returncode:
+            msg = f"qc.toml is not a valid contract: {(checked.stderr or checked.stdout).strip()}"
+            raise RefusedError(msg)
+    return lane, owner
+
+
 def call(args: argparse.Namespace) -> list[str]:
     top = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
     rel = f"docs/specs/{args.slug}.spec.html"
@@ -1135,14 +1157,7 @@ def call(args: argparse.Namespace) -> list[str]:
     if not step.illustrates:
         msg = f"step {step.id} illustrates no criterion (its data-illustrates)"
         raise RefusedError(msg)
-    lane = lane_key(top)
-    owner = os.environ.get("HERDR_PANE_ID", "")
-    if not owner:
-        msg = "run call in the supervisor's Herdr pane: its page's review row wakes that pane"
-        raise RefusedError(msg)
-    if git(top, "status", "--porcelain", "--untracked-files=no"):
-        msg = "uncommitted changes: commit the screen first, as a call names the commit it pictures"
-        raise RefusedError(msg)
+    lane, owner = ready(top)
     head = git(top, "rev-parse", "HEAD")
     page = CallPage(top, args.slug, step.id, head, lane, args.why, args.evidence, owner)
     criterion = step.illustrates[0]

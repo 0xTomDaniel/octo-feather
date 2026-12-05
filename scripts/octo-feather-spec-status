@@ -96,7 +96,6 @@ this box (none, naming why, when the store does not hold it). It ends with the c
 there is one), and a line per lane with more than three calls.
 """
 from collections import Counter
-from dataclasses import dataclass
 import argparse, importlib.machinery, importlib.util, json, re, subprocess, sys, tomllib
 from html.parser import HTMLParser
 from pathlib import Path
@@ -256,27 +255,13 @@ FIELDS = ("at", "lane", "role", "kind", "anchors", "criteria", "what", "why",
 INTERFACE_FIELDS = ("steps", "commit", "before", "after")   # an interface call's own, each required
 
 
-@dataclass(frozen=True)
-class Interface:
-    """An interface call's own fields, validated: the STEPS it changes (`<mockup file>#<step>`), the COMMIT that
-    changed them, and the evidence records showing the screen BEFORE and AFTER."""
-
-    steps: tuple[str, ...]
-    commit: str
-    before: str
-    after: str
-
-
-def interface(c: dict[str, Any], walk: set[str], commit: str) -> tuple[Interface | None, list[str]]:
-    """C's interface fields as an Interface, or the error per field: a step not in WALK (each walkthrough step
-    of the spec's prototype mockups at its accepted COMMIT), a before or after that is no evidence record id."""
+def interface_errors(c: dict[str, Any], walk: set[str], commit: str) -> list[str]:
+    """C's interface fields' errors, one per field: a step not in WALK (each walkthrough step of the spec's prototype
+    mockups at its accepted COMMIT), a before or after that is no evidence record id."""
     errs = [f"step {x} is not a walkthrough step of a prototype mockup of the spec at accepted_commit {commit} "
             f"(<mockup file>#<step>: scripts/prototype_compare.py, its docstring)" for x in c["steps"] if x not in walk]
-    errs += [f"{f} {c[f]!r} is not an evidence record id (<UTC stamp>-<hex>, as octo-feather-evidence append "
-             f"prints it)" for f in ("before", "after") if not re.fullmatch(RECORD, c[f])]
-    if errs:
-        return None, errs
-    return Interface(tuple(c["steps"]), c["commit"], c["before"], c["after"]), []
+    return errs + [f"{f} {c[f]!r} is not an evidence record id (<UTC stamp>-<hex>, as octo-feather-evidence append "
+                   f"prints it)" for f in ("before", "after") if not re.fullmatch(RECORD, c[f])]
 
 
 def unset(c: dict[str, Any]) -> list[str]:
@@ -291,9 +276,9 @@ def unset(c: dict[str, Any]) -> list[str]:
 
 
 def kind_errors(c: dict[str, Any], walk: set[str], commit: str) -> list[str]:
-    """C's kind's errors: none of KINDS or INTERFACE; an interface call's own (interface)."""
+    """C's kind's errors: none of KINDS or INTERFACE; an interface call's own (interface_errors)."""
     if c["kind"] == INTERFACE:
-        return interface(c, walk, commit)[1]
+        return interface_errors(c, walk, commit)
     return [] if c["kind"] in KINDS else [f"kind {c['kind']!r} is not one of {', '.join((*KINDS, INTERFACE))}"]
 
 
