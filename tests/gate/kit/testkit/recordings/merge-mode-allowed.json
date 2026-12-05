@@ -1,0 +1,9 @@
+[
+ {
+  "request": "repo view --json mergeCommitAllowed",
+  "out": "{\"mergeCommitAllowed\":true}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: the realcase repository's merge commit setting as the kickoff check reads it, merge commits allowed (scripts/octo-feather-accepted; tests/gate/kit/merge_mode.py, spec_pr.py prototype); captured by tests/gate/kit/testkit/capture.py from scenarios/merge-mode-allowed.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ }
+]

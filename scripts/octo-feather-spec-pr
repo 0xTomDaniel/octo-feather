@@ -18,7 +18,8 @@ nothing and exits 0. The steps, in order:
             `overlap: ok none ...`. Printed and in the body, never acted on; never refuses on
             what it finds.
   accepted  octo-feather-accepted SPEC --slug <slug> exits 0 per SPEC (the owner's Accept spec
-            at an exact commit, on that slug's review row).
+            at an exact commit, on that slug's review row; at a prototype candidate, a target
+            repository that allows merge commits: octo-feather-accepted --help, Merge mode).
   spec      SPEC is identical to the accepted commit, in HEAD and the working tree, and every
             commit after the accepted one (HEAD's first-parent line) changes only status files,
             or is a merge of main git made alone (its tree git merge-tree's of its parents), or
@@ -379,7 +380,8 @@ def accepted(spec: str, slug: str) -> Acceptance:
     m = ACCEPT_RE.match(p.stdout.strip())
     if p.returncode or not m:
         why = (p.stdout + p.stderr).strip()
-        refuse("accepted", why, "the owner presses Accept spec as that says, then rerun")
+        fix = "do as that says (the owner's Accept spec, or the setting named), then rerun"
+        refuse("accepted", why, fix)
     a = Acceptance(*m.groups())
     ok("accepted", f"{spec} at {short(a.commit)} (owner Accept {a.at}, id {a.id})")
     return a
