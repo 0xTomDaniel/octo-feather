@@ -11,6 +11,7 @@ from lane_merge_ask import (
     current_head_identity,
     fields,
     full_pass,
+    help_alone,
     many_commits,
     merge_ask_passes,
     no_ci,
@@ -82,6 +83,10 @@ def test_merge_ask_full_pass(case: Case) -> None:
 
 def test_merge_ask_usage_failures(case: Case) -> None:
     case(usage_failures)
+
+
+def test_merge_ask_help_alone(case: Case) -> None:
+    case(help_alone)
 
 
 def test_merge_ask_no_criterion_lane(case: Case) -> None:
