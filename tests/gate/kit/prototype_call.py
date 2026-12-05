@@ -14,8 +14,11 @@ the step with its page link; the page, fetched from the review host, shows the a
 (before) and the built one (after) at each width, byte for byte the records'. qc on the head with
 the call committed passes the step against the call's picture; with the call denied, qc fails it
 again, naming the step.
-refused: a step not in the accepted mockup, and a spec with no accepted prototype: exit 2, and
-nothing written (no call log, no evidence record, a clean worktree).
+Run from a named Herdr session, the page's review row is owned by that session and pane
+(comms #session-wake-owner), as the session's review service records it.
+refused: a step not in the accepted mockup, a spec with no accepted prototype, and a qc.toml whose
+[prototype] tolerance octo-feather-contract refuses (naming each field): exit 2, and nothing
+written (no call log, no evidence record, no call page, a clean worktree).
 """
 
 from __future__ import annotations
@@ -30,14 +33,20 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
 
+import tomllib
 from qc_prototype_compare import STEP, harden, lane, qc, records
 from testkit import Scratch, kit, main
 
 P = kit("octo-feather-prototype")
+PAGES = (
+    "interface-calls"  # the call pages' repo in the store folder (octo-feather-prototype --help)
+)
 LOG = "docs/specs/screen.calls.jsonl"
 WHY = "The heading reads as a warning: the owner's saved value must stand out"
 EVIDENCE = "screen#acceptance-save: the saved value is missed on the phone width"
 RED = '<h1 style="color:#c00">{TITLE}</h1>'
+SESSION = "lanes"
+BAD_TOLERANCE = "[prototype]\nthreshold = true\nmax_mismatch_percent = 101\n"
 
 
 def served(s: Scratch) -> None:
@@ -55,6 +64,7 @@ def served(s: Scratch) -> None:
         "SPEC_CHAT_CLONE": str(sc),
         "SPEC_CHAT_APPROVED_INGRESS_PORTS": "",  # loopback, any free port
         "HERDR_PANE_ID": "w1:p2",
+        "HERDR_SESSION": SESSION,  # a named Herdr session: the row's owner names it
     }
 
 
@@ -85,6 +95,14 @@ def both_shown(page: str, accepted: Path, after: Path) -> None:
         assert before != built, w
         assert before in shown, f"the page shows no accepted picture at {w}: {images.src}"
         assert built in shown, f"the page shows no built picture at {w}: {images.src}"
+
+
+def row_owner(s: Scratch, slug: str) -> set[str]:
+    """The owners of the review rows under SLUG in the caller's session's review service, as Spec
+    Chat's registry records them (review-service #service-location: hosting/<session>)."""
+    reg = s.root / "state" / "spec-chat" / "hosting" / SESSION / "registry.toml"
+    rows = tomllib.loads(reg.read_text())["resource"]
+    return {str(x["owner"]) for x in rows if x["slug"] == slug}
 
 
 def call_lines(r: Path) -> list[dict[str, Any]]:
@@ -122,6 +140,9 @@ def logged(s: Scratch) -> None:
         )
         assert page, calls
         assert f"page: {page[1]}" in out, out
+        assert row_owner(s, "screen-calls") == {f"{SESSION}/w1:p2"}, (
+            "the row's owner names no session"
+        )
         both_shown(page[1], Path(accepted["dir"]) / "outputs", Path(after["dir"]) / "outputs")
         # The call committed: qc on that head passes the step against the call's picture.
         s.git(r, "add", LOG)
@@ -155,15 +176,29 @@ def refused(s: Scratch) -> None:
     s.git(r, "commit", "-qm", "another spec, accepted with no prototype")
     harden(s, r, "<h1>{TITLE}</h1>", RED)
     stored = len(records(s, r))
+    pages = Path(s.run([kit("octo-feather-evidence"), "where", "--repo", str(r)]).out) / PAGES
     for slug, step, why in (
-        ("screen", "01-screen.mockup.html#nowhere", "not a step of the accepted mockup"),
-        ("other", STEP, "no accepted evolutionary prototype"),
+        ("screen", "01-screen.mockup.html#nowhere", ["not a step of the accepted mockup"]),
+        ("other", STEP, ["no accepted evolutionary prototype"]),
+        (
+            "screen",
+            STEP,
+            [  # the target's tolerance malformed: refused before any picture
+                "prototype.threshold must be a number",
+                "prototype.max_mismatch_percent: 101 is greater than the maximum of 100",
+            ],
+        ),
     ):
+        if why[0].startswith("prototype."):
+            with (r / "qc.toml").open("a") as f:
+                f.write(BAD_TOLERANCE)
+            s.git(r, "commit", "-qam", "qc.toml: a malformed tolerance")
         ran = s.run([P, "call", slug, step, "--why", WHY, "--evidence", EVIDENCE], cwd=r, want=2)
-        assert why in ran.err, ran.err
+        assert all(w in ran.err for w in why), ran.err
         assert not list((r / "docs/specs").glob("*.calls.jsonl")), "a call log was written"
         assert not s.git(r, "status", "--porcelain"), "the worktree changed"
         assert len(records(s, r)) == stored, "an evidence record was appended"
+        assert not pages.exists(), "a call page was written"
 
 
 if __name__ == "__main__":
