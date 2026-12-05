@@ -1754,7 +1754,12 @@ def grade(
         for f in plan.facts
         for s, txt in [judge(f, seen, final=True)]
     ]
-    failed = ([short] if short else []) + problems(watched, w, asst, calls)
+    lost = (sandbox or {}).get("end_lost")  # the judge ran, its end record lost (#1498)
+    failed = (
+        ([short] if short else [])
+        + ([f"sandbox: end record lost: {lost}"] if lost else [])
+        + problems(watched, w, asst, calls)
+    )
     ok = not failed and all(g["status"] == "pass" for g in graded)
     deciding = failed + [g["evidence"] for g in graded if ok or g["status"] != "pass" or failed]
     out: Fact = {
