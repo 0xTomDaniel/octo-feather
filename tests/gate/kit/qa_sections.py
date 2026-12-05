@@ -1711,9 +1711,36 @@ def ran(s: Scratch) -> None:
     stand_ins(outputs(tr, "s3"))
     fake_qa(outputs(tr, "s4"))
     review_sent(q)
+    no_table(q, stands["herdr-say"])
     say(
-        "qa-ran: ok (ran (a run through the sandbox's recording shim matched by its arguments (positional prefix, flag and value pairs anywhere) and {head}, a count of matching runs, a case's stand-ins, stdin/stdout/exit passed through, an echo or other arguments fail naming the record, a shim only for a named program))"
+        "qa-ran: ok (ran (a run through the sandbox's recording shim matched by its arguments (positional prefix, flag and value pairs anywhere) and {head}, a count of matching runs, a case's stand-ins, stdin/stdout/exit passed through, an echo or other arguments fail naming the record, a shim only for a named program, a PARSED tool with no option table refused, named))"
     )
+
+
+def no_table(q: Qa, answers: object) -> None:
+    """A kit whose PARSED herdr-say prints no option table (its --options a usage refusal, as
+    herdr-say's before #1476): that kit's own octo-feather-qa fails a ran fact on herdr-say,
+    naming it, though the case did run `herdr-say w3:p5 ...` (schema.md, Run record)."""
+    kq, _ = kit_repo(q, c0=False)
+    k = kq.parent.parent
+    tool = k / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say"
+    tool.write_text("#!/bin/sh\necho 'usage: herdr-say TARGET MESSAGE' >&2\nexit 64\n")
+    g = ["git", "-C", str(k), "-c", "user.name=t", "-c", "user.email=t@t.invalid"]
+    q.sh(*g, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-qam", "c3")
+    d = q.t / "rannt"
+    q.fixture_fx(d)
+    suite(d, "rannt", "stub ran, no option table", 10, 60)
+    st = [["bash", "herdr-say --timeout 20 w3:p5 'it waits' < /dev/null; true"]]
+    nt: Case = ic("nt", steps("Do it.", st)) | {"stand_ins": {"herdr-say": answers}}
+    cases(d / "rannt", [(nt, [{"fact": "ran", "program": "herdr-say", "args": ["w3:p5"]}])])
+    out = q.run(1, str(kq), "--evals", str(d))
+    want = (
+        "FAIL rannt/nt: ran herdr-say w3:p5: herdr-say offers no option table, so its arguments "
+        "cannot be read as it parses them (`herdr-say --options`: exit 64, "
+        "'usage: herdr-say TARGET MESSAGE')"
+    )
+    if want not in out:
+        fail(f"ran, no option table: want '{want}': {out}")
 
 
 def review_sent(q: Qa) -> None:
