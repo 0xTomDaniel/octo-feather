@@ -671,10 +671,12 @@ def table_from(text: str) -> OptionTable | None:
     if unknown not in ("operand", "refuse"):
         return None
     table: dict[str, tuple[int, str]] = {}
-    for name, o in cast("dict[str, object]", opts).items():
-        if not name.startswith("-") or not isinstance(o, dict) or set(o) != {"values", "then"}:
+    for name, entry in cast("dict[str, object]", opts).items():
+        if not name.startswith("-") or not isinstance(entry, dict):
             return None
-        o = cast("dict[str, object]", o)
+        o = cast("dict[str, object]", entry)
+        if set(o) != {"values", "then"}:
+            return None
         n, then = o["values"], o["then"]
         if not isinstance(n, int) or isinstance(n, bool) or n < 0 or then not in THENS:
             return None
