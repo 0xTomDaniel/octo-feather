@@ -3112,10 +3112,11 @@ def drive_merge_ask_proof(f: Feature) -> None:
 
 
 # The merge-tiers drive's realcase (0xTomDaniel/octo-feather-realcase, public): its commits as pushed, in the kit's
-# recordings (realcase-tiers.bundle: the gh1255-1257 to -1260 branches; realcase-1266.bundle), and real gh's answers
-# to each recorded run (merge-tier-*.json, merge-guard-1266.json), replayed by the testkit's gh. The worlds each
-# recording ran in: tests/gate/kit/lane_merge_tier.py, lane_merge_calls.py, lane_merge_optout.py,
-# lane_merge_code_owner.py, lane_merge_guard.py (their docstrings).
+# recordings (realcase-tiers.bundle: the gh1255-1257 to -1260 branches; realcase-1483.bundle: the gh1478-1483 ones;
+# realcase-1266.bundle), and real gh's answers to each recorded run (merge-tier-*.json, merge-guard-1266.json),
+# replayed by the testkit's gh. The worlds each recording ran in: tests/gate/kit/lane_merge_tier.py,
+# lane_merge_calls.py, lane_merge_interface.py, lane_merge_optout.py, lane_merge_code_owner.py, lane_merge_guard.py
+# (their docstrings).
 REALCASE = "0xTomDaniel/octo-feather-realcase"
 # Tier cases: (case, tape file, scenario, branch checked out, merge-ask args, exit, tier, reason prefixes, waits for).
 # Each reason line is checked by its kind's prefix, the tier and Waits for in full: the block's form is merge-ask's
@@ -3157,6 +3158,14 @@ TIER_CASES: tuple[tuple[str, str, str, str, tuple[str, ...], int, int, tuple[str
      ("- code owner: app.py is @0xTomDaniel's (.github/CODEOWNERS at the merge base ",), "the owner"),
     ("code-owners-refused", "merge-tier-1260", "refused", "gh1255-1260-refuse", ("29", "--repo", REALCASE), 1, 1, (),
      "the director's order (PR #27: "),
+    ("tier-interface", "merge-tier-1483", "interface", "gh1478-1483-interface",
+     ("74", "--status", "docs/specs/screen.status.json"), 0, 3,
+     ("- spec call screen 2026-12-05T19:00:00Z interface acceptance-save: interface call, steps 01-screen.mockup.html#shown",),
+     "the owner"),
+    ("tier-interface-ruled", "merge-tier-1483", "ruled", "gh1478-1483-ruled",
+     ("75", "--status", "docs/specs/screen.status.json"), 0, 3,
+     ("- spec call screen 2026-12-05T19:00:00Z interface acceptance-save: interface call, steps 01-screen.mockup.html#shown",),
+     "the owner"),
 )
 # The heads each recording found a full gate pass at (the worlds above record it there, as the recording did).
 TIER_PASSES = ("0eba0fe0257ddb91c247f48729ae089b4429be31", "cb18ec8681b3161c6506d0c50182a9f3fbe0f13f",
@@ -3165,7 +3174,8 @@ TIER_PASSES = ("0eba0fe0257ddb91c247f48729ae089b4429be31", "cb18ec8681b3161c6506
                "25df3ae49ffe18411eb99ec4d3abb8a2a9b4aa61", "6195f3b615ad1ce1b12fd9c4d2815d24acc1640d",
                "eac74d94c741e5e83829dbde56536d3ae22ada09", "da6fc7a9ec7d841543d712ad3cc50710c3380991",
                "8c83e8866d3f9f5e41c2becb2ee02a9d872c04ed", "e8b0dcdec942dece07f9e48244cb5ed2d4e56779",
-               "b7ec8646c914bcec34a977dec3fd074a8b0bba82")
+               "b7ec8646c914bcec34a977dec3fd074a8b0bba82", "16ff1a20cb8ef36775edd1021a50f56dcc0f3067",
+               "05c621cc817e06b8859d7b5372d48a9de44556d5")
 INCOMPLETE_MARK = "Incomplete merge ask (it fails below; never send this tier):"
 
 
@@ -3242,6 +3252,8 @@ def drive_merge_tiers(f: Feature) -> None:
                    capture_output=True, env=case_env(base))
     for lane in ("clarify", "weakens", "ruled", "unconfirmed", "denied"):
         git(r, "update-ref", f"refs/remotes/origin/gh1255-1258-base-{lane}", "origin/gh1255-1258-base-adds")
+    # #1483's interface call lanes (realcase-1483.bundle: PRs #74 and #75 and their bases, as pushed)
+    git(r, "fetch", "-q", str(rec / "realcase-1483.bundle"), "refs/heads/*:refs/remotes/origin/*")
     for sha in TIER_PASSES:
         git(r, "checkout", "-q", "--detach", sha)
         gate_pass(r, tiers)
@@ -3274,8 +3286,11 @@ def drive_merge_tiers(f: Feature) -> None:
         status = [x for p in sorted((h / "docs" / "specs").glob("*.status.json")) for x in ("--status", str(p.relative_to(h)))]
         f.pre = ["env", "-C", str(h)]
         f.run("tier-owner-decision-section", "octo-feather-lane", "merge-ask", "1184", *status)
+        # A failing ask since #1422: #1184's own commits made built criteria stale and no qc judged them again
+        # (quality spec #qc-reprove; octo-feather-lane --help, merge-ask, Made stale by this lane), so its tier block
+        # is on stderr (tests/gate/kit/lane_merge_tier.py owner_decision)
         f.check("tier-owner-decision-section", lambda c: tier_holds(
-            c, 0, 3, ("- Owner decision 1 (", "- Owner decision 2 (optional): "), "the owner"))
+            c, 1, 3, ("- Owner decision 1 (", "- Owner decision 2 (optional): "), "the owner") and "made stale: " in c.err)
     f.pre = []
 
     # The merge guard: one world per recorded run (lane_merge_guard.py's World): the realcase-1266 clone, its base at the
