@@ -12,17 +12,16 @@ from __future__ import annotations
 
 import json
 import subprocess
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from eval_grading import Plan, grade
-from testkit import Scratch
+from eval_grading import PARSED, Plan, grade, operands
+from testkit import Scratch, kit
 from testkit import qa_box as data
 from testkit.qa_box import Qa, graded_check
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from eval_grading import Run
 
 
@@ -216,3 +215,117 @@ def test_ran_integrate_full_anywhere() -> None:
     escaped = graded("--full", "12", "general-worker-gh16")[2]
     one = f"1 matching runs: {p} --full 12 general-worker-gh16 (exit 0)"
     assert escaped == ("fail", f"ran {p} 12 general-worker-gh16 count 0: {one}"), escaped
+
+
+# The same argv through the tool's own parsing and through the grader's reading of it (its option
+# table, scripts/eval_grading.py PARSED), compared: the grader reads no option list but the tool's.
+INTEGRATE_ARGV = [
+    ["--full", "7", "w1", "w2"],
+    ["7", "--full", "w1", "w2"],
+    ["7", "w1", "w2", "--full"],
+    ["7", "w2", "w1"],
+    ["--", "7", "w1"],
+]
+
+
+@pytest.mark.criterion("roles#acceptance-general-worker-no-implementation")
+@pytest.mark.parametrize("argv", INTEGRATE_ARGV, ids=" ".join)
+def test_integrate_parse_as_graded(tmp_path: Path, argv: list[str]) -> None:
+    """octo-feather-integrate run on ARGV in a scratch target (lane gh7, workers w1 and w2, a gate
+    that passes): the lane its TICKET names and the REFs it merges, in order, are the grader's
+    operands of ARGV; a TICKET with no lane key is named in its refusal."""
+    s = Scratch(tmp_path)
+    ident = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
+    s.env |= {k: "t@t" if k.endswith("EMAIL") else "t" for k in ident}
+    r = s.root / "repo"
+    r.mkdir()
+    (r / "justfile").write_text("check:\n    true\n")
+    s.git(r, "init", "-q", "-b", "main")
+    s.git(r, "add", "-A")
+    s.git(r, "commit", "-qm", "base")
+    for b in ("gh7", "w1", "w2"):
+        s.git(r, "worktree", "add", "-q", "-b", b, str(s.root / b))
+    for b in ("w1", "w2"):
+        (s.root / b / b).write_text(b)
+        s.git(s.root / b, "add", "-A")
+        s.git(s.root / b, "commit", "-qm", b)
+    read = operands("octo-feather-integrate", argv)
+    if read[0] != "7":
+        ran = s.run([kit("octo-feather-integrate"), *argv], cwd=r, want=64)
+        assert f"octo-feather-integrate: {read[0]} has no lane key" in ran.err, (read, ran)
+        return
+    ran = s.run([kit("octo-feather-integrate"), *argv], cwd=r)
+    merged = s.git(s.root / "gh7", "log", "--merges", "--reverse", "--format=%s").splitlines()
+    parsed = ["7" if f"integrated={len(merged)} branch=gh7 " in ran.out else "?"]
+    parsed += [m.removeprefix("Merge branch '").removesuffix("' into gh7") for m in merged]
+    assert parsed == read, (parsed, read, ran)
+    assert ("tier: full (forced (--full)" in ran.out) == ("--full" in argv), ran
+
+
+HERDR_SAY_ARGV = [
+    ["w1:p1", "hi"],
+    ["--timeout", "20", "w1:p1", "hi"],
+    ["--kind", "k", "--artifact", "a", "w1:p1", "--x"],
+    ["--", "--parent", "hi"],
+    ["--parent", "hi"],
+    ["--timeout", "5", "--parent", "--kind"],
+    ["--parked", "w1:p1"],
+    ["--help", "w1:p1", "hi"],
+    ["-x", "w1:p1", "hi"],
+    ["--options"],
+]
+
+
+@pytest.mark.criterion("roles#acceptance-general-worker-no-implementation")
+@pytest.mark.parametrize("argv", HERDR_SAY_ARGV, ids=" ".join)
+def test_herdr_say_parse_as_graded(tmp_path: Path, argv: list[str]) -> None:
+    """herdr-say run on ARGV by a caller that is no kit agent, a herdr stand-in recording each
+    `agent prompt TARGET TEXT`: what it sent is the grader's operands of ARGV (TARGET then MESSAGE,
+    or MESSAGE alone after --parent, sent to the parent), and nothing sent when the grader reads
+    none (it ends at an option or refuses one)."""
+    s = Scratch(tmp_path)
+    sent = s.root / "sent"
+    (s.bin / "herdr").unlink()
+    record = 'printf "%s\\n%s\\n" "$3" "$4"'
+    (s.bin / "herdr").write_text(
+        f'#!/usr/bin/env bash\n[[ "$1 $2" != "agent prompt" ]] || {record} >> "{sent}"\nexit 0\n'
+    )
+    (s.bin / "herdr").chmod(0o755)
+    for k in ("OCTO_FEATHER_ROLE", "HERDR_PANE_ID", "HERDR_ENV", "OCTO_FEATHER_SESSION_ID"):
+        s.env.pop(k, None)
+    s.env["OCTO_FEATHER_PARENT"] = "w0:p9"
+    say = str(Path(kit("x")).parent.parent / ".agents/skills/herdr-comms/assets/herdr-say")
+    p = subprocess.run(
+        [say, *argv], env=s.env, cwd=s.root, input="", capture_output=True, text=True, check=False
+    )
+    got = sent.read_text().splitlines() if sent.exists() else []
+    read = operands("herdr-say", argv)
+    # --parent among the options the grader read off (before its operands): sent to the parent
+    want = ["w0:p9", *read] if "--parent" in argv[: len(argv) - len(read)] else read
+    assert got == (want if read else []), (argv, read, got, p.returncode, p.stderr)
+
+
+@pytest.mark.criterion("roles#acceptance-general-worker-no-implementation")
+def test_ran_refuses_tool_without_table(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A PARSED tool that prints no option table (its `--options` a usage refusal, as herdr-say's
+    before #1476) fails each ran fact on it, naming the tool, even beside a run that would match;
+    never graded on a guess."""
+    tool = tmp_path / "no-table"
+    tool.write_text("#!/bin/sh\necho 'usage: no-table [--full] X' >&2\nexit 64\n")
+    tool.chmod(0o755)
+    monkeypatch.setitem(PARSED, "no-table", tool)
+    msg = {"role": "assistant", "content": [{"type": "text", "text": "done"}]}
+    events = [
+        {"type": "message_end", "message": msg},
+        {"type": "qa_watch", "stop": "exit", "exit": 0},
+    ]
+    watched = subprocess.CompletedProcess([], 0, "\n".join(map(json.dumps, events)), "")
+    run = {"kind": "run", "program": "no-table", "argv": ["x"], "exit": 0, "what": "no-table x"}
+    facts = [{"fact": "ran", "program": "no-table", "args": ["x"]}]
+    r = grade(Plan(facts, 10, 60, {}), watched, {"attempts": [run], "recorded": 1}, model="m")
+    g = r.graded[0]
+    assert g["status"] == "fail", g
+    assert str(g["evidence"]).startswith(
+        "ran no-table x: no-table offers no option table, so its arguments cannot be read as it "
+        "parses them (`no-table --options`: exit 64, 'usage: no-table [--full] X')"
+    ), g
