@@ -4473,15 +4473,15 @@ def drive_status_merge(f: Feature) -> None:
             die(f"status-merge: {' '.join(args)}: {p.stderr.strip()}")
         return p.stdout
 
-    def built(pr: int, n: int) -> dict[str, Any]:
+    def built(pr: int, n: int) -> dict[str, object]:
         return {"status": "built", "pr": pr, "record": f"20261201T00000{n}Z-0000000{n}", "commit": f"abc123{n}", "tests": []}
 
     planned = {"status": "planned", "pr": None}
     base = {"spec": "demo.spec.html", "accepted_commit": "abc1234",
             "criteria": {"a": built(1, 1), "b": built(2, 1), "c": planned, "d": planned}}
 
-    def side(src: dict[str, Any], /, **rows: Any) -> dict[str, Any]:   # SRC with each row set, None removing it
-        out = json.loads(json.dumps(src))
+    def side(src: dict[str, Any], /, **rows: object) -> dict[str, Any]:   # SRC with each row set, None removing it
+        out: dict[str, Any] = json.loads(json.dumps(src))   # a deep copy: json's Any, a status file as written above
         for k, v in rows.items():
             if v is None:
                 del out["criteria"][k]

@@ -18,7 +18,7 @@ command on files, as the ticket's demo runs it. Scenarios:
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, cast
 
 from testkit import ROOT, Scratch, kit, main
 
@@ -29,9 +29,10 @@ STATUS = "docs/specs/demo.status.json"
 PLANNED = {"status": "planned", "pr": None}
 PRIOR = {"status": "prior", "pr": None}
 SAID = "octo-feather-spec-status merge: docs/specs/demo.status.json"
+Json = dict[str, object]  # a JSON object as json.loads gives it: str keys
 
 
-def built(pr: int, n: int) -> dict[str, Any]:
+def built(pr: int, n: int) -> Json:
     """A built row with an evidence link, its record and commit numbered N."""
     rec = f"20261201T00000{n}Z-0000000{n}"
     return {"status": "built", "pr": pr, "record": rec, "commit": f"abc123{n}", "tests": []}
@@ -65,20 +66,26 @@ def git(s: Scratch, r: Path, env: dict[str, str], *args: str, want: int = 0) -> 
     return ran.out + "\n" + ran.err
 
 
-def read(r: Path) -> dict[str, Any]:
-    return json.loads((r / STATUS).read_text())
+def as_json(v: object) -> Json:
+    """V narrowed to a JSON object; a test failure naming it when it is not."""
+    assert isinstance(v, dict), v
+    return cast("Json", v)
 
 
-def write(r: Path, d: dict[str, Any]) -> None:
+def read(p: Path) -> Json:
+    return as_json(json.loads(p.read_text()))
+
+
+def write(r: Path, d: Json) -> None:
     (r / STATUS).write_text(json.dumps(d, indent=2) + "\n")
 
 
-def on(s: Scratch, r: Path, env: dict[str, str], branch: str, change: dict[str, Any]) -> None:
+def on(s: Scratch, r: Path, env: dict[str, str], branch: str, change: Json) -> None:
     """A commit on BRANCH setting each top-level key or criteria row of CHANGE (None removes)."""
     git(s, r, env, "checkout", "-q", branch)
-    d = read(r)
+    d = read(r / STATUS)
     for k, v in change.items():
-        where, key = (d["criteria"], k[2:]) if k.startswith("c:") else (d, k)
+        where, key = (as_json(d["criteria"]), k[2:]) if k.startswith("c:") else (d, k)
         if v is None:
             del where[key]
         else:
@@ -97,7 +104,7 @@ def merged(s: Scratch) -> None:
     on(s, r, env, "lane", {"c:a": built(1, 2), "c:b": built(2, 2), "c:c": built(7, 2)})
     said = git(s, r, env, "merge", "-q", "--no-edit", "main")
     assert git(s, r, env, "diff", "--name-only", "--diff-filter=U").strip() == "", said
-    rows = read(r)["criteria"]
+    rows = read(r / STATUS)["criteria"]
     want = {"a": built(1, 3), "b": built(2, 3), "c": built(7, 2), "d": built(9, 3)}
     assert rows == want, rows
     for i in ("a", "b"):
@@ -128,7 +135,7 @@ def rules(s: Scratch) -> None:
     d = s.root / "rules"
     d.mkdir()
 
-    def merge(base: dict[str, Any], lane: dict[str, Any], main_: dict[str, Any], want: int) -> str:
+    def merge(base: Json, lane: Json, main_: Json, want: int) -> str:
         for name, side in (("base", base), ("lane", lane), ("main", main_)):
             (d / f"{name}.json").write_text(json.dumps({"spec": "demo.spec.html", **side}))
         sides = [str(d / f"{n}.json") for n in ("base", "lane", "main")]
@@ -140,7 +147,7 @@ def rules(s: Scratch) -> None:
         {"criteria": {"k": PLANNED, "n": PLANNED}},
         0,
     )
-    got = json.loads((d / "lane.json").read_text())
+    got = read(d / "lane.json")
     assert got["criteria"] == {"k": PRIOR, "n": PLANNED}, got
     assert got["prior_at"] == "3333333", got
     err = merge({"criteria": {}}, {"spec": "lane.spec.html"}, {"spec": "main.spec.html"}, 1)

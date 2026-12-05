@@ -109,7 +109,7 @@ from collections import Counter
 import argparse, importlib.machinery, importlib.util, json, re, subprocess, sys, tomllib
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, NamedTuple, cast
 
 # the spec anchor reader, scripts/spec_anchors.py beside this script, found as scripts/eval_grading.py is (its docstring)
 from spec_anchors import anchors
@@ -708,10 +708,30 @@ def write(path: Path, data: dict) -> None:
 PRIOR = "prior"      # a row status lane gh1460 adds (#1460): only ever falls, never settled back to
 PRIOR_AT = "prior_at"  # its write-once top-level key
 _ABSENT = object()    # a row or key one side lacks: a value of its own to the rule
+# The driver's data edge, a status file parsed by json: kit scripts stay stdlib-only (AGENTS.md), so no schema library
+# validates it, and `check` owns its shape. The rule compares values whole and reads only two shapes, narrowed here:
+# a side and its criteria are JSON objects, a row's status is whatever it holds (a status the kit does not know yet,
+# as gh1460's prior, still settles by rule).
+JsonObject = dict[str, object]
+Taken = Literal["ours", "theirs", "refuse"]
+
+
+class Settled(NamedTuple):
+    merged: JsonObject     # the status file the rule writes
+    took: list[str]        # each row both sides changed that took THEIRS (main)
+    refused: list[str]     # what the rule cannot settle, each naming the row or key and both sides
+
+
+def _obj(v: object) -> JsonObject | None:
+    """V as a JSON object (json.loads gives str keys), or None."""
+    return cast("JsonObject", v) if isinstance(v, dict) else None
 
 
 def _status(row: object) -> object:
-    return cast("Entry", row).get("status") if isinstance(row, dict) else ("absent" if row is _ABSENT else row)
+    if row is _ABSENT:
+        return "absent"
+    o = _obj(row)
+    return o.get("status") if o is not None else row
 
 
 def _order(a: list[str], b: list[str]) -> list[str]:
@@ -723,8 +743,8 @@ def _order(a: list[str], b: list[str]) -> list[str]:
     return out
 
 
-def settle_row(o: object, a: object, b: object) -> tuple[object, str | None]:
-    """(the row the rule settles, the side taken when both changed it: "ours", "theirs", or "refuse")."""
+def settle_row(o: object, a: object, b: object) -> tuple[object, Taken | None]:
+    """(the row the rule settles, the side taken when both changed it, or "refuse")."""
     if b in (a, o):
         return a, None
     if a == o:
@@ -737,54 +757,59 @@ def settle_row(o: object, a: object, b: object) -> tuple[object, str | None]:
     return (a, "ours") if sa != so and sb == so else (b, "theirs")
 
 
-def settle(o: Entry, a: Entry, b: Entry) -> tuple[Entry, list[str], list[str]]:
-    """(the merged status file, the ids of rows both changed that took THEIRS, the refusals)."""
-    out: Entry = {}
-    took: list[str] = []
-    refused: list[str] = []
+def settle_rows(co: JsonObject, ca: JsonObject, cb: JsonObject, out: Settled) -> JsonObject:
+    """The criteria rows the rule settles, each THEIRS row taken and each refusal added to OUT."""
+    rows: JsonObject = {}
+    for i in _order(list(ca), list(cb)):
+        ro, ra, rb = (x.get(i, _ABSENT) for x in (co, ca, cb))
+        row, side = settle_row(ro, ra, rb)
+        if side == "refuse":
+            out.refused.append(f"{i}: both sides moved its status apart: ours (the lane) {_status(ra)}, "
+                               f"theirs (main) {_status(rb)}, base {_status(ro)}")
+        elif row is not _ABSENT:
+            rows[i] = row
+        if side == "theirs":
+            out.took.append(i)
+    return rows
+
+
+def settle(o: JsonObject, a: JsonObject, b: JsonObject) -> Settled:
+    """The merged status file by the row rule, the rows both changed that took THEIRS, and the refusals."""
+    out = Settled({}, [], [])
     for k in _order(list(a), list(b)):
         ov, av, bv = (x.get(k, _ABSENT) for x in (o, a, b))
-        if k == "criteria" and all(isinstance(x, dict) or x is _ABSENT for x in (ov, av, bv)):
-            rows: Entry = {}
-            co, ca, cb = (cast("Entry", x) if isinstance(x, dict) else {} for x in (ov, av, bv))
-            for i in _order(list(ca), list(cb)):
-                ro, ra, rb = (x.get(i, _ABSENT) for x in (co, ca, cb))
-                row, side = settle_row(ro, ra, rb)
-                if side == "refuse":
-                    refused.append(f"{i}: both sides moved its status apart: ours (the lane) {_status(ra)}, "
-                                   f"theirs (main) {_status(rb)}, base {_status(ro)}")
-                elif row is not _ABSENT:
-                    rows[i] = row
-                if side == "theirs":
-                    took.append(i)
-            out[k] = rows
+        sides = [_obj(x) if x is not _ABSENT else {} for x in (ov, av, bv)]
+        if k == "criteria" and all(x is not None for x in sides):
+            co, ca, cb = (x or {} for x in sides)
+            out.merged[k] = settle_rows(co, ca, cb, out)
             continue
         if k == PRIOR_AT:
             if av is not _ABSENT and bv is not _ABSENT and av != bv:
-                refused.append(f"{PRIOR_AT} is write-once and the sides differ: ours {av}, theirs {bv}")
+                out.refused.append(f"{PRIOR_AT} is write-once and the sides differ: ours {av}, theirs {bv}")
             v = bv if av is _ABSENT else av
         elif bv in (av, ov):
             v = av
         elif av == ov:
             v = bv
         else:
-            refused.append(f"top-level key {k}: both sides changed it: ours {json.dumps(av)}, theirs {json.dumps(bv)}")
+            out.refused.append(f"top-level key {k}: both sides changed it: ours {json.dumps(av)}, "
+                               f"theirs {json.dumps(bv)}")
             continue
         if v is not _ABSENT:
-            out[k] = v
-    return out, took, refused
+            out.merged[k] = v
+    return out
 
 
-def _side(path: Path) -> Entry:
+def _side(path: Path) -> JsonObject:
     """One side of a merge: a status file's object; empty (a side git gives as an empty file) is no file."""
     text = path.read_text(encoding="utf-8")
     if not text.strip():
         return {}
-    data = json.loads(text, object_pairs_hook=cast("Any", _pairs))
-    if not isinstance(data, dict):
+    data = _obj(json.loads(text, object_pairs_hook=cast("Any", _pairs)))
+    if data is None:
         msg = "not a JSON object"
         raise TypeError(msg)
-    return cast("Entry", data)
+    return data
 
 
 def merge(base: Path, ours: Path, theirs: Path, name: str) -> int:
@@ -798,9 +823,10 @@ def merge(base: Path, ours: Path, theirs: Path, name: str) -> int:
         merged, took, refused = settle(o, a, b)
         if not refused:
             write(ours, merged)
+            rows = _obj(merged.get("criteria")) or {}
             for i in took:
                 print(f"{me}: {name}: {i}: both sides changed it; took main's row (theirs), "
-                      f"status {_status(cast('Entry', merged['criteria']).get(i, _ABSENT))}", file=sys.stderr)
+                      f"status {_status(rows.get(i, _ABSENT))}", file=sys.stderr)
             return 0
     subprocess.run(["git", "merge-file", "-L", "ours", "-L", "base", "-L", "theirs", str(ours), str(base), str(theirs)],
                    check=False)
