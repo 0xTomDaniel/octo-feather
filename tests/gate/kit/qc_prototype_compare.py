@@ -9,8 +9,8 @@ parent spec-only, second the prototype commit, trailers Prototype-Candidate and 
 the spec PR's removing
 commit (`git revert -m 1 C`) merged to main with the status file accepted at C, then the lane
 promoting it by reverting that removing commit, then hardening it. Pictures by the box's real
-agent-browser and its Chrome ($AGENT_BROWSER_EXECUTABLE_PATH, else the one `agent-browser doctor`
-names under the caller's HOME), in the real qc sandbox.
+agent-browser and its Chrome (the caller's agent-browser browsers, found by qc through
+`agent-browser doctor`, unless $AGENT_BROWSER_EXECUTABLE_PATH names one), in the real qc sandbox.
 
 over: the hardening turns the heading red, with no call naming it: qc exits 1, fails acceptance-save
 naming step 01-screen.mockup.html#shown and each width, and the record it names holds the built, the
@@ -34,7 +34,7 @@ import shutil
 from pathlib import Path
 from typing import Any, cast
 
-from testkit import FIXTURES, Scratch, asked, kit, main, tool_homes
+from testkit import FIXTURES, Scratch, kit, main, tool_homes
 from testkit.qc import LIMIT_S, reports
 
 STATUS = "docs/specs/screen.status.json"
@@ -51,26 +51,23 @@ covers = ["app.py"]
 """
 
 
-def chrome() -> str:
-    """The Chrome agent-browser drives on this box, as the caller's HOME finds it."""
-    if path := os.environ.get("AGENT_BROWSER_EXECUTABLE_PATH"):
-        return path
-    checks = json.loads(asked("agent-browser", "doctor", "--offline", "--quick", "--json"))[
-        "checks"
-    ]
-    found = next(c for c in checks if c["id"] == "chrome.installed")
-    m = re.search(r" at (/.*)$", found["message"])
-    assert found["status"] == "pass", f"no agent-browser Chrome (just install-check): {found}"
-    assert m, found
-    return m[1]
+def browsers(s: Scratch) -> None:
+    """S's HOME given the caller's agent-browser browsers (~/.agent-browser/browsers, where
+    `agent-browser install` puts Chrome and where agent-browser searches first), so qc finds the
+    box's Chrome as a user's run does, through `agent-browser doctor`; unless the caller names one
+    by $AGENT_BROWSER_EXECUTABLE_PATH, which S's env keeps."""
+    if os.environ.get("AGENT_BROWSER_EXECUTABLE_PATH"):
+        return
+    mine = Path(os.environ["HOME"]) / ".agent-browser" / "browsers"
+    assert mine.is_dir(), f"no agent-browser Chrome in {mine} (just install-check names the fix)"
+    (s.home / ".agent-browser").mkdir()
+    (s.home / ".agent-browser" / "browsers").symlink_to(mine)
 
 
 def lane(s: Scratch) -> tuple[Path, str]:
     """S's target on its lane branch, the accepted prototype promoted: (the repo, the candidate)."""
-    s.env |= tool_homes() | {
-        "XDG_STATE_HOME": str(s.root / "state"),
-        "AGENT_BROWSER_EXECUTABLE_PATH": chrome(),
-    }
+    s.env |= tool_homes() | {"XDG_STATE_HOME": str(s.root / "state")}
+    browsers(s)
     r = s.root / "target"
     shutil.copytree(FIXTURES / "prototype-target", r)
     (r / "qc.toml").write_text(QC_TOML)

@@ -24,11 +24,15 @@ drives, pinned, and the tolerance was measured in its figures (#1478, design upd
 
 Tolerance: qc.toml at the head, `[prototype] max_mismatch_percent` and `threshold`
 (schemas/qc.v2.schema.json), 0 and 0 by default: run-to-run noise under one browser build measured
-0 at threshold 0. A step over it, or whose picture size differs, fails each criterion it
-illustrates, naming the step and width; every step within leaves the criterion its own proof's
-result (the comparison never proves one alone). A picture that cannot be taken on either side (no
-browser, the prototype command does not answer, an action's selector finds nothing) gives the
-criterion insufficient evidence naming the step, the side and why.
+0 at threshold 0; a target whose screen shows noise (animation, a clock, a late font) measures
+it and sets both. A step over it, or whose picture size differs, fails each criterion it
+illustrates, naming the step and width (qc: decision source picture comparison, its record the
+comparison's); every step within leaves the criterion its own proof's result (the comparison
+never proves one alone). A picture that cannot be taken on either side (no browser, the prototype
+command does not answer, an action's selector finds nothing, agent-browser's answer rejected at
+the edge: Diff, doctor_chrome) turns a pass into insufficient evidence naming the step, the side
+and why. In the qc sandbox agent-browser gets Chrome by path (environment) and its HOME and socket
+dir on the run's private /tmp (shoot): the box's are read-only there.
 
 Evidence (octo-feather-evidence, the target's store, never git): the accepted pictures, one record
 at A per step (accepted/<mockup>/<step>/<width>.png beside prototype.accepted.json, naming the step
@@ -54,7 +58,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -79,6 +83,8 @@ STEP_S = 60  # how long one agent-browser command may take
 SHOT_TRIES = 3  # captures of one step before its picture counts as not taken
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 STEP_DEPTH = 2  # a step's <li>: a child of <ol data-mockup-steps>
+PERCENT = 100
+SIDES = ("accepted", "built")
 
 
 @dataclass(frozen=True)
@@ -117,6 +123,170 @@ class Outcome:
     missing: list[str] = field(default_factory=list)
     rows: list[dict[str, Any]] = field(default_factory=list)
     record: str | None = None
+
+
+class RejectedError(ValueError):
+    """A field of a response this module's edge rejects, named in its message."""
+
+
+def _obj(v: object, where: str) -> dict[str, object]:
+    if not isinstance(v, dict):
+        msg = f"{where}: {type(v).__name__}, not a JSON object"
+        raise RejectedError(msg)
+    return cast("dict[str, object]", v)
+
+
+def _int(d: dict[str, object], key: str, where: str) -> int:
+    v = d.get(key)
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        msg = f"{where}.{key}: {v!r}, not a whole number of 0 or more"
+        raise RejectedError(msg)
+    return v
+
+
+def _str(d: dict[str, object], key: str, where: str) -> str:
+    v = d.get(key)
+    if not isinstance(v, str):
+        msg = f"{where}.{key}: {v!r}, not a string"
+        raise RejectedError(msg)
+    return v
+
+
+def _percent(d: dict[str, object], key: str, where: str) -> float:
+    v = d.get(key)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= PERCENT:
+        msg = f"{where}.{key}: {v!r}, not a percentage from 0 to 100"
+        raise RejectedError(msg)
+    return float(v)
+
+
+def _exact(d: dict[str, object], keys: set[str], where: str) -> None:
+    if set(d) != keys:
+        msg = f"{where}: fields {sorted(set(d) - keys)} unknown, {sorted(keys - set(d))} missing"
+        raise RejectedError(msg)
+
+
+def _json(text: str, where: str) -> object:
+    try:
+        return json.loads(text)
+    except ValueError:
+        msg = f"{where}: not JSON ({' '.join(text.split())[:120]!r})"
+        raise RejectedError(msg) from None
+
+
+@dataclass(frozen=True)
+class Diff:
+    """One step picture's comparison: the PERCENT of its pixels past the threshold, DIFFERENT and
+    TOTAL pixels, and SIZE (the two sizes when the built picture's differs, else None)."""
+
+    percent: float
+    different: int
+    total: int
+    size: str | None
+
+    @staticmethod
+    def of_tool(text: str) -> Diff:
+        """`agent-browser diff screenshot --json`'s answer, validated once here (quality
+        #edge-validation-kit; hand-written: kit scripts stay stdlib-only). Read: success (true, else
+        its error), data's mismatchPercentage (0 to 100), differentPixels and totalPixels (whole,
+        different at most total), dimensionMismatch (null, or actual and expected {width,
+        height}). Its other fields (diffPath, match, lifecycle) are not read and change between
+        releases, so they pass unchecked rather than rejected."""
+        top = _obj(_json(text, "answer"), "answer")
+        if top.get("success") is not True:
+            msg = f"success: {top.get('success')!r} (error: {str(top.get('error'))[:200]})"
+            raise RejectedError(msg)
+        data = _obj(top.get("data"), "data")
+        n, of = _int(data, "differentPixels", "data"), _int(data, "totalPixels", "data")
+        if n > of:
+            msg = f"data.differentPixels: {n}, more than data.totalPixels {of}"
+            raise RejectedError(msg)
+        dim, size = data.get("dimensionMismatch"), None
+        if dim is not None:
+            dims = _obj(dim, "data.dimensionMismatch")
+            got = {
+                k: _obj(dims.get(k), f"data.dimensionMismatch.{k}") for k in ("actual", "expected")
+            }
+            at = {k: f"data.dimensionMismatch.{k}" for k in got}
+            wh = {k: (_int(v, "width", at[k]), _int(v, "height", at[k])) for k, v in got.items()}
+            size = "built {}x{}, accepted {}x{}".format(*wh["actual"], *wh["expected"])
+        return Diff(_percent(data, "mismatchPercentage", "data"), n, of, size)
+
+    @staticmethod
+    def of_record(d: dict[str, object], where: str) -> Diff:
+        """A Diff as shoot wrote it (asdict), validated as it comes back from the sandbox."""
+        _exact(d, {"picture", "percent", "different", "total", "size"}, where)
+        size = d["size"]
+        if size is not None and not isinstance(size, str):
+            msg = f"{where}.size: {size!r}, not a string or null"
+            raise RejectedError(msg)
+        n, of = _int(d, "different", where), _int(d, "total", where)
+        return Diff(_percent(d, "percent", where), n, of, size)
+
+
+@dataclass(frozen=True)
+class Shot:
+    """The shoot run's answer: each picture not taken, (side, why) by picture, and each compared
+    picture's Diff."""
+
+    failed: dict[str, tuple[str, str]]
+    diffs: dict[str, Diff]
+
+    @staticmethod
+    def of_answer(text: str) -> Shot:
+        """Shoot's one JSON line, validated as it comes back from the qc sandbox (every field
+        exact: this module writes it)."""
+        top = _obj(_json(text, "picture run answer"), "picture run answer")
+        _exact(top, {"failed", "diffs"}, "picture run answer")
+        failed: dict[str, tuple[str, str]] = {}
+        diffs: dict[str, Diff] = {}
+        for k, x in enumerate(_list(top["failed"], "failed")):
+            f = _obj(x, f"failed[{k}]")
+            _exact(f, {"picture", "side", "why"}, f"failed[{k}]")
+            side = _str(f, "side", f"failed[{k}]")
+            if side not in SIDES:
+                msg = f"failed[{k}].side: {side!r}, not one of {SIDES}"
+                raise RejectedError(msg)
+            failed.setdefault(
+                _str(f, "picture", f"failed[{k}]"), (side, _str(f, "why", f"failed[{k}]"))
+            )
+        for k, x in enumerate(_list(top["diffs"], "diffs")):
+            d = _obj(x, f"diffs[{k}]")
+            diffs[_str(d, "picture", f"diffs[{k}]")] = Diff.of_record(d, f"diffs[{k}]")
+        return Shot(failed, diffs)
+
+
+def _list(v: object, where: str) -> list[object]:
+    if not isinstance(v, list):
+        msg = f"{where}: {type(v).__name__}, not a JSON array"
+        raise RejectedError(msg)
+    return cast("list[object]", v)
+
+
+def doctor_chrome(text: str) -> str:
+    """The Chrome `agent-browser doctor --offline --quick --json` names, validated once here
+    (quality #edge-validation-kit; hand-written: kit scripts stay stdlib-only). Read: checks, each
+    an object; the one whose id is chrome.installed, its status pass and its message ending
+    ` at <absolute path>` (doctor gives the path in no field of its own, so its message is read;
+    a path that is no file is rejected). Its other fields and checks change between releases and
+    pass unchecked."""
+    top = _obj(_json(text, "answer"), "answer")
+    checks = [_obj(c, f"checks[{k}]") for k, c in enumerate(_list(top.get("checks"), "checks"))]
+    c = next((c for c in checks if c.get("id") == "chrome.installed"), None)
+    if c is None:
+        msg = "checks: no chrome.installed check"
+        raise RejectedError(msg)
+    status, message = _str(c, "status", "chrome.installed"), _str(c, "message", "chrome.installed")
+    path = message.rpartition(" at ")[2]
+    if (
+        status != "pass"
+        or " at " not in message
+        or not Path(path).is_absolute()
+        or not Path(path).is_file()
+    ):
+        msg = f"chrome.installed: {status} {message!r}, no Chrome file at an absolute path"
+        raise RejectedError(msg)
+    return path
 
 
 class _Mockup(HTMLParser):
@@ -213,18 +383,10 @@ def environment() -> tuple[dict[str, str], str] | str:
             check=False,
         )
         try:
-            checks: list[dict[str, str]] = json.loads(doc.stdout)["checks"]
-            c = next(c for c in checks if c.get("id") == "chrome.installed")
-        except (ValueError, KeyError, StopIteration):
-            return (
-                f"agent-browser doctor names no Chrome ({doc.stderr.strip()[:200] or 'no answer'})"
-            )
-        m = re.search(r" at (/.*)$", c.get("message", ""))
-        if c.get("status") != "pass" or not m:
-            return (
-                f"agent-browser doctor names no Chrome: {c.get('message')} (agent-browser install)"
-            )
-        chrome = m[1]
+            chrome = doctor_chrome(doc.stdout)
+        except RejectedError as e:
+            return f"agent-browser doctor names no Chrome: {e}"
+    chrome = str(Path(chrome).resolve())  # the file itself: the sandbox binds its folder
     b = run([chrome, "--version"], capture_output=True, text=True, check=False)
     if b.returncode:
         return f"browser {chrome} does not run: {(b.stderr or b.stdout).strip()[:200]}"
@@ -269,7 +431,7 @@ class _Run:
     env: dict[str, str]
     has: dict[str, tuple[Path, str]]
     files: dict[str, bytes] = field(default_factory=dict)
-    got: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    got: Shot = field(default_factory=lambda: Shot({}, {}))
     taken: dict[str, str] = field(default_factory=dict)
 
     def accepted_bytes(self, pic: str) -> bytes | None:
@@ -318,8 +480,8 @@ def compare(  # noqa: PLR0913 (the head, the spec and its status, what is judged
         cmd = ["python3", str(Path(__file__).resolve()), "shoot", json.dumps(plan)]
         stdout, shots, why = run(cmd, binds)
         got = _answer(stdout)
-        if got is None:
-            return _unshot(out, wanted, why or "the picture run gave no answer")
+        if isinstance(got, str):
+            return _unshot(out, wanted, why or got)
         r.files, r.got = dict(shots), got
         if record and need:
             r.taken = _accepted_records(r, tree, wanted)
@@ -338,31 +500,29 @@ def _unshot(out: dict[str, Outcome], wanted: list[Step], why: str) -> dict[str, 
     return out
 
 
-def _answer(stdout: str | None) -> dict[str, list[dict[str, Any]]] | None:
-    lines = [ln for ln in (stdout or "").splitlines() if ln.startswith("{")]
-    with contextlib.suppress(ValueError, IndexError):
-        return cast("dict[str, list[dict[str, Any]]]", json.loads(lines[-1]))
-    return None
+def _answer(stdout: str | None) -> Shot | str:
+    """The picture run's answer, its last line, or why there is none (the field it rejects)."""
+    lines = (stdout or "").strip().splitlines()
+    if not lines:
+        return "the picture run gave no answer"
+    try:
+        return Shot.of_answer(lines[-1])
+    except RejectedError as e:
+        return f"the picture run's answer is unreadable: {e}"
 
 
 def _judge_step(r: _Run, s: Step, out: dict[str, Outcome]) -> None:
     """Step S's figures at each width into each criterion it illustrates: a row, over or missing."""
     for w in WIDTHS:
         pic = s.picture(w)
-        fail = next((f for f in r.got["failed"] if f["picture"] == pic), None)
-        diff = next((d for d in r.got["diffs"] if d["picture"] == pic), None)
-        size, pct = (
-            (diff or {}).get("dimensionMismatch"),
-            float((diff or {}).get("mismatchPercentage") or 0),
-        )
+        fail, diff = r.got.failed.get(pic), r.got.diffs.get(pic)
         for i in (i for i in s.illustrates if i in out):
             if fail or diff is None:
-                side, why = (fail["side"], fail["why"]) if fail else ("built", "not compared")
+                side, why = fail or ("built", "not compared")
                 out[i].missing += [f"picture of step {s.id}, {side} side, at {w}: {why}"]
                 continue
-            assert diff is not None
+            size, pct, n, of = diff.size, diff.percent, diff.different, diff.total
             within = not size and pct <= r.tol.max_mismatch_percent
-            n, of = diff.get("differentPixels"), diff.get("totalPixels")
             rec = r.has[pic][1] if pic in r.has else r.taken.get(s.id)
             out[i].rows.append({
                 "step": s.id, "width": w, "mismatch_percent": pct, "within": within,
@@ -371,9 +531,7 @@ def _judge_step(r: _Run, s: Step, out: dict[str, Outcome]) -> None:
             })  # fmt: skip
             tol = r.tol
             if size:
-                out[i].over += [
-                    f"step {s.id} at {w}: its picture's size differs from the accepted ({size})"
-                ]
+                out[i].over += [f"step {s.id} at {w}: its picture's size differs ({size})"]
             elif not within:
                 out[i].over += [
                     (f"step {s.id} at {w}: {pct:g}% of pixels differ ({n} of {of}, threshold "
@@ -594,23 +752,21 @@ class _Shoot:
             str(d),
             "--json",
         )
-        try:  # a mismatch exits non-zero too: its JSON answer decides
-            data: dict[str, Any] = json.loads(out)["data"] or {}
-        except (ValueError, KeyError, TypeError):
-            data = {}
-        if "mismatchPercentage" not in data and not data.get("dimensionMismatch"):
-            said = " ".join((err + " " + out).split())[:300]
-            self.result["failed"].append(
-                {"picture": pic, "side": "built", "why": f"agent-browser diff screenshot: {said}"}
+        try:  # its JSON answer decides, whatever the exit status
+            got = Diff.of_tool(out)
+        except RejectedError as e:  # no comparison: the picture counts as not taken
+            said = " ".join(err.split())[:200]
+            why = f"agent-browser diff screenshot answer rejected: {e}" + (
+                f" ({said})" if said else ""
             )
+            self.result["failed"].append({"picture": pic, "side": "built", "why": why})
             return
-        keys = ("mismatchPercentage", "differentPixels", "totalPixels", "dimensionMismatch")
-        self.result["diffs"].append({"picture": pic} | {k: data.get(k) for k in keys})
+        self.result["diffs"].append({"picture": pic} | asdict(got))
 
 
 def shoot(plan: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     """PLAN's pictures (compare) under $QC_SCREENSHOTS, accepted/, built/ and diff/<picture>.png:
-    {failed: [{picture, side, why}], diffs: [{picture, mismatchPercentage, ...}]}."""
+    {failed: [{picture, side, why}], diffs: [{picture, Diff's fields}]} (Shot reads it)."""
     out = Path(os.environ.get("QC_SCREENSHOTS") or tempfile.mkdtemp(prefix="qc-shots-"))
     scratch = Path(tempfile.mkdtemp(prefix="qc-shoot-"))
     env = dict(os.environ, HOME=str(scratch / "home"), XDG_RUNTIME_DIR=str(scratch / "run"))
