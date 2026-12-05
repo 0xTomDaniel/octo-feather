@@ -3285,8 +3285,11 @@ def drive_merge_tiers(f: Feature) -> None:
         status = [x for p in sorted((h / "docs" / "specs").glob("*.status.json")) for x in ("--status", str(p.relative_to(h)))]
         f.pre = ["env", "-C", str(h)]
         f.run("tier-owner-decision-section", "octo-feather-lane", "merge-ask", "1184", *status)
+        # A failing ask since #1422: #1184's own commits made built criteria stale and no qc judged them again
+        # (quality spec #qc-reprove; octo-feather-lane --help, merge-ask, Made stale by this lane), so its tier block
+        # is on stderr (tests/gate/kit/lane_merge_tier.py owner_decision)
         f.check("tier-owner-decision-section", lambda c: tier_holds(
-            c, 0, 3, ("- Owner decision 1 (", "- Owner decision 2 (optional): "), "the owner"))
+            c, 1, 3, ("- Owner decision 1 (", "- Owner decision 2 (optional): "), "the owner") and "made stale: " in c.err)
     f.pre = []
 
     # The merge guard: one world per recorded run (lane_merge_guard.py's World): the realcase-1266 clone, its base at the
