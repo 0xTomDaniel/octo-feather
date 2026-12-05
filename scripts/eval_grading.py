@@ -6,7 +6,7 @@ eval-cases skill's schema (.agents/skills/eval-cases/references/schema.md, "sche
 
 Interface (__all__):
   plan(suite, case, facts, repo, *, kit) -> Plan   a case run's facts resolved, its bounds and
-      setup; Plan.watch_args the `--watch` argv form, Plan.parse its reverse
+      setup; Plan.watch_env the QA_WATCH value `--watch -- CMD` reads, Plan.parse its reverse
   watch(plan, cmd, *, where, out) -> int   the in-sandbox watcher and its stop rule: runs CMD in
       the case repo with the environment and private dir WHERE gives, Pi's events and its own
       (qa_fs, qa_branch, qa_anchors, qa_watch) written to OUT; never changes the process cwd or
@@ -1682,24 +1682,16 @@ class Plan:
     fake_qa: str = ""
 
     @property
-    def watch_args(self) -> list[str]:
-        """The `--watch FACTS_JSON MAX_CALLS TIMEOUT_S SETUP_JSON` argv the sandboxed command runs
-        (--help)."""
-        return [
-            "--watch",
-            json.dumps(self.facts),
-            str(self.max_tool_calls),
-            str(self.timeout_s),
-            json.dumps(self.setup),
-        ]
+    def watch_env(self) -> str:
+        """QA_WATCH, the JSON list [FACTS, MAX_CALLS, TIMEOUT_S, SETUP] `--watch -- CMD` reads
+        (--help): in the env, never an argv, so no command line names the case's facts (#1498)."""
+        return json.dumps([self.facts, self.max_tool_calls, self.timeout_s, self.setup])
 
     @classmethod
-    def parse(cls, args: list[str], *, fake_qa: str) -> Plan:
-        """The plan of `--watch FACTS_JSON MAX_CALLS TIMEOUT_S SETUP_JSON`, ARGS the four after
-        --watch."""
-        return cls(
-            json.loads(args[0]), int(args[1]), float(args[2]), json.loads(args[3]), fake_qa=fake_qa
-        )
+    def parse(cls, raw: str, *, fake_qa: str) -> Plan:
+        """The plan of a QA_WATCH value RAW (watch_env)."""
+        facts, calls, secs, setup = json.loads(raw)
+        return cls(facts, int(calls), float(secs), setup, fake_qa=fake_qa)
 
 
 def plan(
