@@ -1,0 +1,9 @@
+{
+ "tape": "merge-mode-forbidden.json",
+ "repo": ["vercel/next.js", "facebook/react"],
+ "about": "a public repository's merge commit setting as the kickoff check reads it in a clone of it, merge commits off; two projects we do not own, so a refresh survives one of them changing it (scripts/octo-feather-accepted; tests/gate/kit/merge_mode.py)",
+ "commands": [
+  ["gh", "repo", "view", "--json", "mergeCommitAllowed"]
+ ],
+ "want": "{\"mergeCommitAllowed\":false}\n"
+}

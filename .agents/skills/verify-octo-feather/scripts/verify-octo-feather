@@ -4648,7 +4648,8 @@ def demo_identity(git: Callable[..., str], o: Path, rev: str) -> dict[str, str]:
 
 def spec_pr_prototype(f: Feature, sc: Path, base: dict[str, str], side: str,  # noqa: PLR0913, PLR0917
                       tape: Callable[[list[Any]], None], accept: Callable[..., None]) -> None:
-    """The spec-pr `prototype` case (features/spec-pr.md): the strip step on the realcase demo, replayed."""
+    """The spec-pr `prototype` case (features/spec-pr.md): the strip step on the realcase demo, replayed; then
+    its `merge-mode` cases."""
     rec = Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "recordings"
     store = Path(base["FAKE_GH"])
     d = sc / "prototype"
@@ -4658,6 +4659,21 @@ def spec_pr_prototype(f: Feature, sc: Path, base: dict[str, str], side: str,  # 
         return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
                               env=case_env(base)).stdout.strip()
 
+    main, pub = spec_pr_proto_world(git, rec, sc, d, side, accept)
+    # the kickoff check's read on the candidate: realcase's own answer, merge commits allowed (#1464)
+    tape(json.loads((rec / "spec-pr-prototype.json").read_text()) + json.loads((rec / "merge-mode-allowed.json").read_text()))
+    f.env = base | demo_identity(git, o, pub) | {"XDG_STATE_HOME": str(xdg)}
+    f.pre = ["env", "-C", str(w)]
+    f.run("prototype", "octo-feather-spec-pr", "--notes", str(d / "notes.md"))
+    spec_pr_prototype_checks(f, git, w, store, main, pub)
+    spec_pr_merge_mode(f, git, rec, sc, side, tape, accept)
+
+
+def spec_pr_proto_world(git: Callable[..., str], rec: Path, sc: Path, d: Path, side: str,  # noqa: PLR0913, PLR0917
+                        accept: Callable[..., None]) -> tuple[str, str]:
+    """The prototype demo's world in D: origin from prototype-realcase.bundle, its main main-before, the clone w on
+    spec/gh1459-demo at the accepted candidate, the owner's Accept in D/xdg, the notes; (main, the published head)."""
+    o, w, xdg = d / "origin.git", d / "w", d / "xdg"
     git(sc, "init", "-q", "--bare", "-b", "main", str(o))
     git(o, "fetch", "-q", str(rec / "prototype-realcase.bundle"), "refs/*:refs/*")
     main = git(o, "rev-parse", "main-before^{commit}")
@@ -4669,10 +4685,40 @@ def spec_pr_prototype(f: Feature, sc: Path, base: dict[str, str], side: str,  # 
     accept(w, xdg, (SPEC_PR_PROTO_SPEC, "gh1459-demo", f"spec:gh1459-demo:octo-feather-realcase::{SPEC_PR_PROTO_SPEC}", SPEC_PR_PROTO_ACCEPTED),
            (SPEC_PR_PROTO_HANDOFF[0], SPEC_PR_PROTO_HANDOFF[1].format(side=side)))
     (d / "notes.md").write_text(SPEC_PR_PROTO_NOTES)
-    tape(json.loads((rec / "spec-pr-prototype.json").read_text()))
-    f.env = base | demo_identity(git, o, pub) | {"XDG_STATE_HOME": str(xdg)}
+    return main, pub
+
+
+def spec_pr_merge_mode(f: Feature, git: Callable[..., str], rec: Path, sc: Path, side: str,  # noqa: PLR0913, PLR0917
+                       tape: Callable[[list[Any]], None], accept: Callable[..., None]) -> None:
+    """The spec-pr `merge-mode` cases (features/spec-pr.md; #1464): the prototype demo's candidate in a fresh world,
+    gh answering the setting's read as recorded in a clone of a public project with merge commits off."""
+    d = sc / "merge-mode"
+    o, w = d / "origin.git", d / "w"
+    spec_pr_proto_world(git, rec, sc, d, side, accept)
+    off = next(r for r in json.loads((rec / "merge-mode-forbidden.json").read_text())
+               if r["out"] == '{"mergeCommitAllowed":false}\n')
+    overlap = [r for r in json.loads((rec / "spec-pr-prototype.json").read_text()) if r["request"] == SPEC_PR_OVERLAP]
+    tape([off, *overlap, off])
+    log = Path(f.env["FAKE_GH"]) / "log"
+    log.write_text("")
+    f.env = f.env | {"XDG_STATE_HOME": str(d / "xdg")}
     f.pre = ["env", "-C", str(w)]
-    f.run("prototype", "octo-feather-spec-pr", "--notes", str(d / "notes.md"))
+    setting = 'GitHub\'s "Allow merge commits"'
+    f.run("merge-mode-accepted", "octo-feather-accepted", SPEC_PR_PROTO_SPEC, "--slug", "gh1459-demo")
+    f.check("merge-mode-accepted", lambda r: r.code == 1 and r.out.startswith("kickoff refused: ") and setting in r.out)
+    f.run("merge-mode", "octo-feather-spec-pr", "--notes", str(d / "notes.md"))
+    f.obs("merge-mode", "gh-calls", log.read_text())
+    f.obs("merge-mode", "head", git(w, "rev-parse", "HEAD"))
+    f.obs("merge-mode", "origin-branch", git(o, "rev-parse", "refs/heads/spec/gh1459-demo"))
+    f.check("merge-mode", lambda r: r.code == 1 and r.out.splitlines()[-1].startswith("accepted: refused: kickoff refused: ")
+            and setting in r.out.splitlines()[-1] and r.o["head"] == r.o["origin-branch"] == SPEC_PR_PROTO_ACCEPTED
+            and r.o["gh-calls"].split("\n")[:3] == ["repo view --json mergeCommitAllowed", SPEC_PR_OVERLAP,
+                                                  "repo view --json mergeCommitAllowed"])
+
+
+def spec_pr_prototype_checks(f: Feature, git: Callable[..., str], w: Path, store: Path,  # noqa: PLR0913, PLR0917
+                             main: str, pub: str) -> None:
+    """The `prototype` case's observations and check."""
     after = git(w, "rev-list", "--first-parent", f"{SPEC_PR_PROTO_ACCEPTED}..HEAD").split()
     removing = after[-1] if after else ""
     f.obs("prototype", "gh-calls", (store / "log").read_text())

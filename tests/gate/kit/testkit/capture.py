@@ -6,12 +6,17 @@
 
 A scenario is JSON: `tape` (the file under recordings/), `repo` (OWNER/NAME: the scratch dir the
 commands run in is a git repo whose origin is that GitHub repository, so gh fills {owner}/{repo}
-and an issue command's repository as in a clone of it), `about` (what the run records, into each
-recording's source), `commands` (each an argv; `{kit}` stands for the kit root), and, for a tape
-that is a JSON object of named recording lists, `group` (the one list this scenario records; the
-tape's other lists stay as they are). Each command runs with a `gh` first on PATH that runs the
-real gh and logs the call: its argv and its answer (stdout, stderr, exit), in call order. The tape
-is the testkit's recording format, the one testkit/gh.py replays: a list of {request, out, err,
+and an issue command's repository as in a clone of it; or a list of them, the commands run once
+per repository, in order, each in its own scratch clone, each recording's source naming its
+repository), `about` (what the run records, into each recording's source), `commands` (each an
+argv; `{kit}` stands for the kit root), for a tape that is a JSON object of named recording
+lists, `group` (the one list this scenario records; the tape's other lists stay as they are),
+and `want` (an answer, a call's whole stdout, that some listed repository must still give: when
+no call gives it, the capture fails naming each repository and what it answered, and writes no
+tape; so a tape of a setting several public projects share survives one of them changing it,
+and a refresh where all have changed stops). Each command runs with a `gh` first on PATH that runs
+the real gh and logs the call: its argv and its answer (stdout, stderr, exit), in call order. The
+tape is the testkit's recording format, the one testkit/gh.py replays: a list of {request, out, err,
 exit, source}, `request` the call as gh.py's log line (argv joined by spaces, `GH_REPO=R ` first
 when set). The tool overwrites the tape (or its group) with exactly the calls the run made.
 
@@ -133,10 +138,11 @@ class Scenario(TypedDict):
     """A scenario file (the module docstring)."""
 
     tape: str
-    repo: str
+    repo: str | list[str]
     about: str
     commands: list[list[str]]
     group: NotRequired[str]
+    want: NotRequired[str]
 
 
 def identity() -> set[str]:
@@ -248,6 +254,44 @@ def capture(name: str) -> None:
     real = shutil.which("gh")
     if real is None:
         sys.exit("capture: no gh on PATH")
+    repos = [sc["repo"]] if isinstance(sc["repo"], str) else sc["repo"]
+    runs = [(r, run_on(sc, name, r, real)) for r in repos]
+    if "want" in sc and not any(c["out"] == sc["want"] for _, calls in runs for c in calls):
+        said = "; ".join(f"{r} answered {[c['out'] for c in calls]!r}" for r, calls in runs)
+        why = f"no repository still answers {sc['want']!r}: {said}"
+        sys.exit(f"capture: {name}: {why}; no tape written")
+    counts = {"home path": 0, "session dir": 0, "commit e-mail": 0}
+    home, mine = os.environ.get("HOME", ""), identity()
+    recs: list[dict[str, object]] = []
+    for repo, calls in runs:
+        for c in calls:
+            req = " ".join([f"GH_REPO={c['gh_repo']}", *c["argv"]] if c["gh_repo"] else c["argv"])
+            out, err = scrub(c["out"], home, mine, counts), scrub(c["err"], home, mine, counts)
+            recs.append({"request": req, "out": out, "err": err, "exit": c["exit"], "repo": repo})
+    replaced = ", ".join(f"{k} ({n})" for k, n in counts.items() if n) or "none"
+    recs = [r | {"source": source(sc, name, str(r.pop("repo")), real, replaced)} for r in recs]
+    if "group" in sc:
+        whole[sc["group"]] = recs
+        data: object = whole
+    else:
+        data = recs
+    checked(data, "gh-tape.schema.json", f"{tape.relative_to(ROOT)} (to write)")
+    tape.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+    where = tape.relative_to(ROOT)
+    sys.stderr.write(f"capture: {name}: {len(recs)} calls to {where}; {replaced}\n")
+
+
+def source(sc: Scenario, name: str, repo: str, real: str, replaced: str) -> str:
+    """A recording's source: gh's version, REPO and the capture date, the scenario, the filter."""
+    return (
+        f"gh {gh_version(real)} on {repo}, {dt.datetime.now(dt.UTC).date()}: {sc['about']}; "
+        f"captured by tests/gate/kit/testkit/capture.py from scenarios/{name}.json, scrubbed at "
+        f"capture by its filter (home path, session dir, commit e-mail), replaced: {replaced}"
+    )
+
+
+def run_on(sc: Scenario, name: str, repo_name: str, real: str) -> list[Call]:
+    """The scenario's commands run in a scratch clone whose origin is REPO_NAME; the calls."""
     with tempfile.TemporaryDirectory(prefix="capture-") as t:
         tmp = Path(t)
         (tmp / "bin").mkdir()
@@ -256,7 +300,7 @@ def capture(name: str) -> None:
         logger.chmod(0o755)
         repo = tmp / "repo"
         subprocess.run(["git", "init", "-q", str(repo)], check=True)  # noqa: S607
-        url = f"https://github.com/{sc['repo']}.git"
+        url = f"https://github.com/{repo_name}.git"
         add = ["git", "-C", str(repo), "remote", "add", "origin", url]
         subprocess.run(add, check=True)
         log = tmp / "log.jsonl"
@@ -278,31 +322,9 @@ def capture(name: str) -> None:
             )
             if p.returncode == 97:
                 sys.exit(f"capture: {name}: a call was refused; no tape written")
-            sys.stderr.write(f"capture: {name}: exit {p.returncode}: {' '.join(argv)}\n")
-        calls = logged(log, name)
-    counts = {"home path": 0, "session dir": 0, "commit e-mail": 0}
-    home, mine = os.environ.get("HOME", ""), identity()
-    recs: list[dict[str, object]] = []
-    for c in calls:
-        req = " ".join([f"GH_REPO={c['gh_repo']}", *c["argv"]] if c["gh_repo"] else c["argv"])
-        out, err = scrub(c["out"], home, mine, counts), scrub(c["err"], home, mine, counts)
-        recs.append({"request": req, "out": out, "err": err, "exit": c["exit"]})
-    replaced = ", ".join(f"{k} ({n})" for k, n in counts.items() if n) or "none"
-    source = (
-        f"gh {gh_version(real)} on {sc['repo']}, {dt.datetime.now(dt.UTC).date()}: {sc['about']}; "
-        f"captured by tests/gate/kit/testkit/capture.py from scenarios/{name}.json, scrubbed at "
-        f"capture by its filter (home path, session dir, commit e-mail), replaced: {replaced}"
-    )
-    recs = [r | {"source": source} for r in recs]
-    if "group" in sc:
-        whole[sc["group"]] = recs
-        data: object = whole
-    else:
-        data = recs
-    checked(data, "gh-tape.schema.json", f"{tape.relative_to(ROOT)} (to write)")
-    tape.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
-    where = tape.relative_to(ROOT)
-    sys.stderr.write(f"capture: {name}: {len(recs)} calls to {where}; {replaced}\n")
+            said = f"{repo_name}: exit {p.returncode}: {' '.join(argv)}"
+            sys.stderr.write(f"capture: {name}: {said}\n")
+        return logged(log, name)
 
 
 def main(argv: list[str]) -> int:
