@@ -72,6 +72,22 @@
         "tests/spec-status-record.sh"
       ]
     },
+    "acceptance-status-rows-merge": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-status-rows-refuse": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-status-rows-prove": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-status-rows-hand": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-sub-issues": {
       "status": "planned",
       "pr": null
