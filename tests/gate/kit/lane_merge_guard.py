@@ -333,7 +333,6 @@ def owner_approved(s: Scratch) -> None:
 
 
 RURL = "https://github.com/0xTomDaniel/octo-feather/pull/946#issuecomment-6937141301"
-QC_STATUS = "docs/specs/demo.status.json"
 
 
 def left_relay(s: Scratch, lane: Lane, view: int, head: str) -> Ran:
@@ -364,10 +363,11 @@ def left_relay(s: Scratch, lane: Lane, view: int, head: str) -> Ran:
 
 
 def left(s: Scratch) -> None:
-    """Each commit after the approved head J that does not carry, named as what it is: qc's
-    status-only commits H and H2 and the fix F with their files, the resolved main merge M with its
-    resolution files and its clear resolution verdict's URL, then (at H2, before that verdict) none
-    on the PR. The clean main merge kind is not listed (carried, above)."""
+    """Each commit after the approved head J that does not carry, named as what it is: the fix F
+    with its files, the resolved main merge M with its resolution files and its clear resolution
+    verdict's URL, then (at H2, before that verdict) none on the PR. The clean main merge kind
+    (carried, above) and qc's status-only commits H, H2 and F2 (they carry:
+    lane_relay_qc_status.py) are not listed."""
     lane = Lane(s)
     build(lane)
     h = lane.h
@@ -379,17 +379,14 @@ def left(s: Scratch) -> None:
 
     f = lane.on(h["h2"], fix)
     f2 = lane.on(f, lambda: lane.qc(f))
-    qc = "qc status-only commit 'qc: built acceptance-a (judged {})': " + QC_STATUS
     merge = f"{h['m'][:12]} resolved main merge 'Merge main, conflict resolved': app.py"
     r = left_relay(s, lane, 12, f2)
-    got = r.err.split("for the owner:\n", 1)[1].splitlines()[:5]
-    assert got == [
-        f"  {h['h'][:12]} " + qc.format(h["j"][:12]),
+    got = r.err.split("for the owner:\n", 1)[1].splitlines()[:3]
+    assert got[:2] == [
         f"  {merge}; resolution verdict: {RURL}",
-        f"  {h['h2'][:12]} " + qc.format(h["m"][:12]),
         f"  {f[:12]} commit 'fix: after merge': app.py",
-        f"  {f2[:12]} " + qc.format(f[:12]),
     ], r.err
+    assert got[2].startswith("once the owner approves them: "), r.err
     r = left_relay(s, lane, 2, h["h2"])
     assert f"  {merge}; resolution verdict: none on the PR" in r.err.splitlines(), r.err
 
