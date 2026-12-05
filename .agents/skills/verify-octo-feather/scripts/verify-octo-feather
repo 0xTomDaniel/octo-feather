@@ -4794,6 +4794,27 @@ def drive_lane_promote(f: Feature) -> None:
     f.obs("own-commit", "head", git(w, "rev-parse", "HEAD"))
     f.check("own-commit", lambda r: r.code == 1 and "the promotion is the lane branch's first commit" in r.err
             and r.o["head"] == own)
+    # conflict: the #1462 realcase demo, main moved in both files the gh1459-conflict prototype changed
+    o3, c = sc / "conflict.git", sc / "c"
+    git(sc, "init", "-q", "--bare", "-b", "main", str(o3))
+    git(o3, "fetch", "-q", str(rec / "prototype-realcase.bundle"), "refs/*:refs/*")
+    git(o3, "fetch", "-q", str(rec / "prototype-conflict-realcase.bundle"), "refs/*:refs/*")
+    git(sc, "clone", "-q", str(o3), str(c))
+    git(c, "switch", "-q", "-c", "gh1459-conflict-lane", "origin/main")
+
+    def state() -> str:
+        files = sorted(p for p in c.rglob("*") if p.is_file() and ".git" not in p.relative_to(c).parts)
+        sums = [hashlib.sha256(p.read_bytes()).hexdigest() + " " + str(p.relative_to(c)) for p in files]
+        index = hashlib.sha256((c / ".git" / "index").read_bytes()).hexdigest()
+        return "\n".join([git(c, "rev-parse", "HEAD"), "index " + index, *sums])
+
+    before = state()
+    f.pre = ["env", "-C", str(c)]
+    f.run("conflict", "octo-feather-lane", "promote", "gh1459-conflict")
+    f.obs("conflict", "state", state())
+    f.check("conflict", lambda r: r.code == 1 and r.o["state"] == before and (
+        "promoting gh1459-conflict conflicts in README.md, realcase/gh1459-conflict.txt; gh1459-conflict-lane "
+        "unchanged") in r.err)
     # not-found: a scratch main holding a candidate merged as is, with no removing commit
     o2, t = sc / "scratch.git", sc / "t"
     git(sc, "init", "-q", "--bare", "-b", "main", str(o2))
@@ -5023,11 +5044,19 @@ LANE_TITLE = "Lane start as one command"
 LANE_GOAL = ("/goal a scratch proof for gh905, delivered through implement-spec; done when an owner gate is pending "
              "(review link or merge ask sent) or PR merged and lane torn down")
 LANE_BRIEF = "Build the lane start.\nSpec: docs/specs/issue-lifecycle.spec.html\n"
+# --spec docs/specs/gh1459-demo.spec.html on realcase's history (prototype-realcase.bundle): its Lane facts lines, the
+# accepted commit the tag accepted, a prototype candidate, removed by spec PR #62's removing commit (prototyping
+# #acceptance-build-context).
+LANE_SPEC = ("Spec: docs/specs/gh1459-demo.spec.html\nAccepted commit: 50429368a030ad7ef48fd948591bfe614215562e "
+             "(docs/specs/gh1459-demo.status.json on main)\nPrototype: candidate 50429368a030ad7ef48fd948591bfe614215562e, "
+             "removed on main by 2b3ff66bafec861066568840e6e6f25291e59b90; the lane's first ticket promotes it: "
+             "octo-feather-lane promote gh1459-demo\n")
 
 
 def drive_lane_start(f: Feature) -> None:
     """issue-lifecycle#acceptance-lane-start: the director (w0:p1) runs `octo-feather-lane start 905 --goal TITLE
-    --outcome TEXT --brief-file brief.md` in its scratch target clone, whose origin's main moved past the clone; Herdr
+    --outcome TEXT --brief-file brief.md --spec docs/specs/gh1459-demo.spec.html` in its scratch target clone, whose
+    origin holds realcase's history (prototype-realcase.bundle) and whose main moved past the clone; Herdr
     is the kit's testkit Herdr and GitHub the testkit's fake gh (tests/gate/kit/testkit/gh.py: repo o/r, open issue
     905), first on PATH, the real octo-feather-start and herdr-spawn behind the command. Then reads, as the director
     would: the supervisor in Herdr, the worktree's branch and head, the lane record, what the supervisor received, the
@@ -5052,7 +5081,10 @@ def drive_lane_start(f: Feature) -> None:
     clean = {k: v for k, v in case_env(base).items() if k != "GH_REPO"}
     origin, seed, checkout = w.sc / "origin.git", w.sc / "seed", w.sc / "src" / "target"
     ident = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
-    for argv in (["git", "init", "-q", "--bare", "-b", "main", str(origin)], ["git", "clone", "-q", str(origin), str(seed)],
+    bundle = Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "recordings" / "prototype-realcase.bundle"
+    for argv in (["git", "init", "-q", "--bare", "-b", "main", str(origin)],
+                 ["git", "-C", str(origin), "fetch", "-q", "--force", str(bundle), "+refs/*:refs/*"],
+                 ["git", "clone", "-q", str(origin), str(seed)],
                  ["git", "-C", str(seed), *ident, "commit", "-q", "--allow-empty", "-m", "first"],
                  ["git", "-C", str(seed), "push", "-q", "origin", "main"],
                  ["git", "clone", "-q", str(origin), str(checkout)],
@@ -5097,8 +5129,8 @@ def drive_lane_start(f: Feature) -> None:
         host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
         lane_route(w.sc, host)
         say(f"brake route {host}: the testkit provider replaying the real route's recording ({LANE_RECORDED})")
-        f.run("start", "sh", "-c", 'cd "$1" && exec octo-feather-lane start 905 --goal "$2" --outcome "$3" --brief-file "$4"',
-              "sh", str(checkout), LANE_TITLE, "a scratch proof", str(brief))
+        f.run("start", "sh", "-c", 'cd "$1" && exec octo-feather-lane start 905 --goal "$2" --outcome "$3" --brief-file "$4"'
+              ' --spec docs/specs/gh1459-demo.spec.html', "sh", str(checkout), LANE_TITLE, "a scratch proof", str(brief))
     finally:
         replay.kill()
         replay.wait()
@@ -5125,7 +5157,7 @@ def drive_lane_start(f: Feature) -> None:
         'started_at = "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ"\nwaiting_on = ""\n', c.out) is not None)
     head = (f"Lane facts (octo-feather-lane start):\nLane key: gh905\nParent issue: 905 {LANE_TITLE} "
             f"(https://github.com/o/r/issues/905)\nDirector pane: w0:p1\nWorktree: {wt}\nBranch: gh905\n"
-            f"Main commit: {main}\n\n")
+            f"Main commit: {main}\n{LANE_SPEC}\n")
     f.run("messages", "cat", str(w.world / "prompts"))
     f.check("messages", lambda c: c.code == 0 and c.out == f"{pane}\t{LANE_GOAL}\n{pane}\t{head}{LANE_BRIEF}\n")
     f.run("director-log", "cat", str(w.state / "director.handoffs.jsonl"))

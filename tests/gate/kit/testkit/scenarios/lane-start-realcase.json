@@ -1,0 +1,9 @@
+{
+ "tape": "lane-start-realcase.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "about": "the gh reads of octo-feather-lane start in a clone of realcase: the repository, then its open top-level issue #54 as the github-issues tracker skill's issue-view reads it (tests/gate/kit/lane_start.py, build_context; #1465)",
+ "commands": [
+  ["gh", "repo", "view", "--json", "nameWithOwner"],
+  ["{kit}/.agents/skills/github-issues/scripts/issue-view", "54"]
+ ]
+}

@@ -11,15 +11,21 @@ its gh side, read by no command here, the draft PR that branch opened, #65, as g
 (lane-promote-realcase.json, recorded by testkit/capture.py): the test checks the commit the
 command makes here is the one GitHub shows first. The demo's identity and date are set, so the
 commit is the demo's to the byte.
+
+The throwaway demo (#1463): testkit/recordings/promote-throwaway-realcase.bundle, realcase main
+after spec PR #66 (spec/gh1459-throwaway, shaped with a throwaway prototype) merged onto the
+bundle above's main, as a thin bundle on it; lane-promote-throwaway.json, #66 as gh listed it.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from typing import TYPE_CHECKING, cast
 
 from testkit import HERE, kit, main
-from testkit.prototype import freeze
+from testkit.prototype import freeze, strip
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -30,6 +36,13 @@ CMD = kit("octo-feather-lane")
 RECORDINGS = HERE / "recordings"
 BUNDLE = RECORDINGS / "prototype-realcase.bundle"
 DRAFT = RECORDINGS / "lane-promote-realcase.json"
+# The #1462 conflict demo, on top of the bundle above (its prerequisite: that bundle's main).
+CONFLICT_BUNDLE = RECORDINGS / "prototype-conflict-realcase.bundle"
+CONFLICT_TAPE = RECORDINGS / "lane-promote-conflict-realcase.json"
+CONFLICTS = ("README.md", "realcase/gh1459-conflict.txt")
+THROWAWAY = RECORDINGS / "promote-throwaway-realcase.bundle"
+THROWAWAY_PR = RECORDINGS / "lane-promote-throwaway.json"
+NO_PROMOTION = "a spike and a throwaway prototype have no promotion"
 SLUG = "gh1459-demo"
 LANE = "gh1459-promote-demo"
 # The accepted candidate's change, and the file only the withdrawn first candidate held.
@@ -37,8 +50,8 @@ PROTO_FILES = ("realcase/app/greet.py", "realcase/app/test_greet.sh")
 WITHDRAWN = "realcase/app/notes.txt"
 
 
-def recorded(request: str) -> dict[str, object]:
-    tape = json.loads(DRAFT.read_text())
+def recorded(request: str, tape_file: Path = DRAFT) -> dict[str, object]:
+    tape = json.loads(tape_file.read_text())
     return json.loads(next(r["out"] for r in tape if r["request"] == request))
 
 
@@ -102,7 +115,8 @@ def promote_realcase(s: Scratch) -> None:
 def promote_refused(s: Scratch) -> None:
     """The refusals (`octo-feather-lane --help`, promote), each exit 1, the branch unchanged: on a
     scratch target whose main holds no removing commit (a candidate merged as is), `no commit in
-    origin/main's history removes a prototype candidate of p`; on the realcase demo's lane branch
+    origin/main's history removes a prototype candidate of p`, saying a spike and a throwaway
+    prototype have no promotion; on the realcase demo's lane branch
     with a commit of its own past main, `... the promotion is the lane branch's first commit`."""
     origin, w = s.root / "scratch.git", s.root / "t"
     s.git(s.root, "init", "-q", "--bare", "-b", "main", str(origin))
@@ -125,6 +139,7 @@ def promote_refused(s: Scratch) -> None:
     s.git(w, "switch", "-q", "-c", "lane", "origin/main")
     r = s.run([CMD, "promote", "p"], cwd=w, want=1)
     assert "no commit in origin/main's history removes a prototype candidate of p" in r.err, r.err
+    assert NO_PROMOTION in r.err, r.err
     w = lane(s)
     (w / "x.txt").write_text("x\n")
     s.git(w, "add", "-A")
@@ -135,5 +150,295 @@ def promote_refused(s: Scratch) -> None:
     assert s.git(w, "rev-parse", "HEAD") == head
 
 
+Files = dict[str, "str | None"]
+
+
+def target(s: Scratch, base: Files, proto: Files, moved: Files) -> Path:
+    """A scratch bare origin, slug p: main holds BASE; spec/p seeds docs/specs/p.spec.html, freezes
+    prototype/p changing PROTO (a None deletes; a file deleted and one added git reads as a rename)
+    and strips it (testkit/prototype.py), merged into main with a merge commit (the spec PR); then
+    main moves, changing MOVED. The shaper's clone is S.root/shaper."""
+    origin, w = s.root / "origin.git", s.root / "shaper"
+    s.git(s.root, "init", "-q", "--bare", "-b", "main", str(origin))
+    s.run(["git", "clone", "-q", str(origin), str(w)])
+
+    def git(*args: str) -> str:
+        return s.git(w, *args)
+
+    def commit(files: Files, msg: str) -> str:
+        for path, text in files.items():
+            if text is None:
+                (w / path).unlink()
+                continue
+            (w / path).parent.mkdir(parents=True, exist_ok=True)
+            (w / path).write_text(text)
+        git("add", "-A")
+        git("commit", "-q", "-m", msg)
+        return git("rev-parse", "HEAD")
+
+    commit(base, "base")
+    git("switch", "-q", "-c", "spec/p")
+    seed = commit({"docs/specs/p.spec.html": "<p>p</p>\n"}, "spec(p): seed")
+    git("switch", "-q", "-c", "prototype/p")
+    tip = commit(proto, "prototype: p")
+    git("switch", "-q", "spec/p")
+    freeze(git, "p", seed, tip)
+    strip(git, "p")
+    git("switch", "-q", "main")
+    git("merge", "-q", "--no-ff", "-m", "Merge spec PR: spec/p", "spec/p")
+    commit(moved, "main moves")
+    git("push", "-q", "origin", "main")
+    return origin
+
+
+def clone(s: Scratch, origin: Path, name: str) -> Path:
+    """A fresh clone of ORIGIN at S.root/NAME on lane branch `lane` made from origin/main, the
+    commit identity and date fixed."""
+    w = s.root / name
+    s.run(["git", "clone", "-q", str(origin), str(w)])
+    s.git(w, "switch", "-q", "-c", "lane", "origin/main")
+    for role in ("AUTHOR", "COMMITTER"):
+        s.env |= {f"GIT_{role}_NAME": "t", f"GIT_{role}_EMAIL": "t@t"}
+        s.env[f"GIT_{role}_DATE"] = "1765000000 +0000"
+    return w
+
+
+def snapshot(s: Scratch, w: Path, branch: str = "lane") -> tuple[str, str, bytes, dict[str, bytes]]:
+    """W's lane branch BRANCH: what HEAD names and the branch's commit, as git reads them (loose or
+    packed), and as bytes the index and every file of the worktree outside .git."""
+    files = {
+        str(f.relative_to(w)): f.read_bytes()
+        for f in sorted(w.rglob("*"))
+        if f.is_file() and ".git" not in f.relative_to(w).parts
+    }
+    head = s.git(w, "symbolic-ref", "HEAD")
+    ref = s.git(w, "rev-parse", "--verify", f"refs/heads/{branch}")
+    return head, ref, (w / ".git" / "index").read_bytes(), files
+
+
+def promote_conflict(s: Scratch) -> None:
+    """prototyping#acceptance-promotion-conflict: the prototype changed a.py and `lib/b util.py`
+    (a space in its name) and added c.py; main, since the spec PR merged, changed the same line of
+    both. In a fresh clone on lane branch `lane` from main, `octo-feather-lane promote p` exits 1
+    naming both files, `promoting p conflicts in a.py, lib/b util.py; lane unchanged`, and HEAD,
+    the branch's ref, the index and every worktree file are byte-for-byte what they were, a.py's
+    mtime moved first so a git that refreshed the index would rewrite it. A rerun
+    refuses the same, nothing changed."""
+    base: Files = {"README": "r\n", "a.py": "1\n2\n3\n", "lib/b util.py": "x\ny\nz\n"}
+    proto: Files = {"a.py": "1\nproto\n3\n", "lib/b util.py": "x\nproto\nz\n", "c.py": "c\n"}
+    moved: Files = {"a.py": "1\nmain\n3\n", "lib/b util.py": "x\nmain\nz\n"}
+    w = clone(s, target(s, base, proto, moved), "lane")
+    later = (w / "a.py").stat().st_mtime + 5
+    os.utime(w / "a.py", (later, later))  # its stat stale in the index, its content the same
+    before = snapshot(s, w)
+    for _ in ("run", "rerun"):
+        r = s.run([CMD, "promote", "p"], cwd=w, want=1)
+        assert "promoting p conflicts in a.py, lib/b util.py; lane unchanged" in r.err, r.err
+        assert snapshot(s, w) == before, "the lane branch changed"
+
+
+def promote_conflict_realcase(s: Scratch) -> None:
+    """prototyping#acceptance-promotion-conflict on the realcase demo (#1462): spec PR #67 of
+    spec/gh1459-conflict (its prototype changed README.md and added realcase/gh1459-conflict.txt)
+    merged with a merge commit; #68 then moved main in both files, #69 removed a spool file #68
+    committed by mistake (testkit/recordings/prototype-conflict-realcase.bundle, on
+    prototype-realcase.bundle; gh's side lane-promote-conflict-realcase.json, recorded by
+    testkit/capture.py: the bundle's tags are the merges and heads gh shows; #68's change to both
+    files read from the bundle). In a fresh clone on
+    lane branch gh1459-conflict-lane from main, `octo-feather-lane promote gh1459-conflict` exits
+    1, `promoting gh1459-conflict conflicts in README.md, realcase/gh1459-conflict.txt;
+    gh1459-conflict-lane unchanged`, as the live demo printed, and HEAD, the branch's ref, the
+    index and every worktree file are byte-for-byte what they were."""
+    origin, w = s.root / "origin.git", s.root / "w"
+    s.git(s.root, "init", "-q", "--bare", "-b", "main", str(origin))
+    s.git(origin, "fetch", "-q", str(BUNDLE), "refs/*:refs/*")
+    s.git(origin, "fetch", "-q", str(CONFLICT_BUNDLE), "refs/*:refs/*")
+    view = "pr view {} --json state,mergeCommit,headRefOid"
+    spec_pr = recorded(view.format(67), CONFLICT_TAPE)
+    moved = recorded(view.format(68), CONFLICT_TAPE)
+    last = recorded(view.format(69), CONFLICT_TAPE)
+
+    def oid(pr: dict[str, object]) -> str:
+        return cast("dict[str, str]", pr["mergeCommit"])["oid"]
+
+    assert s.git(origin, "rev-parse", "conflict-merged") == oid(spec_pr)
+    assert s.git(origin, "rev-parse", "conflict-published") == spec_pr["headRefOid"]
+    assert s.git(origin, "rev-parse", "conflict-advanced") == oid(moved)
+    assert s.git(origin, "rev-parse", "main") == oid(last)
+    files = s.git(origin, "diff", "--name-only", "conflict-merged", "conflict-advanced")
+    assert set(CONFLICTS) <= set(files.splitlines()), files
+    changed = s.git(origin, "diff", "--name-only", "conflict-accepted^1", "conflict-accepted")
+    assert changed.splitlines() == list(CONFLICTS), changed
+    s.run(["git", "clone", "-q", str(origin), str(w)])
+    s.git(w, "switch", "-q", "-c", "gh1459-conflict-lane", "origin/main")
+    before = snapshot(s, w, "gh1459-conflict-lane")
+    r = s.run([CMD, "promote", "gh1459-conflict"], cwd=w, want=1)
+    want = f"promoting gh1459-conflict conflicts in {', '.join(CONFLICTS)}; gh1459-conflict-lane "
+    assert f"{want}unchanged" in r.err, r.err
+    assert snapshot(s, w, "gh1459-conflict-lane") == before, "the lane branch changed"
+
+
+# The whole-change case: the prototype renames app/old.py to app/new.py (and edits it), deletes
+# app/gone.py, adds a dependency to pyproject.toml and its package to uv.lock; main, after the spec
+# PR, edits app/old.py, bumps its version in both and pins requires-python in uv.lock.
+OLD = "".join(f"def f{i}():\n    return {i}\n" for i in range(1, 13))
+PYPROJECT = '[project]\nname = "t"\nversion = "0.1.0"\ndependencies = [\n    "attrs>=23",\n]\n'
+LOCK = (
+    'version = 1\n\n[[package]]\nname = "attrs"\nversion = "23.1.0"\n'
+    'source = { registry = "x" }\n\n'
+    '[[package]]\nname = "t"\nsource = { editable = "." }\nversion = "0.1.0"\n'
+)
+IDNA = '[[package]]\nname = "idna"\nversion = "3.7"\nsource = { registry = "x" }\n\n'
+WHOLE_BASE: Files = {
+    "README": "r\n",
+    "app/old.py": OLD,
+    "app/gone.py": "print('gone')\n",
+    "pyproject.toml": PYPROJECT,
+    "uv.lock": LOCK,
+}
+WHOLE_PROTO: Files = {
+    "app/old.py": None,
+    "app/new.py": OLD.replace("return 1\n", "return 100\n"),
+    "app/gone.py": None,
+    "pyproject.toml": PYPROJECT.replace('"attrs>=23",\n', '"attrs>=23",\n    "idna>=3",\n'),
+    "uv.lock": LOCK.replace('[[package]]\nname = "t"', IDNA + '[[package]]\nname = "t"'),
+}
+WHOLE_MOVED: Files = {
+    "app/old.py": OLD.replace("return 12\n", "return 1200\n"),
+    "pyproject.toml": PYPROJECT.replace('"0.1.0"', '"0.2.0"'),
+    "uv.lock": LOCK.replace("version = 1\n", 'version = 1\nrequires-python = ">=3.12"\n').replace(
+        'version = "0.1.0"', 'version = "0.2.0"'
+    ),
+}
+# The promoted files, written out by hand (main's change and the prototype's, both).
+WHOLE_PROMOTED = {
+    "app/new.py": OLD.replace("return 1\n", "return 100\n").replace("return 12\n", "return 1200\n"),
+    "pyproject.toml": (
+        '[project]\nname = "t"\nversion = "0.2.0"\ndependencies = [\n    "attrs>=23",\n'
+        '    "idna>=3",\n]\n'
+    ),
+    "uv.lock": (
+        'version = 1\nrequires-python = ">=3.12"\n\n[[package]]\nname = "attrs"\n'
+        'version = "23.1.0"\nsource = { registry = "x" }\n\n[[package]]\nname = "idna"\n'
+        'version = "3.7"\nsource = { registry = "x" }\n\n[[package]]\nname = "t"\n'
+        'source = { editable = "." }\nversion = "0.2.0"\n'
+    ),
+}
+# A git first on PATH that runs the real one (REAL_GIT), counting the calls its caller makes
+# (git's own nested calls pass through, uncounted), and SIGKILLs its caller, the promote, once call
+# KILL_AT has run: the command stopped between two of its steps, at every such point (a kill before
+# call k leaves what a kill after call k-1 does; before the first, nothing ran).
+KILLER = """#!/bin/sh
+[ -n "$KILLER_INNER" ] && exec "$REAL_GIT" "$@"
+n=$(( $(cat "$KILL_COUNT") + 1 )); echo "$n" > "$KILL_COUNT"
+KILLER_INNER=1 "$REAL_GIT" "$@"; rc=$?
+[ "$n" = "$KILL_AT" ] && kill -9 "$PPID"
+exit "$rc"
+"""
+
+
+def promoted_whole(s: Scratch, w: Path, main_tip: str) -> str:
+    """W's HEAD, asserted to be the promotion whole: one commit on MAIN_TIP, clean index and
+    worktree, its change against main the rename, the deletion and both dependency files."""
+    head = s.git(w, "rev-parse", "HEAD")
+    assert s.git(w, "rev-list", f"{main_tip}..HEAD").split() == [head]
+    assert s.git(w, "status", "--porcelain", "--untracked-files=all") == "", "not clean"
+    changed = s.git(w, "diff", "-M", "--name-status", main_tip, "HEAD").splitlines()
+    assert changed[0] == "D\tapp/gone.py", changed
+    assert changed[1].startswith("R"), changed
+    assert changed[1].endswith("\tapp/old.py\tapp/new.py"), changed
+    assert changed[2:] == ["M\tpyproject.toml", "M\tuv.lock"], changed
+    for f, text in WHOLE_PROMOTED.items():
+        assert (w / f).read_text() == text, f
+    assert not (w / "app" / "old.py").exists()
+    assert not (w / "app" / "gone.py").exists()
+    return head
+
+
+def promote_whole(s: Scratch) -> None:
+    """prototyping#acceptance-promotion, renames, deletion, dependencies and interruption: the
+    prototype renames app/old.py to app/new.py (edited), deletes app/gone.py, adds idna to
+    pyproject.toml and uv.lock; main, since the spec PR merged, edited app/old.py, bumped its
+    version in both and pinned requires-python in uv.lock. In a fresh clone on lane branch `lane`,
+    `octo-feather-lane promote p` exits 0: one commit on main, the rename with both edits in
+    app/new.py, app/gone.py gone, pyproject.toml and uv.lock holding main's change and the
+    prototype's (WHOLE_PROMOTED, written by hand), the tree clean. Then, per git call the command
+    makes (N, counted on a clean run), in a fresh clone each: the command SIGKILLed once that call
+    ran (KILLER): the lane is unchanged (byte-for-byte, as
+    promote_conflict reads it) or promoted whole, and a rerun exits 0 promoted whole, the tree the
+    clean run's."""
+    origin = target(s, WHOLE_BASE, WHOLE_PROTO, WHOLE_MOVED)
+    w = clone(s, origin, "lane")
+    main_tip = s.git(w, "rev-parse", "origin/main")
+    r = s.run([CMD, "promote", "p"], cwd=w)
+    head = promoted_whole(s, w, main_tip)
+    assert r.out.startswith(f"promote: ok {head} Promote prototype p onto main "), r.out
+    tree = s.git(w, "rev-parse", "HEAD^{tree}")
+    shim = s.root / "killer"
+    shim.mkdir()
+    (shim / "git").write_text(KILLER)
+    (shim / "git").chmod(0o755)
+    count = s.root / "count"
+    real = shutil.which("git", path=s.env["PATH"])
+    assert real, "no git"
+    env = {"PATH": f"{shim}:{s.env['PATH']}", "REAL_GIT": real, "KILL_COUNT": str(count)}
+    count.write_text("0")
+    s.run([CMD, "promote", "p"], cwd=clone(s, origin, "counted"), env=env | {"KILL_AT": "0"})
+    n = int(count.read_text())
+    assert n > 3, n
+    for at in range(1, n + 1):
+        w = clone(s, origin, f"killed{at}")
+        before = snapshot(s, w)
+        count.write_text("0")
+        s.run([CMD, "promote", "p"], cwd=w, env=env | {"KILL_AT": str(at)}, want=-9)
+        if snapshot(s, w) != before:
+            promoted_whole(s, w, main_tip)
+        s.run([CMD, "promote", "p"], cwd=w)
+        promoted_whole(s, w, main_tip)
+        assert s.git(w, "rev-parse", "HEAD^{tree}") == tree, at
+
+
+def promote_throwaway(s: Scratch) -> None:
+    """prototyping#acceptance-disposable-no-promotion on the realcase demo (#1463): a fresh clone
+    of realcase main after spec PR #66 merged (spec/gh1459-throwaway, shaped with a throwaway
+    prototype: as gh lists it, merged with a merge commit, none of its commits a candidate or a
+    removing commit; main still holds #62's removing commit of gh1459-demo), on a lane branch from
+    it. `octo-feather-lane promote gh1459-throwaway` exits 1 saying a spike and a throwaway
+    prototype have no promotion; the lane branch, every ref and the tree unchanged."""
+    origin, w = s.root / "origin.git", s.root / "w"
+    s.git(s.root, "init", "-q", "--bare", "-b", "main", str(origin))
+    s.git(origin, "fetch", "-q", str(BUNDLE), "refs/*:refs/*")
+    before = s.git(origin, "rev-parse", "main")
+    s.git(origin, "fetch", "-q", str(THROWAWAY), "main:main")
+    s.run(["git", "clone", "-q", str(origin), str(w)])
+    s.git(w, "switch", "-q", "-c", "gh1459-throwaway-lane", "origin/main")
+    pr = recorded("pr view 66 --json state,mergeCommit,headRefName,commits", THROWAWAY_PR)
+    commits = cast("list[dict[str, str]]", pr["commits"])
+    tip = s.git(w, "rev-parse", "HEAD")
+    assert (pr["state"], pr["headRefName"]) == ("MERGED", "spec/gh1459-throwaway"), pr
+    assert cast("dict[str, str]", pr["mergeCommit"])["oid"] == tip, (pr, tip)
+    assert s.git(w, "rev-list", "--parents", "-n1", tip).split()[1:] == [
+        before,
+        commits[-1]["oid"],
+    ]
+    assert not [c for c in commits if "Prototype-" in c["messageBody"]], commits
+    fmt = "--format=%(trailers:key=Prototype-Removed,valueonly)"
+    assert s.git(w, "log", fmt, "origin/main").split(), "no other slug's removing commit"
+    refs = s.git(w, "for-each-ref", "--format=%(refname) %(objectname)")
+    r = s.run([CMD, "promote", "gh1459-throwaway"], cwd=w, want=1)
+    assert NO_PROMOTION in r.err, r.err
+    assert r.out == "", r.out
+    assert s.git(w, "rev-parse", "HEAD") == tip
+    assert s.git(w, "for-each-ref", "--format=%(refname) %(objectname)") == refs
+    assert s.git(w, "status", "--porcelain", "--untracked-files=all") == ""
+
+
 if __name__ == "__main__":
-    main(promote_realcase, promote_refused)
+    main(
+        promote_realcase,
+        promote_refused,
+        promote_conflict,
+        promote_conflict_realcase,
+        promote_whole,
+        promote_throwaway,
+    )
