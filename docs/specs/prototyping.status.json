@@ -61,11 +61,8 @@
       "pr": null
     },
     "acceptance-disposable-findings": {
-      "status": "built",
-      "pr": 1447,
-      "record": "20261204T093341Z-04c986be",
-      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-disposable-outside": {
       "status": "built",
@@ -77,11 +74,8 @@
       ]
     },
     "acceptance-findings-in-spec": {
-      "status": "built",
-      "pr": 1447,
-      "record": "20261204T093341Z-1306ac95",
-      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-disposable-no-promotion": {
       "status": "planned",
@@ -97,18 +91,12 @@
       ]
     },
     "acceptance-shaper-discovery": {
-      "status": "built",
-      "pr": 1447,
-      "record": "20261204T163959Z-59e87c7a",
-      "commit": "dea988f5e8434be99c111e8d460af626c50f5310",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-shaper-quiet": {
-      "status": "built",
-      "pr": 1447,
-      "record": "20261204T093340Z-e3573ccc",
-      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-build-context": {
       "status": "planned",
