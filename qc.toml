@@ -868,6 +868,15 @@ covers = [".gitattributes", "scripts/octo-feather-spec-status", "scripts/pi-role
 [demo."issue-lifecycle#acceptance-status-rows-refuse"]
 covers = [".gitattributes", "scripts/octo-feather-spec-status", "scripts/pi-role"]
 
+# Proven by tests/gate/kit/test_merge_ask_status_rows.py (the rule: issue-lifecycle #spec-status-file; `octo-feather-lane
+# --help`, merge-ask, Status files): merge-ask on real merges of main, with no driver in the caller's env, its recording
+# declared (#1485).
+[demo."issue-lifecycle#acceptance-status-rows-prove"]
+covers = ["scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/gate/kit/merge_ask_status_rows.py", "tests/gate/kit/testkit/recordings/merge-ask-status-rows-1485.json"]
+
+[demo."issue-lifecycle#acceptance-status-rows-hand"]
+covers = ["scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/gate/kit/merge_ask_status_rows.py", "tests/gate/kit/testkit/recordings/merge-ask-status-rows-1485.json"]
+
 # prototyping (#1444): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict), run
 # 20261204T084119Z-d3d518, 3 runs per case at 3ead6379; its generated evidence: evidence/2026-12-04-gh1444-prototyper-messages.md.
 # discovery-spec-conflict-message is a review case (no fact reads the message's text), from the same run,

@@ -258,13 +258,19 @@ class Merge:
     merge (git diff --name-only, split on whitespace), None when its tree is that merge's;
     RESOLUTION, the files its resolution changed (resolution_files), read only when it conflicts
     or changes something beyond; WRAP, a merge not onto the base whose second parent is a merge:
-    its wrapper facts."""
+    its wrapper facts. Each read with the status-file merge driver (driver_config). Its status
+    files (merge=octo-status at its own tree) by the row rule (_status_rows): REPROVE, each row
+    (`<spec>#<id>`) both parents changed since their merge base and built at the PR head; HAND,
+    each row or key the rule settles that the merge holds otherwise (`<file> <row>: ...`), its
+    file out of BEYOND and RESOLUTION unless the rule refuses a row or key of it."""
 
     onto: bool
     conflict: bool = False
     beyond: tuple[str, ...] | None = None
     resolution: tuple[str, ...] = ()
     wrap: Wrap | None = None
+    reprove: tuple[str, ...] = ()
+    hand: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -635,9 +641,44 @@ def git(*args: str, ok: tuple[int, ...] = (0,), err: type[Exception]) -> tuple[i
 
 def resolution_files(merge: str, *, err: type[Exception]) -> list[str]:
     """The files MERGE's resolution changed: what `git show --remerge-diff` prints for it
-    (issue-lifecycle #lanes-one-head)."""
-    out = git("show", "--remerge-diff", "--format=", "--name-only", "-z", merge, err=err)[1]
+    (issue-lifecycle #lanes-one-head), the status-file merge driver's (driver_config)."""
+    out = git(
+        *driver_config(merge),
+        "show",
+        "--remerge-diff",
+        "--format=",
+        "--name-only",
+        "-z",
+        merge,
+        err=err,
+    )[1]
     return sorted(filter(None, out.split("\0")))
+
+
+def driver_config(merge: str) -> tuple[str, ...]:
+    """git's own options before a command that remakes MERGE (merge-tree, remerge-diff), so it
+    settles a status file as a role's own `git merge` does, whatever the caller's env or worktree:
+    the merge driver's config, its command from pi-role's one source (pi-role --help, Merge
+    driver), and the attributes of MERGE's own tree (--attr-source, git 2.41+)."""
+    role = _pi_role()
+    return ("--attr-source", merge, "-c", f"{role.MERGE_DRIVER_KEY}={role.merge_driver()}")
+
+
+@functools.cache
+def _pi_role() -> "_PiRole":
+    """scripts/pi-role, the merge driver config's owner, as a module."""
+    loader = importlib.machinery.SourceFileLoader("pi_role", str(KIT / "scripts" / "pi-role"))
+    spec = importlib.util.spec_from_loader("pi_role", loader)
+    assert spec is not None, "a SourceFileLoader always yields a spec"
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return cast("_PiRole", mod)
+
+
+class _PiRole(Protocol):
+    MERGE_DRIVER_KEY: str
+
+    def merge_driver(self) -> str: ...
 
 
 def gate(*args: str) -> tuple[int, str]:
@@ -679,7 +720,9 @@ def _git_facts(head: str, base: str, files: list[str], err: type[Exception]) -> 
             commits[c] = Commit(parents, subject, k.files)
         elif len(parents) == MERGE_PARENTS:
             commits[c] = Commit(
-                tuple(parents), subject, merge=_merge(c, parents[0], parents[1], base, err)
+                tuple(parents),
+                subject,
+                merge=_merge(c, (parents[0], parents[1]), base, head, err),
             )
         else:
             commits[c] = Commit(tuple(parents), subject)
@@ -754,11 +797,22 @@ def _lane_diff(raw: dict[str, str], patch: str) -> dict[str, str]:
     return out
 
 
-def _merge(c: str, ours: str, theirs: str, base: str, err: type[Exception]) -> Merge:
-    """Merge's reads for merge C of OURS and THEIRS: the rest only when THEIRS is on BASE."""
+def _merge(c: str, parents: tuple[str, str], base: str, head: str, err: type[Exception]) -> Merge:
+    """Merge's reads for merge C of PARENTS (ours, theirs): the rest only when theirs is on BASE;
+    HEAD, the PR head its REPROVE rows are built at."""
+    ours, theirs = parents
     if git("merge-base", "--is-ancestor", theirs, base, ok=(0, 1), err=err)[0]:
         return Merge(onto=False, wrap=_wrap(c, ours, theirs, base, err))
-    rc, out = git("merge-tree", "--write-tree", "--no-messages", ours, theirs, ok=(0, 1), err=err)
+    rc, out = git(
+        *driver_config(c),
+        "merge-tree",
+        "--write-tree",
+        "--no-messages",
+        ours,
+        theirs,
+        ok=(0, 1),
+        err=err,
+    )
     auto, tree = (
         out.split("\n", 1)[0].strip(),
         git("rev-parse", f"{c}^{{tree}}", err=err)[1].strip(),
@@ -766,8 +820,132 @@ def _merge(c: str, ours: str, theirs: str, base: str, err: type[Exception]) -> M
     beyond = (
         None if auto == tree else tuple(git("diff", "--name-only", auto, tree, err=err)[1].split())
     )
+    reprove, hand, settled = _status_rows(c, parents, head, beyond or (), err)
+    if beyond is not None:
+        beyond = tuple(f for f in beyond if f not in settled) or None
     resolution = tuple(resolution_files(c, err=err)) if rc or beyond is not None else ()
-    return Merge(onto=True, conflict=bool(rc), beyond=beyond, resolution=resolution)
+    resolution = tuple(f for f in resolution if f not in settled)
+    return Merge(
+        onto=True,
+        conflict=bool(rc),
+        beyond=beyond,
+        resolution=resolution,
+        reprove=reprove,
+        hand=hand,
+    )
+
+
+_ABSENT = "absent"  # a row or key one side lacks, as the status rows name it
+
+
+def _status_rows(
+    c: str,
+    parents: tuple[str, str],
+    head: str,
+    beyond: tuple[str, ...],
+    err: type[Exception],
+) -> tuple[tuple[str, ...], tuple[str, ...], frozenset[str]]:
+    """(REPROVE, HAND, the files settled by hand: each in HAND, no row or key of it refused) of
+    merge C's status files, those its own tree's attributes give merge=octo-status (the driver's:
+    .gitattributes) among the files both PARENTS changed since their merge base and those it
+    changes BEYOND git's merge, each side read at its commit (no file: {}), judged by the row
+    rule itself (octo-feather-spec-status --help, merge). A side that is no JSON object is left to
+    today's path."""
+    ours, theirs = parents
+    rc, mb = git("merge-base", ours, theirs, ok=(0, 1), err=err)
+    if rc:
+        return (), (), frozenset()
+    mb = mb.split()[0]
+
+    def names(a: str, b: str) -> set[str]:
+        return set(filter(None, git("diff", "--name-only", "-z", a, b, err=err)[1].split("\0")))
+
+    cands = sorted(names(mb, ours) & names(mb, theirs) | set(beyond))
+    if not cands:
+        return (), (), frozenset()
+    said = git("--attr-source", c, "check-attr", "-z", "merge", "--", *cands, err=err)[1]
+    out = said.split("\0")
+    files = [
+        p for p, _, v in zip(out[0::3], out[1::3], out[2::3], strict=False) if v == "octo-status"
+    ]
+    rule = _spec_status()
+    reprove: list[str] = []
+    hand: list[str] = []
+    settled: set[str] = set()
+    for f in files:
+        sides = [_status_at(at, f, err) for at in (mb, ours, theirs, c, head)]
+        if any(x is None for x in sides):
+            continue
+        o, a, b, merged, at_head = (x or {} for x in sides)
+        rows = [_rows(x) for x in (o, a, b, merged, at_head)]
+        slug = re.sub(r"\.status\.json$", "", Path(f).name)
+        slug = re.sub(r"\.spec\.html$", "", Path(str(merged.get("spec") or slug)).name)
+        ro, ra, rb, rm, rh = rows
+        ids = list(dict.fromkeys([*ra, *rb, *ro, *rm]))
+        reprove += [
+            f"{slug}#{i}"
+            for i in ids
+            if ro.get(i, _ABSENT) not in (ra.get(i, _ABSENT), rb.get(i, _ABSENT))
+            and _status_of(rh.get(i)) == "built"
+        ]
+        if f not in beyond:
+            continue
+        rule_writes = rule.settle(o, a, b)
+        want = _rows(rule_writes.merged)
+        refused = {  # each row alone through the rule: one it refuses keeps today's path
+            i
+            for i in ids
+            if rule.settle(
+                *({"criteria": {i: x[i]} if i in x else {}} for x in (ro, ra, rb))
+            ).refused
+        }
+        keys = [k for k in dict.fromkeys([*rule_writes.merged, *merged]) if k != "criteria"]
+        top = len(rule_writes.refused) > len(refused)  # a top-level key refused
+        diff = [
+            f"{f} {i}: the merge holds {_shown(rm.get(i, _ABSENT))}, the row rule writes "
+            f"{_shown(want.get(i, _ABSENT))}"
+            for i in ids
+            if i not in refused and rm.get(i, _ABSENT) != want.get(i, _ABSENT)
+        ]
+        diff += [
+            f"{f} key {k}: the merge holds {_shown(merged.get(k, _ABSENT))}, the row rule writes "
+            f"{_shown(rule_writes.merged.get(k, _ABSENT))}"
+            for k in ([] if top else keys)
+            if merged.get(k, _ABSENT) != rule_writes.merged.get(k, _ABSENT)
+        ]
+        hand += diff
+        if diff and not refused and not top:
+            settled.add(f)
+    return tuple(dict.fromkeys(reprove)), tuple(hand), frozenset(settled)
+
+
+def _status_at(at: str, path: str, err: type[Exception]) -> dict[str, object] | None:
+    """Status file PATH at commit AT as a JSON object ({} when AT has none); None when it is no
+    JSON object."""
+    rc, text = git("show", f"{at}:{path}", ok=(0, 128), err=err)
+    if rc:
+        return {}
+    try:
+        data: object = json.loads(text)
+    except ValueError:
+        return None
+    return cast("dict[str, object]", data) if isinstance(data, dict) else None
+
+
+def _rows(d: dict[str, object]) -> dict[str, object]:
+    """A status file's criteria rows ({} when it has none as an object)."""
+    rows = d.get("criteria")
+    return cast("dict[str, object]", rows) if isinstance(rows, dict) else {}
+
+
+def _status_of(row: object) -> object:
+    """A row's status, None for no row."""
+    return cast("dict[str, object]", row).get("status") if isinstance(row, dict) else None
+
+
+def _shown(v: object) -> str:
+    """A row or key's value as the hand-merge gap shows it: compact JSON, or absent."""
+    return _ABSENT if v == _ABSENT else json.dumps(v, separators=(",", ":"))
 
 
 def _wrap(c: str, ours: str, theirs: str, base: str, err: type[Exception]) -> Wrap | None:
@@ -1094,6 +1272,7 @@ def _check(s: Snapshot) -> Ask:
     judged_gaps += why
     why, proved = made_stale(s, lines, judged)
     judged_gaps += why
+    judged_gaps += prove_again(s, judged)
     # --- the checks skipped on the head, carried from the judged head; the full pass ---
     carried, carried_ok = carried_checks(current, head, judged, proof, s.runs)
     try:
@@ -1424,6 +1603,28 @@ def made_stale(
     return miss, passed
 
 
+def prove_again(s: Snapshot, judged: str | None) -> list[str]:
+    """A gap per status row a merge of main after the JUDGED head settled with both sides changed
+    and built at the PR head (Merge.reprove; issue-lifecycle #spec-status-file,
+    #acceptance-status-rows-prove): the lane proves it again at the merged head. None once the
+    judged head holds the merge (qc's status-only commit then carries the rest)."""
+    g = s.git
+    if not judged or g is None or isinstance(g.topo, Unread):
+        return []
+    walk, gone = g.walks.get(s.head.lower(), ()), set(g.walks.get(judged.lower(), ()))
+    named: dict[str, str] = {}
+    for c in (c for c in walk if c not in gone):
+        m = g.commits[c].merge
+        for cid in m.reprove if m and m.onto else ():
+            named.setdefault(cid, c)
+    return [
+        f"prove again: {cid}: the lane and main both changed its row before merge {c[:12]}, after "
+        f"the judged head {judged[:12]}: run just qc on the head, naming it, which judges it at "
+        "the merged head"
+        for cid, c in sorted(named.items())
+    ]
+
+
 def sources(s: Snapshot, rows: dict[str, str], judged: str | None) -> list[str]:
     """Shown on a pass: each row's decision source, the latest qc result at the judged head
     (quality spec #qc-results)."""
@@ -1632,6 +1833,13 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
             )
         else:
             m = k.merge
+            if m.hand:
+                why.append(
+                    f"merge {c[:12]} {s[:60]!r} holds status rows other than the row rule writes "
+                    "(octo-feather-spec-status --help, merge), merged by hand: "
+                    f"{'; '.join(m.hand)}: redo the merge with the merge driver configured "
+                    f"(pi-role --help, Merge driver); {rerun}"
+                )
             hint = (
                 ""
                 if resolved is None
@@ -3270,7 +3478,7 @@ def _calls(head: str, fork: str) -> Calls:
 
 @functools.cache
 def _spec_status() -> "_SpecStatus":
-    """scripts/octo-feather-spec-status, the call log's owner, as a module."""
+    """scripts/octo-feather-spec-status, the call log's and the row rule's owner, as a module."""
     loader = importlib.machinery.SourceFileLoader(
         "spec_status", str(KIT / "scripts" / "octo-feather-spec-status")
     )
@@ -3281,8 +3489,17 @@ def _spec_status() -> "_SpecStatus":
     return cast("_SpecStatus", mod)
 
 
+class _Settled(Protocol):
+    merged: dict[str, object]
+    refused: list[str]
+
+
 class _SpecStatus(Protocol):
     RULING: re.Pattern[str]
+
+    def settle(
+        self, o: Mapping[str, object], a: Mapping[str, object], b: Mapping[str, object]
+    ) -> _Settled: ...
 
     def parse_log(self, text: str, where: str) -> tuple[list[dict[str, object]], list[str]]: ...
     def identity(self, c: dict[str, object]) -> str: ...
@@ -4176,6 +4393,16 @@ in the qc reports at the judged head: none fails naming it and the changed paths
 built it, a pass row of it needs no Built entry, and a pass prints `Proved again`, one `- <spec>#<id>: pass
 (changed by this lane: <paths>; qc report <name>)` line each, after `Decision sources`, shown only. The set not
 read fails naming why.
+Status files (issue-lifecycle #spec-status-file): every read that remakes a merge of BASE (git merge-tree, git
+show --remerge-diff; `resolution` too) passes the status-file merge driver's config itself, the command pi-role
+sets (pi-role --help, Merge driver), with attributes from the merge's own tree (git --attr-source), so a status
+file the driver settled is no conflict and no resolution whatever the caller's env. For each merge of BASE after
+the judged head, each row of a status file (merge=octo-status) both its parents changed since their merge base
+and built at the PR head fails, `prove again: <spec>#<id>: ...`, until just qc judges a head holding the merge.
+A merge of BASE whose status file holds a row or key other than the row rule writes for it (octo-feather-spec-status
+--help, merge: a merge made without the driver, resolved by hand) fails the head proof naming the file and each
+such row with what the merge holds and what the rule writes, never as a resolution to review; a row or key the
+rule refuses keeps the resolution and its review.
 The verdict comment must also carry its check classes (`Checks: none` or `Check:` lines, no
 `class: proxy`), and its rounds (verdict, above) must chain from BASE to its Head: walking back from the last round
 while each starts where the one before it ended, the first is a full round starting off the PR's commits or a
