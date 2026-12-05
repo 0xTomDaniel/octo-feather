@@ -642,6 +642,7 @@ PARSED = {
     "octo-feather-integrate": KIT / "scripts" / "octo-feather-integrate",
 }
 THENS = frozenset({"next", "operands", "exit"})
+UNKNOWNS = frozenset({"operand", "refuse"})
 
 
 @dataclass(frozen=True)
@@ -666,19 +667,20 @@ def table_from(text: str) -> OptionTable | None:
     if not isinstance(d, dict) or set(d) != {"options", "anywhere", "unknown"}:
         return None
     opts, anywhere, unknown = d["options"], d["anywhere"], d["unknown"]
-    if not isinstance(opts, dict) or not isinstance(anywhere, bool):
-        return None
-    if unknown not in ("operand", "refuse"):
+    if not isinstance(opts, dict) or not isinstance(anywhere, bool) or unknown not in UNKNOWNS:
         return None
     table: dict[str, tuple[int, str]] = {}
     for name, entry in cast("dict[str, object]", opts).items():
-        if not name.startswith("-") or not isinstance(entry, dict):
-            return None
-        o = cast("dict[str, object]", entry)
-        if set(o) != {"values", "then"}:
-            return None
-        n, then = o["values"], o["then"]
-        if not isinstance(n, int) or isinstance(n, bool) or n < 0 or then not in THENS:
+        o = cast("dict[str, object]", entry) if isinstance(entry, dict) else {}
+        n, then = o.get("values"), o.get("then")
+        if (
+            not name.startswith("-")
+            or set(o) != {"values", "then"}
+            or not isinstance(n, int)
+            or isinstance(n, bool)
+            or n < 0
+            or then not in THENS
+        ):
             return None
         table[name] = (n, str(then))
     return OptionTable(table, anywhere, unknown == "refuse")
