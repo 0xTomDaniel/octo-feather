@@ -1,17 +1,16 @@
 """The status-file merge driver (issue-lifecycle #spec-status-file; `octo-feather-spec-status
 --help`, merge), driven through the commands: real `git merge`s of main into a lane in scratch
 repos holding the kit's .gitattributes, git's config from the launch env of a role
-(`pi-role --print-env`) over the scratch's own GIT_CONFIG_COUNT entries, which it keeps; and the
-command on files, as the ticket's demo runs it. Scenarios:
+(`pi-role --print-env`; what it sets: `pi-role --help`, Merge driver) over the scratch's own
+GIT_CONFIG_COUNT entries; and the command on files, as the ticket's demo runs it. Scenarios:
   merged    lane and main each proved rows a and b again, the lane built c, main built d:
             `git merge main` exits 0 with no conflict, a, b and d main's rows, c the lane's; the
             driver names a and b as taken from main, never c or d
   refused   the lane put b back to planned and main removed it, and the two set prior_at apart: the
             merge stops with the file conflicted (git's markers), naming the file, b, planned and
             absent, and prior_at with each side's value
-  rules     on files: a row both changed, one side prior, settles to the off-prior side; a lane's
-            first prior set (only it changed the row) is kept; prior_at with one side absent takes
-            the present one; a top-level key both changed apart refuses naming it
+  rules     on files: the prior guard, a lane's first prior set, prior_at with one side absent, and
+            a top-level key both changed apart (the rule: `octo-feather-spec-status --help`, merge)
   no_driver the merged scenario's branches merged with no driver config: git's text merge, a
             conflict (what #1485 refuses by hand)"""
 

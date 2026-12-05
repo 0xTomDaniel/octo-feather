@@ -87,11 +87,10 @@ group by time. Each call shows its spec, lane, role, anchors, criteria, what, wh
 and evidence, its ruling when it links one, and DENIED when the owner denied it. It ends with the count, and a
 line per lane with more than three calls.
 
-`merge` is git's merge driver for a status file (issue-lifecycle #spec-status-file, #1477): `.gitattributes` has
-`docs/specs/*.status.json merge=octo-status` and every role launch (scripts/pi-role --help, Merge driver) sets
-`merge.octo-status.driver` to this script's `merge %O %A %B %P`. Without that config git falls back to its text
-merge. BASE is the merge base, OURS the branch merged into (the lane), THEIRS the branch merged in (main); git
-shows a driver neither branch name, so the rule is positional. Per criterion row, an absent row counting as a value:
+`merge` is git's merge driver for a status file (why: issue-lifecycle #spec-status-file; the attribute:
+.gitattributes, merge=octo-status; its git config: scripts/pi-role --help, Merge driver). BASE is the merge
+base, OURS the branch merged into (the lane), THEIRS the branch merged in (main); git shows a driver neither branch
+name, so the rule is positional. Per criterion row, an absent row counting as a value:
   1. OURS and THEIRS equal, or only one side differs from BASE: that side.
   2. Both changed it: THEIRS, unless OURS changed the row's status and THEIRS did not (then OURS); both changed
      the status to different values: refuse.
