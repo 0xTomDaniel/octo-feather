@@ -4544,8 +4544,8 @@ def drive_status_merge(f: Feature) -> None:
     """The status-file merge driver (issue-lifecycle #spec-status-file; `octo-feather-spec-status --help`, merge): the
     command on three files as the ticket's demo runs it, settling and refusing; then a real `git merge main` in a scratch
     repo holding the kit's .gitattributes, git's config the launch env of an implementer (`pi-role --print-env`, the
-    factory identity set in the scratch state): a lane and main that each proved rows a and b again merge with no
-    conflict, main's rows taken and named; rows both sides moved to different statuses stop the merge conflicted."""
+    factory identity set in the scratch state), on the same rows. Each case's rows and what it observes:
+    features/status-merge.md."""
     sc = RUN_DIR / "scratch" / "status-merge"
     shutil.rmtree(sc, ignore_errors=True)
     sc.mkdir(parents=True)

@@ -11,8 +11,8 @@ GIT_CONFIG_COUNT entries; and the command on files, as the ticket's demo runs it
             absent, and prior_at with each side's value
   rules     on files: the prior guard, a lane's first prior set, prior_at with one side absent, and
             a top-level key both changed apart (the rule: `octo-feather-spec-status --help`, merge)
-  no_driver the merged scenario's branches merged with no driver config: git's text merge, a
-            conflict (what #1485 refuses by hand)"""
+  no_driver the merged scenario's branches merged with no driver config: a conflict (what git does
+            then: `pi-role --help`, Merge driver; what #1485 refuses by hand)"""
 
 from __future__ import annotations
 
