@@ -79,7 +79,6 @@ Skillfile.lock language-exempt
 # order, so two lanes appending to one log merge by git's built-in union driver, both lines kept.
 # The duplicate a union can leave: `octo-feather-spec-status` usage, the call log (#1371).
 *.calls.jsonl merge=union
-# `merge=octo-status`: a spec status file's rows are written only by the machine (issue-lifecycle #spec-status-file), so
-# a merge settles them by the row rule, `octo-feather-spec-status merge` (its --help), never by hand. The driver's git
-# config comes from every role launch (`pi-role --help`, Merge driver); without it git falls back to its text merge.
+# `merge=octo-status`: a spec status file merges by `octo-feather-spec-status merge` (the rule: its --help, merge; why:
+# issue-lifecycle #spec-status-file); its git config: `pi-role --help`, Merge driver.
 docs/specs/*.status.json merge=octo-status
