@@ -2466,6 +2466,7 @@ def drive_tagged(f: Feature, feature: str, anchor: str, *, two: bool = False) ->
     for k, val in (("user.name", "verify-octo-feather"), ("user.email", "verify@octo-feather.invalid"), ("core.hooksPath", "/dev/null")):
         git("config", k, val)
     git("commit", "-q", "--allow-empty", "-m", "accepted")
+    git("checkout", "-q", "-b", "lane")   # the spec and its status on a lane off main, as a spec PR's: all planned
     shutil.copy(f"{kit}/tests/fixtures/spec-status/good/demo.spec.html", r / "docs" / "specs")
     for g in ("conftest.py", "test_gate.py"):
         shutil.copy(f"{kit}/tests/gate/{g}", r / "tests" / "gate")
