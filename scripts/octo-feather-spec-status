@@ -31,11 +31,12 @@ malformed link, and on a built row with no link, naming the file and the criteri
 #acceptance-status-record; init, built and planned still read such a row: planned puts it back).
 Of prior rows it also fails, naming file and criterion: one in a file with no prior_at (or one that is no
 sha); one whose element text (spec_anchors' normalization) differs from its text at prior_at, which makes it
-planned. Then against the default branch's copy of the file at HEAD's merge base with the default branch
+planned. Then, for a file with a prior row or prior_at, against the default branch's copy of it at HEAD's merge
+base with the default branch
 (`octo-feather-gate base`, beside this script): a copy with prior_at must keep it unchanged in this file, and
 holds each prior row prior too (prior only falls); a copy with none (the set-once path) holds each prior row
 planned with pr null; no copy (a first file) any. No default branch readable: those rules are skipped, and
-check says so on stdout for a file they had something to judge in.
+check says so on stdout.
 The spec HTML is never edited.
 
 `init` over an existing status file applies an owner-accepted revision as issue-lifecycle
@@ -227,7 +228,9 @@ def held(row: object) -> str:
 def base_errors(status: Path) -> tuple[list[str], str | None]:
     """(errors, note) of STATUS against the default branch's copy at HEAD's merge base with it: prior only falls, a
     first prior set marks prior only rows planned there with pr null, prior_at never moves (issue-lifecycle
-    #acceptance-status-prior-never-up, #acceptance-status-prior-set-built). The note: skipped, no default branch."""
+    #acceptance-status-prior-never-up, #acceptance-status-prior-set-built). The note: skipped, no default branch. A
+    file with no prior row and no prior_at has nothing these rules judge: the default branch is not read (a subprocess
+    per check, quality #acceptance-test-cpu-budget)."""
     rel = str(status)
     try:
         data: Entry = json.loads(status.read_text(encoding="utf-8"))
@@ -235,12 +238,14 @@ def base_errors(status: Path) -> tuple[list[str], str | None]:
         ids = priors(rows)
     except (ValueError, KeyError, TypeError, AttributeError):
         return [], None   # check_file names what is wrong with it
+    if not ids and "prior_at" not in data:
+        return [], None
     top = repo_top(status.parent)
     base = default_base(top) if top else None
     if base is None or top is None:
         note = (f"spec-status: {rel}: no default branch readable, so its prior rows were not checked against the "
                 f"default branch's copy (prior only falls, prior set once)")
-        return [], note if ids or "prior_at" in data else None
+        return [], note
     rc, shown = _run(top, "show", f"{base}:{status.resolve().relative_to(top).as_posix()}")
     if rc:
         return [], None   # a first file: no copy on the default branch
