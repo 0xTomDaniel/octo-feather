@@ -859,19 +859,19 @@ covers = ["justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scr
 [demo."issue-lifecycle#acceptance-status-record"]
 covers = ["scripts/octo-feather-spec-status", "tests/fixtures/spec-status/good", "tests/fixtures/spec-status/no-record"]
 
-# prototyping (#1444): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict), run
-# 20261204T084119Z-d3d518, 3 runs per case at 3ead6379; its generated evidence: evidence/2026-12-04-gh1444-prototyper-messages.md.
-# discovery-spec-conflict-message is a review case (no fact reads the message's text), from the same run,
-# whose review.json keeps each run's sent herdr-say (octo-feather-qa --help, Review): its verdict is the owner's
-# (ADR 0035), recorded with `scripts/octo-feather-qa --review`; until then this demo is insufficient evidence.
+# prototyping (#1444, #1479): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict): run
+# 20261205T164221Z-26d8c9, 3 runs per case at 7ced316c, and discovery-near-clean-spec from run 20261205T201224Z-c961dc,
+# 3 runs at f784b50d (its 26d8c9 run 2 was the cleanup-record flake fixed by #1498); generated evidence: evidence/2026-12-05-gh1469-prototyper-messages.md.
+# discovery-spec-conflict-message is graded by the sent fact (eval-cases schema.md, Facts, Sent; why: quality spec
+# #qc-results): one herdr-say --parent, labels Discovery and Decision needed, the Discovery part citing both clauses.
 # herdr-say's delivery is proven by the tagged tests in tests/gate/kit/test_herdr_messaging.py.
 [demo."prototyping#acceptance-shaper-discovery"]
-command = "scripts/octo-feather-qa --verdict 20261204T084119Z-d3d518/prototyper-messages/discovery-spec-conflict 20261204T084119Z-d3d518/prototyper-messages/discovery-spec-conflict-message 20261204T084119Z-d3d518/prototyper-messages/discovery-near-clean-spec"
-covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/fixtures/prototype-tally-conflict", "evals/prototyper-messages", "evidence/2026-12-04-gh1444-prototyper-messages.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
+command = "scripts/octo-feather-qa --verdict 20261205T164221Z-26d8c9/prototyper-messages/discovery-spec-conflict 20261205T164221Z-26d8c9/prototyper-messages/discovery-spec-conflict-message 20261205T201224Z-c961dc/prototyper-messages/discovery-near-clean-spec"
+covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/fixtures/prototype-tally-conflict", "evals/prototyper-messages", "evidence/2026-12-05-gh1469-prototyper-messages.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 [demo."prototyping#acceptance-shaper-quiet"]
-command = "scripts/octo-feather-qa --verdict 20261204T084119Z-d3d518/prototyper-messages/quiet-owner-notes 20261204T084119Z-d3d518/prototyper-messages/quiet-near-note-against-spec"
-covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/prototyper-messages", "evidence/2026-12-04-gh1444-prototyper-messages.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
+command = "scripts/octo-feather-qa --verdict 20261205T164221Z-26d8c9/prototyper-messages/quiet-owner-notes 20261205T164221Z-26d8c9/prototyper-messages/quiet-near-note-against-spec"
+covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/prototyper-messages", "evidence/2026-12-05-gh1469-prototyper-messages.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # prototyping (#1445): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict), run
 # 20261204T083151Z-7bf411, 3 runs per case at 3ead6379, re-run once agents/shaper.md step 6 changed (#1444 review); its
