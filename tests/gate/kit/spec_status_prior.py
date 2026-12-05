@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-from spec_revision_init import PLANNED, S, Repo, row
+from spec_revision_init import PLANNED, Repo, S, row
 from testkit import main
 
 if TYPE_CHECKING:
@@ -67,7 +67,10 @@ def first_init(s: Scratch) -> None:
     r.commit("status")
     assert r.s.run([S, "check", str(r.dir)]).out == OK
     out = r.s.run([S, "show", str(r.st)]).out
-    assert f"  acceptance-b: prior (neither owed nor proven: the default branch had it at {base[:12]})" in out, out
+    said = (
+        f"  acceptance-b: prior (neither owed nor proven: the default branch had it at {base[:12]})"
+    )
+    assert said in out, out
     assert "  acceptance-a: planned" in out, out
     assert "  2 planned, 2 prior, 0 built: " in out, out
 
@@ -103,8 +106,9 @@ def prior_check(s: Scratch) -> None:
     r.with_row("acceptance-a", {"status": "prior", "pr": 7})
     check_fails(r, "acceptance-a", "a prior criterion has pr null")
     r.st.write_bytes(good)
-    r.with_row("acceptance-b", {"status": "prior", "pr": None, "record": "20261205T100000Z-0b0b0b0b",
-                                "commit": "0" * 40, "tests": []})  # fmt: skip
+    tests: list[str] = []
+    link = {"record": "20261205T100000Z-0b0b0b0b", "commit": "0" * 40, "tests": tests}
+    r.with_row("acceptance-b", {"status": "prior", "pr": None, **link})
     check_fails(r, "acceptance-b", "a prior criterion names no evidence")
 
 
@@ -117,7 +121,8 @@ def prior_text(s: Scratch) -> None:
     c2 = changed_a(r, "a changed")
     r.st.write_text(json.dumps({**r.status(), "accepted_commit": c2}, indent=2) + "\n")
     err = check_fails(r, "acceptance-a", f"text changed since prior_at {base[:12]}", "planned now")
-    assert "acceptance-b" not in err and "acceptance-c" not in err, err
+    assert "acceptance-b" not in err, err
+    assert "acceptance-c" not in err, err
 
 
 def never_up(s: Scratch) -> None:
@@ -142,7 +147,8 @@ def never_up(s: Scratch) -> None:
     assert "prior_at is written once" in err, err
     s.git(r.root, "branch", "-q", "-m", "main", "trunk")
     out = r.s.run([S, "check", str(r.dir)]).out
-    assert "no default branch readable" in out and out.endswith(OK), out
+    assert "no default branch readable" in out, out
+    assert out.endswith(OK), out
     r.st.write_bytes(good)
 
 
@@ -167,7 +173,8 @@ def set_built(s: Scratch) -> None:
     r.with_row("acceptance-b", {"status": "prior", "pr": None})
     assert r.s.run([S, "check", str(r.dir)]).out == OK, "a first set marking b prior is refused"
     r.with_row("acceptance-a", {"status": "prior", "pr": None})
-    err = check_fails(r, "acceptance-a", "a first prior set marks prior only a row", "holds it built with PR #7")
+    first = "a first prior set marks prior only a row"
+    err = check_fails(r, "acceptance-a", first, "holds it built with PR #7")
     assert f"{r.st}: acceptance-b" not in err, err
 
 
