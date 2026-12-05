@@ -1,0 +1,50 @@
+{
+ "q": [
+  {
+   "request": "pr view 63 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"baseRefName\":\"gh1458-1466-base\",\"body\":\"Scratch PR for octo-feather #1466's gh recording (tests/gate/kit/lane_relay_qc_status.py); closed once recorded.\",\"comments\":[],\"headRefName\":\"gh1458-1466-lane\",\"headRefOid\":\"745ec92e6a97ec82dcf60841e4b695e51abc5733\",\"statusCheckRollup\":[]}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: scratch PR 63 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head Q (H, the approved head, then M, a clean merge of the base, then qc's status-only commit Q): the reads `octo-feather-lane relay 63 <head> --approved H` makes there, its lane record naming the repository (tests/gate/kit/lane_relay_qc_status.py, #1466); captured by tests/gate/kit/testkit/capture.py from scenarios/relay-qc-status-1466-q.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+  },
+  {
+   "request": "pr list --state open --base gh1458-1466-base --limit 200 --json number,headRefName,headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "[{\"headRefName\":\"gh1458-1466-lane\",\"headRefOid\":\"745ec92e6a97ec82dcf60841e4b695e51abc5733\",\"number\":63}]\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: scratch PR 63 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head Q (H, the approved head, then M, a clean merge of the base, then qc's status-only commit Q): the reads `octo-feather-lane relay 63 <head> --approved H` makes there, its lane record naming the repository (tests/gate/kit/lane_relay_qc_status.py, #1466); captured by tests/gate/kit/testkit/capture.py from scenarios/relay-qc-status-1466-q.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+  }
+ ],
+ "s": [
+  {
+   "request": "pr view 63 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"baseRefName\":\"gh1458-1466-base\",\"body\":\"Scratch PR for octo-feather #1466's gh recording (tests/gate/kit/lane_relay_qc_status.py); closed once recorded.\",\"comments\":[],\"headRefName\":\"gh1458-1466-lane\",\"headRefOid\":\"8a6338c81de2fbe3e0d56162c2ac295da9bd89ac\",\"statusCheckRollup\":[]}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: scratch PR 63 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head S (Q, then a commit changing only the status file under another message): the reads `octo-feather-lane relay 63 <head> --approved H` makes there, its lane record naming the repository (tests/gate/kit/lane_relay_qc_status.py, #1466); captured by tests/gate/kit/testkit/capture.py from scenarios/relay-qc-status-1466-s.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+  },
+  {
+   "request": "pr list --state open --base gh1458-1466-base --limit 200 --json number,headRefName,headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "[{\"headRefName\":\"gh1458-1466-lane\",\"headRefOid\":\"8a6338c81de2fbe3e0d56162c2ac295da9bd89ac\",\"number\":63}]\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: scratch PR 63 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head S (Q, then a commit changing only the status file under another message): the reads `octo-feather-lane relay 63 <head> --approved H` makes there, its lane record naming the repository (tests/gate/kit/lane_relay_qc_status.py, #1466); captured by tests/gate/kit/testkit/capture.py from scenarios/relay-qc-status-1466-s.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+  }
+ ],
+ "x": [
+  {
+   "request": "pr view 63 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"baseRefName\":\"gh1458-1466-base\",\"body\":\"Scratch PR for octo-feather #1466's gh recording (tests/gate/kit/lane_relay_qc_status.py); closed once recorded.\",\"comments\":[],\"headRefName\":\"gh1458-1466-lane\",\"headRefOid\":\"613f17a4a53350826e7ccf6cbcbe68cc38864992\",\"statusCheckRollup\":[]}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: scratch PR 63 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head X (Q, then, force-pushed instead of S, qc's message on a commit changing the status file and app.py): the reads `octo-feather-lane relay 63 <head> --approved H` makes there, its lane record naming the repository (tests/gate/kit/lane_relay_qc_status.py, #1466); captured by tests/gate/kit/testkit/capture.py from scenarios/relay-qc-status-1466-x.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+  },
+  {
+   "request": "pr list --state open --base gh1458-1466-base --limit 200 --json number,headRefName,headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "[{\"headRefName\":\"gh1458-1466-lane\",\"headRefOid\":\"613f17a4a53350826e7ccf6cbcbe68cc38864992\",\"number\":63}]\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: scratch PR 63 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head X (Q, then, force-pushed instead of S, qc's message on a commit changing the status file and app.py): the reads `octo-feather-lane relay 63 <head> --approved H` makes there, its lane record naming the repository (tests/gate/kit/lane_relay_qc_status.py, #1466); captured by tests/gate/kit/testkit/capture.py from scenarios/relay-qc-status-1466-x.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+  }
+ ]
+}
