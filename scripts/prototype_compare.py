@@ -76,6 +76,7 @@ ACCEPTED = "prototype.accepted.json"
 COMPARED = "prototype.compare.json"
 SERVE_S = 30  # how long a prototype command has to answer
 STEP_S = 60  # how long one agent-browser command may take
+SHOT_TRIES = 3  # captures of one step before its picture counts as not taken
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 STEP_DEPTH = 2  # a step's <li>: a child of <ol data-mockup-steps>
 
@@ -548,20 +549,27 @@ class _Shoot:
                 ab("close")
 
     def reach(self, ab: _Browser, s: dict[str, Any]) -> str:
-        """Step S's actions done in AB: why one failed, or ""."""
+        """Step S's actions done in AB, each then waited on to its page's load event
+        (agent-browser's core skill, Waiting: networkidle never settles on a page that polls or
+        streams): why one failed, or ""."""
         for kind, sel, text in s["actions"]:
             ok, said = ab("click", sel) if kind == "press" else ab("type", sel, text)
+            ok, said = ab("wait", "--load", "load") if ok else (ok, said)
             if not ok:
                 return f"action {kind} {sel!r} of step {s['id']}: {said}"
-            ab("wait", "--load", "networkidle")
         return ""
 
     def picture(self, ab: _Browser, pic: str, why: str) -> None:
         shot = self.out / self.side / f"{pic}.png"
         shot.parent.mkdir(parents=True, exist_ok=True)
-        if not why:
+        for _ in range(SHOT_TRIES if not why else 0):
+            # A press that submits a form navigates after the click returns, and a capture caught
+            # in that navigation times out: wait on the new page's load, then take it again.
             ok, said = ab("screenshot", "--full", str(shot))
             why = "" if ok else f"screenshot: {said}"
+            if ok:
+                break
+            ab("wait", "--load", "load")
         if why:
             self.result["failed"].append({"picture": pic, "side": self.side, "why": why})
         elif self.side == "built":
