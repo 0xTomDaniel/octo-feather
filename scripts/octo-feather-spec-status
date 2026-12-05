@@ -12,6 +12,9 @@
   octo-feather-spec-status calls [--since REF] [DIR...]
                                                    list the calls added since REF (default: the merge
                                                    base with origin/main), for the merge ask and PR body
+  octo-feather-spec-status merge BASE OURS THEIRS PATH
+                                                   settle a status file's rows by the row rule, writing
+                                                   OURS: git's merge driver `octo-status` (%O %A %B %P)
 
 A status file `<slug>.status.json` sits beside `<slug>.spec.html`:
   {"spec": "<slug>.spec.html", "accepted_commit": "<sha>",
@@ -83,6 +86,24 @@ loudness table orders them (#gates-call-loudness): weakens, adds, clarifies, eac
 group by time. Each call shows its spec, lane, role, anchors, criteria, what, why
 and evidence, its ruling when it links one, and DENIED when the owner denied it. It ends with the count, and a
 line per lane with more than three calls.
+
+`merge` is git's merge driver for a status file (issue-lifecycle #spec-status-file, #1477): `.gitattributes` has
+`docs/specs/*.status.json merge=octo-status` and every role launch (scripts/pi-role --help, Merge driver) sets
+`merge.octo-status.driver` to this script's `merge %O %A %B %P`. Without that config git falls back to its text
+merge. BASE is the merge base, OURS the branch merged into (the lane), THEIRS the branch merged in (main); git
+shows a driver neither branch name, so the rule is positional. Per criterion row, an absent row counting as a value:
+  1. OURS and THEIRS equal, or only one side differs from BASE: that side.
+  2. Both changed it: THEIRS, unless OURS changed the row's status and THEIRS did not (then OURS); both changed
+     the status to different values: refuse.
+  3. Both changed it and one side has it `prior`, the other present and off prior: the off-prior side, before 2
+     (prior only falls). A row only one side changed keeps 1: a lane's first prior set (#1460) is such a change.
+Other top-level keys merge three-way per key, both changed differently refusing; `prior_at` is write-once: equal or
+one side absent takes the present value, two values refuse. Statuses the rule does not know are settled, never
+rejected (that is `check`'s). It writes OURS with this script's writer, rows in OURS's order with THEIRS's new rows
+after their predecessor in THEIRS, prints each row both sides changed that it took from THEIRS (main) on stderr (git
+merge-tree's stdout is its tree and file list), and exits 0.
+On a refusal, or a side that is not a status file, it writes git's conflicted text into OURS (git merge-file),
+names PATH, each row and each side's status on stderr, and exits 1: git stops with the file conflicted.
 """
 from collections import Counter
 import argparse, importlib.machinery, importlib.util, json, re, subprocess, sys, tomllib
@@ -684,6 +705,111 @@ def write(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+PRIOR = "prior"      # a row status lane gh1460 adds (#1460): only ever falls, never settled back to
+PRIOR_AT = "prior_at"  # its write-once top-level key
+_ABSENT = object()    # a row or key one side lacks: a value of its own to the rule
+
+
+def _status(row: object) -> object:
+    return cast("Entry", row).get("status") if isinstance(row, dict) else ("absent" if row is _ABSENT else row)
+
+
+def _order(a: list[str], b: list[str]) -> list[str]:
+    """A's keys in order, each key only B has after its predecessor in B."""
+    out = list(a)
+    for n, k in enumerate(b):
+        if k not in out:
+            out.insert(out.index(b[n - 1]) + 1 if n else 0, k)
+    return out
+
+
+def settle_row(o: object, a: object, b: object) -> tuple[object, str | None]:
+    """(the row the rule settles, the side taken when both changed it: "ours", "theirs", or "refuse")."""
+    if b in (a, o):
+        return a, None
+    if a == o:
+        return b, None
+    so, sa, sb = _status(o), _status(a), _status(b)
+    if (sa == PRIOR) != (sb == PRIOR) and _ABSENT not in (a, b):
+        return (b, "theirs") if sa == PRIOR else (a, "ours")
+    if so not in (sa, sb) and sa != sb:
+        return None, "refuse"
+    return (a, "ours") if sa != so and sb == so else (b, "theirs")
+
+
+def settle(o: Entry, a: Entry, b: Entry) -> tuple[Entry, list[str], list[str]]:
+    """(the merged status file, the ids of rows both changed that took THEIRS, the refusals)."""
+    out: Entry = {}
+    took: list[str] = []
+    refused: list[str] = []
+    for k in _order(list(a), list(b)):
+        ov, av, bv = (x.get(k, _ABSENT) for x in (o, a, b))
+        if k == "criteria" and all(isinstance(x, dict) or x is _ABSENT for x in (ov, av, bv)):
+            rows: Entry = {}
+            co, ca, cb = (cast("Entry", x) if isinstance(x, dict) else {} for x in (ov, av, bv))
+            for i in _order(list(ca), list(cb)):
+                ro, ra, rb = (x.get(i, _ABSENT) for x in (co, ca, cb))
+                row, side = settle_row(ro, ra, rb)
+                if side == "refuse":
+                    refused.append(f"{i}: both sides moved its status apart: ours (the lane) {_status(ra)}, "
+                                   f"theirs (main) {_status(rb)}, base {_status(ro)}")
+                elif row is not _ABSENT:
+                    rows[i] = row
+                if side == "theirs":
+                    took.append(i)
+            out[k] = rows
+            continue
+        if k == PRIOR_AT:
+            if av is not _ABSENT and bv is not _ABSENT and av != bv:
+                refused.append(f"{PRIOR_AT} is write-once and the sides differ: ours {av}, theirs {bv}")
+            v = bv if av is _ABSENT else av
+        elif bv in (av, ov):
+            v = av
+        elif av == ov:
+            v = bv
+        else:
+            refused.append(f"top-level key {k}: both sides changed it: ours {json.dumps(av)}, theirs {json.dumps(bv)}")
+            continue
+        if v is not _ABSENT:
+            out[k] = v
+    return out, took, refused
+
+
+def _side(path: Path) -> Entry:
+    """One side of a merge: a status file's object; empty (a side git gives as an empty file) is no file."""
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        return {}
+    data = json.loads(text, object_pairs_hook=cast("Any", _pairs))
+    if not isinstance(data, dict):
+        msg = "not a JSON object"
+        raise TypeError(msg)
+    return cast("Entry", data)
+
+
+def merge(base: Path, ours: Path, theirs: Path, name: str) -> int:
+    """git's merge driver: settle OURS from BASE, OURS and THEIRS by the row rule, or leave git's conflict."""
+    me = "octo-feather-spec-status merge"
+    try:
+        o, a, b = _side(base), _side(ours), _side(theirs)
+    except (OSError, UnicodeDecodeError, ValueError, TypeError) as e:
+        refused = [f"a side is not a status file ({e}); nothing settled by rule"]
+    else:
+        merged, took, refused = settle(o, a, b)
+        if not refused:
+            write(ours, merged)
+            for i in took:
+                print(f"{me}: {name}: {i}: both sides changed it; took main's row (theirs), "
+                      f"status {_status(cast('Entry', merged['criteria']).get(i, _ABSENT))}", file=sys.stderr)
+            return 0
+    subprocess.run(["git", "merge-file", "-L", "ours", "-L", "base", "-L", "theirs", str(ours), str(base), str(theirs)],
+                   check=False)
+    print("\n".join(f"{me}: {name}: {r}" for r in refused)
+          + f"\n{me}: {name}: refused, left conflicted with git's markers: the row rule cannot settle it "
+          f"(octo-feather-spec-status --help, merge); resolve it by hand", file=sys.stderr)
+    return 1
+
+
 def main(argv: list[str]) -> int:
     cmd, *args = argv or ["check"]
     if cmd == "check":
@@ -696,6 +822,8 @@ def main(argv: list[str]) -> int:
         return calls_cmd(args)
     if cmd == "show":
         return show_cmd(args)
+    if cmd == "merge" and len(args) == 4:
+        return merge(Path(args[0]), Path(args[1]), Path(args[2]), args[3])
     link: Entry | None = None
     if cmd == "built":
         args, link, bad = built_link(args)

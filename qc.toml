@@ -855,6 +855,15 @@ covers = ["justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scr
 [demo."issue-lifecycle#acceptance-status-record"]
 covers = ["scripts/octo-feather-spec-status", "tests/fixtures/spec-status/good", "tests/fixtures/spec-status/no-record"]
 
+# Proven by tests/gate/kit/test_spec_status_merge.py (the rule: issue-lifecycle #spec-status-file,
+# `octo-feather-spec-status --help`, merge): real git merges with the kit's .gitattributes and the driver config of
+# `pi-role --print-env`.
+[demo."issue-lifecycle#acceptance-status-rows-merge"]
+covers = [".gitattributes", "scripts/octo-feather-spec-status", "scripts/pi-role"]
+
+[demo."issue-lifecycle#acceptance-status-rows-refuse"]
+covers = [".gitattributes", "scripts/octo-feather-spec-status", "scripts/pi-role"]
+
 # prototyping (#1444): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict), run
 # 20261204T084119Z-d3d518, 3 runs per case at 3ead6379; its generated evidence: evidence/2026-12-04-gh1444-prototyper-messages.md.
 # discovery-spec-conflict-message is a review case (no fact reads the message's text), from the same run,
