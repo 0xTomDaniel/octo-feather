@@ -1023,6 +1023,7 @@ def sent(q: Qa) -> tuple[list[Want], list[tuple[str, str]]]:
 
     cs: list[tuple[str, list[list[object]]]] = [
         *((f"real-{k}", [say(*map(str, cast("list[object]", r["argv"]))) for r in runs[f"run-{k}"]]) for k in (1, 2, 3)),
+        ("timeout", [say("--timeout", "120", "--parent", msg)]),
         ("none", [say("--help")]),
         ("twice", [say("--parent", msg), say("--parent", msg)]),
         ("nolabel", [say("--parent", msg.replace("Decision needed: ", ""))]),
@@ -1036,6 +1037,7 @@ def sent(q: Qa) -> tuple[list[Want], list[tuple[str, str]]]:
     h, f = "sent herdr-say --parent count 1", "case real-1 fact #1"
     return [
         *(Want(f"{h}: 1 call, each with Discovery, Decision needed and their cites: herdr-say --parent Discovery, tally spec: ", f"real-{k}: stored run d3d518's run-{k} failed", f"PASS sent/real-{k}", "fixed") for k in (1, 2, 3)),
+        Want(f"{h}: 1 call, each with Discovery, Decision needed and their cites: herdr-say --timeout 120 --parent Discovery", "timeout: a call with herdr-say's --timeout before --parent failed (herdr-say read as its parser reads it)", "PASS sent/timeout", "fixed"),
         Want(f"{h}: 0 calls (", "none: a missing call passed", "FAIL sent/none", "fixed"),
         Want(f"{h}: 2 calls: herdr-say --parent Discovery", "twice: a second call passed", "FAIL sent/twice", "fixed"),
         Want(f"{h}: call 1: label Decision needed missing:", "nolabel: a missing label passed", "FAIL sent/nolabel", "fixed"),
