@@ -172,10 +172,15 @@ def merge_mode(top: str, commit: str, spec: str) -> str | None:
         return None
     what = f"{spec} is accepted at prototype candidate {commit[:12]} (spec/{slug}), whose spec PR merges only with a merge commit"
     p = subprocess.run(["gh", "repo", "view", "--json", "mergeCommitAllowed"], cwd=top, capture_output=True, text=True)
+    # The edge (quality #acceptance-edge-validated): gh's --json answer carries exactly the field
+    # asked, a bool; anything else refuses, naming it. Checked by hand: this kit script stays
+    # Python-stdlib-only (AGENTS.md), as octo-feather-spec-pr's `checked` edges.
     try:
-        allowed = json.loads(p.stdout).get("mergeCommitAllowed") if p.returncode == 0 else None
+        answer: object = json.loads(p.stdout) if p.returncode == 0 else None
     except ValueError:
-        allowed = None
+        answer = None
+    fields = cast("dict[str, object]", answer) if isinstance(answer, dict) else {}
+    allowed = fields.get("mergeCommitAllowed") if list(fields) == ["mergeCommitAllowed"] else None
     if allowed is True:
         return None
     if allowed is False:
