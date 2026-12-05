@@ -87,10 +87,13 @@ such a call of kind weakens, an added one of kind adds.
 
 `calls` is read-only: it lists each call in DIR/*.calls.jsonl that is not in that
 log at REF (a call is the same call with or without `denied`), grouped as the
-loudness table orders them (#gates-call-loudness): weakens, adds, clarifies, each
+loudness table orders them (#gates-call-loudness): interface, weakens, adds, clarifies, each
 group by time. Each call shows its spec, lane, role, anchors, criteria, what, why
-and evidence, its ruling when it links one, and DENIED when the owner denied it. It ends with the count, and a
-line per lane with more than three calls.
+and evidence, its ruling when it links one, and DENIED when the owner denied it; an interface call (kind
+"interface", logged by `octo-feather-prototype call`: its --help) also its steps, its before and after evidence
+records and the link of its page showing the screen before and after, read from the target's evidence store on
+this box (none, naming why, when the store does not hold it). It ends with the count (interface named only when
+there is one), and a line per lane with more than three calls.
 """
 from collections import Counter
 from dataclasses import dataclass
@@ -101,6 +104,8 @@ from typing import Any, cast
 
 # the spec anchor reader, scripts/spec_anchors.py beside this script, found as scripts/eval_grading.py is (its docstring)
 from spec_anchors import anchors
+# an interface call's records and page (Call, call_page), scripts/prototype_compare.py beside this script, found so too
+import prototype_compare as pc
 # the walkthrough steps of a spec's prototype mockups at a commit, as QC's picture comparison reads them
 from prototype_compare import steps as prototype_steps
 
@@ -468,6 +473,8 @@ def settled_calls(log: Path, commit: str) -> Counter[str]:
 
 
 LOUDNESS = (  # (kind, heading): the order and wording of #gates-call-loudness
+    ("interface", "Changes a screen of an accepted evolutionary prototype (flagged with the screen "
+                  "before and after; the merge always waits for the owner)"),
     ("weakens", "Weakens or removes a criterion (flagged; the director told the owner at once)"),
     ("adds", "Adds scope or a criterion (flagged: added scope)"),
     ("clarifies", "Clarifies or adds detail, criteria unchanged (listed)"),
@@ -563,18 +570,21 @@ def list_calls(found: list[tuple[Path, dict]], base_desc: str) -> str:
             spec = log.with_name(log.name.removesuffix(".calls.jsonl") + ".spec.html")
             lines.append(f"{n}. {kind}{mark}: {spec}, lane {_field(c.get('lane'))}, role {_field(c.get('role'))}, "
                          f"at {_field(c.get('at'))}" + (f", commit {c['commit']}" if c.get("commit") else ""))
-            for f in ("anchors", "criteria", "what", "why", "evidence"):
+            for f in ("steps",) * (kind == "interface") + ("anchors", "criteria", "what", "why", "evidence"):
                 lines.append(f"   {f}: {_field(c.get(f))}")
             if ruling := cast("dict[str, Any]", c).get("ruling"):
                 lines.append(f"   ruling: {_field(ruling)}")
-    other = [x for x in found if x[1].get("kind") not in KINDS]
+            if kind == "interface":
+                lines += interface_lines(log, cast("dict[str, Any]", c))
+    other = [x for x in found if x[1].get("kind") not in dict(LOUDNESS)]
     if other:
         lines += ["", f"Unknown kind (fix: run `octo-feather-spec-status check`): {len(other)}"]
         for log, c in other:
             n += 1
             lines.append(f"{n}. {_field(c.get('kind'))}: {log}, lane {_field(c.get('lane'))}, what {_field(c.get('what'))}")
     denied = sum(1 for _, c in found if c.get("denied"))
-    counts = ", ".join(f"{sum(1 for _, c in found if c.get('kind') == k)} {k}" for k, _ in LOUDNESS)
+    of = Counter(str(c.get("kind")) for _, c in cast("list[tuple[Path, dict[str, Any]]]", found))
+    counts = ", ".join(f"{of[k]} {k}" for k, _ in LOUDNESS if of[k] or k != "interface")
     lines += ["", f"{len(found)} call{'s' if len(found) != 1 else ''} ({counts}; {denied} denied)."]
     lanes: dict[str, int] = {}
     for _, c in found:
@@ -584,6 +594,18 @@ def list_calls(found: list[tuple[Path, dict]], base_desc: str) -> str:
             lines.append(f"Lane {lane} made {k} calls, more than three: the director tells the owner "
                          f"(issue-lifecycle #gates-call-loudness).")
     return "\n".join(lines)
+
+
+def interface_lines(log: Path, c: dict[str, Any]) -> list[str]:
+    """An interface call's before and after records and its page's link, read from the target's evidence store
+    (scripts/prototype_compare.py: Call, call_page), or why there is none."""
+    lines = [f"   before: {_field(c.get('before'))}", f"   after: {_field(c.get('after'))}"]
+    try:
+        call = pc.Call.of_line(c, log.name)
+        lines.append(f"   page: {pc.call_page(str(log.parent), call)}")
+    except pc.RejectedError as e:
+        lines.append(f"   page: none ({e})")
+    return lines
 
 
 def calls_cmd(args: list[str]) -> int:

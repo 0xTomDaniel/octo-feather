@@ -42,7 +42,8 @@ import tomllib
 ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
-            "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state", "prototype-compare")
+            "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state", "prototype-compare",
+            "prototype-call")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -5990,12 +5991,11 @@ def drive_prototype_state(f: Feature) -> None:
         proto_stop(f, w)
     say(f"prototype-state evidence: {f.d}")
 
-def drive_prototype_compare(f: Feature) -> None:
-    """`just qc` comparing a lane's built screen with its accepted evolutionary prototype by picture, on a scratch copy of
-    the fixture target: its candidate made by plain git as `octo-feather-prototype --help` lays one out, the spec PR's
-    removing commit merged to main with the status file accepted at it, then two lanes promoting it (a revert of that
-    commit) and hardening it, one over tolerance, one within. Cases: features/prototype-compare.md."""
-    sc = RUN_DIR / "scratch" / "prototype-compare"
+def compare_target(f: Feature, name: str) -> tuple[Path, Path, Callable[..., str], Callable[[Path, str, str, str], None]]:
+    """A scratch copy of the fixture target under scratch NAME, its candidate made by plain git as
+    `octo-feather-prototype --help` lays one out, the spec PR's removing commit merged to main with the status file
+    accepted at it: (the scratch, the target, git in it, an edit committed)."""
+    sc = RUN_DIR / "scratch" / name
     r = sc / "target"
     shutil.rmtree(sc, ignore_errors=True)
     sc.mkdir(parents=True)
@@ -6035,6 +6035,15 @@ def drive_prototype_compare(f: Feature) -> None:
     git("commit", "-qm", "status: accepted at the candidate")
     git("checkout", "-q", "main")
     git("merge", "-q", "--no-ff", "-m", "spec PR", "spec/screen")
+    return sc, r, git, edit
+
+
+def drive_prototype_compare(f: Feature) -> None:
+    """`just qc` comparing a lane's built screen with its accepted evolutionary prototype by picture, on a scratch copy of
+    the fixture target (compare_target), then two lanes promoting it (a revert of the spec PR's removing commit) and
+    hardening it, one over tolerance, one within. Cases: features/prototype-compare.md."""
+    sc, r, git, edit = compare_target(f, "prototype-compare")
+    app = r / "app.py"
     f.env = {"XDG_STATE_HOME": str(sc / "state"), "OCTO_FEATHER_QC_PATH": classify_stub(f, sc)}   # the store; no real classifier
     qc = ["just", "--justfile", f"{f.s.repo}/justfile", "qc", "docs/specs/screen.status.json", "1", "acceptance-save"]
     step = "01-screen.mockup.html#shown"
@@ -6073,6 +6082,57 @@ def drive_prototype_compare(f: Feature) -> None:
             f.check("calls", lambda c: c.code == 0 and c.out.splitlines()[-1].startswith("0 calls"))
     f.env = {}
     say(f"prototype-compare evidence: {f.d}")
+
+
+def drive_prototype_call(f: Feature) -> None:
+    """prototyping#acceptance-interface-call, the ticket's demo (#1482): in a scratch copy of the fixture target
+    (compare_target) on lane branch gh12, the supervisor turns step `shown`'s heading red, commits, and runs
+    `octo-feather-prototype call`; `octo-feather-spec-status calls` lists the interface call naming the step with its
+    page link, and the page, served by the pinned Spec Chat on loopback, shows the screen before and after.
+    Cases: features/prototype-call.md."""
+    sc, r, git, edit = compare_target(f, "prototype-call")
+    clone = sc / "sc"
+    for entry in ("spec-chat", "spec-chat-installer"):  # review-serve loads the installer's design-set-sync
+        subprocess.run([f"{f.s.repo}/scripts/check-vendored", "--extract", entry, str(clone)],
+                       check=True, capture_output=True, text=True)
+    f.env = {"XDG_STATE_HOME": str(sc / "state"), "SPEC_CHAT_CLONE": str(clone),
+             "SPEC_CHAT_APPROVED_INGRESS_PORTS": "", "HERDR_PANE_ID": "w1:p2"}   # loopback, any free port; the caller's pane
+    git("checkout", "-qb", "gh12", "main")
+    git("revert", "--no-edit", "spec/screen~1")   # promote: undo the removing commit
+    edit(r / "app.py", "<h1>{TITLE}</h1>", '<h1 style="color:#c00">{TITLE}</h1>', "harden: the heading red")
+    head, step = git("rev-parse", "HEAD"), "01-screen.mockup.html#shown"
+    why, ev = "The saved value must stand out", "screen#acceptance-save: the value is missed on the phone"
+    f.pre = ["env", "-C", str(r)]
+    try:
+        f.run("call-refused", "octo-feather-prototype", "call", "screen", "01-screen.mockup.html#nowhere",
+              "--why", why, "--evidence", ev)
+        f.check("call-refused", lambda c: c.code == 2 and "not a step of the accepted mockups" in c.err
+                and not (r / "docs/specs/screen.calls.jsonl").exists())
+        f.run("call", "octo-feather-prototype", "call", "screen", step, "--why", why, "--evidence", ev)
+        log = r / "docs/specs/screen.calls.jsonl"
+        f.obs("call", "log", log.read_text() if log.exists() else "")
+        f.check("call", lambda c: c.code == 0 and f"call: interface, step {step}, commit {head}" in c.out
+                and [(x["kind"], x["steps"], x["commit"]) for x in map(json.loads, c.o["log"].splitlines())]
+                == [("interface", [step], head)])
+        f.run("calls", "octo-feather-spec-status", "calls", "--since", "main", "docs/specs")
+        page = next((ln.removeprefix("   page: ") for ln in (f.d / "calls.stdout").read_text().splitlines()
+                     if ln.startswith("   page: http")), "")
+        f.check("calls", lambda c: c.code == 0 and "Changes a screen of an accepted evolutionary prototype" in c.out
+                and f"   steps: {step}" in c.out and re.fullmatch(r"http://127\.0\.0\.1:\d+/\S+\.spec\.html", page) is not None)
+        f.pre = []
+        f.run("page", "curl", "-fsS", page or "http://127.0.0.1:9/")
+        f.check("page", lambda c: c.code == 0 and all(f'alt="{s} at {w}"' in c.out for s in ("before", "after")
+                                                      for w in (1440, 390)))
+        pic = page.rsplit("/", 1)[0] + "/" + page.rsplit("/", 1)[1].removesuffix(".spec.html")
+        f.run("picture", "curl", "-fsS", "-o", "/dev/null", "-w", "%{http_code} %{content_type}",
+              f"{pic}/01-screen/shown/390/built.png")
+        f.check("picture", lambda c: c.code == 0 and c.out == "200 image/png")
+    finally:
+        f.pre = []
+        f.run("review-host-stop", "review-host", "stop")
+        f.check("review-host-stop", lambda c: c.code == 0)
+        f.env = {}
+    say(f"prototype-call evidence: {f.d}")
 
 
 
@@ -6129,6 +6189,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "prototype-freeze": drive_prototype_freeze,
     "prototype-state": drive_prototype_state,
     "prototype-compare": drive_prototype_compare,
+    "prototype-call": drive_prototype_call,
 }
 
 

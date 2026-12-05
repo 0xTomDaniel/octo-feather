@@ -610,6 +610,11 @@ covers = ["schemas/qc.v2.schema.json", "scripts/octo-feather-contract", "scripts
 [demo."prototyping#acceptance-qc-compare-within"]
 covers = ["schemas/qc.v2.schema.json", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "tests/fixtures/prototype-target/AGENTS.md", "tests/fixtures/prototype-target/app.py", "tests/fixtures/prototype-target/docs/specs/mockups/screen/01-screen.mockup.html", "tests/fixtures/prototype-target/docs/specs/screen.spec.html", "tests/fixtures/prototype-target/fixtures/value.json", "tests/gate/kit/qc_prototype_compare.py", "tests/gate/kit/test_qc_prototype_compare.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py"]
 
+# prototyping (#1482): proved by tests/gate/kit/test_prototype_call.py's tagged items, through octo-feather-prototype call,
+# octo-feather-spec-status calls and octo-feather-qc over a scratch fixture lane (agent-browser, pinned Spec Chat, qc sandbox).
+[demo."prototyping#acceptance-interface-call"]
+covers = ["scripts/check-vendored", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-prototype", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/review-host", "scripts/tracker_calls.py", "tests/fixtures/prototype-target/AGENTS.md", "tests/fixtures/prototype-target/app.py", "tests/fixtures/prototype-target/docs/specs/mockups/screen/01-screen.mockup.html", "tests/fixtures/prototype-target/docs/specs/screen.spec.html", "tests/fixtures/prototype-target/fixtures/value.json", "tests/gate/kit/prototype_call.py", "tests/gate/kit/qc_prototype_compare.py", "tests/gate/kit/test_prototype_call.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py"]
+
 # prototyping (#1443): proved by tests/gate/kit/test_prototype_disposable.py's tagged item, through
 # octo-feather-prototype start spike and end over a scratch copy of the fixture target tests/fixtures/prototype-target.
 [demo."prototyping#acceptance-disposable-outside"]

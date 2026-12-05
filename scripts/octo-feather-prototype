@@ -11,6 +11,7 @@ whose code the target never holds (prototyping #kinds, #kinds-disposable).
   octo-feather-prototype stop SLUG
   octo-feather-prototype state SLUG
   octo-feather-prototype end SLUG
+  octo-feather-prototype call SLUG STEP --why TEXT --evidence TEXT
 
 SLUG is the spec's slug: its shaping branch is spec/SLUG, its Spec Chat review row is under SLUG.
 
@@ -110,6 +111,31 @@ end     Ends a spike's or a throwaway prototype's session: closes its prototyper
         #kinds-disposable). Refuses on an evolutionary prototype's session. freeze refuses on
         a disposable session: it has no candidate and no promotion.
 
+call    The supervisor's interface call (prototyping #after-accept; issue-lifecycle
+        #gates-spec-calls, #gates-call-loudness): run in the lane's checkout, on its lane branch
+        (the tracker skill's key-from-branch and lane-key name the lane), in the supervisor's Herdr
+        pane, after committing the change to step STEP (`<mockup file>#<step>`) of the screen of the
+        spec docs/specs/SLUG.spec.html. Pictures the step at each width at HEAD, the call's commit
+        (after), and compares each with the step's current baseline (before), taking the accepted
+        picture when the store holds none (scripts/prototype_compare.py, its docstring: which
+        baseline, the walk, the pictures, the records). Both are evidence records in the target's
+        store: before the baseline's, after one new record at HEAD holding the built, baseline and
+        diff pictures, the figures and prototype.call.json (the page, below). Generates the call's
+        page, <evidence store>/interface-calls/docs/<name>.spec.html (`octo-feather-evidence
+        where`): per width the baseline picture, the built one, the diff picture, the mismatch
+        figure, and the call's text, in a git repo of its own there (box state, never the target's
+        repo), with Spec Chat's runtime; registers it as a review row under the slug SLUG-calls,
+        owner the caller's pane (`review-host register`); appends one line to
+        docs/specs/SLUG.calls.jsonl, the call log, kind "interface": steps [STEP], commit, before
+        and after (record ids), anchors and criteria (the criteria the step illustrates), what (the
+        figures), --why, --evidence, at, lane, role supervisor, passes_as_written false. Prints the
+        step, both records and the page's link; committing the log line is the supervisor's. Refuses
+        (exit 2, nothing written) a spec with no status file or no accepted evolutionary prototype
+        (its accepted_commit carries no Prototype-Candidate), a STEP not in its accepted mockups, a
+        step illustrating no criterion, a branch naming no lane, a caller that is no Herdr pane, and
+        uncommitted changes to tracked files. A picture not taken, an append or a register that
+        fails: exit 1, no line appended.
+
 The prototyper (roles spec #role-prototyper; prototyping #who-shaper): start, run in the
 shaper's pane, spawns it once the checkout exists, `herdr-spawn --role prototyper --workspace
 $HERDR_WORKSPACE_ID --name prototyper-SLUG --label prototyper --cwd <checkout>`, so the caller's
@@ -164,24 +190,31 @@ from __future__ import annotations
 import argparse
 import contextlib
 import dataclasses
+import datetime as dt
 import fcntl
+import html
 import html.parser
 import importlib.machinery
 import importlib.util
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
+
+import prototype_compare
+import tracker_calls
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -936,6 +969,218 @@ def state(args: argparse.Namespace) -> list[str]:
     return ["state: live", f"withdrawn: {candidate}", *lines]
 
 
+PAGES = "interface-calls"  # the call pages' git repo, in the target's evidence store folder
+ME_GIT = ["-c", "user.name=octo-feather-prototype", "-c", "user.email=octo-feather@localhost"]
+
+
+def local(cmd: list[str], _binds: list[str]) -> tuple[str | None, list[tuple[str, bytes]], str]:
+    """prototype_compare's picture run, here in the caller's own run (no qc sandbox): CMD's stdout,
+    the files it wrote to $QC_SCREENSHOTS, the end of its stderr."""
+    with tempfile.TemporaryDirectory(prefix="prototype-call-") as d:
+        p = subprocess.run(
+            cmd, capture_output=True, text=True, env=os.environ | {"QC_SCREENSHOTS": d}, check=False
+        )
+        got = [
+            (f.relative_to(d).as_posix(), f.read_bytes()) for f in Path(d).rglob("*") if f.is_file()
+        ]
+    return p.stdout, got, p.stderr.strip()[-300:]
+
+
+def lane_key(top: Path) -> str:
+    """The lane the checkout's branch is on, as the target's tracker skill names it."""
+    branch = branch_at(top)
+    key = tracker_calls.tracker("key-from-branch", branch or "(detached HEAD)", err=RefusedError)
+    return tracker_calls.tracker("lane-key", key.strip(), err=RefusedError).strip()
+
+
+def read_status(path: Path) -> dict[str, Any]:
+    """The status file, read once here: an object naming its accepted_commit."""
+    try:
+        data: object = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as e:
+        msg = f"{path} is not JSON: {e}"
+        raise RefusedError(msg) from e
+    got = cast("dict[str, Any]", data) if isinstance(data, dict) else {}
+    if not isinstance(got.get("accepted_commit"), str):
+        msg = f"{path}: accepted_commit is not a string (octo-feather-spec-status check)"
+        raise RefusedError(msg)
+    return got
+
+
+@dataclasses.dataclass
+class CallPage:
+    """An interface call's page (--help, call), made from its after record's folder (add, the
+    `more` of prototype_compare.compare): TOP the target, the call's SLUG, STEP, HEAD, LANE, WHY,
+    EVIDENCE and the OWNER pane; WHAT and LINK once made."""
+
+    top: Path
+    slug: str
+    step: str
+    head: str
+    lane: str
+    why: str
+    evidence: str
+    owner: str
+    what: str = ""
+    link: str = ""
+
+    def add(self, folder: Path) -> None:
+        meta = json.loads((folder / prototype_compare.COMPARED).read_text())
+        rows: list[dict[str, Any]] = meta["steps"]
+        self.what = f"step {self.step} changed: " + "; ".join(
+            f"at {x['width']}, {x['mismatch_percent']:g}% of pixels differ "
+            f"({x['different_pixels']} of {x['total_pixels']})"
+            + (f", size {x['size_differs']}" if x["size_differs"] else "")
+            for x in rows
+        )
+        repo = self.pages()
+        stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dt%H%M%Sz")
+        name = f"{self.slug}-{stamp}-{secrets.token_hex(3)}"
+        for f in (folder / "prototype").rglob("*.png"):
+            to = repo / "docs" / name / f.relative_to(folder / "prototype")
+            to.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, to)
+        page = repo / "docs" / f"{name}.spec.html"
+        page.write_text(self.html(name, rows, meta["accepted_commit"]), encoding="utf-8")
+        git(repo, "add", "-A")
+        git(
+            repo,
+            *ME_GIT,
+            "commit",
+            "-qm",
+            f"interface call: {self.slug} {self.step} at {self.head}",
+        )
+        self.link = register(f"{self.slug}-calls"[:63], self.owner, page, None)
+        called = {"page": self.link, "file": str(page)}
+        (folder / prototype_compare.CALLED).write_text(json.dumps(called, indent=2) + "\n")
+
+    def pages(self) -> Path:
+        """The pages' repo, made on first use with Spec Chat's runtime (review-host's clone)."""
+        where = run([str(prototype_compare.EVIDENCE_TOOL), "where", "--repo", str(self.top)])
+        if where.returncode:
+            msg = f"octo-feather-evidence where failed: {where.stderr.strip()}"
+            raise FailedError(msg)
+        repo = Path(where.stdout.strip()) / PAGES
+        if not (repo / ".git").exists():
+            (repo / "docs").mkdir(parents=True, exist_ok=True)
+            git(repo, "init", "-q", "-b", "main")
+        viz = (
+            Path(load_source("kit_review_host", REVIEW_HOST).CLONE) / "skill/review-spec/assets/viz"
+        )
+        if not (repo / "docs" / ".viz").exists():
+            if not viz.is_dir():
+                msg = f"no Spec Chat runtime at {viz}; clone Spec Chat there or set SPEC_CHAT_CLONE"
+                raise FailedError(msg)
+            shutil.copytree(viz, repo / "docs" / ".viz")
+        return repo
+
+    def html(self, name: str, rows: list[dict[str, Any]], accepted: str) -> str:
+        e = html.escape
+        mockup, step = self.step.split("#", 1)
+        pic = f"./{e(name)}/{e(mockup.removesuffix('.mockup.html'))}/{e(step)}"
+        figures: list[str] = []
+        for x in rows:
+            w = x["width"]
+            call = x.get("call")
+            was = f"interface call at {call['at']}" if call else f"accepted at {accepted[:12]}"
+            figures.append(
+                f'<section data-width="{w}"><h2>At {w}</h2>'
+                f"<p>{x['mismatch_percent']:g}% of pixels differ ({x['different_pixels']} of "
+                f"{x['total_pixels']})"
+                + (f", size {e(x['size_differs'])}" if x["size_differs"] else "")
+                + "</p>"
+                f'<figure><img src="{pic}/{w}/accepted.png" alt="before at {w}">'
+                f"<figcaption>Before: {e(was)}, record {e(str(x['accepted_record']))}"
+                "</figcaption></figure>"
+                f'<figure><img src="{pic}/{w}/built.png" alt="after at {w}">'
+                f"<figcaption>After: commit {e(self.head[:12])}</figcaption></figure>"
+                f'<figure><img src="{pic}/{w}/diff.png" alt="difference at {w}">'
+                f"<figcaption>Difference</figcaption></figure></section>"
+            )
+        return (
+            '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            f"<title>Interface call: {e(self.step)}</title>"
+            '<script defer src="./.viz/runtime.js"></script></head><body><article class="spec">'
+            f"<h1>Interface call: {e(self.slug)}, step {e(self.step)}</h1>"
+            f"<p>Lane {e(self.lane)}, commit {e(self.head)}.</p>"
+            f"<p>What: {e(self.what)}</p><p>Why: {e(self.why)}</p>"
+            f"<p>Evidence: {e(self.evidence)}</p>" + "".join(figures) + "</article></body></html>\n"
+        )
+
+
+def call(args: argparse.Namespace) -> list[str]:
+    top = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    rel = f"docs/specs/{args.slug}.spec.html"
+    status_file = top / f"docs/specs/{args.slug}.status.json"
+    if not (top / rel).is_file() or not status_file.is_file():
+        msg = f"no spec {rel} with its status file beside it in {top}"
+        raise RefusedError(msg)
+    status = read_status(status_file)
+    accepted = prototype_compare.candidate(str(top), status)
+    if accepted is None:
+        msg = (
+            f"{rel} has no accepted evolutionary prototype: its accepted_commit carries no "
+            "Prototype-Candidate trailer, and an interface call changes such a prototype's screen "
+            "(prototyping #after-accept)"
+        )
+        raise RefusedError(msg)
+    walk = {s.id: s for s in prototype_compare.steps(str(top), accepted, rel)}
+    step = walk.get(args.step)
+    if step is None:
+        msg = (
+            f"{args.step} is not a step of the accepted mockups of {rel} at {accepted[:12]}: "
+            f"its steps are {', '.join(walk) or 'none'}"
+        )
+        raise RefusedError(msg)
+    if not step.illustrates:
+        msg = f"step {step.id} illustrates no criterion (its data-illustrates)"
+        raise RefusedError(msg)
+    lane = lane_key(top)
+    owner = os.environ.get("HERDR_PANE_ID", "")
+    if not owner:
+        msg = "run call in the supervisor's Herdr pane: its page's review row wakes that pane"
+        raise RefusedError(msg)
+    if git(top, "status", "--porcelain", "--untracked-files=no"):
+        msg = "uncommitted changes: commit the screen first, as a call names the commit it pictures"
+        raise RefusedError(msg)
+    head = git(top, "rev-parse", "HEAD")
+    page = CallPage(top, args.slug, step.id, head, lane, args.why, args.evidence, owner)
+    criterion = step.illustrates[0]
+    try:
+        got = prototype_compare.compare(
+            str(top), head, rel, status=status, judged={criterion: ""}, run=local, record=True,
+            only=step.id, more=page.add,
+        )  # fmt: skip
+    except OSError as e:
+        raise FailedError(str(e)) from e
+    o = got.get(criterion)
+    if o is None or o.missing or not o.record or not o.rows:
+        why = "; ".join(o.missing) if o else "no comparison"
+        msg = f"the call's pictures were not taken: {why}"
+        raise FailedError(msg)
+    before, after = str(o.rows[0]["accepted_record"]), o.record
+    at = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    line = {
+        "at": at, "lane": lane, "role": "supervisor", "kind": "interface",
+        "anchors": list(step.illustrates), "criteria": list(step.illustrates), "what": page.what,
+        "why": args.why, "passes_as_written": False, "evidence": args.evidence,
+        "steps": [step.id], "commit": head, "before": before, "after": after,
+    }  # fmt: skip
+    log = top / f"docs/specs/{args.slug}.calls.jsonl"
+    with log.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(line) + "\n")
+    was = o.rows[0].get("call")
+    return [
+        f"call: interface, step {step.id}, commit {head}",
+        f"before: {before} ("
+        + (f"interface call at {was['at']}" if was else "the accepted picture")
+        + ")",
+        f"after: {after}",
+        f"page: {page.link}",
+        f"logged: {log.relative_to(top).as_posix()} (commit it)",
+    ]
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog=ME, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -962,6 +1207,11 @@ def main(argv: list[str]) -> int:
     sub.add_argument("slug")
     sub = commands.add_parser("end", help="end a spike's or a throwaway's session")
     sub.add_argument("slug")
+    sub = commands.add_parser("call", help="log an interface call on a walkthrough step")
+    sub.add_argument("slug")
+    sub.add_argument("step", help="<mockup file>#<step>")
+    sub.add_argument("--why", required=True)
+    sub.add_argument("--evidence", required=True)
     args = parser.parse_args(argv)
     disposable = args.command == "start" and args.slug in DISPOSABLE and args.owner is None
     if args.command == "start" and not disposable and args.owner is None:
@@ -975,6 +1225,7 @@ def main(argv: list[str]) -> int:
         "stop": stop,
         "end": end,
         "state": state,
+        "call": call,
     }
     try:
         if disposable:
