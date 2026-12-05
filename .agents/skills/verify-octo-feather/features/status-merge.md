@@ -36,4 +36,4 @@ Base rows: a and b built, c and d planned. Main proves a and b again and builds 
 ## Gotchas
 
 - git reads attributes from the checkout doing the merge: a lane made before the attribute gets the driver after its first merge of main (evidence/2026-11-28-gh1370-union-merge.md, A lane made before this change).
-- A git run without the driver's config falls back to its text merge, silently.
+- A merge with no driver config: `pi-role --help`, Merge driver.
