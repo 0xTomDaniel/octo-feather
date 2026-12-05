@@ -55,7 +55,8 @@ Interface:
         the merge base to the head changes, at both (git show), and each added call's ruling's
         created_at (gh api).
 
-Shared with octo-feather-lane's other commands: bad_checks (lane status), check_runs, git,
+Shared with octo-feather-lane's other commands: bad_checks (lane status), check_runs,
+current_runs (ci-start: the one reader of which run stands for a check on a head, #1493), git,
 resolution_files (verdict, resolution), full_pass (ci-start: its reads, then its rule), and the
 gate time's lines (report: budget_parse, budget_lines, passed_full, numbered_jsonl, stamp), each
 read raising the ERR its caller passes. The plain gh reads (ci_workflows) and head_matches come
@@ -91,6 +92,7 @@ __all__ = [  # check's interface, then the helpers octo-feather-lane's other com
     "check",
     "check_runs",
     "check_set",
+    "current_runs",
     "full_pass",
     "git",
     "numbered_jsonl",
@@ -119,7 +121,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, ParamSpec, Protocol, TypedDict, TypeVar, cast
@@ -951,6 +953,24 @@ def check_runs(
     return [cast("dict[str, object]", r) for r in got if isinstance(r, dict)]
 
 
+def current_runs(runs: Iterable[dict[str, object]], by: str) -> dict[str, dict[str, object]]:
+    """Of RUNS on one head (check runs, or workflow runs), the one that stands for each check,
+    keyed by str(its BY field): the newest (highest id), save that a skipped run never hides one
+    that is not, whatever their order (#1493: a skipped duplicate from a push while the PR was a
+    draft, after the green run)."""
+    out: dict[str, dict[str, object]] = {}
+    for r in runs:
+        k = str(r.get(by))
+        out[k] = max(
+            (out.get(k, r), r),
+            key=lambda r: (
+                str(r.get("conclusion") or "").lower() != "skipped",
+                int(str(r.get("id") or 0)),
+            ),
+        )
+    return out
+
+
 def statuses(files: list[str], err: type[Exception]) -> dict[str, dict[str, dict[str, object]]]:
     """{spec slug: criteria} from each --status file; ERR naming the first unreadable one."""
     specs: dict[str, dict[str, dict[str, object]]] = {}
@@ -1738,11 +1758,7 @@ def carried_checks(
             f"Checks: {name} skipped on head {h}, carried from the judged head {j} by the Judged "
             "proof, and"
         )
-        r = max(
-            (r for r in runs or [] if r.get("name") == name),
-            key=lambda r: int(str(r.get("id") or 0)),
-            default=None,
-        )
+        r = current_runs(runs or [], "name").get(name)
         status = str((r or {}).get("status") or "").lower()
         concl = str((r or {}).get("conclusion") or "").lower()
         if r is None:
@@ -2165,18 +2181,20 @@ def current_checks(at: Reported, head: str) -> list[dict[str, object]]:  # noqa:
             msg = "incomplete workflow runs"
             raise ValueError(msg)  # noqa: TRY301
         suites: dict[int, int] = {}
-        latest: dict[int, tuple[int, int]] = {}
         for w in workflows:
             if w["head_sha"] != head:
                 msg = "workflow on another head"
                 raise ValueError(msg)  # noqa: TRY301
-            suite, workflow, rid = (
+            suite, workflow, _ = (
                 number(w["check_suite_id"]),
                 number(w["workflow_id"]),
                 number(w["id"]),
             )
             suites[suite] = workflow
-            latest[workflow] = max(latest.get(workflow, (0, 0)), (rid, suite))
+        latest = {
+            int(k): (number(w["id"]), number(w["check_suite_id"]))
+            for k, w in current_runs(workflows, "workflow_id").items()
+        }
         identities: dict[str, tuple[int, int, str]] = {}
         grouped: dict[tuple[int, int, str], list[dict[str, object]]] = {}
         for r in runs:
