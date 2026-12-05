@@ -27,12 +27,18 @@ nothing and exits 0. The steps, in order:
             naming the files, nothing merged.
   status    per SPEC, octo-feather-spec-status init SPEC <accepted commit>, compared with the
             status file on origin's default branch (none: every criterion new): added, removed
-            and kept ids printed, and the kept ones whose criterion text this PR changes (the
+            and kept ids printed, and the ones whose criterion text this PR changes (the
             accepted spec against the spec on origin's default branch as merged); a kept row
-            whose content changed refuses. Then one octo-feather-spec-status check over their
-            dirs, after every SPEC's init; a refusal leaves every status file as it was.
+            whose content changed refuses. A spec on the default branch with no status file
+            there: init writes each criterion whose text is unchanged prior, the rest planned
+            (issue-lifecycle #spec-status-prior). The written rows counted apart: new planned,
+            changed planned (text this PR changes) and prior. Then one octo-feather-spec-status
+            check over their dirs, after every SPEC's init; a refusal leaves every status file as
+            it was.
   commit    the status files changed: one commit of them alone, subject `spec status: <slug>
-            accepted at <short>, <N new criteria planned | no criterion added or removed>`, body
+            accepted at <short>, <counts>`, counts the nonzero of `N new criteria planned`
+            (`N new and C changed planned` with changed ones, `C changed criteria planned`
+            alone), `P prior` and `R criteria removed`, else `no criterion added or removed`; body
             `Owners: none` (as octo-feather-qc writes its status commit). Checked on the commit:
             it is the only commit after the accepted one besides merges of main and changes only
             status files. Then, when the repo has scripts/check-owner-field, the whole range the
@@ -44,7 +50,8 @@ nothing and exits 0. The steps, in order:
             before this step and prints the PR body.
   pr        no open PR for the branch: gh pr create, ready (a draft skips the kit's CI scope
             job), the title TITLE (default `spec: <slug>`); then gh pr view must show it open,
-            not draft, at HEAD, with the body as written. An open PR with another body: gh pr
+            not draft, at HEAD (read again in the ci step's 10 s steps until GitHub shows the
+            pushed head), with the body as written. An open PR with another body: gh pr
             edit --body-file, then that same check (a rerun updates the body, never a second PR).
   ci        the repo's active .github/workflows (gh api .../actions/workflows; GitHub's dynamic
             ones aside): none prints so and exits 0.
@@ -58,10 +65,12 @@ nothing and exits 0. The steps, in order:
             shows; the job still skipped refuses naming it.
 
 The PR body: one acceptance line per distinct acceptance (the owner's Accept time, the
-acceptance id and the accepted commit, from octo-feather-accepted), a criteria line per SPEC, a
-line per merge of main (the main commit merged), the overlap line (each open PR on the same
-specs and its trial merge, or none), and the --notes FILE text verbatim: the command writes no
-prose about the change. It reads and writes no tracker.
+acceptance id and the accepted commit, from octo-feather-accepted), a criteria line per SPEC
+(`Criteria: <name>: N new and C changed planned (<their ids>); P prior; K existing rows kept as
+they were (B built); removed: <ids>.`, only planned ids listed), a line per merge of main (the
+main commit merged), the overlap line (each open PR on the same specs and its trial merge, or
+none), and the --notes FILE text verbatim: the command writes no prose about the change. It
+reads and writes no tracker.
 
 Exit: 0 done, 1 a step refused, 2 usage.
 """
@@ -111,7 +120,10 @@ class Change:
     removed: list[str]
     kept: list[str]
     built: list[str]
-    reworded: list[str]  # kept ids whose criterion text changed since main's accepted_commit
+    reworded: list[str]  # ids whose criterion text this PR changes (the spec on main as merged)
+    new: list[str]  # planned, not on main's status file, their text not this PR's change
+    changed: list[str]  # planned, their text this PR's change
+    prior: list[str]  # prior: their text unchanged from the default branch's
 
 
 @dataclass(frozen=True)
@@ -430,16 +442,16 @@ def spec_status() -> ModuleType:
     return mod
 
 
-def reworded(spec: str, commit: str, main: str, kept: list[str]) -> list[str]:
-    """Of KEPT, the criteria whose text this PR changes: their element in SPEC at the accepted
-    COMMIT against SPEC on MAIN as merged (the PR's own diff; a rewording main already holds,
-    through a lane's call, is not this PR's)."""
+def reworded(spec: str, commit: str, main: str, ids: list[str]) -> list[str]:
+    """Of IDS, the criteria whose text this PR changes: their element in SPEC at the accepted
+    COMMIT against SPEC on MAIN as merged, where MAIN has it (the PR's own diff; a rewording main
+    already holds, through a lane's call, is not this PR's)."""
     on_main = run(["git", "show", f"{main}:{spec}"])
-    if not kept or on_main.returncode:
+    if not ids or on_main.returncode:
         return []
     anchors = cast("Callable[[str], dict[str, str]]", spec_status().anchors)
     a, b = anchors(on_main.stdout), anchors(git("show", f"{commit}:{spec}"))
-    return [i for i in kept if a.get(i) != b.get(i)]
+    return [i for i in ids if i in a and a[i] != b.get(i)]
 
 
 def status_change(spec: str, status: str, commit: str, main: str) -> tuple[Change, list[str]]:
@@ -449,12 +461,18 @@ def status_change(spec: str, status: str, commit: str, main: str) -> tuple[Chang
     old = rows(f"{main}'s {status}", on_main.stdout if on_main.returncode == 0 else "")
     new = rows(status, Path(status).read_text())
     kept = [i for i in new if i in old]
+    added = [i for i in new if i not in old]
+    text = reworded(spec, commit, main, list(new))
+    planned = [i for i in new if new[i]["status"] == "planned"]
     diff = Change(
-        added=[i for i in new if i not in old],
+        added=added,
         removed=[i for i in old if i not in new],
         kept=kept,
         built=[i for i in kept if old[i]["status"] == "built"],
-        reworded=reworded(spec, commit, main, kept),
+        reworded=text,
+        new=[i for i in planned if i in added and i not in text],
+        changed=[i for i in planned if i in text],
+        prior=[i for i in new if new[i]["status"] == "prior"],
     )
     return diff, [i for i in kept if old[i] != new[i]]
 
@@ -498,10 +516,21 @@ def status_files(
     return diffs
 
 
+def criteria(n: int) -> str:
+    return "criterion" if n == 1 else "criteria"
+
+
 def subject(accs: list[Acceptance], diffs: list[Change]) -> str:
-    n, gone = sum(len(d.added) for d in diffs), sum(len(d.removed) for d in diffs)
-    parts = [f"{n} new {'criterion' if n == 1 else 'criteria'} planned"] if n else []
-    parts += [f"{gone} {'criterion' if gone == 1 else 'criteria'} removed"] if gone else []
+    n, c = sum(len(d.new) for d in diffs), sum(len(d.changed) for d in diffs)
+    p, gone = sum(len(d.prior) for d in diffs), sum(len(d.removed) for d in diffs)
+    planned = {
+        (True, True): f"{n} new and {c} changed planned",
+        (True, False): f"{n} new {criteria(n)} planned",
+        (False, True): f"{c} changed {criteria(c)} planned",
+    }
+    parts = [planned[n > 0, c > 0]] if n or c else []
+    parts += [f"{p} prior"] if p else []
+    parts += [f"{gone} {criteria(gone)} removed"] if gone else []
     what = ", ".join(parts) or "no criterion added or removed"
     at = ", ".join(dict.fromkeys(a.commit[:8] for a in accs))
     return f"spec status: {accs[0].slug} accepted at {at}, {what}"
@@ -592,13 +621,13 @@ def body(
         )
     )
     for (spec, _), diff in zip(accs, diffs, strict=True):
-        added = diff.added
-        new = f"{len(added)} new, all planned ({', '.join(added)})" if added else "no new criterion"
+        ids = ", ".join(diff.new + diff.changed) or "none"
+        new = f"{len(diff.new)} new and {len(diff.changed)} changed planned ({ids})"
+        prior = f"{len(diff.prior)} prior"
         kept = f"{len(diff.kept)} existing rows kept as they were ({len(diff.built)} built)"
-        text = f"criterion text changed: {', '.join(diff.reworded) or 'none'}"
         name = Path(spec).name.removesuffix(".spec.html")
         gone = f"removed: {', '.join(diff.removed) or 'none'}"
-        lines.append(f"Criteria: {name}: {new}; {kept}; {text}; {gone}.")
+        lines.append(f"Criteria: {name}: {new}; {prior}; {kept}; {gone}.")
     merged = dict.fromkeys(m for _, a in accs for _, m in after_accepted(a.commit, main)[1])
     lines += [
         f"Main {m} merged in by git, no conflict; each spec file identical to the accepted commit."
@@ -659,6 +688,13 @@ def pr(branch: str, base: str, head: str, title: str, text: str) -> int:
 
     p = view()
     n = p.number
+    # GitHub moves a PR's head some seconds after the push (#1487's realcase re-recording read
+    # the old head twice): read again, in the CI wait's steps, until it shows HEAD
+    for _ in range(WAIT_STEPS - 1):
+        if p.head == head:
+            break
+        time.sleep(WAIT_STEP)
+        p = view()
     if not same(p.body, text):
         gh("pr", "pr", "edit", str(n), "--body-file", "-", stdin=text)
         p, done = view(), f"{done}, body updated"

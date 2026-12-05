@@ -99,6 +99,27 @@ covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "scr
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run spec-revision-init"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/fixtures/spec-status/revision"]
 
+[demo."issue-lifecycle#acceptance-status-prior-revision"]
+covers = ["scripts/octo-feather-gate", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/fixtures/spec-status/revision"]
+
+[demo."issue-lifecycle#acceptance-status-prior-check"]
+covers = ["scripts/octo-feather-gate", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/fixtures/spec-status/revision"]
+
+[demo."issue-lifecycle#acceptance-status-prior-text"]
+covers = ["scripts/octo-feather-gate", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/fixtures/spec-status/revision"]
+
+[demo."issue-lifecycle#acceptance-status-prior-never-up"]
+covers = ["scripts/octo-feather-gate", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/fixtures/spec-status/revision"]
+
+[demo."issue-lifecycle#acceptance-status-prior-set-built"]
+covers = ["scripts/octo-feather-gate", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/fixtures/spec-status/revision"]
+
+[demo."issue-lifecycle#acceptance-status-prior-init"]
+covers = ["scripts/octo-feather-accepted", "scripts/octo-feather-gate", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+
+[demo."issue-lifecycle#acceptance-spec-pr-prior-counts"]
+covers = ["scripts/octo-feather-accepted", "scripts/octo-feather-gate", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+
 [demo."quality#acceptance-fast-affected"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 gate-tiers"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "justfile", "scripts/check-dashes", "scripts/check-gate-free", "scripts/check_rules.py", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/pi-role", "shared-machinery.txt", "tests/gate/conftest.py", "tests/gate/heavy_slot.py", "tests/gate/kit/conftest.py", "tests/gate/test_gate.py"]
