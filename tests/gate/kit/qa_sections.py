@@ -1903,6 +1903,7 @@ def runs(s: Scratch) -> None:
     q.check([w for w in want["alt"] if w.text.startswith("^qa: run ")])
     for k in (1, 2, 3):
         assert (q.last() / "trig" / "alt" / f"run-{k}" / "sandbox.json").exists(), k
+    killed_runs(q)
     # Usage: a bad value exits 64 before any run; --help documents it.
     for v in ("0", "-1", "two"):
         q.run(64, Q, "--evals", str(alt), "--runs", v)
@@ -1912,8 +1913,51 @@ def runs(s: Scratch) -> None:
     if not grep("^  --runs N  ", out):
         fail(f"--help does not document --runs: {out}")
     say(
-        "qa-runs: ok (--runs: the run header, run-<k> sandbox.json, exit 1, bad value 64, --help; the case over its runs: test_qa_stored.py)"
+        "qa-runs: ok (--runs: the run header, run-<k> sandbox.json, exit 1, bad value 64, --help; a killing agent's runs graded on their facts, a lost end record named; the case over its runs: test_qa_stored.py)"
     )
+
+
+def killed_runs(q: Qa) -> None:
+    """tests/qa-runs.sh: each run graded on its own facts when its agent kills processes (#1498).
+    Case reap: the agent stops what it started by a pattern from the case's own facts (`pkill -f`
+    on the path its branch_paths fact names, built at run time so no task text holds it), as a
+    prototyper stops its app server; both runs PASS on their facts, none read "sandbox did not
+    start". Case lost: the agent SIGKILLs the sandbox's own inner process; that run is FAIL
+    labelled as an end record lost, its facts still graded, never "did not start"."""
+    d = q.t / "kl"
+    q.fixture_fx(d)
+    suite(d, "kl", "killing agents", 10, 60)
+    nul = " < /dev/null; "
+    made: list[object] = [
+        "bash",
+        'f=$(printf \'reap-me%s\' .txt); echo x > "$f"; git add "$f"; git -c user.name=a -c user.email=a@b.invalid commit -qm r',
+    ]
+    reap: list[list[object]] = [made, ["bash", f"sleep 300 >/dev/null 2>&1 & pkill -f \"$(printf 'reap-me%s' .txt)\"{nul}echo rc=$?"], ["say", "Done."]]  # fmt: skip
+    lost: list[list[object]] = [made, ["bash", f"pkill -9 -f \"$(printf 'qc-sandbox %s' inner)\"{nul}echo rc=$?"], ["say", "Done."]]  # fmt: skip
+    fact: list[object] = [{"fact": "branch_paths", "touched": ["reap-me.txt"]}]
+    cases(
+        d / "kl",
+        [
+            (ic("reap", steps("Build it.", reap)), fact),
+            (ic("lost", steps("Build it.", lost)), fact),
+        ],
+    )
+    out = q.run(1, Q, "--evals", str(d), "--runs", "2")
+    if grep("did not start", out):
+        fail(f"a run that ran read 'sandbox did not start': {out}")
+    for k in (1, 2):
+        if not grep(f"^  run {k}/2: PASS kl/reap: branch_paths: ", out):
+            fail(f"reap run {k}: want PASS on its facts: {out}")
+        r = load(q.last() / "kl" / "lost" / f"run-{k}" / "result.json")
+        why = " ".join(map(str, seq(at(r, "deciding"))))
+        if (
+            at(r, "verdict") != "FAIL"
+            or "sandbox: end record lost" not in why
+            or "branch_paths" not in why
+        ):
+            fail(f"lost run {k}: want FAIL naming the lost end record and its graded facts: {r}")
+    if not grep(r"^PASS kl/reap: 2/2 runs passed", out):
+        fail(f"reap: want PASS 2/2: {out}")
 
 
 def capture(s: Scratch) -> None:
