@@ -108,7 +108,8 @@ def ready(main: str) -> str:
     why, fix = "", ""
     if not branch:
         why, fix = "HEAD is detached or not in a git work tree", "check out the lane branch"
-    elif git("status", "--porcelain", "--untracked-files=no"):
+    elif git("--no-optional-locks", "status", "--porcelain", "--untracked-files=no"):
+        # --no-optional-locks: status never rewrites the index, so a refusal leaves it byte-for-byte
         why, fix = "the working tree has uncommitted changes", "commit or stash them"
     elif run(["git", "fetch", "-q", "origin"]).returncode:
         why, fix = f"git fetch origin failed ({main} not read)", "fix the origin remote"
@@ -157,9 +158,9 @@ def cmd_promote(args: list[str]) -> int:
         sys.stdout.write(f"promote: ok {done} {subject} (already {branch}'s first commit)\n")
         return 0
     tip = git("rev-parse", main)
-    merge = ["merge-tree", "--write-tree", "--name-only", "--no-messages", "--merge-base", r]
+    merge = ["merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", "--merge-base", r]
     p = run(["git", *merge, "HEAD", f"{r}^"])
-    said = p.stdout.split()
+    said = [x for x in p.stdout.split("\0") if x]  # -z: a file name may hold a space
     if p.returncode == 1:
         msg = f"promoting {slug} conflicts in {', '.join(said[1:])}; {branch} unchanged"
         raise Refuse(msg)
@@ -203,6 +204,11 @@ throwaway prototype have no promotion (a spec shaped with one, whose spec PR hol
 commit; or the spec PR not merged, or not with a merge commit; only main's history is read, never
 a prototype session's checkout); main already holding a promotion of it; a branch with commits not
 on main (unless its first one is this promotion: it prints that commit, exit 0) or behind main;
-uncommitted changes; a conflict, naming each file.
+uncommitted changes; a conflict, naming each file. A refusal writes nothing: the branch, its index
+and worktree stay byte-for-byte as they were. Conflicts are git's textual ones only; a semantic
+conflict (both sides merge clean, the result wrong) is the lane's gate and review's to catch.
+Renames, deletions, and a dependency manifest and lockfile both sides changed come back as git
+merges them. The one write is the last step, a fast-forward to the commit made: killed before it,
+the branch is unchanged; after, promoted whole; either way a rerun ends promoted.
 """,
 }
