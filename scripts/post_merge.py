@@ -2893,6 +2893,8 @@ UNIT_OWN = frozenset({
     "EXIT_CODE", "EXIT_STATUS", "MONITOR_SERVICE_RESULT", "MONITOR_EXIT_CODE",
     "MONITOR_EXIT_STATUS",
 })  # fmt: skip
+# This run's scratch root (own_root), never a unit's: the unit outlives the run that removes it.
+SCRATCH_OWN = frozenset({"TMPDIR", "OCTO_FEATHER_SCRATCH_ROOT", "OCTO_FEATHER_SCRATCH_KIND"})
 MANAGER_UP = ("running", "degraded", "starting", "initializing", "maintenance", "stopping")
 
 
@@ -2930,7 +2932,7 @@ def transient(  # noqa: PLR0913 (the unit's parts, each keyword-only)
     end, reading SERVICE_RESULT, EXIT_CODE, EXIT_STATUS); else FALLBACK in its own session
     (start_new_session), which runs RUN under the same limit (bounded) and then the same end.
     Empty when started, else why not."""
-    env = {k: v for k, v in os.environ.items() if k not in UNIT_OWN}
+    env = {k: v for k, v in os.environ.items() if k not in UNIT_OWN | SCRATCH_OWN}
     try:
         if managed:
             cmd = ["systemd-run", "--user", "--quiet", "--collect", f"--unit={unit}"]
@@ -3206,7 +3208,19 @@ def pm_wait(wait: str | None) -> int:
     return int(wait or 300)
 
 
+def own_root() -> None:
+    """This run again under a scratch root of its own, kind post-merge (octo-feather-scratch
+    --help, run), once: its temp dirs there, removed at its end whatever the exit, a killed run's
+    by the next sweep. A unit it starts outlives it, so gets no part of it (SCRATCH_OWN): its own
+    post-merge run makes its own."""
+    if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "post-merge":
+        scratch = str(Path(__file__).resolve().parent / "octo-feather-scratch")
+        argv = [scratch, "run", "post-merge", "--", sys.executable, *sys.orig_argv[1:]]
+        os.execv(scratch, argv)  # noqa: S606  this run again, as its caller ran it, no shell
+
+
 def cmd_post_merge(args: list[str]) -> int:
+    own_root()
     args, repo = take_repo(args)
     args, lane = take_opt(args, "--lane")
     args, wait = take_opt(args, "--wait")

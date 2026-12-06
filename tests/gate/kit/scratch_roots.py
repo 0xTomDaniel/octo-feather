@@ -7,6 +7,8 @@ unmarked dir beside it; `list`, `sweep`, and the next `run`.
 orphan (cwd, tmpdir): a root killed young; a run whose Python starts a process in its own session,
 its cwd the root (code review on b02ac551) or only its TMPDIR there (#1513), outliving the run.
 kept: four runs each keeping a dir.
+checkout: `checkout verify DIR` for two dirs; `list`, `sweep`, a run's start, then one DIR removed
+(#1515).
 """
 
 from __future__ import annotations
@@ -222,12 +224,14 @@ def kept(s: Scratch) -> None:
     for i in range(4):
         ev = f"$TMPDIR/ev{i}"
         body = f"mkdir {ev} && echo {i} > {ev}/log && {CMD} keep {ev}; exit 1"
-        last = s.run([CMD, "run", "gate", "--", *sh(s, body)], want=1).err
+        ran = s.run([CMD, "run", "gate", "--", *sh(s, body)], want=1)
+        last = ran.err
         said = [ln for ln in last.splitlines() if "kept as failure evidence" in ln]
         assert len(said) == 1, last
         assert f"/ev{i} (" in said[0], said
         assert "KB)" in said[0], f"want its size: {said}"
         named.append(Path(said[0].split("evidence: ")[1].split(" (")[0]))
+        assert ran.out.splitlines() == [str(named[-1])], f"want its kept path on stdout: {ran}"
         time.sleep(0.05)
     first = named[0].parent
     assert f"removed {first} (" in last, f"want the oldest kept named as removed: {last}"
@@ -241,5 +245,35 @@ def kept(s: Scratch) -> None:
     assert len(entries(f)) == 3, entries(f)
 
 
+def checkout(s: Scratch) -> None:
+    f = world(s)
+    a, b = s.root / "wt-a", s.root / "wt-b"
+    a.mkdir()
+    b.mkdir()
+    ra = s.run([CMD, "checkout", "verify", str(a)]).out
+    assert ra.startswith(f"{f}/verify."), ra
+    assert s.run([CMD, "checkout", "verify", str(a)]).out == ra, "a second call made another root"
+    rb = s.run([CMD, "checkout", "verify", str(b)]).out
+    assert rb != ra, "two checkouts share one root"
+    (Path(ra) / "evidence").mkdir()
+    (Path(ra) / "evidence" / "summary.txt").write_text("PASS\n")
+    listed = s.run([CMD, "list"]).out
+    for r, d in ((ra, a), (rb, b)):
+        line = next((ln for ln in listed.splitlines() if ln.endswith(r)), "")
+        assert " checkout " in line, f"want {r} state checkout: {listed}"
+        assert f"checkout {d}" in line, f"want its owner the checkout {d}: {listed}"
+    s.run([CMD, "sweep"])
+    s.run([CMD, "run", "gate", "--", "true"])
+    assert entries(f) == sorted([Path(ra).name, Path(rb).name]), entries(f)
+    a.rmdir()
+    ran = s.run([CMD, "sweep"])
+    said = [ln for ln in ran.err.splitlines() if "removed" in ln]
+    assert len(said) == 1, f"want one removal named: {ran.err}"
+    assert said[0].startswith(f"octo-feather-scratch: removed {ra} ("), said
+    assert " KB, verify; its checkout " in said[0], f"want its size, kind and why: {said}"
+    assert f"{a} is gone" in said[0], said
+    assert entries(f) == [Path(rb).name], entries(f)
+
+
 if __name__ == "__main__":
-    main(exits, killed, orphan, kept)
+    main(exits, killed, orphan, kept, checkout)

@@ -32,12 +32,14 @@ What each key means and how its commands run: `schemas/qc.v2.schema.json`. Valid
 
 ## Run state and evidence
 
-- `VERIFY_OCTO_FEATHER_RUN_DIR`: run state (the `state` file, the `bin/kit` command, the `created` list, scratch cwds, repos and state). Default `${TMPDIR:-/tmp}/verify-octo-feather.<uid>.<checkout-hash>/run`.
-- `VERIFY_OCTO_FEATHER_EVIDENCE_DIR`: proof. Default `${TMPDIR:-/tmp}/verify-octo-feather.<uid>.<checkout-hash>/evidence`.
+- `VERIFY_OCTO_FEATHER_RUN_DIR`: run state (the `state` file, the `bin/kit` command, the `created` list, scratch cwds, repos and state). Default `<checkout root>/run`.
+- `VERIFY_OCTO_FEATHER_EVIDENCE_DIR`: proof. Default `<checkout root>/evidence`.
+- The checkout root: this checkout's own scratch root, `scripts/octo-feather-scratch checkout verify <checkout>` (how long it lives and when the sweep removes it: its `--help`, checkout), the same for `launch`, `drive` and `cleanup`. So the evidence folder holds one folder per feature driven, per checkout.
+- `drive` and `run` go again under a scratch root of their own, kind verify (`octo-feather-scratch --help`, run): every temp dir a drive makes (the director-relaunch drive's Herdr config dir too) is there.
 - `VERIFY_OCTO_FEATHER_NEW_REPO_DEST`: where the new-repo drive creates its repo (default under the run state). It must be new or empty and outside any git work tree; cleanup removes it.
 - Both folders default outside the git dir, so the helper runs unchanged where HOME and the git dir are read-only and /tmp is private. `launch` prints the resolved paths.
 - `launch` exits non-zero naming the folder when it cannot write the run state or evidence folder. It never reports ready without a written state file, and starts no process.
-- Isolation: two checkouts get different defaults. Two runs of the same checkout at once must set distinct run and evidence folders.
+- Isolation: two checkouts get different checkout roots. Two runs of the same checkout at once must set distinct run and evidence folders.
 
 ## Launch
 
