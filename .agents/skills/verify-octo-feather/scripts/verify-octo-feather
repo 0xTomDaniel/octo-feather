@@ -40,7 +40,7 @@ from typing import Any, NoReturn, cast
 import tomllib
 
 ME = "verify-octo-feather"
-FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
+FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
             "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
@@ -4540,6 +4540,102 @@ def drive_spec_revision_init(f: Feature) -> None:
     say(f"spec-revision-init evidence: {f.d}")
 
 
+def drive_status_merge(f: Feature) -> None:
+    """The status-file merge driver (issue-lifecycle #spec-status-file; `octo-feather-spec-status --help`, merge): the
+    command on three files as the ticket's demo runs it, settling and refusing; then a real `git merge main` in a scratch
+    repo holding the kit's .gitattributes, git's config the launch env of an implementer (`pi-role --print-env`, the
+    factory identity set in the scratch state), on the same rows. Each case's rows and what it observes:
+    features/status-merge.md."""
+    sc = RUN_DIR / "scratch" / "status-merge"
+    shutil.rmtree(sc, ignore_errors=True)
+    sc.mkdir(parents=True)
+    st = "docs/specs/demo.status.json"
+    state = {"XDG_STATE_HOME": str(sc / "state")}
+
+    def kit(*args: str) -> str:
+        p = subprocess.run([f.s.kit, *args], capture_output=True, text=True, env=case_env(state), check=False)
+        if p.returncode:
+            die(f"status-merge: {' '.join(args)}: {p.stderr.strip()}")
+        return p.stdout
+
+    def built(pr: int, n: int) -> dict[str, object]:
+        return {"status": "built", "pr": pr, "record": f"20261201T00000{n}Z-0000000{n}", "commit": f"abc123{n}", "tests": []}
+
+    planned = {"status": "planned", "pr": None}
+    base = {"spec": "demo.spec.html", "accepted_commit": "abc1234",
+            "criteria": {"a": built(1, 1), "b": built(2, 1), "c": planned, "d": planned}}
+
+    def side(src: dict[str, Any], /, **rows: object) -> dict[str, Any]:   # SRC with each row set, None removing it
+        out: dict[str, Any] = json.loads(json.dumps(src))   # a deep copy: json's Any, a status file as written above
+        for k, v in rows.items():
+            if v is None:
+                del out["criteria"][k]
+            else:
+                out["criteria"][k] = v
+        return out
+
+    reproved = side(base, a=built(1, 3), b=built(2, 3), d=built(9, 3)), side(base, a=built(1, 2), b=built(2, 2), c=built(7, 2))
+    apart = side(base, b=None) | {"prior_at": "1111111"}, side(base, b=planned) | {"prior_at": "2222222"}
+
+    # The demo: the command on files, base.json lane.json main.json, in a scratch dir.
+    for name, (main_, lane) in (("demo", reproved), ("demo-refused", apart)):
+        d = sc / name
+        d.mkdir()
+        for n, data in (("base", base), ("lane", lane), ("main", main_)):
+            (d / f"{n}.json").write_text(json.dumps(data, indent=2) + "\n")
+        f.pre = ["env", "-C", str(d)]
+        f.run(name, "octo-feather-spec-status", "merge", "base.json", "lane.json", "main.json", st)
+        f.obs(name, "after", (d / "lane.json").read_text())
+        say(f"{name}: lane.json after:")
+        print("".join(f"    {ln}" for ln in (d / "lane.json").read_text().splitlines(keepends=True)), end="", flush=True)
+    want = {"a": built(1, 3), "b": built(2, 3), "c": built(7, 2), "d": built(9, 3)}
+    took = f"octo-feather-spec-status merge: {st}: {{}}: both sides changed it; took main's row"
+    f.check("demo", lambda c: c.code == 0 and json.loads(c.o["after"])["criteria"] == want
+            and all(took.format(i) in c.err for i in "ab") and not any(f"{st}: {i}:" in c.err for i in "cd"))
+    refusal = (f"{st}: b: both sides moved its status apart: ours (the lane) planned, theirs (main) absent",
+               f"{st}: prior_at is write-once and the sides differ: ours 2222222, theirs 1111111")
+    f.check("demo-refused", lambda c: c.code == 1 and all(x in c.err for x in refusal) and "<<<<<<< ours" in c.o["after"])
+
+    # The same rows through git: a role launch's env, the kit's .gitattributes.
+    kit("pi-role", "--set-identity", "verify-octo-feather", "verify@octo-feather.invalid")
+    launch = kit("pi-role", "--print-env", str(Path(f.s.repo) / "agents" / "implementer.md"))
+    genv = dict(ln.split("=", 1) for ln in launch.splitlines() if ln.startswith("GIT_"))
+    for name, (main_, lane) in (("merge", reproved), ("merge-refused", apart)):
+        r = sc / f"{name}-repo"
+        (r / "docs" / "specs").mkdir(parents=True)
+        shutil.copy(Path(f.s.repo) / ".gitattributes", r / ".gitattributes")
+
+        def git(*args: str, r: Path = r) -> str:
+            return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True,
+                                  env={**os.environ, **genv}).stdout.strip()
+
+        def commit(data: dict[str, Any], msg: str, r: Path = r) -> None:
+            (r / st).write_text(json.dumps(data, indent=2) + "\n")
+            git("add", "-A")
+            git("commit", "-q", "-m", msg)
+
+        git("init", "-q", "-b", "main")
+        git("config", "core.hooksPath", "/dev/null")
+        commit(base, "base")
+        git("branch", "lane")
+        commit(main_, "main")
+        git("checkout", "-q", "lane")
+        commit(lane, "lane")
+        f.env = genv
+        f.pre = ["env", "-C", str(r)]
+        f.run(name, "git", "merge", "--no-edit", "main")
+        f.env, f.pre = {}, []
+        f.obs(name, "after", (r / st).read_text())
+        f.obs(name, "conflicted", git("diff", "--name-only", "--diff-filter=U"))
+        say(f"{name}: {st} after the merge:")
+        print("".join(f"    {ln}" for ln in (r / st).read_text().splitlines(keepends=True)), end="", flush=True)
+    f.check("merge", lambda c: c.code == 0 and c.o["conflicted"] == "" and json.loads(c.o["after"])["criteria"] == want
+            and all(took.format(i) in c.err + c.out for i in "ab"))
+    f.check("merge-refused", lambda c: c.code != 0 and c.o["conflicted"] == st and "<<<<<<< ours" in c.o["after"]
+            and all(x in c.err + c.out for x in refusal))
+    say(f"status-merge evidence: {f.d}")
+
+
 # The realcase demos of octo-feather-spec-pr (#1305, #1306): branch, the main their origin held (a ref of
 # spec-pr-realcase.bundle), the head each pushed (a tag there), the owner's Accept as Spec Chat held it (registry row
 # id, slug, base; the review page's hand-off file name and text, unmodified), the --notes text, the gh tape, the ref
@@ -6225,6 +6321,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "qc-eval-verdict": drive_qc_eval_verdict,
     "qc-stale": drive_qc_stale,
     "spec-revision-init": drive_spec_revision_init,
+    "status-merge": drive_status_merge,
     "qc-insufficient": drive_qc_insufficient,
     "gate-tiers": drive_gate_tiers,
     "kit-hook": drive_kit_hook,
