@@ -740,6 +740,8 @@ def _prior_rows(files: list[str], *revs: str) -> frozenset[str] | Unread:
                     d = cast("object", json.loads(text)) if rc == 0 else None
                 except ValueError:
                     continue
+                # isinstance checks, no schema library: kit scripts stay stdlib-only (AGENTS.md
+                # Rules), as statuses() reads the same file
                 if not isinstance(d, dict):
                     continue
                 d_ = cast("dict[str, object]", d)
