@@ -610,7 +610,8 @@ covers = ["scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feathe
 # ::test_promote_killed_transitions (every transition kind, killed at each written file) and ::test_promote_backup_sweep
 # (strays at added, removed and retyped paths; killed after every git call of the promotion and the resume, nothing lost,
 # the backup's restore brings each back, an unreachable ignored .venv untouched) and ::test_promote_backup_raw (a lossy
-# clean filter: the raw bytes come back), their criterion marks, through octo-feather-lane promote.
+# clean filter: the raw bytes come back) and ::test_promote_restore_refused (directory symlinks, a staged change, exact
+# permission bits), their criterion marks, through octo-feather-lane promote.
 [demo."prototyping#acceptance-promotion"]
 covers = ["scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feather-lane", "scripts/tracker_calls.py", "tests/gate/kit/prototype_promote.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/prototype.py", "tests/gate/kit/testkit/recordings/prototype-realcase.bundle", "tests/gate/kit/testkit/recordings/lane-promote-realcase.json"]
 
