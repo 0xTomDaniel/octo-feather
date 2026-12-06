@@ -57,7 +57,7 @@ per-test budget.
 Also copyable unchanged: the qc capture's side of the gate (what it must capture: quality spec #qc-capture). A test
 carries pytest's `criterion` marker, `@pytest.mark.criterion("<spec>#<anchor>", ..., source=PATH)`. Inert unless
 OCTO_FEATHER_QC_CLAIMS (space-separated <spec>#<anchor>) is set: then, set even empty, each criterion this lane's own
-commits make stale (`octo-feather-qc --stale`; quality spec #qc-reprove) joins the claims, and, any claim left, before
+commits make stale and each prior one (`octo-feather-qc --stale`; quality spec #qc-reprove, #qc-prior) joins the claims, and, any claim left, before
 any test runs, a narrowed invocation (_tier) is refused and each claim checked against its spec; every collecting process writes the plan into a capture
 dir; a claimed tagged case runs through `octo-feather-qc --capture-case` (fixture qc_command); after the run the
 controller hands plan, pytest reports and capture notes to `octo-feather-qc --capture-store`. A store that fails
@@ -268,7 +268,8 @@ def _claims() -> list[str]:
 
 
 def _stale() -> list[str]:
-    """The criteria this lane's own commits make stale, as qc finds them (`octo-feather-qc --stale`); unread, nothing runs."""
+    """The criteria this lane's own commits make stale and the prior ones, as qc finds them (`octo-feather-qc --stale`);
+    unread, nothing runs."""
     try:
         p = subprocess.run(["octo-feather-qc", "--stale"], capture_output=True, text=True)
     except OSError as e:

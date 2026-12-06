@@ -1,0 +1,105 @@
+{
+ "tape": "lane-report-prior-1491.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "the prior reads `octo-feather-lane report` makes over the fixture lanes' repositories (issue 1491; tests/gate/kit/lane_report.py): each default branch's docs/specs listing and each status file",
+ "commands": [
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs",
+   "--jq",
+   ".[] | select(.type == \"file\" and (.name | endswith(\".status.json\"))) | .name"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/comms.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/index.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/issue-lifecycle.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/judgment.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/overview.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/prototyping.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/quality.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/remote.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/roles.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/skills.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/spend.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/templates.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/spec-chat/contents/docs/specs",
+   "--jq",
+   ".[] | select(.type == \"file\" and (.name | endswith(\".status.json\"))) | .name"
+  ]
+ ]
+}
