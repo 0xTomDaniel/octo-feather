@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import tomllib
-from testkit import HERE, ROOT, Scratch, kit, main
+from testkit import HERE, ROOT, Scratch, kit, main, unroute
 from testkit.realcase import REALCASE, RealCase, recorded, recordings
 
 if TYPE_CHECKING:
@@ -64,8 +64,7 @@ def herdr_world(s: Scratch, agents: dict[str, dict[str, object]] | None = None) 
 
 def herdr_env(s: Scratch, d: Path) -> Path:
     """S's env on the Herdr world in D (herdr_world): D."""
-    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-        del s.env[k]
+    unroute(s)
     s.env["FAKE_HERDR"] = str(d)
     return d
 
