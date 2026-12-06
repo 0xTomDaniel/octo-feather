@@ -4123,7 +4123,8 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    heavy slot. Each build runs in its own session with a TMPDIR of its own, removed at its
                    end. A full build still running <c> s after it started (timed from its start, never
                    from the wait for a turn; #1510) is stopped, its whole process group (SIGINT, so its
-                   EXIT traps run, SIGKILL 30 s later), its TMPDIR and worktree removed, and the job then
+                   EXIT traps run, then SIGKILL to what is left of it once its leader ends, after at most
+                   30 s), its TMPDIR and worktree removed, and the job then
                    re-maps that merge onto the newest map (`just fast-map --since-newest`): the merge gets
                    its map, the record's full stays the last full map, so the next merge's routine tries
                    the full build again, until one ends, and the record holds it owed (owed: since, told,
@@ -4187,7 +4188,8 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    --help, No network). Each case's result goes in the record as it ends (pass exit 0, fails exit 1
                    or another, refused exit 2; its lever line, its last; the merge, when, the pass it ran in, its log
                    and the lever's log dir). The wall cap counts from the pass's start, waiting included: a lever run
-                   still going at it is stopped (SIGINT to its group, SIGKILL 30 s later) and its case stays owed;
+                   still going at it is stopped (SIGINT to its group, then SIGKILL to what is left of it once its
+                   leader ends, after at most 30 s) and its case stays owed;
                    the CPU cap (the pass's children's CPU) is checked before each case. At either cap the pass stops,
                    every case not run owed (last: result capped, why, ran, owed, owed_for: how many passes in a row
                    each has been owed, held, wall, CPU). When the pass
