@@ -5994,14 +5994,16 @@ def drive_prototype_state(f: Feature) -> None:
 
 
 def drive_scratch_roots(f: Feature) -> None:
-    """The factory's scratch roots (#1511, #1515): a run SIGKILLed with its group leaves a stale root; `list` shows it
-    beside a live run's root, an unmarked dir not at all; `sweep` removes only the stale one, naming it with its size.
-    The same for a killed qa run's root, kind qa; a checkout's root stays while its checkout exists, swept once gone."""
+    """The factory's scratch roots (#1511): a run SIGKILLed with its group leaves a stale root; `list` shows it beside a
+    live run's root, an unmarked dir not at all; `sweep` removes only the stale one, naming it with its size. A run's
+    disk need (#1513): `need gate` follows the live run's recorded peak; with a peak no filesystem holds recorded, it
+    refuses (75) with the df line, the need, its source run and the holders. #1515: the same stale root and sweep for a
+    killed qa run's root, kind qa; a checkout's root stays while its checkout exists, swept once gone."""
     sc = RUN_DIR / "scratch" / "scratch-roots"
     shutil.rmtree(sc, ignore_errors=True)
     fac = sc / "factory"
     (fac / "gate.unmarked").mkdir(parents=True)
-    f.env = {"OCTO_FEATHER_SCRATCH": str(fac)}
+    f.env = {"OCTO_FEATHER_SCRATCH": str(fac), "XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": ""}
     env = case_env(f.env)
     env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
 
@@ -6039,6 +6041,22 @@ def drive_scratch_roots(f: Feature) -> None:
         live.wait()
     f.run("after", "octo-feather-scratch", "list")
     f.check("after", lambda c: c.code == 0 and c.out == f"no factory scratch roots in {fac}\n")
+    f.run("need", "octo-feather-scratch", "need", "gate")
+    f.check("need", lambda c: c.code == 0 and c.out.startswith("Filesystem ")
+            and re.search(r"^free: [0-9.]+ [KMG]?B on the filesystem holding ", c.out, re.MULTILINE)
+            and re.search(r"^need: [0-9.]+ [KMG]?B for a gate run \(peak [0-9.]+ [KMG]?B \+ 25% margin; the largest of 1 "
+                          rf"gate run in the last 7 days: started \S+ in {re.escape(str(sc))}, exit 143;", c.out, re.MULTILINE)
+            and c.out.endswith("enough: the free space covers the need\n"))
+    huge = {"kind": "gate", "start": "2026-12-06T00:00:00Z", "end": time.time(), "cwd": "/elsewhere", "pid": 1,
+            "exit": 0, "peak": 1 << 60, "samples": 1, "parent": None}
+    with (sc / "state" / "octo-feather" / "scratch-peaks.jsonl").open("a") as out:
+        out.write(json.dumps(huge) + "\n")
+    f.run("need-short", "octo-feather-scratch", "need", "gate")
+    f.check("need-short", lambda c: c.code == 75 and c.out.startswith("Filesystem ")
+            and "for a gate run (peak 1073741824.0 GB + 25% margin; the largest of 2 gate runs in the last 7 days: started"
+            " 2026-12-06T00:00:00Z in /elsewhere, exit 0;" in c.out
+            and re.search(r"^short: [0-9.]+ GB more free space needed; what holds it:$", c.out, re.MULTILINE)
+            and f"factory roots: none in {fac}\n" in c.out and f"largest beside it in {sc}:\n" in c.out)
     # A qa run (#1515) SIGKILLed with its group while check-evals reads its cases (a suite file that is a FIFO).
     (sc / "evals" / "s").mkdir(parents=True)
     os.mkfifo(sc / "evals" / "s" / "suite.json")
