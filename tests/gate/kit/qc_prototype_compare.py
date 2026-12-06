@@ -21,6 +21,9 @@ demo's record), every step and width differing in 0 pixels at threshold 0 (the f
 noise: a browser change that brings noise fails here), and `octo-feather-spec-status calls` lists no
 call; a second hardening commit judged again reuses the accepted pictures: still one accepted
 record at the accepted commit.
+built_unreadable: agent-browser (stood in at its screenshot answer) writes a built picture with no
+whole PNG header: qc gives acceptance-save insufficient evidence naming the step, the built side,
+the width and the rejected field, and judges nothing from it.
 built_unanswered: the hardening breaks the screen's server: qc gives acceptance-save insufficient
 evidence naming the step, the built side, the width and the prototype command's exit.
 """
@@ -205,5 +208,35 @@ def built_unanswered(s: Scratch) -> None:
         assert want in res["why"], res
 
 
+BROKEN_SHOT = """#!/usr/bin/env python3
+# agent-browser, stood in at one answer (the tool the kit does not own): every call is the real
+# one's, but a built picture it writes is cut to 20 bytes, a PNG with no whole header.
+import os, sys
+ran = os.spawnv(os.P_WAIT, {real!r}, [{real!r}, *sys.argv[1:]])
+if sys.argv[1:2] == ["screenshot"] and "/built/" in sys.argv[-1] and ran == 0:
+    with open(sys.argv[-1], "r+b") as f:
+        f.truncate(20)
+sys.exit(ran)
+"""
+
+
+def built_unreadable(s: Scratch) -> None:
+    r, _ = lane(s)
+    real = shutil.which("agent-browser")
+    assert real, "agent-browser not on PATH (just install-check)"
+    stand_in = s.root / "ab-bin"
+    stand_in.mkdir()
+    (stand_in / "agent-browser").write_text(BROKEN_SHOT.format(real=str(Path(real).resolve())))
+    (stand_in / "agent-browser").chmod(0o755)
+    s.env["OCTO_FEATHER_QC_PATH"] = str(stand_in)
+    harden(s, r, "def page() -> bytes:", "# Hardened: no pixel changes.\ndef page() -> bytes:")
+    out, res = qc(s, r, want=2)
+    assert re.search(r"^INSUFFICIENT EVIDENCE acceptance-save: ", out, re.MULTILINE), out
+    for w in (1440, 390):
+        want = f"picture of step {STEP}, built side, at {w}: agent-browser screenshot {w}.png "
+        want += "rejected: file: 20 bytes, too short for a PNG signature and IHDR chunk"
+        assert want in res["why"], res
+
+
 if __name__ == "__main__":
-    main(over, within, built_unanswered)
+    main(over, within, built_unanswered, built_unreadable)
