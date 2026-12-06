@@ -90,14 +90,14 @@ def fallback(s: Scratch) -> None:
 
 
 def limited(s: Scratch, reset: object) -> Ran:
-    """The green tape, its first run list refused at the limit (the gh stand-in's refusal), then
+    """The green tape, its first run list refused at the limit (real gh's refusal, recorded), then
     `gh api rate_limit` as recorded, core spent: 0 of 5000 left until RESET."""
     view, listed = tape(s, "green")
     rl = cast("list[dict[str, object]]", json.loads(TAPE.read_text())["rate_limit"])[0]
     d = cast("dict[str, dict[str, dict[str, object]]]", json.loads(str(rl["out"])))
     d["resources"]["core"] |= {"used": 5000, "remaining": 0, "reset": reset}
-    s.gh.store("tape.json", [view, listed, listed, rl | {"out": json.dumps(d)}])
-    s.gh.store("rate-limited", "run list")
+    refused = cast("list[dict[str, object]]", json.loads(TAPE.read_text())["refused"])[0]
+    s.gh.store("tape.json", [view, refused, listed, rl | {"out": json.dumps(d)}])
     want = 0 if isinstance(reset, int) else 1
     return s.run([kit("octo-feather-lane"), "ci-wait", "1512", "--repo", REPO], want=want)
 
