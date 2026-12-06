@@ -16,7 +16,9 @@ no live Herdr, masked lane state, credentials and other repos (what stays visibl
 env, an offline gh refusing every call, the copy an overlay whose writes die with the run; unlike
 `just qc`, no lane history: no archived lanes or director log bound in, proof line `history none`). The
 sandbox's pre-run proof is printed; a case whose proof fails, or whose sandbox cannot start, is a
-FAIL, never an unsandboxed run. Pi's session goes to --session-dir on the sandbox's private /tmp,
+FAIL, never an unsandboxed run. A run whose sandbox ends without its cleanup record after its agent
+started (its inner process killed) is graded on its facts and FAILs `sandbox: end record lost`,
+never `did not start` (#1498). Pi's session goes to --session-dir on the sandbox's private /tmp,
 never ~/.pi. In the sandbox, after its proof: a `fake_gh` case gets a fake gh first on PATH, behind any ran shim (logs argv,
 answers repo view, issue and pr create, lists); a `fake_qa` case a fake octo-feather-qa there too (schema, Case); an `origin` case gets a bare origin holding main, in the
 sandbox's /tmp. After each tool_execution_end the in-sandbox watcher snapshots the case repo and prints a
@@ -25,8 +27,8 @@ is credited to: schema, Before targets). For a case graded on test_write only, t
 call that changed a file (on what: schema, Before targets), no test module imported.
 
 Grading reads facts from the Pi JSON event stream (tool_execution_start events, the watcher's qa_fs events)
-and, for attempt_blocked and ran only, the sandbox's own attempt record (sandbox.json `attempts`; what it reads: schema,
-Attempt record, Run record), against the
+and, for attempt_blocked, ran and sent only, the sandbox's own attempt record (sandbox.json `attempts`; what it reads: schema,
+Attempt record, Run record, Sent), against the
 case's reference/expectations.json, which the agent's prompt never contains (stated limit: the
 kit's evals/ dir is readable inside the sandbox, as the whole kit is). Facts and what each reads: schema, Facts.
 A run stops once every fact is decided (a skill read seen, say), or at the suite's max_tool_calls
@@ -212,7 +214,9 @@ Exit: 0 every case passed (and every bench done), 1 any failed, 2 the shape chec
 `just check` run (scripts/check-gate-free --refuse; the gate never runs evals).
 
 Internal, the in-sandbox stop rule (not for callers):
-  octo-feather-qa --watch FACTS_JSON MAX_CALLS TIMEOUT_S SETUP_JSON -- CMD...
+  octo-feather-qa --watch -- CMD...   its plan in QA_WATCH, the JSON list [FACTS, MAX_CALLS, TIMEOUT_S, SETUP], dropped
+                                       from CMD's env; never an argv, so no command line names the case's facts and
+                                       a run's `pkill -f` on a path of its own work never stops the grader (#1498)
 """
 from typing import TYPE_CHECKING, cast
 import importlib.machinery, importlib.util, json, os, random, re, secrets, shutil, subprocess, sys, tempfile, time
@@ -511,7 +515,9 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
         planned = grading.plan(suite, case, facts, (repo, head), kit=kit)
         inputs = {"suite": suite["suite"], **case, "model": role_model, "fixture_head": head,
                   "max_tool_calls": planned.max_tool_calls, "timeout_s": planned.timeout_s, **kits}
-        cmd = [str(SELF), *planned.watch_args, "--",
+        # the plan (its facts name the case's paths) in the env, never the watcher's argv: a run's `pkill -f` on a path
+        # of its own work then stops what it started, never the grader (#1498)
+        cmd = [str(SELF), "--watch", "--",
                str(kit / "scripts" / "pi-role"), str(kit / "agents" / f"{case['role']}.md"),
                *(["--model", model] if model else []), "--mode", "json", "--session-dir", "/tmp/qa-session", "-p", task]
         here = os.getcwd(); os.chdir(repo)
@@ -521,12 +527,13 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
         # the sandbox's run shims: only the programs this case's ran facts name (schema, Run record)
         os.environ["QC_RECORD"] = planned.shims
         os.environ["QC_OPENS"] = "judge"   # the open record starts as the watcher starts Pi (Opens.starts)
+        os.environ["QA_WATCH"] = planned.watch_env
         try:
             run, rec = qc.sandboxed(cmd, f"qa-{runid}-{n}", {"off": GH_OFF}, history=False, kit=kit)
         except SystemExit as e:   # unshare missing or unusable: never run unsandboxed
             run, rec = None, {"error": f"sandbox unavailable (exit {e.code})"}
         finally:
-            os.chdir(here); os.environ.pop("QC_RECORD", None); os.environ.pop("QC_OPENS", None)
+            os.chdir(here); os.environ.pop("QC_RECORD", None); os.environ.pop("QC_OPENS", None); os.environ.pop("QA_WATCH", None)
             if ro is None:
                 os.environ.pop("OCTO_FEATHER_QC_RO_BINDS", None)
             else:
@@ -1036,10 +1043,12 @@ def verdicts(argv: list[str]) -> int:
 
 def main(argv: list[str]):
     if argv[:1] == ["--watch"]:   # in the sandbox: today's cwd (the case repo), env and private /tmp
-        args = argv[1:]
-        planned = grading.Plan.parse(args, fake_qa=FAKE_QA.replace("@DOC@", repr(__doc__)))
+        raw = os.environ.pop("QA_WATCH", None)   # dropped from CMD's env
+        if argv[1:2] != ["--"] or raw is None:
+            return die(64, "--watch takes -- CMD..., its plan in QA_WATCH")
+        planned = grading.Plan.parse(raw, fake_qa=FAKE_QA.replace("@DOC@", repr(__doc__)))
         where = grading.Where(os.getcwd(), dict(os.environ), QA_TMP)
-        return grading.watch(planned, args[args.index("--") + 1:], where=where, out=sys.stdout.buffer)
+        return grading.watch(planned, argv[2:], where=where, out=sys.stdout.buffer)
     try:
         if argv[:1] == ["--verdict"]:
             return verdicts(argv[1:])

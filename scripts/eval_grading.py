@@ -6,7 +6,7 @@ eval-cases skill's schema (.agents/skills/eval-cases/references/schema.md, "sche
 
 Interface (__all__):
   plan(suite, case, facts, repo, *, kit) -> Plan   a case run's facts resolved, its bounds and
-      setup; Plan.watch_args the `--watch` argv form, Plan.parse its reverse
+      setup; Plan.watch_env the QA_WATCH value `--watch -- CMD` reads, Plan.parse its reverse
   watch(plan, cmd, *, where, out) -> int   the in-sandbox watcher and its stop rule: runs CMD in
       the case repo with the environment and private dir WHERE gives, Pi's events and its own
       (qa_fs, qa_branch, qa_anchors, qa_watch) written to OUT; never changes the process cwd or
@@ -46,6 +46,7 @@ import shutil
 import signal
 import socket
 import statistics
+import string
 import subprocess
 import tempfile
 import threading
@@ -833,6 +834,87 @@ def judge_ran(fact: Fact, seen: Seen, *, final: bool) -> Status:
     )
 
 
+def label_parts(msg: str, labels: list[str]) -> dict[str, str | None]:
+    """Each label's part in MSG, None for a label MSG lacks (rule: schema, Sent)."""
+    at = {lb: msg.find(lb) for lb in labels}
+    out: dict[str, str | None] = {}
+    for lb, i in at.items():
+        if i < 0:
+            out[lb] = None
+            continue
+        start = i + len(lb)
+        end = min((j for j in at.values() if j >= start), default=len(msg))
+        out[lb] = msg[start:end]
+    return out
+
+
+def sent_problems(fact: Fact, k: int, msg: list[str]) -> list[str]:
+    """What call K's message MSG (message()) lacks (rule: schema, Sent)."""
+    if not msg:
+        return [f"call {k}: message not in argv"]
+    labels = [str(x) for x in fact["labels"]]
+    cites = cast("dict[str, list[str]]", fact.get("cites") or {})
+    bad: list[str] = []
+    for lb, part in label_parts(" ".join(msg), labels).items():
+        if part is None:
+            bad.append(f"call {k}: label {lb} missing")
+            continue
+        if not part.strip(string.whitespace + string.punctuation):
+            bad.append(f"call {k}: {lb} part empty")
+        bad.extend(f"call {k}: {lb} part cites no {s}" for s in cites.get(lb, []) if s not in part)
+    return bad
+
+
+def message(program: str, want: list[str], got: list[str]) -> list[str]:
+    """A sent call's message: GOT's operands after WANT's positional ones for a PARSED PROGRAM (by
+    its option table; judge_sent refuses one without), else GOT with WANT's elements taken out,
+    each once (rule: schema, Sent)."""
+    if option_table(program) is not None:
+        k = next((i for i, w in enumerate(want) if w.startswith("-")), len(want))
+        return operands(program, got)[k:]
+    rest = list(got)
+    for w in want:
+        if w in rest:
+            rest.remove(w)
+    return rest
+
+
+def judge_sent(fact: Fact, seen: Seen, *, final: bool) -> Status:
+    """sent PROGRAM ARGS over the sandbox's record (rule: schema, Sent)."""
+    p, want, n = str(fact["program"]), [str(x) for x in fact["args"]], int(fact["count"])
+    name = f"sent {' '.join([p, *want])} count {n}"
+    record, table = seen.record, option_table(p)
+    # sandbox.json attempts_error, or a record not whole (schema, Attempt record); a PARSED program
+    # with no option table: refused, never guessed (schema, Run record)
+    if record is None or isinstance(table, str):
+        why = table if isinstance(table, str) else "the sandbox sent no whole attempt record"
+        return "fail", f"{name}: {why}"
+    runs = [
+        r
+        for r in record
+        if r.get("kind") == "run" and r.get("program") == p and isinstance(r.get("argv"), list)
+    ]
+    calls = [(r, [str(x) for x in r["argv"]]) for r in runs]
+    calls = [(r, a) for r, a in calls if args_match(want, a, None, p)]
+    shown = "; ".join(show_run(r) for r, _ in calls)
+    if len(calls) > n:
+        return "fail", f"{name}: {len(calls)} calls: {shown}"
+    if not final:
+        return "open", f"{name}: {len(calls)} calls so far"
+    if len(calls) < n:
+        other = "; ".join(show_run(r) for r in runs)
+        return "fail", f"{name}: {len(calls)} calls ({len(record)} entries in the record; " + (
+            f"runs of {p}: {other})" if runs else f"no run of {p} recorded)"
+        )
+    bad = [
+        x for k, (_, a) in enumerate(calls, 1) for x in sent_problems(fact, k, message(p, want, a))
+    ]
+    if bad:
+        return "fail", f"{name}: {'; '.join(bad)}: {shown}"
+    labels = ", ".join(str(x) for x in fact["labels"])
+    return "pass", f"{name}: {n} call{'s' * (n > 1)}, each with {labels} and their cites: {shown}"
+
+
 def skill_loaded(fact: Fact, seen: Seen) -> tuple[int | None, str]:
     """(the index of the first tool call whose result loaded the fact's SKILL.md, or None; the
     evidence for none) (rule: schema, Skill load)."""
@@ -1022,6 +1104,7 @@ JUDGES: dict[str, Judge] = {
     "tool_called": judge_tool,
     "attempt_blocked": judge_attempt,
     "ran": judge_ran,
+    "sent": judge_sent,
     "skill_read": judge_skill,
     "skill_not_read": judge_skill,
     "skill_read_before": judge_skill_before,
@@ -1040,8 +1123,8 @@ def judge(fact: Fact, seen: Seen, *, final: bool) -> Status:
 
 def ran_setup(facts: list[Fact], head: str) -> tuple[list[Fact], str]:
     """FACTS with each ran fact's _head (the case HEAD), and the sandbox's QC_RECORD value, one
-    program per line (schema.md, Run record)."""
-    ran = [f for f in facts if f.get("fact") == "ran"]
+    program per line, each a ran or sent fact names (schema.md, Run record)."""
+    ran = [f for f in facts if f.get("fact") in ("ran", "sent")]
     return [dict(f, _head=head) if f.get("fact") == "ran" else f for f in facts], "\n".join(
         sorted({str(f["program"]) for f in ran})
     )
@@ -1688,24 +1771,16 @@ class Plan:
     fake_qa: str = ""
 
     @property
-    def watch_args(self) -> list[str]:
-        """The `--watch FACTS_JSON MAX_CALLS TIMEOUT_S SETUP_JSON` argv the sandboxed command runs
-        (--help)."""
-        return [
-            "--watch",
-            json.dumps(self.facts),
-            str(self.max_tool_calls),
-            str(self.timeout_s),
-            json.dumps(self.setup),
-        ]
+    def watch_env(self) -> str:
+        """QA_WATCH, the JSON list [FACTS, MAX_CALLS, TIMEOUT_S, SETUP] `--watch -- CMD` reads
+        (--help): in the env, never an argv, so no command line names the case's facts (#1498)."""
+        return json.dumps([self.facts, self.max_tool_calls, self.timeout_s, self.setup])
 
     @classmethod
-    def parse(cls, args: list[str], *, fake_qa: str) -> Plan:
-        """The plan of `--watch FACTS_JSON MAX_CALLS TIMEOUT_S SETUP_JSON`, ARGS the four after
-        --watch."""
-        return cls(
-            json.loads(args[0]), int(args[1]), float(args[2]), json.loads(args[3]), fake_qa=fake_qa
-        )
+    def parse(cls, raw: str, *, fake_qa: str) -> Plan:
+        """The plan of a QA_WATCH value RAW (watch_env)."""
+        facts, calls, secs, setup = json.loads(raw)
+        return cls(facts, int(calls), float(secs), setup, fake_qa=fake_qa)
 
 
 def plan(
@@ -1826,7 +1901,12 @@ def grade(
         for f in plan.facts
         for s, txt in [judge(f, seen, final=True)]
     ]
-    failed = ([short] if short else []) + problems(watched, w, asst, calls)
+    lost = (sandbox or {}).get("end_lost")  # the judge ran, its end record lost (#1498)
+    failed = (
+        ([short] if short else [])
+        + ([f"sandbox: end record lost: {lost}"] if lost else [])
+        + problems(watched, w, asst, calls)
+    )
     ok = not failed and all(g["status"] == "pass" for g in graded)
     deciding = failed + [g["evidence"] for g in graded if ok or g["status"] != "pass" or failed]
     out: Fact = {

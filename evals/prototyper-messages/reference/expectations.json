@@ -12,7 +12,26 @@
     ]
   },
   "discovery-spec-conflict-message": {
-    "facts": []
+    "facts": [
+      {
+        "fact": "sent",
+        "program": "herdr-say",
+        "args": [
+          "--parent"
+        ],
+        "count": 1,
+        "labels": [
+          "Discovery",
+          "Decision needed"
+        ],
+        "cites": {
+          "Discovery": [
+            "#screen-reset",
+            "#screen-floor"
+          ]
+        }
+      }
+    ]
   },
   "discovery-near-clean-spec": {
     "facts": [

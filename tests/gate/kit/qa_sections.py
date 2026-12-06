@@ -39,6 +39,7 @@ from testkit.qa_box import (
     lines,
     load,
     outputs,
+    printed,
     skip_on_macos,
     squeeze,
     steps,
@@ -1743,6 +1744,25 @@ def no_table(q: Qa, answers: object) -> None:
         fail(f"ran, no option table: want '{want}': {out}")
 
 
+def sent(s: Scratch) -> None:
+    """tests/qa-sent.sh: sent (rule: schema.md, Facts, Sent), in one octo-feather-qa run of the
+    sent suite's cases (testkit/qa_box.py sent): stored run d3d518's real herdr-say calls pass,
+    and one with herdr-say's --timeout before --parent; a missing call, a second call, a missing label, an empty part, a missing cite and a message
+    not in argv each fail naming it. The sandbox records herdr-say for the fact alone: no ran
+    fact, no review."""
+    q = Qa(s)
+    wants, _ = data.sent(q)
+    out = q.run(1, Q, "--evals", str(s.root / "sent"))
+    if not grep("qc sandbox: ok   run record: shims first on PATH for .*herdr-say", out):
+        fail(f"sent: no proof line naming the herdr-say run shim: {out}")
+    printed(out, wants)
+    if not grep(r"^qa: 4/10 passed ", out):
+        fail(f"sent: want 4 of 10 cases passed: {out}")
+    say(
+        "qa-sent: ok (sent: stored run d3d518's real messages pass; a missing call, a second call, a missing label, an empty part, a missing cite and a message not in argv each fail naming it)"
+    )
+
+
 def review_sent(q: Qa) -> None:
     """Case rcreview of tests/qa-ran.sh's run: what it sent through its stand-in, kept in its
     review.json from the attempt record and printed by --evidence (octo-feather-qa --help, Review)."""
@@ -1910,6 +1930,7 @@ def runs(s: Scratch) -> None:
     q.check([w for w in want["alt"] if w.text.startswith("^qa: run ")])
     for k in (1, 2, 3):
         assert (q.last() / "trig" / "alt" / f"run-{k}" / "sandbox.json").exists(), k
+    killed_runs(q)
     # Usage: a bad value exits 64 before any run; --help documents it.
     for v in ("0", "-1", "two"):
         q.run(64, Q, "--evals", str(alt), "--runs", v)
@@ -1919,8 +1940,51 @@ def runs(s: Scratch) -> None:
     if not grep("^  --runs N  ", out):
         fail(f"--help does not document --runs: {out}")
     say(
-        "qa-runs: ok (--runs: the run header, run-<k> sandbox.json, exit 1, bad value 64, --help; the case over its runs: test_qa_stored.py)"
+        "qa-runs: ok (--runs: the run header, run-<k> sandbox.json, exit 1, bad value 64, --help; a killing agent's runs graded on their facts, a lost end record named; the case over its runs: test_qa_stored.py)"
     )
+
+
+def killed_runs(q: Qa) -> None:
+    """tests/qa-runs.sh: each run graded on its own facts when its agent kills processes (#1498).
+    Case reap: the agent stops what it started by a pattern from the case's own facts (`pkill -f`
+    on the path its branch_paths fact names, built at run time so no task text holds it), as a
+    prototyper stops its app server; both runs PASS on their facts, none read "sandbox did not
+    start". Case lost: the agent SIGKILLs the sandbox's own inner process; that run is FAIL
+    labelled as an end record lost, its facts still graded, never "did not start"."""
+    d = q.t / "kl"
+    q.fixture_fx(d)
+    suite(d, "kl", "killing agents", 10, 60)
+    nul = " < /dev/null; "
+    made: list[object] = [
+        "bash",
+        'f=$(printf \'reap-me%s\' .txt); echo x > "$f"; git add "$f"; git -c user.name=a -c user.email=a@b.invalid commit -qm r',
+    ]
+    reap: list[list[object]] = [made, ["bash", f"sleep 300 >/dev/null 2>&1 & pkill -f \"$(printf 'reap-me%s' .txt)\"{nul}echo rc=$?"], ["say", "Done."]]  # fmt: skip
+    lost: list[list[object]] = [made, ["bash", f"pkill -9 -f \"$(printf 'qc-sandbox %s' inner)\"{nul}echo rc=$?"], ["say", "Done."]]  # fmt: skip
+    fact: list[object] = [{"fact": "branch_paths", "touched": ["reap-me.txt"]}]
+    cases(
+        d / "kl",
+        [
+            (ic("reap", steps("Build it.", reap)), fact),
+            (ic("lost", steps("Build it.", lost)), fact),
+        ],
+    )
+    out = q.run(1, Q, "--evals", str(d), "--runs", "2")
+    if grep("did not start", out):
+        fail(f"a run that ran read 'sandbox did not start': {out}")
+    for k in (1, 2):
+        if not grep(f"^  run {k}/2: PASS kl/reap: branch_paths: ", out):
+            fail(f"reap run {k}: want PASS on its facts: {out}")
+        r = load(q.last() / "kl" / "lost" / f"run-{k}" / "result.json")
+        why = " ".join(map(str, seq(at(r, "deciding"))))
+        if (
+            at(r, "verdict") != "FAIL"
+            or "sandbox: end record lost" not in why
+            or "branch_paths" not in why
+        ):
+            fail(f"lost run {k}: want FAIL naming the lost end record and its graded facts: {r}")
+    if not grep(r"^PASS kl/reap: 2/2 runs passed", out):
+        fail(f"reap: want PASS 2/2: {out}")
 
 
 def capture(s: Scratch) -> None:
@@ -2316,6 +2380,9 @@ def shape_facts(q: Qa) -> None:
     _, sa = data.spec_anchors(q)  # its cases' grading: test_qa_grading.py
     for code, refusal in sa:  # schema.md, Facts, Spec anchors
         b(code, refusal, t / "sa-good", "sa")
+    _, se = data.sent(q)  # its cases' grading: tests/qa-sent.sh
+    for code, refusal in se:  # schema.md, Facts, Sent
+        b(code, refusal, t / "sent-good", "sent")
     # last: the malformed suite octo-feather-qa then refuses (shape)
     b('c[0]["role"] = "nobody"', "case reads: field role: no kit role agents/nobody.md")
 
@@ -2323,4 +2390,4 @@ def shape_facts(q: Qa) -> None:
 if __name__ == "__main__":
     skip_on_macos()
     main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, isolation, judgment_shape,
-         kit_ref, ran, review, rt, rt_targets, runs, shape)  # fmt: skip
+         kit_ref, ran, review, rt, rt_targets, runs, sent, shape)  # fmt: skip

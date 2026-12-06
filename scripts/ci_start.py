@@ -94,7 +94,7 @@ def workflow_jobs(head: str, path: str) -> int | None:
 
 def ci_full_run(head: str, repo: str | None) -> tuple[list[str], list[str]]:
     """([], a line per job) once CI's full run on HEAD has started, else (why not, []); the rule: issue-lifecycle
-    #acceptance-ci-alongside. Read for each workflow's latest run on HEAD: its jobs (REST), and the count of jobs its
+    #acceptance-ci-alongside. Read for each workflow's run on HEAD (merge_ask.current_runs): its jobs (REST), and the count of jobs its
     workflow file defines at HEAD, since GitHub lists a job that waits on `needs` only once those finish (run
     42118019970: check created when scope completed)."""
     api = f"repos/{repo or '{owner}/{repo}'}/actions"
@@ -105,11 +105,7 @@ def ci_full_run(head: str, repo: str | None) -> tuple[list[str], list[str]]:
         except (ValueError, KeyError, TypeError):
             raise Refuse(f"gh api {path} printed no {key}: check the gh on PATH ({out[:100]!r})")
         return [cast("dict[str, object]", r) for r in got if isinstance(r, dict)]
-    latest: dict[str, dict[str, object]] = {}
-    for r in read(f"runs?head_sha={head}&per_page=100", "workflow_runs"):
-        w = str(r.get("workflow_id"))
-        if w not in latest or int(str(r.get("id") or 0)) > int(str(latest[w].get("id") or 0)):
-            latest[w] = r
+    latest = merge_ask.current_runs(read(f"runs?head_sha={head}&per_page=100", "workflow_runs"), "workflow_id")
     if not latest:
         return ["no workflow run on it yet"], []
     why: list[str] = []; lines: list[str] = []

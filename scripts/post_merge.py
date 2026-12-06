@@ -1307,15 +1307,21 @@ def _children_cpu() -> float:
 def map_end(lanes: Path, result: str, status: str, show: Callable[[str], None]) -> int:
     """The map job unit's stop hook (--help, step 5): a job that ended with a build still running
     (killed, timed out, crashed) has that build recorded failed, its scratch worktree removed, the
-    queued merge dropped, and its lane's director told once; else nothing."""
+    queued merge dropped, and its lane's director told once; one killed at its limit while still
+    waiting for a fast-run turn (no scratch tree yet: map_job) is recorded and told as never having
+    got a turn, no failed build (#1451); else nothing."""
     at = top()
     maps = map_dir(at)
     why = f"unit {_map_unit(maps)} ended {result} ({status}) while building"
     with _build_locked(maps) as b:
         r, q = b["running"], b["queued"]
+        waited = bool(r) and result == "timeout" and not r.get("tree")
+        if waited:
+            why = f"unit {_map_unit(maps)} ended {result} ({status}) still waiting for a turn"
         if r:
             b["last"] = {"merge": r.get("merge"), "lane": r.get("lane"), "pr": r.get("pr")}
-            b["last"] |= {"full": r.get("full"), "result": "failed", "why": why, "ended": now()}
+            b["last"] |= {"full": r.get("full"), "result": "no turn" if waited else "failed"}
+            b["last"] |= {"why": why, "ended": now()}
             b["running"] = b["queued"] = None
     show(f"map job unit {_map_unit(maps)} ended: {result} ({status})")
     if not r:
@@ -1325,6 +1331,14 @@ def map_end(lanes: Path, result: str, status: str, show: Callable[[str], None]) 
         _git(at, "worktree", "prune", ok=(0, 128), what="clone")
     if q:
         why += f"; queued {str(q.get('merge'))[:12]} not built (the next merge's routine builds)"
+    if waited:
+        m = str(r.get("merge"))
+        msg = (
+            f"coverage map job for {m[:12]} (lane {r.get('lane')}, PR #{r.get('pr')}) never got a "
+            f"fast-run turn before its limit ({why}): no build ran, no map written for {m[:12]}, "
+            "the previous map stays the one just fast selects from; the next merge's routine builds"
+        )
+        return tell_director(lanes, str(r.get("lane")), f"coverage map {m}", msg, show)
     return _map_told(lanes, r, why, show)
 
 
@@ -2698,6 +2712,15 @@ _STEPS: tuple[tuple[str, Callable[[PostMerge], str]], ...] = (
 STEPS = tuple(name for name, _ in _STEPS)  # the steps' names, in order
 
 
+def _said(s: Step) -> str:
+    """S's word in its step line, the summary and the close report: its outcome, but step 5's ok
+    the map job's own word, as its line starts (_map: started, queued, already done, already
+    started, already queued, skipped, not started), never ok for a build not ended (#1451). The
+    outcome itself, which resume reads, stays."""
+    got = re.match(r"coverage map: ([a-z ]+): ", s.line) if s.name == "coverage map" else None
+    return got[1] if got and s.outcome == "ok" else s.outcome
+
+
 def _outcome(step: Callable[[PostMerge], str]) -> Callable[[PostMerge], tuple[Outcome, str]]:
     """STEP as run takes it: its line, and ok, or stopped on a refusal or gh's unexpected data,
     or pending."""
@@ -2721,13 +2744,14 @@ def post_merge(pm: PostMerge, show: Callable[[str], None]) -> Ran:
 
     def shown(s: Step, how: Literal["recorded", "ran"]) -> None:
         again = f" (recorded {s.at}, not rerun)" if how == "recorded" else ""
-        show(f"step {s.number} {s.name}: {s.outcome}: {s.line}{again}")
+        show(f"step {s.number} {s.name}: {_said(s)}: {s.line}{again}")
 
     steps = [(name, _outcome(step)) for name, step in _STEPS]
     rec = run(pm.lane, pm, steps, shown, records(pm.lanes))
     ran = rec.steps
     outcomes = [f"step {s.number} {s.name} {s.outcome}" for s in ran]
     outcomes += [f"step {n} {name} not run" for n, name in enumerate(STEPS, 1) if n > len(ran)]
+    summary = [f"step {s.number} {s.name} {_said(s)}" for s in ran] + outcomes[len(ran) :]
     told = (
         f"; NOT told: {', '.join(pm.not_told)} (step 7 names each re-send)" if pm.not_told else ""
     )
@@ -2741,7 +2765,7 @@ def post_merge(pm: PostMerge, show: Callable[[str], None]) -> Ran:
     if pm.map_failed:  # step 5's build not started: a failed build, told once (--help, step 5)
         r = {"merge": pm.merge, "lane": pm.lane, "pr": pm.pr}
         unsent |= _map_told(pm.lanes, r, pm.map_failed, show)
-    show(f"post-merge {pm.lane} PR #{pm.pr}: {'; '.join(outcomes)}{told}")
+    show(f"post-merge {pm.lane} PR #{pm.pr}: {'; '.join(summary)}{told}")
     if unsent:
         return Ran(rec, 1)
     if all(o.endswith((" ok", " pending")) for o in outcomes):
@@ -2991,7 +3015,7 @@ def _tell_end(lanes: Path, rec: Record, show: Callable[[str], None]) -> int:
         return 0
     t7 = rec.steps[-1].line
     kept = [x for x in t7.split("; ") if "kept" in x]
-    summary = "; ".join(f"step {s.number} {s.name} {s.outcome}" for s in rec.steps)
+    summary = "; ".join(f"step {s.number} {s.name} {_said(s)}" for s in rec.steps)
     closed = f"lane {rec.lane} closed: PR #{rec.pr} merged as {rec.merge[:12]}; post-merge"
     msg = " | ".join(
         [
@@ -3427,10 +3451,10 @@ def relay_carry(
 
 def relay_left(s: "Snapshot", approved: str, head: str) -> list[str]:
     """A line per commit after APPROVED up to HEAD that does not carry a relay (--help, relay), over S's git
-    facts as merge_ask read them: a non-merge commit, a qc status-only commit (merge-ask's QC_COMMIT, only the
-    status files), each with its files; a resolved main merge with its resolution files and the clear `verdict
+    facts as merge_ask read them: a non-merge commit that is no qc status-only commit (merge_ask.qc_status_only),
+    with its files; a resolved main merge with its resolution files and the clear `verdict
     --resolution` comment naming it (merge_ask.resolution_verdicts); a merge not of main; a wrapper that is not
-    tree-equal. A clean main merge and a tree-equal wrapper are not listed."""  # noqa: E501
+    tree-equal. A clean main merge, a qc status-only commit and a tree-equal wrapper are not listed."""  # noqa: E501
     import merge_ask  # noqa: PLC0415
 
     g = s.git
@@ -3443,9 +3467,8 @@ def relay_left(s: "Snapshot", approved: str, head: str) -> list[str]:
         k, m = g.commits[c], g.commits[c].merge
         files = ", ".join(sorted(k.files)) or "no file"
         if len(k.parents) == 1:
-            q = merge_ask.QC_COMMIT.match(k.subject)
-            what = "qc status-only commit" if q and q.group(2) and k.files <= status else "commit"
-            out.append(f"  {c[:12]} {what} {k.subject!r}: {files}")
+            if not merge_ask.qc_status_only(k, status):
+                out.append(f"  {c[:12]} commit {k.subject!r}: {files}")
         elif m is not None and m.onto and (m.conflict or m.beyond is not None):
             said = verdicts.get(c, "none on the PR")
             out.append(
@@ -3805,7 +3828,8 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
            1 or 2 waiting for nobody goes, `allowed: PR #<n> at <sha12>, its merge ask (<the tier block>)` on stderr
            (`on the director's relay ...` when a relay let it). Any other goes only on the director's relay of lane NAME's merge on
            record (relay, below) naming HEAD, or naming an earlier head when the commits between are only merges
-           of main the one-head check proves clean (#lanes-one-head; printed `relay carried: ...`). No relay
+           of main the one-head check proves clean and qc's status-only commits (#lanes-one-head,
+           #gates-merge-guard; printed `relay carried: ...`, naming each). No relay
            refuses, `its merge waits for <whom>` (the owner; the director's order, naming each set-back PR) with
            the tier block (its form: merge-ask) and `PR #<n> stays open`; a relay naming another head refuses
            naming the head it allows, the head given and why it does not carry
@@ -3840,17 +3864,18 @@ post_merge asked(), is written only once the PR merged: never a relay's source.)
 HEAD must carry to it, proved by merge-ask's own relay proof (merge_ask.relay_proof, the one merge's `relay
 carried` runs; spec issue-lifecycle #lanes-one-head, #gates-merge-guard) over the PR read as merge reads it
 (--repo, else the lane record's `repository`), run in a checkout holding both heads: only clean merges of main
-between them (or integrate's wrapper of one, tree-equal), the lane's hunks identical. A merge that resolved a
-conflict or changed anything beyond git's automatic merge does not carry (a new merge ask, #gates-merge), nor
-does any commit that is no merge, a qc status-only commit included. Carried: `, carried: <proof>` on that line,
+between them (or integrate's wrapper of one, tree-equal), the lane's hunks identical, and qc's status-only
+commits (what one is: merge_ask.qc_status_only), the proof naming each merge and each qc commit. A merge that
+resolved a conflict or changed anything beyond git's automatic merge does not carry (a new merge ask,
+#gates-merge), nor does any other commit that is no merge: a status-file-only commit under another message, or
+qc's message on a commit changing another path. Carried: `, carried: <proof>` on that line,
 and the line records "approved", "from" (--approved or relay) and "proof". Not carried: refused, nothing
 recorded, naming why, then `commits after <sha12> that do not carry, for the owner:` (what the director takes
-to the owner), one line each, git's order: `  <sha12> commit '<subject>': <files>`, `  <sha12> qc status-only
-commit '<subject>': <files>` (merge-ask's qc commit, only the status files), `  <sha12> resolved main merge
+to the owner), one line each, git's order: `  <sha12> commit '<subject>': <files>`, `  <sha12> resolved main merge
 '<subject>': <resolution files>; resolution verdict: <URL>|none on the PR` (the clear `verdict --resolution`
 comment naming it, read as merge-ask reads them), `  <sha12> merge not of main ...`, `  <sha12> wrapper merge
-...: <each wrapper condition it fails>`; a clean main merge and a tree-equal wrapper are not listed. Then the
-rerun once the owner approves them.
+...: <each wrapper condition it fails>`; a clean main merge, a qc status-only commit and a tree-equal wrapper
+are not listed. Then the rerun once the owner approves them.
 --owner-approved LINK (an http(s) link to the owner's word, required: none or another value refuses) records it
 anyway, `not carried; the owner approved the commits after it: <LINK>` and those commits printed, the line
 holding "owner": LINK. HEAD not the PR's head refuses.
@@ -3965,8 +3990,14 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    leaves every map as it was, so select keeps the previous one, and tells the merge's
                    lane's director once (`coverage map build for <m> (lane <lane>, PR #<n>) failed: <why>;
                    ...`, as the routine's stops are told); a unit ended while building has that recorded
-                   by its stop hook, its scratch worktree removed and the queued merge dropped. Always ok:
-                   it never stops the routine.
+                   by its stop hook, its scratch worktree removed and the queued merge dropped. A unit
+                   killed at its limit while still waiting for a fast-run turn built nothing: its stop
+                   hook records it `no turn`, drops the queued merge, and tells the director once that the
+                   job never got a turn (`coverage map job for <m> (lane <lane>, PR #<n>) never got a
+                   fast-run turn before its limit (<why>): ...`), no failed build (#1451). Always ok: it
+                   never stops the routine; its word in the step line, the summary and the close report is
+                   the map's own (started, queued, already done, already started, already queued, skipped,
+                   not started), never ok for a build not ended (#1451).
                    Then the parity pass (#1363; quality #acceptance-parity-pass-due, #acceptance-parity-pass-capped,
                    #acceptance-parity-pass-told, #acceptance-parity-network-free), its line after the map's, `; `
                    between: where the merge commit holds no tests/parity/lever.py, `parity pass: skipped: <checkout>
@@ -4078,7 +4109,7 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    deleted only when it is an ancestor of the merge commit; then `git push origin --delete <branch>`
                    when origin has it. Gone already prints `already`; review rows, spools and records stay
 Each step prints one line as it finishes, `step <n> <name>: ok: <what>` or `step <n> <name>: stopped: <why>`;
-a stopped step runs no later step. The last line is the summary, each step's outcome (ok, stopped, not run):
+a stopped step runs no later step (step 5's ok is the map's word: step 5). The last line is the summary, each step's outcome (ok, stopped, not run):
 `post-merge <lane> PR #<n>: step 1 merged ok; step 2 main CI ok`, ending `; NOT told: <lane> <pane>, ... (step 7
 names each re-send)` when step 7 failed a send. Exit 0 when every step is ok, 1 when one (not merged, merged at another head, a red run named by its URL, no run within the bound, a watch that failed,
 a checkout kept, a supervisor not told, a teardown refusal), 3 when steps 1-7 are ok and step 8 is pending (the run at the merge; the
