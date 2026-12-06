@@ -20,6 +20,10 @@ Interface:
         The due check both edges call (`merge`, `start`): the due days of REPO (None: every
         record's), as HELP says, None when none; no gh call. Due.line the director's line,
         Due.key its tell key, Due.told whether a post-merge record's told holds that key.
+    prior(repo, err) -> Prior
+        Each spec's count of prior criteria on REPO's default branch (None: the current dir's
+        repo), as HELP's digest says; the factory report shows it per open lane's repository
+        (scripts/lane_reporting.py). ERR raised naming the fix when GitHub cannot say.
     veto(args, said, state, err) -> str
         `veto PR [--repo O/R] --said WORDS` (issue 1341): the owner's veto of a merge a sent
         digest listed filed as a repair lane's parent issue, one director-log `veto` line
@@ -37,7 +41,11 @@ import hashlib
 import json
 import re
 import shlex
+import subprocess
+import sys
+import tempfile
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict, cast
 
 import post_merge
@@ -50,7 +58,7 @@ from merge_ask import VALIDATE
 from tracker_calls import KIT, gh, tracker
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Sequence
 
 # octo-feather-lane --help's chunk of merge_digest, joined in lane_cli.HELP_ORDER by help_doc.
 HELP = {
@@ -98,6 +106,18 @@ it): `merge digest due for <days>: octo-feather-lane digest [--repo O/R], send i
 owner, then octo-feather-lane digest [--repo O/R] --sent <sha12>` (--repo the lane record's
 `repository`); a check that fails is named on stderr, exit 1, and the routine still runs.
 `start` prints the same line first (no --repo), before its steps, whatever it does after.
+
+After the days, before the sha256 line (issue 1491; issue-lifecycle #gates-digest,
+#spec-status-prior), a blank line and each spec's count of prior criteria on the default branch,
+neither owed nor proven: `Prior criteria on the default branch (<O/R or this repository>,
+docs/specs/*.status.json; neither owed nor proven):`, then `  <spec>: <n> prior` for each spec
+with any, by name (a spec with none is left out), then `  total: <n> prior in <k> of <m> specs`.
+Read from GitHub's default branch: `gh api repos/<O/R or {owner}/{repo}>/contents/docs/specs`
+(validated against schemas/gh-contents-dir.schema.json; GitHub's 404, no such dir, is no spec),
+then each `*.status.json` file in it with `gh api repos/.../contents/docs/specs/<file> -H Accept:
+application/vnd.github.raw`, counted by the one counter, `octo-feather-spec-status show
+--counts`; a file it cannot count prints `  unread: docs/specs/<file>: <why>` and is not in the
+total. gh failing otherwise refuses, as above. No digest due: no such block.
 
 `--sent SHA12` (12 to 64 hex) runs only in the director's pane, by `relay`'s check (below),
 else refuses, `only the director records a digest sent`, nothing recorded and no gh call. It
@@ -436,8 +456,101 @@ def _made(
             out += ["", *_shown(p, rec)]
         blocks.append("\n".join(out))
         numbers += [p.number for p in prs]
+    where = f"{repo or 'this repository'}, {SPECS}/*.status.json; neither owed nor proven"
+    blocks.append(
+        "\n".join([f"Prior criteria on the default branch ({where}):", *prior(repo, err).lines])
+    )
     text = "\n\n".join(blocks)
     return text, days, numbers, hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class Prior:
+    """Each spec's count of prior criteria on a default branch (its status file's): COUNTS by spec
+    name, each status file counted; UNREAD (docs/specs/<file>, why) per file the counter could not
+    count."""
+
+    counts: dict[str, int]
+    unread: tuple[tuple[str, str], ...]
+
+    @property
+    def lines(self) -> list[str]:
+        """Each spec with prior criteria and its count, by name, each unread file, the total."""
+        some = sorted((s, n) for s, n in self.counts.items() if n)
+        out = [f"  {s}: {n} prior" for s, n in some]
+        out += [f"  unread: {f}: {why}" for f, why in self.unread]
+        total = sum(n for _, n in some)
+        return [*out, f"  total: {total} prior in {len(some)} of {len(self.counts)} specs"]
+
+
+SPECS = "docs/specs"
+CONTENTS = KIT / "schemas" / "gh-contents-dir.schema.json"
+RAW = ["-H", "Accept: application/vnd.github.raw"]
+COUNTED = re.compile(r"(?P<file>[^/]+)\.status\.json: \d+ planned, (?P<prior>\d+) prior, \d+ built")
+
+
+class _GhEntry(TypedDict):
+    name: str
+    type: str
+
+
+def prior(repo: str | None, err: type[Exception]) -> Prior:
+    """Each spec's prior count on REPO's default branch (the module docstring; HELP, digest)."""
+    where = f"repos/{repo or '{owner}/{repo}'}/contents/{SPECS}"
+    fix = f"check {repo or 'this repository'} exists, and gh auth status; no prior count read"
+    try:
+        got = gh(["api", where], fix, err=err)
+    except err as e:
+        if "HTTP 404" not in str(e):
+            raise
+        return Prior({}, ())  # no docs/specs on the default branch: no spec
+    listed = cast(
+        "list[_GhEntry]", _valid(got, CONTENTS, "gh api contents", err, "no prior count read")
+    )
+    names = sorted(
+        e["name"] for e in listed if e["type"] == "file" and e["name"].endswith(".status.json")
+    )
+    with tempfile.TemporaryDirectory() as d:
+        for n in names:
+            (Path(d) / n).write_text(
+                gh(["api", f"{where}/{n}", *RAW], fix, err=err), encoding="utf-8"
+            )
+        return _counted(d, names, err)
+
+
+def _counted(d: str, names: Sequence[str], err: type[Exception]) -> Prior:
+    """NAMES in dir D counted by `octo-feather-spec-status show --counts` (the one counter)."""
+    if not names:
+        return Prior({}, ())
+    counter = [
+        sys.executable,
+        str(KIT / "scripts" / "octo-feather-spec-status"),
+        "show",
+        "--counts",
+    ]
+    try:
+        p = subprocess.run([*counter, d], capture_output=True, text=True, check=False)
+    except OSError as e:
+        msg = f"cannot run octo-feather-spec-status ({e}); no prior count read"
+        raise err(msg) from e
+    counts = {
+        m["file"]: int(m["prior"])
+        for x in p.stdout.splitlines()
+        if (m := COUNTED.fullmatch(x.removeprefix(f"{d}/")))
+    }
+    unread: list[tuple[str, str]] = []
+    for n in names:
+        if n.removesuffix(".status.json") in counts:
+            continue
+        said = [
+            x.removeprefix(f"{d}/{n}: ")
+            for x in p.stderr.splitlines()
+            if x.startswith(f"{d}/{n}: ")
+        ]
+        unread.append(
+            (f"{SPECS}/{n}", "; ".join(said) or f"octo-feather-spec-status exit {p.returncode}")
+        )
+    return Prior(counts, tuple(unread))
 
 
 def _due_days(

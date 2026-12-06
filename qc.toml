@@ -117,6 +117,12 @@ covers = ["scripts/octo-feather-gate", "scripts/octo-feather-spec-status", "scri
 [demo."issue-lifecycle#acceptance-status-prior-init"]
 covers = ["scripts/octo-feather-accepted", "scripts/octo-feather-gate", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
+[demo."issue-lifecycle#acceptance-digest-prior-count"]
+covers = ["schemas/gh-contents-dir.schema.json", "schemas/gh-pr-merged.schema.json", "schemas/gh-repo-default-branch.schema.json", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/tracker_calls.py", "tests/gate/kit/lane_prior.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/recordings/lane-digest-1339.json", "tests/gate/kit/testkit/recordings/realcase-prior-1491.json"]
+
+[demo."comms#acceptance-report-prior-count"]
+covers = ["schemas/gh-contents-dir.schema.json", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/tracker_calls.py", "tests/gate/kit/lane_prior.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/recordings/realcase-prior-1491.json"]
+
 [demo."issue-lifecycle#acceptance-spec-pr-prior-counts"]
 covers = ["scripts/octo-feather-accepted", "scripts/octo-feather-gate", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
