@@ -1,0 +1,23 @@
+[
+ {
+  "request": "pr view 67 --json state,mergeCommit,headRefOid",
+  "out": "{\"headRefOid\":\"9e0ae473c86c539baeb5c8b86612747528f10cb9\",\"mergeCommit\":{\"oid\":\"ac3e4b9955d30d81fc898c36468fcd80737d1c51\"},\"state\":\"MERGED\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: realcase after the #1462 demo: spec PR #67 of spec/gh1459-conflict (a prototype changing README.md and adding realcase/gh1459-conflict.txt) merged with a merge commit, then PR #68 merged, moving main in both those files, and #69 (removing a review spool file #68 committed by mistake); a fresh clone's octo-feather-lane promote gh1459-conflict then stops naming README.md and realcase/gh1459-conflict.txt: the three merges as gh lists them, their files read from the bundle prototype-conflict-realcase.bundle (tests/gate/kit/prototype_promote.py); captured by tests/gate/kit/testkit/capture.py from scenarios/lane-promote-conflict-realcase.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "pr view 68 --json state,mergeCommit,headRefOid",
+  "out": "{\"headRefOid\":\"54985acb6738a591d50d32b03e0296339b15d8d5\",\"mergeCommit\":{\"oid\":\"141af3f45dfd46119d97ff7588646ee28a8f2db9\"},\"state\":\"MERGED\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: realcase after the #1462 demo: spec PR #67 of spec/gh1459-conflict (a prototype changing README.md and adding realcase/gh1459-conflict.txt) merged with a merge commit, then PR #68 merged, moving main in both those files, and #69 (removing a review spool file #68 committed by mistake); a fresh clone's octo-feather-lane promote gh1459-conflict then stops naming README.md and realcase/gh1459-conflict.txt: the three merges as gh lists them, their files read from the bundle prototype-conflict-realcase.bundle (tests/gate/kit/prototype_promote.py); captured by tests/gate/kit/testkit/capture.py from scenarios/lane-promote-conflict-realcase.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "pr view 69 --json state,mergeCommit,headRefOid",
+  "out": "{\"headRefOid\":\"b4ed2e59501491138d236afac4ad217af547dedc\",\"mergeCommit\":{\"oid\":\"d4ef4d7a0c2545c410fc920665b5461868cf61a0\"},\"state\":\"MERGED\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-04: realcase after the #1462 demo: spec PR #67 of spec/gh1459-conflict (a prototype changing README.md and adding realcase/gh1459-conflict.txt) merged with a merge commit, then PR #68 merged, moving main in both those files, and #69 (removing a review spool file #68 committed by mistake); a fresh clone's octo-feather-lane promote gh1459-conflict then stops naming README.md and realcase/gh1459-conflict.txt: the three merges as gh lists them, their files read from the bundle prototype-conflict-realcase.bundle (tests/gate/kit/prototype_promote.py); captured by tests/gate/kit/testkit/capture.py from scenarios/lane-promote-conflict-realcase.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ }
+]

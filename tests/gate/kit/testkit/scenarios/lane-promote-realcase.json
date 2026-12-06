@@ -1,0 +1,9 @@
+{
+ "tape": "lane-promote-realcase.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "about": "realcase after the #1461 demo: spec PR #62 merged (a merge commit), main advanced by #64 (README only), then lane branch gh1459-promote-demo from that main, its first commit octo-feather-lane promote gh1459-demo's, pushed, its draft PR #65 opened: the spec PR's merge and the draft PR's commits as gh lists them (tests/gate/kit/prototype_promote.py)",
+ "commands": [
+  ["gh", "pr", "view", "62", "--json", "state,mergeCommit,headRefOid"],
+  ["gh", "pr", "view", "65", "--json", "isDraft,baseRefName,headRefName,commits"]
+ ]
+}

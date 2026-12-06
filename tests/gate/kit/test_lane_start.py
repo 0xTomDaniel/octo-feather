@@ -6,6 +6,8 @@ from collections.abc import Callable
 import pytest
 from lane_start import (
     behind_kit,
+    build_context,
+    build_context_none,
     exists,
     filed_stopped,
     files,
@@ -104,6 +106,20 @@ def test_lane_start_unknown_send(case: Case) -> None:
 )
 def test_lane_start_behind_kit(case: Case) -> None:
     case(behind_kit)
+
+
+@pytest.mark.criterion(
+    "prototyping#acceptance-build-context", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_build_context(case: Case) -> None:
+    case(build_context)
+
+
+@pytest.mark.criterion(
+    "prototyping#acceptance-build-context", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_build_context_none(case: Case) -> None:
+    case(build_context_none)
 
 
 def test_lane_start_help(case: Case) -> None:

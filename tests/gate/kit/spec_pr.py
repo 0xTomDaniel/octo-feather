@@ -24,7 +24,9 @@ refs/pull/44, 56 and 58/head as GitHub served them, tags published-demo, publish
 published-push, the heads each demo pushed), so the merge of main and the status commit this
 command makes here, with the demo's identity and dates, are the demo's to the byte, and every
 recorded request matches. The still-skipped refusal has no recording: the scope job leaves its
-output empty on a reopened run, so the check job always runs then.
+output empty on a reopened run, so the check job always runs then. The prototype demo (#1461;
+`prototype`, its docstring) has its own bundle, testkit/recordings/prototype-realcase.bundle, and
+tape, spec-pr-prototype.json.
 """
 
 from __future__ import annotations
@@ -32,9 +34,10 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 from testkit import FIXTURES, HERE, ROOT, kit, main
+from testkit.prototype import freeze
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -87,6 +90,8 @@ class Demo(NamedTuple):
     args: tuple[
         str, ...
     ]  # SPEC named (main holds the accepted commit: the default pick finds none)
+    bundle: Path = BUNDLE  # the demo's git side (the module docstring)
+    spec: str = SPEC  # the spec accepted
 
 
 def handoff(stamp: str, hid: str, at: str, version: str) -> tuple[str, str]:
@@ -565,7 +570,7 @@ class Realcase(Target):
     def __init__(self, s: Scratch, demo: Demo, tape: list[dict[str, object]]) -> None:
         super().__init__(s, demo.branch)
         s.git(s.root, "init", "-q", "--bare", "-b", "main", str(self.origin))
-        s.git(self.origin, "fetch", "-q", str(BUNDLE), "refs/*:refs/*")
+        s.git(self.origin, "fetch", "-q", str(demo.bundle), "refs/*:refs/*")
         self.main = s.git(self.origin, "rev-parse", demo.main)
         s.git(self.origin, "update-ref", "refs/heads/main", self.main)
         s.git(self.origin, "update-ref", f"refs/heads/{demo.branch}", f"{demo.start}^{{commit}}")
@@ -579,7 +584,7 @@ class Realcase(Target):
         a = said.split("\n")
         self.identity(AUTHOR="\n".join(a[:3]), COMMITTER="\n".join(a[3:]))
         assert s.git(self.origin, "rev-parse", f"{demo.branch}~0") != "", demo.branch
-        self.accept(SPEC, demo.row["slug"], demo.row["id"], demo.row["base"], demo.handoff)
+        self.accept(demo.spec, demo.row["slug"], demo.row["id"], demo.row["base"], demo.handoff)
         self.notes.write_text(demo.notes)
         s.gh.store("tape.json", tape)
 
@@ -783,6 +788,176 @@ def no_ci(s: Scratch) -> None:
     assert not [x for x in s.gh.log() if x.startswith("run list")], s.gh.log()
 
 
+PROTO_SPEC = "docs/specs/gh1459-demo.spec.html"
+PROTO_STATUS = "docs/specs/gh1459-demo.status.json"
+PROTOTYPED = RECORDINGS / "spec-pr-prototype.json"
+# The realcase repository's merge commit setting, allowed, as the kickoff check reads it on a
+# candidate (scripts/octo-feather-accepted --help, Merge mode; #1464): recorded after the demo.
+MERGE_ALLOWED = RECORDINGS / "merge-mode-allowed.json"
+# The prototype's files across both freezes: the accepted (second) candidate's two, and the one
+# its first candidate added that the second freeze withdrew.
+PROTO_FILES = ("realcase/app/greet.py", "realcase/app/test_greet.sh")
+WITHDRAWN = "realcase/app/notes.txt"
+PROTOTYPE = Demo(
+    "spec/gh1459-demo",
+    "main-before",
+    "published",
+    {
+        "id": f"spec:gh1459-demo:octo-feather-realcase::{PROTO_SPEC}",
+        "slug": "gh1459-demo",
+        "base": "50429368a030ad7ef48fd948591bfe614215562e",
+    },
+    (
+        "1796492000000000000-handoff-hgh1459demo1.json",
+        (
+            '{"id": "hgh1459demo1", "event": "handoff", "anchorId": "", "target": null, '
+            f'"quote": null, "text": "batch from http", "actor": "{SIDE}", '
+            '"createdAt": "2026-12-04T17:31:00.000Z", "schemaVersion": 1, "version": '
+            '"8d88720df59f8c9808eb5e2f433576ea331fe9d1893ed79501668b98e8aff461"}'
+        ),
+    ),
+    "Build notes (the shaper's, not spec text): the prototype demo of lane gh1459, #1461.\n"
+    "One lane owns the prototype: it promotes it first.\n",
+    PROTOTYPED,
+    "accepted",
+    (),
+    RECORDINGS / "prototype-realcase.bundle",
+    PROTO_SPEC,
+)
+
+
+def recorded(tape: Path, request: str) -> object:
+    """The answer TAPE recorded for REQUEST, parsed."""
+    return json.loads(
+        next(r["out"] for r in json.loads(tape.read_text()) if r["request"] == request)
+    )
+
+
+def prototype(s: Scratch) -> None:
+    """prototyping#acceptance-spec-pr-artifacts on the realcase demo (#1461): spec/gh1459-demo
+    accepted at a prototype candidate after a second freeze (lane 1's layout, built with plain git
+    by testkit/prototype.py: seed, candidate 1, a spec edit, the withdrawing commit, candidate 2),
+    whose prototype changes code outside docs/. Its git side: testkit/recordings/
+    prototype-realcase.bundle (main-before, the main the run found; accepted; published, the head
+    the run pushed; merged, PR #62's merge; main, realcase main after #64); gh: the reads of the
+    command's rerun on PR #62, its check passed, and the PR's files and commits, recorded before
+    the merge (spec-pr-prototype.json; the run that opened it, `gh pr create`, was the live demo's:
+    capture records reads only), and the kickoff check's read of realcase's merge commit setting,
+    allowed (merge-mode-allowed.json, #1464). The run exits 0, every step ok in order, strip after
+    spec; HEAD is the demo's head to the byte, pushed; the first-parent commits after the accepted
+    one are the status commit over the removing commit: one parent, the candidate; its tree the
+    candidate's first parent's; trailers `Owners: none` and `Prototype-Removed: <candidate>`. The
+    PR's files (git's three-dot diff, and gh's list) are the spec and its status file alone; its
+    commits end with the candidate, the removing commit and the status commit; its check passed;
+    PR #62 merged with a merge commit whose parents are that main and the head, its tree the spec
+    and status file and none of the prototype's files, either freeze's. The body names the
+    removing commit, the open PR's as is (no gh write)."""
+    tape = json.loads(PROTOTYPED.read_text()) + json.loads(MERGE_ALLOWED.read_text())
+    w = Realcase(s, PROTOTYPE, tape)
+    r = w.go()
+    oks(r.out, ("overlap", "accepted", "spec", "strip", *STEPS[3:]))
+    head, c = w.git("rev-parse", "HEAD"), w.accepted
+    assert head == w.published, f"HEAD {head}, the demo pushed {w.published}"
+    assert f"refs/heads/spec/gh1459-demo {head}" in w.on_origin(), w.on_origin()
+    after = w.git("rev-list", "--first-parent", f"{c}..HEAD").split()
+    assert len(after) == 2, after
+    removing = after[1]
+    assert w.parents(removing) == [c], w.parents(removing)
+    assert w.git("rev-parse", f"{removing}^{{tree}}") == w.git("rev-parse", f"{c}^1^{{tree}}")
+    msg = w.git("log", "-1", "--format=%B", removing).splitlines()
+    assert msg[-2:] == ["Owners: none", f"Prototype-Removed: {c}"], msg
+    assert w.git("show", "--name-only", "--format=", head) == PROTO_STATUS
+    assert sorted(w.git("diff", "--name-only", c, removing).split()) == list(PROTO_FILES)
+    # the PR's files and commits: git's and gh's
+    files = sorted(w.git("diff", "--name-only", f"{w.main}...{head}").split())
+    assert files == [PROTO_SPEC, PROTO_STATUS], files
+    pr = cast(
+        "dict[str, list[dict[str, str]]]", recorded(PROTOTYPED, "pr view 62 --json files,commits")
+    )
+    assert sorted(f["path"] for f in pr["files"]) == files, pr["files"]
+    assert [x["oid"] for x in pr["commits"]][-3:] == [c, removing, head], pr["commits"]
+    ci = [x for x in r.out.splitlines() if x.startswith("ci: ok ")]
+    assert ci == [f"ci: ok check (pull_request) passed {RUNS}47382540644"], r.out
+    # merged with a merge commit; main's tree without the prototype
+    merged = s.git(w.origin, "rev-parse", "merged^{commit}")
+    assert s.git(w.origin, "rev-list", "--parents", "-n1", merged).split()[1:] == [w.main, head]
+    tree = s.git(w.origin, "ls-tree", "-r", "--name-only", merged).split()
+    assert not set(tree) & {*PROTO_FILES, WITHDRAWN}, tree
+    assert {PROTO_SPEC, PROTO_STATUS} <= set(tree), tree
+    # the body the run wrote is the open PR's (no pr edit), and names the removing commit
+    assert w.writes() == [], w.writes()
+    view = "pr view 62 --json number,url,headRefOid,body,isDraft,state"
+    body = cast("dict[str, str]", recorded(PROTOTYPED, view))["body"]
+    line = f"Prototype: candidate {c} removed by {removing} "
+    assert any(x.startswith(line) for x in body.splitlines()), body
+
+
+def prototype_rules(s: Scratch) -> None:
+    """The strip and its checks on a scratch target (scripts/octo-feather-spec-pr --help, spec,
+    strip, commit; #1461): main holds the kit's scripts/check-owner-field; spec/p seeds a.spec.html
+    (no Owners field, a shaper's), freezes a prototype twice (testkit/prototype.py; the
+    prototyper's commits, changing app.py and lib.py outside docs/, without the field), accepted at
+    the second candidate. `--dry-run`: exit 0, strip ok (committed), commit ok with
+    check-owner-field passed over the range, prototype commits and withdrawal included; HEAD's
+    first-parent line after the candidate the status commit over the removing commit. Its rerun:
+    strip ok, already there. Then a commit after the candidate that is not its removing commit (the
+    branch reset to the candidate, a writer's edit of app.py on it): exit 1,
+    `spec: refused: commit <short> after the accepted one changes app.py; fix: ...`."""
+    t = Target(s, "spec/p")
+    spec = "docs/specs/a.spec.html"
+    t.scratch("spec/p", {"README": "r\n"})
+    t.git("checkout", "-q", "main")
+    (t.w / "scripts").mkdir()
+    (t.w / "scripts" / "check-owner-field").symlink_to(ROOT / "scripts" / "check-owner-field")
+    t.git("add", "-A")
+    t.git("commit", "-q", "-m", "check", "-m", "Owners: none")
+    t.git("push", "-q", "origin", "main")
+    t.git("checkout", "-q", "spec/p")
+    t.git("merge", "-q", "--ff-only", "main")
+    (t.w / "docs" / "specs").mkdir(parents=True)
+    shutil.copy(FIXTURES / "accepted" / "a.spec.html", t.w / spec)
+    t.git("add", "-A")
+    t.git("commit", "-q", "-m", "spec(a): seed")
+    base = t.git("rev-parse", "HEAD")
+
+    def proto(files: dict[str, str], msg: str) -> str:
+        t.git("checkout", "-q", "prototype/p")
+        for path, text in files.items():
+            (t.w / path).write_text(text)
+        t.git("add", "-A")
+        t.git("commit", "-q", "-m", msg)
+        tip = t.git("rev-parse", "HEAD")
+        t.git("checkout", "-q", "spec/p")
+        return tip
+
+    t.git("branch", "prototype/p", base)
+    freeze(t.git, "p", base, proto({"app.py": "v1\n"}, "prototype: v1"))
+    c = freeze(t.git, "p", base, proto({"app.py": "v2\n", "lib.py": "l\n"}, "prototype: v2"))
+    t.accept(spec, "p", "spec:p:p::" + spec, c, acc("acc1", V1))
+    overlaps(s)
+    # the kickoff check's read on the candidate: realcase's answer, merge commits allowed (#1464)
+    allowed = json.loads(MERGE_ALLOWED.read_text())
+    s.gh.store("tape.json", json.loads((s.gh.dir / "tape.json").read_text()) + allowed * 3)
+    r = t.run(0, "--dry-run")
+    oks(r.out, ("overlap", "accepted", "spec", "strip", *DRY[3:]))
+    assert any(x.startswith("strip: ok ") and "committed" in x for x in r.out.splitlines()), r.out
+    assert "check-owner-field passed" in r.out, r.out
+    after = t.first_parents(c)
+    assert len(after) == 2, after
+    assert t.git("rev-list", "--parents", "-n1", after[1]).split()[1:] == [c]
+    assert t.git("ls-files", "app.py", "lib.py") == "", "the removing commit left prototype files"
+    again = t.run(0, "--dry-run")
+    assert any(
+        x.startswith(f"strip: ok {after[1][:12]} ") and "already there" in x
+        for x in again.out.splitlines()
+    ), again.out
+    t.git("reset", "-q", "--hard", c)
+    writer = t.commit("writer: app.py on the candidate", {"app.py": "v3\n"})
+    r = t.run(1, "--dry-run")
+    want = f"spec: refused: commit {writer[:12]} after the accepted one changes app.py; fix: "
+    assert r.out.splitlines()[-1].startswith(want), r.out
+
+
 if __name__ == "__main__":
     main(
         dry_run,
@@ -795,4 +970,6 @@ if __name__ == "__main__":
         revision,
         status_push,
         no_ci,
+        prototype,
+        prototype_rules,
     )

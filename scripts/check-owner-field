@@ -28,6 +28,18 @@ changes only docs/specs/** (save *.status.json and *.calls.jsonl), docs/adr/** a
 accepted_commit is a declaration anyone with push can write: what ties it to the owner's press is
 octo-feather-accepted and the spec-PR command, which this check cannot see; a range that moves it
 shows in its diff to review.
+A prototype's commits under that accepted_commit A pass the same way, with one notice line each,
+whatever files they change (#1461; prototyping #to-main-strip): the commits of a candidate C on A's
+first-parent line not reachable from the merge base (a merge commit carrying the trailer
+`Prototype-Candidate: <slug>`, its second parent the frozen prototype; layout:
+scripts/octo-feather-prototype --help, The candidate on disk), each non-merge commit reachable from
+C^2 but not from C^1, the prototyper's, and each withdrawing commit W on that line (trailer
+`Prototype-Withdrawn: <earlier candidate>`) whose tree is exactly that candidate's change reverted
+(git merge-tree --merge-base <earlier> W^ <earlier>^1). Why: the owner accepts the spec at C, so
+like a shaper's commit they cannot be reworded, and they reach no tree a review skips: the spec PR
+removes their change in the commit after C (octo-feather-spec-pr --help, strip), which carries
+`Owners: none` as its status commit does, and the lane that promotes it is reviewed. Any other
+field-less commit, the prototype's on a line no moved accepted_commit holds included, still fails.
 
 Base: --base REF, else $OCTO_FEATHER_BASE, else origin/$GITHUB_BASE_REF, else origin/main, else
 main. None: skip with a note locally, fail in CI.
@@ -54,6 +66,9 @@ LANE = Path(__file__).resolve().parent / "octo-feather-lane"
 QC_MSG = re.compile(r"qc: built .*? \(judged [0-9a-f]+\)")
 QC_FILE = re.compile(r"docs/specs/[^/]+\.status\.json")
 # The files a shaper's commit before Accept changes (Who owes it, the acceptance rule).
+# The trailers of a prototype candidate and of the commit withdrawing one (Who owes it; the names
+# scripts/lane_promote.py and octo-feather-prototype read and write).
+CANDIDATE, WITHDRAWN = "Prototype-Candidate", "Prototype-Withdrawn"
 SHAPED = re.compile(r"(docs/specs/(?!.*\.(status\.json|calls\.jsonl)$).+|docs/adr/.+|GLOSSARY\.md)")
 
 ap = argparse.ArgumentParser(
@@ -164,6 +179,43 @@ def accepted(mb: str, head: str) -> dict[str, tuple[str, str]]:
     return under
 
 
+def trailer(sha: str, key: str) -> list[str]:
+    fmt = f"--format=%(trailers:key={key},valueonly,separator=%x1f)"
+    return [v.strip() for v in (git("log", "-1", fmt, sha) or "").split("\x1f") if v.strip()]
+
+
+def withdraws(w: str) -> str | None:
+    """The candidate W withdraws exactly (Who owes it), else None."""
+    named = trailer(w, WITHDRAWN)
+    c = commit(named[0]) if len(named) == 1 else None
+    if not c or not trailer(c, CANDIDATE):
+        return None
+    p = run(["git", "-C", root, "merge-tree", "--write-tree", "--merge-base", c, f"{w}^", f"{c}^1"])
+    tree = (git("rev-parse", f"{w}^{{tree}}") or "").strip()
+    return c if p.returncode == 0 and p.stdout.split()[:1] == [tree] else None
+
+
+def prototyped(mb: str, head: str) -> dict[str, tuple[str, str]]:
+    """Each prototype commit under an accepted_commit the range moves (Who owes it): sha to (what
+    it is, the accepted_commit)."""
+    names = (git("ls-tree", "-z", "--name-only", head, "docs/specs/") or "").split("\0")
+    found: dict[str, tuple[str, str]] = {}
+    for path in sorted(n for n in names if QC_FILE.fullmatch(n)):
+        acc = accepted_at(head, path)
+        if not acc or acc == accepted_at(mb, path) or not (a := commit(acc)):
+            continue
+        for c in (git("rev-list", "--first-parent", a, f"^{mb}") or "").split():
+            ps = (git("rev-list", "--parents", "-n1", c) or "").split()[1:]
+            if len(ps) == len(("spec-only", "prototype")) and trailer(c, CANDIDATE):
+                for p in (
+                    git("rev-list", "--no-merges", ps[1], f"^{ps[0]}", f"^{mb}") or ""
+                ).split():
+                    found.setdefault(p, (f"prototype commit of candidate {c[:12]}", a))
+            elif (w := withdraws(c)) is not None:
+                found.setdefault(c, (f"withdrawal of candidate {w[:12]}", a))
+    return found
+
+
 def base_ref() -> str:
     """The base ref (Base above), or no_base."""
     cands: list[str]
@@ -205,6 +257,7 @@ def main() -> None:
     intro = added[-1]
     bad: list[tuple[str, str]] = []
     under = accepted(mb, head)
+    proto = prototyped(mb, head)
     n = old = qc = 0
     for sha in (git("rev-list", "--no-merges", f"{mb}..{head}") or "").split():
         if run(["git", "-C", root, "merge-base", "--is-ancestor", intro, sha]).returncode:
@@ -215,6 +268,14 @@ def main() -> None:
             qc += 1
             continue
         if why and shaped(sha, under):
+            continue
+        if why and sha in proto:
+            subj = (git("log", "-1", "--format=%s", sha) or "").strip()
+            what, acc = proto[sha]
+            out(
+                f"owner field: {sha[:12]} {subj}: passed without it, {what} under "
+                f"accepted_commit {acc[:12]}, which this range moves"
+            )
             continue
         n += 1
         if why:

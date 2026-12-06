@@ -33,6 +33,7 @@ COMMANDS = {
     "start": ("start_lane", "cmd_start"),
     "digest": ("merge_digest", "cmd_digest"),
     "veto": ("merge_digest", "cmd_veto"),
+    "promote": ("lane_promote", "cmd_promote"),
 }
 
 

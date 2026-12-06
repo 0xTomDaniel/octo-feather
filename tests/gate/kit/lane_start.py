@@ -70,11 +70,12 @@ Seam (ticket #1159, recorded before any test): `octo-feather-lane start`, as abo
   help_    `start --help` and `start -h`, the kit install behind its origin's main: exit 0, stdout
            the start entry of `octo-feather-lane --help` alone (every step agents/director.md points
            to it for: the parent filed or taken, the worktree and branch, the supervisor, the lane
-           record, the goal, the brief, the director log line, the refusals, the rerun, and the
-           brake: issues 1346, 1348); no gh or herdr call and nothing made. Then `--help` and no
-           arguments: exit 64, nothing on stdout, stderr the whole help, its header first, its
-           footer last and each command's usage line in it (ticket #1336, the split's pin; seam
-           rule `scripts/octo-feather-lane`, recorded before this test).
+           record, the goal, the brief, the director log line, the refusals, the rerun, the
+           brake: issues 1346, 1348, and the --spec input with its Lane facts lines, the
+           prototype's among them: #1465's demo); no gh or herdr call and nothing made. Then
+           `--help` and no arguments: exit 64, nothing on stdout, stderr the whole help, its
+           header first, its footer last and each command's usage line in it (ticket #1336, the
+           split's pin; seam rule `scripts/octo-feather-lane`, recorded before this test).
 
 Seams (ticket #1346, recorded before any test): issue-lifecycle#acceptance-lane-start-clear and
 #acceptance-lane-start-unread, `octo-feather-lane start`, the same stand-ins; every scenario's Pi
@@ -134,6 +135,25 @@ gate-budget.toml, none there (usage_carried's usage_reserve alone), so 7.
            nothing more stored, no gh call but the repository's (no ticket read, the stored
            issue still the malformed one), no Herdr call, nothing made.
 
+Seam (ticket #1465, recorded before any test): prototyping#acceptance-build-context,
+`octo-feather-lane start`, the same Herdr stand-in; GitHub a tape, never the store: the start's
+reads (its repository, then open top-level issue 54 by issue-view) as realcase's gh answered
+them (testkit/recordings/lane-start-realcase.json, captured by testkit/capture.py). The
+target's origin holds every ref of testkit/recordings/prototype-realcase.bundle (realcase main
+after spec PR #62, which accepted gh1459-demo at a prototype candidate and removed it, and #61's
+gh275-demo, accepted with none), the route at a closed port. The director's checkout holds
+gh1459-demo's review spool (<spec>.review/, Spec Chat's, untracked) and the shaper's Pi session
+sits in the scratch Pi config, each with a line of its own.
+
+  build_context  `--spec docs/specs/gh1459-demo.spec.html`: the brief's Lane facts header, after
+           the main commit, names the spec, its accepted commit from its status file on main
+           (50429368a030, the tag accepted) and the prototype: that candidate, the removing commit
+           on main (2b3ff66bafec, `Prototype-Removed:` it) and `octo-feather-lane promote
+           gh1459-demo`; the spool's and the session's lines in no prompt.
+  build_context_none  first `--spec docs/specs/none.spec.html`, on no main: exit 1 naming it,
+           nothing made; then `--spec docs/specs/gh275-demo.spec.html`: the header names the spec
+           and its accepted commit (8074386d74a2) and `Prototype: none`, no candidate or promote.
+
 Seams (ticket #1456, recorded before any test): issue-lifecycle#acceptance-lane-start-usage-off,
 #acceptance-lane-start-usage-off-ended and rule `octo-feather-lane start` (owner ruling
 2026-12-04, #1450), the same stand-ins and scratch Pi config and state. They ride `refused`
@@ -188,6 +208,22 @@ DIRECTOR = {"OCTO_FEATHER_ROLE": "director", "HERDR_PANE_ID": "w0:p1", "HERDR_WO
 # recorded by scripts/lane_brake.py record (each file's note), replayed by testkit/provider.py.
 KEY = "testkit-dummy-anthropic-key-1346"
 RECORDED = Path(__file__).resolve().parent / "fixtures" / "lane-brake"
+# The realcase demo's git history (prototype_promote.py's docstring): specs gh1459-demo, accepted
+# at candidate ACCEPTED (the tag accepted) and removed by REMOVING on main, and gh275-demo, accepted
+# at a commit that is no candidate.
+BUNDLE = HERE / "recordings" / "prototype-realcase.bundle"
+ACCEPTED = "50429368a030ad7ef48fd948591bfe614215562e"
+REMOVING = "2b3ff66bafec861066568840e6e6f25291e59b90"
+PLAIN = "8074386d74a2750d4136de7022a469358c295a0e"
+# The start's gh reads in a clone of realcase (scenarios/lane-start-realcase.json, captured by
+# testkit/capture.py): its repository, then open top-level issue 54, whose title and URL these are.
+TAPE = HERE / "recordings" / "lane-start-realcase.json"
+REALCASE_54 = (
+    "Veto: revert or repair PR #52 [gh1337] digest recording: a tier 2 merge, one clarifies call"
+    " (#1339) (https://github.com/0xTomDaniel/octo-feather-realcase/issues/54)"
+)
+SPOOL = "owner note in the spool: trim the name before greeting"
+SESSION = "shaper session: the owner and I settled on greet v2"
 # The recording's reading as a person reads it: Date Sat, 28 Nov 2026 06:19:36 GMT; 7d utilization
 # 0.19, reset 1796266800. Worked by hand: the week from 2026-11-26T03:00Z, 51.33 h in, so 0.37%/h;
 # 116.67 h to the reset, so 19% + 43% = 62%.
@@ -255,6 +291,17 @@ def world(s: Scratch) -> tuple[Path, Path, str]:
     """S's Herdr (director w0:p1, idle), its state dir with director.toml, GitHub (repo o/r, open
     issue 905) and the target: origin with main moved past the director's clone. The Herdr world
     dir, the checkout and origin's main."""
+    s.gh.store("repo.json", {"nameWithOwner": "o/r"})
+    none: list[object] = []
+    issue: dict[str, object] = {"number": 905, "title": TITLE, "body": "b", "state": "OPEN"}
+    issue |= {"url": "https://github.com/o/r/issues/905", "parent": None}
+    issue |= {"blockedBy": {"nodes": none}, "subIssues": {"totalCount": 0, "nodes": none}}
+    s.gh.store("issue/905.json", issue)
+    return ungh(s)
+
+
+def ungh(s: Scratch) -> tuple[Path, Path, str]:
+    """world(S) but GitHub, which the caller sets."""
     d = s.root / "herdr"
     d.mkdir()
     director = {"name": "director", "pane_id": "w0:p1", "workspace_id": "w0", "tab_id": "w0:t1"}
@@ -274,12 +321,6 @@ def world(s: Scratch) -> tuple[Path, Path, str]:
     s.git(kit_install, "commit", "-q", "--allow-empty", "-m", "kit")
     s.git(kit_install, "push", "-q", "origin", "main")
     s.env["OCTO_FEATHER_KIT_INSTALL"] = str(kit_install)
-    s.gh.store("repo.json", {"nameWithOwner": "o/r"})
-    none: list[object] = []
-    issue: dict[str, object] = {"number": 905, "title": TITLE, "body": "b", "state": "OPEN"}
-    issue |= {"url": "https://github.com/o/r/issues/905", "parent": None}
-    issue |= {"blockedBy": {"nodes": none}, "subIssues": {"totalCount": 0, "nodes": none}}
-    s.gh.store("issue/905.json", issue)
     origin, seed = s.root / "origin.git", s.root / "seed"
     s.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)])
     s.run(["git", "clone", "-q", str(origin), str(seed)])
@@ -1026,6 +1067,10 @@ def help_(s: Scratch) -> None:
         "lane_limit in the kit install's gate-budget.toml (7 when unset)",
         "`room: <n> of <limit> lanes open`",
         "`refused (room): ",
+        "[--spec SPEC]...",
+        "  Spec: <path>\n  Accepted commit: <sha> (<status file> on main)\n",
+        "  Prototype: candidate <sha>, removed on main by <sha>; the lane's first ticket",
+        "else `Prototype: none`",
         "The owner's dated switch-off (owner ruling 2026-12-04, #1450): usage_brake_off_until",
         "; usage brake off until <time> (gate-budget.toml usage_brake_off_until)`",
         "(usage_brake_off_until in <install>/gate-budget.toml): the brake applies`; a value",
@@ -1080,8 +1125,91 @@ def help_(s: Scratch) -> None:
     show(f"start --help, kit behind: exit 0, {len(out.splitlines())} lines, the start entry")
 
 
+def realcase(s: Scratch, starts: int = 1) -> tuple[Path, Path, str]:
+    """ungh(S), GitHub the real realcase repo's answers to the start's reads (TAPE, issue 54), once
+    per start of STARTS, and its origin holding every ref of BUNDLE (main its realcase main); a
+    review spool beside gh1459-demo's spec in the checkout and a shaper's Pi session in the scratch
+    Pi config, each holding its line (SPOOL, SESSION); the route at a closed port. The Herdr world
+    dir, the checkout and origin's main."""
+    s.gh.store("tape.json", json.loads(TAPE.read_text()) * starts)
+    d, checkout, _ = ungh(s)
+    origin = s.root / "origin.git"
+    s.git(origin, "fetch", "-q", "--force", str(BUNDLE), "+refs/*:refs/*")
+    spool = checkout / "docs" / "specs" / "gh1459-demo.spec.html.review" / "spool.jsonl"
+    spool.parent.mkdir(parents=True)
+    spool.write_text(json.dumps({"kind": "note", "text": SPOOL}) + "\n")
+    session = Path(s.env["PI_CODING_AGENT_DIR"]) / "sessions" / "shaper" / "session.jsonl"
+    session.parent.mkdir(parents=True)
+    session.write_text(json.dumps({"role": "assistant", "text": SESSION}) + "\n")
+    closed(s)
+    return d, checkout, s.git(origin, "rev-parse", "main")
+
+
+def spec_start(s: Scratch, checkout: Path, spec: str, want: int = 0) -> Ran:
+    brief = s.root / "brief.md"
+    brief.write_text(BRIEF)
+    cmd = [kit("octo-feather-lane"), "start", "54", "--goal", TITLE, "--outcome", OUTCOME]
+    cmd += ["--brief-file", str(brief), "--spec", spec]
+    return s.run(cmd, cwd=checkout, env=DIRECTOR, want=want)
+
+
+def lane_facts(s: Scratch, d: Path, checkout: Path, main_: str, facts: str) -> str:
+    """The brief the supervisor of gh54 received: the Lane facts header with FACTS after the main
+    commit, then BRIEF; the prompts as they are."""
+    pane = supervised(d, "gh54")
+    wt = checkout.with_name("target-gh54")
+    head = (
+        f"Lane facts (octo-feather-lane start):\nLane key: gh54\nParent issue: 54 {REALCASE_54}\n"
+        f"Director pane: w0:p1\nWorktree: {wt}\nBranch: gh54\nMain commit: {main_}\n{facts}\n"
+    )
+    got = (d / "prompts").read_text()
+    assert got.endswith(f"{pane}\t{head}{BRIEF}\n"), got
+    assert s.git(wt, "rev-parse", "HEAD") == main_
+    return got
+
+
+def build_context(s: Scratch) -> None:
+    d, checkout, main_ = realcase(s)
+    spec = "docs/specs/gh1459-demo.spec.html"
+    r = spec_start(s, checkout, spec)
+    assert re.fullmatch(r"key=gh54 pane=\S+ issue=54", r.out.splitlines()[-1]), r.out
+    facts = (
+        f"Spec: {spec}\n"
+        f"Accepted commit: {ACCEPTED} (docs/specs/gh1459-demo.status.json on main)\n"
+        f"Prototype: candidate {ACCEPTED}, removed on main by {REMOVING}; the lane's first"
+        " ticket promotes it: octo-feather-lane promote gh1459-demo\n"
+    )
+    got = lane_facts(s, d, checkout, main_, facts)
+    show(f"the brief's Lane facts name the spec, its accepted commit and its prototype: {facts!r}")
+    for line in (SPOOL, SESSION):
+        assert line not in got, got
+    show("the review spool's line and the shaper session's line in no prompt")
+
+
+def build_context_none(s: Scratch) -> None:
+    d, checkout, main_ = realcase(s, starts=2)
+    err = spec_start(s, checkout, "docs/specs/none.spec.html", want=1).err
+    assert "step spec: docs/specs/none.spec.html is not on main" in err, err
+    assert "nothing made" in err, err
+    nothing_made(s, d, checkout, "gh54")
+    show(f"a spec on no main: exit 1, {err.strip()}")
+    spec = "docs/specs/gh275-demo.spec.html"
+    spec_start(s, checkout, spec)
+    facts = (
+        f"Spec: {spec}\n"
+        f"Accepted commit: {PLAIN} (docs/specs/gh275-demo.status.json on main)\n"
+        "Prototype: none\n"
+    )
+    got = lane_facts(s, d, checkout, main_, facts)
+    assert "promote" not in got, got
+    assert "candidate" not in got, got
+    show(f"a spec accepted with no prototype: {facts!r}, no candidate, no promote")
+
+
 if __name__ == "__main__":
     main(
+        build_context,
+        build_context_none,
         started,
         unicode_title,
         refused,

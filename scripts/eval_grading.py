@@ -634,40 +634,109 @@ def arg_matches(want: str, got: str, head: str | None) -> bool:
     return m is not None and all(head.startswith(g) for g in m.groups())
 
 
-# The programs a ran fact reads as their own parser does (rule: schema, Run record), each asked
-# through its --help usage line. herdr-say: .agents/skills/herdr-comms/assets/herdr-say.
-PARSED = {"herdr-say": KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say"}
-_VALUED: dict[str, frozenset[str]] = {}
+# The programs a ran fact reads as their own parser does (rule: schema, Run record), each through
+# the option table it prints with --options, generated from the table its own argument loop is
+# driven by. herdr-say: .agents/skills/herdr-comms/assets/herdr-say; octo-feather-integrate:
+# scripts/octo-feather-integrate (#1476).
+PARSED = {
+    "herdr-say": KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say",
+    "octo-feather-integrate": KIT / "scripts" / "octo-feather-integrate",
+}
+THENS = frozenset({"next", "operands", "exit"})
+UNKNOWNS = frozenset({"operand", "refuse"})
 
 
-def valued_options(program: str) -> frozenset[str] | None:
-    """The options PROGRAM's usage line gives a value (`[--timeout SECONDS]`), asked of the program
-    itself once; None for a program PARSED does not name."""
+@dataclass(frozen=True)
+class OptionTable:
+    """A PARSED program's own option table (its --options): each option's value count and what
+    follows it (next: parsing goes on; operands: the rest are operands; exit: the program ends),
+    whether options stand anywhere or only before the first operand, and what an unlisted `-x` is
+    (an operand, or refused)."""
+
+    options: dict[str, tuple[int, str]]
+    anywhere: bool
+    refuses_unknown: bool
+
+
+_TABLES: dict[str, OptionTable | str] = {}
+
+
+def table_from(text: str) -> OptionTable | None:
+    """The option table TEXT (one JSON object, schema: Run record) states, or None when it is not
+    exactly that form."""
+    d = safe_json(text.strip())
+    if not isinstance(d, dict) or set(d) != {"options", "anywhere", "unknown"}:
+        return None
+    opts, anywhere, unknown = d["options"], d["anywhere"], d["unknown"]
+    if not isinstance(opts, dict) or not isinstance(anywhere, bool) or unknown not in UNKNOWNS:
+        return None
+    table: dict[str, tuple[int, str]] = {}
+    for name, entry in cast("dict[str, object]", opts).items():
+        o = cast("dict[str, object]", entry) if isinstance(entry, dict) else {}
+        n, then = o.get("values"), o.get("then")
+        if (
+            not name.startswith("-")
+            or set(o) != {"values", "then"}
+            or not isinstance(n, int)
+            or isinstance(n, bool)
+            or n < 0
+            or then not in THENS
+        ):
+            return None
+        table[name] = (n, str(then))
+    return OptionTable(table, anywhere, unknown == "refuse")
+
+
+def option_table(program: str) -> OptionTable | str | None:
+    """PROGRAM's option table, asked of the program itself once (`PROGRAM --options`); why not, a
+    refusal naming the program, when it offers none; None for a program PARSED does not name."""
     if program not in PARSED:
         return None
-    if program not in _VALUED:
-        r = subprocess.run(
-            [str(PARSED[program]), "--help"], capture_output=True, text=True, check=False
+    if program not in _TABLES:
+        try:
+            r = subprocess.run(
+                [str(PARSED[program]), "--options"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=60,
+            )
+            t = table_from(r.stdout) if r.returncode == 0 else None
+            said = f"exit {r.returncode}, {(r.stdout + r.stderr).strip()[:160]!r}"
+        except (OSError, subprocess.TimeoutExpired) as e:
+            t, said = None, str(e)[:160]
+        _TABLES[program] = t or (
+            f"{program} offers no option table, so its arguments cannot be read as it parses them "
+            f"(`{program} --options`: {said})"
         )
-        _VALUED[program] = frozenset(re.findall(r"\[(-[-\w]+) [A-Z][A-Z_]*\]", r.stdout + r.stderr))
-    return _VALUED[program]
+    return _TABLES[program]
 
 
 def operands(program: str | None, got: list[str]) -> list[str]:
-    """GOT's operands as PROGRAM parses them (rule: schema, Run record); GOT itself for a program
-    not PARSED."""
-    valued = valued_options(program) if program else None
-    if valued is None:
+    """GOT's operands as PROGRAM parses them, by its option table alone (rule: schema, Run record):
+    none when it ends at an option or refuses an unlisted one; GOT itself for a program not
+    PARSED."""
+    table = option_table(program) if program else None
+    if table is None:
         return got
+    if isinstance(table, str):  # judge_ran refuses first; never graded on a guess
+        raise TypeError(table)
     out: list[str] = []
     i = 0
     while i < len(got):
         a = got[i]
-        if a == "--":
-            return out + got[i + 1 :]
-        if a.startswith("-") and a != "-":
-            i += 2 if a in valued else 1
+        if a in table.options:
+            n, then = table.options[a]
+            i += 1 + n
+            if then == "exit":
+                return []
+            if then == "operands":
+                return out + got[i:]
             continue
+        if a.startswith("-") and table.refuses_unknown:
+            return []
+        if not table.anywhere:
+            return out + got[i:]
         out.append(a)
         i += 1
     return out
@@ -732,6 +801,9 @@ def judge_ran(fact: Fact, seen: Seen, *, final: bool) -> Status:
         record is None
     ):  # sandbox.json attempts_error, or a record not whole (schema, Attempt record)
         return "fail", f"{name}: the sandbox sent no whole attempt record"
+    table = option_table(p)
+    if isinstance(table, str):  # a PARSED program with no option table: refused, never guessed
+        return "fail", f"{name}: {table}"
     runs = [
         (r, [str(x) for x in r["argv"]])
         for r in record
@@ -794,9 +866,10 @@ def sent_problems(fact: Fact, k: int, msg: list[str]) -> list[str]:
 
 
 def message(program: str, want: list[str], got: list[str]) -> list[str]:
-    """A sent call's message: GOT's operands after WANT's positional ones for a PARSED PROGRAM, else
-    GOT with WANT's elements taken out, each once (rule: schema, Sent)."""
-    if valued_options(program) is not None:
+    """A sent call's message: GOT's operands after WANT's positional ones for a PARSED PROGRAM (by
+    its option table; judge_sent refuses one without), else GOT with WANT's elements taken out,
+    each once (rule: schema, Sent)."""
+    if option_table(program) is not None:
         k = next((i for i, w in enumerate(want) if w.startswith("-")), len(want))
         return operands(program, got)[k:]
     rest = list(got)
@@ -810,11 +883,12 @@ def judge_sent(fact: Fact, seen: Seen, *, final: bool) -> Status:
     """sent PROGRAM ARGS over the sandbox's record (rule: schema, Sent)."""
     p, want, n = str(fact["program"]), [str(x) for x in fact["args"]], int(fact["count"])
     name = f"sent {' '.join([p, *want])} count {n}"
-    record = seen.record
-    if (
-        record is None
-    ):  # sandbox.json attempts_error, or a record not whole (schema, Attempt record)
-        return "fail", f"{name}: the sandbox sent no whole attempt record"
+    record, table = seen.record, option_table(p)
+    # sandbox.json attempts_error, or a record not whole (schema, Attempt record); a PARSED program
+    # with no option table: refused, never guessed (schema, Run record)
+    if record is None or isinstance(table, str):
+        why = table if isinstance(table, str) else "the sandbox sent no whole attempt record"
+        return "fail", f"{name}: {why}"
     runs = [
         r
         for r in record
