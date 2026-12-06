@@ -1,0 +1,51 @@
+[
+ {
+  "request": "api repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs --jq .[] | select(.type == \"file\" and (.name | endswith(\".status.json\"))) | .name",
+  "out": "gh1459-conflict.status.json\ngh1459-demo.status.json\ngh1459-throwaway.status.json\ngh1491-prior-a.status.json\ngh1491-prior-b.status.json\ngh275-demo.status.json\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-06: the prior reads `octo-feather-lane digest --repo <realcase>` and `octo-feather-lane report` (a lane on the realcase) make (issue 1491; tests/gate/kit/lane_digest.py, lane_prior.py): the default branch's docs/specs listing and each status file, after realcase PR #78 (merge f3a4a1acbedc) added two specs with prior rows; captured by tests/gate/kit/testkit/capture.py from scenarios/realcase-prior-1491.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "api repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh1459-conflict.status.json -H Accept: application/vnd.github.raw",
+  "out": "{\n  \"spec\": \"gh1459-conflict.spec.html\",\n  \"accepted_commit\": \"d0300704926fa4ad4f43ffe95c891c84f789859d\",\n  \"criteria\": {\n    \"acceptance-conflict-noted\": {\n      \"status\": \"planned\",\n      \"pr\": null\n    }\n  }\n}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-06: the prior reads `octo-feather-lane digest --repo <realcase>` and `octo-feather-lane report` (a lane on the realcase) make (issue 1491; tests/gate/kit/lane_digest.py, lane_prior.py): the default branch's docs/specs listing and each status file, after realcase PR #78 (merge f3a4a1acbedc) added two specs with prior rows; captured by tests/gate/kit/testkit/capture.py from scenarios/realcase-prior-1491.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "api repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh1459-demo.status.json -H Accept: application/vnd.github.raw",
+  "out": "{\n  \"spec\": \"gh1459-demo.spec.html\",\n  \"accepted_commit\": \"50429368a030ad7ef48fd948591bfe614215562e\",\n  \"criteria\": {\n    \"acceptance-greet-shown\": {\n      \"status\": \"planned\",\n      \"pr\": null\n    },\n    \"acceptance-greet-named\": {\n      \"status\": \"planned\",\n      \"pr\": null\n    }\n  }\n}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-06: the prior reads `octo-feather-lane digest --repo <realcase>` and `octo-feather-lane report` (a lane on the realcase) make (issue 1491; tests/gate/kit/lane_digest.py, lane_prior.py): the default branch's docs/specs listing and each status file, after realcase PR #78 (merge f3a4a1acbedc) added two specs with prior rows; captured by tests/gate/kit/testkit/capture.py from scenarios/realcase-prior-1491.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "api repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh1459-throwaway.status.json -H Accept: application/vnd.github.raw",
+  "out": "{\n  \"spec\": \"gh1459-throwaway.spec.html\",\n  \"accepted_commit\": \"85570aa726243d9dad58aaa3cd6a4014cee66bdd\",\n  \"criteria\": {\n    \"acceptance-farewell-shown\": {\n      \"status\": \"planned\",\n      \"pr\": null\n    }\n  }\n}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-06: the prior reads `octo-feather-lane digest --repo <realcase>` and `octo-feather-lane report` (a lane on the realcase) make (issue 1491; tests/gate/kit/lane_digest.py, lane_prior.py): the default branch's docs/specs listing and each status file, after realcase PR #78 (merge f3a4a1acbedc) added two specs with prior rows; captured by tests/gate/kit/testkit/capture.py from scenarios/realcase-prior-1491.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "api repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh1491-prior-a.status.json -H Accept: application/vnd.github.raw",
+  "out": "{\n  \"spec\": \"gh1491-prior-a.spec.html\",\n  \"accepted_commit\": \"cac4997b24046ce9d00fa447f54df4faad55d623\",\n  \"prior_at\": \"cac4997b24046ce9d00fa447f54df4faad55d623\",\n  \"criteria\": {\n    \"acceptance-list\": {\n      \"status\": \"prior\",\n      \"pr\": null\n    },\n    \"acceptance-add\": {\n      \"status\": \"prior\",\n      \"pr\": null\n    },\n    \"acceptance-remove\": {\n      \"status\": \"planned\",\n      \"pr\": null\n    }\n  }\n}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-06: the prior reads `octo-feather-lane digest --repo <realcase>` and `octo-feather-lane report` (a lane on the realcase) make (issue 1491; tests/gate/kit/lane_digest.py, lane_prior.py): the default branch's docs/specs listing and each status file, after realcase PR #78 (merge f3a4a1acbedc) added two specs with prior rows; captured by tests/gate/kit/testkit/capture.py from scenarios/realcase-prior-1491.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "api repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh1491-prior-b.status.json -H Accept: application/vnd.github.raw",
+  "out": "{\n  \"spec\": \"gh1491-prior-b.spec.html\",\n  \"accepted_commit\": \"cac4997b24046ce9d00fa447f54df4faad55d623\",\n  \"prior_at\": \"cac4997b24046ce9d00fa447f54df4faad55d623\",\n  \"criteria\": {\n    \"acceptance-show\": {\n      \"status\": \"prior\",\n      \"pr\": null\n    },\n    \"acceptance-edit\": {\n      \"status\": \"planned\",\n      \"pr\": null\n    }\n  }\n}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-06: the prior reads `octo-feather-lane digest --repo <realcase>` and `octo-feather-lane report` (a lane on the realcase) make (issue 1491; tests/gate/kit/lane_digest.py, lane_prior.py): the default branch's docs/specs listing and each status file, after realcase PR #78 (merge f3a4a1acbedc) added two specs with prior rows; captured by tests/gate/kit/testkit/capture.py from scenarios/realcase-prior-1491.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ },
+ {
+  "request": "api repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs/gh275-demo.status.json -H Accept: application/vnd.github.raw",
+  "out": "{\n  \"spec\": \"gh275-demo.spec.html\",\n  \"accepted_commit\": \"a09d58b5104abab5ecebd6c13df0f29e6b1398c4\",\n  \"prior_at\": \"ff9a78a5741d3f64bcac7f1a99206724ad41ff5c\",\n  \"criteria\": {\n    \"acceptance-greet-default\": {\n      \"status\": \"planned\",\n      \"pr\": null\n    },\n    \"acceptance-greet-name\": {\n      \"status\": \"planned\",\n      \"pr\": null\n    }\n  }\n}\n",
+  "err": "",
+  "exit": 0,
+  "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-06: the prior reads `octo-feather-lane digest --repo <realcase>` and `octo-feather-lane report` (a lane on the realcase) make (issue 1491; tests/gate/kit/lane_digest.py, lane_prior.py): the default branch's docs/specs listing and each status file, after realcase PR #78 (merge f3a4a1acbedc) added two specs with prior rows; captured by tests/gate/kit/testkit/capture.py from scenarios/realcase-prior-1491.json, scrubbed at capture by its filter (home path, session dir, commit e-mail), replaced: none"
+ }
+]

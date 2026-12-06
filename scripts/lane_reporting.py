@@ -513,6 +513,23 @@ class ReportSources:
         return out
 
 
+def prior_blocks(repos: list[str], unread: list[str]) -> list[str]:
+    """Per open lane's repository, each spec's count of prior criteria on its default branch (spec comms #report-prior;
+    read and counted as the merge digest's: scripts/merge_digest.py, prior)."""
+    from merge_digest import SPECS, prior
+    out: list[str] = []
+    for repo in repos:
+        try:
+            got = prior(repo, Refuse)
+        except Refuse as e:
+            unread.append(f"GitHub ({repo} prior)")
+            out.append(f"prior {repo}: unread: GitHub: {e}"); continue
+        unread += [f"{f} ({repo})" for f, _ in got.unread]
+        head = f"prior {repo}: each spec's prior criteria on its default branch ({SPECS}/*.status.json; neither owed nor proven)"
+        out += [head, *got.lines]
+    return out
+
+
 def report_lane(rec_path: Path, agents: list[dict] | None, herdr_why: str | None, now, unread: list[str], queue: list,
                 src: ReportSources) -> list[str]:
     import tomllib
@@ -613,6 +630,8 @@ def cmd_report(args: list[str]) -> int:
     for r in records:
         print("\n".join(report_lane(r, agents, herdr_why, now, unread, queue, src)))
     for line in src.budgets(now):
+        print(line)
+    for line in prior_blocks(sorted(src.repo_heads), unread):
         print(line)
     queue.sort(key=lambda q: (utc(q[2]) is None, utc(q[2]) or now, q[0], q[1]))   # oldest first, unparsable times last
     print("owner queue:" if queue else "owner queue: none")
@@ -719,6 +738,13 @@ After the lanes:
                                                  the latest is the full gate time, trend_runs before it the
                                                  trend; `gate budget <repo>: no passed full gate run ...` or
                                                  `unread: ...` instead. Shown only: no gate reads it
+  prior <owner/name>: each spec's prior criteria on its default branch (docs/specs/*.status.json; neither owed nor proven)
+    <spec>: <n> prior                            each spec with any, by name; a spec with none is left out
+    unread: docs/specs/<file>: <why>             a status file the counter could not count (named under unread:)
+    total: <n> prior in <k> of <m> specs
+                                                 one block per open lane's repository (spec comms #report-prior),
+                                                 read and counted as `digest` reads its prior block (digest);
+                                                 `prior <repo>: unread: GitHub: <why>` when GitHub cannot say
   owner queue:                                   (`owner queue: none` with none pending)
     lane <record name> gate <gate> asked <at>    oldest first
   owner-caught (director.handoffs.jsonl):        (`: none` with no such finding; `owner-caught: log ...: none` with no log)

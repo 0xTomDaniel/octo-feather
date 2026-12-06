@@ -1,6 +1,7 @@
 {
   "spec": "prototyping.spec.html",
   "accepted_commit": "a5f7afbd4bb55451c61f3e5f5ae3416306d13b69",
+  "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-live-change": {
       "status": "planned",

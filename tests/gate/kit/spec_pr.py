@@ -8,19 +8,21 @@ Accept is a fixture in a scratch Spec Chat state dir (XDG_STATE_HOME), as tests/
 writes one: a registry row and the review page's hand-off. GitHub answers only real gh's,
 unmodified (the testkit's fake gh replaying a tape of testkit/recordings as $FAKE_GH/tape.json):
 the realcase demos' runs of this command on 0xTomDaniel/octo-feather-realcase, with #44
-(gh275-other, the overlap fixture) and #56 (gh275-a) open on the same spec:
+(gh275-other, the overlap fixture) open on the same spec, re-recorded for #1487 (prior rows):
 - spec-pr-realcase.json: spec/gh275-demo, a new spec whose main moved after its Accept, and its
-  rerun (PR #61, merged after them). Realcase main then held the spec text as accepted, restored
-  by PR #60 after #59 reverted #57's spec and status, the status file absent.
+  rerun (PR #73, merged after them). Realcase main then held no gh275-demo spec nor status file
+  (PR #70 dropped them; PR #71 moved main after the Accept, the spec's accepted commit a09d58b5
+  holding the text 8074386d, #1305's, held).
 - spec-pr-revision.json: spec/gh275-demo-rev, a revision accepted on the review row of its own
-  slug, main then holding #61's status file (PR #58, its body updated).
+  slug, main then holding #73's status file (PR #58, its body updated).
 - spec-pr-status-push.json: #58 with its base set to gh275-ci (realcase main plus the kit's
   check.yml scope job, which realcase main's check.yml lacks), its branch pushed back to its
-  merge of main, then a run (a status-only push, its run still running) and its rerun (the
-  check job skipped: #58 closed and reopened once). Base restored to main after.
+  merge of main, then a run (a status-only push, GitHub's PR head read again once, its run still
+  running) and its rerun (the check job skipped: #58 closed and reopened once). Base restored to
+  main after.
 Their git side is that repo's own history (testkit/recordings/spec-pr-realcase.bundle: main-demo
 and main as each demo found them, both branches at their accepted commits, push-base,
-refs/pull/44, 56 and 58/head as GitHub served them, tags published-demo, published-rev and
+refs/pull/44 and 58/head as GitHub served them, tags published-demo, published-rev and
 published-push, the heads each demo pushed), so the merge of main and the status commit this
 command makes here, with the demo's identity and dates, are the demo's to the byte, and every
 recorded request matches. The still-skipped refusal has no recording: the scope job leaves its
@@ -110,7 +112,7 @@ NEW = Demo(
     {
         "id": f"spec:gh275-demo:octo-feather-realcase::{SPEC}",
         "slug": "gh275-demo",
-        "base": "8074386d74a2750d4136de7022a469358c295a0e",
+        "base": "a09d58b5104abab5ecebd6c13df0f29e6b1398c4",
     },
     handoff(
         "1796088826744506264",
@@ -295,8 +297,8 @@ def dry_run(s: Scratch) -> None:
     assert body == (
         'Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), '
         f"id {rid}, commit {c}.\n"
-        "Criteria: a: 1 new, all planned (acceptance-one); 0 existing rows kept as they "
-        "were (0 built); criterion text changed: none; removed: none.\n"
+        "Criteria: a: 1 new and 0 changed planned (acceptance-one); 0 prior; 0 existing rows "
+        "kept as they were (0 built); removed: none.\n"
         "Open PRs on the same specs: none.\n\n" + NOTES.rstrip("\n")
     ), body
     assert t.git("rev-list", f"{c}..HEAD").split() == [t.git("rev-parse", "HEAD")], head
@@ -557,6 +559,88 @@ def revised_pair(s: Scratch) -> None:
     ]
 
 
+def prior_counts(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-status-prior-init and #acceptance-spec-pr-prior-counts: a spec
+    already on main with no status file there. Main holds b.spec.html, criteria one, two, three;
+    spec/prior rewords two and adds four, accepted on a row of slug prior. `--dry-run`: exit 0;
+    the one commit after the accepted one adds docs/specs/b.status.json alone: one and three
+    prior, two and four planned, its prior_at main's commit; its subject `spec status: prior
+    accepted at <short>, 1 new and 1 changed planned, 2 prior`; the body's criteria line counts
+    them apart and lists only four and two."""
+    t = Target(s, "spec/prior")
+    b = "docs/specs/b.spec.html"
+    one, three = "acceptance-one|Then it is one.", "acceptance-three|Then it is three."
+    t.scratch("spec/prior", {b: page(one, "acceptance-two|Then it is two.", three)})
+    main_at = t.git("rev-parse", "HEAD")
+    now = page(one, "acceptance-two|Then it is two, reworded.", three, "acceptance-four|Four.")
+    c = t.commit("reword two, add four", {b: now})
+    version = hashlib.sha256(now.encode()).hexdigest()
+    t.accept(b, "prior", "spec:prior:p::" + b, c, acc("acc1", version))
+    overlaps(s)
+    r = t.run(0, "--dry-run")
+    oks(r.out, DRY)
+    status = json.loads((t.w / "docs" / "specs" / "b.status.json").read_text())
+    assert status["prior_at"] == main_at, status
+    assert status["criteria"] == {
+        "acceptance-one": {"status": "prior", "pr": None},
+        "acceptance-two": {"status": "planned", "pr": None},
+        "acceptance-three": {"status": "prior", "pr": None},
+        "acceptance-four": {"status": "planned", "pr": None},
+    }, status
+    assert t.first_parents(c) == [t.git("rev-parse", "HEAD")]
+    assert t.git("show", "--name-only", "--format=", "HEAD") == "docs/specs/b.status.json"
+    want = f"spec status: prior accepted at {c[:8]}, 1 new and 1 changed planned, 2 prior"
+    assert t.git("log", "-1", "--format=%s") == want
+    body = r.out.split("the PR body:\n")[1].splitlines()
+    assert body[1] == (
+        "Criteria: b: 1 new and 1 changed planned (acceptance-four, acceptance-two); 2 prior; "
+        "0 existing rows kept as they were (0 built); removed: none."
+    ), body
+
+
+def prior_revision(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-status-prior-revision through the spec PR: main holds b.spec.html
+    (criteria one, two) and its status file, both prior, prior_at main's spec commit; spec/rev
+    rewords two, accepted on a row of slug rev. `--dry-run`: exit 0 (the prior row's demotion is
+    the one kept-row change allowed); the status commit holds one prior, two planned with pr
+    null, prior_at unmoved; subject `spec status: rev accepted at <short>, 1 changed criterion
+    planned, 1 prior`; the body's criteria line lists acceptance-two alone. A kept row changed
+    otherwise still refuses (kept_row)."""
+    t = Target(s, "spec/rev")
+    b, st = "docs/specs/b.spec.html", "docs/specs/b.status.json"
+    one = "acceptance-one|Then it is one."
+    t.scratch("spec/rev", {b: page(one, "acceptance-two|Then it is two.")})
+    at = t.git("rev-parse", "HEAD")
+    prior = {"status": "prior", "pr": None}
+    crit = {"acceptance-one": prior, "acceptance-two": prior}
+    t.git("checkout", "-q", "main")
+    data = {"spec": "b.spec.html", "accepted_commit": at, "prior_at": at, "criteria": crit}
+    t.commit("status", {st: json.dumps(data, indent=2) + "\n"})
+    t.git("push", "-q", "origin", "main")
+    t.git("checkout", "-q", "spec/rev")
+    t.git("merge", "-q", "--ff-only", "main")
+    now = page(one, "acceptance-two|Then it is two, reworded.")
+    c = t.commit("reword two", {b: now})
+    t.accept(b, "rev", "spec:rev:p::" + b, c, acc("acc1", hashlib.sha256(now.encode()).hexdigest()))
+    overlaps(s)
+    r = t.run(0, "--dry-run")
+    oks(r.out, DRY)
+    status = json.loads((t.w / st).read_text())
+    assert status["prior_at"] == at, status
+    assert status["criteria"] == {
+        "acceptance-one": {"status": "prior", "pr": None},
+        "acceptance-two": {"status": "planned", "pr": None},
+    }, status
+    assert t.first_parents(c) == [t.git("rev-parse", "HEAD")]
+    want = f"spec status: rev accepted at {c[:8]}, 1 changed criterion planned, 1 prior"
+    assert t.git("log", "-1", "--format=%s") == want
+    body = r.out.split("the PR body:\n")[1].splitlines()
+    assert body[1] == (
+        "Criteria: b: 0 new and 1 changed planned (acceptance-two); 1 prior; "
+        "2 existing rows kept as they were (0 built); removed: none."
+    ), body
+
+
 class Realcase(Target):
     """A realcase demo's target in S: origin from the bundle, its main the one DEMO found, the
     clone on DEMO's branch at the accepted commit, the owner's Accept as the demo's, the demo's
@@ -617,7 +701,7 @@ def rerun(w: Realcase, head: str) -> None:
 
 def spec_pr(s: Scratch) -> None:
     """issue-lifecycle#acceptance-spec-pr, the overlap, the CI read and the rerun, on the realcase
-    demo of a new spec whose main moved after its Accept (gh: its real answers; PR #61), SPEC named.
+    demo of a new spec whose main moved after its Accept (gh: its real answers; PR #73), SPEC named.
     `--notes` exits 0, every step ok in order. Then, part by part: (a) a pull request from
     spec/<slug>: gh pr create sent --head spec/gh275-demo, the pr line names the PR's URL, origin's
     spec/gh275-demo reads HEAD; (b) the commits after the accepted one, HEAD's first-parent line,
@@ -638,7 +722,7 @@ def spec_pr(s: Scratch) -> None:
     head = w.git("rev-parse", "HEAD")
     # Then part (a), a pull request from spec/<slug>
     assert w.pr_create().startswith("pr create --base main --head spec/gh275-demo "), w.pr_create()
-    pr = "pr: ok #61 https://github.com/0xTomDaniel/octo-feather-realcase/pull/61 (opened; "
+    pr = "pr: ok #73 https://github.com/0xTomDaniel/octo-feather-realcase/pull/73 (opened; "
     assert any(x.startswith(pr) for x in r.out.splitlines()), r.out
     assert f"refs/heads/spec/gh275-demo {head}" in w.on_origin(), w.on_origin()
     # Then part (b), the status commit, every criterion planned
@@ -652,7 +736,7 @@ def spec_pr(s: Scratch) -> None:
     assert set(data["criteria"]) == {"acceptance-greet-default", "acceptance-greet-name"}, data
     assert {v["status"] for v in data["criteria"].values()} == {"planned"}, data
     # Then part (c), the merge of main, the spec as accepted
-    assert w.main == "53b6fa9e50f5d6726c87f02c46a483a2d1e92f5a", w.main
+    assert w.main == "ff9a78a5741d3f64bcac7f1a99206724ad41ff5c", w.main
     assert w.parents(after[1]) == [w.accepted, w.main], w.parents(after[1])
     assert w.git("diff", w.accepted, "HEAD", "--", SPEC) == ""
     assert w.git("diff", w.accepted, after[1], "--", SPEC) == ""
@@ -671,7 +755,7 @@ def spec_pr(s: Scratch) -> None:
         assert url.startswith(RUNS), x
     assert r.out.splitlines()[0] == f"overlap: ok {CONFLICT}", r.out
     line = (
-        f"Open PRs on the same specs: #44 (gh275-other) conflicts in {SPEC}; #56 (gh275-a) clean; "
+        f"Open PRs on the same specs: #44 (gh275-other) conflicts in {SPEC}; "
         "#58 (spec/gh275-demo-rev) clean."
     )
     assert line in body.splitlines(), body
@@ -684,21 +768,22 @@ def revision(s: Scratch) -> None:
     """The rule on a revision whose status is on main, main moved after its Accept: the realcase
     demo on spec/gh275-demo-rev (PR #58, open at another body; gh: its real answers), accepted
     on its own slug's row at c2703023 while the spec's other row, gh275-demo, holds a later
-    Accept. Main then held PR #61's merge, the spec's status file. `--notes` exits 0, each step
-    ok: the acceptance is c2703023's row; main 54b473e4 merged in by git; the status line prints
+    Accept. Main then held PR #73's merge, the spec's status file. `--notes` exits 0, each step
+    ok: the acceptance is c2703023's row; main cac4997b merged in by git; the status line prints
     added acceptance-greet-json, criterion text changed acceptance-greet-name, 2 kept unchanged;
     the two kept rows read as on main; HEAD is the demo's status commit to the byte over a merge
     of that main; #58's body updated (`gh pr edit 58`, no `gh pr create`, the pr line saying so):
-    one acceptance line, its main merge line, the notes. Its first run list found no run yet:
-    the replay waits one 10 s step."""
+    one acceptance line, its main merge line, the notes. Its run list found the run GitHub
+    already had on that head (#1487 re-recorded it at the first recording's dates, so the same
+    commits): no wait."""
     w = Realcase(s, REVISION, json.loads(REVISION.tape.read_text()))
     r = w.go()
     oks(r.out, STEPS)
     lines = r.out.splitlines()
     assert any(x.startswith(f"accepted: ok {SPEC} at c27030238da2 ") for x in lines), r.out
-    assert w.main == "54b473e4d5ba6a9d29ef400154333a698601999e", w.main
+    assert w.main == "cac4997b24046ce9d00fa447f54df4faad55d623", w.main
     merged = (
-        "main: ok origin/main 54b473e4d5ba merged in by git, no conflict; each spec as accepted"
+        "main: ok origin/main cac4997b2404 merged in by git, no conflict; each spec as accepted"
     )
     assert merged in lines, r.out
     assert (
@@ -731,11 +816,13 @@ def revision(s: Scratch) -> None:
 def status_push(s: Scratch) -> None:
     """The rule's skipped check (owner ruling 2026-11-25 on #275), on the realcase demo: #58 open,
     its base gh275-ci (the kit's scope job), its branch at its merge of main (push-base). The run
-    commits the status, pushes it (a status-only push) and reads its run still running: no close
-    or reopen, the last line running. Its rerun changes no commit (already there), finds the
-    check job skipped on that run (the jobs read): one `gh pr close 58` then one `gh pr reopen
-    58`, one printed line naming the job and the run, then the runs read again and the new run
-    printed, passed. No `gh pr create` in either; #44's conflict printed by both."""
+    commits the status, pushes it (a status-only push), reads #58 again until GitHub shows the
+    pushed head (the demo's first view read the old head: one 10 s step) and reads its run still
+    running: no close or reopen, the last line running. Its rerun changes no commit (already
+    there) nor the body, finds the check job skipped on that run (the jobs read): one `gh pr
+    close 58` then one `gh pr reopen 58`, one printed line naming the job and the run, then the
+    runs read again and the new run printed, passed. No `gh pr create` in either; #44's conflict
+    printed by both."""
     w = Realcase(s, PUSHED, json.loads(STATUS_PUSH.read_text()))
     r = w.go()
     oks(r.out, STEPS)
@@ -744,21 +831,22 @@ def status_push(s: Scratch) -> None:
     assert w.git("show", "--name-only", "--format=", head) == STATUS
     assert f"push: ok origin/spec/gh275-demo-rev at {head[:12]} (pushed)" in r.out.splitlines()
     assert w.writes() == [], w.writes()
-    assert r.out.splitlines()[-1] == f"ci: ok check (pull_request) running {RUNS}46582462429"
+    assert r.out.splitlines()[-1] == f"ci: ok check (pull_request) running {RUNS}47546714451"
+    assert s.gh.log().count("pr view 58 --json number,url,headRefOid,body,isDraft,state") == 2
     n = len(s.gh.log())
     again = w.go()
     oks(again.out, STEPS)
     assert w.git("rev-parse", "HEAD") == head, "the rerun moved HEAD"
     lines = again.out.splitlines()
     assert f"push: ok origin/spec/gh275-demo-rev at {head[:12]} (already there)" in lines
-    assert [x.split(" --")[0] for x in w.writes(n)] == ["pr edit 58", "pr close 58", "pr reopen 58"]
+    assert [x.split(" --")[0] for x in w.writes(n)] == ["pr close 58", "pr reopen 58"]
     log = s.gh.log()
     at = log.index("pr close 58")
-    assert log[at - 1] == "run view 46582462429 --json jobs", log
+    assert log[at - 1] == "run view 47546714451 --json jobs", log
     assert log[at + 2].startswith("run list --commit "), log
     shut = [x for x in lines if "closed and reopened" in x]
-    assert shut == [f"ci: ok #58 closed and reopened: job check skipped on check {RUNS}46582462429"]
-    assert lines[-1] == f"ci: ok check (pull_request) passed {RUNS}46582627173", again.out
+    assert shut == [f"ci: ok #58 closed and reopened: job check skipped on check {RUNS}47546714451"]
+    assert lines[-1] == f"ci: ok check (pull_request) passed {RUNS}47546841373", again.out
     for out in (r.out, again.out):
         assert f"overlap: ok {CONFLICT}" in out.splitlines(), out
     assert not [x for x in s.gh.log() if x.startswith("pr create")], s.gh.log()
@@ -791,6 +879,8 @@ if __name__ == "__main__":
         kept_row,
         several,
         revised_pair,
+        prior_counts,
+        prior_revision,
         spec_pr,
         revision,
         status_push,

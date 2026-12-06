@@ -28,7 +28,7 @@ repo bad bad
 run "$t/bad"
 [[ "$rc" == 1 ]] || fail "bad fixture passed"
 for w in "missing criterion acceptance-b" "extra criterion acceptance-z" "duplicate key 'acceptance-a'" \
-         "duplicate criterion id acceptance-c" "status must be planned or built" "a built criterion names the PR"; do
+         "duplicate criterion id acceptance-c" "status must be planned, prior or built" "a built criterion names the PR"; do
   grep -qF "$w" <<<"$out" || fail "bad fixture did not report: $w"$'\n'"$out"
 done
 i="$t/init"; mkdir -p "$i"; cp "$F/good/demo.spec.html" "$i/"
