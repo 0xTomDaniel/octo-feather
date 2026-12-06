@@ -328,17 +328,16 @@ def hidden() -> list[str]:
 def scope(top: Path, target: str) -> list[str]:
     """The paths a move of the index and worktree to TARGET can change: those whose index entry
     TARGET does not hold, those the worktree changed (git diff), every path git is told not to
-    look at (hidden(): git diff cannot see their edits), every untracked file, and every reachable
-    entry (reachable(): --help, promote) not tracked unchanged."""
+    look at (hidden(): git diff cannot see their edits), and every reachable entry (reachable():
+    --help, promote) not tracked unchanged; nothing outside the reach (prototyping
+    #to-main-promote-recovery)."""
     index, new = index_entries() or {}, tree_entries(target)
     differ = {x for x in index.keys() | new.keys() if index.get(x) != new.get(x)}
     said = git("--no-optional-locks", "diff", "--name-only", "-z", "--no-renames")
     dirty = {x for x in said.split("\0") if x} | set(hidden())
-    said = git("-C", str(top), "ls-files", "-o", "--exclude-standard", "-z")
-    untracked = {x for x in said.split("\0") if x}
     reach = reachable(top, set(index) | set(new))
     kept = {x for x in reach if x in index and x not in differ and x not in dirty}
-    return sorted(differ | dirty | untracked | (reach - kept))
+    return sorted(differ | dirty | (reach - kept))
 
 
 def file_modes(b: str) -> dict[str, int]:
@@ -844,48 +843,50 @@ definition; the code points here): a worktree entry, not a directory, at a path 
 commit holds, at the first component above such a path that is no real directory, or anywhere below
 such a path that is a real directory; no symlink followed (every kind test and walk reads the entry
 itself, lstat: a symlink to a directory is an entry, never entered). The backup,
-refs/octo-feather/promote-backup/<branch>, covers every path the move can change: those whose index
-entry the commit does not hold, those the worktree changed (git diff), every untracked file, and
-every reachable entry not tracked unchanged; ignored content not reachable (a .venv or node_modules
-elsewhere) is not taken, as the move cannot touch it. It is a commit whose tree holds each covered
-path's raw worktree bytes and mode (git hash-object --no-filters: no clean filter, so a lossy filter
-loses nothing), whose second parent's tree is the index and whose third parent's file `scope` lists
-the covered paths, trailer `Prototype-Pending: <commit>`, built in a scratch index so the lane's
-index and worktree are not written. Before the move promote checks, reading the worktree again, that
-each covered entry is absent, the backup's raw entry, or what checking the commit out there writes
-(its blob through the smudge filter), and each index entry the commit's or the backup's; else it
-refuses naming them, nothing moved. An entry no blob holds exactly (a fifo, a socket, a device)
-refuses naming it, nothing moved. After the move promote prints `promote: backup <ref>, restore:
-octo-feather-lane promote --restore`. `octo-feather-lane promote --restore [REF]`, run on the lane
-branch, writes backup REF (default the promote backup) back: each covered path as its raw bytes or
-symlink, a file with its exact permission bits (the backup records them: a git tree holds only 644
-or 755), or removed where the backup had none, with no filter (a git checkout would smudge them),
-then the index as backed up (git read-tree, the worktree untouched). Before any write: an unmerged
-index refuses naming its paths (so does promote itself); each index entry must be held by HEAD, the
-pending commit, or the index of REF or of either backup ref of the branch, and each entry it would
-replace or remove be one of those backups' own or what checking out the index's, HEAD's or the
-pending commit's entry there writes, exact permission bits compared; else it refuses naming them,
-nothing written. Then it backs up what it will replace or remove, and the index, the same raw way
-into refs/octo-feather/promote-restore-backup/<branch>, checks that backup holds each of them
-exactly (bytes, kind, exact permission bits; the index entry for entry), else refuses, and prints
-`promote: restore backup <ref>, undo: octo-feather-lane promote --restore <ref>` before its first
-write; it ends printing `promote: restored <ref>: <n> written, <m> removed, the index as backed up`.
-Then the commit is recorded as the pending ref refs/octo-feather/promote/<branch> and the moving
-git's pid in <git dir>/octo-feather/promote.pid, both removed once it ends. Killed before the move,
-the branch is unchanged; killed inside it, a rerun finishes it (prints `promote: ok <commit>
-<subject> (resumed: a run killed partway)` and the backup line) when HEAD is the pending commit or
-its parent, git's index lock is gone or left by that pid no longer running, and the index and
-worktree are a state git's move from the parent's tree to the pending commit's can leave (the
-expected-state check: the index entry for entry the parent's tree or the commit's; outside the paths
-the trees differ in, the worktree as the index holds it; each such path the parent's entry, the
-commit's, absent, or a directory where either tree has one; each directory only one tree has, absent
-or holding only paths and directories of either tree): it keeps the backup taken for that commit
-when it still covers the lane's state (else refuses naming what is not in it), then moves the
-worktree, index and branch to the commit (git reset --hard), recorded the same way. With a pending
-commit standing, a state the check does not recognise refuses naming each path (`a run killed
-partway left changes no move between the trees leaves: <paths>; nothing written`): a file whose own
-write the kill cut cannot be told from a user's change made after, so both refuse; undone (git
-checkout -- <file>), a rerun resumes. An index lock held by a running git refuses naming it. With
-none standing, uncommitted changes refuse as above.
+refs/octo-feather/promote-backup/<branch>, covers every path the move can change, all within the
+reach (prototyping #to-main-promote-recovery: nothing outside it is read or changed): those whose
+index entry the commit does not hold, those the worktree changed (git diff), those the index marks
+assume-unchanged or skip-worktree (git diff cannot see their edits), and every reachable entry not
+tracked unchanged; ignored content not reachable (a .venv or node_modules elsewhere) is not taken,
+as the move cannot touch it. It is a commit whose tree holds each covered path's raw worktree bytes
+and mode (git hash-object --no-filters: no clean filter, so a lossy filter loses nothing), whose
+second parent's tree is the index and whose third parent's file `scope` lists the covered paths,
+trailer `Prototype-Pending: <commit>`, built in a scratch index so the lane's index and worktree are
+not written. Before the move promote checks, reading the worktree again, that each covered entry is
+absent, the backup's raw entry, or what checking the commit out there writes (its blob through the
+smudge filter), and each index entry the commit's or the backup's; else it refuses naming them,
+nothing moved. An entry no blob holds exactly (a fifo, a socket, a device) refuses naming it,
+nothing moved. After the move promote prints `promote: backup <ref>, restore: octo-feather-lane
+promote --restore`. `octo-feather-lane promote --restore [REF]`, run on the lane branch, writes
+backup REF (default the promote backup) back: each covered path as its raw bytes or symlink, a file
+with its exact permission bits (the backup records them: a git tree holds only 644 or 755), or
+removed where the backup had none, with no filter (a git checkout would smudge them), then the index
+as backed up (git read-tree, the worktree untouched). Before any write: an unmerged index refuses
+naming its paths (so does promote itself); each index entry must be held by HEAD, the pending
+commit, or the index of REF or of either backup ref of the branch, and each entry it would replace
+or remove be one of those backups' own or what checking out the index's, HEAD's or the pending
+commit's entry there writes, exact permission bits compared; else it refuses naming them, nothing
+written. Then it backs up what it will replace or remove, and the index, the same raw way into
+refs/octo-feather/promote-restore-backup/<branch>, checks that backup holds each of them exactly
+(bytes, kind, exact permission bits; the index entry for entry), else refuses, and prints `promote:
+restore backup <ref>, undo: octo-feather-lane promote --restore <ref>` before its first write; it
+ends printing `promote: restored <ref>: <n> written, <m> removed, the index as backed up`. Then the
+commit is recorded as the pending ref refs/octo-feather/promote/<branch> and the moving git's pid in
+<git dir>/octo-feather/promote.pid, both removed once it ends. Killed before the move, the branch is
+unchanged; killed inside it, a rerun finishes it (prints `promote: ok <commit> <subject> (resumed: a
+run killed partway)` and the backup line) when HEAD is the pending commit or its parent, git's index
+lock is gone or left by that pid no longer running, and the index and worktree are a state git's
+move from the parent's tree to the pending commit's can leave (the expected-state check: the index
+entry for entry the parent's tree or the commit's; outside the paths the trees differ in, the
+worktree as the index holds it; each such path the parent's entry, the commit's, absent, or a
+directory where either tree has one; each directory only one tree has, absent or holding only paths
+and directories of either tree): it keeps the backup taken for that commit when it still covers the
+lane's state (else refuses naming what is not in it), then moves the worktree, index and branch to
+the commit (git reset --hard), recorded the same way. With a pending commit standing, a state the
+check does not recognise refuses naming each path (`a run killed partway left changes no move
+between the trees leaves: <paths>; nothing written`): a file whose own write the kill cut cannot be
+told from a user's change made after, so both refuse; undone (git checkout -- <file>), a rerun
+resumes. An index lock held by a running git refuses naming it. With none standing, uncommitted
+changes refuse as above.
 """,
 }
