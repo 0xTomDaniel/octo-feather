@@ -6,12 +6,12 @@ watched here.
 qa: a run red on its input (no such suite: exit 64) and a run stopped by SIGTERM while it reads its
 eval cases (check-evals reading a suite file that is a FIFO) each leave the factory dir empty and
 nothing in the caller's TMPDIR. A run SIGKILLed there with its process group leaves its root:
-`list` shows it, kind qa, stale; `sweep` removes it, naming its size.
+`list` shows it, kind qa, stale; an hour old, `sweep` removes it, naming its size.
 qc: `octo-feather-qc STATUS 5 acceptance-a --no-sandbox` on a scratch target whose demo writes a
 file to its TMPDIR: the demo green and red (exit 3) each leave the factory dir empty and nothing in
 the caller's TMPDIR, the demo's TMPDIR a root in the factory dir; the demo held (it sleeps) and qc
-stopped by SIGTERM: the same; SIGKILLed with its group: its root is listed stale, kind qc, and
-`sweep` removes it, naming its size.
+stopped by SIGTERM: the same; SIGKILLed with its group: its root is listed stale, kind qc, and,
+an hour old, `sweep` removes it, naming its size.
 """
 
 from __future__ import annotations
@@ -101,8 +101,13 @@ def _in(cmdline: Path, pgid: int) -> bytes:
 
 
 def swept(s: Scratch, f: Path, kind: str, how: str) -> None:
-    """The one root left in F listed stale, KIND; `sweep` removes it, naming its size."""
+    """The one root left in F listed stale, KIND; aged past the sweep's minimum age
+    (octo-feather-scratch --help), as a run killed an hour ago, `sweep` removes it, naming its
+    size."""
     time.sleep(0.2)
+    for r in f.iterdir():
+        hour_ago = time.time() - 3600
+        os.utime(r / ".octo-feather-scratch.json", (hour_ago, hour_ago))
     listed = s.run([SCRATCH, "list"]).out
     rows = listed.splitlines()[1:]
     assert len(rows) == 1, f"{how}: want one root listed: {listed}"

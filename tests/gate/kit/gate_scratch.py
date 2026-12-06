@@ -1,17 +1,14 @@
-"""A gate run's scratch (#694, #1511, owner ruling 2026-12-06): `just check-tests` in a throwaway
-copy of the kit (gate_recipes_first.py's: two static checks, test items tests/a.sh and
-tests/b.sh, a stand-in slot), its factory dir the scenario's own (OCTO_FEATHER_SCRATCH), so its
-sweep never reaches the box's other runs. tests/b.sh writes its TMPDIR to the probe, and with HOLD
-set says `held` and sleeps.
+"""A gate run's scratch (#1511; the rules: scripts/octo-feather-scratch --help, the justfile's
+check-tests): `just check-tests` in a throwaway copy of the kit (gate_recipes_first.py's: static
+checks check-dashes and check-probe, test items tests/a.sh and tests/b.sh, a stand-in slot), its
+factory dir the scenario's own (OCTO_FEATHER_SCRATCH), so its sweep never reaches the box's other
+runs. check-probe and tests/b.sh each write their TMPDIR to the probe; with HOLD set b.sh says
+`held` and sleeps.
 
 exits (green, red, term): the copy's gate green, red (an em dash committed), or stopped by
-SIGTERM to its process group while b.sh sleeps: each leaves the factory dir empty; the items'
-TMPDIR was a root in it (red's static check stops the run before b.sh says); the box file, the
-per-run MISE_STATE_DIR and uv's locks were in that root too (nothing new in the caller's TMPDIR,
-just's own aside: own()).
-killed: the copy's gate SIGKILLed with its process group while b.sh sleeps leaves its root; the
-next gate run removes it before its items run, naming it and its size, and leaves the factory
-dir empty at its end.
+SIGTERM to its process group while b.sh sleeps; the factory dir and the caller's TMPDIR after it.
+killed: the copy's gate SIGKILLed with its group while b.sh sleeps, its root aged past the sweep's
+minimum, then the next gate run.
 """
 
 from __future__ import annotations
@@ -23,6 +20,7 @@ import time
 from pathlib import Path
 
 from gate_recipes_first import DASH, gate_env, kit_copy
+from scratch_roots import aged
 from testkit import Scratch, main
 
 B = """#!/usr/bin/env bash
@@ -35,6 +33,10 @@ def world(s: Scratch) -> tuple[Path, Path]:
     (s.root / "user-mise").mkdir()
     k = kit_copy(s)
     (k / "tests" / "b.sh").write_text(B)
+    jf = k / "justfile"
+    probe = '    @echo check-probe >> "$PROBE"\n'
+    assert probe in jf.read_text(), "gate_recipes_first.py's check-probe changed"
+    jf.write_text(jf.read_text().replace(probe, '    @echo "tmp $TMPDIR" >> "$PROBE"\n' + probe))
     s.git(k, "commit", "-qam", "b writes its TMPDIR")
     return k, s.root / "factory"
 
@@ -120,7 +122,7 @@ def exits(s: Scratch, how: str) -> None:
             s.git(k, "commit", "-qm", "red")
         rc, out = gate(s, k, f)
         assert (rc == 0) == (how == "green"), f"{how}: exit {rc}\n{out}"
-    tmp = item_tmp(s) if how != "red" else f"{f}/gate."
+    tmp = item_tmp(s)
     assert tmp.startswith(f"{f}/gate."), f"items' TMPDIR {tmp}, want a root in {f}\n{out}"
     assert entries(f) == [], f"{how} left {entries(f)}\n{out}"
     left = own(caller_tmp)
@@ -135,6 +137,7 @@ def killed(s: Scratch) -> None:
     p.wait()
     time.sleep(0.2)
     assert Path(dead).name in entries(f), f"want the killed run's root left: {entries(f)}"
+    aged(dead)
     rc, out = gate(s, k, f)
     assert rc == 0, f"next run: exit {rc}\n{out}"
     said = [ln for ln in out.splitlines() if f"removed {dead} (" in ln]

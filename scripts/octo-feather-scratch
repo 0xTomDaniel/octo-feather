@@ -4,11 +4,12 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
 
   octo-feather-scratch [list]
       Each factory root under the factory dir, one line: kind, owner (the dir the run started in,
-      its pid), age, size, state and path. State: live (a process holds the root's lock), stale
+      its pid), age, size, state and path. State: live (a process uses it: Liveness below), stale
       (none does: its run was killed) or kept (failure evidence, below).
   octo-feather-scratch sweep
-      Removes each stale root and each kept root over the bound, one line each naming it with its
-      size; leaves live roots, and every dir without the marker, whatever its age or name.
+      Removes each stale root older than MIN_AGE (10 minutes) and each kept root over the bound,
+      one line each naming it with its size; leaves live roots, younger ones, and every dir
+      without the marker, whatever its age or name.
   octo-feather-scratch need KIND
       The space a KIND run needs against the free space it would start with (below, Space): the df
       line of the filesystem holding the factory dir, the need and the run it was measured on,
@@ -33,19 +34,26 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
 
 Files. The factory dir: OCTO_FEATHER_SCRATCH, else /tmp/octo-feather-UID (made 0700, and refused
 unless a dir of this user's: /tmp is shared). A root is the factory's only when it sits directly
-in the factory dir and holds MARKER (JSON: kind, pid, cwd, start, kept, and for a kept one the path
+in the factory dir and holds MARKER (JSON: kind, pid, cwd, kept, parent, for a kept one the path
 it came from, for a checkout's root the checkout), written whole (renamed into place) after its
-lock is taken; nothing is matched by name.
+lock is taken; nothing is matched by name. A root's age is its marker's mtime's.
 
 Liveness (prior art: systemd-tmpfiles, tmpfiles.d(5), Age, and systemd.io TEMPORARY_DIRECTORIES):
 a run holds a BSD lock, flock(2) LOCK_SH, on its root dir for its life, on a descriptor CMD
 inherits, so the root stays live while the run or any process it started keeping that descriptor
 is alive; the kernel drops the lock when the last one exits, however it dies (SIGKILL too). The
-sweep takes LOCK_EX|LOCK_NB, as systemd-tmpfiles' ageing does, and removes only under it: a root
-it cannot lock is live, never removed. So systemd-tmpfiles, where it ages /tmp, skips a live root
-as well. Why the sweep is hand-written and not systemd-tmpfiles: tmpfiles ages by timestamps from
-a timer, a daemon this needs none of (the next run sweeps); it cannot tell the factory's roots by
-a marker or bound kept evidence by count, and is absent on macOS.
+lock alone is no proof: a process may close the descriptor and work on in the root (Python's
+subprocess closes inherited descriptors by default). So a root is live too while any process this
+user can read uses it, as fuser(1) and lsof(1) +D judge it, read from /proc/PID: its cwd or root
+dir, an open descriptor or a mapped file at or under the root, or TMPDIR in its environment at or
+under it (a run between files). Where /proc is absent (macOS), `lsof -t +D ROOT` answers, without
+the TMPDIR rule. The sweep takes LOCK_EX|LOCK_NB, as systemd-tmpfiles' ageing does, checks
+those processes under it, and removes only then. And never a root younger than MIN_AGE: a run
+just killed and started again is not raced, and a kill a moment ago is not proof its last process
+has gone. So systemd-tmpfiles, where it ages /tmp, skips a live root as well. Why the sweep is
+hand-written and not systemd-tmpfiles: tmpfiles ages by timestamps from a timer, a daemon this
+needs none of (the next run sweeps); it cannot tell the factory's roots by a marker or bound kept
+evidence by count, and is absent on macOS.
 
 A removal never crosses a mount: a root with a mount point at or under it (this namespace's
 /proc/self/mountinfo) is left, named.
@@ -90,6 +98,7 @@ from typing import cast
 ENV = "OCTO_FEATHER_SCRATCH"
 MARKER = ".octo-feather-scratch.json"
 KEEP = 3  # kept roots per kind
+MIN_AGE = 600  # seconds: a stale root younger than this stays (docstring, Liveness)
 KIND = re.compile(r"[a-z][a-z0-9-]*")
 SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 ME = "octo-feather-scratch"
@@ -135,14 +144,17 @@ def marker(d: Path) -> Root | None:
     if not isinstance(v, dict):
         return None
     m = cast("dict[str, object]", v)
-    kind, pid, cwd, start, kept = (m.get(k) for k in ("kind", "pid", "cwd", "start", "kept"))
+    kind, pid, cwd, kept = (m.get(k) for k in ("kind", "pid", "cwd", "kept"))
     if not (
         isinstance(kind, str)
         and isinstance(pid, int)
         and isinstance(cwd, str)
-        and isinstance(start, (int, float))
         and isinstance(kept, bool)
     ):
+        return None
+    try:
+        start = (d / MARKER).stat().st_mtime
+    except OSError:
         return None
     parent = m.get("parent")
     co = m.get("checkout")
@@ -151,7 +163,7 @@ def marker(d: Path) -> Root | None:
         kind,
         pid,
         cwd,
-        float(start),
+        start,
         kept,
         parent if isinstance(parent, str) else None,
         co if isinstance(co, str) else None,
@@ -168,7 +180,6 @@ def write_marker(d: Path, kind: str, **extra: object) -> None:
         "kind": kind,
         "pid": os.getpid(),
         "cwd": str(Path.cwd()),
-        "start": time.time(),
         "kept": False,
         "parent": os.environ.get(f"{ENV}_ROOT"),
     }
@@ -197,9 +208,48 @@ def locked(d: Path):  # noqa: ANN201
         os.close(fd)
 
 
-def live(r: Root) -> bool:
-    with locked(r.path) as free:
-        return not free
+def paths(pd: Path) -> list[tuple[str, str]]:
+    """The paths process PD (/proc/PID) uses, each with how (docstring, Liveness); [] when it is
+    gone or another user's."""
+    used: list[tuple[str, str]] = []
+    with contextlib.suppress(OSError):
+        used += [(str((pd / what).readlink()), what) for what in ("cwd", "root")]
+        for fd in (pd / "fd").iterdir():
+            with contextlib.suppress(OSError):
+                used.append((str(fd.readlink()), f"fd {fd.name}"))
+        maps = (ln.split(maxsplit=5) for ln in (pd / "maps").read_text().splitlines())
+        used += [(m[5], "a mapped file") for m in maps if len(m) == 6]  # noqa: PLR2004  the path field
+        env = (pd / "environ").read_bytes().split(b"\0")
+        used += [
+            (kv[7:].decode(errors="replace"), "its TMPDIR")
+            for kv in env
+            if kv.startswith(b"TMPDIR=")
+        ]
+    return [(p.removesuffix(" (deleted)"), what) for p, what in used]
+
+
+def users(roots: list[Path]) -> dict[Path, list[str]]:
+    """Each of ROOTS's live users (docstring, Liveness), one entry per process; this one aside."""
+    real = {d: os.path.realpath(d) for d in roots}
+    found: dict[Path, list[str]] = {d: [] for d in roots}
+    proc = Path("/proc")
+    if not (proc / "self").is_dir():  # no /proc (macOS): lsof's own walk
+        for d in roots:
+            cmd = ["lsof", "-t", "+D", str(d)]
+            out = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            found[d] += [f"pid {pid} (lsof)" for pid in out.stdout.split()]
+        return found
+    for pd in proc.iterdir():
+        if not pd.name.isdigit() or int(pd.name) == os.getpid():
+            continue
+        hits: dict[Path, str] = {}
+        for p, what in paths(pd):
+            for d, rd in real.items():
+                if p == rd or p.startswith(rd + "/"):
+                    hits.setdefault(d, what)
+        for d, what in hits.items():
+            found[d].append(f"pid {pd.name} ({what})")
+    return found
 
 
 def size(d: Path) -> int:
@@ -298,20 +348,21 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
     for r in rs:
         if r.kept and r not in extra:
             continue
-        if not r.kept and not stale:
+        if r.checkout is not None:
+            if not stale or Path(r.checkout).is_dir():
+                continue  # its checkout is still there; once gone, exact: no MIN_AGE wait
+        elif not r.kept and (not stale or time.time() - r.start < MIN_AGE):
             continue
-        if r.checkout is not None and Path(r.checkout).is_dir():
-            continue  # its checkout is still there
         with locked(r.path) as free:
-            if not free:
-                continue  # live: a run holds it
+            if not free or users([r.path])[r.path]:
+                continue  # live: a run holds its lock, or a process works in it
             n = size(r.path)
             why = (
                 f"kept evidence past the newest {KEEP} of kind {r.kind}"
                 if r.kept
                 else f"its checkout {r.checkout} is gone, {age(r.start)} old"
                 if r.checkout is not None
-                else f"stale: no process holds its lock; owner {owner(r)}, {age(r.start)} old"
+                else f"stale: no process holds or uses it; owner {owner(r)}, {age(r.start)} old"
             )
             if left := remove(r.path):
                 say(f"{r.path} ({readable(n)}, {r.kind}) {left}")
@@ -321,24 +372,30 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
     return removed
 
 
+def state(r: Root, used: dict[Path, list[str]]) -> str:
+    """R's state for a listing: kept, live (its lock held, or USED by a process), checkout (a
+    checkout's root whose checkout exists) or stale."""
+    if r.kept:
+        return "kept"
+    with locked(r.path) as free:
+        if not free or used[r.path]:
+            return "live"
+    return "checkout" if r.checkout is not None and Path(r.checkout).is_dir() else "stale"
+
+
 def listing(f: Path) -> int:
     rs = roots(f)
     if not rs:
         sys.stdout.write(f"no factory scratch roots in {f}\n")
         return 0
+    used = users([r.path for r in rs])
     rows = [
         (
             r.kind,
             owner(r),
             age(r.start),
             readable(size(r.path)),
-            "kept"
-            if r.kept
-            else "live"
-            if live(r)
-            else "checkout"
-            if r.checkout is not None and Path(r.checkout).is_dir()
-            else "stale",
+            state(r, used),
             str(r.path),
         )
         for r in rs
@@ -441,12 +498,9 @@ def df(f: Path) -> str:
 def holders(f: Path) -> list[str]:
     """The factory's roots by size, with state; then the largest entries beside the factory dir."""
     rs = sorted(((size(r.path), r) for r in roots(f)), key=lambda x: -x[0])
+    used = users([r.path for _, r in rs])
     out = ["factory roots, largest first:" if rs else f"factory roots: none in {f}"]
-    out += [
-        f"  {readable(n):>9}  {'kept' if r.kept else 'live' if live(r) else 'stale'}  {r.kind}"
-        f"  {owner(r)}  {r.path}"
-        for n, r in rs
-    ]
+    out += [f"  {readable(n):>9}  {state(r, used)}  {r.kind}  {owner(r)}  {r.path}" for n, r in rs]
     partial = ""
     try:
         du = subprocess.run(

@@ -31,14 +31,14 @@ Preconditions:
 
 Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive scratch-roots`. Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/scratch-roots/`.
 
-The drive's factory dir and state dir are scratch (`OCTO_FEATHER_SCRATCH` under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/scratch-roots/factory`, `XDG_STATE_HOME` its `state` beside it), holding an unmarked `gate.unmarked`; two runs, `octo-feather-scratch run gate -- sh -c '...; exec sleep 300'`, each in a process group of its own, one then SIGKILLed with its group.
+The drive's factory dir and state dir are scratch (`OCTO_FEATHER_SCRATCH` under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/scratch-roots/factory`, `XDG_STATE_HOME` its `state` beside it), holding an unmarked `gate.unmarked`; two runs, `octo-feather-scratch run gate -- sh -c '...; exec sleep 300'`, each in a process group of its own, one then SIGKILLed with its group; both roots' markers then dated an hour back (the age `list` shows and the sweep's minimum reads: `octo-feather-scratch --help`).
 
 - **List** (`list`). Observe exit 0, a header, the killed run's root `stale` and the live one's `live`, both kind `gate`, and no `gate.unmarked` line.
 - **Sweep** (`sweep`). Observe exit 0, one stderr line `octo-feather-scratch: removed <killed root> (<size>, gate; stale: ...)`, and the factory dir left holding `gate.unmarked` and the live root.
 - **After** (`after`). The live run stopped by SIGTERM to its group; observe `no factory scratch roots in <factory>`.
 - **Need** (`need`). Observe exit 0, df's header and line, `free: ...`, `need: ... (peak ... + 25% margin; the largest of 1 gate run in the last 7 days: started <time> in <drive dir>, exit 143; ...)` and `enough: ...`.
 - **Need short** (`need-short`). A gate line with a peak of 2^60 bytes appended to the state dir's `octo-feather/scratch-peaks.jsonl`; observe exit 75, the need naming that run (`/elsewhere`), `short: ...` and the holders (`factory roots: none in <factory>`, `largest beside it in <drive dir>:`).
-- **A killed qa run** (`qa-list`, `qa-sweep`). `octo-feather-qa --evals <scratch evals>` whose suite file is a FIFO (check-evals waits reading it), SIGKILLed with its group; observe its `qa.*` root listed `stale` with kind qa, then one stderr line `octo-feather-scratch: removed <root> (<size>, qa; stale: ...)` and the factory dir left holding `gate.unmarked`.
+- **A killed qa run** (`qa-list`, `qa-sweep`). `octo-feather-qa --evals <scratch evals>` whose suite file is a FIFO (check-evals waits reading it), SIGKILLed with its group, its marker dated an hour back as the gate roots'; observe its `qa.*` root listed `stale` with kind qa, then one stderr line `octo-feather-scratch: removed <root> (<size>, qa; stale: ...)` and the factory dir left holding `gate.unmarked`.
 - **A checkout's root** (`checkout`, `checkout-kept`, `checkout-swept`). `octo-feather-scratch checkout verify <scratch dir>` prints a `verify.*` root in the factory dir; `sweep` prints nothing and leaves it; the dir removed, `sweep` prints `octo-feather-scratch: removed <root> (<size>, verify; its checkout <dir> is gone, ...)` and the factory dir is left holding `gate.unmarked`.
 
 ## Gotchas

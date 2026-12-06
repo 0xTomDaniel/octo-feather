@@ -1,22 +1,14 @@
-"""The factory's scratch roots (#694, #1511, owner ruling 2026-12-06), through
-scripts/octo-feather-scratch as a command, in a factory dir of the scenario's own
-(OCTO_FEATHER_SCRATCH), so no sweep here reaches the box's other runs.
+"""scripts/octo-feather-scratch as a command (its rules: its --help), in a factory dir of the
+scenario's own (OCTO_FEATHER_SCRATCH), so no sweep here reaches the box's other runs (#1511).
 
-exits: a run exiting 0, red (3), by SIGTERM (to the run's process group, and to the command
-alone) or by SIGINT leaves no root; its status is CMD's (128+N for signal N); CMD saw TMPDIR a
-root in the factory dir.
-killed: a run SIGKILLed with its process group leaves its root, which `list` shows stale (kind,
-owner, age, size); while a process the run started still lives, the root is live and `sweep`
-leaves it. A live run's root, and a 30-day-old dir named as a root but without the marker, stay
-through `sweep`; the killed root is removed, its line naming it and its size; the next `run`
-sweeps another killed root first, naming it.
-kept: each of four runs keeps a dir as failure evidence (`keep`), each named with its size; the
-newest three stay, kept, through `sweep`; the first is removed, named. `keep` prints the kept
-path on stdout.
-checkout: `checkout verify DIR` prints one root for DIR, the same on every call, another for
-another DIR; `list` shows each, state checkout, owner its checkout; both stay through `sweep` and
-a run's start while their DIRs exist; once one DIR is removed, `sweep` removes its root, naming
-it, its size and its gone checkout, and leaves the other.
+exits: runs ending 0, 3, by SIGTERM (to the group, to the command alone) and by SIGINT.
+killed: a run killed while its child lives, then with its group; a live run's root and an old
+unmarked dir beside it; `list`, `sweep`, and the next `run`.
+orphan (cwd, tmpdir): a root killed young; a run whose Python starts a process in its own session,
+its cwd the root (code review on b02ac551) or only its TMPDIR there (#1513), outliving the run.
+kept: four runs each keeping a dir.
+checkout: `checkout verify DIR` for two dirs; `list`, `sweep`, a run's start, then one DIR removed
+(#1515).
 """
 
 from __future__ import annotations
@@ -25,12 +17,23 @@ import contextlib
 import os
 import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 from testkit import ROOT, Scratch, main
 
 CMD = str(ROOT / "scripts" / "octo-feather-scratch")
+
+
+MARKER = ".octo-feather-scratch.json"  # the marker (octo-feather-scratch --help, Files)
+HOUR = 3600
+
+
+def aged(root: str, seconds: float = HOUR) -> None:
+    """ROOT's marker SECONDS old, as a run started that long ago leaves it."""
+    then = time.time() - seconds
+    os.utime(Path(root) / MARKER, (then, then))
 
 
 def world(s: Scratch) -> Path:
@@ -117,6 +120,8 @@ def killed_beside(s: Scratch, f: Path, mine: str) -> None:
     p.kill()  # the command alone: its sh and sleep live on
     p.wait()
     dead = (s.root / "began").read_text().strip()
+    aged(dead)
+    aged(mine)
     ran = s.run([CMD, "sweep"])
     assert dead in [str(f / e) for e in entries(f)], f"{dead} removed while its child lived: {ran}"
     os.killpg(p.pid, signal.SIGKILL)  # the rest of the run
@@ -144,9 +149,72 @@ def killed_beside(s: Scratch, f: Path, mine: str) -> None:
     dead2 = (s.root / "began").read_text().strip()
     os.killpg(k.pid, signal.SIGKILL)
     k.wait()
+    aged(dead2)
     ran = s.run([CMD, "run", "gate", "--", "true"])
     assert f"removed {dead2} (" in ran.err, f"want the next run to sweep {dead2}: {ran.err}"
     assert Path(mine).name in entries(f), "the next run removed a live root"
+
+
+ORPHAN = """import os, subprocess, sys
+tmp = os.environ["TMPDIR"]
+if sys.argv[3] == "cwd":  # its cwd the root, no TMPDIR
+    env, cwd = {k: v for k, v in os.environ.items() if k != "TMPDIR"}, tmp
+else:  # only its TMPDIR there, as a run between files (seen live: a verify root, #1513)
+    env, cwd = dict(os.environ), "/"
+p = subprocess.Popen(["sleep", "60"], cwd=cwd, env=env, start_new_session=True)
+open(sys.argv[1], "w").write(str(p.pid))
+open(sys.argv[2], "w").write(os.environ["TMPDIR"])
+subprocess.run(["sleep", "60"])
+"""
+
+
+def orphan(s: Scratch, how: str) -> None:
+    """HOW: cwd or tmpdir, what the outliving process has in the root."""
+    f = world(s)
+    # a run killed young: left, whatever its lock
+    k = started(s, *sh(s, "sleep 60"))
+    young = (s.root / "began").read_text().strip()
+    os.killpg(k.pid, signal.SIGKILL)
+    k.wait()
+    ran = s.run([CMD, "sweep"])
+    assert Path(young).name in entries(f), f"a root killed young swept: {ran}"
+    # a run whose Python started a process of its own (subprocess closes inherited fds), in a
+    # session of its own, its cwd the root and no TMPDIR: the run killed, that process lives
+    pidf, began = s.root / "orphan.pid", s.root / "began"
+    began.unlink(missing_ok=True)
+    with (s.root / "out").open("w") as out:
+        p = subprocess.Popen(
+            [CMD, "run", "gate", "--", sys.executable, "-c", ORPHAN, str(pidf), str(began), how],
+            env=s.env,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+    for _ in range(200):
+        if began.exists() and began.read_text():
+            break
+        time.sleep(0.05)
+    used = began.read_text().strip()
+    holder = int(pidf.read_text())
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+    aged(used)
+    aged(young)
+    try:
+        listed = s.run([CMD, "list"]).out
+        line = next((ln for ln in listed.splitlines() if ln.endswith(used)), "")
+        assert " live " in line, f"want {used} live while pid {holder} works in it: {listed}"
+        ran = s.run([CMD, "sweep"])
+        assert Path(used).name in entries(f), f"swept while pid {holder} works in it: {ran}"
+        assert f"removed {young} (" in ran.err, f"want the aged stale root swept: {ran.err}"
+    finally:
+        os.kill(holder, signal.SIGKILL)
+    for _ in range(50):  # the holder reaped by init
+        if not Path(f"/proc/{holder}").exists():
+            break
+        time.sleep(0.1)
+    ran = s.run([CMD, "sweep"])
+    assert f"removed {used} (" in ran.err, f"want it swept once its holder ended: {ran.err}"
 
 
 def kept(s: Scratch) -> None:
@@ -208,4 +276,4 @@ def checkout(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(exits, killed, kept, checkout)
+    main(exits, killed, orphan, kept, checkout)

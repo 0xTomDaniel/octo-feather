@@ -6024,6 +6024,9 @@ def drive_scratch_roots(f: Feature) -> None:
     mine = (sc / "live.began").read_text().strip()
     os.killpg(killed.pid, signal.SIGKILL)
     killed.wait()
+    hour_ago = time.time() - 3600  # past the sweep's minimum age (octo-feather-scratch --help), as a run killed an hour ago
+    for root in (dead, mine):
+        os.utime(Path(root) / ".octo-feather-scratch.json", (hour_ago, hour_ago))
     try:
         f.run("list", "octo-feather-scratch", "list")
         f.obs("list", "roots", f"live {mine}\nstale {dead}\n")
@@ -6070,6 +6073,8 @@ def drive_scratch_roots(f: Feature) -> None:
     os.killpg(qa.pid, signal.SIGKILL)
     qa.wait()
     qa_root = next((str(e) for e in fac.iterdir() if e.name.startswith("qa.")), "")
+    if qa_root:  # past the sweep's minimum age, as above
+        os.utime(Path(qa_root) / ".octo-feather-scratch.json", (hour_ago, hour_ago))
     f.run("qa-list", "octo-feather-scratch", "list")
     f.check("qa-list", lambda c: c.code == 0 and bool(qa_root)
             and any(ln.startswith("qa ") and " stale " in ln and ln.endswith(qa_root) for ln in c.out.splitlines()))
