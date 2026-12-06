@@ -3,6 +3,7 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 
 from collections.abc import Callable
 
+import pytest
 from scratch_roots import exits, kept, killed, orphan
 
 Case = Callable[..., None]
@@ -16,8 +17,9 @@ def test_killed(case: Case) -> None:
     case(killed)
 
 
-def test_orphan(case: Case) -> None:
-    case(orphan)
+@pytest.mark.parametrize("how", ["cwd", "tmpdir"])
+def test_orphan(case: Case, how: str) -> None:
+    case(orphan, how)
 
 
 def test_kept(case: Case) -> None:

@@ -45,8 +45,8 @@ removes one there (the stated limit).
 
 Files. The factory dir: OCTO_FEATHER_SCRATCH, else /tmp/octo-feather-UID (made 0700, and refused
 unless a dir of this user's: /tmp is shared). A root is the factory's only when it sits directly
-in the factory dir and holds MARKER (JSON: kind, pid, cwd, kept, and for a kept one the path it
-came from, for an agent root its session, pane and parked), written whole (renamed into place)
+in the factory dir and holds MARKER (JSON: kind, pid, cwd, kept, parent, for a kept one the path
+it came from, for an agent root its session, pane and parked), written whole (renamed into place)
 after its lock is taken; nothing is matched by name. A root's age is its marker's mtime's.
 
 Liveness (prior art: systemd-tmpfiles, tmpfiles.d(5), Age, and systemd.io TEMPORARY_DIRECTORIES):
@@ -381,7 +381,8 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
 
 
 def state(r: Root, used: dict[Path, list[str]]) -> str:
-    """R's state as list shows it (docstring), USED what users() found."""
+    """R's state for a listing: kept, parked (an agent root), live (its lock held, or USED by a
+    process) or stale."""
     if r.kept or r.parked:
         return "kept" if r.kept else "parked"
     with locked(r.path) as free:

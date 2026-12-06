@@ -4,8 +4,8 @@ scenario's own (OCTO_FEATHER_SCRATCH), so no sweep here reaches the box's other 
 exits: runs ending 0, 3, by SIGTERM (to the group, to the command alone) and by SIGINT.
 killed: a run killed while its child lives, then with its group; a live run's root and an old
 unmarked dir beside it; `list`, `sweep`, and the next `run`.
-orphan: a root killed young; a run whose Python starts a process in its own session, cwd the
-root, no TMPDIR, outliving the run (code review on b02ac551).
+orphan (cwd, tmpdir): a root killed young; a run whose Python starts a process in its own session,
+its cwd the root (code review on b02ac551) or only its TMPDIR there (#1513), outliving the run.
 kept: four runs each keeping a dir.
 """
 
@@ -154,15 +154,20 @@ def killed_beside(s: Scratch, f: Path, mine: str) -> None:
 
 
 ORPHAN = """import os, subprocess, sys
-env = {k: v for k, v in os.environ.items() if k != "TMPDIR"}
-p = subprocess.Popen(["sleep", "60"], cwd=os.environ["TMPDIR"], env=env, start_new_session=True)
+tmp = os.environ["TMPDIR"]
+if sys.argv[3] == "cwd":  # its cwd the root, no TMPDIR
+    env, cwd = {k: v for k, v in os.environ.items() if k != "TMPDIR"}, tmp
+else:  # only its TMPDIR there, as a run between files (seen live: a verify root, #1513)
+    env, cwd = dict(os.environ), "/"
+p = subprocess.Popen(["sleep", "60"], cwd=cwd, env=env, start_new_session=True)
 open(sys.argv[1], "w").write(str(p.pid))
 open(sys.argv[2], "w").write(os.environ["TMPDIR"])
 subprocess.run(["sleep", "60"])
 """
 
 
-def orphan(s: Scratch) -> None:
+def orphan(s: Scratch, how: str) -> None:
+    """HOW: cwd or tmpdir, what the outliving process has in the root."""
     f = world(s)
     # a run killed young: left, whatever its lock
     k = started(s, *sh(s, "sleep 60"))
@@ -177,7 +182,7 @@ def orphan(s: Scratch) -> None:
     began.unlink(missing_ok=True)
     with (s.root / "out").open("w") as out:
         p = subprocess.Popen(
-            [CMD, "run", "gate", "--", sys.executable, "-c", ORPHAN, str(pidf), str(began)],
+            [CMD, "run", "gate", "--", sys.executable, "-c", ORPHAN, str(pidf), str(began), how],
             env=s.env,
             stdout=out,
             stderr=subprocess.STDOUT,
