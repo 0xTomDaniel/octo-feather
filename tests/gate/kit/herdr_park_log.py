@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from testkit import ROOT, Scratch, main
+from testkit import ROOT, Scratch, main, unroute
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -48,8 +48,7 @@ def lane(s: Scratch) -> Generator[tuple[Path, Path, Path]]:
     director at w0:p1; the caller's Herdr and kit vars cleared, state under a scratch
     XDG_STATE_HOME. Yields the Herdr world dir, the lane log and the director log (each holding
     one prior line); the Pis ended on leaving."""
-    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-        del s.env[k]
+    unroute(s)
     s.env["XDG_STATE_HOME"] = str(s.root / "state")
     top = s.root / "state" / "octo-feather"
     (top / "lanes").mkdir(parents=True)
