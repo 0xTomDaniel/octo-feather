@@ -1,17 +1,18 @@
 // The qc capture's side of the Vitest gate (what it must capture: the octo-feather kit's quality spec #qc-capture), the
-// TypeScript counterpart of the kit's pytest hook (its tests/gate/conftest.py; the session file both hand to
-// `octo-feather-qc --capture-store`). Copyable unchanged into any repo whose Vitest config lists it as a reporter: it
+// TypeScript counterpart of the kit's pytest hook (its tests/gate/conftest.py; the capture dir both hand to
+// `octo-feather-qc --capture-store`, the kit's runner-neutral form: `octo-feather-qc --help`). Copyable unchanged into any repo whose Vitest config lists it as a reporter: it
 // names no repo path. A test proving a criterion carries Vitest's own tag naming it, `{ tags: ["<spec>#<anchor>"] }`,
 // and runs its command through qcCommand. Inert unless OCTO_FEATHER_QC_CLAIMS (space-separated <spec>#<anchor>) is
 // set: then, before any test runs, a narrowed run (runTier, tests/trend-reporter.ts) is refused and each claim checked
-// against its spec; a claimed tagged case's command runs through `octo-feather-qc --capture-case`; after the run the
-// reporter hands the collected cases, their results, output and capture notes to `octo-feather-qc --capture-store`.
-// A store that fails fails the run. The tagged cases without running any: tests/qc-tags.ts.
+// against its spec, and the plan (the claimed tagged cases, from tests/qc-tags.ts: a worker's collection reaches the
+// reporter only after its tests may start) written into a capture dir; a claimed tagged case's command runs through
+// `octo-feather-qc --capture-case-in DIR CASE`; after the run the reporter writes one results line per case that ran
+// and the run's facts there and hands the dir to `octo-feather-qc --capture-store`. A store that fails fails the run. The tagged cases without running any: tests/qc-tags.ts.
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { UserConsoleLog } from "vitest";
 import type { Reporter, SerializedError, TestCase, TestModule, TestRunEndReason, TestSpecification, Vitest } from "vitest/node";
 import { runTier } from "./trend-reporter.ts";
@@ -21,7 +22,6 @@ const CAPTURE_DIR = "OCTO_FEATHER_QC_CAPTURE_DIR";   // set by the reporter befo
 const CLAIM = /^([a-z0-9][a-z0-9._-]*)#([A-Za-z0-9][A-Za-z0-9._-]*)$/u;
 
 const claims = (): string[] => (process.env[CLAIMS] ?? "").split(/\s+/u).filter(Boolean);
-const note = (dir: string, id: string): string => join(dir, `case-${createHash("sha256").update(id).digest("hex").slice(0, 16)}.json`);
 
 /** The criterion ids among a test's tags: each tag of the form <spec>#<anchor>. */
 export const criteria = (tags: readonly string[]): string[] => tags.filter((t) => CLAIM.test(t));
@@ -29,12 +29,36 @@ export const criteria = (tags: readonly string[]): string[] => tags.filter((t) =
 /** A case's id, as the trend line names its step: its file from ROOT (Vitest's root, the repo's), then its full name. */
 export const caseId = (root: string, t: TestCase): string => `${relative(root, t.module.moduleId)} > ${t.fullName}`;
 
-/** The command a test runs: through `octo-feather-qc --capture-case` when the test carries a claimed criterion and the
- * run captures, else CMD itself. TASK: the test context's task (`({ task }) => ...`). */
-export function qcCommand(task: { readonly id: string; readonly tags?: readonly string[] }, cmd: readonly string[]): string[] {
+/** The command a test runs: through `octo-feather-qc --capture-case-in DIR CASE` when the test carries a claimed
+ * criterion and the run captures, else CMD itself. TASK: the test context's task (`({ task }) => ...`); its fullName,
+ * the file from the root then the test's full name, is its case id (caseId). */
+export function qcCommand(task: { readonly fullName: string; readonly tags?: readonly string[] }, cmd: readonly string[]): string[] {
   const dir = process.env[CAPTURE_DIR];
   if (dir === undefined || dir === "" || !criteria(task.tags ?? []).some((c) => claims().includes(c))) return [...cmd];
-  return ["octo-feather-qc", "--capture-case", note(dir, task.id), "--", ...cmd];
+  return ["octo-feather-qc", "--capture-case-in", dir, task.fullName, ...cmd];
+}
+
+/** The claimed tagged cases, {case: {criteria, source}}, from tests/qc-tags.ts (Vitest's collection, no test run). */
+function plan(root: string): Record<string, { criteria: string[]; source: string }> {
+  const d = mkdtempSync(join(tmpdir(), "qc-tags-"));
+  try {
+    const out = join(d, "tags.json");
+    const p = spawnSync(process.execPath, [fileURLToPath(new URL("qc-tags.ts", import.meta.url))],
+      { cwd: root, encoding: "utf8", env: { ...process.env, OCTO_FEATHER_QC_TAGS: out } });
+    if (p.status !== 0 || !existsSync(out)) {
+      throw new Error(`${CLAIMS}: collecting the tagged tests failed (tests/qc-tags.ts, exit ${String(p.status)}): `
+        + `${(p.stdout + p.stderr).slice(-1500)}; nothing ran`);
+    }
+    const tags = JSON.parse(readFileSync(out, "utf8")) as Record<string, string[]>;
+    const got: Record<string, { criteria: string[]; source: string }> = {};
+    for (const [id, ids] of Object.entries(tags)) {
+      const claimed = ids.filter((c) => claims().includes(c));
+      if (claimed.length > 0) got[id] = { criteria: claimed, source: id.split(" > ")[0] ?? id };
+    }
+    return got;
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
 }
 
 function git(args: string[]): string | null {
@@ -50,8 +74,6 @@ function namesCriterion(root: string, claim: string): boolean {
   const spec = m === null ? "" : join(root, "docs", "specs", `${m[1] ?? ""}.spec.html`);
   return m !== null && existsSync(spec) && readFileSync(spec, "utf8").includes(`data-anchor="${m[2] ?? ""}"`);
 }
-
-interface Report { phases: Record<string, { outcome: string; why: string }>; output: string; seconds: number }
 
 export default class QcCapture implements Reporter {
   private vitest: Vitest | undefined;
@@ -80,6 +102,7 @@ export default class QcCapture implements Reporter {
     this.head = git(["rev-parse", "HEAD"]);
     this.clean = git(["status", "--porcelain"]) === "";
     this.dir = mkdtempSync(join(tmpdir(), "qc-capture-"));
+    writeFileSync(join(this.dir, "plan.json"), JSON.stringify(plan(root)));
     process.env[CAPTURE_DIR] = this.dir;
   }
 
@@ -93,32 +116,21 @@ export default class QcCapture implements Reporter {
     if (dir === undefined || this.vitest === undefined) return;
     try {
       const root = this.vitest.config.root;
-      const plan: Record<string, { criteria: string[]; source: string }> = {};
-      const reports: Record<string, Report> = {};
-      const notes: Record<string, unknown> = {};
       for (const m of testModules) {
         for (const t of m.children.allTests()) {
-          const claimed = criteria(t.tags).filter((c) => claims().includes(c));
-          if (claimed.length === 0) continue;
-          const id = caseId(root, t);
-          plan[id] = { criteria: claimed, source: relative(root, m.moduleId) };
           const r = t.result();
-          if (r.state !== "pending") {   // pending: collected, never run
-            const why = r.state === "failed" ? r.errors.map((e) => e.stack ?? e.message).join("\n")
-              : r.state === "skipped" ? r.note ?? "skipped" : "";
-            reports[id] = { phases: { call: { outcome: r.state, why: why.slice(-2000) } }, output: this.logs.get(t.id) ?? "",
-              seconds: Math.round(t.diagnostic()?.duration ?? 0) / 1000 };
-          }
-          const n = note(dir, t.id);
-          if (existsSync(n)) notes[id] = JSON.parse(readFileSync(n, "utf8")) as unknown;
+          if (r.state === "pending") continue;   // collected, never run: no results line
+          const why = r.state === "failed" ? r.errors.map((e) => e.stack ?? e.message).join("\n")
+            : r.state === "skipped" ? r.note ?? "skipped" : "";
+          appendFileSync(join(dir, "results.jsonl"), `${JSON.stringify({ case: caseId(root, t), outcome: r.state,
+            why: why.slice(-2000), seconds: Math.round(t.diagnostic()?.duration ?? 0) / 1000, output: this.logs.get(t.id) ?? "" })}\n`);
         }
       }
-      const session = join(dir, "session.json");
-      writeFileSync(session, JSON.stringify({
-        claims: claims(), plan, reports, notes, head_at_start: this.head, clean_at_start: this.clean, runner: "vitest",
-        argv: process.argv.slice(2), tier: "full", exit: reason === "passed" && unhandledErrors.length === 0 ? 0 : 1,
+      writeFileSync(join(dir, "run.json"), JSON.stringify({
+        claims: claims(), head_at_start: this.head, clean_at_start: this.clean, tier: "full",
+        command: ["vitest", ...process.argv.slice(2)].join(" "), exit: reason === "passed" && unhandledErrors.length === 0 ? 0 : 1,
       }));
-      const p = spawnSync("octo-feather-qc", ["--capture-store", session], { encoding: "utf8" });
+      const p = spawnSync("octo-feather-qc", ["--capture-store", dir], { encoding: "utf8" });
       process.stdout.write(`\n${p.stdout}`);
       process.stderr.write(p.stderr);
       if (p.status !== 0) {

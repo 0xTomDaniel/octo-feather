@@ -17,6 +17,7 @@ prepared once per gate run (build, build_captured, build_two)."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -300,37 +301,66 @@ def partial(s: Scratch) -> None:
 
     insufficient(f"missing: no claims gate record at {h3[:12]}")
     n = CASE.format("tests/accept.sh")
-    phases = {w: {"outcome": "passed", "why": ""} for w in ("setup", "call", "teardown")}
-    session = {
-        "claims": ["demo#acceptance-a"],
-        "plan": {n: {"criteria": ["demo#acceptance-a"], "source": "tests/accept.sh"}},
-        "reports": {n: {"phases": phases, "output": "RAN-accept\n", "seconds": 0.1}},
-        "notes": {
-            n: {
-                "command": ["tests/accept.sh"],
-                "ran": True,
-                "exit": 0,
-                "said": "RAN-accept",
-                "sandbox": {"proof": ["ok"]},
-                "shots": [],
-            }
-        },
-        "head_at_start": h3,
-        "clean_at_start": True,
-        "argv": ["-n", "2"],
-        "tier": "full",
-        "exit": 0,
-    }
-    (s.root / "session.json").write_text(json.dumps(session))
-    out = s.run(
-        [kit("octo-feather-qc"), "--capture-store", str(s.root / "session.json")], cwd=r
-    ).out
+    d = capture_dir(s, h3, [json.dumps({"case": n, "outcome": "passed", "output": "RAN-accept\n"})])
+    out = s.run([kit("octo-feather-qc"), "--capture-store", str(d)], cwd=r).out
     assert "1 case(s): tests/accept.sh passed" in out, (
-        f"the store did not record the session: {out}"
+        f"the store did not record the capture dir: {out}"
     )
     insufficient(
         f"missing: case {CASE.format('tests/accept2.sh')} tagged at {h3[:12]}, not in the record"
     )
+
+
+def capture_dir(s: Scratch, head: str, lines: list[str]) -> Path:
+    """A capture dir in the runner-neutral form (octo-feather-qc --help, --capture-store): the plan
+    holding tests/accept.sh claimed for demo#acceptance-a, its note (it ran in the qc sandbox, exit
+    0), LINES as results.jsonl, a clean full run at HEAD."""
+    d = s.root / "capture"
+    n = CASE.format("tests/accept.sh")
+    (d / "notes").mkdir(parents=True, exist_ok=True)
+    plan = {n: {"criteria": ["demo#acceptance-a"], "source": "tests/accept.sh"}}
+    (d / "plan.json").write_text(json.dumps(plan))
+    note = {"command": ["tests/accept.sh"], "ran": True, "exit": 0, "said": "RAN-accept"}
+    note |= {"sandbox": {"proof": ["ok"]}, "shots": []}
+    (d / "notes" / f"{hashlib.sha256(n.encode()).hexdigest()[:16]}.json").write_text(
+        json.dumps(note)
+    )
+    (d / "results.jsonl").write_text("".join(f"{x}\n" for x in lines))
+    run = {"claims": ["demo#acceptance-a"], "head_at_start": head, "clean_at_start": True}
+    run |= {"tier": "full", "command": "pytest -n 2", "exit": 0}
+    (d / "run.json").write_text(json.dumps(run))
+    return d
+
+
+def results_refused(s: Scratch) -> None:
+    """The store's results lines: one it cannot parse (not JSON, no case, an outcome outside
+    passed, failed, skipped and error) fails it naming the line and its number, no record written;
+    a parsable line of a case not in the plan is no error, and the claimed case with no line is
+    missing, its judgment naming the results cases not in the plan (a mistyped case id)."""
+    r = world(s)
+    head = s.git(r, "rev-parse", "HEAD")
+    plain = json.dumps({"case": CASE.format("tests/plain.sh"), "outcome": "passed"})
+    for bad, why in (
+        ("{not json", "not JSON"),
+        ('{"outcome": "passed"}', "no `case`"),
+        (
+            json.dumps({"case": CASE.format("tests/accept.sh"), "outcome": "xfail"}),
+            "outcome 'xfail'",
+        ),
+    ):
+        d = capture_dir(s, head, [plain, bad])
+        q = s.run([kit("octo-feather-qc"), "--capture-store", str(d)], want=3, cwd=r)
+        assert f"results.jsonl line 2: {why}" in q.err, q.err
+        assert bad in q.err, q.err
+    assert records(s) == [], "a refused store appended a record"
+    typo = CASE.format("tests/acept.sh")
+    d = capture_dir(s, head, [plain, json.dumps({"case": typo, "outcome": "passed"})])
+    out = s.run([kit("octo-feather-qc"), "--capture-store", str(d)], cwd=r).out
+    assert "1 case(s): tests/accept.sh missing" in out, out
+    q = qc(s, r, "9", "acceptance-a", want=2)
+    stray = f"{CASE.format('tests/plain.sh')} {typo}"
+    want = f"no results line (the runner did not report it); results cases not in the plan: {stray}"
+    assert want in q.out, q.out
 
 
 def metadata_only(s: Scratch) -> None:
@@ -515,6 +545,7 @@ if __name__ == "__main__":
         plain_gate,
         strict,
         partial,
+        results_refused,
         metadata_only,
         artifacts_missing,
     )

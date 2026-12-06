@@ -59,16 +59,17 @@ carries pytest's `criterion` marker, `@pytest.mark.criterion("<spec>#<anchor>", 
 OCTO_FEATHER_QC_CLAIMS (space-separated <spec>#<anchor>) is set: then, set even empty, each criterion this lane's own
 commits make stale and each prior one (`octo-feather-qc --stale`; quality spec #qc-reprove, #qc-prior) joins the claims, and, any claim left, before
 any test runs, a narrowed invocation (_tier) is refused and each claim checked against its spec; every collecting process writes the plan into a capture
-dir; a claimed tagged case runs through `octo-feather-qc --capture-case` (fixture qc_command); after the run the
-controller hands plan, pytest reports and capture notes to `octo-feather-qc --capture-store`. A store that fails
-fails the run.
+dir, the kit's runner-neutral form (`octo-feather-qc --help`, capture_store); a claimed tagged case runs through
+`octo-feather-qc --capture-case-in DIR CASE` (fixture qc_command); after the run the controller writes one results
+line per case it ran (its setup, call and teardown reports to one outcome: _outcome) and the run's facts there and
+hands the dir to `octo-feather-qc --capture-store`. A store that fails fails the run.
 OCTO_FEATHER_QC_TAGS=FILE (octo-feather-qc, with --collect-only): the collecting process writes every tagged
 case and its criteria there as JSON, so qc knows exactly which criteria a test carries; such a run adds no trend line.
 OCTO_FEATHER_GATE_ITEMS=FILE (octo-feather-gate select, with --collect-only): the collecting process writes every
 collected item there as JSON, {node id: {"e2e": whether it carries pytest's e2e marker}}, so one collection names the
 items and their tier.
 """
-import datetime, functools, hashlib, json, os, re, shutil, subprocess, sys, tempfile
+import datetime, functools, json, os, re, shlex, shutil, subprocess, sys, tempfile
 try:
     import resource
 except ImportError:   # not POSIX: no CPU measure
@@ -344,31 +345,36 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         return
     plan = {i.nodeid: {"criteria": [c for c in _tags(i) if c in _claims()], "source": _source(i)} for i in items}
     workerinput: dict[str, str] = getattr(config, "workerinput", {})
-    out = Path(d) / f"plan-{workerinput.get('workerid', 'main')}.json"
+    out = Path(d) / f"plan-{workerinput.get('workerid', 'main')}.json"   # each collector's plan is the same: last wins
     out.write_text(json.dumps({k: v for k, v in plan.items() if v["criteria"]}))
-
-
-def _note(d: Path, nodeid: str) -> Path:
-    return d / f"case-{hashlib.sha256(nodeid.encode()).hexdigest()[:16]}.json"
+    out.replace(Path(d) / "plan.json")
 
 
 @pytest.fixture
 def qc_command(request: pytest.FixtureRequest) -> Callable[[list[str]], list[str]]:
-    """A function giving the command this item runs: through `octo-feather-qc --capture-case` when the item is
-    tagged with a claimed criterion and the run captures, else the command itself."""
+    """A function giving the command this item runs: through `octo-feather-qc --capture-case-in DIR CASE` when the
+    item is tagged with a claimed criterion and the run captures, else the command itself."""
     item = cast("pytest.Item", request.node)  # pyright: ignore[reportUnknownMemberType]  # pytest leaves node unannotated
     d = os.environ.get(CAPTURE_DIR)
     if not d or not set(_tags(item)) & set(_claims()):
         return lambda cmd: cmd
-    note = str(_note(Path(d), item.nodeid))
-    return lambda cmd: ["octo-feather-qc", "--capture-case", note, "--", *cmd]
+    return lambda cmd: ["octo-feather-qc", "--capture-case-in", d, item.nodeid, *cmd]
 
 
-def _read(path: Path) -> object:
-    try:
-        return json.loads(path.read_text())
-    except (OSError, ValueError):
-        return None
+def _outcome(phases: dict[str, dict[str, str]]) -> tuple[str, str]:
+    """One case's outcome from its pytest reports (setup, call, teardown): passed, failed, skipped or error, and why."""
+    out = {w: p["outcome"] for w, p in phases.items()}
+    why = {w: p["why"].strip() for w, p in phases.items()}
+    if skipped := next((w for w in ("setup", "call") if out.get(w) == "skipped"), ""):
+        return "skipped", (why[skipped].splitlines() or ["skipped"])[-1]
+    for bad, because in (
+        (out.get("setup") == "failed", f"setup failed: {why.get('setup', '')[-300:]}"),
+        ("call" not in out, "its test body never reported"),
+        (out.get("teardown") == "failed", f"teardown failed: {why.get('teardown', '')[-300:]}"),
+    ):
+        if bad:
+            return "error", because
+    return out["call"], "" if out["call"] == "passed" else why["call"][-300:]
 
 
 class _Capture:
@@ -391,17 +397,15 @@ class _Capture:
     @pytest.hookimpl(tryfirst=True)   # before the trend line
     def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
         try:
-            plan: dict[str, object] = {}
-            for f in sorted(self.dir.glob("plan-*.json")):
-                plan.update(json.loads(f.read_text()))
-            notes = {n: _read(_note(self.dir, n)) for n in plan}
-            session_file = self.dir / "session.json"
-            session_file.write_text(json.dumps({
-                "claims": _claims(), "plan": plan, "reports": self.reports,
-                "notes": {n: v for n, v in notes.items() if v is not None}, "head_at_start": self.head,
-                "clean_at_start": self.clean, "argv": sys.argv[1:], "tier": _tier(session.config),
-                "exit": int(exitstatus)}))
-            p = subprocess.run(["octo-feather-qc", "--capture-store", str(session_file)],  # noqa: S607
+            with (self.dir / "results.jsonl").open("a") as f:
+                for n, r in self.reports.items():
+                    outcome, why = _outcome(r["phases"])
+                    f.write(json.dumps({"case": n, "outcome": outcome, "why": why, "seconds": r["seconds"],
+                                        "output": r["output"]}) + "\n")
+            (self.dir / "run.json").write_text(json.dumps({
+                "claims": _claims(), "head_at_start": self.head, "clean_at_start": self.clean,
+                "command": shlex.join(["pytest", *sys.argv[1:]]), "tier": _tier(session.config), "exit": int(exitstatus)}))
+            p = subprocess.run(["octo-feather-qc", "--capture-store", str(self.dir)],  # noqa: S607
                                capture_output=True, text=True, check=False)
             sys.stdout.write("\n" + p.stdout)   # after the progress line
             sys.stderr.write(p.stderr)
