@@ -8,6 +8,7 @@ Criteria:
 - [issue-lifecycle#acceptance-lane-start-exists](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-exists)
 - [issue-lifecycle#acceptance-lane-start-rerun](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-rerun)
 - [issue-lifecycle#acceptance-lane-start-current-kit](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-current-kit)
+- [issue-lifecycle#acceptance-lane-start-kit-refreshed](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-kit-refreshed)
 - [issue-lifecycle#acceptance-lane-start-clear](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-clear)
 - [issue-lifecycle#acceptance-lane-start-unread](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-unread)
 - [issue-lifecycle#acceptance-lane-start-usage](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-usage)
@@ -23,6 +24,7 @@ Drive criterion: `issue-lifecycle#acceptance-lane-start-sub-issue`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-exists`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-rerun`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-current-kit`
+Drive criterion: `issue-lifecycle#acceptance-lane-start-kit-refreshed`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-clear`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-unread`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-usage`
@@ -33,7 +35,8 @@ Drive criterion: `issue-lifecycle#acceptance-lane-start-usage-off-ended`
 
 ## Sub-features
 
-- `current-kit` with the kit install one commit behind its origin's main, the start exits 1 naming the install, its commit, main's, that it is behind main and the fix, and makes nothing.
+- `current-kit` with the kit install one commit behind its origin's main, the start exits 1 naming the install, its commit, main's, that it is behind main and its one fix, `octo-feather-lane kit-refresh` (no `merge --ff-only`), and makes nothing.
+- `kit-refresh` then `octo-feather-lane kit-refresh` in the clone fast-forwards the install to main, runs each refresh step ok and ends with uv's environment check ok, main's uv.lock adding a package (tinyp) the install's environment lacked; the start after it passes its kit step.
 - `start` the director's `octo-feather-lane start 905 --goal TITLE --outcome TEXT --brief-file brief.md` in its target clone prints the brake's room line (`room: 0 of 7 lanes open`) and usage line, then `key=gh905 pane=<pane> issue=905`.
 - `brake-clear` (in `start`) the box's model route replaying the real route's recorded answers: the usage line (window 7d, 19%, the answer's Date, the route's host, burn, reset, course 62%, under 90%), one reading stored, the lane started.
 - `brake-unread` (in `files`) the route at a closed port, no reading this week stored: `usage: not read (... Connection refused); no reading this week: the brake did not stop this start`, nothing stored, the lane started.
@@ -55,6 +58,7 @@ Drive criterion: `issue-lifecycle#acceptance-lane-start-usage-off-ended`
 
 ## How to get to it (user POV)
 
+- The director, in its checkout of a target, refreshes a kit install behind main with `octo-feather-lane kit-refresh` (`octo-feather-lane --help`, kit-refresh), the fix the start's refusal names.
 - The director, in its checkout of a target, starts each lane with `octo-feather-lane start TICKET --goal TITLE --outcome TEXT --brief-file FILE`, or with `--new TITLE --body-file FILE` in TICKET's place to file the parent; what it does, what it refuses and what a stopped start keeps for its rerun: `octo-feather-lane --help`, start.
 
 ## Driving it with verify-octo-feather
@@ -63,9 +67,10 @@ Preconditions: `verify-octo-feather launch` printed `ready`; `verify-octo-feathe
 
 Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive lane-start`. Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/lane-start/`.
 
-The world, under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/lane-start/`: the kit's testkit Herdr (`tests/gate/kit/testkit/herdr.py`) holding the director at `w0:p1`, the box's systemd user manager stood in (`tests/gate/kit/testkit/systemd.py`), and the testkit's fake gh (`tests/gate/kit/testkit/gh.py`, repo o/r, open issue 905), each first on PATH; a scratch HOME and session state (`director.toml` naming `w0:p1`, a director reflection just logged so the start runs none); a bare origin, the director's clone `src/target`, then one more commit on origin's main; a scratch kit origin `kit-origin.git`, the kit install `kit-install` cloned from it, then one more commit on its main. The director's env: OCTO_FEATHER_ROLE=director, HERDR_PANE_ID=w0:p1, HERDR_WORKSPACE_ID=w0, OCTO_FEATHER_KIT_INSTALL=kit-install, PI_CODING_AGENT_DIR=`pi-agent` (its `models.json` the brake's route: providers.anthropic at a local port with a dummy key) and XDG_STATE_HOME the scratch HOME's state, so the box's route and readings are never reached. The route's answers come from `tests/gate/kit/testkit/provider.py --replay tests/gate/kit/fixtures/lane-brake` (the real route's answers, recorded by `scripts/lane_brake.py record`), on 127.0.0.1, started for the `start` case and killed after it. No live Herdr pane, GitHub or model route is touched.
+The world, under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/lane-start/`: the kit's testkit Herdr (`tests/gate/kit/testkit/herdr.py`) holding the director at `w0:p1`, the box's systemd user manager stood in (`tests/gate/kit/testkit/systemd.py`), and the testkit's fake gh (`tests/gate/kit/testkit/gh.py`, repo o/r, open issue 905), each first on PATH; a scratch HOME and session state (`director.toml` naming `w0:p1`, a director reflection just logged so the start runs none); a bare origin, the director's clone `src/target`, then one more commit on origin's main; a scratch kit origin `kit-origin.git` (a justfile whose vendored-fetch and install-check recipes do nothing, a pyproject.toml and its uv.lock), the kit install `kit-install` cloned from it and synced by the real uv, then one more commit on its main whose uv.lock adds tinyp, a wheel written by the drive; pnpm the testkit's argv recorder (`tests/gate/kit/testkit/argv_recorder.sh`) first on PATH. The director's env: OCTO_FEATHER_ROLE=director, HERDR_PANE_ID=w0:p1, HERDR_WORKSPACE_ID=w0, OCTO_FEATHER_KIT_INSTALL=kit-install, PI_CODING_AGENT_DIR=`pi-agent` (its `models.json` the brake's route: providers.anthropic at a local port with a dummy key) and XDG_STATE_HOME the scratch HOME's state, so the box's route and readings are never reached. The route's answers come from `tests/gate/kit/testkit/provider.py --replay tests/gate/kit/fixtures/lane-brake` (the real route's answers, recorded by `scripts/lane_brake.py record`), on 127.0.0.1, started for the `start` case and killed after it. No live Herdr pane, GitHub or model route is touched.
 
-- **Current kit** (`current-kit`). Run the start in the clone, the install one commit behind. Observe exit 1, stderr naming `kit install <kit-install> at <its commit> is behind main on its origin (<main's commit>` and the fix (post-merge step 3, or `git -C <kit-install> merge --ff-only origin/main`); no worktree, branch gh905, herdr or gh call, prompt or record. Then the drive fast-forwards the install as named.
+- **Current kit** (`current-kit`). Run the start in the clone, the install one commit behind. Observe exit 1, stderr naming `kit install <kit-install> at <its commit> is behind main on its origin (<main's commit>` and `refresh it with octo-feather-lane kit-refresh, then rerun`, no `merge --ff-only`; no worktree, branch gh905, herdr or gh call, prompt or record.
+- **Kit refresh** (`kit-refresh`). `octo-feather-lane kit-refresh` in the clone. Observe exit 0 and stdout exactly `kit refresh: ok: kit install <kit-install> fast-forwarded <its commit>..<main's>; just vendored-fetch ok; uv sync --locked ok; pnpm install --frozen-lockfile ok; just install-check <clone> ok (no mise.toml: mise install skipped); environment check ok (uv sync --locked --offline --check)`; the install at main; tinyp in its `.venv`. The `start` case after it is the start passing its kit step.
 - **Start** (`start`, `brake-clear`). The route the replaying provider. Run in the clone. Observe exit 0 and stdout exactly `room: 0 of 7 lanes open`, then `usage: 7d 19% used at 2026-11-28T06:19:36Z (127.0.0.1:<port>), burn 0.37%/h (week average 0.37%/h, last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, under 90% (reserve 10%, gate-budget.toml usage_reserve)` then `key=gh905 pane=<pane> issue=905`; `usage-readings.jsonl` under the scratch state holds exactly `{"at": "2026-11-28T06:19:36Z", "windows": {"7d": {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}}}`; the dummy key in neither stream.
 - **Supervisor** (`supervisor`). `herdr agent get gh905`. Observe its pane the printed one, its `cwd` the worktree `src/target-gh905`, its workspace that pane's, and the Herdr log's one `workspace create --label gh905`.
 - **Worktree** (`worktree`). `git -C src/target-gh905 log -1 --format='%H %D'`. Observe origin's main as fetched, `HEAD -> gh905`, at `origin/main`.

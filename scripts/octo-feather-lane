@@ -29,6 +29,7 @@ COMMANDS = {
     "merge": ("post_merge", "cmd_merge"),
     "relay": ("post_merge", "cmd_relay"),
     "post-merge": ("post_merge", "cmd_post_merge"),
+    "kit-refresh": ("post_merge", "cmd_kit_refresh"),
     "stale": ("post_merge", "cmd_stale"),
     "start": ("start_lane", "cmd_start"),
     "digest": ("merge_digest", "cmd_digest"),

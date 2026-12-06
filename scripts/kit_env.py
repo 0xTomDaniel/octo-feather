@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The kit's locked environment, entered from a kit script: one helper, `kit_python`.
+"""The kit's locked environment, entered from a kit script: one helper, `kit_python`; and whether
+an install's environment holds what its lock requires: `env_check`.
 
 A kit script needing a pinned library (jsonschema, PyYAML, markdown-it-py; pyproject.toml,
 uv.lock) runs it with `uv run --project <kit> --locked --offline --no-dev`: the locked
@@ -35,3 +36,28 @@ def kit_python(
     return subprocess.run(
         cmd, cwd=KIT, env=env, input=stdin, capture_output=capture, text=True, check=False
     )
+
+
+ENV_CHECK = ("uv", "sync", "--locked", "--offline", "--check")
+
+
+def env_check(kit: Path = KIT) -> str | None:
+    """None when KIT's environment holds what its lock requires, by uv's own check (ENV_CHECK,
+    with --project KIT, from KIT, VIRTUAL_ENV dropped, no Python download): the groups `uv sync
+    --locked` syncs, dev included (--no-dev reports dev packages as outdated). Else what uv said,
+    its lines joined by `; `: the packages it would change and its error. Writes nothing (about
+    0.1 s). An OSError (no uv) propagates, as kit_python's."""
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    p = subprocess.run(
+        [*ENV_CHECK[:2], "--project", str(kit), *ENV_CHECK[2:]],
+        cwd=kit,
+        env=env | {"UV_PYTHON_DOWNLOADS": "never"},
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        check=False,
+    )
+    if p.returncode == 0:
+        return None
+    said = [x.strip() for x in (p.stderr + p.stdout).splitlines() if x.strip()]
+    return "; ".join(said) or f"exit {p.returncode}, no output"

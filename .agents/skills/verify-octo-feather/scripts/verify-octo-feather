@@ -5009,6 +5009,20 @@ LANE_TITLE = "Lane start as one command"
 LANE_GOAL = ("/goal a scratch proof for gh905, delivered through implement-spec; done when an owner gate is pending "
              "(review link or merge ask sent) or PR merged and lane torn down")
 LANE_BRIEF = "Build the lane start.\nSpec: docs/specs/issue-lifecycle.spec.html\n"
+LANE_KIT_PYPROJECT = '[project]\nname = "k"\nversion = "0"\nrequires-python = ">=3.10"\ndependencies = [{}]\n'
+LANE_KIT_SOURCE = '\n[tool.uv.sources]\ntinyp = { path = "tinyp-0.1-py3-none-any.whl" }\n'
+
+
+def lane_tinyp(at: Path) -> None:
+    """The wheel of package tinyp 0.1 in AT, written by hand: a real wheel uv installs offline."""
+    import zipfile  # noqa: PLC0415 (the lane-start drive's only)
+
+    info = "tinyp-0.1.dist-info"
+    with zipfile.ZipFile(at / "tinyp-0.1-py3-none-any.whl", "w") as z:
+        z.writestr("tinyp/__init__.py", "")
+        z.writestr(f"{info}/METADATA", "Metadata-Version: 2.1\nName: tinyp\nVersion: 0.1\n")
+        z.writestr(f"{info}/WHEEL", "Wheel-Version: 1.0\nGenerator: hand\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+        z.writestr(f"{info}/RECORD", "")
 
 
 def drive_lane_start(f: Feature) -> None:
@@ -5018,8 +5032,9 @@ def drive_lane_start(f: Feature) -> None:
     905), first on PATH, the real octo-feather-start and herdr-spawn behind the command. Then reads, as the director
     would: the supervisor in Herdr, the worktree's branch and head, the lane record, what the supervisor received, the
     director log. First, issue-lifecycle#acceptance-lane-start-current-kit: the kit install (OCTO_FEATHER_KIT_INSTALL, a
-    scratch kit clone) one commit behind its origin's main is refused with nothing made; the install fast-forwarded as
-    the refusal says, the start runs. Cases: features/lane-start.md."""
+    scratch kit clone) one commit behind its origin's main is refused with nothing made, naming kit-refresh; then
+    issue-lifecycle#acceptance-lane-start-kit-refreshed: `octo-feather-lane kit-refresh` refreshes it (main's uv.lock adds
+    a package its environment lacks; the real uv), and the start runs. Cases: features/lane-start.md."""
     w = comms_world(f, "lane-start")
     w.put({"w0:p1": comms_agent("w0:p1", "director")})
     (w.state / "lanes" / "gh7.toml").unlink()
@@ -5048,13 +5063,24 @@ def drive_lane_start(f: Feature) -> None:
         subprocess.run(argv, env=clean, check=True, capture_output=True)
     main = output(["git", "-C", str(seed), "rev-parse", "HEAD"])[1].strip()
     kit_origin, kit_seed, kit = w.sc / "kit-origin.git", w.sc / "kit-seed", w.sc / "kit-install"
-    for argv in (["git", "init", "-q", "--bare", "-b", "main", str(kit_origin)], ["git", "clone", "-q", str(kit_origin), str(kit_seed)],
-                 ["git", "-C", str(kit_seed), *ident, "commit", "-q", "--allow-empty", "-m", "kit"],
-                 ["git", "-C", str(kit_seed), "push", "-q", "origin", "main"],
-                 ["git", "clone", "-q", str(kit_origin), str(kit)],
-                 ["git", "-C", str(kit_seed), *ident, "commit", "-q", "--allow-empty", "-m", "kit main moved"],
-                 ["git", "-C", str(kit_seed), "push", "-q", "origin", "main"]):
+    for argv in (["git", "init", "-q", "--bare", "-b", "main", str(kit_origin)], ["git", "clone", "-q", str(kit_origin), str(kit_seed)]):
         subprocess.run(argv, env=clean, check=True, capture_output=True)
+    # The install's refresh (kit-refresh, issue 1522): its own justfile recipes, pnpm the testkit's argv recorder,
+    # the real uv; main's uv.lock adds tinyp, a wheel written here, which the install's synced environment lacks.
+    (kit_seed / ".gitignore").write_text(".venv/\n")
+    (kit_seed / "justfile").write_text("vendored-fetch:\n    @true\n\ninstall-check target:\n    @true\n")
+    (kit_seed / "pyproject.toml").write_text(LANE_KIT_PYPROJECT.format(""))
+    (w.sc / "bin" / "pnpm").symlink_to(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "argv_recorder.sh")
+    refresh_env = clean | {"ARGV_LOG": str(w.sc / "argv.log"), "UV_PYTHON_DOWNLOADS": "never"}
+    for argv in (["uv", "lock", "--offline", "--quiet"], ["git", "add", "-A"], ["git", *ident, "commit", "-q", "-m", "kit"],
+                 ["git", "push", "-q", "origin", "main"], ["git", "clone", "-q", str(kit_origin), str(kit)],
+                 ["uv", "sync", "--project", str(kit), "--locked", "--offline", "--quiet"]):
+        subprocess.run(argv, cwd=kit_seed, env=refresh_env, check=True, capture_output=True)
+    lane_tinyp(kit_seed)
+    (kit_seed / "pyproject.toml").write_text(LANE_KIT_PYPROJECT.format('"tinyp"') + LANE_KIT_SOURCE)
+    for argv in (["uv", "lock", "--offline", "--quiet"], ["git", "add", "-A"], ["git", *ident, "commit", "-q", "-m", "kit main moved: tinyp"],
+                 ["git", "push", "-q", "origin", "main"]):
+        subprocess.run(argv, cwd=kit_seed, env=refresh_env, check=True, capture_output=True)
     kit_head = output(["git", "-C", str(kit), "rev-parse", "HEAD"])[1].strip()
     kit_main = output(["git", "-C", str(kit_seed), "rev-parse", "HEAD"])[1].strip()
     say(f"kit install {kit} at {kit_head[:12]}, its origin's main {kit_main[:12]} one commit ahead")
@@ -5074,9 +5100,17 @@ def drive_lane_start(f: Feature) -> None:
             "a gh call": bool((store / "log").read_text())}
     f.obs("current-kit", "made", ", ".join(k for k, v in made.items() if v))
     f.check("current-kit", lambda c: c.code == 1 and f"kit install {kit} at {kit_head} is behind main on its origin ({kit_main}" in c.err
-            and f"git -C {kit} merge --ff-only origin/main" in c.err and c.o["made"] == "")
-    subprocess.run(["git", "-C", str(kit), "merge", "-q", "--ff-only", "origin/main"], env=clean, check=True, capture_output=True)
-    say(f"kit install fast-forwarded as the refusal says: {kit} at {kit_main[:12]}")
+            and "refresh it with octo-feather-lane kit-refresh, then rerun" in c.err and "merge --ff-only" not in c.err
+            and c.o["made"] == "")
+    comms_env(f, director | {"ARGV_LOG": str(w.sc / "argv.log"), "UV_PYTHON_DOWNLOADS": "never"})
+    f.run("kit-refresh", "sh", "-c", 'cd "$1" && exec octo-feather-lane kit-refresh', "sh", str(checkout))
+    f.obs("kit-refresh", "head", output(["git", "-C", str(kit), "rev-parse", "HEAD"])[1].strip())
+    f.obs("kit-refresh", "tinyp", "\n".join(str(p) for p in kit.glob(".venv/lib/python*/site-packages/tinyp/__init__.py")))
+    f.check("kit-refresh", lambda c: c.code == 0 and c.out == (
+        f"kit refresh: ok: kit install {kit} fast-forwarded {kit_head[:12]}..{kit_main[:12]}; just vendored-fetch ok; uv sync"
+        f" --locked ok; pnpm install --frozen-lockfile ok; just install-check {checkout} ok (no mise.toml: mise install skipped);"
+        " environment check ok (uv sync --locked --offline --check)\n") and c.o["head"] == kit_main and c.o["tinyp"] != "")
+    comms_env(f, director)
     replay = subprocess.Popen([sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
                                "--replay", str(Path(f.s.repo) / LANE_RECORDED)], stdout=subprocess.PIPE, text=True)
     try:
