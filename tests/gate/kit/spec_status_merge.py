@@ -19,13 +19,12 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, cast
 
-from testkit import ROOT, Scratch, kit, main
+from testkit import ROOT, Scratch, drop_driver, kit, main
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 STATUS = "docs/specs/demo.status.json"
-DRIVER_KEY = "merge.octo-status.driver"
 PLANNED = {"status": "planned", "pr": None}
 PRIOR = {"status": "prior", "pr": None}
 SAID = "octo-feather-spec-status merge: docs/specs/demo.status.json"
@@ -152,19 +151,6 @@ def rules(s: Scratch) -> None:
     assert got["prior_at"] == "3333333", got
     err = merge({"criteria": {}}, {"spec": "lane.spec.html"}, {"spec": "main.spec.html"}, 1)
     assert f"{SAID}: top-level key spec: both sides changed it" in err, err
-
-
-def drop_driver(env: dict[str, str]) -> None:
-    """ENV's git config entries (GIT_CONFIG_COUNT) without the merge driver's, which a caller
-    launched by pi-role carries (as merge_ask_status_rows.py, #1485)."""
-    n = int(env.pop("GIT_CONFIG_COUNT", "0") or 0)
-    pairs = [
-        (env.pop(f"GIT_CONFIG_KEY_{i}", ""), env.pop(f"GIT_CONFIG_VALUE_{i}", "")) for i in range(n)
-    ]
-    kept = [(k, v) for k, v in pairs if k != DRIVER_KEY]
-    for i, (k, v) in enumerate(kept):
-        env |= {f"GIT_CONFIG_KEY_{i}": k, f"GIT_CONFIG_VALUE_{i}": v}
-    env["GIT_CONFIG_COUNT"] = str(len(kept))
 
 
 def no_driver(s: Scratch) -> None:
