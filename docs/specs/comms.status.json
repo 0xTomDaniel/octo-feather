@@ -13,8 +13,8 @@
     "acceptance-parent-gone": {
       "status": "built",
       "pr": 1301,
-      "record": "20261206T102124Z-232a6a70",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T123759Z-98d236fd",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -22,8 +22,8 @@
     "acceptance-worker-ended": {
       "status": "built",
       "pr": 833,
-      "record": "20261206T102124Z-47a77996",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T123759Z-145f89c7",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": [
         "tests/gate/kit/test_handoff_ended.py"
       ]
@@ -35,8 +35,8 @@
     "acceptance-real-blocker": {
       "status": "built",
       "pr": 1021,
-      "record": "20261206T103015Z-f5681234",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T124734Z-49097f9b",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": []
     },
     "acceptance-no-routine-traffic": {
@@ -46,8 +46,8 @@
     "acceptance-queued-completion": {
       "status": "built",
       "pr": 882,
-      "record": "20261206T102125Z-c0250203",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T123800Z-ace5ee05",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -55,15 +55,15 @@
     "acceptance-parent-resumed": {
       "status": "built",
       "pr": 1021,
-      "record": "20261206T103016Z-186e0520",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T124735Z-e6d18dbd",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": []
     },
     "acceptance-parent-director-relaunched": {
       "status": "built",
       "pr": 1301,
-      "record": "20261206T102125Z-f28eff6a",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T123800Z-728c56e4",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -71,22 +71,22 @@
     "acceptance-result-file": {
       "status": "built",
       "pr": 1021,
-      "record": "20261206T103017Z-f510f9d6",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T124737Z-9f0d747a",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": []
     },
     "acceptance-result-missing": {
       "status": "built",
       "pr": 1021,
-      "record": "20261206T103020Z-b560501d",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T124738Z-50ad40c6",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": []
     },
     "acceptance-director-worker-resume": {
       "status": "built",
       "pr": 1301,
-      "record": "20261206T102125Z-fbf8616e",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T123800Z-1d8c7855",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -161,8 +161,8 @@
     "acceptance-report-gate-budget": {
       "status": "built",
       "pr": 614,
-      "record": "20261206T103022Z-a7000383",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T124738Z-bdca12f8",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": []
     },
     "acceptance-report-owner-caught": {
@@ -208,29 +208,29 @@
     "acceptance-report-owner-caught-headline": {
       "status": "built",
       "pr": 614,
-      "record": "20261206T103022Z-58d0c470",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T124739Z-0d686038",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": []
     },
     "acceptance-report-skill-reach": {
       "status": "built",
       "pr": 614,
-      "record": "20261206T103023Z-766e5879",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T124740Z-d8f50502",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": []
     },
     "acceptance-correction-intake": {
       "status": "built",
       "pr": 545,
-      "record": "20261206T103024Z-14cba54b",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T124742Z-9cec2a3e",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": []
     },
     "acceptance-reflect-files-correction": {
       "status": "built",
       "pr": 1017,
-      "record": "20261206T103025Z-705984fb",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T124743Z-bbce7a24",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": []
     },
     "acceptance-reflect-files-route-owner": {
@@ -258,8 +258,8 @@
     "acceptance-close-message": {
       "status": "built",
       "pr": 1153,
-      "record": "20261206T102126Z-b7a6a68e",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T123800Z-5e423735",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -267,8 +267,8 @@
     "acceptance-shared-supervisor-kept": {
       "status": "built",
       "pr": 1153,
-      "record": "20261206T102126Z-f48520f2",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T123801Z-5ca681da",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -276,8 +276,8 @@
     "acceptance-director-relaunch": {
       "status": "built",
       "pr": 1313,
-      "record": "20261206T102126Z-7168739b",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T123801Z-86ec7564",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": [
         "tests/gate/kit/test_start_relaunch.py"
       ]
@@ -285,8 +285,8 @@
     "acceptance-director-replace": {
       "status": "built",
       "pr": 1313,
-      "record": "20261206T102126Z-3bcd6f7d",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T123801Z-be02e0b3",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": [
         "tests/gate/kit/test_start_relaunch.py"
       ]
@@ -294,8 +294,8 @@
     "acceptance-director-replace-outgoing": {
       "status": "built",
       "pr": 1313,
-      "record": "20261206T102127Z-a9ea0afb",
-      "commit": "ab77d79f3a1d066d64676b0edeec2e709b5b48df",
+      "record": "20261206T123801Z-542efa69",
+      "commit": "de0c5e60c300846c3ac280abd04b1e99dfaf4700",
       "tests": [
         "tests/gate/kit/test_start_relaunch.py"
       ]
