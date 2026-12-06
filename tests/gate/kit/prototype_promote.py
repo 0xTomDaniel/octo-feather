@@ -26,6 +26,7 @@ import shutil
 import signal
 import subprocess
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from testkit import HERE, kit, main
@@ -33,7 +34,6 @@ from testkit.prototype import freeze, strip
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
 
     from testkit import Scratch
 
@@ -225,12 +225,17 @@ def clone(s: Scratch, origin: Path, name: str) -> Path:
 
 def snapshot(s: Scratch, w: Path, branch: str = "lane") -> tuple[str, str, bytes, dict[str, bytes]]:
     """W's lane branch BRANCH: what HEAD names and the branch's commit, as git reads them (loose or
-    packed), and as bytes the index and every file of the worktree outside .git."""
-    files = {
-        str(f.relative_to(w)): f.read_bytes()
-        for f in sorted(w.rglob("*"))
-        if f.is_file() and ".git" not in f.relative_to(w).parts
-    }
+    packed), and as bytes the index and every entry of the worktree outside .git, by lstat: a
+    file's mode and bytes, a symlink's target (to a directory too, never entered)."""
+    files: dict[str, bytes] = {}
+    for root, subdirs, names in os.walk(w, followlinks=False):
+        here = Path(root)
+        subdirs[:] = [x for x in subdirs if not (here == w and x == ".git")]
+        for x in names + [d for d in subdirs if (here / d).is_symlink()]:
+            f = here / x
+            mode = f.lstat().st_mode
+            data = os.fsencode(f.readlink()) if f.is_symlink() else f.read_bytes()
+            files[str(f.relative_to(w))] = b"%o:" % mode + data
     head = s.git(w, "symbolic-ref", "HEAD")
     ref = s.git(w, "rev-parse", "--verify", f"refs/heads/{branch}")
     return head, ref, (w / ".git" / "index").read_bytes(), files
@@ -978,6 +983,63 @@ def promote_backup_raw(s: Scratch) -> None:
         assert (w / "add_f").read_text() == literal, name
 
 
+def promote_restore_refused(s: Scratch) -> None:
+    """`octo-feather-lane promote --restore` refuses, before any write, to remove what neither the
+    backup nor a checkout holds, a symlink to a directory included (review gh1459 at 0c47dc91):
+    the lane's ignored add_f ("irreplaceable user content") is backed up and replaced by the
+    promotion. Then (dirlink) add_f is made a symlink to a directory outside the lane: restore
+    exits 1 naming add_f, the link and its directory kept; (nested) add_f is made a directory
+    holding link, a symlink to that directory: restore, which would remove the directory add_f
+    to write the file back, exits 1 naming add_f/link, kept. Each removed, restore exits 0 and
+    the literal is back. (staged) README staged as "irreplaceable staged content" after the
+    promotion, its worktree put back: restore exits 1 naming README, the staged text kept.
+    (mode) add_f made 0600 before the promotion: restore brings the literal back at 0600."""
+    moved: Files = {"README": "r2\n", ".gitignore": "add_f\n"}
+    origin = target(s, {"README": "r\n"}, {"add_f": "prototype\n"}, moved)
+    literal = "irreplaceable user content\n"
+    outside = s.root / "outside"
+    outside.mkdir()
+    (outside / "mine").write_text("mine\n")
+    for case, named in (("dirlink", "add_f"), ("nested", "add_f/link")):
+        w = clone(s, origin, case)
+        (w / "add_f").write_text(literal)
+        s.run([CMD, "promote", "p"], cwd=w)
+        (w / "add_f").unlink()
+        if case == "nested":
+            (w / "add_f").mkdir()
+        (w / named).symlink_to(outside, target_is_directory=True)
+        before = snapshot(s, w)
+        r = s.run([CMD, "promote", "--restore"], cwd=w, want=1)
+        assert f"would remove what neither it nor the index holds: {named};" in r.err, r.err
+        assert snapshot(s, w) == before, f"{case}: a refused restore changed the lane"
+        assert (w / named).is_symlink(), f"{case}: the link is gone"
+        assert (outside / "mine").read_text() == "mine\n"
+        (w / named).unlink()
+        s.run([CMD, "promote", "--restore"], cwd=w)
+        assert (w / "add_f").read_text() == literal, case
+    w = clone(s, origin, "staged")
+    (w / "add_f").write_text(literal)
+    s.run([CMD, "promote", "p"], cwd=w)
+    (w / "README").write_text("irreplaceable staged content\n")
+    s.git(w, "add", "README")
+    (w / "README").write_text("r2\n")
+    before = snapshot(s, w)
+    r = s.run([CMD, "promote", "--restore"], cwd=w, want=1)
+    assert (
+        "would replace index entries neither it, HEAD nor the pending commit holds: README;"
+        in r.err
+    )
+    assert snapshot(s, w) == before, "a refused restore changed the lane"
+    assert s.git(w, "show", ":README") == "irreplaceable staged content"
+    w = clone(s, origin, "mode")
+    (w / "add_f").write_text(literal)
+    (w / "add_f").chmod(0o600)
+    s.run([CMD, "promote", "p"], cwd=w)
+    s.run([CMD, "promote", "--restore"], cwd=w)
+    assert (w / "add_f").read_text() == literal
+    assert (w / "add_f").stat().st_mode & 0o777 == 0o600, oct((w / "add_f").stat().st_mode)
+
+
 if __name__ == "__main__":
     main(
         promote_realcase,
@@ -990,4 +1052,5 @@ if __name__ == "__main__":
         promote_killed_transitions,
         promote_backup_sweep,
         promote_backup_raw,
+        promote_restore_refused,
     )
