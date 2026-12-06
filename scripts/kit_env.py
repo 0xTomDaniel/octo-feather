@@ -14,10 +14,15 @@ library only; how a command finds this module: the docstring of scripts/correcti
 
 import os
 import subprocess
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parent.parent
+REFUSED = (
+    "kit install {kit}'s environment is behind its lock (uv.lock), and uv cannot fill it offline:"
+    " refresh it with `octo-feather-lane kit-refresh`, then rerun"
+)
 
 
 def kit_python(
@@ -28,11 +33,31 @@ def kit_python(
 ) -> "subprocess.CompletedProcess[str]":
     """`python ARGS` in the kit's locked environment, run from the caller's directory, with STDIN,
     its output CAPTURE'd (text) or the caller's, ENV (default: this process's) without
-    VIRTUAL_ENV; never raises on its exit code."""
+    VIRTUAL_ENV; never raises on its exit code.
+
+    An environment env_check finds behind its lock is first entered with no script (`python -c
+    ''`), uv's output captured: where uv cannot resolve it offline (a locked package in no uv
+    cache), exit 1 and REFUSED (KIT named; on stderr, the caller's or captured), never uv's
+    download error; where it can (the uv cache), ARGS run as today. Cost on an environment in
+    sync: env_check's (about 0.1 s)."""
     cwd = str(Path.cwd())
     uv = ["uv", "run", "--directory", cwd, "--project", str(KIT), "--locked", "--offline"]
     env = {k: v for k, v in (os.environ if env is None else env).items() if k != "VIRTUAL_ENV"}
     cmd = [*uv, "--no-dev", "--quiet", "python", *args]
+    if env_check() is not None:
+        entered = subprocess.run(
+            [*uv, "--no-dev", "--quiet", "python", "-c", ""],
+            cwd=KIT,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=False,
+        )
+        if entered.returncode:
+            said = REFUSED.format(kit=KIT) + "\n"
+            if not capture:
+                sys.stderr.write(said)
+            return subprocess.CompletedProcess(cmd, 1, "" if capture else None, said)
     return subprocess.run(
         cmd, cwd=KIT, env=env, input=stdin, capture_output=capture, text=True, check=False
     )
