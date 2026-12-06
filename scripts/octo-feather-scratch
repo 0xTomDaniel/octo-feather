@@ -613,21 +613,37 @@ def record(kind: str, start: float, rc: int, s: Sampler) -> None:
         say(f"peak not recorded in {PEAKS} ({e}); the run's status stands")
 
 
+class Relay:
+    """The signals a run gets (SIGNALS), each forwarded to CMD; one that came before CMD's Popen
+    returned (CMD may have begun already) sent to it as soon as it did."""
+
+    def __init__(self) -> None:
+        self.got: list[int] = []
+        self.held: list[int] = []
+        self.child: subprocess.Popen[bytes] | None = None
+
+    def on(self, sig: int, _frame: object) -> None:
+        self.got.append(sig)
+        if self.child is None:
+            self.held.append(sig)
+        elif self.child.poll() is None:
+            self.child.send_signal(sig)
+
+    def started(self, p: subprocess.Popen[bytes]) -> subprocess.Popen[bytes]:
+        self.child = p
+        while self.held:
+            p.send_signal(self.held.pop(0))
+        return p
+
+
 def run(f: Path, kind: str, cmd: list[str]) -> int:
     if not KIND.fullmatch(kind):
         sys.exit(f"{ME} run: KIND {kind!r}: lowercase letters, digits and dashes")
     if not cmd:
         sys.exit(f"{ME} run: no command")
-    got: list[int] = []
-    child: list[subprocess.Popen[bytes]] = []
-
-    def on(sig: int, _frame: object) -> None:
-        got.append(sig)
-        if child and child[0].poll() is None:
-            child[0].send_signal(sig)
-
+    relay = Relay()
     for s in SIGNALS:
-        signal.signal(s, on)
+        signal.signal(s, relay.on)
     sweep(f)
     ok, lines = space(f, kind)
     if not ok:
@@ -640,18 +656,18 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
     os.set_inheritable(fd, True)  # noqa: FBT003  CMD and what it starts keep the root live (docstring)
     write_marker(d, kind)
     try:
-        if got:
-            return 128 + got[0]
+        if relay.got:
+            return 128 + relay.got[0]
         env = os.environ | {"TMPDIR": str(d), f"{ENV}_ROOT": str(d), f"{ENV}_KIND": kind}
         start = time.time()
         try:
-            child.append(subprocess.Popen(cmd, env=env, pass_fds=(fd,)))
+            child = relay.started(subprocess.Popen(cmd, env=env, pass_fds=(fd,)))
         except OSError as e:
             say(f"run: {cmd[0]}: {e.strerror}")
             return 127
         sampler = Sampler(f, d)
         sampler.start()
-        rc = child[0].wait()
+        rc = child.wait()
         rc = 128 - rc if rc < 0 else rc
         sampler.stop()
         record(kind, start, rc, sampler)
