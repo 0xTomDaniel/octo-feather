@@ -3512,8 +3512,8 @@ def digest_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store: P
     world): lane gh49 merges PR #51 (tier 1) on 2026-11-28, lane gh50 PR #52 (tier 2, one clarifies call) the next day,
     each through `merge` from its supervisor's pane, the second telling the director the digest of 2026-11-28 is due;
     then `digest 2026-11-28`, `digest` with no DAY (the due day), `digest --sent` from the supervisor's pane
-    (refused) and the director's, and `digest` again (none due). The testkit's gh answers only the three recordings,
-    the digest's reads once per digest made; the testkit's clock (testkit/clock/sitecustomize.py) sets each command's
+    (refused) and the director's, and `digest` again (none due). The testkit's gh answers only the four recordings,
+    the digest's reads (the day's and the prior counts') once per digest made; the testkit's clock (testkit/clock/sitecustomize.py) sets each command's
     day. origin.git's main is set where GitHub's stood before each merge (the fake gh's merge moves no git)."""
     w = sc / "world-digest"
     st = w / "state" / "octo-feather"
@@ -3535,8 +3535,10 @@ def digest_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store: P
                  ["git", "clone", "-q", "--bare", str(rec / "realcase-gh1337.bundle"), str(origin)],
                  ["git", "clone", "-q", str(origin), str(repo)]):
         subprocess.run(argv, check=True, capture_output=True, env=case_env(base))
-    tapes = [r for t in ("lane-merge-digest-51", "lane-merge-digest-52", *["lane-digest-1339"] * 3)
-             for r in json.loads((rec / f"{t}.json").read_text())]
+    # Each digest made reads the day (lane-digest-1339) and the default branch's prior counts (realcase-prior-1491).
+    reads = [r for t in ("lane-digest-1339", "realcase-prior-1491") for r in json.loads((rec / f"{t}.json").read_text())]
+    tapes = [r for t in ("lane-merge-digest-51", "lane-merge-digest-52") for r in json.loads((rec / f"{t}.json").read_text())]
+    tapes += reads * 3
     vetoes = json.loads((rec / "lane-veto-1341.json").read_text())   # the veto's own recording (#1341), after them
     (store / "tape.json").write_text(json.dumps(tapes + vetoes))
     (store / "log").write_text("")
@@ -3569,7 +3571,7 @@ def digest_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store: P
                 and f"merged: PR #{n} at head {h[:12]} (lane {ln})" in c.out.splitlines()
                 and c.o["told"] == ("" if n == 51 else due))   # today is never due; the next day's merge tells it
     # The worked example (tests/fixtures/merge-digest/README.md): the text and its sha256, as sha256sum gave it.
-    full_sha = "9cd5a28ddf399b873229c6b21ac42aabc846aa2bfeaa8e08dcb1ce0690b4526a"
+    full_sha = "3039b39f56ea605dae2c37e0c60a67f75be4b9dbd710eadb1869528b5ce4ec1a"
     sha = full_sha[:12]
     day = (rec.parents[3] / "fixtures" / "merge-digest" / "2026-11-28-day.txt").read_text() + f"\nsha256 {sha}\n"
     calls = len((store / "log").read_text().splitlines())
@@ -3579,7 +3581,7 @@ def digest_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store: P
     full = [f"  spec call gh1337-demo clarifies at {call['at']} (lane gh50)", "  Tier: 2", "  Waits for: nobody",
             *(f"    {k}: {call[k]}" for k in ("what", "why", "evidence", "role")), "    ruling: none"]
     f.check("digest", lambda c: c.code == 0 and c.o["gh-calls"] == "".join(
-        str(r["request"]) + "\n" for r in tapes[-2:]) and any(
+        str(r["request"]) + "\n" for r in reads) and any(
         x.startswith("#51 ") and "(tier 1, merged 03:29Z) " in x for x in c.out.splitlines()) and any(
         x.startswith("#52 ") and "(tier 2, merged 03:30Z) " in x for x in c.out.splitlines())
         and all(x in c.out.splitlines() for x in full) and any(
@@ -3598,7 +3600,7 @@ def digest_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store: P
     lane_cmd("digest-due", repo, env, "zd1:p1", "digest", "--repo", REALCASE)
     gh_since("digest-due", calls)
     f.check("digest-due", lambda c: c.code == 0 and c.out == day and c.o["gh-calls"] == "".join(
-        str(r["request"]) + "\n" for r in tapes[-2:]))   # no DAY: the one due day, 2026-11-28, as named
+        str(r["request"]) + "\n" for r in reads))   # no DAY: the one due day, 2026-11-28, as named
     calls = len((store / "log").read_text().splitlines())
     lane_cmd("digest-sent-refused", repo, env, "zt1:p1", "digest", "--repo", REALCASE, "--sent", sha)
     gh_since("digest-sent-refused", calls)
