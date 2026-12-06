@@ -113,6 +113,7 @@ import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-
 import tracker_calls
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode, read_log
+from kit_env import ENV_CHECK, env_check
 from lane_cli import KIT as LANE_KIT
 from lane_cli import (
     NAME,
@@ -902,7 +903,8 @@ def _kit(pm: PostMerge) -> str:
 def _refreshed(pm: PostMerge, kit: Path, target: str, *, detached_ok: bool) -> str:
     """The kit refresh, step 3's and kit-refresh's one owner: KIT fast-forwarded to PM's merge
     commit (_follow, DETACHED_OK), then REFRESH run in it (mise only with a mise.toml there) and
-    `just install-check TARGET`; its line, any failure Refused."""
+    `just install-check TARGET`, then uv's check of its environment against its lock (env_check);
+    its line, any failure Refused."""
     moved = _follow(pm, kit, "kit install", branch=pm.base, detached_ok=detached_ok)
     cmds = [
         c for c in REFRESH if c[0] != "octo-feather-mise-install" or (kit / "mise.toml").exists()
@@ -911,7 +913,19 @@ def _refreshed(pm: PostMerge, kit: Path, target: str, *, detached_ok: bool) -> s
     skipped = (
         "" if cmds[0][0] == "octo-feather-mise-install" else " (no mise.toml: mise install skipped)"
     )
-    return f"{moved}; {'; '.join(done)}" + skipped
+    line, check = f"{moved}; {'; '.join(done)}" + skipped, " ".join(ENV_CHECK)
+    try:
+        behind = env_check(kit)
+    except OSError as e:
+        behind = f"uv did not run ({e})"
+    if behind:
+        msg = (
+            f"{line}; environment check failed: kit install {kit}'s environment is not as its"
+            f" uv.lock requires ({check}: {behind[:400]}): run `uv sync --locked` in {kit}, then"
+            " rerun"
+        )
+        raise Refused(msg)
+    return f"{line}; environment check ok ({check})"
 
 
 def _refresh(kit: Path, cmds: list[tuple[str, ...]], moved: str) -> list[str]:
@@ -3226,6 +3240,23 @@ def pm_wait(wait: str | None) -> int:
     return int(wait or 300)
 
 
+def cmd_kit_refresh(args: list[str]) -> int:
+    """`kit-refresh` (--help): the live kit install refreshed to main on its origin by step 3's
+    refresh (_refreshed), with no PR: main there stands for the merge commit."""
+    args, wait = take_opt(args, "--wait")
+    if args:
+        msg = f"usage: octo-feather-lane kit-refresh [--wait SECONDS] (got {' '.join(args)})"
+        raise Refuse(msg)
+    secs = pm_wait(wait)
+    kit, _ = _install()
+    _git(kit, "fetch", "origin")
+    main_ = _git(kit, "rev-parse", "--verify", "origin/main^{commit}")[1]
+    pm = PostMerge(0, "", "kit-refresh", secs, None, lanes_dir(), merge=main_, base="main")
+    _wait_runs(pm, kit, "kit refresh", "nothing moved", program=True)
+    show_line(f"kit refresh: ok: {_refreshed(pm, kit, _target('kit-refresh'), detached_ok=True)}")
+    return 0
+
+
 def cmd_post_merge(args: list[str]) -> int:
     args, repo = take_repo(args)
     args, lane = take_opt(args, "--lane")
@@ -3973,8 +4004,12 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    not move. Then in the install, each failure stopping named: `octo-feather-mise-install .` (the
                    kit's own locked mise tools, never the user's global ones; only with a mise.toml there), `just vendored-fetch`, `uv sync --locked` (env UV_PYTHON_DOWNLOADS=never: a
                    pinned Python (.python-version) not installed stops, naming `uv python install --no-bin <pin>`),
-                   `pnpm install --frozen-lockfile`, `just install-check <the current repo's top>`. No service
-                   restart; each run of step 3 reruns these
+                   `pnpm install --frozen-lockfile`, `just install-check <the current repo's top>`; last the
+                   environment check, uv's own check of the install's environment against its lock (`uv sync
+                   --project <install> --locked --offline --check`, the groups `uv sync --locked` syncs, no
+                   Python download), `environment check ok (...)`, else a stop naming the install and what uv
+                   says is out of date (scripts/kit_env.py env_check). No service restart; each run of step 3
+                   reruns these; `kit-refresh` (below) runs the same refresh with no PR
   step 4 checkout  the director's own checkout of the target: the main checkout of the repo post-merge runs in (`git
                    worktree list`, first entry), for any target repo; when it is the kit install, step 3 is its
                    one move (`checkout <path> is the kit install, which step 3 moves`). Step 3's rules on it, nothing
@@ -4154,6 +4189,20 @@ Lines, kit paths relative to the launcher's kit, skill folders with a trailing /
   stale agents: <n> stale, <n> unknown, <n> current of <n> live
 It relaunches nothing. Exit 0; 1 when Herdr's agent list cannot be read or is malformed, its one line `stale
 agents: not read: <why>`. post-merge step 6 prints the same report.
+
+""",  # noqa: E501
+    "kit-refresh": """\
+  octo-feather-lane kit-refresh [--wait SECONDS]
+                                   the live kit install refreshed to main on its origin, as post-merge step 3 does
+
+`kit-refresh` (issue 1522; issue-lifecycle #acceptance-lane-start-kit-refreshed), the one fix `start` names for a kit
+install behind main, is the director's, run in its checkout of a target. It runs post-merge step 3's refresh by the
+same code, with no PR: the live kit install (step 3's rule), `git fetch origin` there, main on its origin standing for
+the merge commit. Step 3's rules hold: a live run reading the install is waited for up to --wait (default 300 s);
+a dirty install, one on a branch other than main, or one diverged from main stops it naming why, nothing moved (a
+detached HEAD is fine); one behind fast-forwards. Then the refresh steps, each failure stopping named, and last the
+environment check (step 3, above). Prints one line, `kit refresh: ok: <step 3's line>`, exit 0; a stop exits 1, on
+stderr, naming what it did before. No gh call, no lane record.
 
 """,  # noqa: E501
 }

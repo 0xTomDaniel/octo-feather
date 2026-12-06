@@ -480,8 +480,9 @@ def superseded(s: Scratch) -> None:
 def kit_refresh(s: Scratch) -> None:
     """Step 3, the PR's repo the install's (o/r). Behind: fetch, fast-forward to M, still detached;
     no mise.toml at M, so no mise; each refresh command runs in the install, install-check for the
-    target repo. Rerun: no move, the refresh commands run again. Past M, with a mise.toml there:
-    no move, the kit's own locked tools installed first (octo-feather-mise-install, #493 AC5). A
+    target repo, then the environment check (uv's, recorded; issue 1522). Rerun: no move, the
+    refresh commands run again. Past M, with a mise.toml there: no move, the kit's own locked
+    tools installed first (octo-feather-mise-install, #493 AC5). A
     failing refresh command stops naming it, later ones not run. The pinned Python absent: uv
     sync never downloads it, and the stop names the install command for the pin."""
     import shutil  # noqa: PLC0415 (lazy: the other scenarios' start does not pay it)
@@ -497,6 +498,7 @@ def kit_refresh(s: Scratch) -> None:
         ["uv", str(k), "sync", "--locked"],
         ["pnpm", str(k), "install", "--frozen-lockfile"],
         ["just", str(k), "install-check", str(t)],
+        ["uv", str(k), "sync", "--project", str(k), "--locked", "--offline", "--check"],
     ]
     ff = f"kit install {k} fast-forwarded {b12}..{m12}; just vendored-fetch ok; "
     stop3 = "step 3 kit refresh: stopped: "
@@ -507,7 +509,8 @@ def kit_refresh(s: Scratch) -> None:
         r,
         "behind",
         f"step 3 kit refresh: ok: {ff}uv sync --locked ok; pnpm install --frozen-lockfile ok; "
-        f"just install-check {t} ok (no mise.toml: mise install skipped)",
+        f"just install-check {t} ok (no mise.toml: mise install skipped); environment check ok "
+        "(uv sync --locked --offline --check)",
         summary=GREEN,
     )
     assert (lane.head(), lane.calls()) == (m, refresh), f"behind: {lane.calls()}"

@@ -193,6 +193,7 @@ HELP_ORDER = (
     ("lane_reflection", "intake"),
     ("lane_reporting", "report"),
     ("post_merge", "merge"),
+    ("post_merge", "kit-refresh"),
     ("start_lane", "start"),
     ("merge_digest", "digest"),
     ("lane_cli", "footer"),

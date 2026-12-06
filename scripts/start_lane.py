@@ -302,8 +302,7 @@ def current_kit(kit: Path, err: type[Exception]) -> None:
     if behind != "0":
         msg = (
             f"step kit: kit install {kit} at {head} is behind main on its origin ({main}, {behind}"
-            " commit(s) it lacks); nothing made: refresh it (octo-feather-lane post-merge step 3,"
-            f" the kit refresh) or fast-forward it (git -C {kit} merge --ff-only origin/main),"
+            " commit(s) it lacks); nothing made: refresh it with octo-feather-lane kit-refresh,"
             " then rerun"
         )
         raise err(msg)
@@ -619,8 +618,9 @@ HELP = {
 `start` (spec issue-lifecycle #acceptance-lane-start) first fetches the kit install's origin (the kit dir this command
 runs from, or OCTO_FEATHER_KIT_INSTALL: the install post-merge's step 3 refreshes, by its rule, never a lane's
 worktree) and refuses, exit 1 with nothing
-made, when main there has a commit the install lacks, naming the install, its commit, main's and the fix (post-merge's
-kit refresh, or a fast-forward of the install; #acceptance-lane-start-current-kit). Then, when a merge digest is due, it
+made, when main there has a commit the install lacks, naming the install, its commit, main's and the
+one fix, `octo-feather-lane kit-refresh` (its entry in octo-feather-lane --help; never a bare fast-forward, which
+leaves the install's environment behind its lock; #acceptance-lane-start-current-kit). Then, when a merge digest is due, it
 prints `merge digest due for ...` (`digest`, below; issue 1340), whatever it does after. Then it reads the lane key (the target's tracker skill's lane-key, as
 octo-feather-start resolves it), the ticket (issue-view), the repository (gh repo view) and the caller's
 $HERDR_PANE_ID (the director pane), each answer validated and refused naming its field before anything is made

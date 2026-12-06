@@ -39,7 +39,8 @@ Seams (ticket #1156, recorded before any test): the same command and stand-ins.
            filed.
   behind_kit  OCTO_FEATHER_KIT_INSTALL a scratch kit clone one commit behind its origin's main
            (issue 1158, #acceptance-lane-start-current-kit): exit 1 naming the install, its commit,
-           main's and that it is behind main; no gh or herdr call, so no ticket read or filed, and
+           main's, that it is behind main and its one fix, `octo-feather-lane kit-refresh` (issue
+           1522; no `merge --ff-only`); no gh or herdr call, so no ticket read or filed, and
            no worktree, branch, workspace, record or prompt.
 
 The other scenarios' kit install is a scratch kit clone at its origin's main, never the real
@@ -837,8 +838,8 @@ def behind_kit(s: Scratch) -> None:
     cmd = [kit("octo-feather-lane"), "start", "905", "--goal", TITLE, "--outcome", OUTCOME]
     err = s.run([*cmd, "--brief-file", str(brief)], cwd=checkout, env=DIRECTOR, want=1).err
     assert f"kit install {kit_install} at {head} is behind main on its origin ({main_}" in err, err
-    assert "post-merge" in err, err
-    assert f"git -C {kit_install} merge --ff-only origin/main" in err, err
+    assert "refresh it with octo-feather-lane kit-refresh, then rerun" in err, err
+    assert "merge --ff-only" not in err, err
     assert s.gh.log() == [], s.gh.log()
     nothing_made(s, d, checkout)
     assert not (d / "log").exists(), (d / "log").read_text()
