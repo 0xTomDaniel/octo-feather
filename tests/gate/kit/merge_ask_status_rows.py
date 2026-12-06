@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from testkit import Scratch, kit, main
+from testkit import DRIVER_KEY, Scratch, drop_driver, kit, main
 
 if TYPE_CHECKING:
     from testkit import Ran
@@ -54,7 +54,6 @@ GIT_ENV = {
     "GIT_COMMITTER_DATE": DATE,
 }
 # the driver as a role launch configures it (pi-role --help, Merge driver), for M alone
-DRIVER_KEY = "merge.octo-status.driver"
 DRIVER = f"{DRIVER_KEY}={kit('octo-feather-spec-status')} merge %O %A %B %P"
 ATTRIBUTES = "docs/specs/*.status.json merge=octo-status\n"
 ITEMS = re.compile(r"^  - (.*)$", re.MULTILINE)
@@ -127,26 +126,13 @@ def build(s: Scratch, r: Path) -> dict[str, str]:
     return h
 
 
-def no_driver(env: dict[str, str]) -> None:
-    """ENV's git config entries (GIT_CONFIG_COUNT) without the merge driver's, which a caller
-    launched by pi-role carries: the scenario's commands run with no driver configured."""
-    n = int(env.pop("GIT_CONFIG_COUNT", "0") or 0)
-    pairs = [
-        (env.pop(f"GIT_CONFIG_KEY_{i}", ""), env.pop(f"GIT_CONFIG_VALUE_{i}", "")) for i in range(n)
-    ]
-    kept = [(k, v) for k, v in pairs if k != DRIVER_KEY]
-    for i, (k, v) in enumerate(kept):
-        env |= {f"GIT_CONFIG_KEY_{i}": k, f"GIT_CONFIG_VALUE_{i}": v}
-    env["GIT_CONFIG_COUNT"] = str(len(kept))
-
-
 class World:
     """S's lane checkout (build), origin's BASE at B2, qc's reports passing a, b and c at J and M;
     no merge driver in S's env."""
 
     def __init__(self, s: Scratch) -> None:
         self.s, self.r = s, s.root / "repo"
-        no_driver(s.env)
+        drop_driver(s.env)  # the caller's driver, which s.run lays under S's keys
         s.env.pop("HERDR_SESSION", None)
         s.env |= {"XDG_STATE_HOME": str(s.root / "xdg"), "OCTO_FEATHER_QC_DIR": str(s.root / "qc")}
         self.h = build(s, self.r)
