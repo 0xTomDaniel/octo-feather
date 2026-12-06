@@ -69,8 +69,8 @@
     "acceptance-interface-call": {
       "status": "built",
       "pr": 1501,
-      "record": "20261206T031815Z-ca8a9f5c",
-      "commit": "3dde2e69885fffb24608b1367eee96e7f4af2e48",
+      "record": "20261206T045735Z-c741b922",
+      "commit": "640997d8ac1b4832014189c62534e68a48eb2522",
       "tests": [
         "tests/gate/kit/prototype_call.py"
       ]
