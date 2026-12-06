@@ -44,4 +44,4 @@ Offline: git's origin is a scratch bare repo holding every ref of `tests/gate/ki
 - The promotion commit is the demo's to the byte only with the demo's identity and date (the tag `promoted`'s); another date gives another commit, and the draft PR's recorded first commit no longer matches.
 - The removing commit is found in origin's default branch's history, so the spec PR must merge with a merge commit; a squash or rebase merge leaves nothing to find (prototyping #to-main-strip).
 - The demo's PR #65 is a draft never merged: realcase main keeps none of the prototype's code.
-- Which conflicts it names (textual only) and what a run killed partway leaves: `octo-feather-lane --help`, promote. The kill and the rename, deletion, manifest and lockfile cases are proved by tests/gate/kit/prototype_promote.py promote_whole, not driven here.
+- Which conflicts it names (textual only) and what a run killed partway leaves: `octo-feather-lane --help`, promote. The kill and the rename, deletion, manifest and lockfile cases are proved by tests/gate/kit/prototype_promote.py promote_whole and promote_killed_checkout (killed inside git's checkout), not driven here.

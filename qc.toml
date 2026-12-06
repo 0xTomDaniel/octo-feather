@@ -605,8 +605,9 @@ covers = ["scripts/check-owner-field", "scripts/eval_grading.py", "scripts/lane_
 covers = ["scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feather-accepted", "scripts/octo-feather-spec-pr", "scripts/tracker_calls.py", "tests/fixtures/accepted/a.spec.html", "tests/gate/kit/merge_mode.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/test_merge_mode.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/prototype.py", "tests/gate/kit/testkit/recordings/merge-mode-allowed.json", "tests/gate/kit/testkit/recordings/merge-mode-forbidden.json", "tests/gate/kit/testkit/recordings/spec-pr-realcase.json"]
 
 # prototyping (#1461, #1462): proved by tests/gate/kit/test_prototype_promote.py::test_promote_realcase (realcase draft
-# PR #65's first commit) and ::test_promote_whole (rename, deletion, manifest and lockfile; killed after each git call,
-# then rerun), their criterion marks, through octo-feather-lane promote.
+# PR #65's first commit), ::test_promote_whole (rename, deletion, manifest and lockfile; killed after each git call,
+# then rerun) and ::test_promote_killed_checkout (killed inside git's checkout, then rerun), their criterion marks,
+# through octo-feather-lane promote.
 [demo."prototyping#acceptance-promotion"]
 covers = ["scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feather-lane", "scripts/tracker_calls.py", "tests/gate/kit/prototype_promote.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/prototype.py", "tests/gate/kit/testkit/recordings/prototype-realcase.bundle", "tests/gate/kit/testkit/recordings/lane-promote-realcase.json"]
 
