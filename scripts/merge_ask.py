@@ -260,11 +260,9 @@ class Merge:
     merge (git diff --name-only, split on whitespace), None when its tree is that merge's;
     RESOLUTION, the files its resolution changed (resolution_files), read only when it conflicts
     or changes something beyond; WRAP, a merge not onto the base whose second parent is a merge:
-    its wrapper facts. Each read with the status-file merge driver (driver_config). Its status
-    files (merge=octo-status at its own tree) by the row rule (_status_rows): REPROVE, each row
-    (`<spec>#<id>`) both parents changed since their merge base and built at the PR head; HAND,
-    each row or key the rule settles that the merge holds otherwise (`<file> <row>: ...`), its
-    file out of BEYOND and RESOLUTION unless the rule refuses a row or key of it."""
+    its wrapper facts. Its status files' facts (_status_rows; the rule: octo-feather-lane --help,
+    merge-ask, Status files): REPROVE, the rows to prove again (`<spec>#<id>`); HAND, the rows
+    merged by hand (`<file> <row>: ...`), whose files leave BEYOND and RESOLUTION."""
 
     onto: bool
     conflict: bool = False
@@ -658,10 +656,9 @@ def resolution_files(merge: str, *, err: type[Exception]) -> list[str]:
 
 
 def driver_config(merge: str) -> tuple[str, ...]:
-    """git's own options before a command that remakes MERGE (merge-tree, remerge-diff), so it
-    settles a status file as a role's own `git merge` does, whatever the caller's env or worktree:
-    the merge driver's config, its command from pi-role's one source (pi-role --help, Merge
-    driver), and the attributes of MERGE's own tree (--attr-source, git 2.41+)."""
+    """git's own options before a command that remakes MERGE (merge-tree, remerge-diff): the merge
+    driver's config from pi-role's one source and MERGE's own tree's attributes (why:
+    octo-feather-lane --help, merge-ask, Status files)."""
     role = _pi_role()
     return ("--attr-source", merge, "-c", f"{role.MERGE_DRIVER_KEY}={role.merge_driver()}")
 
@@ -848,11 +845,10 @@ def _status_rows(
     err: type[Exception],
 ) -> tuple[tuple[str, ...], tuple[str, ...], frozenset[str]]:
     """(REPROVE, HAND, the files settled by hand: each in HAND, no row or key of it refused) of
-    merge C's status files, those its own tree's attributes give merge=octo-status (the driver's:
-    .gitattributes) among the files both PARENTS changed since their merge base and those it
-    changes BEYOND git's merge, each side read at its commit (no file: {}), judged by the row
-    rule itself (octo-feather-spec-status --help, merge). A side that is no JSON object is left to
-    today's path."""
+    merge C's status files among the files both PARENTS changed and those it changes BEYOND git's
+    merge (which: octo-feather-lane --help, merge-ask, Status files), each side read at its commit
+    (no file: {}) and judged by the row rule's own settle. A side that is no JSON object is left
+    to today's path."""
     ours, theirs = parents
     rc, mb = git("merge-base", ours, theirs, ok=(0, 1), err=err)
     if rc:
@@ -1293,6 +1289,7 @@ def _check(s: Snapshot) -> Ask:
     why, proved = made_stale(s, lines, judged)
     judged_gaps += why
     judged_gaps += prove_again(s, judged)
+    judged_gaps += hand_merged(s)
     # --- the checks skipped on the head, carried from the judged head; the full pass ---
     carried, carried_ok = carried_checks(current, head, judged, proof, s.runs)
     try:
@@ -1624,10 +1621,8 @@ def made_stale(
 
 
 def prove_again(s: Snapshot, judged: str | None) -> list[str]:
-    """A gap per status row a merge of main after the JUDGED head settled with both sides changed
-    and built at the PR head (Merge.reprove; issue-lifecycle #spec-status-file,
-    #acceptance-status-rows-prove): the lane proves it again at the merged head. None once the
-    judged head holds the merge (qc's status-only commit then carries the rest)."""
+    """A gap per Merge.reprove row of a merge of main after the JUDGED head (the rule:
+    octo-feather-lane --help, merge-ask, Status files)."""
     g = s.git
     if not judged or g is None or isinstance(g.topo, Unread):
         return []
@@ -1642,6 +1637,21 @@ def prove_again(s: Snapshot, judged: str | None) -> list[str]:
         f"the judged head {judged[:12]}: run just qc on the head, naming it, which judges it at "
         "the merged head"
         for cid, c in sorted(named.items())
+    ]
+
+
+def hand_merged(s: Snapshot) -> list[str]:
+    """A gap per merge of main among all the lane's commits, judged or not, with Merge.hand rows
+    (the rule: octo-feather-lane --help, merge-ask, Status files)."""
+    g = s.git
+    if g is None or isinstance(g.topo, Unread):
+        return []
+    return [
+        f"hand-merged: merge {c[:12]} {k.subject[:60]!r} holds status rows other than the row rule "
+        f"writes (octo-feather-spec-status --help, merge): {'; '.join(m.hand)}: redo the merge "
+        "with the merge driver configured (pi-role --help, Merge driver)"
+        for c, k in g.commits.items()
+        if (m := k.merge) and m.onto and m.hand
     ]
 
 
@@ -1853,12 +1863,10 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
             )
         else:
             m = k.merge
-            if m.hand:
+            if m.hand:  # its rows: hand_merged, on every lane merge of main
                 why.append(
-                    f"merge {c[:12]} {s[:60]!r} holds status rows other than the row rule writes "
-                    "(octo-feather-spec-status --help, merge), merged by hand: "
-                    f"{'; '.join(m.hand)}: redo the merge with the merge driver configured "
-                    f"(pi-role --help, Merge driver); {rerun}"
+                    f"merge {c[:12]} {s[:60]!r} merged status rows by hand (merge-ask's "
+                    f"hand-merged item names them): {kept} does not carry over; {rerun}"
                 )
             hint = (
                 ""
@@ -4421,10 +4429,12 @@ sets (pi-role --help, Merge driver), with attributes from the merge's own tree (
 file the driver settled is no conflict and no resolution whatever the caller's env. For each merge of BASE after
 the judged head, each row of a status file (merge=octo-status) both its parents changed since their merge base
 and built at the PR head fails, `prove again: <spec>#<id>: ...`, until just qc judges a head holding the merge.
-A merge of BASE whose status file holds a row or key other than the row rule writes for it (octo-feather-spec-status
---help, merge: a merge made without the driver, resolved by hand) fails the head proof naming the file and each
-such row with what the merge holds and what the rule writes, never as a resolution to review; a row or key the
-rule refuses keeps the resolution and its review.
+Each merge of BASE among the lane's commits, before the judged head or after it, whose status file holds a row or key
+other than the row rule writes for it (octo-feather-spec-status --help, merge: a merge made without the driver,
+resolved by hand) fails, `hand-merged: merge <sha> ...`, naming the file and each such row with what the merge
+holds and what the rule writes, never as a resolution to review, and no head proof carries across it; a row or key
+the rule refuses keeps the resolution and its review. A status file is one the merge's own tree gives
+merge=octo-status (git check-attr): a merge whose tree predates that attribute reads as before.
 The verdict comment must also carry its check classes (`Checks: none` or `Check:` lines, no
 `class: proxy`), and its rounds (verdict, above) must chain from BASE to its Head: walking back from the last round
 while each starts where the one before it ended, the first is a full round starting off the PR's commits or a

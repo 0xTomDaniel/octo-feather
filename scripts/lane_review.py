@@ -399,8 +399,7 @@ HELP = {
                                    the code reviewer's brief after a main merge that resolved a conflict or
                                    changed anything beyond git's automatic merge (when: issue-lifecycle
                                    #lanes-one-head): its files and what `git show --remerge-diff` prints for it,
-                                   a status file settled by the merge driver as git settles it with the driver
-                                   configured, whatever the caller's env (merge_ask.driver_config)
+                                   read with the merge driver (merge-ask, Status files)
 """,
     "judge": """\
   octo-feather-lane judge PR QUESTION --state FILE|- [--repo O/R]

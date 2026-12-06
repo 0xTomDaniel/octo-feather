@@ -13,16 +13,18 @@ recorded), with a clear review verdict comment on J: the lane's code J, qc's sta
   M  a merge of B2 with the merge driver configured (a and b main's rows, c the lane's), then Q,
      qc's status-only commit judged M;
   X  the same merge without the driver, its conflict resolved by hand keeping the lane's file.
-Each tape group is the PR read at one head (M, Q, X: its body's merge ask for that head),
+Each tape group is the PR read at one head (M, Q, X: its body's merge ask for that head; XJ: X
+again, the body's rows judged X and the review verdict comment updated to head X, a delta round),
 recorded by testkit/capture.py from testkit/scenarios/merge-ask-status-rows-1485-*.json. build
 rebuilds those commits byte for byte (GIT_ENV) in the scratch repo, the lane's checkout; qc's
-reports pass a, b and c at J and at M; a full gate pass is recorded at the head asked.
+reports pass a, b and c at J, M and X; a full gate pass is recorded at the head asked.
 
 - prove: at M, merge-ask fails with exactly two items, a and b to prove again, its Judged proof
   reading M as a clean merge of main; `octo-feather-lane resolution M` finds nothing beyond git's
   merge (no status file); at Q (judged M) it passes.
-- hand: at X, merge-ask fails naming STATUS and rows a and b, what X holds (the lane's rows) and
-  what the row rule writes (main's), c not named, and never as a resolution owing a review.
+- hand: at X, judged at J, and at X judged and reviewed at X (XJ, its one item), merge-ask fails
+  naming STATUS and rows a and b, what X holds (the lane's rows) and what the row rule writes
+  (main's), and never as a resolution owing a review.
 """
 
 from __future__ import annotations
@@ -127,8 +129,8 @@ def build(s: Scratch, r: Path) -> dict[str, str]:
 
 
 class World:
-    """S's lane checkout (build), origin's BASE at B2, qc's reports passing a, b and c at J and M;
-    no merge driver in S's env."""
+    """S's lane checkout (build), origin's BASE at B2, qc's reports passing a, b and c at J, M
+    and X; no merge driver in S's env."""
 
     def __init__(self, s: Scratch) -> None:
         self.s, self.r = s, s.root / "repo"
@@ -138,7 +140,7 @@ class World:
         self.h = build(s, self.r)
         s.git(self.r, "update-ref", f"refs/remotes/origin/{BASE}", self.h["b2"])
         (s.root / "qc").mkdir()
-        for at in (self.h["j"], self.h["m"]):
+        for at in (self.h["j"], self.h["m"], self.h["x"]):
             results = [
                 {
                     "id": f"acceptance-{k}",
@@ -158,15 +160,16 @@ class World:
             }
             (s.root / "qc" / f"{at}-20261205T000000Z-r1.json").write_text(json.dumps(report))
 
-    def ask(self, want: int, at: str) -> Ran:
-        """`merge-ask 76 --status STATUS` at head AT, its full pass recorded, gh's tape at AT."""
+    def ask(self, want: int, at: str, tape: str = "") -> Ran:
+        """`merge-ask 76 --status STATUS` at head AT, its full pass recorded, gh's tape group TAPE
+        (default AT)."""
         self.s.git(self.r, "checkout", "-q", "--detach", self.h[at])
         self.s.run(
             [kit("octo-feather-gate"), "record", "--reason", "lane final head", "--seconds", "1"],
             cwd=self.r,
         )
         tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))
-        self.s.gh.store("tape.json", tapes[at])
+        self.s.gh.store("tape.json", tapes[tape or at])
         (self.s.gh.dir / "log").write_text("")  # each tape's call count starts afresh
         args = ["merge-ask", str(PR), "--status", STATUS]
         r = self.s.run([L, *args], want=want, cwd=self.r)
@@ -195,12 +198,12 @@ def prove(s: Scratch) -> None:
 
 
 def hand(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-status-rows-hand: at X merge-ask names STATUS and rows a and b,
-    what X holds (the lane's) and what the rule writes (main's), never a resolution to review."""
+    """issue-lifecycle#acceptance-status-rows-hand: merge-ask names STATUS and rows a and b, what X
+    holds (the lane's) and what the rule writes (main's), never a resolution to review: at X
+    judged at J (the head proof does not carry across it), and at X freshly judged and reviewed
+    at X (its one item)."""
     w = World(s)
     x, j = w.h["x"][:12], w.h["j"]
-    r = w.ask(1, "x")
-    (line,) = [i for i in ITEMS.findall(r.err) if i.startswith("Judged: ")]
     lane, main_ = (
         json.dumps(v, separators=(",", ":")) for v in (built(1, 2, j), built(1, 3, "0123abd"))
     )
@@ -208,13 +211,22 @@ def hand(s: Scratch) -> None:
         f"{STATUS} acceptance-{k}: the merge holds {lane}, the row rule writes {main_}"
         for k in "ab"
     )
-    assert line.startswith(
-        f"Judged: merge {x} 'Merge {BASE} into the lane, by hand' holds status rows other than "
-        f"the row rule writes (octo-feather-spec-status --help, merge), merged by hand: {rows}: "
-        "redo the merge with the merge driver configured"
-    ), line
+    want = (
+        f"hand-merged: merge {x} 'Merge {BASE} into the lane, by hand' holds status rows other "
+        f"than the row rule writes (octo-feather-spec-status --help, merge): {rows}: redo the "
+        "merge with the merge driver configured (pi-role --help, Merge driver)"
+    )
+    r = w.ask(1, "x")
+    items = ITEMS.findall(r.err)
+    assert [i for i in items if i.startswith("hand-merged: ")] == [want], r.err
+    (judged,) = [i for i in items if i.startswith("Judged: ")]
+    assert judged.startswith(f"Judged: merge {x} 'Merge {BASE} into the lane, by hand' merged "), (
+        r.err
+    )
     assert "resolved a conflict" not in r.err, r.err
     assert "beyond git's automatic merge" not in r.err, r.err
+    r = w.ask(1, "x", tape="xj")
+    assert ITEMS.findall(r.err) == [want], r.err
 
 
 if __name__ == "__main__":
