@@ -15,6 +15,7 @@ def test_post_merge_maps_the_merge(case: Case) -> None:
 
 
 @pytest.mark.criterion("quality#acceptance-map-full-daily")
+@pytest.mark.criterion("quality#acceptance-map-full-owed")
 def test_post_merge_maps_full_daily(case: Case) -> None:
     case(full_daily)
 
