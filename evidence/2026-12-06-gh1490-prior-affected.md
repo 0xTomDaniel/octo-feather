@@ -35,13 +35,13 @@ Checked full diff, both commits, `AGENTS.md`, tally spec, implementation, fixtur
 
 `octo-feather-lane fields` on it: `"Prior affected": ["tally#acceptance-add"]`; merge_ask's reader reads `(['tally#acceptance-add'], [])`. The reviewer named the one prior criterion the diff changes and not acceptance-reset, which it leaves alone.
 
-Earlier runs, same fixture and brief: the first (before the skill named the slug form) wrote `Prior affected: docs/specs/tally.spec.html#acceptance-add`, a path, not the `<spec>#<anchor>` id; the skill now states `<spec>` is the slug and that a path is read as its slug, and the reader normalizes it (merge_ask.prior_lines; tested: tests/gate/kit/merge_ask_prior.py prior_no_result names it by path). The second wrote `Prior affected: tally#acceptance-add`.
+Earlier runs, same fixture and brief: the first (before the skill named the slug form) wrote `Prior affected: docs/specs/tally.spec.html#acceptance-add`, a path, not the `<spec>#<anchor>` id; the skill now states `<spec>` is the slug and that a path is read as its slug, and the reader normalizes it (merge_ask.prior_lines; tested: tests/gate/kit/merge_ask_prior_affected.py prior_no_result names it by path). The second wrote `Prior affected: tally#acceptance-add`.
 
 Finding (for herdr-comms / pi-role, class report-route-leak): those two earlier one-shot runs, started from the implementer's pane, each delivered their report to the implementer's supervisor through `herdr-say --parent`, twice: a one-shot child reports to the caller's parent. Unsetting the HERDR_* pane variables alone did not stop the second one: herdr-say resolves the parent by identity too (OCTO_FEATHER_SESSION_ID, OCTO_FEATHER_ROLE, OCTO_FEATHER_PARENT; `octo-feather-handoff report`). Only the run above, with those unset as well, kept its report on stdout.
 
 One observed run per form, no baseline run, not comparative eval proof: the eval cases are owed (docs/owed-evals/1490.md).
 
-## Demo: realcase PR #79 on 0xTomDaniel/octo-feather-realcase (tests/gate/kit/merge_ask_prior.py)
+## Demo: realcase PR #79 on 0xTomDaniel/octo-feather-realcase (tests/gate/kit/merge_ask_prior_affected.py)
 
 Base gh1460-1490-base (B 6264e615: demo's status file, acceptance-c prior), lane gh1460-1490-prior (J ece08f17 changes app.py, H cec62a80 qc's status commit), the clear verdict on J posted by this branch's `octo-feather-lane verdict`; each merge ask run in the lane clone, gh recorded by testkit/capture.py (recordings/merge-ask-prior-1490-missing.json, -named.json). The verdict with no `Prior affected:` line:
 
