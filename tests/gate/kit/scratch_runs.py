@@ -90,12 +90,14 @@ def stopped(p: subprocess.Popen[str], sig: signal.Signals) -> None:
         os.killpg(p.pid, signal.SIGKILL)
 
 
-def _in(cmdline: Path, pgid: int) -> bool:
-    """Whether the process of /proc/PID/cmdline CMDLINE is in process group PGID."""
+def _in(cmdline: Path, pgid: int) -> bytes:
+    """The command line at /proc/PID/cmdline CMDLINE when that process is in process group PGID,
+    else b"" (another group's, or gone since it was listed)."""
     try:
-        return int((cmdline.parent / "stat").read_text().rsplit(")", 1)[1].split()[2]) == pgid
+        stat = (cmdline.parent / "stat").read_text().rsplit(")", 1)[1].split()
+        return cmdline.read_bytes() if int(stat[2]) == pgid else b""
     except (OSError, ValueError, IndexError):
-        return False
+        return b""
 
 
 def swept(s: Scratch, f: Path, kind: str, how: str) -> None:
@@ -124,8 +126,8 @@ def qa(s: Scratch) -> None:
     for sig in (signal.SIGTERM, signal.SIGKILL):
         p = started(s, [qa_cmd, "--evals", str(evals)], ready=f, cwd=s.root)
         for _ in range(200):  # its root made, check-evals started (its command line in the group)
-            group = [c for c in Path("/proc").glob("[0-9]*/cmdline") if _in(c, p.pid)]
-            if entries(f) and any(b"check-evals" in c.read_bytes() for c in group):
+            group = [_in(c, p.pid) for c in Path("/proc").glob("[0-9]*/cmdline")]
+            if entries(f) and any(b"check-evals" in c for c in group):
                 break
             time.sleep(0.05)
         stopped(p, sig)
