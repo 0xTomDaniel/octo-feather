@@ -64,8 +64,8 @@
     "acceptance-disposable-findings": {
       "status": "built",
       "pr": 1447,
-      "record": "20261204T093341Z-04c986be",
-      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "record": "20261206T003739Z-fd46cb86",
+      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
       "tests": []
     },
     "acceptance-disposable-outside": {
@@ -80,8 +80,8 @@
     "acceptance-findings-in-spec": {
       "status": "built",
       "pr": 1447,
-      "record": "20261204T093341Z-1306ac95",
-      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "record": "20261206T003740Z-bc5b637b",
+      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
       "tests": []
     },
     "acceptance-disposable-no-promotion": {
@@ -100,15 +100,15 @@
     "acceptance-shaper-discovery": {
       "status": "built",
       "pr": 1447,
-      "record": "20261204T163959Z-59e87c7a",
-      "commit": "dea988f5e8434be99c111e8d460af626c50f5310",
+      "record": "20261206T003738Z-7c2a14d8",
+      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
       "tests": []
     },
     "acceptance-shaper-quiet": {
       "status": "built",
       "pr": 1447,
-      "record": "20261204T093340Z-e3573ccc",
-      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "record": "20261206T003741Z-9409b1af",
+      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
       "tests": []
     },
     "acceptance-build-context": {
