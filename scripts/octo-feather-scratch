@@ -309,10 +309,12 @@ def tilde(cwd: str) -> str:
 
 
 def owner(r: Root) -> str:
-    """The dir R's run started in and its pid; an agent root's pane; a checkout's root's checkout."""
+    """The dir R's run started in and its pid; an agent root's pane; a checkout root's checkout."""
     if r.checkout is not None:
         return f"checkout {tilde(r.checkout)}"
-    return f"{tilde(r.cwd)} (pane {r.pane})" if r.kind == AGENT else f"{tilde(r.cwd)} (pid {r.pid})"
+    if r.kind == AGENT:
+        return f"{tilde(r.cwd)} (pane {r.pane})"
+    return f"{tilde(r.cwd)} (pid {r.pid})"
 
 
 def mounted(d: Path) -> list[str]:
@@ -809,6 +811,7 @@ def main() -> int:
         "agent": lambda: agent(f, cast("str", a.session), cast("str | None", a.pane)),
         "park": lambda: park(f, cast("list[str]", a.sessions)),
         "close": lambda: close(f, cast("list[str]", a.sessions)),
+        "checkout": lambda: checkout(f, cast("str", a.kind), cast("Path", a.dir)),
     }
     if a.cmd in agents:
         return agents[a.cmd]()
@@ -822,8 +825,6 @@ def main() -> int:
         return need_cmd(f, cast("str", a.kind))
     if a.cmd == "keep":
         return keep(f, cast("Path", a.path))
-    if a.cmd == "checkout":
-        return checkout(f, cast("str", a.kind), cast("Path", a.dir))
     return listing(f)
 
 
