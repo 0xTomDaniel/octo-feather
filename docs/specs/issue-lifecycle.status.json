@@ -1,6 +1,7 @@
 {
   "spec": "issue-lifecycle.spec.html",
   "accepted_commit": "a5f7afbd4bb55451c61f3e5f5ae3416306d13b69",
+  "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-kickoff-refuses": {
       "status": "planned",
@@ -60,7 +61,7 @@
       "pr": null
     },
     "acceptance-status-check": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-status-record": {
@@ -73,11 +74,11 @@
       ]
     },
     "acceptance-sub-issues": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-tracer-tickets": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-ticket-skills": {
@@ -101,7 +102,7 @@
       ]
     },
     "acceptance-one-head": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-one-head-hunks": {
@@ -127,11 +128,11 @@
       "pr": null
     },
     "acceptance-integrate-conflict": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-integrate-red": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-integrate-fast": {
@@ -241,7 +242,7 @@
       ]
     },
     "acceptance-merge-ask-evidence": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-merge-ask-siblings": {
@@ -254,7 +255,7 @@
       ]
     },
     "acceptance-merge-ask-no-criterion": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-verdict-covers-lane": {
@@ -294,7 +295,7 @@
       ]
     },
     "acceptance-merge-approved-head": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-merge-linear": {
@@ -342,15 +343,15 @@
       "pr": null
     },
     "acceptance-call-guard": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-call-evidence": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-on-main": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-repeat-lane": {
