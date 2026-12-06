@@ -44,7 +44,18 @@ if TYPE_CHECKING:
 
     from testkit import Ran
 
+PRIOR = "realcase-prior-1491"  # the realcase's prior reads, as testkit/recordings names them
 UNIT = "octo-feather-teardown-gh7"
+
+
+def asked_archive(asked: list[str], tape: str) -> None:
+    """ASKED, gh's calls since the merge, are the recorded archive's TAPE, and among them the
+    director reflection's report's prior reads (issue 1491), each once, in order."""
+    prior = [str(x["request"]) for x in recordings(PRIOR)]
+    archive = [str(x["request"]) for x in recordings(tape)]
+    got = [x for x in asked if x not in prior]
+    assert got == archive, f"gh calls, want the recorded archive's: {asked}"
+    assert [x for x in asked if x in prior] == prior, f"the report's prior reads: {asked}"
 
 
 def systemd(s: Scratch) -> Path:
@@ -252,7 +263,8 @@ def archive_tears_down(s: Scratch) -> None:
     ran. `post-merge --lane A` shows step 8 ok, the unit's success and the end told. The
     retarget of a PR left open, and a branch deleted from origin: torn_down (no_manager's,
     test_lane_archive_teardown_no_manager)."""
-    w = RealCase(s, *REMERGE_TAPES, case=REMERGE)
+    # The director reflection's report also reads the realcase's prior counts (issue 1491).
+    w = RealCase(s, *REMERGE_TAPES, PRIOR, case=REMERGE)
     n, a, p = REMERGE.pr, REMERGE.lane, int(REMERGE.lane[2:])
     unit = f"octo-feather-teardown-{a}"
     merge_tape, archive_tape = REMERGE_TAPES
@@ -286,8 +298,7 @@ def archive_tears_down(s: Scratch) -> None:
         "ExecStopPost=",
     ):
         assert part in calls[0], f"{part}: {calls[0]}"
-    archive = [str(x["request"]) for x in recordings(archive_tape)]
-    assert s.gh.log()[merged:] == archive, f"gh calls, want the recorded archive's: {s.gh.log()}"
+    asked_archive(s.gh.log()[merged:], archive_tape)
     assert not wt.exists(), "worktree kept"
     branch = ["rev-parse", "-q", "--verify", f"refs/heads/{a}"]
     for repo in (w.checkout, w.origin):  # gone: rev-parse finds no such ref, exit 1

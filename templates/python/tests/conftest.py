@@ -57,7 +57,7 @@ per-test budget.
 Also copyable unchanged: the qc capture's side of the gate (what it must capture: quality spec #qc-capture). A test
 carries pytest's `criterion` marker, `@pytest.mark.criterion("<spec>#<anchor>", ..., source=PATH)`. Inert unless
 OCTO_FEATHER_QC_CLAIMS (space-separated <spec>#<anchor>) is set: then, set even empty, each criterion this lane's own
-commits make stale (`octo-feather-qc --stale`; quality spec #qc-reprove) joins the claims, and, any claim left, before
+commits make stale and each prior one (`octo-feather-qc --stale`; quality spec #qc-reprove, #qc-prior) joins the claims, and, any claim left, before
 any test runs, a narrowed invocation (_tier) is refused and each claim checked against its spec; every collecting process writes the plan into a capture
 dir; a claimed tagged case runs through `octo-feather-qc --capture-case` (fixture qc_command); after the run the
 controller hands plan, pytest reports and capture notes to `octo-feather-qc --capture-store`. A store that fails
@@ -268,7 +268,8 @@ def _claims() -> list[str]:
 
 
 def _stale() -> list[str]:
-    """The criteria this lane's own commits make stale, as qc finds them (`octo-feather-qc --stale`); unread, nothing runs."""
+    """The criteria this lane's own commits make stale and the prior ones, as qc finds them (`octo-feather-qc --stale`);
+    unread, nothing runs."""
     try:
         p = subprocess.run(["octo-feather-qc", "--stale"], capture_output=True, text=True)
     except OSError as e:
@@ -289,7 +290,15 @@ def _names_criterion(root: Path, claim: str) -> bool:
 _COLLECT_ONLY: list[bool] = []   # non-empty in a --collect-only run: no tests ran, so no trend line
 
 
+# The caller's git commit identity, which a role's pane carries (pi-role) and CI's runner never does: dropped for every
+# item (xdist workers and the commands items run inherit this), so a test that commits sets its own and a local run
+# fails as CI would (lanes #546, #1266, #1519 each went green here and red in CI).
+CALLER_IDENTITY = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
+
+
 def pytest_configure(config: pytest.Config) -> None:
+    for k in CALLER_IDENTITY:
+        os.environ.pop(k, None)
     if config.getoption("collectonly"):
         _COLLECT_ONLY.append(True)
     config.addinivalue_line("markers", "criterion(*ids, source=None): the acceptance criteria (<spec>#<anchor>) this "

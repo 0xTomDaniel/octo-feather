@@ -45,6 +45,7 @@ ev="$kit/scripts/octo-feather-evidence"
 
 cd "$t/repo"; git init -q -b main .
 git commit -qm accepted --allow-empty
+git checkout -qb lane   # the spec PR's flow: not on main at init, so every criterion starts planned (no prior row)
 cp "$kit/tests/fixtures/spec-status/good/demo.spec.html" docs/specs/
 git add -A; git commit -qm spec
 octo-feather-spec-status init docs/specs/demo.spec.html "$(git rev-parse --short HEAD)" >/dev/null

@@ -1,17 +1,18 @@
 {
   "spec": "judgment.spec.html",
   "accepted_commit": "e67a151ab2b777a20fa995129f2f05c13e25b307",
+  "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-judge-labelled": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-judge-bench": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-judge-advisory": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }

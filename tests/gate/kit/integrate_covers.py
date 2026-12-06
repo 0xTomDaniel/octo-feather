@@ -1,6 +1,5 @@
-"""A hand-in that leaves a criterion a test carries with no covered path in qc.toml is refused at
-`just integrate`, class qc-contract-missing, before any gate runs (correction lane #1519: lanes
-gh1459 and gh1509 learned it at final qc, a gate round each). Through octo-feather-integrate and
+"""`just integrate`'s hand-in runs `octo-feather-qc --covers` (the rule: its --help; correction
+lane #1519) before any gate. Through octo-feather-integrate and
 `octo-feather-qc --covers` in a scratch target whose qc.toml declares its tag collector (`tags`, a
 copy of the tracked tags.json: which tests carry which criteria). Main already holds one gap,
 s#acceptance-old tagged with no entry: an older gap, never this hand-in's.
@@ -39,12 +38,20 @@ ENTRY = '\n[demo."s#acceptance-new"]\ncovers = ["f"]\n'
 OLD = {"t::old": ["s#acceptance-old"]}
 NEW = OLD | {"t::new": ["s#acceptance-new"]}
 CLASS = "octo-feather-qc: class qc-contract-missing: s#acceptance-new: a test carries it (t::new)"
+WHO = {
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@t",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@t",
+}
 
 
 def world(s: Scratch) -> tuple[Path, Path]:
     """S's target: main (qc.toml, tags.json with OLD, a gate that passes), lane worktree gh7, worker
-    branches w1 (tags NEW, no entry) and w2 (tags NEW with ENTRY). Returns the repo and the lane."""
+    branches w1 (tags NEW, no entry) and w2 (tags NEW with ENTRY), integrate's commit identity WHO
+    in S's env. Returns the repo and the lane."""
     r, lane = s.root / "repo", s.root / "lane"
+    s.env |= WHO
     r.mkdir()
     (r / "justfile").write_text("check:\n    true\n")
     (r / "qc.toml").write_text(CONTRACT)
