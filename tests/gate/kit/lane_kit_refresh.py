@@ -32,6 +32,7 @@ stand-in, and the locked package a tiny wheel built here (zipfile), resolved fro
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import re
@@ -163,6 +164,13 @@ def refreshed(s: Scratch) -> None:
     show(f"kit-refresh: exit 0, {r.out}")
 
     closed(s)
+    # The director reflected just now, so the start's background director reflection is not due
+    # (`octo-feather-lane reflect --help`, --due): its report's own gh reads (the prior counts,
+    # #1491) stay out of the start's.
+    state = s.home / ".local" / "state" / "octo-feather"
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    reflected = {"at": now, "kind": "reflection", "findings": 0, "questions": ["owner-asked"]}
+    (state / "director.handoffs.jsonl").write_text(json.dumps(reflected) + "\n")
     r = s.run(start, cwd=checkout, env=DIRECTOR | env)
     last = r.out.split("\n")[-1]
     assert re.fullmatch(r"key=gh1457 pane=\S+ issue=1457", last), r.out
@@ -170,7 +178,6 @@ def refreshed(s: Scratch) -> None:
     assert last == f"key=gh1457 pane={pane} issue=1457", r.out
     wt = checkout.with_name("target-gh1457")
     assert s.git(wt, "rev-parse", "--abbrev-ref", "HEAD") == "gh1457"
-    state = s.home / ".local" / "state" / "octo-feather"
     rec = tomllib.loads((state / "lanes" / "gh1457.toml").read_text())
     want = {"supervisor": pane, "repository": "0xTomDaniel/octo-feather", "issue": "gh1457"}
     assert {k: rec[k] for k in want} == want, rec
