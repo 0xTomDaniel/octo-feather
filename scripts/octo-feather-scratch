@@ -21,8 +21,10 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       KIND.XXXXXXXX of its own (also in OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is inside
       one, and KIND in OCTO_FEATHER_SCRATCH_KIND: a command that runs itself under its own root
       sees it is there), records the run's peak (Space) and removes that root when CMD ends,
-      green, red, or by SIGTERM, SIGINT or SIGHUP (each forwarded to CMD, then waited for). Exits
-      with CMD's status (128+N for signal N). KIND: lowercase letters, digits and dashes.
+      green, red, or by SIGTERM, SIGINT or SIGHUP (each forwarded to CMD, then waited for), unless
+      a process CMD started still uses it END_WAIT (2 s) after CMD ended (Liveness): then it is
+      left, named with its users, for a later sweep. Exits with CMD's status (128+N for signal
+      N). KIND: lowercase letters, digits and dashes.
   octo-feather-scratch keep PATH
       Moves PATH, inside a run's root, out to a kept root of that run's kind, so it outlives the
       run as failure evidence, naming it and its size on stderr and printing its new path on
@@ -47,7 +49,9 @@ removes one there (the stated limit).
       agent takes it again, or until PARKED_MAX (14 days) after the park, when sweep removes it,
       named; a resume after that gets a new root (TMPDIR is scratch). No root: nothing done.
   octo-feather-scratch close SESSION [SESSION...]
-      Removes each SESSION's root, named with its size on stderr. No root: nothing done.
+      Removes each SESSION's root, named with its size on stderr, once no process uses it
+      (waiting up to CLOSE_WAIT, 5 s, for the closed agent's to end); one still used is left,
+      named with its users, for a later sweep. No root: nothing done.
 
 Files. The factory dir: OCTO_FEATHER_SCRATCH, else /tmp/octo-feather-UID (made 0700, and refused
 unless a dir of this user's: /tmp is shared). A root is the factory's only when it sits directly
@@ -117,6 +121,8 @@ ENV = "OCTO_FEATHER_SCRATCH"
 MARKER = ".octo-feather-scratch.json"
 KEEP = 3  # kept roots per kind
 MIN_AGE = 600  # seconds: a stale root younger than this stays (docstring, Liveness)
+END_WAIT = 2  # seconds a run's end waits for its stopped group's last processes (run)
+CLOSE_WAIT = 5  # seconds close waits for a closed agent's processes to end (Agent roots)
 PARKED_MAX = 14 * 86400  # seconds: a parked agent root older than this is swept (Agent roots)
 KIND = re.compile(r"[a-z][a-z0-9-]*")
 SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
@@ -347,6 +353,26 @@ def remove(d: Path) -> str | None:
 
     shutil.rmtree(d, onexc=unlock)
     return None
+
+
+def discard(d: Path, wait: float = 0) -> int | None:
+    """D removed only under its lock, taken exclusive, with no process using it (docstring,
+    Liveness), waiting up to WAIT seconds for its users to end; its size when removed, else None,
+    D left and named in use (a later sweep removes it once unused) or held by a mount."""
+    end = time.monotonic() + wait
+    while True:
+        with locked(d) as free:
+            who = users([d])[d] if free else ["its lock held"]
+            if not who:
+                n = size(d)
+                if left := remove(d):
+                    say(f"{d} {left}")
+                    return None
+                return n
+        if time.monotonic() >= end:
+            say(f"{d} left: in use ({'; '.join(who)}); a later sweep removes it once unused")
+            return None
+        time.sleep(0.5)
 
 
 def say(line: str) -> None:
@@ -702,8 +728,7 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
         return rc
     finally:
         os.close(fd)
-        if left := remove(d):
-            say(f"{d} {left}")
+        discard(d, END_WAIT)  # a process CMD started, still working in it, keeps it (code review)
 
 
 def keep(f: Path, path: Path) -> int:
@@ -775,11 +800,8 @@ def park(f: Path, sessions: list[str]) -> int:
 
 def close(f: Path, sessions: list[str]) -> int:
     for r in (r for s in sessions for r in agent_roots(f, s)):
-        n = size(r.path)
-        if left := remove(r.path):
-            say(f"{r.path} ({readable(n)}, {r.kind}) {left}")
-            continue
-        say(f"removed {r.path} ({readable(n)}, {r.kind}; its agent {r.pane} closed)")
+        if (n := discard(r.path, CLOSE_WAIT)) is not None:
+            say(f"removed {r.path} ({readable(n)}, {r.kind}; its agent {r.pane} closed)")
     return 0
 
 

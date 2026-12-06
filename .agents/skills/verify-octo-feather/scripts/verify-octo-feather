@@ -6042,6 +6042,10 @@ def drive_scratch_roots(f: Feature) -> None:
     finally:
         os.killpg(live.pid, signal.SIGTERM)
         live.wait()
+        for _ in range(100):  # the run itself ends after the kit wrapper waited for: its root's removal
+            if not Path(mine).exists():
+                break
+            time.sleep(0.1)
     f.run("after", "octo-feather-scratch", "list")
     f.check("after", lambda c: c.code == 0 and c.out == f"no factory scratch roots in {fac}\n")
     f.run("need", "octo-feather-scratch", "need", "gate")

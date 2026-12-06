@@ -12,6 +12,8 @@ parked: an agent parked keeps its root through `sweep`, listed parked; resumed, 
 root again, the file still there, listed live at its new pane.
 killed: an agent whose tab closed and Pi died without herdr-close leaves its root stale; `sweep`
 removes it, naming it, and leaves a live agent's root.
+close_in_use: `close SESSION` while a process has its TMPDIR in the root leaves it, named; once
+that process ended, close removes it (code review on 363a74af).
 expired: a root parked 15 days ago is removed by `sweep`, named parked; one parked 13 days ago
 stays; the first agent resumed gets a new root."""
 
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import os
 import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -126,12 +129,8 @@ def expired(s: Scratch) -> None:
     try:
         a, b = f.launch("implementer-a"), f.launch("implementer-b")
         ta, tb, session = tmpdir(f, a), tmpdir(f, b), f.session(a)
-        pis = [p for p in f.procs if p.pid in (f.agents()[x]["pi_pid"] for x in (a, b))]
         herdr_close(f, "--park", a)
         herdr_close(f, "--park", b)
-        for pi in pis:  # the stand-in Pis ended, as a park's scope stop ends the real ones
-            pi.kill()
-            pi.wait()
         aged(ta, 15 * DAY)
         aged(tb, 13 * DAY)
         swept = scratch(f, "sweep")
@@ -145,6 +144,24 @@ def expired(s: Scratch) -> None:
         assert got != ta, f"resumed after expiry got the removed root {ta}"
     finally:
         f.close()
+
+
+def close_in_use(s: Scratch) -> None:
+    f = Factory(s)
+    cmd = str(f.kit / "scripts" / "octo-feather-scratch")
+    root = Path(s.run([cmd, "agent", "S-in-use", "--pane", "w1:p9"]).out)
+    sleep = [sys.executable, "-c", "import time; time.sleep(60)"]
+    user = subprocess.Popen(sleep, env=s.env | {"TMPDIR": str(root)}, cwd="/")
+    try:
+        ran = s.run([cmd, "close", "S-in-use"])
+        assert root.is_dir(), f"{root} removed by close while pid {user.pid} uses it: {ran.err}"
+        assert f"{root} left: in use" in ran.err, f"want the left root named: {ran.err}"
+        assert f"pid {user.pid}" in ran.err, f"want its user named: {ran.err}"
+    finally:
+        user.kill()
+        user.wait()
+    ran = s.run([cmd, "close", "S-in-use"])
+    assert not root.exists(), f"{root} kept by close once its user ended: {ran.err}"
 
 
 def killed(s: Scratch) -> None:
@@ -172,4 +189,4 @@ def killed(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(closed, parked, expired, killed)
+    main(closed, parked, expired, close_in_use, killed)
