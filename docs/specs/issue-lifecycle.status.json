@@ -757,6 +757,18 @@
         "tests/gate/kit/lane_start.py"
       ]
     },
+    "acceptance-lane-start-kit-refreshed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-lane-start-kit-env": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-kit-env-offline": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-lane-start-usage": {
       "status": "built",
       "pr": 1359,
