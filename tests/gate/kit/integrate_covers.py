@@ -1,6 +1,5 @@
-"""A hand-in that leaves a criterion a test carries with no covered path in qc.toml is refused at
-`just integrate`, class qc-contract-missing, before any gate runs (correction lane #1519: lanes
-gh1459 and gh1509 learned it at final qc, a gate round each). Through octo-feather-integrate and
+"""`just integrate`'s hand-in runs `octo-feather-qc --covers` (the rule: its --help; correction
+lane #1519) before any gate. Through octo-feather-integrate and
 `octo-feather-qc --covers` in a scratch target whose qc.toml declares its tag collector (`tags`, a
 copy of the tracked tags.json: which tests carry which criteria). Main already holds one gap,
 s#acceptance-old tagged with no entry: an older gap, never this hand-in's.

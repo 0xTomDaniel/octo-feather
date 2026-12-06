@@ -44,7 +44,7 @@ learned it at final qc): at AT (a commit; default the worktree here, as it is) e
 tagged cases, collected below) whose qc.toml declares no path it covers is named, one line each, `octo-feather-qc:
 class qc-contract-missing: <spec>#<anchor>: ...` with the fix, exit 1; with FROM (a commit), only those not already
 so at FROM, each one already so listed on one note line, never refused (a ratchet: an older gap is not this change's).
-A commit is read in a temporary checkout, removed after. Exit 0 when none is named, 64 on usage or when the
+A commit is read in a temporary checkout, removed after, its qc.toml `setup` run there first. Exit 0 when none is named, 64 on usage or when the
 tagged tests or the contract cannot be read. octo-feather-integrate runs it with FROM the lane's head before its
 merges, as a hand-in refusal.
 Each result with a record then gets the kit's judgment model's advisory answer (advise; no gate reads it).
@@ -1063,7 +1063,9 @@ def uncovered(root: str) -> tuple[dict[str, list[str]], int]:
 
 def uncovered_at(rev: str) -> tuple[dict[str, list[str]], int]:
     """uncovered() at commit REV, read in a temporary checkout of it, removed after: a shared clone (git clone
-    --shared), so nothing is written to this repo's git dir, which the qc sandbox mounts read-only."""
+    --shared), so nothing is written to this repo's git dir, which the qc sandbox mounts read-only; its ignored
+    installs (node_modules, .venv) absent, so the contract's own `setup` (qc.toml at REV, as the verify skill runs it:
+    sh from the repo root) runs there first, before its tests are collected."""
     p = subprocess.run(["git", "rev-parse", "-q", "--verify", f"{rev}^{{commit}}"], capture_output=True, text=True)
     if p.returncode:
         die(64, f"--covers: {rev} is no commit here")
@@ -1074,6 +1076,13 @@ def uncovered_at(rev: str) -> tuple[dict[str, list[str]], int]:
             c = subprocess.run(["git", *cmd], capture_output=True, text=True)
             if c.returncode:
                 die(64, f"--covers: no checkout of {rev} (git {' '.join(cmd[:3])}): {c.stderr.strip()}")
+        qc = Path(tree, "qc.toml")
+        setup = tomllib.loads(qc.read_text(encoding="utf-8")).get("setup") if qc.is_file() else None
+        if setup:
+            c = subprocess.run(["sh", "-c", str(setup)], capture_output=True, text=True, cwd=tree, stdin=subprocess.DEVNULL)
+            if c.returncode:
+                die(64, f"--covers: qc.toml setup at {rev} failed ({setup}, exit {c.returncode}); nothing collected:\n"
+                        f"{tail(c.stdout + c.stderr, 15)}")
         return uncovered(tree)
 
 
