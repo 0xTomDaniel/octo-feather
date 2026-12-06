@@ -67,6 +67,7 @@ import re
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -936,15 +937,25 @@ class _Shoot:
         if why:
             self.result["failed"].append({"picture": pic, "side": self.side, "why": why})
         elif self.side == "built":
-            self.diff(ab, pic)
+            self.diff(pic, shot)
 
-    def diff(self, ab: _Browser, pic: str) -> None:
+    def diff(self, pic: str, shot: Path) -> None:
+        """The built picture SHOT, the file itself, compared with its baseline file: shown alone in
+        a browser whose viewport is its size (an image document draws it 1:1 at the origin), then
+        `agent-browser diff screenshot`. Never the page again: a second capture of one page can
+        differ from the first in a few text edge pixels (the qc sandbox on CI, #1482: 5 of
+        1 296 000 at 1440, the saved pictures identical), so the record's two pictures are the ones
+        compared."""
         base = self.plan["baselines"].get(pic) or str(self.out / "accepted" / f"{pic}.png")
         if not Path(base).is_file():
             return  # the accepted side's failure names it
         d = self.out / "diff" / f"{pic}.png"
         d.parent.mkdir(parents=True, exist_ok=True)
         t = str(self.plan["threshold"])
+        ab = _Browser(self.env, f"qc-{self.side}-diff")
+        w, h = struct.unpack(">II", shot.read_bytes()[16:24])  # PNG IHDR: width, height
+        ab("set", "viewport", str(w), str(h))
+        ab("open", shot.resolve().as_uri())
         _, out, err = ab.raw(
             "diff",
             "screenshot",
@@ -965,8 +976,9 @@ class _Shoot:
                 f" ({said})" if said else ""
             )
             self.result["failed"].append({"picture": pic, "side": "built", "why": why})
-            return
-        self.result["diffs"].append({"picture": pic} | asdict(got))
+        else:
+            self.result["diffs"].append({"picture": pic} | asdict(got))
+        ab("close")
 
 
 def shoot(plan: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
