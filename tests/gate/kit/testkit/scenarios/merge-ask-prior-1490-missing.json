@@ -1,0 +1,43 @@
+{
+ "tape": "merge-ask-prior-1490-missing.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "about": "the gh calls `octo-feather-lane merge-ask 79 --status docs/specs/demo.status.json` makes at its head cec62a80, base gh1460-1490-base (6264e615, demo#acceptance-c prior): its clear review verdict on ece08f17 has no Prior affected line (#1490, quality#acceptance-prior-affected-line)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "79",
+   "--json",
+   "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/git/trees/cec62a802fc67e32344f3a163aa7524149797722"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/branches/gh1460-1490-base"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/rules/branches/gh1460-1490-base"
+  ],
+  [
+   "gh",
+   "pr",
+   "list",
+   "--state",
+   "open",
+   "--base",
+   "gh1460-1490-base",
+   "--limit",
+   "200",
+   "--json",
+   "number,headRefName,headRefOid"
+  ]
+ ]
+}

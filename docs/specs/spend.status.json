@@ -1,21 +1,22 @@
 {
   "spec": "spend.spec.html",
   "accepted_commit": "941d16bf3c02acb8fe40f3a19dcc5f99b0b09527",
+  "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-spend-bench": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-spend-judge": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-spend-reconcile": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-spend-agents": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }

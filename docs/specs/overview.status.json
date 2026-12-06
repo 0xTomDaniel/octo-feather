@@ -1,17 +1,18 @@
 {
   "spec": "overview.spec.html",
   "accepted_commit": "a26a417de95e6051df6603816fe3bc510eb7ea58",
+  "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-owner-pr": {
       "status": "planned",
       "pr": null
     },
     "acceptance-retired-words": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-pi-only": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-portable": {
