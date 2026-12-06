@@ -5110,7 +5110,23 @@ def drive_lane_start(f: Feature) -> None:
         f"kit refresh: ok: kit install {kit} fast-forwarded {kit_head[:12]}..{kit_main[:12]}; just vendored-fetch ok; uv sync"
         f" --locked ok; pnpm install --frozen-lockfile ok; just install-check {checkout} ok (no mise.toml: mise install skipped);"
         " environment check ok (uv sync --locked --offline --check)\n") and c.o["head"] == kit_main and c.o["tinyp"] != "")
+    # issue-lifecycle#acceptance-lane-start-kit-env (issue 1523): the install at main, tinyp uninstalled from its
+    # environment (the real uv), is refused at step kit naming kit-refresh, nothing made; then synced again for `start`.
+    subprocess.run(["uv", "pip", "uninstall", "--offline", "--quiet", "--python", str(kit / ".venv"), "tinyp"],
+                   env=refresh_env, check=True, capture_output=True)
     comms_env(f, director)
+    f.run("kit-env", "sh", "-c", 'cd "$1" && exec octo-feather-lane start 905 --goal "$2" --outcome "$3" --brief-file "$4"',
+          "sh", str(checkout), LANE_TITLE, "a scratch proof", str(brief))
+    made = {f"worktree {wt}": wt.exists(), "branch gh905": bool(output(["git", "-C", str(checkout), "branch", "--list", "gh905"])[1]),
+            "a herdr call": log.exists() and bool(log.read_text()), "a prompt": prompts.exists(), f"record {record}": record.exists(),
+            "a gh call": bool((store / "log").read_text())}
+    f.obs("kit-env", "made", ", ".join(k for k, v in made.items() if v))
+    f.check("kit-env", lambda c: c.code == 1 and c.err.startswith(
+        f"octo-feather-lane start: step kit: kit install {kit} at {kit_main}: its environment is behind its lock")
+        and "tinyp" in c.err and c.err.rstrip().endswith("nothing made: refresh it with octo-feather-lane kit-refresh, then rerun")
+        and c.o["made"] == "")
+    subprocess.run(["uv", "sync", "--project", str(kit), "--locked", "--offline", "--quiet"], cwd=kit, env=refresh_env,
+                   check=True, capture_output=True)
     replay = subprocess.Popen([sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
                                "--replay", str(Path(f.s.repo) / LANE_RECORDED)], stdout=subprocess.PIPE, text=True)
     try:

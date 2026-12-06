@@ -176,7 +176,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import tomllib
-from testkit import HERE, ROOT, Ran, Scratch, kit, main
+from testkit import HERE, ROOT, Ran, Scratch, kit, kit_locked, main
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -272,7 +272,8 @@ def world(s: Scratch) -> tuple[Path, Path, str]:
     kit_origin, kit_install = s.root / "kit-origin.git", s.root / "kit-install"
     s.run(["git", "init", "-q", "--bare", "-b", "main", str(kit_origin)])
     s.run(["git", "clone", "-q", str(kit_origin), str(kit_install)])
-    s.git(kit_install, "commit", "-q", "--allow-empty", "-m", "kit")
+    kit_locked(s, kit_install)
+    s.git(kit_install, "commit", "-q", "-m", "kit")
     s.git(kit_install, "push", "-q", "origin", "main")
     s.env["OCTO_FEATHER_KIT_INSTALL"] = str(kit_install)
     s.gh.store("repo.json", {"nameWithOwner": "o/r"})

@@ -50,7 +50,7 @@ import shutil
 import sys
 from typing import TYPE_CHECKING
 
-from testkit import FIXTURES, Scratch, clock, fixture, kit, main
+from testkit import FIXTURES, Scratch, clock, fixture, kit, kit_locked, main
 from testkit.realcase import REALCASE, Case, RealCase, merged_view, recorded, recordings
 
 if TYPE_CHECKING:
@@ -157,7 +157,8 @@ def due_until_sent(s: Scratch) -> None:
     kit_origin, kit_clone = s.root / "kit-origin.git", s.root / "kit-install"
     s.run(["git", "init", "-q", "--bare", str(kit_origin)])
     s.run(["git", "clone", "-q", str(kit_origin), str(kit_clone)])
-    s.git(kit_clone, "commit", "-q", "--allow-empty", "-m", "kit")
+    kit_locked(s, kit_clone)
+    s.git(kit_clone, "commit", "-q", "-m", "kit")
     s.git(kit_clone, "push", "-q", "origin", "HEAD:main")
     s.git(kit_clone, "fetch", "-q", "origin")
     start = {**DIRECTOR, "OCTO_FEATHER_KIT_INSTALL": str(kit_clone)}

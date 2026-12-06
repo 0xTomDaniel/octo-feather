@@ -17,6 +17,11 @@ stand-in, and the locked package a tiny wheel built here (zipfile), resolved fro
            lock ok, and the environment holds tinyp; start again passes its kit step, stopping
            at the next, read, on the pane it is run from (none here: the full start after a
            refresh is the verify skill's lane-start drive, features/lane-start.md).
+  env_behind  the install at main, its lock requiring tinyp, synced by uv, passes start's kit step;
+           tinyp then uninstalled from its environment (uv pip uninstall): start --new exits 1 at
+           step kit naming the install, that its environment is behind its lock (what uv's check
+           said) and kit-refresh, no ticket filed (no gh call), nothing made (issue 1523,
+           issue-lifecycle#acceptance-lane-start-kit-env; seam: `octo-feather-lane start`).
   kept     an install dirty, on another branch, or diverged from main: kit-refresh exits 1 naming
            why as step 3 does, the install's HEAD, branch and files as they were, no refresh step.
 """
@@ -169,6 +174,51 @@ def refreshed(s: Scratch) -> None:
     show(f"start again: past step kit, {err}")
 
 
+def env_behind(s: Scratch) -> None:
+    checkout, d = world(s), s.root / "herdr"
+    env = tools(s)
+    k, seed = s.root / "kit-install", seeded(s)
+    tinyp(seed)
+    files = {".gitignore": ".venv/\n", ".python-version": f"{PIN}\n"}
+    source = f'\n[tool.uv.sources]\ntinyp = {{ path = "{WHEEL}" }}\n'
+    pyproject = PYPROJECT.format('"tinyp"') + source
+    for f, text in (files | {"pyproject.toml": pyproject}).items():
+        (seed / f).write_text(text)
+    s.run(["uv", "lock", "--offline"], cwd=seed, env=env)
+    s.git(seed, "add", "-A")
+    s.git(seed, "commit", "-qm", "m: tinyp")
+    s.git(seed, "push", "-q", "origin", "main")
+    s.git(k, "pull", "-q", "--ff-only")
+    s.run(["uv", "sync", "--locked", "--offline", "--quiet"], cwd=k, env=env)
+    m = s.git(seed, "rev-parse", "HEAD")
+    assert s.git(k, "rev-parse", "HEAD") == m
+
+    body, brief = s.root / "body.md", s.root / "brief.md"
+    body.write_text("b\n")
+    brief.write_text(BRIEF)
+    start = [kit("octo-feather-lane"), "start", "--new", TITLE, "--body-file", str(body)]
+    start += ["--goal", TITLE, "--outcome", OUTCOME, "--brief-file", str(brief)]
+    err = s.run(start, cwd=checkout, env=DIRECTOR | env, want=1).err
+    assert "step kit" not in err, err
+    assert "step read: no HERDR_PANE_ID" in err, err
+    show(f"install {k} at main {m[:12]}, tinyp synced: start passes step kit, {err}")
+
+    s.run(["uv", "pip", "uninstall", "--offline", "--python", str(k / ".venv"), "tinyp"], env=env)
+    assert not list(k.glob(".venv/lib/python*/site-packages/tinyp/__init__.py"))
+    err = s.run(start, cwd=checkout, env=DIRECTOR | env, want=1).err
+    assert err.startswith(
+        f"octo-feather-lane start: step kit: kit install {k} at {m}: its environment is behind its"
+        " lock (uv sync --locked --offline --check: "
+    ), err
+    assert "tinyp" in err, err
+    assert err.rstrip().endswith(
+        "); nothing made: refresh it with octo-feather-lane kit-refresh, then rerun"
+    ), err
+    assert s.gh.log() == [], s.gh.log()
+    nothing_made(s, d, checkout)
+    show(f"tinyp removed from its environment: start exit 1, {err}")
+
+
 def kept(s: Scratch) -> None:
     checkout = world(s)
     env = tools(s)
@@ -202,4 +252,4 @@ def kept(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(refreshed, kept)
+    main(refreshed, env_behind, kept)
