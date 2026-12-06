@@ -1,9 +1,10 @@
 {
   "spec": "remote.spec.html",
   "accepted_commit": "cbd9bfadcaf3aa1b47f3bfa9c215b6d315155483",
+  "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-login-gate": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-signed-in": {
@@ -31,19 +32,19 @@
       "pr": null
     },
     "acceptance-linear-key-qc": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-install-linear": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-install-browser": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-install-agent-browser": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }

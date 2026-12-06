@@ -129,6 +129,8 @@ def cmd_verdict(args: list[str]) -> int:
     cls, why = check_lines(report)
     decided, cleared, dwhy = merge_ask.decision_lines(report)
     why += dwhy
+    prior, pwhy = merge_ask.prior_lines(report)
+    why += pwhy
     if why:
         raise Refuse("; ".join(why) + "; fix the report, then rerun")
     proxy = [c for c in cls if c.endswith("| class: proxy")]
@@ -167,6 +169,9 @@ def cmd_verdict(args: list[str]) -> int:
     lines = [ln for n, r in enumerate(rounds, 1) for ln in r.line(n)]
     was = merge_ask.decision_lines(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0])   # kept: only the check lowers a tier
     carried = [*dict.fromkeys([*was[0], *decided])] + [f"Opt-out cleared: {c}" for c in dict.fromkeys([*was[1], *cleared])]
+    kept = merge_ask.prior_lines(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0])[0]   # kept: a later round only adds
+    if prior is not None or kept is not None:
+        carried.append(f"Prior affected: {' '.join(dict.fromkeys([*(kept or []), *(prior or [])])) or 'none'}")
     body = (f"{MARKER}\n## Code review verdict\n\nHead: {judged}\nPR head: {head}\nVerdict: {verdict}\n"
             + "".join(f"{c}\n" for c in [*merge_ask.check_set(rounds), *carried]) + "".join(f"Ruling covers: {u}\n" for u in covers)
             + f"\n{merge_ask.ROUNDS}\n\n" + "".join(f"{x}\n" for x in lines)
@@ -429,7 +434,9 @@ a `class: proxy` line with `Verdict: clear` (a proxy check blocks; the declarati
 the lines; merge-ask prints them under the section for the owner. It also carries the report's owner decision
 lines and `Opt-out cleared: <commit sha>` lines (form: Report fields, above; refused: an owner decision line with
 nothing after its colon, a cleared value that is no sha), with those of the comment it replaces kept: only
-merge-ask's tier reads them (merge-ask, Reasons). The header carries the report's `Ruling covers:
+merge-ask's tier reads them (merge-ask, Reasons). It carries the report's `Prior affected:` line too, as one
+line naming the criteria of both it and the comment it replaces (`none` when neither names one; refused: a line
+in another form): merge-ask reads it (merge-ask, Prior affected). The header carries the report's `Ruling covers:
 <url>` lines too, each the URL a spec call links as its ruling (scripts/octo-feather-spec-status, call log; refused
 in another form, as is any other field line in scope whose name holds the word ruling or rulings, as
 `Rulings: ... covered by #1458's ...`, naming that field and this form): the reviewer's word that the

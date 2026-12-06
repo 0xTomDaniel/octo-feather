@@ -1,33 +1,34 @@
 {
   "spec": "roles.spec.html",
   "accepted_commit": "bfef2f428571fb62c71a5df0454adaec0f9d3916",
+  "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-tab-headless-same": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-family-guard": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-unknown-key": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-unresolved-skill": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-unknown-model": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-no-skill-leak": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-director-tools": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-codemode-every-role": {
@@ -46,8 +47,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261204T092922Z-e8e85535",
-      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "record": "20261206T111341Z-28c74eac",
+      "commit": "c36062afbd01f61eb64a4cd8bd366fae5c9c1134",
       "tests": [
         "tests/shape.sh"
       ]
@@ -61,11 +62,11 @@
       "pr": null
     },
     "acceptance-web-no-other-mcp": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-web-list-once": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-delegated-pr": {
@@ -142,15 +143,15 @@
       "pr": null
     },
     "acceptance-supervise-layout": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-supervise-layout-linear": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-worker-in-lane": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stash-guard": {

@@ -38,7 +38,9 @@ CALLED_C = "demo.calls.jsonl:2: call (lane gh62; anchors acceptance-c): criterio
 
 
 class Repo:
-    """The scratch repo: its spec, status file and call log, each git commit's sha."""
+    """The scratch repo: its spec, status file and call log, each git commit's sha. It starts on
+    branch lane off an empty main (MAIN, its sha), as a spec PR's branch: a spec committed there
+    is not on the default branch, so a first init writes every criterion planned."""
 
     def __init__(self, s: Scratch) -> None:
         self.s, self.root = s, s.root / "repo"
@@ -47,7 +49,10 @@ class Repo:
         self.spec = self.dir / "demo.spec.html"
         self.st = self.dir / "demo.status.json"
         self.log = self.dir / "demo.calls.jsonl"
-        s.git(self.root, "init", "-q")
+        s.git(self.root, "init", "-q", "-b", "main")
+        s.git(self.root, "commit", "-q", "--allow-empty", "-m", "main")
+        self.main = s.git(self.root, "rev-parse", "HEAD")
+        s.git(self.root, "checkout", "-q", "-b", "lane")
 
     def commit(self, msg: str) -> str:
         self.s.git(self.root, "add", "-A")
@@ -93,12 +98,14 @@ def refused(r: Repo, commit: str, *said: str) -> None:
 
 
 def fresh(r: Repo) -> str:
-    """No status file yet: every criterion planned, in spec order."""
+    """No status file yet, the spec not on main: every criterion planned, in spec order, prior_at
+    main's commit (an empty prior set)."""
     c1 = r.spec_from("accepted.spec.html", "accepted")
     r.init(c1)
     rows = ",\n".join(f'    "acceptance-{x}": {PLANNED}' for x in "abc")
     want = (
         f'{{\n  "spec": "demo.spec.html",\n  "accepted_commit": "{c1}",\n'
+        f'  "prior_at": "{r.main}",\n'
         f'  "criteria": {{\n{rows}\n  }}\n}}\n'
     )
     assert r.st.read_text() == want, f"fresh init wrote:\n{r.st.read_text()}"
@@ -157,7 +164,7 @@ def invalid(r: Repo, c2: str) -> None:
     refused(r, c2, "acceptance-a: names record without commit, tests", "nothing written")
     r.st.write_bytes(good)
     r.with_row("acceptance-b", {**obj(r.criteria()["acceptance-b"], "b"), "status": "done"})
-    refused(r, c2, "acceptance-b: status must be planned or built, not 'done'")
+    refused(r, c2, "acceptance-b: status must be planned, prior or built, not 'done'")
     r.st.write_text('{"spec": ')
     refused(r, c2, "demo.status.json")
     err = r.s.run([S, "init", str(r.dir / "gone.spec.html"), c2], want=1).err
