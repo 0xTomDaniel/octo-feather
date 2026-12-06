@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 ASSETS = ROOT / ".agents" / "skills" / "herdr-comms" / "assets"  # herdr-close, herdr-say
 S4 = (
     "post-merge gh12 PR #12: step 1 merged ok; step 2 main CI ok; step 3 kit refresh ok; step 4 "
-    "checkout ok; step 5 coverage map ok; step 6 stale agents ok; step 7 tell supervisors ok"
+    "checkout ok; step 5 coverage map skipped; step 6 stale agents ok; step 7 tell supervisors ok"
 )
 ALREADY = (
     "worktree of gh12 already removed; no open PR based on gh12; local branch gh12 already "
