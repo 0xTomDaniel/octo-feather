@@ -18,3 +18,8 @@ Merge digest 2026-11-28 (0xTomDaniel/octo-feather-realcase, merged in [2026-11-2
     ruling: none
 
 #53 [gh1337] digest recording: merged outside the merge command (#1339) (tier not recorded: no merge record) https://github.com/0xTomDaniel/octo-feather-realcase/pull/53, merge 314973bac9fc7dae78d44d592b38617133701eea
+
+Prior criteria on the default branch (0xTomDaniel/octo-feather-realcase, docs/specs/*.status.json; neither owed nor proven):
+  gh1491-prior-a: 2 prior
+  gh1491-prior-b: 1 prior
+  total: 3 prior in 2 of 6 specs
