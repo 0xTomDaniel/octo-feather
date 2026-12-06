@@ -49,6 +49,10 @@ gate budget 0xTomDaniel/octo-feather: the latest passed full gate run against ga
   trend: 240s ce16bca17092 2026-10-19T08:00:00Z, 250s ce16bca17092 2026-10-19T12:00:00Z, 260.75s 078a378e0ae6 2026-10-20T07:00:00Z, 280.25s 6f48fa199bd1 2026-10-20T10:00:00Z (passed full runs, oldest first)
   slowest: t3 100.25s, t1 90s, t2 90s
 gate budget 0xTomDaniel/spec-chat: no passed full gate run on a commit of 0xTomDaniel/spec-chat's default branch or its open lanes' PRs
+prior 0xTomDaniel/octo-feather: each spec's prior criteria on its default branch (docs/specs/*.status.json; neither owed nor proven)
+  total: 0 prior in 0 of 12 specs
+prior 0xTomDaniel/spec-chat: each spec's prior criteria on its default branch (docs/specs/*.status.json; neither owed nor proven)
+  total: 0 prior in 0 of 0 specs
 owner queue:
   lane lane-d gate spec-review asked 2026-10-21T09:00:00Z (AGE ago)
   lane lane-c gate merge asked 2026-10-22T14:00:00Z (AGE ago)

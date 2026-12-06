@@ -7,7 +7,7 @@ import sys
 from collections.abc import Callable
 
 import pytest
-from qc_prototype_compare import built_unanswered, built_unreadable, over, within
+from qc_prototype_compare import built_unanswered, built_unreadable, over, prior_over, within
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/qc_prototype_compare.py"
@@ -18,6 +18,12 @@ pytestmark = pytest.mark.skipif(sys.platform == "darwin", reason="the qc sandbox
 @pytest.mark.criterion("prototyping#acceptance-qc-compare", source=SOURCE)
 def test_qc_compare_over(case: Case) -> None:
     case(over)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion("prototyping#acceptance-qc-compare", source=SOURCE)
+def test_qc_compare_prior_over(case: Case) -> None:
+    case(prior_over)
 
 
 @pytest.mark.e2e

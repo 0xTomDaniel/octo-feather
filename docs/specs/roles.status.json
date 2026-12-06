@@ -1,40 +1,41 @@
 {
   "spec": "roles.spec.html",
   "accepted_commit": "bfef2f428571fb62c71a5df0454adaec0f9d3916",
+  "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-tab-headless-same": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-family-guard": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-unknown-key": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-unresolved-skill": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-unknown-model": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-no-skill-leak": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-director-tools": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261206T003409Z-a18b98b9",
-      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
+      "record": "20261206T070946Z-2d0da2ff",
+      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -46,8 +47,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261204T092922Z-e8e85535",
-      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "record": "20261206T202752Z-6fa633e5",
+      "commit": "78f2cc5d54898876f0a372899e273255d4989baa",
       "tests": [
         "tests/shape.sh"
       ]
@@ -61,11 +62,11 @@
       "pr": null
     },
     "acceptance-web-no-other-mcp": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-web-list-once": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-delegated-pr": {
@@ -75,8 +76,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261206T045831Z-b7151c61",
-      "commit": "640997d8ac1b4832014189c62534e68a48eb2522",
+      "record": "20261206T070947Z-7f2ff0c6",
+      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -92,8 +93,8 @@
     "acceptance-task-worker-route": {
       "status": "built",
       "pr": 833,
-      "record": "20261206T045831Z-8105dff7",
-      "commit": "640997d8ac1b4832014189c62534e68a48eb2522",
+      "record": "20261206T070948Z-8874f8eb",
+      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -121,8 +122,8 @@
     "acceptance-general-worker-no-implementation": {
       "status": "built",
       "pr": 1021,
-      "record": "20261206T003838Z-e8bf42f7",
-      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
+      "record": "20261206T071840Z-1e8fc016",
+      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
       "tests": []
     },
     "acceptance-supervisor-delegates-execution": {
@@ -142,22 +143,22 @@
       "pr": null
     },
     "acceptance-supervise-layout": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-supervise-layout-linear": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-worker-in-lane": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-stash-guard": {
       "status": "built",
       "pr": 1309,
-      "record": "20261204T184852Z-f30cd475",
-      "commit": "59954bee72b4023d7971127abc061111688ef2d2",
+      "record": "20261206T070949Z-f5ffb3dd",
+      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
@@ -165,8 +166,8 @@
     "acceptance-stash-guard-private-path": {
       "status": "built",
       "pr": 1324,
-      "record": "20261204T184852Z-bc6facdc",
-      "commit": "59954bee72b4023d7971127abc061111688ef2d2",
+      "record": "20261206T070949Z-98338e15",
+      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]

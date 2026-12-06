@@ -45,6 +45,8 @@ Interface:
         exists) and the lane's changed paths each gives them, matched by git check-ignore
         (_owned). The built criteria the lane's own commits make stale (Snapshot.stale, #1422):
         qc's set (lane_commits.stale) at the PR head, then at the judged head when it differs.
+        The prior rows of the status files at the merge base and the PR head, then the judged
+        head when it differs (Snapshot.prior_rows, #1490; _prior_rows: git show).
     check(s) -> Ask
         Pure, no I/O. Each refusal line the merge ask prints for S, in order, by rule, in the
         parts the command's own item goes between; none when S passes; with what a passing ask
@@ -260,13 +262,17 @@ class Merge:
     merge (git diff --name-only, split on whitespace), None when its tree is that merge's;
     RESOLUTION, the files its resolution changed (resolution_files), read only when it conflicts
     or changes something beyond; WRAP, a merge not onto the base whose second parent is a merge:
-    its wrapper facts."""
+    its wrapper facts. Its status files' facts (_status_rows; the rule: octo-feather-lane --help,
+    merge-ask, Status files): REPROVE, the rows to prove again (`<spec>#<id>`); HAND, the rows
+    merged by hand (`<file> <row>: ...`), whose files leave BEYOND and RESOLUTION."""
 
     onto: bool
     conflict: bool = False
     beyond: tuple[str, ...] | None = None
     resolution: tuple[str, ...] = ()
     wrap: Wrap | None = None
+    reprove: tuple[str, ...] = ()
+    hand: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -455,6 +461,13 @@ class Snapshot:
     # is known), with the changed paths its qc.toml entry covers, as qc finds them
     # (lane_commits.stale); Unread naming why not; None when not read
     stale: "dict[str, tuple[str, ...]] | Unread | None" = None
+    # the prior rows (quality spec #qc-prior, #1490): PRIOR_ROWS, each <spec>#<id> whose row in
+    # a --status file reads prior at the merge base or at the judged head (the PR head while none
+    # is known); Unread naming why not; None when not read
+    prior_rows: "frozenset[str] | Unread | None" = None
+    # the set-once prior path (issue-lifecycle #spec-status-prior, #1488): PRIOR, each --status
+    # file the lane gives its prior set (PriorSet); Unread naming why not; None when not read
+    prior: "tuple[PriorSet, ...] | Unread | None" = None
 
 
 @dataclass(frozen=True)
@@ -500,6 +513,9 @@ class Ask:
     replay: str = ""  # the correction lane's `Replay:` line (#1222), '' for none
     tier: "Tier | None" = None  # the ask's tier (spec #gates-tiers), on any Ask check returns
     proved: list[str] = dataclasses.field(default_factory=list)
+    # prior criteria the lane's qc judged beside its claims (quality spec #qc-prior): the proved
+    # and the gap blocks, shown only (prior_blocks)
+    prior: list[str] = dataclasses.field(default_factory=list)
 
     @property
     def gaps(self) -> list[str]:
@@ -584,12 +600,16 @@ def snapshot(  # noqa: PLR0913  each read's input, the command's reader among th
         owners=_code_owners(head, fork, repo),
         calls=calls,
         stale=_stale_set(head, pr_base(base_branch, base)),
+        prior_rows=_prior_rows(files, fork, head) if fork else Unread(why or "no merge base"),
+        prior=_prior_sets(head, fork, files, why) if files else None,
     )
     # the judged head's check runs: read only when a check skipped on the head and a Judged proof
     # carries it (the rules' own judged head and proof, over the facts read above)
     a = _check(s)
     if a.judged_head and a.judged_head != head.lower():  # made stale at the judged head
         s = dataclasses.replace(s, stale=_stale_set(a.judged_head, pr_base(base_branch, base)))
+        if fork:  # prior rows at the judged head
+            s = dataclasses.replace(s, prior_rows=_prior_rows(files, fork, a.judged_head))
         a = _check(s)
     s = dataclasses.replace(s, replay=_replay(s, a.classes, repo, lanes))
     if a.refusal or a.abort or not _skipped(a.current) or not a.proof:
@@ -637,9 +657,43 @@ def git(*args: str, ok: tuple[int, ...] = (0,), err: type[Exception]) -> tuple[i
 
 def resolution_files(merge: str, *, err: type[Exception]) -> list[str]:
     """The files MERGE's resolution changed: what `git show --remerge-diff` prints for it
-    (issue-lifecycle #lanes-one-head)."""
-    out = git("show", "--remerge-diff", "--format=", "--name-only", "-z", merge, err=err)[1]
+    (issue-lifecycle #lanes-one-head), the status-file merge driver's (driver_config)."""
+    out = git(
+        *driver_config(merge),
+        "show",
+        "--remerge-diff",
+        "--format=",
+        "--name-only",
+        "-z",
+        merge,
+        err=err,
+    )[1]
     return sorted(filter(None, out.split("\0")))
+
+
+def driver_config(merge: str) -> tuple[str, ...]:
+    """git's own options before a command that remakes MERGE (merge-tree, remerge-diff): the merge
+    driver's config from pi-role's one source and MERGE's own tree's attributes (why:
+    octo-feather-lane --help, merge-ask, Status files)."""
+    role = _pi_role()
+    return ("--attr-source", merge, "-c", f"{role.MERGE_DRIVER_KEY}={role.merge_driver()}")
+
+
+@functools.cache
+def _pi_role() -> "_PiRole":
+    """scripts/pi-role, the merge driver config's owner, as a module."""
+    loader = importlib.machinery.SourceFileLoader("pi_role", str(KIT / "scripts" / "pi-role"))
+    spec = importlib.util.spec_from_loader("pi_role", loader)
+    assert spec is not None, "a SourceFileLoader always yields a spec"
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return cast("_PiRole", mod)
+
+
+class _PiRole(Protocol):
+    MERGE_DRIVER_KEY: str
+
+    def merge_driver(self) -> str: ...
 
 
 def gate(*args: str) -> tuple[int, str]:
@@ -681,7 +735,9 @@ def _git_facts(head: str, base: str, files: list[str], err: type[Exception]) -> 
             commits[c] = Commit(parents, subject, k.files)
         elif len(parents) == MERGE_PARENTS:
             commits[c] = Commit(
-                tuple(parents), subject, merge=_merge(c, parents[0], parents[1], base, err)
+                tuple(parents),
+                subject,
+                merge=_merge(c, (parents[0], parents[1]), base, head, err),
             )
         else:
             commits[c] = Commit(tuple(parents), subject)
@@ -713,6 +769,41 @@ def _stale_set(at: str, base: str) -> dict[str, tuple[str, ...]] | Unread:
     except (_Unread, OSError, ValueError, subprocess.SubprocessError) as e:
         return Unread(f"{type(e).__name__}: {e}")
     return {cid: tuple(paths) for _status, _anchor, cid, paths in found}
+
+
+def _prior_rows(files: list[str], *revs: str) -> frozenset[str] | Unread:
+    """Each <spec>#<id> whose row in a status file of FILES reads prior at any of REVS (git show;
+    a file absent at a rev, or unreadable there, has none: octo-feather-spec-status check owns its
+    form); Unread naming why not."""
+    out: set[str] = set()
+    try:
+        top = Path(git("rev-parse", "--show-toplevel", err=_Unread)[1].strip())
+        for rev in revs:
+            git("cat-file", "-e", f"{rev}^{{commit}}", err=_Unread)
+            for f in files:
+                rel = Path(f).resolve().relative_to(top.resolve()).as_posix()
+                rc, text = git("show", f"{rev}:{rel}", ok=(0, 128), err=_Unread)
+                try:
+                    d = cast("object", json.loads(text)) if rc == 0 else None
+                except ValueError:
+                    continue
+                # isinstance checks, no schema library: kit scripts stay stdlib-only (AGENTS.md
+                # Rules), as statuses() reads the same file
+                if not isinstance(d, dict):
+                    continue
+                d_ = cast("dict[str, object]", d)
+                spec, rows = d_.get("spec"), d_.get("criteria")
+                if not isinstance(spec, str) or not isinstance(rows, dict):
+                    continue
+                slug = re.sub(r"\.spec\.html$", "", Path(spec).name)
+                out |= {
+                    f"{slug}#{k}"
+                    for k, v in cast("dict[str, object]", rows).items()
+                    if isinstance(v, dict) and cast("dict[str, object]", v).get("status") == "prior"
+                }
+    except (_Unread, ValueError) as e:
+        return Unread(f"the status files' prior rows not read ({e})")
+    return frozenset(out)
 
 
 def _patch(old: str, new: str, err: type[Exception]) -> str:
@@ -756,11 +847,22 @@ def _lane_diff(raw: dict[str, str], patch: str) -> dict[str, str]:
     return out
 
 
-def _merge(c: str, ours: str, theirs: str, base: str, err: type[Exception]) -> Merge:
-    """Merge's reads for merge C of OURS and THEIRS: the rest only when THEIRS is on BASE."""
+def _merge(c: str, parents: tuple[str, str], base: str, head: str, err: type[Exception]) -> Merge:
+    """Merge's reads for merge C of PARENTS (ours, theirs): the rest only when theirs is on BASE;
+    HEAD, the PR head its REPROVE rows are built at."""
+    ours, theirs = parents
     if git("merge-base", "--is-ancestor", theirs, base, ok=(0, 1), err=err)[0]:
         return Merge(onto=False, wrap=_wrap(c, ours, theirs, base, err))
-    rc, out = git("merge-tree", "--write-tree", "--no-messages", ours, theirs, ok=(0, 1), err=err)
+    rc, out = git(
+        *driver_config(c),
+        "merge-tree",
+        "--write-tree",
+        "--no-messages",
+        ours,
+        theirs,
+        ok=(0, 1),
+        err=err,
+    )
     auto, tree = (
         out.split("\n", 1)[0].strip(),
         git("rev-parse", f"{c}^{{tree}}", err=err)[1].strip(),
@@ -768,8 +870,131 @@ def _merge(c: str, ours: str, theirs: str, base: str, err: type[Exception]) -> M
     beyond = (
         None if auto == tree else tuple(git("diff", "--name-only", auto, tree, err=err)[1].split())
     )
+    reprove, hand, settled = _status_rows(c, parents, head, beyond or (), err)
+    if beyond is not None:
+        beyond = tuple(f for f in beyond if f not in settled) or None
     resolution = tuple(resolution_files(c, err=err)) if rc or beyond is not None else ()
-    return Merge(onto=True, conflict=bool(rc), beyond=beyond, resolution=resolution)
+    resolution = tuple(f for f in resolution if f not in settled)
+    return Merge(
+        onto=True,
+        conflict=bool(rc),
+        beyond=beyond,
+        resolution=resolution,
+        reprove=reprove,
+        hand=hand,
+    )
+
+
+_ABSENT = "absent"  # a row or key one side lacks, as the status rows name it
+
+
+def _status_rows(
+    c: str,
+    parents: tuple[str, str],
+    head: str,
+    beyond: tuple[str, ...],
+    err: type[Exception],
+) -> tuple[tuple[str, ...], tuple[str, ...], frozenset[str]]:
+    """(REPROVE, HAND, the files settled by hand: each in HAND, no row or key of it refused) of
+    merge C's status files among the files both PARENTS changed and those it changes BEYOND git's
+    merge (which: octo-feather-lane --help, merge-ask, Status files), each side read at its commit
+    (no file: {}) and judged by the row rule's own settle. A side that is no JSON object is left
+    to today's path."""
+    ours, theirs = parents
+    rc, mb = git("merge-base", ours, theirs, ok=(0, 1), err=err)
+    if rc:
+        return (), (), frozenset()
+    mb = mb.split()[0]
+
+    def names(a: str, b: str) -> set[str]:
+        return set(filter(None, git("diff", "--name-only", "-z", a, b, err=err)[1].split("\0")))
+
+    cands = sorted(names(mb, ours) & names(mb, theirs) | set(beyond))
+    if not cands:
+        return (), (), frozenset()
+    said = git("--attr-source", c, "check-attr", "-z", "merge", "--", *cands, err=err)[1]
+    out = said.split("\0")
+    files = [
+        p for p, _, v in zip(out[0::3], out[1::3], out[2::3], strict=False) if v == "octo-status"
+    ]
+    rule = _spec_status()
+    reprove: list[str] = []
+    hand: list[str] = []
+    settled: set[str] = set()
+    for f in files:
+        sides = [_status_at(at, f, err) for at in (mb, ours, theirs, c, head)]
+        if any(x is None for x in sides):
+            continue
+        o, a, b, merged, at_head = (x or {} for x in sides)
+        rows = [_rows(x) for x in (o, a, b, merged, at_head)]
+        slug = re.sub(r"\.status\.json$", "", Path(f).name)
+        slug = re.sub(r"\.spec\.html$", "", Path(str(merged.get("spec") or slug)).name)
+        ro, ra, rb, rm, rh = rows
+        ids = list(dict.fromkeys([*ra, *rb, *ro, *rm]))
+        reprove += [
+            f"{slug}#{i}"
+            for i in ids
+            if ro.get(i, _ABSENT) not in (ra.get(i, _ABSENT), rb.get(i, _ABSENT))
+            and _status_of(rh.get(i)) == "built"
+        ]
+        if f not in beyond:
+            continue
+        rule_writes = rule.settle(o, a, b)
+        want = _rows(rule_writes.merged)
+        refused = {  # each row alone through the rule: one it refuses keeps today's path
+            i
+            for i in ids
+            if rule.settle(
+                *({"criteria": {i: x[i]} if i in x else {}} for x in (ro, ra, rb))
+            ).refused
+        }
+        keys = [k for k in dict.fromkeys([*rule_writes.merged, *merged]) if k != "criteria"]
+        top = len(rule_writes.refused) > len(refused)  # a top-level key refused
+        diff = [
+            f"{f} {i}: the merge holds {_shown(rm.get(i, _ABSENT))}, the row rule writes "
+            f"{_shown(want.get(i, _ABSENT))}"
+            for i in ids
+            if i not in refused and rm.get(i, _ABSENT) != want.get(i, _ABSENT)
+        ]
+        diff += [
+            f"{f} key {k}: the merge holds {_shown(merged.get(k, _ABSENT))}, the row rule writes "
+            f"{_shown(rule_writes.merged.get(k, _ABSENT))}"
+            for k in ([] if top else keys)
+            if merged.get(k, _ABSENT) != rule_writes.merged.get(k, _ABSENT)
+        ]
+        hand += diff
+        if diff and not refused and not top:
+            settled.add(f)
+    return tuple(dict.fromkeys(reprove)), tuple(hand), frozenset(settled)
+
+
+def _status_at(at: str, path: str, err: type[Exception]) -> dict[str, object] | None:
+    """Status file PATH at commit AT as a JSON object ({} when AT has none); None when it is no
+    JSON object."""
+    rc, text = git("show", f"{at}:{path}", ok=(0, 128), err=err)
+    if rc:
+        return {}
+    try:
+        data: object = json.loads(text)
+    except ValueError:
+        return None
+    return cast("dict[str, object]", data) if isinstance(data, dict) else None
+
+
+def _rows(d: dict[str, object]) -> dict[str, object]:
+    """A status file's criteria rows ({} when it has none as an object)."""
+    rows = d.get("criteria")
+    return cast("dict[str, object]", rows) if isinstance(rows, dict) else {}
+
+
+def _status_of(row: object) -> object:
+    """A row's status, None for no row."""
+    return cast("dict[str, object]", row).get("status") if isinstance(row, dict) else None
+
+
+def _shown(v: object) -> str:
+    """A row or key's value as the hand-merge gap shows it: compact JSON, or absent."""
+    return _ABSENT if v == _ABSENT else json.dumps(v, separators=(",", ":"))
 
 
 def _wrap(c: str, ours: str, theirs: str, base: str, err: type[Exception]) -> Wrap | None:
@@ -1114,6 +1339,8 @@ def _check(s: Snapshot) -> Ask:
     judged_gaps += why
     why, proved = made_stale(s, lines, judged)
     judged_gaps += why
+    judged_gaps += prove_again(s, judged)
+    judged_gaps += hand_merged(s)
     # --- the checks skipped on the head, carried from the judged head; the full pass ---
     carried, carried_ok = carried_checks(current, head, judged, proof, s.runs)
     try:
@@ -1122,12 +1349,14 @@ def _check(s: Snapshot) -> Ask:
         return Ask([], checks, no_ci, current, abort=str(e))
     # --- the review verdict and its check classes, Built, Failed, the rows against them ---
     rest, classes, rounds = review(s, lines, judged, resolved)
+    rest += prior_affected(s, lines, judged)
     gaps, built = built_ids(s, lines, no_crit=no_crit)
     rest += gaps
     gaps, fails = failed(s, lines)
     rest += gaps
-    if t is not None:
-        rest += rows_against(rows, built, fails, set(proved))
+    prior, prior_built = prior_blocks(s, judged)
+    if t is not None:  # a prior criterion proved counts in Built, with no row (quality #qc-prior)
+        rest += rows_against(rows, built - prior_built, fails, set(proved) | prior_built)
     gaps, replayed = replay(s)
     rest += gaps
     rest += code_owner_gaps(s.owners)
@@ -1151,6 +1380,7 @@ def _check(s: Snapshot) -> Ask:
         rounds=rounds,
         replay=replayed,
         proved=[PROVED.format(judged=(judged or "")[:12]), *proved.values()] if proved else [],
+        prior=prior,
     )
 
 
@@ -1444,6 +1674,166 @@ def made_stale(
     return miss, passed
 
 
+def prior_affected(s: Snapshot, lines: list[str], judged: str | None) -> list[str]:
+    """The gaps of the clear review verdict's `Prior affected:` line (quality spec #qc-prior,
+    #acceptance-prior-affected-line, #acceptance-prior-affected; a declaration check, ADR 0008):
+    where a --status file holds a prior row at the merge base or the JUDGED head (S.prior_rows),
+    none fails naming the line (where none holds one there is none to name); each criterion it
+    names: prior_named."""
+    hdr = _verdict_header(s, lines)
+    if set(verdicts(hdr)) != {"clear"}:
+        return []  # no clear verdict comment: review() names it
+    ids, why = prior_lines(hdr)
+    if why:
+        return [f"Review verdict: {w}; fix the review report, then post it again" for w in why]
+    if isinstance(s.prior_rows, Unread) and (ids is None or ids):
+        return [f"Prior affected: {s.prior_rows.why}: run merge-ask in the lane worktree"]
+    if ids is None:  # due only where a prior row exists
+        return (
+            [
+                (
+                    "Review verdict: no `Prior affected:` line; have the review report hold "
+                    f"{PRIOR_FORM}, then `octo-feather-lane verdict {s.pr} "
+                    f"{(judged or s.head)[:12]} <report>`"
+                )
+            ]
+            if s.prior_rows
+            else []
+        )
+    return prior_named(s, lines, ids, judged)
+
+
+def prior_named(s: Snapshot, lines: list[str], ids: list[str], judged: str | None) -> list[str]:
+    """The gaps of each criterion IDS the verdict names: a prior row of a --status file at the
+    merge base or the JUDGED head, judged by its latest qc result at the judged head as made_stale
+    judges one; insufficient evidence fails here (qc_insufficient leaves prior results to
+    prior_blocks)."""
+    latest, fails = s.qc.get(judged or "", {}), failed(s, lines)[1]
+    miss: list[str] = []
+    for cid in ids:
+        slug = cid.split("#", 1)[0]
+        if slug not in s.specs:
+            miss.append(
+                f"Prior affected: {cid}: spec {slug} has no --status file (pass --status "
+                f"docs/specs/{slug}.status.json)"
+            )
+        elif isinstance(s.prior_rows, frozenset) and cid not in s.prior_rows:
+            miss.append(
+                f"Prior affected: {cid} is no prior row at the merge base {s.fork[:12]} nor at "
+                f"the judged head {(judged or s.head)[:12]}; name only prior criteria "
+                "(octo-feather-spec-status show), review again and post the verdict"
+            )
+        elif not judged:
+            continue  # no judged head: the criterion table's gaps name why
+        elif cid not in latest:
+            miss.append(
+                f"Prior affected: {cid} (named by the review verdict): no qc result at the "
+                f"judged head {judged[:12]}; run just qc on that head naming it (quality spec "
+                "#qc-prior)"
+            )
+        elif latest[cid][0].get("verdict") == "fail" and cid not in fails:
+            miss.append(
+                f"Prior affected: {cid} (named by the review verdict) failed at the judged head "
+                f"{judged[:12]} (qc report {latest[cid][1]}): repair it, or list it under Failed "
+                f"with its triage, `- {cid}: <triage>` (spec #delivery-qa-triage)"
+            )
+        elif latest[cid][0].get("verdict") not in ("pass", "fail"):
+            miss.append(
+                f"Prior affected: {cid} (named by the review verdict): "
+                f"{latest[cid][0].get('verdict')} at the judged head {judged[:12]} (qc report "
+                f"{latest[cid][1]}): never triaged; rerun just qc on it until it gives pass or fail"
+            )
+    return miss
+
+
+PRIOR_BLOCKS = (
+    (
+        "pass",
+        (
+            "Prior proved (prior criteria this lane's qc built with this PR, each passed at the "
+            "judged head {judged}; they count in Built; quality spec #qc-prior):"
+        ),
+    ),
+    (
+        "fail",
+        (
+            "Prior gaps (prior criteria that failed at the judged head {judged}, now planned, each "
+            "for the director's gap lane, ADR 0021; never this lane's failure, no Failed triage; "
+            "quality spec #qc-prior):"
+        ),
+    ),
+    (
+        "insufficient evidence",
+        (
+            "Prior unproved (insufficient evidence at the judged head {judged}; they stay prior, "
+            "never this lane's failure; quality spec #qc-prior):"
+        ),
+    ),
+)
+
+
+def prior_blocks(s: Snapshot, judged: str | None) -> tuple[list[str], set[str]]:
+    """(the shown-only blocks, the criteria proved) of each prior criterion qc judged beside the
+    lane's claims (its latest result at the JUDGED head marked prior, quality spec #qc-prior):
+    a pass is proved, built with this PR; a fail is a gap naming whether its tagged test or its
+    demo failed and its qc report; insufficient evidence is shown. None is a gap of the ask."""
+    lines: dict[str, list[str]] = {}
+    proved: set[str] = set()
+    for cid, (r, name) in sorted(s.qc.get(judged, {}).items() if judged else []):
+        if r.get("prior") is not True:
+            continue
+        v, proof = str(r.get("verdict")), str(r.get("proof") or "proof")
+        if v == "pass":
+            proved.add(cid)
+            line = f"- {cid}: pass ({proof}, record {r.get('record')}; qc report {name})"
+        elif v == "fail":
+            line = f"- {cid}: its {proof} failed (qc report {name})"
+        else:
+            missing = "; ".join(map(str, cast("list[object]", r.get("missing") or [])))
+            line = f"- {cid}: {v} ({missing or 'evidence incomplete'}; qc report {name})"
+        lines.setdefault(v, []).append(line)
+    out: list[str] = []
+    for v, head in PRIOR_BLOCKS:
+        if v in lines:
+            out += ["", head.format(judged=(judged or "")[:12]), *lines[v]]
+    return out, proved
+
+
+def prove_again(s: Snapshot, judged: str | None) -> list[str]:
+    """A gap per Merge.reprove row of a merge of main after the JUDGED head (the rule:
+    octo-feather-lane --help, merge-ask, Status files)."""
+    g = s.git
+    if not judged or g is None or isinstance(g.topo, Unread):
+        return []
+    walk, gone = g.walks.get(s.head.lower(), ()), set(g.walks.get(judged.lower(), ()))
+    named: dict[str, str] = {}
+    for c in (c for c in walk if c not in gone):
+        m = g.commits[c].merge
+        for cid in m.reprove if m and m.onto else ():
+            named.setdefault(cid, c)
+    return [
+        f"prove again: {cid}: the lane and main both changed its row before merge {c[:12]}, after "
+        f"the judged head {judged[:12]}: run just qc on the head, naming it, which judges it at "
+        "the merged head"
+        for cid, c in sorted(named.items())
+    ]
+
+
+def hand_merged(s: Snapshot) -> list[str]:
+    """A gap per merge of main among all the lane's commits, judged or not, with Merge.hand rows
+    (the rule: octo-feather-lane --help, merge-ask, Status files)."""
+    g = s.git
+    if g is None or isinstance(g.topo, Unread):
+        return []
+    return [
+        f"hand-merged: merge {c[:12]} {k.subject[:60]!r} holds status rows other than the row rule "
+        f"writes (octo-feather-spec-status --help, merge): {'; '.join(m.hand)}: redo the merge "
+        "with the merge driver configured (pi-role --help, Merge driver)"
+        for c, k in g.commits.items()
+        if (m := k.merge) and m.onto and m.hand
+    ]
+
+
 def sources(s: Snapshot, rows: dict[str, str], judged: str | None) -> list[str]:
     """Shown on a pass: each row's decision source, the latest qc result at the judged head
     (quality spec #qc-results)."""
@@ -1652,6 +2042,11 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
             )
         else:
             m = k.merge
+            if m.hand:  # its rows: hand_merged, on every lane merge of main
+                why.append(
+                    f"merge {c[:12]} {s[:60]!r} merged status rows by hand (merge-ask's "
+                    f"hand-merged item names them): {kept} does not carry over; {rerun}"
+                )
             hint = (
                 ""
                 if resolved is None
@@ -2445,7 +2840,7 @@ def qc_insufficient(
     its report."""
     out: dict[str, tuple[str, str]] = {}  # <spec>#<id>: (what is missing, report), or ("", report)
     for cid, (r, name) in latest.items():
-        if cid.split("#", 1)[0] in specs:
+        if cid.split("#", 1)[0] in specs and r.get("prior") is not True:  # prior: prior_blocks
             short = r.get("verdict") == "insufficient evidence"
             missing = "; ".join(map(str, cast("list[object]", r.get("missing") or [])))
             out[cid] = ((missing or "evidence incomplete") if short else "", name)
@@ -2666,6 +3061,33 @@ def check_lines(text: str) -> tuple[list[str], list[str]]:
 
 
 CLEARED_LINE = re.compile(r"^Opt-out cleared:[ \t]*(.*?)\s*$")
+PRIOR_LINE = re.compile(r"^Prior affected:[ \t]*(.*?)\s*$")
+PRIOR_ID = re.compile(r"`?([^\s`#]+)#([^\s`#]+)`?")
+PRIOR_FORM = "`Prior affected: <spec>#<anchor> ...` or `Prior affected: none`"
+
+
+def prior_lines(text: str) -> tuple[list[str] | None, list[str]]:
+    """(the criteria TEXT's `Prior affected:` lines name, <spec slug>#<anchor> each, [] for
+    none; None with no such line, why a line is unusable), in the verdict reader's scope (form:
+    .agents/skills/code-review/SKILL.md, Verdict step, Report fields; #1490)."""
+    vals = [m.group(1) for ln in outside(text) if (m := PRIOR_LINE.match(ln))]
+    if not vals:
+        return None, []
+    ids: list[str] = []
+    why: list[str] = []
+    for v in vals:
+        toks = [t for t in re.split(r"[\s,]+", v) if t]
+        if [t.strip("`").lower() for t in toks] == ["none"]:
+            continue
+        bad = [t for t in toks if not PRIOR_ID.fullmatch(t)]
+        if bad or not toks:
+            why.append(f"`Prior affected: {v}` is not {PRIOR_FORM}")
+            continue
+        for t in toks:
+            m = cast("re.Match[str]", PRIOR_ID.fullmatch(t))
+            slug = re.sub(r"\.spec\.html$", "", m.group(1).split("/")[-1])
+            ids.append(f"{slug}#{m.group(2)}")
+    return list(dict.fromkeys(ids)), why
 
 
 def decision_lines(text: str) -> tuple[list[str], list[str], list[str]]:
@@ -3031,6 +3453,7 @@ def tier(s: Snapshot) -> Tier:
                     Reason(3, f"code owner: {p} is {o.owner}'s ({o.file} line {n}: `{ln}`)")
                 )
     reasons += call_reasons(s, lines)
+    reasons += prior_reasons(s.prior)
     n = max((r.tier for r in reasons), default=1)
     back = sets_back(s.order) if s.order else []
     if n >= OWNER_TIER:
@@ -3293,9 +3716,79 @@ def _calls(head: str, fork: str) -> Calls:
     return Calls(added, rulings)
 
 
+# The set-once prior path (issue-lifecycle #spec-status-prior, #acceptance-prior-set-owner; #1488)
+
+
+class PriorSet(NamedTuple):
+    """A --status FILE the lane gives its prior set: its copy at the merge base has no prior_at,
+    its head copy has AT; ROWS, each `<slug>#<id>` prior at the head, in the file's order."""
+
+    file: str
+    at: str
+    rows: tuple[str, ...]
+
+
+def prior_reasons(prior: "tuple[PriorSet, ...] | Unread | None") -> list[Reason]:
+    """An `Owner decision:` reason (3) per prior set the lane gives, every row it makes prior
+    listed; the sets not read, naming why (3)."""
+    if prior is None:
+        return []
+    if isinstance(prior, Unread):
+        return [Reason(3, f"prior sets not read: {prior.why}")]
+    return [
+        Reason(
+            3,
+            f"Owner decision: {p.file} gains its prior set at {p.at[:12]}, the set-once path "
+            f"(issue-lifecycle #spec-status-prior): {len(p.rows)} rows made prior: "
+            f"{' '.join(p.rows) or 'none'}",
+        )
+        for p in prior
+    ]
+
+
+def _prior_sets(
+    head: str, fork: str, files: list[str], why: str
+) -> "tuple[PriorSet, ...] | Unread":
+    """Each of the --status FILES whose copy at FORK (the merge base; '' unread, WHY) is an object
+    with no prior_at and whose copy at HEAD has one (git show at both ends); a file with no copy
+    at FORK (a first init) is none. Unread naming a copy that is not JSON."""
+    if not fork:
+        return Unread(why or "no merge base of the head and the base")
+    rel = _status(files)
+    if isinstance(rel, Unread):
+        return rel
+    out: list[PriorSet] = []
+    try:
+        for f in sorted(rel):
+            ends: list[dict[str, object] | None] = []
+            for rev in (fork, head):
+                rc, text = git("show", f"{rev}:{f}", ok=(0, 128), err=_Unread)
+                try:
+                    got: object = json.loads(text) if rc == 0 else None
+                except ValueError as e:
+                    msg = f"{f} at {rev[:12]} is not JSON: {e}"
+                    raise _Unread(msg) from e
+                ends.append(cast("dict[str, object]", got) if isinstance(got, dict) else None)
+            old, new = ends
+            if old is None or "prior_at" in old or new is None or "prior_at" not in new:
+                continue
+            crit = new.get("criteria")
+            rows_at = cast("dict[str, object]", crit) if isinstance(crit, dict) else {}
+            slug = Path(f).name.removesuffix(".status.json")
+            rows = [
+                f"{slug}#{k}"
+                for k, r in rows_at.items()
+                if isinstance(r, dict) and cast("dict[str, object]", r).get("status") == "prior"
+            ]
+            out.append(PriorSet(f, str(new["prior_at"]), tuple(rows)))
+    except _Unread as e:
+        return Unread(str(e))
+    return tuple(out)
+
+
 @functools.cache
 def _spec_status() -> "_SpecStatus":
-    """scripts/octo-feather-spec-status, the call log's owner, as a module."""
+    """scripts/octo-feather-spec-status, the call log's and the row rule's owner, as a module."""
     loader = importlib.machinery.SourceFileLoader(
         "spec_status", str(KIT / "scripts" / "octo-feather-spec-status")
     )
@@ -3306,9 +3799,18 @@ def _spec_status() -> "_SpecStatus":
     return cast("_SpecStatus", mod)
 
 
+class _Settled(Protocol):
+    merged: dict[str, object]
+    refused: list[str]
+
+
 class _SpecStatus(Protocol):
     RULING: re.Pattern[str]
     INTERFACE: str
+
+    def settle(
+        self, o: Mapping[str, object], a: Mapping[str, object], b: Mapping[str, object]
+    ) -> _Settled: ...
 
     def parse_log(self, text: str, where: str) -> tuple[list[dict[str, object]], list[str]]: ...
     def identity(self, c: dict[str, object]) -> str: ...
@@ -4114,6 +4616,8 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
         print("\n" + "\n".join(a.sources))  # noqa: T201
     if a.proved:  # shown only (quality spec #qc-reprove)
         print("\n" + "\n".join(a.proved))  # noqa: T201
+    if a.prior:  # shown only (quality spec #qc-prior)
+        print("\n".join(a.prior))  # noqa: T201
     if a.judgments:  # shown only, after the pass was decided above
         print(  # noqa: T201
             "\nModel judgments (advisory, spec judgment#rule-advisory: no gate reads them; this merge ask is ready or not without them):"  # noqa: E501
@@ -4206,6 +4710,31 @@ in the qc reports at the judged head: none fails naming it and the changed paths
 built it, a pass row of it needs no Built entry, and a pass prints `Proved again`, one `- <spec>#<id>: pass
 (changed by this lane: <paths>; qc report <name>)` line each, after `Decision sources`, shown only. The set not
 read fails naming why.
+Prior criteria (quality spec #qc-prior): each latest result at the judged head that qc marks `prior` (a prior row it
+judged beside the lane's claims) is never a gap and needs no row or Failed triage (but one the review verdict names, Prior affected below); after `Proved again`, shown only:
+`Prior proved` (a pass, built with this PR: it counts in Built), `- <spec>#<id>: pass (<tagged test|demo>, record
+<id>; qc report <name>)`; `Prior gaps` (a fail, now planned, for the director's gap lane, ADR 0021), `- <spec>#<id>:
+its <tagged test|demo> failed (qc report <name>)`; `Prior unproved` (insufficient evidence: it stays prior), with
+what is missing.
+Prior affected (quality spec #qc-prior; a declaration check, docs/adr/0008): when a --status file holds a prior
+row at the merge base of the head and BASE or at the judged head (git show), a clear verdict comment's header
+must carry `Prior affected: <spec>#<anchor> ...` or `Prior affected: none` (verdict, above; its form: the
+code-review skill, Verdict step, Report fields; a spec path, docs/specs/<slug>.spec.html#<anchor>, read as
+<slug>#<anchor>), else the check fails naming the line; with none there, the line is not needed. Each criterion it names must be such a prior row, else it fails naming it, and is judged by its latest result in the qc reports at the judged head as one made
+stale is (above): none fails naming it (`Prior affected: <spec>#<id> (named by the review verdict): no qc
+result ...`), a fail needs its row and its `- <id>: <triage>` line under Failed, and insufficient evidence fails.
+Status files (issue-lifecycle #spec-status-file): every read that remakes a merge of BASE (git merge-tree, git
+show --remerge-diff; `resolution` too) passes the status-file merge driver's config itself, the command pi-role
+sets (pi-role --help, Merge driver), with attributes from the merge's own tree (git --attr-source), so a status
+file the driver settled is no conflict and no resolution whatever the caller's env. For each merge of BASE after
+the judged head, each row of a status file (merge=octo-status) both its parents changed since their merge base
+and built at the PR head fails, `prove again: <spec>#<id>: ...`, until just qc judges a head holding the merge.
+Each merge of BASE among the lane's commits, before the judged head or after it, whose status file holds a row or key
+other than the row rule writes for it (octo-feather-spec-status --help, merge: a merge made without the driver,
+resolved by hand) fails, `hand-merged: merge <sha> ...`, naming the file and each such row with what the merge
+holds and what the rule writes, never as a resolution to review, and no head proof carries across it; a row or key
+the rule refuses keeps the resolution and its review. A status file is one the merge's own tree gives
+merge=octo-status (git check-attr): a merge whose tree predates that attribute reads as before.
 The verdict comment must also carry its check classes (`Checks: none` or `Check:` lines, no
 `class: proxy`), and its rounds (verdict, above) must chain from BASE to its Head: walking back from the last round
 while each starts where the one before it ended, the first is a full round starting off the PR's commits or a
@@ -4251,7 +4780,11 @@ section links carries `Ruling covers: <that URL>` (verdict, above): then `: rule
 review verdict covers it` (2); else the reason it is not, `ruling <url> is no GitHub issue or issue comment
 URL`, `not read (...)`, `made <created_at>, not before the call` or `not confirmed: the review verdict carries no
 ...` (3); a log not read, `spec calls not
-read: <why>` (3); each path the lane changes (git diff from
+read: <why>` (3); each --status file the lane gives its prior set (the set-once path, issue-lifecycle
+#spec-status-prior: its copy at the merge base of the head and BASE has no `prior_at`, its head copy has one, each
+read with git show; no copy at the merge base, a first init: none), `Owner decision: <file> gains its prior set at
+<sha12>, the set-once path (issue-lifecycle #spec-status-prior): N rows made prior: <slug>#<id> ...`, every row
+prior at the head listed (3); those files not read, `prior sets not read: <why>` (3); each path the lane changes (git diff from
 the merge base of the head and BASE to the head, a rename as its two paths) whose owners in the code owners file at the
 head or at the merge base (each end's first of .github/CODEOWNERS, CODEOWNERS, docs/CODEOWNERS, GitHub's order; either
 only raises, so a lane editing it never lowers its own tier; none at either: no path) include `@<owner>`,
