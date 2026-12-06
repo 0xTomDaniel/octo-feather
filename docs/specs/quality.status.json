@@ -1,6 +1,7 @@
 {
   "spec": "quality.spec.html",
   "accepted_commit": "d08cd606cc897be8a132accd612449f2f92047b0",
+  "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-gate-green": {
       "status": "planned",
@@ -142,7 +143,7 @@
       ]
     },
     "acceptance-gate-no-model": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-public-surfaces": {
@@ -180,7 +181,7 @@
       "pr": null
     },
     "acceptance-prompt-eval": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-qa-per-case": {
@@ -188,11 +189,11 @@
       "pr": null
     },
     "acceptance-qa-isolated": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-qa-fails-before": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-qa-skill-triggers": {
@@ -272,7 +273,7 @@
       "pr": null
     },
     "acceptance-qa-cases-checked": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-finding-class": {
@@ -280,15 +281,15 @@
       "pr": null
     },
     "acceptance-verify-declared": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-verify-created": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-verify-used": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-verify-view-model": {
@@ -296,27 +297,27 @@
       "pr": null
     },
     "acceptance-verify-launch-fails": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-qc-contract": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-evidence-record": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-evidence-read": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-verify-map-current": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-verify-maintain": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-qc-capture": {
@@ -496,7 +497,7 @@
       ]
     },
     "acceptance-decision-log-schema": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-parity-pass-due": {

@@ -1,9 +1,10 @@
 {
   "spec": "skills.spec.html",
   "accepted_commit": "bfef2f428571fb62c71a5df0454adaec0f9d3916",
+  "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-patch-only": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-skill-frontmatter": {
@@ -32,27 +33,27 @@
       "pr": null
     },
     "acceptance-repo-skill-roles": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-verification-pi": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-tracker-linear": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-tracker-default": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-tracker-unknown": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-tracker-scripts": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-browser": {
@@ -60,7 +61,7 @@
       "pr": null
     },
     "acceptance-notice": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     }
   }
