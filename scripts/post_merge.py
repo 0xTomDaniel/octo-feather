@@ -1262,6 +1262,8 @@ def _map_build(  # noqa: PLR0913 (the build's parts)
     try:
         _git(at, "worktree", "add", "--detach", "--force", str(tree), m, what="clone")
         with tempfile.TemporaryFile("w+") as f:
+            # the cap counts from before the build starts: never from a moment after it already ran
+            t0 = time.monotonic()
             p = subprocess.Popen(
                 cmd,
                 cwd=tree,
@@ -1274,7 +1276,6 @@ def _map_build(  # noqa: PLR0913 (the build's parts)
             with _build_locked(maps) as b:
                 if b["running"]:
                     b["running"] = {**b["running"], "pgid": p.pid, "tmp": tmp}
-            t0 = time.monotonic()
             while p.poll() is None:
                 if cap is not None and (took := time.monotonic() - t0) >= cap:
                     _stop_group(p)
@@ -1587,6 +1588,7 @@ def _lever(d: Path, tree: Path, case: str, log: Path, left: float) -> tuple[int 
     gone = {*AGENT_VARS, "HERDR_PANE_ID"}
     env = {k: v for k, v in os.environ.items() if k not in gone}
     env["PYTHONUNBUFFERED"] = "1"  # its lines in the order it wrote them, the refusal last
+    end = time.monotonic() + max(left, 0.1)  # from before it starts, as _map_build's cap
     with log.open("w") as f:
         try:
             p = subprocess.Popen(
@@ -1602,7 +1604,6 @@ def _lever(d: Path, tree: Path, case: str, log: Path, left: float) -> tuple[int 
             f.write(f"{LEVER} {case} not run: {e}\n")
             return 126, f"{LEVER} {case} not run: {e}"
         _set(d, "lever", {"case": case, "pgid": p.pid})
-        end = time.monotonic() + max(left, 0.1)
         try:
             while (rc := p.poll()) is None:
                 text = log.read_text(encoding="utf-8", errors="replace")
