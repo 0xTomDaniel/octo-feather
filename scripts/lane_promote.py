@@ -2,12 +2,14 @@
 """lane_promote: `octo-feather-lane promote SLUG` (its HELP below), and the prototype history it and
 octo-feather-spec-pr read: a candidate (lane 1's layout, scripts/octo-feather-prototype --help, The
 candidate on disk) and the spec PR's removing commit (prototyping #to-main-strip, #to-main-promote;
-#1461). Read-only git but the one commit promote makes, and its pending ref and pid file while the
-lane's worktree moves to it (#1462)."""
+#1461). Read-only git but the one commit promote makes, its backup ref (a commit built in a
+scratch index) and its pending ref and pid file while the lane's worktree moves to it (#1462)."""
 
 from __future__ import annotations
 
+import hashlib
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -22,6 +24,9 @@ PROMOTED = "Prototype-Promoted"
 GIT_FIX = "see git's message"
 # The promotion commit recorded before the worktree moves to it, per lane branch (--help).
 PENDING = "refs/octo-feather/promote/"
+# The lane's index and worktree as they were before a move, per lane branch (--help, backup).
+BACKUP = "refs/octo-feather/promote-backup/"
+SNAPSHOT = "Prototype-Pending"  # the backup commit's trailer: the pending commit it was taken for
 DIRTY = "the working tree has uncommitted changes; fix: commit or stash them, then rerun"
 
 
@@ -124,10 +129,12 @@ def ready(main: str) -> tuple[str, bool]:
     return branch, bool(dirty) or Path(git("rev-parse", "--git-path", "index.lock")).exists()
 
 
-def moved(target: str, branch: str, *cmd: str) -> None:
-    """The worktree, index and BRANCH moved to TARGET by git CMD, the one write a lane sees. Before
-    it, TARGET is the pending ref and the pid file names the git that moves them (written by that
-    process before git starts), so a run killed inside it is finished by the next (resumed)."""
+def moved(target: str, branch: str, *cmd: str) -> str:
+    """The worktree, index and BRANCH moved to TARGET by git CMD, the one write a lane sees; the
+    restore line of the backup taken first (backed_up()). Before the move, TARGET is the pending
+    ref and the pid file names the git that moves them (written by that process before git
+    starts), so a run killed inside it is finished by the next (resumed)."""
+    restore = backed_up(branch, target)
     pid = Path(git("rev-parse", "--git-path", "octo-feather/promote.pid"))
     pid.parent.mkdir(parents=True, exist_ok=True)
     git("update-ref", PENDING + branch, target)
@@ -138,10 +145,151 @@ def moved(target: str, branch: str, *cmd: str) -> None:
     argv = ["git", *cmd]
     p = subprocess.run(argv, capture_output=True, text=True, check=False, preexec_fn=mark)
     if p.returncode:
-        msg = f"git {' '.join(cmd)} failed: {(p.stderr or p.stdout).strip()}; fix: {GIT_FIX}"
+        why = (p.stderr or p.stdout).strip()
+        msg = f"git {' '.join(cmd)} failed: {why}; fix: {GIT_FIX}; {restore}"
         raise Refuse(msg)
     git("update-ref", "-d", PENDING + branch)
     pid.unlink(missing_ok=True)
+    return restore
+
+
+def restore_line(ref: str) -> str:
+    return f"backup {ref}, restore: git read-tree -u --reset {ref} && git read-tree {ref}^2"
+
+
+def backed_up(branch: str, target: str) -> str:
+    """The backup of the lane's index and worktree before a move to TARGET, as its restore line:
+    the ref BACKUP<branch>, a commit whose tree is the worktree (tracked and untracked files, and
+    every ignored one the move could touch: reachable()), its second parent's tree the index, its
+    trailer `Prototype-Pending: TARGET`. One already taken for TARGET is kept when it still holds
+    the lane's state (a rerun after a kill), so what a cut move removed stays in it; else a new one
+    (the old kept in the ref's reflog). Taken in a scratch index (GIT_INDEX_FILE): the lane's
+    index and worktree are not written. Refused, naming the paths, when the backup does not hold
+    every index entry and every reachable worktree entry the move would change (uncovered())."""
+    ref = BACKUP + branch
+    old = run(["git", "rev-parse", "--verify", "-q", ref]).stdout.strip()
+    if old and trailer(old, SNAPSHOT) == [target]:
+        if not (bad := uncovered(old, target)):
+            return restore_line(ref)
+        msg = (
+            f"changes made since the backup {ref} was taken are not in it: {', '.join(bad)}; "
+            f"nothing written; fix: commit, stash or move them, then rerun; {restore_line(ref)}"
+        )
+        raise Refuse(msg)
+    top = git("rev-parse", "--show-toplevel")
+    scratch = Path(git("rev-parse", "--git-path", "octo-feather/backup.index")).resolve()
+    scratch.parent.mkdir(parents=True, exist_ok=True)
+    index = Path(git("rev-parse", "--git-path", "index"))
+    if index.exists():
+        shutil.copyfile(index, scratch)
+    else:
+        scratch.unlink(missing_ok=True)
+    env = os.environ | {"GIT_INDEX_FILE": str(scratch), "GIT_LITERAL_PATHSPECS": "1"}
+
+    def scratch_git(*args: str, stdin: str | None = None) -> str:
+        argv = ["git", "-C", top, *args]
+        p = subprocess.run(argv, input=stdin, env=env, capture_output=True, text=True, check=False)
+        if p.returncode:
+            why = (p.stderr or p.stdout).strip()
+            msg = f"backup: git {' '.join(args)} failed: {why}; nothing written; fix: {GIT_FIX}"
+            raise Refuse(msg)
+        return p.stdout.strip()
+
+    head = git("rev-parse", "HEAD")
+    index_tree = scratch_git("write-tree")
+    scratch_git("add", "-A")
+    paths = sorted(reachable(Path(top), set(tree_entries(target)) | set(index_entries() or {})))
+    if paths:
+        listed = "\0".join(paths) + "\0"
+        scratch_git("add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul", stdin=listed)
+    tree = scratch_git("write-tree")
+    scratch.unlink(missing_ok=True)
+    i = git("commit-tree", index_tree, "-p", head, "-m", "Promote backup: the index")
+    msg = (
+        f"Promote backup of {branch} before its move to {target[:12]}\n\nThe worktree (tracked, "
+        "untracked, and ignored where the move reaches); the second parent's tree the index. "
+        f"Restore: git read-tree -u --reset {ref} && git read-tree {ref}^2\n\n{SNAPSHOT}: {target}"
+    )
+    b = git("commit-tree", tree, "-p", head, "-p", i, "-m", msg)
+    git("update-ref", "--create-reflog", "-m", f"promote backup for {target}", ref, b)
+    if bad := uncovered(b, target):
+        msg = (
+            f"the backup {ref} does not hold what the move would change: {', '.join(bad)}; "
+            "nothing moved; fix: move those aside, then rerun"
+        )
+        raise Refuse(msg)
+    return restore_line(ref)
+
+
+def reachable(top: Path, paths: set[str]) -> set[str]:
+    """Every worktree entry, not a directory, a move onto or off PATHS could replace or remove:
+    each path's first component that is no real directory (a file, a symlink, a special file),
+    and everything below a path that is a real directory. No symlink followed."""
+    out: set[str] = set()
+    for x in paths:
+        parts, f = Path(x).parts, top
+        for i, part in enumerate(parts):
+            f /= part
+            if f.is_symlink() or (f.exists() and not f.is_dir()):
+                out.add("/".join(parts[: i + 1]))
+                break
+            if not f.exists():
+                break
+            if i == len(parts) - 1:
+                for root, subdirs, names in os.walk(f):
+                    here = Path(root).relative_to(top)
+                    links = [d for d in subdirs if (Path(root) / d).is_symlink()]
+                    out |= {str(here / n) for n in names + links}
+    return out
+
+
+def worktree_entries(top: Path, paths: list[str], *, filemode: bool) -> dict[str, Entry]:
+    """PATHS' worktree entries (none a directory), as worktree_entry() reads one, hashed in one
+    git call (hash-object --stdin-paths, each path's clean filter applied)."""
+    out: dict[str, Entry] = {}
+    files = [x for x in paths if not (top / x).is_symlink() and (top / x).is_file()]
+    fmt = run(["git", "rev-parse", "--show-object-format"]).stdout.strip() or "sha1"
+    for x in paths:
+        f = top / x
+        if f.is_symlink():  # git stores a link's target as its blob
+            data = os.fsencode(f.readlink())
+            out[x] = ("120000", hashlib.new(fmt, b"blob %d\0" % len(data) + data).hexdigest())
+        elif x not in files:
+            out[x] = ("?", "")
+    if any("\n" in x for x in files):
+        return out | {x: e for x in files if (e := worktree_entry(top, x, filemode=filemode))}
+    argv = ["git", "-C", str(top), "hash-object", "--stdin-paths"]
+    p = subprocess.run(argv, input="\n".join(files), capture_output=True, text=True, check=False)
+    oids = p.stdout.split()
+    if p.returncode or len(oids) != len(files):
+        return out | dict.fromkeys(files, ("?", ""))
+    for x, oid in zip(files, oids, strict=True):
+        mode = ("100755" if os.access(top / x, os.X_OK) else "100644") if filemode else "*"
+        out[x] = (mode, oid)
+    return out
+
+
+def uncovered(b: str, target: str) -> list[str]:
+    """The paths the move to TARGET would change whose current state backup B does not hold:
+    each index entry neither TARGET's nor B's index's (its second parent's tree); each reachable
+    worktree entry neither TARGET's nor B's worktree's (its tree), by mode and content."""
+    new, saved, saved_index = tree_entries(target), tree_entries(b), tree_entries(f"{b}^2")
+    index = index_entries()
+    if index is None:
+        return sorted(x.split("\t", 1)[1] for x in git("ls-files", "-u", "-z").split("\0") if x)
+    bad = {x for x, e in index.items() if e not in (new.get(x), saved_index.get(x))}
+    top = Path(git("rev-parse", "--show-toplevel"))
+    said = run(["git", "config", "--type=bool", "core.fileMode"]).stdout.strip()
+    filemode = said != "false"
+
+    def norm(e: Entry | None) -> Entry | None:
+        return ("*", e[1]) if e and not filemode and e[0] in ("100644", "100755") else e
+
+    paths = sorted(reachable(top, set(new) | set(index)))
+    for x, e in worktree_entries(top, paths, filemode=filemode).items():
+        if e not in (norm(new.get(x)), norm(saved.get(x))):
+            bad.add(x)
+    return sorted(bad)
 
 
 Entry = tuple[str, str]  # (mode, object id) of one path, as git's index and trees hold it
@@ -265,14 +413,14 @@ def alive(pid: int) -> bool:
     return True
 
 
-def resumed(branch: str, r: str) -> str | None:
+def resumed(branch: str, r: str) -> tuple[str, str] | None:
     """The pending promotion of R on BRANCH finished, when a run was killed while its worktree
     moved (moved()): the pending ref P carries `Prototype-Promoted: R`, HEAD is P or P's parent,
     the index and worktree are a state that move leaves (interrupted()), and git's index lock is
     gone or left by a git no longer running (the pid file's). Then the worktree, index and branch
-    moved to P; P returned. None when no such pending promotion stands; refused, naming the paths
-    or the running git, when one stands but its state is not one the move leaves. Nothing written
-    but the finish."""
+    moved to P (moved(): backup first); P and the backup's restore line returned. None when no
+    such pending promotion stands; refused, naming the paths or the running git, when one stands
+    but its state is not one the move leaves."""
     p = run(["git", "rev-parse", "--verify", "-q", PENDING + branch]).stdout.strip()
     if not p or trailer(p, PROMOTED) != [r]:
         return None
@@ -297,8 +445,7 @@ def resumed(branch: str, r: str) -> str | None:
             msg = f"{lock} is held by {who}; nothing written; fix: let it end, then rerun"
             raise Refuse(msg)
         lock.unlink()
-    moved(p, branch, "reset", "-q", "--hard", p)
-    return p
+    return p, moved(p, branch, "reset", "-q", "--hard", p)
 
 
 def first(branch: str, main: str, r: str) -> str | None:
@@ -332,10 +479,12 @@ def cmd_promote(args: list[str]) -> int:
     branch, dirty = ready(main)
     r, c = found(main, slug)
     if dirty:
-        if not (done := resumed(branch, r)):
+        if not (finished := resumed(branch, r)):
             raise Refuse(DIRTY)
+        done, restore = finished
         subject = git("log", "-1", "--format=%s", done)
         sys.stdout.write(f"promote: ok {done} {subject} (resumed: a run killed partway)\n")
+        sys.stdout.write(f"promote: {restore}\n")
         return 0
     for sha, v in marked(main, PROMOTED):
         if v == r:
@@ -364,8 +513,9 @@ def cmd_promote(args: list[str]) -> int:
         f"#to-main-promote).\n\nOwners: none\n{PROMOTED}: {r}"
     )
     new = git("commit-tree", said[0], "-p", "HEAD", "-m", msg)
-    moved(new, branch, "merge", "-q", "--ff-only", new)
+    restore = moved(new, branch, "merge", "-q", "--ff-only", new)
     sys.stdout.write(f"promote: ok {new} {subject} (candidate {c[:12]}, removed by {r[:12]})\n")
+    sys.stdout.write(f"promote: {restore}\n")
     return 0
 
 
@@ -390,31 +540,41 @@ removing commit names only the accepted candidate, whose first parent already wi
 one, so only the newest candidate's change comes back.
 Refuses (exit 1, the branch unchanged), naming the fix: no such commit, saying a spike and a
 throwaway prototype have no promotion (a spec shaped with one, whose spec PR holds no removing
-commit; or the spec PR not merged, or not with a merge commit; only main's history is read, never
-a prototype session's checkout); main already holding a promotion of it; a branch with commits not
-on main (unless its first one is this promotion: it prints that commit, exit 0) or behind main;
-uncommitted changes; a conflict, naming each file. A refusal writes nothing: the branch, its index
-and worktree stay byte-for-byte as they were. Conflicts are git's textual ones only; a semantic
-conflict (both sides merge clean, the result wrong) is the lane's gate and review's to catch.
-Renames, deletions, and a dependency manifest and lockfile both sides changed come back as git
-merges them. The one write is the last step, the worktree moved to the commit made (git merge
---ff-only), which git does file by file: before it, the commit is recorded as the pending ref
+commit; or the spec PR not merged, or not with a merge commit; only main's history is read, never a
+prototype session's checkout); main already holding a promotion of it; a branch with commits not on
+main (unless its first one is this promotion: it prints that commit, exit 0) or behind main;
+uncommitted changes; a conflict, naming each file. A refusal writes nothing to the branch, its index
+or worktree: they stay byte-for-byte as they were (one at or after the backup leaves that ref).
+Conflicts are git's textual ones only; a semantic conflict (both sides merge clean, the result
+wrong) is the lane's gate and review's to catch. Renames, deletions, and a dependency manifest and
+lockfile both sides changed come back as git merges them. The one write is the last step, the
+worktree moved to the commit made (git merge --ff-only), which git does file by file and which
+deletes ignored files in its way. Before it, promote backs the lane up:
+refs/octo-feather/promote-backup/<branch>, a commit whose tree is the worktree (every tracked and
+untracked file, and every ignored file or symlink the move could replace or remove: at or above a
+path either the index or the commit holds, or below one that is a directory; other ignored content,
+a .venv or node_modules elsewhere, is not taken, as the move cannot reach it) and whose second
+parent's tree is the index, built in a scratch index so the lane's index and worktree are not
+written, its trailer `Prototype-Pending: <commit>`. It then checks the backup holds every index
+entry and every such worktree entry (type, mode, content through git's clean filter) the move would
+change, else refuses naming them, nothing moved. After the move promote prints `promote: backup
+<ref>, restore: git read-tree -u --reset <ref> && git read-tree <ref>^2`, the one command that puts
+that worktree and index back. Then the commit is recorded as the pending ref
 refs/octo-feather/promote/<branch> and the moving git's pid in <git dir>/octo-feather/promote.pid,
-both removed once it ends. Killed before that step, the branch is unchanged; killed inside it, a
-rerun finishes it (prints `promote: ok <commit> <subject> (resumed: a run killed partway)`) when
-HEAD is the pending commit or its parent, git's index lock is gone or left by that pid no longer
-running, and the index and worktree are exactly a state git's move from the parent's tree to the
-pending commit's can leave at any point: the index entry for entry (mode and object, none unmerged)
-the parent's tree or the commit's; outside the paths the trees differ in, the worktree as the index
-holds it; each such path the parent's entry, the commit's (type, mode, content through git's clean
-filter), absent, or a directory where either tree has one; each directory only one tree has, absent
-or holding only paths and directories of either tree. Then it moves the worktree, index and branch
-to that commit (git reset --hard), recorded the same way, and a rerun ends promoted. With a pending
-commit standing, any other state refuses naming each path not in such a state (`a run killed
-partway left changes no move between the trees leaves: <paths>; nothing written`): a file whose
-own write the kill cut (content of neither tree) cannot be told from a user's change made after,
-so both refuse and nothing is overwritten; undone (git checkout -- <file>), a rerun resumes. An
-index lock held by a running git refuses naming it. With none standing, uncommitted changes refuse
-as above.
+both removed once it ends. Killed before the move, the branch is unchanged; killed inside it, a
+rerun finishes it (prints `promote: ok <commit> <subject> (resumed: a run killed partway)` and the
+backup line) when HEAD is the pending commit or its parent, git's index lock is gone or left by that
+pid no longer running, and the index and worktree are a state git's move from the parent's tree to
+the pending commit's can leave (the expected-state check: the index entry for entry the parent's
+tree or the commit's; outside the paths the trees differ in, the worktree as the index holds it;
+each such path the parent's entry, the commit's, absent, or a directory where either tree has one;
+each directory only one tree has, absent or holding only paths and directories of either tree): it
+keeps the backup taken for that commit when it still holds everything the reset would change (else
+refuses naming what is not in it), then moves the worktree, index and branch to the commit (git
+reset --hard), recorded the same way. With a pending commit standing, a state the check does not
+recognise refuses naming each path (`a run killed partway left changes no move between the trees
+leaves: <paths>; nothing written`): a file whose own write the kill cut cannot be told from a user's
+change made after, so both refuse; undone (git checkout -- <file>), a rerun resumes. An index lock
+held by a running git refuses naming it. With none standing, uncommitted changes refuse as above.
 """,
 }
