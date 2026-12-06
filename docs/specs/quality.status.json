@@ -43,8 +43,8 @@
     "acceptance-map-after-merge": {
       "status": "built",
       "pr": 1449,
-      "record": "20261205T161052Z-ba28fccd",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261205T233328Z-9b241e43",
+      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
       "tests": [
         "tests/gate/kit/test_fast_map.py",
         "tests/gate/kit/test_lane_post_merge_map.py"
@@ -53,8 +53,8 @@
     "acceptance-map-full-daily": {
       "status": "built",
       "pr": 1246,
-      "record": "20261205T161053Z-fda8a69e",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261205T233328Z-3fbd6b52",
+      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_map.py"
       ]
@@ -62,8 +62,8 @@
     "acceptance-map-build-failed": {
       "status": "built",
       "pr": 1246,
-      "record": "20261205T161053Z-3d82b913",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261205T233328Z-9bf56055",
+      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
       "tests": [
         "tests/gate/kit/test_lane_post_merge_map.py"
       ]

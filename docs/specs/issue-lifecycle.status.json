@@ -380,8 +380,8 @@
     "acceptance-checkout-follows-main": {
       "status": "built",
       "pr": 1086,
-      "record": "20261205T161035Z-135f0b20",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261205T233308Z-06129ece",
+      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
       "tests": [
         "tests/gate/kit/lane_post_merge.py"
       ]
@@ -389,8 +389,8 @@
     "acceptance-checkout-kept": {
       "status": "built",
       "pr": 1086,
-      "record": "20261205T161036Z-911739be",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261205T233308Z-5166fa39",
+      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
       "tests": [
         "tests/gate/kit/lane_post_merge.py"
       ]
@@ -398,8 +398,8 @@
     "acceptance-stale-agents": {
       "status": "built",
       "pr": 1145,
-      "record": "20261205T161036Z-0ad6c186",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261205T233309Z-5510fa8b",
+      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
       "tests": [
         "tests/gate/kit/lane_stale.py"
       ]

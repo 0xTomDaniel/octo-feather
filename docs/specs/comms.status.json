@@ -22,8 +22,8 @@
     "acceptance-worker-ended": {
       "status": "built",
       "pr": 833,
-      "record": "20261204T184823Z-09b9630d",
-      "commit": "59954bee72b4023d7971127abc061111688ef2d2",
+      "record": "20261205T233258Z-aeff48ba",
+      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
       "tests": [
         "tests/gate/kit/test_handoff_ended.py"
       ]
@@ -85,8 +85,8 @@
     "acceptance-director-worker-resume": {
       "status": "built",
       "pr": 1301,
-      "record": "20261204T184824Z-15ebd81e",
-      "commit": "59954bee72b4023d7971127abc061111688ef2d2",
+      "record": "20261205T233259Z-1aec02db",
+      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
