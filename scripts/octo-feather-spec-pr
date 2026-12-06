@@ -29,7 +29,8 @@ nothing and exits 0. The steps, in order:
             status file on origin's default branch (none: every criterion new): added, removed
             and kept ids printed, and the ones whose criterion text this PR changes (the
             accepted spec against the spec on origin's default branch as merged); a kept row
-            whose content changed refuses. A spec on the default branch with no status file
+            whose content changed refuses, but a prior row whose text this PR changes, which
+            init makes planned. A spec on the default branch with no status file
             there: init writes each criterion whose text is unchanged prior, the rest planned
             (issue-lifecycle #spec-status-prior). The written rows counted apart: new planned,
             changed planned (text this PR changes) and prior. Then one octo-feather-spec-status
@@ -456,7 +457,8 @@ def reworded(spec: str, commit: str, main: str, ids: list[str]) -> list[str]:
 
 def status_change(spec: str, status: str, commit: str, main: str) -> tuple[Change, list[str]]:
     """SPEC's status file, just written by init, against MAIN's: what changed, and the kept rows
-    whose content changed."""
+    whose content changed, but for a prior row whose text this PR changes, which init makes
+    planned (issue-lifecycle #spec-status-prior: the one kept-row change allowed)."""
     on_main = run(["git", "show", f"{main}:{status}"])
     old = rows(f"{main}'s {status}", on_main.stdout if on_main.returncode == 0 else "")
     new = rows(status, Path(status).read_text())
@@ -474,7 +476,12 @@ def status_change(spec: str, status: str, commit: str, main: str) -> tuple[Chang
         changed=[i for i in planned if i in text],
         prior=[i for i in new if new[i]["status"] == "prior"],
     )
-    return diff, [i for i in kept if old[i] != new[i]]
+    demoted = {"status": "planned", "pr": None}
+
+    def allowed(i: str) -> bool:
+        return old[i]["status"] == "prior" and new[i] == demoted and i in text
+
+    return diff, [i for i in kept if old[i] != new[i] and not allowed(i)]
 
 
 def status_files(
