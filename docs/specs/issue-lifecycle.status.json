@@ -461,8 +461,8 @@
     "acceptance-tier-interface-call": {
       "status": "built",
       "pr": 1501,
-      "record": "20261206T094923Z-324a552b",
-      "commit": "ee4cfd3bf45f439f63654c463f9d5271d39309bb",
+      "record": "20261206T114256Z-0c7245fd",
+      "commit": "07ef81bbd791a5a83d69257d86b74a4e92623d90",
       "tests": [
         "tests/gate/kit/lane_merge_interface.py",
         "tests/gate/kit/spec_status_interface.py"
