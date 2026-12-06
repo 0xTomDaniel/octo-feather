@@ -441,9 +441,12 @@ def promote_killed_checkout(s: Scratch) -> None:
     partial-promotion): the prototype changes a.txt and adds z.txt, whose smudge filter (the lane's
     .gitattributes, its config) touches a mark and, while a flag file exists, sleeps. Started in
     its own process group, `octo-feather-lane promote p` is SIGKILLed with its git once the filter
-    runs: a.txt holds the prototype's text, HEAD main's tip, git's index lock left. A README edit
-    (a path the promotion does not change) makes the rerun refuse as uncommitted changes,
-    nothing changed; undone, the rerun is killed the same way inside its own move; the next,
+    runs: a.txt holds the prototype's text, HEAD main's tip, git's index lock left. Each of these
+    makes the rerun refuse as uncommitted changes, the lane byte-for-byte unchanged (snapshot):
+    a README edit (a path the promotion does not change); with the lock removed, README and then
+    a.txt staged as "my staged work" with the worktree text put back to an allowed state (the
+    staged text still in the index after); a.txt made executable (mode 0755 kept). Each undone,
+    the rerun is killed the same way inside its own move; the next,
     the flag gone, exits 0 `(resumed: a run killed partway)`: the lane promoted whole, its tree
     clean, no pending ref left."""
     base: Files = {"README": "r\n", "a.txt": "a\n", ".gitattributes": "z.txt filter=slow\n"}
@@ -477,14 +480,36 @@ def promote_killed_checkout(s: Scratch) -> None:
     assert s.git(w, "rev-parse", "HEAD") == main_tip
     assert (w / "a.txt").read_text() == "proto\n", "not killed inside the move"
     assert (w / ".git" / "index.lock").exists(), "git's lock not left"
+
+    def refused(what: str) -> None:
+        before = snapshot(s, w)
+        r = s.run([CMD, "promote", "p"], cwd=w, want=1)
+        assert "the working tree has uncommitted changes" in r.err, (what, r.err)
+        assert snapshot(s, w) == before, f"a refused rerun changed the lane: {what}"
+
     (w / "README").write_text("mine\n")
-    before = snapshot(s, w)
-    r = s.run([CMD, "promote", "p"], cwd=w, want=1)
-    assert "the working tree has uncommitted changes" in r.err, r.err
-    assert snapshot(s, w) == before, "a refused rerun changed the lane"
+    refused("README edited")
     (w / "README").write_text("r2\n")
+    (w / ".git" / "index.lock").unlink()  # a user's stale-lock removal, as git add needs
+    for path, kept in (("README", "r2\n"), ("a.txt", "proto\n")):
+        (w / path).write_text("my staged work\n")
+        s.git(w, "add", path)
+        (w / path).write_text(kept)  # the worktree an allowed state; only the index differs
+        refused(f"{path} staged")
+        assert s.git(w, "show", f":{path}") == "my staged work", f"{path}'s staged text lost"
+        s.git(w, "reset", "-q", "--", path)
+    (w / "a.txt").chmod(0o755)
+    refused("a.txt made executable")
+    assert (w / "a.txt").stat().st_mode & 0o777 == 0o755, "a.txt's mode reset"
+    (w / "a.txt").chmod(0o644)
     killed()
     flag.unlink()
+    resumed_whole(s, w, main_tip)
+
+
+def resumed_whole(s: Scratch, w: Path, main_tip: str) -> None:
+    """promote_killed_checkout's last run: exit 0 resumed, the lane promoted whole on MAIN_TIP
+    (a.txt changed, z.txt added), its tree clean, no pending ref; a rerun prints the same commit."""
     r = s.run([CMD, "promote", "p"], cwd=w)
     head = s.git(w, "rev-parse", "HEAD")
     assert r.out.startswith(f"promote: ok {head} Promote prototype p onto main "), r.out
