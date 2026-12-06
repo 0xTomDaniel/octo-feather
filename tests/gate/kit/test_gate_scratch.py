@@ -3,13 +3,15 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 
 from collections.abc import Callable
 
+import pytest
 from gate_scratch import exits, killed
 
 Case = Callable[..., None]
 
 
-def test_exits(case: Case) -> None:
-    case(exits)
+@pytest.mark.parametrize("how", ["green", "red", "term"])
+def test_exits(case: Case, how: str) -> None:
+    case(exits, how)
 
 
 def test_killed(case: Case) -> None:

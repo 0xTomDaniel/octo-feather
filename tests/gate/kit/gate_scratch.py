@@ -4,10 +4,11 @@ tests/b.sh, a stand-in slot), its factory dir the scenario's own (OCTO_FEATHER_S
 sweep never reaches the box's other runs. tests/b.sh writes its TMPDIR to the probe, and with HOLD
 set says `held` and sleeps.
 
-exits: the copy's gate green, then red (an em dash committed), then stopped by SIGTERM to its
-process group while b.sh sleeps: each leaves the factory dir empty; the items' TMPDIR was a root
-in it; the box file, the per-run MISE_STATE_DIR and uv's locks were in that root too (nothing new
-in the caller's TMPDIR, just's own aside: own()).
+exits (green, red, term): the copy's gate green, red (an em dash committed), or stopped by
+SIGTERM to its process group while b.sh sleeps: each leaves the factory dir empty; the items'
+TMPDIR was a root in it (red's static check stops the run before b.sh says); the box file, the
+per-run MISE_STATE_DIR and uv's locks were in that root too (nothing new in the caller's TMPDIR,
+just's own aside: own()).
 killed: the copy's gate SIGKILLed with its process group while b.sh sleeps leaves its root; the
 next gate run removes it before its items run, naming it and its size, and leaves the factory
 dir empty at its end.
@@ -98,33 +99,32 @@ def item_tmp(s: Scratch) -> str:
     )
 
 
-def exits(s: Scratch) -> None:
+def exits(s: Scratch, how: str) -> None:
+    """HOW: green, red (an em dash committed) or term (SIGTERM to its group while b.sh sleeps)."""
     k, f = world(s)
-    caller_tmp = s.env["TMPDIR"]
-    before = own(Path(caller_tmp))
-    rc, out = gate(s, k, f)
-    assert rc == 0, f"green: exit {rc}\n{out}"
-    assert item_tmp(s).startswith(f"{f}/gate."), f"items' TMPDIR {item_tmp(s)}, want a root in {f}"
-    assert entries(f) == [], f"green left {entries(f)}\n{out}"
-    (k / "red.txt").write_text(f"one {DASH} dash\n")
-    s.git(k, "add", "red.txt")
-    s.git(k, "commit", "-qm", "red")
-    rc, out = gate(s, k, f)
-    assert rc != 0, f"red: exit 0\n{out}"
-    assert entries(f) == [], f"red left {entries(f)}\n{out}"
-    s.git(k, "rm", "-q", "red.txt")
-    s.git(k, "commit", "-qm", "green")
-    p = held(s, k, f)
-    os.killpg(p.pid, signal.SIGTERM)
-    p.wait(timeout=120)
-    out = (s.root / "out").read_text()
-    for _ in range(100):  # the group's last process ends after the one waited for
-        if not entries(f):
-            break
-        time.sleep(0.1)
-    assert entries(f) == [], f"SIGTERM left {entries(f)}\n{out}"
-    left = own(Path(caller_tmp))
-    assert left == before, f"left in the caller's TMPDIR: {left}, before {before}"
+    caller_tmp = Path(s.env["TMPDIR"])
+    before = own(caller_tmp)
+    if how == "term":
+        p = held(s, k, f)
+        os.killpg(p.pid, signal.SIGTERM)
+        p.wait(timeout=120)
+        out = (s.root / "out").read_text()
+        for _ in range(100):  # the group's last process ends after the one waited for
+            if not entries(f):
+                break
+            time.sleep(0.1)
+    else:
+        if how == "red":
+            (k / "red.txt").write_text(f"one {DASH} dash\n")
+            s.git(k, "add", "red.txt")
+            s.git(k, "commit", "-qm", "red")
+        rc, out = gate(s, k, f)
+        assert (rc == 0) == (how == "green"), f"{how}: exit {rc}\n{out}"
+    tmp = item_tmp(s) if how != "red" else f"{f}/gate."
+    assert tmp.startswith(f"{f}/gate."), f"items' TMPDIR {tmp}, want a root in {f}\n{out}"
+    assert entries(f) == [], f"{how} left {entries(f)}\n{out}"
+    left = own(caller_tmp)
+    assert left == before, f"{how} left in the caller's TMPDIR: {left}, before {before}"
 
 
 def killed(s: Scratch) -> None:
