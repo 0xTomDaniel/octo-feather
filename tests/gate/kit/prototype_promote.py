@@ -532,14 +532,14 @@ def resumed_whole(s: Scratch, w: Path, main_tip: str) -> None:
     r = s.run([CMD, "promote", "p"], cwd=w)
     head = s.git(w, "rev-parse", "HEAD")
     assert r.out.startswith(f"promote: ok {head} Promote prototype p onto main "), r.out
-    assert r.out.endswith("(resumed: a run killed partway)"), r.out
+    assert r.out.splitlines()[0].endswith("(resumed: a run killed partway)"), r.out
     assert s.git(w, "rev-list", f"{main_tip}..HEAD").split() == [head]
     changed = s.git(w, "diff", "--name-status", main_tip, "HEAD").splitlines()
     assert changed == ["M\ta.txt", "A\tz.txt"], changed
     assert (w / "a.txt").read_text() == "proto\n"
     assert (w / "z.txt").read_text() == "z\n"
     assert s.git(w, "status", "--porcelain", "--untracked-files=all") == ""
-    assert s.git(w, "for-each-ref", "refs/octo-feather/") == "", "pending ref left"
+    assert s.git(w, "for-each-ref", "refs/octo-feather/promote/") == "", "pending ref left"
     again = s.run([CMD, "promote", "p"], cwd=w)
     assert again.out.startswith(f"promote: ok {head} "), again.out
 
@@ -661,10 +661,243 @@ def resumed_to(s: Scratch, w: Path, env: dict[str, str], tree: str, at: str) -> 
     """The rerun in W after a kill at AT: exit 0 resumed, HEAD's tree TREE, clean, no pending
     ref."""
     r = s.run([CMD, "promote", "p"], cwd=w, env=env)
-    assert r.out.endswith("(resumed: a run killed partway)"), (at, r.out)
+    assert r.out.splitlines()[0].endswith("(resumed: a run killed partway)"), (at, r.out)
     assert s.git(w, "rev-parse", "HEAD^{tree}") == tree, at
     assert s.git(w, "status", "--porcelain", "--untracked-files=all") == "", at
-    assert s.git(w, "for-each-ref", "refs/octo-feather/") == "", at
+    assert s.git(w, "for-each-ref", "refs/octo-feather/promote/") == "", at
+
+
+# The backup sweep's target: the prototype adds add_f, add_l, add_d and z.txt, removes old/
+# (old/r.py renamed to new/r.py) and retypes d2f (directory d2f/x to file d2f). Strays, ignored
+# by the lane's .gitignore (git's own move deletes ignored content it is in the way of): a file, a
+# symlink and a directory at each of an added path, inside the removed directory and inside the
+# retyped one.
+SWEEP_BASE: Files = {
+    ".gitignore": "add_*\ns_*\n",
+    ".gitattributes": "z.txt filter=slow\n",
+    "README": "r\n",
+    "old/r.py": "r\n",
+    "d2f/x": "x\n",
+}
+SWEEP_PROTO: Files = {
+    "old/r.py": None,
+    "new/r.py": "r\n",
+    "d2f/x": None,
+    "d2f": "file\n",
+    "add_f": "a\n",
+    "add_l": "a\n",
+    "add_d": "a\n",
+    "z.txt": "z\n",
+}
+STRAYS: dict[str, tuple[str, str]] = {  # path: ("file", text) or ("link", target)
+    "add_f": ("file", "stray add_f\n"),
+    "add_l": ("link", "README"),
+    "add_d/x": ("file", "stray add_d\n"),
+    "old/s_f": ("file", "stray old\n"),
+    "old/s_l": ("link", "../README"),
+    "old/s_d/x": ("file", "stray old dir\n"),
+    "d2f/s_f": ("file", "stray d2f\n"),
+    "d2f/s_l": ("link", "../README"),
+    "d2f/s_d/x": ("file", "stray d2f dir\n"),
+}
+
+
+# The strays git's own move deletes before z.txt's smudge (an added path's, the retyped
+# directory's): with only these, the resume's own backup and reset run (old/'s strays are
+# unknown state to the resume's state check, which refuses).
+NOT_OLD = {p for p in STRAYS if not p.startswith("old/")}
+
+
+def strays(w: Path, which: set[str]) -> None:
+    for path, (kind, what) in STRAYS.items():
+        if path not in which:
+            continue
+        (w / path).parent.mkdir(parents=True, exist_ok=True)
+        if kind == "file":
+            (w / path).write_text(what)
+        else:
+            (w / path).symlink_to(what)
+
+
+def stray_here(w: Path, path: str) -> bool:
+    kind, what = STRAYS[path]
+    f = w / path
+    if kind == "link":
+        return f.is_symlink() and str(f.readlink()) == what
+    return not f.is_symlink() and f.is_file() and f.read_text() == what
+
+
+def held(s: Scratch, w: Path, kept: set[str], which: set[str]) -> None:
+    """The backup sweep's invariant in W: every worktree file or symlink and every index entry is
+    one of main's tree (HEAD^ of the promotion, or HEAD before it), the pending promotion's, a
+    backup's (ref refs/octo-feather/promote-backup/lane, any of its reflog: worktree tree and
+    index tree), or a stray as written; every stray is in the worktree as written or in a backup
+    (KEPT: the strays found in a backup; WHICH: those written)."""
+    backups = rev(w, "log", "-g", "--format=%H", BACKUP_REF)
+    trees: list[str] = [f"{b}{x}" for b in backups.split() for x in ("^{tree}", "^2^{tree}")]
+    trees += ["main^{tree}"]
+    promoted = rev(w, "rev-parse", "-q", "--verify", "refs/octo-feather/promote/lane")
+    head = s.git(w, "rev-parse", "HEAD")
+    trees += [f"{head}^{{tree}}"] + ([f"{promoted}^{{tree}}"] if promoted else [])
+    known: set[tuple[str, str, str]] = set()
+    for tree in trees:
+        for line in s.git(w, "ls-tree", "-r", "--full-tree", tree).splitlines():
+            meta, path = line.split("\t", 1)
+            known.add((path, meta.split()[0], meta.split()[2]))
+    for line in s.git(w, "ls-files", "-s").splitlines():
+        meta, path = line.split("\t", 1)
+        assert (path, meta.split()[0], meta.split()[1]) in known, f"index {path} held nowhere"
+    for f in sorted(w.rglob("*")):
+        rel = str(f.relative_to(w))
+        if rel.split("/", maxsplit=1)[0] == ".git" or (f.is_dir() and not f.is_symlink()):
+            continue
+        if rel in which and stray_here(w, rel):
+            continue
+        if f.is_symlink():
+            oid = s.run(["git", "hash-object", "--stdin"], stdin=str(f.readlink())).out
+            entry = (rel, "120000", oid)
+        else:
+            mode = "100755" if os.access(f, os.X_OK) else "100644"
+            entry = (rel, mode, s.git(w, "hash-object", f"--path={rel}", rel))
+        assert entry in known, f"worktree {rel} held nowhere"
+    for path in which:
+        if stray_here(w, path):
+            continue
+        assert path in kept, f"stray {path} gone and in no backup"
+
+
+BACKUP_REF = "refs/octo-feather/promote-backup/lane"
+
+
+def rev(w: Path, *args: str) -> str:
+    """git ARGS in W, its stdout; empty when git exits non-zero (a ref not there)."""
+    argv = ["git", "-C", str(w), *args]
+    p = subprocess.run(argv, capture_output=True, text=True, check=False)
+    return p.stdout.strip() if p.returncode == 0 else ""
+
+
+def restored(s: Scratch, w: Path) -> set[str]:
+    """The strays the printed restore command brings back, run in a copy of W (nothing when no
+    backup was taken: then all must still be in W)."""
+    if not rev(w, "rev-parse", "-q", "--verify", BACKUP_REF):
+        return set()
+    copy = w.parent / f"{w.name}-restored"
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(w, copy, symlinks=True)
+    (copy / ".git" / "index.lock").unlink(missing_ok=True)
+    s.git(copy, "read-tree", "-u", "--reset", BACKUP_REF)
+    s.git(copy, "read-tree", f"{BACKUP_REF}^2")
+    back = {p for p in STRAYS if (copy / p).is_symlink() or (copy / p).exists()}
+    back = {p for p in back if stray_here(copy, p)}
+    shutil.rmtree(copy)
+    return back
+
+
+def promote_backup_sweep(s: Scratch) -> None:
+    """prototyping#acceptance-promotion, no content lost at any kill point (director ruling on
+    #1462, option b): the lane holds STRAYS (ignored; a file, a symlink and a directory at a path
+    the prototype adds, inside the directory it removes and inside the one it retypes). Phase 1,
+    the promotion: per git call the clean run makes (counted through KILLER), a fresh clone killed
+    once that call ran, then a rerun, which ends promoted. Phase 2, the resume: a fresh clone whose
+    first run is killed inside git's checkout (z.txt's smudge), then per git call its rerun makes,
+    a fresh such clone whose rerun is killed once that call ran, then another rerun: with every
+    stray, the resume refuses (old/'s strays are unknown state); with only NOT_OLD, it ends
+    promoted through its own backup check and reset. After every run, killed or not,
+    held(): every worktree and index entry is main's, the promotion's, a backup's or a stray as
+    written, and every stray is in place or in a backup; and the printed restore command (git
+    read-tree -u --reset <backup> && git read-tree <backup>^2), run in a copy, brings back every
+    stray not in place. The clean run prints the restore line and ends promoted."""
+    origin = target(s, SWEEP_BASE, SWEEP_PROTO, {"README": "r2\n"})
+    sw = Sweep(s, origin)
+    w = sw.lane("clean")
+    r = s.run([CMD, "promote", "p"], cwd=w)
+    assert r.out.splitlines()[1].startswith(f"promote: backup {BACKUP_REF}, restore: "), r.out
+    sw.check(w)
+    assert sw.promote(sw.lane("counted"), 0) == 0
+    for at in range(1, int(sw.count.read_text()) + 1):
+        w = sw.lane(f"a{at}")
+        assert sw.promote(w, at) == -9, at
+        assert sw.promote(w, 0) == 0, at
+    for phase, which, rc in (("b", set(STRAYS), 1), ("c", NOT_OLD, 0)):
+        sw.which = which
+        assert sw.promote(sw.killed_in_checkout(f"{phase}0"), 0) == rc, phase
+        for at in range(1, int(sw.count.read_text()) + 1):
+            w = sw.killed_in_checkout(f"{phase}{at}")
+            assert sw.promote(w, at) in (-9, rc), (phase, at)
+            assert sw.promote(w, 0) == rc, (phase, at)
+
+
+class Sweep:
+    """promote_backup_sweep's lanes, runs and checks over ORIGIN."""
+
+    def __init__(self, s: Scratch, origin: Path) -> None:
+        self.s, self.origin, self.which = s, origin, set(STRAYS)
+        shim = s.root / "killer"
+        shim.mkdir()
+        (shim / "git").write_text(KILLER)
+        (shim / "git").chmod(0o755)
+        self.count, self.flag, self.mark = s.root / "count", s.root / "slow", s.root / "mark"
+        real = shutil.which("git", path=s.env["PATH"])
+        assert real, "no git"
+        self.env = {"PATH": f"{shim}:{s.env['PATH']}", "REAL_GIT": real}
+        self.env["KILL_COUNT"] = str(self.count)
+
+    def lane(self, name: str) -> Path:
+        """A fresh clone on lane branch `lane`, z.txt's smudge slow while the flag exists, the
+        strays written."""
+        s, w = self.s, clone(self.s, self.origin, name)
+        slow = f"touch {self.mark}; [ -e {self.flag} ] && sleep 60; cat"
+        s.git(w, "config", "filter.slow.smudge", slow)
+        s.git(w, "config", "filter.slow.clean", "cat")
+        strays(w, self.which)
+        return w
+
+    def check(self, w: Path) -> None:
+        """held() in W, and every stray not in place brought back by the restore command."""
+        back = restored(self.s, w)
+        held(self.s, w, back, self.which)
+        missing = {p for p in self.which if not stray_here(w, p)} - back
+        assert not missing, f"restore did not bring back {missing}"
+
+    def promote(self, w: Path, at: int) -> int:
+        """`octo-feather-lane promote p` in W, killed once its git call AT ran (0: never); its
+        exit, after check()."""
+        self.count.write_text("0")
+        r = subprocess.run(
+            [CMD, "promote", "p"],
+            cwd=w,
+            env=self.s.env | self.env | {"KILL_AT": str(at)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert "Traceback" not in r.stderr, r.stderr
+        self.check(w)
+        return r.returncode
+
+    def killed_in_checkout(self, name: str) -> Path:
+        """A fresh lane whose promote was SIGKILLed with its git inside the checkout (z.txt's
+        smudge), checked."""
+        w = self.lane(name)
+        self.mark.unlink(missing_ok=True)
+        self.flag.touch()
+        p = subprocess.Popen(
+            [CMD, "promote", "p"],
+            cwd=w,
+            env=self.s.env,
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        until = time.monotonic() + 30
+        while not self.mark.exists() and p.poll() is None and time.monotonic() < until:
+            time.sleep(0.02)
+        assert self.mark.exists(), f"z.txt never smudged (promote exited {p.poll()})"
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+        self.flag.unlink()
+        self.check(w)
+        return w
 
 
 if __name__ == "__main__":
@@ -677,4 +910,5 @@ if __name__ == "__main__":
         promote_throwaway,
         promote_killed_checkout,
         promote_killed_transitions,
+        promote_backup_sweep,
     )
