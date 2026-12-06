@@ -248,11 +248,10 @@ check-tests *args:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "$root"
-    # Every byte of a run's scratch under one root of the factory's, its TMPDIR, removed at its end whatever the exit,
-    # and a root a killed run left removed by the next run, named with its size (#694, #1511): this recipe run again
-    # under scripts/octo-feather-scratch run (its --help), before anything here makes scratch (uv's locks too). A nested
-    # run (GATE_NESTED) inside a root keeps it; any other run gets its own. GATE_ROOT_RUN tells the run again by its
-    # parent: the scratch command, at this shell's pid (exec keeps it); a gate inside an item inherits it, another parent.
+    # The run's scratch: this recipe run again under `octo-feather-scratch run gate` (what that gives: its --help; #1511),
+    # before anything here makes scratch (uv's locks too). A nested run (GATE_NESTED) inside a root keeps it; any other
+    # run gets its own. GATE_ROOT_RUN tells the run again by its parent: the scratch command, at this shell's pid (exec
+    # keeps it); a gate inside an item inherits it, another parent.
     if [[ -z "${GATE_NESTED:-}" || -z "${OCTO_FEATHER_SCRATCH_ROOT:-}" ]] && [[ "${GATE_ROOT_RUN:-}" != "$PPID" ]]; then
       exec python3 "$root/scripts/octo-feather-scratch" run gate -- env GATE_ROOT_RUN="$$" "$0" "$@"
     fi
