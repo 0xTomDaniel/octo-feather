@@ -100,7 +100,7 @@ command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run sp
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/fixtures/spec-status/revision"]
 
 [demo."issue-lifecycle#acceptance-status-prior-revision"]
-covers = ["scripts/octo-feather-gate", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/fixtures/spec-status/revision"]
+covers = ["scripts/octo-feather-accepted", "scripts/octo-feather-gate", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/fixtures/spec-status/revision", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
 [demo."issue-lifecycle#acceptance-status-prior-check"]
 covers = ["scripts/octo-feather-gate", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/fixtures/spec-status/revision"]

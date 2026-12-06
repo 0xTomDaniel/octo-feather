@@ -598,6 +598,49 @@ def prior_counts(s: Scratch) -> None:
     ), body
 
 
+def prior_revision(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-status-prior-revision through the spec PR: main holds b.spec.html
+    (criteria one, two) and its status file, both prior, prior_at main's spec commit; spec/rev
+    rewords two, accepted on a row of slug rev. `--dry-run`: exit 0 (the prior row's demotion is
+    the one kept-row change allowed); the status commit holds one prior, two planned with pr
+    null, prior_at unmoved; subject `spec status: rev accepted at <short>, 1 changed criterion
+    planned, 1 prior`; the body's criteria line lists acceptance-two alone. A kept row changed
+    otherwise still refuses (kept_row)."""
+    t = Target(s, "spec/rev")
+    b, st = "docs/specs/b.spec.html", "docs/specs/b.status.json"
+    one = "acceptance-one|Then it is one."
+    t.scratch("spec/rev", {b: page(one, "acceptance-two|Then it is two.")})
+    at = t.git("rev-parse", "HEAD")
+    prior = {"status": "prior", "pr": None}
+    crit = {"acceptance-one": prior, "acceptance-two": prior}
+    t.git("checkout", "-q", "main")
+    data = {"spec": "b.spec.html", "accepted_commit": at, "prior_at": at, "criteria": crit}
+    t.commit("status", {st: json.dumps(data, indent=2) + "\n"})
+    t.git("push", "-q", "origin", "main")
+    t.git("checkout", "-q", "spec/rev")
+    t.git("merge", "-q", "--ff-only", "main")
+    now = page(one, "acceptance-two|Then it is two, reworded.")
+    c = t.commit("reword two", {b: now})
+    t.accept(b, "rev", "spec:rev:p::" + b, c, acc("acc1", hashlib.sha256(now.encode()).hexdigest()))
+    overlaps(s)
+    r = t.run(0, "--dry-run")
+    oks(r.out, DRY)
+    status = json.loads((t.w / st).read_text())
+    assert status["prior_at"] == at, status
+    assert status["criteria"] == {
+        "acceptance-one": {"status": "prior", "pr": None},
+        "acceptance-two": {"status": "planned", "pr": None},
+    }, status
+    assert t.first_parents(c) == [t.git("rev-parse", "HEAD")]
+    want = f"spec status: rev accepted at {c[:8]}, 1 changed criterion planned, 1 prior"
+    assert t.git("log", "-1", "--format=%s") == want
+    body = r.out.split("the PR body:\n")[1].splitlines()
+    assert body[1] == (
+        "Criteria: b: 0 new and 1 changed planned (acceptance-two); 1 prior; "
+        "2 existing rows kept as they were (0 built); removed: none."
+    ), body
+
+
 class Realcase(Target):
     """A realcase demo's target in S: origin from the bundle, its main the one DEMO found, the
     clone on DEMO's branch at the accepted commit, the owner's Accept as the demo's, the demo's
@@ -837,6 +880,7 @@ if __name__ == "__main__":
         several,
         revised_pair,
         prior_counts,
+        prior_revision,
         spec_pr,
         revision,
         status_push,
