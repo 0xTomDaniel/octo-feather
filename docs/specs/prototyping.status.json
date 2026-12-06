@@ -69,6 +69,10 @@
         "tests/gate/kit/prototype_promote.py"
       ]
     },
+    "acceptance-promotion-stopped": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-qc-compare": {
       "status": "planned",
       "pr": null
