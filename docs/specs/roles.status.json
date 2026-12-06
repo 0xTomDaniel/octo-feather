@@ -46,8 +46,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261204T092922Z-e8e85535",
-      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "record": "20261206T002031Z-7167b5ce",
+      "commit": "5451f61654d1d046dcc16e3dce664735d3042452",
       "tests": [
         "tests/shape.sh"
       ]
@@ -75,8 +75,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261204T184851Z-4eaac19a",
-      "commit": "59954bee72b4023d7971127abc061111688ef2d2",
+      "record": "20261205T233331Z-0e3af4f6",
+      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]

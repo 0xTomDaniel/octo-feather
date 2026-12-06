@@ -25,8 +25,13 @@ after), at nice 19; M2 is never mapped, and every unit ended.
 full_daily: the last full map built more than a day before: PR 7's build is a full `just
 fast-map`, recorded as the new full map; PR 8's then re-maps only.
 build_failed: the build writes no map (the stand-in fails): the maps stay as they were (B's
-alone), and the director gets one message naming the failure; a unit killed at its limit (the
-stand-in's FAKE_SYSTEMD_KILLED) the same, through the unit's stop hook.
+alone), and the director gets one message naming the failure; a unit killed at its limit while
+building (the stand-in build still running, the systemd stand-in's FAKE_SYSTEMD_LIMIT_AT) the
+same, through the unit's stop hook. Then, both fast-run turns held, PR 9's job waits for a turn
+until its unit is killed at its limit: no build ran, the maps stay as they were, and the
+director's one message for it says the job never got a fast-run turn, not that a build failed
+(issue 1451); the record's last result is no turn.
+Each routine's step 5 line and summary say what the job did (started, queued), never ok.
 """
 
 from __future__ import annotations
@@ -50,7 +55,7 @@ if TYPE_CHECKING:
 H = "1234567890abcdef1234567890abcdef12345678"  # each PR's pinned head
 DIRECTOR = "w9:p99"
 JUSTFILE = 'set positional-arguments\n\nfast-map *args:\n    @python3 fake_map.py "$@"\n'
-FAKE_MAP = """import json, os, subprocess, sys
+FAKE_MAP = """import json, os, subprocess, sys, time
 from pathlib import Path
 
 def git(*a):
@@ -61,6 +66,8 @@ call = {"head": head, "args": sys.argv[1:], "nice": os.getpriority(os.PRIO_PROCE
 call["top"] = git("rev-parse", "--show-toplevel")
 with open(log, "a") as f:
     f.write(json.dumps(call) + "\\n")
+if Path(log + ".slow").exists():
+    time.sleep(600)
 if Path(log + ".fail").exists():
     sys.exit("fake fast-map: failed, no map written")
 d = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
@@ -71,15 +78,15 @@ print("fast-map: 0 test items re-mapped at " + head[:12])
 """
 NO_LEVER = "; parity pass: skipped: {top} has no parity lever (tests/parity/lever.py) at {m}"
 STEP5 = (
-    "step 5 coverage map: ok: coverage map: started: unit {unit} (systemd-run --user, limit 3600s,"
-    " its lines in {maps}/build.log) builds the map for {m}; the routine goes on without it"
+    "step 5 coverage map: started: coverage map: started: unit {unit} (systemd-run --user, limit"
+    " 3600s, its lines in {maps}/build.log) builds the map for {m}; the routine goes on without it"
     + NO_LEVER
 )
 UNIT = "octo-feather-fast-map-"  # the job unit's name, its clone id after it (--help, step 5)
 GREEN = (
     "post-merge {lane} PR #{pr}: step 1 merged ok; step 2 main CI ok; step 3 kit refresh ok; "
-    "step 4 checkout ok; step 5 coverage map ok; step 6 stale agents ok; step 7 tell supervisors "
-    "ok; step 8 teardown pending"
+    "step 4 checkout ok; step 5 coverage map {map}; step 6 stale agents ok; step 7 tell "
+    "supervisors ok; step 8 teardown pending"
 )
 
 
@@ -153,7 +160,7 @@ class World:
             json.dumps({"head": head, "items": {"tests/test_a.py::t": ["x.py"]}, "not_passed": []})
         )
 
-    def post_merge(self, n: int, want: int = 3, **env: str) -> Ran:
+    def post_merge(self, n: int, want: int = 3, word: str = "started", **env: str) -> Ran:
         r = self.s.run(
             [kit("octo-feather-lane"), "post-merge", str(n), H, "--lane", f"gh{n}"],
             want=want,
@@ -161,7 +168,7 @@ class World:
             env=env,
         )
         sys.stdout.write(f"$ octo-feather-lane post-merge {n} ...  # exit {r.rc}\n{r.out}\n")
-        assert r.out.split("\n")[-1] == GREEN.format(lane=f"gh{n}", pr=n), r.out
+        assert r.out.split("\n")[-1] == GREEN.format(lane=f"gh{n}", pr=n, map=word), r.out
         return r
 
     def step5(self, r: Ran) -> str:
@@ -185,6 +192,13 @@ class World:
         end = time.monotonic() + 60
         while said not in (log.read_text() if log.exists() else ""):
             assert time.monotonic() < end, f"the job never said it waits: {lines(log)}"
+            time.sleep(0.1)
+
+    def building(self, m: str) -> None:
+        """Waits until the stand-in build of M has started; the bound is for safety only."""
+        end = time.monotonic() + 60
+        while m not in [c["head"] for c in self.calls()]:
+            assert time.monotonic() < end, f"no build of {m[:12]} began: {self.calls()}"
             time.sleep(0.1)
 
     def calls(self) -> list[dict[str, object]]:
@@ -242,12 +256,16 @@ def after_merge(s: Scratch) -> None:
     try:
         started(w, w.post_merge(7), m1)
         assert not (w.maps / f"{m1}.json").exists(), "the routine waited for the map"
-        r = w.post_merge(8)
-        want = f"step 5 coverage map: ok: coverage map: queued: {m2[:12]}, after unit {w.unit}'s"
+        r = w.post_merge(8, word="queued")
+        want = (
+            f"step 5 coverage map: queued: coverage map: queued: {m2[:12]}, after unit {w.unit}'s"
+        )
         lever = NO_LEVER.format(top=w.t, m=m2[:12])
         assert w.step5(r) == f"{want} build of {m1[:12]}{lever}", r.out
-        r = w.post_merge(9)
-        want = f"step 5 coverage map: ok: coverage map: queued: {m3[:12]}, after unit {w.unit}'s"
+        r = w.post_merge(9, word="queued")
+        want = (
+            f"step 5 coverage map: queued: coverage map: queued: {m3[:12]}, after unit {w.unit}'s"
+        )
         gone = f", replacing queued {m2[:12]}, never mapped"
         lever = NO_LEVER.format(top=w.t, m=m3[:12])
         assert w.step5(r) == f"{want} build of {m1[:12]}{gone}{lever}", r.out
@@ -288,28 +306,48 @@ def full_daily(s: Scratch) -> None:
 
 def build_failed(s: Scratch) -> None:
     w = World(s)
-    m1, m2, _ = w.m
+    m1, m2, m3 = w.m
     before = sorted(p.name for p in w.maps.iterdir())
     (w.log.parent / (w.log.name + ".fail")).touch()
     started(w, w.post_merge(7), m1)
     w.ended(1)
     assert [c["head"] for c in w.calls()] == [m1], w.calls()
-    started(w, w.post_merge(8, FAKE_SYSTEMD_KILLED="1"), m2)  # killed at its limit
+    (w.log.parent / (w.log.name + ".slow")).touch()
+    limit = s.root / "limit"
+    started(w, w.post_merge(8, FAKE_SYSTEMD_LIMIT_AT=str(limit)), m2)
+    w.building(m2)
+    limit.touch()  # killed at its limit while building
     w.ended(2)
+    rec = w.record()
+    assert (rec["last"] or {}).get("result") == "failed", rec
+    limit = s.root / "limit-9"
+    turns = Turns(w.state)
+    try:
+        started(w, w.post_merge(9, FAKE_SYSTEMD_LIMIT_AT=str(limit)), m3)
+        w.waiting()
+        limit.touch()  # killed at its limit while still waiting for a turn
+        w.ended(3)
+    finally:
+        turns.release()
+    assert [c["head"] for c in w.calls()] == [m1, m2], f"a build ran with no turn: {w.calls()}"
     maps = sorted(p.name for p in w.maps.iterdir() if p.suffix == ".json")
     assert set(maps) == {f"{w.b}.json", "build.json"}, f"maps changed: {before} -> {maps}"
     said = w.said()
     sys.stdout.write("# the director's messages\n" + "\n".join(said) + "\n")
-    assert len(said) == 2, said
+    assert len(said) == 3, said
     assert said[0].startswith(f"coverage map build for {m1[:12]} (lane gh7, PR #7) failed: "), said
     assert "just fast-map --since-newest exit 1, no map written" in said[0], said
     assert said[1].startswith(f"coverage map build for {m2[:12]} (lane gh8, PR #8) failed: "), said
     assert f"unit {w.unit} ended timeout (killed TERM) while building" in said[1], said
+    want = f"coverage map job for {m3[:12]} (lane gh9, PR #9) never got a fast-run turn before "
+    assert said[2].startswith(want), said
+    assert "failed" not in said[2], said
+    assert "while building" not in said[2], said
     for x in said:
         assert "the previous map stays the one just fast selects from" in x, said
     rec = w.record()
     assert (rec["running"], rec["queued"]) == (None, None), rec
-    assert (rec["last"] or {}).get("result") == "failed", rec
+    assert (rec["last"] or {}).get("result") == "no turn", rec
     assert len(w.trees()) == 1, w.trees()
 
 

@@ -16,7 +16,7 @@ test_merge_ask.py and test_merge_ask_checks.py, in-process; their git, gate ledg
 reads through merge-ask: full_pass, merge_ask_passes. Full pass
 (#acceptance-merge-ask-full-proof), skipped checks (#acceptance-ci-status-only, the rule:
 #lanes-one-head), a lane that builds no criterion, and a PR of 101 commits (its commits read
-from git).
+from git). `merge-ask --help` prints its own chunks of octo-feather-lane --help (help_alone).
 """
 
 from __future__ import annotations
@@ -918,6 +918,22 @@ def usage_failures(s: Scratch) -> None:
     assert "lacks fields" in r.err, r.err
 
 
+def help_alone(s: Scratch) -> None:
+    """`merge-ask --help` and `-h` (issue #1497): exit 0, stdout merge-ask's own chunks of
+    `octo-feather-lane --help`, its usage line then its section, each a piece of that help (no
+    second copy); no gh call."""
+    whole = s.run([L, "--help"], cwd=s.root, want=64).err
+    for flag in ("--help", "-h"):
+        out = s.run([L, "merge-ask", flag], cwd=s.root).out
+        usage, mark, body = out.partition("`merge-ask` reads through `gh pr view --json`")
+        assert usage.startswith("  octo-feather-lane merge-ask PR [--status FILE...]"), out
+        assert usage.endswith("check the PR body's `## Merge ask` section; print it on pass\n"), out
+        assert body.rstrip().endswith("is refused naming the criterion table."), out
+        assert usage in whole, usage
+        assert (mark + body).rstrip() in whole, body
+    assert s.gh.log() == [], s.gh.log()
+
+
 # --- a lane that builds no criterion (spec #lanes-one-head, #acceptance-merge-ask-no-criterion) ---
 
 
@@ -1035,6 +1051,7 @@ if __name__ == "__main__":
         current_head_identity,
         full_pass,
         usage_failures,
+        help_alone,
         no_criterion_lane,
         many_commits,
         fields,

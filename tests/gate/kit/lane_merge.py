@@ -199,7 +199,8 @@ def merge_starts_routine(s: Scratch) -> None:
     done = [f"{k}: done" for k in [*kids, p]] + [f"{p}: parent and {len(kids)} tickets done"]
     assert out[: 1 + len(done)] == [f"merged: PR #{N} at head {h[:12]} (lane {A})", *done], r.out
     for n, name in enumerate(STEPS[:7], 1):
-        assert any(x.startswith(f"step {n} {name}: ok: ") for x in out), f"step {n}: {r.out}"
+        word = "skipped" if n == 5 else "ok"  # step 5's word is the map's: no fast-map recipe
+        assert any(x.startswith(f"step {n} {name}: {word}: ") for x in out), f"step {n}: {r.out}"
     kept = f"step 3 kit refresh: ok: kit install unchanged: PR in {pr_repo}, install is {kit_repo}"
     assert kept in out, r.out
     assert not s.git(w.kit, "for-each-ref"), "kit install fetched"
