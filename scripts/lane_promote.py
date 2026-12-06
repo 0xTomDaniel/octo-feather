@@ -317,14 +317,23 @@ def refuse_unmerged() -> None:
         raise Refuse(msg)
 
 
+def hidden() -> list[str]:
+    """The index paths git is told not to look at: assume-unchanged (git ls-files -v, a lowercase
+    tag) or skip-worktree (tag S). git diff passes over them, and a move may overwrite them, so
+    scope() covers them by their raw bytes like any changed path."""
+    said = git("--no-optional-locks", "ls-files", "-v", "-z").split("\0")
+    return sorted(x[2:] for x in said if x and (x[0].islower() or x[0] == "S"))
+
+
 def scope(top: Path, target: str) -> list[str]:
     """The paths a move of the index and worktree to TARGET can change: those whose index entry
-    TARGET does not hold, those the worktree changed (git diff), every untracked file, and every
-    reachable entry (reachable(): --help, promote) not tracked unchanged."""
+    TARGET does not hold, those the worktree changed (git diff), every path git is told not to
+    look at (hidden(): git diff cannot see their edits), every untracked file, and every reachable
+    entry (reachable(): --help, promote) not tracked unchanged."""
     index, new = index_entries() or {}, tree_entries(target)
     differ = {x for x in index.keys() | new.keys() if index.get(x) != new.get(x)}
     said = git("--no-optional-locks", "diff", "--name-only", "-z", "--no-renames")
-    dirty = {x for x in said.split("\0") if x}
+    dirty = {x for x in said.split("\0") if x} | set(hidden())
     said = git("-C", str(top), "ls-files", "-o", "--exclude-standard", "-z")
     untracked = {x for x in said.split("\0") if x}
     reach = reachable(top, set(index) | set(new))
