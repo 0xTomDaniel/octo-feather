@@ -3,13 +3,16 @@
 
 Usage: verify-octo-feather launch|doctor|drive <feature>|cleanup|run [--unreachable-exit N] [feature]
 Run state: $VERIFY_OCTO_FEATHER_RUN_DIR. Evidence: $VERIFY_OCTO_FEATHER_EVIDENCE_DIR.
-Both default outside the git dir, under ${TMPDIR:-/tmp}. What a drive may touch: ../SKILL.md.
+Both default outside the git dir, in this checkout's scratch root (`octo-feather-scratch checkout verify <checkout>`;
+its life: octo-feather-scratch --help, checkout). drive and run go again under a scratch root of their own, kind
+verify (octo-feather-scratch --help, run): every temp dir a drive makes is there. What a drive may touch: ../SKILL.md.
 Needs python3 3.11+ (tomllib reads qc.toml).
 """
 
 from __future__ import annotations
 
 import difflib
+import fcntl
 import glob
 import hashlib
 import html.parser
@@ -49,23 +52,36 @@ REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
 
 
-def cksum(data: bytes) -> int:
-    """POSIX cksum's CRC, so the default folders keep the name the shell helper gave them."""
-    n, tail = len(data), []
-    while n:
-        tail.append(n & 0xFF)
-        n >>= 8
-    crc = 0
-    for b in [*data, *tail]:
-        crc ^= b << 24
-        for _ in range(8):
-            crc = (((crc << 1) ^ 0x04C11DB7) if crc & 0x80000000 else crc << 1) & 0xFFFFFFFF
-    return ~crc & 0xFFFFFFFF
+SCRATCH = REPO / "scripts" / "octo-feather-scratch"
 
 
-BASE = Path(os.environ.get("TMPDIR") or "/tmp") / f"{ME}.{os.getuid()}.{cksum(str(REPO).encode())}"
-RUN_DIR = Path(os.environ.get("VERIFY_OCTO_FEATHER_RUN_DIR") or BASE / "run")
-EVIDENCE_DIR = Path(os.environ.get("VERIFY_OCTO_FEATHER_EVIDENCE_DIR") or BASE / "evidence")
+def checkout_root() -> Path:
+    """This checkout's scratch root (the module docstring): made once, the same for every run in it. This run holds
+    its lock, shared, for its whole life (the descriptor kept open and inherited, so the scratch run it goes again under
+    holds it too): no sweep removes a root a run holds (octo-feather-scratch --help, Liveness)."""
+    r = subprocess.run([str(SCRATCH), "checkout", "verify", str(REPO)], capture_output=True, text=True, check=False)
+    if r.returncode or not r.stdout.strip():
+        sys.exit(f"{ME}: no scratch root for {REPO}: {SCRATCH} checkout exited {r.returncode}: {r.stderr.strip()}")
+    root = Path(r.stdout.strip())
+    try:
+        fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as e:
+        sys.exit(f"{ME}: scratch root {root} for {REPO}: {e.strerror}")
+    fcntl.flock(fd, fcntl.LOCK_SH)
+    os.set_inheritable(fd, True)  # noqa: FBT003  held past this run's exec into its own scratch run
+    return root
+
+
+def own_root() -> None:
+    """This run again under a scratch root of its own, kind verify (the module docstring), once."""
+    if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "verify":
+        os.execv(SCRATCH, [str(SCRATCH), "run", "verify", "--", sys.executable, *sys.orig_argv[1:]])  # noqa: S606  this run again, as its caller ran it, no shell between
+
+
+_SET = (os.environ.get("VERIFY_OCTO_FEATHER_RUN_DIR"), os.environ.get("VERIFY_OCTO_FEATHER_EVIDENCE_DIR"))
+BASE = checkout_root() if not all(_SET) else Path()
+RUN_DIR = Path(_SET[0] or BASE / "run")
+EVIDENCE_DIR = Path(_SET[1] or BASE / "evidence")
 STATE = RUN_DIR / "state"
 CREATED = RUN_DIR / "created"
 # The driving agent's own Herdr, session and state variables, never a drive's: with them a case would resolve the
@@ -5514,9 +5530,9 @@ def drive_director_relaunch(f: Feature) -> None:
     shutil.rmtree(sc, ignore_errors=True)
     for d in ("state", "pi-agent", "pids", "tmp", "steps", "logs"):
         (sc / d).mkdir(parents=True)
-    # Herdr's config dir holds its socket, whose path must fit sun_path (108 bytes): a short dir of its own under
-    # /tmp, removed at the end, linked from the scratch as xdg-config.
-    xdg = Path(tempfile.mkdtemp(prefix="vof-", dir="/tmp"))
+    # Herdr's config dir holds its socket, whose path must fit sun_path (108 bytes): a short dir of its own in this
+    # run's scratch root (TMPDIR, own_root), removed at the end, linked from the scratch as xdg-config.
+    xdg = Path(tempfile.mkdtemp(prefix="vof-"))
     (xdg / "herdr").mkdir()
     (sc / "xdg-config").symlink_to(xdg)
     session = "verify-relaunch"
@@ -5978,8 +5994,9 @@ def drive_prototype_state(f: Feature) -> None:
 
 
 def drive_scratch_roots(f: Feature) -> None:
-    """The factory's scratch roots (#1511): a run SIGKILLed with its group leaves a stale root; `list` shows it beside a
-    live run's root, an unmarked dir not at all; `sweep` removes only the stale one, naming it with its size."""
+    """The factory's scratch roots (#1511, #1515): a run SIGKILLed with its group leaves a stale root; `list` shows it
+    beside a live run's root, an unmarked dir not at all; `sweep` removes only the stale one, naming it with its size.
+    The same for a killed qa run's root, kind qa; a checkout's root stays while its checkout exists, swept once gone."""
     sc = RUN_DIR / "scratch" / "scratch-roots"
     shutil.rmtree(sc, ignore_errors=True)
     fac = sc / "factory"
@@ -6022,6 +6039,38 @@ def drive_scratch_roots(f: Feature) -> None:
         live.wait()
     f.run("after", "octo-feather-scratch", "list")
     f.check("after", lambda c: c.code == 0 and c.out == f"no factory scratch roots in {fac}\n")
+    # A qa run (#1515) SIGKILLed with its group while check-evals reads its cases (a suite file that is a FIFO).
+    (sc / "evals" / "s").mkdir(parents=True)
+    os.mkfifo(sc / "evals" / "s" / "suite.json")
+    qa = subprocess.Popen([f.s.kit, "octo-feather-qa", "--evals", str(sc / "evals")], env=env, cwd=sc,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(400):
+        held = subprocess.run(["ps", "-o", "args=", "-g", str(qa.pid)], capture_output=True, text=True, check=False)
+        if "check-evals" in held.stdout:
+            break
+        time.sleep(0.05)
+    os.killpg(qa.pid, signal.SIGKILL)
+    qa.wait()
+    qa_root = next((str(e) for e in fac.iterdir() if e.name.startswith("qa.")), "")
+    f.run("qa-list", "octo-feather-scratch", "list")
+    f.check("qa-list", lambda c: c.code == 0 and bool(qa_root)
+            and any(ln.startswith("qa ") and " stale " in ln and ln.endswith(qa_root) for ln in c.out.splitlines()))
+    f.run("qa-sweep", "octo-feather-scratch", "sweep")
+    f.check("qa-sweep", lambda c: c.code == 0
+            and re.fullmatch(rf"octo-feather-scratch: removed {re.escape(qa_root)} \([0-9.]+ [KMG]?B, qa; stale: .*\)\n", c.err)
+            and [e.name for e in fac.iterdir()] == ["gate.unmarked"])
+    # A checkout's root (#1515): kept while its checkout exists, swept once it is gone.
+    wt = sc / "worktree"
+    wt.mkdir()
+    f.run("checkout", "octo-feather-scratch", "checkout", "verify", str(wt))
+    f.check("checkout", lambda c: c.code == 0 and c.out.startswith(f"{fac}/verify.") and Path(c.out.strip()).is_dir())
+    f.run("checkout-kept", "octo-feather-scratch", "sweep")
+    f.check("checkout-kept", lambda c: c.code == 0 and c.err == "" and len(list(fac.iterdir())) == 2)  # noqa: PLR2004  it and gate.unmarked
+    wt.rmdir()
+    f.run("checkout-swept", "octo-feather-scratch", "sweep")
+    f.check("checkout-swept", lambda c: c.code == 0
+            and re.fullmatch(rf"octo-feather-scratch: removed {re.escape(str(fac))}/verify\.\S+ \([0-9.]+ [KMG]?B, verify; its checkout {re.escape(str(wt))} is gone, .*\)\n", c.err)
+            and [e.name for e in fac.iterdir()] == ["gate.unmarked"])
     say(f"scratch-roots evidence: {f.d}")
 
 
@@ -6188,13 +6237,16 @@ def main(argv: list[str]) -> int:
         case ["doctor"]:
             return cmd_doctor()
         case ["drive"]:
+            own_root()
             return cmd_drive(arg)
         case ["cleanup"]:
             cmd_cleanup()
             return 0
         case ["run"] if arg != "--unreachable-exit":
+            own_root()
             return cmd_run(arg)
         case ["run"] if len(argv) in (3, 4) and argv[2].isdigit() and 0 < int(argv[2]) < 256:
+            own_root()
             return cmd_run(argv[3] if len(argv) == 4 else None, int(argv[2]))
         case _:
             die(f"usage: {ME} launch|doctor|drive <feature>|cleanup|run [--unreachable-exit N] [feature] (features: {' '.join(FEATURES)})")

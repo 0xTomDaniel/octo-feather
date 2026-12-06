@@ -174,8 +174,11 @@ class Gh:
 
 
 class Scratch:
-    """One scenario's world under a fresh temp dir: HOME, TMPDIR, the fakes first on PATH,
-    CLEARED unset, QUIET_GIT set, and a fake GitHub store. Removed when the scenario ends."""
+    """One scenario's world under a fresh temp dir: HOME, TMPDIR, a factory dir for the scratch
+    roots of the runs it starts (OCTO_FEATHER_SCRATCH: scripts/octo-feather-scratch --help, so
+    no sweep of theirs reaches the box's, and what they keep goes with the scenario), the fakes
+    first on PATH, CLEARED unset, QUIET_GIT set, and a fake GitHub store. Removed when the
+    scenario ends."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -189,6 +192,7 @@ class Scratch:
         env |= {
             "HOME": str(self.home),
             "TMPDIR": str(root / "tmp"),
+            "OCTO_FEATHER_SCRATCH": str(root / "factory"),
             "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
             "FAKE_GH": str(self.gh.dir),
             "GH_TOKEN": "testkit-token",  # the caller's gh auth, as the fake gh asks for it

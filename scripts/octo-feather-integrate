@@ -29,6 +29,10 @@
 #       lane worktree (config or env, never a guessed one), refused before merging, naming how the factory supplies it.
 # Does not push.
 set -euo pipefail
+# This run again under a scratch root of its own, kind integrate (scripts/octo-feather-scratch --help, run): its gate
+# log and every temp file it and what it runs make are there, removed at its end whatever the exit (#694, #1515).
+me="$(readlink -f "${BASH_SOURCE[0]}")"
+[[ "${OCTO_FEATHER_SCRATCH_KIND:-}" == integrate ]] || exec python3 "${me%/*}/octo-feather-scratch" run integrate -- "$me" "$@"
 
 opts=(); args=()
 for a in "$@"; do if [[ "$a" == --full ]]; then opts+=(--full); else args+=("$a"); fi; done

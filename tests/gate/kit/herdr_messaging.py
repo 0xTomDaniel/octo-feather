@@ -63,9 +63,12 @@ def herdr_world(s: Scratch, agents: dict[str, dict[str, object]] | None = None) 
 
 
 def herdr_env(s: Scratch, d: Path) -> Path:
-    """S's env on the Herdr world in D (herdr_world): D."""
+    """S's env on the Herdr world in D (herdr_world): D. The caller's Herdr and octo-feather
+    variables unset, but the scenario's own factory dir (OCTO_FEATHER_SCRATCH: testkit's Scratch),
+    so a run's kept scratch goes with the scenario."""
     for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-        del s.env[k]
+        if k != "OCTO_FEATHER_SCRATCH":
+            del s.env[k]
     s.env["FAKE_HERDR"] = str(d)
     return d
 
