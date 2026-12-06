@@ -844,9 +844,9 @@ def _repo(target: str | None, what: str) -> str:
     return str(name)
 
 
-def _kit(pm: PostMerge) -> str:
-    """Step 3: fast-forward the live kit install to the merge commit, then refresh its tools; any
-    failure stops."""
+def _install() -> tuple[Path, str]:
+    """The live kit install step 3 and kit-refresh move, and its origin's url; Refused, nothing
+    moved, when it is no git clone or has no origin."""
     kit = live_install(Refused)
     if not (kit / ".git").exists():
         msg = (
@@ -861,11 +861,11 @@ def _kit(pm: PostMerge) -> str:
             "rerun"
         )
         raise Refused(msg)
-    pr_repo = _repo(pm.repo, f"the repo of PR #{pm.pr}")
-    kit_repo = _repo(origin, f"the kit install's origin {origin}")
-    if pr_repo.lower() != kit_repo.lower():
-        return f"kit install unchanged: PR in {pr_repo}, install is {kit_repo}"
-    _wait_runs(pm, kit, "kit refresh", "nothing moved", program=True)
+    return kit, origin
+
+
+def _target(cmd: str) -> str:
+    """The top of the git repo CMD runs in, which `just install-check` checks; Refused when none."""
     top_ = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"],  # noqa: S607 (git from PATH)
         capture_output=True,
@@ -875,19 +875,39 @@ def _kit(pm: PostMerge) -> str:
     )
     if top_.returncode:
         msg = (
-            "the current directory is in no git repo: run post-merge in the target repo (just "
+            f"the current directory is in no git repo: run {cmd} in the target repo (just "
             "install-check checks it), then rerun"
         )
         raise Refused(msg)
+    return top_.stdout.strip()
+
+
+def _kit(pm: PostMerge) -> str:
+    """Step 3: fast-forward the live kit install to the merge commit, then refresh its tools; any
+    failure stops."""
+    kit, origin = _install()
+    pr_repo = _repo(pm.repo, f"the repo of PR #{pm.pr}")
+    kit_repo = _repo(origin, f"the kit install's origin {origin}")
+    if pr_repo.lower() != kit_repo.lower():
+        return f"kit install unchanged: PR in {pr_repo}, install is {kit_repo}"
+    _wait_runs(pm, kit, "kit refresh", "nothing moved", program=True)
+    target = _target("post-merge")
     checkout = top()
     same = os.path.realpath(checkout) == os.path.realpath(kit)
     if not same:  # checked before the install moves (--help, step 3)
         _follow(pm, checkout, "checkout", branch=pm.base, always_fetch=False, move=False)
-    moved = _follow(pm, kit, "kit install", branch=pm.base, detached_ok=not same)
+    return _refreshed(pm, kit, target, detached_ok=not same)
+
+
+def _refreshed(pm: PostMerge, kit: Path, target: str, *, detached_ok: bool) -> str:
+    """The kit refresh, step 3's and kit-refresh's one owner: KIT fast-forwarded to PM's merge
+    commit (_follow, DETACHED_OK), then REFRESH run in it (mise only with a mise.toml there) and
+    `just install-check TARGET`; its line, any failure Refused."""
+    moved = _follow(pm, kit, "kit install", branch=pm.base, detached_ok=detached_ok)
     cmds = [
         c for c in REFRESH if c[0] != "octo-feather-mise-install" or (kit / "mise.toml").exists()
     ]
-    done = _refresh(kit, [*cmds, ("just", "install-check", top_.stdout.strip())], moved)
+    done = _refresh(kit, [*cmds, ("just", "install-check", target)], moved)
     skipped = (
         "" if cmds[0][0] == "octo-feather-mise-install" else " (no mise.toml: mise install skipped)"
     )
