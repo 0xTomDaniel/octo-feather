@@ -46,7 +46,7 @@ Interface:
         (_owned). The built criteria the lane's own commits make stale (Snapshot.stale, #1422):
         qc's set (lane_commits.stale) at the PR head, then at the judged head when it differs.
         The prior rows of the status files at the merge base and the PR head, then the judged
-        head when it differs (Snapshot.prior, #1490; _prior_rows: git show).
+        head when it differs (Snapshot.prior_rows, #1490; _prior_rows: git show).
     check(s) -> Ask
         Pure, no I/O. Each refusal line the merge ask prints for S, in order, by rule, in the
         parts the command's own item goes between; none when S passes; with what a passing ask
@@ -457,10 +457,13 @@ class Snapshot:
     # is known), with the changed paths its qc.toml entry covers, as qc finds them
     # (lane_commits.stale); Unread naming why not; None when not read
     stale: "dict[str, tuple[str, ...]] | Unread | None" = None
-    # the prior rows (quality spec #qc-prior, #1490): PRIOR, each <spec>#<id> whose row in a
-    # --status file reads prior at the merge base or at the judged head (the PR head while none is
-    # known); Unread naming why not; None when not read
-    prior: "frozenset[str] | Unread | None" = None
+    # the prior rows (quality spec #qc-prior, #1490): PRIOR_ROWS, each <spec>#<id> whose row in
+    # a --status file reads prior at the merge base or at the judged head (the PR head while none
+    # is known); Unread naming why not; None when not read
+    prior_rows: "frozenset[str] | Unread | None" = None
+    # the set-once prior path (issue-lifecycle #spec-status-prior, #1488): PRIOR, each --status
+    # file the lane gives its prior set (PriorSet); Unread naming why not; None when not read
+    prior: "tuple[PriorSet, ...] | Unread | None" = None
 
 
 @dataclass(frozen=True)
@@ -593,7 +596,8 @@ def snapshot(  # noqa: PLR0913  each read's input, the command's reader among th
         owners=_code_owners(head, fork, repo),
         calls=calls,
         stale=_stale_set(head, pr_base(base_branch, base)),
-        prior=_prior_rows(files, fork, head) if fork else Unread(why or "no merge base"),
+        prior_rows=_prior_rows(files, fork, head) if fork else Unread(why or "no merge base"),
+        prior=_prior_sets(head, fork, files, why) if files else None,
     )
     # the judged head's check runs: read only when a check skipped on the head and a Judged proof
     # carries it (the rules' own judged head and proof, over the facts read above)
@@ -601,7 +605,7 @@ def snapshot(  # noqa: PLR0913  each read's input, the command's reader among th
     if a.judged_head and a.judged_head != head.lower():  # made stale at the judged head
         s = dataclasses.replace(s, stale=_stale_set(a.judged_head, pr_base(base_branch, base)))
         if fork:  # prior rows at the judged head
-            s = dataclasses.replace(s, prior=_prior_rows(files, fork, a.judged_head))
+            s = dataclasses.replace(s, prior_rows=_prior_rows(files, fork, a.judged_head))
         a = _check(s)
     s = dataclasses.replace(s, replay=_replay(s, a.classes, repo, lanes))
     if a.refusal or a.abort or not _skipped(a.current) or not a.proof:
@@ -1497,17 +1501,17 @@ def made_stale(
 def prior_affected(s: Snapshot, lines: list[str], judged: str | None) -> list[str]:
     """The gaps of the clear review verdict's `Prior affected:` line (quality spec #qc-prior,
     #acceptance-prior-affected-line, #acceptance-prior-affected; a declaration check, ADR 0008):
-    where a --status file holds a prior row at the merge base or the JUDGED head (S.prior), none
-    fails naming the line (where none holds one there is none to name); each criterion it names:
-    prior_named."""
+    where a --status file holds a prior row at the merge base or the JUDGED head (S.prior_rows),
+    none fails naming the line (where none holds one there is none to name); each criterion it
+    names: prior_named."""
     hdr = _verdict_header(s, lines)
     if set(verdicts(hdr)) != {"clear"}:
         return []  # no clear verdict comment: review() names it
     ids, why = prior_lines(hdr)
     if why:
         return [f"Review verdict: {w}; fix the review report, then post it again" for w in why]
-    if isinstance(s.prior, Unread) and (ids is None or ids):
-        return [f"Prior affected: {s.prior.why}: run merge-ask in the lane worktree"]
+    if isinstance(s.prior_rows, Unread) and (ids is None or ids):
+        return [f"Prior affected: {s.prior_rows.why}: run merge-ask in the lane worktree"]
     if ids is None:  # due only where a prior row exists
         return (
             [
@@ -1517,7 +1521,7 @@ def prior_affected(s: Snapshot, lines: list[str], judged: str | None) -> list[st
                     f"{(judged or s.head)[:12]} <report>`"
                 )
             ]
-            if s.prior
+            if s.prior_rows
             else []
         )
     return prior_named(s, lines, ids, judged)
@@ -1537,7 +1541,7 @@ def prior_named(s: Snapshot, lines: list[str], ids: list[str], judged: str | Non
                 f"Prior affected: {cid}: spec {slug} has no --status file (pass --status "
                 f"docs/specs/{slug}.status.json)"
             )
-        elif isinstance(s.prior, frozenset) and cid not in s.prior:
+        elif isinstance(s.prior_rows, frozenset) and cid not in s.prior_rows:
             miss.append(
                 f"Prior affected: {cid} is no prior row at the merge base {s.fork[:12]} nor at "
                 f"the judged head {(judged or s.head)[:12]}; name only prior criteria "
@@ -3233,6 +3237,7 @@ def tier(s: Snapshot) -> Tier:
                     Reason(3, f"code owner: {p} is {o.owner}'s ({o.file} line {n}: `{ln}`)")
                 )
     reasons += call_reasons(s, lines)
+    reasons += prior_reasons(s.prior)
     n = max((r.tier for r in reasons), default=1)
     back = sets_back(s.order) if s.order else []
     if n >= OWNER_TIER:
@@ -3486,6 +3491,76 @@ def _calls(head: str, fork: str) -> Calls:
         except _Unread as e:
             rulings[c.ruling] = Unread(str(e))
     return Calls(added, rulings)
+
+
+# The set-once prior path (issue-lifecycle #spec-status-prior, #acceptance-prior-set-owner; #1488)
+
+
+class PriorSet(NamedTuple):
+    """A --status FILE the lane gives its prior set: its copy at the merge base has no prior_at,
+    its head copy has AT; ROWS, each `<slug>#<id>` prior at the head, in the file's order."""
+
+    file: str
+    at: str
+    rows: tuple[str, ...]
+
+
+def prior_reasons(prior: "tuple[PriorSet, ...] | Unread | None") -> list[Reason]:
+    """An `Owner decision:` reason (3) per prior set the lane gives, every row it makes prior
+    listed; the sets not read, naming why (3)."""
+    if prior is None:
+        return []
+    if isinstance(prior, Unread):
+        return [Reason(3, f"prior sets not read: {prior.why}")]
+    return [
+        Reason(
+            3,
+            f"Owner decision: {p.file} gains its prior set at {p.at[:12]}, the set-once path "
+            f"(issue-lifecycle #spec-status-prior): {len(p.rows)} rows made prior: "
+            f"{' '.join(p.rows) or 'none'}",
+        )
+        for p in prior
+    ]
+
+
+def _prior_sets(
+    head: str, fork: str, files: list[str], why: str
+) -> "tuple[PriorSet, ...] | Unread":
+    """Each of the --status FILES whose copy at FORK (the merge base; '' unread, WHY) is an object
+    with no prior_at and whose copy at HEAD has one (git show at both ends); a file with no copy
+    at FORK (a first init) is none. Unread naming a copy that is not JSON."""
+    if not fork:
+        return Unread(why or "no merge base of the head and the base")
+    rel = _status(files)
+    if isinstance(rel, Unread):
+        return rel
+    out: list[PriorSet] = []
+    try:
+        for f in sorted(rel):
+            ends: list[dict[str, object] | None] = []
+            for rev in (fork, head):
+                rc, text = git("show", f"{rev}:{f}", ok=(0, 128), err=_Unread)
+                try:
+                    got: object = json.loads(text) if rc == 0 else None
+                except ValueError as e:
+                    msg = f"{f} at {rev[:12]} is not JSON: {e}"
+                    raise _Unread(msg) from e
+                ends.append(cast("dict[str, object]", got) if isinstance(got, dict) else None)
+            old, new = ends
+            if old is None or "prior_at" in old or new is None or "prior_at" not in new:
+                continue
+            crit = new.get("criteria")
+            rows_at = cast("dict[str, object]", crit) if isinstance(crit, dict) else {}
+            slug = Path(f).name.removesuffix(".status.json")
+            rows = [
+                f"{slug}#{k}"
+                for k, r in rows_at.items()
+                if isinstance(r, dict) and cast("dict[str, object]", r).get("status") == "prior"
+            ]
+            out.append(PriorSet(f, str(new["prior_at"]), tuple(rows)))
+    except _Unread as e:
+        return Unread(str(e))
+    return tuple(out)
 
 
 @functools.cache
@@ -4458,7 +4533,11 @@ section links carries `Ruling covers: <that URL>` (verdict, above): then `: rule
 review verdict covers it` (2); else the reason it is not, `ruling <url> is no GitHub issue or issue comment
 URL`, `not read (...)`, `made <created_at>, not before the call` or `not confirmed: the review verdict carries no
 ...` (3); a log not read, `spec calls not
-read: <why>` (3); each path the lane changes (git diff from
+read: <why>` (3); each --status file the lane gives its prior set (the set-once path, issue-lifecycle
+#spec-status-prior: its copy at the merge base of the head and BASE has no `prior_at`, its head copy has one, each
+read with git show; no copy at the merge base, a first init: none), `Owner decision: <file> gains its prior set at
+<sha12>, the set-once path (issue-lifecycle #spec-status-prior): N rows made prior: <slug>#<id> ...`, every row
+prior at the head listed (3); those files not read, `prior sets not read: <why>` (3); each path the lane changes (git diff from
 the merge base of the head and BASE to the head, a rename as its two paths) whose owners in the code owners file at the
 head or at the merge base (each end's first of .github/CODEOWNERS, CODEOWNERS, docs/CODEOWNERS, GitHub's order; either
 only raises, so a lane editing it never lowers its own tier; none at either: no path) include `@<owner>`,

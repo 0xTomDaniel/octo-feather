@@ -9,6 +9,8 @@
                                                    flip ID to built in PR with its evidence link
   octo-feather-spec-status planned STATUS ID...    put the named built criteria back to planned (docs/adr/0035)
   octo-feather-spec-status show [DIR|STATUS...]    each criterion's status, each built one current or stale
+  octo-feather-spec-status show --counts [DIR|STATUS...]
+                                                   each status file's count of planned, prior and built
   octo-feather-spec-status calls [--since REF] [DIR...]
                                                    list the calls added since REF (default: the merge
                                                    base with origin/main), for the merge ask and PR body
@@ -68,6 +70,14 @@ id `path::name` by its path) differs at HEAD, edited or gone, named likewise, or
 not at HEAD. A criterion with no declared demo at that commit (a row built before ADR
 0035, or in another target) has no covers or tests, so only its text makes it stale. Its counts line counts
 planned, prior and built apart.
+
+`show --counts` is the one counter of a status file's rows (issue-lifecycle #spec-status-prior, #gates-digest;
+comms #report-prior): read-only, no git and no spec, so it counts a copy fetched from anywhere (the merge digest
+and the factory report count each spec's status file on a default branch, fetched from GitHub, so: `octo-feather-lane
+--help`, digest, report). Per status file, in path order, one line `<path>: <n> planned, <n> prior, <n> built`;
+nothing more is printed, none with no status file. A file that is not JSON, or whose criteria is no object, or
+whose row fails the rules `check` applies to a row (status, pr, evidence link), is named with why on stderr, each
+other file still counted; exit 1 then, else 0. Prior is counted apart: neither owed nor proven.
 
 A call log `<slug>.calls.jsonl` sits beside them (issue-lifecycle #gates-spec-calls),
 append-only, one judgement call per line:
@@ -767,6 +777,22 @@ def show_cmd(args: list[str]) -> int:
     return 0
 
 
+def counts_cmd(args: list[str]) -> int:
+    """`show --counts` (the docstring): each status file's planned, prior and built rows counted."""
+    files = [f for a in (args or ["docs/specs"])
+             for f in (sorted(Path(a).glob("*.status.json")) if Path(a).is_dir() else [Path(a)])]
+    errs: list[str] = []
+    for f in files:
+        rows, e = existing_rows(f) if f.is_file() else ({}, [f"{f}: no status file"])
+        if e:
+            errs += e; continue
+        n = Counter(str(cast("Entry", v)["status"]) for v in rows.values())
+        print(f"{f}: {n['planned']} planned, {n['prior']} prior, {n['built']} built")
+    if errs:
+        print("\n".join(errs), file=sys.stderr); return 1
+    return 0
+
+
 def built_link(args: list[str]) -> tuple[list[str], Entry | None, str | None]:
     """(the other args, the evidence link of --record, --commit and each --test or None without them, error)."""
     ap = argparse.ArgumentParser(add_help=False, exit_on_error=False)
@@ -842,7 +868,7 @@ def main(argv: list[str]) -> int:
     if cmd == "calls":
         return calls_cmd(args)
     if cmd == "show":
-        return show_cmd(args)
+        return counts_cmd(args[1:]) if args[:1] == ["--counts"] else show_cmd(args)
     link: Entry | None = None
     if cmd == "built":
         args, link, bad = built_link(args)

@@ -117,6 +117,12 @@ covers = ["scripts/octo-feather-gate", "scripts/octo-feather-spec-status", "scri
 [demo."issue-lifecycle#acceptance-status-prior-init"]
 covers = ["scripts/octo-feather-accepted", "scripts/octo-feather-gate", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
+[demo."issue-lifecycle#acceptance-digest-prior-count"]
+covers = ["schemas/gh-pr-merged.schema.json", "schemas/gh-repo-default-branch.schema.json", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/tracker_calls.py", "tests/gate/kit/lane_prior.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/recordings/lane-digest-1339.json", "tests/gate/kit/testkit/recordings/realcase-prior-1491.json"]
+
+[demo."comms#acceptance-report-prior-count"]
+covers = ["scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/tracker_calls.py", "tests/gate/kit/lane_prior.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/recordings/realcase-prior-1491.json"]
+
 [demo."issue-lifecycle#acceptance-spec-pr-prior-counts"]
 covers = ["scripts/octo-feather-accepted", "scripts/octo-feather-gate", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
@@ -163,6 +169,10 @@ covers = ["evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-
 # Proven by tests/gate/kit/test_lane_merge_order.py's tagged item (the rule: issue-lifecycle #gates-merge-order).
 [demo."issue-lifecycle#acceptance-merge-ask-siblings"]
 covers = ["evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-contract", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_merge_ask.py", "tests/gate/kit/lane_merge_order.py", "tests/gate/kit/qc_eval_verdict.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/qc.py"]
+
+# Proven by tests/gate/kit/test_lane_merge_prior.py's tagged item (the rule: issue-lifecycle #spec-status-prior; #1488).
+[demo."issue-lifecycle#acceptance-prior-set-owner"]
+covers = ["scripts/check-behavior-smoke", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/tracker_calls.py", "tests/gate/kit/lane_merge_prior.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
 # Proven by tests/gate/kit/test_lane_merge_ask.py's tagged items (the rule: issue-lifecycle #lanes-one-head).
 [demo."issue-lifecycle#acceptance-ci-status-only"]

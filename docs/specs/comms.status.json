@@ -1,13 +1,14 @@
 {
   "spec": "comms.spec.html",
   "accepted_commit": "2f2a4d696acc0fa2ffeb4a69ce4d556b6a86294c",
+  "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-guard-other-lane": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-parent-delivery": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-parent-gone": {
@@ -96,23 +97,23 @@
       "pr": null
     },
     "acceptance-resume-live-space": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-escalation-content": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-lane-no-tickets": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-finding-lines": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-lane-archive": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-close-line": {
@@ -143,19 +144,19 @@
       ]
     },
     "acceptance-report-lanes": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-report-owner-queue": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-report-lane-numbers": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-report-gate-time": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-report-gate-budget": {
@@ -166,31 +167,31 @@
       "tests": []
     },
     "acceptance-report-owner-caught": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-report-any-target": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-report-unreadable": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reflect-lane": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reflect-caught-by-hand": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reflect-before-archive": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reflect-director": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reflect-daily": {
@@ -198,11 +199,11 @@
       "pr": null
     },
     "acceptance-reflect-writer-route": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-reflect-missed": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-report-owner-caught-headline": {
@@ -252,7 +253,7 @@
       ]
     },
     "acceptance-report-reflection": {
-      "status": "planned",
+      "status": "prior",
       "pr": null
     },
     "acceptance-close-message": {
