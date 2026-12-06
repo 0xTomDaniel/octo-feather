@@ -177,7 +177,6 @@ def test_qa_rt_targets(q: Qa) -> None:
     assert tw in g4["test_write"][1], g4
 
 
-@pytest.mark.criterion("roles#acceptance-general-worker-no-implementation")
 def test_ran_integrate_full_anywhere() -> None:
     """ran reads octo-feather-integrate as its own parser does (schema.md, Run record): its
     usage `[--full] TICKET REF...`, so `--full 12 X` holds [12, X] and counts against a count-0 fact
@@ -253,7 +252,6 @@ INTEGRATE_CASES: list[tuple[list[str], list[str] | str, list[str]]] = [
 ]
 
 
-@pytest.mark.criterion("roles#acceptance-general-worker-no-implementation")
 @pytest.mark.parametrize(
     ("argv", "did", "want"), INTEGRATE_CASES, ids=[" ".join(c[0]) for c in INTEGRATE_CASES]
 )
@@ -317,7 +315,6 @@ SAY_CASES: list[tuple[list[str], list[str], list[str]]] = [
 ]
 
 
-@pytest.mark.criterion("roles#acceptance-general-worker-no-implementation")
 @pytest.mark.parametrize(
     ("argv", "sent", "want"), SAY_CASES, ids=[" ".join(c[0]) for c in SAY_CASES]
 )
