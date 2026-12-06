@@ -45,3 +45,9 @@ usage_brake_off_until = "2026-12-10T03:00:00Z"
 parity_pass_period_days = 7
 parity_pass_wall_seconds = 14400
 parity_pass_cpu_seconds = 7200
+# map_full_wall_seconds: the post-merge map job's wall cap on a due full coverage map build (#1510; quality
+# #acceptance-map-full-owed; what it means: octo-feather-lane --help, post-merge step 5), read at the merge commit as
+# the parity caps are. From the #1509 lane measurement (2026-12-06): a full `just fast-map` at nice 19 took 4917 s
+# wall beside back-to-back full gates (3559 s beside lanes' fast runs, 1343 s on a quiet box, about 3000 s CPU each
+# time); about 1.2x the worst.
+map_full_wall_seconds = 6000
