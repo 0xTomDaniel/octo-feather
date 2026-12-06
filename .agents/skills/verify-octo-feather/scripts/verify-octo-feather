@@ -23,6 +23,7 @@ import re
 import resource
 import shlex
 import shutil
+import signal
 import socket
 import statistics
 import subprocess
@@ -42,7 +43,7 @@ import tomllib
 ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
-            "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state")
+            "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state", "scratch-roots")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -5976,6 +5977,54 @@ def drive_prototype_state(f: Feature) -> None:
     say(f"prototype-state evidence: {f.d}")
 
 
+def drive_scratch_roots(f: Feature) -> None:
+    """The factory's scratch roots (#1511): a run SIGKILLed with its group leaves a stale root; `list` shows it beside a
+    live run's root, an unmarked dir not at all; `sweep` removes only the stale one, naming it with its size."""
+    sc = RUN_DIR / "scratch" / "scratch-roots"
+    shutil.rmtree(sc, ignore_errors=True)
+    fac = sc / "factory"
+    (fac / "gate.unmarked").mkdir(parents=True)
+    f.env = {"OCTO_FEATHER_SCRATCH": str(fac)}
+    env = case_env(f.env)
+    env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
+
+    def started(name: str) -> subprocess.Popen[bytes]:
+        began = sc / f"{name}.began"
+        p = subprocess.Popen([f.s.kit, "octo-feather-scratch", "run", "gate", "--", "sh", "-c",
+                              f'echo "$TMPDIR" > {began}; exec sleep 300'], env=env, cwd=sc,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        for _ in range(200):
+            if began.is_file() and began.read_text().strip():
+                return p
+            time.sleep(0.05)
+        die(f"scratch-roots: the {name} run never began")
+
+    live = started("live")
+    killed = started("killed")
+    dead = (sc / "killed.began").read_text().strip()
+    mine = (sc / "live.began").read_text().strip()
+    os.killpg(killed.pid, signal.SIGKILL)
+    killed.wait()
+    try:
+        f.run("list", "octo-feather-scratch", "list")
+        f.obs("list", "roots", f"live {mine}\nstale {dead}\n")
+        f.check("list", lambda c: c.code == 0 and c.out.startswith("KIND  OWNER")
+                and any(ln.startswith("gate ") and " stale " in ln and ln.endswith(dead) for ln in c.out.splitlines())
+                and any(ln.startswith("gate ") and " live " in ln and ln.endswith(mine) for ln in c.out.splitlines())
+                and "gate.unmarked" not in c.out)
+        f.run("sweep", "octo-feather-scratch", "sweep")
+        f.obs("sweep", "left", "".join(f"{e.name}\n" for e in sorted(fac.iterdir())))
+        f.check("sweep", lambda c: c.code == 0
+                and re.fullmatch(rf"octo-feather-scratch: removed {re.escape(dead)} \([0-9.]+ [KMG]?B, gate; stale: .*\)\n", c.err)
+                and sorted(c.o["left"].split()) == sorted(["gate.unmarked", Path(mine).name]))
+    finally:
+        os.killpg(live.pid, signal.SIGTERM)
+        live.wait()
+    f.run("after", "octo-feather-scratch", "list")
+    f.check("after", lambda c: c.code == 0 and c.out == f"no factory scratch roots in {fac}\n")
+    say(f"scratch-roots evidence: {f.d}")
+
+
 DRIVES: dict[str, Callable[[Feature], None]] = {
     "new-repo": drive_new_repo,
     "install-check": drive_install_check,
@@ -6028,6 +6077,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "prototype-spike": drive_prototype_spike,
     "prototype-freeze": drive_prototype_freeze,
     "prototype-state": drive_prototype_state,
+    "scratch-roots": drive_scratch_roots,
 }
 
 

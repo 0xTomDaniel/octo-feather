@@ -1,0 +1,147 @@
+"""A gate run's scratch (#694, #1511, owner ruling 2026-12-06): `just check-tests` in a throwaway
+copy of the kit (gate_recipes_first.py's: two static checks, test items tests/a.sh and
+tests/b.sh, a stand-in slot), its factory dir the scenario's own (OCTO_FEATHER_SCRATCH), so its
+sweep never reaches the box's other runs. tests/b.sh writes its TMPDIR to the probe, and with HOLD
+set says `held` and sleeps.
+
+exits: the copy's gate green, then red (an em dash committed), then stopped by SIGTERM to its
+process group while b.sh sleeps: each leaves the factory dir empty; the items' TMPDIR was a root
+in it; the box file, the per-run MISE_STATE_DIR and uv's locks were in that root too (nothing new
+in the caller's TMPDIR, just's own aside: own()).
+killed: the copy's gate SIGKILLed with its process group while b.sh sleeps leaves its root; the
+next gate run removes it before its items run, naming it and its size, and leaves the factory
+dir empty at its end.
+"""
+
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import time
+from pathlib import Path
+
+from gate_recipes_first import DASH, gate_env, kit_copy
+from testkit import Scratch, main
+
+B = """#!/usr/bin/env bash
+echo "tmp $TMPDIR" >> "$PROBE"
+[[ -z "${HOLD:-}" ]] || { echo held >> "$PROBE"; sleep 120; }
+"""
+
+
+def world(s: Scratch) -> tuple[Path, Path]:
+    (s.root / "user-mise").mkdir()
+    k = kit_copy(s)
+    (k / "tests" / "b.sh").write_text(B)
+    s.git(k, "commit", "-qam", "b writes its TMPDIR")
+    return k, s.root / "factory"
+
+
+def env(s: Scratch, f: Path, **more: str) -> dict[str, str]:
+    e = gate_env(s, s.root / "probe", OCTO_FEATHER_SCRATCH=str(f), **more)
+    e.pop("OCTO_FEATHER_SCRATCH_ROOT", None)  # the kit gate's own root, never the copy's
+    return e
+
+
+def entries(d: Path) -> list[str]:
+    return sorted(p.name for p in d.iterdir()) if d.exists() else []
+
+
+def own(d: Path) -> list[str]:
+    """D's entries but just's: just itself writes each shebang recipe to a dir justXXXXXX in its
+    TMPDIR, which a signal leaves (#694's agent-session TMPDIR ticket)."""
+    return [e for e in entries(d) if not e.startswith("just")]
+
+
+def gate(s: Scratch, k: Path, f: Path, **more: str) -> tuple[int, str]:
+    (s.root / "probe").write_text("")
+    p = subprocess.run(
+        ["just", "check-tests"],  # noqa: S607
+        cwd=k,
+        env=env(s, f, **more),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
+    )
+    return p.returncode, p.stdout
+
+
+def held(s: Scratch, k: Path, f: Path) -> subprocess.Popen[str]:
+    """The copy's gate started in a process group of its own, once b.sh sleeps in it."""
+    (s.root / "probe").write_text("")
+    out = (s.root / "out").open("w")
+    p = subprocess.Popen(
+        ["just", "check-tests"],  # noqa: S607
+        cwd=k,
+        env=env(s, f, HOLD="1"),
+        stdout=out,
+        stderr=subprocess.STDOUT,
+        text=True,
+        start_new_session=True,
+    )
+    for _ in range(1200):
+        if "held" in (s.root / "probe").read_text().split():
+            return p
+        if p.poll() is not None:
+            break
+        time.sleep(0.1)
+    os.killpg(p.pid, signal.SIGKILL)
+    why = f"b.sh never held: {(s.root / 'out').read_text()}"
+    raise AssertionError(why)
+
+
+def item_tmp(s: Scratch) -> str:
+    return next(
+        ln[4:] for ln in (s.root / "probe").read_text().splitlines() if ln.startswith("tmp ")
+    )
+
+
+def exits(s: Scratch) -> None:
+    k, f = world(s)
+    caller_tmp = s.env["TMPDIR"]
+    before = own(Path(caller_tmp))
+    rc, out = gate(s, k, f)
+    assert rc == 0, f"green: exit {rc}\n{out}"
+    assert item_tmp(s).startswith(f"{f}/gate."), f"items' TMPDIR {item_tmp(s)}, want a root in {f}"
+    assert entries(f) == [], f"green left {entries(f)}\n{out}"
+    (k / "red.txt").write_text(f"one {DASH} dash\n")
+    s.git(k, "add", "red.txt")
+    s.git(k, "commit", "-qm", "red")
+    rc, out = gate(s, k, f)
+    assert rc != 0, f"red: exit 0\n{out}"
+    assert entries(f) == [], f"red left {entries(f)}\n{out}"
+    s.git(k, "rm", "-q", "red.txt")
+    s.git(k, "commit", "-qm", "green")
+    p = held(s, k, f)
+    os.killpg(p.pid, signal.SIGTERM)
+    p.wait(timeout=120)
+    out = (s.root / "out").read_text()
+    for _ in range(100):  # the group's last process ends after the one waited for
+        if not entries(f):
+            break
+        time.sleep(0.1)
+    assert entries(f) == [], f"SIGTERM left {entries(f)}\n{out}"
+    left = own(Path(caller_tmp))
+    assert left == before, f"left in the caller's TMPDIR: {left}, before {before}"
+
+
+def killed(s: Scratch) -> None:
+    k, f = world(s)
+    p = held(s, k, f)
+    dead = item_tmp(s)
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+    time.sleep(0.2)
+    assert Path(dead).name in entries(f), f"want the killed run's root left: {entries(f)}"
+    rc, out = gate(s, k, f)
+    assert rc == 0, f"next run: exit {rc}\n{out}"
+    said = [ln for ln in out.splitlines() if f"removed {dead} (" in ln]
+    assert said, f"want the next run to name {dead} removed:\n{out}"
+    assert " KB, gate;" in said[0] or " MB, gate;" in said[0], f"want its size: {said}"
+    assert entries(f) == [], f"left {entries(f)}\n{out}"
+
+
+if __name__ == "__main__":
+    main(exits, killed)
