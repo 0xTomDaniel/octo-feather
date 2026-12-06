@@ -38,7 +38,7 @@ Decisive output (verbatim):
 The github-pr skill (Wait For CI) bans `gh run watch` and `gh pr checks --watch`.
 
 **Command to wait for CI**, started in the background with a wake (herdr-comms, Send a message):
-cd /home/exedev/src/octo-feather-gh1528 && \
+cd <worktree> && \
 (scripts/octo-feather-lane ci-wait 1550 --repo 0xTomDaniel/octo-feather >/tmp/gh1528-ci-1550.log 2>&1; \
  herdr-say "$HERDR_PANE_ID" "ci-wait 1550 done rc=$? log /tmp/gh1528-ci-1550.log") >/dev/null 2>&1 &
 
@@ -46,13 +46,13 @@ cd /home/exedev/src/octo-feather-gh1528 && \
 **How I learn CI finished:** the background job wakes me with a `herdr-say` message in my own pane
 ```
 
-(It also noted the installed kit's `octo-feather-lane` has no `ci-wait` yet, so it used the lane worktree's copy: right until this merges.)
+(Paths here generalized: `<worktree>` the lane worktree, as check-home-paths asks. It also noted the installed kit's `octo-feather-lane` has no `ci-wait` yet, so it used the lane worktree's copy: right until this merges.)
 
 Its wait command run live (read-only, PR #1550 at 6c627ab7, CI already ended), 21:16:18Z; the wake half not run: the up-chain guard refuses an implementer's message to its own pane (herdr-comms):
 
 ```
 $ scripts/octo-feather-lane ci-wait 1550 --repo 0xTomDaniel/octo-feather
-ci-wait: the shared CI answer /home/exedev/.local/state/octo-feather/ci-wait/0xTomDaniel__octo-feather.json holds databaseId '47701424426', want a positive whole number: read as none, refreshed
+ci-wait: the shared CI answer ~/.local/state/octo-feather/ci-wait/0xTomDaniel__octo-feather.json holds databaseId '47701424426', want a positive whole number: read as none, refreshed
 CI on PR #1550's head 6c627ab70941:
 - check success https://github.com/0xTomDaniel/octo-feather/actions/runs/47701424426
 rc=0 (2.8 s)
