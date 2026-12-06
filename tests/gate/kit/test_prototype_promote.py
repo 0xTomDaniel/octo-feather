@@ -9,6 +9,7 @@ from prototype_promote import (
     promote_backup_sweep,
     promote_conflict,
     promote_conflict_realcase,
+    promote_hidden_edit,
     promote_killed_checkout,
     promote_killed_transitions,
     promote_realcase,
@@ -113,3 +114,11 @@ def test_promote_restore_refused(case: Case) -> None:
 )
 def test_promote_restore_sweep(case: Case) -> None:
     case(promote_restore_sweep)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion(
+    "prototyping#acceptance-promotion", source="tests/gate/kit/prototype_promote.py"
+)
+def test_promote_hidden_edit(case: Case) -> None:
+    case(promote_hidden_edit)
