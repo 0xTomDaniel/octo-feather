@@ -95,7 +95,9 @@ Inner (`inner` mode, srt's command, the caller's uid, no capabilities; the judge
      stderr and QC_FD_PROOF; any FAIL exits 66 (a mise tool not installed: 6b, judged from the worktree's and the
      kit's own mise config as scripts/octo-feather-mise-install --list names them; a repo masked at setup and gone
      since, no such path, counts hidden, named gone in its line); then go to the recorder
-  8. judge runs (stdout passes through, stderr to the QC_FD_ERR pipe; PYTHONPYCACHEPREFIX an empty per-run dir, so
+  8. {"judge": "started"} on QC_FD_POST, then the judge runs, its argv read from the run config, never on srt's,
+     bwrap's or this process's command line (#1498: a judge's `pkill -f` on a word of its task or facts killed the
+     sandbox) (stdout passes through, stderr to the QC_FD_ERR pipe; PYTHONPYCACHEPREFIX an empty per-run dir, so
      an existing __pycache__ hides no import from the open record), the recorder told first (the open record starts);
      with QC_OPENS=judge the judge tells it instead, after its own startup (octo-feather-qa's watcher, as it starts
      Pi: its own opens are the grader's, not the run's), by the recorder's socket, named to it as QC_OPENS_SOCK; on
@@ -1464,6 +1466,9 @@ def setup(judge: list[str]) -> NoReturn:
         "bwrap": (run("bwrap", "--version").stdout.strip() or "bwrap ?"),
         "cwd": cwd,
         "hand": OUT["proof"] is None,
+        # the judge's argv here, never on srt's command line: bwrap (PID 1), srt's shell and the inner would carry it
+        # (the task, the case's facts), so a judge's `pkill -f` on a word of its own work killed the sandbox (#1498)
+        "judge": judge,
     }
     json.dump(inner, open(f"{SCR}/bin/run.json", "w"))
     os.chmod(f"{SCR}/bin/run.json", 0o444)
@@ -1505,8 +1510,6 @@ def setup(judge: list[str]) -> NoReturn:
             SELF,
             "inner",
             f"{SCR}/bin/run.json",
-            "--",
-            *judge,
         ],
         env=senv,
         cwd=f"{SCR}/cwd",
@@ -1770,8 +1773,9 @@ def srt_set(k: str) -> bool:
     )
 
 
-def inner(cfgp: str, judge: list[str]) -> NoReturn:
+def inner(cfgp: str) -> NoReturn:
     c: dict[str, Any] = json.load(open(cfgp))
+    judge: list[str] = c["judge"]
     S, SCR, SB, HC, HERDR, WT = c["S"], c["SCR"], c["SB"], c["HC"], c["HERDR"], c["WT"]
     env = {k: v for k, v in os.environ.items() if k not in INPUTS}
     # The judge's env over srt's, but srt's own network plumbing (its proxy vars, set by bwrap --setenv) kept: a caller
@@ -2222,6 +2226,8 @@ def inner(cfgp: str, judge: list[str]) -> NoReturn:
             sk.recv(16)
         except OSError:
             pass  # no answer: the open record reads not whole (the judge never started, for the recorder)
+    # a run with this and no cleanup record ran, its end lost (octo-feather-qc sandboxed())
+    post({"judge": "started"})
     try:
         rc = subprocess.run(judge, stderr=OUT["err"], env=jenv).returncode
     except OSError:
@@ -2328,8 +2334,7 @@ def reap(base: set[str], herdr: str, session: str) -> list[str]:
 
 def main(a: list[str]) -> None:
     if a[:1] == ["inner"]:
-        cfgp, rest = a[1], a[2:]
-        inner(cfgp, rest[1:] if rest[:1] == ["--"] else rest)
+        inner(a[1])
     if a[:1] in (["-h"], ["--help"]):
         sys.stdout.write(__doc__ or "")
         return

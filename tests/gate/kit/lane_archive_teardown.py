@@ -198,7 +198,7 @@ def torn_down(lane: Lane, how: str) -> None:
     assert log.index("workspace close zt1") < prompt, "message before the workspace closed"
     assert lines(t.w.herdr / "watched")[-1] == "no", "message sent while the worktree was there"
     ok = "; ".join(
-        f"step {n} {x} ok"
+        f"step {n} {x} {'skipped' if n == 5 else 'ok'}"  # step 5's word is the map's
         for n, x in enumerate(
             (
                 "merged",
@@ -300,7 +300,9 @@ def archive_tears_down(s: Scratch) -> None:
     prompt = next(i for i, x in enumerate(log) if x.startswith(f"agent prompt {DIRECTOR}"))
     assert log.index("workspace close zt1") < prompt, "message before the workspace closed"
     assert lines(w.herdr / "watched")[-1] == "no", "message sent while the worktree was there"
-    ok = "; ".join(f"step {n} {x} ok" for n, x in enumerate(STEPS, 1))
+    ok = "; ".join(  # step 5's word is the map's
+        f"step {n} {x} {'skipped' if n == 5 else 'ok'}" for n, x in enumerate(STEPS, 1)
+    )
     items = (
         f"lane {a} closed: PR #{n} merged as {w.merge[:12]}; post-merge {ok}",
         f"tickets done: {', '.join(str(k) for k in [*kids, parent['number']])}",
@@ -455,7 +457,8 @@ def red_main(s: Scratch) -> None:
     assert green in r.out.split("\n"), r.out
     steps = ("kit refresh", "checkout", "coverage map", "stale agents", "tell supervisors")
     for n, name in enumerate(steps, 3):
-        assert any(x.startswith(f"step {n} {name}: ok: ") for x in r.out.split("\n")), r.out
+        word = "skipped" if n == 5 else "ok"  # step 5's word is the map's
+        assert any(x.startswith(f"step {n} {name}: {word}: ") for x in r.out.split("\n")), r.out
     assert f"archived: {t.w.lanes}/archive/gh7.toml sha256=" in r.out, r.out
     assert r.out.split("\n")[-1].startswith(f"teardown: started unit {UNIT} "), r.out
     assert t.w.lane.head() == m, "install not refreshed"
