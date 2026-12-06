@@ -165,11 +165,20 @@ def index_entries() -> dict[str, Entry] | None:
     return out
 
 
+DIR: Entry = ("040000", "")  # a directory in the worktree, as git's trees mode one
+
+
 def worktree_entry(top: Path, path: str, *, filemode: bool) -> Entry | None:
-    """PATH's worktree entry as git would record it (mode, blob with its clean filter applied),
-    None when absent; ("?", "") when git could record no entry here (a directory). With
-    core.fileMode false the mode is git's own guess, so a file's is read as "*"."""
-    f = top / path
+    """PATH's worktree entry as git would record it: a file's mode and blob (its clean filter
+    applied; with core.fileMode false the mode is git's own guess, so read as "*"), a symlink's
+    target, DIR for a directory; None when absent, or when a parent is no directory (git sees no
+    entry there); ("?", "") for anything git could record no entry for."""
+    f = top
+    for part in Path(path).parts[:-1]:
+        f /= part
+        if f.is_symlink() or not f.is_dir():
+            return None
+    f /= Path(path).name
     if f.is_symlink():  # git stores a link's target as its blob
         argv = ["git", "hash-object", "--stdin", "--no-filters"]
         h = subprocess.run(
@@ -178,6 +187,8 @@ def worktree_entry(top: Path, path: str, *, filemode: bool) -> Entry | None:
         return ("120000", h.stdout.strip()) if h.returncode == 0 else ("?", "")
     if not f.exists():
         return None
+    if f.is_dir():
+        return DIR
     if not f.is_file():
         return ("?", "")
     h = run(["git", "hash-object", f"--path={path}", str(f)])
@@ -185,13 +196,21 @@ def worktree_entry(top: Path, path: str, *, filemode: bool) -> Entry | None:
     return (mode, h.stdout.strip()) if h.returncode == 0 else ("?", "")
 
 
+def dirs(entries: dict[str, Entry]) -> set[str]:
+    """Every directory the paths of ENTRIES lie in (below the top)."""
+    return {str(parent) for x in entries for parent in Path(x).parents if str(parent) != "."}
+
+
 def interrupted(base: str, p: str) -> bool:
-    """Whether the index and worktree are exactly a state git leaves when killed moving them from
-    BASE to P (git merge --ff-only, git reset --hard; the index file is written whole, after the
-    worktree): the index all BASE's tree or all P's, entry for entry (mode and object), none
-    unmerged; outside the paths P changes, the worktree as the index holds it (git diff: content,
-    mode, type); in each of those paths, the worktree entry, mode and type with content, BASE's or
-    P's (absence counted). Anything else is the lane's own change."""
+    """Whether the index and worktree are exactly a state git can leave when killed at any point
+    moving them from BASE's tree to P's (git merge --ff-only, git reset --hard: the index file is
+    written whole, after the worktree). The index: all BASE's tree or all P's, entry for entry
+    (mode and object), none unmerged. Outside the paths whose entry the trees differ in: the
+    worktree as the index holds it (git diff: content, mode, type). Each such path: its BASE
+    entry, its P entry, absent, or a directory where either tree has one (type, mode, content
+    through git's clean filter). Each directory one tree has and the other has not: absent, or
+    holding only paths and directories of either tree (themselves checked as above). A submodule
+    among the differing paths refuses. Anything else is the lane's own change."""
     old, new, index = tree_entries(base), tree_entries(p), index_entries()
     if index is None or index not in (old, new):
         return False
@@ -202,15 +221,31 @@ def interrupted(base: str, p: str) -> bool:
     top = Path(git("rev-parse", "--show-toplevel"))
     said = run(["git", "config", "--type=bool", "core.fileMode"]).stdout.strip()
     filemode = said != "false"
+    old_dirs, new_dirs = dirs(old), dirs(new)
     for path in paths:
-        here = worktree_entry(top, path, filemode=filemode)
-        sides = {
-            e if e is None or filemode or e[0] == "120000" else ("*", e[1])
-            for e in (old.get(path), new.get(path))
-        }
-        if any(e and e[0] == "160000" for e in (old.get(path), new.get(path))):
+        sides = [old.get(path), new.get(path)]
+        if any(e and e[0] == "160000" for e in sides):
             return False  # a submodule's checkout is no file this reads
-        if here not in sides:
+        allowed = {e if e is None or filemode or e[0] == "120000" else ("*", e[1]) for e in sides}
+        allowed |= {None} | ({DIR} if path in old_dirs | new_dirs else set())
+        if worktree_entry(top, path, filemode=filemode) not in allowed:
+            return False
+    known = (old.keys() | new.keys(), old_dirs | new_dirs)
+    return all(
+        only_known(top, d, *known)
+        for d in old_dirs ^ new_dirs
+        if worktree_entry(top, d, filemode=filemode) == DIR
+    )
+
+
+def only_known(top: Path, d: str, files: set[str], known_dirs: set[str]) -> bool:
+    """Whether worktree directory D holds only FILES' paths and KNOWN_DIRS, at any depth."""
+    for root, subdirs, names in os.walk(top / d):  # a symlink to a directory lands in names too
+        here = Path(root).relative_to(top)
+        links = [x for x in subdirs if (Path(root) / x).is_symlink()]
+        if any(str(here / x) not in files for x in names + links):
+            return False
+        if any(str(here / x) not in known_dirs for x in subdirs if x not in links):
             return False
     return True
 
@@ -352,12 +387,14 @@ refs/octo-feather/promote/<branch> and the moving git's pid in <git dir>/octo-fe
 both removed once it ends. Killed before that step, the branch is unchanged; killed inside it, a
 rerun finishes it (prints `promote: ok <commit> <subject> (resumed: a run killed partway)`) when
 HEAD is the pending commit or its parent, git's index lock is gone or left by that pid no longer
-running, and the index and worktree are exactly a state that move leaves: the index entry for
-entry (mode and object, none unmerged) the parent's tree or the pending commit's; outside the
-paths the commit changes, the worktree as the index holds it; in each of those paths, the
-worktree entry (type, mode, content through git's clean filter, or absence) the parent's or the
-commit's. Then it moves the worktree, index and branch to that commit (git reset --hard),
-recorded the same way. Anything else (a staged change, a changed mode, other content) refuses as
-uncommitted changes, nothing written. Either way a rerun ends promoted.
+running, and the index and worktree are exactly a state git's move from the parent's tree to the
+pending commit's can leave at any point: the index entry for entry (mode and object, none unmerged)
+the parent's tree or the commit's; outside the paths the trees differ in, the worktree as the index
+holds it; each such path the parent's entry, the commit's (type, mode, content through git's clean
+filter), absent, or a directory where either tree has one; each directory only one tree has, absent
+or holding only paths and directories of either tree. Then it moves the worktree, index and branch
+to that commit (git reset --hard), recorded the same way. Anything else (a staged change, a changed
+mode, other content) refuses as uncommitted changes, nothing written. Either way a rerun ends
+promoted.
 """,
 }
