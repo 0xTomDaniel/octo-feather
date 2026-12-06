@@ -222,6 +222,14 @@ covers = ["justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scr
 [demo."quality#acceptance-reprove-missing"]
 covers = ["evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-contract", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/merge_ask_reprove.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/merge-ask-reprove-1372.json"]
 
+# Proven by tests/gate/kit/test_merge_ask_prior.py's tagged items (the rule: quality #qc-prior; #1490): merge-ask run as
+# a command on realcase PR #79's recorded answers. Covers: the paths those items run plus the gh tape each replays.
+[demo."quality#acceptance-prior-affected"]
+covers = ["scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/tracker_calls.py", "tests/gate/kit/merge_ask_prior.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/merge-ask-prior-1490-named.json"]
+
+[demo."quality#acceptance-prior-affected-line"]
+covers = ["scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/tracker_calls.py", "tests/gate/kit/merge_ask_prior.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/merge-ask-prior-1490-missing.json"]
+
 # Proven by test_qc_reprove.py's test_kept and test_carried; covers: as acceptance-reprove-stale's (the same items).
 [demo."quality#acceptance-reprove-row"]
 covers = ["justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scripts/kit_env.py", "scripts/lane_commits.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-spec-status", "tests/gate/conftest.py", "tests/gate/kit/qc_reprove.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py", "tests/gate/test_gate.py"]

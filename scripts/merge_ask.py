@@ -45,6 +45,8 @@ Interface:
         exists) and the lane's changed paths each gives them, matched by git check-ignore
         (_owned). The built criteria the lane's own commits make stale (Snapshot.stale, #1422):
         qc's set (lane_commits.stale) at the PR head, then at the judged head when it differs.
+        The prior rows of the status files at the merge base and the PR head, then the judged
+        head when it differs (Snapshot.prior, #1490; _prior_rows: git show).
     check(s) -> Ask
         Pure, no I/O. Each refusal line the merge ask prints for S, in order, by rule, in the
         parts the command's own item goes between; none when S passes; with what a passing ask
@@ -453,6 +455,10 @@ class Snapshot:
     # is known), with the changed paths its qc.toml entry covers, as qc finds them
     # (lane_commits.stale); Unread naming why not; None when not read
     stale: "dict[str, tuple[str, ...]] | Unread | None" = None
+    # the prior rows (quality spec #qc-prior, #1490): PRIOR, each <spec>#<id> whose row in a
+    # --status file reads prior at the merge base or at the judged head (the PR head while none is
+    # known); Unread naming why not; None when not read
+    prior: "frozenset[str] | Unread | None" = None
 
 
 @dataclass(frozen=True)
@@ -582,12 +588,15 @@ def snapshot(  # noqa: PLR0913  each read's input, the command's reader among th
         owners=_code_owners(head, fork, repo),
         calls=calls,
         stale=_stale_set(head, pr_base(base_branch, base)),
+        prior=_prior_rows(files, fork, head) if fork else Unread(why or "no merge base"),
     )
     # the judged head's check runs: read only when a check skipped on the head and a Judged proof
     # carries it (the rules' own judged head and proof, over the facts read above)
     a = _check(s)
     if a.judged_head and a.judged_head != head.lower():  # made stale at the judged head
         s = dataclasses.replace(s, stale=_stale_set(a.judged_head, pr_base(base_branch, base)))
+        if fork:  # prior rows at the judged head
+            s = dataclasses.replace(s, prior=_prior_rows(files, fork, a.judged_head))
         a = _check(s)
     s = dataclasses.replace(s, replay=_replay(s, a.classes, repo, lanes))
     if a.refusal or a.abort or not _skipped(a.current) or not a.proof:
@@ -711,6 +720,39 @@ def _stale_set(at: str, base: str) -> dict[str, tuple[str, ...]] | Unread:
     except (_Unread, OSError, ValueError, subprocess.SubprocessError) as e:
         return Unread(f"{type(e).__name__}: {e}")
     return {cid: tuple(paths) for _status, _anchor, cid, paths in found}
+
+
+def _prior_rows(files: list[str], *revs: str) -> frozenset[str] | Unread:
+    """Each <spec>#<id> whose row in a status file of FILES reads prior at any of REVS (git show;
+    a file absent at a rev, or unreadable there, has none: octo-feather-spec-status check owns its
+    form); Unread naming why not."""
+    out: set[str] = set()
+    try:
+        top = Path(git("rev-parse", "--show-toplevel", err=_Unread)[1].strip())
+        for rev in revs:
+            git("cat-file", "-e", f"{rev}^{{commit}}", err=_Unread)
+            for f in files:
+                rel = Path(f).resolve().relative_to(top.resolve()).as_posix()
+                rc, text = git("show", f"{rev}:{rel}", ok=(0, 128), err=_Unread)
+                try:
+                    d = cast("object", json.loads(text)) if rc == 0 else None
+                except ValueError:
+                    continue
+                if not isinstance(d, dict):
+                    continue
+                d_ = cast("dict[str, object]", d)
+                spec, rows = d_.get("spec"), d_.get("criteria")
+                if not isinstance(spec, str) or not isinstance(rows, dict):
+                    continue
+                slug = re.sub(r"\.spec\.html$", "", Path(spec).name)
+                out |= {
+                    f"{slug}#{k}"
+                    for k, v in cast("dict[str, object]", rows).items()
+                    if isinstance(v, dict) and cast("dict[str, object]", v).get("status") == "prior"
+                }
+    except (_Unread, ValueError) as e:
+        return Unread(f"the status files' prior rows not read ({e})")
+    return frozenset(out)
 
 
 def _patch(old: str, new: str, err: type[Exception]) -> str:
@@ -1102,6 +1144,7 @@ def _check(s: Snapshot) -> Ask:
         return Ask([], checks, no_ci, current, abort=str(e))
     # --- the review verdict and its check classes, Built, Failed, the rows against them ---
     rest, classes, rounds = review(s, lines, judged, resolved)
+    rest += prior_affected(s, lines, judged)
     gaps, built = built_ids(s, lines, no_crit=no_crit)
     rest += gaps
     gaps, fails = failed(s, lines)
@@ -1422,6 +1465,71 @@ def made_stale(
                 "gives pass or fail"
             )
     return miss, passed
+
+
+def prior_affected(s: Snapshot, lines: list[str], judged: str | None) -> list[str]:
+    """The gaps of the clear review verdict's `Prior affected:` line (quality spec #qc-prior,
+    #acceptance-prior-affected-line, #acceptance-prior-affected; a declaration check, ADR 0008):
+    where a --status file holds a prior row at the merge base or the JUDGED head (S.prior), none
+    fails naming the line (where none holds one there is none to name); each criterion it names:
+    prior_named."""
+    hdr = _verdict_header(s, lines)
+    if set(verdicts(hdr)) != {"clear"}:
+        return []  # no clear verdict comment: review() names it
+    ids, why = prior_lines(hdr)
+    if why:
+        return [f"Review verdict: {w}; fix the review report, then post it again" for w in why]
+    if isinstance(s.prior, Unread) and (ids is None or ids):
+        return [f"Prior affected: {s.prior.why}: run merge-ask in the lane worktree"]
+    if ids is None:  # due only where a prior row exists
+        return (
+            [
+                (
+                    "Review verdict: no `Prior affected:` line; have the review report hold "
+                    f"{PRIOR_FORM}, then `octo-feather-lane verdict {s.pr} "
+                    f"{(judged or s.head)[:12]} <report>`"
+                )
+            ]
+            if s.prior
+            else []
+        )
+    return prior_named(s, lines, ids, judged)
+
+
+def prior_named(s: Snapshot, lines: list[str], ids: list[str], judged: str | None) -> list[str]:
+    """The gaps of each criterion IDS the verdict names: a prior row of a --status file at the
+    merge base or the JUDGED head, judged by its latest qc result at the judged head as made_stale
+    judges one (insufficient evidence: qc_insufficient)."""
+    latest, fails = s.qc.get(judged or "", {}), failed(s, lines)[1]
+    miss: list[str] = []
+    for cid in ids:
+        slug = cid.split("#", 1)[0]
+        if slug not in s.specs:
+            miss.append(
+                f"Prior affected: {cid}: spec {slug} has no --status file (pass --status "
+                f"docs/specs/{slug}.status.json)"
+            )
+        elif isinstance(s.prior, frozenset) and cid not in s.prior:
+            miss.append(
+                f"Prior affected: {cid} is no prior row at the merge base {s.fork[:12]} nor at "
+                f"the judged head {(judged or s.head)[:12]}; name only prior criteria "
+                "(octo-feather-spec-status show), review again and post the verdict"
+            )
+        elif not judged:
+            continue  # no judged head: the criterion table's gaps name why
+        elif cid not in latest:
+            miss.append(
+                f"Prior affected: {cid} (named by the review verdict): no qc result at the "
+                f"judged head {judged[:12]}; run just qc on that head naming it (quality spec "
+                "#qc-prior)"
+            )
+        elif latest[cid][0].get("verdict") == "fail" and cid not in fails:
+            miss.append(
+                f"Prior affected: {cid} (named by the review verdict) failed at the judged head "
+                f"{judged[:12]} (qc report {latest[cid][1]}): repair it, or list it under Failed "
+                f"with its triage, `- {cid}: <triage>` (spec #delivery-qa-triage)"
+            )
+    return miss
 
 
 def sources(s: Snapshot, rows: dict[str, str], judged: str | None) -> list[str]:
@@ -2648,6 +2756,33 @@ def check_lines(text: str) -> tuple[list[str], list[str]]:
 
 
 CLEARED_LINE = re.compile(r"^Opt-out cleared:[ \t]*(.*?)\s*$")
+PRIOR_LINE = re.compile(r"^Prior affected:[ \t]*(.*?)\s*$")
+PRIOR_ID = re.compile(r"`?([^\s`#]+)#([^\s`#]+)`?")
+PRIOR_FORM = "`Prior affected: <spec>#<anchor> ...` or `Prior affected: none`"
+
+
+def prior_lines(text: str) -> tuple[list[str] | None, list[str]]:
+    """(the criteria TEXT's `Prior affected:` lines name, <spec slug>#<anchor> each, [] for
+    none; None with no such line, why a line is unusable), in the verdict reader's scope (form:
+    .agents/skills/code-review/SKILL.md, Verdict step, Report fields; #1490)."""
+    vals = [m.group(1) for ln in outside(text) if (m := PRIOR_LINE.match(ln))]
+    if not vals:
+        return None, []
+    ids: list[str] = []
+    why: list[str] = []
+    for v in vals:
+        toks = [t for t in re.split(r"[\s,]+", v) if t]
+        if [t.strip("`").lower() for t in toks] == ["none"]:
+            continue
+        bad = [t for t in toks if not PRIOR_ID.fullmatch(t)]
+        if bad or not toks:
+            why.append(f"`Prior affected: {v}` is not {PRIOR_FORM}")
+            continue
+        for t in toks:
+            m = cast("re.Match[str]", PRIOR_ID.fullmatch(t))
+            slug = re.sub(r"\.spec\.html$", "", m.group(1).split("/")[-1])
+            ids.append(f"{slug}#{m.group(2)}")
+    return list(dict.fromkeys(ids)), why
 
 
 def decision_lines(text: str) -> tuple[list[str], list[str], list[str]]:
@@ -4176,6 +4311,13 @@ in the qc reports at the judged head: none fails naming it and the changed paths
 built it, a pass row of it needs no Built entry, and a pass prints `Proved again`, one `- <spec>#<id>: pass
 (changed by this lane: <paths>; qc report <name>)` line each, after `Decision sources`, shown only. The set not
 read fails naming why.
+Prior affected (quality spec #qc-prior; a declaration check, docs/adr/0008): when a --status file holds a prior
+row at the merge base of the head and BASE or at the judged head (git show), a clear verdict comment's header
+must carry `Prior affected: <spec>#<anchor> ...` or `Prior affected: none` (verdict, above; its form: the
+code-review skill, Verdict step, Report fields; a spec path, docs/specs/<slug>.spec.html#<anchor>, read as
+<slug>#<anchor>), else the check fails naming the line; with none there, the line is not needed. Each criterion it names must be such a prior row, else it fails naming it, and is judged by its latest result in the qc reports at the judged head as one made
+stale is (above): none fails naming it (`Prior affected: <spec>#<id> (named by the review verdict): no qc
+result ...`), a fail needs its `- <id>: <triage>` line under Failed.
 The verdict comment must also carry its check classes (`Checks: none` or `Check:` lines, no
 `class: proxy`), and its rounds (verdict, above) must chain from BASE to its Head: walking back from the last round
 while each starts where the one before it ended, the first is a full round starting off the PR's commits or a
