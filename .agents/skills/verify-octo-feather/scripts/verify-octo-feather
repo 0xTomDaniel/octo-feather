@@ -5110,7 +5110,7 @@ def drive_lane_start(f: Feature) -> None:
         f"kit refresh: ok: kit install {kit} fast-forwarded {kit_head[:12]}..{kit_main[:12]}; just vendored-fetch ok; uv sync"
         f" --locked ok; pnpm install --frozen-lockfile ok; just install-check {checkout} ok (no mise.toml: mise install skipped);"
         " environment check ok (uv sync --locked --offline --check)\n") and c.o["head"] == kit_main and c.o["tinyp"] != "")
-    # issue-lifecycle#acceptance-lane-start-kit-env (issue 1523): the install at main, tinyp uninstalled from its
+    # Criterion issue-lifecycle#acceptance-lane-start-kit-env (issue 1523): the install at main, tinyp uninstalled from its
     # environment (the real uv), is refused at step kit naming kit-refresh, nothing made; then synced again for `start`.
     subprocess.run(["uv", "pip", "uninstall", "--offline", "--quiet", "--python", str(kit / ".venv"), "tinyp"],
                    cwd=kit, env=refresh_env, check=True, capture_output=True)
