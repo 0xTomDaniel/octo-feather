@@ -13,6 +13,7 @@ from spec_pr import (
     no_ci,
     owner_range,
     prior_counts,
+    prior_revision,
     revised_pair,
     revision,
     several,
@@ -55,6 +56,13 @@ def test_spec_pr_revised_pair(case: Case) -> None:
 )
 def test_spec_pr_prior_counts(case: Case) -> None:
     case(prior_counts)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-status-prior-revision", source="tests/gate/kit/spec_pr.py"
+)
+def test_spec_pr_prior_revision(case: Case) -> None:
+    case(prior_revision)
 
 
 @pytest.mark.e2e

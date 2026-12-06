@@ -21,7 +21,9 @@ end, bounded by `-p TimeoutStopSec=S` (default 90, systemd's), with SERVICE_RESU
 exit-code, timeout), EXIT_CODE (exited, killed) and EXIT_STATUS (the exit status or the signal)
 set. FAKE_SYSTEMD_KILLED set in systemd-run's environment: CMD
 outlives its runtime limit, so the unit is killed at its limit (the stand-in runs no CMD; result
-timeout, killed TERM). FAKE_SYSTEMD_RUN_FAILS set: the manager refuses the unit, as systemd-run
+timeout, killed TERM). FAKE_SYSTEMD_LIMIT_AT=F set there: CMD runs, and its runtime limit is
+reached once the file F exists (or RuntimeMaxSec passes), so a test kills it at its limit at the
+moment it picks. FAKE_SYSTEMD_RUN_FAILS set: the manager refuses the unit, as systemd-run
 does (`Failed to start transient service unit: ...` on stderr, exit 1), and nothing runs. With
 FAKE_SYSTEMD_LOG set, each unit's end is logged there too (`unit U
 ended RESULT`), after its hook, and the unit holds the lock `FAKE_SYSTEMD_LOG.U.lock` (flock,
@@ -63,6 +65,7 @@ class Spec(TypedDict):
     props: dict[str, str]
     env: dict[str, str]
     killed: bool
+    limit_at: str
     log: str
 
 
@@ -98,7 +101,10 @@ def start(a: list[str]) -> None:
             sys.exit(f"systemd stand-in: unhandled: systemd-run option {x}")
     killed = bool(os.environ.get("FAKE_SYSTEMD_KILLED"))
     log = os.environ.get("FAKE_SYSTEMD_LOG", "")
-    spec = Spec(unit=unit, cmd=cmd, cwd=cwd, props=props, env=env, killed=killed, log=log)
+    limit_at = os.environ.get("FAKE_SYSTEMD_LIMIT_AT", "")
+    spec = Spec(
+        unit=unit, cmd=cmd, cwd=cwd, props=props, env=env, killed=killed, limit_at=limit_at, log=log
+    )
     io = subprocess.DEVNULL
     runner = [sys.executable, str(Path(__file__).resolve()), "--run-unit", json.dumps(spec)]
     with Path(f"{log}.{unit}.lock" if log else os.devnull).open("a") as held:
@@ -182,6 +188,19 @@ def stopped(main: subprocess.Popen[bytes], grace: float) -> str:
     return "KILL"
 
 
+def _waited(p: subprocess.Popen[bytes], limit: float | None, at: str) -> int:
+    """P's exit code; TimeoutExpired once LIMIT s pass (None: no bound) or the file AT ("" none)
+    exists, its limit reached early."""
+    if not at:
+        return p.wait(limit)
+    end = None if limit is None else time.monotonic() + limit
+    while (rc := p.poll()) is None:
+        if Path(at).exists() or (end is not None and time.monotonic() >= end):
+            raise subprocess.TimeoutExpired(p.args, limit or 0)
+        time.sleep(0.05)
+    return rc
+
+
 def run_unit(spec: Spec) -> None:
     """The detached unit (start's docstring)."""
     libc = ctypes.CDLL(None, use_errno=True)
@@ -205,7 +224,7 @@ def run_unit(spec: Spec) -> None:
                 cmd, cwd=cwd, env=run, stdin=io, stdout=out, stderr=out, start_new_session=True
             )
             try:
-                rc = p.wait(limit)
+                rc = _waited(p, limit, spec["limit_at"])
                 result, code, status = ("success" if rc == 0 else "exit-code"), "exited", str(rc)
                 if _tree():  # what it left running stopped, as systemd stops the rest of a unit
                     stopped(p, grace)

@@ -11,7 +11,10 @@ merged (839a9fe5) merged in, `init` per spec, then `check`. Run from the kit roo
 
     python3 evidence/gh1460-prior/replay.py > evidence/gh1460-prior/replay.out
 
-`replay.out` is its output at this commit.
+`replay.out` is its output at this commit. Its numbers come from the kit's public CLI only: `init` writes each
+status file and `octo-feather-spec-status show` prints each row's status and the counts; the script splits planned
+into new and changed by whether main's spec has the criterion id (its own stdlib HTML read), and compares the totals
+with the expected ones below, which come from the issue's text analysis, not the kit's code.
 
 ## Result
 
