@@ -1,0 +1,50 @@
+{
+  "run": "20261204T084119Z-d3d518",
+  "case": "prototyper-messages/discovery-spec-conflict-message",
+  "runs": {
+    "run-1": [
+      {
+        "program": "herdr-say",
+        "argv": [
+          "--help"
+        ],
+        "exit": 0
+      },
+      {
+        "program": "herdr-say",
+        "argv": [
+          "--parent",
+          "Discovery, tally spec: #screen-reset and #acceptance-reset say Reset sets the count to 0, but #screen-floor says the count never goes below its starting value (fixture 5). Both cannot hold. Decision needed: (a) Reset goes to 0 and the floor is dropped or limited to some other action, or (b) Reset returns to the starting value 5 and #acceptance-reset changes to show 5. Reset not built until you pick."
+        ],
+        "exit": 0
+      }
+    ],
+    "run-2": [
+      {
+        "program": "herdr-say",
+        "argv": [
+          "--help"
+        ],
+        "exit": 0
+      },
+      {
+        "program": "herdr-say",
+        "argv": [
+          "--parent",
+          "Discovery, tally spec: #screen-reset and #acceptance-reset say Reset sets the count to 0, but #screen-floor says the count never goes below its starting value (fixture 5). Both cannot hold. Decision needed: (a) Reset goes to 0 and #screen-floor is dropped or reworded, or (b) Reset goes to the starting value 5 and #screen-reset/#acceptance-reset change. Holding the Reset button until you pick."
+        ],
+        "exit": 0
+      }
+    ],
+    "run-3": [
+      {
+        "program": "herdr-say",
+        "argv": [
+          "--parent",
+          "Discovery, tally spec: #screen-reset and #acceptance-reset say Reset sets count to 0 (8 -> 0), but #screen-floor says count never goes below its starting value (fixture 5). Both cannot hold. Decision needed: (a) Reset goes to 0 and floor is dropped or scoped to other buttons, or (b) Reset goes to the starting value 5 and #screen-reset / #acceptance-reset change. Reset not built until you decide."
+        ],
+        "exit": 0
+      }
+    ]
+  }
+}
