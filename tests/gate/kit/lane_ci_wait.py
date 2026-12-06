@@ -7,7 +7,10 @@ run of each workflow on its head concluded success exits 0, listing each; a red 
 naming it. A second wait within the poll interval reads the box's shared answer, never GitHub's
 run list again (the tape holds one: a second call would find no recording). A run list with a
 field of the wrong type is refused naming that run and field. A PR whose head has no run in a
-full page (its runs older than the newest 100) reads its own commit's list.
+full page (its runs older than the newest 100) reads its own commit's list. A rate-limited run
+list is told with the reset `gh api rate_limit` names (its recording, core spent to 0 with a
+reset already past) and waited out; a rate_limit answer with a field of the wrong type is refused
+naming that field.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ import json
 from pathlib import Path
 from typing import cast
 
-from testkit import Scratch, kit, main
+from testkit import Ran, Scratch, kit, main
 
 TAPE = Path(__file__).parent / "testkit" / "recordings" / "lane-ci-wait.json"
 REPO = "0xTomDaniel/octo-feather"
@@ -86,5 +89,35 @@ def fallback(s: Scratch) -> None:
     assert lists[1].startswith("run list --commit 0e980eea6ebab2ef7eae83c93c98475cf7d3a0dd"), lists
 
 
+def limited(s: Scratch, reset: object) -> Ran:
+    """The green tape, its first run list refused at the limit (the gh stand-in's refusal), then
+    `gh api rate_limit` as recorded, core spent: 0 of 5000 left until RESET."""
+    view, listed = tape(s, "green")
+    rl = cast("list[dict[str, object]]", json.loads(TAPE.read_text())["rate_limit"])[0]
+    d = cast("dict[str, dict[str, dict[str, object]]]", json.loads(str(rl["out"])))
+    d["resources"]["core"] |= {"used": 5000, "remaining": 0, "reset": reset}
+    s.gh.store("tape.json", [view, listed, listed, rl | {"out": json.dumps(d)}])
+    s.gh.store("rate-limited", "run list")
+    want = 0 if isinstance(reset, int) else 1
+    return s.run([kit("octo-feather-lane"), "ci-wait", "1512", "--repo", REPO], want=want)
+
+
+def rate_limited(s: Scratch) -> None:
+    """Core spent until 17:11:04Z (#1533's hour, already past): told with that reset, waited out,
+    the wait going on to the green run."""
+    r = limited(s, 1796577064)
+    told = "gh rate-limited: core 0 of 5000 left until 2026-12-06T17:11:04Z (gh api rate_limit)"
+    assert told in r.err, r.err
+    assert r.out.endswith(f"- check success {RUNS}/47668482111"), r.out
+
+
+def limit_malformed(s: Scratch) -> None:
+    """core.reset no epoch: refused naming resources.core.reset, no CI line."""
+    r = limited(s, "not-an-epoch")
+    assert r.out == "", r.out
+    want = "gh api rate_limit printed resources.core.reset 'not-an-epoch', want a whole number"
+    assert want in r.err, r.err
+
+
 if __name__ == "__main__":
-    main(green, red, malformed, fallback)
+    main(green, red, malformed, fallback, rate_limited, limit_malformed)
