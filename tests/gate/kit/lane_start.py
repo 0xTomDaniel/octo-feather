@@ -253,9 +253,23 @@ def show(line: str) -> None:
 
 
 def world(s: Scratch) -> tuple[Path, Path, str]:
-    """S's Herdr (director w0:p1, idle), its state dir with director.toml, GitHub (repo o/r, open
-    issue 905) and the target: origin with main moved past the director's clone. The Herdr world
-    dir, the checkout and origin's main."""
+    """S's Herdr and state (herdr_world), GitHub (repo o/r, open issue 905) and the target: origin
+    with main moved past the director's clone. The Herdr world dir, the checkout and origin's
+    main."""
+    d, checkout, main_ = herdr_world(s)
+    s.gh.store("repo.json", {"nameWithOwner": "o/r"})
+    none: list[object] = []
+    issue: dict[str, object] = {"number": 905, "title": TITLE, "body": "b", "state": "OPEN"}
+    issue |= {"url": "https://github.com/o/r/issues/905", "parent": None}
+    issue |= {"blockedBy": {"nodes": none}, "subIssues": {"totalCount": 0, "nodes": none}}
+    s.gh.store("issue/905.json", issue)
+    return d, checkout, main_
+
+
+def herdr_world(s: Scratch) -> tuple[Path, Path, str]:
+    """S's Herdr (director w0:p1, idle), its state dir with director.toml, a scratch kit install
+    at its origin's main (OCTO_FEATHER_KIT_INSTALL) and the target: origin with main moved past
+    the director's clone; no GitHub. The Herdr world dir, the checkout and origin's main."""
     d = s.root / "herdr"
     d.mkdir()
     director = {"name": "director", "pane_id": "w0:p1", "workspace_id": "w0", "tab_id": "w0:t1"}
@@ -275,12 +289,6 @@ def world(s: Scratch) -> tuple[Path, Path, str]:
     s.git(kit_install, "commit", "-q", "--allow-empty", "-m", "kit")
     s.git(kit_install, "push", "-q", "origin", "main")
     s.env["OCTO_FEATHER_KIT_INSTALL"] = str(kit_install)
-    s.gh.store("repo.json", {"nameWithOwner": "o/r"})
-    none: list[object] = []
-    issue: dict[str, object] = {"number": 905, "title": TITLE, "body": "b", "state": "OPEN"}
-    issue |= {"url": "https://github.com/o/r/issues/905", "parent": None}
-    issue |= {"blockedBy": {"nodes": none}, "subIssues": {"totalCount": 0, "nodes": none}}
-    s.gh.store("issue/905.json", issue)
     origin, seed = s.root / "origin.git", s.root / "seed"
     s.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)])
     s.run(["git", "clone", "-q", str(origin), str(seed)])
