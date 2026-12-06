@@ -1,7 +1,7 @@
 {
  "tape": "merge-prior-1488.json",
  "repo": "0xTomDaniel/octo-feather-realcase",
- "about": "realcase PR 77 (base gh1460-1488-base at B, head gh1460-1488-prior at P, one commit giving docs/specs/demo.status.json its prior set and adding docs/specs/fresh.status.json, its clear verdict on P): the gh calls `octo-feather-lane merge-ask 77 --status docs/specs/demo.status.json --status docs/specs/fresh.status.json` makes (tests/gate/kit/lane_merge_prior.py, #1488, issue-lifecycle#acceptance-prior-set-owner)",
+ "about": "realcase PR 77 (base gh1460-1488-base at B, head gh1460-1488-prior at P, one commit giving docs/specs/demo.status.json its prior set and adding docs/specs/fresh.status.json, its clear verdict on P, posted again carrying `Prior affected: none` for #1490): the gh calls `octo-feather-lane merge-ask 77 --status docs/specs/demo.status.json --status docs/specs/fresh.status.json` makes (tests/gate/kit/lane_merge_prior.py, #1488, issue-lifecycle#acceptance-prior-set-owner)",
  "commands": [
   ["gh", "pr", "view", "77", "--json", "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments"],
   ["gh", "api", "repos/{owner}/{repo}/git/trees/6ca085c93d8734d1a76fb15ff3ed5882b4c3938a"],
