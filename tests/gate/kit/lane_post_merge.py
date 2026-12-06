@@ -43,6 +43,7 @@ if TYPE_CHECKING:
 H = "1234567890abcdef1234567890abcdef12345678"  # the pinned head
 FIELDS = "databaseId,status,conclusion,workflowName,url"  # post-merge's run list fields
 BASE_FIELDS = FIELDS + ",headSha"
+SHARED = BASE_FIELDS + ",event"  # the CI wait's run list fields (scripts/ci_wait.py SHARED)
 PR_FIELDS = "state,headRefOid,mergeCommit,baseRefName,headRefName"
 PIN = "{}.{}.{}".format(*sys.version_info[:3])  # an installed Python: the one running this
 NO_PIN = "3.8.1"  # a Python no box here installs
@@ -294,9 +295,9 @@ def merged_step(s: Scratch) -> None:
 
 
 def main_ci(s: Scratch) -> None:
-    """Step 2: a run in progress is polled to its end from the repo's shared run list, never gh run
-    watch, a second workflow joins; every run success: exit 3 (step 8 pending), one line per step
-    and the summary; the PR's repo not the install's leaves it unchanged; a rerun the same.
+    """Step 2: a run in progress is polled to its end from the repo's shared run list (no gh run
+    watch call), a second workflow joins; every run success: exit 3 (step 8 pending), one line per
+    step and the summary; the PR's repo not the install's leaves it unchanged; a rerun the same.
     A red run stops naming its URL. A rate-limited run list (#1536) is told with the reset GitHub
     names and waited out, the wait then going on to its end."""
     lane = Lane(s)
@@ -332,7 +333,7 @@ def main_ci(s: Scratch) -> None:
         assert len(r.out.split("\n")) == 9, f"green prints one line per step, a summary: {r.out}"
         assert (lane.head(), lane.calls()) == (lane.b, []), "other repo moved or refreshed"
         log = s.gh.log()
-        shared = f"run list --limit 100 --json {BASE_FIELDS},event -R o/r"
+        shared = f"run list --limit 100 --json {SHARED} -R o/r"
         assert shared in log, f"runs not read from the shared list of o/r: {log}"
         assert not [x for x in log if x.startswith("run watch")], f"gh run watch ran: {log}"
         assert f"pr view 7 --json {PR_FIELDS} -R o/r" in log, f"pr view: {log}"
@@ -399,6 +400,14 @@ def no_ci(s: Scratch) -> None:
         assert last(r) == GREEN, f"no CI summary: {r.out}"
         lists = [x for x in s.gh.log() if x.startswith("run ")]
         assert len(lists) == 1, f"no CI listed runs again or watched: {s.gh.log()}"
+    # a rate-limited tree read (#1536): told with its reset and waited out, as the run list's
+    lane.store(wf=None)
+    s.gh.store("api/rate_limit.json", RATE_LIMIT)
+    s.gh.store("rate-limited", "api repos/")
+    r = lane.run(3, "post-merge", "7", H, "--lane", "gh7", "--wait", "1")
+    assert noci in r.out.split("\n"), f"no CI after a rate-limited tree read: {r.out}"
+    told = "gh rate-limited: core 0 of 5000 left until 2026-12-06T17:11:04Z (gh api rate_limit)"
+    assert told in r.err, f"tree read's rate limit not told with its reset: {r.err}"
 
 
 def superseded(s: Scratch) -> None:
@@ -436,8 +445,7 @@ def superseded(s: Scratch) -> None:
     assert want in r.out.split("\n"), f"superseded: {r.out}"
     log = s.gh.log()
     assert (
-        f"run list --branch main --event push --workflow check --limit 20 --json {BASE_FIELDS}"
-        in log
+        f"run list --branch main --event push --workflow check --limit 20 --json {SHARED}" in log
     ), f"superseded reads: {log}"
     assert f"api repos/{{owner}}/{{repo}}/compare/{m}...{sn} --jq .status" in log, log
     lane.store([gone, run1("check", "in_progress", "", 22, sn, completes="success")], compare=cmp)

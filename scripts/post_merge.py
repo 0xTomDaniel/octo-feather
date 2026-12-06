@@ -533,10 +533,6 @@ def _last(p: subprocess.CompletedProcess[str]) -> list[str]:
     return (p.stderr or p.stdout).strip().splitlines()
 
 
-FIELDS = ci_wait.FIELDS
-BASE_FIELDS = FIELDS + ",headSha"
-
-
 def _merged(pm: PostMerge) -> str:
     """Step 1: the PR merged at the pinned head; read its merge commit."""
     fields = "state,headRefOid,mergeCommit,baseRefName,headRefName"
@@ -569,7 +565,7 @@ def _merged(pm: PostMerge) -> str:
     )
 
 
-def _runs(pm: PostMerge) -> list[dict[str, str]]:
+def _runs(pm: PostMerge) -> list[ci_wait.Run]:
     """The merge commit's push runs as gh lists them (ci_wait.runs)."""
     fix = f"check gh auth status and the repo of PR #{pm.pr}, then rerun"
     return ci_wait.runs(pm.merge, pm.repo, "push", fix, err=Refused)
@@ -581,7 +577,7 @@ def _ci(pm: PostMerge) -> str:
     m, deadline = pm.merge[:12], time.monotonic() + pm.wait
     runs, wf = _runs(pm), list[str]()
     if not runs:  # the no-CI fact (--help, post-merge step 2)
-        wf, src = ci_workflows(pm.repo, pm.merge, err=Refused)
+        wf, src = ci_workflows(pm.repo, pm.merge, err=Refused, call=ci_wait.gh)
         if not wf:
             return (
                 f"no CI: no workflow file under .github/workflows at merge commit {m} ({src}), "
@@ -605,7 +601,7 @@ def _ci(pm: PostMerge) -> str:
     # the director told once
     seen, greens = dict[str, bool](), list[str]()
     for x in red:
-        later = sorted(_later(pm, x), key=lambda r: int(r["databaseId"]))
+        later = sorted(_later(pm, x), key=lambda r: r["databaseId"])
         new = next(
             (
                 r
@@ -660,7 +656,7 @@ def _contains(pm: PostMerge, sha: str, seen: dict[str, bool]) -> bool:
     return seen[sha]
 
 
-def _later(pm: PostMerge, run: dict[str, str]) -> list[dict[str, str]]:
+def _later(pm: PostMerge, run: ci_wait.Run) -> list[ci_wait.Run]:
     """The push runs of RUN's workflow on the base after it (a higher run id), on another head
     (rule: --help, step 2)."""
     out = _ci_gh(
@@ -676,31 +672,21 @@ def _later(pm: PostMerge, run: dict[str, str]) -> list[dict[str, str]]:
             "--limit",
             "20",
             "--json",
-            BASE_FIELDS,
+            ci_wait.SHARED,
             *pm.r(),
         ],
         f"check gh auth status and the repo of PR #{pm.pr}, then rerun",
     )
-    try:
-        later = [
-            {f: "" if r[f] is None else str(r[f]) for f in BASE_FIELDS.split(",")}
-            for r in cast("list[dict[str, object]]", json.loads(out))
-        ]
-    except (ValueError, KeyError, TypeError) as e:
-        msg = (
-            f"gh run list printed no run list ({out[:100]!r}): check the gh on PATH (gh --version)"
-        )
-        raise Refused(msg) from e
     return [
         r
-        for r in later
+        for r in ci_wait.rows(out, err=Refused)
         if r["workflowName"] == run["workflowName"]
-        and int(r["databaseId"]) > int(run["databaseId"])
+        and r["databaseId"] > run["databaseId"]
         and r["headSha"] != pm.merge
     ]
 
 
-def _superseded(pm: PostMerge, gone: dict[str, str]) -> str:
+def _superseded(pm: PostMerge, gone: ci_wait.Run) -> str:
     """A cancelled push run on the merge commit: the run that superseded it, waited for (rule:
     --help, post-merge step 2)."""
     m, deadline, first = pm.merge[:12], time.monotonic() + pm.wait, gone
@@ -717,7 +703,7 @@ def _superseded(pm: PostMerge, gone: dict[str, str]) -> str:
                 raise Refused(msg)
             time.sleep(ci_wait.interval())
             continue
-        new = min(later, key=lambda r: int(r["databaseId"]))  # the push that cancelled it, or next
+        new = min(later, key=lambda r: r["databaseId"])  # the push that cancelled it, or next
         if new["status"] != "completed":
             time.sleep(ci_wait.interval())  # ci_wait's poll: then its conclusion, or a newer run
             continue
@@ -1276,6 +1262,8 @@ def _map_build(  # noqa: PLR0913 (the build's parts)
     try:
         _git(at, "worktree", "add", "--detach", "--force", str(tree), m, what="clone")
         with tempfile.TemporaryFile("w+") as f:
+            # the cap counts from before the build starts: never from a moment after it already ran
+            t0 = time.monotonic()
             p = subprocess.Popen(
                 cmd,
                 cwd=tree,
@@ -1288,7 +1276,6 @@ def _map_build(  # noqa: PLR0913 (the build's parts)
             with _build_locked(maps) as b:
                 if b["running"]:
                     b["running"] = {**b["running"], "pgid": p.pid, "tmp": tmp}
-            t0 = time.monotonic()
             while p.poll() is None:
                 if cap is not None and (took := time.monotonic() - t0) >= cap:
                     _stop_group(p)
@@ -1601,6 +1588,7 @@ def _lever(d: Path, tree: Path, case: str, log: Path, left: float) -> tuple[int 
     gone = {*AGENT_VARS, "HERDR_PANE_ID"}
     env = {k: v for k, v in os.environ.items() if k not in gone}
     env["PYTHONUNBUFFERED"] = "1"  # its lines in the order it wrote them, the refusal last
+    end = time.monotonic() + max(left, 0.1)  # from before it starts, as _map_build's cap
     with log.open("w") as f:
         try:
             p = subprocess.Popen(
@@ -1616,7 +1604,6 @@ def _lever(d: Path, tree: Path, case: str, log: Path, left: float) -> tuple[int 
             f.write(f"{LEVER} {case} not run: {e}\n")
             return 126, f"{LEVER} {case} not run: {e}"
         _set(d, "lever", {"case": case, "pgid": p.pid})
-        end = time.monotonic() + max(left, 0.1)
         try:
             while (rc := p.poll()) is None:
                 text = log.read_text(encoding="utf-8", errors="replace")
@@ -3991,7 +3978,7 @@ then per step `step <n> <name>: <outcome> at <time>: <line>` or `step <n> <name>
 before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable record.
   step 1 merged    `gh pr view PR`: the PR is MERGED, its head is HEAD (7+ hex prefix), and it has a merge commit
   step 2 main CI   the merge commit's push runs, read through the kit's one CI wait (`octo-feather-lane ci-wait`:
-                   the repo's shared run list, every 60 s, never `gh run watch`; a rate limit told with its reset
+                   the repo's shared run list, every 60 s; a rate limit told with its reset
                    and waited out): waits up to --wait SECONDS (default 300) for a run to appear, then until every
                    run is completed; ok only when every run concluded success, or cancelled and superseded. A run
                    cancelled (a later push's concurrency cancel-in-progress) is superseded by the first later push

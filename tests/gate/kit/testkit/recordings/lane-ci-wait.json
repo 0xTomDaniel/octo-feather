@@ -50,5 +50,31 @@
     "date": "2026-12-06T17:37:45+00:00"
    }
   }
+ ],
+ "fallback": [
+  {
+   "request": "pr view 1301 --json headRefOid -R 0xTomDaniel/octo-feather",
+   "out": "{\"headRefOid\":\"0e980eea6ebab2ef7eae83c93c98475cf7d3a0dd\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather",
+    "command": "gh pr view 1301 --json headRefOid -R 0xTomDaniel/octo-feather",
+    "date": "2026-12-06T21:13:47+00:00"
+   }
+  },
+  {
+   "request": "run list --commit 0e980eea6ebab2ef7eae83c93c98475cf7d3a0dd --json databaseId,status,conclusion,workflowName,url,headSha,event -R 0xTomDaniel/octo-feather",
+   "out": "[{\"conclusion\":\"success\",\"databaseId\":45757695848,\"event\":\"pull_request\",\"headSha\":\"0e980eea6ebab2ef7eae83c93c98475cf7d3a0dd\",\"status\":\"completed\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/actions/runs/45757695848\",\"workflowName\":\"check\"}]\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather",
+    "command": "gh run list --commit 0e980eea6ebab2ef7eae83c93c98475cf7d3a0dd --json databaseId,status,conclusion,workflowName,url,headSha,event -R 0xTomDaniel/octo-feather",
+    "date": "2026-12-06T21:13:48+00:00"
+   }
+  }
  ]
 }

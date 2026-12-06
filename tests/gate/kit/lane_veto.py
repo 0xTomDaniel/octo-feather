@@ -104,7 +104,8 @@ def veto_refused(s: Scratch) -> None:
 def veto_files_repair(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-digest-veto, the repair issue filed (the module
     docstring)."""
-    w = merged(s, TAPE_DAY, TAPE_DAY, TAPE_VETO)
+    # each digest made also reads the prior counts (issue 1491): the realcase's recorded reads
+    w = merged(s, *[TAPE_DAY, "realcase-prior-1491"] * 2, TAPE_VETO)
     r = w.lane("digest", DAY, "--repo", REALCASE)
     sha = r.out.rpartition("\n\nsha256 ")[2]
     director(s, w, "digest", DAY, "--repo", REALCASE, "--sent", sha)
