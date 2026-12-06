@@ -877,9 +877,11 @@ supervise issue cwd=invocation_directory():
 
 # Product QC (docs/adr/0022, octo-feather-qc): each claimed criterion, and each built one the lane's own commits make stale (no id needed), its qc.toml declares a demo for is captured and decided by the demo's checks, a tagged test's from the gate's record; one with neither gets insufficient evidence (ADR 0035); passed ones become built. Never inside `just check`.
 # Arguments reach bash as "$@" and exported variables, never as interpolated source (#30, #61).
+# Under octo-feather-scratch run qc (its --help, Space): refused at once below a qc run's measured need; its scratch
+# in one root, its peak recorded (#694, #1513).
 [no-cd]
 qc $status $pr *ids:
-    octo-feather-qc "$@"
+    octo-feather-scratch run qc -- octo-feather-qc "$@"
 
 # Factory QA: each eval case (evals/) runs its role headless in the qc sandbox; PASS/FAIL per case from transcript facts (octo-feather-qa --help). Never inside `just check`.
 qa *args:
