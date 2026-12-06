@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from testkit import Scratch
 
 DAY, PRIOR = "lane-digest-1339", "realcase-prior-1491"
-LISTING = f"api repos/{REALCASE}/contents/docs/specs"
+LISTING = f"api repos/{REALCASE}/contents/docs/specs --jq "  # its request, gh's jq after it
 HEAD = f"Prior criteria on the default branch ({REALCASE}, docs/specs/*.status.json; neither owed nor proven):"  # noqa: E501
 REPORT_HEAD = (
     f"prior {REALCASE}: each spec's prior criteria on its default branch "
@@ -90,9 +90,12 @@ def report_prior_count(s: Scratch) -> None:
     assert out.split("\n")[-1] == "unread: none", out
     assert not owed(out), out
 
-    s.gh.store("tape.json", [r for r in recordings(PRIOR) if r["request"] != LISTING])
+    s.gh.store(
+        "tape.json", [r for r in recordings(PRIOR) if not str(r["request"]).startswith(LISTING)]
+    )
+    (s.gh.dir / "log").write_text("")  # a fresh call count: the tape replays from its first call
     out = s.run([kit("octo-feather-lane"), "report"]).out
-    line = f"prior {REALCASE}: unread: GitHub: gh {LISTING} failed (fake gh: no recording"
+    line = f"prior {REALCASE}: unread: GitHub: gh {LISTING}failed (fake gh: no recording"
     assert any(x.startswith(line) for x in out.split("\n")), out
     assert f"lane lane-p: issue gh1 {REALCASE}" in out, out
     assert out.split("\n")[-1] == f"unread: GitHub ({REALCASE} prior)", out

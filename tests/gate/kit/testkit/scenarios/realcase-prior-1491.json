@@ -6,7 +6,9 @@
   [
    "gh",
    "api",
-   "repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs"
+   "repos/0xTomDaniel/octo-feather-realcase/contents/docs/specs",
+   "--jq",
+   ".[] | select(.type == \"file\" and (.name | endswith(\".status.json\"))) | .name"
   ],
   [
    "gh",

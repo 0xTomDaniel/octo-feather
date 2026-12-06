@@ -6,7 +6,9 @@
   [
    "gh",
    "api",
-   "repos/0xTomDaniel/octo-feather/contents/docs/specs"
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs",
+   "--jq",
+   ".[] | select(.type == \"file\" and (.name | endswith(\".status.json\"))) | .name"
   ],
   [
    "gh",
@@ -95,7 +97,9 @@
   [
    "gh",
    "api",
-   "repos/0xTomDaniel/spec-chat/contents/docs/specs"
+   "repos/0xTomDaniel/spec-chat/contents/docs/specs",
+   "--jq",
+   ".[] | select(.type == \"file\" and (.name | endswith(\".status.json\"))) | .name"
   ]
  ]
 }

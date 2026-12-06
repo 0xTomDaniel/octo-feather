@@ -112,12 +112,12 @@ After the days, before the sha256 line (issue 1491; issue-lifecycle #gates-diges
 neither owed nor proven: `Prior criteria on the default branch (<O/R or this repository>,
 docs/specs/*.status.json; neither owed nor proven):`, then `  <spec>: <n> prior` for each spec
 with any, by name (a spec with none is left out), then `  total: <n> prior in <k> of <m> specs`.
-Read from GitHub's default branch: `gh api repos/<O/R or {owner}/{repo}>/contents/docs/specs`
-(validated against schemas/gh-contents-dir.schema.json; GitHub's 404, no such dir, is no spec),
-then each `*.status.json` file in it with `gh api repos/.../contents/docs/specs/<file> -H Accept:
-application/vnd.github.raw`, counted by the one counter, `octo-feather-spec-status show
---counts`; a file it cannot count prints `  unread: docs/specs/<file>: <why>` and is not in the
-total. gh failing otherwise refuses, as above. No digest due: no such block.
+Read from GitHub's default branch: `gh api repos/<O/R or {owner}/{repo}>/contents/docs/specs
+--jq <each file named *.status.json>` (GitHub's 404, no such dir, is no spec), then each such
+file with `gh api repos/.../contents/docs/specs/<file> -H Accept: application/vnd.github.raw`,
+counted by the one counter, `octo-feather-spec-status show --counts`; a file it cannot count
+prints `  unread: docs/specs/<file>: <why>` and is not in the total. gh failing otherwise refuses,
+as above. No digest due: no such block.
 
 `--sent SHA12` (12 to 64 hex) runs only in the director's pane, by `relay`'s check (below),
 else refuses, `only the director records a digest sent`, nothing recorded and no gh call. It
@@ -484,14 +484,13 @@ class Prior:
 
 
 SPECS = "docs/specs"
-CONTENTS = KIT / "schemas" / "gh-contents-dir.schema.json"
 RAW = ["-H", "Accept: application/vnd.github.raw"]
+# gh's own jq (a real parser) reads GitHub's listing and prints each status file's name, one a line;
+# each line then holds exactly a file name (NAME), else refused: no JSON reaches this module, so no
+# schema spawn per read (the digest and report make this read on every run).
+STATUS_FILES = '.[] | select(.type == "file" and (.name | endswith(".status.json"))) | .name'
+NAME = re.compile(r"[\w.-]+\.status\.json")
 COUNTED = re.compile(r"(?P<file>[^/]+)\.status\.json: \d+ planned, (?P<prior>\d+) prior, \d+ built")
-
-
-class _GhEntry(TypedDict):
-    name: str
-    type: str
 
 
 def prior(repo: str | None, err: type[Exception]) -> Prior:
@@ -499,17 +498,15 @@ def prior(repo: str | None, err: type[Exception]) -> Prior:
     where = f"repos/{repo or '{owner}/{repo}'}/contents/{SPECS}"
     fix = f"check {repo or 'this repository'} exists, and gh auth status; no prior count read"
     try:
-        got = gh(["api", where], fix, err=err)
+        got = gh(["api", where, "--jq", STATUS_FILES], fix, err=err)
     except err as e:
         if "HTTP 404" not in str(e):
             raise
         return Prior({}, ())  # no docs/specs on the default branch: no spec
-    listed = cast(
-        "list[_GhEntry]", _valid(got, CONTENTS, "gh api contents", err, "no prior count read")
-    )
-    names = sorted(
-        e["name"] for e in listed if e["type"] == "file" and e["name"].endswith(".status.json")
-    )
+    names = sorted(got.splitlines())
+    if bad := [n for n in names if not NAME.fullmatch(n)]:
+        msg = f"gh api {where} printed {bad[0][:100]!r}, no status file name: no prior count read"
+        raise err(msg)
     with tempfile.TemporaryDirectory() as d:
         for n in names:
             (Path(d) / n).write_text(

@@ -44,8 +44,8 @@ lane lane-d: issue gh6 0xTomDaniel/spec-chat "Spec review awaits the owner"
   gate time: main unread: GitHub: gh api repos/0xTomDaniel/spec-chat/commits?per_page=100 failed (error connecting to api.github.com): check 0xTomDaniel/spec-chat exists, and gh auth status
 gate budget 0xTomDaniel/octo-feather: unread: GitHub: gh api repos/0xTomDaniel/octo-feather/commits?per_page=100 failed (error connecting to api.github.com): check 0xTomDaniel/octo-feather exists, and gh auth status
 gate budget 0xTomDaniel/spec-chat: unread: GitHub: gh api repos/0xTomDaniel/spec-chat/commits?per_page=100 failed (error connecting to api.github.com): check 0xTomDaniel/spec-chat exists, and gh auth status
-prior 0xTomDaniel/octo-feather: unread: GitHub: gh api repos/0xTomDaniel/octo-feather/contents/docs/specs failed (error connecting to api.github.com): check 0xTomDaniel/octo-feather exists, and gh auth status; no prior count read
-prior 0xTomDaniel/spec-chat: unread: GitHub: gh api repos/0xTomDaniel/spec-chat/contents/docs/specs failed (error connecting to api.github.com): check 0xTomDaniel/spec-chat exists, and gh auth status; no prior count read
+prior 0xTomDaniel/octo-feather: unread: GitHub: gh api repos/0xTomDaniel/octo-feather/contents/docs/specs --jq failed (error connecting to api.github.com): check 0xTomDaniel/octo-feather exists, and gh auth status; no prior count read
+prior 0xTomDaniel/spec-chat: unread: GitHub: gh api repos/0xTomDaniel/spec-chat/contents/docs/specs --jq failed (error connecting to api.github.com): check 0xTomDaniel/spec-chat exists, and gh auth status; no prior count read
 owner queue:
   lane lane-d gate spec-review asked 2026-10-21T09:00:00Z (AGE ago)
   lane lane-c gate merge asked 2026-10-22T14:00:00Z (AGE ago)
