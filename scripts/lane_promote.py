@@ -201,23 +201,26 @@ def dirs(entries: dict[str, Entry]) -> set[str]:
     return {str(parent) for x in entries for parent in Path(x).parents if str(parent) != "."}
 
 
-def interrupted(base: str, p: str) -> bool:
-    """Whether the index and worktree are exactly a state git can leave when killed at any point
+def interrupted(base: str, p: str) -> list[str]:
+    """The paths whose index or worktree state is not one git can leave when killed at any point
     moving them from BASE's tree to P's (git merge --ff-only, git reset --hard: the index file is
-    written whole, after the worktree). The index: all BASE's tree or all P's, entry for entry
-    (mode and object), none unmerged. Outside the paths whose entry the trees differ in: the
-    worktree as the index holds it (git diff: content, mode, type). Each such path: its BASE
-    entry, its P entry, absent, or a directory where either tree has one (type, mode, content
-    through git's clean filter). Each directory one tree has and the other has not: absent, or
-    holding only paths and directories of either tree (themselves checked as above). A submodule
-    among the differing paths refuses. Anything else is the lane's own change."""
+    written whole, after the worktree); empty when the whole state is one. The index: all BASE's
+    tree or all P's, entry for entry (mode and object), none unmerged. Outside the paths whose
+    entry the trees differ in: the worktree as the index holds it (git diff: content, mode, type).
+    Each such path: its BASE entry, its P entry, absent, or a directory where either tree has one
+    (type, mode, content through git's clean filter). Each directory one tree has and the other
+    has not: absent, or holding only paths and directories of either tree (themselves checked as
+    above). A submodule among the differing paths is named too."""
     old, new, index = tree_entries(base), tree_entries(p), index_entries()
-    if index is None or index not in (old, new):
-        return False
+    if index is None:
+        said = git("--no-optional-locks", "ls-files", "-u", "-z").split("\0")
+        return sorted({x.split("\t", 1)[1] for x in said if x})
+    if index not in (old, new):  # named against the tree it is nearer
+        off = [{x for x in index.keys() | t.keys() if index.get(x) != t.get(x)} for t in (old, new)]
+        return sorted(min(off, key=len))
     paths = {x for x in old.keys() | new.keys() if old.get(x) != new.get(x)}
     changed = git("--no-optional-locks", "diff", "--name-only", "-z", "--no-renames")
-    if not {x for x in changed.split("\0") if x} <= paths:
-        return False
+    bad = {x for x in changed.split("\0") if x} - paths
     top = Path(git("rev-parse", "--show-toplevel"))
     said = run(["git", "config", "--type=bool", "core.fileMode"]).stdout.strip()
     filemode = said != "false"
@@ -225,29 +228,31 @@ def interrupted(base: str, p: str) -> bool:
     for path in paths:
         sides = [old.get(path), new.get(path)]
         if any(e and e[0] == "160000" for e in sides):
-            return False  # a submodule's checkout is no file this reads
+            bad.add(path)  # a submodule's checkout is no file this reads
+            continue
         allowed = {e if e is None or filemode or e[0] == "120000" else ("*", e[1]) for e in sides}
         allowed |= {None} | ({DIR} if path in old_dirs | new_dirs else set())
         if worktree_entry(top, path, filemode=filemode) not in allowed:
-            return False
+            bad.add(path)
     known = (old.keys() | new.keys(), old_dirs | new_dirs)
-    return all(
-        only_known(top, d, *known)
-        for d in old_dirs ^ new_dirs
-        if worktree_entry(top, d, filemode=filemode) == DIR
-    )
+    for d in old_dirs ^ new_dirs:
+        if worktree_entry(top, d, filemode=filemode) == DIR:
+            bad |= unknown(top, d, *known)
+    return sorted(bad)
 
 
-def only_known(top: Path, d: str, files: set[str], known_dirs: set[str]) -> bool:
-    """Whether worktree directory D holds only FILES' paths and KNOWN_DIRS, at any depth."""
+def unknown(top: Path, d: str, files: set[str], known_dirs: set[str]) -> set[str]:
+    """What worktree directory D holds, at any depth, that is neither one of FILES' paths nor of
+    KNOWN_DIRS (a directory named whole, not its contents)."""
+    out: set[str] = set()
     for root, subdirs, names in os.walk(top / d):  # a symlink to a directory lands in names too
         here = Path(root).relative_to(top)
         links = [x for x in subdirs if (Path(root) / x).is_symlink()]
-        if any(str(here / x) not in files for x in names + links):
-            return False
-        if any(str(here / x) not in known_dirs for x in subdirs if x not in links):
-            return False
-    return True
+        out |= {str(here / x) for x in names + links if str(here / x) not in files}
+        strange = [x for x in subdirs if x not in links and str(here / x) not in known_dirs]
+        out |= {str(here / x) for x in strange}
+        subdirs[:] = [x for x in subdirs if x not in strange]
+    return out
 
 
 def alive(pid: int) -> bool:
@@ -265,21 +270,32 @@ def resumed(branch: str, r: str) -> str | None:
     moved (moved()): the pending ref P carries `Prototype-Promoted: R`, HEAD is P or P's parent,
     the index and worktree are a state that move leaves (interrupted()), and git's index lock is
     gone or left by a git no longer running (the pid file's). Then the worktree, index and branch
-    moved to P; P returned. Else None, nothing written."""
+    moved to P; P returned. None when no such pending promotion stands; refused, naming the paths
+    or the running git, when one stands but its state is not one the move leaves. Nothing written
+    but the finish."""
     p = run(["git", "rev-parse", "--verify", "-q", PENDING + branch]).stdout.strip()
     if not p or trailer(p, PROMOTED) != [r]:
         return None
     base, head = git("rev-parse", f"{p}^"), git("rev-parse", "HEAD")
     if head not in (p, base):
         return None
-    if not interrupted(base, p):
-        return None
     lock = Path(git("rev-parse", "--git-path", "index.lock"))
+    pid = Path(git("rev-parse", "--git-path", "octo-feather/promote.pid"))
+    said = pid.read_text().strip() if pid.exists() else ""
+    if bad := interrupted(base, p):
+        stale = lock.exists() and said.isdigit() and not alive(int(said))
+        first_rm = f"rm {lock} (left by the killed run's git, pid {said}, gone), " if stale else ""
+        msg = (
+            "a run killed partway left changes no move between the trees leaves: "
+            f"{', '.join(bad)}; nothing written; fix: {first_rm}commit, stash or undo each (a "
+            "file whose own write was cut: git checkout -- <file>), then rerun"
+        )
+        raise Refuse(msg)
     if lock.exists():
-        pid = Path(git("rev-parse", "--git-path", "octo-feather/promote.pid"))
-        said = pid.read_text().strip() if pid.exists() else ""
         if not said.isdigit() or alive(int(said)):
-            return None
+            who = f"git pid {said}, still running," if said.isdigit() else "a git not promote's"
+            msg = f"{lock} is held by {who}; nothing written; fix: let it end, then rerun"
+            raise Refuse(msg)
         lock.unlink()
     moved(p, branch, "reset", "-q", "--hard", p)
     return p
@@ -393,8 +409,12 @@ the parent's tree or the commit's; outside the paths the trees differ in, the wo
 holds it; each such path the parent's entry, the commit's (type, mode, content through git's clean
 filter), absent, or a directory where either tree has one; each directory only one tree has, absent
 or holding only paths and directories of either tree. Then it moves the worktree, index and branch
-to that commit (git reset --hard), recorded the same way. Anything else (a staged change, a changed
-mode, other content) refuses as uncommitted changes, nothing written. Either way a rerun ends
-promoted.
+to that commit (git reset --hard), recorded the same way, and a rerun ends promoted. With a pending
+commit standing, any other state refuses naming each path not in such a state (`a run killed
+partway left changes no move between the trees leaves: <paths>; nothing written`): a file whose
+own write the kill cut (content of neither tree) cannot be told from a user's change made after,
+so both refuse and nothing is overwritten; undone (git checkout -- <file>), a rerun resumes. An
+index lock held by a running git refuses naming it. With none standing, uncommitted changes refuse
+as above.
 """,
 }

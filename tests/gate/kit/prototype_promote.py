@@ -44,6 +44,9 @@ DRAFT = RECORDINGS / "lane-promote-realcase.json"
 # The #1462 conflict demo, on top of the bundle above (its prerequisite: that bundle's main).
 CONFLICT_BUNDLE = RECORDINGS / "prototype-conflict-realcase.bundle"
 CONFLICT_TAPE = RECORDINGS / "lane-promote-conflict-realcase.json"
+# promote's refusal when a killed run's pending promotion stands and paths are in no state its
+# move leaves (--help promote); the paths follow.
+LEFT = "a run killed partway left changes no move between the trees leaves: "
 CONFLICTS = ("README.md", "realcase/gh1459-conflict.txt")
 THROWAWAY = RECORDINGS / "promote-throwaway-realcase.bundle"
 THROWAWAY_PR = RECORDINGS / "lane-promote-throwaway.json"
@@ -456,7 +459,8 @@ def promote_killed_checkout(s: Scratch) -> None:
     .gitattributes, its config) touches a mark and, while a flag file exists, sleeps. Started in
     its own process group, `octo-feather-lane promote p` is SIGKILLed with its git once the filter
     runs: a.txt holds the prototype's text, HEAD main's tip, git's index lock left. Each of these
-    makes the rerun refuse as uncommitted changes, the lane byte-for-byte unchanged (snapshot):
+    makes the rerun refuse naming the path (`a run killed partway left changes no move between the
+    trees leaves: <path>; nothing written`), the lane byte-for-byte unchanged (snapshot):
     a README edit (a path the promotion does not change); with the lock removed, README and then
     a.txt staged as "my staged work" with the worktree text put back to an allowed state (the
     staged text still in the index after); a.txt made executable (mode 0755 kept). Each undone,
@@ -495,25 +499,26 @@ def promote_killed_checkout(s: Scratch) -> None:
     assert (w / "a.txt").read_text() == "proto\n", "not killed inside the move"
     assert (w / ".git" / "index.lock").exists(), "git's lock not left"
 
-    def refused(what: str) -> None:
+    def refused(what: str, path: str) -> None:
         before = snapshot(s, w)
         r = s.run([CMD, "promote", "p"], cwd=w, want=1)
-        assert "the working tree has uncommitted changes" in r.err, (what, r.err)
+        named = f"{LEFT}{path}; nothing written"
+        assert named in r.err, (what, r.err)
         assert snapshot(s, w) == before, f"a refused rerun changed the lane: {what}"
 
     (w / "README").write_text("mine\n")
-    refused("README edited")
+    refused("README edited", "README")
     (w / "README").write_text("r2\n")
     (w / ".git" / "index.lock").unlink()  # a user's stale-lock removal, as git add needs
     for path, kept in (("README", "r2\n"), ("a.txt", "proto\n")):
         (w / path).write_text("my staged work\n")
         s.git(w, "add", path)
         (w / path).write_text(kept)  # the worktree an allowed state; only the index differs
-        refused(f"{path} staged")
+        refused(f"{path} staged", path)
         assert s.git(w, "show", f":{path}") == "my staged work", f"{path}'s staged text lost"
         s.git(w, "reset", "-q", "--", path)
     (w / "a.txt").chmod(0o755)
-    refused("a.txt made executable")
+    refused("a.txt made executable", "a.txt")
     assert (w / "a.txt").stat().st_mode & 0o777 == 0o755, "a.txt's mode reset"
     (w / "a.txt").chmod(0o644)
     killed()
@@ -587,7 +592,7 @@ def promote_killed_transitions(s: Scratch) -> None:
     run), in a fresh clone: `octo-feather-lane promote p` SIGKILLed with its git while that file's
     smudge runs: HEAD still main's tip; the rerun exits 0 `(resumed: a run killed partway)`, HEAD's
     tree T, the tree clean, no pending ref. One more such kill, at f2d/child, with a user's file
-    added inside the new directory f2d: the rerun refuses as uncommitted changes, nothing
+    added inside the new directory f2d: the rerun refuses naming f2d/mine, nothing
     changed; the file removed, it resumes."""
     moved: Files = {"README": "r2\n"}
     origin = target(s, TRANSITIONS_BASE, TRANSITIONS_PROTO, moved, shape=transitions_shape)
@@ -645,7 +650,8 @@ def promote_killed_transitions(s: Scratch) -> None:
     (w / "f2d" / "mine").write_text("mine\n")
     before = snapshot(s, w)
     r = s.run([CMD, "promote", "p"], cwd=w, env=env, want=1)
-    assert "the working tree has uncommitted changes" in r.err, r.err
+    named = f"{LEFT}f2d/mine; nothing written"
+    assert named in r.err, r.err
     assert snapshot(s, w) == before, "a refused rerun changed the lane"
     (w / "f2d" / "mine").unlink()
     resumed_to(s, w, env, tree, "user-file")
