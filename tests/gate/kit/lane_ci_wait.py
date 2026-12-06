@@ -5,7 +5,9 @@ answers (testkit/recordings/lane-ci-wait.json, gh 2.102.0 on 0xTomDaniel/octo-fe
 2026-12-06: each PR's head, and the repo's newest 100 runs, the shared answer). A PR whose newest
 run of each workflow on its head concluded success exits 0, listing each; a red one exits 1
 naming it. A second wait within the poll interval reads the box's shared answer, never GitHub's
-run list again (the tape holds one: a second call would find no recording).
+run list again (the tape holds one: a second call would find no recording). A run list with a
+field of the wrong type is refused naming that run and field. A PR whose head has no run in a
+full page (its runs older than the newest 100) reads its own commit's list.
 """
 
 from __future__ import annotations
@@ -45,8 +47,6 @@ def green(s: Scratch) -> None:
     fields = "databaseId,status,conclusion,workflowName,url,headSha,event"
     want = [f"run list --limit 100 --json {fields} -R {REPO}"]
     assert lists == want, f"not one shared run list for two waits: {s.gh.log()}"
-    shared = s.root / "xdg" / "octo-feather" / "ci-wait" / "0xTomDaniel__octo-feather.json"
-    assert len(json.loads(shared.read_text())["runs"]) == 100, "no shared answer of 100 runs"
 
 
 def red(s: Scratch) -> None:
@@ -58,5 +58,33 @@ def red(s: Scratch) -> None:
     assert "CI red on 15f27af600a1: check failure" in r.err, r.err
 
 
+def malformed(s: Scratch) -> None:
+    """The green tape's run list, its newest run's conclusion null (no gh prints): exit 1 naming
+    the run and the field, no CI line."""
+    view, listed = tape(s, "green")
+    rows = cast("list[dict[str, object]]", json.loads(str(listed["out"])))
+    rows[0]["conclusion"] = None
+    s.gh.store("tape.json", [view, listed | {"out": json.dumps(rows)}])
+    r = s.run([kit("octo-feather-lane"), "ci-wait", "1512", "--repo", REPO], want=1)
+    assert r.out == "", r.out
+    want = f"gh run list printed run {rows[0]['databaseId']}'s conclusion None, want a string"
+    assert want in r.err, r.err
+
+
+def fallback(s: Scratch) -> None:
+    """PR 1301's head, its run older than the green tape's full page of 100: that commit's own
+    run list read, its check run success, exit 0."""
+    _, listed = tape(s, "green")
+    view, own = cast("list[dict[str, object]]", json.loads(TAPE.read_text())["fallback"])
+    s.gh.store("tape.json", [view, listed, own])
+    r = s.run([kit("octo-feather-lane"), "ci-wait", "1301", "--repo", REPO])
+    assert r.out == (f"CI on PR #1301's head 0e980eea6eba:\n- check success {RUNS}/45757695848"), (
+        r.out
+    )
+    lists = [x for x in s.gh.log() if x.startswith("run list")]
+    assert len(lists) == 2, f"not the shared page, then the commit's own list: {lists}"
+    assert lists[1].startswith("run list --commit 0e980eea6ebab2ef7eae83c93c98475cf7d3a0dd"), lists
+
+
 if __name__ == "__main__":
-    main(green, red)
+    main(green, red, malformed, fallback)

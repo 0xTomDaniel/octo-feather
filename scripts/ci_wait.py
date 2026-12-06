@@ -12,7 +12,9 @@ kit's lock pattern, scripts/slot_queue.py) and refreshed only when older than IN
 by whichever waiter takes the lock; the others read the file. It is box-wide, not per Herdr
 session ($(octo-feather-state)): every session on the box spends the one account's limit. A
 rate-limited refresh records the reset GitHub names there once, and every waiter tells it and
-sleeps until then. Never `gh run watch`, no daemon: the first waiter due refreshes.
+sleeps until then. No daemon: the first waiter due refreshes. What gh prints and the file holds is
+validated once into Run records (`_rows`, `_answer`), a bad field refused naming it (quality
+#edge-validation-kit: hand-written, kit scripts stay stdlib-only).
 
 Measured on #1533 (comment 7461498364, gh 2.102.0, GH_DEBUG=api, one 60 s watch of a live run):
 `gh run watch` polls every 3 s with four REST core calls a poll and one more per completed job
@@ -45,12 +47,14 @@ Interface:
     gh(args, fix, *, err) -> str   tracker_calls.gh's answer; a rate-limited one (RATE) is told on
         stderr with the reset GitHub names (`gh api rate_limit`, which GitHub never counts) and
         waited out, then the call is made again; any other failure raises ERR as tracker_calls.gh
-    shared(repo, fix, *, err) -> list[dict[str, str]]   the repo's shared answer (above)
-    runs(sha, repo, event, fix, *, err) -> list[dict[str, str]]   the runs on commit SHA (of
-        EVENT when given), each FIELDS field as text (a null as ""), from the shared answer
-        (Coverage above); REPO None: this directory's repo
-    settled(runs, read) -> list[dict[str, str]]   RUNS once every one reads completed, READ
-        (a fresh list) called every interval() seconds until then
+    Run   one workflow run as gh run list prints it with --json SHARED, validated
+    rows(out, *, err) -> list[Run]   gh run list --json SHARED's OUT validated (ERR naming the
+        field it rejects)
+    shared(repo, fix, *, err) -> list[Run]   the repo's shared answer (above)
+    runs(sha, repo, event, fix, *, err) -> list[Run]   the runs on commit SHA (of EVENT when
+        given), from the shared answer (Coverage above); REPO None: this directory's repo
+    settled(runs, read) -> list[Run]   RUNS once every one reads completed, READ (a fresh list)
+        called every interval() seconds until then
     cmd_ci_wait(args) -> int   octo-feather-lane ci-wait (HELP)
 """
 
@@ -64,7 +68,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
+from typing import TypedDict, cast
 
 import lane_cli
 import tracker_calls
@@ -78,8 +82,59 @@ PAGE = 100  # runs in the shared answer: one REST page (gh run list --limit 100)
 # limit already exceeded`, `You have exceeded a secondary rate limit`
 RATE = re.compile(r"rate limit (already )?exceeded|exceeded a secondary rate limit", re.IGNORECASE)
 GREEN = ("success", "skipped", "neutral")
+HEX = re.compile(r"[0-9a-f]{40}")  # a full commit sha as gh prints it
+REPO = re.compile(r"[\w.-]+/[\w.-]+")  # owner/name
 # malformed gh data: a refusal naming the fix, never a traceback (as scripts/ci_start.py types it)
-no_traceback = cast("Callable[[Any], Callable[[list[str]], int]]", lane_cli.no_traceback)
+no_traceback = cast("Callable[[object], Callable[[list[str]], int]]", lane_cli.no_traceback)
+
+
+class Run(TypedDict):
+    """One run, gh run list --json SHARED's fields (conclusion "" while it runs)."""
+
+    databaseId: int
+    status: str
+    conclusion: str
+    workflowName: str
+    url: str
+    headSha: str
+    event: str
+
+
+def _run(x: object) -> Run:
+    """X as a Run: exactly SHARED's fields, each typed (ValueError naming the one it rejects)."""
+    if not isinstance(x, dict):
+        msg = f"a run that is no object ({json.dumps(x)[:60]})"
+        raise ValueError(msg)  # noqa: TRY004 (one refusal for every bad field)
+    d = cast("dict[str, object]", x)
+    if set(d) != set(SHARED.split(",")):
+        msg = f"run fields {sorted(d)}, want exactly {SHARED}"
+        raise ValueError(msg)
+    i = d["databaseId"]
+    if not isinstance(i, int) or isinstance(i, bool) or i <= 0:
+        msg = f"databaseId {i!r}, want a positive whole number"
+        raise ValueError(msg)
+    text = {k: d[k] for k in ("status", "conclusion", "workflowName", "url", "event")}
+    bad = next((k for k, v in text.items() if not isinstance(v, str)), None)
+    if bad:
+        msg = f"run {i}'s {bad} {text[bad]!r}, want a string"
+        raise ValueError(msg)
+    if not text["status"] or not text["workflowName"] or not text["url"] or not text["event"]:
+        msg = f"run {i} with an empty status, workflowName, url or event"
+        raise ValueError(msg)
+    sha = d["headSha"]
+    if not isinstance(sha, str) or not HEX.fullmatch(sha):
+        msg = f"run {i}'s headSha {sha!r}, want a 40-hex commit"
+        raise ValueError(msg)
+    t = cast("dict[str, str]", text)
+    return Run(
+        databaseId=i,
+        status=t["status"],
+        conclusion=t["conclusion"],
+        workflowName=t["workflowName"],
+        url=t["url"],
+        headSha=sha,
+        event=t["event"],
+    )
 
 
 class _Failed(Exception):  # noqa: N818 (tracker_calls.gh's refusal, as post_merge.Refused)
@@ -127,21 +182,40 @@ def _hold(until: float, why: str, args: list[str]) -> None:
     time.sleep(wait)
 
 
-def _rows(out: str, fields: str, *, err: type[Exception]) -> list[dict[str, str]]:
-    """gh run list's JSON OUT, each of FIELDS as text (a null as ""); ERR when it is no list."""
-    raw: object = json.loads(out)
-    names = fields.split(",")
-    listed: list[dict[str, str]] = []
-    for x in cast("list[object]", raw) if isinstance(raw, list) else [None]:
-        if not isinstance(x, dict) or any(f not in x for f in names):
-            msg = (
-                f"gh run list printed no run list ({out[:100]!r}): check the gh on PATH "
-                "(gh --version)"
-            )
-            raise err(msg)
-        r = cast("dict[str, object]", x)
-        listed.append({f: "" if r[f] is None else str(r[f]) for f in names})
-    return listed
+def _listed(raw: object) -> list[Run]:
+    """RAW, parsed JSON, as a list of Runs (ValueError naming what it rejects)."""
+    if not isinstance(raw, list):
+        msg = f"no list ({json.dumps(raw)[:60]})"
+        raise ValueError(msg)  # noqa: TRY004 (one refusal for every bad field)
+    return [_run(x) for x in cast("list[object]", raw)]
+
+
+def rows(out: str, *, err: type[Exception]) -> list[Run]:
+    try:
+        return _listed(json.loads(out))
+    except ValueError as e:
+        msg = f"gh run list printed {e} ({out[:100]!r}): check the gh on PATH (gh --version)"
+        raise err(msg) from e
+
+
+def _field(out: str, name: str, form: re.Pattern[str], what: str, *, err: type[Exception]) -> str:
+    """gh's JSON OUT holding exactly the string field NAME of FORM (ERR naming it, from WHAT)."""
+    try:
+        d: object = json.loads(out)
+    except ValueError:
+        d = None
+    v = cast("dict[str, object]", d).get(name) if isinstance(d, dict) else None
+    if (
+        not isinstance(d, dict)
+        or set(cast("dict[str, object]", d)) != {name}
+        or not (isinstance(v, str) and form.fullmatch(v))
+    ):
+        msg = (
+            f"{what} printed {out[:100]!r}, want exactly {name}, a {form.pattern}: check the gh "
+            "on PATH (gh --version)"
+        )
+        raise err(msg)
+    return v
 
 
 @functools.cache
@@ -149,10 +223,73 @@ def _this_repo() -> str:
     """This directory's repo as gh resolves it (one GraphQL point a process)."""
     fix = "run in the target repo's checkout or pass --repo O/R, and check gh auth status"
     out = gh(["repo", "view", "--json", "nameWithOwner"], fix, err=_Failed)
-    return str(json.loads(out)["nameWithOwner"])
+    return _field(out, "nameWithOwner", REPO, "gh repo view", err=_Failed)
 
 
-def shared(repo: str, fix: str, *, err: type[Exception]) -> list[dict[str, str]]:
+class _Answer(TypedDict, total=False):
+    """The shared answer's file: a refresh's time and runs, or a limit's reset and why."""
+
+    at: float
+    runs: list[Run]
+    limited_until: float
+    why: str
+
+
+def _answer(path: Path) -> _Answer:
+    """PATH's shared answer validated (none yet: empty). One it rejects (a crash, a kit version
+    that wrote another form) is told on stderr naming the field and read as none: this waiter's
+    refresh replaces it, so no waiter stays stuck on it."""
+    try:
+        return _parsed(json.loads(path.read_text(encoding="utf-8")))
+    except FileNotFoundError:
+        return _Answer()
+    except ValueError as e:
+        told = f"ci-wait: the shared CI answer {path} holds {e}: read as none, refreshed"
+        print(told, file=sys.stderr, flush=True)  # noqa: T201 (told, the wait goes on)
+        return _Answer()
+
+
+def _parsed(raw: object) -> _Answer:
+    """RAW, the shared answer's parsed JSON, as an _Answer (ValueError naming what it rejects)."""
+    if not isinstance(raw, dict):
+        msg = f"no JSON object ({json.dumps(raw)[:60]})"
+        raise ValueError(msg)  # noqa: TRY004 (one refusal for every bad field)
+    d = cast("dict[str, object]", raw)
+    if not set(d) <= set(_Answer.__annotations__):
+        msg = f"fields {sorted(d)}, want some of {sorted(_Answer.__annotations__)}"
+        raise ValueError(msg)
+
+    def seconds(k: str) -> float:
+        v = d.get(k, 0.0)
+        if not isinstance(v, int | float) or isinstance(v, bool):
+            msg = f"{k} {v!r}, want seconds"
+            raise ValueError(msg)  # noqa: TRY004 (one refusal for every bad field)
+        return float(v)
+
+    a = _Answer()
+    if "at" in d:
+        a["at"] = seconds("at")
+    if "limited_until" in d:
+        a["limited_until"] = seconds("limited_until")
+    if "why" in d:
+        why = d["why"]
+        if not isinstance(why, str):
+            msg = f"why {why!r}, want a string"
+            raise ValueError(msg)
+        a["why"] = why
+    if "runs" in d:
+        a["runs"] = _listed(d["runs"])
+    return a
+
+
+def _write(path: Path, a: _Answer) -> None:
+    """A whole into PATH (a crash never leaves half a file for the next reader)."""
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(a), encoding="utf-8")
+    tmp.replace(path)
+
+
+def shared(repo: str, fix: str, *, err: type[Exception]) -> list[Run]:
     """The repo's newest PAGE runs, all branches (SHARED fields), from the box's one shared
     answer (module docstring): read under its flock, refreshed by this caller only when older
     than interval(); a rate-limited refresh records the reset there for every waiter, each telling
@@ -164,35 +301,32 @@ def shared(repo: str, fix: str, *, err: type[Exception]) -> list[dict[str, str]]
     while True:
         with path.with_suffix(".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            try:
-                d = cast("dict[str, Any]", json.loads(path.read_text(encoding="utf-8")))
-            except (FileNotFoundError, ValueError):
-                d = {}
+            d = _answer(path)
             now = time.time()
-            if float(d.get("limited_until") or 0) > now:
-                held = float(d["limited_until"]), str(d["why"])
-            elif now - float(d.get("at") or 0) < interval() and "runs" in d:
-                return cast("list[dict[str, str]]", d["runs"])
+            if d.get("limited_until", 0) > now:
+                held = d.get("limited_until", 0), d.get("why", "")
+            elif now - d.get("at", 0) < interval() and "runs" in d:
+                return d["runs"]
             else:
                 try:
-                    rows = _rows(tracker_calls.gh(args, fix, err=_Failed), SHARED, err=err)
+                    fresh = rows(tracker_calls.gh(args, fix, err=_Failed), err=err)
                 except _Failed as e:
                     if not RATE.search(str(e)):
                         raise err(str(e)) from e
                     held = _limit()
                     d |= {"limited_until": held[0], "why": held[1]}
-                    path.write_text(json.dumps(d), encoding="utf-8")
+                    _write(path, d)
                 else:
-                    path.write_text(json.dumps({"at": now, "runs": rows}), encoding="utf-8")
-                    return rows
+                    _write(path, {"at": now, "runs": fresh})
+                    return fresh
         _hold(*held, args)
 
 
 def runs(
     sha: str, repo: str | None, event: str | None, fix: str, *, err: type[Exception]
-) -> list[dict[str, str]]:
-    """The runs on commit SHA (of EVENT when given), FIELDS each, from the shared answer; none
-    there while it holds a full page (older runs may lie past it): this commit's own list."""
+) -> list[Run]:
+    """The runs on commit SHA (of EVENT when given) from the shared answer; none there while it
+    holds a full page (older runs may lie past it): this commit's own list."""
     try:
         name = repo or _this_repo()
     except _Failed as e:
@@ -201,14 +335,11 @@ def runs(
     mine = [x for x in page if x["headSha"] == sha and event in (None, x["event"])]
     if not mine and len(page) >= PAGE:
         own = ["run", "list", "--commit", sha, *(["--event", event] if event else [])]
-        return _rows(gh([*own, "--json", FIELDS, "-R", name], fix, err=err), FIELDS, err=err)
-    keep = FIELDS.split(",")
-    return [{f: x[f] for f in keep} for x in sorted(mine, key=lambda x: int(x["databaseId"]))]
+        return rows(gh([*own, "--json", SHARED, "-R", name], fix, err=err), err=err)
+    return sorted(mine, key=lambda x: x["databaseId"])
 
 
-def settled(
-    runs: list[dict[str, str]], read: Callable[[], list[dict[str, str]]]
-) -> list[dict[str, str]]:
+def settled(runs: list[Run], read: Callable[[], list[Run]]) -> list[Run]:
     while any(x["status"] != "completed" for x in runs):
         time.sleep(interval())
         runs = read()
@@ -235,16 +366,14 @@ def cmd_ci_wait(args: list[str]) -> int:
     pr, r = pr_number(args[0]), ["-R", repo] if repo else []
     fix = f"check PR #{pr} exists in {repo or 'this repo'}, and gh auth status, then rerun"
     out = gh(["pr", "view", str(pr), "--json", "headRefOid", *r], fix, err=Refuse)
-    head = str(json.loads(out)["headRefOid"])
+    head = _field(out, "headRefOid", HEX, f"gh pr view {pr}", err=Refuse)
     h, deadline = head[:12], time.monotonic() + wait
 
-    def latest() -> list[dict[str, str]]:
+    def latest() -> list[Run]:
         """The newest run of each workflow on the head (a rerun or a later event replaces one)."""
-        by: dict[str, dict[str, str]] = {}
+        by: dict[str, Run] = {}
         for x in runs(head, repo, None, fix, err=Refuse):
-            if x["workflowName"] not in by or int(x["databaseId"]) > int(
-                by[x["workflowName"]]["databaseId"]
-            ):
+            if x["workflowName"] not in by or x["databaseId"] > by[x["workflowName"]]["databaseId"]:
                 by[x["workflowName"]] = x
         return list(by.values())
 
@@ -280,7 +409,7 @@ HELP = {
                                    the newest run of each workflow on it, from the box's one shared
                                    run list of the repo, refreshed every 60 s
                                    (OCTO_FEATHER_CI_INTERVAL seconds) by whichever waiter is due,
-                                   never gh run watch, until every one completed; no run within
+                                   until every one completed; no run within
                                    --wait (default 300) refuses. Prints each run's conclusion and
                                    URL; exit 0 when each is success, skipped or neutral, else 1
                                    naming the red ones. A rate-limited gh answer is told on stderr
