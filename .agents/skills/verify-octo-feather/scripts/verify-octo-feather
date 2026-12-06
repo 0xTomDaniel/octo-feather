@@ -5113,7 +5113,7 @@ def drive_lane_start(f: Feature) -> None:
     # issue-lifecycle#acceptance-lane-start-kit-env (issue 1523): the install at main, tinyp uninstalled from its
     # environment (the real uv), is refused at step kit naming kit-refresh, nothing made; then synced again for `start`.
     subprocess.run(["uv", "pip", "uninstall", "--offline", "--quiet", "--python", str(kit / ".venv"), "tinyp"],
-                   env=refresh_env, check=True, capture_output=True)
+                   cwd=kit, env=refresh_env, check=True, capture_output=True)
     comms_env(f, director)
     f.run("kit-env", "sh", "-c", 'cd "$1" && exec octo-feather-lane start 905 --goal "$2" --outcome "$3" --brief-file "$4"',
           "sh", str(checkout), LANE_TITLE, "a scratch proof", str(brief))
