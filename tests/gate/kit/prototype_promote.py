@@ -1143,6 +1143,51 @@ def promote_restore_sweep(s: Scratch) -> None:
         assert not missing, (at, missing)
 
 
+def promote_hidden_edit(s: Scratch) -> None:
+    """prototyping#acceptance-promotion, an edit git is told not to see (review gh1459 at
+    386c250d): per flag (--assume-unchanged, --skip-worktree), README so marked in a fresh clone
+    and edited to "irreplaceable hidden edit" (git diff shows nothing); `octo-feather-lane promote
+    p` SIGKILLed inside git's checkout (z.txt's smudge): README still holds the edit and the
+    promote backup holds its bytes; the rerun resumes (exit 0); `promote --restore` exits 0 and
+    README holds the edit again."""
+    base: Files = {"README": "r\n", "a.txt": "a\n", ".gitattributes": "z.txt filter=slow\n"}
+    origin = target(s, base, {"a.txt": "proto\n", "z.txt": "z\n"}, {"other": "r2\n"})
+    literal = "irreplaceable hidden edit\n"
+    mark, flag = s.root / "mark", s.root / "slow"
+    for bit in ("--assume-unchanged", "--skip-worktree"):
+        w = clone(s, origin, bit[2:])
+        s.git(w, "update-index", bit, "README")
+        (w / "README").write_text(literal)
+        assert s.git(w, "diff", "--name-only") == "", "git sees the hidden edit"
+        s.git(w, "config", "filter.slow.smudge", f"touch {mark}; [ -e {flag} ] && sleep 60; cat")
+        s.git(w, "config", "filter.slow.clean", "cat")
+        mark.unlink(missing_ok=True)
+        flag.touch()
+        p = subprocess.Popen(
+            [CMD, "promote", "p"],
+            cwd=w,
+            env=s.env,
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        until = time.monotonic() + 30
+        while not mark.exists() and p.poll() is None and time.monotonic() < until:
+            time.sleep(0.02)
+        assert mark.exists(), f"{bit}: z.txt never smudged (promote exited {p.poll()})"
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+        flag.unlink()
+        assert (w / "README").read_text() == literal, bit
+        held = s.git(w, "cat-file", "blob", f"{BACKUP_REF}:README")
+        assert held + "\n" == literal, (bit, held)
+        r = s.run([CMD, "promote", "p"], cwd=w)
+        assert r.out.splitlines()[0].endswith("(resumed: a run killed partway)"), r.out
+        r = s.run([CMD, "promote", "--restore"], cwd=w)
+        assert r.out.splitlines()[-1].startswith(f"promote: restored {BACKUP_REF}: "), r.out
+        assert (w / "README").read_text() == literal, f"{bit}: the hidden edit is lost"
+
+
 if __name__ == "__main__":
     main(
         promote_realcase,
@@ -1157,4 +1202,5 @@ if __name__ == "__main__":
         promote_backup_raw,
         promote_restore_refused,
         promote_restore_sweep,
+        promote_hidden_edit,
     )
