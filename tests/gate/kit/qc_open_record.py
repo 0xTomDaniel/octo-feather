@@ -166,17 +166,18 @@ def watcher(s: Scratch) -> None:
             "--",
             kit("octo-feather-qa"),
             "--watch",
-            "[]",
-            "5",
-            "60",
-            json.dumps(setup),
             "--",
             "sh",
             "-c",
             cmd,
         ],
         cwd=r,
-        env={**tool_homes(), "QC_KIT": str(ROOT), "QC_OPENS": "judge"},
+        env={
+            **tool_homes(),
+            "QC_KIT": str(ROOT),
+            "QC_OPENS": "judge",
+            "QA_WATCH": json.dumps([[], 5, 60, setup]),
+        },
     )
     assert ran.rc == 0, (ran.out, ran.err)
     got = opens(ran.err)
@@ -251,17 +252,18 @@ def windows(s: Scratch) -> None:
             "--",
             kit("octo-feather-qa"),
             "--watch",
-            "[]",
-            "5",
-            "60",
-            json.dumps(setup),
             "--",
             "sh",
             "-c",
             cmd,
         ],
         cwd=r,
-        env={**tool_homes(), "QC_KIT": str(ROOT), "QC_OPENS": "judge"},
+        env={
+            **tool_homes(),
+            "QC_KIT": str(ROOT),
+            "QC_OPENS": "judge",
+            "QA_WATCH": json.dumps([[], 5, 60, setup]),
+        },
     )
     assert ran.rc == 0, (ran.out, ran.err)
     got = opens(ran.err)
