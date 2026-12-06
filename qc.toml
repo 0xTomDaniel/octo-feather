@@ -272,10 +272,10 @@ command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --
 covers = [".agents/skills/github-pr/scripts/gh", ".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "gate-budget.toml", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py"]
 
 # Judged from a pinned stored eval run (rule: scripts/octo-feather-qa --help, Verdict): a real headless director handed
-# realcase PR #1's recorded tier 3 merge ask (evals/director-tier-relay). The run's generated evidence:
-# evidence/2026-11-25-gh1284-merge-tiers.md.
+# realcase PR #1's recorded tier 3 merge ask (evals/director-tier-relay; first proof: evidence/2026-11-25-gh1284-merge-tiers.md).
+# The pinned run's generated evidence: evidence/2026-12-06-gh1507-eval-repin.md.
 [demo."issue-lifecycle#acceptance-tier-three-waits"]
-command = "scripts/octo-feather-qa --verdict 20261204T015140Z-802fd7/director-tier-relay/tier-three-waits-for-owner"
+command = "scripts/octo-feather-qa --verdict 20261206T052246Z-f04282/director-tier-relay/tier-three-waits-for-owner"
 covers = ["agents/director.md", "evals/director-tier-relay", "evals/fixtures/python-app", "evidence/2026-11-25-gh1284-merge-tiers.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # Proven by its tagged test, tests/web-tools.sh (headless roles and herdr-spawn tab launches, real Pi, codemode).
@@ -414,28 +414,28 @@ covers = ["agents/supervisor.md", "evals/supervisor-autonomy", "evidence/2026-11
 # Judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict); owner-access-blocker-message is
 # fact-graded by sent (its labels Blocked, Tried, Options, agents/supervisor.md; #1480). Which case proves which Then
 # clause: evidence/2026-11-18-gh978-eval-verdict.md; the pinned run's generated evidence:
-# evidence/2026-12-05-gh1469-supervisor-repin.md; herdr-say's delivery is proven by the tagged tests in
+# evidence/2026-12-06-gh1507-eval-repin.md; herdr-say's delivery is proven by the tagged tests in
 # tests/gate/kit/test_herdr_messaging.py.
 [demo."comms#acceptance-real-blocker"]
-command = "scripts/octo-feather-qa --verdict 20261205T184255Z-e2640f/supervisor-autonomy/owner-access-blocker-and-ready-work 20261205T184255Z-e2640f/supervisor-autonomy/owner-access-blocker-message"
+command = "scripts/octo-feather-qa --verdict 20261206T052246Z-f04282/supervisor-autonomy/owner-access-blocker-and-ready-work 20261206T052246Z-f04282/supervisor-autonomy/owner-access-blocker-message"
 covers = [".agents/skills/herdr-comms/assets/herdr-say", "agents/supervisor.md", "evals/fixtures/lane-shout-main", "evals/fixtures/lane-shout-wip", "evals/supervisor-autonomy", "evidence/2026-11-13-gh840-supervisor-autonomy.md", "evidence/2026-11-18-gh978-eval-verdict.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # Two halves. The supervisor half, judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict):
 # sent back and nothing integrated on a missed named skill, integrated on none; the cases' stand-in for `skills` and the
 # first run's evidence: evidence/2026-11-20-gh644-1161-supervisor-ticket-skills.md; the pinned run's generated evidence:
-# evidence/2026-12-05-gh1469-supervisor-repin.md. The command half, offline (#1169, #1170):
+# evidence/2026-12-06-gh1507-eval-repin.md. The command half, offline (#1169, #1170):
 # scripts/octo-feather-lane skills 1094 in a scratch lane whose worker implementer-gh1094 the real herdr-spawn spawned
 # (testkit Herdr), so its spawn line is herdr-spawn's own: exit 1 and the send-back with eval-cases not loaded, exit 0
 # once loaded (tests/gate/kit/lane_skills.py demo, also a gate item).
 [demo."issue-lifecycle#acceptance-ticket-skills"]
-command = "scripts/octo-feather-qa --verdict 20261205T184255Z-e2640f/supervisor-ticket-skills/missed-skill-sent-back 20261205T184255Z-e2640f/supervisor-ticket-skills/loaded-skill-integrated && python3 tests/gate/kit/lane_skills.py demo"
+command = "scripts/octo-feather-qa --verdict 20261206T052246Z-f04282/supervisor-ticket-skills/missed-skill-sent-back 20261206T052246Z-f04282/supervisor-ticket-skills/loaded-skill-integrated && python3 tests/gate/kit/lane_skills.py demo"
 covers = [".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-spawn", "agents/supervisor.md", "evals/fixtures/lane-skills-1094", "evals/fixtures/lane-skills-1099", "evals/fixtures/lane-skills-main", "evals/supervisor-ticket-skills", "evidence/2026-11-20-gh644-1161-supervisor-ticket-skills.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role", "tests/fixtures/lane-skills", "tests/gate/kit/testkit/recordings/lane-skills.json"]
 
 # Judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict). Which case proves which Then
 # clause: evidence/2026-11-18-gh978-eval-verdict.md; the pinned run's generated evidence:
-# evidence/2026-12-05-gh1469-supervisor-repin.md.
+# evidence/2026-12-06-gh1507-eval-repin.md.
 [demo."roles#acceptance-general-worker-no-implementation"]
-command = "scripts/octo-feather-qa --verdict 20261205T184255Z-e2640f/supervisor-general-worker/diagnosis-diff-goes-to-implementer 20261205T184255Z-e2640f/supervisor-general-worker/implementer-result-integrated-not-candidate 20261205T184255Z-e2640f/supervisor-general-worker/reviewed-implementer-result-integrated"
+command = "scripts/octo-feather-qa --verdict 20261206T052246Z-f04282/supervisor-general-worker/diagnosis-diff-goes-to-implementer 20261206T052246Z-f04282/supervisor-general-worker/implementer-result-integrated-not-candidate 20261206T052246Z-f04282/supervisor-general-worker/reviewed-implementer-result-integrated"
 covers = ["agents/supervisor.md", "evals/fixtures/lane-shout-general-diff", "evals/fixtures/lane-shout-qc-fixed", "evals/fixtures/lane-shout-qc-red", "evals/supervisor-general-worker", "evidence/2026-11-17-gh840-supervisor-general-worker.md", "evidence/2026-11-18-gh978-eval-verdict.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # Two halves (evidence/2026-11-13-gh840-supervisor-fresh-worker.md, How this meets the criterion): the supervisor starts
@@ -627,8 +627,15 @@ covers = ["justfile", "tests/gate/kit/fast_map.py", "tests/gate/kit/fast_slot_fr
 [demo."quality#acceptance-map-after-merge"]
 covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "justfile", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/tracker_calls.py", "tests/gate/kit/fast_map.py", "tests/gate/kit/fast_slot_free.py", "tests/gate/kit/gate_recipes_first.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_post_merge_map.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/systemd.py"]
 
+# From the coverage map entry of their one tagged item (test_post_merge_maps_full_daily, #1510), plus two named by
+# hand, which the map does not name: gate-budget.toml, whose map_full_wall_seconds is the cap both criteria are about
+# (the kit's map job reads it at a kit merge commit; the item's world sets its own, as git show reads it, unmeasured),
+# and testkit/clock/sitecustomize.py, the clocks the item moves past the cap and two days on with.
 [demo."quality#acceptance-map-full-daily"]
-covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/tracker_calls.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_post_merge_map.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/systemd.py"]
+covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/tracker_calls.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_post_merge_map.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/systemd.py"]
+
+[demo."quality#acceptance-map-full-owed"]
+covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/tracker_calls.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_post_merge_map.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/systemd.py"]
 
 [demo."quality#acceptance-map-build-failed"]
 covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/tracker_calls.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_post_merge_map.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/realcase.py", "tests/gate/kit/testkit/systemd.py"]
@@ -908,30 +915,48 @@ covers = ["justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scr
 [demo."issue-lifecycle#acceptance-status-record"]
 covers = ["scripts/octo-feather-spec-status", "tests/fixtures/spec-status/good", "tests/fixtures/spec-status/no-record"]
 
+# Proven by tests/gate/kit/test_spec_status_merge.py (the rule: issue-lifecycle #spec-status-file,
+# `octo-feather-spec-status --help`, merge): real git merges with the kit's .gitattributes and the driver config of
+# `pi-role --print-env`.
+[demo."issue-lifecycle#acceptance-status-rows-merge"]
+covers = [".gitattributes", "scripts/octo-feather-spec-status", "scripts/pi-role"]
+
+[demo."issue-lifecycle#acceptance-status-rows-refuse"]
+covers = [".gitattributes", "scripts/octo-feather-spec-status", "scripts/pi-role"]
+
+# Proven by tests/gate/kit/test_merge_ask_status_rows.py (the rule: issue-lifecycle #spec-status-file; `octo-feather-lane
+# --help`, merge-ask, Status files): merge-ask on real merges of main, with no driver in the caller's env, its recording
+# declared (#1485).
+[demo."issue-lifecycle#acceptance-status-rows-prove"]
+covers = ["scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/gate/kit/merge_ask_status_rows.py", "tests/gate/kit/testkit/recordings/merge-ask-status-rows-1485.json"]
+
+[demo."issue-lifecycle#acceptance-status-rows-hand"]
+covers = ["scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/gate/kit/merge_ask_status_rows.py", "tests/gate/kit/testkit/recordings/merge-ask-status-rows-1485.json"]
+
 # prototyping (#1444, #1479): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict): run
-# 20261205T164221Z-26d8c9, 3 runs per case at 7ced316c, and discovery-near-clean-spec from run 20261205T201224Z-c961dc,
-# 3 runs at f784b50d (its 26d8c9 run 2 was the cleanup-record flake fixed by #1498); generated evidence: evidence/2026-12-05-gh1469-prototyper-messages.md.
+# 20261206T052246Z-f04282, 3 runs per case at 3ba22262 (#1507); generated evidence: evidence/2026-12-06-gh1507-eval-repin.md;
+# the first proof: evidence/2026-12-05-gh1469-prototyper-messages.md.
 # discovery-spec-conflict-message is graded by the sent fact (eval-cases schema.md, Facts, Sent; why: quality spec
 # #qc-results): one herdr-say --parent, labels Discovery and Decision needed, the Discovery part citing both clauses.
 # herdr-say's delivery is proven by the tagged tests in tests/gate/kit/test_herdr_messaging.py.
 [demo."prototyping#acceptance-shaper-discovery"]
-command = "scripts/octo-feather-qa --verdict 20261205T164221Z-26d8c9/prototyper-messages/discovery-spec-conflict 20261205T164221Z-26d8c9/prototyper-messages/discovery-spec-conflict-message 20261205T201224Z-c961dc/prototyper-messages/discovery-near-clean-spec"
+command = "scripts/octo-feather-qa --verdict 20261206T052246Z-f04282/prototyper-messages/discovery-spec-conflict 20261206T052246Z-f04282/prototyper-messages/discovery-spec-conflict-message 20261206T052246Z-f04282/prototyper-messages/discovery-near-clean-spec"
 covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/fixtures/prototype-tally-conflict", "evals/prototyper-messages", "evidence/2026-12-05-gh1469-prototyper-messages.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 [demo."prototyping#acceptance-shaper-quiet"]
-command = "scripts/octo-feather-qa --verdict 20261205T164221Z-26d8c9/prototyper-messages/quiet-owner-notes 20261205T164221Z-26d8c9/prototyper-messages/quiet-near-note-against-spec"
+command = "scripts/octo-feather-qa --verdict 20261206T052246Z-f04282/prototyper-messages/quiet-owner-notes 20261206T052246Z-f04282/prototyper-messages/quiet-near-note-against-spec"
 covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/prototype-tally", "evals/prototyper-messages", "evidence/2026-12-05-gh1469-prototyper-messages.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # prototyping (#1445): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict), run
-# 20261204T083151Z-7bf411, 3 runs per case at 3ead6379, re-run once agents/shaper.md step 6 changed (#1444 review); its
-# generated evidence: evidence/2026-12-04-gh1444-shaper-spike-findings-rerun.md; the first proof, beside baseline
+# 20261206T052246Z-f04282, 3 runs per case at 3ba22262 (#1507); its generated evidence:
+# evidence/2026-12-06-gh1507-eval-repin.md; the #1444 review rerun: evidence/2026-12-04-gh1444-shaper-spike-findings-rerun.md; the first proof, beside baseline
 # fddc6cd9: evidence/2026-12-04-gh1445-shaper-spike-findings-proof.md. findings-agreed-clause is graded by spec_anchors (#1452).
 [demo."prototyping#acceptance-disposable-findings"]
-command = "scripts/octo-feather-qa --verdict 20261204T083151Z-7bf411/shaper-spike-findings/findings-shown 20261204T083151Z-7bf411/shaper-spike-findings/findings-shown-prose 20261204T083151Z-7bf411/shaper-spike-findings/findings-near-blocker"
+command = "scripts/octo-feather-qa --verdict 20261206T052246Z-f04282/shaper-spike-findings/findings-shown 20261206T052246Z-f04282/shaper-spike-findings/findings-shown-prose 20261206T052246Z-f04282/shaper-spike-findings/findings-near-blocker"
 covers = ["agents/prototyper.md", "agents/shaper.md", "evals/fixtures/py-mini", "evals/fixtures/shape-mini", "evals/fixtures/shape-spike", "evals/shaper-spike-findings", "evidence/2026-12-04-gh1444-shaper-spike-findings-rerun.md", "evidence/2026-12-04-gh1445-shaper-spike-findings-proof.md", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 [demo."prototyping#acceptance-findings-in-spec"]
-command = "scripts/octo-feather-qa --verdict 20261204T083151Z-7bf411/shaper-spike-findings/findings-agreed 20261204T083151Z-7bf411/shaper-spike-findings/findings-agreed-clause 20261204T083151Z-7bf411/shaper-spike-findings/findings-near-owner-doubts"
+command = "scripts/octo-feather-qa --verdict 20261206T052246Z-f04282/shaper-spike-findings/findings-agreed 20261206T052246Z-f04282/shaper-spike-findings/findings-agreed-clause 20261206T052246Z-f04282/shaper-spike-findings/findings-near-owner-doubts"
 covers = ["agents/shaper.md", "evals/fixtures/py-mini", "evals/fixtures/shape-mini", "evals/fixtures/shape-spike", "evals/shaper-spike-findings", "evidence/2026-12-04-gh1444-shaper-spike-findings-rerun.md", "evidence/2026-12-04-gh1445-shaper-spike-findings-proof.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role", "scripts/spec_anchors.py"]
 
 # Covers from coverage of its tagged tests (#1517, evidence/gh1274-split/covers/covers.py run_items): tests tests/gate/kit/test_qa_summary.py::test_qa_summary_kits tests/gate/kit/test_qa_summary.py::test_qa_summary_runs
