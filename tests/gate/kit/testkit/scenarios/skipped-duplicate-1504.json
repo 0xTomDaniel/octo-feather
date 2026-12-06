@@ -1,0 +1,25 @@
+{
+ "tape": "skipped-duplicate-1504.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "scratch PR #1504's head 753332f0 (lane gh1492, #1493): run 47553855913 completed success, then run 47554993751 skipped (the PR closed and reopened as draft), after run 47553846046 skipped (opened as draft): the PR's view, the head's check runs and its workflow runs, the reads `octo-feather-lane merge-ask` makes on that head (tests/gate/kit/lane_skipped_duplicate.py)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "1504",
+   "--json",
+   "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/commits/753332f05ef3ce6f32632eec51bbd25c8699fff1/check-runs?per_page=100"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/actions/runs?head_sha=753332f05ef3ce6f32632eec51bbd25c8699fff1&per_page=100"
+  ]
+ ]
+}
