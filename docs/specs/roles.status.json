@@ -47,8 +47,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261206T084726Z-06f95945",
-      "commit": "f13c0edda8cc97b27b443b1ac9d17c1a65d68667",
+      "record": "20261206T111341Z-28c74eac",
+      "commit": "c36062afbd01f61eb64a4cd8bd366fae5c9c1134",
       "tests": [
         "tests/shape.sh"
       ]
