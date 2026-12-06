@@ -11,20 +11,26 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       size; leaves live roots, and every dir without the marker, whatever its age or name.
   octo-feather-scratch run KIND [--] CMD [ARG...]
       Sweeps (as sweep), then runs CMD with TMPDIR a new root KIND.XXXXXXXX of its own (also in
-      OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is inside one), and removes that root when
-      CMD ends, green, red, or by SIGTERM, SIGINT or SIGHUP (each forwarded to CMD, then waited
-      for). Exits with CMD's status (128+N for signal N). KIND: lowercase
-      letters, digits and dashes.
+      OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is inside one, and KIND in
+      OCTO_FEATHER_SCRATCH_KIND: a command that runs itself under its own root sees it is there),
+      and removes that root when CMD ends, green, red, or by SIGTERM, SIGINT or SIGHUP (each
+      forwarded to CMD, then waited for). Exits with CMD's status (128+N for signal N). KIND:
+      lowercase letters, digits and dashes.
   octo-feather-scratch keep PATH
       Moves PATH, inside a run's root, out to a kept root of that run's kind, so it outlives the
-      run as failure evidence, naming it and its size on stderr. The newest KEEP (3) kept roots
-      per kind stay; keep and sweep remove older ones, naming each.
+      run as failure evidence, naming it and its size on stderr and printing its new path on
+      stdout. The newest KEEP (3) kept roots per kind stay; keep and sweep remove older ones,
+      naming each.
+  octo-feather-scratch checkout KIND DIR
+      Prints the root of KIND kept for checkout DIR (a worktree), made when it has none: state
+      that outlives each run in DIR, as a verify skill's run state and evidence do, one root per
+      KIND and DIR. It stays while DIR exists; once DIR is gone the sweep removes it, naming it.
 
 Files. The factory dir: OCTO_FEATHER_SCRATCH, else /tmp/octo-feather-UID (made 0700, and refused
 unless a dir of this user's: /tmp is shared). A root is the factory's only when it sits directly
 in the factory dir and holds MARKER (JSON: kind, pid, cwd, start, kept, and for a kept one the path
-it came from), written whole (renamed into place) after its lock is taken; nothing is matched by
-name.
+it came from, for a checkout's root the checkout), written whole (renamed into place) after its
+lock is taken; nothing is matched by name.
 
 Liveness (prior art: systemd-tmpfiles, tmpfiles.d(5), Age, and systemd.io TEMPORARY_DIRECTORIES):
 a run holds a BSD lock, flock(2) LOCK_SH, on its root dir for its life, on a descriptor CMD
@@ -75,6 +81,7 @@ class Root:
     cwd: str
     start: float
     kept: bool
+    checkout: str | None = None
 
 
 def factory() -> Path:
@@ -106,7 +113,8 @@ def marker(d: Path) -> Root | None:
         and isinstance(kept, bool)
     ):
         return None
-    return Root(d, kind, pid, cwd, float(start), kept)
+    co = m.get("checkout")
+    return Root(d, kind, pid, cwd, float(start), kept, co if isinstance(co, str) else None)
 
 
 def roots(f: Path) -> list[Root]:
@@ -183,9 +191,11 @@ def age(start: float) -> str:
 
 
 def owner(r: Root) -> str:
+    """The dir R's run started in and its pid; for a checkout's root, the checkout."""
     home = str(Path.home())
-    cwd = "~" + r.cwd[len(home) :] if r.cwd == home or r.cwd.startswith(home + "/") else r.cwd
-    return f"{cwd} (pid {r.pid})"
+    at = r.checkout if r.checkout is not None else r.cwd
+    cwd = "~" + at[len(home) :] if at == home or at.startswith(home + "/") else at
+    return f"checkout {cwd}" if r.checkout is not None else f"{cwd} (pid {r.pid})"
 
 
 def mounted(d: Path) -> list[str]:
@@ -244,6 +254,8 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
             continue
         if not r.kept and not stale:
             continue
+        if r.checkout is not None and Path(r.checkout).is_dir():
+            continue  # its checkout is still there
         with locked(r.path) as free:
             if not free:
                 continue  # live: a run holds it
@@ -251,6 +263,8 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
             why = (
                 f"kept evidence past the newest {KEEP} of kind {r.kind}"
                 if r.kept
+                else f"its checkout {r.checkout} is gone, {age(r.start)} old"
+                if r.checkout is not None
                 else f"stale: no process holds its lock; owner {owner(r)}, {age(r.start)} old"
             )
             if left := remove(r.path):
@@ -272,7 +286,13 @@ def listing(f: Path) -> int:
             owner(r),
             age(r.start),
             readable(size(r.path)),
-            "kept" if r.kept else "live" if live(r) else "stale",
+            "kept"
+            if r.kept
+            else "live"
+            if live(r)
+            else "checkout"
+            if r.checkout is not None and Path(r.checkout).is_dir()
+            else "stale",
             str(r.path),
         )
         for r in rs
@@ -309,7 +329,7 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
     try:
         if got:
             return 128 + got[0]
-        env = os.environ | {"TMPDIR": str(d), f"{ENV}_ROOT": str(d)}
+        env = os.environ | {"TMPDIR": str(d), f"{ENV}_ROOT": str(d), f"{ENV}_KIND": kind}
         try:
             child.append(subprocess.Popen(cmd, env=env, pass_fds=(fd,)))
         except OSError as e:
@@ -342,6 +362,28 @@ def keep(f: Path, path: Path) -> int:
         f" {run_root.kind} roots stay, older ones go at the next sweep"
     )
     sweep(f, run_root.kind, stale=False)
+    sys.stdout.write(f"{d / p.name}\n")
+    return 0
+
+
+def checkout(f: Path, kind: str, where: Path) -> int:
+    if not KIND.fullmatch(kind):
+        sys.exit(f"{ME} checkout: KIND {kind!r}: lowercase letters, digits and dashes")
+    if not where.is_dir():
+        sys.exit(f"{ME} checkout: {where}: no such dir")
+    co = os.path.realpath(where)
+    fd = os.open(f, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)  # two runs in one checkout at once make one root
+        mine = [r for r in roots(f) if r.kind == kind and r.checkout == co]
+        if mine:
+            d = mine[0].path
+        else:
+            d = Path(tempfile.mkdtemp(prefix=f"{kind}.", dir=f))
+            write_marker(d, kind, checkout=co)
+    finally:
+        os.close(fd)
+    sys.stdout.write(f"{d}\n")
     return 0
 
 
@@ -357,6 +399,9 @@ def main() -> int:
     r.add_argument("command", nargs=argparse.REMAINDER)
     k = sub.add_parser("keep")
     k.add_argument("path", type=Path)
+    c = sub.add_parser("checkout")
+    c.add_argument("kind")
+    c.add_argument("dir", type=Path)
     a = ap.parse_args()
     f = factory()
     if a.cmd == "sweep":
@@ -367,6 +412,8 @@ def main() -> int:
         return run(f, cast("str", a.kind), cmd[1:] if cmd[:1] == ["--"] else cmd)
     if a.cmd == "keep":
         return keep(f, cast("Path", a.path))
+    if a.cmd == "checkout":
+        return checkout(f, cast("str", a.kind), cast("Path", a.dir))
     return listing(f)
 
 
