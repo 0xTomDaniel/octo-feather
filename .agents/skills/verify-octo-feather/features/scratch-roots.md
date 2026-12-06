@@ -25,7 +25,7 @@ Preconditions:
 
 Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive scratch-roots`. Evidence: `$VERIFY_OCTO_FEATHER_EVIDENCE_DIR/scratch-roots/`.
 
-The drive's factory dir is scratch (`OCTO_FEATHER_SCRATCH` under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/scratch-roots/factory`), holding an unmarked `gate.unmarked`; two runs, `octo-feather-scratch run gate -- sh -c '...; exec sleep 300'`, each in a process group of its own, one then SIGKILLed with its group.
+The drive's factory dir is scratch (`OCTO_FEATHER_SCRATCH` under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/scratch-roots/factory`), holding an unmarked `gate.unmarked`; two runs, `octo-feather-scratch run gate -- sh -c '...; exec sleep 300'`, each in a process group of its own, one then SIGKILLed with its group; both roots' markers then dated an hour back (the age `list` shows and the sweep's minimum reads: `octo-feather-scratch --help`).
 
 - **List** (`list`). Observe exit 0, a header, the killed run's root `stale` and the live one's `live`, both kind `gate`, and no `gate.unmarked` line.
 - **Sweep** (`sweep`). Observe exit 0, one stderr line `octo-feather-scratch: removed <killed root> (<size>, gate; stale: ...)`, and the factory dir left holding `gate.unmarked` and the live root.
