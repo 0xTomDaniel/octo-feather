@@ -1,10 +1,12 @@
 """The scenarios of tests/gate/kit/test_lane_post_merge.py (its items), this file their command
 (testkit.main): scripts/octo-feather-lane post-merge, the director's post-merge routine (owner
 ruling 2026-10-29 on issue 206; steps 1-2, issue 396), offline: the testkit's fake gh holds PR #7
-and push runs on main (one in progress completes when watched; one created later is listed from a
+and push runs on main (one in progress ends between two polls; one created later is listed from a
 later run list), and logs every call. Step 1 stops, exit 1, on a PR not merged and on one merged at
-another head; step 2 stops on a red run naming its URL, on no run within the --wait bound, and on a
-watch that fails with its run unfinished; all runs concluded success passes. Every run ends with a
+another head; step 2 (the kit's one CI wait, scripts/ci_wait.py, its polls back to back here:
+OCTO_FEATHER_CI_INTERVAL 0) stops on a red run naming its URL and on no run within the --wait
+bound, and waits out a rate-limited gh answer, told with its reset; all runs concluded success
+passes. Every run ends with a
 one-line summary of each step's outcome, and only gh reads run (rerun safe), asserted after every
 run. Step 3 (issue 397) refreshes a throwaway kit install clone (OCTO_FEATHER_KIT_INSTALL, always
 set here: never the live kit), its origin a local bare repo behind a GitHub URL: the install's own
@@ -45,10 +47,18 @@ PR_FIELDS = "state,headRefOid,mergeCommit,baseRefName,headRefName"
 PIN = "{}.{}.{}".format(*sys.version_info[:3])  # an installed Python: the one running this
 NO_PIN = "3.8.1"  # a Python no box here installs
 TREES = "api/repos/o/r/git/trees"
+# gh api rate_limit as GitHub answered it at the limit (#1533: core 0 until 17:11:04Z), trimmed to
+# the two hourly limits the kit's gh calls spend
+RATE_LIMIT = {
+    "resources": {
+        "core": {"limit": 5000, "used": 5000, "remaining": 0, "reset": 1796577064},
+        "graphql": {"limit": 5000, "used": 912, "remaining": 4088, "reset": 1796577410},
+    }
+}
 # The gh calls post-merge may make: every one a read.
 READS = re.compile(
     r"pr view .*|run list .*|run watch .*|repo view .*|api repos/\S+/git/trees/\S+"
-    r"|api repos/\S+/compare/\S+ --jq \.status"
+    r"|api repos/\S+/compare/\S+ --jq \.status|api rate_limit"
 )
 # The install's own recipes, run by the real just: each records its call as the recorder does.
 JUSTFILE = (
@@ -130,6 +140,7 @@ class Lane:
             "XDG_STATE_HOME": str(self.state),
             "OCTO_FEATHER_KIT_INSTALL": str(self.kit),
             "ARGV_LOG": str(self.argv),
+            "OCTO_FEATHER_CI_INTERVAL": "0",  # the CI wait's polls back to back: no real sleep
         }
         self.path = {"rec": f"{rec}{os.pathsep}", "real-uv": f"{rec_pnpm}{os.pathsep}"}
         self.homes: dict[str, str] = {}  # the tools' own installs: step 3's real mise and uv
@@ -283,11 +294,11 @@ def merged_step(s: Scratch) -> None:
 
 
 def main_ci(s: Scratch) -> None:
-    """Step 2: a run in progress is watched to its end with --exit-status, a second workflow joins;
-    every run success: exit 3 (step 8 pending), one line per step and the summary; the PR's repo
-    not the install's leaves it unchanged; a rerun the same.
-    A red run stops naming its URL; a watch failing while its run reads unfinished
-    stops naming it."""
+    """Step 2: a run in progress is polled to its end from the repo's shared run list, never gh run
+    watch, a second workflow joins; every run success: exit 3 (step 8 pending), one line per step
+    and the summary; the PR's repo not the install's leaves it unchanged; a rerun the same.
+    A red run stops naming its URL. A rate-limited run list (#1536) is told with the reset GitHub
+    names and waited out, the wait then going on to its end."""
     lane = Lane(s)
     m = lane.m
     m12 = m[:12]
@@ -297,7 +308,7 @@ def main_ci(s: Scratch) -> None:
     lanes = lane.state / "octo-feather" / "lanes"
 
     def joins() -> None:
-        """Busy ends when watched, lint created then: listed from the second run list on."""
+        """Busy ends after its first listing, lint created then: listed from the second list on."""
         lane.store([busy, lint | {"from_list": 2}])
 
     lane.repo = "o/r"
@@ -321,7 +332,9 @@ def main_ci(s: Scratch) -> None:
         assert len(r.out.split("\n")) == 9, f"green prints one line per step, a summary: {r.out}"
         assert (lane.head(), lane.calls()) == (lane.b, []), "other repo moved or refreshed"
         log = s.gh.log()
-        assert "run watch 11 --exit-status -R o/r" in log, f"run not watched in o/r: {log}"
+        shared = f"run list --limit 100 --json {BASE_FIELDS},event -R o/r"
+        assert shared in log, f"runs not read from the shared list of o/r: {log}"
+        assert not [x for x in log if x.startswith("run watch")], f"gh run watch ran: {log}"
         assert f"pr view 7 --json {PR_FIELDS} -R o/r" in log, f"pr view: {log}"
         joins()
     lane.repo = ""
@@ -330,13 +343,17 @@ def main_ci(s: Scratch) -> None:
     red_line = f"step 2 main CI: stopped: main CI red on {m12}: check failure "
     says(r, "red", red_line + "https://github.com/o/r/actions/runs/13", summary=STOP2)
     assert "concluded success" not in r.out, f"red: {r.out}"
-    lane.store([busy])
-    s.gh.store("watch-fails", "")  # gh's own failure (a rejected token) while the run goes on
-    r = lane.run(1, "post-merge", "7", H, "--lane", "gh7")
-    assert re.search(
-        r"step 2 main CI: stopped: gh run watch 11 failed.*https://github.com/o/r/actions/runs/11",
-        r.out,
-    ), f"watch failed: {r.out}"
+    # a rate-limited gh answer during the wait (#1536): told with the reset GitHub names (gh api
+    # rate_limit, the hour of #1533: core at 0 until 17:11:04Z, already past), waited out, the
+    # wait going on to its end
+    lane.store([busy, lint])
+    s.gh.store("api/rate_limit.json", RATE_LIMIT)
+    s.gh.store("rate-limited", "run list")
+    r = lane.run(3, "post-merge", "7", H, "--lane", "gh7")
+    says(r, "rate limited", f"step 2 main CI: ok: 2 push runs on {m12} concluded success")
+    told = "gh rate-limited: core 0 of 5000 left until 2026-12-06T17:11:04Z (gh api rate_limit)"
+    assert told in r.err, f"rate limit not told with its reset: {r.err}"
+    assert "api rate_limit" in s.gh.log(), f"reset not read: {s.gh.log()}"
 
 
 def late_run(s: Scratch) -> None:
@@ -388,7 +405,7 @@ def superseded(s: Scratch) -> None:
     """A run cancelled by a later push (concurrency cancel-in-progress; rule: octo-feather-lane
     --help, post-merge step 2) defers to the first later push run of its workflow on main whose
     head contains the merge commit (gh compare ahead or identical): ok only on its success, naming
-    both; still running, it is watched to its end; cancelled in turn, it defers again; red, it
+    both; still running, it is waited for to its end; cancelled in turn, it defers again; red, it
     stops naming both; none within the bound (only an older one, and one on a diverged head)
     stops as red; another run red beside the cancelled one stops first, no later read of the
     cancelled one's workflow."""
@@ -427,7 +444,7 @@ def superseded(s: Scratch) -> None:
     r = lane.run(3, "post-merge", "7", H, "--lane", "gh7", "--wait", "0")
     want = f"step 2 main CI: ok: 1 push run on {m12} concluded success: {via}"
     assert want in r.out.split("\n"), f"superseded watched: {r.out}"
-    assert "run watch 22 --exit-status" in s.gh.log(), f"superseded watched: {s.gh.log()}"
+    assert not [x for x in s.gh.log() if x.startswith("run watch")], s.gh.log()
     lane.store(
         [
             gone,

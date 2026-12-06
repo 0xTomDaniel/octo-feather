@@ -25,13 +25,20 @@ the real gh: no GH_TOKEN (the caller's auth; the testkit's Scratch sets one) ask
 login`, and a file $FAKE_GH/down is the network down. Every call is one line in $FAKE_GH/log.
 `run list` keeps only the runs on --commit (headSha), --branch (headBranch), --event (event) and
 --workflow (workflowName) when given, a run storing no such field kept, and a run storing
-`from_list` N only from the Nth `run list --commit` call in the log on (a run created later, by
-call order, never the clock); --limit N the N newest. `run watch N --exit-status` waits for run N
+`from_list` N only from the Nth `run list` call (but `--branch` ones) in the log on (a run
+created later, by call order, never the clock); --limit N the N newest. A run in progress
+storing `completes` ends between two polls: the first list reading it marks it listed, and every
+later one reads it completed with that conclusion. `run watch N --exit-status` waits for run N
 as gh does: completed, it prints gh's own line on it; in progress, it completes it with its
 stored `completes` conclusion (no line), so the next list reads it completed, as gh returns once
 the run ends; exit 1 unless it concluded success. A file
 $FAKE_GH/watch-fails makes every run watch fail as gh does on a rejected token, the run unchanged.
 `gh api PATH --jq .F` prints field F of api/PATH.json, a string bare (a compare's status).
+A file $FAKE_GH/rate-limited holding a request's start (`run list`) refuses the next call so
+starting, once (the file removed), as gh does at an exhausted hourly limit, exit 1: `run list`
+as gh 2.102.0 words it (pkg/cmd/run/list/list.go `failed to get runs: %w`, go-gh's HTTPError
+`HTTP %d: %s (%s)`), any other call as `gh api` printed it on 0xTomDaniel/octo-feather
+(2026-12-06 17:00:05Z); `api rate_limit` answers api/rate_limit.json, as any stored GET.
 run watch's texts are real gh's (gh 2.102.0 on vuejs/core, 2026-11-13; watch() names each call).
 Issue writes print what gh v2.102.0 prints with stdout not a terminal (cli/cli pkg/cmd/issue:
 create/create.go, close/close.go; pkg/cmd/pr/shared/commentable.go): `issue create --title T
@@ -142,12 +149,18 @@ def listed(a: list[str]) -> None:
 
 def runs(rows: list[Any], a: list[str]) -> list[Any]:
     """`run list`: the runs created by this call on each filter given (a run without the field
-    kept); `from_list` counts the `run list --commit` calls logged, this call already in."""
-    nth = sum(x.startswith("run list ") and " --commit " in x for x in log())
+    kept); `from_list` counts the `run list` calls logged but `--branch` ones, this call in."""
+    nth = sum(x.startswith("run list ") and " --branch " not in x for x in log())
     rows = [d for d in rows if int(str(d.get("from_list", 0))) <= nth]
     for flag, field in FILTERS.items():
         v = opt(a, flag)
         rows = [d for d in rows if v is None or d.get(field, v) == v]
+    for d in rows:
+        if d.get("status") != "completed" and "completes" in d:
+            p = STORE / "run" / f"{d['databaseId']}.json"
+            if d.get("listed"):
+                d |= {"status": "completed", "conclusion": d["completes"]}
+            p.write_text(json.dumps(d | {"listed": True}))
     n = opt(a, "--limit")
     return sorted(rows, key=lambda d: int(str(d["databaseId"])))[-int(n) :] if n else rows
 
@@ -381,6 +394,24 @@ def unresolved(n: str) -> None:
     die(f"gh: Could not resolve to an Issue with the number of {n}.")
 
 
+def limited(a: list[str]) -> None:
+    """A stored rate-limited count: this call refused as gh is at the limit (module docstring)."""
+    p = STORE / "rate-limited"
+    if not p.is_file() or not request(a).startswith(p.read_text().strip()):
+        return
+    p.unlink()
+    why = (
+        "API rate limit exceeded for user ID 1. If you reach out to GitHub Support for help, "
+        "please include the request ID B812:2A12B2:2052A43:22F70CE:6B159495 and timestamp "
+        "2026-12-06 17:00:05 UTC. For more on scraping GitHub and how it may affect your rights, "
+        "please review our Terms of Service (https://docs.github.com/en/site-policy/github-terms/"
+        "github-terms-of-service)"
+    )
+    if a[:2] == ["run", "list"]:
+        die(f"failed to get runs: HTTP 403: {why} (https://api.github.com/repos/o/r/actions/runs)")
+    die(f"gh: {why} (HTTP 403)")
+
+
 def main(a: list[str]) -> None:
     with (STORE / "log").open("a") as f:
         f.write(request(a) + "\n")
@@ -388,6 +419,7 @@ def main(a: list[str]) -> None:
         die("error connecting to api.github.com")
     if not os.environ.get("GH_TOKEN"):
         die("To get started with GitHub CLI, please run:  gh auth login", 4)
+    limited(a)
     replay(a)
     watch(a)
     merge(a)
