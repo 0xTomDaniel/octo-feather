@@ -72,6 +72,10 @@ def lane(s: Scratch) -> tuple[Path, str]:
     shutil.copytree(FIXTURES / "prototype-target", r)
     (r / "qc.toml").write_text(QC_TOML)
     s.git(r, "init", "-q", "-b", "main")
+    # The repo's own identity, as testkit.qc's target sets one: qc's status commit runs plain git,
+    # and a runner may have no global identity (CI).
+    for k, v in (("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false")):
+        s.git(r, "config", k, v)
     s.git(r, "add", "-A")
     s.git(r, "commit", "-qm", "main")
     base = s.git(r, "rev-parse", "HEAD")
