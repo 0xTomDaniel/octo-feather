@@ -14,8 +14,11 @@ the step with its page link; the page, fetched from the review host, shows the a
 (before) and the built one (after) at each width, byte for byte the records'. qc on the head with
 the call committed passes the step against the call's picture; with the call denied, qc fails it
 again, naming the step.
-Run from a named Herdr session, the page's review row is owned by that session and pane
-(comms #session-wake-owner), as the session's review service records it.
+Logged from a named Herdr session, a review hand-off on the call's page wakes the caller in that
+session (comms #session-wake-owner): the review service is restarted outside any session (as the
+box's service runs), the owner's note and hand-off posted to its /api/events as the page posts
+them, its wake provider the kit's herdr-wake over the testkit Herdr (testkit/herdr.py, FAKE_HERDR),
+and the prompt reaches pane w1:p2 in session lanes, never the default session.
 refused: a step not in the accepted mockup, a spec with no accepted prototype, and a qc.toml whose
 [prototype] tolerance octo-feather-contract refuses (naming each field): exit 2, and nothing
 written (no call log, no evidence record, no call page, a clean worktree).
@@ -26,16 +29,18 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import subprocess
+import time
+import urllib.error
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urlencode, urljoin, urlsplit
 
-import tomllib
 from qc_prototype_compare import STEP, harden, lane, qc, records
-from testkit import Scratch, kit, main
+from testkit import ROOT, Scratch, kit, main
 
 P = kit("octo-feather-prototype")
 PAGES = (
@@ -58,8 +63,8 @@ def served(s: Scratch) -> None:
             [kit("check-vendored"), "--extract", entry, str(sc)],
             env={"XDG_CACHE_HOME": caller_cache},
         )
-    for k in [k for k in s.env if k.startswith("HERDR_")]:
-        del s.env[k]
+    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
+        del s.env[k]  # no caller's pane, session or role reaches the scenario
     s.env |= {
         "SPEC_CHAT_CLONE": str(sc),
         "SPEC_CHAT_APPROVED_INGRESS_PORTS": "",  # loopback, any free port
@@ -97,12 +102,72 @@ def both_shown(page: str, accepted: Path, after: Path) -> None:
         assert built in shown, f"the page shows no built picture at {w}: {images.src}"
 
 
-def row_owner(s: Scratch, slug: str) -> set[str]:
-    """The owners of the review rows under SLUG in the caller's session's review service, as Spec
-    Chat's registry records them (review-service #service-location: hosting/<session>)."""
-    reg = s.root / "state" / "spec-chat" / "hosting" / SESSION / "registry.toml"
-    rows = tomllib.loads(reg.read_text())["resource"]
-    return {str(x["owner"]) for x in rows if x["slug"] == slug}
+def herdr_world(s: Scratch) -> Path:
+    """S's testkit Herdr world (testkit/herdr.py): the supervisor's idle Pi at pane w1:p2; only the
+    restarted review service (handed_off) runs in it, as qc's sandbox proof refuses any Herdr."""
+    d = s.root / "herdr"
+    d.mkdir()
+    pi = {"name": "supervisor-gh12", "pane_id": "w1:p2", "workspace_id": "w1", "tab_id": "w1:t2"}
+    (d / "agents.json").write_text(json.dumps({"w1:p2": pi | {"agent_status": "idle"}}))
+    return d
+
+
+def handed_off(s: Scratch, page: str, herdr: Path) -> list[str]:
+    """The review service of the caller's session, restarted outside any Herdr session with the
+    kit's herdr-wake as its wake provider, then the owner's note and hand-off posted on PAGE: the
+    Herdr sessions of the prompts that reached w1:p2 (testkit/herdr.py, `sessions`)."""
+    state = s.root / "state" / "spec-chat" / "hosting" / SESSION
+    wake = ROOT / ".agents/skills/herdr-comms/assets/herdr-wake"
+    (state / "providers").mkdir(parents=True, exist_ok=True)
+    (state / "providers" / "wake.toml").write_text(
+        f'check = ["{wake}", "check", "{{owner}}"]\n'
+        f'send = ["{wake}", "send", "{{owner}}", "{{artifact}}", "{{message}}"]\n'
+    )
+    s.run([kit("review-host"), "stop"])
+    outside = {k: v for k, v in s.env.items() if k != "HERDR_SESSION"} | {"FAKE_HERDR": str(herdr)}
+    serve = subprocess.Popen(
+        [kit("review-host"), "serve", "--state-dir", str(state)],
+        env=outside, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+    )  # fmt: skip
+    try:
+        end = time.monotonic() + 30
+        while time.monotonic() < end:
+            try:
+                fetch(page)
+                break
+            except OSError:
+                time.sleep(0.2)
+        path = urlsplit(page).path
+        for name, event in (
+            ("u1", {"event": "comment", "anchorId": "", "target": None, "quote": None,
+                    "text": "Keep the heading plain"}),
+            ("h1", {"event": "handoff", "events": ["u1"], "anchorId": "", "target": None,
+                    "text": ""}),
+        ):  # fmt: skip
+            body = {"id": name, **event, "createdAt": "2026-12-06T00:00:00Z", "schemaVersion": 1}
+            q = urlencode(
+                {"dir": path + ".review", "name": f"{time.time_ns()}-{event['event']}-{name}.json"}
+            )
+            req = urllib.request.Request(  # noqa: S310 (the scratch's loopback host)
+                urljoin(page, f"/api/events?{q}"), json.dumps(body).encode(), method="POST",
+                headers={"Content-Type": "application/json"},
+            )  # fmt: skip
+            try:
+                urllib.request.urlopen(req, timeout=30).close()  # noqa: S310
+            except urllib.error.HTTPError as e:
+                said = f"POST {name}: {e.code} {e.read().decode()[:300]}"
+                raise AssertionError(said) from e
+        log, end = herdr / "sessions", time.monotonic() + 60
+        while time.monotonic() < end:
+            lines = log.read_text().splitlines() if log.exists() else []
+            reached = [x.split("\t", 1)[0] for x in lines if "agent prompt w1:p2 " in x]
+            if reached:
+                return reached
+            time.sleep(0.5)
+        return []
+    finally:
+        os.killpg(serve.pid, signal.SIGTERM)
+        serve.wait()
 
 
 def call_lines(r: Path) -> list[dict[str, Any]]:
@@ -112,6 +177,7 @@ def call_lines(r: Path) -> list[dict[str, Any]]:
 def logged(s: Scratch) -> None:
     r, cand = lane(s)
     served(s)
+    herdr = herdr_world(s)
     s.git(r, "branch", "-m", "gh12")
     head = harden(s, r, "<h1>{TITLE}</h1>", RED)
     try:
@@ -140,10 +206,9 @@ def logged(s: Scratch) -> None:
         )
         assert page, calls
         assert f"page: {page[1]}" in out, out
-        assert row_owner(s, "screen-calls") == {f"{SESSION}/w1:p2"}, (
-            "the row's owner names no session"
-        )
         both_shown(page[1], Path(accepted["dir"]) / "outputs", Path(after["dir"]) / "outputs")
+        woke = handed_off(s, page[1], herdr)
+        assert woke == [SESSION], f"the hand-off's wake reached w1:p2 in sessions {woke}"
         # The call committed: qc on that head passes the step against the call's picture.
         s.git(r, "add", LOG)
         s.git(r, "commit", "-qm", "log the interface call")
