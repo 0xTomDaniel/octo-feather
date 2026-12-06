@@ -124,6 +124,14 @@ def unit_ended(log: Path, unit: str, *, wait: bool) -> bool:
         return True
 
 
+def unroute(s: Scratch, *keep: str) -> None:
+    """S's env without a Herdr pane's route or the kit's agent vars (every HERDR_* and
+    OCTO_FEATHER_* one), but its factory scratch dir (Scratch) and KEEP."""
+    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
+        if k not in ("OCTO_FEATHER_SCRATCH", *keep):
+            del s.env[k]
+
+
 def fixture(name: str) -> str:
     """The text of tests/fixtures/NAME; a missing one fails naming it."""
     p = FIXTURES / name
@@ -174,11 +182,10 @@ class Gh:
 
 
 class Scratch:
-    """One scenario's world under a fresh temp dir: HOME, TMPDIR, a factory dir for the scratch
-    roots of the runs it starts (OCTO_FEATHER_SCRATCH: scripts/octo-feather-scratch --help, so
-    no sweep of theirs reaches the box's, and what they keep goes with the scenario), the fakes
-    first on PATH, CLEARED unset, QUIET_GIT set, and a fake GitHub store. Removed when the
-    scenario ends."""
+    """One scenario's world under a fresh temp dir: HOME, TMPDIR, the factory's scratch dir
+    (OCTO_FEATHER_SCRATCH: scripts/octo-feather-scratch --help, so no sweep a command runs reaches
+    the box's roots), the fakes first on PATH, CLEARED unset, QUIET_GIT set, and a fake GitHub
+    store. Removed when the scenario ends."""
 
     def __init__(self, root: Path) -> None:
         self.root = root

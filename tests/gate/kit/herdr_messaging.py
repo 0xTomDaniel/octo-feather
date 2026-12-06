@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import tomllib
-from testkit import HERE, ROOT, Scratch, kit, main
+from testkit import HERE, ROOT, Scratch, kit, main, unroute
 from testkit.realcase import REALCASE, RealCase, recorded, recordings
 
 if TYPE_CHECKING:
@@ -63,12 +63,8 @@ def herdr_world(s: Scratch, agents: dict[str, dict[str, object]] | None = None) 
 
 
 def herdr_env(s: Scratch, d: Path) -> Path:
-    """S's env on the Herdr world in D (herdr_world): D. The caller's Herdr and octo-feather
-    variables unset, but the scenario's own factory dir (OCTO_FEATHER_SCRATCH: testkit's Scratch),
-    so a run's kept scratch goes with the scenario."""
-    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-        if k != "OCTO_FEATHER_SCRATCH":
-            del s.env[k]
+    """S's env on the Herdr world in D (herdr_world): D."""
+    unroute(s)
     s.env["FAKE_HERDR"] = str(d)
     return d
 

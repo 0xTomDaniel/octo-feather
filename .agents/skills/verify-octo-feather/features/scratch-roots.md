@@ -2,7 +2,7 @@
 
 Criteria:
 
-- [quality#acceptance-verify-map-current](../../../../docs/specs/quality.spec.html#acceptance-verify-map-current) (the rule: owner ruling 2026-12-06 on #694, a factory run removes the scratch it made and the next run removes what a killed run left, telling its own by marker; issues #1511, #1515; and a run below its measured disk need refuses, naming the df line and what holds the space; issue #1513)
+- [quality#acceptance-verify-map-current](../../../../docs/specs/quality.spec.html#acceptance-verify-map-current) (the rule: owner ruling 2026-12-06 on #694, a factory run removes the scratch it made and the next run removes what a killed run left, telling its own by marker; issue #1511; and a run below its measured disk need refuses, naming the df line and what holds the space; issue #1513; each agent's TMPDIR its own root, issue #1514; their runs (qa, qc, verify, parity, integrate, post-merge) and kept evidence, issue #1515)
 
 Drive criterion: `quality#acceptance-verify-map-current`
 
@@ -15,9 +15,14 @@ Drive criterion: `quality#acceptance-verify-map-current`
 - `need-short` `octo-feather-scratch need gate` with a gate peak no filesystem holds recorded: exit 75, the need naming that run, `short:` and the holders.
 - `qa-list`, `qa-sweep` a killed `octo-feather-qa` run: its root listed `stale`, kind qa; `sweep` removes it, naming its size.
 - `checkout`, `checkout-kept`, `checkout-swept` `octo-feather-scratch checkout verify DIR`: a root for DIR, left by `sweep` while DIR exists, removed by it, named, once DIR is gone.
+- `agent` `herdr-spawn` of an implementer: its tab's TMPDIR a new root in the factory dir.
+- `agent-list` `octo-feather-scratch list` while a Pi stand-in runs with that TMPDIR: the root listed kind `agent`, owner naming its pane, `live`.
+- `agent-close` `herdr-close` of its tab: the root removed, one stderr line naming it, its size and its pane.
+- `agent-after` `octo-feather-scratch list`: no root left.
 
 ## How to get to it (user POV)
 
+- Every agent `herdr-spawn` starts has a root of kind `agent`: herdr-comms SKILL.md, Spawn an agent.
 - Every `just check` (`just check-tests`) runs under `octo-feather-scratch run gate`: its scratch in one root, removed at its end, and a killed run's root swept, named, as it starts (the justfile's check-tests recipe).
 - `octo-feather-qa`, `octo-feather-qc` (and the qc sandbox by hand), the verify skill's `drive` and `run`, `tests/parity/lever.py`, `octo-feather-integrate` and `octo-feather-lane post-merge` each run again under `octo-feather-scratch run <kind>` as they start (#1515); the verify skill's run state and evidence live in its checkout's root (`octo-feather-scratch checkout verify <checkout>`); the lever keeps its log dir (`octo-feather-scratch keep`; its bound: `octo-feather-scratch --help`, keep).
 - Every `just qc` runs under `octo-feather-scratch run qc`. Each run refuses at once (exit 75) below its kind's measured need, else records its peak.
@@ -40,6 +45,7 @@ The drive's factory dir and state dir are scratch (`OCTO_FEATHER_SCRATCH` under 
 - **Need short** (`need-short`). A gate line with a peak of 2^60 bytes appended to the state dir's `octo-feather/scratch-peaks.jsonl`; observe exit 75, the need naming that run (`/elsewhere`), `short: ...` and the holders (`factory roots: none in <factory>`, `largest beside it in <drive dir>:`).
 - **A killed qa run** (`qa-list`, `qa-sweep`). `octo-feather-qa --evals <scratch evals>` whose suite file is a FIFO (check-evals waits reading it), SIGKILLed with its group, its marker dated an hour back as the gate roots'; observe its `qa.*` root listed `stale` with kind qa, then one stderr line `octo-feather-scratch: removed <root> (<size>, qa; stale: ...)` and the factory dir left holding `gate.unmarked`.
 - **A checkout's root** (`checkout`, `checkout-kept`, `checkout-swept`). `octo-feather-scratch checkout verify <scratch dir>` prints a `verify.*` root in the factory dir; `sweep` prints nothing and leaves it; the dir removed, `sweep` prints `octo-feather-scratch: removed <root> (<size>, verify; its checkout <dir> is gone, ...)` and the factory dir is left holding `gate.unmarked`.
+- **Agent** (`agent`, `agent-list`, `agent-close`, `agent-after`). A testkit Herdr world (`tests/gate/kit/testkit/herdr.py`, FAKE_HERDR; systemd stood in) with its own factory dir; the drive spawns `implementer-gh8` as supervisor w1:p1, starts a Pi stand-in with the tab's TMPDIR and session, lists, closes the tab, lists. Observe the root under the factory dir, listed `agent ... (pane <pane>) ... live`, gone after the close, and `no factory scratch roots in <factory>`.
 
 ## Gotchas
 

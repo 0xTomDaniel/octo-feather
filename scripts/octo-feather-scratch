@@ -4,8 +4,9 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
 
   octo-feather-scratch [list]
       Each factory root under the factory dir, one line: kind, owner (the dir the run started in,
-      its pid), age, size, state and path. State: live (a process uses it: Liveness below), stale
-      (none does: its run was killed) or kept (failure evidence, below).
+      its pid; an agent root's pane), age, size, state and path. State: live (a process uses it:
+      Liveness below), stale (none does: its run was killed), kept (failure evidence, below) or
+      parked (an agent root, Agent roots below).
   octo-feather-scratch sweep
       Removes each stale root older than MIN_AGE (10 minutes) and each kept root over the bound,
       one line each naming it with its size; leaves live roots, younger ones, and every dir
@@ -32,11 +33,28 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       that outlives each run in DIR, as a verify skill's run state and evidence do, one root per
       KIND and DIR. It stays while DIR exists; once DIR is gone the sweep removes it, naming it.
 
+Agent roots (#1514): a factory agent's TMPDIR for its life, kind agent, keyed by its Pi session
+(SESSION: one path component), its pane in the marker; herdr-spawn, herdr-close and park drive it
+(herdr-comms SKILL.md, Spawn an agent, Close an agent, Park an idle agent). The agent's processes
+are its liveness (Liveness below), so no process of this command's outlives the call. Without
+/proc (macOS) the sweep cannot read an agent's TMPDIR, so it leaves agent roots: only close
+removes one there (the stated limit).
+  octo-feather-scratch agent SESSION [--pane PANE]
+      Sweeps (as sweep), then prints SESSION's root: its parked one again (a resume), else a new
+      root agent.XXXXXXXX; PANE, when given, recorded as its pane.
+  octo-feather-scratch park SESSION [SESSION...]
+      Marks each SESSION's root parked: list shows it parked, and sweep leaves it until a resume's
+      agent takes it again, or until PARKED_MAX (14 days) after the park, when sweep removes it,
+      named; a resume after that gets a new root (TMPDIR is scratch). No root: nothing done.
+  octo-feather-scratch close SESSION [SESSION...]
+      Removes each SESSION's root, named with its size on stderr. No root: nothing done.
+
 Files. The factory dir: OCTO_FEATHER_SCRATCH, else /tmp/octo-feather-UID (made 0700, and refused
 unless a dir of this user's: /tmp is shared). A root is the factory's only when it sits directly
 in the factory dir and holds MARKER (JSON: kind, pid, cwd, kept, parent, for a kept one the path
-it came from, for a checkout's root the checkout), written whole (renamed into place) after its
-lock is taken; nothing is matched by name. A root's age is its marker's mtime's.
+it came from, for an agent root its session, pane and parked, for a checkout's root the
+checkout), written whole (renamed into place) after its lock is taken; nothing is matched by name.
+A root's age is its marker's mtime's.
 
 Liveness (prior art: systemd-tmpfiles, tmpfiles.d(5), Age, and systemd.io TEMPORARY_DIRECTORIES):
 a run holds a BSD lock, flock(2) LOCK_SH, on its root dir for its life, on a descriptor CMD
@@ -99,9 +117,13 @@ ENV = "OCTO_FEATHER_SCRATCH"
 MARKER = ".octo-feather-scratch.json"
 KEEP = 3  # kept roots per kind
 MIN_AGE = 600  # seconds: a stale root younger than this stays (docstring, Liveness)
+PARKED_MAX = 14 * 86400  # seconds: a parked agent root older than this is swept (Agent roots)
 KIND = re.compile(r"[a-z][a-z0-9-]*")
 SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 ME = "octo-feather-scratch"
+PROC = Path("/proc/self")  # absent on macOS: no TMPDIR liveness, so no agent root is swept there
+AGENT = "agent"  # an agent root's kind (docstring, Agent roots)
+SESSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # a Pi session as herdr-spawn takes it
 PEAKS = "scratch-peaks.jsonl"
 GIB = 1 << 30
 DEFAULT_NEED = 2 * GIB
@@ -120,6 +142,9 @@ class Root:
     cwd: str
     start: float
     kept: bool
+    session: str = ""  # an agent root's (docstring, Agent roots)
+    pane: str = ""
+    parked: bool = False
     parent: str | None = None  # the root of the run this one started inside
     checkout: str | None = None
 
@@ -156,18 +181,14 @@ def marker(d: Path) -> Root | None:
         start = (d / MARKER).stat().st_mtime
     except OSError:
         return None
+    session, pane, parked = m.get("session", ""), m.get("pane", ""), m.get("parked", False)
+    if not (isinstance(session, str) and isinstance(pane, str) and isinstance(parked, bool)):
+        return None
     parent = m.get("parent")
+    parent = parent if isinstance(parent, str) else None
     co = m.get("checkout")
-    return Root(
-        d,
-        kind,
-        pid,
-        cwd,
-        start,
-        kept,
-        parent if isinstance(parent, str) else None,
-        co if isinstance(co, str) else None,
-    )
+    co = co if isinstance(co, str) else None
+    return Root(d, kind, pid, cwd, start, kept, session, pane, parked, parent, co)
 
 
 def roots(f: Path) -> list[Root]:
@@ -288,10 +309,10 @@ def tilde(cwd: str) -> str:
 
 
 def owner(r: Root) -> str:
-    """The dir R's run started in and its pid; for a checkout's root, the checkout."""
+    """The dir R's run started in and its pid; an agent root's pane; a checkout's root's checkout."""
     if r.checkout is not None:
         return f"checkout {tilde(r.checkout)}"
-    return f"{tilde(r.cwd)} (pid {r.pid})"
+    return f"{tilde(r.cwd)} (pane {r.pane})" if r.kind == AGENT else f"{tilde(r.cwd)} (pid {r.pid})"
 
 
 def mounted(d: Path) -> list[str]:
@@ -346,7 +367,10 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
     extra = set(over_bound(rs, kind))
     removed = 0
     for r in rs:
-        if r.kept and r not in extra:
+        expired = r.parked and time.time() - r.start >= PARKED_MAX
+        if (r.kept and r not in extra) or (r.parked and not expired):
+            continue
+        if r.kind == AGENT and not PROC.is_dir() and not expired:
             continue
         if r.checkout is not None:
             if not stale or Path(r.checkout).is_dir():
@@ -362,6 +386,8 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
                 if r.kept
                 else f"its checkout {r.checkout} is gone, {age(r.start)} old"
                 if r.checkout is not None
+                else f"parked {age(r.start)} ago, never resumed (bound {PARKED_MAX // 86400} days)"
+                if r.parked
                 else f"stale: no process holds or uses it; owner {owner(r)}, {age(r.start)} old"
             )
             if left := remove(r.path):
@@ -373,10 +399,10 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
 
 
 def state(r: Root, used: dict[Path, list[str]]) -> str:
-    """R's state for a listing: kept, live (its lock held, or USED by a process), checkout (a
-    checkout's root whose checkout exists) or stale."""
-    if r.kept:
-        return "kept"
+    """R's state for a listing: kept, parked (an agent root), live (its lock held, or USED by a
+    process), checkout (a checkout's root whose checkout exists) or stale."""
+    if r.kept or r.parked:
+        return "kept" if r.kept else "parked"
     with locked(r.path) as free:
         if not free or used[r.path]:
             return "live"
@@ -722,6 +748,39 @@ def checkout(f: Path, kind: str, where: Path) -> int:
     return 0
 
 
+def agent_roots(f: Path, session: str) -> list[Root]:
+    return [r for r in roots(f) if r.kind == AGENT and r.session == session]
+
+
+def agent(f: Path, session: str, pane: str | None) -> int:
+    if not SESSION.fullmatch(session):
+        sys.exit(f"{ME} agent: SESSION {session!r}: one path component")
+    sweep(f)
+    mine = agent_roots(f, session)
+    d = mine[0].path if mine else Path(tempfile.mkdtemp(prefix=f"{AGENT}.", dir=f))
+    if pane is None:
+        pane = mine[0].pane if mine else ""
+    write_marker(d, AGENT, session=session, pane=pane, parked=False)
+    sys.stdout.write(f"{d}\n")
+    return 0
+
+
+def park(f: Path, sessions: list[str]) -> int:
+    for r in (r for s in sessions for r in agent_roots(f, s)):
+        write_marker(r.path, AGENT, session=r.session, pane=r.pane, parked=True)
+    return 0
+
+
+def close(f: Path, sessions: list[str]) -> int:
+    for r in (r for s in sessions for r in agent_roots(f, s)):
+        n = size(r.path)
+        if left := remove(r.path):
+            say(f"{r.path} ({readable(n)}, {r.kind}) {left}")
+            continue
+        say(f"removed {r.path} ({readable(n)}, {r.kind}; its agent {r.pane} closed)")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         prog=ME, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -736,11 +795,23 @@ def main() -> int:
     r.add_argument("command", nargs=argparse.REMAINDER)
     k = sub.add_parser("keep")
     k.add_argument("path", type=Path)
+    g = sub.add_parser("agent")
+    g.add_argument("session")
+    g.add_argument("--pane")
+    sub.add_parser("park").add_argument("sessions", nargs="+")
+    sub.add_parser("close").add_argument("sessions", nargs="+")
     c = sub.add_parser("checkout")
     c.add_argument("kind")
     c.add_argument("dir", type=Path)
     a = ap.parse_args()
     f = factory()
+    agents = {
+        "agent": lambda: agent(f, cast("str", a.session), cast("str | None", a.pane)),
+        "park": lambda: park(f, cast("list[str]", a.sessions)),
+        "close": lambda: close(f, cast("list[str]", a.sessions)),
+    }
+    if a.cmd in agents:
+        return agents[a.cmd]()
     if a.cmd == "sweep":
         sweep(f)
         return 0
