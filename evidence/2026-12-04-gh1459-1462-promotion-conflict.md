@@ -17,7 +17,9 @@ Rule: prototyping #to-main-promote ("names every conflict"), #boundary-promotion
 
 ## Interruption
 
-tests/gate/kit/prototype_promote.py promote_whole kills the command (SIGKILL) after each git call it makes, in a fresh clone each, then reruns: unchanged or promoted whole every time, the rerun promoted, the tree the clean run's. Limit: a kill inside git's own final checkout (`git merge --ff-only`) is git's atomicity (the ref moves last; a half-written worktree is git's state to recover), not proved here.
+tests/gate/kit/prototype_promote.py promote_whole kills the command (SIGKILL) after each git call it makes, in a fresh clone each, then reruns: unchanged or promoted whole every time, the rerun promoted, the tree the clean run's.
+
+A kill inside git's own final checkout (review gh1459 at 67f8b7c5, class partial-promotion) left HEAD old, a.txt with the prototype's text and git's index lock, and the rerun refused ("uncommitted changes"). Fixed: promote records the commit as the pending ref refs/octo-feather/promote/<branch> and the moving git's pid before the worktree moves; a rerun finishes it (git reset --hard to that commit, recorded the same way) when HEAD is the commit or its parent, the index lock is gone or its git dead, and every uncommitted change lies in the commit's paths holding the content before it or in it; anything else refuses as before (`octo-feather-lane --help`, promote). promote_killed_checkout proves it through the CLI: a smudge filter on a prototype file holds the checkout, the command's process group is SIGKILLed there; a foreign README edit makes the rerun refuse with the lane byte-for-byte unchanged; undone, the rerun is killed inside its own move; the next ends promoted whole, tree clean, no pending ref. Red on the old promote (the rerun refused).
 
 ## Verify drives
 

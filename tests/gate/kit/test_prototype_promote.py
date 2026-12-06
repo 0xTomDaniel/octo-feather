@@ -7,6 +7,7 @@ import pytest
 from prototype_promote import (
     promote_conflict,
     promote_conflict_realcase,
+    promote_killed_checkout,
     promote_realcase,
     promote_refused,
     promote_throwaway,
@@ -58,3 +59,11 @@ def test_promote_whole(case: Case) -> None:
 )
 def test_promote_throwaway(case: Case) -> None:
     case(promote_throwaway)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion(
+    "prototyping#acceptance-promotion", source="tests/gate/kit/prototype_promote.py"
+)
+def test_promote_killed_checkout(case: Case) -> None:
+    case(promote_killed_checkout)

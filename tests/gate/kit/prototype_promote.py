@@ -22,6 +22,9 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
+import subprocess
+import time
 from typing import TYPE_CHECKING, cast
 
 from testkit import HERE, kit, main
@@ -433,6 +436,70 @@ def promote_throwaway(s: Scratch) -> None:
     assert s.git(w, "status", "--porcelain", "--untracked-files=all") == ""
 
 
+def promote_killed_checkout(s: Scratch) -> None:
+    """prototyping#acceptance-promotion, killed inside the worktree's move (review gh1459,
+    partial-promotion): the prototype changes a.txt and adds z.txt, whose smudge filter (the lane's
+    .gitattributes, its config) touches a mark and, while a flag file exists, sleeps. Started in
+    its own process group, `octo-feather-lane promote p` is SIGKILLed with its git once the filter
+    runs: a.txt holds the prototype's text, HEAD main's tip, git's index lock left. A README edit
+    (a path the promotion does not change) makes the rerun refuse as uncommitted changes,
+    nothing changed; undone, the rerun is killed the same way inside its own move; the next,
+    the flag gone, exits 0 `(resumed: a run killed partway)`: the lane promoted whole, its tree
+    clean, no pending ref left."""
+    base: Files = {"README": "r\n", "a.txt": "a\n", ".gitattributes": "z.txt filter=slow\n"}
+    origin = target(s, base, {"a.txt": "proto\n", "z.txt": "z\n"}, {"README": "r2\n"})
+    w = clone(s, origin, "lane")
+    main_tip = s.git(w, "rev-parse", "HEAD")
+    mark, flag = s.root / "mark", s.root / "slow"
+    flag.touch()
+    slow = f"touch {mark}; [ -e {flag} ] && sleep 60; cat"
+    s.git(w, "config", "filter.slow.smudge", slow)
+    s.git(w, "config", "filter.slow.clean", "cat")
+
+    def killed() -> None:
+        mark.unlink(missing_ok=True)
+        p = subprocess.Popen(
+            [CMD, "promote", "p"],
+            cwd=w,
+            env=s.env,
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        until = time.monotonic() + 30
+        while not mark.exists() and p.poll() is None and time.monotonic() < until:
+            time.sleep(0.02)
+        assert mark.exists(), f"the smudge filter never ran (promote exited {p.poll()})"
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+
+    killed()
+    assert s.git(w, "rev-parse", "HEAD") == main_tip
+    assert (w / "a.txt").read_text() == "proto\n", "not killed inside the move"
+    assert (w / ".git" / "index.lock").exists(), "git's lock not left"
+    (w / "README").write_text("mine\n")
+    before = snapshot(s, w)
+    r = s.run([CMD, "promote", "p"], cwd=w, want=1)
+    assert "the working tree has uncommitted changes" in r.err, r.err
+    assert snapshot(s, w) == before, "a refused rerun changed the lane"
+    (w / "README").write_text("r2\n")
+    killed()
+    flag.unlink()
+    r = s.run([CMD, "promote", "p"], cwd=w)
+    head = s.git(w, "rev-parse", "HEAD")
+    assert r.out.startswith(f"promote: ok {head} Promote prototype p onto main "), r.out
+    assert r.out.endswith("(resumed: a run killed partway)"), r.out
+    assert s.git(w, "rev-list", f"{main_tip}..HEAD").split() == [head]
+    changed = s.git(w, "diff", "--name-status", main_tip, "HEAD").splitlines()
+    assert changed == ["M\ta.txt", "A\tz.txt"], changed
+    assert (w / "a.txt").read_text() == "proto\n"
+    assert (w / "z.txt").read_text() == "z\n"
+    assert s.git(w, "status", "--porcelain", "--untracked-files=all") == ""
+    assert s.git(w, "for-each-ref", "refs/octo-feather/") == "", "pending ref left"
+    again = s.run([CMD, "promote", "p"], cwd=w)
+    assert again.out.startswith(f"promote: ok {head} "), again.out
+
+
 if __name__ == "__main__":
     main(
         promote_realcase,
@@ -441,4 +508,5 @@ if __name__ == "__main__":
         promote_conflict_realcase,
         promote_whole,
         promote_throwaway,
+        promote_killed_checkout,
     )

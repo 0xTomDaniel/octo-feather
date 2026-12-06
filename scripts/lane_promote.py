@@ -2,12 +2,15 @@
 """lane_promote: `octo-feather-lane promote SLUG` (its HELP below), and the prototype history it and
 octo-feather-spec-pr read: a candidate (lane 1's layout, scripts/octo-feather-prototype --help, The
 candidate on disk) and the spec PR's removing commit (prototyping #to-main-strip, #to-main-promote;
-#1461). Read-only git but the one commit promote makes."""
+#1461). Read-only git but the one commit promote makes, and its pending ref and pid file while the
+lane's worktree moves to it (#1462)."""
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
+from pathlib import Path
 
 from lane_cli import Refuse
 
@@ -17,6 +20,9 @@ CANDIDATE = "Prototype-Candidate"
 REMOVED = "Prototype-Removed"
 PROMOTED = "Prototype-Promoted"
 GIT_FIX = "see git's message"
+# The promotion commit recorded before the worktree moves to it, per lane branch (--help).
+PENDING = "refs/octo-feather/promote/"
+DIRTY = "the working tree has uncommitted changes; fix: commit or stash them, then rerun"
 
 
 def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
@@ -101,22 +107,103 @@ def found(main: str, slug: str) -> tuple[str, str]:
     raise Refuse(msg)
 
 
-def ready(main: str) -> str:
-    """The lane branch's name once it can take the promotion (a branch, a clean tree, origin
-    fetched); refused otherwise."""
+def ready(main: str) -> tuple[str, bool]:
+    """The lane branch's name once it can take the promotion (a branch, origin fetched), and
+    whether its tree is unclean (tracked changes, or git's index lock left); refused otherwise."""
     branch = run(["git", "symbolic-ref", "-q", "--short", "HEAD"]).stdout.strip()
     why, fix = "", ""
     if not branch:
         why, fix = "HEAD is detached or not in a git work tree", "check out the lane branch"
-    elif git("--no-optional-locks", "status", "--porcelain", "--untracked-files=no"):
-        # --no-optional-locks: status never rewrites the index, so a refusal leaves it byte-for-byte
-        why, fix = "the working tree has uncommitted changes", "commit or stash them"
     elif run(["git", "fetch", "-q", "origin"]).returncode:
         why, fix = f"git fetch origin failed ({main} not read)", "fix the origin remote"
     if why:
         msg = f"{why}; fix: {fix}, then rerun"
         raise Refuse(msg)
-    return branch
+    # --no-optional-locks: status never rewrites the index, so a refusal leaves it byte-for-byte
+    dirty = git("--no-optional-locks", "status", "--porcelain", "--untracked-files=no")
+    return branch, bool(dirty) or Path(git("rev-parse", "--git-path", "index.lock")).exists()
+
+
+def moved(target: str, branch: str, *cmd: str) -> None:
+    """The worktree, index and BRANCH moved to TARGET by git CMD, the one write a lane sees. Before
+    it, TARGET is the pending ref and the pid file names the git that moves them (written by that
+    process before git starts), so a run killed inside it is finished by the next (resumed)."""
+    pid = Path(git("rev-parse", "--git-path", "octo-feather/promote.pid"))
+    pid.parent.mkdir(parents=True, exist_ok=True)
+    git("update-ref", PENDING + branch, target)
+
+    def mark() -> None:
+        pid.write_text(f"{os.getpid()}\n")
+
+    argv = ["git", *cmd]
+    p = subprocess.run(argv, capture_output=True, text=True, check=False, preexec_fn=mark)
+    if p.returncode:
+        msg = f"git {' '.join(cmd)} failed: {(p.stderr or p.stdout).strip()}; fix: {GIT_FIX}"
+        raise Refuse(msg)
+    git("update-ref", "-d", PENDING + branch)
+    pid.unlink(missing_ok=True)
+
+
+def worktree_blob(path: str) -> str | None:
+    """The blob git would store for PATH in the worktree (its clean filter applied), None when
+    absent; "?" when git cannot hash it (a directory)."""
+    top = Path(git("rev-parse", "--show-toplevel"))
+    f = top / path
+    if f.is_symlink():  # git stores a link's target as its blob
+        argv = ["git", "hash-object", "--stdin", "--no-filters"]
+        h = subprocess.run(
+            argv, input=str(f.readlink()), capture_output=True, text=True, check=False
+        )
+        return h.stdout.strip() if h.returncode == 0 else "?"
+    if not f.exists():
+        return None
+    h = run(["git", "hash-object", f"--path={path}", str(f)])
+    return h.stdout.strip() if h.returncode == 0 else "?"
+
+
+def alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def resumed(branch: str, r: str) -> str | None:
+    """The pending promotion of R on BRANCH finished, when a run was killed while its worktree
+    moved (moved()): the pending ref P carries `Prototype-Promoted: R`, HEAD is P or P's parent,
+    git's index lock is gone or left by a git no longer running (the pid file's), and every
+    uncommitted change lies in a path P changes, holding P's parent's content or P's. Then the
+    worktree, index and branch moved to P; P returned. Else None."""
+    p = run(["git", "rev-parse", "--verify", "-q", PENDING + branch]).stdout.strip()
+    if not p or trailer(p, PROMOTED) != [r]:
+        return None
+    base, head = git("rev-parse", f"{p}^"), git("rev-parse", "HEAD")
+    if head not in (p, base):
+        return None
+    lock = Path(git("rev-parse", "--git-path", "index.lock"))
+    if lock.exists():
+        pid = Path(git("rev-parse", "--git-path", "octo-feather/promote.pid"))
+        said = pid.read_text().strip() if pid.exists() else ""
+        if not said.isdigit() or alive(int(said)):
+            return None
+        lock.unlink()
+    paths = git("diff", "--name-only", "-z", "--no-renames", base, p).split("\0")
+    paths = [x for x in paths if x]
+    changed = git("--no-optional-locks", "diff", "--name-only", "-z", "--no-renames", "HEAD")
+    if not {x for x in changed.split("\0") if x} <= set(paths):
+        return None
+    for path in paths:
+        sides = {
+            run(["git", "rev-parse", "--verify", "-q", f"{rev}:{path}"]).stdout.strip() or None
+            for rev in (base, p)
+        }
+        if worktree_blob(path) not in sides:
+            return None
+    moved(p, branch, "reset", "-q", "--hard", p)
+    return p
 
 
 def first(branch: str, main: str, r: str) -> str | None:
@@ -147,13 +234,20 @@ def cmd_promote(args: list[str]) -> int:
         msg = f"usage: octo-feather-lane promote SLUG (got {' '.join(args) or 'nothing'})"
         raise Refuse(msg)
     slug, main = args[0], default_branch()
-    branch = ready(main)
+    branch, dirty = ready(main)
     r, c = found(main, slug)
+    if dirty:
+        if not (done := resumed(branch, r)):
+            raise Refuse(DIRTY)
+        subject = git("log", "-1", "--format=%s", done)
+        sys.stdout.write(f"promote: ok {done} {subject} (resumed: a run killed partway)\n")
+        return 0
     for sha, v in marked(main, PROMOTED):
         if v == r:
             msg = f"{main} already holds {sha[:12]}, the promotion of {r[:12]}: done once"
             raise Refuse(msg)
     if done := first(branch, main, r):
+        run(["git", "update-ref", "-d", PENDING + branch])
         subject = git("log", "-1", "--format=%s", done)
         sys.stdout.write(f"promote: ok {done} {subject} (already {branch}'s first commit)\n")
         return 0
@@ -175,7 +269,7 @@ def cmd_promote(args: list[str]) -> int:
         f"#to-main-promote).\n\nOwners: none\n{PROMOTED}: {r}"
     )
     new = git("commit-tree", said[0], "-p", "HEAD", "-m", msg)
-    git("merge", "-q", "--ff-only", new)
+    moved(new, branch, "merge", "-q", "--ff-only", new)
     sys.stdout.write(f"promote: ok {new} {subject} (candidate {c[:12]}, removed by {r[:12]})\n")
     return 0
 
@@ -208,7 +302,15 @@ uncommitted changes; a conflict, naming each file. A refusal writes nothing: the
 and worktree stay byte-for-byte as they were. Conflicts are git's textual ones only; a semantic
 conflict (both sides merge clean, the result wrong) is the lane's gate and review's to catch.
 Renames, deletions, and a dependency manifest and lockfile both sides changed come back as git
-merges them. The one write is the last step, a fast-forward to the commit made: killed before it,
-the branch is unchanged; after, promoted whole; either way a rerun ends promoted.
+merges them. The one write is the last step, the worktree moved to the commit made (git merge
+--ff-only), which git does file by file: before it, the commit is recorded as the pending ref
+refs/octo-feather/promote/<branch> and the moving git's pid in <git dir>/octo-feather/promote.pid,
+both removed once it ends. Killed before that step, the branch is unchanged; killed inside it, a
+rerun finishes it (prints `promote: ok <commit> <subject> (resumed: a run killed partway)`) when
+HEAD is the pending commit or its parent, git's index lock is gone or left by that pid no longer
+running, and every uncommitted change lies in a path the pending commit changes, holding the
+content before it or in it: it moves the worktree, index and branch to that commit (git reset
+--hard), recorded the same way. Any other uncommitted change still refuses as above. Either way a
+rerun ends promoted.
 """,
 }
