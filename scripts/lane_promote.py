@@ -7,6 +7,7 @@ scratch index) and its pending ref and pid file while the lane's worktree moves 
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import os
 import shutil
@@ -27,6 +28,8 @@ GIT_FIX = "see git's message"
 PENDING = "refs/octo-feather/promote/"
 # The lane's index and worktree as they were before a move, per lane branch (--help, backup).
 BACKUP = "refs/octo-feather/promote-backup/"
+# What a restore replaced or removed, taken before it writes, per lane branch (--help, restore).
+RESTORE_BACKUP = "refs/octo-feather/promote-restore-backup/"
 SNAPSHOT = "Prototype-Pending"  # the backup commit's trailer: the pending commit it was taken for
 Entry = tuple[str, str]  # (mode, object id) of one path, as git's index and trees hold it
 DIRTY = "the working tree has uncommitted changes; fix: commit or stash them, then rerun"
@@ -180,8 +183,13 @@ def blob(data: bytes, *, write: bool) -> str:
         return (
             git_bytes("hash-object", "-w", "--no-filters", "--stdin", stdin=data).decode().strip()
         )
-    fmt = run(["git", "rev-parse", "--show-object-format"]).stdout.strip() or "sha1"
-    return hashlib.new(fmt, b"blob %d\0" % len(data) + data).hexdigest()
+    return hashlib.new(object_format(), b"blob %d\0" % len(data) + data).hexdigest()
+
+
+@functools.cache
+def object_format() -> str:
+    """The repository's hash (sha1 or sha256), read once."""
+    return run(["git", "rev-parse", "--show-object-format"]).stdout.strip() or "sha1"
 
 
 def kind(f: Path) -> str:
@@ -227,10 +235,12 @@ ODD: Entry = ("?", "")  # a worktree entry no blob can hold exactly (a fifo, a s
 
 
 def raw_entries(top: Path, paths: list[str], *, write: bool) -> dict[str, Entry | None]:
-    """PATHS' worktree entries by their raw bytes, no filter: a file's mode (its owner exec bit)
-    and the blob of its bytes as they are, a symlink's target, DIR, ODD, or None when absent
-    (present()). With WRITE the blobs are stored."""
+    """PATHS' worktree entries by their raw bytes, no filter: a file's mode with its exact
+    permission bits (100 then the octal bits: 100644, 100600, 104755) and the blob of its bytes
+    as they are, a symlink's target, DIR, ODD, or None when absent (present()). With WRITE the
+    blobs are stored."""
     out: dict[str, Entry | None] = {}
+    stored: dict[str, Path] = {}  # files whose blobs one git call stores (write)
     for x in paths:
         f = present(top, x)
         k = kind(f) if f else "absent"
@@ -240,23 +250,71 @@ def raw_entries(top: Path, paths: list[str], *, write: bool) -> dict[str, Entry 
             out[x] = ("120000", blob(os.fsencode(f.readlink()), write=write))
         elif k == "dir":
             out[x] = DIR
+        elif k == "file" and write and "\n" not in x:
+            stored[x] = f
+            out[x] = (exact(os.lstat(f).st_mode), "")
         elif k == "file":
-            mode = "100755" if os.lstat(f).st_mode & 0o100 else "100644"
-            out[x] = (mode, blob(f.read_bytes(), write=write))
+            out[x] = (exact(os.lstat(f).st_mode), blob(f.read_bytes(), write=write))
         else:
             out[x] = ODD
+    if stored:
+        argv = ["hash-object", "-w", "--no-filters", "--stdin-paths"]
+        said = git_bytes("-C", str(top), *argv, stdin="\n".join(stored).encode()).decode()
+        oids = said.split()
+        if len(oids) != len(stored):
+            msg = f"git hash-object stored {len(oids)} of {len(stored)} files; fix: {GIT_FIX}"
+            raise Refuse(msg)
+        for x, oid in zip(stored, oids, strict=True):
+            out[x] = (out[x] or ("", ""))[0], oid
     return out
 
 
+def exact(st_mode: int) -> str:
+    """A file's mode as raw_entries() writes it: 100 and its exact permission bits in octal."""
+    return f"{0o100000 | (st_mode & 0o7777):o}"
+
+
+def umask() -> int:
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
+
+
 def checked_out(entry: Entry | None, path: str) -> Entry | None:
-    """The raw entry checking ENTRY out at PATH writes (its blob through PATH's smudge filter);
-    ODD for a submodule."""
+    """The raw entry checking ENTRY out at PATH writes: its blob through PATH's smudge filter,
+    with the permission bits git gives a new file (0666 or 0777 less the umask); ODD for a
+    submodule."""
     if entry is None or entry[0] == "120000":
         return entry
     if entry[0] == "160000":
         return ODD
     data = git_bytes("cat-file", "--filters", f"--path={path}", entry[1])
-    return (entry[0], blob(data, write=False))
+    bits = (0o777 if entry[0] == "100755" else 0o666) & ~umask()
+    return (exact(bits), blob(data, write=False))
+
+
+def saved_raw(b: str) -> dict[str, Entry]:
+    """Backup B's entries as raw_entries() reads a worktree: its tree, each file's mode its
+    exact permission bits from file_modes()."""
+    modes = file_modes(b)
+    return {
+        x: (exact(modes[x]), e[1]) if x in modes and e[0] != "120000" else e
+        for x, e in tree_entries(b).items()
+    }
+
+
+def unmerged() -> list[str]:
+    said = git("--no-optional-locks", "ls-files", "-u", "-z").split("\0")
+    return sorted({x.split("\t", 1)[1] for x in said if x})
+
+
+def refuse_unmerged() -> None:
+    if paths := unmerged():
+        msg = (
+            f"the index has unmerged entries: {', '.join(paths)}; nothing written; fix: resolve "
+            "them (git add), or abort what made them, then rerun"
+        )
+        raise Refuse(msg)
 
 
 def scope(top: Path, target: str) -> list[str]:
@@ -306,19 +364,41 @@ def backed_up(branch: str, target: str) -> str:
         )
         raise Refuse(msg)
     top = Path(git("rev-parse", "--show-toplevel"))
-    paths = scope(top, target)
+    what = f"Promote backup of {branch} before its move to {target[:12]}"
+    b = snapshot(ref, top, scope(top, target), target, what)
+    if bad := uncovered(b, target):
+        msg = (
+            f"the backup {ref} does not hold what the move would change: {', '.join(bad)}; "
+            "nothing moved; fix: move those aside, then rerun"
+        )
+        raise Refuse(msg)
+    return restore_line(ref)
+
+
+def snapshot(ref: str, top: Path, paths: list[str], pending: str, what: str) -> str:
+    """REF set to a new backup commit (the old kept in REF's reflog), returned: its tree each of
+    PATHS' raw worktree entries (raw_entries(), stored; a file's tree mode 100755 or 100644 by its
+    owner exec bit), its second parent's tree the index, its third parent's files `scope`
+    (PATHS) and `modes` (each file's exact permission bits); trailer `Prototype-Pending:
+    PENDING`. Built in a scratch index: the lane's index and worktree are not written. Refused,
+    nothing written, naming them, for an entry no blob holds exactly."""
     raw = raw_entries(top, paths, write=True)
     if odd := [x for x, e in raw.items() if e == ODD]:
         msg = (
             f"exact recovery cannot be established for {', '.join(odd)} (no file, symlink or "
-            "directory); nothing moved; fix: move them aside, then rerun"
+            "directory); nothing written; fix: move them aside, then rerun"
         )
         raise Refuse(msg)
+    files = {x: e for x, e in raw.items() if e and e != DIR}
     scratch = Path(git("rev-parse", "--git-path", "octo-feather/backup.index")).resolve()
     scratch.parent.mkdir(parents=True, exist_ok=True)
     env = os.environ | {"GIT_INDEX_FILE": str(scratch)}
     scratch.unlink(missing_ok=True)
-    lines = "".join(f"{e[0]} {e[1]}\t{x}\0" for x, e in raw.items() if e and e != DIR)
+    tree_mode = {
+        x: e[0] if e[0] == "120000" else "100755" if int(e[0], 8) & 0o100 else "100644"
+        for x, e in files.items()
+    }
+    lines = "".join(f"{tree_mode[x]} {e[1]}\t{x}\0" for x, e in files.items())
     git_bytes("update-index", "--add", "-z", "--index-info", stdin=lines.encode(), env=env)
     tree = git_bytes("write-tree", env=env).decode().strip()
     index = Path(git("rev-parse", "--git-path", "index"))
@@ -328,30 +408,22 @@ def backed_up(branch: str, target: str) -> str:
     index_tree = git_bytes("write-tree", env=env).decode().strip()
     scratch.unlink(missing_ok=True)
     listed = blob("\0".join(paths).encode(), write=True)
-    perms = {
-        x: os.lstat(top / x).st_mode & 0o7777 for x, e in raw.items() if e and e[0] != "120000"
-    }
-    perms = {x: m for x, m in perms.items() if raw[x] != DIR}
-    held_modes = blob("".join(f"{m:o} {x}\0" for x, m in perms.items()).encode(), write=True)
-    lines = f"100644 blob {held_modes}\tmodes\n100644 blob {listed}\tscope\n"
-    scope_tree = git_bytes("mktree", stdin=lines.encode())
+    modes = "".join(
+        f"{int(e[0], 8) & 0o7777:o} {x}\0" for x, e in files.items() if e[0] != "120000"
+    )
+    lines = f"100644 blob {blob(modes.encode(), write=True)}\tmodes\n100644 blob {listed}\tscope\n"
+    scope_tree = git_bytes("mktree", stdin=lines.encode()).decode().strip()
     head = git("rev-parse", "HEAD")
-    i = git("commit-tree", index_tree, "-p", head, "-m", "Promote backup: the index")
-    c = git("commit-tree", scope_tree.decode().strip(), "-m", "Promote backup: the paths covered")
+    i = git("commit-tree", index_tree, "-p", head, "-m", f"{what}: the index")
+    c = git("commit-tree", scope_tree, "-m", f"{what}: the paths covered and their modes")
     msg = (
-        f"Promote backup of {branch} before its move to {target[:12]}\n\nThe tree: each covered "
-        "path's raw worktree bytes (no filter); the second parent's tree the index; the third "
-        f"parent's file scope the paths covered. Restore: {RESTORE}\n\n{SNAPSHOT}: {target}"
+        f"{what}\n\nThe tree: each covered path's raw worktree bytes (no filter); the second "
+        "parent's tree the index; the third parent's files scope (the paths covered) and modes "
+        f"(exact permission bits). Restore: {RESTORE} {ref}\n\n{SNAPSHOT}: {pending}"
     )
     b = git("commit-tree", tree, "-p", head, "-p", i, "-p", c, "-m", msg)
-    git("update-ref", "--create-reflog", "-m", f"promote backup for {target}", ref, b)
-    if bad := uncovered(b, target):
-        msg = (
-            f"the backup {ref} does not hold what the move would change: {', '.join(bad)}; "
-            "nothing moved; fix: move those aside, then rerun"
-        )
-        raise Refuse(msg)
-    return restore_line(ref)
+    git("update-ref", "--create-reflog", "-m", what, ref, b)
+    return b
 
 
 def reachable(top: Path, paths: set[str]) -> set[str]:
@@ -376,11 +448,12 @@ def uncovered(b: str, target: str) -> list[str]:
     """The paths the move to TARGET can change whose current state neither backup B nor TARGET
     holds, by raw bytes and mode: each index entry neither TARGET's nor B's index's; each entry of
     scope() neither absent, nor B's raw entry (when B covers it), nor what checking TARGET out
-    there writes (checked_out()); and each entry no blob can hold."""
-    new, saved, saved_index = tree_entries(target), tree_entries(b), tree_entries(f"{b}^2")
+    there writes (checked_out()), exact permission bits compared; and each entry no blob can
+    hold."""
+    new, saved, saved_index = tree_entries(target), saved_raw(b), tree_entries(f"{b}^2")
     index = index_entries()
     if index is None:
-        return sorted(x.split("\t", 1)[1] for x in git("ls-files", "-u", "-z").split("\0") if x)
+        return unmerged()
     bad = {x for x, e in index.items() if e not in (new.get(x), saved_index.get(x))}
     top, held = Path(git("rev-parse", "--show-toplevel")), covered(b)
     for x, e in raw_entries(top, scope(top, target), write=False).items():
@@ -391,26 +464,34 @@ def uncovered(b: str, target: str) -> list[str]:
     return sorted(bad)
 
 
-def restore(branch: str) -> str:
-    """`promote --restore`: the backup of BRANCH written back, raw bytes, no filter. Each path it
-    covers is made its backed-up entry (a file's bytes and exact permission bits, a symlink) or
-    absent, then the index is set to the backed-up one (git read-tree, the worktree untouched).
-    Before any write, each entry it would replace or remove must be the backup's own or what
-    checking out the index's, HEAD's or the pending commit's entry there writes, and each index
-    entry the backed-up index's, HEAD's or the pending commit's; else refused naming them,
-    nothing written. The report line."""
-    ref = BACKUP + branch
-    b = run(["git", "rev-parse", "--verify", "-q", ref]).stdout.strip()
+def restore(branch: str, ref: str) -> list[str]:
+    """`promote --restore [REF]`: backup REF (default BACKUP<branch>) written back, raw bytes, no
+    filter. Each path it covers is made its backed-up entry (a file's bytes and exact permission
+    bits, a symlink) or absent, then the index is set to the backed-up one (git read-tree, the
+    worktree untouched). Before any write: an unmerged index refuses; each index entry must be
+    held by HEAD, the pending commit, or the index of REF or of either kept backup ref of BRANCH
+    (BACKUP, RESTORE_BACKUP), and each entry it would replace or remove be one of those backups'
+    own or what checking out the index's, HEAD's or the pending commit's entry there writes
+    (exact permission bits); else refused naming them, nothing written. Then what it would
+    replace or remove, and the index, are backed up into RESTORE_BACKUP<branch> (snapshot()) and
+    checked to be held exactly, else refused. The report lines."""
+    refuse_unmerged()
+    b = run(["git", "rev-parse", "--verify", "-q", f"{ref}^{{commit}}"]).stdout.strip()
     if not b:
         msg = f"no backup {ref}; nothing written"
         raise Refuse(msg)
-    top, saved, held = Path(git("rev-parse", "--show-toplevel")), tree_entries(b), covered(b)
+    top, saved, held = Path(git("rev-parse", "--show-toplevel")), saved_raw(b), covered(b)
     index, saved_index = index_entries() or {}, tree_entries(f"{b}^2")
-
-    sources = [index, tree_entries("HEAD"), tree_entries(trailer(b, SNAPSHOT)[0])]
-    staged = [
-        x for x, e in index.items() if e not in {s.get(x) for s in [*sources[1:], saved_index]}
+    pending = trailer(b, SNAPSHOT)[0]
+    sources = [index, tree_entries("HEAD"), tree_entries(pending)]
+    kept_refs = [
+        k
+        for r in (BACKUP + branch, RESTORE_BACKUP + branch)
+        if (k := run(["git", "rev-parse", "--verify", "-q", f"{r}^{{commit}}"]).stdout.strip())
     ]
+    indexes = [*sources[1:], saved_index, *(tree_entries(f"{k}^2") for k in kept_refs)]
+    raws = [saved, *(saved_raw(k) for k in kept_refs)]
+    staged = [x for x, e in index.items() if e not in {s.get(x) for s in indexes}]
     if staged:
         msg = (
             f"restoring {ref} would replace index entries neither it, HEAD nor the pending commit "
@@ -418,9 +499,11 @@ def restore(branch: str) -> str:
         )
         raise Refuse(msg)
 
-    def spare(x: str) -> bool:  # what is at X may go: B's own, or a checkout of a source's entry
+    def spare(x: str) -> bool:  # what is at X may go: a kept backup's, or a source's checkout
         e = raw_entries(top, [x], write=False)[x]
-        return e in (None, saved.get(x)) or any(e == checked_out(s.get(x), x) for s in sources)
+        if e is None or any(e == r.get(x) for r in raws):
+            return True
+        return any(e == checked_out(s.get(x), x) for s in sources)
 
     gone = in_the_way(top, saved, held)
     refused = [x for x in gone if kind(top / x) != "dir" and not spare(x)]
@@ -430,6 +513,19 @@ def restore(branch: str) -> str:
             f"{', '.join(refused)}; nothing written; fix: move them aside, then rerun"
         )
         raise Refuse(msg)
+    undo = RESTORE_BACKUP + branch
+    touched = sorted(held | set(gone))
+    b2 = snapshot(undo, top, touched, pending, f"Promote restore backup of {branch} before {ref}")
+    now, kept = raw_entries(top, touched, write=False), saved_raw(b2)
+    loose = [x for x, e in now.items() if e not in (None, DIR) and e != kept.get(x)]
+    if loose or tree_entries(f"{b2}^2") != index:
+        msg = (
+            f"the restore backup {undo} does not hold what the restore would change: "
+            f"{', '.join(loose) or 'the index'}; nothing written; fix: move those aside, then rerun"
+        )
+        raise Refuse(msg)
+    sys.stdout.write(f"promote: restore backup {undo}, undo: {RESTORE} {undo}\n")
+    sys.stdout.flush()
     for x in gone:
         f = top / x
         k = kind(f)
@@ -439,9 +535,9 @@ def restore(branch: str) -> str:
             f.unlink()
     written = write_back(top, saved, held, file_modes(b))
     git("read-tree", f"{b}^2")
-    return (
+    return [
         f"promote: restored {ref}: {written} written, {len(gone)} removed, the index as backed up"
-    )
+    ]
 
 
 def in_the_way(top: Path, saved: dict[str, Entry], held: set[str]) -> list[str]:
@@ -468,13 +564,11 @@ def in_the_way(top: Path, saved: dict[str, Entry], held: set[str]) -> list[str]:
 
 def write_back(top: Path, saved: dict[str, Entry], held: set[str], modes: dict[str, int]) -> int:
     """Each path of HELD that SAVED holds and the worktree lacks, written from its raw blob (a
-    file's bytes, a symlink's target); each such file, and each already holding its backed-up
-    bytes, given its permission bits from MODES; how many written."""
+    file's bytes, a symlink's target), each file with its permission bits from MODES; how many
+    written."""
     written = 0
     for x in sorted(held):
         want, f = saved.get(x), top / x
-        if want and want[0] != "120000" and present(top, x) and kind(f) == "file":
-            f.chmod(modes.get(x, 0o755 if want[0] == "100755" else 0o644))
         if want is None or present(top, x):
             continue
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -483,7 +577,7 @@ def write_back(top: Path, saved: dict[str, Entry], held: set[str], modes: dict[s
             f.symlink_to(os.fsdecode(data))
         else:
             f.write_bytes(data)
-            f.chmod(modes.get(x, 0o755 if want[0] == "100755" else 0o644))
+            f.chmod(modes.get(x, int(want[0], 8) & 0o7777))
         written += 1
     return written
 
@@ -541,7 +635,7 @@ def interrupted(base: str, p: str) -> list[str]:
     old_dirs, new_dirs = dirs(old), dirs(new)
 
     def norm(e: Entry | None) -> Entry | None:  # core.fileMode false: git's mode is a guess
-        return ("*", e[1]) if e and not filemode and e[0] in ("100644", "100755") else e
+        return ("*", e[1]) if e and not filemode and e[0].startswith("100") else e
 
     for path in paths:
         sides = [old.get(path), new.get(path)]
@@ -642,22 +736,26 @@ def first(branch: str, main: str, r: str) -> str | None:
     return None
 
 
-def cmd_restore() -> int:
+def cmd_restore(args: list[str]) -> int:
     branch = run(["git", "symbolic-ref", "-q", "--short", "HEAD"]).stdout.strip()
     if not branch:
         msg = "HEAD is detached or not in a git work tree; fix: check out the lane branch"
         raise Refuse(msg)
-    sys.stdout.write(restore(branch) + "\n")
+    if len(args) > 1 or (args and args[0].startswith("-")):
+        msg = f"usage: octo-feather-lane promote --restore [REF] (got {' '.join(args)})"
+        raise Refuse(msg)
+    sys.stdout.write("\n".join(restore(branch, args[0] if args else BACKUP + branch)) + "\n")
     return 0
 
 
 def cmd_promote(args: list[str]) -> int:
-    if args == ["--restore"]:
-        return cmd_restore()
+    if args[:1] == ["--restore"]:
+        return cmd_restore(args[1:])
     if len(args) != 1 or args[0].startswith("-"):
         got = " ".join(args) or "nothing"
-        msg = f"usage: octo-feather-lane promote SLUG | promote --restore (got {got})"
+        msg = f"usage: octo-feather-lane promote SLUG | promote --restore [REF] (got {got})"
         raise Refuse(msg)
+    refuse_unmerged()
     slug, main = args[0], default_branch()
     branch, dirty = ready(main)
     r, c = found(main, slug)
@@ -749,30 +847,36 @@ each covered entry is absent, the backup's raw entry, or what checking the commi
 (its blob through the smudge filter), and each index entry the commit's or the backup's; else it
 refuses naming them, nothing moved. An entry no blob holds exactly (a fifo, a socket, a device)
 refuses naming it, nothing moved. After the move promote prints `promote: backup <ref>, restore:
-octo-feather-lane promote --restore`. `octo-feather-lane promote --restore`, run on the lane branch,
-writes each covered path back as its raw bytes or symlink, a file with its exact permission bits
-(the backup records them: a git tree holds only 644 or 755), or removes it where the backup had
-none, with no filter (a git checkout would smudge them), then sets the index to the backed-up one
-(git read-tree, the worktree untouched); before any write, each entry it would replace or remove
-must be the backup's own or what checking out the index's, HEAD's or the pending commit's entry
-there writes, and each index entry the backed-up index's, HEAD's or the pending commit's, else it
-refuses naming them, nothing written; it prints `promote: restored <ref>: <n> written, <m> removed,
-the index as backed up`. Then the commit is recorded as the pending ref
-refs/octo-feather/promote/<branch> and the moving git's pid in <git dir>/octo-feather/promote.pid,
-both removed once it ends. Killed before the move, the branch is unchanged; killed inside it, a
-rerun finishes it (prints `promote: ok <commit> <subject> (resumed: a run killed partway)` and the
-backup line) when HEAD is the pending commit or its parent, git's index lock is gone or left by that
-pid no longer running, and the index and worktree are a state git's move from the parent's tree to
-the pending commit's can leave (the expected-state check: the index entry for entry the parent's
-tree or the commit's; outside the paths the trees differ in, the worktree as the index holds it;
-each such path the parent's entry, the commit's, absent, or a directory where either tree has one;
-each directory only one tree has, absent or holding only paths and directories of either tree): it
-keeps the backup taken for that commit when it still covers the lane's state (else refuses naming
-what is not in it), then moves the worktree, index and branch to the commit (git reset --hard),
-recorded the same way. With a pending commit standing, a state the check does not recognise refuses
-naming each path (`a run killed partway left changes no move between the trees leaves: <paths>;
-nothing written`): a file whose own write the kill cut cannot be told from a user's change made
-after, so both refuse; undone (git checkout -- <file>), a rerun resumes. An index lock held by a
-running git refuses naming it. With none standing, uncommitted changes refuse as above.
+octo-feather-lane promote --restore`. `octo-feather-lane promote --restore [REF]`, run on the lane
+branch, writes backup REF (default the promote backup) back: each covered path as its raw bytes or
+symlink, a file with its exact permission bits (the backup records them: a git tree holds only 644
+or 755), or removed where the backup had none, with no filter (a git checkout would smudge them),
+then the index as backed up (git read-tree, the worktree untouched). Before any write: an unmerged
+index refuses naming its paths (so does promote itself); each index entry must be held by HEAD, the
+pending commit, or the index of REF or of either backup ref of the branch, and each entry it would
+replace or remove be one of those backups' own or what checking out the index's, HEAD's or the
+pending commit's entry there writes, exact permission bits compared; else it refuses naming them,
+nothing written. Then it backs up what it will replace or remove, and the index, the same raw way
+into refs/octo-feather/promote-restore-backup/<branch>, checks that backup holds each of them
+exactly (bytes, kind, exact permission bits; the index entry for entry), else refuses, and prints
+`promote: restore backup <ref>, undo: octo-feather-lane promote --restore <ref>` before its first
+write; it ends printing `promote: restored <ref>: <n> written, <m> removed, the index as backed up`.
+Then the commit is recorded as the pending ref refs/octo-feather/promote/<branch> and the moving
+git's pid in <git dir>/octo-feather/promote.pid, both removed once it ends. Killed before the move,
+the branch is unchanged; killed inside it, a rerun finishes it (prints `promote: ok <commit>
+<subject> (resumed: a run killed partway)` and the backup line) when HEAD is the pending commit or
+its parent, git's index lock is gone or left by that pid no longer running, and the index and
+worktree are a state git's move from the parent's tree to the pending commit's can leave (the
+expected-state check: the index entry for entry the parent's tree or the commit's; outside the paths
+the trees differ in, the worktree as the index holds it; each such path the parent's entry, the
+commit's, absent, or a directory where either tree has one; each directory only one tree has, absent
+or holding only paths and directories of either tree): it keeps the backup taken for that commit
+when it still covers the lane's state (else refuses naming what is not in it), then moves the
+worktree, index and branch to the commit (git reset --hard), recorded the same way. With a pending
+commit standing, a state the check does not recognise refuses naming each path (`a run killed
+partway left changes no move between the trees leaves: <paths>; nothing written`): a file whose own
+write the kill cut cannot be told from a user's change made after, so both refuse; undone (git
+checkout -- <file>), a rerun resumes. An index lock held by a running git refuses naming it. With
+none standing, uncommitted changes refuse as above.
 """,
 }
