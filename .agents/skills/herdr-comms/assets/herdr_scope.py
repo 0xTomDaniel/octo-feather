@@ -362,7 +362,9 @@ def close(target: str, out: TextIO = sys.stdout, *, parked: bool = False) -> int
         top = subprocess.run(state, capture_output=True, text=True, check=False).stdout.strip()
         for session in sessions if top else []:
             shutil.rmtree(Path(top, "herdr-pi", session), ignore_errors=True)
-    if rc == 0 and sessions and not parked:  # each closed agent's TMPDIR (herdr-spawn)
+    # Each closed agent's TMPDIR (herdr-spawn). A scope stop that failed, or an unowned pane, may
+    # leave a process in it: the scratch command removes no root a process uses, it names it.
+    if rc == 0 and sessions and not parked:
         scratch = [str(KIT / "scripts" / "octo-feather-scratch"), "close", *sessions]
         subprocess.run(scratch, stdout=subprocess.DEVNULL, check=False)
     report = f"{kind}={target} {kind}_close_rc={rc} killed={killed}"

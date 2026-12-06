@@ -1,11 +1,14 @@
 """scripts/octo-feather-scratch as a command (its rules: its --help), in a factory dir of the
 scenario's own (OCTO_FEATHER_SCRATCH), so no sweep here reaches the box's other runs (#1511).
 
-exits: runs ending 0, 3, by SIGTERM (to the group, to the command alone) and by SIGINT.
+exits: runs ending 0, 3, by SIGTERM (to the group, to the command alone) and by SIGINT; a
+background sleep still in the root at the end leaves it, named, until a sweep after it ended.
 killed: a run killed while its child lives, then with its group; a live run's root and an old
 unmarked dir beside it; `list`, `sweep`, and the next `run`.
 orphan (cwd, tmpdir): a root killed young; a run whose Python starts a process in its own session,
 its cwd the root (code review on b02ac551) or only its TMPDIR there (#1513), outliving the run.
+outlived (cwd, tmpdir): a run ending 0 while a process it started in its own session works in its
+root (code review on 363a74af).
 kept: four runs each keeping a dir.
 checkout: `checkout verify DIR` for two dirs; `list`, `sweep`, a run's start, then one DIR removed
 (#1515).
@@ -81,19 +84,34 @@ def exits(s: Scratch) -> None:
         tmp = (s.root / "began").read_text().strip()
         assert tmp.startswith(f"{f}/gate."), f"TMPDIR {tmp}, want a root in {f}: {ran}"
         assert entries(f) == [], f"exit {want} left {entries(f)}"
-    for sig, group in ((signal.SIGTERM, True), (signal.SIGTERM, False), (signal.SIGINT, True)):
+    # The background sleep outlives SIGTERM to the command alone, and ignores SIGINT: its root is
+    # left, named in use, and swept once it ended. SIGTERM to the group ends it: the root goes.
+    for sig, group, lives in (
+        (signal.SIGTERM, True, False),
+        (signal.SIGTERM, False, True),
+        (signal.SIGINT, True, True),
+    ):
         p = started(s, *sh(s, "sleep 60 & wait"))
+        root = (s.root / "began").read_text().strip()
         if group:
             os.killpg(p.pid, sig)
         else:
             p.send_signal(sig)
         p.wait(timeout=30)
         out = (s.root / "out").read_text()
-        with contextlib.suppress(ProcessLookupError):  # the background sleep, which ignores SIGINT
-            os.killpg(p.pid, signal.SIGKILL)
         how = f"{sig.name} to the {'group' if group else 'command'}"
         assert p.returncode == 128 + sig, f"{how}: exit {p.returncode}\n{out}"
-        assert entries(f) == [], f"{how} left {entries(f)}\n{out}"
+        if not lives:
+            assert entries(f) == [], f"{how} left {entries(f)}\n{out}"
+            continue
+        assert entries(f) == [Path(root).name], f"{how}: want {root} left in use: {entries(f)}"
+        assert f"{root} left: in use" in out, f"{how}: want the left root named\n{out}"
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(p.pid, signal.SIGKILL)
+        time.sleep(0.2)
+        aged(root)
+        ran = s.run([CMD, "sweep"])
+        assert entries(f) == [], f"{how}: {root} kept by sweep once its sleep ended: {ran.err}"
 
 
 def killed(s: Scratch) -> None:
@@ -217,6 +235,36 @@ def orphan(s: Scratch, how: str) -> None:
     assert f"removed {used} (" in ran.err, f"want it swept once its holder ended: {ran.err}"
 
 
+# ORPHAN's process, its output away from the run's (the caller reads that to its end), then exit 0
+OUTLIVE = ORPHAN.removesuffix('subprocess.run(["sleep", "60"])\n').replace(
+    "start_new_session=True)", "start_new_session=True, stdout=-3, stderr=-3)"
+)
+
+
+def outlived(s: Scratch, how: str) -> None:
+    """HOW: cwd or tmpdir. A run whose command starts a process in its own session (no lock
+    inherited), its cwd or TMPDIR in the root, then exits 0: the run's end leaves the root, named
+    in use; once that process ended, sweep removes it (code review on 363a74af)."""
+    f = world(s)
+    pidf, began = s.root / "outlived.pid", s.root / "began"
+    cmd = [sys.executable, "-c", OUTLIVE, str(pidf), str(began), how]
+    ran = s.run([CMD, "run", "gate", "--", *cmd])
+    used, holder = began.read_text().strip(), int(pidf.read_text())
+    try:
+        assert Path(used).name in entries(f), f"{used} removed at the run's end, pid {holder} in it"
+        assert f"{used} left: in use" in ran.err, f"want the left root named: {ran.err}"
+        assert f"pid {holder}" in ran.err, f"want its user named: {ran.err}"
+    finally:
+        os.kill(holder, signal.SIGKILL)
+    for _ in range(50):  # the holder reaped by init
+        if not Path(f"/proc/{holder}").exists():
+            break
+        time.sleep(0.1)
+    aged(used)
+    ran = s.run([CMD, "sweep"])
+    assert f"removed {used} (" in ran.err, f"want it swept once its user ended: {ran.err}"
+
+
 def kept(s: Scratch) -> None:
     f = world(s)
     named: list[Path] = []
@@ -276,4 +324,4 @@ def checkout(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(exits, killed, orphan, kept, checkout)
+    main(exits, killed, orphan, outlived, kept, checkout)

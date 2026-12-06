@@ -6,7 +6,8 @@ filling the disk.
 
 follows: with nothing measured, `need gate` prints the df line, the free space and the default
 need (exit 0); a gate run that wrote 3 MB records its peak, and the next `need gate` is that peak
-plus the 25% margin, naming the run (its start, cwd and exit); a qc run whose gate run inside it
+plus the 25% margin, naming the run (its start, cwd and exit); a recorded 4 MiB gate peak needs
+5.0 MB (a worked example); a qc run whose gate run inside it
 wrote 6 MB records a qc peak of at least that, and the gate need follows the larger run.
 refused: a recorded gate peak over the filesystem's size: `need gate` exits 75 with the df line,
 the need and its source run, and the holders: a stale root and a live one by size with their state,
@@ -26,14 +27,11 @@ import re
 import signal
 import subprocess
 import time
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 from gate_scratch import env as gate_env
 from gate_scratch import world as gate_world
 from testkit import ROOT, Scratch, main
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 CMD = str(ROOT / "scripts" / "octo-feather-scratch")
 HUGE = 1 << 60  # bytes: more than any filesystem a box holds
@@ -82,8 +80,9 @@ def df_line(out: str) -> None:
     assert first[1].split()[-1].startswith("/"), f"want df's line:\n{out}"
 
 
-def huge(s: Scratch, kind: str) -> None:
-    """A KIND peak no filesystem holds, recorded as a run's line (the command's PEAKS form)."""
+def huge(s: Scratch, kind: str, peak: int = HUGE) -> None:
+    """A KIND PEAK (default: one no filesystem holds), recorded as a run's line (the command's
+    PEAKS form)."""
     line = {
         "kind": kind,
         "start": "2026-12-06T00:00:00Z",
@@ -91,11 +90,11 @@ def huge(s: Scratch, kind: str) -> None:
         "cwd": "/elsewhere",
         "pid": 1,
         "exit": 0,
-        "peak": HUGE,
+        "peak": peak,
         "samples": 1,
         "parent": None,
     }
-    d = s.root / "state" / "octo-feather"
+    d = Path(s.env.get("XDG_STATE_HOME") or s.root / "state") / "octo-feather"
     d.mkdir(parents=True, exist_ok=True)
     with (d / "scratch-peaks.jsonl").open("a") as out:
         out.write(json.dumps(line) + "\n")
@@ -114,7 +113,6 @@ def follows(s: Scratch) -> None:
     s.run([CMD, "run", "gate", "--", "sh", "-c", 'head -c 3000000 /dev/zero > "$TMPDIR/x"'])
     one = need_of(s.run([CMD, "need", "gate"]).out)
     assert 2.8 < float(str(one["peak"])) < 3.3, f"3 MB written, peak {one}"
-    assert abs(float(str(one["need"])) - 1.25 * float(str(one["peak"]))) < 0.1, one
     assert (one["count"], one["cwd"], one["exit"]) == (1, str(s.root), 0), one
 
     inner = f"{CMD} run gate -- sh -c 'head -c 6000000 /dev/zero > \"$TMPDIR/x\"'"
@@ -124,6 +122,12 @@ def follows(s: Scratch) -> None:
     two = need_of(s.run([CMD, "need", "gate"]).out)
     assert two["count"] == 2, two
     assert 5.6 < float(str(two["peak"])) < 6.2, two
+
+    # a worked example, in a state dir of its own: a recorded 4 MiB gate peak needs 5.0 MB
+    s.env["XDG_STATE_HOME"] = str(s.root / "state-worked")
+    huge(s, "gate", 4 << 20)
+    worked = s.run([CMD, "need", "gate"]).out
+    assert "need: 5.0 MB for a gate run (peak 4.0 MB + 25% margin;" in worked, worked
 
 
 def refused(s: Scratch) -> None:
