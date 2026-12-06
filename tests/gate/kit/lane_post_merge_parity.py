@@ -147,7 +147,7 @@ def test_probe() -> None:
 CASE = 'old = "tests/old_{c}.sh"\nold_at = "0000000"\nneeds = [{needs}]\nnew = "tests/new_{c}.sh"\n'
 PATCH = "x breaks\ndiff --git a/scripts/x b/scripts/x\n--- a/scripts/x\n+++ b/scripts/x\n"
 STARTED = (
-    r"step 5 coverage map: ok: coverage map: skipped: .*; parity pass: started: unit "
+    r"step 5 coverage map: skipped: coverage map: skipped: .*; parity pass: started: unit "
     r"(octo-feather-parity-pass-\S+) \(systemd-run --user, wall cap {wall}s, CPU cap 1s, "
     r"limit {limit}s, its lines in {d}/pass\.log\) runs the {n} cases at {m}, oldest proof first, "
     r"{owed} owed \(not run since the last pass began\) first; the routine goes on without it"
@@ -291,7 +291,7 @@ class World:
             env=env,
         )
         sys.stdout.write(f"$ octo-feather-lane post-merge {n} ...  # exit {r.rc}\n{r.out}\n")
-        assert r.out.split("\n")[-1] == GREEN.format(lane=f"gh{n}", pr=n), r.out
+        assert r.out.split("\n")[-1] == GREEN.format(lane=f"gh{n}", pr=n, map="skipped"), r.out
         return r
 
     def step5(self, r: Ran) -> str:
