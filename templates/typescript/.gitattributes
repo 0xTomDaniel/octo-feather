@@ -15,3 +15,6 @@ mise.lock language-exempt
 # order, so two lanes appending to one log merge by git's built-in union driver, both lines kept.
 # The duplicate a union can leave: the kit's `octo-feather-spec-status` usage, the call log.
 *.calls.jsonl merge=union
+# `merge=octo-status`: a spec status file merges by the kit's `octo-feather-spec-status merge` (the rule: its --help,
+# merge; why: issue-lifecycle #spec-status-file); its git config: the kit's `pi-role --help`, Merge driver.
+docs/specs/*.status.json merge=octo-status
