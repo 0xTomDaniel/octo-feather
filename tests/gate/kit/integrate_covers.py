@@ -1,0 +1,107 @@
+"""A hand-in that leaves a criterion a test carries with no covered path in qc.toml is refused at
+`just integrate`, class qc-contract-missing, before any gate runs (correction lane #1519: lanes
+gh1459 and gh1509 learned it at final qc, a gate round each). Through octo-feather-integrate and
+`octo-feather-qc --covers` in a scratch target whose qc.toml declares its tag collector (`tags`, a
+copy of the tracked tags.json: which tests carry which criteria). Main already holds one gap,
+s#acceptance-old tagged with no entry: an older gap, never this hand-in's.
+
+uncovered: worker w1 tags s#acceptance-new and adds no entry: integrate exits 3 naming the class,
+the criterion and the fix, `hand-in:`, never a gate tier; the lane back at its start. covered: w2
+tags it and adds its [demo] entry with covers: integrate passes the hand-in, saying s#acceptance-old
+was already without one, and runs the gate. replay: `octo-feather-qc --covers FROM AT` on the
+commits alone, from main's worktree: w1's tip refused naming the class, w2's passing, exit 1 and 0;
+with no FROM, main's own s#acceptance-old is named too."""
+
+from __future__ import annotations
+
+import json
+from typing import TYPE_CHECKING
+
+from testkit import Scratch, kit, main
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+REFUSED = 3
+CONTRACT = """format = 2
+tags = 'cp tags.json "$OCTO_FEATHER_QC_TAGS"'
+
+[entry]
+command = "true"
+
+[services]
+
+[fixture]
+
+[values]
+"""
+ENTRY = '\n[demo."s#acceptance-new"]\ncovers = ["f"]\n'
+OLD = {"t::old": ["s#acceptance-old"]}
+NEW = OLD | {"t::new": ["s#acceptance-new"]}
+CLASS = "octo-feather-qc: class qc-contract-missing: s#acceptance-new: a test carries it (t::new)"
+
+
+def world(s: Scratch) -> tuple[Path, Path]:
+    """S's target: main (qc.toml, tags.json with OLD, a gate that passes), lane worktree gh7, worker
+    branches w1 (tags NEW, no entry) and w2 (tags NEW with ENTRY). Returns the repo and the lane."""
+    r, lane = s.root / "repo", s.root / "lane"
+    r.mkdir()
+    (r / "justfile").write_text("check:\n    true\n")
+    (r / "qc.toml").write_text(CONTRACT)
+    (r / "tags.json").write_text(json.dumps(OLD))
+    (r / "f").write_text("a\n")
+    s.git(r, "init", "-q", "-b", "main")
+    s.git(r, "add", "-A")
+    s.git(r, "commit", "-qm", "base")
+    s.git(r, "worktree", "add", "-q", "-b", "gh7", str(lane))
+    for b, entry in (("w1", ""), ("w2", ENTRY)):
+        wt = s.root / b
+        s.git(r, "worktree", "add", "-q", "-b", b, str(wt), "main")
+        (wt / "tags.json").write_text(json.dumps(NEW))
+        (wt / "qc.toml").write_text(CONTRACT + entry)
+        s.git(wt, "add", "-A")
+        s.git(wt, "commit", "-qm", b)
+    return r, lane
+
+
+def uncovered(s: Scratch) -> None:
+    repo, lane = world(s)
+    start = s.git(lane, "rev-parse", "HEAD")
+    ran = s.run([kit("octo-feather-integrate"), "7", "w1"], cwd=repo, want=REFUSED)
+    out = ran.out + "\n" + ran.err
+    assert "hand-in: w1 refused, after integrating:" in ran.err, out
+    assert CLASS in ran.err, out
+    assert 'fix: add [demo."s#acceptance-new"] covers = ' in ran.err, out
+    assert "s#acceptance-old: a test carries it" not in out, out
+    assert "tier:" not in out, out
+    assert s.git(lane, "rev-parse", "HEAD") == start, f"{lane} not reset"
+    assert s.git(lane, "status", "--porcelain") == "", f"{lane} left dirty"
+
+
+def covered(s: Scratch) -> None:
+    repo, _ = world(s)
+    ran = s.run([kit("octo-feather-integrate"), "7", "w2"], cwd=repo)
+    out = ran.out + "\n" + ran.err
+    assert "already without a covered path at" in ran.out, out
+    assert "s#acceptance-old" in ran.out, out
+    assert "qc-contract-missing" not in out, out
+    assert "tier: full" in ran.out, out
+    assert "integrated=1 branch=gh7" in ran.out, out
+
+
+def replay(s: Scratch) -> None:
+    repo, _ = world(s)
+    base = s.git(repo, "rev-parse", "main")
+    refused = s.run([kit("octo-feather-qc"), "--covers", base, "w1"], cwd=repo, want=1)
+    assert CLASS in refused.err, refused.err
+    assert " at w1, " in refused.err, refused.err
+    passed = s.run([kit("octo-feather-qc"), "--covers", base, "w2"], cwd=repo)
+    assert "has a covered path in qc.toml" in passed.out, passed.out + passed.err
+    alone = s.run([kit("octo-feather-qc"), "--covers"], cwd=repo, want=1)
+    old = "class qc-contract-missing: s#acceptance-old: a test carries it (t::old)"
+    assert old in alone.err, alone.err
+    assert s.git(repo, "worktree", "list").count("\n") == 3, "a temporary worktree was left"
+
+
+if __name__ == "__main__":
+    main(uncovered, covered, replay)
