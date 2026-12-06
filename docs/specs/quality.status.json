@@ -59,6 +59,10 @@
         "tests/gate/kit/test_lane_post_merge_map.py"
       ]
     },
+    "acceptance-map-full-owed": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-map-build-failed": {
       "status": "built",
       "pr": 1246,
