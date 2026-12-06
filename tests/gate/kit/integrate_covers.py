@@ -100,7 +100,7 @@ def replay(s: Scratch) -> None:
     alone = s.run([kit("octo-feather-qc"), "--covers"], cwd=repo, want=1)
     old = "class qc-contract-missing: s#acceptance-old: a test carries it (t::old)"
     assert old in alone.err, alone.err
-    assert s.git(repo, "worktree", "list").count("\n") == 3, "a temporary worktree was left"
+    assert s.git(repo, "worktree", "list").count("\n") == 3, "a worktree was added"
 
 
 if __name__ == "__main__":

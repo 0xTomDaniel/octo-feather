@@ -44,7 +44,7 @@ learned it at final qc): at AT (a commit; default the worktree here, as it is) e
 tagged cases, collected below) whose qc.toml declares no path it covers is named, one line each, `octo-feather-qc:
 class qc-contract-missing: <spec>#<anchor>: ...` with the fix, exit 1; with FROM (a commit), only those not already
 so at FROM, each one already so listed on one note line, never refused (a ratchet: an older gap is not this change's).
-A commit is read in a temporary detached worktree, removed after. Exit 0 when none is named, 64 on usage or when the
+A commit is read in a temporary checkout, removed after. Exit 0 when none is named, 64 on usage or when the
 tagged tests or the contract cannot be read. octo-feather-integrate runs it with FROM the lane's head before its
 merges, as a hand-in refusal.
 Each result with a record then gets the kit's judgment model's advisory answer (advise; no gate reads it).
@@ -1062,17 +1062,19 @@ def uncovered(root: str) -> tuple[dict[str, list[str]], int]:
 
 
 def uncovered_at(rev: str) -> tuple[dict[str, list[str]], int]:
-    """uncovered() at commit REV, read in a temporary detached worktree of this repo, removed after."""
+    """uncovered() at commit REV, read in a temporary checkout of it, removed after: a shared clone (git clone
+    --shared), so nothing is written to this repo's git dir, which the qc sandbox mounts read-only."""
     p = subprocess.run(["git", "rev-parse", "-q", "--verify", f"{rev}^{{commit}}"], capture_output=True, text=True)
     if p.returncode:
         die(64, f"--covers: {rev} is no commit here")
     with tempfile.TemporaryDirectory(prefix="qc-covers-") as d:
         tree = str(Path(d, "tree"))
-        git("worktree", "add", "-q", "--detach", tree, p.stdout.strip())
-        try:
-            return uncovered(tree)
-        finally:
-            subprocess.run(["git", "worktree", "remove", "--force", tree], capture_output=True)
+        for cmd in (["clone", "-q", "--shared", "--no-checkout", git("rev-parse", "--show-toplevel"), tree],
+                    ["-C", tree, "checkout", "-q", "--detach", p.stdout.strip()]):
+            c = subprocess.run(["git", *cmd], capture_output=True, text=True)
+            if c.returncode:
+                die(64, f"--covers: no checkout of {rev} (git {' '.join(cmd[:3])}): {c.stderr.strip()}")
+        return uncovered(tree)
 
 
 def covers(args: list[str]) -> int:
