@@ -22,8 +22,8 @@
     "acceptance-worker-ended": {
       "status": "built",
       "pr": 833,
-      "record": "20261205T233258Z-aeff48ba",
-      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
+      "record": "20261206T003355Z-6a686cb9",
+      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
       "tests": [
         "tests/gate/kit/test_handoff_ended.py"
       ]
@@ -35,8 +35,8 @@
     "acceptance-real-blocker": {
       "status": "built",
       "pr": 1021,
-      "record": "20261204T093345Z-f7edb49e",
-      "commit": "3bebd2c6cae5e3ee672805739deeadaf812f4751",
+      "record": "20261206T003747Z-5f34afa4",
+      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
       "tests": []
     },
     "acceptance-no-routine-traffic": {
@@ -71,15 +71,15 @@
     "acceptance-result-file": {
       "status": "built",
       "pr": 1021,
-      "record": "20261205T161652Z-4be90d4f",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261206T003749Z-869ab9bc",
+      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
       "tests": []
     },
     "acceptance-result-missing": {
       "status": "built",
       "pr": 1021,
-      "record": "20261205T161653Z-583451b1",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261206T003750Z-b3ff6b28",
+      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
       "tests": []
     },
     "acceptance-director-worker-resume": {
