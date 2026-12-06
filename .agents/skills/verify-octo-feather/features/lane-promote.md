@@ -22,7 +22,7 @@ The rules the command applies (what it finds, what it commits, its refusals): `o
 ## How to get to it (user POV)
 
 - The supervisor, first step of the pilot of the lane that owns an accepted evolutionary prototype (the `implement-spec` skill, step 4, Pilot first), in the lane's checkout on its branch made from origin's default branch: `octo-feather-lane promote <slug>`, `<slug>` the spec branch's (`spec/<slug>`).
-- It prints `promote: ok <commit> Promote prototype <slug> onto main <short> (candidate <short>, removed by <short>)` and a second line naming the backup ref and its restore command, or `octo-feather-lane promote: <why>; fix: ...`, exit 1; on a conflict `octo-feather-lane promote: promoting <slug> conflicts in <file>, <file>; <branch> unchanged`, exit 1.
+- It prints `promote: ok <commit> Promote prototype <slug> onto main <short> (candidate <short>, removed by <short>)` and a second line naming the backup ref and its restore command (`octo-feather-lane promote --restore`), or `octo-feather-lane promote: <why>; fix: ...`, exit 1; on a conflict `octo-feather-lane promote: promoting <slug> conflicts in <file>, <file>; <branch> unchanged`, exit 1.
 
 ## Driving it with verify-octo-feather
 
@@ -44,4 +44,4 @@ Offline: git's origin is a scratch bare repo holding every ref of `tests/gate/ki
 - The promotion commit is the demo's to the byte only with the demo's identity and date (the tag `promoted`'s); another date gives another commit, and the draft PR's recorded first commit no longer matches.
 - The removing commit is found in origin's default branch's history, so the spec PR must merge with a merge commit; a squash or rebase merge leaves nothing to find (prototyping #to-main-strip).
 - The demo's PR #65 is a draft never merged: realcase main keeps none of the prototype's code.
-- Which conflicts it names (textual only) and what a run killed partway leaves: `octo-feather-lane --help`, promote. The kill and the rename, deletion, manifest and lockfile cases are proved by tests/gate/kit/prototype_promote.py promote_whole, promote_killed_checkout, promote_killed_transitions (killed inside git's checkout) and promote_backup_sweep (the backup, every kill point), not driven here.
+- Which conflicts it names (textual only) and what a run killed partway leaves: `octo-feather-lane --help`, promote. The kill and the rename, deletion, manifest and lockfile cases are proved by tests/gate/kit/prototype_promote.py promote_whole, promote_killed_checkout, promote_killed_transitions (killed inside git's checkout) promote_backup_sweep (the backup, every kill point) and promote_backup_raw (raw bytes under a lossy filter, restored by `promote --restore`), not driven here.

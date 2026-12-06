@@ -673,7 +673,7 @@ def resumed_to(s: Scratch, w: Path, env: dict[str, str], tree: str, at: str) -> 
 # symlink and a directory at each of an added path, inside the removed directory and inside the
 # retyped one.
 SWEEP_BASE: Files = {
-    ".gitignore": "add_*\ns_*\n",
+    ".gitignore": "add_*\ns_*\n.venv/\n",
     ".gitattributes": "z.txt filter=slow\n",
     "README": "r\n",
     "old/r.py": "r\n",
@@ -732,7 +732,7 @@ def held(s: Scratch, w: Path, kept: set[str], which: set[str]) -> None:
     one of main's tree (HEAD^ of the promotion, or HEAD before it), the pending promotion's, a
     backup's (ref refs/octo-feather/promote-backup/lane, any of its reflog: worktree tree and
     index tree), or a stray as written; every stray is in the worktree as written or in a backup
-    (KEPT: the strays found in a backup; WHICH: those written)."""
+    (KEPT: the strays found in a backup; WHICH: those written). .venv/ is untouched()'s."""
     backups = rev(w, "log", "-g", "--format=%H", BACKUP_REF)
     trees: list[str] = [f"{b}{x}" for b in backups.split() for x in ("^{tree}", "^2^{tree}")]
     trees += ["main^{tree}"]
@@ -749,7 +749,9 @@ def held(s: Scratch, w: Path, kept: set[str], which: set[str]) -> None:
         assert (path, meta.split()[0], meta.split()[1]) in known, f"index {path} held nowhere"
     for f in sorted(w.rglob("*")):
         rel = str(f.relative_to(w))
-        if rel.split("/", maxsplit=1)[0] == ".git" or (f.is_dir() and not f.is_symlink()):
+        if rel.split("/", maxsplit=1)[0] in (".git", ".venv") or (
+            f.is_dir() and not f.is_symlink()
+        ):
             continue
         if rel in which and stray_here(w, rel):
             continue
@@ -776,17 +778,33 @@ def rev(w: Path, *args: str) -> str:
     return p.stdout.strip() if p.returncode == 0 else ""
 
 
+def untouched(d: Path) -> dict[str, tuple[str, int, bytes]]:
+    """Every entry below D by kind, mode and bytes (a symlink's target): what a move must leave
+    as it is when D is not reachable (--help, promote)."""
+    out: dict[str, tuple[str, int, bytes]] = {}
+    for f in sorted(d.rglob("*")):
+        st = f.lstat()
+        if f.is_symlink():
+            out[str(f.relative_to(d))] = ("link", st.st_mode, os.fsencode(f.readlink()))
+        elif f.is_file():
+            out[str(f.relative_to(d))] = ("file", st.st_mode, f.read_bytes())
+        else:
+            out[str(f.relative_to(d))] = ("dir", st.st_mode, b"")
+    return out
+
+
 def restored(s: Scratch, w: Path) -> set[str]:
-    """The strays the printed restore command brings back, run in a copy of W (nothing when no
-    backup was taken: then all must still be in W)."""
+    """The strays the printed restore command (`octo-feather-lane promote --restore`) brings back,
+    run in a copy of W (nothing when no backup was taken: then all must still be in W); a stale
+    index.lock a kill left removed first, as promote's refusal says."""
     if not rev(w, "rev-parse", "-q", "--verify", BACKUP_REF):
         return set()
     copy = w.parent / f"{w.name}-restored"
     shutil.rmtree(copy, ignore_errors=True)
     shutil.copytree(w, copy, symlinks=True)
     (copy / ".git" / "index.lock").unlink(missing_ok=True)
-    s.git(copy, "read-tree", "-u", "--reset", BACKUP_REF)
-    s.git(copy, "read-tree", f"{BACKUP_REF}^2")
+    r = s.run([CMD, "promote", "--restore"], cwd=copy)
+    assert r.out.startswith(f"promote: restored {BACKUP_REF}: "), r.out
     back = {p for p in STRAYS if (copy / p).is_symlink() or (copy / p).exists()}
     back = {p for p in back if stray_here(copy, p)}
     shutil.rmtree(copy)
@@ -804,9 +822,11 @@ def promote_backup_sweep(s: Scratch) -> None:
     stray, the resume refuses (old/'s strays are unknown state); with only NOT_OLD, it ends
     promoted through its own backup check and reset. After every run, killed or not,
     held(): every worktree and index entry is main's, the promotion's, a backup's or a stray as
-    written, and every stray is in place or in a backup; and the printed restore command (git
-    read-tree -u --reset <backup> && git read-tree <backup>^2), run in a copy, brings back every
-    stray not in place. The clean run prints the restore line and ends promoted."""
+    written, and every stray is in place or in a backup; the printed restore command
+    (`octo-feather-lane promote --restore`), run in a copy, brings back every stray not in place;
+    and the ignored .venv/ (files, an executable, a symlink), not reachable (--help, promote), is
+    byte for byte and mode for mode as written. The clean run prints the restore line and ends
+    promoted."""
     origin = target(s, SWEEP_BASE, SWEEP_PROTO, {"README": "r2\n"})
     sw = Sweep(s, origin)
     w = sw.lane("clean")
@@ -832,6 +852,7 @@ class Sweep:
 
     def __init__(self, s: Scratch, origin: Path) -> None:
         self.s, self.origin, self.which = s, origin, set(STRAYS)
+        self.venv: dict[str, tuple[str, int, bytes]] = {}
         shim = s.root / "killer"
         shim.mkdir()
         (shim / "git").write_text(KILLER)
@@ -850,12 +871,21 @@ class Sweep:
         s.git(w, "config", "filter.slow.smudge", slow)
         s.git(w, "config", "filter.slow.clean", "cat")
         strays(w, self.which)
+        venv = w / ".venv"
+        (venv / "lib").mkdir(parents=True)
+        (venv / "lib" / "site.py").write_text("site\n")
+        (venv / "bin").mkdir()
+        (venv / "bin" / "python").write_text("#!/bin/sh\n")
+        (venv / "bin" / "python").chmod(0o755)
+        (venv / "bin" / "python3").symlink_to("python")
+        self.venv = untouched(venv)
         return w
 
     def check(self, w: Path) -> None:
         """held() in W, and every stray not in place brought back by the restore command."""
         back = restored(self.s, w)
         held(self.s, w, back, self.which)
+        assert untouched(w / ".venv") == self.venv, "the unreachable .venv changed"
         missing = {p for p in self.which if not stray_here(w, p)} - back
         assert not missing, f"restore did not bring back {missing}"
 
@@ -900,6 +930,54 @@ class Sweep:
         return w
 
 
+def promote_backup_raw(s: Scratch) -> None:
+    """prototyping#acceptance-promotion, a lossy clean filter (review gh1459 at 9878014b): add_f,
+    which the prototype adds, has filter strip (clean `tr a-z A-Z`, smudge cat) and is ignored on
+    main; the lane holds an ignored add_f reading "irreplaceable user content". Promoted, the
+    printed restore line names `octo-feather-lane promote --restore`, which brings that literal
+    back. Again with the first run SIGKILLed inside git's checkout (z.txt's smudge): the rerun
+    resumes, and the restore brings the literal back."""
+    base: Files = {"README": "r\n", ".gitattributes": "add_f filter=strip\nz.txt filter=slow\n"}
+    moved: Files = {"README": "r2\n", ".gitignore": "add_f\n"}
+    origin = target(s, base, {"add_f": "prototype\n", "z.txt": "z\n"}, moved)
+    literal = "irreplaceable user content\n"
+    mark, flag = s.root / "mark", s.root / "slow"
+    for name in ("clean", "killed"):
+        w = clone(s, origin, name)
+        s.git(w, "config", "filter.strip.clean", "tr a-z A-Z")
+        s.git(w, "config", "filter.strip.smudge", "cat")
+        s.git(w, "config", "filter.slow.clean", "cat")
+        s.git(w, "config", "filter.slow.smudge", f"touch {mark}; [ -e {flag} ] && sleep 60; cat")
+        (w / "add_f").write_text(literal)
+        if name == "killed":
+            mark.unlink(missing_ok=True)
+            flag.touch()
+            p = subprocess.Popen(
+                [CMD, "promote", "p"],
+                cwd=w,
+                env=s.env,
+                start_new_session=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            until = time.monotonic() + 30
+            while not mark.exists() and p.poll() is None and time.monotonic() < until:
+                time.sleep(0.02)
+            assert mark.exists(), f"z.txt never smudged (promote exited {p.poll()})"
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+            flag.unlink()
+            assert (w / "add_f").read_text() == "prototype\n", "not killed after add_f's move"
+        r = s.run([CMD, "promote", "p"], cwd=w)
+        assert r.out.splitlines()[-1].endswith("restore: octo-feather-lane promote --restore"), (
+            r.out
+        )
+        assert (w / "add_f").read_text() == "prototype\n"
+        r = s.run([CMD, "promote", "--restore"], cwd=w)
+        assert r.out.startswith(f"promote: restored {BACKUP_REF}: "), r.out
+        assert (w / "add_f").read_text() == literal, name
+
+
 if __name__ == "__main__":
     main(
         promote_realcase,
@@ -911,4 +989,5 @@ if __name__ == "__main__":
         promote_killed_checkout,
         promote_killed_transitions,
         promote_backup_sweep,
+        promote_backup_raw,
     )
