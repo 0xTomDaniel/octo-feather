@@ -123,6 +123,14 @@
         "tests/gate/kit/test_slot.py"
       ]
     },
+    "acceptance-gate-slot-any-runner": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-gate-time-any-runner": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-fast-hook": {
       "status": "built",
       "pr": 1212,
@@ -370,6 +378,18 @@
       "record": "20261206T203437Z-2d9f0562",
       "commit": "78f2cc5d54898876f0a372899e273255d4989baa",
       "tests": []
+    },
+    "acceptance-capture-any-runner": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-capture-route-refused": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-capture-results-unread": {
+      "status": "planned",
+      "pr": null
     },
     "acceptance-review-test-adequacy": {
       "status": "planned",
