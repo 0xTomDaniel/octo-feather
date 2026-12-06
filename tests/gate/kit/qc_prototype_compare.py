@@ -16,6 +16,11 @@ over: the hardening turns the heading red, with no call naming it: qc exits 1, f
 naming step 01-screen.mockup.html#shown and each width, and the record it names holds the built, the
 accepted and the diff picture of that step at each width. The target then sets its own tolerance in
 qc.toml [prototype] above that share: qc passes acceptance-save on its own proof.
+prior_over: acceptance-save's row is prior (the spec PR's init: its text on main before tracking),
+and the hardening turns the heading red: qc, naming no ID, judges it beside the claims, fails it by
+picture comparison, a prior gap (exit 0), and names its proof's kind, its demo, as what failed,
+never a record id (quality #qc-prior: what merge-ask's Prior gaps line reads); the record its own
+proof gave stays in its `compare`.
 within: the hardening changes no pixel (a comment): qc passes acceptance-save on its own proof (the
 demo's record), every step and width differing in 0 pixels at threshold 0 (the fixture's measured
 noise: a browser change that brings noise fails here), and `octo-feather-spec-status calls` lists no
@@ -169,6 +174,24 @@ def over(s: Scratch) -> None:
     assert res["decision"] == "demo checks", res
 
 
+def prior_over(s: Scratch) -> None:
+    r, _ = lane(s)
+    assert json.loads((r / STATUS).read_text())["criteria"]["acceptance-save"]["status"] == "prior"
+    harden(s, r, "<h1>{TITLE}</h1>", '<h1 style="color:#c00">{TITLE}</h1>')
+    head = s.git(r, "rev-parse", "HEAD")
+    q = s.run(["timeout", "-k", "5", LIMIT_S, kit("octo-feather-qc"), STATUS, "1"], want=0, cwd=r)
+    results = cast("list[dict[str, Any]]", reports(s, head)[-1]["results"])
+    res = next(x for x in results if x["id"] == "acceptance-save")
+    assert (res["verdict"], res["decision"], res.get("prior")) == (
+        "fail",
+        "picture comparison",
+        True,
+    ), res
+    assert res.get("proof") == "demo", res
+    assert res["compare"].get("proof"), res  # the record its own proof gave, kept apart
+    assert re.search(r"^  prior criterion: a gap, its demo failed", q.out, re.MULTILINE), q.out
+
+
 def within(s: Scratch) -> None:
     r, cand = lane(s)
     harden(s, r, "def page() -> bytes:", "# Hardened: no pixel changes.\ndef page() -> bytes:")
@@ -239,4 +262,4 @@ def built_unreadable(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(over, within, built_unanswered, built_unreadable)
+    main(over, prior_over, within, built_unanswered, built_unreadable)

@@ -85,7 +85,7 @@ Report: $(octo-feather-state)/qc/<head>-<UTC stamp>-<runid>.json, new per run an
 state (incomplete: `missing` names what), decision source, evidence record id, judged head, `carried` true on a carried one,
 `reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), `compare` on one a
 prototype step illustrates ({record, steps: each step and width's figures, over, missing}; on a fail by it, `proof`
-the record its own proof gave), `prior` true on a prior
+there, the record its own proof gave), `prior` true on a prior
 row judged beside the claims with `proof`, its proof's kind (tagged test or demo), `run` on a demo's, the session of
 the run it was judged from, and with a record `advisory`:
 the model's answer and confidence, or unavailable with why; `runs`, each demo run its results were judged from: `run`,
@@ -1175,11 +1175,11 @@ def judge(g: Named, head: str, runs: dict[str, DemoRun], *, nosb: bool) -> None:
             print(f"qc: {stem}#{i}: passed, but {NO_COVERS}: insufficient evidence", file=sys.stderr)
             done[i] = done[i] | {"verdict": "insufficient evidence", "evidence": "incomplete", "missing": [NO_COVERS],
                                  "why": f"missing: {NO_COVERS}; {done[i].get('why', '')}"}
+    for i in g.prior:   # a prior row judged beside the claims, and its proof's kind (quality spec #qc-prior)
+        done[i] = done[i] | {"prior": True} | ({"proof": PROOF[d]} if (d := done[i]["decision"]) in PROOF else {})
     pictures(g, head, done, nosb=nosb)
     for i, paths in g.stale.items():   # made stale by this lane (quality spec #qc-reprove)
         done[i] = done[i] | {"reprove": {"paths": paths}}
-    for i in g.prior:   # a prior row judged beside the claims, and its proof's kind (quality spec #qc-prior)
-        done[i] = done[i] | {"prior": True} | ({"proof": PROOF[d]} if (d := done[i]["decision"]) in PROOF else {})
     g.done, g.report = done, report_path
     advise(done, text, stem, head, runid)
     shared = {id(d): d for i in ids if (d := runs.get(f"{stem}#{i}"))}   # the demo runs its results were judged from
@@ -1216,7 +1216,8 @@ def pictures(g: Named, head: str, done: dict[str, Result], *, nosb: bool) -> Non
     for i, o in got.items():
         r = done[i] | {"compare": {"record": o.record, "steps": o.rows, "over": o.over, "missing": o.missing}}
         if o.over:
-            r |= {"verdict": "fail", "evidence": "complete", "decision": "picture comparison", "proof": r.get("record"),
+            r["compare"] |= {"proof": r.get("record")}
+            r |= {"verdict": "fail", "evidence": "complete", "decision": "picture comparison",
                   "record": o.record, "command": "agent-browser diff screenshot (picture comparison)",
                   "output": "\n".join(o.over), "why": f"over tolerance: {'; '.join(o.over)}"
                   + (f"; built, accepted and diff pictures in record {o.record}" if o.record else "")}
