@@ -252,7 +252,7 @@ def cmd_resolution(args: list[str]) -> int:
     subject = git("log", "-1", "--format=%s", sha)[1].strip()
     print(f"Resolution of merge {sha} {subject[:60]!r} (git show --remerge-diff; issue-lifecycle #lanes-one-head):")
     print(f"Files: {', '.join(files)}")
-    print(git("show", "--remerge-diff", "--format=", sha)[1].strip("\n"))
+    print(git(*merge_ask.driver_config(sha), "show", "--remerge-diff", "--format=", sha)[1].strip("\n"))
     return 0
 
 
@@ -398,7 +398,8 @@ HELP = {
   octo-feather-lane resolution MERGE
                                    the code reviewer's brief after a main merge that resolved a conflict or
                                    changed anything beyond git's automatic merge (when: issue-lifecycle
-                                   #lanes-one-head): its files and what `git show --remerge-diff` prints for it
+                                   #lanes-one-head): its files and what `git show --remerge-diff` prints for it,
+                                   read with the merge driver (merge-ask, Status files)
 """,
     "judge": """\
   octo-feather-lane judge PR QUESTION --state FILE|- [--repo O/R]

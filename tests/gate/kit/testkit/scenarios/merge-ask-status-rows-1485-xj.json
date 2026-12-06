@@ -1,0 +1,44 @@
+{
+ "tape": "merge-ask-status-rows-1485.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "group": "xj",
+ "about": "scratch PR 76 (base gh1477-1485-base at B2, head gh1477-1485-lane) at head X judged and reviewed at X (body's rows judged X, the review verdict comment's head X; H, then the same merge of the base made without the driver, the status file resolved by hand keeping the lane's rows): the reads `octo-feather-lane merge-ask 76 --status docs/specs/demo.status.json` makes there (tests/gate/kit/merge_ask_status_rows.py, #1485)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "76",
+   "--json",
+   "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/git/trees/42d836336843704208c4bfb39617992b8e59d3c9"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/branches/gh1477-1485-base"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/rules/branches/gh1477-1485-base"
+  ],
+  [
+   "gh",
+   "pr",
+   "list",
+   "--state",
+   "open",
+   "--base",
+   "gh1477-1485-base",
+   "--limit",
+   "200",
+   "--json",
+   "number,headRefName,headRefOid"
+  ]
+ ]
+}
