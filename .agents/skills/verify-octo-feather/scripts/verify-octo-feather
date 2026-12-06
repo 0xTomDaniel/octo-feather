@@ -6043,7 +6043,50 @@ def drive_scratch_roots(f: Feature) -> None:
             " 2026-12-06T00:00:00Z in /elsewhere, exit 0;" in c.out
             and re.search(r"^short: [0-9.]+ GB more free space needed; what holds it:$", c.out, re.MULTILINE)
             and f"factory roots: none in {fac}\n" in c.out and f"largest beside it in {sc}:\n" in c.out)
+    drive_agent_roots(f)
     say(f"scratch-roots evidence: {f.d}")
+
+
+def drive_agent_roots(f: Feature) -> None:
+    """Agent roots (#1514): an implementer herdr-spawn starts in a CommsWorld (its docstring) gets its own root as its
+    tab's TMPDIR; a Pi standing in for it runs with that TMPDIR and the session; `list` shows the root kind agent, its
+    pane, live; herdr-close of its tab removes it."""
+    w = comms_world(f, "scratch-roots-agent")
+    target = w.sc / "target"
+    for argv in (["git", "init", "-q", "-b", "main", str(target)],
+                 [str(Path(f.s.repo) / "scripts" / "pi-role"), "--set-identity", "t", "t@t"]):
+        subprocess.run(argv, env=case_env(w.base), check=True, capture_output=True)
+    afac = w.sc / "factory"
+    comms_env(f, w.supervisor() | {"OCTO_FEATHER_SCRATCH": str(afac)})
+    assets = Path(f.s.repo) / ".agents" / "skills" / "herdr-comms" / "assets"
+    f.run("agent", str(assets / "herdr-spawn"), "--workspace", "w1", "--name", "implementer-gh8", "--role",
+          "implementer", "--cwd", str(target))
+    line = dict(x.split("=", 1) for x in (f.d / "agent.stdout").read_text().split() if "=" in x)
+    pane, session = line.get("pane", ""), line.get("provider_session_id", "")
+    if not pane:
+        die(f"scratch-roots: herdr-spawn printed no pane: {(f.d / 'agent.stderr').read_text()}")
+    g = w.agents()[pane]
+    tmp = cast("dict[str, str]", g["env"]).get("TMPDIR", "")
+    f.obs("agent", "tmpdir", f"{tmp}\n")
+    f.check("agent", lambda c: c.code == 0 and Path(c.o["tmpdir"].strip()).parent == afac)
+    pi = subprocess.Popen(["python3", "-c", "import time; time.sleep(300)", "--session-id", session],
+                          env=case_env(w.base) | {"TMPDIR": tmp, "OCTO_FEATHER_SESSION_ID": session},
+                          cwd=target, start_new_session=True)
+    try:
+        w.put(w.agents() | {pane: g | {"pi_pid": pi.pid}})
+        (Path(tmp) / "spill.txt").write_text("Pi's tool output\n")
+        f.run("agent-list", "octo-feather-scratch", "list")
+        f.check("agent-list", lambda c: c.code == 0 and any(
+            ln.startswith("agent ") and f"(pane {pane})" in ln and " live " in ln and ln.endswith(tmp)
+            for ln in c.out.splitlines()))
+        f.run("agent-close", str(assets / "herdr-close"), str(g["tab_id"]))
+        f.obs("agent-close", "root", "present\n" if Path(tmp).exists() else "gone\n")
+        f.check("agent-close", lambda c: c.code == 0 and c.o["root"] == "gone\n")
+        f.run("agent-after", "octo-feather-scratch", "list")
+        f.check("agent-after", lambda c: c.code == 0 and c.out == f"no factory scratch roots in {afac}\n")
+    finally:
+        pi.kill()
+        pi.wait()
 
 
 DRIVES: dict[str, Callable[[Feature], None]] = {
