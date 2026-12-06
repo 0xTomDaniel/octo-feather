@@ -18,29 +18,29 @@
     "acceptance-revision-preserve": {
       "status": "built",
       "pr": 1190,
-      "record": "20261205T161639Z-9c53f22f",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261206T074324Z-656237a3",
+      "commit": "b02ac5519d87e7dce8ebeea21cfdfe69c9329b84",
       "tests": []
     },
     "acceptance-revision-remove": {
       "status": "built",
       "pr": 1190,
-      "record": "20261205T161640Z-b8525964",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261206T074325Z-a787901d",
+      "commit": "b02ac5519d87e7dce8ebeea21cfdfe69c9329b84",
       "tests": []
     },
     "acceptance-revision-repeat": {
       "status": "built",
       "pr": 1190,
-      "record": "20261205T161641Z-860362f7",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261206T074326Z-37601ab4",
+      "commit": "b02ac5519d87e7dce8ebeea21cfdfe69c9329b84",
       "tests": []
     },
     "acceptance-revision-invalid": {
       "status": "built",
       "pr": 1190,
-      "record": "20261205T161642Z-22c18ac1",
-      "commit": "69fcd7f2bfcd25363ce49ae1a6320dbbf7e0225a",
+      "record": "20261206T074327Z-5a759589",
+      "commit": "b02ac5519d87e7dce8ebeea21cfdfe69c9329b84",
       "tests": []
     },
     "acceptance-chat-not-acceptance": {
@@ -135,31 +135,16 @@
       "pr": null
     },
     "acceptance-integrate-fast": {
-      "status": "built",
-      "pr": 546,
-      "record": "20261204T035335Z-4757a8ee",
-      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
-      "tests": [
-        "tests/integrate.sh"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-integrate-checkpoint": {
-      "status": "built",
-      "pr": 546,
-      "record": "20261204T035335Z-c249198f",
-      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
-      "tests": [
-        "tests/integrate.sh"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-pilot-full": {
-      "status": "built",
-      "pr": 546,
-      "record": "20261204T035335Z-ba929670",
-      "commit": "c336c024b90a30882f38782cd7e4f6a31f22e716",
-      "tests": [
-        "tests/integrate.sh"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-brownfield-full": {
       "status": "built",
@@ -182,8 +167,8 @@
     "acceptance-merge-ask-gate-budget": {
       "status": "built",
       "pr": 546,
-      "record": "20261205T233859Z-f7591a75",
-      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
+      "record": "20261206T074328Z-3a14a1ae",
+      "commit": "b02ac5519d87e7dce8ebeea21cfdfe69c9329b84",
       "tests": []
     },
     "acceptance-ci-alongside": {
@@ -373,8 +358,8 @@
     "acceptance-writer-route-lane": {
       "status": "built",
       "pr": 545,
-      "record": "20261205T233900Z-ab8b9bb6",
-      "commit": "f267cb1700c57d63c991cc142a25a6ff2c07aeaa",
+      "record": "20261206T074330Z-916f5e00",
+      "commit": "b02ac5519d87e7dce8ebeea21cfdfe69c9329b84",
       "tests": []
     },
     "acceptance-checkout-follows-main": {
