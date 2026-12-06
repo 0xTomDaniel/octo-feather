@@ -69,7 +69,7 @@ STOP2 = SUMMARY.format("ok", "stopped", "not run") + "step 4 checkout not run; "
 STOP3 = SUMMARY.format("ok", "ok", "stopped") + "step 4 checkout not run; " + LATER
 STOP4 = SUMMARY.format("ok", "ok", "ok") + "step 4 checkout stopped; " + LATER
 GREEN = SUMMARY.format("ok", "ok", "ok") + (
-    "step 4 checkout ok; step 5 coverage map ok; step 6 stale agents ok; "
+    "step 4 checkout ok; step 5 coverage map skipped; step 6 stale agents ok; "
     "step 7 tell supervisors ok; "
     "step 8 teardown pending"
 )
