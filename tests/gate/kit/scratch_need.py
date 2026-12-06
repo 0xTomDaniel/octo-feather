@@ -1,0 +1,238 @@
+"""A run's measured disk need (owner ruling 2026-12-06 #694, #1513), through
+scripts/octo-feather-scratch as a command, in a factory dir and a state dir of the scenario's own
+(OCTO_FEATHER_SCRATCH, XDG_STATE_HOME), so nothing here reads or writes the box's peaks. Low free
+space is faked through the need the command reads, a recorded peak no filesystem holds, never by
+filling the disk.
+
+follows: with nothing measured, `need gate` prints the df line, the free space and the default
+need (exit 0); a gate run that wrote 3 MB records its peak, and the next `need gate` is that peak
+plus the 25% margin, naming the run (its start, cwd and exit); a qc run whose gate run inside it
+wrote 6 MB records a qc peak of at least that, and the gate need follows the larger run.
+refused: a recorded gate peak over the filesystem's size: `need gate` exits 75 with the df line,
+the need and its source run, and the holders: a stale root and a live one by size with their state,
+and the largest entry beside the factory dir; `run gate` refuses at once, exit 75, the same report
+on stderr, its command never run; a qc run (no such peak) still runs.
+check_tests: a kit copy's `just check-tests` (gate_scratch.py's world) green records a gate peak
+`need gate` names; with a gate peak no filesystem holds recorded after it, the next `just
+check-tests` refuses at once, non-zero, with the df line, the need and the holders, and no item
+runs.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import signal
+import subprocess
+import time
+from typing import TYPE_CHECKING
+
+from gate_scratch import env as gate_env
+from gate_scratch import world as gate_world
+from testkit import ROOT, Scratch, main
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+CMD = str(ROOT / "scripts" / "octo-feather-scratch")
+HUGE = 1 << 60  # bytes: more than any filesystem a box holds
+NEED = re.compile(
+    r"^need: ([0-9.]+) ([KMG]?B) for a (\w+) run \(peak ([0-9.]+) ([KMG]?B) \+ 25% margin;"
+    r" the largest of (\d+) \w+ runs? in the last 7 days: started (\S+) in (.+), exit (\d+);",
+    re.MULTILINE,
+)
+UNITS = {"B": 1, "KB": 1 << 10, "MB": 1 << 20, "GB": 1 << 30}
+
+
+def world(s: Scratch) -> Path:
+    f = s.root / "factory"
+    s.env |= {
+        "OCTO_FEATHER_SCRATCH": str(f),
+        "XDG_STATE_HOME": str(s.root / "state"),
+        "HERDR_SESSION": "",
+    }
+    s.env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
+    return f
+
+
+def mb(n: str, unit: str) -> float:
+    return float(n) * UNITS[unit] / (1 << 20)
+
+
+def need_of(out: str) -> dict[str, object]:
+    m = NEED.search(out)
+    assert m, f"no measured need line:\n{out}"
+    need, nu, kind, peak, pu, count, start, cwd, rc = m.groups()
+    return {
+        "need": mb(need, nu),
+        "kind": kind,
+        "peak": mb(peak, pu),
+        "count": int(count),
+        "start": start,
+        "cwd": cwd,
+        "exit": int(rc),
+    }
+
+
+def df_line(out: str) -> None:
+    first = out.splitlines()[:2]
+    assert len(first) == 2, f"want df's header and line:\n{out}"
+    assert first[0].startswith("Filesystem"), f"want df's header first:\n{out}"
+    assert first[1].split()[-1].startswith("/"), f"want df's line:\n{out}"
+
+
+def huge(s: Scratch, kind: str) -> None:
+    """A KIND peak no filesystem holds, recorded as a run's line (the command's PEAKS form)."""
+    line = {
+        "kind": kind,
+        "start": "2026-12-06T00:00:00Z",
+        "end": time.time(),
+        "cwd": "/elsewhere",
+        "pid": 1,
+        "exit": 0,
+        "peak": HUGE,
+        "samples": 1,
+        "parent": None,
+    }
+    d = s.root / "state" / "octo-feather"
+    d.mkdir(parents=True, exist_ok=True)
+    with (d / "scratch-peaks.jsonl").open("a") as out:
+        out.write(json.dumps(line) + "\n")
+
+
+def follows(s: Scratch) -> None:
+    world(s)
+    fresh = s.run([CMD, "need", "gate"]).out
+    df_line(fresh)
+    assert re.search(r"^free: [0-9.]+ [KMG]?B on the filesystem holding ", fresh, re.MULTILINE), (
+        fresh
+    )
+    assert "need: 2.0 GB for a gate run (the default 2.0 GB: no gate run measured yet" in fresh
+    assert fresh.endswith("enough: the free space covers the need"), fresh
+
+    s.run([CMD, "run", "gate", "--", "sh", "-c", 'head -c 3000000 /dev/zero > "$TMPDIR/x"'])
+    one = need_of(s.run([CMD, "need", "gate"]).out)
+    assert 2.8 < float(str(one["peak"])) < 3.3, f"3 MB written, peak {one}"
+    assert abs(float(str(one["need"])) - 1.25 * float(str(one["peak"]))) < 0.1, one
+    assert (one["count"], one["cwd"], one["exit"]) == (1, str(s.root), 0), one
+
+    inner = f"{CMD} run gate -- sh -c 'head -c 6000000 /dev/zero > \"$TMPDIR/x\"'"
+    s.run([CMD, "run", "qc", "--", "sh", "-c", inner])
+    qc = need_of(s.run([CMD, "need", "qc"]).out)
+    assert float(str(qc["peak"])) > 5.6, f"its gate wrote 6 MB, qc peak {qc}"
+    two = need_of(s.run([CMD, "need", "gate"]).out)
+    assert two["count"] == 2, two
+    assert 5.6 < float(str(two["peak"])) < 6.2, two
+
+
+def refused(s: Scratch) -> None:
+    f = world(s)
+    began = s.root / "began"
+    with (s.root / "out").open("w") as out:
+        live = subprocess.Popen(
+            [CMD, "run", "qc", "--", "sh", "-c", f'touch "{began}"; exec sleep 60'],
+            env=s.env,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        dead = subprocess.Popen(
+            [
+                CMD,
+                "run",
+                "gate",
+                "--",
+                "sh",
+                "-c",
+                'head -c 2000000 /dev/zero > "$TMPDIR/x"; sleep 60',
+            ],
+            env=s.env,
+            stdout=out,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+    try:
+        for _ in range(200):
+            gates = list(f.glob("gate.*"))
+            if began.exists() and gates and any((g / "x").exists() for g in gates):
+                break
+            time.sleep(0.05)
+        time.sleep(0.3)  # x written whole
+        os.killpg(dead.pid, signal.SIGKILL)
+        dead.wait()
+        (s.root / "beside").mkdir()
+        (s.root / "beside" / "big").write_bytes(b"\0" * 5_000_000)
+        huge(s, "gate")
+
+        got = s.run([CMD, "need", "gate"], want=75).out
+        df_line(got)
+        n = need_of(got)
+        assert (n["start"], n["cwd"]) == ("2026-12-06T00:00:00Z", "/elsewhere"), n
+        assert re.search(
+            r"^short: [0-9.]+ GB more free space needed; what holds it:$", got, re.MULTILINE
+        )
+        rows = got.split("factory roots, largest first:\n", 1)[-1].splitlines()
+        assert re.match(r"^ +1\.9 MB  stale  gate  ", rows[0]), (
+            f"want the killed root first:\n{got}"
+        )
+        assert re.match(r"^ +[0-9.]+ KB  live  qc  ", rows[1]), f"want the live root:\n{got}"
+        beside = got.split(f"largest beside it in {s.root}:\n", 1)[-1].splitlines()
+        assert beside[0].endswith(str(s.root / "beside")), got
+        assert " 4.8 MB  " in beside[0], got
+
+        t = time.monotonic()
+        ran = s.run([CMD, "run", "gate", "--", "touch", str(s.root / "ran")], want=75)
+        assert time.monotonic() - t < 30, "want the refusal at once"
+        assert not (s.root / "ran").exists(), "refused, yet its command ran"
+        assert "run gate: refused, the free space is below a gate run's need" in ran.err, ran
+        assert "short: " in ran.err, ran
+        assert str(s.root / "beside") in ran.err, ran
+        df_line(ran.err.split("nothing run\n", 1)[1])
+        s.run([CMD, "run", "qc", "--", "touch", str(s.root / "ran")])
+        assert (s.root / "ran").exists(), "a qc run, no qc peak over the free space, never ran"
+    finally:
+        os.killpg(live.pid, signal.SIGTERM)
+        live.wait()
+
+
+def check_tests(s: Scratch) -> None:
+    k, f = gate_world(s)
+    e = gate_env(s, f)
+    green = subprocess.run(
+        ["just", "check-tests"],  # noqa: S607
+        cwd=k,
+        env=e,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert green.returncode == 0, (
+        f"green gate: exit {green.returncode}\n{green.stdout}{green.stderr}"
+    )
+    measured = need_of(s.run([CMD, "need", "gate"], env=e).out)
+    assert (measured["count"], measured["cwd"]) == (1, str(k)), measured
+    huge(s, "gate")
+    (s.root / "probe").write_text("")
+    t = time.monotonic()
+    red = subprocess.run(
+        ["just", "check-tests"],  # noqa: S607
+        cwd=k,
+        env=e,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    out = red.stdout + red.stderr
+    assert red.returncode == 75, f"want refused, exit 75: {red.returncode}\n{out}"
+    assert time.monotonic() - t < 30, f"want the refusal at once\n{out}"
+    assert "run gate: refused, the free space is below a gate run's need" in out, out
+    df_line(out.split("nothing run\n", 1)[1])
+    assert need_of(out)["cwd"] == "/elsewhere", out
+    assert "short: " in out, out
+    assert "largest beside it in " in out, out
+    assert (s.root / "probe").read_text() == "", f"an item ran: {(s.root / 'probe').read_text()}"
+
+
+if __name__ == "__main__":
+    main(follows, refused, check_tests)
