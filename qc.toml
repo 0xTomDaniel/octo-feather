@@ -868,6 +868,15 @@ covers = [".gitattributes", "scripts/octo-feather-spec-status", "scripts/pi-role
 [demo."issue-lifecycle#acceptance-status-rows-refuse"]
 covers = [".gitattributes", "scripts/octo-feather-spec-status", "scripts/pi-role"]
 
+# Proven by tests/gate/kit/test_merge_ask_status_rows.py (the rule: issue-lifecycle #spec-status-file; `octo-feather-lane
+# --help`, merge-ask, Status files): merge-ask on real merges of main, with no driver in the caller's env, its recording
+# declared (#1485).
+[demo."issue-lifecycle#acceptance-status-rows-prove"]
+covers = ["scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/gate/kit/merge_ask_status_rows.py", "tests/gate/kit/testkit/recordings/merge-ask-status-rows-1485.json"]
+
+[demo."issue-lifecycle#acceptance-status-rows-hand"]
+covers = ["scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/gate/kit/merge_ask_status_rows.py", "tests/gate/kit/testkit/recordings/merge-ask-status-rows-1485.json"]
+
 # prototyping (#1444, #1479): judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict): run
 # 20261205T164221Z-26d8c9, 3 runs per case at 7ced316c, and discovery-near-clean-spec from run 20261205T201224Z-c961dc,
 # 3 runs at f784b50d (its 26d8c9 run 2 was the cleanup-record flake fixed by #1498); generated evidence: evidence/2026-12-05-gh1469-prototyper-messages.md.

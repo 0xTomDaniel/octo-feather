@@ -214,8 +214,7 @@ def merge_driver_env() -> dict[str, str]:
         sys.exit(f"pi-role: GIT_CONFIG_COUNT={raw!r} in the caller's env is no count (git's GIT_CONFIG_COUNT)")
     n = int(raw)
     pairs = [(os.environ.get(f"GIT_CONFIG_KEY_{i}", ""), os.environ.get(f"GIT_CONFIG_VALUE_{i}", "")) for i in range(n)]
-    script = os.path.join(os.path.dirname(os.path.realpath(__file__)), "octo-feather-spec-status")
-    value = f"{shlex.quote(script)} merge %O %A %B %P"
+    value = merge_driver()
     keys = [k for k, _ in pairs]
     if MERGE_DRIVER_KEY in keys:
         pairs[keys.index(MERGE_DRIVER_KEY)] = (MERGE_DRIVER_KEY, value)
@@ -225,6 +224,13 @@ def merge_driver_env() -> dict[str, str]:
     for i, (k, v) in enumerate(pairs):
         env |= {f"GIT_CONFIG_KEY_{i}": k, f"GIT_CONFIG_VALUE_{i}": v}
     return env
+
+
+def merge_driver() -> str:
+    """The status-file merge driver's command, MERGE_DRIVER_KEY's value (pi-role --help, Merge driver): the one source,
+    for every launch's env and for the merge ask's own git reads (scripts/merge_ask.py, driver_config)."""
+    script = os.path.join(os.path.dirname(os.path.realpath(__file__)), "octo-feather-spec-status")
+    return f"{shlex.quote(script)} merge %O %A %B %P"
 
 
 TABLE = re.compile(r"^\s*\[")
