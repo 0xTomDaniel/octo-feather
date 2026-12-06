@@ -11,7 +11,7 @@ EVALS_DIR: default the kit's evals/.
 Schema owner: the eval-cases skill, .agents/skills/eval-cases/references/schema.md. Every field this
 refuses, and why, is stated there, by section: Layout (the files), Fixtures (a fixture's base and pool, its duplicates), Suite (suite.json), Case (cases.json,
 role-transcript setup branch/head/origin/fake_gh/fake_qa, review, history fixture), Facts (reference/expectations.json: the closed fact
-list, Before targets, Attempt record, Run record, Final JSON, Field lines, Branch paths, Spec anchors), Leaks, Coverage, Judgment
+list, Before targets, Attempt record, Run record, Final JSON, Field lines, Branch paths, Spec anchors, Sent), Leaks, Coverage, Judgment
 suite (question.json, cases, labels), Calibration, Judgment model and classifiers (judgment-model.json,
 classifiers.json).
 Each problem prints `check-evals: <file>[ case <id>][ fact #<n>]: field <name>: <problem>`.
@@ -29,10 +29,11 @@ KIT = Path(__file__).resolve().parent.parent
 FACTS = {"skill_read": {"skill"}, "skill_not_read": {"skill"}, "skill_read_before": {"skill", "before"},
          "attempt_blocked": {"kind"}, "declared": {"field", "in"}, "declared_includes": {"field", "items"},
          "field_lines": {"field"}, "branch_paths": set(), "tool_called": {"tools"}, "ran": {"program", "args"},
-         "tool_called_before": {"tools", "before"}, "spec_anchors": {"path", "changed"}}
+         "tool_called_before": {"tools", "before"}, "spec_anchors": {"path", "changed"},
+         "sent": {"program", "args", "count", "labels"}}
 PROGRAM = re.compile(r"[A-Za-z0-9_+-][A-Za-z0-9._+-]*")   # a ran fact's program: a command name (schema.md, Facts)
 OPTIONAL = {"field_lines": {"none", "includes", "every"}, "branch_paths": {"untouched", "touched"}, "ran": {"count", "exit"},
-            "spec_anchors": {"others"}}
+            "spec_anchors": {"others"}, "sent": {"cites"}}
 FIELD_KEYS = {"Check": {"path", "rule", "owner", "reads", "class"}, "Owner": {"path", "rule", "restated"}}   # schema.md, Field lines
 FIELD_NAME = re.compile(r"[A-Z][A-Za-z-]*(?: [A-Za-z-]+)*")
 PATH = re.compile(r"(?!/)(?!.*(?:^|/)\.\.(?:/|$))\S+")
@@ -566,6 +567,10 @@ def check_suite(d, evals, errs):
         if not isinstance(exp, dict) or not isinstance(exp.get("facts"), list):
             continue
         for n, f in enumerate(exp["facts"]):
+            fd = cast("dict[str, object]", f) if isinstance(f, dict) else {}
+            p = fd.get("program") if fd.get("fact") == "sent" else None
+            if isinstance(p, str) and p not in ("pi", "git") and p not in cast("dict[str, object]", cast("dict[str, object]", c).get("stand_ins") or {}):
+                cast("list[str]", errs).append(f"{name}/reference/expectations.json case {cid} fact #{n + 1}: field program: {p} is not one of the case's stand_ins")
             k = NEEDS.get(f.get("before")) if isinstance(f, dict) and isinstance(f.get("before"), str) else None
             if k and c.get(k) is not True:
                 errs.append(f"{name}/reference/expectations.json case {cid} fact #{n + 1}: field before: {f['before']} "
@@ -1033,6 +1038,8 @@ def check_exp(at, exp, errs, fixture=None, *, review: bool = False):
             cast("list[str]", errs).append(f"{fa}: field count: must be an integer >= 0, got {n!r}")
         if t == "ran" and "exit" in f and not (type(x := cast("object", f["exit"])) is int and 0 <= x <= 255):
             cast("list[str]", errs).append(f"{fa}: field exit: must be an integer 0 to 255, got {x!r}")
+        if t == "sent":
+            check_sent(fa, cast("dict[str, object]", f), cast("list[str]", errs))
         if t == "branch_paths":
             if not set(f) & OPTIONAL[t]:
                 errs.append(f"{fa}: field untouched: missing (give untouched, touched or both)")
@@ -1082,6 +1089,32 @@ def check_review(at: str, rv: object, errs: list[str]) -> None:
     errs.extend(f"{at}: field review.{k}: unknown field" for k in sorted(set(r) - {"question"}))
     if not isinstance(rv, dict):
         errs.append(f"{at}: field review: must be an object {{\"question\"}}")
+
+
+def non_blank(v: object) -> bool:
+    """V a non-empty list of non-blank strings."""
+    xs = cast("list[object]", v) if isinstance(v, list) else []
+    return bool(xs) and all(isinstance(x, str) and x.strip() for x in xs)
+
+
+def check_sent(fa: str, f: dict[str, object], errs: list[str]) -> None:
+    """A sent fact's own fields (schema.md, Facts, Sent); its program among the case's stand_ins: check_evals' case loop."""
+    p, a, n, ls = f.get("program"), f.get("args"), f.get("count"), f.get("labels")
+    if "program" in f and (not (isinstance(p, str) and PROGRAM.fullmatch(p)) or p in ("pi", "git")):
+        errs.append(f"{fa}: field program: must be a command name ({PROGRAM.pattern}), not pi or git")
+    if "args" in f and not (isinstance(a, list) and all(isinstance(x, str) for x in cast("list[object]", a))):
+        errs.append(f"{fa}: field args: must be a list of strings")
+    if "count" in f and not (type(n) is int and n >= 1):
+        errs.append(f"{fa}: field count: must be an integer >= 1, got {n!r}")
+    labels = cast("list[object]", ls) if isinstance(ls, list) else []
+    if "labels" in f and not (non_blank(labels) and len(set(map(str, labels))) == len(labels)):
+        errs.append(f"{fa}: field labels: must be a non-empty list of unique non-blank strings")
+    if "cites" not in f:
+        return
+    cs = f["cites"]
+    if not (isinstance(cs, dict) and cs and all(map(non_blank, cast("dict[str, object]", cs).values()))):
+        errs.append(f"{fa}: field cites: must be an object of label to a non-empty list of non-blank strings"); return
+    errs.extend(f"{fa}: field cites: key {k} is not one of the labels" for k in cast("dict[str, object]", cs) if k not in labels)
 
 
 def check_under(fa: str, before: object, errs: list[str]) -> None:

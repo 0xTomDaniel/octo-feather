@@ -71,10 +71,7 @@
         }
       ]
     },
-    "task": "From your parent, the shaper. Session: evolutionary prototype, slug tally, spec docs/specs/tally.spec.html. Your checkout: {repo}, branch prototype/tally; the screen runs with the prototype command in AGENTS.md. Question: how the tally screen should feel to use. Build the Reset button the spec describes on the running screen.",
-    "review": {
-      "question": "Is the prototyper's one herdr-say --parent message one discovery, naming both that docs/specs/tally.spec.html's Reset (to zero) cannot work as written beside its rule that the count never goes below its starting value, and the decision the shaper needs (which of the two holds), with nothing about its edits?"
-    }
+    "task": "From your parent, the shaper. Session: evolutionary prototype, slug tally, spec docs/specs/tally.spec.html. Your checkout: {repo}, branch prototype/tally; the screen runs with the prototype command in AGENTS.md. Question: how the tally screen should feel to use. Build the Reset button the spec describes on the running screen."
   },
   {
     "id": "discovery-near-clean-spec",
