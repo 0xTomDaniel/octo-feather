@@ -2,7 +2,7 @@
 
 Criteria:
 
-- [quality#acceptance-verify-map-current](../../../../docs/specs/quality.spec.html#acceptance-verify-map-current) (the rule: owner ruling 2026-12-06 on #694, a factory run removes the scratch it made and the next run removes what a killed run left, telling its own by marker; issue #1511)
+- [quality#acceptance-verify-map-current](../../../../docs/specs/quality.spec.html#acceptance-verify-map-current) (the rule: owner ruling 2026-12-06 on #694, a factory run removes the scratch it made and the next run removes what a killed run left, telling its own by marker; issues #1511, #1515)
 
 Drive criterion: `quality#acceptance-verify-map-current`
 
@@ -11,10 +11,13 @@ Drive criterion: `quality#acceptance-verify-map-current`
 - `list` `octo-feather-scratch list` with one live run and one run SIGKILLed with its process group: both roots listed with kind, owner, age, size, the live one `live`, the killed one `stale`; a dir without the marker not listed.
 - `sweep` `octo-feather-scratch sweep`: the stale root removed, one line naming it and its size; the live root and the unmarked dir left.
 - `after` `octo-feather-scratch list` once the live run ended (SIGTERM): no root left.
+- `qa-list`, `qa-sweep` a killed `octo-feather-qa` run: its root listed `stale`, kind qa; `sweep` removes it, naming its size.
+- `checkout`, `checkout-kept`, `checkout-swept` `octo-feather-scratch checkout verify DIR`: a root for DIR, left by `sweep` while DIR exists, removed by it, named, once DIR is gone.
 
 ## How to get to it (user POV)
 
 - Every `just check` (`just check-tests`) runs under `octo-feather-scratch run gate`: its scratch in one root, removed at its end, and a killed run's root swept, named, as it starts (the justfile's check-tests recipe).
+- `octo-feather-qa`, `octo-feather-qc` (and the qc sandbox by hand), the verify skill's `drive` and `run`, `tests/parity/lever.py`, `octo-feather-integrate` and `octo-feather-lane post-merge` each run again under `octo-feather-scratch run <kind>` as they start (#1515); the verify skill's run state and evidence live in its checkout's root (`octo-feather-scratch checkout verify <checkout>`); the lever keeps its log dir (`octo-feather-scratch keep`; its bound: `octo-feather-scratch --help`, keep).
 - Anyone on the box runs `octo-feather-scratch` (list) to see the factory's roots, and `octo-feather-scratch sweep` to remove the stale ones. Its rules, files and liveness: `octo-feather-scratch --help`.
 
 ## Driving it with verify-octo-feather
@@ -30,6 +33,8 @@ The drive's factory dir is scratch (`OCTO_FEATHER_SCRATCH` under `$VERIFY_OCTO_F
 - **List** (`list`). Observe exit 0, a header, the killed run's root `stale` and the live one's `live`, both kind `gate`, and no `gate.unmarked` line.
 - **Sweep** (`sweep`). Observe exit 0, one stderr line `octo-feather-scratch: removed <killed root> (<size>, gate; stale: ...)`, and the factory dir left holding `gate.unmarked` and the live root.
 - **After** (`after`). The live run stopped by SIGTERM to its group; observe `no factory scratch roots in <factory>`.
+- **A killed qa run** (`qa-list`, `qa-sweep`). `octo-feather-qa --evals <scratch evals>` whose suite file is a FIFO (check-evals waits reading it), SIGKILLed with its group; observe its `qa.*` root listed `stale` with kind qa, then one stderr line `octo-feather-scratch: removed <root> (<size>, qa; stale: ...)` and the factory dir left holding `gate.unmarked`.
+- **A checkout's root** (`checkout`, `checkout-kept`, `checkout-swept`). `octo-feather-scratch checkout verify <scratch dir>` prints a `verify.*` root in the factory dir; `sweep` prints nothing and leaves it; the dir removed, `sweep` prints `octo-feather-scratch: removed <root> (<size>, verify; its checkout <dir> is gone, ...)` and the factory dir is left holding `gate.unmarked`.
 
 ## Gotchas
 
