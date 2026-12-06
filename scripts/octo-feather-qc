@@ -1148,7 +1148,8 @@ def covers(args: list[str]) -> int:
     return 0
 
 
-def main(argv: list[str]) -> int:
+def modes(argv: list[str]) -> int | None:
+    """ARGV's exit when it names a mode run before judging (capture, --covers, --stale), else None."""
     if argv[:1] in (["--capture-case"], ["--capture-store"]):
         return captured(argv)
     if argv[:1] == ["--covers"]:   # read only, no model
@@ -1158,6 +1159,12 @@ def main(argv: list[str]) -> int:
         found = [*made_stale(top, git("rev-parse", "HEAD")), *priors(sorted(Path(top, "docs", "specs").glob("*.status.json")))]
         print("".join(f"{c}\n" for c in dict.fromkeys(x.cid for x in found)), end="")
         return 0
+    return None
+
+
+def main(argv: list[str]) -> int:
+    if (rc := modes(argv)) is not None:
+        return rc
     gate_free()
     nosb = "--no-sandbox" in argv
     argv = [a for a in argv if a != "--no-sandbox"]
