@@ -33,8 +33,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261206T003409Z-a18b98b9",
-      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
+      "record": "20261206T025305Z-2ebe177c",
+      "commit": "84e9d4f538a779346eee026064392b28e9a9b70d",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -46,8 +46,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261205T195933Z-c900df88",
-      "commit": "7f04e7bf5a533dff89a0ec5d829c452785d71233",
+      "record": "20261206T025307Z-305ba526",
+      "commit": "84e9d4f538a779346eee026064392b28e9a9b70d",
       "tests": [
         "tests/shape.sh"
       ]
@@ -75,8 +75,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261206T003409Z-07d36092",
-      "commit": "84bbfaaf3fc9e403d70ec2e5a4b6ac8b1c2944a9",
+      "record": "20261206T025307Z-c555fb83",
+      "commit": "84e9d4f538a779346eee026064392b28e9a9b70d",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -153,8 +153,8 @@
     "acceptance-stash-guard": {
       "status": "built",
       "pr": 1309,
-      "record": "20261205T195935Z-2a89b0b2",
-      "commit": "7f04e7bf5a533dff89a0ec5d829c452785d71233",
+      "record": "20261206T025307Z-a0be843e",
+      "commit": "84e9d4f538a779346eee026064392b28e9a9b70d",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
@@ -162,8 +162,8 @@
     "acceptance-stash-guard-private-path": {
       "status": "built",
       "pr": 1324,
-      "record": "20261205T195935Z-0a96b74e",
-      "commit": "7f04e7bf5a533dff89a0ec5d829c452785d71233",
+      "record": "20261206T025308Z-270825da",
+      "commit": "84e9d4f538a779346eee026064392b28e9a9b70d",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
