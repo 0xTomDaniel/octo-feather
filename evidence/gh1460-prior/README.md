@@ -49,6 +49,6 @@ Its recorded case: realcase PR #77 (tests/gate/kit/lane_merge_prior.py).
 
 ## Result
 
-At 657f2e09ebfc (origin/main, the merge base): 89 rows, none left out (comms 21, index 1, issue-lifecycle 12,
+At 45a0b87ae982 (origin/main, the merge base): 89 rows, none left out (comms 21, index 1, issue-lifecycle 12,
 judgment 3, overview 2, quality 15, remote 5, roles 12, skills 8, spend 4, templates 6; prototyping none, `prior_at`
 alone).
