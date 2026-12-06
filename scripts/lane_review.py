@@ -48,6 +48,7 @@ OWNER_SHAPE = re.compile(r"`?([^`\s|]+?)`?:\s+(\S[^|]*?)\s*\|\s*restated:\s*(\S[
 OWNERS_LINE = re.compile(r"^Owners:[ \t]*(.*?)\s*$")
 FIELD_LINE = re.compile(r"^([A-Z][A-Za-z-]*(?: [A-Za-z-]+)*):[ \t]*(.*?)\s*$")
 AT_LINE = re.compile(r":\d+$")   # `<path>:<line>`: the path alone
+RULING_WORD = re.compile(r"\brulings?\b", re.IGNORECASE)   # a field naming a ruling (verdict, Ruling covers)
 
 
 def owner_lines(text: str) -> tuple[list[dict], bool, list[str]]:
@@ -138,6 +139,11 @@ def cmd_verdict(args: list[str]) -> int:
     if bad := [u for u in covers if not merge_ask.ruling_form(u)]:
         raise Refuse(f"`Ruling covers: {bad[0]}` is not `Ruling covers: <the URL of the GitHub issue or issue comment "
                      "where the owner's ruling is written>`, as the call links it; fix the report, then rerun")
+    if other := next((m.group(1) for ln in outside(report) if (m := FIELD_LINE.match(ln))
+                      and m.group(1) != "Ruling covers" and RULING_WORD.search(m.group(1))), None):
+        raise Refuse(f"`{other}:` names a ruling in another form: name each ruling the review covers on its own line "
+                     "`Ruling covers: <url>`, the URL exactly as the call's log links it (its `ruling`), the only "
+                     "form merge-ask reads; fix the report, then rerun")
     d = pr_view(pr, "headRefOid,baseRefName,comments", repo)
     head = cast("str", d["headRefOid"])
     at = [oid for oid, _ in pr_commits(pr, head, pr_base(cast("str | None", d["baseRefName"]) or "", None)) if head_matches(want, oid)]
@@ -427,7 +433,9 @@ lines and `Opt-out cleared: <commit sha>` lines (form: Report fields, above; ref
 nothing after its colon, a cleared value that is no sha), with those of the comment it replaces kept: only
 merge-ask's tier reads them (merge-ask, Reasons). The header carries the report's `Ruling covers:
 <url>` lines too, each the URL a spec call links as its ruling (scripts/octo-feather-spec-status, call log; refused
-in another form): the reviewer's word that the owner's ruling covers that call's change (merge-ask's tier, below);
+in another form, as is any other field line in scope whose name holds the word ruling or rulings, as
+`Rulings: ... covered by #1458's ...`, naming that field and this form): the reviewer's word that the
+owner's ruling covers that call's change (merge-ask's tier, below);
 each post carries the report's own, never an earlier round's. HEAD is the head the review judged, H, a commit
 of the PR (7+ hex prefix); the comment names it (`Head:`) and the PR's head when posted (`PR head:`).
 Review rounds (rule: issue-lifecycle #lanes-one-head, #acceptance-verdict-covers-lane): the report's one `Range:`

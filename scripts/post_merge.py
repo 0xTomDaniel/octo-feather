@@ -1307,15 +1307,21 @@ def _children_cpu() -> float:
 def map_end(lanes: Path, result: str, status: str, show: Callable[[str], None]) -> int:
     """The map job unit's stop hook (--help, step 5): a job that ended with a build still running
     (killed, timed out, crashed) has that build recorded failed, its scratch worktree removed, the
-    queued merge dropped, and its lane's director told once; else nothing."""
+    queued merge dropped, and its lane's director told once; one killed at its limit while still
+    waiting for a fast-run turn (no scratch tree yet: map_job) is recorded and told as never having
+    got a turn, no failed build (#1451); else nothing."""
     at = top()
     maps = map_dir(at)
     why = f"unit {_map_unit(maps)} ended {result} ({status}) while building"
     with _build_locked(maps) as b:
         r, q = b["running"], b["queued"]
+        waited = bool(r) and result == "timeout" and not r.get("tree")
+        if waited:
+            why = f"unit {_map_unit(maps)} ended {result} ({status}) still waiting for a turn"
         if r:
             b["last"] = {"merge": r.get("merge"), "lane": r.get("lane"), "pr": r.get("pr")}
-            b["last"] |= {"full": r.get("full"), "result": "failed", "why": why, "ended": now()}
+            b["last"] |= {"full": r.get("full"), "result": "no turn" if waited else "failed"}
+            b["last"] |= {"why": why, "ended": now()}
             b["running"] = b["queued"] = None
     show(f"map job unit {_map_unit(maps)} ended: {result} ({status})")
     if not r:
@@ -1325,6 +1331,14 @@ def map_end(lanes: Path, result: str, status: str, show: Callable[[str], None]) 
         _git(at, "worktree", "prune", ok=(0, 128), what="clone")
     if q:
         why += f"; queued {str(q.get('merge'))[:12]} not built (the next merge's routine builds)"
+    if waited:
+        m = str(r.get("merge"))
+        msg = (
+            f"coverage map job for {m[:12]} (lane {r.get('lane')}, PR #{r.get('pr')}) never got a "
+            f"fast-run turn before its limit ({why}): no build ran, no map written for {m[:12]}, "
+            "the previous map stays the one just fast selects from; the next merge's routine builds"
+        )
+        return tell_director(lanes, str(r.get("lane")), f"coverage map {m}", msg, show)
     return _map_told(lanes, r, why, show)
 
 
@@ -2698,6 +2712,15 @@ _STEPS: tuple[tuple[str, Callable[[PostMerge], str]], ...] = (
 STEPS = tuple(name for name, _ in _STEPS)  # the steps' names, in order
 
 
+def _said(s: Step) -> str:
+    """S's word in its step line, the summary and the close report: its outcome, but step 5's ok
+    the map job's own word, as its line starts (_map: started, queued, already done, already
+    started, already queued, skipped, not started), never ok for a build not ended (#1451). The
+    outcome itself, which resume reads, stays."""
+    got = re.match(r"coverage map: ([a-z ]+): ", s.line) if s.name == "coverage map" else None
+    return got[1] if got and s.outcome == "ok" else s.outcome
+
+
 def _outcome(step: Callable[[PostMerge], str]) -> Callable[[PostMerge], tuple[Outcome, str]]:
     """STEP as run takes it: its line, and ok, or stopped on a refusal or gh's unexpected data,
     or pending."""
@@ -2721,13 +2744,14 @@ def post_merge(pm: PostMerge, show: Callable[[str], None]) -> Ran:
 
     def shown(s: Step, how: Literal["recorded", "ran"]) -> None:
         again = f" (recorded {s.at}, not rerun)" if how == "recorded" else ""
-        show(f"step {s.number} {s.name}: {s.outcome}: {s.line}{again}")
+        show(f"step {s.number} {s.name}: {_said(s)}: {s.line}{again}")
 
     steps = [(name, _outcome(step)) for name, step in _STEPS]
     rec = run(pm.lane, pm, steps, shown, records(pm.lanes))
     ran = rec.steps
     outcomes = [f"step {s.number} {s.name} {s.outcome}" for s in ran]
     outcomes += [f"step {n} {name} not run" for n, name in enumerate(STEPS, 1) if n > len(ran)]
+    summary = [f"step {s.number} {s.name} {_said(s)}" for s in ran] + outcomes[len(ran) :]
     told = (
         f"; NOT told: {', '.join(pm.not_told)} (step 7 names each re-send)" if pm.not_told else ""
     )
@@ -2741,7 +2765,7 @@ def post_merge(pm: PostMerge, show: Callable[[str], None]) -> Ran:
     if pm.map_failed:  # step 5's build not started: a failed build, told once (--help, step 5)
         r = {"merge": pm.merge, "lane": pm.lane, "pr": pm.pr}
         unsent |= _map_told(pm.lanes, r, pm.map_failed, show)
-    show(f"post-merge {pm.lane} PR #{pm.pr}: {'; '.join(outcomes)}{told}")
+    show(f"post-merge {pm.lane} PR #{pm.pr}: {'; '.join(summary)}{told}")
     if unsent:
         return Ran(rec, 1)
     if all(o.endswith((" ok", " pending")) for o in outcomes):
@@ -2991,7 +3015,7 @@ def _tell_end(lanes: Path, rec: Record, show: Callable[[str], None]) -> int:
         return 0
     t7 = rec.steps[-1].line
     kept = [x for x in t7.split("; ") if "kept" in x]
-    summary = "; ".join(f"step {s.number} {s.name} {s.outcome}" for s in rec.steps)
+    summary = "; ".join(f"step {s.number} {s.name} {_said(s)}" for s in rec.steps)
     closed = f"lane {rec.lane} closed: PR #{rec.pr} merged as {rec.merge[:12]}; post-merge"
     msg = " | ".join(
         [
@@ -3966,8 +3990,14 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    leaves every map as it was, so select keeps the previous one, and tells the merge's
                    lane's director once (`coverage map build for <m> (lane <lane>, PR #<n>) failed: <why>;
                    ...`, as the routine's stops are told); a unit ended while building has that recorded
-                   by its stop hook, its scratch worktree removed and the queued merge dropped. Always ok:
-                   it never stops the routine.
+                   by its stop hook, its scratch worktree removed and the queued merge dropped. A unit
+                   killed at its limit while still waiting for a fast-run turn built nothing: its stop
+                   hook records it `no turn`, drops the queued merge, and tells the director once that the
+                   job never got a turn (`coverage map job for <m> (lane <lane>, PR #<n>) never got a
+                   fast-run turn before its limit (<why>): ...`), no failed build (#1451). Always ok: it
+                   never stops the routine; its word in the step line, the summary and the close report is
+                   the map's own (started, queued, already done, already started, already queued, skipped,
+                   not started), never ok for a build not ended (#1451).
                    Then the parity pass (#1363; quality #acceptance-parity-pass-due, #acceptance-parity-pass-capped,
                    #acceptance-parity-pass-told, #acceptance-parity-network-free), its line after the map's, `; `
                    between: where the merge commit holds no tests/parity/lever.py, `parity pass: skipped: <checkout>
@@ -4079,7 +4109,7 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    deleted only when it is an ancestor of the merge commit; then `git push origin --delete <branch>`
                    when origin has it. Gone already prints `already`; review rows, spools and records stay
 Each step prints one line as it finishes, `step <n> <name>: ok: <what>` or `step <n> <name>: stopped: <why>`;
-a stopped step runs no later step. The last line is the summary, each step's outcome (ok, stopped, not run):
+a stopped step runs no later step (step 5's ok is the map's word: step 5). The last line is the summary, each step's outcome (ok, stopped, not run):
 `post-merge <lane> PR #<n>: step 1 merged ok; step 2 main CI ok`, ending `; NOT told: <lane> <pane>, ... (step 7
 names each re-send)` when step 7 failed a send. Exit 0 when every step is ok, 1 when one (not merged, merged at another head, a red run named by its URL, no run within the bound, a watch that failed,
 a checkout kept, a supervisor not told, a teardown refusal), 3 when steps 1-7 are ok and step 8 is pending (the run at the merge; the
