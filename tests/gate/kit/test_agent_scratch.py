@@ -5,7 +5,7 @@ import sys
 from collections.abc import Callable
 
 import pytest
-from agent_scratch import closed, killed, parked
+from agent_scratch import closed, expired, killed, parked
 
 Case = Callable[..., None]
 linux = pytest.mark.skipif(sys.platform == "darwin", reason="the Herdr stand-in reads /proc")
@@ -19,6 +19,11 @@ def test_agent_scratch_closed(case: Case) -> None:
 @linux
 def test_agent_scratch_parked(case: Case) -> None:
     case(parked)
+
+
+@linux
+def test_agent_scratch_expired(case: Case) -> None:
+    case(expired)
 
 
 @linux

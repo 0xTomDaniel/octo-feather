@@ -11,7 +11,9 @@ gone after herdr-close of the space.
 parked: an agent parked keeps its root through `sweep`, listed parked; resumed, its TMPDIR is that
 root again, the file still there, listed live at its new pane.
 killed: an agent whose tab closed and Pi died without herdr-close leaves its root stale; `sweep`
-removes it, naming it, and leaves a live agent's root."""
+removes it, naming it, and leaves a live agent's root.
+expired: a root parked 15 days ago is removed by `sweep`, named parked; one parked 13 days ago
+stays; the first agent resumed gets a new root."""
 
 from __future__ import annotations
 
@@ -27,6 +29,7 @@ from testkit import Scratch, main
 
 MARKER = ".octo-feather-scratch.json"  # the marker (octo-feather-scratch --help, Files)
 HOUR = 3600
+DAY = 86400
 
 
 def tmpdir(f: Factory, pane: str) -> Path:
@@ -34,9 +37,9 @@ def tmpdir(f: Factory, pane: str) -> Path:
     return Path(cast("dict[str, str]", f.agents()[pane]["env"])["TMPDIR"])
 
 
-def aged(root: Path) -> None:
-    """ROOT's marker an hour old, as an agent started that long ago leaves it."""
-    then = time.time() - HOUR
+def aged(root: Path, seconds: float = HOUR) -> None:
+    """ROOT's marker SECONDS old (an hour), as an agent started or parked then leaves it."""
+    then = time.time() - seconds
     os.utime(root / MARKER, (then, then))
 
 
@@ -110,6 +113,40 @@ def parked(s: Scratch) -> None:
         f.close()
 
 
+def resume(f: Factory, session: str) -> str:
+    """SESSION resumed by herdr-spawn --resume in w1; its pane."""
+    spawn = f.kit / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-spawn"
+    args = ["--workspace", "w1", "--name", "implementer-a", "--role", "implementer"]
+    out = f.s.run([str(spawn), *args, "--cwd", str(f.wt), "--resume", session]).out
+    return dict(x.split("=", 1) for x in out.split())["pane"]
+
+
+def expired(s: Scratch) -> None:
+    f = Factory(s)
+    try:
+        a, b = f.launch("implementer-a"), f.launch("implementer-b")
+        ta, tb, session = tmpdir(f, a), tmpdir(f, b), f.session(a)
+        pis = [p for p in f.procs if p.pid in (f.agents()[x]["pi_pid"] for x in (a, b))]
+        herdr_close(f, "--park", a)
+        herdr_close(f, "--park", b)
+        for pi in pis:  # the stand-in Pis ended, as a park's scope stop ends the real ones
+            pi.kill()
+            pi.wait()
+        aged(ta, 15 * DAY)
+        aged(tb, 13 * DAY)
+        swept = scratch(f, "sweep")
+        assert not ta.exists(), f"{ta} parked 15 days ago kept by sweep: {swept}"
+        assert f"removed {ta} (" in swept, swept
+        assert "parked" in swept, f"want the removal to say it was parked: {swept}"
+        assert tb.is_dir(), f"{tb} parked 13 days ago swept: {swept}"
+        pane = resume(f, session)
+        got = tmpdir(f, pane)
+        assert got.is_dir(), f"resumed after expiry: TMPDIR {got} not made"
+        assert got != ta, f"resumed after expiry got the removed root {ta}"
+    finally:
+        f.close()
+
+
 def killed(s: Scratch) -> None:
     f = Factory(s)
     try:
@@ -135,4 +172,4 @@ def killed(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(closed, parked, killed)
+    main(closed, parked, expired, killed)

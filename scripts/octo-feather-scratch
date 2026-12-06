@@ -37,8 +37,9 @@ removes one there (the stated limit).
       Sweeps (as sweep), then prints SESSION's root: its parked one again (a resume), else a new
       root agent.XXXXXXXX; PANE, when given, recorded as its pane.
   octo-feather-scratch park SESSION [SESSION...]
-      Marks each SESSION's root parked: sweep leaves it, list shows it parked, until a resume's
-      agent takes it again. No root: nothing done.
+      Marks each SESSION's root parked: list shows it parked, and sweep leaves it until a resume's
+      agent takes it again, or until PARKED_MAX (14 days) after the park, when sweep removes it,
+      named; a resume after that gets a new root (TMPDIR is scratch). No root: nothing done.
   octo-feather-scratch close SESSION [SESSION...]
       Removes each SESSION's root, named with its size on stderr. No root: nothing done.
 
@@ -109,6 +110,7 @@ ENV = "OCTO_FEATHER_SCRATCH"
 MARKER = ".octo-feather-scratch.json"
 KEEP = 3  # kept roots per kind
 MIN_AGE = 600  # seconds: a stale root younger than this stays (docstring, Liveness)
+PARKED_MAX = 14 * 86400  # seconds: a parked agent root older than this is swept (Agent roots)
 KIND = re.compile(r"[a-z][a-z0-9-]*")
 SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 ME = "octo-feather-scratch"
@@ -352,7 +354,10 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
     extra = set(over_bound(rs, kind))
     removed = 0
     for r in rs:
-        if (r.kept and r not in extra) or r.parked or (r.kind == AGENT and not PROC.is_dir()):
+        expired = r.parked and time.time() - r.start >= PARKED_MAX
+        if (r.kept and r not in extra) or (r.parked and not expired):
+            continue
+        if r.kind == AGENT and not PROC.is_dir() and not expired:
             continue
         if not r.kept and (not stale or time.time() - r.start < MIN_AGE):
             continue
@@ -363,6 +368,8 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
             why = (
                 f"kept evidence past the newest {KEEP} of kind {r.kind}"
                 if r.kept
+                else f"parked {age(r.start)} ago, never resumed (bound {PARKED_MAX // 86400} days)"
+                if r.parked
                 else f"stale: no process holds or uses it; owner {owner(r)}, {age(r.start)} old"
             )
             if left := remove(r.path):
