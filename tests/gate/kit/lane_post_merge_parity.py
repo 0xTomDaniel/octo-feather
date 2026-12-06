@@ -47,7 +47,8 @@ told: the last pass, 8 days before, proved a to d at B; at M3 (PR 9) b fails and
 director gets one message naming each with its lever line and its suspect merges (M1 for b's patch
 target, M2 for c's needs), neither naming M3, then e as owed and, owed by the two passes before and
 held back by a gate run holding the heavy slot the whole pass, owed more than 2 passes in a row; a
-and d are not named.
+and d are not named. Its stopwatch is the test's, as heavy's: the cap is reached only once a to
+d have run and the pass waits for the slot, whatever the box's speed.
 unit_limit: the unit's own end under a lever still running, the fallback unit's (no systemd
 manager): the record holds the pass running at M1 (as step 5 writes it), a sleeping 120 s; the
 unit's command, `scripts/post_merge.py --pass-job LANES --unit-run 2`, run with a 2 s limit. It is
@@ -521,9 +522,12 @@ def told(s: Scratch) -> None:
     rec = w.record()
     rec["last"] = {"owed": ["e"], "owed_for": {"e": 2}}  # e owed by the last two passes
     (w.d / "pass.json").write_text(json.dumps(rec))
+    clock = Monotonic(s)  # the pass's stopwatch: no cap reached until the test moves it
     gate = Gate(w.state)  # held the whole pass: e held back to the wall cap
     try:
         w.started(w.post_merge(9), m3, 1, wall=10)  # e, never proved
+        w.waiting("parity pass: heavy slot: waiting from ")  # a to d run, e held back
+        clock.at(10)  # the wall cap reached while the pass waits for the slot
         w.ended(1)
     finally:
         gate.release()
