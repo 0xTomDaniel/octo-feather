@@ -7,7 +7,7 @@ import sys
 from collections.abc import Callable
 
 import pytest
-from qc_prototype_compare import built_unanswered, over, within
+from qc_prototype_compare import built_unanswered, built_unreadable, over, within
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/qc_prototype_compare.py"
@@ -24,6 +24,12 @@ def test_qc_compare_over(case: Case) -> None:
 @pytest.mark.criterion("prototyping#acceptance-qc-compare", source=SOURCE)
 def test_qc_compare_built_unanswered(case: Case) -> None:
     case(built_unanswered)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion("prototyping#acceptance-qc-compare", source=SOURCE)
+def test_qc_compare_built_unreadable(case: Case) -> None:
+    case(built_unreadable)
 
 
 @pytest.mark.e2e

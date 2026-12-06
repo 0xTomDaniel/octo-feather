@@ -103,6 +103,8 @@ SHOT_TRIES = 3  # captures of one step before its picture counts as not taken
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 STEP_DEPTH = 2  # a step's <li>: a child of <ol data-mockup-steps>
 PERCENT = 100
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_MAX = 2**31 - 1  # the largest width or height a PNG header holds
 SIDES = ("accepted", "baseline", "built")  # baseline: an interface call's commit, rendered
 
 
@@ -273,6 +275,37 @@ class Shot:
             d = _obj(x, f"diffs[{k}]")
             diffs[_str(d, "picture", f"diffs[{k}]")] = Diff.of_record(d, f"diffs[{k}]")
         return Shot(failed, diffs)
+
+
+@dataclass(frozen=True)
+class PngSize:
+    """A PNG picture's WIDTH and HEIGHT in pixels, from its header."""
+
+    width: int
+    height: int
+
+    @staticmethod
+    def of_file(data: bytes) -> PngSize:
+        """The size `agent-browser screenshot` wrote into its PNG, validated once here (quality
+        #edge-validation-kit; hand-written: kit scripts stay stdlib-only, and only the header is
+        read): the 8-byte PNG signature, then the first chunk, IHDR, of length 13, its width and
+        height each a whole number from 1 to 2^31 - 1 (the PNG specification's bounds)."""
+        if len(data) < len(PNG_SIGNATURE) + 8 + 13:
+            msg = f"file: {len(data)} bytes, too short for a PNG signature and IHDR chunk"
+            raise RejectedError(msg)
+        if data[:8] != PNG_SIGNATURE:
+            msg = f"signature: {data[:8]!r}, not the PNG signature"
+            raise RejectedError(msg)
+        length, kind = struct.unpack(">I4s", data[8:16])
+        if kind != b"IHDR" or length != 13:  # noqa: PLR2004 (IHDR's fixed length, PNG spec)
+            msg = f"first chunk: {kind!r} of length {length}, not IHDR of length 13"
+            raise RejectedError(msg)
+        width, height = struct.unpack(">II", data[16:24])
+        for name, v in (("width", width), ("height", height)):
+            if not 1 <= v <= PNG_MAX:
+                msg = f"IHDR.{name}: {v}, not from 1 to {PNG_MAX}"
+                raise RejectedError(msg)
+        return PngSize(width, height)
 
 
 def _list(v: object, where: str) -> list[object]:
@@ -952,9 +985,14 @@ class _Shoot:
         d = self.out / "diff" / f"{pic}.png"
         d.parent.mkdir(parents=True, exist_ok=True)
         t = str(self.plan["threshold"])
+        try:
+            size = PngSize.of_file(shot.read_bytes())
+        except RejectedError as e:  # no comparison: the picture counts as not taken
+            why = f"agent-browser screenshot {shot.name} rejected: {e}"
+            self.result["failed"].append({"picture": pic, "side": "built", "why": why})
+            return
         ab = _Browser(self.env, f"qc-{self.side}-diff")
-        w, h = struct.unpack(">II", shot.read_bytes()[16:24])  # PNG IHDR: width, height
-        ab("set", "viewport", str(w), str(h))
+        ab("set", "viewport", str(size.width), str(size.height))
         ab("open", shot.resolve().as_uri())
         _, out, err = ab.raw(
             "diff",
