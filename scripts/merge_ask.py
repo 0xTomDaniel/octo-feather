@@ -503,6 +503,9 @@ class Ask:
     replay: str = ""  # the correction lane's `Replay:` line (#1222), '' for none
     tier: "Tier | None" = None  # the ask's tier (spec #gates-tiers), on any Ask check returns
     proved: list[str] = dataclasses.field(default_factory=list)
+    # prior criteria the lane's qc judged beside its claims (quality spec #qc-prior): the proved
+    # and the gap blocks, shown only (prior_blocks)
+    prior: list[str] = dataclasses.field(default_factory=list)
 
     @property
     def gaps(self) -> list[str]:
@@ -1130,8 +1133,9 @@ def _check(s: Snapshot) -> Ask:
     rest += gaps
     gaps, fails = failed(s, lines)
     rest += gaps
-    if t is not None:
-        rest += rows_against(rows, built, fails, set(proved))
+    prior, prior_built = prior_blocks(s, judged)
+    if t is not None:  # a prior criterion proved counts in Built, with no row (quality #qc-prior)
+        rest += rows_against(rows, built - prior_built, fails, set(proved) | prior_built)
     gaps, replayed = replay(s)
     rest += gaps
     rest += code_owner_gaps(s.owners)
@@ -1155,6 +1159,7 @@ def _check(s: Snapshot) -> Ask:
         rounds=rounds,
         replay=replayed,
         proved=[PROVED.format(judged=(judged or "")[:12]), *proved.values()] if proved else [],
+        prior=prior,
     )
 
 
@@ -1446,6 +1451,59 @@ def made_stale(
                 "gives pass or fail"
             )
     return miss, passed
+
+
+PRIOR_BLOCKS = (
+    (
+        "pass",
+        (
+            "Prior proved (prior criteria this lane's qc built with this PR, each passed at the "
+            "judged head {judged}; they count in Built; quality spec #qc-prior):"
+        ),
+    ),
+    (
+        "fail",
+        (
+            "Prior gaps (prior criteria that failed at the judged head {judged}, now planned, each "
+            "for the director's gap lane, ADR 0021; never this lane's failure, no Failed triage; "
+            "quality spec #qc-prior):"
+        ),
+    ),
+    (
+        "insufficient evidence",
+        (
+            "Prior unproved (insufficient evidence at the judged head {judged}; they stay prior, "
+            "never this lane's failure; quality spec #qc-prior):"
+        ),
+    ),
+)
+
+
+def prior_blocks(s: Snapshot, judged: str | None) -> tuple[list[str], set[str]]:
+    """(the shown-only blocks, the criteria proved) of each prior criterion qc judged beside the
+    lane's claims (its latest result at the JUDGED head marked prior, quality spec #qc-prior):
+    a pass is proved, built with this PR; a fail is a gap naming whether its tagged test or its
+    demo failed and its qc report; insufficient evidence is shown. None is a gap of the ask."""
+    lines: dict[str, list[str]] = {}
+    proved: set[str] = set()
+    for cid, (r, name) in sorted(s.qc.get(judged, {}).items() if judged else []):
+        if r.get("prior") is not True:
+            continue
+        v, proof = str(r.get("verdict")), str(r.get("proof") or "proof")
+        if v == "pass":
+            proved.add(cid)
+            line = f"- {cid}: pass ({proof}, record {r.get('record')}; qc report {name})"
+        elif v == "fail":
+            line = f"- {cid}: its {proof} failed (qc report {name})"
+        else:
+            missing = "; ".join(map(str, cast("list[object]", r.get("missing") or [])))
+            line = f"- {cid}: {v} ({missing or 'evidence incomplete'}; qc report {name})"
+        lines.setdefault(v, []).append(line)
+    out: list[str] = []
+    for v, head in PRIOR_BLOCKS:
+        if v in lines:
+            out += ["", head.format(judged=(judged or "")[:12]), *lines[v]]
+    return out, proved
 
 
 def sources(s: Snapshot, rows: dict[str, str], judged: str | None) -> list[str]:
@@ -2449,7 +2507,7 @@ def qc_insufficient(
     its report."""
     out: dict[str, tuple[str, str]] = {}  # <spec>#<id>: (what is missing, report), or ("", report)
     for cid, (r, name) in latest.items():
-        if cid.split("#", 1)[0] in specs:
+        if cid.split("#", 1)[0] in specs and r.get("prior") is not True:  # prior: prior_blocks
             short = r.get("verdict") == "insufficient evidence"
             missing = "; ".join(map(str, cast("list[object]", r.get("missing") or [])))
             out[cid] = ((missing or "evidence incomplete") if short else "", name)
@@ -4181,6 +4239,8 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
         print("\n" + "\n".join(a.sources))  # noqa: T201
     if a.proved:  # shown only (quality spec #qc-reprove)
         print("\n" + "\n".join(a.proved))  # noqa: T201
+    if a.prior:  # shown only (quality spec #qc-prior)
+        print("\n".join(a.prior))  # noqa: T201
     if a.judgments:  # shown only, after the pass was decided above
         print(  # noqa: T201
             "\nModel judgments (advisory, spec judgment#rule-advisory: no gate reads them; this merge ask is ready or not without them):"  # noqa: E501
@@ -4273,6 +4333,12 @@ in the qc reports at the judged head: none fails naming it and the changed paths
 built it, a pass row of it needs no Built entry, and a pass prints `Proved again`, one `- <spec>#<id>: pass
 (changed by this lane: <paths>; qc report <name>)` line each, after `Decision sources`, shown only. The set not
 read fails naming why.
+Prior criteria (quality spec #qc-prior): each latest result at the judged head that qc marks `prior` (a prior row it
+judged beside the lane's claims) is never a gap and needs no row or Failed triage; after `Proved again`, shown only:
+`Prior proved` (a pass, built with this PR: it counts in Built), `- <spec>#<id>: pass (<tagged test|demo>, record
+<id>; qc report <name>)`; `Prior gaps` (a fail, now planned, for the director's gap lane, ADR 0021), `- <spec>#<id>:
+its <tagged test|demo> failed (qc report <name>)`; `Prior unproved` (insufficient evidence: it stays prior), with
+what is missing.
 The verdict comment must also carry its check classes (`Checks: none` or `Check:` lines, no
 `class: proxy`), and its rounds (verdict, above) must chain from BASE to its Head: walking back from the last round
 while each starts where the one before it ended, the first is a full round starting off the PR's commits or a

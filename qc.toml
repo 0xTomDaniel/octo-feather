@@ -232,6 +232,16 @@ covers = ["justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scr
 
 # reprove-once: test_qc_reprove.py's shared case, on a target with no gate (so no gate runner files); plus
 # gate-budget.toml, whose qc_demo_runs bounds the demo runs.
+# Proven by tests/gate/kit/test_qc_prior.py's tagged case (the rule: quality #qc-prior). Covers: as
+# acceptance-reprove-stale's (the same qc scratch-target harness), with the scenario's own file.
+[demo."quality#acceptance-prior-cheap"]
+covers = ["justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scripts/kit_env.py", "scripts/lane_commits.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-spec-status", "tests/gate/conftest.py", "tests/gate/kit/qc_prior.py", "tests/gate/kit/qc_reprove.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py", "tests/gate/test_gate.py"]
+
+# Proven by tests/gate/kit/test_merge_ask_prior.py's tagged item (the rule: quality #qc-prior). Covers: as
+# acceptance-reprove-missing's (the same replay of PR #1372 and its gh tape), with the scenario's own file.
+[demo."quality#acceptance-prior-gap"]
+covers = ["evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-contract", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/merge_ask_prior.py", "tests/gate/kit/merge_ask_reprove.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/merge-ask-reprove-1372.json"]
+
 [demo."quality#acceptance-reprove-once"]
 covers = ["gate-budget.toml", "justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scripts/kit_env.py", "scripts/lane_commits.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-spec-status", "tests/gate/kit/qc_reprove.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py"]
 
