@@ -37,7 +37,7 @@ Write the code of one session the shaper names, and run it for the owner: spec r
 
 Send the shaper, with `herdr-say --parent`, only what needs shaping, as it happens, one message each (prototyping spec `#who-messages`):
 
-- a discovery: the spec states something that cannot work as written, or a note asks for something the spec rules out. Name what you found and the decision it needs from the shaper.
+- a discovery: the spec states something that cannot work as written, or a note asks for something the spec rules out. Write it under two labels, in this order: `Discovery`, what you found, citing each spec clause it involves by its anchor (`#anchor`); `Decision needed`, the decision it needs from the shaper.
 - a blocker you cannot clear yourself.
 - a spike's or a throwaway's answer, as `prototype` captures it: one message, in the four lines the shaper shows the owner (agents/shaper.md, step 6, Explore).
 
