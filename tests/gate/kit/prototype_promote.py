@@ -19,6 +19,7 @@ bundle above's main, as a thin bundle on it; lane-promote-throwaway.json, #66 as
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -31,6 +32,7 @@ from testkit import HERE, kit, main
 from testkit.prototype import freeze, strip
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from testkit import Scratch
@@ -156,11 +158,19 @@ def promote_refused(s: Scratch) -> None:
 Files = dict[str, "str | None"]
 
 
-def target(s: Scratch, base: Files, proto: Files, moved: Files) -> Path:
+def target(
+    s: Scratch,
+    base: Files,
+    proto: Files,
+    moved: Files,
+    shape: Callable[[Path], None] | None = None,
+) -> Path:
     """A scratch bare origin, slug p: main holds BASE; spec/p seeds docs/specs/p.spec.html, freezes
     prototype/p changing PROTO (a None deletes; a file deleted and one added git reads as a rename)
     and strips it (testkit/prototype.py), merged into main with a merge commit (the spec PR); then
-    main moves, changing MOVED. The shaper's clone is S.root/shaper."""
+    main moves, changing MOVED. SHAPE, when given, changes the prototype's checkout further before
+    its commit (what Files cannot say: a symlink, a mode, a directory removed). The shaper's
+    clone is S.root/shaper."""
     origin, w = s.root / "origin.git", s.root / "shaper"
     s.git(s.root, "init", "-q", "--bare", "-b", "main", str(origin))
     s.run(["git", "clone", "-q", str(origin), str(w)])
@@ -171,7 +181,9 @@ def target(s: Scratch, base: Files, proto: Files, moved: Files) -> Path:
     def commit(files: Files, msg: str) -> str:
         for path, text in files.items():
             if text is None:
-                (w / path).unlink()
+                (w / path).unlink(missing_ok=True)
+                with contextlib.suppress(OSError):  # its directory gone once empty, as git's
+                    (w / path).parent.rmdir()
                 continue
             (w / path).parent.mkdir(parents=True, exist_ok=True)
             (w / path).write_text(text)
@@ -183,6 +195,8 @@ def target(s: Scratch, base: Files, proto: Files, moved: Files) -> Path:
     git("switch", "-q", "-c", "spec/p")
     seed = commit({"docs/specs/p.spec.html": "<p>p</p>\n"}, "spec(p): seed")
     git("switch", "-q", "-c", "prototype/p")
+    if shape:
+        shape(w)
     tip = commit(proto, "prototype: p")
     git("switch", "-q", "spec/p")
     freeze(git, "p", seed, tip)
@@ -525,6 +539,128 @@ def resumed_whole(s: Scratch, w: Path, main_tip: str) -> None:
     assert again.out.startswith(f"promote: ok {head} "), again.out
 
 
+# Every kind of change git's move from main's tree to the promotion's makes, in one prototype:
+# modify m.txt, add add.txt, delete del.txt, rename old/r.py to new/r.py (a directory gone, one
+# made), file f2d to directory f2d/child, directory d2f/x to file d2f, file tolink to a symlink and
+# a new symlink lnk, mode of exe.sh 0644 to 0755. Every file goes through the smudge filter SMUDGE.
+TRANSITIONS_BASE: Files = {
+    ".gitattributes": "* filter=slow\n",
+    "README": "r\n",
+    "m.txt": "m\n",
+    "del.txt": "d\n",
+    "old/r.py": "r\n",
+    "f2d": "f\n",
+    "d2f/x": "x\n",
+    "tolink": "t\n",
+    "exe.sh": "echo\n",
+}
+TRANSITIONS_PROTO: Files = {
+    "m.txt": "m2\n",
+    "add.txt": "add\n",
+    "del.txt": None,
+    "old/r.py": None,
+    "new/r.py": "r\n",
+    "f2d": None,
+    "f2d/child": "child\n",
+    "d2f/x": None,
+    "d2f": "file\n",
+}
+# The filter: logs each path git smudges; on KILL_ON (while SLOW exists) touches HIT and sleeps.
+SMUDGE = """#!/bin/sh
+[ "$1" = "$KILL_ON" ] && [ -e "$SLOW" ] && { touch "$HIT"; sleep 60; }
+exec cat
+"""
+
+
+def transitions_shape(w: Path) -> None:
+    (w / "tolink").unlink()
+    (w / "tolink").symlink_to("m.txt")
+    (w / "lnk").symlink_to("new/r.py")
+    (w / "exe.sh").chmod(0o755)
+
+
+def promote_killed_transitions(s: Scratch) -> None:
+    """prototyping#acceptance-promotion, killed inside the worktree's move at every point a file is
+    written (review gh1459, partial-promotion, rule over instances): the prototype makes each kind
+    of change (TRANSITIONS_PROTO, transitions_shape). A clean run in a fresh clone promotes it,
+    its tree T. Then, per file the move writes through the smudge filter (its log on the clean
+    run), in a fresh clone: `octo-feather-lane promote p` SIGKILLed with its git while that file's
+    smudge runs: HEAD still main's tip; the rerun exits 0 `(resumed: a run killed partway)`, HEAD's
+    tree T, the tree clean, no pending ref. One more such kill, at f2d/child, with a user's file
+    added inside the new directory f2d: the rerun refuses as uncommitted changes, nothing
+    changed; the file removed, it resumes."""
+    moved: Files = {"README": "r2\n"}
+    origin = target(s, TRANSITIONS_BASE, TRANSITIONS_PROTO, moved, shape=transitions_shape)
+    smudge = s.root / "smudge"
+    smudge.write_text(SMUDGE)
+    smudge.chmod(0o755)
+    hit, slow = s.root / "hit", s.root / "slow"
+    env = {"SLOW": str(slow), "HIT": str(hit)}
+
+    def lane(name: str) -> Path:
+        w = clone(s, origin, name)
+        s.git(w, "config", "filter.slow.smudge", f"{smudge} %f")
+        s.git(w, "config", "filter.slow.clean", "cat")
+        return w
+
+    def killed(w: Path, at: str) -> None:
+        hit.unlink(missing_ok=True)
+        slow.touch()
+        p = subprocess.Popen(
+            [CMD, "promote", "p"],
+            cwd=w,
+            env=s.env | env | {"KILL_ON": at},
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        until = time.monotonic() + 30
+        while not hit.exists() and p.poll() is None and time.monotonic() < until:
+            time.sleep(0.02)
+        assert hit.exists(), f"{at}: never smudged (promote exited {p.poll()})"
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+        slow.unlink()
+
+    w = lane("clean")
+    main_tip = s.git(w, "rev-parse", "HEAD")
+    s.run([CMD, "promote", "p"], cwd=w, env=env)
+    tree = s.git(w, "rev-parse", "HEAD^{tree}")
+    kinds = s.git(w, "diff", "--name-status", "--no-renames", main_tip, "HEAD").splitlines()
+    assert {k.split("\t")[0] for k in kinds} >= {"A", "D", "M", "T"}, kinds
+    assert s.git(w, "ls-tree", "HEAD", "exe.sh", "lnk", "tolink").split()[::4] == [
+        "100755",
+        "120000",
+        "120000",
+    ]
+    written = [p for p in TRANSITIONS_PROTO if TRANSITIONS_PROTO[p] is not None]
+    for at in [*written, "exe.sh"]:
+        w = lane(at.replace("/", "_"))
+        killed(w, at)
+        assert s.git(w, "rev-parse", "HEAD") == main_tip, at
+        resumed_to(s, w, env, tree, at)
+    w = lane("user-file")
+    killed(w, "f2d/child")
+    assert (w / "f2d").is_dir(), "f2d not yet a directory at its child's smudge"
+    (w / "f2d" / "mine").write_text("mine\n")
+    before = snapshot(s, w)
+    r = s.run([CMD, "promote", "p"], cwd=w, env=env, want=1)
+    assert "the working tree has uncommitted changes" in r.err, r.err
+    assert snapshot(s, w) == before, "a refused rerun changed the lane"
+    (w / "f2d" / "mine").unlink()
+    resumed_to(s, w, env, tree, "user-file")
+
+
+def resumed_to(s: Scratch, w: Path, env: dict[str, str], tree: str, at: str) -> None:
+    """The rerun in W after a kill at AT: exit 0 resumed, HEAD's tree TREE, clean, no pending
+    ref."""
+    r = s.run([CMD, "promote", "p"], cwd=w, env=env)
+    assert r.out.endswith("(resumed: a run killed partway)"), (at, r.out)
+    assert s.git(w, "rev-parse", "HEAD^{tree}") == tree, at
+    assert s.git(w, "status", "--porcelain", "--untracked-files=all") == "", at
+    assert s.git(w, "for-each-ref", "refs/octo-feather/") == "", at
+
+
 if __name__ == "__main__":
     main(
         promote_realcase,
@@ -534,4 +670,5 @@ if __name__ == "__main__":
         promote_whole,
         promote_throwaway,
         promote_killed_checkout,
+        promote_killed_transitions,
     )
