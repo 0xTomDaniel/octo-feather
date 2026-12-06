@@ -38,9 +38,14 @@ again replays the digest's recordings again, as GitHub answers the same reads th
            nothing recorded, no gh call; from the director's pane with another sha: refused
            naming both, nothing recorded; with the printed sha: exit 0, the director log's last
            line {"at", "kind": "digest", "repo", "days": ["2026-11-28"], "prs": [51, 52, 53],
-           "sha256", "sent": true}. Then `start` prints no due line, `digest` prints `No merge
-           digest due` with no gh call, and lane gh50's merge of PR #52 tells the director no
-           digest.
+           "sha256", "sent": true}. Then `start` prints no due line and `digest` prints `No merge
+           digest due`, neither with a gh call.
+  sent_merge_quiet  the same world, lane gh49 merging on 2026-11-28; next day the director's
+           `digest --repo <realcase> --sent <sha12>` (the sha12 due_until_sent's digest prints)
+           records it sent, and lane gh50's merge of PR #52 then tells the director no digest
+           (due_from_merge's same merge, nothing sent, tells it). Split from due_until_sent, its
+           tail, so neither item runs both merges (issue 1523: the CPU budget,
+           quality #acceptance-test-cpu-budget).
 """
 
 from __future__ import annotations
@@ -147,7 +152,7 @@ def due_from_merge(s: Scratch) -> None:
 def due_until_sent(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-digest, the start edge, `digest` with no DAY and
     `digest --sent` (the module docstring)."""
-    w = world(s, DIGEST.tape, TAPE_DAY, TAPE_DAY, TAPE_DAY, TAPE_B)
+    w = world(s, DIGEST.tape, TAPE_DAY, TAPE_DAY, TAPE_DAY)
     (w.top / "post-merge").mkdir()
     shutil.copy(FIXTURES / "post-merge" / "gh1224.json", w.top / "post-merge")
     clock(s, merged_at(51))
@@ -195,6 +200,19 @@ def due_until_sent(s: Scratch) -> None:
     r = w.lane("digest", "--repo", REALCASE)
     assert r.out.startswith("No merge digest due"), r.out
     assert len(s.gh.log()) == calls, s.gh.log()[calls:]
+
+
+def sent_merge_quiet(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-merge-digest, the merge edge once sent (the module docstring)."""
+    w = world(s, DIGEST.tape, TAPE_DAY, TAPE_B)
+    (w.top / "post-merge").mkdir()
+    shutil.copy(FIXTURES / "post-merge" / "gh1224.json", w.top / "post-merge")
+    clock(s, merged_at(51))
+    merge_a(s, w)
+    clock(s, NEXT_DAY)
+    sent = ["digest", "--repo", REALCASE, "--sent", DUE_SHA[:12]]
+    ok = shown(s.run([kit("octo-feather-lane"), *sent], env=DIRECTOR), sent)
+    assert ok.out.startswith(f"recorded sent: merge digest of {DAY}, sha256 {DUE_SHA[:12]}"), ok.out
     merge_b(s, w)
     assert digest_told(w) == [], w.told()
 
@@ -267,4 +285,4 @@ def shown(r: Ran, args: list[str]) -> Ran:
 
 
 if __name__ == "__main__":
-    main(digest_lists_the_day, due_from_merge, due_until_sent)
+    main(digest_lists_the_day, due_from_merge, due_until_sent, sent_merge_quiet)
