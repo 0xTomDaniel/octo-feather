@@ -1164,7 +1164,7 @@ def call(args: argparse.Namespace) -> list[str]:
     try:
         got = prototype_compare.compare(
             str(top), head, rel, status=status, judged={criterion: ""}, run=local, record=True,
-            only=step.id, more=page.add,
+            where="octo-feather-prototype call", only=step.id, more=page.add,
         )  # fmt: skip
     except OSError as e:
         raise FailedError(str(e)) from e

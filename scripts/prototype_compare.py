@@ -36,23 +36,26 @@ dir on the run's private /tmp (shoot): the box's are read-only there.
 
 Evidence (octo-feather-evidence, the target's store, never git): the accepted pictures, one record
 at A per step (accepted/<mockup>/<step>/<width>.png beside prototype.accepted.json, naming the step
-and the environment: agent-browser's version and the browser build), taken once per step, width
-and environment and reused while a record names that same environment; and per judged criterion
+and the environment: agent-browser's version, the browser build and the run they were taken in,
+the qc sandbox or another, compare's WHERE), taken once per step, width and environment and
+reused while a record names that same environment; and per judged criterion
 one record at the head, prototype/<mockup>/<step>/<width>/{built,accepted,diff}.png beside
 prototype.compare.json (each step and width's figures, the tolerance, the environment and the
 accepted record), so the record shows the built screen beside the accepted one.
 
 An interface call (prototyping #after-accept; issue-lifecycle #gates-spec-calls, kind interface,
 its fields: octo-feather-spec-status --help) moves a step's baseline: a step the newest undenied
-interface call in the spec's `<slug>.calls.jsonl` at the head names is compared with that call's
-picture, the built pictures of its `after` record (prototype/<picture>/built.png, as
-`octo-feather-prototype call` takes them), not the accepted one; a denied call drops out, so the
-step goes back to the next newest undenied call's, else the accepted picture. Each row names the
-call (`call`, null on the accepted picture) and its record is the baseline's (`accepted_record`);
-the comparison record's accepted.png is that baseline. A call whose record this box's store does
-not hold, or holds taken in another browser environment, leaves the step's picture not taken,
-naming the call. `octo-feather-prototype call` takes a call's pictures through this module
-(compare, its ONLY step, MORE adding the call's page to the after record).
+interface call in the spec's `<slug>.calls.jsonl` at the head names is compared with the screen
+at that call's `commit`, rendered in the same run as the built side (the side `baseline`, served
+from a checkout of that commit as the accepted side is): never with a picture an earlier run
+took, as a picture of one commit taken in another run or environment can differ by a few pixels
+(CI, #1482: 5 of 1 296 000 between the call's own run and qc's sandbox). A denied call drops out,
+so the step goes back to the next newest undenied call's, else the accepted picture. Each row
+names the call (`call`, null on the accepted picture) and `accepted_record` is the call's
+`after` record; the comparison record's accepted.png is that baseline as rendered. A call whose
+commit the repo lacks leaves the step's picture not taken, naming the call.
+`octo-feather-prototype call` takes a call's pictures through this module (compare, its ONLY
+step, MORE adding the call's page to the after record).
 """
 
 from __future__ import annotations
@@ -99,7 +102,7 @@ SHOT_TRIES = 3  # captures of one step before its picture counts as not taken
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 STEP_DEPTH = 2  # a step's <li>: a child of <ol data-mockup-steps>
 PERCENT = 100
-SIDES = ("accepted", "built")
+SIDES = ("accepted", "baseline", "built")  # baseline: an interface call's commit, rendered
 
 
 @dataclass(frozen=True)
@@ -427,27 +430,6 @@ def call_record(root: str, call: Call) -> Record:
     return found[0]
 
 
-def call_baselines(root: str, call: Call, step: Step, env: dict[str, str]) -> dict[str, Path]:
-    """STEP's pictures CALL took, by picture name, when its record names environment ENV."""
-    rec = call_record(root, call)
-    if COMPARED not in rec.names:
-        msg = f"its after record {call.after} holds no {COMPARED}"
-        raise RejectedError(msg)
-    meta = _obj(_json((rec.outputs / COMPARED).read_text(), COMPARED), COMPARED)
-    if _obj(meta.get("environment"), f"{COMPARED}.environment") != env:
-        msg = (f"its pictures were taken in another browser environment "
-               f"({meta['environment']}, now {env}): log the call again")  # fmt: skip
-        raise RejectedError(msg)
-    out: dict[str, Path] = {}
-    for w in WIDTHS:
-        name = f"prototype/{step.picture(w)}/built.png"
-        if name not in rec.names:
-            msg = f"its after record {call.after} holds no {name}"
-            raise RejectedError(msg)
-        out[step.picture(w)] = rec.outputs / name
-    return out
-
-
 def call_page(root: str, call: Call) -> str:
     """The link of CALL's page (octo-feather-prototype call), from its after record."""
     rec = call_record(root, call)
@@ -612,15 +594,29 @@ class _Run:
         return self.has[pic][0].read_bytes() if pic in self.has else None
 
 
+@dataclass(frozen=True)
+class _Base:
+    """A baseline side of one run: its SIDE (accepted, or baseline: an interface call's), the
+    COMMIT served, the STEPS it pictures, and its checkout's ROOT."""
+
+    side: str
+    commit: str
+    steps: list[str]
+    root: str
+
+
 def compare(  # noqa: PLR0913 (the head, the spec and its status, what is judged, the runner)
     root: str, head: str, spec: str, *, status: dict[str, Any], judged: dict[str, str],
-    run: Runner, record: bool, only: str | None = None, more: Callable[[Path], None] | None = None,
+    run: Runner, record: bool, where: str, only: str | None = None,
+    more: Callable[[Path], None] | None = None,
 ) -> dict[str, Outcome]:  # fmt: skip
     """Each criterion of JUDGED ({anchor: its text at the head}) a step of SPEC's accepted
     prototype illustrates, compared step by step and width by width (module docstring), by
     anchor; none when STATUS names no accepted prototype. RUN takes the pictures in the qc
-    sandbox; RECORD False (qc --no-sandbox): nothing appended to the store. ONLY: that one step
-    id alone. MORE: called with each comparison record's folder before it is appended."""
+    sandbox; RECORD False (qc --no-sandbox): nothing appended to the store. WHERE names the run
+    the pictures are taken in (the qc sandbox, the caller's own), part of their environment, so
+    an accepted picture is reused only by a run of the same kind. ONLY: that one step id alone.
+    MORE: called with each comparison record's folder before it is appended."""
     accepted = candidate(root, status)
     walk = steps(root, accepted, spec) if accepted else []
     wanted = [s for s in walk if set(s.illustrates) & set(judged) and only in (None, s.id)]
@@ -631,34 +627,43 @@ def compare(  # noqa: PLR0913 (the head, the spec and its status, what is judged
     if isinstance(found, str):
         return _unshot(out, wanted, found)
     env, chrome = found
+    env = env | {"run": where}
     stem = Path(spec).name.removesuffix(".spec.html")
     r = _Run(root, head, stem, accepted, tolerance(root), env, baselines(root, accepted, env))
     _call_baselines(r, Path(root, spec).with_name(f"{stem}.calls.jsonl"), wanted)
+    own = [s for s in wanted if s.id not in r.calls]  # compared with the accepted picture
+    r.has = {n: x for n, x in r.has.items() if any(n == s.picture(w) for s in own for w in WIDTHS)}
     with tempfile.TemporaryDirectory(prefix="qc-prototype-") as tmp:
         base, tree = Path(tmp, "baselines"), Path(tmp, "accepted")
         for name, (f, _) in r.has.items():
             (base / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(f, base / f"{name}.png")
-        need = any(s.picture(w) not in r.has for s in wanted for w in WIDTHS)
-        if need:
-            _git(root, "clone", "-q", "--shared", "--no-checkout", root, str(tree))
-            _git(str(tree), "checkout", "-q", "--detach", accepted)
+        fresh = [s.id for s in own if any(s.picture(w) not in r.has for w in WIDTHS)]
+        made = {s: x.commit for s, x in r.calls.items() if s not in r.bad}  # by step
+        bases = [_Base("accepted", accepted, fresh, str(Path(tmp, "base-0")))] * bool(fresh) + [
+            _Base("baseline", c, [s for s, x in made.items() if x == c], str(Path(tmp, f"b{k}")))
+            for k, c in enumerate(dict.fromkeys(made.values()))
+        ]  # fmt: skip
+        for b in bases:  # each baseline rendered from its commit, in this run
+            _git(root, "clone", "-q", "--shared", "--no-checkout", root, b.root)
+            _git(b.root, "checkout", "-q", "--detach", b.commit)
         plan = {
             "chrome": chrome, "threshold": r.tol.threshold, "wanted": [s.id for s in wanted],
             "walk": [{"id": s.id, "mockup": s.mockup, "route": s.route, "actions": s.actions,
                       "picture": [s.picture(w) for w in WIDTHS]} for s in walk],
-            "accepted": str(tree) if need else None, "built": root,
+            "bases": [asdict(b) for b in bases], "built": root,
             "baselines": {n: str(base / f"{n}.png") for n in r.has},
         }  # fmt: skip
-        binds = [str(base)] * bool(r.has) + [str(tree)] * need + [str(Path(chrome).parent)]
+        binds = [str(base)] * bool(r.has) + [b.root for b in bases] + [str(Path(chrome).parent)]
         cmd = ["python3", str(Path(__file__).resolve()), "shoot", json.dumps(plan)]
         stdout, shots, why = run(cmd, binds)
         got = _answer(stdout)
         if isinstance(got, str):
             return _unshot(out, wanted, why or got)
         r.files, r.got = dict(shots), got
-        if record and need:
-            r.taken = _accepted_records(r, tree, wanted)
+        if record and fresh:
+            tree = Path(bases[0].root)
+            r.taken = _accepted_records(r, tree, [s for s in own if s.id in fresh])
         for s in wanted:
             _judge_step(r, s, out)
         for i, o in out.items():
@@ -668,8 +673,9 @@ def compare(  # noqa: PLR0913 (the head, the spec and its status, what is judged
 
 
 def _call_baselines(r: _Run, log: Path, wanted: list[Step]) -> None:
-    """Each WANTED step's baseline call, from the call log LOG, and its pictures into R, or why
-    they cannot be had (BAD: LOG unreadable, every step's)."""
+    """Each WANTED step's baseline call, from the call log LOG, into R (its commit is rendered in
+    this run, as the accepted side is), or why it cannot be had (BAD: LOG unreadable, every
+    step's; its commit not in the repo)."""
     try:
         calls = interface_calls(log)
     except RejectedError as e:
@@ -677,11 +683,9 @@ def _call_baselines(r: _Run, log: Path, wanted: list[Step]) -> None:
         return
     for s in wanted:
         if c := baseline_call(calls, s.id):
-            try:
-                r.has |= {n: (f, c.after) for n, f in call_baselines(r.root, c, s, r.env).items()}
-                r.calls[s.id] = c
-            except RejectedError as e:
-                r.bad[s.id] = f"interface call at {c.at}: {e}"
+            r.calls[s.id] = c
+            if _git(r.root, "cat-file", "-e", f"{c.commit}^{{commit}}").returncode:
+                r.bad[s.id] = f"interface call at {c.at}: its commit {c.commit} is not in the repo"
 
 
 def _unshot(out: dict[str, Outcome], wanted: list[Step], why: str) -> dict[str, Outcome]:
@@ -715,7 +719,7 @@ def _judge_step(r: _Run, s: Step, out: dict[str, Outcome]) -> None:
                 continue
             size, pct, n, of = diff.size, diff.percent, diff.different, diff.total
             within = not size and pct <= r.tol.max_mismatch_percent
-            rec = r.has[pic][1] if pic in r.has else r.taken.get(s.id)
+            rec = call.after if call else r.has[pic][1] if pic in r.has else r.taken.get(s.id)
             out[i].rows.append({
                 "step": s.id, "width": w, "mismatch_percent": pct, "within": within,
                 "different_pixels": n, "total_pixels": of, "size_differs": size,
@@ -875,11 +879,13 @@ class _Browser:
 
 @dataclass
 class _Shoot:
-    """One side's walk: the PLAN, the SIDE, its ADDRess, the OUTput folder, the agent-browser ENV,
-    and the RESULT both sides fill ({failed, diffs})."""
+    """One side's walk: the PLAN, the SIDE (accepted, baseline: a call's commit, or built), the
+    STEPS it pictures, its ADDRess, the OUTput folder, the agent-browser ENV, and the RESULT every
+    side fills ({failed, diffs})."""
 
     plan: dict[str, Any]
     side: str
+    steps: list[str]
     addr: str
     out: Path
     env: dict[str, str]
@@ -900,7 +906,7 @@ class _Shoot:
                     why = why or ("" if ok else f"opening {walk[0]['route']}: {said}")
                 for s in walk:
                     why = why or self.reach(ab, s)
-                    if s["id"] in self.plan["wanted"]:
+                    if s["id"] in self.steps:
                         self.picture(ab, s["picture"][n], why)
                 ab("close")
 
@@ -916,7 +922,8 @@ class _Shoot:
         return ""
 
     def picture(self, ab: _Browser, pic: str, why: str) -> None:
-        shot = self.out / self.side / f"{pic}.png"
+        # Every baseline, the accepted picture or a call's commit, is the built one's accepted/.
+        shot = self.out / ("built" if self.side == "built" else "accepted") / f"{pic}.png"
         shot.parent.mkdir(parents=True, exist_ok=True)
         for _ in range(SHOT_TRIES if not why else 0):
             # A press that submits a form navigates after the click returns, and a capture caught
@@ -972,23 +979,22 @@ def shoot(plan: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     for d in ("home", "run"):
         (scratch / d).mkdir(mode=0o700)
     result: dict[str, list[dict[str, Any]]] = {"failed": [], "diffs": []}
-    for side in ("accepted", "built"):
-        if not plan[side]:
-            continue  # every accepted picture reused
-        root = Path(plan[side])
-        if side == "accepted":  # a writable copy: its scratch state dies with the run
+    sides = [(b["side"], b["root"], b["steps"]) for b in plan["bases"]]
+    for k, (side, src, steps) in enumerate([*sides, ("built", plan["built"], plan["wanted"])]):
+        root = Path(src)
+        if side != "built":  # a writable copy: its scratch state dies with the run
             root = Path(
-                shutil.copytree(root, scratch / side, ignore=shutil.ignore_patterns(".git"))
+                shutil.copytree(root, scratch / f"base-{k}", ignore=shutil.ignore_patterns(".git"))
             )
-        p, addr = _serve(root, scratch / f"{side}.log")
+        p, addr = _serve(root, scratch / f"{side}-{k}.log")
         if p is None:
-            wanted = [s for s in plan["walk"] if s["id"] in plan["wanted"]]
+            wanted = [s for s in plan["walk"] if s["id"] in steps]
             result["failed"] += [
                 {"picture": pic, "side": side, "why": addr} for s in wanted for pic in s["picture"]
             ]
             continue
         try:
-            _Shoot(plan, side, addr, out, env, result).walk()
+            _Shoot(plan, side, steps, addr, out, env, result).walk()
         finally:
             _stop(p)
     return result

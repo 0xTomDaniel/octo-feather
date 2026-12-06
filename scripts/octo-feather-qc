@@ -1160,7 +1160,8 @@ def pictures(g: Named, head: str, done: dict[str, Result], *, nosb: bool) -> Non
         return (r.stdout if r else None), shots, why
 
     try:
-        got = prototype_compare.compare(root, head, spec, status=g.data, judged=judged, run=run, record=not nosb)
+        got = prototype_compare.compare(root, head, spec, status=g.data, judged=judged, run=run, record=not nosb,
+                                        where="qc --no-sandbox" if nosb else "qc sandbox")
     except OSError as e:
         die(3, f"picture comparison of {g.stem}: {e}")
     for i, o in got.items():
