@@ -58,6 +58,10 @@ if TYPE_CHECKING:
 
 DIGEST = Case("realcase-gh1337", "lane-merge-digest-51", 51, "gh49", "gh50")
 TAPE_B, TAPE_DAY, PR_B = "lane-merge-digest-52", "lane-digest-1339", 52
+# The digest's prior reads (issue 1491): the realcase default branch's docs/specs listing and each
+# status file, recorded apart (testkit/scenarios/realcase-prior-1491.json), read after the
+# day's reads.
+TAPE_PRIOR = "realcase-prior-1491"
 DAY = "2026-11-28"
 CALLS = "docs/specs/gh1337-demo.calls.jsonl"
 LIST = (
@@ -80,7 +84,7 @@ def head(tape: str, pr: int) -> str:
 
 # The worked examples (tests/fixtures/merge-digest/README.md): the due digest's text, and its
 # sha256 as sha256sum gave it for that file.
-DUE_SHA = "f2c56883dddae63e4bdff4eb940073f26a101be748adc0c734405e4cacc7ffbf"
+DUE_SHA = "c2f4aa808dc49b1d6c212b0e0c7a2d424c06032476441519a2e7b7fc9bdc55b1"
 
 
 def worked(name: str) -> str:
@@ -150,7 +154,7 @@ def due_from_merge(s: Scratch) -> None:
 def due_until_sent(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-digest, the start edge, `digest` with no DAY and
     `digest --sent` (the module docstring)."""
-    w = world(s, DIGEST.tape, TAPE_DAY, TAPE_DAY, TAPE_DAY, TAPE_B)
+    w = world(s, DIGEST.tape, *[TAPE_DAY, TAPE_PRIOR] * 3, TAPE_B)
     (w.top / "post-merge").mkdir()
     shutil.copy(FIXTURES / "post-merge" / "gh1224.json", w.top / "post-merge")
     clock(s, merged_at(51))
@@ -173,7 +177,8 @@ def due_until_sent(s: Scratch) -> None:
     r = w.lane("digest", "--repo", REALCASE)
     sha = DUE_SHA[:12]
     assert r.out == f"{worked('due')}\n\nsha256 {sha}", r.out
-    assert s.gh.log()[calls:] == [str(x["request"]) for x in recordings(TAPE_DAY)], s.gh.log()
+    reads = [str(x["request"]) for t in (TAPE_DAY, TAPE_PRIOR) for x in recordings(t)]
+    assert s.gh.log()[calls:] == reads, s.gh.log()
     before = log.read_text()
 
     sent = ["digest", "--repo", REALCASE, "--sent", sha]
@@ -211,7 +216,7 @@ def digest_lists_the_day(s: Scratch) -> None:
     and prints #51 (tier 1), #52 (tier 2, its one clarifying call as the bundle's merged main
     holds it) and #53 (merged outside the merge command, no recorded ask) in merge order, each
     in the form `octo-feather-lane --help`, digest, gives. Exit 0."""
-    w = world(s, DIGEST.tape, TAPE_B, TAPE_DAY)
+    w = world(s, DIGEST.tape, TAPE_B, TAPE_DAY, TAPE_PRIOR)
     m2 = merge_commit(TAPE_B, PR_B)
     merge_a(s, w)
     merge_b(s, w)
@@ -219,7 +224,7 @@ def digest_lists_the_day(s: Scratch) -> None:
     assert s.gh.log() == merges, f"gh calls, want the recorded merges': {s.gh.log()}"
 
     r = w.lane("digest", DAY, "--repo", REALCASE)
-    day = [str(x["request"]) for x in recordings(TAPE_DAY)]
+    day = [str(x["request"]) for t in (TAPE_DAY, TAPE_PRIOR) for x in recordings(t)]
     assert s.gh.log() == merges + day, f"the digest's gh calls: {s.gh.log()[len(merges) :]}"
     prs = {p["number"]: p for p in json.loads(recorded(TAPE_DAY, LIST))}
     assert sorted(prs) == [51, 52, 53], sorted(prs)
@@ -254,10 +259,18 @@ def digest_lists_the_day(s: Scratch) -> None:
             f"#53 {p53['title']} (tier not recorded: no merge record) {p53['url']}, merge "
             f"{p53['mergeCommit']['oid']}"
         ),
+        "",
+        (
+            f"Prior criteria on the default branch ({REALCASE}, docs/specs/*.status.json; neither "
+            "owed nor proven):"
+        ),
+        "  gh1491-prior-a: 2 prior",  # the recording: realcase PR #78's two specs with prior rows
+        "  gh1491-prior-b: 1 prior",
+        "  total: 3 prior in 2 of 6 specs",  # its 6 status files
     ]
     text = "\n".join(want)
     assert text == worked("day"), r.out
-    assert r.out == f"{text}\n\nsha256 9cd5a28ddf39", r.out
+    assert r.out == f"{text}\n\nsha256 3039b39f56ea", r.out
 
 
 def shown(r: Ran, args: list[str]) -> Ran:

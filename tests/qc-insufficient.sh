@@ -42,6 +42,7 @@ export PATH="$t/bin:$kit/scripts:$PATH"
 
 cd "$t/repo"; git init -q -b main .
 git commit -qm accepted --allow-empty
+git checkout -qb lane   # the spec and its status on a lane off main, as a spec PR's: all planned
 cp "$kit/tests/fixtures/spec-status/good/demo.spec.html" docs/specs/
 git add -A; git commit -qm spec
 octo-feather-spec-status init docs/specs/demo.spec.html "$(git rev-parse --short HEAD)" >/dev/null
