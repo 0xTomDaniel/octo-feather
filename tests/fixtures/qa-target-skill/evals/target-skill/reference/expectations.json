@@ -1,0 +1,18 @@
+{
+  "at-one": {
+    "facts": [
+      {
+        "fact": "skill_read",
+        "skill": "spec-chat-review"
+      }
+    ]
+  },
+  "at-two": {
+    "facts": [
+      {
+        "fact": "skill_read",
+        "skill": "spec-chat-review"
+      }
+    ]
+  }
+}

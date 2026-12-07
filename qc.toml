@@ -1003,3 +1003,14 @@ covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feathe
 # no command, the gate's capture of that test is the record (quality spec #qc-capture).
 [demo."quality#acceptance-eval-no-host-skill"]
 covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/pi-role", "tests/fixtures/qa-host-skill", "tests/gate/kit/qa_sections.py", "tests/gate/kit/testkit/pi_agent.py", "tests/gate/kit/testkit/qa_box.py"]
+
+# Proven by its tagged test tests/qa-target-skill.sh (check-evals and octo-feather-qa on tests/fixtures/qa-target-skill
+# copied into a scratch git repo at two commits, the stand-in pi): no command, the gate's capture of that test is the
+# record (quality spec #qc-capture).
+[demo."quality#acceptance-eval-target-skill"]
+covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/pi-role", "tests/fixtures/qa-target-skill", "tests/gate/kit/qa_sections.py", "tests/gate/kit/testkit/pi_agent.py", "tests/gate/kit/testkit/qa_box.py"]
+
+# Proven by its tagged test tests/qa-target-skill.sh (as acceptance-eval-target-skill): both commits' cases pass
+# skill_read on their own copy, the mirror case fails, check-evals passes with no kit copy and names dir and commit.
+[demo."quality#acceptance-eval-target-skill-graded"]
+covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/pi-role", "tests/fixtures/qa-target-skill", "tests/gate/kit/qa_sections.py", "tests/gate/kit/testkit/pi_agent.py", "tests/gate/kit/testkit/qa_box.py"]

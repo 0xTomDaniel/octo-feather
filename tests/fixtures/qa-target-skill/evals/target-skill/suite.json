@@ -1,0 +1,10 @@
+{
+  "suite": "target-skill",
+  "kind": "role-transcript",
+  "description": "A target's own skill, kept at skill/review-spec, offered and graded as the repository held it at each case's commit (tests/gate/kit/qa_sections.py target_skill).",
+  "max_tool_calls": 20,
+  "timeout_s": 60,
+  "skills": {
+    "spec-chat-review": "skill/review-spec"
+  }
+}

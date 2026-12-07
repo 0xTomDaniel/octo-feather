@@ -508,17 +508,17 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
         try:
             src = fixture_src(*cast("tuple[Path, object, Path]", (evals, case["fixture"], scratch)))
             repo, head = cast("tuple[Path, str]", fixture_copy(src, scratch, case, evals))
+            planned = grading.plan(suite, case, facts, (repo, head), kit=kit)   # pi-role refusing the case's skills fails it here
         except (RuntimeError, subprocess.CalledProcessError, OSError) as e:
             why = e.stderr.strip()[-200:] if isinstance(e, subprocess.CalledProcessError) and e.stderr else str(e)
             return recorded(grading.Run("FAIL", [f"fixture: {why}; case not run"], role_model), {"suite": suite["suite"], **case, **kits})
         task = case["task"].replace("{repo}", str(repo)).replace("{head}", head)
-        planned = grading.plan(suite, case, facts, (repo, head), kit=kit)
         inputs = {"suite": suite["suite"], **case, "model": role_model, "fixture_head": head,
                   "max_tool_calls": planned.max_tool_calls, "timeout_s": planned.timeout_s, **kits}
         # the plan (its facts name the case's paths) in the env, never the watcher's argv: a run's `pkill -f` on a path
         # of its own work then stops what it started, never the grader (#1498)
         cmd = [str(SELF), "--watch", "--",
-               str(kit / "scripts" / "pi-role"), str(kit / "agents" / f"{case['role']}.md"),
+               str(kit / "scripts" / "pi-role"), *grading.skill_dir_args(grading.check_evals().skill_dirs(suite, case), repo), str(kit / "agents" / f"{case['role']}.md"),
                *(["--model", model] if model else []), "--mode", "json", "--session-dir", "/tmp/qa-session", "-p", task]
         here = os.getcwd(); os.chdir(repo)
         ro = os.environ.get("OCTO_FEATHER_QC_RO_BINDS")

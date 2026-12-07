@@ -33,6 +33,7 @@ A fixture dir `EVALS_DIR/fixtures/<name>` is a whole tree, or names a base fixtu
 - optional `max_tool_calls`, `timeout_s`: positive integers, the run's bounds (defaults: `octo-feather-qa --help`).
 - optional `covers`: only `"role-skills"`, only in a skill-trigger suite (Coverage).
 - optional `calibration`: only in a judgment suite (Calibration).
+- optional `skills`: where a target keeps its own skill in the fixture tree, `{"<skill name>": "<dir in the fixture tree>"}`, a non-empty object, each name `[a-z0-9-]+`, each dir a relative path (Spec Chat's: `{"spec-chat-review": "skill/review-spec"}`). A case may override a name with its own `skills`. The role is offered that dir in the case repo, as set up at the case's commit, in place of the copy its launch would resolve for that name (a listed kit skill, a `Repo skills:` declaration or an `externalSkills` entry: `scripts/pi-role --help`, `--skill-dir`), and no other copy. `check-evals` reads the tree the agent sees (a history fixture at its commit: `git show`) and refuses, naming the dir and the fixture or commit, a dir with no `SKILL.md` and one whose frontmatter `name` is not the key. A name the case's role is not offered (its `skills`, `{tracker}` resolved as Coverage says, and `externalSkills`) is refused naming the role, not offered anyway: a map only relocates a skill the role reaches in real use, so a case never grades a launch no real run makes.
 - no other key; no key `model` or `chosen` at any depth (spec judgment#rule-one-model: the kit's one model lives in `judgment-model.json`).
 
 `cases.json` is a list of objects; `reference/expectations.json` an object keyed by case id.
@@ -45,6 +46,7 @@ A skill-trigger or role-transcript case, an object:
 - `role`: a string matching `[a-z0-9-]+` with a kit `agents/<role>.md`.
 - `fixture`: a string matching `[A-Za-z0-9._-]+` with a dir `EVALS_DIR/fixtures/<fixture>`, its tree materialized (Fixtures); or a history fixture, a real repository at the commit an incident happened on: `{"repo", "commit"}`, exactly those keys, `repo` `kit` (the kit's own repository) or `self` (the git repository holding `EVALS_DIR`, wherever it is checked out; another value is refused), `commit` a full 40 character sha that repository holds (checked where it is a git checkout of its own; a copy of the kit's files without its `.git` has no history to check it against). Its whole tree at that commit, exported by `git archive` before the sandbox starts, is the case repo's main, as a fixture dir's is.
 - `task`: a non-blank string, what the agent sees; `{repo}` and `{head}` in it become the copy's path and HEAD sha. It must not leak its grade (Leaks).
+- optional `skills`: as the suite's (Suite), each name it maps overriding the suite's.
 - skill-trigger only: `should_trigger` (true or false) and `split` (`train` or `held-out`). A true case needs a `skill_read` or `skill_read_before` fact, a false one a `skill_not_read` fact.
 - role-transcript only, optional, the repo setup:
   - `branch`: a branch cut from main and checked out: matches `[A-Za-z0-9][A-Za-z0-9._/-]*`, no `..`, not ending `/` or `.lock`, not `main`.
@@ -59,7 +61,7 @@ A skill-trigger or role-transcript case, an object:
 
 ## Facts
 
-An expectations entry is `{"facts": [fact, ...]}`, no other key, a non-empty list of objects. Facts are a closed list, graded from the Pi transcript, the watcher's snapshots and the sandbox's record, never meaning (docs/adr/0008). Each fact has exactly its keys below; an unknown `fact`, a missing key or an unknown key is refused. `skill` S is `[a-z0-9-]+` with a `.agents/skills/S/SKILL.md` in the kit, else in the case's fixture (its `head` fixture, or head's last `then` entry's, when it has one: the tree the agent sees), as a target's declared repo skill is.
+An expectations entry is `{"facts": [fact, ...]}`, no other key, a non-empty list of objects. Facts are a closed list, graded from the Pi transcript, the watcher's snapshots and the sandbox's record, never meaning (docs/adr/0008). Each fact has exactly its keys below; an unknown `fact`, a missing key or an unknown key is refused. `skill` S is `[a-z0-9-]+` with a `.agents/skills/S/SKILL.md` among the kit's git-tracked files (never an untracked entry), or in the case's fixture (its `head` fixture, or head's last `then` entry's, when it has one: the tree the agent sees; a history fixture at its commit), as a target's declared repo skill is, or a name the case's `skills` maps (Suite).
 
 - `{"fact": "skill_read", "skill": S}`: S loaded (Skill load).
 - `{"fact": "skill_not_read", "skill": S}`: it never did (decided when the run ends).
@@ -77,7 +79,7 @@ An expectations entry is `{"facts": [fact, ...]}`, no other key, a non-empty lis
 
 ### Skill load
 
-S's SKILL.md entered the agent's context: a tool result (any tool: a Pi read, a bash cat) holding its full content as the kit under test holds it (head, or `--kit-ref` COMMIT's committed tree), or, for a skill the kit lacks, as the case repo holds it once set up, before the agent runs, compared after normalizing only what the tool adds (CRLF, the file's trailing newlines; bash's appended exit status falls outside the content). A result Pi truncated (`structuredContent.truncated`, or its `[Showing lines`, `[N more lines in file.` or `[Output truncated.` notice) never counts, nor an ls, a grep or a head of a part. No command text is read.
+S's SKILL.md entered the agent's context: a tool result (any tool: a Pi read, a bash cat) holding its full content as the copy the role's launch offers holds it (`pi-role --launch-set` run in the case repo with the case's `skills` map: a mapped dir, a target's declared copy, an external skill, or the kit under test's, head or `--kit-ref` COMMIT's committed tree); a skill the launch does not offer, as the case repo's `.agents/skills/S` holds it, else the kit under test's. A case repo copy is read once set up, before the agent runs; compared after normalizing only what the tool adds (CRLF, the file's trailing newlines; bash's appended exit status falls outside the content). A result Pi truncated (`structuredContent.truncated`, or its `[Showing lines`, `[N more lines in file.` or `[Output truncated.` notice) never counts, nor an ls, a grep or a head of a part. No command text is read.
 
 ### Before targets
 

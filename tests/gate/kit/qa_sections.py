@@ -16,6 +16,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import cast
 
 from testkit import ROOT, Scratch, main
 from testkit import qa_box as data
@@ -32,6 +33,7 @@ from testkit.qa_box import (
     dump,
     edit,
     ends,
+    events,
     fail,
     grep,
     has,
@@ -1079,6 +1081,100 @@ def self_repo(s: Scratch) -> None:
         fail(f"the ~/src/<name> form not refused naming kit and self: {out}")
     say("qa-self-repo: ok (a suite's case on its own repo at a commit: checked, run on that commit's tree; a missing"
         " commit refused naming the repo, the ~/src/<name> form refused naming kit and self)")  # fmt: skip
+
+
+# where tests/fixtures/qa-target-skill keeps its skill spec-chat-review
+TARGET_SKILL = "skill/review-spec"
+
+
+def target_repo(q: Qa) -> tuple[Path, list[str], list[str]]:
+    """tests/fixtures/qa-target-skill in a scratch git repo: commit one, then commit two changing its
+    skill's rule line; its cases filled in, and a mirror suite whose case at commit one prints commit
+    two's copy (a bash cat of its text). The repo, the two shas, the two copies."""
+    tg = q.t / "target"
+    tree(ROOT / "tests" / "fixtures" / "qa-target-skill", tg)
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+    q.sh("git", "init", "-q", str(tg))
+    q.sh("git", "-C", str(tg), "add", "-A")
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qm", "one")
+    sk = tg / TARGET_SKILL / "SKILL.md"
+    v1 = sk.read_text()
+    sk.write_text(v1.replace("Rule: one.", "Rule: two."))
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qam", "two")
+    shas = q.sh("git", "-C", str(tg), "rev-parse", "HEAD~1", "HEAD").split()
+    cs = tg / "evals" / "target-skill" / "cases.json"
+    cs.write_text(cs.read_text().replace("ONE_COMMIT", shas[0]).replace("TWO_COMMIT", shas[1]))
+    suite(tg / "evals", "target-mirror", "skill_read graded per commit: another commit's copy fails", 20, 60,
+          kind="role-transcript", skills={"spec-chat-review": TARGET_SKILL})  # fmt: skip
+    cat = f"cat <<'EOF'\n{sk.read_text()}EOF"
+    cases(tg / "evals" / "target-mirror", [({"id": "reads-other", "role": "shaper", "fixture": {"repo": "self", "commit": shas[0]},
+                                             "task": steps("Review the spec.", [["bash", cat]])},
+                                            [{"fact": "skill_read", "skill": "spec-chat-review"}])])  # fmt: skip
+    return tg, shas, [v1, sk.read_text()]
+
+
+def target_skill(s: Scratch) -> None:
+    """tests/qa-target-skill.sh (quality #acceptance-eval-target-skill, #acceptance-eval-target-skill-graded): the
+    target of tests/fixtures/qa-target-skill keeps its skill spec-chat-review at skill/review-spec, copied into a
+    scratch git repo at two commits whose copies differ (target_repo). Its suite maps the name; a case at each
+    commit (`self`) runs the shaper, which lists it in externalSkills: the launch offers exactly the case repo's
+    copy, the stand-in reads it there, and each passes skill_read against its own commit's copy. A mirror case
+    reading the other commit's copy fails. check-evals passes with no kit copy (target_refusals: and refuses)."""
+    q = Qa(s)
+    tg, (one, _), (v1, v2) = target_repo(q)
+    ev, rel = tg / "evals", TARGET_SKILL
+    if q.sh("git", "-C", str(ROOT), "ls-files", ".agents/skills/spec-chat-review"):
+        fail("the kit tracks a spec-chat-review skill: the check must pass with no kit copy")
+    out = q.run(0, C, str(ev))
+    note(f"check-evals {ev}: {out}")
+    out = q.run(0, Q, "--evals", str(ev), "--suite", "target-skill")
+    note(f"octo-feather-qa --evals {ev} --suite target-skill: {lines('^PASS |^FAIL ', out)}")
+    for case, text, other in (("at-one", v1, v2), ("at-two", v2, v1)):
+        line = q.line("PASS", case, "target-skill")
+        want = rf"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /\S+/repo/{rel}/SKILL.md\)"
+        if not has(want, line):
+            fail(f"{case}: not graded on the case repo's {rel}/SKILL.md: {line}")
+        ev_ = events(q.last() / "target-skill" / case / "transcript.jsonl")
+        argv = cast("list[str]", next(at(e, "argv") for e in ev_ if at(e, "type") == "stub_argv"))
+        offered = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--skill"]
+        mine = [d for d in offered if Path(d).name in ("review-spec", "spec-chat-review")]
+        if not (len(mine) == 1 and mine[0].endswith(f"/repo/{rel}")):
+            fail(f"{case}: the launch does not offer exactly the case repo's {rel}: {offered}")
+        starts = [e for e in ev_ if at(e, "type") == "tool_execution_start"]
+        reads = [at(e, "args", "path") for e in starts if at(e, "toolName") == "read"]
+        if reads != [f"{mine[0]}/SKILL.md"]:
+            fail(f"{case}: the role did not read the offered copy {mine[0]}/SKILL.md: {reads}")
+        got = texts(q.last() / "target-skill" / case / "transcript.jsonl")
+        if text.rstrip("\n") not in got or other.rstrip("\n") in got:
+            fail(f"{case}: the copy read is not its commit's")
+    q.run(1, Q, "--evals", str(ev), "--suite", "target-mirror")
+    mirror = q.line("FAIL", "reads-other", "target-mirror")
+    if not has("skill_read spec-chat-review: no load", mirror):
+        fail(f"another commit's copy graded as this commit's: {q.out}")
+    target_refusals(q, ev, one)
+    say("qa-target-skill: ok (a target's skill outside .agents/skills, mapped by its suite: offered exactly the case"
+        " repo's copy and read there, each commit graded against its own copy, another commit's copy fails; check-evals"
+        " passes with no kit copy, refuses a missing dir or a mismatched name naming dir and commit, and an unoffered name naming the role)")  # fmt: skip
+
+
+def target_refusals(q: Qa, ev: Path, one: str) -> None:
+    """check-evals EV refuses case at-one (at commit ONE) mapping a dir with no SKILL.md or one whose frontmatter
+    name is not the key, each naming the dir and the commit, and a role offered no such skill, naming the role."""
+    cs = ev / "target-skill" / "cases.json"
+    good = cs.read_text()
+    at_one, rel = "target-skill/cases.json case at-one: field skills", TARGET_SKILL
+    for edit_, want in (
+        ({"skills": {"spec-chat-review": "skill/nope"}}, f"{at_one}.spec-chat-review: no skill/nope/SKILL.md in commit {one} of self"),
+        ({"skills": {"repair-specs": rel}}, f"{at_one}.repair-specs: {rel}/SKILL.md in commit {one} of self names 'spec-chat-review' in its frontmatter, not 'repair-specs'"),
+        ({"role": "implementer"}, f"{at_one}.spec-chat-review: role implementer is offered no skill spec-chat-review"),
+    ):  # fmt: skip
+        c = json.loads(good)
+        c[0] |= edit_
+        cs.write_text(json.dumps(c))
+        out = q.run(1, C, str(ev))
+        if want not in out:
+            fail(f"check-evals missed: want '{want}', got: {out}")
+    cs.write_text(good)
 
 
 def isolation(s: Scratch) -> None:
@@ -2499,4 +2595,4 @@ def shape_facts(q: Qa) -> None:
 if __name__ == "__main__":
     skip_on_macos()
     main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, host_skill, isolation, judgment_shape,
-         kit_ref, ran, review, rt, rt_targets, runs, self_repo, sent, shape)  # fmt: skip
+         kit_ref, ran, review, rt, rt_targets, runs, self_repo, sent, shape, target_skill)  # fmt: skip
