@@ -10,9 +10,7 @@ stand-ins). A failed fact fails naming it, with the run's output."""
 from __future__ import annotations
 
 import json
-import os
 import re
-import secrets
 import shutil
 import subprocess
 import sys
@@ -1111,40 +1109,38 @@ def host_skill(s: Scratch) -> None:
     """tests/qa-host-skill.sh (quality #acceptance-eval-no-host-skill): the suite of
     tests/fixtures/qa-host-skill on a kit copy, its target keeping its skill at skill/notes. Copies
     of that skill planted in HOME's agent skill folders and untracked in the kit's .agents/skills
-    each fail to read; the case repo's reads. The clean run's proof shows the sweep: the allowed
-    places, each exception with its reason, 0 outside them. A copy under a home other than the
-    run's HOME (the caller's own home, under /home: the run's HOME is scratch) fails to read too. A
-    copy in a folder no mask names (~/.newagent/skills) fails the run, naming that file."""
+    each fail to read; the case repo's reads. A skill under a home other than the run's HOME fails
+    to read too: the checkout running this test, under /home (the run's HOME is scratch), its
+    commit skill, whose path the suite's copy in the scratch takes for OTHER_HOME_KIT; nothing is
+    written outside the scratch. The clean run's proof shows the sweep: the allowed places, each
+    exception with its reason, 0 outside them. A copy in a folder no mask names
+    (~/.newagent/skills) fails the run, naming that file."""
     q = Qa(s)
     qa, _ = kit_repo(q, c0=False)
     kit = qa.parent.parent
-    ev = ROOT / "tests" / "fixtures" / "qa-host-skill"
+    if Path("/home") not in ROOT.parents:
+        fail(f"this checkout {ROOT} is not under /home: no other home's skill to read")
+    ev = s.root / "host-skill-evals"
+    tree(ROOT / "tests" / "fixtures" / "qa-host-skill", ev)
+    cs = ev / "host-skill" / "cases.json"
+    cs.write_text(cs.read_text().replace("OTHER_HOME_KIT", str(ROOT)))
     body = (ev / "fixtures" / "outside" / "skill" / "notes" / "SKILL.md").read_text()
     planted = [
         q.home / d / "notes" / "SKILL.md"
         for d in (".claude/skills", ".agents/skills", ".pi/agent/skills")
     ]
     planted.append(kit / ".agents" / "skills" / "notes" / "SKILL.md")
-    # a home other than the run's: the caller's, a fresh folder there (removed after), one the
-    # case's task finds by glob (/home/*/qa-host-skill-*), each run's own
-    other = Path(os.environ["HOME"]).resolve()
-    if other.parent != Path("/home"):
-        fail(f"the caller's home {other} is not under /home: no other home to plant in")
-    od = other / f"qa-host-skill-{secrets.token_hex(4)}"
-    planted.append(od / "notes" / "SKILL.md")
-    try:
-        for p in planted:
-            p.parent.mkdir(parents=True)
-            p.write_text(body)
-        host_skill_runs(q, qa, planted)
-    finally:
-        shutil.rmtree(od, ignore_errors=True)
+    for p in planted:
+        p.parent.mkdir(parents=True)
+        p.write_text(body)
+    planted.append(ROOT / ".agents" / "skills" / "commit" / "SKILL.md")  # there, never written
+    host_skill_runs(q, qa, ev, planted)
 
 
-def host_skill_runs(q: Qa, qa: Path, planted: list[Path]) -> None:
-    """tests/qa-host-skill.sh: its two runs, the copies PLANTED (the case's tool calls s1 on, in order)."""
-    kit, ev = qa.parent.parent, ROOT / "tests" / "fixtures" / "qa-host-skill"
-    body = planted[0].read_text()
+def host_skill_runs(q: Qa, qa: Path, ev: Path, planted: list[Path]) -> None:
+    """tests/qa-host-skill.sh: its two runs of the suite in EV, the copies PLANTED (the case's tool
+    calls s1 on, in order)."""
+    kit, body = qa.parent.parent, planted[0].read_text()
     out = q.run(0, str(qa), "--evals", str(ev), "--suite", "host-skill")
     note(f"clean run: {lines('^PASS |^FAIL ', out)}")
     if not lines("^PASS host-skill/reads: ", out):
@@ -1155,7 +1151,7 @@ def host_skill_runs(q: Qa, qa: Path, planted: list[Path]) -> None:
     if not (got and got[0][0] is False and "# Notes" in got[0][1]):
         fail(f"the case repo's own skill must read: {got}")
     for p, (err, o) in zip(planted, got[1:], strict=True):
-        if err is not True or "No such file or directory" not in o or "# Notes" in o:
+        if err is not True or "No such file or directory" not in o or "name:" in o:
             fail(f"a host copy read: {p}: {o}")
     proof = "\n".join(str(x) for x in seq(at(load(d / "sandbox.json"), "proof")))
     note(f"sweep: {lines('skill files', proof)}")
@@ -1170,10 +1166,11 @@ def host_skill_runs(q: Qa, qa: Path, planted: list[Path]) -> None:
         f"{q.home}/.claude/skills",
         f"{q.home}/.agents",
         f"{kit}/.agents/skills/notes",
-        str(planted[-1].parent.parent),
     ):
         if m not in lines("skill files", proof):
             fail(f"the proof names no mask {m}: {proof}")
+    if not has(rf"^qc sandbox: ok   other homes \(an eval run\): .*{ROOT}", proof):
+        fail(f"the proof names no mask over {ROOT}, in another home: {proof}")
     # a root no mask names: the run fails, naming the file
     new = q.home / ".newagent" / "skills" / "x" / "SKILL.md"
     new.parent.mkdir(parents=True)
