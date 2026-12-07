@@ -366,7 +366,8 @@ def shared(repo: str, fix: str, *, err: type[Exception]) -> list[Run]:
             now = _now()
             if d.get("limited_until", 0) > now:
                 held = d.get("limited_until", 0), d.get("why", "")
-            elif now - d.get("at", 0) < interval() and "runs" in d:
+            # fresh: refreshed within interval(), never later than now (a clock set back)
+            elif 0 <= now - d.get("at", 0) < interval() and "runs" in d:
                 return d["runs"]
             else:
                 try:
