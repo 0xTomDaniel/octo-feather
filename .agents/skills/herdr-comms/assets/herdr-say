@@ -60,21 +60,12 @@
 # Run record).
 set -euo pipefail
 
-# The option table, the one statement of herdr-say's options, NAME:VALUES:THEN
-# (VALUES the arguments it takes; THEN next: parsing goes on, operands: the rest are
-# operands, exit: herdr-say ends at it) and its two policies: OPTIONS_ANYWHERE (true:
-# an option stands anywhere; false: the first operand ends them) and OPTIONS_UNKNOWN
-# (refuse: an unlisted -x is refused; operand: it is an operand). The loop below reads
-# all of it and --options prints it, so nothing printed is stated apart from the parsing.
+# The option table, the one statement of herdr-say's options (NAME:VALUES:THEN entries,
+# OPTIONS_ANYWHERE, OPTIONS_UNKNOWN; their form: scripts/option_table.py), read only by
+# scripts/option_table.py: it parses the argv and prints --options, so nothing printed is
+# stated apart from the parsing. The loop below only acts on each item it returns.
 OPTIONS=(-h:0:exit --help:0:exit --options:0:exit --kind:1:next --artifact:1:next --timeout:1:next
   --parked:1:exit --parent:0:operands --:0:operands) OPTIONS_ANYWHERE=false OPTIONS_UNKNOWN=refuse
-declare -A arity then_
-for o in "${OPTIONS[@]}"; do IFS=: read -r n k t <<<"$o"; arity[$n]="$k"; then_[$n]="$t"; done
-options_json() {
-  local o n k t s=""
-  for o in "${OPTIONS[@]}"; do IFS=: read -r n k t <<<"$o"; s+="${s:+, }\"$n\": {\"values\": $k, \"then\": \"$t\"}"; done
-  printf '{"options": {%s}, "anywhere": %s, "unknown": "%s"}\n' "$s" "$OPTIONS_ANYWHERE" "$OPTIONS_UNKNOWN"
-}
 
 usage() { echo "usage: herdr-say [--kind KIND] [--artifact REF] [--timeout SECONDS] (TARGET | --parent) [MESSAGE] | --parked TARGET" >&2; }
 here="$(dirname "$(readlink -f "$0")")"
@@ -85,28 +76,28 @@ parked() {
     "$("$here/../../../../scripts/octo-feather-state")/lanes"
 }
 
-operands=()
-while (($#)); do
-  o="$1"
-  if [[ "$o" != -* || -z "${then_[$o]+x}" ]]; then   # no listed option
-    [[ "$o" != -* || "$OPTIONS_UNKNOWN" != refuse ]] || { echo "herdr-say: unknown option $o" >&2; exit 64; }
-    [[ "$OPTIONS_ANYWHERE" == true ]] || break   # the first operand ends the options
-    operands+=("$o"); shift; continue
-  fi
-  case "$o" in
-    -h|--help) usage ;;
-    --options) options_json ;;
-    --kind|--artifact) ;;   # accepted for caller compatibility, unused
-    --timeout) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || { echo "herdr-say: --timeout needs whole seconds, got ${2:-nothing}" >&2; exit 64; }
-               bound="$2" ;;
-    --parked) (($# == 2)) || { usage; exit 64; }; parked "$2" ;;
-    --parent) to_parent=1 ;;
-  esac
-  [[ "${then_[$o]}" != exit ]] || exit 0   # set -e: its action succeeded
-  shift "$((1 + arity[$o]))"
-  [[ "${then_[$o]}" != operands ]] || break
+table="$here/../../../../scripts/option_table.py"
+mapfile -d '' -t parsed < <(python3 "$table" parse "$OPTIONS_ANYWHERE" "$OPTIONS_UNKNOWN" "${OPTIONS[@]}" -- "$@")
+[[ ${#parsed[@]} -gt 0 && "${parsed[-1]}" == e ]] ||
+  { echo "herdr-say: option table unreadable (scripts/option_table.py, above)" >&2; exit 70; }
+operands=() after=0
+for t in "${parsed[@]}"; do [[ "$t" != x* ]] || after=$((after + 1)); done   # arguments past an exit option
+for ((i = 0; i < ${#parsed[@]} - 1; i++)); do
+  t="${parsed[i]}" v="" has=""
+  [[ "${parsed[i + 1]}" != v* ]] || { v="${parsed[i + 1]:1}"; has=1; }   # the option's value
+  case "$t" in
+    a*) operands+=("${t:1}") ;;
+    u*) echo "herdr-say: unknown option ${t:1}" >&2; exit 64 ;;
+    o-h|o--help) usage; exit 0 ;;
+    o--options) exec python3 "$table" json "$OPTIONS_ANYWHERE" "$OPTIONS_UNKNOWN" "${OPTIONS[@]}" ;;
+    o--kind|o--artifact) [[ -n "$has" ]] || exit 1 ;;   # accepted for caller compatibility, unused
+    o--timeout) [[ "$v" =~ ^[1-9][0-9]*$ ]] || { echo "herdr-say: --timeout needs whole seconds, got ${v:-nothing}" >&2; exit 64; }
+                bound="$v" ;;
+    o--parked) [[ -n "$has" && "$after" == 0 ]] || { usage; exit 64; }; parked "$v"; exit 0 ;;
+    o--parent) to_parent=1 ;;
+  esac   # v: a value, read with its option; x: past an exit option; o--: nothing to do
 done
-set -- "${operands[@]}" "$@"
+set -- "${operands[@]}"
 # The caller's parent, resolved once (header): a kit agent's, or the one --parent asks for.
 parent="${OCTO_FEATHER_PARENT:-}" kit=""
 case "${OCTO_FEATHER_ROLE:-}" in implementer|code-reviewer|corrector|general-worker|supervisor) kit=1 ;; esac
