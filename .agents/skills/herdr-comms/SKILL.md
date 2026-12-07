@@ -182,7 +182,9 @@ herdr-close --park PANE
 
 Reads the parked line's fields only
 from PANE's own Pi process, the foreground process `herdr pane process-info`
-names with a `--session-id` (#1001): the session from that argv, role
+names with a `--session-id` (#1001): the session from that argv (when Pi
+rewrote its argv to `pi`, from that same process's own `OCTO_FEATHER_SESSION_ID`,
+#1543), role
 from that process's own environ (`OCTO_FEATHER_ROLE`), parent the one
 `octo-feather-handoff parent` resolves now for that session and role (its
 `OCTO_FEATHER_PARENT` only the fallback), cwd from Herdr's answer. It reads
@@ -201,7 +203,8 @@ when that tab is the space's only one (a supervisor in its own space), as
 `#roles-park`, `#handoff-fields` (parked); `octo-feather-handoff --help`, park.
 Refused, nothing closed: not idle or done, 75; no Pi
 process with a `herdr-spawn` session (a `--session-id` and the matching
-`OCTO_FEATHER_SESSION_ID`), 65; macOS (no `/proc`), 69; a Herdr answer that
+`OCTO_FEATHER_SESSION_ID`, or argv `pi` and its own `OCTO_FEATHER_SESSION_ID`), 65,
+naming what it looked for, each foreground process it found and the fix; macOS (no `/proc`), 69; a Herdr answer that
 fails or is malformed, as `herdr-close` (`assets/herdr_scope.py`, park).
 
 ## Replace a worker that ended without reporting
