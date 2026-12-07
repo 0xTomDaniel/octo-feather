@@ -110,7 +110,10 @@ score, at one `oom_score_adj` the largest. No memory limit is set by default
 set-property --runtime UNIT MemoryMax=... MemorySwapMax=0`, swap else absorbs
 the excess) has the kernel kill inside that scope only. A table missing, any
 value in it at 200 or under, no `worker`, or the value not written: exit 69,
-tab closed, named.
+tab closed, named. A heavy run the agent starts (`octo-feather-scratch run
+KIND`: the gate, qc, evals) runs in a run scope of its own, bound to the
+agent's, its memory peak recorded beside its disk peak (the rule, its value,
+its lifetime and its bounds: `octo-feather-scratch --help`, Run scope).
 macOS has no systemd: agents launch unscoped there, with no
 `oom_score_adj`, OOM policy or memory limit, and `herdr-close` sweeps
 nothing of theirs (the stated limit).
