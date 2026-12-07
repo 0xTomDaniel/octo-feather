@@ -604,11 +604,8 @@
       ]
     },
     "acceptance-tier-three-waits": {
-      "status": "built",
-      "pr": 1269,
-      "record": "20261207T105537Z-c3414744",
-      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-merge-guard-owner": {
       "status": "built",
