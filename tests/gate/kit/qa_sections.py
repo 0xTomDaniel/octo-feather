@@ -1231,23 +1231,33 @@ def overlay(s: Scratch) -> None:
             not in out
         ):
             fail(f"a missing overlay dir not refused naming it: {out}")
-    c = json.loads(good)
-    c[0]["head"] = {
+    on = {
         "fixture": {"repo": "self", "commit": one, "overlay": "spool"},
         "branch": "b",
         "message": "m",
     }
-    cs.write_text(json.dumps(c))
-    out = q.run(1, C, str(ev))
-    if (
-        "overlay/cases.json case spool: field head.fixture.overlay: only the case's own fixture takes an overlay"
-        not in out
-    ):
-        fail(f"an overlay on head not refused: {out}")
+    for key, val, field in (("head", on, "head"), ("branches", [on], "branches[0]")):
+        c = json.loads(good)
+        c[0][key] = val
+        cs.write_text(json.dumps(c))
+        out = q.run(1, C, str(ev))
+        want = f"overlay/cases.json case spool: field {field}.fixture.overlay: only the case's own fixture takes an overlay"
+        if want not in out:
+            fail(f"an overlay on {key} not refused: {out}")
     cs.write_text(good)
+    # check-evals reads the mapped skill in the overlay first: a wrong name there (the commit's copy right) refused.
+    sk = ev / "fixtures" / "spool" / TARGET_SKILL / "SKILL.md"
+    copy = sk.read_text()
+    sk.write_text(copy.replace("name: spec-chat-review", "name: other"))
+    out = q.run(1, C, str(ev))
+    want = (f"overlay/cases.json case spool: field skills.spec-chat-review: {TARGET_SKILL}/SKILL.md in commit {one} of"
+            " self with overlay spool names 'other' in its frontmatter")  # fmt: skip
+    if want not in out:
+        fail(f"check-evals did not check the overlay's copy of the mapped skill: {out}")
+    sk.write_text(copy)
     say("qa-overlay: ok (a history fixture's overlay copied over its commit's tree: the role sees the ignored file"
         " untracked and the tracked one committed, and is offered and graded on the overlaid skill; a missing overlay"
-        " dir refused naming it, an overlay on head refused)")  # fmt: skip
+        " dir refused naming it, an overlay on head or branches refused, the mapped skill checked in the overlay)")  # fmt: skip
 
 
 def isolation(s: Scratch) -> None:

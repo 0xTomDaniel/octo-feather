@@ -1096,7 +1096,8 @@ def tree_name(tree: object) -> str:
     """The fixture tree TREE as a problem names it: a fixture dir, or a history fixture's commit and repo."""
     if isinstance(tree, dict):
         t = cast("dict[str, object]", tree)
-        return f"commit {t.get('commit')} of {t.get('repo')}"
+        ov = t.get("overlay")
+        return f"commit {t.get('commit')} of {t.get('repo')}" + (f" with overlay {ov}" if isinstance(ov, str) else "")
     return f"fixture {tree}" if isinstance(tree, str) else ""
 
 
