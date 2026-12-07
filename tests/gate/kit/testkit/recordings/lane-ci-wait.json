@@ -76,33 +76,5 @@
     "date": "2026-12-06T21:13:48+00:00"
    }
   }
- ],
- "rate_limit": [
-  {
-   "request": "api rate_limit",
-   "out": "{\"resources\":{\"core\":{\"limit\":5000,\"used\":21,\"remaining\":4979,\"reset\":1796603943},\"search\":{\"limit\":30,\"used\":0,\"remaining\":30,\"reset\":1796600865},\"graphql\":{\"limit\":5000,\"used\":9,\"remaining\":4991,\"reset\":1796602564},\"integration_manifest\":{\"limit\":5000,\"used\":0,\"remaining\":5000,\"reset\":1796604405},\"source_import\":{\"limit\":100,\"used\":0,\"remaining\":100,\"reset\":1796600865},\"code_scanning_autofix\":{\"limit\":10,\"used\":0,\"remaining\":10,\"reset\":1796600865},\"actions_runner_registration\":{\"limit\":10000,\"used\":0,\"remaining\":10000,\"reset\":1796604405},\"scim\":{\"limit\":15000,\"used\":0,\"remaining\":15000,\"reset\":1796604405},\"dependency_snapshots\":{\"limit\":100,\"used\":0,\"remaining\":100,\"reset\":1796600865},\"dependency_sbom\":{\"limit\":100,\"used\":0,\"remaining\":100,\"reset\":1796600865},\"audit_log\":{\"limit\":1750,\"used\":0,\"remaining\":1750,\"reset\":1796604405},\"audit_log_streaming\":{\"limit\":15,\"used\":0,\"remaining\":15,\"reset\":1796604405},\"code_search\":{\"limit\":10,\"used\":0,\"remaining\":10,\"reset\":1796600865},\"copilot_usage_records\":{\"limit\":1750,\"used\":0,\"remaining\":1750,\"reset\":1796604405},\"enterprise_token_inventory\":{\"limit\":1750,\"used\":0,\"remaining\":1750,\"reset\":1796604405}},\"rate\":{\"limit\":5000,\"used\":21,\"remaining\":4979,\"reset\":1796603943}}",
-   "err": "",
-   "exit": 0,
-   "source": {
-    "gh": "2.102.0",
-    "repo": "0xTomDaniel/octo-feather",
-    "command": "gh api rate_limit",
-    "date": "2026-12-06T23:46:44+00:00"
-   }
-  }
- ],
- "refused": [
-  {
-   "request": "run list --limit 100 --json databaseId,status,conclusion,workflowName,url,headSha,event -R 0xTomDaniel/octo-feather",
-   "out": "",
-   "err": "failed to get run: HTTP 403: API rate limit exceeded for user ID 26145937. If you reach out to GitHub Support for help, please include the request ID E520:288078:5C5D18:61A59E:6AF66505 and timestamp 2026-11-13 01:16:53 UTC. For more on scraping GitHub and how it may affect your rights, please review our Terms of Service (https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) (https://api.github.com/repos/0xTomDaniel/octo-feather/actions/runs/43343399877?exclude_pull_requests=true)\n",
-   "exit": 1,
-   "source": {
-    "repo": "0xTomDaniel/octo-feather",
-    "command": "gh run view 43343399877 --json event,status,conclusion,createdAt",
-    "date": "2026-11-13T01:16:53+00:00",
-    "note": "real gh's refusal at the exhausted core limit (Pi session of lane gh654, 2026-11-13), replayed as the answer to the shared run list: no run list was refused on record; ci_wait reads only the limit words"
-   }
-  }
  ]
 }

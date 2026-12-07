@@ -17,14 +17,14 @@ $ ls ~/.local/state/octo-feather/ci-wait/
 
 Whether a supervisor reads the skill and runs it: the owed eval, docs/owed-evals/1536.md.
 
-Rate limit, red on base 2b23aaad, green at the head (docs/adr/0024): `just test tests/gate/kit/test_lane_post_merge.py -k main_ci`, the head's tests over the base's `scripts/` (2026-12-06). Red as the test stands: base reads its commit's runs and runs `gh run watch` (`runs not read from the shared list of o/r: [... 'run watch 11 --exit-status -R o/r' ...]`). Red with those two assertions set aside, the rate-limit part alone: base stops at the first refusal:
+Rate limit, red on base, green at the head (docs/adr/0024). The refusals are real gh's, recorded and replayed unchanged (tests/gate/kit/testkit/recordings/gh-rate-limited.json: `gh run view` at a spent core limit, 2026-11-13; `gh api` at one, 2026-12-06 17:00:05Z), then the recorded `gh api rate_limit` (2026-12-06T23:46:44Z). An earlier version of these tests replayed a refusal and a rate_limit answer edited by hand (review of f32918f6, block synthetic-recording); they are gone. `just test tests/gate/kit/test_lane_post_merge.py -k "main_ci or no_ci"`, the head's tests over main 66a4ad1d's `scripts/` (2026-12-07): both red. main_ci: base reads its commit's runs and runs `gh run watch` (`runs not read from the shared list of o/r: [... 'run watch 11 --exit-status -R o/r' ...]`). no_ci, the rate-limit part: base stops at the refusal:
 
 ```
-step 2 main CI: stopped: gh run list --commit failed (failed to get runs: HTTP 403: API rate limit exceeded for user ID 1. ...): check gh auth status and the repo of PR #7, then rerun
-AssertionError: .../octo-feather-lane post-merge 7 1234567890abcdef1234567890abcdef12345678 --lane gh7: exit 1, want 3
+step 2 main CI: stopped: gh api repos/{owner}/{repo}/git/trees/ecbd4ffc...  failed (gh: API rate limit exceeded for user ID 26145937. ... 2026-12-06 17:00:05 UTC. ...)
+AssertionError: .../octo-feather-lane post-merge 7 1234567890abcdef1234567890abcdef12345678 --lane gh7 --wait 1: exit 1, want 3
 ```
 
-Green at the head: `just test tests/gate/kit/test_lane_post_merge.py`: 10 passed; the wait tells `gh rate-limited: core 0 of 5000 left until 2026-12-06T17:11:04Z (gh api rate_limit)` and goes on to `step 2 main CI: ok: 2 push runs on ... concluded success`.
+Green at the head: `just test tests/gate/kit/test_lane_post_merge.py tests/gate/kit/test_lane_ci_wait.py`: 14 passed; each rate-limited wait tells `gh rate-limited: no hourly limit at 0 (gh api rate_limit): a secondary limit; waiting 0s, then ...` and goes on to its end. The recorded rate_limit has no hourly limit at 0, so the told-with-its-reset path (an exhausted core in `gh api rate_limit`) has no real recording yet: none exists on this box, and one is not to be made by spending the account's limit.
 
 ## Agent smoke: a supervisor following Wait For CI (rework, review of PR #1550)
 

@@ -1,0 +1,44 @@
+{
+ "run_refused": [
+  {
+   "request": "run view 43343399877 --json event,status,conclusion,createdAt -q [.event,.status,.conclusion,.createdAt]|@tsv",
+   "out": "",
+   "err": "failed to get run: HTTP 403: API rate limit exceeded for user ID 26145937. If you reach out to GitHub Support for help, please include the request ID E520:288078:5C5D18:61A59E:6AF66505 and timestamp 2026-11-13 01:16:53 UTC. For more on scraping GitHub and how it may affect your rights, please review our Terms of Service (https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) (https://api.github.com/repos/0xTomDaniel/octo-feather/actions/runs/43343399877?exclude_pull_requests=true)\n",
+   "exit": 1,
+   "source": {
+    "repo": "0xTomDaniel/octo-feather",
+    "command": "gh run view 43343399877 --json event,status,conclusion,createdAt -q '[.event,.status,.conclusion,.createdAt]|@tsv' 2>&1",
+    "date": "2026-11-13T01:16:53+00:00",
+    "where": "Pi session of lane gh654 (2026-11-13T01:16:54Z), core spent; its stderr line as printed (gh prints no body for run commands); exit 1, gh's exit for a failed request (gh help exit-codes)"
+   }
+  }
+ ],
+ "api_refused": [
+  {
+   "request": "api repos/astral-sh/uv --jq {stargazers_count,license:.license.spdx_id,pushed_at}",
+   "out": "{\n\t\"message\": \"API rate limit exceeded for user ID 26145937. If you reach out to GitHub Support for help, please include the request ID B812:2A12B2:2052A43:22F70CE:6B159495 and timestamp 2026-12-06 17:00:05 UTC. For more on scraping GitHub and how it may affect your rights, please review our Terms of Service (https:\\/\\/docs.github.com\\/en\\/site-policy\\/github-terms\\/github-terms-of-service)\",\n\t\"documentation_url\": \"https://docs.github.com/en/rest/using-the-rest-api/getting-started-with-the-rest-api#rate-limiting\",\n\t\"status\": \"403\"\n}\n",
+   "err": "gh: API rate limit exceeded for user ID 26145937. If you reach out to GitHub Support for help, please include the request ID B812:2A12B2:2052A43:22F70CE:6B159495 and timestamp 2026-12-06 17:00:05 UTC. For more on scraping GitHub and how it may affect your rights, please review our Terms of Service (https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) (HTTP 403)\n",
+   "exit": 1,
+   "source": {
+    "repo": "astral-sh/uv",
+    "command": "gh api repos/astral-sh/uv --jq '{stargazers_count,license:.license.spdx_id,pushed_at}'",
+    "date": "2026-12-06T17:00:05+00:00",
+    "where": "Pi session of lane gh1457 (2026-12-06T17:00:06.274Z), core spent; stdout and stderr as the tool printed them, merged in that order; exit 1 (the tool's exit_code)"
+   }
+  }
+ ],
+ "rate_limit": [
+  {
+   "request": "api rate_limit",
+   "out": "{\"resources\":{\"core\":{\"limit\":5000,\"used\":21,\"remaining\":4979,\"reset\":1796603943},\"search\":{\"limit\":30,\"used\":0,\"remaining\":30,\"reset\":1796600865},\"graphql\":{\"limit\":5000,\"used\":9,\"remaining\":4991,\"reset\":1796602564},\"integration_manifest\":{\"limit\":5000,\"used\":0,\"remaining\":5000,\"reset\":1796604405},\"source_import\":{\"limit\":100,\"used\":0,\"remaining\":100,\"reset\":1796600865},\"code_scanning_autofix\":{\"limit\":10,\"used\":0,\"remaining\":10,\"reset\":1796600865},\"actions_runner_registration\":{\"limit\":10000,\"used\":0,\"remaining\":10000,\"reset\":1796604405},\"scim\":{\"limit\":15000,\"used\":0,\"remaining\":15000,\"reset\":1796604405},\"dependency_snapshots\":{\"limit\":100,\"used\":0,\"remaining\":100,\"reset\":1796600865},\"dependency_sbom\":{\"limit\":100,\"used\":0,\"remaining\":100,\"reset\":1796600865},\"audit_log\":{\"limit\":1750,\"used\":0,\"remaining\":1750,\"reset\":1796604405},\"audit_log_streaming\":{\"limit\":15,\"used\":0,\"remaining\":15,\"reset\":1796604405},\"code_search\":{\"limit\":10,\"used\":0,\"remaining\":10,\"reset\":1796600865},\"copilot_usage_records\":{\"limit\":1750,\"used\":0,\"remaining\":1750,\"reset\":1796604405},\"enterprise_token_inventory\":{\"limit\":1750,\"used\":0,\"remaining\":1750,\"reset\":1796604405}},\"rate\":{\"limit\":5000,\"used\":21,\"remaining\":4979,\"reset\":1796603943}}",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather",
+    "command": "gh api rate_limit",
+    "date": "2026-12-06T23:46:44+00:00"
+   }
+  }
+ ]
+}
