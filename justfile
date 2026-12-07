@@ -717,21 +717,34 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     else echo "pnpm   kit TypeScript tools NOT FETCHED (pnpm-lock.yaml); fetch them once, with network: pnpm install --frozen-lockfile --dir $root"; bad=1; fi
     # gh by the account it acts as (#1521): plain gh auth status exits 1 when any saved account fails, so its --json
     # answer (exit 0 whatever their state; gh auth status --help) is judged: each host's active account must reach
-    # GitHub; another saved account that fails is a WARNING naming the removal gh itself prints for it.
+    # GitHub; another saved account that fails is a WARNING naming the removal gh itself prints for it. The answer is
+    # an edge (quality spec #acceptance-edge-validated): schemas/gh-auth-status.schema.json holds for it, through the
+    # kit's locked jsonschema (kit_env, merge_ask.VALIDATE, as merge_digest validates gh), before any account is read.
     python3 -c 'import json, subprocess, sys
-    try: r = subprocess.run(["gh", "auth", "status", "--json", "hosts"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    from typing import NamedTuple
+    sys.path.insert(0, sys.argv[1] + "/scripts")
+    from kit_env import kit_python
+    from merge_ask import VALIDATE
+    class Account(NamedTuple): host: str; login: str; active: bool; ok: bool; why: str
+    schema = sys.argv[1] + "/schemas/gh-auth-status.schema.json"
+    ask = "gh auth status --json hosts"
+    try: r = subprocess.run(ask.split(), capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError): r = None
-    try: hosts = json.loads(r.stdout)["hosts"] if r and not r.returncode else {}
-    except (ValueError, KeyError, TypeError): hosts = {}
-    accounts = [a for rows in hosts.values() for a in rows]
-    if not any(a.get("active") for a in accounts): print("gh     NOT authenticated (gh auth login)"); sys.exit(1)
+    if not r or r.returncode or not r.stdout.strip(): print("gh     NOT authenticated (gh auth login)"); sys.exit(1)
+    fix = "no account judged; run gh auth status by hand, and when this gh\x27s answer changed shape (gh --version; the schema\x27s is gh 2.102.0) update the schema to it"
+    try: v = kit_python("-c", VALIDATE, schema, stdin=r.stdout, capture=True)
+    except OSError as e: print(f"gh     UNREADABLE cannot run uv for the kit\x27s locked jsonschema ({e}); {fix}"); sys.exit(1)
+    if v.returncode:
+        said = "; ".join(v.stderr.strip().splitlines())[:300] or f"exit {v.returncode}"
+        print(f"gh     UNREADABLE {ask} fails schemas/gh-auth-status.schema.json ({said}); {fix}"); sys.exit(1)
+    accounts = [Account(a["host"], a["login"], a["active"], a["state"] == "success", a.get("error") or a["state"]) for rows in json.loads(r.stdout)["hosts"].values() for a in rows]
+    if not any(a.active for a in accounts): print("gh     NOT authenticated (gh auth login)"); sys.exit(1)
     bad = 0
     for a in accounts:
-        h, who, why = a.get("host"), a.get("login"), a.get("error") or a.get("state")
-        if a.get("state") == "success" and a.get("active"): print(f"gh     ok  {who} on {h} (the active account, the one gh acts as)")
-        elif a.get("active"): print(f"gh     FAILED {who} on {h}, the active account gh acts as: {why}; re-authenticate it: gh auth refresh -h {h}"); bad = 1
-        elif a.get("state") != "success": print(f"gh     WARNING {who} on {h} fails: {why}; a saved account gh does not use, the check still passes; to remove it: gh auth logout -h {h} -u {who}")
-    sys.exit(bad)' || bad=1
+        if a.ok and a.active: print(f"gh     ok  {a.login} on {a.host} (the active account, the one gh acts as)")
+        elif a.active: print(f"gh     FAILED {a.login} on {a.host}, the active account gh acts as: {a.why}; re-authenticate it: gh auth refresh -h {a.host}"); bad = 1
+        elif not a.ok: print(f"gh     WARNING {a.login} on {a.host} fails: {a.why}; a saved account gh does not use, the check still passes; to remove it: gh auth logout -h {a.host} -u {a.login}")
+    sys.exit(bad)' "$root" || bad=1
     # The target's tracker skill, resolved as pi-role resolves {tracker}; its optional scripts/install-check checks its CLI.
     skill="$(python3 -c 'import importlib.machinery as m, importlib.util as u, sys
     s = u.spec_from_loader("pi_role", m.SourceFileLoader("pi_role", sys.argv[1] + "/scripts/pi-role")); r = u.module_from_spec(s); s.loader.exec_module(r)

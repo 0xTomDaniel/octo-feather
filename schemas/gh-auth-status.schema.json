@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gh-auth-status.schema.json",
+  "title": "gh auth status --json hosts: each saved account's state, which just install-check judges gh by (#1521)",
+  "description": "Validated by the justfile's install-check before it trusts the answer. The shape is gh's own (cli/cli v2.102.0 pkg/cmd/auth/status, authEntry; recorded in tests/gate/kit/testkit/recordings/install-check*.json): token only with --show-token, which install-check never asks, so no other key is allowed.",
+  "type": "object",
+  "required": ["hosts"],
+  "properties": {
+    "hosts": {
+      "description": "Each host gh holds accounts for, its saved accounts",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["state", "active", "host", "login", "tokenSource", "gitProtocol"],
+          "properties": {
+            "state": {"description": "Whether the account reached the host", "enum": ["success", "timeout", "error"]},
+            "error": {"description": "Why it did not, when it did not", "type": "string"},
+            "active": {"description": "The account gh acts as on this host", "type": "boolean"},
+            "host": {"description": "The host", "type": "string", "minLength": 1},
+            "login": {"description": "The account's login", "type": "string", "minLength": 1},
+            "tokenSource": {"description": "Where its token is kept", "type": "string"},
+            "scopes": {"description": "Its token's scopes, comma separated", "type": "string"},
+            "gitProtocol": {"description": "Its git protocol", "type": "string"}
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

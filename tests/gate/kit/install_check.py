@@ -228,7 +228,35 @@ def gh_accounts(b: Box) -> None:
         f"gh     FAILED octo-dead on github.com, the active account gh acts as: {bad}; "
         "re-authenticate it: gh auth refresh -h github.com"
     ), f"active account dead: no FAILED line naming it and its fix: {out.text}"
+    gh_malformed(b, rec / "install-check-inactive-dead.json")
     b.tape(GH_TAPE)
+
+
+def gh_malformed(b: Box, real: Path) -> None:
+    """gh's --json hosts answer outside the shape gh documents (schemas/gh-auth-status.schema.json):
+    REAL's answer with the active account's `active` a string, then with a field gh never
+    prints; each UNREADABLE naming the field rejected and the fix, exit 1, no account judged."""
+    tape = json.loads(real.read_text())
+    ask = next(r for r in tape if r["request"] == "auth status --json hosts")
+    good = ask["out"]
+    fix = (
+        "no account judged; run gh auth status by hand, and when this gh's answer changed shape "
+        "(gh --version; the schema's is gh 2.102.0) update the schema to it"
+    )
+    for bad, field_rx in (
+        ('active":"true"', r"hosts\.github\.com\.0\.active: 'true' is not of type 'boolean'"),
+        ('active":true,"expiresAt":"2027-01-01"', r"hosts\.github\.com\.0: .*'expiresAt'.*"),
+    ):
+        ask["out"] = good.replace('active":true', bad, 1)
+        (b.s.gh.dir / "tape.json").write_text(json.dumps(tape))
+        out = b.check(1, b.gh_target)
+        rx = (
+            r"gh     UNREADABLE gh auth status --json hosts fails "
+            rf"schemas/gh-auth-status\.schema\.json \({field_rx}\); {re.escape(fix)}"
+        )
+        assert out.full(rx), f"gh answer {bad}: no UNREADABLE line naming the field: {out.text}"
+        judged = r"^gh     (ok  \S+ on |FAILED |WARNING )"
+        assert not out.find(judged), f"gh answer {bad}: an account judged: {out.text}"
 
 
 def kit_install(b: Box) -> None:
