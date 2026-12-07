@@ -7,10 +7,10 @@ The gate ran again under `octo-feather-scratch run gate` (justfile check-tests),
 octo-feather-run-gate-<hex>.scope at oom_score_adj 900, bound to that agent scope, for all of it: 759 passed, 5
 skipped (the install-check items, exit 77), in 871.7 s.
 
-Its line in the scratch peaks file (`octo-feather-state`'s dir, scratch-peaks.jsonl), as written:
+Its line in the scratch peaks file (`$(octo-feather-state)/scratch-peaks.jsonl`), as written but for its cwd (the worktree, written `<worktree>`):
 
 ```json
-{"kind":"gate","start":"2026-12-07T19:54:24Z","end":1796674140.6243472,"cwd":"/home/exedev/src/octo-feather-gh1596-1597","pid":974123,"exit":0,"peak":1759678464,"memory_peak":4658491392,"samples":74,"parent":null}
+{"kind":"gate","start":"2026-12-07T19:54:24Z","end":1796674140.6243472,"cwd":"<worktree>","pid":974123,"exit":0,"peak":1759678464,"memory_peak":4658491392,"samples":74,"parent":null}
 ```
 
 - memory peak: 4658491392 bytes (4.34 GiB, the run scope's cgroup v2 memory.peak as the gate ended: the gate's
