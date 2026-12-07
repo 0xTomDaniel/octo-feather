@@ -1,20 +1,25 @@
 """The scenarios of tests/gate/kit/test_lane_post_merge_map.py (its items), this file their command
 (testkit.main): scripts/octo-feather-lane post-merge step 5, the coverage map (issue 1250; quality
-#acceptance-map-after-merge, #acceptance-map-full-daily, #acceptance-map-build-failed), offline.
+#acceptance-map-after-merge, #acceptance-map-full-daily, #acceptance-map-full-owed,
+#acceptance-map-build-failed), offline.
 
-The world: a target repo's origin (main: B, then three merge commits M1, M2, M3, each changing
-files) and its clone, the director's checkout, on main at B; a kit install clone of another repo
-(o/kit: step 3 leaves it unchanged); the testkit's fake gh holding PRs 7, 8 and 9 (lanes gh7, gh8,
-gh9) merged as M1, M2 and M3, with no CI workflow (step 2 ok at once); the testkit's Herdr
-stand-in with the director's pane w9:p99 (director.toml) under the kit's own herdr-say; the
-testkit's systemd stand-in (testkit/systemd.py) as systemd-run and systemctl, each unit's end in
-its log; a scratch state dir (XDG_STATE_HOME), its slots dir holding the box's fast-run turns.
+The world: a target repo's origin (main: B, then five merge commits M1 to M5, each changing
+files) and its clone, the director's checkout, on main at B, its gate-budget.toml's full build cap
+(map_full_wall_seconds) 60 s; a kit install clone of another repo (o/kit: step 3 leaves it
+unchanged); the testkit's fake gh holding PRs 7 to 11 (lanes gh7 to gh11) merged as M1 to M5,
+with no CI workflow (step 2 ok at once); the testkit's Herdr stand-in
+with the director's pane w9:p99 (director.toml) under the kit's own herdr-say; the testkit's
+systemd stand-in (testkit/systemd.py) as systemd-run and systemctl, each unit's end in its log;
+a scratch state dir (XDG_STATE_HOME), its slots dir holding the box's fast-run turns.
 The target's fast-map recipe is a stand-in build (fake_map.py, committed in the target): the job's
 real `just fast-map --since-newest` is proven at its own seam (tests/gate/kit/fast_map.py,
 incremental); here what the routine runs is what is proven: the stand-in logs each call (HEAD, its
-arguments, its nice value, its checkout) to MAP_LOG, then, unless MAP_LOG.fail exists, writes a
-map for HEAD into the clone's map dir. The clone's map dir starts with the map at B and the build
-record naming B's full map built an hour before (or more than a day: full_daily).
+arguments, its nice value, its checkout, its TMPDIR) to MAP_LOG, then, while MAP_LOG.slow exists,
+sleeps (a build outrunning any cap or limit), then, unless MAP_LOG.fail exists, writes a
+map for HEAD into the clone's map dir. Each unit runs on the testkit's monotonic clock where a
+scenario sets one (testkit.Monotonic), so no full build's cap is reached until the test moves
+it. The clone's map dir starts with the map at B and the build record naming B's full map built
+an hour before (or more than a day: full_daily).
 
 after_merge: both fast-run turns held (two fast runs live, so the next would wait), PR 7's
 routine starts the clone's map job and goes on (exit 3, step 8 pending), its map not yet built;
@@ -22,8 +27,13 @@ PR 8's is queued behind it, PR 9's replaces PR 8's; the job's lines say it waits
 turn, and no build has run. Once a turn is free the job builds M1, then
 M3, each `just fast-map --since-newest` at its merge commit in a scratch worktree (removed
 after), at nice 19; M2 is never mapped, and every unit ended.
-full_daily: the last full map built more than a day before: PR 7's build is a full `just
-fast-map`, recorded as the new full map; PR 8's then re-maps only.
+full_daily: the last full map built more than a day before, so PR 7's build is a full `just
+fast-map`; it outruns its cap (the units' clock moved past it while it runs, issue 1510): it is
+stopped, and the same job re-maps M1 onto the newest map; the record keeps B's full map and holds
+the full build owed, and the director gets one message naming why. PR 8's routine tries the full
+build again, which outruns its cap again: M2 re-mapped, no second message. Two days later
+(testkit clock) PR 9's runs out again: one more message. PR 10's full build ends within its cap:
+recorded as the new full map, nothing owed; PR 11's then re-maps only. No build's TMPDIR is left.
 build_failed: the build writes no map (the stand-in fails): the maps stay as they were (B's
 alone), and the director gets one message naming the failure; a unit killed at its limit while
 building (the stand-in build still running, the systemd stand-in's FAKE_SYSTEMD_LIMIT_AT) the
@@ -43,14 +53,11 @@ import os
 import re
 import sys
 import time
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import tomllib
 from herdr_messaging import ASSETS, agent, herdr_world, lines
-from testkit import HERE, ROOT, Ran, Scratch, kit, main
-
-if TYPE_CHECKING:
-    from pathlib import Path
+from testkit import HERE, ROOT, Monotonic, Ran, Scratch, clock, kit, main
 
 H = "1234567890abcdef1234567890abcdef12345678"  # each PR's pinned head
 DIRECTOR = "w9:p99"
@@ -62,11 +69,13 @@ def git(*a):
     return subprocess.run(["git", *a], capture_output=True, text=True, check=True).stdout.strip()
 
 head, log = git("rev-parse", "HEAD"), os.environ["MAP_LOG"]
+slow = Path(log + ".slow").exists()  # read before the call is logged: a test then removes it
 call = {"head": head, "args": sys.argv[1:], "nice": os.getpriority(os.PRIO_PROCESS, 0)}
 call["top"] = git("rev-parse", "--show-toplevel")
+call["tmp"] = os.environ.get("TMPDIR")
 with open(log, "a") as f:
     f.write(json.dumps(call) + "\\n")
-if Path(log + ".slow").exists():
+if slow:
     time.sleep(600)
 if Path(log + ".fail").exists():
     sys.exit("fake fast-map: failed, no map written")
@@ -79,8 +88,9 @@ print("fast-map: 0 test items re-mapped at " + head[:12])
 NO_LEVER = "; parity pass: skipped: {top} has no parity lever (tests/parity/lever.py) at {m}"
 STEP5 = (
     "step 5 coverage map: started: coverage map: started: unit {unit} (systemd-run --user, limit"
-    " 3600s, its lines in {maps}/build.log) builds the map for {m}; the routine goes on without it"
-    + NO_LEVER
+    " 3660s, a due full build's wall cap 60s, past it the merge re-mapped onto the newest map and"
+    " the full build owed to the next merge, its lines in {maps}/build.log) builds the map for {m};"
+    " the routine goes on without it" + NO_LEVER
 )
 UNIT = "octo-feather-fast-map-"  # the job unit's name, its clone id after it (--help, step 5)
 GREEN = (
@@ -91,17 +101,20 @@ GREEN = (
 
 
 def build(p: Scratch) -> None:
-    """origin.git (main: B, M1, M2, M3), the target clone on main at B, the kit install."""
+    """origin.git (main: B, M1 to M5), the target clone on main at B, the kit install."""
     o, seed = p.root / "origin.git", p.root / "seed"
     p.run(["git", "init", "-q", "--bare", "-b", "main", str(o)])
     p.git(p.root, "init", "-q", "-b", "main", str(seed))
     (seed / "tests").mkdir()
     for n, files in enumerate(
         [
-            {"justfile": JUSTFILE, "fake_map.py": FAKE_MAP, "tests/test_a.py": "", "x.py": ""},
+            {"justfile": JUSTFILE, "fake_map.py": FAKE_MAP, "tests/test_a.py": "", "x.py": ""}
+            | {"gate-budget.toml": "map_full_wall_seconds = 60\n"},
             {"tests/test_a.py": "# m1\n", "x.py": "# m1\n"},
             {"tests/test_b.py": "# m2\n"},
             {"x.py": "# m3\n"},
+            {"tests/test_b.py": "# m4\n"},
+            {"x.py": "# m5\n"},
         ]
     ):
         for f, text in files.items():
@@ -133,7 +146,7 @@ class World:
         self.unit = ""  # the job's unit, as the first started line names it (started)
         s.gh.store("repo.json", {"nameWithOwner": "o/r"})
         s.gh.store("api/repos/o/kit.json", {"nameWithOwner": "o/kit"})
-        for n, m in zip((7, 8, 9), self.m, strict=True):
+        for n, m in zip((7, 8, 9, 10, 11), self.m, strict=True):
             pr = {"state": "MERGED", "headRefOid": H, "mergeCommit": {"oid": m}}
             pr |= {"baseRefName": "main", "headRefName": f"gh{n}", "title": f"t{n}"}
             s.gh.put(n, pr | {"url": f"https://github.com/o/r/pull/{n}"})
@@ -201,6 +214,10 @@ class World:
             assert time.monotonic() < end, f"no build of {m[:12]} began: {self.calls()}"
             time.sleep(0.1)
 
+    def args(self) -> list[tuple[object, object]]:
+        """The stand-in fast-map's calls, in order, each its HEAD and arguments."""
+        return [(c["head"], c["args"]) for c in self.calls()]
+
     def calls(self) -> list[dict[str, object]]:
         """The stand-in fast-map's calls, in order."""
         return [json.loads(x) for x in lines(self.log)]
@@ -251,7 +268,7 @@ def started(w: World, r: Ran, m: str) -> None:
 
 def after_merge(s: Scratch) -> None:
     w = World(s)
-    m1, m2, m3 = w.m
+    m1, m2, m3, *_ = w.m
     turns = Turns(w.state)
     try:
         started(w, w.post_merge(7), m1)
@@ -291,22 +308,76 @@ def after_merge(s: Scratch) -> None:
     assert w.said() == [], w.said()
 
 
+FULL: list[str] = []  # a full build's arguments (the stand-in's calls)
+REMAP = ["--since-newest"]  # a re-map's
+
+
+def outrun(w: World, mono: Monotonic, n: int, m: str, at: float) -> None:
+    """PR N's full build of M outruns its cap: the units' monotonic clock moved to AT while it
+    runs; then its unit ends."""
+    slow = w.log.parent / (w.log.name + ".slow")
+    slow.touch()
+    started(w, w.post_merge(n), m)
+    w.building(m)
+    slow.unlink()  # the re-map after it ends at once
+    mono.at(at)
+    w.ended(n - 6)
+
+
+def owed(w: World, m: str, told: list[str]) -> None:
+    """M's map written by the re-map after its full build ran out of its cap, the record keeping
+    B's full map and holding the full build owed, and the director told once for each merge of
+    TOLD, in order, each message naming why."""
+    assert (w.maps / f"{m}.json").is_file(), f"the re-map wrote no map for {m[:12]}"
+    rec = w.record()
+    sys.stdout.write(f"# the build record\n{json.dumps(rec, indent=1)}\n")
+    assert (rec["full"] or {}).get("merge") == w.b, f"the last full map changed: {rec}"
+    last = rec["last"] or {}
+    assert (rec["owed"] or {}).get("merge") == m, f"no full build owed: {rec}"
+    assert (last.get("merge"), last.get("result"), last.get("full")) == (m, "ok", False), rec
+    assert "the wall cap, 60 s, reached" in str(last.get("ran_out")), rec
+    said = w.said()
+    sys.stdout.write("# the director's messages\n" + "\n".join(said) + "\n")
+    assert len(said) == len(told), f"want one message for each of {told}: {said}"
+    for x, got in zip(told, said, strict=True):
+        n = 7 + w.m.index(x)
+        want = f"coverage map full build for {x[:12]} (lane gh{n}, PR #{n}) ran out of its cap: "
+        assert got.startswith(want), said
+        for why in ("the wall cap, 60 s, reached", "was built ", "re-mapped onto the newest"):
+            assert why in got, f"want {why!r}: {said}"
+
+
 def full_daily(s: Scratch) -> None:
     w = World(s, age=25 * 3600)
-    m1, m2, _ = w.m
-    started(w, w.post_merge(7), m1)
-    w.ended(1)
-    started(w, w.post_merge(8), m2)
-    w.ended(2)
-    calls = w.calls()
-    assert [(c["head"], c["args"]) for c in calls] == [(m1, []), (m2, ["--since-newest"])], calls
-    full = w.record()["full"]
-    assert (full or {}).get("merge") == m1, w.record()
+    mono = Monotonic(s)  # each full build's stopwatch: its cap reached only when the test moves it
+    m1, m2, m3, m4, m5 = w.m
+    outrun(w, mono, 7, m1, 61)
+    assert w.args() == [(m1, FULL), (m1, REMAP)], w.calls()
+    owed(w, m1, [m1])
+    outrun(w, mono, 8, m2, 122)  # tried again, outrun again: no second message
+    assert w.args()[2:] == [(m2, FULL), (m2, REMAP)], w.calls()
+    owed(w, m2, [m1])
+    then = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=2, hours=1)
+    clock(s, then.isoformat(timespec="seconds"))  # two more days owed
+    outrun(w, mono, 9, m3, 183)
+    owed(w, m3, [m1, m3])
+    started(w, w.post_merge(10), m4)  # the full build ends within its cap
+    w.ended(4)
+    started(w, w.post_merge(11), m5)
+    w.ended(5)
+    assert w.args()[6:] == [(m4, FULL), (m5, REMAP)], w.calls()
+    rec = w.record()
+    assert (rec["full"] or {}).get("merge") == m4, rec
+    assert rec["owed"] is None, f"still owed after a full build ended: {rec}"
+    assert len(w.said()) == 2, w.said()
+    for c in w.calls():
+        assert not Path(str(c["tmp"])).exists(), f"a build's TMPDIR left: {c}"
+    assert len(w.trees()) == 1, w.trees()
 
 
 def build_failed(s: Scratch) -> None:
     w = World(s)
-    m1, m2, m3 = w.m
+    m1, m2, m3, *_ = w.m
     before = sorted(p.name for p in w.maps.iterdir())
     (w.log.parent / (w.log.name + ".fail")).touch()
     started(w, w.post_merge(7), m1)

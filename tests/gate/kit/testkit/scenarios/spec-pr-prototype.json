@@ -1,15 +1,15 @@
 {
  "tape": "spec-pr-prototype.json",
  "repo": "0xTomDaniel/octo-feather-realcase",
- "about": "realcase spec PR #62 (spec/gh1459-demo, a prototype candidate accepted after a second freeze; #1461), opened by octo-feather-spec-pr, its check passed, before its merge: the reads a rerun of the command makes there (tests/gate/kit/spec_pr.py, prototype), then the PR's files and commits as gh lists them",
+ "about": "realcase spec PR #81 (spec/gh1459-demo, a prototype candidate accepted after a second freeze; #1461; re-recorded after #1506's prior_at, its base gh1459-proto-base at main-before 54b473e4), its head the one octo-feather-spec-pr makes on main-before, opened by hand with the body the command writes, its check passed, before its merge: the reads a rerun of the command makes there (tests/gate/kit/spec_pr.py, prototype), then the PR's files and commits as gh lists them",
  "commands": [
   ["gh", "pr", "list", "--state", "open", "--limit", "1000", "--json", "number,headRefName,files"],
   ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
   ["gh", "pr", "list", "--head", "spec/gh1459-demo", "--state", "open", "--json", "number,url,headRefOid,body,isDraft"],
-  ["gh", "pr", "view", "62", "--json", "number,url,headRefOid,body,isDraft,state"],
+  ["gh", "pr", "view", "81", "--json", "number,url,headRefOid,body,isDraft,state"],
   ["gh", "api", "repos/{owner}/{repo}/actions/workflows"],
-  ["gh", "run", "list", "--commit", "1435b7d4294ec9d3217b0074ffbca2f101ea4b1f", "--json", "databaseId,workflowName,event,status,conclusion,url"],
-  ["gh", "run", "view", "47382540644", "--json", "jobs"],
-  ["gh", "pr", "view", "62", "--json", "files,commits"]
+  ["gh", "run", "list", "--commit", "40705c885e34dbdd3bf85b21680515d08cdab6d8", "--json", "databaseId,workflowName,event,status,conclusion,url"],
+  ["gh", "run", "view", "47729031108", "--json", "jobs"],
+  ["gh", "pr", "view", "81", "--json", "files,commits"]
  ]
 }

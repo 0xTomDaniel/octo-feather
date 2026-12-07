@@ -392,7 +392,10 @@ TWIN = "docs/specs/twin.status.json"
 
 def spec_as(r: Path, s: Scratch, stem: str, anchors: dict[str, str]) -> None:
     """docs/specs/STEM.spec.html in R: the demo spec with each anchor renamed by ANCHORS, then
-    its status file initialized at that commit; both committed."""
+    its status file initialized at that commit; both committed on a branch then merged, as a spec
+    PR's (not on main at init, so all planned: testkit.qc.target)."""
+    branch = s.git(r, "branch", "--show-current")
+    s.git(r, "checkout", "-q", "-b", f"spec-{stem}")
     text = (r / "docs" / "specs" / "demo.spec.html").read_text()
     for old, new in anchors.items():
         text = text.replace(old, new)
@@ -403,6 +406,8 @@ def spec_as(r: Path, s: Scratch, stem: str, anchors: dict[str, str]) -> None:
     s.run([kit("octo-feather-spec-status"), "init", f"docs/specs/{stem}.spec.html", short], cwd=r)
     s.git(r, "add", "-A")
     s.git(r, "commit", "-qm", f"status {stem}")
+    s.git(r, "checkout", "-q", branch)
+    s.git(r, "merge", "-q", "--ff-only", f"spec-{stem}")
 
 
 def build_two(p: Scratch) -> None:
