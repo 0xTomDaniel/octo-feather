@@ -1,0 +1,26 @@
+[
+ {
+  "request": "repo view --json nameWithOwner",
+  "out": "{\"nameWithOwner\":\"0xTomDaniel/octo-feather\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather",
+   "command": "gh repo view --json nameWithOwner",
+   "date": "2026-12-06"
+  }
+ },
+ {
+  "request": "issue view 1457 --json number,title,body,state,url,parent,subIssues,blockedBy",
+  "out": "{\"blockedBy\":{\"nodes\":[],\"totalCount\":0},\"body\":\"## Problem\\n\\nA kit install can be at a current commit with a stale Python environment, and nothing says so. Kit scripts that run through the locked environment then fail offline with an error that does not name the fix.\\n\\nSeen 2026-12-03 on a box directing a target the kit did not create (Spec Chat):\\n\\n- The install was at 8707423b. `uv.lock` there already required `markdown-it-py` (added by 6810a61c, 2026-11-23), but the environment did not hold it. `octo-feather-contract --help` failed:\\n  `error: Failed to download markdown-it-py==4.0.0 ... Network connectivity is disabled, but the requested data wasn't found in the cache`.\\n- `octo-feather-lane start` refused the stale commit (step kit) and named two fixes: post-merge's kit refresh, or `git merge --ff-only origin/main` in the install. The second moves the commit only. It runs none of what the refresh runs after the fast-forward (`octo-feather-mise-install`, `just vendored-fetch`, `uv sync --locked`, `pnpm install --frozen-lockfile`, `just install-check`), so following it leaves the environment behind the lock again.\\n- The start then passed its kit check and started a lane. The lane's supervisor hit the broken `octo-feather-contract` and worked around it by calling the kit's `.venv` Python directly, until the director ran `uv sync --locked` in the install by hand.\\n\\n## Why it matters\\n\\nThe kit check proves the commit and not the install. A box whose install was advanced by hand, as the refusal itself suggests, starts lanes whose tools fail later, inside a lane, where the cause is far from the symptom.\\n\\n## Wanted outcome\\n\\n- A lane start on an install whose environment is behind its lock refuses, or repairs it, before anything is made, naming the one command that fixes it.\\n- The start's refusal for a stale commit names only a fix that leaves a working install (the refresh's steps), never a bare fast-forward.\\n- A kit script that cannot resolve its locked environment offline says which install and which command to run, in place of uv's download error.\\n\\n## Pointers\\n\\n- `scripts/start_lane.py` (step kit, its refusal text), `scripts/post_merge.py` (step 3, the kit refresh), `scripts/kit_env.py` (`uv run --locked --offline`).\\n\",\"number\":1457,\"parent\":null,\"state\":\"OPEN\",\"subIssues\":{\"nodes\":[{\"id\":\"I_kwDOVOndwM8AAAABlwx8WQ\",\"number\":1522,\"state\":\"OPEN\",\"title\":\"Kit refresh as one command; the stale-kit refusal names it\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1522\"},{\"id\":\"I_kwDOVOndwM8AAAABlwx9yA\",\"number\":1523,\"state\":\"OPEN\",\"title\":\"Lane start refuses a kit install whose environment is behind its lock\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1523\"},{\"id\":\"I_kwDOVOndwM8AAAABlwx_Sw\",\"number\":1524,\"state\":\"OPEN\",\"title\":\"A kit command names the install and the refresh when its locked environment cannot resolve offline\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1524\"}],\"totalCount\":3},\"title\":\"Lane start checks the kit install's commit but not its environment; its named fast-forward fix leaves the environment stale\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1457\"}\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "repo": "0xTomDaniel/octo-feather",
+   "command": "gh issue view 1457 --json number,title,body,state,url,parent,subIssues,blockedBy",
+   "date": "2026-12-06"
+  }
+ }
+]
