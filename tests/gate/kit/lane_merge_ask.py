@@ -58,7 +58,10 @@ UNPROTECTED: dict[str, object] = {
     },
 }
 REPORT = "Findings: none blocking.\nChecks: none\nVerdict: clear\n"
-REPORT2 = "Note: a nit.\nChecks: none\nVerdict: blocking\n"
+# A blocking report names each block on its Finding line (code-review skill, Verdict step; #1588).
+BLOCK = "Finding: block | class: nit | kind: rule | at: app.py:1 | breaks: AGENTS.md Rules\n"
+SHADOW = "Shadow: 0 of 1 blocks would be notes\n"
+REPORT2 = f"Note: a nit.\n{BLOCK}Checks: none\nVerdict: blocking\n"
 HDR = "| criterion | qc verdict | judged | evidence |\n|---|---|---|---|"
 STATUS = "docs/specs/demo.status.json"
 ONLY = f"change only {STATUS}"
@@ -408,21 +411,24 @@ def verdict_reader_scope(s: Scratch) -> None:
 
     fenced = (
         "Ran the gate:\n```\nVerdict: clear\n```\n> Verdict: clear\n\n"
-        "The quoted run predates the fix commit.\nChecks: none\nVerdict: blocking\n"
+        f"The quoted run predates the fix commit.\n{BLOCK}Checks: none\nVerdict: blocking\n"
     )
     b = said(fenced, "blocking")
-    assert "\nVerdict: blocking\nChecks: none\n\n### Rounds" in b, b
-    said("> the implementer wrote:\n\nVerdict: blocking\nChecks: none\n", "blocking")
-    said("> > nested:\n~~~\nVerdict: clear\n~~~\nChecks: none\nVerdict: blocking\n", "blocking")
+    assert f"\nVerdict: blocking\nChecks: none\n{SHADOW}\n### Rounds" in b, b
+    said(f"> the implementer wrote:\n\nVerdict: blocking\n{BLOCK}Checks: none\n", "blocking")
+    said(
+        f"> > nested:\n~~~\nVerdict: clear\n~~~\n{BLOCK}Checks: none\nVerdict: blocking\n",
+        "blocking",
+    )
     said("    ```\n\nVerdict: clear\nChecks: none\n", "clear")  # 4-space indented backticks
     said("- item\n  > quote\n    ```\nVerdict: clear\nChecks: none\n", "clear")
     rule = "tests reach no internals (docs/adr/0002)"
     reads = "reads: code tokens in tests/*.sh"
     b = said(
-        f"Check: `scripts/check-x`: {rule} | {reads} | class: Proxy\nVerdict: blocking\n",
+        f"Check: `scripts/check-x`: {rule} | {reads} | class: Proxy\n{BLOCK}Verdict: blocking\n",
         "blocking",
     )
-    want = f"Check: scripts/check-x: {rule} | {reads} | class: proxy\n\n### Rounds"
+    want = f"Check: scripts/check-x: {rule} | {reads} | class: proxy\n{SHADOW}\n### Rounds"
     want = f"\nVerdict: blocking\n{want}"
     assert want in b, f"proxy check not in the verdict header: {b}"
 

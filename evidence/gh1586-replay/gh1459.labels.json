@@ -1,0 +1,79 @@
+{
+  "lane": "gh1459",
+  "about": "Each blocking finding of gh1459's 11 blocking code-review reports as the reviewer would have declared it on a Finding line (issue-lifecycle #lanes-review-findings), labelled from the report alone: class as the reviewer wrote it; kind robustness for every block whose demonstration runs from a starting state, whatever it cites; each from, planted and flow value backed by verbatim quotes from the original report (replay.py refuses a quote it does not find). at: the public command a robustness reproduction drives, else the first path:line the block cites. fix: the reviewer's first ask (refuse the state, or recover from it). severe: only where the report itself says user content is lost.",
+  "reports": {
+    "f4a1fea8": [
+      {"finding": "Finding: block | class: prose-duty | kind: rule | at: agents/supervisor.md:60 | breaks: docs/adr/0008 Duties"}
+    ],
+    "0f1fd6ed": [
+      {"finding": "Finding: block | class: proxy-check | kind: rule | at: scripts/eval_grading.py:656 | breaks: AGENTS.md Rules; docs/adr/0008 rung 2"}
+    ],
+    "fc7c12b0": [
+      {"finding": "Finding: block | class: unlisted-test-seam | kind: rule | at: tests/gate/kit/test_qa_grading.py:252 | breaks: AGENTS.md Rules (test seams); tdd Anti-patterns"},
+      {"finding": "Finding: block | class: untied-parser-table | kind: rule | at: scripts/octo-feather-integrate:39 | breaks: #1476 option (b); eval-cases schema.md Run record"}
+    ],
+    "168605ef": [
+      {"finding": "Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-lane promote | breaks: #1462 interruption criterion | from: a clean lane whose promotion is killed inside the final checkout | planted: a slow smudge filter on z.txt and a SIGKILL of the promote process group | fix: recover",
+       "quotes": {
+         "from": ["clean lane from a local origin holding a valid candidate/removing commit", "HEAD remains old, a.txt contains prototype content"],
+         "planted": ["Configure filter.slow.smudge to `touch <marker>; sleep 45; cat`", "SIGKILL its process group"]
+       }}
+    ],
+    "3268846e": [
+      {"finding": "Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-lane promote | from: a promotion killed inside checkout, then a staged edit or a mode change | planted: the kill, the index.lock removed, a staged edit with its worktree text restored, or chmod +x, each by hand | fix: refuse | severe: data-loss",
+       "quotes": {
+         "from": ["After killing inside checkout", "After the kill, chmod +x a.txt"],
+         "planted": ["remove the stale index.lock", "git add README, restore its worktree text to", "chmod +x a.txt"]
+       }}
+    ],
+    "f7ca2bb1": [
+      {"finding": "Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-lane promote | from: a promotion replacing file a.txt by directory a.txt/child, killed inside checkout | planted: a blocking smudge filter on z.txt and a kill of the promote process group | fix: recover",
+       "quotes": {
+         "from": ["base has a.txt; prototype deletes it, adds a.txt/child", "after a.txt/child exists"],
+         "planted": ["Kill promote's process group while z.txt's smudge filter blocks"]
+       }}
+    ],
+    "4d578bdb": [
+      {"finding": "Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-lane promote | from: a promotion renaming old/run to new/run, killed inside checkout, new/ then replaced | planted: a kill during a blocking smudge, then new/ replaced by a user file or a symlink | fix: refuse | severe: data-loss",
+       "quotes": {
+         "from": ["prototype renames old/run to new/run, adds linkdir -> new and z.txt"],
+         "planted": ["Kill promote's process group while z.txt's smudge blocks", "Replace new/ with either a regular file containing literal"]
+       }}
+    ],
+    "3d2cf2a1": [
+      {"finding": "Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-lane promote | from: an ignored file at a path the promotion adds, under a lossy clean filter | planted: a lossy clean filter (filter.strip, tr a-z A-Z) configured by hand | fix: recover | severe: data-loss",
+       "quotes": {
+         "from": ["Main ignores add_f", "Ignored add_f contains literal"],
+         "planted": ["attributes select filter.strip, clean=\"tr a-z A-Z\""]
+       }}
+    ],
+    "c17f28b3": [
+      {"finding": "Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-lane promote --restore | from: a promotion over ignored add_f, the path then a symlink to a directory | planted: add_f replaced by hand with a symlink to a real directory | fix: refuse",
+       "quotes": {
+         "from": ["After promoting over ignored `add_f`"],
+         "planted": ["replace it with a new symlink to a real directory"]
+       }}
+    ],
+    "3782edb9": [
+      {"finding": "Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-lane promote --restore | from: a promoted lane whose index holds an unmerged README | planted: a README stage 2 entry created by hand after promotion | fix: refuse | severe: data-loss",
+       "quotes": {
+         "from": ["Scratch reproduction creates README stage 2 containing \"irreplaceable conflict content\" after promotion"],
+         "planted": ["creates README stage 2"]
+       }},
+      {"finding": "Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-lane promote --restore | from: a promoted lane whose ignored add_f has mode 0600 | planted: chmod add_f 0600 by hand after promotion | fix: refuse",
+       "quotes": {
+         "from": ["After promotion, chmod add_f 0600"],
+         "planted": ["chmod add_f 0600"]
+       }}
+    ],
+    "11d4d469": [
+      {"finding": "Finding: block | class: backup-scope | kind: robustness | at: octo-feather-lane promote | from: a README edit hidden by assume-unchanged, promotion killed during a slow smudge | planted: git update-index --assume-unchanged README, the edit, a slow smudge filter and the kill | fix: refuse | severe: data-loss",
+       "quotes": {
+         "from": ["Mark README assume-unchanged", "kill its process group during a slow smudge of z.txt"],
+         "planted": ["With `git update-index --assume-unchanged README`", "kill its process group during a slow smudge of z.txt"]
+       }},
+      {"finding": "Finding: block | class: ownerless-rule | kind: rule | at: scripts/lane_promote.py:320 | breaks: docs/adr/0008 rung 2"},
+      {"finding": "Finding: block | class: shell-logic | kind: rule | at: .agents/skills/herdr-comms/assets/herdr-say:63 | breaks: AGENTS.md:17 (Logic, parsing and rules go in Python)"}
+    ]
+  }
+}

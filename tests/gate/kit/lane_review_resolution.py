@@ -5,7 +5,9 @@
 comments posted and edited. `octo-feather-lane resolution` prints a conflicted merge's remerge
 diff and its files; `verdict --resolution` posts a verdict naming the merge and only those
 files; merge-ask passes on the earlier review verdict with it and refuses without it, naming the
-merge; a fix commit after the reviewed head needs a full review.
+merge; a fix commit after the reviewed head needs a full review. The blocking resolution verdict
+carries the shadow labels of its Finding lines and logs its would-be note (issue-lifecycle
+#acceptance-finding-shadow; #1588).
 
 The lane rebuilds, byte for byte, the commits the recording pushed (lane_ci_start's identity and
 dates, on its ROOT, the scratch base branch holding the recording's workflow): main B; the lane's
@@ -32,27 +34,48 @@ if TYPE_CHECKING:
 # gh930-recording (its parent key 930), each head pushed and body edited as setpr names; then
 # closed, both branches deleted. Rewritten for #1220 (no live PR write): the two review verdict
 # writes' request bodies (the reports now carry Range, the comment its rounds) and those comment
-# bodies where later views echo them; every answer as recorded.
+# bodies where later views echo them; every answer as recorded. Rewritten for #1588: the blocking
+# report's Finding lines and the comment's shadow lines, in that write and the views echoing it.
 TAPE = Path(__file__).parent / "testkit" / "recordings" / "lane-review-resolution.json"
 PR = 946
 STATUS = "docs/specs/demo.status.json"
 ST = ("--status", STATUS)
 CLEAR = "Findings: none blocking.\nChecks: none\nVerdict: clear\n"
-BLOCKING = "Findings: the resolution drops main.\nChecks: none\nVerdict: blocking\n"
+# The blocking resolution report: one rule block and one robustness block whose starting state the
+# reviewer set by hand (issue-lifecycle #acceptance-finding-shadow; #1588).
+ROBUST = (
+    "Finding: block | class: lost-edit | kind: robustness | at: app.py | from: a checkout whose "
+    "app.py was edited after the merge | planted: app.py edited by hand | fix: refuse"
+)
+BLOCKING = (
+    "Findings: the resolution drops main.\n"
+    "Finding: block | class: dropped-main | kind: rule | at: app.py | "
+    f"breaks: issue-lifecycle#lanes-one-head\n{ROBUST}\nChecks: none\nVerdict: blocking\n"
+)
+REASON = "state set by hand: app.py edited by hand; no public command produces its starting state"
+PANE = "w9:p1"  # the lane's supervisor pane, its record lanes/gh930.toml
 RESOLVED = "Merge main, conflict resolved"
+# The recording split in two items, each within the CPU budget (quality
+# #acceptance-test-cpu-budget): `resolution` replays its calls up to the blocking resolution
+# verdict's merge-ask, `after` the rest, from the second clear resolution verdict on (the tape is in
+# call order). URLS: the verdict comments the recording created, the earlier review's and the
+# resolution's, as its answers say.
+AFTER = 10
+URLS = (1, 4)
 
 
 class Lane:
     """The lane repo in S, its heads, and S's gh on the tape."""
 
-    def __init__(self, s: Scratch) -> None:
+    def __init__(self, s: Scratch, start: int = 0) -> None:
+        """START: the tape's first recording this scratch replays (AFTER: the later item's)."""
         self.s, self.repo = s, s.root / "repo"
         s.env.pop("HERDR_SESSION", None)
         s.env |= {"XDG_STATE_HOME": str(s.root / "xdg"), "OCTO_FEATHER_QC_DIR": str(s.root / "qc")}
         (s.root / "clear").write_text(CLEAR)
         (s.root / "blocking").write_text(BLOCKING)
         self.h: dict[str, str] = {}
-        self.tape = cast("list[dict[str, object]]", json.loads(TAPE.read_text()))
+        self.tape = cast("list[dict[str, object]]", json.loads(TAPE.read_text()))[start:]
         s.gh.store("tape.json", self.tape)
 
     def git(self, *args: str, want: int = 0) -> str:
@@ -170,10 +193,8 @@ def resolution(s: Scratch) -> None:
     naming the merge; `resolution` prints the remerge diff and only the files the resolution
     changed (notes.txt is main's own change), and refuses a non-merge; the resolution verdict names
     the merge and only its files (the body sent: its recording's request); merge-ask then asks for
-    the Reviewed proof, then passes printing it; a blocking resolution verdict keeps nothing; a fix
-    commit after the reviewed head still needs a full fresh review; --resolution on a merge with
-    nothing beyond git's automatic merge is refused; a lane that builds no criterion: the same
-    rule."""
+    the Reviewed proof, then passes printing it; a blocking resolution verdict keeps nothing, and
+    carries its shadow (`shadow`, issue-lifecycle#acceptance-finding-shadow). The rest: `after`."""
     lane = Lane(s)
     build(lane)
     h, clear = lane.h, str(s.root / "clear")
@@ -215,15 +236,64 @@ def resolution(s: Scratch) -> None:
     lane.setpr(h["h2"], lane.body(h["h2"], h["m"], want + "\n"))
     r = lane.lane(0, "merge-ask", str(PR), *ST)
     assert want in r.out.split("\n"), f"pass did not print the Reviewed proof: {r.out}"
-    lane.lane(0, "verdict", str(PR), m12, str(s.root / "blocking"), "--resolution")
+    shadow(lane, m12)
     r = lane.lane(1, "merge-ask", str(PR), *ST)
     assert f"Review verdict: merge {m12} '{RESOLVED}' resolved a conflict" in r.err, (
         f"blocking resolution verdict kept the review: {r.err}"
     )
-    lane.lane(0, "verdict", str(PR), m12, clear, "--resolution")
+
+
+def after(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-review-resolution, after `resolution` (the same lane, its
+    verdict comments as the recording left them): a clear resolution verdict again; a fix commit
+    after the reviewed head still needs a full fresh review; --resolution on a merge with nothing
+    beyond git's automatic merge is refused; a lane that builds no criterion: the same rule."""
+    lane = Lane(s, AFTER)
+    build(lane)
+    h = lane.h
+    tape = cast("list[dict[str, object]]", json.loads(TAPE.read_text()))
+    h["url"], rurl = (str(tape[i]["out"]).strip() for i in URLS)
+    m12 = h["m"][:12]
+    lane.lane(0, "verdict", str(PR), m12, str(s.root / "clear"), "--resolution")
+    want = (
+        f"Reviewed: {h['j'][:12]} to {m12}: qc status commits {h['h'][:12]} change only {STATUS}; "
+        f"resolution of merge {m12} (app.py) reviewed clear: {rurl}"
+    )
     fix_commit(lane, want)
     clean_merge(lane)
     no_criterion(lane)
+
+
+def shadow(lane: Lane, m12: str) -> None:
+    """issue-lifecycle#acceptance-finding-shadow: the blocking resolution report, one rule block and
+    one block whose start the reviewer set by hand, posted from the lane supervisor's pane: the
+    comment says blocking, labels the robustness block with its reason, counts 1 of 2, and one
+    shadow line lands in the lane's log."""
+    s = lane.s
+    lanes = s.root / "xdg" / "octo-feather" / "lanes"
+    lanes.mkdir(parents=True, exist_ok=True)
+    (lanes / "gh930.toml").write_text(f'supervisor = "{PANE}"\n')
+    s.env["HERDR_PANE_ID"] = PANE
+    lane.lane(0, "verdict", str(PR), m12, str(s.root / "blocking"), "--resolution")
+    del s.env["HERDR_PANE_ID"]
+    sent = [x for x in s.gh.log() if x.startswith("api -X PATCH ")][-1]
+    body = json.loads(sent.split(" --input ", 1)[1].rsplit(" --jq ", 1)[0])["body"]
+    head = body.split("\n### Findings\n", 1)[0]
+    assert head.endswith(
+        f"\nVerdict: blocking\nChecks: none\nWould be note: lost-edit ({REASON})\n"
+        "Shadow: 1 of 2 blocks would be notes\n"
+    ), head
+    lines = [json.loads(x) for x in (lanes / "gh930.handoffs.jsonl").read_text().splitlines()]
+    assert [{k: v for k, v in x.items() if k != "at"} for x in lines] == [
+        {
+            "kind": "shadow",
+            "pr": PR,
+            "head": lane.h["m"],
+            "class": "lost-edit",
+            "where": "app.py",
+            "reason": REASON,
+        }
+    ], lines
 
 
 def fix_commit(lane: Lane, want: str) -> None:
@@ -310,4 +380,4 @@ def no_criterion(lane: Lane) -> None:
 
 
 if __name__ == "__main__":
-    main(resolution)
+    main(resolution, after)
