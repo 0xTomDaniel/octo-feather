@@ -18,13 +18,15 @@
 # justfile, docs/adr/0017) is refused like a red gate. recipe_names reads the lane
 # worktree's own justfile with `just --dump` (imports included) before and after;
 # the recipe sets are compared (#121 D12 D13); a justfile just cannot read refuses.
+# The hand-in also runs `octo-feather-qc --covers START`, START the lane's head before the merges (what it refuses:
+# its --help).
 #
 # TICKET is the lane's parent ticket as the target's tracker writes it (12, ENG-123);
 # the lane key is that tracker skill's lane-key of it (gh12, eng-123; roles spec #lane-key).
 #
 # Exit: 0 integrated and green; 1 conflict; 2 the gate (either tier) red; 75 the gate refused before running
 #       anything, its lane holding no heavy slot (octo-feather-slot --help): not red, nothing ran; 3 adds review
-#       state or factory recipes, or a justfile just cannot read; 64 usage, or TICKET has no lane key;
+#       state or factory recipes, a justfile just cannot read, or octo-feather-qc --covers refused; 64 usage, or TICKET has no lane key;
 #       65 lane worktree not clean; 66 no single lane worktree for the lane key; 78 no git commit identity in the
 #       lane worktree (config or env, never a guessed one), refused before merging, naming how the factory supplies it.
 # Does not push.
@@ -116,6 +118,13 @@ if [[ -n "$review" || -n "$recipes" ]]; then
   [[ -z "$recipes" ]] || echo "hand-in: $* adds factory recipes to the justfile ($recipes); drop them and run the kit's command (octo-feather-integrate, octo-feather-qc; docs/adr/0017)" >&2
   exit 3
 fi
+if ! covers="$("$root/scripts/octo-feather-qc" --covers "$start" 2>&1)"; then
+  rollback
+  echo "hand-in: $* refused, after integrating:" >&2
+  echo "$covers" >&2
+  exit 3
+fi
+echo "$covers"
 
 grep -qx fast <<<"$after_names" || opts+=(--no-fast)
 tier="$(python3 "$root/scripts/octo-feather-gate" checkpoint "$start" "${opts[@]}")" || { rollback; exit 64; }
