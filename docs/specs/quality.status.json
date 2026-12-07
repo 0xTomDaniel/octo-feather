@@ -488,8 +488,8 @@
     "acceptance-reprove-once": {
       "status": "built",
       "pr": 1432,
-      "record": "20261207T104453Z-cb7e0331",
-      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
+      "record": "20261207T172245Z-0709358d",
+      "commit": "50eca75bed53580c759ac8fb5df87251c3c88664",
       "tests": [
         "tests/gate/kit/test_qc_reprove.py"
       ]

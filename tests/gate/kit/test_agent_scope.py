@@ -10,6 +10,7 @@ from agent_scope import (
     close_foreign,
     close_owned,
     close_unowned,
+    oom_one_child,
     park_foreign,
     park_malformed,
     park_owned,
@@ -17,6 +18,7 @@ from agent_scope import (
     park_rewritten,
     park_unowned,
     spawn_no_manager,
+    spawn_preferred,
     spawn_scoped,
 )
 
@@ -28,6 +30,18 @@ linux = pytest.mark.skipif(sys.platform == "darwin", reason="systemd user scopes
 @linux
 def test_spawn_scoped(case: Case) -> None:
     case(spawn_scoped)
+
+
+@pytest.mark.e2e
+@linux
+def test_spawn_preferred(case: Case) -> None:
+    case(spawn_preferred)
+
+
+@pytest.mark.e2e
+@linux
+def test_oom_one_child(case: Case) -> None:
+    case(oom_one_child)
 
 
 @pytest.mark.e2e
