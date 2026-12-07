@@ -1,0 +1,3 @@
+# A target the kit ships no runner plugin for: its full gate is plain sh (tests/gate/kit/capture_any_runner.py).
+check:
+    sh scripts/run-tests

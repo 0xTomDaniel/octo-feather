@@ -31,6 +31,9 @@ if TYPE_CHECKING:
 QC_TOML = """format = 2
 [entry]
 command = "true"
+[capture]
+prefix_env = "GATE_CASE_PREFIX"
+results_env = "GATE_RESULTS"
 [services]
 [fixture]
 [values]
