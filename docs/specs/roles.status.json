@@ -76,8 +76,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261207T042748Z-70efacc9",
-      "commit": "7384f3eaf7eb6312a2ce24429a0a3b3100bc33c1",
+      "record": "20261207T054207Z-2ed584bc",
+      "commit": "27863b854720b4660f54cedc40f1b9f5169eff5d",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -93,8 +93,8 @@
     "acceptance-task-worker-route": {
       "status": "built",
       "pr": 833,
-      "record": "20261207T042749Z-6f81377a",
-      "commit": "7384f3eaf7eb6312a2ce24429a0a3b3100bc33c1",
+      "record": "20261207T054208Z-677cad3b",
+      "commit": "27863b854720b4660f54cedc40f1b9f5169eff5d",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -157,8 +157,8 @@
     "acceptance-stash-guard": {
       "status": "built",
       "pr": 1309,
-      "record": "20261207T042749Z-7937f9e2",
-      "commit": "7384f3eaf7eb6312a2ce24429a0a3b3100bc33c1",
+      "record": "20261207T054208Z-0cf3a232",
+      "commit": "27863b854720b4660f54cedc40f1b9f5169eff5d",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
@@ -166,8 +166,8 @@
     "acceptance-stash-guard-private-path": {
       "status": "built",
       "pr": 1324,
-      "record": "20261207T042750Z-40eafa60",
-      "commit": "7384f3eaf7eb6312a2ce24429a0a3b3100bc33c1",
+      "record": "20261207T054208Z-3d5b763e",
+      "commit": "27863b854720b4660f54cedc40f1b9f5169eff5d",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
