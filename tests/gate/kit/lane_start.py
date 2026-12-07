@@ -175,7 +175,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import tomllib
-from testkit import HERE, ROOT, Ran, Scratch, kit, main
+from testkit import HERE, ROOT, Ran, Scratch, kit, main, unroute
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -259,8 +259,7 @@ def world(s: Scratch) -> tuple[Path, Path, str]:
     d.mkdir()
     director = {"name": "director", "pane_id": "w0:p1", "workspace_id": "w0", "tab_id": "w0:t1"}
     (d / "agents.json").write_text(json.dumps({"w0:p1": director | {"agent_status": "idle"}}))
-    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-        del s.env[k]
+    unroute(s)
     s.env["FAKE_HERDR"] = str(d)
     s.env["PI_CODING_AGENT_DIR"] = str(s.root / "pi-agent")  # never the box's route
     s.env["XDG_STATE_HOME"] = str(s.home / ".local" / "state")  # never the box's readings
