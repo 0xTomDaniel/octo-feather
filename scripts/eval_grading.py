@@ -5,8 +5,10 @@ The rules it implements and every byte it prints or writes: scripts/octo-feather
 eval-cases skill's schema (.agents/skills/eval-cases/references/schema.md, "schema" below).
 
 Interface (__all__):
-  plan(suite, case, facts, repo, *, kit) -> Plan   a case run's facts resolved, its bounds and
-      setup; Plan.watch_env the QA_WATCH value `--watch -- CMD` reads, Plan.parse its reverse
+  plan(suite, case, facts, repo, *, kit) -> Plan   a case run's facts resolved (a skill fact's
+      SKILL.md: the copy the role's launch offers; CalledProcessError when pi-role refuses),
+      its bounds and setup; Plan.watch_env the QA_WATCH value `--watch -- CMD` reads,
+      Plan.parse its reverse
   watch(plan, cmd, *, where, out) -> int   the in-sandbox watcher and its stop rule: runs CMD in
       the case repo with the environment and private dir WHERE gives, Pi's events and its own
       (qa_fs, qa_branch, qa_anchors, qa_watch) written to OUT; never changes the process cwd or
@@ -1638,15 +1640,43 @@ def watch(plan: Plan, cmd: list[str], *, where: Where, out: IO[bytes]) -> int:
     return Watcher(plan, where, out).run(cmd)
 
 
-def skill_source(fact: Fact, kit: Path, repo: Path) -> Fact:
-    """FACT with the SKILL.md it grades (rule: schema, Facts): the kit's (_skill_md, read when
-    graded), else the case repo's as set up, before the agent runs (_skill_text: its text now, as
-    the agent first sees it)."""
-    p = kit / ".agents" / "skills" / str(fact.get("skill")) / "SKILL.md"
-    if p.is_file():
-        return dict(fact, _skill_md=str(p))
-    p = repo / ".agents" / "skills" / str(fact.get("skill")) / "SKILL.md"
-    return dict(fact, _skill_md=str(p), _skill_text=skill_text(str(p)))
+def skill_dir_args(dirs: dict[str, str], repo: Path) -> list[str]:
+    """pi-role's --skill-dir args for a case's skills map DIRS in the case repo REPO (pi-role
+    --help)."""
+    return [a for n, d in dirs.items() for a in ("--skill-dir", f"{n}={repo / d}")]
+
+
+def offered_skills(role_file: Path, dirs: dict[str, str], repo: Path) -> dict[str, Path]:
+    """Skill name to the folder the launch of ROLE_FILE in the case repo REPO offers it from, with
+    the case's skills map DIRS (pi-role --launch-set, run there: the one resolver). Raises
+    CalledProcessError when pi-role refuses."""
+    cmd = [
+        str(KIT / "scripts" / "pi-role"),
+        *skill_dir_args(dirs, repo),
+        "--launch-set",
+        str(role_file),
+    ]
+    r = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, check=True)
+    named = {str(repo / d): n for n, d in dirs.items()}
+    files = cast("dict[str, object]", json.loads(r.stdout)["files"])
+    folders = [f[:-1] for f in files if f.endswith("/")]
+    return {named.get(f, Path(f).name): Path(f) for f in folders}
+
+
+def skill_source(fact: Fact, kit: Path, repo: Path, offered: dict[str, Path]) -> Fact:
+    """FACT with the SKILL.md it grades (rule: schema, Skill load): the copy the role's launch
+    offers (OFFERED), else the case repo's .agents/skills copy, else the kit's. A case repo copy as
+    set up, before the agent runs (_skill_text: its text now, as the agent first sees it); a kit
+    copy read when graded (_skill_md)."""
+    s = str(fact.get("skill"))
+    d = offered.get(s)
+    if d is None:
+        d = repo / ".agents" / "skills" / s
+        d = d if (d / "SKILL.md").is_file() else kit / ".agents" / "skills" / s
+    p = d / "SKILL.md"
+    if p.resolve().is_relative_to(repo.resolve()):
+        return dict(fact, _skill_md=str(p), _skill_text=skill_text(str(p)))
+    return dict(fact, _skill_md=str(p))
 
 
 def export(repo: Path, sha: str, dest: Path) -> str | None:
@@ -1714,7 +1744,10 @@ def plan(
 ) -> Plan:
     """The plan of one run of CASE (of SUITE) graded on FACTS, in the case repo REPO (its dir and
     HEAD, as set up), on the kit KIT."""
-    facts = [skill_source(f, kit, repo[0]) if "skill" in f else f for f in facts]
+    if any("skill" in f for f in facts):
+        dirs = check_evals().skill_dirs(suite, case)
+        offered = offered_skills(kit / "agents" / f"{case['role']}.md", dirs, repo[0])
+        facts = [skill_source(f, kit, repo[0], offered) if "skill" in f else f for f in facts]
     facts, shims = ran_setup(facts, repo[1])
     if case.get("review"):  # it keeps what it sent through its stand-ins (--help, Review)
         stands = cast("Result", case.get("stand_ins") or {})

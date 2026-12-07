@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""pi-role [--json | --print-env] AGENT_FILE [extra pi args...]
-pi-role --launch-set AGENT_FILE [pi args...] | --record SESSION AGENT_FILE [pi args...]
+"""pi-role [--skill-dir NAME=DIR]... [--json | --print-env] AGENT_FILE [extra pi args...]
+pi-role [--skill-dir NAME=DIR]... --launch-set AGENT_FILE [pi args...] | --record SESSION AGENT_FILE [pi args...]
 pi-role --set-identity NAME EMAIL
 
 Start Pi under one of this kit's role files (agents/<role>.md, docs/adr/0016):
@@ -66,6 +66,11 @@ Frontmatter (one `key: value` per line, lists comma-separated):
                roles#fm-extensions); one with no such file refuses the launch
 scripts/check-roles rejects any other key. Pi always gets --no-skills, so a
 global skill folder never leaks into a role: only listed skills load.
+  --skill-dir NAME=DIR  (repeatable, first) the folder DIR (holding a SKILL.md) is the role's skill NAME, in place
+               of the copy the launch would resolve for NAME: a listed skill, a declared one or an external
+               one. Refused when DIR has no SKILL.md or the role offers no NAME in skills or externalSkills.
+               octo-feather-qa passes a case's skills map this way (the eval-cases skill,
+               references/schema.md, Suite)
 Pi always gets --approve: project-local files are trusted for that one run, so
 Pi's "Trust project folder?" dialog never opens and ~/.pi/agent/trust.json is
 never written (issue #3).
@@ -361,7 +366,19 @@ def tracker_skill(skills_root, cwd="."):
     return TRACKERS[name]
 
 
-def launch(path: str, *, to_file: bool = False):
+def mapped_skills(skill_dirs: dict[str, str], fm: dict[str, Any], tracker: str) -> dict[str, str]:
+    """--skill-dir's folders by skill name, absolute (pi-role --help, --skill-dir); exits naming a folder with no
+    SKILL.md or a name the role (frontmatter FM, {tracker} as TRACKER) does not offer."""
+    offers = {tracker if s == TRACKER_SLOT else s for s in fm.get("skills", [])} | set(fm.get("externalSkills", []))
+    for n, d in skill_dirs.items():
+        if not os.path.isfile(os.path.join(d, "SKILL.md")):
+            sys.exit(f"pi-role: --skill-dir {n}={d}: no SKILL.md there")
+        if n not in offers:
+            sys.exit(f"pi-role: --skill-dir {n}: role {fm.get('name', '')} offers no skill {n} (its skills and externalSkills)")
+    return {n: os.path.abspath(d) for n, d in skill_dirs.items()}
+
+
+def launch(path: str, *, to_file: bool = False, skill_dirs: dict[str, str] | None = None):
     fm, body = parse(path)
     args = ["--approve"]
     if fm.get("model"):
@@ -384,23 +401,23 @@ def launch(path: str, *, to_file: bool = False):
         args += ["--extension", os.path.join(kit, "extensions", WEB_EXTENSION),
                  "--octo-feather-web-servers", os.path.join(kit, WEB_LIST)]
     args += ["--octo-feather-role", os.path.splitext(os.path.basename(path))[0]]
-    tracker = tracker_skill(roots[0])
+    mapped = mapped_skills(skill_dirs or {}, fm, tracker := tracker_skill(roots[0]))
     # pi-role --help, skills
     declared = declared_skills(roots[0])
     own = {os.path.basename(d): d for d in declared if os.path.isfile(os.path.join(d, "SKILL.md"))}
     for s in fm.get("skills", []):
         s = tracker if s == TRACKER_SLOT else s
-        if s in own:
+        if s in own and s not in mapped:
             declared.remove(own[s])
-        for r in [os.path.dirname(own[s])] if s in own else roots:
-            if os.path.isfile(os.path.join(r, s, "SKILL.md")):
-                args += ["--skill", os.path.join(r, s)]
+        for d in [mapped[s]] if s in mapped else [own[s]] if s in own else [os.path.join(r, s) for r in roots]:
+            if os.path.isfile(os.path.join(d, "SKILL.md")):
+                args += ["--skill", d]
                 break
         else:
             sys.exit(f"pi-role: skill {s} not found in {roots}")
     ext = repo_skill_roots()
     for s in fm.get("externalSkills", []):
-        hit = [os.path.join(d, s) for d in ext if os.path.isfile(os.path.join(d, s, "SKILL.md"))]
+        hit = [mapped[s]] if s in mapped else [os.path.join(d, s) for d in cast("list[str]", ext) if os.path.isfile(os.path.join(d, s, "SKILL.md"))]
         if hit:
             args += ["--skill", hit[0]]
         else:
@@ -442,10 +459,10 @@ def digest(path: str) -> str | None:
     return h.hexdigest()
 
 
-def launch_set(path: str, extra: list[str]) -> dict[str, Any]:
+def launch_set(path: str, extra: list[str], skill_dirs: dict[str, str] | None = None) -> dict[str, Any]:
     """The launch set of the role at PATH launched with EXTRA pi args, from the working directory (pi-role --help,
     Launch set)."""
-    args = launch(path) + extra
+    args = launch(path, skill_dirs=skill_dirs) + extra
     kit = os.path.dirname(os.path.dirname(os.path.abspath(path)))
     me = os.path.realpath(__file__)
     files = [os.path.abspath(path), me, os.path.join(kit, WEB_LIST)]
@@ -586,6 +603,12 @@ def mise_shims_first():
 
 
 def main(argv: list[str]):
+    skill_dirs: dict[str, str] = {}
+    while argv[:1] == ["--skill-dir"]:   # pi-role --help, --skill-dir
+        name, sep, d = (argv[1:2] or [""])[0].partition("=")
+        if not (sep and name and d):
+            sys.exit("usage: pi-role --skill-dir NAME=DIR ... AGENT_FILE")
+        skill_dirs[name], argv = d, argv[2:]
     match argv:
         case ["--set-identity", name, email]:
             set_identity(name, email)
@@ -593,7 +616,7 @@ def main(argv: list[str]):
         case ["--set-identity", *_]:
             sys.exit("usage: pi-role --set-identity NAME EMAIL")
         case ["--launch-set", path, *extra]:
-            print(json.dumps(launch_set(path, extra)))
+            print(json.dumps(launch_set(path, extra, skill_dirs)))
             return
         case ["--record", session, path, *extra]:
             record(session, path, extra)
@@ -612,7 +635,7 @@ def main(argv: list[str]):
     if print_env:
         sys.stdout.writelines(f"{k}={v}\n" for k, v in launch_env(argv[0]).items())
         return
-    args = launch(argv[0], to_file=as_json) + argv[1:]
+    args = launch(argv[0], to_file=as_json, skill_dirs=skill_dirs) + argv[1:]
     if as_json:
         path = mise_path()
         print(json.dumps({"args": args, "path": path}))
