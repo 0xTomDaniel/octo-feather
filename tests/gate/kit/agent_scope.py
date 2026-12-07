@@ -196,6 +196,7 @@ def spawn_preferred(s: Scratch) -> None:
             pane, shell, cg = spawn(s, d, role, f"{role}-gh1")
             made.append(cg)
             assert f"/octo-feather-agent-{pane}-" in cg, cg
+            (d / f"run-{pane}").write_text("exec sleep 60\n")  # a command typed after the spawn
             for _ in range(60):  # the shell's next child, started after the spawn
                 if set(procs(cg)) - {shell}:
                     break
