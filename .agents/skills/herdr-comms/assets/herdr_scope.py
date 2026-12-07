@@ -278,6 +278,12 @@ def scope_of(pid: int, pane: str) -> str | None:
     """The scope PID runs in (its cgroup v2 path) when it is PANE's own, the unit adopt names for
     PANE under this user's own manager (the rule: herdr-comms SKILL.md, Close an agent or a lane
     space), else None: an unowned process, one gone, or no /proc (macOS)."""
+    return agent_scope(pid, re.escape(pane))
+
+
+def agent_scope(pid: int, pane: str = r"[^/]+") -> str | None:
+    """The agent scope PID runs in (its cgroup v2 path): adopt's unit for a pane PANE matches (a
+    regex; any pane by default) under this user's own manager, else None (as scope_of)."""
     try:
         lines = Path(f"/proc/{pid}/cgroup").read_text().splitlines()
     except OSError:
@@ -285,14 +291,15 @@ def scope_of(pid: int, pane: str) -> str | None:
     path = next((x[3:] for x in lines if x.startswith("0::")), "")
     name = path.rsplit("/", 1)[-1]
     mine = f"/user@{os.getuid()}.service/" in path
-    own = re.fullmatch(re.escape(f"{PREFIX}{pane}-") + r"[0-9a-f]{8}\.scope", name)
+    own = re.fullmatch(re.escape(PREFIX) + pane + r"-[0-9a-f]{8}\.scope", name)
     return path if mine and own else None
 
 
-def oom_adj(role: str) -> tuple[int, str]:
+def oom_adj(role: str, *, exact: bool = False) -> tuple[int, str]:
     """ROLE's oom_score_adj from the kit's gate-budget.toml table (OOM_TABLE), and '', or 0 and
     why it has none. The whole table is checked on every read, so a bad value is refused at the
-    next spawn of any role, not only its own; a table with no worker is refused."""
+    next spawn of any role, not only its own; a table with no worker is refused, and, when EXACT
+    (a class no role falls back from: run), one without ROLE."""
     import tomllib  # noqa: PLC0415 (Linux only: macOS's python3 may predate tomllib)
 
     where = f"gate-budget.toml [{OOM_TABLE}]"
@@ -311,6 +318,8 @@ def oom_adj(role: str) -> tuple[int, str]:
             return 0, f"{where} {key} = {v!r}: not an integer above {OOM_FLOOR}, at most {OOM_TOP}"
     if "worker" not in values:
         return 0, f"{where}: no worker (the value of every role it does not name)"
+    if exact and role not in values:
+        return 0, f"{where}: no {role}"
     return cast("int", values[role if role in values else "worker"]), ""
 
 
@@ -343,30 +352,10 @@ def adopt(pane: str, role: str) -> int:
     if bad:
         return unpreferred(bad)
     if pid is not None:
-        # systemd-run cannot adopt a running pid, and agent start types `pi ARGS` itself: so
-        # systemd's own D-Bus StartTransientUnit with PIDs. It only queues the job: wait until
-        # the shell is a member, or what it starts next escapes.
-        call = ["busctl", "--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1"]
-        call += ["org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))"]
-        call += [unit, "fail", "4", "PIDs", "au", "1", str(pid), "CollectMode", "s"]
-        call += ["inactive-or-failed", "TimeoutStopUSec", "t", "10000000"]
-        # A member the kernel kills for memory ends alone; Pi and the scope live on (systemd's
-        # DefaultOOMPolicy=stop would stop the whole scope): director's ruling on #1557.
-        call += ["OOMPolicy", "s", "continue", "0"]
-        try:
-            p = subprocess.run(call, capture_output=True, text=True, check=False)
-            why = (
-                "" if p.returncode == 0 else f"busctl: {(p.stderr or p.stdout).strip() or 'failed'}"
-            )
-        except OSError as e:
-            why = f"busctl: {e}"
+        # systemd-run cannot adopt a running pid, and agent start types `pi ARGS` itself.
+        why = start_scope(unit, [pid])
         if not why:
-            for _ in range(50):
-                active = ["systemctl", "--user", "is-active", "-q", unit]
-                if subprocess.run(active, check=False).returncode == 0:
-                    return sweep(pid, pane, unit, adj)
-                time.sleep(0.1)
-            why = f"{unit} never became active"
+            return sweep(pid, pane, unit, adj)
     uid = os.getuid()
     sys.stderr.write(
         f"herdr-spawn: could not start the agent in its own systemd user scope ({why}); it needs a"
@@ -374,6 +363,34 @@ def adopt(pane: str, role: str) -> int:
         f" {os.environ.get('USER', '$USER')}, then XDG_RUNTIME_DIR=/run/user/{uid})\n"
     )
     return REFUSED
+
+
+def start_scope(unit: str, pids: list[int], extra: tuple[tuple[str, ...], ...] = ()) -> str:
+    """UNIT started as a transient scope holding PIDS, through systemd's own D-Bus
+    StartTransientUnit (the PIDs adopt and a run start already running), with EXTRA properties
+    beside its own (each: name, D-Bus signature, its values as busctl takes them), and waited
+    until active: '' or why not (busctl's own error, or never active)."""
+    props = [("PIDs", "au", str(len(pids)), *map(str, pids))]
+    props += [("CollectMode", "s", "inactive-or-failed"), ("TimeoutStopUSec", "t", "10000000")]
+    # A member the kernel kills for memory ends alone; Pi and the scope live on (systemd's
+    # DefaultOOMPolicy=stop would stop the whole scope): director's ruling on #1557.
+    props += [("OOMPolicy", "s", "continue"), *extra]
+    call = ["busctl", "--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1"]
+    call += ["org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))"]
+    call += [unit, "fail", str(len(props)), *(x for p in props for x in p), "0"]
+    try:
+        p = subprocess.run(call, capture_output=True, text=True, check=False)
+    except OSError as e:
+        return f"busctl: {e}"
+    if p.returncode != 0:
+        return f"busctl: {(p.stderr or p.stdout).strip() or 'failed'}"
+    # It only queues the job: wait until the PIDs are members, or what they start next escapes.
+    for _ in range(50):
+        active = ["systemctl", "--user", "is-active", "-q", unit]
+        if subprocess.run(active, check=False).returncode == 0:
+            return ""
+        time.sleep(0.1)
+    return f"{unit} never became active"
 
 
 def sweep(pid: int, pane: str, unit: str, adj: int) -> int:
