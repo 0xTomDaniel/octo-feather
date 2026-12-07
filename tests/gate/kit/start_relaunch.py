@@ -291,16 +291,15 @@ def replace_none(s: Scratch) -> None:
         p.kill()
     (d / "agents.json").write_text("{}")
     state = s.home / ".local" / "state" / "octo-feather" / "sessions" / s.env["HERDR_SESSION"]
-    t0 = time.monotonic()
     ran = s.run(start("--replace", "--wait", "60", "--cwd", str(s.root / "target")))
-    took = time.monotonic() - t0
     new = new_pane(ran.out)
-    assert took < 15, took  # no wait
     assert new, ran.out
     toml = (state / "director.toml").read_text()
     assert toml == f'pane = "{new}"\n', toml
     calls = (d / "log").read_text().splitlines()
     assert not [x for x in calls if x.startswith("agent rename")], calls
+    # No wait: the settle wait's reads of a director's status (`herdr pane list`) never made.
+    assert not [x for x in calls if x.startswith("pane list")], calls
     hello = [t for p, t in prompts(d) if p == new]
     assert len(hello) == 1, prompts(d)
     assert "the previous director already gone" in hello[0], hello
