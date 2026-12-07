@@ -125,8 +125,13 @@
       "pr": null
     },
     "acceptance-pilot-pr": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 882,
+      "record": "20261207T120746Z-090916ec",
+      "commit": "5e4d0605d9d1833a9588cbd1e154bc22951ff255",
+      "tests": [
+        "tests/lane-pilot-pr.sh"
+      ]
     },
     "acceptance-one-head": {
       "status": "prior",
@@ -273,8 +278,13 @@
       "pr": null
     },
     "acceptance-merge-ask-siblings": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1164,
+      "record": "20261207T120746Z-3eedde68",
+      "commit": "5e4d0605d9d1833a9588cbd1e154bc22951ff255",
+      "tests": [
+        "tests/gate/kit/lane_merge_order.py"
+      ]
     },
     "acceptance-merge-ask-no-criterion": {
       "status": "prior",
