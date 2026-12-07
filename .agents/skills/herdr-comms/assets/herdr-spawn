@@ -138,9 +138,9 @@ pane="$(jq -r '.result.root_pane.pane_id // empty' <<<"$out")"
 
 close_orphan_tab() { herdr tab close "$tab" >/dev/null 2>&1 || true; }
 
-# The agent's own user scope, adopted before Pi starts (rule: herdr-comms SKILL.md, Spawn an agent;
-# how: herdr_scope.py beside this script). Any failure closes the tab.
-rc=0; "$(dirname "$(readlink -f "$0")")/herdr_scope.py" adopt "$pane" || rc=$?
+# The agent's own user scope, adopted before Pi starts, with its role's out-of-memory preference (rule:
+# herdr-comms SKILL.md, Spawn an agent; how: herdr_scope.py beside this script). Any failure closes the tab.
+rc=0; "$(dirname "$(readlink -f "$0")")/herdr_scope.py" adopt "$pane" "$role" || rc=$?
 if ((rc)); then echo "herdr-spawn: closing tab $tab" >&2; close_orphan_tab; exit "$rc"; fi
 
 # A new root pane may not have reached its shell prompt yet; herdr reports that

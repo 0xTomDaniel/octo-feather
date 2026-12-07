@@ -115,6 +115,7 @@ mkdir -p "$t/kit/.agents/spawn/herdr-comms/assets" "$t/hbin"
 cp "$kit/.agents/skills/herdr-comms/assets/herdr-spawn" "$kit/.agents/skills/herdr-comms/assets/herdr_ready.py" \
   "$kit/.agents/skills/herdr-comms/assets/herdr_scope.py" \
   "$t/kit/.agents/spawn/herdr-comms/assets/"
+cp "$kit/gate-budget.toml" "$t/kit/"   # herdr_scope.py reads its oom_score_adj table (#1557)
 cp "$kit/tests/fixtures/herdr-spawn/"* "$t/hbin/"; chmod +x "$t/hbin/herdr"
 cp "$kit/tests/gate/kit/testkit/systemd.py" "$t/hbin/busctl"; cp "$kit/tests/gate/kit/testkit/systemd.py" "$t/hbin/systemctl"   # systemd stood in: the scope is e2e
 tab() {

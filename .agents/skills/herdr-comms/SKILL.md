@@ -83,7 +83,27 @@ pid), so Pi and all it starts, detached or not, are that scope's members, and
 `herdr-close` ends them from it. On Linux with no reachable systemd user
 manager the spawn refuses: exit 69, tab closed, busctl's own error and the need
 named (on a server: `loginctl enable-linger $USER`, `XDG_RUNTIME_DIR=/run/user/$(id -u)`).
-macOS has no systemd: agents launch unscoped there, and `herdr-close` sweeps
+
+For memory, the scope carries (#1557; rule: an out-of-memory kill takes one
+agent's or run's process, never the user manager, owner ruling 2026-12-07,
+#1541): its role's `oom_score_adj` on the pane's shell before adoption and on
+every member once active, so Pi and all it starts inherit it, from the kit's
+`gate-budget.toml` table `[oom_score_adj]` (a role named there, else
+`worker`; the values and why each sits where it does: its comment), every
+value above systemd's user services (200) and the user manager (100), so the
+kernel picks an agent's process first; and `OOMPolicy=continue`: a member the
+kernel kills for memory ends alone, Pi and the scope live on (systemd.scope(5):
+"If set to continue and a process in the unit is killed by the OOM killer, this
+is logged but the unit continues running"; the default `stop` would end the
+whole agent). Within one scope the kernel takes the member with the highest
+score, at one `oom_score_adj` the largest. No memory limit is set by default
+(`MemoryMax=infinity`); one set on a live scope (`systemctl --user
+set-property --runtime UNIT MemoryMax=... MemorySwapMax=0`, swap else absorbs
+the excess) has the kernel kill inside that scope only. A table missing, any
+value in it at 200 or under, no `worker`, or the value not written: exit 69,
+tab closed, named.
+macOS has no systemd: agents launch unscoped there, with no
+`oom_score_adj`, OOM policy or memory limit, and `herdr-close` sweeps
 nothing of theirs (the stated limit).
 
 It wraps `herdr tab create` and `herdr agent start`, and handles three things

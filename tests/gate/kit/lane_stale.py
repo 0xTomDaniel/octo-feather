@@ -27,8 +27,9 @@ if TYPE_CHECKING:
 
 Agents = dict[str, dict[str, object]]
 
-# What a launch reads from the kit: its commands, roles, skills, extensions and web server list.
-KIT_PARTS = ("scripts", "agents", ".agents", "extensions", "web-mcp.json")
+# What a launch reads from the kit: its commands, roles, skills, extensions, web server list and
+# gate-budget.toml (its oom_score_adj table).
+KIT_PARTS = ("scripts", "agents", ".agents", "extensions", "web-mcp.json", "gate-budget.toml")
 PI = ["python3", "-c", "import time; time.sleep(300)"]  # a stand-in Pi
 
 
