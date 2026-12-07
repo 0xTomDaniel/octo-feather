@@ -44,12 +44,6 @@ def supervisor(record: Path) -> object:
         return None
 
 
-def append(path: Path, records: list[dict[str, object]]) -> None:
-    """Append RECORDS to the hand-off log at PATH, one line each, in one write."""
-    with path.open("a", encoding="utf-8") as f:
-        f.write("".join(encode(r) + "\n" for r in records))
-
-
 def read_log(path: Path) -> tuple[list[dict[str, object]], list[int]]:
     """The hand-off log's JSON object lines, and numbers of lines that are not one;
     MalformedLineError on an object line whose STRINGS field is not a string."""

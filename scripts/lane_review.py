@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, cast
 import lane_cli
 import merge_ask
 from eval_grading import DEFAULT_TIMEOUT
-from handoff_log import append, lane_log
+from handoff_log import encode, lane_log
 from lane_cli import KIT, Refuse, gh, pr_number, pr_view, take_repo
 from merge_ask import (
     CHECK_SHAPE,
@@ -160,8 +160,9 @@ def log_shadow(pr: int, head: str, findings: list[dict[str, str | None]]) -> Non
               "lane record in $(octo-feather-state)/lanes", file=sys.stderr)
         return
     at = f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
-    append(log, [{"at": at, "kind": "shadow", "pr": pr, "head": head, "class": f["class"], "where": f["at"],
-                  "reason": f["would_be_note"]} for f in notes])
+    with log.open("a", encoding="utf-8") as out:   # one write, the kit's way (handoff_log.encode)
+        out.write("".join(encode({"at": at, "kind": "shadow", "pr": pr, "head": head, "class": f["class"],
+                                  "where": f["at"], "reason": f["would_be_note"]}) + "\n" for f in notes))
     print(f"verdict: {len(notes)} shadow line(s) logged in {log}", file=sys.stderr)
 
 
