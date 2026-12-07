@@ -97,4 +97,4 @@ Full list with Tom's guidelines: the pilot's notes (private, not in repo). Kit i
 
 ## A workflow engine after v1.0
 
-A workflow engine begins once the owner declares octo-feather v1.0 (the condition: docs/adr/0003, its 2026-12-06 amendment, issue #1534). What it replaces (herdr-comms hand-offs, lane records) and which engine: unverified, decided then.
+When it may begin: docs/adr/0003, its 2026-12-06 amendment (issue #1534). What it replaces (herdr-comms hand-offs, lane records) and which engine: unverified, decided then.
