@@ -15,6 +15,7 @@ from slot import (
     queue_free,
     queued,
     queued_late,
+    readers_wait,
     refused,
     revoked,
     sandboxed,
@@ -112,3 +113,8 @@ def test_self_grant_ends(case: Case) -> None:
 @pytest.mark.e2e  # waits out a real 1 s bound (quality spec #test-kinds)
 def test_grant_ends(case: Case) -> None:
     case(grant_ends)
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="steps by /proc/locks, Linux only")
+def test_readers_wait(case: Case) -> None:
+    case(readers_wait)

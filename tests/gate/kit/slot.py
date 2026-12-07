@@ -24,6 +24,9 @@ grace's own timing and the killed hold: tests/gate/kit/test_slot_queue.py's self
 grant_ends (#1412): a director's grant, its run's follow-up inside the bound kept, ends at a
 status a bound after its last run, KIND.log naming why, nobody told; the next lane's run is granted
 at once.
+readers_wait (#1401): status, a hold's nested check and post-merge's wait on live runs read the
+slot's lock only under its files lock, so a take's flock is never refused by their look (its
+docstring).
 sandboxed: a 31-item run inside the qc sandbox (a `just qc` demo, as qa runs its cases there)
 from that same ungranted agent runs.
 
@@ -56,15 +59,22 @@ no earlier run's end inherited, so nothing passes."""
 
 from __future__ import annotations
 
+import fcntl
+import json
 import os
 import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import IO, TYPE_CHECKING
 
+from lane_post_merge_teardown import World as Teardown
 from testkit import ROOT, Scratch, kit, main, pnpm_store, tool_homes
 from testkit.qc import qc, target
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 SLOT = kit("octo-feather-slot")
 REFUSED = 75
@@ -818,8 +828,93 @@ def two_sessions(s: Scratch) -> None:
     assert said(s) == [["--timeout", "60", "w8:p1", TOLD.format(until=until(st))]], said(s)
 
 
+def waits_on(lock: Path) -> bool:
+    """Whether a process waits for LOCK's flock now: a blocked request, `->`, in /proc/locks
+    (proc(5): id, `->`, FLOCK, mode, access, pid, MAJOR:MINOR:INODE in hex, hex, decimal)."""
+    st = lock.stat()
+    at = f"{os.major(st.st_dev):02x}:{os.minor(st.st_dev):02x}:{st.st_ino}"
+    rows = (ln.split() for ln in Path("/proc/locks").read_text().splitlines())
+    return any(r[1:2] == ["->"] and r[2] == "FLOCK" and r[6] == at for r in rows)
+
+
+def until_waits(p: subprocess.Popen[str], lock: Path) -> None:
+    """Until P waits for LOCK's flock, or has ended (the next assertion says which)."""
+    while p.poll() is None and not waits_on(lock):
+        time.sleep(0.01)
+
+
+def stepped(
+    slots: Path, p: subprocess.Popen[str], run: Mapping[str, object], *, settles: bool = True
+) -> IO[str]:
+    """P, a reader of SLOTS' heavy slot runs, stepped by the files locks: a take of heavy under way
+    (heavy's files lock held), with SETTLES (an octo-feather-slot command, which settles each kind
+    first) once P is held at eval's files lock, its heavy settle done; with P waiting for it, the
+    take's flock of the slot (LOCK_NB: never refused) and its run RUN recorded; heavy's files lock
+    let go. The slot's lock, held."""
+    heavy, ev = slots / "heavy.files.lock", slots / "eval.files.lock"
+    files = heavy.open("a")
+    with ev.open("a") as e:
+        if settles:
+            fcntl.flock(e, fcntl.LOCK_EX)
+            until_waits(p, ev)
+        fcntl.flock(files, fcntl.LOCK_EX)  # a take under way
+    with files:
+        until_waits(p, heavy)
+        read = "read the heavy slot while a take held its files lock"
+        assert p.poll() is None, f"{read}: {p.args}: {p.communicate()[0]}"
+        take = (slots / "heavy-0.lock").open("a")
+        fcntl.flock(take, fcntl.LOCK_EX | fcntl.LOCK_NB)  # the take's flock: never refused
+        (slots / "heavy-0.run.json").write_text(json.dumps(run) + "\n")
+    return take
+
+
+def readers_wait(s: Scratch) -> None:
+    """Each reader of a slot's lock outside a take (#1401: status, hold's nested check, post-merge's
+    wait on live runs) reads it only under its kind's files lock: while a take holds that lock
+    the reader waits, so the take's flock (LOCK_NB) of the slot is never refused, and once the
+    take's run holds the slot the reader sees it. Stepped by locks (stepped), no clock: status
+    names the run; a hold under it (the run's pid its ancestor) is nested, not refused; post-merge
+    --wait 0 stops step 8, the run working in the lane's worktree."""
+    world(s)
+    s.run([SLOT, "grant", "gh7", "--kind", "heavy"], env=DIRECTOR)  # both files locks made
+    slots = s.root / "state" / "octo-feather" / "slots"
+    run = {"pid": os.getpid(), "lane": "gh7", "since": "2026-12-01T10:00:00Z", "items": 31}
+    shown = "pid {pid} of lane gh7 since 2026-12-01T10:00:00Z, 31 items".format(**run)
+    p = subprocess.Popen([SLOT, "status"], env=s.env, stdout=subprocess.PIPE, text=True)
+    with stepped(slots, p, run):
+        out, _ = p.communicate()
+    assert f"  run holding it now: {shown}\n" in out, out
+    (slots / "heavy-0.run.json").unlink()
+    hold = [SLOT, "hold", "--kind", "heavy", "--items", "31"]
+    env = {**s.env, **AGENT}
+    p = subprocess.Popen(hold, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+    with stepped(slots, p, run):
+        out, _ = p.communicate()
+    nested = f"nested: under the heavy run {shown}, which holds the slot\n"
+    assert (p.returncode, out) == (0, nested), out
+    w = Teardown(s, "pm")
+    w.archived()
+    slots = w.state / "octo-feather" / "slots"
+    slots.mkdir(parents=True)
+    with subprocess.Popen(["/bin/cat"], cwd=w.wt, stdin=subprocess.PIPE, text=True) as live:
+        run = {"pid": live.pid, "lane": "other", "since": "2026-12-01T10:00:00Z", "items": 31}
+        cmd = [kit("octo-feather-lane"), "post-merge", "12", w.h, "--lane", "gh12"]
+        cmd += ["--repo", "o/r", "--wait", "0"]
+        p = subprocess.Popen(cmd, cwd=w.r, env=w.s.env, stdout=subprocess.PIPE, text=True)
+        with stepped(slots, p, run, settles=False):
+            out, _ = p.communicate()
+        assert live.stdin is not None
+        live.stdin.close()
+    named = f"heavy run pid {live.pid} of lane other since 2026-12-01T10:00:00Z reads {w.wt}"
+    stop = f"step 8 teardown: stopped: teardown waits: {named}; nothing closed or removed"
+    assert p.returncode == 1, out
+    assert f"\n{stop}: rerun once it ends\n" in out, out
+    assert not w.closes(), f"closed under a live run: {w.closes()}"
+
+
 if __name__ == "__main__":
     main(
+        readers_wait,
         refused,
         granted,
         sandboxed,
