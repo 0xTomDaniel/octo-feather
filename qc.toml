@@ -186,6 +186,19 @@ covers = ["evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-
 [demo."issue-lifecycle#acceptance-review-resolution"]
 covers = ["agents/code-reviewer.md", "agents/supervisor.md", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/lane_ci_start.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
+# Proven by tests/gate/kit/test_lane_verdict_findings.py's tagged items (the rule: issue-lifecycle #lanes-review-findings; #1588).
+[demo."issue-lifecycle#acceptance-finding-fields"]
+covers = [".agents/skills/code-review/SKILL.md", ".skillfile/patches/skills/code-review/SKILL.md.patch", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "tests/gate/kit/lane_verdict_findings.py"]
+
+# Proven by tests/gate/kit/test_lane_verdict_findings.py's tagged items (the rule: issue-lifecycle #lanes-review-findings; #1588).
+[demo."issue-lifecycle#acceptance-finding-kind-form"]
+covers = [".agents/skills/code-review/SKILL.md", ".skillfile/patches/skills/code-review/SKILL.md.patch", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "tests/gate/kit/lane_verdict_findings.py"]
+
+# Proven by tests/gate/kit/test_lane_review_resolution.py's tagged item (the rule: issue-lifecycle #lanes-review-findings;
+# the lane log: comms #handoff-kind-shadow; #1588).
+[demo."issue-lifecycle#acceptance-finding-shadow"]
+covers = ["scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-state", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json"]
+
 # Proven by tests/gate/kit/test_lane_verdict_rounds.py's tagged items (the rule: issue-lifecycle #lanes-one-head).
 [demo."issue-lifecycle#acceptance-verdict-covers-lane"]
 covers = [".agents/skills/code-review/SKILL.md", ".skillfile/patches/skills/code-review/SKILL.md.patch", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_verdict_rounds.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
