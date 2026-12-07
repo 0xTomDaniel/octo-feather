@@ -941,8 +941,8 @@ def history(s: Scratch) -> None:
     q, t = Qa(s), s.root
     at_ = q.sh("git", "-C", str(ROOT), "rev-parse", "711392a")  # a kit commit: the #532 base
     want = len(q.sh("git", "-C", str(ROOT), "ls-tree", "-r", "--name-only", at_).splitlines())
-    # A named local clone at ~/src/tgt (the throwaway HOME), its one commit.
-    tg = q.home / "src" / "tgt"
+    # The suites' own repository (self): the git repo holding the evals dir hi, its one commit one file.
+    tg = t / "tgt"
     q.sh("git", "init", "-q", str(tg))
     (tg / "deep" / "er").mkdir(parents=True)
     (tg / "deep" / "er" / "leaf.txt").write_text("t\n")
@@ -950,7 +950,7 @@ def history(s: Scratch) -> None:
     ident = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
     q.sh("git", "-C", str(tg), *ident, "commit", "-qm", "tgt")
     tgt = q.sh("git", "-C", str(tg), "rev-parse", "HEAD")
-    hi = t / "hi"
+    hi = tg / "hi"
     (hi / "fixtures").mkdir(parents=True)
     suite(hi, "hi", "stub history", 10, 120)
     look = steps("Look.", [["bash", ("echo files=$(git ls-files | wc -l); echo head={head}; git log --oneline | wc -l; "
@@ -970,7 +970,7 @@ def history(s: Scratch) -> None:
             {
                 "id": "clone",
                 "role": "implementer",
-                "fixture": {"repo": "tgt", "commit": tgt},
+                "fixture": {"repo": "self", "commit": tgt},
                 "task": look,
             },
             pull,
@@ -992,7 +992,7 @@ def history(s: Scratch) -> None:
     if "1" not in k.splitlines():
         fail(f"the case repo is not one fixture commit on main: {k}")
     if not ("leaf=ok" in c.splitlines() and "files=1" in c.splitlines()):
-        fail(f"the clone's tree not the case repo: {c}")
+        fail(f"the suites' own repo's tree not the case repo: {c}")
     if '"fixture": {' not in (d / "hi" / "kit" / "input.json").read_text():
         fail("input.json does not record the history fixture")
 
@@ -1000,7 +1000,7 @@ def history(s: Scratch) -> None:
     g = t / "hi-good"
     q.bad(
         'c[0]["fixture"]["repo"] = "nosuch"',
-        "hi/cases.json case kit: field fixture.repo: 'nosuch' is not kit or a git clone at ~/src/<name>",
+        "hi/cases.json case kit: field fixture.repo: 'nosuch' is not kit (the kit's own repository) or self (the git repository holding",
         g,
         "hi",
     )
@@ -1023,8 +1023,62 @@ def history(s: Scratch) -> None:
         "hi",
     )
     say(
-        "qa-history: ok (a history fixture on the kit's own history and a named clone: the role ran on the whole tree at that commit; unknown repo or commit refused naming case and field)"
+        "qa-history: ok (a history fixture on the kit's own history and the suites' own repo: the role ran on the whole tree at that commit; unknown repo or commit refused naming case and field)"
     )
+
+
+def self_repo(s: Scratch) -> None:
+    """tests/qa-self-repo.sh (quality #acceptance-eval-self-repo): the target of
+    tests/fixtures/qa-self-repo copied into a scratch git repo outside any ~/src, two commits, its
+    evals dir's case naming the repo `self` at the first. check-evals passes and --trees prints
+    `history self@<sha>`; octo-feather-qa runs the case on the first commit's tree, not the
+    checkout's. A commit the repo lacks is refused naming the repo's path; a ~/src/<name> repo is
+    refused naming kit and self."""
+    q = Qa(s)
+    tg = s.root / "target"
+    if any(p.name == "src" for p in tg.parents):
+        fail(f"the scratch repo {tg} is under a src dir: not outside ~/src")
+    tree(ROOT / "tests" / "fixtures" / "qa-self-repo", tg)
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+    q.sh("git", "init", "-q", str(tg))
+    q.sh("git", "-C", str(tg), "add", "-A")
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qm", "one")
+    one = q.sh("git", "-C", str(tg), "rev-parse", "HEAD")
+    files = len(q.sh("git", "-C", str(tg), "ls-files").splitlines())
+    (tg / "VERSION").write_text("two\n")
+    cs = tg / "evals" / "self" / "cases.json"
+    cs.write_text(cs.read_text().replace("SELF_COMMIT", one))
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qam", "two")
+    ev = tg / "evals"
+    out = q.run(0, C, str(ev))
+    note(f"check-evals {ev}: {out}")
+    out = q.run(0, C, "--trees", str(ev))
+    if f"self at-commit fixture history self@{one}" not in out.splitlines():
+        fail(f"--trees: no history self@{one} line: {out}")
+    out = q.run(0, Q, "--evals", str(ev), "--suite", "self")
+    note(f"octo-feather-qa --evals {ev} --suite self: {lines('^PASS |^FAIL ', out)}")
+    q.line("PASS", "at-commit", "self")
+    seen = texts(q.last() / "self" / "at-commit" / "transcript.jsonl").splitlines()
+    if not ("version=one" in seen and "evals=ok" in seen and f"files={files}" in seen):
+        fail(f"the role did not see the repo's tree at {one} ({files} files, VERSION one): {seen}")
+    # Refusals: a commit the repo lacks, the removed ~/src/<name> form.
+    good = cs.read_text()
+    cs.write_text(good.replace(one, "0" * 40))
+    out = q.run(1, C, str(ev))
+    if (
+        f"self/cases.json case at-commit: field fixture.commit: no commit {'0' * 40} in {tg}"
+        not in out
+    ):
+        fail(f"a commit the repo lacks not refused naming {tg}: {out}")
+    clone = q.home / "src" / "target"
+    tree(tg, clone)
+    cs.write_text(good.replace('"repo": "self"', '"repo": "target"'))
+    out = q.run(1, C, str(ev))
+    if ("self/cases.json case at-commit: field fixture.repo: 'target' is not kit (the kit's own repository) or self"
+            " (the git repository holding") not in out:  # fmt: skip
+        fail(f"the ~/src/<name> form not refused naming kit and self: {out}")
+    say("qa-self-repo: ok (a suite's case on its own repo at a commit: checked, run on that commit's tree; a missing"
+        " commit refused naming the repo, the ~/src/<name> form refused naming kit and self)")  # fmt: skip
 
 
 def isolation(s: Scratch) -> None:
@@ -2445,4 +2499,4 @@ def shape_facts(q: Qa) -> None:
 if __name__ == "__main__":
     skip_on_macos()
     main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, host_skill, isolation, judgment_shape,
-         kit_ref, ran, review, rt, rt_targets, runs, sent, shape)  # fmt: skip
+         kit_ref, ran, review, rt, rt_targets, runs, self_repo, sent, shape)  # fmt: skip
