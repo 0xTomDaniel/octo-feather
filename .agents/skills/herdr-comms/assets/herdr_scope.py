@@ -306,6 +306,16 @@ def agent_scope(pid: int, pane: str = r"[^/]+") -> str | None:
     return path if mine in path and own else None
 
 
+def bind(run: str, agent: str) -> str:
+    """The run scope at cgroup RUN recorded as bound to the agent scope at cgroup AGENT, where
+    agent_scope reads it with no manager (BOUND): '' or why not."""
+    try:
+        os.setxattr(f"/sys/fs/cgroup{run}", BOUND, agent.encode())
+    except OSError as e:
+        return f"{BOUND} on {run.rsplit('/', 1)[-1]}: {e}"
+    return ""
+
+
 def oom_adj(role: str, *, exact: bool = False) -> tuple[int, str]:
     """ROLE's oom_score_adj from the kit's gate-budget.toml table (OOM_TABLE), and '', or 0 and
     why it has none. The whole table is checked on every read, so a bad value is refused at the

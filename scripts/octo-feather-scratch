@@ -802,15 +802,19 @@ class RunScope:
         )
         os.close(hold_r)
 
-    def gate(self, cmd: list[str]) -> list[str]:
-        """The command that runs CMD once the scope holds it (GATE), the gate's fd passed on."""
-        return [sys.executable, "-I", "-c", GATE, str(self.go_r), *cmd]
+    def spawn(self, cmd: list[str], env: dict[str, str], fd: int) -> subprocess.Popen[bytes]:
+        """CMD started behind its gate (GATE) with ENV and FD (the root's lock) passed on; it runs
+        once start() let it go."""
+        gate = [sys.executable, "-I", "-c", GATE, str(self.go_r), *cmd]
+        try:
+            return subprocess.Popen(gate, env=env, pass_fds=(fd, self.go_r))
+        finally:
+            os.close(self.go_r)
 
     def start(self, child: subprocess.Popen[bytes]) -> str:
         """CHILD (the gate) and the holder in the scope at the table's run value, bound to the
         caller's agent scope when it runs in one, then CMD let go: '' or why not (CMD never
         run)."""
-        os.close(self.go_r)
         hs = herdr_scope()
         adj, bad = hs.oom_adj("run", exact=True)
         pids = [child.pid, self.holder.pid]
@@ -828,11 +832,8 @@ class RunScope:
         self.cg = cgroup_of(child.pid)
         if not self.cg.endswith(f"/{self.unit}"):
             return f"the run's gate {child.pid} is not in {self.unit} (its cgroup: {self.cg})"
-        if agent:  # the binding where a reader with no manager finds it (herdr_scope.agent_scope)
-            try:
-                os.setxattr(f"/sys/fs/cgroup{self.cg}", hs.BOUND, agent.encode())
-            except OSError as e:
-                return f"{hs.BOUND} on {self.unit}: {e}"
+        if agent and (why := hs.bind(self.cg, agent)):
+            return why
         with contextlib.suppress(BrokenPipeError):
             os.write(self.go_w, b"g")
         os.close(self.go_w)
@@ -949,7 +950,7 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
             child = relay.started(
                 subprocess.Popen(cmd, env=env, pass_fds=(fd,))
                 if scope is None
-                else subprocess.Popen(scope.gate(cmd), env=env, pass_fds=(fd, scope.go_r))
+                else scope.spawn(cmd, env, fd)
             )
         except OSError as e:
             say(f"run: {cmd[0]}: {e.strerror}")
