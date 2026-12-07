@@ -290,7 +290,8 @@ def scope_of(pid: int, pane: str) -> str | None:
 
 def oom_adj(role: str) -> tuple[int, str]:
     """ROLE's oom_score_adj from the kit's gate-budget.toml table (OOM_TABLE), and '', or 0 and
-    why it has none."""
+    why it has none. The whole table is checked on every read, so a bad value is refused at the
+    next spawn of any role, not only its own; a table with no worker is refused."""
     import tomllib  # noqa: PLC0415 (Linux only: macOS's python3 may predate tomllib)
 
     where = f"gate-budget.toml [{OOM_TABLE}]"
@@ -298,14 +299,18 @@ def oom_adj(role: str) -> tuple[int, str]:
         d = tomllib.loads((KIT / "gate-budget.toml").read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as e:
         return 0, f"{where}: {e}"
+    # Checked by hand, not a schema library: the kit's scripts stay standard-library-only
+    # (module docstring; AGENTS.md Rules), and this runs under an agent's own python3.
     table = d.get(OOM_TABLE)
     if not isinstance(table, dict):
         return 0, f"{where}: no such table"
-    key = role if role in table else "worker"
-    v = cast("dict[str, object]", table).get(key)
-    if not isinstance(v, int) or isinstance(v, bool) or not OOM_FLOOR < v <= OOM_TOP:
-        return 0, f"{where} {key} = {v!r}: not an integer above {OOM_FLOOR}, at most {OOM_TOP}"
-    return v, ""
+    values = cast("dict[str, object]", table)
+    for key, v in sorted(values.items()):
+        if not isinstance(v, int) or isinstance(v, bool) or not OOM_FLOOR < v <= OOM_TOP:
+            return 0, f"{where} {key} = {v!r}: not an integer above {OOM_FLOOR}, at most {OOM_TOP}"
+    if "worker" not in values:
+        return 0, f"{where}: no worker (the value of every role it does not name)"
+    return cast("int", values[role if role in values else "worker"]), ""
 
 
 def prefer(pids: list[int], adj: int) -> str:
