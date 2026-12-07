@@ -50,37 +50,22 @@
       "pr": null
     },
     "acceptance-qc-compare": {
-      "status": "built",
-      "pr": 1501,
-      "record": "20261207T044141Z-14c085aa",
-      "commit": "e7e3ba4bcb2a2d283dfdac9df67622bf8dacd3c4",
-      "tests": [
-        "tests/gate/kit/qc_prototype_compare.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qc-compare-within": {
-      "status": "built",
-      "pr": 1501,
-      "record": "20261207T044142Z-df9908a6",
-      "commit": "e7e3ba4bcb2a2d283dfdac9df67622bf8dacd3c4",
-      "tests": [
-        "tests/gate/kit/qc_prototype_compare.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-interface-call": {
-      "status": "built",
-      "pr": 1501,
-      "record": "20261207T073108Z-64c05e1b",
-      "commit": "a94aa9fe4d2a26d78e483513f017f80fa07577c4",
-      "tests": [
-        "tests/gate/kit/prototype_call.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-disposable-findings": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T071815Z-b6410dd9",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T094320Z-8a8ac8b3",
+      "commit": "0dd551caa2850ad8f5ab578c1c51f4e00d1b5923",
       "tests": []
     },
     "acceptance-disposable-outside": {
@@ -95,8 +80,8 @@
     "acceptance-findings-in-spec": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T071816Z-baba578b",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T094321Z-34c78ec6",
+      "commit": "0dd551caa2850ad8f5ab578c1c51f4e00d1b5923",
       "tests": []
     },
     "acceptance-disposable-no-promotion": {
@@ -115,15 +100,15 @@
     "acceptance-shaper-discovery": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T071818Z-987bdbd8",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T094322Z-3a7f5159",
+      "commit": "0dd551caa2850ad8f5ab578c1c51f4e00d1b5923",
       "tests": []
     },
     "acceptance-shaper-quiet": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T071819Z-c8c94a7f",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T094323Z-62b5f594",
+      "commit": "0dd551caa2850ad8f5ab578c1c51f4e00d1b5923",
       "tests": []
     },
     "acceptance-build-context": {

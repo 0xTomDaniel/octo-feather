@@ -117,24 +117,16 @@
       "pr": null
     },
     "acceptance-ticket-skills": {
-      "status": "built",
-      "pr": 1233,
-      "record": "20261206T071745Z-111f9182",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-pilot-alone": {
       "status": "planned",
       "pr": null
     },
     "acceptance-pilot-pr": {
-      "status": "built",
-      "pr": 882,
-      "record": "20261207T073045Z-5f6d725b",
-      "commit": "a94aa9fe4d2a26d78e483513f017f80fa07577c4",
-      "tests": [
-        "tests/lane-pilot-pr.sh"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-one-head": {
       "status": "prior",
@@ -281,13 +273,8 @@
       "pr": null
     },
     "acceptance-merge-ask-siblings": {
-      "status": "built",
-      "pr": 1164,
-      "record": "20261207T073048Z-16e9b903",
-      "commit": "a94aa9fe4d2a26d78e483513f017f80fa07577c4",
-      "tests": [
-        "tests/gate/kit/lane_merge_order.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-merge-ask-no-criterion": {
       "status": "prior",
@@ -604,11 +591,8 @@
       ]
     },
     "acceptance-tier-three-waits": {
-      "status": "built",
-      "pr": 1269,
-      "record": "20261206T071749Z-228adaa9",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-merge-guard-owner": {
       "status": "built",

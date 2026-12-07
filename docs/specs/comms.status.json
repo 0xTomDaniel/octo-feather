@@ -33,11 +33,8 @@
       "pr": null
     },
     "acceptance-real-blocker": {
-      "status": "built",
-      "pr": 1021,
-      "record": "20261206T071759Z-120b4c69",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-no-routine-traffic": {
       "status": "planned",

@@ -120,11 +120,8 @@
       "pr": null
     },
     "acceptance-general-worker-no-implementation": {
-      "status": "built",
-      "pr": 1021,
-      "record": "20261206T071840Z-1e8fc016",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-supervisor-delegates-execution": {
       "status": "planned",
