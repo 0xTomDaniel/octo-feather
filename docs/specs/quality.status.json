@@ -210,6 +210,30 @@
       "status": "prior",
       "pr": null
     },
+    "acceptance-eval-no-host-skill": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-eval-self-repo": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-eval-target-skill": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-eval-target-skill-graded": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-eval-fixture-overlay": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-eval-fixture-baseline": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-qa-fails-before": {
       "status": "prior",
       "pr": null
