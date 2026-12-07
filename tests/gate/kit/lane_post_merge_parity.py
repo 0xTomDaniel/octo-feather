@@ -52,7 +52,8 @@ the pass waits for the slot, the test moves the clock to the cap (testkit.Monoto
 all run however busy the box is.
 unit_limit: the unit's own end under a lever still running, the fallback unit's (no systemd
 manager): the record holds the pass running at M1 (as step 5 writes it), a sleeping 120 s; the
-unit's command, `scripts/post_merge.py --pass-job LANES --unit-run 2`, run with a 2 s limit. It is
+unit's command, `scripts/post_merge.py --pass-job LANES --unit-run 2`, run with a 2 s limit on the
+testkit's monotonic clock, moved past it once a runs (a slow box never ends the unit first). It is
 driven directly, not through `octo-feather-lane post-merge`: the routine gives the unit the wall cap
 plus 300 s, so through it a limit is at least five minutes away; the command is the very one step 5
 starts. After it returns no lever process is left, the pass is recorded failed, a stays owed, the
@@ -71,6 +72,7 @@ import os
 import re
 import shutil
 import socket
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -79,7 +81,7 @@ from typing import Any, ClassVar
 from herdr_messaging import ASSETS, agent, herdr_world, lines
 from lane_post_merge_map import DIRECTOR, GREEN, H, Turns
 from parity_lever import CONFTEST, JUSTFILE
-from testkit import HERE, ROOT, Monotonic, Ran, Scratch, kit, main, unit_ended
+from testkit import CLOCK, HERE, ROOT, Monotonic, Ran, Scratch, kit, main, unit_ended
 
 BUDGET = (
     "parity_pass_period_days = 7\n"
@@ -573,8 +575,21 @@ def unit_limit(s: Scratch) -> None:
     (w.d / "pass.json").write_text(json.dumps(rec))
     lanes = str(w.state / "octo-feather" / "lanes")
     pm = str(ROOT / "scripts" / "post_merge.py")
-    r = s.run([pm, "--pass-job", lanes, "--unit-run", "2"], cwd=w.t)
-    sys.stdout.write(f"$ post_merge.py --pass-job LANES --unit-run 2  # exit {r.rc}\n{r.out}\n")
+    # the unit's limit on the clock's stand-in: reached only when the test moves it, once a runs
+    clock = Monotonic(s)
+    path = [str(CLOCK), *filter(None, s.env.get("PYTHONPATH", "").split(os.pathsep))]
+    env = s.env | {"PYTHONPATH": os.pathsep.join(path)}
+    cmd = [pm, "--pass-job", lanes, "--unit-run", "2"]
+    with subprocess.Popen(cmd, cwd=w.t, env=env, stdout=subprocess.PIPE, text=True) as p:
+        end = time.monotonic() + 60  # for safety only: a's run starts at once
+        while not w.calls() and p.poll() is None and time.monotonic() < end:
+            time.sleep(0.1)
+        clock.at(3)
+        out = p.communicate(timeout=60)[0].rstrip("\n")
+    rc = p.returncode
+    sys.stdout.write(f"$ post_merge.py --pass-job LANES --unit-run 2  # exit {rc}\n{out}\n")
+    assert rc == 0, f"exit {rc}: {out}"
+    r = Ran(rc, out, "")
     calls = w.calls()
     assert [c["case"] for c in calls] == ["a"], calls
     pid = calls[0]["pid"]
