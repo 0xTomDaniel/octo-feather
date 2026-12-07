@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 SCRIPTS = ("a", "b", "c", "d", "e")
 SAME = ("m1", "m2")  # modules holding one same-named item each
-DROP = ("HERDR_SESSION", "OCTO_FEATHER_QC_CLAIMS", "OCTO_FEATHER_QC_CAPTURE_DIR")
+DROP = ("HERDR_SESSION", "OCTO_FEATHER_QC_CLAIMS", "GATE_CASE_PREFIX", "GATE_RESULTS")
 
 
 def _line(repo: str, steps: dict[str, float], same: dict[str, float] | None = None) -> str:
