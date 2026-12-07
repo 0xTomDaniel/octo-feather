@@ -541,7 +541,7 @@ def check_suite(d, evals, errs):
             else:
                 ids.append(c["id"])
         if "fixture" in c and isinstance(cast("object", c["fixture"]), dict):   # a history fixture (schema.md, Case)
-            check_history(str(at), cast("object", c["fixture"]), cast("list[str]", errs))
+            check_history(str(at), cast("object", c["fixture"]), cast("list[str]", errs), cast("Path", evals))
         for k in ("role", "fixture", "task"):
             if k in c and not (isinstance(c[k], str) and c[k].strip()) and not (k == "fixture" and isinstance(c[k], dict)):
                 errs.append(f"{at}: field {k}: must be a non-empty string")
@@ -900,7 +900,7 @@ def check_tree(at: str, f: str, t: object, used: list[object], evals: Path, errs
     fx = h.get("fixture")
     hist = isinstance(fx, dict)
     if hist:
-        check_history(at, h["fixture"], errs, f"{f}.fixture")
+        check_history(at, h["fixture"], errs, evals, f"{f}.fixture")
     if "fixture" in h and not (isinstance(fx, str) and re.fullmatch(r"[A-Za-z0-9._-]+", fx)
                                and (evals / "fixtures" / fx).is_dir()) and not hist:
         errs.append(f"{at}: field {f}.fixture: no fixture dir {evals / 'fixtures' / str(fx)}")
@@ -1055,23 +1055,27 @@ def check_exp(at, exp, errs, fixture=None, *, review: bool = False):
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
-def history_repo(name: object) -> Path | None:
-    """A history fixture's repo (schema.md, Case): the kit, or a local clone ~/src/<name>; None when unknown."""
+def history_repo(name: object, evals: Path) -> Path | None:
+    """A history fixture's repo (schema.md, Case): the kit, or self, the git repository holding EVALS (its top level,
+    wherever it is checked out); None when unknown or EVALS is in no git repository."""
     if name == "kit":
         return KIT
-    if isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9._-]+", name) and (Path.home() / "src" / name / ".git").exists():
-        return Path.home() / "src" / name
+    if name == "self":
+        top = subprocess.run([shutil.which("git") or "/usr/bin/git", "-C", str(evals), "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, check=False)
+        return Path(top.stdout.strip()) if top.returncode == 0 and top.stdout.strip() else None
     return None
 
 
-def check_history(at: str, fx: object, errs: list[str], field: str = "fixture") -> None:
+def check_history(at: str, fx: object, errs: list[str], evals: Path, field: str = "fixture") -> None:
     """A history fixture {repo, commit} at FIELD (schema.md, Case): repo known, commit a full sha the repo holds."""
     f = cast("dict[str, object]", fx)
     errs.extend(f"{at}: field {field}.{k}: missing" for k in sorted({"repo", "commit"} - set(f)))
     errs.extend(f"{at}: field {field}.{k}: unknown field" for k in sorted(set(f) - {"repo", "commit"}))
-    repo = history_repo(f.get("repo"))
+    repo = history_repo(f.get("repo"), evals)
     if "repo" in f and repo is None:
-        errs.append(f"{at}: field {field}.repo: {f['repo']!r} is not kit or a git clone at ~/src/<name>")
+        errs.append(f"{at}: field {field}.repo: {f['repo']!r} is not kit (the kit's own repository) or self (the git"
+                    f" repository holding {evals}, which must be in one)")
     c = f.get("commit")
     if "commit" in f and not (isinstance(c, str) and SHA.fullmatch(c)):
         errs.append(f"{at}: field {field}.commit: must be a full 40 character sha, got {c!r}")

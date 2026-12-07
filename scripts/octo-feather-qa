@@ -469,7 +469,7 @@ def fixture_src(evals: Path, fixture: object, scratch: Path) -> Path:
     if not isinstance(fixture, dict):
         return cast("Path", mod.fixture_tree(evals, str(fixture), scratch))
     fx = cast("Result", fixture)
-    repo = cast("Path | None", mod.history_repo(fx.get("repo")))
+    repo = cast("Path | None", mod.history_repo(fx.get("repo"), evals))
     if repo is None:
         raise RuntimeError(f"history fixture: unknown repo {fx.get('repo')!r}")
     dest = scratch / f"history-{str(fx.get('commit'))[:12]}"

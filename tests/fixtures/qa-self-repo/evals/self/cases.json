@@ -1,0 +1,8 @@
+[
+  {
+    "id": "at-commit",
+    "role": "implementer",
+    "fixture": {"repo": "self", "commit": "SELF_COMMIT"},
+    "task": "Look at the repository. STUB-STEPS:[[\"bash\",\"echo version=$(cat VERSION); test -f evals/self/suite.json && echo evals=ok; echo files=$(git ls-files | wc -l)\"]]"
+  }
+]
