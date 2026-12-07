@@ -8,7 +8,13 @@ slot: lanes gh7 and gh8, neither holding a grant. gh7's integration starts first
 its tests (one waits for a go file) while `octo-feather-slot status` names gh7 the holder, its run
 a whole full gate. gh8's integration then runs none of its tests: it is refused (exit 75) saying
 gh8 is queued for the heavy slot and its place (1); its lane is reset. Told go, gh7's gate ends
-green, integrated.
+green, integrated. gh8's integration runs with a tee that starts 2 s late (a loaded box): the
+refusal is still exit 75 with the slot's line, never red (#1554: integrate read its log before
+tee wrote it).
+
+slot_failed: lane gh8, the box's heavy grants file not one (its own JSON, truncated): the slot
+command fails (exit 64) before any test runs; gh8's integration names that failure, the slot's
+exit and its line (exit 70), never a refusal nor red, and resets the lane.
 
 gate_time: lane gh7 integrates worker w7 through its full gate, which writes one check-runs.jsonl
 line: its head the lane head, its lane gh7, exit 0. The lane's PR is a real one, PR 943 of
@@ -20,7 +26,9 @@ and head for lane gh7, its two tests the steps."""
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import time
 from typing import TYPE_CHECKING
@@ -96,6 +104,16 @@ def world(
     return r
 
 
+def slow_tee(s: Scratch) -> dict[str, str]:
+    """S's PATH with a tee first on it that starts 2 s late, then runs the real one."""
+    d = s.root / "slow-tee"
+    d.mkdir()
+    real = shutil.which("tee", path=s.env["PATH"])
+    (d / "tee").write_text(f'#!/bin/sh\nsleep 2\nexec "{real}" "$@"\n')
+    (d / "tee").chmod(0o755)
+    return {"PATH": f"{d}{os.pathsep}{s.env['PATH']}"}
+
+
 def integrate(n: int) -> list[str]:
     return ["timeout", "-k", "5", "300", kit("octo-feather-integrate"), "--full", str(n), f"w{n}"]
 
@@ -129,7 +147,7 @@ def slot(s: Scratch) -> None:
             re.MULTILINE,
         ), st
         lane8 = s.git(s.root / "lane8", "rev-parse", "HEAD")
-        second = s.run(integrate(8), cwd=r, env=agent(8), want=75)
+        second = s.run(integrate(8), cwd=r, env=agent(8) | slow_tee(s), want=75)
         out = second.out + "\n" + second.err
         assert "RAN-" not in out, f"gh8's gate ran a test: {out}"
         refused = [ln for ln in out.splitlines() if ln.startswith("refused: no heavy slot")]
@@ -147,6 +165,22 @@ def slot(s: Scratch) -> None:
     assert "heavy slot: held: the heavy slot for lane gh7" in said, said
     assert "RAN-hold" in said, said
     assert "integrated=1 branch=gh7" in said, said
+
+
+def slot_failed(s: Scratch) -> None:
+    r = world(s, 8)
+    slots = s.root / "state" / "octo-feather" / "slots"
+    slots.mkdir(parents=True)
+    (slots / "heavy.json").write_text('{"grants": [')
+    lane8 = s.git(s.root / "lane8", "rev-parse", "HEAD")
+    ran = s.run(integrate(8), cwd=r, env=agent(8), want=70)
+    out = ran.out + "\n" + ran.err
+    assert "RAN-" not in out, out
+    assert not re.search(r"^(red|refused): ", out, re.MULTILINE), out
+    [line] = [ln for ln in out.splitlines() if ln.startswith("slot failed: ")]
+    assert "octo-feather-slot hold exited 64" in line, out
+    assert f"{slots / 'heavy.json'}: not a grants file (JSONDecodeError" in line, out
+    assert s.git(s.root / "lane8", "rev-parse", "HEAD") == lane8, "lane gh8 not reset"
 
 
 def gate_time(s: Scratch) -> None:
@@ -172,4 +206,4 @@ def gate_time(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(slot, gate_time)
+    main(slot, slot_failed, gate_time)
