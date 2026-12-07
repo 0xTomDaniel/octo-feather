@@ -3,7 +3,7 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 
 from collections.abc import Callable
 
-from integrate_covers import covered, replay, uncovered
+from integrate_covers import covered, rejected, replay, uncovered
 
 Case = Callable[..., None]
 
@@ -18,3 +18,7 @@ def test_covered(case: Case) -> None:
 
 def test_replay(case: Case) -> None:
     case(replay)
+
+
+def test_rejected(case: Case) -> None:
+    case(rejected)
