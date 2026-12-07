@@ -25,6 +25,7 @@ import json
 import os
 import shutil
 import signal
+import stat
 import subprocess
 import time
 from pathlib import Path
@@ -1188,6 +1189,108 @@ def promote_hidden_edit(s: Scratch) -> None:
         assert (w / "README").read_text() == literal, f"{bit}: the hidden edit is lost"
 
 
+# promote_stopped's target: the prototype changes a.txt and adds app/new.py, local.cfg and z.txt
+# (smudged last, through the slow filter); main moves README. The lane's own local.cfg, at a
+# path the prototype adds: bytes no text filter keeps and a mode no git tree holds.
+STOPPED_BASE: Files = {"README": "r\n", "a.txt": "a\n", ".gitattributes": "z.txt filter=slow\n"}
+STOPPED_PROTO: Files = {
+    "a.txt": "proto\n",
+    "app/new.py": "new\n",
+    "local.cfg": "p\n",
+    "z.txt": "z\n",
+}
+MINE = b"\x00\xffmine\r\nno final newline"
+MINE_MODE = 0o600
+
+
+def promote_stopped(s: Scratch) -> None:
+    """prototyping#acceptance-promotion-stopped: the lane holds its own local.cfg (MINE, mode
+    0600, ignored by its .git/info/exclude) at a path the prototype adds (STOPPED_PROTO).
+    `octo-feather-lane promote p`, stopped partway: SIGKILLed with its git inside the worktree's
+    move (z.txt's smudge), HEAD still main's tip and local.cfg already written over with the
+    prototype's (every other kill point, with such files: promote_backup_sweep). Then run again:
+    exit 0 `(resumed: a run killed partway)`, and the lane
+    branch's one commit on origin's main, its first, holds the accepted prototype's whole
+    change: its diff against main the candidate's against its first parent, to the byte (the
+    candidate found by its Prototype-Candidate trailer), the files M a.txt, A app/new.py, A
+    local.cfg, A z.txt; the tree clean. Then `octo-feather-lane promote --restore` exits 0 and
+    local.cfg is the lane's file again: a regular file, MINE byte for byte, mode 0600."""
+    origin = target(s, STOPPED_BASE, STOPPED_PROTO, {"README": "r2\n"})
+    w, mark, flag = clone(s, origin, "lane"), s.root / "mark", s.root / "slow"
+    main_tip = s.git(w, "rev-parse", "origin/main")
+    s.git(w, "config", "filter.slow.smudge", f"touch {mark}; [ -e {flag} ] && sleep 60; cat")
+    s.git(w, "config", "filter.slow.clean", "cat")
+    with (w / ".git" / "info" / "exclude").open("a") as f:
+        f.write("local.cfg\n")
+    (w / "local.cfg").write_bytes(MINE)
+    (w / "local.cfg").chmod(MINE_MODE)
+    flag.touch()
+    p = subprocess.Popen(
+        [CMD, "promote", "p"],
+        cwd=w,
+        env=s.env,
+        start_new_session=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    until = time.monotonic() + 30
+    while not mark.exists() and p.poll() is None and time.monotonic() < until:
+        time.sleep(0.02)
+    assert mark.exists(), f"z.txt never smudged (promote exited {p.poll()})"
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+    flag.unlink()
+    assert s.git(w, "rev-parse", "HEAD") == main_tip, "the branch moved"
+    assert (w / "local.cfg").read_bytes() == b"p\n", "not stopped inside the move"
+    r = s.run([CMD, "promote", "p"], cwd=w)
+    head = s.git(w, "rev-parse", "HEAD")
+    assert r.out.startswith(f"promote: ok {head} Promote prototype p onto main "), r.out
+    assert r.out.splitlines()[0].endswith("(resumed: a run killed partway)"), r.out
+    assert s.git(w, "rev-list", "--reverse", f"{main_tip}..lane").split() == [head]
+    assert s.git(w, "rev-parse", "HEAD^") == main_tip
+    fmt = "--format=%H %(trailers:key=Prototype-Candidate,valueonly)"
+    found = [c for c in s.git(w, "log", fmt, main_tip).splitlines() if c.endswith(" p")]
+    assert len(found) == 1, found
+    c = found[0].split()[0]
+    whole = s.git(w, "diff", "--binary", "--full-index", f"{c}^1", c)
+    assert s.git(w, "diff", "--binary", "--full-index", main_tip, head) == whole
+    changed = s.git(w, "diff", "--name-status", main_tip, head).splitlines()
+    assert changed == ["M\ta.txt", "A\tapp/new.py", "A\tlocal.cfg", "A\tz.txt"], changed
+    assert s.git(w, "status", "--porcelain", "--untracked-files=all") == ""
+    r = s.run([CMD, "promote", "--restore"], cwd=w)
+    assert r.out.splitlines()[-1].startswith(f"promote: restored {BACKUP_REF}: "), r.out
+    st = (w / "local.cfg").lstat()
+    assert stat.S_ISREG(st.st_mode), oct(st.st_mode)
+    assert stat.S_IMODE(st.st_mode) == MINE_MODE, oct(st.st_mode)
+    assert (w / "local.cfg").read_bytes() == MINE
+
+
+def promote_help(s: Scratch) -> None:
+    """`octo-feather-lane promote --help` and `-h`, in a directory that is no git repository:
+    exit 0, stderr empty, stdout promote's entry of `octo-feather-lane --help` alone, naming
+    itself, the recovery contract (a rerun finishes a run killed partway) and the restore
+    command; nothing read or made (the directory stays empty)."""
+    d = s.root / "empty"
+    d.mkdir()
+    whole = s.run([CMD, "--help"], cwd=d, want=64).err
+    for flag in ("--help", "-h"):
+        r = s.run([CMD, "promote", flag], cwd=d)
+        assert r.err == "", r.err
+        assert r.out.startswith("  octo-feather-lane promote SLUG   the lane's first commit"), r.out
+        assert r.out.rstrip().endswith("uncommitted\nchanges refuse as above."), r.out
+        assert r.out.rstrip() in whole, "not promote's entry of octo-feather-lane --help"
+        for said in (
+            "\n  octo-feather-lane promote -h|--help this entry alone, nothing read or made\n",
+            "prototyping #to-main-promote-recovery",
+            "killed inside it, a rerun finishes it",
+            "(resumed: a\nrun killed partway)",
+            "promote: backup <ref>, restore: octo-feather-lane\npromote --restore`",
+            "`octo-feather-lane promote --restore [REF]`, run on the lane branch, writes",
+        ):
+            assert said in r.out, (said, r.out)
+    assert list(d.iterdir()) == [], list(d.iterdir())
+
+
 if __name__ == "__main__":
     main(
         promote_realcase,
@@ -1203,4 +1306,6 @@ if __name__ == "__main__":
         promote_restore_refused,
         promote_restore_sweep,
         promote_hidden_edit,
+        promote_stopped,
+        promote_help,
     )

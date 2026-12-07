@@ -756,7 +756,10 @@ def cmd_restore(args: list[str]) -> int:
     return 0
 
 
-def cmd_promote(args: list[str]) -> int:
+def cmd_promote(args: list[str]) -> int:  # noqa: C901  one branch per step, in the order --help gives
+    if "-h" in args or "--help" in args:  # its --help entry alone, before anything is read
+        print(HELP["promote"].rstrip())  # noqa: T201
+        return 0
     if args[:1] == ["--restore"]:
         return cmd_restore(args[1:])
     if len(args) != 1 or args[0].startswith("-"):
@@ -812,6 +815,7 @@ def cmd_promote(args: list[str]) -> int:
 HELP = {
     "promote": """\
   octo-feather-lane promote SLUG   the lane's first commit: spec/SLUG's accepted prototype on main
+  octo-feather-lane promote -h|--help this entry alone, nothing read or made
 
 `promote` (prototyping #to-main-promote, #boundary-promotion; issue-lifecycle #lanes-promotion) is
 the first step of the first ticket of the lane that owns an accepted evolutionary prototype;
