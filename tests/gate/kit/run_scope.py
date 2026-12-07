@@ -238,10 +238,7 @@ def bounds(s: Scratch) -> None:
         nested = [SCRATCH, "run", "outer", "--", SCRATCH, "run", "inner", "--", "sh", "-c", where]
         ran = s.run(in_agent(unit, *nested))
         assert re.search(r"/octo-feather-run-outer-[0-9a-f]{8}\.scope$", ran.out), ran.out
-        named = re.search(
-            r"run inner: a inner run inside run scope octo-feather-run-outer-", ran.err
-        )
-        assert named, ran.err
+        assert "run inner: a inner run inside the run of root " in ran.err, ran.err
         assert "no memory peak of its own" in ran.err, ran.err
         inner, outer = lines(s)[-2:]
         assert (inner["kind"], inner["memory_peak"]) == ("inner", None), inner

@@ -752,12 +752,12 @@ def unscoped(kind: str) -> str:
         return said(kind, why)
     cg = cgroup_of()
     outer = os.environ.get(f"{ENV}_ROOT")
-    if f"/user@{os.getuid()}.service/" in cg and herdr_scope().RUN_SCOPE.fullmatch(
+    if outer:
+        where = f"the run of root {outer}"
+    elif f"/user@{os.getuid()}.service/" in cg and herdr_scope().RUN_SCOPE.fullmatch(
         cg.rsplit("/", 1)[-1]
     ):
         where = f"run scope {cg.rsplit('/', 1)[-1]}"
-    elif outer:
-        where = f"the run of root {outer}"
     else:
         where = ""
     if where:
@@ -928,7 +928,11 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
         say(f"run {kind}: refused, the free space is below a {kind} run's need; nothing run")
         sys.stderr.write("".join(f"{ln}\n" for ln in lines))
         return SHORT
-    bound = unscoped(kind)
+    try:
+        bound = unscoped(kind)
+    except OSError as e:  # herdr_scope.py unreadable: a kit without its herdr-comms assets
+        say(f"run {kind}: refused, no run scope can be made ({e}); nothing run")
+        return UNSCOPED
     d = new_root(f)
     fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
     fcntl.flock(fd, fcntl.LOCK_SH)
