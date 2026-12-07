@@ -157,9 +157,16 @@ def attempt_record(path: str) -> list[Fact]:
     return out
 
 
+SHOWN = 120  # the longest path or command evidence shows whole
+
+
 def show(call: Call) -> str:
+    """A tool call as evidence names it: its tool and path or command, one over SHOWN characters
+    cut in the middle, so the file or command's tail (the file read) stays at any kit path length
+    (#1403)."""
     n, a = call
-    return f"{n} {str(a.get('path') or a.get('command') or '')[:120]}".strip()
+    s = str(a.get("path") or a.get("command") or "")
+    return f"{n} {s if len(s) <= SHOWN else f'{s[:40]}...{s[-79:]}'}".strip()
 
 
 # Pi's truncation notices (rule: schema, Skill load).
