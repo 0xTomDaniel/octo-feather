@@ -83,8 +83,8 @@
     "acceptance-task-worker-route": {
       "status": "built",
       "pr": 833,
-      "record": "20261207T104456Z-8ae928ae",
-      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
+      "record": "20261207T172247Z-56eb8418",
+      "commit": "50eca75bed53580c759ac8fb5df87251c3c88664",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]

@@ -13,8 +13,8 @@
     "acceptance-parent-gone": {
       "status": "built",
       "pr": 1301,
-      "record": "20261207T104409Z-53b1d85c",
-      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
+      "record": "20261207T172223Z-1c3d50e2",
+      "commit": "50eca75bed53580c759ac8fb5df87251c3c88664",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -41,8 +41,8 @@
     "acceptance-queued-completion": {
       "status": "built",
       "pr": 882,
-      "record": "20261207T104410Z-5e162236",
-      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
+      "record": "20261207T172224Z-946e7305",
+      "commit": "50eca75bed53580c759ac8fb5df87251c3c88664",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -50,8 +50,8 @@
     "acceptance-parent-resumed": {
       "status": "built",
       "pr": 1021,
-      "record": "20261207T134854Z-b44bf90d",
-      "commit": "636ea4d8181ce11f7e869980ce85aadda732200b",
+      "record": "20261207T172500Z-901657a5",
+      "commit": "50eca75bed53580c759ac8fb5df87251c3c88664",
       "tests": []
     },
     "acceptance-parent-director-relaunched": {
@@ -61,15 +61,15 @@
     "acceptance-result-file": {
       "status": "built",
       "pr": 1021,
-      "record": "20261207T134856Z-02f44c34",
-      "commit": "636ea4d8181ce11f7e869980ce85aadda732200b",
+      "record": "20261207T172502Z-bc1a3104",
+      "commit": "50eca75bed53580c759ac8fb5df87251c3c88664",
       "tests": []
     },
     "acceptance-result-missing": {
       "status": "built",
       "pr": 1021,
-      "record": "20261207T134858Z-9c2cb7b4",
-      "commit": "636ea4d8181ce11f7e869980ce85aadda732200b",
+      "record": "20261207T172503Z-f9c313c3",
+      "commit": "50eca75bed53580c759ac8fb5df87251c3c88664",
       "tests": []
     },
     "acceptance-director-worker-resume": {
@@ -131,8 +131,8 @@
     "acceptance-report-gate-budget": {
       "status": "built",
       "pr": 614,
-      "record": "20261207T134900Z-27de5629",
-      "commit": "636ea4d8181ce11f7e869980ce85aadda732200b",
+      "record": "20261207T172504Z-defa993b",
+      "commit": "50eca75bed53580c759ac8fb5df87251c3c88664",
       "tests": []
     },
     "acceptance-report-owner-caught": {
