@@ -907,6 +907,50 @@
       "tests": [
         "tests/gate/kit/lane_prior.py"
       ]
+    },
+    "acceptance-finding-fields": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-finding-kind-form": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-finding-shadow": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-finding-severe": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-finding-follow-up": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-finding-recover-seen": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-finding-round-count": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-escape-scope": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-escape-clear": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-escape-seen": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-merge-ask-review-facts": {
+      "status": "planned",
+      "pr": null
     }
   },
   "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0"

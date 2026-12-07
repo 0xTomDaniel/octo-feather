@@ -335,6 +335,10 @@
       "tests": [
         "tests/gate/kit/lane_prior.py"
       ]
+    },
+    "acceptance-report-review-notes": {
+      "status": "planned",
+      "pr": null
     }
   },
   "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0"
