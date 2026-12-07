@@ -9,6 +9,8 @@
   octo-feather-qc --stale                         (the criteria this lane's own commits make stale, then each
                                                   prior criterion of docs/specs/*.status.json, one
                                                   <spec>#<anchor> per line; the gate's capture claims them)
+  octo-feather-qc --covers [FROM [AT]]            (class qc-contract-missing: each criterion a test carries
+                                                  with no covered path in qc.toml; integrate's hand-in, below)
 
 Run in a lane worktree at its integrated head. STATUS...: the first argument, then each next one ending .status.json;
 which status files and ids one run names: issue-lifecycle spec #qc-interim. Each ID is judged against the spec of
@@ -45,6 +47,15 @@ head; it stays planned like any other insufficient evidence.
 A pass for a criterion whose contract (qc.toml at the head) declares no path it covers, no [demo."<spec>#<id>"] entry
 there, is insufficient evidence naming the covered paths as missing (quality spec #qc-results, #acceptance-built-needs-paths;
 code: sources, judge below): it stays planned, as built needs an evidence record and the paths it covers.
+--covers applies that rule early, read only, no model, no sandbox (correction lane #1519: lanes gh1459 and gh1509
+learned it at final qc): at AT (a commit; default the worktree here, as it is) each criterion a test carries (the
+tagged cases, collected below) whose qc.toml declares no path it covers is named, one line each, `octo-feather-qc:
+class qc-contract-missing: <spec>#<anchor>: ...` with the fix, exit 1; with FROM (a commit), only those not already
+so at FROM, each one already so listed on one note line, never refused (a ratchet: an older gap is not this change's).
+A commit is read in a temporary checkout, removed after, its qc.toml `setup` run there first, once
+octo-feather-contract accepts that qc.toml (refused: exit 64, nothing run). Exit 0 when none is named, 64 on usage or when the
+tagged tests or the contract cannot be read. octo-feather-integrate runs it with FROM the lane's head before its
+merges, as a hand-in refusal.
 Each judged (not carried) criterion that a walkthrough step of its spec's accepted evolutionary prototype illustrates
 is then compared by picture with that prototype in one qc sandbox run (code: pictures below); which steps and widths,
 how both sides are served and pictured, the tolerance, the result each comparison gives the criterion and the records:
@@ -1169,7 +1180,7 @@ def sources(g: Named, pr: int, head: str, root: str, declared: dict[str, dict[st
     """Of G's ids, each carried or judged from a tagged test's record (g.tests), and each with a declared demo (g.demos);
     the rest have neither (judge); each whose contract declares no covered path (g.bare), so it never passes (judge)."""
     stem, text = g.stem, g.text
-    g.bare = [i for i in g.ids if not declared.get(f"{stem}#{i}", {}).get("covers")]
+    g.bare = [i for i in g.ids if not covered(declared, f"{stem}#{i}")]
     carried = carry(g.ids, g.data, pr, g.spec, stem, head, root, tags)
     found = {i: tested(i, f"{stem}#{i}", head, text[i], root, tags.get(f"{stem}#{i}", [])) for i in g.ids if i not in carried}
     tests = {i: r for i, r in found.items() if r is not None}   # judged from the gate's record: no demo
@@ -1178,14 +1189,85 @@ def sources(g: Named, pr: int, head: str, root: str, declared: dict[str, dict[st
     g.tests = tests | carried
 
 
-def main(argv: list[str]) -> int:
+def covered(declared: dict[str, dict[str, Any]], cid: str) -> bool:
+    """Whether the contract (DECLARED: contract_demos) declares a code path CID covers: without one, a pass is
+    insufficient evidence (quality spec #acceptance-built-needs-paths). judge's rule and --covers' alike."""
+    return bool(declared.get(cid, {}).get("covers"))
+
+
+def uncovered(root: str) -> tuple[dict[str, list[str]], int]:
+    """Each criterion a test at ROOT carries (tagged_cases) that ROOT's qc.toml gives no covered path, with its
+    cases; and how many criteria a test carries there."""
+    declared, tags = contract_demos(root), tagged_cases(root)
+    return {c: n for c, n in sorted(tags.items()) if not covered(declared, c)}, len(tags)
+
+
+def uncovered_at(rev: str) -> tuple[dict[str, list[str]], int]:
+    """uncovered() at commit REV, read in a temporary checkout of it, removed after: a shared clone (git clone
+    --shared), so nothing is written to this repo's git dir, which the qc sandbox mounts read-only; its ignored
+    installs (node_modules, .venv) absent, so the contract's own `setup` (qc.toml at REV, as the verify skill runs it:
+    sh from the repo root) runs there first, before its tests are collected."""
+    p = subprocess.run(["git", "rev-parse", "-q", "--verify", f"{rev}^{{commit}}"], capture_output=True, text=True)
+    if p.returncode:
+        die(64, f"--covers: {rev} is no commit here")
+    with tempfile.TemporaryDirectory(prefix="qc-covers-") as d:
+        tree = str(Path(d, "tree"))
+        for cmd in (["clone", "-q", "--shared", "--no-checkout", git("rev-parse", "--show-toplevel"), tree],
+                    ["-C", tree, "checkout", "-q", "--detach", p.stdout.strip()]):
+            c = subprocess.run(["git", *cmd], capture_output=True, text=True)
+            if c.returncode:
+                die(64, f"--covers: no checkout of {rev} (git {' '.join(cmd[:3])}): {c.stderr.strip()}")
+        qc = Path(tree, "qc.toml")
+        contract_demos(tree)   # validated before setup (the docstring at the top)
+        setup = tomllib.loads(qc.read_text(encoding="utf-8")).get("setup") if qc.is_file() else None
+        if setup:
+            c = subprocess.run(["sh", "-c", str(setup)], capture_output=True, text=True, cwd=tree, stdin=subprocess.DEVNULL)
+            if c.returncode:
+                die(64, f"--covers: qc.toml setup at {rev} failed ({setup}, exit {c.returncode}); nothing collected:\n"
+                        f"{tail(c.stdout + c.stderr, 15)}")
+        return uncovered(tree)
+
+
+def covers(args: list[str]) -> int:
+    """--covers [FROM [AT]] (the docstring above)."""
+    if len(args) > 2 or any(a.startswith("-") for a in args):
+        die(64, "usage: octo-feather-qc --covers [FROM [AT]]")
+    at = args[1] if len(args) == 2 else None
+    bare, n = uncovered_at(at) if at else uncovered(git("rev-parse", "--show-toplevel"))
+    old: set[str] = set(uncovered_at(args[0])[0]) if args else set()
+    where = at or "the worktree"
+    if kept := sorted(set(bare) & old):
+        print(f"octo-feather-qc: note: already without a covered path at {args[0]}, not refused: {' '.join(kept)}")
+    new = {c: cases for c, cases in bare.items() if c not in old}
+    for c, cases in new.items():
+        print(f"octo-feather-qc: class qc-contract-missing: {c}: a test carries it ({', '.join(cases)}) at {where}, but "
+              f"qc.toml declares no code path it covers, so just qc judges it insufficient evidence (quality spec "
+              f'#acceptance-built-needs-paths); fix: add [demo."{c}"] covers = ["<path>", ...] to qc.toml, the code '
+              f"paths it covers", file=sys.stderr)
+    if new:
+        return 1
+    print(f"octo-feather-qc: covers: each of {n} criteria a test carries at {where} has a covered path in qc.toml"
+          + (f", or had none at {args[0]} already" if kept else ""))
+    return 0
+
+
+def modes(argv: list[str]) -> int | None:
+    """ARGV's exit when it names a mode run before judging (capture, --covers, --stale), else None."""
     if argv[:1] in (["--capture-case-in"], ["--capture-store"]):
         return captured(argv)
+    if argv[:1] == ["--covers"]:   # read only, no model
+        return covers(argv[1:])
     if argv == ["--stale"]:   # read only, no model: it runs inside the gate (tests/gate/conftest.py)
         top = git("rev-parse", "--show-toplevel")
         found = [*made_stale(top, git("rev-parse", "HEAD")), *priors(sorted(Path(top, "docs", "specs").glob("*.status.json")))]
         print("".join(f"{c}\n" for c in dict.fromkeys(x.cid for x in found)), end="")
         return 0
+    return None
+
+
+def main(argv: list[str]) -> int:
+    if (rc := modes(argv)) is not None:
+        return rc
     gate_free()
     nosb = "--no-sandbox" in argv
     argv = [a for a in argv if a != "--no-sandbox"]

@@ -57,7 +57,7 @@ function staticShort(root: string): boolean {
 
 /** The run's tier, from Vitest's own resolved config and the files it runs against every file its projects hold, and
  * the gate's static steps (staticShort). */
-export async function runTier(vitest: Vitest, specifications: readonly TestSpecification[]): Promise<"full" | "subset"> {
+async function runTier(vitest: Vitest, specifications: readonly TestSpecification[]): Promise<"full" | "subset"> {
   const c = vitest.config;
   const narrowed = c.project.length > 0 || Boolean(c.changed) || (c.related?.length ?? 0) > 0 || c.testNamePattern !== undefined
     || c.shard !== undefined || (c.cliExclude?.length ?? 0) > 0 || (c.tagsFilter?.length ?? 0) > 0;
