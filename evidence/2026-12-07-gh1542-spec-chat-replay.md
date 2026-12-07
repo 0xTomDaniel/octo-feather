@@ -1,10 +1,12 @@
 # gh1542 / #1555: Spec Chat replay, read-only
 
-Status: RUN 1 DONE (red on one file, a kit defect, fixed), RUN 2 PENDING the heavy slot. Sections marked PENDING need
-that one rerun.
+Status: DONE. Run 1 on the box's real slot was red on one file (a kit defect, fixed in da016f21, and a Spec Chat pin);
+run 2, the one rerun, passed all 90 files in the capture, and `octo-feather-qc` judged the claimed criteria from its
+records, not rerun.
 
 Kit under test: worktree gh1542-w7: b854f747 (#1580, the lane's final capture behaviour), 97be1129 (qc.toml covers)
-and da016f21 (the fix run 1 found, below). Spec Chat: `git clone https://github.com/0xTomDaniel/spec-chat
+and da016f21 (the fix run 1 found, below); run 2 also had 953feb73 and 19f31512 (two kit tests' CPU, no command
+changed). Spec Chat: `git clone https://github.com/0xTomDaniel/spec-chat
 /tmp/replay1555b/repo` at origin/main dcd23ae, its remote then removed (nothing fetched into, committed to or pushed
 to 0xTomDaniel/spec-chat or ~/src/spec-chat). Scratch layout under /tmp/replay1555b: `repo` (main), lane worktree
 `lane` on branch `gh1542`, worker `w1` (the additions below); `smoke` (a second clone: the smoke and the scratch
@@ -143,7 +145,8 @@ process, `8 herdr --session qc-3395d1b8d959-13cbfa-t server`, listed as `session
 
 Run 1 captured all 90 files, each in its own qc sandbox (its proof: `/tmp is private (nothing the judge writes
 there outlives the run)`): 89 passed, among them all 17 browser files; the one failure, tests/install-spec-chat.py,
-was not a shared-state failure (a kit defect and a missing pin, below). Run 2 PENDING confirms 90 of 90.
+was not a shared-state failure (a kit defect and a missing pin, below). Run 2: 90 of 90 passed, each in its own
+private /tmp, so no Spec Chat test depends on another file's leftovers in the run dir.
 
 A target whose cases share run-dir state: scratch branch w2, `check` runs two files tagged
 `review-service#acceptance-replay-share`: zz-share-a.sh writes `$SPEC_CHAT_TEST_TMP/share-note`, zz-share-b.sh reads it.
@@ -208,7 +211,7 @@ exit 2
 
 ### (c) the browser tests through the contract only
 
-No `PLAYWRIGHT_BROWSERS_PATH`, `OCTO_FEATHER_QC_PATH` or `PATH` passed. Run 1: all 17 files that read
+No `PLAYWRIGHT_BROWSERS_PATH`, `OCTO_FEATHER_QC_PATH` or `PATH` passed. Runs 1 and 2: all 17 files that read
 `PLAYWRIGHT_CORE` passed in the capture (`ok tests/<file>` each, record c3acb732 `passed`); the browser came from
 `[capture] browser = true` + `[browser] playwright = "1.64.1"`, node from mise.toml.
 
@@ -273,11 +276,93 @@ tests/gate/kit/gate_any_runner.py does; /tmp/replay1555b/report.py):
   gate time: lane 1729.248s exit 1, 90 steps, head 6f48fa199bd1, started 2026-12-07T09:59:14Z (1h6m ago)
 ```
 
-## Run 2: the one rerun after the fix: PENDING
+## Run 2: the one rerun after the fix (12:23:39Z, green)
 
-10:36:02Z: refused (exit 75), nothing ran: the grant had passed to gh694 at 10:29Z (no run within the bound while the
-fix was made); lane gh1542 queued, position 3, behind gh1527 and gh1566. Owed from it: 90 of 90 passed, the qc demo
-on its records, the report's gate time, wall time and peak /tmp.
+Attempts at 10:36:02Z and 11:33:22Z were refused (exit 75, nothing ran, the lane queued); the slot passed to gh1542 at
+12:23:18Z. Preconditions: `free -m` available 12602 MB; `df -h /tmp` 12G free. Same command as run 1, lane at
+dcd23ae, w1 at 059a882 (the just pin added).
+
+```
+octo-feather-qc: covers: each of 5 criteria a test carries at the worktree has a covered path in qc.toml
+tier: full (forced (--full); no fast recipe in this repo: its one gate is the full tier; pilot: no full pass recorded on gh1542)
+heavy slot: held: the heavy slot for lane gh1542, run pid 1262578 of lane gh1542 since 2026-12-07T12:23:39Z, a whole full gate
+ok tests/design-set.py
+ok tests/install-spec-chat.py
+... (88 more ok, 90 of 90)
+qc capture: review-service#acceptance-replay-whole-suite: record 20261207T125601Z-1e4f3bde, 90 case(s): (each) passed
+qc capture: jev-suggestions#acceptance-pin-clear: record 20261207T125601Z-9f26004d, 1 case(s): tests/runtime-pin-marker.mjs passed
+qc capture: review-index#acceptance-index-find-title: record 20261207T125601Z-390dce5d, 1 case(s): tests/runtime-review-index.mjs passed
+qc capture: review-service#acceptance-restart: record 20261207T125602Z-145c2fea, 1 case(s): tests/review-serve-startup.py passed
+qc capture: prompt-first-shaping#acceptance-directions-seed: record 20261207T125603Z-d46895c8, 1 case(s): tests/skill-directions.sh passed
+recorded: full pass of 98dde9e22a05 (refs/notes/octo-feather-gate)
+integrated=1 branch=gh1542 head=98dde9e22a05 tier=full
+exit 0   wall 32:28.56 (integrate), gate line 1940.543 s
+```
+
+During it:
+
+```
+--- 12:24:19 $ octo-feather-slot status
+heavy (1 slot(s), over heavy_items 30 items; gate runs over heavy_items items, timing):
+  holder: gh1542 (granted 2026-12-07T12:23:18Z by queue, expires 2026-12-07T14:23:18Z)
+  run holding it now: pid 1262578 of lane gh1542 since 2026-12-07T12:23:39Z, a whole full gate
+  queue: 1. gh1566 (queued 2026-12-07T12:04:52Z by w2:p27)
+```
+
+Record 1e4f3bde: gate exit 0, 90 cases passed. The one process a sandbox killed was its own Herdr session server
+(tests/runtime-thread-model.mjs, listed `session_server`): no case error. All 17 browser files ok.
+Peak /tmp (10 s samples, /tmp/replay1555b/sample.sh): on disk, run dirs 4 KB and the gate's capture dir 796 KB; the
+cases' private /tmp is tmpfs, peak Shmem 1387 MB; MemAvailable never below 7327 MB. (The df figure of /tmp's
+filesystem moved 1.2 GB over the run, other lanes' work included.) Slowest: qa-fixture-review-state.py 300 s,
+review-spec-scripts.sh 192 s, install-spec-chat.py 137 s, review-host.py 93 s, runtime-mockup-settle.mjs 68 s.
+Captured wall about 2x Spec Chat's ~16 minutes plain (each case its own sandbox, its pre-run proof and cleanup).
+
+The demo: `octo-feather-qc` at the lane head, from the gate's records (pi stubbed to exit 2 so no model is called; the
+advisory is then unavailable, nothing else changes):
+
+```
+$ octo-feather-qc docs/specs/review-service.status.json docs/specs/jev-suggestions.status.json docs/specs/review-index.status.json docs/specs/prompt-first-shaping.status.json 1556 acceptance-replay-whole-suite acceptance-restart acceptance-pin-clear acceptance-index-find-title acceptance-directions-seed
+qc: tagged test review-service#acceptance-replay-whole-suite: judged from the gate's record 20261207T125601Z-1e4f3bde at 98dde9e22a05, not rerun
+qc: tagged test review-service#acceptance-restart: judged from the gate's record 20261207T125602Z-145c2fea at 98dde9e22a05, not rerun
+qc: tagged test jev-suggestions#acceptance-pin-clear: judged from the gate's record 20261207T125601Z-9f26004d at 98dde9e22a05, not rerun
+qc: tagged test review-index#acceptance-index-find-title: judged from the gate's record 20261207T125601Z-390dce5d at 98dde9e22a05, not rerun
+qc: tagged test prompt-first-shaping#acceptance-directions-seed: judged from the gate's record 20261207T125603Z-d46895c8 at 98dde9e22a05, not rerun
+PASS acceptance-replay-whole-suite: $ python3 tests/design-set.py; python3 tests/install-spec-chat.py; ... (all 90 files)
+  90/90 tagged cases passed in the gate's run at 98dde9e22a05, not rerun
+  evidence complete; decision tagged test assertions; record 20261207T125601Z-1e4f3bde
+PASS acceptance-restart: $ python3 tests/review-serve-startup.py
+  1/1 tagged cases passed in the gate's run at 98dde9e22a05, not rerun
+  evidence complete; decision tagged test assertions; record 20261207T125602Z-145c2fea
+qc: 2/2 passed at 98dde9e22a05; head now 5b2129a16377
+PASS acceptance-pin-clear: $ node tests/runtime-pin-marker.mjs
+  1/1 tagged cases passed in the gate's run at 98dde9e22a05, not rerun
+  evidence complete; decision tagged test assertions; record 20261207T125601Z-9f26004d
+PASS acceptance-index-find-title: $ node tests/runtime-review-index.mjs
+  1/1 tagged cases passed in the gate's run at 98dde9e22a05, not rerun
+  evidence complete; decision tagged test assertions; record 20261207T125601Z-390dce5d
+PASS acceptance-directions-seed: $ sh tests/skill-directions.sh
+  1/1 tagged cases passed in the gate's run at 98dde9e22a05, not rerun
+  evidence complete; decision tagged test assertions; record 20261207T125603Z-d46895c8
+exit 0
+```
+
+(each PASS also printed `advisory model judgment unavailable (...) (pi exit 2); the result stands as decided`.) Its
+status commit in the scratch lane: 5b2129a `qc: built acceptance-replay-whole-suite acceptance-restart
+acceptance-pin-clear acceptance-index-find-title acceptance-directions-seed (judged 98dde9e22a05)`.
+
+Lane report on run 2's gate-time line (as for run 1):
+
+```
+$ octo-feather-lane report   (scratch state, lane gh1542, PR stand-in 943)
+  gate time: lane 1940.543s exit 0, 90 steps, head 6f48fa199bd1, started 2026-12-07T12:23:39Z (33m ago)
+  slowest: tests/qa-fixture-review-state.py 300s, tests/review-spec-scripts.sh 192s, tests/install-spec-chat.py 137s, tests/review-host.py 93s, tests/runtime-mockup-settle.mjs 68s
+```
+
+## Scratch kept
+
+/tmp/replay1555b keeps only: report.py (the lane report on a gate-time line), sample.sh (the /tmp and slot sampler),
+cpu_tree.py (the per-process CPU sample used for 953feb73), qc-demo.txt (the demo's full output) and run2-line.json
+(run 2's gate-time line). Everything else there (the Spec Chat clones, worktrees, scratch state) was removed.
 
 ## What lane #56 can then do
 
@@ -285,9 +370,11 @@ With #1542 on main (capture, b854f747's leftover and browser rules, da016f21), #
 - header form, `tags` the contract accepts, a full gate capturing each tagged case once and qc judging from it: the
   additions above (plus AGENTS.md text), shown on real criteria, python, sh and browser.
 - browser tests: from the contract alone, no box env but Spec Chat's own `PLAYWRIGHT_CORE`.
+- the whole suite through the capture: 90 of 90 in run 2, about 32 minutes on this box, so tagging every file is
+  possible; tagging only the files that prove a criterion leaves the others unwrapped, outside the sandbox.
 - a leaking tagged file: insufficient evidence naming the process, as Spec Chat's own check would fail it.
 - `just check` and CI unchanged when the two variables are unset (the hooks add nothing then).
 Still for #56: mise.toml with the node and just pins; a test
 that reads another file's leftovers in the shared run dir is not supported (none in the suite: run 1, 89 of 89
-non-defect files passed). Blocking: #1542 not yet on main (gh1542-w6 refused by main's covers check, fixed in
+non-defect files passed; run 2, 90 of 90). Blocking: #1542 not yet on main (gh1542-w6 refused by main's covers check, fixed in
 97be1129).
