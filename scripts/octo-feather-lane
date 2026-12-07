@@ -16,6 +16,7 @@ COMMANDS = {
     "fields": ("lane_review", "cmd_fields"),
     "merge-ask": ("merge_ask", "cmd_merge_ask"),
     "ci-start": ("ci_start", "cmd_ci_start"),
+    "ci-wait": ("ci_wait", "cmd_ci_wait"),
     "resolution": ("lane_review", "cmd_resolution"),
     "judge": ("lane_review", "cmd_judge"),
     "tickets": ("lane_ticketing", "cmd_tickets"),

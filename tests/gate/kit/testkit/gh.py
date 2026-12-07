@@ -25,13 +25,18 @@ the real gh: no GH_TOKEN (the caller's auth; the testkit's Scratch sets one) ask
 login`, and a file $FAKE_GH/down is the network down. Every call is one line in $FAKE_GH/log.
 `run list` keeps only the runs on --commit (headSha), --branch (headBranch), --event (event) and
 --workflow (workflowName) when given, a run storing no such field kept, and a run storing
-`from_list` N only from the Nth `run list --commit` call in the log on (a run created later, by
-call order, never the clock); --limit N the N newest. `run watch N --exit-status` waits for run N
+`from_list` N only from the Nth `run list` call (but `--branch` ones) in the log on (a run
+created later, by call order, never the clock); --limit N the N newest. A run in progress
+storing `completes` ends between two polls: the first list reading it marks it listed, and every
+later one reads it completed with that conclusion. `run watch N --exit-status` waits for run N
 as gh does: completed, it prints gh's own line on it; in progress, it completes it with its
 stored `completes` conclusion (no line), so the next list reads it completed, as gh returns once
 the run ends; exit 1 unless it concluded success. A file
 $FAKE_GH/watch-fails makes every run watch fail as gh does on a rejected token, the run unchanged.
 `gh api PATH --jq .F` prints field F of api/PATH.json, a string bare (a compare's status).
+A file $FAKE_GH/rate-limited, {"start": a request's start (`run list`), "recording": a recording}
+(the test's: real gh's refusal at an exhausted core limit, testkit/recordings/gh-rate-limited.json),
+answers the next call so starting with that recording, replayed unchanged, once (the file removed).
 run watch's texts are real gh's (gh 2.102.0 on vuejs/core, 2026-11-13; watch() names each call).
 Issue writes print what gh v2.102.0 prints with stdout not a terminal (cli/cli pkg/cmd/issue:
 create/create.go, close/close.go; pkg/cmd/pr/shared/commentable.go): `issue create --title T
@@ -142,12 +147,18 @@ def listed(a: list[str]) -> None:
 
 def runs(rows: list[Any], a: list[str]) -> list[Any]:
     """`run list`: the runs created by this call on each filter given (a run without the field
-    kept); `from_list` counts the `run list --commit` calls logged, this call already in."""
-    nth = sum(x.startswith("run list ") and " --commit " in x for x in log())
+    kept); `from_list` counts the `run list` calls logged but `--branch` ones, this call in."""
+    nth = sum(x.startswith("run list ") and " --branch " not in x for x in log())
     rows = [d for d in rows if int(str(d.get("from_list", 0))) <= nth]
     for flag, field in FILTERS.items():
         v = opt(a, flag)
         rows = [d for d in rows if v is None or d.get(field, v) == v]
+    for d in rows:
+        if d.get("status") != "completed" and "completes" in d:
+            p = STORE / "run" / f"{d['databaseId']}.json"
+            if d.get("listed"):
+                d |= {"status": "completed", "conclusion": d["completes"]}
+            p.write_text(json.dumps(d | {"listed": True}))
     n = opt(a, "--limit")
     return sorted(rows, key=lambda d: int(str(d["databaseId"])))[-int(n) :] if n else rows
 
@@ -381,6 +392,19 @@ def unresolved(n: str) -> None:
     die(f"gh: Could not resolve to an Issue with the number of {n}.")
 
 
+def limited(a: list[str]) -> None:
+    """A stored rate-limited count: this call refused as gh is at the limit (module docstring)."""
+    p = STORE / "rate-limited"
+    held = json.loads(p.read_text()) if p.is_file() else None
+    if held is None or not request(a).startswith(held["start"]):
+        return
+    p.unlink()
+    r = held["recording"]
+    sys.stdout.write(r["out"])
+    sys.stderr.write(r["err"])
+    sys.exit(r["exit"])
+
+
 def main(a: list[str]) -> None:
     with (STORE / "log").open("a") as f:
         f.write(request(a) + "\n")
@@ -388,6 +412,7 @@ def main(a: list[str]) -> None:
         die("error connecting to api.github.com")
     if not os.environ.get("GH_TOKEN"):
         die("To get started with GitHub CLI, please run:  gh auth login", 4)
+    limited(a)
     replay(a)
     watch(a)
     merge(a)

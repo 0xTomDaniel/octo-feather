@@ -79,6 +79,15 @@ durable workflow artifacts.
 - The open PRs on the same spec it prints are your input for merge order; the
   command never acts on them.
 
+## Wait For CI
+
+Wait for a PR's CI only with `octo-feather-lane ci-wait <PR>` (its `--help`), in
+the background with a wake, as herdr-comms (Send a message) says. It is the kit's
+one CI wait, post-merge's too: every waiter on the box reads one shared run list,
+so its cost stays flat. Never `gh run watch` or `gh pr checks --watch`: each polls
+GitHub every few seconds, and seven of them spent the account's hourly API limit
+(#1533, 2026-12-06).
+
 ## Merge And Issue Sync
 
 - Merge: who merges, when, and at which head is spec `#gates-merge` alone

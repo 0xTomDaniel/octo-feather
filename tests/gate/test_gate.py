@@ -6,7 +6,9 @@ GATE_RECIPES. Items see TMPDIR as its real path (macOS: mktemp paths under the /
 match the pwd -P paths tests compare them with). Items are pane-neutral (#493 AC6): none inherits the
 variables a Herdr pane gives its shell (every HERDR_* one, as HERDR_SESSION names a named session) or the
 route pi-role and herdr-spawn export to a pane, so a gate run in a pane of any session runs every item as
-one outside Herdr does. Items share one dir per gate run, GATE_RUN_DIR, where tests/lib/prepared.py prepares the
+one outside Herdr does. A gate an item runs (a copy's `just check`) keeps its scratch roots in a factory dir under this
+run's TMPDIR (OCTO_FEATHER_SCRATCH: scripts/octo-feather-scratch --help), so its sweep never reaches the box's other
+runs. Items share one dir per gate run, GATE_RUN_DIR, where tests/lib/prepared.py prepares the
 template installs several items repeat, once per run (pytest-xdist's documented "session fixture once" pattern: the
 xdist workers' shared tmp dir, the parent of each worker's basetemp; pytest keeps its last 3 basetemps); an item run
 through the qc capture gets none (its sandbox's /tmp is private) and prepares its own.
@@ -56,6 +58,7 @@ def run(cmd: list[str], run_dir: str, item: str, qc_command: Callable[[list[str]
     env["GATE_RUN_DIR"] = run_dir
     env.setdefault("GATE_ITEM", item)
     env["TMPDIR"] = os.path.realpath(os.environ.get("TMPDIR") or "/tmp")
+    env["OCTO_FEATHER_SCRATCH"] = str(pathlib.Path(env["TMPDIR"], "scratch"))   # a gate an item runs: roots in this run's, swept there
     argv = qc_command(cmd) if qc_command else cmd
     if argv != cmd:   # a captured case runs alone in its qc sandbox, whose /tmp is private: it shares no run dir
         del env["GATE_RUN_DIR"]
