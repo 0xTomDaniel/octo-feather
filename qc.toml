@@ -509,6 +509,29 @@ covers = [".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-c
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
 covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py"]
 
+# Proven by tests/gate/kit/test_lane_kit_refresh.py's refreshed and kept items; the demo is the lane-start drive's
+# kit-refresh case and the start after it (features/lane-start.md): the scratch install one commit behind main, whose
+# uv.lock adds tinyp, `octo-feather-lane kit-refresh` in the clone fast-forwards it, runs each refresh step ok and ends
+# with uv's environment check ok; the start after it passes its kit step and starts the lane.
+[demo."issue-lifecycle#acceptance-lane-start-kit-refreshed"]
+command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
+covers = [".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", ".agents/skills/verify-octo-feather/features/lane-start.md", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/lane_reflection.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-handoff", "scripts/octo-feather-lane", "scripts/octo-feather-queued", "scripts/octo-feather-reflect", "scripts/octo-feather-start", "scripts/pi-role", "scripts/pi_sessions.py", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_kit_refresh.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/argv_recorder.sh", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/lane-kit-refresh.json", "tests/gate/kit/testkit/systemd.py"]
+
+# Proven by tests/gate/kit/test_lane_kit_refresh.py's env_behind item; the demo is the lane-start drive's kit-env case
+# (features/lane-start.md): the scratch install at main, tinyp uninstalled from its environment (the real uv), the
+# start exits 1 at step kit naming the install, that its environment is behind its lock and octo-feather-lane
+# kit-refresh, nothing made (scripts/start_lane.py current_kit, scripts/kit_env.py env_check).
+[demo."issue-lifecycle#acceptance-lane-start-kit-env"]
+command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
+covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_kit_refresh.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py"]
+
+# Proven by tests/gate/kit/test_kit_env_offline.py's offline item (no demo: no verify drive case reaches it): a copy of
+# the kit whose environment lacks the locked jsonschema, an empty uv cache, offline: `octo-feather-contract --help`
+# exits 1 naming the install, that its environment is behind its lock and octo-feather-lane kit-refresh, no download
+# error (scripts/kit_env.py kit_python).
+[demo."issue-lifecycle#acceptance-kit-env-offline"]
+covers = ["scripts/kit_env.py", "scripts/octo-feather-contract", "tests/gate/kit/kit_env_offline.py", "tests/gate/kit/testkit/__init__.py"]
+
 # Proven by tests/gate/kit/test_lane_start.py's started item; the demo is the lane-start drive's `start` case
 # (features/lane-start.md, brake-clear): the brake's route testkit/provider.py replaying the real route's recorded answers
 # (tests/gate/kit/fixtures/lane-brake), `octo-feather-lane start 905 ...` prints the usage line (7d 19% at the answer's
