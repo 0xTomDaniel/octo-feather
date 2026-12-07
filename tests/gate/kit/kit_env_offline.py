@@ -6,9 +6,9 @@ Seam (ticket #1524, recorded before any test): issue-lifecycle#acceptance-kit-en
 `octo-feather-contract` run as a command from a scratch dir. The install is a copy of the kit's
 scripts, schemas and uv pins (pyproject.toml, uv.lock, .python-version, mise.toml, mise.lock)
 under the scratch root, its environment synced from the box's uv cache without the kit's locked
-jsonschema, which octo-feather-contract needs (the caller's python3 lacks it, so the command
-re-runs itself through kit_python). uv is the real one, its Pythons the box's (tool_homes),
-never a download, the network never reached (--offline).
+jsonschema, which octo-feather-contract needs (the caller's python3, a fresh scratch venv first on
+PATH, lacks it, so the command re-runs itself through kit_python). uv is the real one, its Pythons
+the box's (tool_homes), never a download, the network never reached (--offline).
 
   offline  with an empty uv cache (UV_CACHE_DIR), `octo-feather-contract --help` exits 1 naming
            the install, that its environment is behind its lock and `octo-feather-lane
@@ -23,7 +23,6 @@ from __future__ import annotations
 import os
 import shutil
 import sys
-from pathlib import Path
 
 from testkit import ROOT, Scratch, main, tool_homes
 
@@ -43,8 +42,11 @@ def offline(s: Scratch) -> None:
     homes = tool_homes()
     s.env.update(homes | {"UV_PYTHON_DOWNLOADS": "never"})
     s.env.pop("VIRTUAL_ENV", None)
-    gate_venv = str(Path(sys.prefix) / "bin")  # the gate's own python3 holds jsonschema
-    s.env["PATH"] = os.pathsep.join(p for p in s.env["PATH"].split(os.pathsep) if p != gate_venv)
+    # The caller's python3: a fresh venv (no packages) first on PATH. The gate's own python3 and
+    # a box's system one may hold jsonschema (the GitHub runner's does).
+    caller = s.root / "caller-python"
+    s.run(["uv", "venv", "--offline", "--quiet", "--python", sys.executable, str(caller)])
+    s.env["PATH"] = f"{caller / 'bin'}{os.pathsep}{s.env['PATH']}"
     lacks = "import importlib.util as u, sys; sys.exit(u.find_spec('jsonschema') is None)"
     s.run(["python3", "-c", lacks], want=1)  # so the command re-runs itself by kit_python
     sync = ["uv", "sync", "--locked", "--offline", "--no-dev", "--quiet"]
