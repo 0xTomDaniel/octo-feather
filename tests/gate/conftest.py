@@ -290,7 +290,15 @@ def _names_criterion(root: Path, claim: str) -> bool:
 _COLLECT_ONLY: list[bool] = []   # non-empty in a --collect-only run: no tests ran, so no trend line
 
 
+# The caller's git commit identity, which a role's pane carries (pi-role) and CI's runner never does: dropped for every
+# item (xdist workers and the commands items run inherit this), so a test that commits sets its own and a local run
+# fails as CI would (lanes #546, #1266, #1519 each went green here and red in CI).
+CALLER_IDENTITY = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
+
+
 def pytest_configure(config: pytest.Config) -> None:
+    for k in CALLER_IDENTITY:
+        os.environ.pop(k, None)
     if config.getoption("collectonly"):
         _COLLECT_ONLY.append(True)
     config.addinivalue_line("markers", "criterion(*ids, source=None): the acceptance criteria (<spec>#<anchor>) this "
