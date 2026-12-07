@@ -1,0 +1,44 @@
+{
+ "tape": "merge-tier-1483.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "group": "interface",
+ "about": "realcase PR 74 (base gh1478-1483-base-interface at B, head gh1478-1483-interface at H 9b14982bfd02): the reads `octo-feather-lane merge-ask 74 --status docs/specs/screen.status.json` makes there, its call log holding one interface call (tests/gate/kit/lane_merge_interface.py, #1483)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "74",
+   "--json",
+   "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/git/trees/9b14982bfd0214ec60a6f1d0591cc54ab64a75c2"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/branches/gh1478-1483-base-interface"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/rules/branches/gh1478-1483-base-interface"
+  ],
+  [
+   "gh",
+   "pr",
+   "list",
+   "--state",
+   "open",
+   "--base",
+   "gh1478-1483-base-interface",
+   "--limit",
+   "200",
+   "--json",
+   "number,headRefName,headRefOid"
+  ]
+ ]
+}
