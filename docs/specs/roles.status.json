@@ -32,8 +32,13 @@
       "pr": null
     },
     "acceptance-codemode-every-role": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 833,
+      "record": "20261207T081227Z-adaeaca8",
+      "commit": "c4de6a9d9df523d63ed39a6e2fc9c0499dd961fb",
+      "tests": [
+        "tests/web-tools.sh"
+      ]
     },
     "acceptance-reflector-tools": {
       "status": "planned",
@@ -69,8 +74,13 @@
       "pr": null
     },
     "acceptance-fresh-independent-worker": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 882,
+      "record": "20261207T081227Z-dc09a7a1",
+      "commit": "c4de6a9d9df523d63ed39a6e2fc9c0499dd961fb",
+      "tests": [
+        "tests/gate/kit/herdr_messaging.py"
+      ]
     },
     "acceptance-task-contract-fit": {
       "status": "planned",
@@ -81,8 +91,13 @@
       "pr": null
     },
     "acceptance-task-worker-route": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 833,
+      "record": "20261207T081227Z-5799d7ad",
+      "commit": "c4de6a9d9df523d63ed39a6e2fc9c0499dd961fb",
+      "tests": [
+        "tests/gate/kit/herdr_messaging.py"
+      ]
     },
     "acceptance-cleanup-protected-data": {
       "status": "planned",
