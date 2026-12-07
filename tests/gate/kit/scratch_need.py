@@ -158,7 +158,7 @@ def refused(s: Scratch) -> None:
         )
     try:
         for _ in range(200):
-            gates = list(f.glob("gate.*"))
+            gates = [g for g in f.iterdir() if g.is_dir()] if f.exists() else []
             if began.exists() and gates and any((g / "x").exists() for g in gates):
                 break
             time.sleep(0.05)

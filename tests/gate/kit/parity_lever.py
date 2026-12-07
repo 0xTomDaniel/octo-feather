@@ -124,12 +124,20 @@ def _kit(s: Scratch) -> Path:
     return k
 
 
+def _roots(f: Path) -> list[tuple[str, bool]]:
+    """Each root in factory dir F as (kind, kept), read from its marker (octo-feather-scratch
+    --help, Files: a root's name carries no kind)."""
+    marker = ".octo-feather-scratch.json"
+    marks = [json.loads((r / marker).read_text()) for r in sorted(f.iterdir())]
+    return [(m["kind"], bool(m.get("kept"))) for m in marks]
+
+
 def _log(out: str, name: str) -> str:
     """The run log NAME in the log dir the lever printed last, kept in a parity root of the
     scenario's factory dir (--help, Scratch)."""
     m = re.search(r"logs: (\S+)$", out, re.MULTILINE)
     assert m, out
-    kept = re.search(r"/factory/parity\.kept\.[^/]+/parity-", m[1])
+    kept = re.search(r"/factory/[^/]+/parity-", m[1])
     assert kept, f"want a kept parity root: {m[1]}"
     return (Path(m[1]) / name).read_text()
 
@@ -147,7 +155,7 @@ def needs_as_git_holds(s: Scratch) -> None:
     # its root gone, its logs kept (--help, Scratch); three runs more: the newest three kept stay,
     # the first one's removed, named
     f = s.root / "factory"
-    assert [r.name.split(".")[:2] for r in f.iterdir()] == [["parity", "kept"]], list(f.iterdir())
+    assert _roots(f) == [("parity", True)], list(f.iterdir())
     first = Path(re.findall(r"logs: (\S+)$", ran.out, re.MULTILINE)[-1]).parent
     lever = ["python3", str(k / "tests" / "parity" / "lever.py"), "needs"]
     said = [s.run(lever, cwd=k).err for _ in range(3)]
@@ -329,7 +337,7 @@ def stopped(s: Scratch, name: str) -> None:
     held = (
         list(slots.glob("lever-*.run.json")),
         list(kits.glob("parity-kit-*")),
-        list(tmp.glob("parity.*/parity-mise-state-*")),
+        list(tmp.glob("*/parity-mise-state-*")),
     )
     assert all(held), f"not all three there before the signal: {held}"
     os.killpg(p.pid, getattr(signal, f"SIG{name}"))
@@ -340,8 +348,7 @@ def stopped(s: Scratch, name: str) -> None:
     assert list(slots.glob("lever-*.run.json")) == [], "its run record left"
     assert list(kits.glob("parity-kit-*")) == [], "its kit copy left"
     assert list(tmp.glob("*/parity-mise-state-*")) == [], "its mise state dir left"
-    left = [r.name.split(".")[:2] for r in tmp.iterdir()]
-    assert left == [["parity", "kept"]], list(tmp.iterdir())
+    assert _roots(tmp) == [("parity", True)], list(tmp.iterdir())
     named = re.search(r"logs: (\S+)$", err, re.MULTILINE)
     assert named, f"its logs not named: {err}"
     assert Path(named[1]).is_dir(), f"its logs not kept: {err}"

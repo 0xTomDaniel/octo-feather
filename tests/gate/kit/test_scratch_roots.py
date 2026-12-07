@@ -4,7 +4,7 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 from collections.abc import Callable
 
 import pytest
-from scratch_roots import checkout, exits, kept, killed, orphan, outlived
+from scratch_roots import checkout, exits, kept, killed, orphan, outlived, short
 
 Case = Callable[..., None]
 
@@ -33,3 +33,7 @@ def test_kept(case: Case) -> None:
 
 def test_checkout(case: Case) -> None:
     case(checkout)
+
+
+def test_short(case: Case) -> None:
+    case(short)

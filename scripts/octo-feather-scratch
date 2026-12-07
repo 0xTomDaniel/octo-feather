@@ -17,10 +17,10 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       and, when short, what holds the space. Exit 0 when the free space covers the need, else 75.
   octo-feather-scratch run KIND [--] CMD [ARG...]
       Sweeps (as sweep), then refuses (exit 75, the `need KIND` report on stderr, CMD never run)
-      when the free space is below KIND's need; else runs CMD with TMPDIR a new root
-      KIND.XXXXXXXX of its own (also in OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is inside
-      one, and KIND in OCTO_FEATHER_SCRATCH_KIND: a command that runs itself under its own root
-      sees it is there), records the run's peak (Space) and removes that root when CMD ends,
+      when the free space is below KIND's need; else runs CMD with TMPDIR a new root of its own
+      (its name and length: Files) (also in OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is
+      inside one, and KIND in OCTO_FEATHER_SCRATCH_KIND: a command that runs itself under its own
+      root sees it is there), records the run's peak (Space) and removes that root when CMD ends,
       green, red, or by SIGTERM, SIGINT or SIGHUP (each forwarded to CMD, then waited for), unless
       a process CMD started still uses it END_WAIT (2 s) after CMD ended (Liveness): then it is
       left, named with its users, for a later sweep. Exits with CMD's status (128+N for signal
@@ -43,7 +43,7 @@ are its liveness (Liveness below), so no process of this command's outlives the 
 removes one there (the stated limit).
   octo-feather-scratch agent SESSION [--pane PANE]
       Sweeps (as sweep), then prints SESSION's root: its parked one again (a resume), else a new
-      root agent.XXXXXXXX; PANE, when given, recorded as its pane.
+      root (Files); PANE, when given, recorded as its pane.
   octo-feather-scratch park SESSION [SESSION...]
       Marks each SESSION's root parked: list shows it parked, and sweep leaves it until a resume's
       agent takes it again, or until PARKED_MAX (14 days) after the park, when sweep removes it,
@@ -53,12 +53,27 @@ removes one there (the stated limit).
       (waiting up to CLOSE_WAIT, 5 s, for the closed agent's to end); one still used is left,
       named with its users, for a later sweep. No root: nothing done.
 
-Files. The factory dir: OCTO_FEATHER_SCRATCH, else /tmp/octo-feather-UID (made 0700, and refused
-unless a dir of this user's: /tmp is shared). A root is the factory's only when it sits directly
-in the factory dir and holds MARKER (JSON: kind, pid, cwd, kept, parent, for a kept one the path
-it came from, for an agent root its session, pane and parked, for a checkout's root the
-checkout), written whole (renamed into place) after its lock is taken; nothing is matched by name.
-A root's age is its marker's mtime's.
+Files. The factory dir: OCTO_FEATHER_SCRATCH, else /tmp/of-UID (made 0700, and refused unless a
+dir of this user's: /tmp is shared). Every root, of any kind (run, nested run, kept, checkout,
+agent), is a dir of 8 random characters directly in the factory dir, its kind in its marker only,
+so its path's length is the factory dir's plus 9 whatever the kind.
+
+Length budget (#694, CI run 47803289839): a root is a run's TMPDIR, and tools put unix sockets
+under TMPDIR (agent-browser, ssh-agent, tmux, postgres), whose path must fit sun_path: 104 bytes
+on macOS with its NUL, 108 on Linux, so 103 bytes usable everywhere. A root's path is at most 24
+bytes (/tmp/of-UID/XXXXXXXX: 17 plus the UID's digits, a UID of up to 7 digits), leaving 79 for
+what runs below it: a tool's own suffix (agent-browser's /agent-browser/<session>.sock, about 40)
+and the dirs its callers nest first (a gate item's scenario dir and the tool caller's own temp
+dir: the prototype call's agent-browser socket sits 77 below its gate root). Past the budget: a
+UID longer than 7 digits, or an OCTO_FEATHER_SCRATCH longer than /tmp/of-UID (the kit's own tests
+set one per scenario; the factory never does). A target whose UID or factory dir is that long is
+told here: set OCTO_FEATHER_SCRATCH to a dir of at most 15 bytes, or a socket-making tool under a
+root may refuse its path as too long.
+
+A root is the factory's only when it sits directly in the factory dir and holds MARKER (JSON:
+kind, pid, cwd, kept, parent, for a kept one the path it came from, for an agent root its
+session, pane and parked, for a checkout's root the checkout), written whole (renamed into place)
+after its lock is taken; nothing is matched by name. A root's age is its marker's mtime's.
 
 Liveness (prior art: systemd-tmpfiles, tmpfiles.d(5), Age, and systemd.io TEMPORARY_DIRECTORIES):
 a run holds a BSD lock, flock(2) LOCK_SH, on its root dir for its life, on a descriptor CMD
@@ -157,13 +172,18 @@ class Root:
 
 def factory() -> Path:
     """The factory dir, made 0700 when missing; refused unless a real dir this user owns."""
-    f = Path(os.environ.get(ENV) or f"/tmp/octo-feather-{os.getuid()}")  # noqa: S108
+    f = Path(os.environ.get(ENV) or f"/tmp/of-{os.getuid()}")  # noqa: S108  short: Length budget
     with contextlib.suppress(FileExistsError):
         f.mkdir(mode=0o700, parents=True)
     st = f.lstat()
     if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
         sys.exit(f"{ME}: {f} is not a dir of this user's (uid {os.getuid()}); not used")
     return f
+
+
+def new_root(f: Path) -> Path:
+    """A new root's dir in factory dir F: 8 random characters, whatever its kind (Files)."""
+    return Path(tempfile.mkdtemp(prefix="", dir=f))
 
 
 def marker(d: Path) -> Root | None:
@@ -704,7 +724,7 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
         say(f"run {kind}: refused, the free space is below a {kind} run's need; nothing run")
         sys.stderr.write("".join(f"{ln}\n" for ln in lines))
         return SHORT
-    d = Path(tempfile.mkdtemp(prefix=f"{kind}.", dir=f))
+    d = new_root(f)
     fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
     fcntl.flock(fd, fcntl.LOCK_SH)
     os.set_inheritable(fd, True)  # noqa: FBT003  CMD and what it starts keep the root live (docstring)
@@ -742,7 +762,7 @@ def keep(f: Path, path: Path) -> int:
     )
     if run_root is None or run_root.kept or run_root.path == p:
         sys.exit(f"{ME} keep: {path} is not inside a run's root in {f}")
-    d = Path(tempfile.mkdtemp(prefix=f"{run_root.kind}.kept.", dir=f))
+    d = new_root(f)
     shutil.move(p, d / p.name)
     write_marker(d, run_root.kind, kept=True, source=str(p))
     say(
@@ -767,7 +787,7 @@ def checkout(f: Path, kind: str, where: Path) -> int:
         if mine:
             d = mine[0].path
         else:
-            d = Path(tempfile.mkdtemp(prefix=f"{kind}.", dir=f))
+            d = new_root(f)
             write_marker(d, kind, checkout=co, parent=None)  # outlives any run it is made in
     finally:
         os.close(fd)
@@ -784,7 +804,7 @@ def agent(f: Path, session: str, pane: str | None) -> int:
         sys.exit(f"{ME} agent: SESSION {session!r}: one path component")
     sweep(f)
     mine = agent_roots(f, session)
-    d = mine[0].path if mine else Path(tempfile.mkdtemp(prefix=f"{AGENT}.", dir=f))
+    d = mine[0].path if mine else new_root(f)
     if pane is None:
         pane = mine[0].pane if mine else ""
     write_marker(d, AGENT, session=session, pane=pane, parked=False)

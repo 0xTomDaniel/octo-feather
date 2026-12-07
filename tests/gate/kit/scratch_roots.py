@@ -12,6 +12,9 @@ root (code review on 363a74af).
 kept: four runs each keeping a dir.
 checkout: `checkout verify DIR` for two dirs; `list`, `sweep`, a run's start, then one DIR removed
 (#1515).
+short: in the default factory dir (no OCTO_FEATHER_SCRATCH: the box's own, as the factory runs),
+a run, a run nested in it, and an agent root (then closed): each root's path within the length
+budget, 24 bytes (octo-feather-scratch --help, Length budget; CI run 47803289839).
 """
 
 from __future__ import annotations
@@ -82,7 +85,7 @@ def exits(s: Scratch) -> None:
     for body, want in (("exit 0", 0), ("touch $TMPDIR/x; exit 3", 3)):
         ran = s.run([CMD, "run", "gate", "--", *sh(s, body)], want=want)
         tmp = (s.root / "began").read_text().strip()
-        assert tmp.startswith(f"{f}/gate."), f"TMPDIR {tmp}, want a root in {f}: {ran}"
+        assert Path(tmp).parent == f, f"TMPDIR {tmp}, want a root in {f}: {ran}"
         assert entries(f) == [], f"exit {want} left {entries(f)}"
     # The background sleep outlives SIGTERM to the command alone, and ignores SIGINT: its root is
     # left, named in use, and swept once it ended. SIGTERM to the group ends it: the root goes.
@@ -299,7 +302,7 @@ def checkout(s: Scratch) -> None:
     a.mkdir()
     b.mkdir()
     ra = s.run([CMD, "checkout", "verify", str(a)]).out
-    assert ra.startswith(f"{f}/verify."), ra
+    assert Path(ra).parent == f, ra
     assert s.run([CMD, "checkout", "verify", str(a)]).out == ra, "a second call made another root"
     rb = s.run([CMD, "checkout", "verify", str(b)]).out
     assert rb != ra, "two checkouts share one root"
@@ -323,5 +326,28 @@ def checkout(s: Scratch) -> None:
     assert entries(f) == [Path(rb).name], entries(f)
 
 
+ROOT_MAX = 24  # bytes: a root's path at most (octo-feather-scratch --help, Length budget)
+
+
+def short(s: Scratch) -> None:
+    for k in ("OCTO_FEATHER_SCRATCH", "OCTO_FEATHER_SCRATCH_ROOT", "OCTO_FEATHER_SCRATCH_KIND"):
+        s.env.pop(k, None)
+    inner = f'{CMD} run gate -- sh -c "echo \\$TMPDIR > {s.root}/inner"'
+    s.run([CMD, "run", "gate", "--", *sh(s, inner)])
+    session = f"short-{os.getpid()}"
+    agent = s.run([CMD, "agent", session]).out
+    s.run([CMD, "close", session])
+    roots = {
+        "run": (s.root / "began").read_text().strip(),
+        "nested run": (s.root / "inner").read_text().strip(),
+        "agent": agent,
+    }
+    for what, root in roots.items():
+        n = len(root.encode())
+        assert n <= ROOT_MAX, f"{what} root {root}: {n} bytes, over the budget of {ROOT_MAX}"
+        default = Path(f"/tmp/of-{os.getuid()}")  # noqa: S108  the default factory dir (--help, Files)
+        assert Path(root).parent == default, f"{what} root {root}: not in {default}"
+
+
 if __name__ == "__main__":
-    main(exits, killed, orphan, outlived, kept, checkout)
+    main(exits, killed, orphan, outlived, kept, checkout, short)
