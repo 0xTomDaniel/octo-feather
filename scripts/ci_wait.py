@@ -67,6 +67,7 @@ import re
 import sys
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict, cast
 
@@ -153,24 +154,79 @@ def gh(args: list[str], fix: str, *, err: type[Exception]) -> str:
         except _Failed as e:
             if not RATE.search(str(e)):
                 raise err(str(e)) from e
-        _hold(*_limit(), args)
+        _hold(*_limit(err=err), args)
 
 
-def _limit() -> tuple[float, str]:
+@dataclass(frozen=True)
+class Window:
+    """One hourly limit of `gh api rate_limit` (resources.NAME), validated."""
+
+    name: str
+    limit: int
+    used: int
+    remaining: int
+    reset: int  # epoch seconds
+
+
+WINDOW = ("limit", "used", "remaining", "reset")
+READ = ("core", "graphql")  # the limits the kit's gh calls spend
+EPOCH_MAX = 2**33  # past any reset (year 2242): a bigger one is no time a clock can wait for
+
+
+def _window(name: str, x: object) -> Window:
+    """resources.NAME as a Window: exactly WINDOW's fields, each a whole number >= 0 (ValueError
+    naming the one it rejects)."""
+    if not isinstance(x, dict) or set(cast("dict[str, object]", x)) != set(WINDOW):
+        msg = f"resources.{name} {json.dumps(x)[:80]}, want exactly {', '.join(WINDOW)}"
+        raise ValueError(msg)
+    d = cast("dict[str, object]", x)
+    for k in WINDOW:
+        v = d[k]
+        if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v < EPOCH_MAX:
+            msg = f"resources.{name}.{k} {v!r}, want a whole number >= 0"
+            raise ValueError(msg)
+    i = cast("dict[str, int]", d)
+    return Window(name, i["limit"], i["used"], i["remaining"], i["reset"])
+
+
+def _windows(out: str) -> list[Window]:
+    """`gh api rate_limit`'s OUT as the READ Windows (ValueError naming what it rejects). Its
+    other resources (GitHub adds some over time) and its `rate` (core's copy) are not read."""
+    raw: object = json.loads(out)
+    if not isinstance(raw, dict) or not set(cast("dict[str, object]", raw)) <= {
+        "resources",
+        "rate",
+    }:
+        msg = f"{out[:80]!r}, want an object of resources (and rate)"
+        raise ValueError(msg)
+    res = cast("dict[str, object]", raw).get("resources")
+    if not isinstance(res, dict):
+        msg = f"resources {json.dumps(res)[:80]}, want an object"
+        raise ValueError(msg)  # noqa: TRY004 (one refusal for every bad field)
+    return [_window(k, cast("dict[str, object]", res).get(k)) for k in READ]
+
+
+def _limit(*, err: type[Exception]) -> tuple[float, str]:
     """(when the limit GitHub refused for resets, as epoch seconds; why, as told), read from `gh
-    api rate_limit`, which GitHub never counts; a secondary limit: interval() from now."""
+    api rate_limit`, which GitHub never counts: unread (gh failing), interval() from now; no READ
+    limit at 0, a secondary limit, interval() from now. An answer it rejects: ERR naming the
+    field."""
     until = time.time() + interval()
     try:
-        res = json.loads(tracker_calls.gh(["api", "rate_limit"], "", err=_Failed))["resources"]
-        spent = {k: res[k] for k in ("core", "graphql") if res[k]["remaining"] == 0}
-    except (_Failed, ValueError, KeyError, TypeError, AttributeError) as e:
+        out = tracker_calls.gh(["api", "rate_limit"], "", err=_Failed)
+    except _Failed as e:
         return until, f"gh api rate_limit unread ({e})"
+    try:
+        spent = [w for w in _windows(out) if w.remaining == 0]
+    except ValueError as e:
+        msg = f"gh api rate_limit printed {e}: check the gh on PATH (gh --version)"
+        raise err(msg) from e
     if not spent:
         return until, "no hourly limit at 0 (gh api rate_limit): a secondary limit"
-    name, at = max(spent.items(), key=lambda kv: int(kv[1]["reset"]))
-    reset = dt.datetime.fromtimestamp(int(at["reset"]), dt.timezone.utc)
+    at = max(spent, key=lambda w: w.reset)
+    reset = dt.datetime.fromtimestamp(at.reset, dt.timezone.utc)
     when = reset.strftime("%Y-%m-%dT%H:%M:%SZ")
-    return reset.timestamp(), f"{name} 0 of {at['limit']} left until {when} (gh api rate_limit)"
+    return reset.timestamp(), f"{at.name} 0 of {at.limit} left until {when} (gh api rate_limit)"
 
 
 def _hold(until: float, why: str, args: list[str]) -> None:
@@ -313,7 +369,7 @@ def shared(repo: str, fix: str, *, err: type[Exception]) -> list[Run]:
                 except _Failed as e:
                     if not RATE.search(str(e)):
                         raise err(str(e)) from e
-                    held = _limit()
+                    held = _limit(err=err)
                     d |= {"limited_until": held[0], "why": held[1]}
                     _write(path, d)
                 else:
