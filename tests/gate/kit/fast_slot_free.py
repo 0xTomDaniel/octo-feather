@@ -44,6 +44,9 @@ PRIO = "$(nice) $(ionice)"  # what each item logs after its name
 LOWEST = "19 idle"
 HELD = "heavy slot: held: the heavy slot for lane gh8"
 PIPE = subprocess.PIPE
+# What these gate runs never read (one static check, two tests): left out of the copy, whose tar
+# and git commits were this item's largest CPU cost (#1555: 10.2 to 11.1 s CPU, budget 10 s).
+UNREAD = r"(evidence|evals|docs|templates|tests/parity|tests/fixtures)/.*"
 # gh8's tests/a.sh: with HOLD set, it waits for a shared lock on that file, the scenario's.
 A_SH = """#!/usr/bin/env bash
 # gate: e2e
@@ -85,7 +88,13 @@ def box(s: Scratch) -> Path:
     (s.root / "user-mise").mkdir()
     s.env = {k: v for k, v in s.env.items() if k not in PANE}
     s.env |= {"XDG_STATE_HOME": str(s.root / "state")}
-    k = kit_copy(s)
+    k = kit_copy(s, leave=UNREAD)
+    # pnpm, outside what this proves: the copy's recipes need no package (no-packages.py), so each
+    # check-tests prelude's `pnpm install` and `pnpm store path` (four node starts, ~2 s CPU) answer
+    # at once, the store the gate's own.
+    pnpm = s.bin / "pnpm"
+    pnpm.write_text('#!/bin/sh\n[ "$1" != store ] || echo "$npm_config_store_dir"\n')
+    pnpm.chmod(0o755)
     slot = (ROOT / "scripts" / "octo-feather-slot").read_text()
     (k / "scripts" / "octo-feather-slot").write_text(slot)
     (k / "tests" / "a.sh").write_text(A_SH)
