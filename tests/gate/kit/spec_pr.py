@@ -923,23 +923,27 @@ def recorded(tape: Path, request: str) -> object:
 
 def prototype(s: Scratch) -> None:
     """prototyping#acceptance-spec-pr-artifacts on the realcase demo (#1461): spec/gh1459-demo
-    accepted at a prototype candidate after a second freeze (lane 1's layout, built with plain git
-    by testkit/prototype.py: seed, candidate 1, a spec edit, the withdrawing commit, candidate 2),
-    whose prototype changes code outside docs/. Its git side: testkit/recordings/
-    prototype-realcase.bundle (main-before, the main the run found; accepted; published, the head
-    the run pushed; merged, PR #62's merge; main, realcase main after #64); gh: the reads of the
-    command's rerun on PR #62, its check passed, and the PR's files and commits, recorded before
-    the merge (spec-pr-prototype.json; the run that opened it, `gh pr create`, was the live demo's:
-    capture records reads only), and the kickoff check's read of realcase's merge commit setting,
-    allowed (merge-mode-allowed.json, #1464). The run exits 0, every step ok in order, strip after
-    spec; HEAD is the demo's head to the byte, pushed; the first-parent commits after the accepted
-    one are the status commit over the removing commit: one parent, the candidate; its tree the
-    candidate's first parent's; trailers `Owners: none` and `Prototype-Removed: <candidate>`. The
-    PR's files (git's three-dot diff, and gh's list) are the spec and its status file alone; its
-    commits end with the candidate, the removing commit and the status commit; its check passed;
-    PR #62 merged with a merge commit whose parents are that main and the head, its tree the spec
-    and status file and none of the prototype's files, either freeze's. The body names the
-    removing commit, the open PR's as is (no gh write)."""
+    accepted at a prototype candidate after a second freeze (lane 1's layout, built with plain
+    git by testkit/prototype.py: seed, candidate 1, a spec edit, the withdrawing commit,
+    candidate 2), whose prototype changes code outside docs/. Its git side: testkit/recordings/
+    prototype-realcase.bundle (main-before, the main the run found; accepted; published, the
+    head the run pushed; merged, PR #81's merge into gh1459-proto-base, a branch at main-before;
+    main, realcase main after #62 and #64); gh: the reads of the command's rerun on PR #81, its
+    check passed, and the PR's files and commits, recorded before the merge
+    (spec-pr-prototype.json). Re-recorded after #1506 (prior_at in the status file; the first
+    demo was PR #62): this command on main-before made the head, pushed to spec/gh1459-demo, and
+    #81 was opened by hand on base gh1459-proto-base with the body the command writes (capture
+    records reads only), so main's later commits stay out of the run. Also the kickoff check's
+    read of realcase's merge commit setting, allowed (merge-mode-allowed.json, #1464). The run
+    exits 0, every step ok in order, strip after spec; HEAD is the demo's head to the byte,
+    pushed; the first-parent commits after the accepted one are the status commit over the
+    removing commit: one parent, the candidate; its tree the candidate's first parent's;
+    trailers `Owners: none` and `Prototype-Removed: <candidate>`. The PR's files (git's
+    three-dot diff, and gh's list) are the spec and its status file alone; its commits end with
+    the candidate, the removing commit and the status commit; its check passed; PR #81 merged
+    with a merge commit whose parents are that main and the head, its tree the spec and status
+    file and none of the prototype's files, either freeze's. The body names the removing commit,
+    the open PR's as is (no gh write)."""
     tape = json.loads(PROTOTYPED.read_text()) + json.loads(MERGE_ALLOWED.read_text())
     w = Realcase(s, PROTOTYPE, tape)
     r = w.go()
@@ -960,12 +964,12 @@ def prototype(s: Scratch) -> None:
     files = sorted(w.git("diff", "--name-only", f"{w.main}...{head}").split())
     assert files == [PROTO_SPEC, PROTO_STATUS], files
     pr = cast(
-        "dict[str, list[dict[str, str]]]", recorded(PROTOTYPED, "pr view 62 --json files,commits")
+        "dict[str, list[dict[str, str]]]", recorded(PROTOTYPED, "pr view 81 --json files,commits")
     )
     assert sorted(f["path"] for f in pr["files"]) == files, pr["files"]
     assert [x["oid"] for x in pr["commits"]][-3:] == [c, removing, head], pr["commits"]
     ci = [x for x in r.out.splitlines() if x.startswith("ci: ok ")]
-    assert ci == [f"ci: ok check (pull_request) passed {RUNS}47382540644"], r.out
+    assert ci == [f"ci: ok check (pull_request) passed {RUNS}47729031108"], r.out
     # merged with a merge commit; main's tree without the prototype
     merged = s.git(w.origin, "rev-parse", "merged^{commit}")
     assert s.git(w.origin, "rev-list", "--parents", "-n1", merged).split()[1:] == [w.main, head]
@@ -974,7 +978,7 @@ def prototype(s: Scratch) -> None:
     assert {PROTO_SPEC, PROTO_STATUS} <= set(tree), tree
     # the body the run wrote is the open PR's (no pr edit), and names the removing commit
     assert w.writes() == [], w.writes()
-    view = "pr view 62 --json number,url,headRefOid,body,isDraft,state"
+    view = "pr view 81 --json number,url,headRefOid,body,isDraft,state"
     body = cast("dict[str, str]", recorded(PROTOTYPED, view))["body"]
     line = f"Prototype: candidate {c} removed by {removing} "
     assert any(x.startswith(line) for x in body.splitlines()), body

@@ -21,7 +21,7 @@ The rules the command applies (its steps, refusals, body lines): `octo-feather-s
 - `revision` an accepted revision of that spec whose status is on main (PR #58): main merged, added and reworded criteria printed, kept rows as on main, the PR's body updated.
 - `status-push` #58 on base gh275-ci (the kit's scope job), its branch at its merge of main: the status-only push, its run still running.
 - `skipped-reopen` its rerun: the check job skipped on that run, #58 closed and reopened once, the new run read.
-- `prototype` a spec accepted at a prototype candidate after a second freeze (realcase PR #62, spec/gh1459-demo; #1461): the strip step's removing commit between the accepted commit and the status commit, the PR's files only the spec and its status file.
+- `prototype` a spec accepted at a prototype candidate after a second freeze (realcase PR #81, spec/gh1459-demo, based on gh1459-proto-base at main-before; #1461): the strip step's removing commit between the accepted commit and the status commit, the PR's files only the spec and its status file.
 - `merge-mode` the same candidate in a repository that does not allow merge commits (#1464): the kickoff check refuses naming GitHub's "Allow merge commits", and the spec PR stops at its accepted step, nothing pushed.
 - `prior-counts` a spec on main with no status file there, one criterion reworded and one added: `--dry-run` prints the body counting new planned, changed planned and prior apart.
 

@@ -4684,7 +4684,7 @@ def drive_spec_pr(f: Feature) -> None:
     #58 on base gh275-ci, a status-only push and the rerun that closes and reopens it once) replayed: origin a bare
     repo holding every ref of the bundle (refs/pull/N/head as GitHub served them), its main the one each demo found, the
     owner's Accept as the demo's in a scratch Spec Chat state, the demo's commit identity and dates, the testkit's gh
-    first on PATH answering only the demo's recorded gh calls, unmodified; last the prototype demo (PR #62, its strip;
+    first on PATH answering only the demo's recorded gh calls, unmodified; last the prototype demo (PR #81, its strip;
     spec_pr_prototype). Cases: features/spec-pr.md."""
     kit = Path(f.s.repo)
     rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
@@ -4855,7 +4855,7 @@ def drive_spec_pr(f: Feature) -> None:
     say(f"spec-pr evidence: {f.d}")
 
 
-# The prototype demo (#1461): realcase spec PR #62 from a candidate accepted after a second freeze; its git side
+# The prototype demo (#1461): realcase spec PR #81 (re-recorded after #1506; first #62) from a candidate accepted after a second freeze; its git side
 # prototype-realcase.bundle (main-before, accepted, published, merged), its gh side the reads of the run's rerun.
 SPEC_PR_PROTO_SPEC = "docs/specs/gh1459-demo.spec.html"
 SPEC_PR_PROTO_ACCEPTED = "50429368a030ad7ef48fd948591bfe614215562e"
