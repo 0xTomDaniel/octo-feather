@@ -24,6 +24,20 @@ opt() { # $1: flag; rest: args. Prints the flag's value.
 }
 live() { awk -v t="$1" '$1 == t || $2 == t {print $2; exit}' "$d/agents"; }
 named() { awk -v t="$1" '$1 == t || $2 == t {print $1; exit}' "$d/agents"; }
+# A pane's stand-in shell: one process, no child, ending the moment $d is removed (the test's end; inotify
+# IN_DELETE_SELF), else in 600 s, where inotify is missing polled each second; a SIGHUP ends it at once.
+pane_shell='import ctypes, os, select, sys, time
+d = sys.argv[1]
+try:
+    c = ctypes.CDLL(None, use_errno=True); fd = c.inotify_init1(0o2000000)
+except AttributeError:
+    fd = -1
+if fd >= 0 and c.inotify_add_watch(fd, os.fsencode(d), 0x400) >= 0:
+    select.select([fd], [], [], 600)
+else:
+    end = time.time() + 600
+    while os.path.isdir(d) and time.time() < end:
+        time.sleep(1)'
 case "$1 $2" in
   "workspace list")
     jq -Rn '{result: {workspaces: [inputs | split(" ") | {label: .[0], workspace_id: .[1]}]}}' "$d/spaces" ;;
@@ -58,7 +72,7 @@ case "$1 $2" in
         agent_status: "idle", revision: 0}], type: "pane_list"}}' "$d/agents" ;;
   "pane process-info")
     p="$(opt --pane "$@")"; pid="$(awk -v p="$p" '$1 == p {print $2; exit}' "$d/shells")"
-    [[ -n "$pid" ]] || { sh -c 'i=0; while [ -d "$1" ] && [ $i -lt 600 ]; do sleep 1; i=$((i+1)); done' sh "$d" >/dev/null 2>&1 </dev/null & pid=$!; }
+    [[ -n "$pid" ]] || { python3 -c "$pane_shell" "$d" >/dev/null 2>&1 </dev/null & pid=$!; }
     pi="$(awk -v p="$p" '$1 == p {print $2; exit}' "$d/pis")"; fg='[]'
     [[ -z "$pi" ]] || fg="$(tr '\0' '\n' <"/proc/$pi/cmdline" | jq -Rn --argjson pid "$pi" --arg name "$(cat "/proc/$pi/comm")" \
       --arg cwd "$(readlink "/proc/$pi/cwd")" '[{pid: $pid, name: $name, argv: [inputs], cwd: $cwd}]')"

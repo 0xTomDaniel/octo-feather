@@ -999,3 +999,35 @@ covers = ["scripts/check-evals", "scripts/check_rules.py", "scripts/eval_grading
 # Covers from coverage of its tagged tests (#1517, evidence/gh1274-split/covers/covers.py run_items): tests tests/gate/kit/test_qa_grading.py::test_qa_before_tool tests/gate/kit/test_qa_grading.py::test_qa_declared tests/gate/kit/test_qa_grading.py::test_qa_field_lines tests/gate/kit/test_qa_grading.py::test_qa_rt tests/gate/kit/test_qa_grading.py::test_qa_rt_targets tests/gate/kit/test_qa_grading.py::test_qa_spec_anchors
 [demo."quality#acceptance-qa-role-cases"]
 covers = ["scripts/check-evals", "scripts/check_rules.py", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/fixtures/classify-stub/pi", "tests/fixtures/install-check/pi", "tests/gate/kit/qa_grading.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/install_check.py", "tests/gate/kit/testkit/jsonwalk.py", "tests/gate/kit/testkit/qa_box.py", "tests/gate/kit/testkit/qc_box.py"]
+
+# The capture and the full gate through any runner (#1542; the rules: quality #qc-capture, #recipes-full-any-runner).
+# Covers from coverage of its tagged tests (evidence/gh1274-split/covers/covers.py run_items and read_data), plus the
+# paths coverage cannot see: scripts/octo-feather-integrate (bash), the sh-runner fixture, the contract schema, and
+# scripts/octo-feather-qc-sandbox, whose process coverage cannot record (its private /tmp; #1580's leftover and browser rules).
+# tests tests/gate/kit/test_capture_any_runner.py::test_any_runner
+[demo."quality#acceptance-capture-any-runner"]
+covers = ["schemas/qc.v2.schema.json", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_commits.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-integrate", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-slot", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/slot_queue.py", "scripts/spec_anchors.py", "tests/fixtures/sh-runner", "tests/gate/kit/capture_any_runner.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py"]
+
+# tests tests/gate/kit/test_capture_any_runner.py::test_results_unread
+[demo."quality#acceptance-capture-results-unread"]
+covers = ["schemas/qc.v2.schema.json", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_commits.py", "scripts/octo-feather-contract", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-integrate", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-slot", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/slot_queue.py", "scripts/spec_anchors.py", "tests/fixtures/sh-runner", "tests/gate/kit/capture_any_runner.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py"]
+
+# tests tests/gate/kit/test_capture_any_runner.py::test_leftover
+[demo."quality#acceptance-capture-leftover-error"]
+covers = ["schemas/qc.v2.schema.json", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_commits.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-integrate", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-slot", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/slot_queue.py", "scripts/spec_anchors.py", "tests/fixtures/sh-runner", "tests/gate/kit/capture_any_runner.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py"]
+
+# tests tests/gate/kit/test_capture_any_runner.py::test_browser
+[demo."quality#acceptance-capture-browser-any-runner"]
+covers = ["schemas/qc.v2.schema.json", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_commits.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-integrate", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-slot", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/slot_queue.py", "scripts/spec_anchors.py", "tests/fixtures/sh-runner", "tests/gate/kit/capture_any_runner.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/qc.py"]
+
+# tests tests/contract-capture.sh
+[demo."quality#acceptance-capture-route-refused"]
+covers = ["schemas/qc.v2.schema.json", "scripts/kit_env.py", "scripts/octo-feather-contract", "templates/python/qc.toml", "tests/contract-capture.sh"]
+
+# tests tests/gate/kit/test_gate_any_runner.py::test_slot tests/gate/kit/test_gate_any_runner.py::test_slot_failed
+[demo."quality#acceptance-gate-slot-any-runner"]
+covers = ["scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_commits.py", "scripts/octo-feather-contract", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-integrate", "scripts/octo-feather-qc", "scripts/octo-feather-slot", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/slot_queue.py", "scripts/spec_anchors.py", "tests/fixtures/sh-runner", "tests/gate/kit/gate_any_runner.py", "tests/gate/kit/lane_report.py", "tests/gate/kit/slot.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/qc.py"]
+
+# tests tests/gate/kit/test_gate_any_runner.py::test_gate_time
+[demo."quality#acceptance-gate-time-any-runner"]
+covers = ["scripts/ci_wait.py", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-contract", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-integrate", "scripts/octo-feather-lane", "scripts/octo-feather-qc", "scripts/octo-feather-slot", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/pi_sessions.py", "scripts/post_merge.py", "scripts/prototype_compare.py", "scripts/slot_queue.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/fixtures/sh-runner", "tests/gate/kit/gate_any_runner.py", "tests/gate/kit/lane_report.py", "tests/gate/kit/slot.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/qc.py"]

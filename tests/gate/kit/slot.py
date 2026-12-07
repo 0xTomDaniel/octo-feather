@@ -56,15 +56,20 @@ no earlier run's end inherited, so nothing passes."""
 
 from __future__ import annotations
 
+import functools
 import os
 import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from testkit import ROOT, Scratch, kit, main, pnpm_store, tool_homes
 from testkit.qc import qc, target
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 SLOT = kit("octo-feather-slot")
 REFUSED = 75
@@ -295,6 +300,47 @@ def said_n(s: Scratch, n: int, still: float = 0.0) -> list[list[str]]:
 # An implementer of lane gh8, as AGENT is of gh7.
 AGENT8 = {**AGENT, "HERDR_PANE_ID": "w8:p3", "OCTO_FEATHER_PARENT": "w8:p1"}
 AGENT8["HERDR_WORKSPACE_ID"] = "w8"
+
+
+def settled(root: Path) -> None:
+    """End each detached `octo-feather-slot settle` this scenario's slot started (its output a
+    KIND.settle.log under ROOT, octo-feather-slot --help, the trigger) and wait until it is gone: a
+    scenario ends its own settle, as the slot keeps detaching it. No /proc (macOS): none to find."""
+    import contextlib  # noqa: PLC0415 (only at a scenario's end)
+    import signal  # noqa: PLC0415
+
+    mine: list[int] = []
+    for d in Path("/proc").glob("[0-9]*"):
+        with contextlib.suppress(OSError):
+            out = str((d / "fd" / "1").readlink())
+            if out.startswith(f"{root.resolve()}/") and out.endswith(".settle.log"):
+                mine.append(int(d.name))
+    for pid in mine:
+        with contextlib.suppress(OSError):
+            os.kill(pid, signal.SIGTERM)
+
+    def alive(pid: int) -> bool:  # a zombie has ended: its parent's to reap
+        try:
+            return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except OSError:
+            return False
+
+    stop = time.time() + 10
+    while time.time() < stop and any(alive(p) for p in mine):
+        time.sleep(0.05)
+
+
+def settles(scenario: Callable[..., None]) -> Callable[..., None]:
+    """SCENARIO, then its detached settles ended (settled), whatever its outcome."""
+
+    @functools.wraps(scenario)
+    def run(s: Scratch, *args: str) -> None:
+        try:
+            scenario(s, *args)
+        finally:
+            settled(s.root)
+
+    return run
 
 
 def holding(
@@ -820,21 +866,26 @@ def two_sessions(s: Scratch) -> None:
 
 if __name__ == "__main__":
     main(
-        refused,
-        granted,
-        sandboxed,
-        user_mise_gate,
-        queued,
-        queue_free,
-        old_reads_new,
-        new_reads_old,
-        passed_over,
-        unused_alone,
-        revoked,
-        queued_late,
-        two_sessions,
-        back_to_back,
-        self_asked,
-        self_grant_ends,
-        grant_ends,
+        *map(
+            settles,
+            (
+                refused,
+                granted,
+                sandboxed,
+                user_mise_gate,
+                queued,
+                queue_free,
+                old_reads_new,
+                new_reads_old,
+                passed_over,
+                unused_alone,
+                revoked,
+                queued_late,
+                two_sessions,
+                back_to_back,
+                self_asked,
+                self_grant_ends,
+                grant_ends,
+            ),
+        )
     )

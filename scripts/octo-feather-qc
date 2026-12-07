@@ -34,7 +34,8 @@ gate-budget.toml qc_demo_runs (1 without it; code: demo_runs), and, for each cri
 the demo wrote to $QC_SCREENSHOTS; qc.expect.json when its entry declares fixtures or artifacts: those names, and each
 artifact with whether the run left it). A demo with browser = true gets PLAYWRIGHT_BROWSERS_PATH, the box's
 headless Chromium shell at the contract's [browser] playwright pin where `just install-check` names it, bound
-read-only (never a download; no pin or none installed there: refused, 64 or 66). Its result is then read
+read-only (never a download; no pin or none installed there: refused, 64 or 66); so does each captured tagged case of
+a contract whose [capture] says browser = true, stated once there (capture_case). A demo's result is then read
 from that stored record alone: evidence complete (record at the head, clean, criterion text hash as
 the spec's, every output there, the demo ran to its end, every declared artifact left), decision source the demo's checks, pass on exit
 status 0, else fail; a status that says the demo did not run to its end (schemas/qc.v<format>.schema.json, demo
@@ -708,13 +709,16 @@ def capture_case(note: Path, cmd: list[str]) -> int:
     head in its own qc sandbox as a declared demo is (no Pi, no GitHub, no lane history), its stdout and stderr passed
     through for the test runner, its exit status returned; NOTE (JSON) says whether it ran there, with the sandbox's
     proof and cleanup and any screenshots. Runs inside a check run by design: it calls no model and decides nothing
-    (the judgment, below, still refuses there)."""
+    (the judgment, below, still refuses there). A contract whose [capture] says browser = true gives CMD the browser
+    its [browser] pin names, bound as a browser demo's (browsers)."""
     root, head = git("rev-parse", "--show-toplevel"), git("rev-parse", "HEAD")
     rec: dict[str, Any] = {"command": cmd, "ran": False}
-    wrapped = ["env", f"QC_REPO={root}", "sh", "-c", 'cd "$QC_REPO" || exit 127; exec "$@"', "qc-case", *cmd]
     try:
+        br = browsers(root, ["capture"], "qc.toml") if capture_browser(root) else None
+        wrapped = ["env", f"QC_REPO={root}", *([f"PLAYWRIGHT_BROWSERS_PATH={br}", "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1"] if br else []),
+                   "sh", "-c", 'cd "$QC_REPO" || exit 127; exec "$@"', "qc-case", *cmd]
         run, sandbox = sandboxed(wrapped, f"qc-{head[:12]}-{secrets.token_hex(3)}-t", {"off": "github: none (a tagged test)"},
-                                 history=False, shots=True, pi=False)
+                                 history=False, shots=True, pi=False, browser=br)
     except SystemExit as e:   # die(): no sandbox on this box (its message above)
         note.write_text(json.dumps(rec | {"why": f"qc sandbox unavailable (exit {e.code})"}))
         return 66
@@ -733,6 +737,19 @@ def capture_case(note: Path, cmd: list[str]) -> int:
     return rc
 
 
+def capture_browser(root: str) -> bool:
+    """Whether ROOT's contract says its captured tagged tests drive a headless browser (qc.toml [capture] browser)."""
+    qc = Path(root, "qc.toml")
+    return bool(qc.is_file() and tomllib.loads(qc.read_text(encoding="utf-8")).get("capture", {}).get("browser"))
+
+
+def leftovers(note: dict[str, Any] | None) -> list[str]:
+    """The processes a captured case left running when it ended, which its qc sandbox's cleanup killed (`PID
+    CMDLINE` each), the sandbox's own Herdr session server never counted (octo-feather-qc-sandbox, step 9)."""
+    box: dict[str, Any] = (note or {}).get("sandbox") or {}
+    return [k for k in box.get("killed", []) if k not in box.get("session_server", [])]
+
+
 def case_note(d: Path, case: str) -> Path:
     """CASE's capture note in capture dir D."""
     return d / "notes" / f"{hashlib.sha256(case.encode()).hexdigest()[:16]}.json"
@@ -740,11 +757,17 @@ def case_note(d: Path, case: str) -> Path:
 
 def capture_case_in(d: Path, case: str, cmd: list[str]) -> int:
     """--capture-case-in D CASE CMD: the prefix a capturing gate's runner puts before each case's command. CASE in D's
-    plan.json: CMD run as capture_case runs it, its note case_note(D, CASE); any other CASE: CMD exec'd unchanged."""
+    plan.json: CMD run as capture_case runs it, its note case_note(D, CASE); any other CASE: CMD exec'd unchanged.
+    Either way without the runner's two hooks (qc.toml [capture]): they are the runner's, so a case that runs the runner
+    itself (a runner self-test) runs it plain, never wrapped again where D is out of sight (Spec Chat replay, #1555)."""
     try:
         plan = json.loads((d / "plan.json").read_text())
     except (OSError, ValueError) as e:
         die(64, f"capture dir {d}: plan.json unread ({e}); {case} not run")
+    qc = Path(git("rev-parse", "--show-toplevel"), "qc.toml")
+    hooks: dict[str, Any] = tomllib.loads(qc.read_text(encoding="utf-8")).get("capture", {}) if qc.is_file() else {}
+    for k in ("prefix_env", "results_env"):
+        os.environ.pop(str(hooks.get(k, "")), None)
     if case not in plan:
         try:
             os.execvp(cmd[0], cmd)  # noqa: S606  an unclaimed case's command as its runner gave it, no shell between
@@ -788,12 +811,14 @@ def results(path: Path) -> dict[str, dict[str, Any]]:
 
 def case_outcome(line: dict[str, Any] | None, note: dict[str, Any] | None) -> tuple[str, str]:
     """A case's outcome from its results line and its capture note: passed or failed when it ran to its end in the qc
-    sandbox; else skipped, error, missing or not captured, with why."""
+    sandbox; else skipped, error, missing or not captured, with why. A case that left a process running when it ended
+    is an error naming each one (leftovers; quality spec #qc-capture), as a target's own leftover check fails it."""
     if line is None:
         return "missing", "no results line (the runner did not report it)"
     why = str(line.get("why") or "").strip()
     for bad, outcome, because in (
         (note is not None and not note.get("ran"), "not captured", str((note or {}).get("why", "did not run in the qc sandbox"))),
+        (bool(leftovers(note)), "error", "left running when it ended, killed by the qc sandbox: " + ", ".join(leftovers(note))),
         (line["outcome"] == "skipped", "skipped", str((note or {}).get("said") or (why.splitlines() or ["skipped"])[-1])),
         (line["outcome"] == "error", "error", why[-300:]),
         (note is None, "not captured", "did not run through the qc capture (octo-feather-qc --capture-case-in)"),
@@ -950,7 +975,8 @@ def capture_plan(root: str, claims: list[str]) -> tuple[dict[str, dict[str, Any]
     capture_store reads plan.json ({case: {"criteria": [...], "source": case}}), and the contract's capture route
     (qc.toml [capture]: prefix_env, results_env; {} without one). Refused (exit 64), nothing run: a claim naming no
     acceptance criterion of docs/specs/<spec>.spec.html, a contract octo-feather-contract refuses, the tagged cases
-    unknown, or claimed tagged cases with no capture route."""
+    unknown, or claimed tagged cases with no capture route; with [capture] browser = true and claimed tagged cases, no
+    headless shell at the [browser] pin on this box (browsers: 66)."""
     def names(c: str) -> bool:
         m = CLAIM.match(c)
         spec = Path(root, "docs", "specs", f"{m.group(1)}.spec.html") if m else None
@@ -970,6 +996,8 @@ def capture_plan(root: str, claims: list[str]) -> tuple[dict[str, dict[str, Any]
         die(64, f"claimed tagged cases ({' '.join(sorted(plan))}) and qc.toml declares no capture route, [capture]: "
                 "prefix_env and results_env, the names its test runner gives a per-case command prefix and a results "
                 "file (quality spec #qc-capture); nothing ran")
+    if plan and route.get("browser"):   # the pin's headless shell not on this box: refused before any case runs
+        browsers(root, ["capture"], "qc.toml")
     return plan, route
 
 

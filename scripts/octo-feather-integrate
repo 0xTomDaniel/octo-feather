@@ -26,7 +26,8 @@
 # the lane key is that tracker skill's lane-key of it (gh12, eng-123; roles spec #lane-key).
 #
 # Exit: 0 integrated and green; 1 conflict; 2 the gate (either tier) red; 75 the gate refused before running
-#       anything, its lane holding no heavy slot (octo-feather-slot --help): not red, nothing ran; 3 adds review
+#       anything, its lane holding no heavy slot (octo-feather-slot --help): not red, nothing ran; 70 the heavy slot
+#       command itself failed, neither held nor refused (octo-feather-gate --help, full): not red, nothing ran; 3 adds review
 #       state or factory recipes, a justfile just cannot read, or octo-feather-qc --covers refused; 64 usage, or TICKET has no lane key;
 #       65 lane worktree not clean; 66 no single lane worktree for the lane key; 78 no git commit identity in the
 #       lane worktree (config or env, never a guessed one), refused before merging, naming how the factory supplies it.
@@ -139,14 +140,22 @@ log="$(mktemp)"; rc=0
 # The full tier through the kit's command around a target's full gate (octo-feather-gate --help, full): `just check`
 # with the heavy slot, the qc capture of the lane's claims (OCTO_FEATHER_QC_CLAIMS) and its gate-time line around it.
 run=(just fast); [[ "$gate" == fast ]] || run=(python3 "$root/scripts/octo-feather-gate" full)
-"${run[@]}" 2> >(tee "$log" >&2) || rc=$?
+# The group: its redirection, so tee's process substitution, is made by this shell, so $! is tee and the wait
+# below waits for it (on a bare command the forked child makes it, $! stays an older one, and under load the log was
+# read before tee wrote the refusal into it: a refusal called red, #1554).
+{ "${run[@]}"; } 2> >(tee "$log" >&2) || rc=$?
 wait "$!" 2>/dev/null || true   # tee has written the whole log
 if ((rc)); then
   rollback
-  refusal="$(grep -m1 '^octo-feather-slot: refused, nothing ran: ' "$log" || true)"; rm -f "$log"
+  refusal="$(grep -m1 '^octo-feather-slot: refused, nothing ran: ' "$log" || true)"
+  failed="$(grep -m1 '^octo-feather-gate full: the heavy slot failed, nothing ran: ' "$log" || true)"; rm -f "$log"
   if ((rc == 75)) && [[ -n "$refusal" ]]; then
     echo "refused: no heavy slot, nothing ran: just $gate, the $tier tier ($why), integrating $*: $refusal" >&2
     exit 75
+  fi
+  if ((rc == 70)) && [[ -n "$failed" ]]; then
+    echo "slot failed: the heavy slot command failed, nothing ran, not red: just $gate, the $tier tier ($why), integrating $*: ${failed#octo-feather-gate full: the heavy slot failed, nothing ran: }" >&2
+    exit 70
   fi
   echo "red: just $gate, the $tier tier ($why), failed after integrating $*" >&2
   exit 2

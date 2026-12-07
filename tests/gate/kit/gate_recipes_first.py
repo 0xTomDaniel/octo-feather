@@ -72,7 +72,9 @@ EARLY = f"{ASK} --if-granted"
 DASH = "\u2014"
 
 
-def kit_copy(s: Scratch) -> Path:
+def kit_copy(s: Scratch, leave: str = "") -> Path:
+    """S's throwaway git copy of the kit, its tracked files but LEFT_OUT and LEAVE (a regex of
+    paths a caller's gate runs never read, each left out to keep its item's CPU budget)."""
     k = s.root / "kit"
     k.mkdir()
     files = subprocess.run(
@@ -81,7 +83,8 @@ def kit_copy(s: Scratch) -> Path:
         capture_output=True,
         check=True,
     ).stdout.decode()
-    kept = "\0".join(f for f in files.split("\0") if f and not re.fullmatch(LEFT_OUT, f))
+    out = f"{LEFT_OUT}|{leave}" if leave else LEFT_OUT
+    kept = "\0".join(f for f in files.split("\0") if f and not re.fullmatch(out, f))
     tar = subprocess.run(
         ["tar", "-cf", "-", "--null", "-T", "-"],  # noqa: S607
         cwd=ROOT,

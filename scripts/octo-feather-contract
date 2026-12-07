@@ -104,7 +104,7 @@ def main(argv):
         why = e.message if isinstance(e, jsonschema.exceptions.SchemaError) else e
         print(f"{ME}: {schema_path}: unusable schema: {why}; fix the schema, the contract cannot be validated", file=sys.stderr)
         return 2
-    if not found:   # beyond the schema: a criterion's fixtures are this contract's own; tags needs [capture] (format 2)
+    if not found:   # beyond the schema: a criterion's fixtures are this contract's own; tags needs [capture] (format 2), capture.browser [browser]
         declared: dict[str, object] = doc.get("fixture") or {}
         demos: dict[str, dict[str, list[str]]] = doc.get("demo") or {}
         found = [f"demo.{cid}.fixtures: {n} is no declared fixture; declare it under [fixture.{n}]"
@@ -112,6 +112,9 @@ def main(argv):
         route = schema["properties"].get("capture")   # the capture route tagged tests need (quality spec #qc-capture)
         if route and "tags" in doc and "capture" not in doc:
             found.append(f"tags needs [capture]: missing; {route['description']}")
+        capture: dict[str, object] = doc.get("capture") or {}
+        browser = capture.get("browser") is True and "browser" not in doc   # the pin the captured tests get
+        found += ["capture.browser needs [browser]: missing; the playwright pin whose headless shell the captured tests get"] if browser else []
     for p in found:
         print(f"{ME}: {path}: {p}", file=sys.stderr)
     if found:

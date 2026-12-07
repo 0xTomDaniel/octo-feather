@@ -26,9 +26,11 @@ issue-lifecycle #lanes-checkpoints. What the fast tier runs: quality #recipe-fas
       The heavy slot (quality #recipes-full-any-runner): `octo-feather-slot hold --kind heavy`, no
       item count (a whole full gate), held from before `just check` to after its gate-time line;
       its refusal (exit 75 and the slot's line on stderr, its lane queued and its place) runs
-      nothing. Not where the target's gate-budget.toml sets gate_asks_slot = true: its runner asks
-      itself (the kit: tests/gate/heavy_slot.py, static checks first; why: the comment there), and
-      a gate nested under a holder finds `nested:` either way.
+      nothing; the slot command failing, any other exit (a slots file it cannot read), runs
+      nothing either: exit 70, one stderr line naming its exit and its output. Not where the
+      target's gate-budget.toml sets gate_asks_slot = true: its runner asks itself (the kit:
+      tests/gate/heavy_slot.py, static checks first; why: the comment there), and a gate nested
+      under a holder finds `nested:` either way.
       The gate-time line: one check-runs.jsonl line in the state dir (octo-feather-state) per run
       not refused (exit 75), the format tests/gate/conftest.py's docstring gives (start, repo,
       head, total_s: the wall seconds of `just check`, exit, tier full, steps, load1_start,
@@ -925,6 +927,7 @@ CLAIMS = "OCTO_FEATHER_QC_CLAIMS"
 HERE = Path(__file__).resolve().parent
 QC, SLOT, STATE = HERE / "octo-feather-qc", HERE / "octo-feather-slot", HERE / "octo-feather-state"
 REFUSED = 75  # refused before anything ran (octo-feather-slot --help): nothing to store, no line
+SLOT_FAILED = 70  # the slot command failed, neither held nor refused: nothing ran, named, not red
 TREND, RUNNER = "check-runs.jsonl", "octo-feather-gate full"
 ASKS = "gate_asks_slot"  # gate-budget.toml: the gate's runner asks the heavy slot itself (--help)
 RESULT = {"passed": "ok", "failed": "FAIL", "error": "ERROR", "skipped": "skipped"}  # step result
@@ -992,7 +995,8 @@ def hold(root: Path) -> subprocess.Popen[str] | None:
     """The heavy slot for the whole run (--help, full): `octo-feather-slot hold --kind heavy`, no
     item count (a whole full gate), kept open for this process's life; None where the gate's own
     runner asks for it (gate-budget.toml gate_asks_slot). Its refusal: its lines on stderr, exit
-    75, nothing run."""
+    75, nothing run. The slot command exiting anything else (it failed): its exit and lines named
+    on stderr, exit 70, nothing run."""
     try:
         asks = tomllib.loads((root / "gate-budget.toml").read_text()).get(ASKS) is True
     except (OSError, ValueError):
@@ -1008,8 +1012,14 @@ def hold(root: Path) -> subprocess.Popen[str] | None:
         told(f"heavy slot: {said}")
         return p
     said = (said + "\n" + p.stdout.read()).strip("\n")
-    sys.stderr.write(said + "\n")
-    sys.exit(p.wait() or REFUSED)
+    if (rc := p.wait()) == REFUSED:
+        sys.stderr.write(said + "\n")
+        sys.exit(REFUSED)
+    sys.stderr.write(
+        f"octo-feather-gate full: the heavy slot failed, nothing ran: octo-feather-slot hold "
+        f"exited {rc}, neither held nor refused: {' | '.join(said.splitlines()) or '(no output)'}\n"
+    )
+    sys.exit(SLOT_FAILED)
 
 
 def steps(results: Path) -> list[dict[str, object]]:

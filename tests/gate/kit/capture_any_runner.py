@@ -12,16 +12,29 @@ integrates green through `octo-feather-gate full`: one record for the criterion,
 tests/tagged.sh passed, run once in the qc sandbox (HOME read-only there), the untagged test run
 as before; then `octo-feather-qc` on the lane's head judges it PASS from that record, nothing
 rerun (no new record, no model). results_unread: integrating w2 the same way is red, naming the
-results line it cannot read, its number and its text; no record; the lane reset."""
+results line it cannot read, its number and its text; no record; the lane reset.
+leftover (#acceptance-capture-leftover-error): w3 adds tests/leaves.sh, tagged demo#acceptance-a,
+which leaves `sleep 300` running; integrating it the same way is green, and the record names that
+case error with the process it left (the qc sandbox's own Herdr session server never counted);
+`octo-feather-qc` then gives the criterion insufficient evidence naming both, no judge run.
+browser (#acceptance-capture-browser-any-runner): w4's qc.toml states once that its captured tests
+drive a headless browser ([capture] browser = true, [browser] playwright pin) and adds
+tests/browser.sh, tagged, which screenshots a page with the pin's headless shell found by
+PLAYWRIGHT_BROWSERS_PATH; no caller passes that path or OCTO_FEATHER_QC_PATH. Integrated the same
+way it passes in the qc sandbox, its screenshot in the record, and `octo-feather-qc` judges the
+criterion PASS from that record. Browser: the box's real headless shell where one is installed,
+else a planted one writing a PNG (tests/qc-browser.sh's rule)."""
 
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
 
-from testkit import FIXTURES, Scratch, kit, main
+import tomllib
+from testkit import FIXTURES, ROOT, Scratch, kit, main
 from testkit.qc import RID, qc, target
 
 CLAIMS = "OCTO_FEATHER_QC_CLAIMS"
@@ -32,6 +45,27 @@ IDENT = {
     for k, v in (("NAME", "t"), ("EMAIL", "t@example.com"))
 }
 QUOTED = 'tests/say-"hi".sh'
+TAG = "#!/bin/sh\n# Criterion: demo#acceptance-a\n"
+LEAVES = TAG + "sleep 300 >/dev/null 2>&1 &\necho RAN-leaves\n"
+# The pin's headless shell, found as a browser demo finds it, screenshots a page of the repo.
+BROWSER = (
+    TAG
+    + """set -eu
+[ -n "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || { echo "no PLAYWRIGHT_BROWSERS_PATH" >&2; exit 1; }
+b=$PLAYWRIGHT_BROWSERS_PATH
+shell=$(ls -d "$b"/chromium_headless_shell-*/*/chrome-headless-shell | head -1)
+"$shell" --no-sandbox --user-data-dir="$TMPDIR/profile" --window-size=320,200 \\
+  --screenshot="$QC_SCREENSHOTS/page.png" "file://$PWD/tests/page.html" >/dev/null 2>&1
+echo "RAN-browser: $shell"
+"""
+)
+PIN = tomllib.loads((ROOT / "qc.toml").read_text())["browser"]["playwright"]
+PLANTED = """#!/usr/bin/env python3
+import base64, sys
+out = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--screenshot="))
+open(out, "wb").write(base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC"))
+"""
 
 
 def world(s: Scratch) -> tuple[Path, Path]:
@@ -46,9 +80,19 @@ def world(s: Scratch) -> tuple[Path, Path]:
     s.env.pop(CLAIMS, None)
     lane = s.root / "lane"
     s.git(r, "worktree", "add", "-q", "-b", "gh7", str(lane))
-    for w, f, text in (("w1", "notes.txt", "w1\n"), ("w2", QUOTED, "echo hi\n")):
+    contract = (src / "qc.toml").read_text().replace(
+        'results_env = "FX_TEST_RESULTS"\n', 'results_env = "FX_TEST_RESULTS"\nbrowser = true\n'
+    ) + f'\n[browser]\nplaywright = "{PIN}"\n'
+    page = "<!doctype html><title>t</title><h1>captured browser test</h1>\n"
+    for w, made in (
+        ("w1", {"notes.txt": "w1\n"}),
+        ("w2", {QUOTED: "echo hi\n"}),
+        ("w3", {"tests/leaves.sh": LEAVES}),
+        ("w4", {"qc.toml": contract, "tests/browser.sh": BROWSER, "tests/page.html": page}),
+    ):
         s.git(r, "worktree", "add", "-q", "-b", w, str(s.root / w))
-        (s.root / w / f).write_text(text)
+        for f, text in made.items():
+            (s.root / w / f).write_text(text)
         s.git(s.root / w, "add", "-A")
         s.git(s.root / w, "commit", "-qm", w)
     return r, lane
@@ -93,6 +137,7 @@ def any_runner(s: Scratch) -> None:
     text = (o / "test.output").read_text()
     assert text.count("RAN-tagged") == 1, text  # once
     assert "home writable: no" in text, text  # HOME read-only: the qc sandbox
+    assert "runner hooks: ." in text, text  # the runner's two hooks are not the case's
     q = qc(s, lane, "9", "acceptance-a", want=0)
     ls = q.out.splitlines()
     n = next(i for i, ln in enumerate(ls) if ln.startswith("PASS acceptance-a: "))
@@ -117,5 +162,85 @@ def results_unread(s: Scratch) -> None:
     assert s.git(lane, "rev-parse", "HEAD") == start, f"{lane} not reset"
 
 
+def leftover(s: Scratch) -> None:
+    repo, lane = world(s)
+    out = integrate(s, repo, "w3", 0)
+    cases = "tests/leaves.sh error, tests/tagged.sh passed"
+    want = rf"^qc capture: {CRITERION}: record ({RID}), 2 case\(s\): {cases}$"
+    m = re.search(want, out, re.MULTILINE)
+    assert m, f"want the record naming tests/leaves.sh error: {out}"
+    [x] = records(s, lane)
+    cap = json.loads((Path(x["dir"]) / "outputs" / "test.capture.json").read_text())
+    c = next(c for c in cap["cases"] if c["case"] == "tests/leaves.sh")
+    assert re.fullmatch(
+        r"left running when it ended, killed by the qc sandbox: \d+ sleep 300", c["why"]
+    ), c
+    assert "herdr" not in c["why"], c  # the sandbox's own session server is not the case's
+    q = qc(s, lane, "9", "acceptance-a", want=2)
+    ls = q.out.splitlines()
+    n = next(i for i, ln in enumerate(ls) if ln.startswith("INSUFFICIENT EVIDENCE acceptance-a"))
+    said = "\n".join(ls[n : n + 4])
+    assert "case tests/leaves.sh (tests/leaves.sh) error: left running when it ended" in said, q.out
+    assert " sleep 300" in said, q.out
+    assert len(records(s, lane)) == 1, "qc reran something"
+    assert not (s.root / "pi.log").exists(), (s.root / "pi.log").read_text()
+
+
+def shell(s: Scratch) -> str:
+    """The pin's folder in S's box data dir (where `just install-check` names it), holding the box's
+    real headless shell when one is installed, else a planted one; which."""
+    box = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    s.env["XDG_DATA_HOME"] = str(s.root / "data")
+    folder = s.root / "data" / "octo-feather" / "ms-playwright" / PIN
+    folder.mkdir(parents=True)
+    exe = "chrome-headless-shell-linux64/chrome-headless-shell"
+    found = [
+        d
+        for d in [
+            *box.glob("octo-feather/ms-playwright/*/chromium_headless_shell-*"),
+            *cache.glob("ms-playwright/chromium_headless_shell-*"),
+        ]
+        if (d / "INSTALLATION_COMPLETE").is_file() and os.access(d / exe, os.X_OK)
+    ]
+    if found:
+        (folder / found[0].name).symlink_to(found[0])
+        return f"real headless shell {found[0]}"
+    d = folder / "chromium_headless_shell-0"
+    (d / exe).parent.mkdir(parents=True)
+    (d / "INSTALLATION_COMPLETE").touch()
+    (d / exe).write_text(PLANTED)
+    (d / exe).chmod(0o755)
+    return "planted shell (no headless shell on this box)"
+
+
+def browser(s: Scratch) -> None:
+    for k in ("PLAYWRIGHT_BROWSERS_PATH", "OCTO_FEATHER_QC_PATH"):  # none passed by the caller
+        s.env.pop(k, None)
+    which = shell(s)
+    repo, lane = world(s)
+    out = integrate(s, repo, "w4", 0)
+    cases = "tests/browser.sh passed, tests/tagged.sh passed"
+    want = rf"^qc capture: {CRITERION}: record ({RID}), 2 case\(s\): {cases}$"
+    m = re.search(want, out, re.MULTILINE)
+    assert m, f"want the browser case passed in its record ({which}): {out}"
+    [x] = records(s, lane)
+    o = Path(x["dir"]) / "outputs"
+    cap = json.loads((o / "test.capture.json").read_text())
+    c = next(c for c in cap["cases"] if c["case"] == "tests/browser.sh")
+    assert c["sandbox"]["proof"], c  # it ran in the qc sandbox
+    assert any(
+        f"browser: PLAYWRIGHT_BROWSERS_PATH={s.root / 'data'}" in p for p in c["sandbox"]["proof"]
+    ), c
+    assert (o / c["screenshots"][0]).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", c
+    q = qc(s, lane, "9", "acceptance-a", want=0)
+    ls = q.out.splitlines()
+    n = next(i for i, ln in enumerate(ls) if ln.startswith("PASS acceptance-a: "))
+    assert f"decision tagged test assertions; record {m.group(1)}" in "\n".join(
+        ls[n + 1 : n + 3]
+    ), q.out
+    assert len(records(s, lane)) == 1, "qc reran something"
+
+
 if __name__ == "__main__":
-    main(any_runner, results_unread)
+    main(any_runner, results_unread, leftover, browser)
