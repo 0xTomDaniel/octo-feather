@@ -54,6 +54,10 @@ from typing import TextIO, cast
 BAD_ANSWER = 76  # EX_PROTOCOL
 REFUSED = 69  # EX_UNAVAILABLE
 PREFIX = "octo-feather-agent-"
+# A run's own scope (octo-feather-scratch --help, Run scope), and the extended attribute on its
+# cgroup naming the agent scope it is bound to (that scope's cgroup path), written as it starts.
+RUN_SCOPE = re.compile(r"octo-feather-run-[a-z][a-z0-9-]*-[0-9a-f]{8}\.scope")
+BOUND = "user.octo-feather.agent"
 ENVELOPE = {"id", "result"}
 # Herdr 0.9.5 PaneInfo: its fields, and the required ones.
 PANE_FIELDS = {
@@ -283,16 +287,23 @@ def scope_of(pid: int, pane: str) -> str | None:
 
 def agent_scope(pid: int, pane: str = r"[^/]+") -> str | None:
     """The agent scope PID runs in (its cgroup v2 path): adopt's unit for a pane PANE matches (a
-    regex; any pane by default) under this user's own manager, else None (as scope_of)."""
+    regex; any pane by default) under this user's own manager, else None (as scope_of). A PID in
+    a run scope (RUN_SCOPE) runs in the agent scope that run is bound to: its BOUND attribute,
+    read from the cgroup itself, so no user manager is asked (a qc sandbox reaches none)."""
     try:
         lines = Path(f"/proc/{pid}/cgroup").read_text().splitlines()
     except OSError:
         return None
     path = next((x[3:] for x in lines if x.startswith("0::")), "")
+    mine = f"/user@{os.getuid()}.service/"
+    if mine in path and RUN_SCOPE.fullmatch(path.rsplit("/", 1)[-1]):
+        try:
+            path = os.getxattr(f"/sys/fs/cgroup{path}", BOUND).decode()
+        except OSError:
+            return None  # a run bound to no agent scope
     name = path.rsplit("/", 1)[-1]
-    mine = f"/user@{os.getuid()}.service/" in path
     own = re.fullmatch(re.escape(PREFIX) + pane + r"-[0-9a-f]{8}\.scope", name)
-    return path if mine and own else None
+    return path if mine in path and own else None
 
 
 def oom_adj(role: str, *, exact: bool = False) -> tuple[int, str]:

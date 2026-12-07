@@ -53,8 +53,8 @@ parity_pass_cpu_seconds = 7200
 map_full_wall_seconds = 6000
 # [oom_score_adj]: the kernel's out-of-memory preference by what a loss costs, higher killed first (#1557; director's
 # ruling on #1557, issuecomment-7470792488); how herdr-spawn reads it and the floor every value keeps: herdr-comms
-# SKILL.md, Spawn an agent. run: a run's scope (gate, qc, evals, browser), cheapest to redo, first; read once run
-# scopes exist (a later #1541 ticket). worker: a worker (implementer, corrector, code-reviewer, general and other task
+# SKILL.md, Spawn an agent. run: a run's scope (gate, qc, evals, browser), cheapest to redo, first; read by
+# octo-feather-scratch run (its --help, Run scope; #1597). worker: a worker (implementer, corrector, code-reviewer, general and other task
 # roles), its work in commits. supervisor: a lane's supervisor, holding the lane's state. director, shaper: the
 # owner's dialogue, last.
 [oom_score_adj]

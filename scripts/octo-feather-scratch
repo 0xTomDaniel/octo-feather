@@ -23,8 +23,10 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       root sees it is there), records the run's peak (Space) and removes that root when CMD ends,
       green, red, or by SIGTERM, SIGINT or SIGHUP (each forwarded to CMD, then waited for), unless
       a process CMD started still uses it END_WAIT (2 s) after CMD ended (Liveness): then it is
-      left, named with its users, for a later sweep. Exits with CMD's status (128+N for signal
-      N). KIND: lowercase letters, digits and dashes.
+      left, named with its users, for a later sweep. CMD runs in a scope of its own, whose stop
+      ends such a process first (Run scope below). Exits with CMD's status (128+N for signal
+      N); 69, CMD never run, when its run scope is due and not made. KIND: lowercase letters,
+      digits and dashes.
   octo-feather-scratch keep PATH
       Moves PATH, inside a run's root, out to a kept root of that run's kind, so it outlives the
       run as failure evidence, naming it and its size on stderr and printing its new path on
@@ -109,7 +111,32 @@ peak between samples, a suite grown since); with no line of KIND, DEFAULT_NEED (
 statvfs f_bavail of the factory dir's filesystem, as df's Avail. The holders, when short: the
 factory's roots by size with their state, and the largest entries beside the factory dir (du -kx -d1
 of its parent, at most HOLDERS_S (30) s). The sweep runs first, so a refusal never counts a stale
-root. Neither the need nor the check reserves space for runs already going beside it.
+root. Neither the need nor the check reserves space for runs already going beside it. Each line
+holds too memory_peak, beside its disk peak: the run scope's cgroup v2 memory.peak as CMD ends
+(Run scope), the most memory CMD and all it started held at once, in bytes; null when the run had
+no scope of its own or the file was unreadable (Run scope, the bounds).
+
+Run scope (#1597; owner ruling 2026-12-07 #1541: an out-of-memory kill inside a run takes the run,
+never its agent's Pi, a sibling agent or the user manager). A run's CMD runs in its own transient
+systemd user scope, octo-feather-run-KIND-<hex>.scope, started through systemd's D-Bus
+StartTransientUnit (herdr-comms herdr_scope.py, as herdr-spawn's agent scope), CMD let run only
+once the scope holds it: every member at the `run` value of gate-budget.toml's [oom_score_adj]
+table (read as herdr-spawn reads it; the table and why each value sits where it does: its
+comment), so the kernel picks a run's process before any agent's; OOMPolicy=continue, so a member
+the kernel kills for memory ends alone, CMD sees it, and its scope stays for the peak; PartOf and
+BindsTo the caller's agent scope (octo-feather-agent-*.scope) when it runs in one, so closing that
+agent (herdr-close) ends its live runs. As CMD ends, green, red or by a signal, its memory.peak is
+read, then the scope stopped: what CMD left running in it ends, and the scope is gone. A run
+whose scope is due and not made (the table missing, without run, or a value out of bounds; the
+manager refusing the unit; the value not written) is refused: exit 69, the reason on stderr, CMD
+never run. The bounds, each named on stderr: a run inside a run (OCTO_FEATHER_SCRATCH_ROOT set, its
+marker's parent, or the caller in a run scope) stays in the outer run's scope, its line with no
+memory peak (the outer run's covers it), so the gate, run again under `run gate`, keeps one scope
+for all of it; no reachable systemd user manager (a container, CI without linger) or macOS: CMD
+runs unscoped as before the scope, its line with no memory peak; an unreadable memory.peak (a
+kernel before 5.19, no memory controller): none recorded. The known limit (#1541 closing note):
+inside one agent's scope Pi itself is picked when it is the largest member; run scopes at the run
+value cover the gate case.
 """
 
 from __future__ import annotations
@@ -117,9 +144,14 @@ from __future__ import annotations
 import argparse
 import contextlib
 import fcntl
+import functools
+import importlib.machinery
+import importlib.util
 import json
 import os
+import platform
 import re
+import secrets
 import shutil
 import signal
 import stat
@@ -153,6 +185,25 @@ RECENT = 7 * 86400
 SAMPLE_MIN = 5.0
 HOLDERS_S = 30
 SHORT = 75  # EX_TEMPFAIL (sysexits.h): try again once space is freed
+UNSCOPED = 69  # EX_UNAVAILABLE: a run scope due and not made (docstring, Run scope)
+KIT = Path(__file__).resolve().parents[1]
+# The run scope's gate: started outside the scope, it execs CMD only once the scope holds it (a
+# byte on fd ARGV[1]; EOF: refused, CMD never run), with the environment it was started with
+# (/proc/self/environ: Python's own locale coercion may have added LC_CTYPE since).
+GATE = """import os, sys
+r = int(sys.argv[1])
+go = os.read(r, 1)
+os.close(r)
+if not go:
+    os._exit(69)
+raw = open('/proc/self/environ', 'rb').read().split(b'\\0')
+env = dict(kv.split(b'=', 1) for kv in raw if b'=' in kv)
+try:
+    os.execvpe(sys.argv[2], sys.argv[2:], env)
+except OSError as e:
+    sys.stderr.write(f'octo-feather-scratch: run: {sys.argv[2]}: {e.strerror}\\n')
+    os._exit(127)
+"""
 
 
 @dataclass(frozen=True)
@@ -666,7 +717,159 @@ class Sampler(threading.Thread):
         return self.peak
 
 
-def record(kind: str, start: float, rc: int, s: Sampler) -> None:
+@functools.cache
+def herdr_scope():  # noqa: ANN201  (the module, loaded by path)
+    """herdr-comms's herdr_scope.py: the one reader of the oom_score_adj table and of agent
+    scopes, and the one StartTransientUnit call (docstring, Run scope)."""
+    path = KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr_scope.py"
+    loader = importlib.machinery.SourceFileLoader("herdr_scope", str(path))
+    spec = importlib.util.spec_from_loader("herdr_scope", loader)
+    assert spec  # a path loader always gives one
+    mod = sys.modules["herdr_scope"] = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def cgroup_of(pid: int | str = "self") -> str:
+    """PID's cgroup v2 path, '' when unread (gone, or no /proc)."""
+    try:
+        lines = Path(f"/proc/{pid}/cgroup").read_text().splitlines()
+    except OSError:
+        return ""
+    return next((x[3:] for x in lines if x.startswith("0::")), "")
+
+
+def said(kind: str, why: str) -> str:
+    say(f"run {kind}: {why}")
+    return why
+
+
+def unscoped(kind: str) -> str:
+    """Why a KIND run gets no scope of its own (docstring, Run scope, the bounds), named on
+    stderr; '' when it gets one."""
+    if platform.system() == "Darwin":
+        why = "macOS has no systemd user scopes: CMD runs unscoped, no memory peak recorded"
+        return said(kind, why)
+    cg = cgroup_of()
+    outer = os.environ.get(f"{ENV}_ROOT")
+    if f"/user@{os.getuid()}.service/" in cg and herdr_scope().RUN_SCOPE.fullmatch(
+        cg.rsplit("/", 1)[-1]
+    ):
+        where = f"run scope {cg.rsplit('/', 1)[-1]}"
+    elif outer:
+        where = f"the run of root {outer}"
+    else:
+        where = ""
+    if where:
+        return said(
+            kind,
+            f"a {kind} run inside {where}: CMD stays in that run's scope, no memory peak of its own"
+            " (the outer run's covers it)",
+        )
+    probe = ["busctl", "--user", "get-property", "org.freedesktop.systemd1"]
+    probe += ["/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "Version"]
+    try:
+        p = subprocess.run(probe, capture_output=True, text=True, check=False)
+        why = "" if p.returncode == 0 else (p.stderr or p.stdout).strip() or f"exit {p.returncode}"
+    except OSError as e:
+        why = str(e)
+    if why:
+        return said(
+            kind,
+            f"no reachable systemd user manager (busctl: {why}): CMD runs unscoped, no memory peak"
+            " recorded",
+        )
+    return ""
+
+
+class RunScope:
+    """A run's own transient scope (docstring, Run scope): CMD's gate and a holder in it, so its
+    cgroup and memory.peak outlive CMD until end() reads it and stops the scope."""
+
+    def __init__(self, kind: str) -> None:
+        self.unit = f"octo-feather-run-{kind}-{secrets.token_hex(4)}.scope"
+        self.cg = ""  # its cgroup, once it holds CMD's gate
+        self.asked = False  # its start asked of the manager
+        self.go_r, self.go_w = os.pipe()
+        hold_r, self.hold_w = os.pipe()
+        # The holder: in its own session, so a terminal's signals never end it; EOF on its pipe
+        # (this command's end, however it dies) ends it.
+        self.holder = subprocess.Popen(
+            ["cat"],  # noqa: S607
+            stdin=hold_r,
+            stdout=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        os.close(hold_r)
+
+    def gate(self, cmd: list[str]) -> list[str]:
+        """The command that runs CMD once the scope holds it (GATE), the gate's fd passed on."""
+        return [sys.executable, "-I", "-c", GATE, str(self.go_r), *cmd]
+
+    def start(self, child: subprocess.Popen[bytes]) -> str:
+        """CHILD (the gate) and the holder in the scope at the table's run value, bound to the
+        caller's agent scope when it runs in one, then CMD let go: '' or why not (CMD never
+        run)."""
+        os.close(self.go_r)
+        hs = herdr_scope()
+        adj, bad = hs.oom_adj("run", exact=True)
+        pids = [child.pid, self.holder.pid]
+        bad = bad or hs.prefer(pids, adj)
+        if bad:
+            return bad
+        extra: list[tuple[str, ...]] = [("MemoryAccounting", "b", "true")]
+        agent = hs.agent_scope(os.getpid())
+        if agent:
+            name = agent.rsplit("/", 1)[-1]
+            extra += [("PartOf", "as", "1", name), ("BindsTo", "as", "1", name)]
+        self.asked = True
+        if why := hs.start_scope(self.unit, pids, tuple(extra)):
+            return why
+        self.cg = cgroup_of(child.pid)
+        if not self.cg.endswith(f"/{self.unit}"):
+            return f"the run's gate {child.pid} is not in {self.unit} (its cgroup: {self.cg})"
+        if agent:  # the binding where a reader with no manager finds it (herdr_scope.agent_scope)
+            try:
+                os.setxattr(f"/sys/fs/cgroup{self.cg}", hs.BOUND, agent.encode())
+            except OSError as e:
+                return f"{hs.BOUND} on {self.unit}: {e}"
+        with contextlib.suppress(BrokenPipeError):
+            os.write(self.go_w, b"g")
+        os.close(self.go_w)
+        self.go_w = -1
+        return ""
+
+    def end(self) -> int | None:
+        """The scope's memory.peak in bytes, None when unreadable (named); then stop()."""
+        f = Path(f"/sys/fs/cgroup{self.cg}/memory.peak")
+        try:
+            peak = int(f.read_text())
+        except (OSError, ValueError) as e:
+            peak = None
+            say(
+                f"{self.unit}: memory.peak unreadable ({e}; Linux 5.19 or later with the memory"
+                " controller has it): no memory peak recorded"
+            )
+        self.stop()
+        return peak
+
+    def stop(self) -> None:
+        """The scope stopped once started (what of CMD's is left in it ended; a stop that fails
+        named), the gate's pipe closed (EOF: CMD never run) and the holder's, the holder gone."""
+        if self.asked:
+            stop = ["systemctl", "--user", "stop", self.unit]
+            p = subprocess.run(stop, capture_output=True, text=True, check=False)
+            if p.returncode != 0 and self.cg and Path(f"/sys/fs/cgroup{self.cg}").exists():
+                say(f"{self.unit} not stopped: {(p.stderr or p.stdout).strip()}")
+            self.asked = False
+        for fd in (self.go_w, self.hold_w):
+            if fd >= 0:
+                os.close(fd)
+        self.go_w = self.hold_w = -1
+        self.holder.wait()
+
+
+def record(kind: str, start: float, rc: int, s: Sampler, memory: int | None = None) -> None:
     line = {
         "kind": kind,
         "start": utc(start),
@@ -675,6 +878,7 @@ def record(kind: str, start: float, rc: int, s: Sampler) -> None:
         "pid": os.getpid(),
         "exit": rc,
         "peak": s.peak,
+        "memory_peak": memory,
         "samples": s.samples,
         "parent": os.environ.get(f"{ENV}_ROOT"),
     }
@@ -724,29 +928,44 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
         say(f"run {kind}: refused, the free space is below a {kind} run's need; nothing run")
         sys.stderr.write("".join(f"{ln}\n" for ln in lines))
         return SHORT
+    bound = unscoped(kind)
     d = new_root(f)
     fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
     fcntl.flock(fd, fcntl.LOCK_SH)
     os.set_inheritable(fd, True)  # noqa: FBT003  CMD and what it starts keep the root live (docstring)
     write_marker(d, kind)
+    scope = None
     try:
         if relay.got:
             return 128 + relay.got[0]
         env = os.environ | {"TMPDIR": str(d), f"{ENV}_ROOT": str(d), f"{ENV}_KIND": kind}
         start = time.time()
+        scope = None if bound else RunScope(kind)
         try:
-            child = relay.started(subprocess.Popen(cmd, env=env, pass_fds=(fd,)))
+            child = relay.started(
+                subprocess.Popen(cmd, env=env, pass_fds=(fd,))
+                if scope is None
+                else subprocess.Popen(scope.gate(cmd), env=env, pass_fds=(fd, scope.go_r))
+            )
         except OSError as e:
             say(f"run: {cmd[0]}: {e.strerror}")
             return 127
+        if scope and (why := scope.start(child)):
+            scope.stop()
+            child.wait()
+            say(f"run {kind}: refused, no run scope made ({why}); nothing run")
+            return 128 + relay.got[0] if relay.got else UNSCOPED
         sampler = Sampler(f, d)
         sampler.start()
         rc = child.wait()
         rc = 128 - rc if rc < 0 else rc
+        memory = scope.end() if scope else None
         sampler.stop()
-        record(kind, start, rc, sampler)
+        record(kind, start, rc, sampler, memory)
         return rc
     finally:
+        if scope:
+            scope.stop()  # once stopped, a no-op
         os.close(fd)
         discard(d, END_WAIT)  # a process CMD started, still working in it, keeps it (code review)
 

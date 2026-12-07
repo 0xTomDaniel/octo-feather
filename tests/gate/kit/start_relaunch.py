@@ -25,6 +25,7 @@ step: comms #director-relaunch)."""
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import re
@@ -33,7 +34,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from types import ModuleType
 
 from testkit import ROOT, Scratch, kit, main, unroute
 
@@ -142,10 +146,18 @@ def bus() -> bool:
     return subprocess.run(probe, capture_output=True, check=False).returncode == 0
 
 
+def herdr_scope() -> ModuleType:
+    """herdr-comms's herdr_scope.py, the kit's reader of agent scopes."""
+    assets = str(ROOT / ".agents" / "skills" / "herdr-comms" / "assets")
+    if assets not in sys.path:
+        sys.path.insert(0, assets)
+    return importlib.import_module("herdr_scope")
+
+
 def own_agent_scope() -> str:
     """The pane whose kit agent scope this process already runs in, from /proc/self/cgroup;
     '' when none."""
-    cg = next(x[3:] for x in Path("/proc/self/cgroup").read_text().splitlines() if x[:3] == "0::")
+    cg = cast("str | None", herdr_scope().agent_scope(os.getpid())) or ""  # a run's binding too
     m = AGENT_SCOPE.search(cg)
     return m.group(1) if m else ""
 
@@ -206,6 +218,29 @@ def relaunch_own_scope(s: Scratch) -> None:
         if reachable:
             stop = ["systemctl", "--user", "stop", unit]
             subprocess.run(stop, check=False, capture_output=True)
+
+
+def relaunch_own_scope_in_run(s: Scratch) -> None:
+    """comms #acceptance-director-relaunch-own-scope from inside a run (#1597): relaunch_own_scope
+    run as `octo-feather-scratch run probe` runs it in the director pane's agent scope (a real one,
+    octo-feather-agent-w0:p1-<hex>.scope), so in a run scope bound to that agent scope, with no user
+    manager reachable inside (as a qc capture's sandbox): its fallback finds the director pane's
+    agent scope through the run scope's binding, and the relaunch is refused there, exit 64."""
+    unit = f"octo-feather-agent-w0:p1-{secrets.token_hex(4)}.scope"  # as adopt names it
+    for name in ("busctl", "systemctl"):  # the box's real manager makes the run scope
+        (s.bin / name).unlink(missing_ok=True)
+    s.env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
+    s.env |= {"XDG_STATE_HOME": str(s.root / "state"), "HERDR_SESSION": ""}
+    agent = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit", unit]
+    off = ["env", "-u", "DBUS_SESSION_BUS_ADDRESS", f"XDG_RUNTIME_DIR={s.root}/none"]
+    me = [sys.executable, __file__, "relaunch_own_scope"]
+    try:
+        ran = s.run([*agent, kit("octo-feather-scratch"), "run", "probe", "--", *off, *me])
+    finally:
+        stop = ["systemctl", "--user", "stop", unit]
+        subprocess.run(stop, check=False, capture_output=True)
+    assert "--relaunch from a detached job in its own agent scope (pane w0:p1)" in ran.out, ran
+    show(f"in a run scope bound to {unit}: {ran.out}")
 
 
 def resume_same_session(s: Scratch) -> None:
@@ -382,6 +417,7 @@ if __name__ == "__main__":
         relaunch_busy,
         relaunch_short_wait,
         relaunch_own_scope,
+        relaunch_own_scope_in_run,
         resume_same_session,
         replace_outgoing,
         replace_none,
