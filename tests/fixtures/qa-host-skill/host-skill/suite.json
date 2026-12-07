@@ -1,0 +1,7 @@
+{
+  "suite": "host-skill",
+  "kind": "role-transcript",
+  "description": "A target's skill kept outside .agents/skills, host copies of it planted in HOME and the kit (tests/gate/kit/qa_sections.py host_skill): only the case repo's copy reads.",
+  "max_tool_calls": 20,
+  "timeout_s": 60
+}
