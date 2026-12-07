@@ -137,6 +137,7 @@ def any_runner(s: Scratch) -> None:
     text = (o / "test.output").read_text()
     assert text.count("RAN-tagged") == 1, text  # once
     assert "home writable: no" in text, text  # HOME read-only: the qc sandbox
+    assert "runner hooks: ." in text, text  # the runner's two hooks are not the case's
     q = qc(s, lane, "9", "acceptance-a", want=0)
     ls = q.out.splitlines()
     n = next(i for i, ln in enumerate(ls) if ln.startswith("PASS acceptance-a: "))

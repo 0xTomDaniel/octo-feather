@@ -757,11 +757,17 @@ def case_note(d: Path, case: str) -> Path:
 
 def capture_case_in(d: Path, case: str, cmd: list[str]) -> int:
     """--capture-case-in D CASE CMD: the prefix a capturing gate's runner puts before each case's command. CASE in D's
-    plan.json: CMD run as capture_case runs it, its note case_note(D, CASE); any other CASE: CMD exec'd unchanged."""
+    plan.json: CMD run as capture_case runs it, its note case_note(D, CASE); any other CASE: CMD exec'd unchanged.
+    Either way without the runner's two hooks (qc.toml [capture]): they are the runner's, so a case that runs the runner
+    itself (a runner self-test) runs it plain, never wrapped again where D is out of sight (Spec Chat replay, #1555)."""
     try:
         plan = json.loads((d / "plan.json").read_text())
     except (OSError, ValueError) as e:
         die(64, f"capture dir {d}: plan.json unread ({e}); {case} not run")
+    qc = Path(git("rev-parse", "--show-toplevel"), "qc.toml")
+    hooks: dict[str, Any] = tomllib.loads(qc.read_text(encoding="utf-8")).get("capture", {}) if qc.is_file() else {}
+    for k in ("prefix_env", "results_env"):
+        os.environ.pop(str(hooks.get(k, "")), None)
     if case not in plan:
         try:
             os.execvp(cmd[0], cmd)  # noqa: S606  an unclaimed case's command as its runner gave it, no shell between
