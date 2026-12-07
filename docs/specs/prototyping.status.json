@@ -18,8 +18,8 @@
     "acceptance-freeze-open-note": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T070928Z-d6222e22",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T020204Z-9d4dec1a",
+      "commit": "88de95dbc932202a56953007ca03e38811daaaf5",
       "tests": [
         "tests/gate/kit/prototype_freeze.py"
       ]
@@ -27,8 +27,8 @@
     "acceptance-unfreeze": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T070928Z-753d6505",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T020204Z-d3e125fb",
+      "commit": "88de95dbc932202a56953007ca03e38811daaaf5",
       "tests": [
         "tests/gate/kit/prototype_state.py"
       ]
@@ -71,8 +71,8 @@
     "acceptance-disposable-outside": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T070929Z-4e4affa6",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T020204Z-c6033964",
+      "commit": "88de95dbc932202a56953007ca03e38811daaaf5",
       "tests": [
         "tests/gate/kit/prototype_disposable.py"
       ]
@@ -91,8 +91,8 @@
     "acceptance-fixture-write": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T070929Z-1087d498",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T020205Z-c37461e3",
+      "commit": "88de95dbc932202a56953007ca03e38811daaaf5",
       "tests": [
         "tests/gate/kit/prototype_restart.py"
       ]
