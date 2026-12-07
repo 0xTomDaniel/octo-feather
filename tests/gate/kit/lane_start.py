@@ -137,24 +137,27 @@ gate-budget.toml, none there (usage_carried's usage_reserve alone), so 7.
 
 Seams (ticket #1456, recorded before any test): issue-lifecycle#acceptance-lane-start-usage-off,
 #acceptance-lane-start-usage-off-ended and rule `octo-feather-lane start` (owner ruling
-2026-12-04, #1450), the same stand-ins and scratch Pi config and state. They ride `refused`
-(usage_off_ended, usage_off), adding no gh store entry, after its room refusal: two of its seven
-lane records removed (five open), issue 905 stored well-formed again, the install's
-gate-budget.toml usage_reserve 0.5 (the recording's 62% course over the line, USAGE) and
-usage_brake_off_until:
+2026-12-04, #1450), the same stand-ins and scratch Pi config and state. refused_off_ended and
+started_off start where `refused` stands after its room refusal (after_room: its usage_carried
+start and reading, its seven lane records, two of them removed, five open), GitHub the real
+recording TAPE only (no gh store entry; started_off starts its issue, 1457), then set the
+install's gate-budget.toml usage_reserve 0.5 (the recording's 62% course over the line, USAGE) and
+usage_brake_off_until. They were `refused`'s tail, split off so each item keeps to the CPU budget
+(issue 1523, quality #acceptance-test-cpu-budget):
 
   refused  the key set to the owner's date before the room refusal (full): refused on the room
-           all the same. Then the key 2026-11-28T07:00:00Z, the route at a closed port and
+           all the same.
+  refused_off_ended  the key 2026-11-28T07:00:00Z, the route at a closed port and
            OCTO_FEATHER_NOW (NOW) after it: refused exactly as with no key (CARRIED), the line
            ending that the key passed (PASSED); nothing stored. The route replaying: the key
            `2026-12-10 03:00 UTC` (no ISO time) refused as with no key (USAGE), the line naming the
            key and its value (MALFORMED); the key the recording's Date itself, passed; the key
            0001-01-01T00:00:00+01:00, before year 1 in UTC, refused naming it (RANGE: review B1 on
-           f7039a67, the brake had failed open). Each: nothing made, no supervisor. Then the key
-           the owner's date, 2026-12-10T03:00:00Z, after the recording's Date: the lane starts,
-           stdout the room line, the usage line over the line ending `usage brake off until
+           f7039a67, the brake had failed open). Each: nothing made, no supervisor.
+  started_off  the key the owner's date, 2026-12-10T03:00:00Z, after the recording's Date: the lane
+           starts, stdout the room line, the usage line over the line ending `usage brake off until
            2026-12-10T03:00:00Z (gate-budget.toml usage_brake_off_until)` (OFF_LINE), then
-           key=gh905; the reading stored.
+           key=gh1457; the reading stored.
   sub_issue  then (usage_off_forms) usage_reserve 0.5 and the recording's reading stored, each
            start of 907 past the brake to its sub-issue refusal: a TOML date-time
            2026-12-10T04:00:00+01:00, said as 2026-12-10T03:00:00Z (OFF_LINE);
@@ -176,7 +179,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import tomllib
-from testkit import HERE, ROOT, Ran, Scratch, kit, main
+from testkit import HERE, ROOT, Ran, Scratch, kit, kit_locked, main
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -185,6 +188,11 @@ TITLE = "Lane start as one command"
 OUTCOME = "a scratch proof"
 BRIEF = "Build the lane start.\nSpec: docs/specs/issue-lifecycle.spec.html\n"
 DIRECTOR = {"OCTO_FEATHER_ROLE": "director", "HERDR_PANE_ID": "w0:p1", "HERDR_WORKSPACE_ID": "w0"}
+# Real gh 2.102.0's answers to start's two reads (`repo view`, `issue view 1457` on
+# 0xTomDaniel/octo-feather, 2026-12-06; testkit/recordings/lane-kit-refresh.json, lane_kit_refresh's
+# tape): refused_off_ended's and started_off's GitHub, the fake gh's store being frozen.
+TAPE = HERE / "recordings" / "lane-kit-refresh.json"
+TAPE_ISSUE = "1457"
 # The brake's route (issue 1346): a dummy key that must show nowhere, and the real route's answers
 # recorded by scripts/lane_brake.py record (each file's note), replayed by testkit/provider.py.
 KEY = "testkit-dummy-anthropic-key-1346"
@@ -286,7 +294,8 @@ def herdr_world(s: Scratch) -> tuple[Path, Path, str]:
     kit_origin, kit_install = s.root / "kit-origin.git", s.root / "kit-install"
     s.run(["git", "init", "-q", "--bare", "-b", "main", str(kit_origin)])
     s.run(["git", "clone", "-q", str(kit_origin), str(kit_install)])
-    s.git(kit_install, "commit", "-q", "--allow-empty", "-m", "kit")
+    kit_locked(s, kit_install)
+    s.git(kit_install, "commit", "-q", "-m", "kit")
     s.git(kit_install, "push", "-q", "origin", "main")
     s.env["OCTO_FEATHER_KIT_INSTALL"] = str(kit_install)
     origin, seed = s.root / "origin.git", s.root / "seed"
@@ -351,10 +360,11 @@ def readings(s: Scratch) -> Path:
 
 def keyless(s: Scratch, *outs: str) -> None:
     """The dummy KEY in none of OUTS, the readings, the state dir's files or the Herdr world's."""
-    files = [p for d in (s.home / ".local" / "state", s.root / "herdr") for p in d.rglob("*")]
-    for text in [*outs, *(p.read_text() for p in files if p.is_file())]:
+    # paths, not files: check-fake-gh attributes by name, and files is a store-using scenario
+    paths = [p for d in (s.home / ".local" / "state", s.root / "herdr") for p in d.rglob("*")]
+    for text in [*outs, *(p.read_text() for p in paths if p.is_file())]:
         assert KEY not in text, text
-    show(f"the key in no output and none of {len(files)} state and Herdr files")
+    show(f"the key in no output and none of {len(paths)} state and Herdr files")
 
 
 ROOM = "room: {n} of 7 lanes open"
@@ -521,8 +531,36 @@ def refused(s: Scratch) -> None:
     budget = s.root / "kit-install" / "gate-budget.toml"
     budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-12-10T03:00:00Z"\n')
     full(s, d, checkout, cmd)  # the room refusal, whatever the key says
-    usage_off_ended(s, d, checkout, cmd)
-    usage_off(s, d, checkout, cmd)
+
+
+def after_room(s: Scratch, issue: str = "905", reads: int = 0) -> tuple[Path, Path, list[str]]:
+    """S's world as `refused` leaves it after its room refusal (the module's docstring, the #1456
+    seams): the start of ISSUE (CMD) refused on the brake (usage_carried: usage_reserve 0.5, the
+    recording's reading stored), seven open lane records (lanes), two of them removed, five open.
+    GitHub is a real recording only (TAPE, its answers to start's two reads), never the store:
+    each start's `repo view` answered, READS ticket reads. The Herdr world dir, the checkout and
+    CMD."""
+    d, checkout, _ = herdr_world(s)
+    taped = {str(r["request"]).split(" ")[0]: r for r in json.loads(TAPE.read_text())}
+    s.gh.store("tape.json", [taped["repo"]] * 8 + [taped["issue"]] * reads)
+    brief = s.root / "brief.md"
+    brief.write_text(BRIEF)
+    cmd = [kit("octo-feather-lane"), "start", issue, "--goal", TITLE, "--outcome", OUTCOME]
+    cmd += ["--brief-file", str(brief)]
+    usage_carried(s, d, checkout)
+    lanes(s, 7)
+    state = s.home / ".local" / "state" / "octo-feather"
+    for k in ("gh10", "gh11"):
+        (state / "lanes" / f"{k}.toml").unlink()
+    return d, checkout, cmd
+
+
+def refused_off_ended(s: Scratch) -> None:
+    usage_off_ended(s, *after_room(s))
+
+
+def started_off(s: Scratch) -> None:
+    usage_off(s, *after_room(s, TAPE_ISSUE, reads=1))
 
 
 NEW = "Scratch lane"
@@ -897,13 +935,7 @@ def usage_off_ended(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None
     """CMD, a start of 905 in CHECKOUT (Herdr world D), five lanes open, refused with
     usage_brake_off_until past, at the Date, malformed or past UTC's range (the module's docstring,
     refused)."""
-    state = s.home / ".local" / "state" / "octo-feather"
-    for k in ("gh10", "gh11"):
-        (state / "lanes" / f"{k}.toml").unlink()
-    issue = json.loads((s.gh.dir / "issue" / "905.json").read_text()) | {"title": TITLE}
-    s.gh.store("issue/905.json", issue)
     budget = s.root / "kit-install" / "gate-budget.toml"
-
     budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-11-28T07:00:00Z"\n')
     before = readings(s).read_text()
     host = closed(s)
@@ -941,8 +973,8 @@ def ended(s: Scratch, checkout: Path, cmd: list[str], value: str, tail: str) -> 
 
 
 def usage_off(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
-    """CMD, a start of 905 in CHECKOUT (Herdr world D), started with usage_brake_off_until the
-    owner's date (the module's docstring, refused)."""
+    """CMD, a start of an issue in CHECKOUT (Herdr world D), started with usage_brake_off_until
+    the owner's date (the module's docstring, started_off)."""
     budget = s.root / "kit-install" / "gate-budget.toml"
     budget.write_text(RESERVE_HALF + 'usage_brake_off_until = "2026-12-10T03:00:00Z"\n')
     before = readings(s).read_text()
@@ -951,9 +983,10 @@ def usage_off(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
     room, usage, out = r.out.split("\n")
     assert room == ROOM.format(n=5), r.out
     assert usage == OFF_LINE.format(host=host), r.out
-    assert re.fullmatch(r"key=gh905 pane=\S+ issue=905", out), r.out
+    n = cmd[2]  # the issue started
+    assert re.fullmatch(rf"key=gh{n} pane=\S+ issue={n}", out), r.out
     show(f"key 2026-12-10T03:00:00Z, the course over 50%: printed {r.out!r}")
-    show(f"supervisor gh905 at {supervised(d, 'gh905')}")
+    show(f"supervisor gh{n} at {supervised(d, f'gh{n}')}")
     added = [json.loads(x) for x in readings(s).read_text()[len(before) :].splitlines()]
     window = {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}
     assert added == [{"at": "2026-11-28T06:19:36Z", "windows": {"7d": window}}], added
@@ -1094,6 +1127,8 @@ if __name__ == "__main__":
         started,
         unicode_title,
         refused,
+        refused_off_ended,
+        started_off,
         files,
         filed_stopped,
         sub_issue,

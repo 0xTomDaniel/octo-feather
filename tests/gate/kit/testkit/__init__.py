@@ -384,6 +384,17 @@ def tool_homes() -> dict[str, str]:
     }
 
 
+def kit_locked(s: Scratch, at: Path) -> None:
+    """AT, a scratch kit install's worktree, given what every kit install has, a pyproject.toml
+    (no dependency) and its uv.lock (the real uv, offline), staged: what the lane start's
+    environment check (scripts/kit_env.py env_check) finds in sync, with no environment synced."""
+    (at / "pyproject.toml").write_text(
+        '[project]\nname = "k"\nversion = "0"\nrequires-python = ">=3.10"\ndependencies = []\n'
+    )
+    s.run(["uv", "lock", "--offline", "--quiet"], cwd=at)
+    s.git(at, "add", "pyproject.toml", "uv.lock")
+
+
 def pnpm_store() -> str:
     """pnpm's store as the caller's HOME and the kit's dir find it (`pnpm store path`, through
     asked; one store for the kit and its test copies, owner ruling #422), for

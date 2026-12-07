@@ -9,6 +9,7 @@ Criteria:
 - [issue-lifecycle#acceptance-lane-start-rerun](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-rerun)
 - [issue-lifecycle#acceptance-lane-start-current-kit](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-current-kit)
 - [issue-lifecycle#acceptance-lane-start-kit-refreshed](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-kit-refreshed)
+- [issue-lifecycle#acceptance-lane-start-kit-env](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-kit-env)
 - [issue-lifecycle#acceptance-lane-start-clear](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-clear)
 - [issue-lifecycle#acceptance-lane-start-unread](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-unread)
 - [issue-lifecycle#acceptance-lane-start-usage](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-lane-start-usage)
@@ -25,6 +26,7 @@ Drive criterion: `issue-lifecycle#acceptance-lane-start-exists`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-rerun`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-current-kit`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-kit-refreshed`
+Drive criterion: `issue-lifecycle#acceptance-lane-start-kit-env`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-clear`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-unread`
 Drive criterion: `issue-lifecycle#acceptance-lane-start-usage`
@@ -37,6 +39,7 @@ Drive criterion: `issue-lifecycle#acceptance-lane-start-usage-off-ended`
 
 - `current-kit` with the kit install one commit behind its origin's main, the start exits 1 naming the install, its commit, main's, that it is behind main and its one fix, `octo-feather-lane kit-refresh` (no `merge --ff-only`), and makes nothing.
 - `kit-refresh` then `octo-feather-lane kit-refresh` in the clone fast-forwards the install to main, runs each refresh step ok and ends with uv's environment check ok, main's uv.lock adding a package (tinyp) the install's environment lacked; the start after it passes its kit step.
+- `kit-env` then, the install at main, tinyp uninstalled from its environment: the start exits 1 at step kit naming the install, that its environment is behind its lock (what uv's check said) and its one fix, `octo-feather-lane kit-refresh`, and makes nothing; the install is synced again for `start`.
 - `start` the director's `octo-feather-lane start 905 --goal TITLE --outcome TEXT --brief-file brief.md` in its target clone prints the brake's room line (`room: 0 of 7 lanes open`) and usage line, then `key=gh905 pane=<pane> issue=905`.
 - `brake-clear` (in `start`) the box's model route replaying the real route's recorded answers: the usage line (window 7d, 19%, the answer's Date, the route's host, burn, reset, course 62%, under 90%), one reading stored, the lane started.
 - `brake-unread` (in `files`) the route at a closed port, no reading this week stored: `usage: not read (... Connection refused); no reading this week: the brake did not stop this start`, nothing stored, the lane started.
@@ -71,6 +74,7 @@ The world, under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/lane-start/`: the kit's t
 
 - **Current kit** (`current-kit`). Run the start in the clone, the install one commit behind. Observe exit 1, stderr naming `kit install <kit-install> at <its commit> is behind main on its origin (<main's commit>` and `refresh it with octo-feather-lane kit-refresh, then rerun`, no `merge --ff-only`; no worktree, branch gh905, herdr or gh call, prompt or record.
 - **Kit refresh** (`kit-refresh`). `octo-feather-lane kit-refresh` in the clone. Observe exit 0 and stdout exactly `kit refresh: ok: kit install <kit-install> fast-forwarded <its commit>..<main's>; just vendored-fetch ok; uv sync --locked ok; pnpm install --frozen-lockfile ok; just install-check <clone> ok (no mise.toml: mise install skipped); environment check ok (uv sync --locked --offline --check)`; the install at main; tinyp in its `.venv`. The `start` case after it is the start passing its kit step.
+- **Kit env** (`kit-env`). `uv pip uninstall tinyp` from the install's `.venv`, then the start in the clone. Observe exit 1, stderr starting `octo-feather-lane start: step kit: kit install <kit-install> at <main's commit>: its environment is behind its lock (uv sync --locked --offline --check: ` naming tinyp, ending `nothing made: refresh it with octo-feather-lane kit-refresh, then rerun`; no worktree, branch gh905, herdr or gh call, prompt or record. Then `uv sync --locked` in the install, so `start` runs on an environment in sync.
 - **Start** (`start`, `brake-clear`). The route the replaying provider. Run in the clone. Observe exit 0 and stdout exactly `room: 0 of 7 lanes open`, then `usage: 7d 19% used at 2026-11-28T06:19:36Z (127.0.0.1:<port>), burn 0.37%/h (week average 0.37%/h, last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, under 90% (reserve 10%, gate-budget.toml usage_reserve)` then `key=gh905 pane=<pane> issue=905`; `usage-readings.jsonl` under the scratch state holds exactly `{"at": "2026-11-28T06:19:36Z", "windows": {"7d": {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}}}`; the dummy key in neither stream.
 - **Supervisor** (`supervisor`). `herdr agent get gh905`. Observe its pane the printed one, its `cwd` the worktree `src/target-gh905`, its workspace that pane's, and the Herdr log's one `workspace create --label gh905`.
 - **Worktree** (`worktree`). `git -C src/target-gh905 log -1 --format='%H %D'`. Observe origin's main as fetched, `HEAD -> gh905`, at `origin/main`.

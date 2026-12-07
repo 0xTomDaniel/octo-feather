@@ -20,12 +20,19 @@ stand-in, and the locked package a tiny wheel built here (zipfile), resolved fro
            lock ok, and the environment holds tinyp; start again starts the lane: exit 0,
            `key=gh1457 pane=<pane> issue=1457`, the worktree <checkout>-gh1457 on branch gh1457,
            the supervisor gh1457 at that pane in Herdr, lanes/gh1457.toml.
+  env_behind  the install at main, its lock requiring tinyp, synced by uv, passes start's kit step
+           (stopping at step read, no pane given); tinyp then uninstalled from its environment (uv
+           pip uninstall): the director's start --new exits 1 at step kit naming the install, that
+           its environment is behind its lock (what uv's check said) and kit-refresh; no ticket
+           filed (no gh call), no worktree, branch, workspace or lane record (issue 1523,
+           issue-lifecycle#acceptance-lane-start-kit-env; seam: `octo-feather-lane start`).
   kept     an install dirty, on another branch, or diverged from main: kit-refresh exits 1 naming
            why as step 3 does, the install's HEAD, branch and files as they were, no refresh step.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import re
@@ -157,6 +164,13 @@ def refreshed(s: Scratch) -> None:
     show(f"kit-refresh: exit 0, {r.out}")
 
     closed(s)
+    # The director reflected just now, so the start's background director reflection is not due
+    # (`octo-feather-lane reflect --help`, --due): its report's own gh reads (the prior counts,
+    # #1491) stay out of the start's.
+    state = s.home / ".local" / "state" / "octo-feather"
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    reflected = {"at": now, "kind": "reflection", "findings": 0, "questions": ["owner-asked"]}
+    (state / "director.handoffs.jsonl").write_text(json.dumps(reflected) + "\n")
     r = s.run(start, cwd=checkout, env=DIRECTOR | env)
     last = r.out.split("\n")[-1]
     assert re.fullmatch(r"key=gh1457 pane=\S+ issue=1457", last), r.out
@@ -164,7 +178,6 @@ def refreshed(s: Scratch) -> None:
     assert last == f"key=gh1457 pane={pane} issue=1457", r.out
     wt = checkout.with_name("target-gh1457")
     assert s.git(wt, "rev-parse", "--abbrev-ref", "HEAD") == "gh1457"
-    state = s.home / ".local" / "state" / "octo-feather"
     rec = tomllib.loads((state / "lanes" / "gh1457.toml").read_text())
     want = {"supervisor": pane, "repository": "0xTomDaniel/octo-feather", "issue": "gh1457"}
     assert {k: rec[k] for k in want} == want, rec
@@ -173,6 +186,58 @@ def refreshed(s: Scratch) -> None:
         "issue view 1457 --json number,title,body,state,url,parent,subIssues,blockedBy",
     ], s.gh.log()
     show(f"start again: exit 0, {last}; worktree {wt.name} on gh1457, lanes/gh1457.toml {rec}")
+
+
+def env_behind(s: Scratch) -> None:
+    d, checkout, _ = herdr_world(s)
+    env = tools(s)
+    k, seed = s.root / "kit-install", seeded(s)
+    tinyp(seed)
+    files = {".gitignore": ".venv/\n", ".python-version": f"{PIN}\n"}
+    source = f'\n[tool.uv.sources]\ntinyp = {{ path = "{WHEEL}" }}\n'
+    pyproject = PYPROJECT.format('"tinyp"') + source
+    for f, text in (files | {"pyproject.toml": pyproject}).items():
+        (seed / f).write_text(text)
+    s.run(["uv", "lock", "--offline"], cwd=seed, env=env)
+    s.git(seed, "add", "-A")
+    s.git(seed, "commit", "-qm", "m: tinyp")
+    s.git(seed, "push", "-q", "origin", "main")
+    s.git(k, "pull", "-q", "--ff-only")
+    s.run(["uv", "sync", "--locked", "--offline", "--quiet"], cwd=k, env=env)
+    m = s.git(seed, "rev-parse", "HEAD")
+    assert s.git(k, "rev-parse", "HEAD") == m
+
+    body, brief = s.root / "body.md", s.root / "brief.md"
+    body.write_text("b\n")
+    brief.write_text(BRIEF)
+    start = [kit("octo-feather-lane"), "start", "--new", TITLE, "--body-file", str(body)]
+    start += ["--goal", TITLE, "--outcome", OUTCOME, "--brief-file", str(brief)]
+    paneless = {"OCTO_FEATHER_ROLE": "director"}  # stops at step read, after step kit
+    err = s.run(start, cwd=checkout, env=paneless | env, want=1).err
+    assert "step kit" not in err, err
+    assert "step read: no HERDR_PANE_ID" in err, err
+    show(f"install {k} at main {m[:12]}, tinyp synced: start passes step kit, {err}")
+
+    s.run(["uv", "pip", "uninstall", "--offline", "--python", str(k / ".venv"), "tinyp"], env=env)
+    assert not list(k.glob(".venv/lib/python*/site-packages/tinyp/__init__.py"))
+    err = s.run(start, cwd=checkout, env=DIRECTOR | env, want=1).err
+    assert err.startswith(
+        f"octo-feather-lane start: step kit: kit install {k} at {m}: its environment is behind its"
+        " lock (uv sync --locked --offline --check: "
+    ), err
+    assert "tinyp" in err, err
+    assert err.rstrip().endswith(
+        "); nothing made: refresh it with octo-feather-lane kit-refresh, then rerun"
+    ), err
+    assert s.gh.log() == [], s.gh.log()  # no ticket filed, none read
+    assert sorted(p.name for p in checkout.parent.iterdir()) == ["target"]  # no worktree
+    assert s.git(checkout, "branch", "--format=%(refname:short)") == "main"
+    calls = (d / "log").read_text().splitlines() if (d / "log").exists() else []
+    assert calls == [], calls  # no workspace, tab or agent
+    assert not (d / "prompts").exists()
+    lanes = s.home / ".local" / "state" / "octo-feather" / "lanes"
+    assert not lanes.exists() or not list(lanes.iterdir()), list(lanes.iterdir())
+    show(f"tinyp removed from its environment: start exit 1, {err}")
 
 
 def kept(s: Scratch) -> None:
@@ -208,4 +273,4 @@ def kept(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(refreshed, kept)
+    main(refreshed, env_behind, kept)

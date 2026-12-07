@@ -33,14 +33,20 @@ again replays the digest's recordings again, as GitHub answers the same reads th
            2026-11-28 alone, first (its usage refusal after it, no gh call); `digest --repo
            <realcase>` prints the digest of 2026-11-28 alone (2026-11-24 before the first ask,
            2026-11-29 today), then `sha256 <12 hex>`, the sha256 of the text above it, asking
-           gh only the digest's two reads. `digest --repo <realcase> --sent <sha12>` from lane
-           gh49's supervisor's pane: refused, `only the director records a digest sent`,
-           nothing recorded, no gh call; from the director's pane with another sha: refused
-           naming both, nothing recorded; with the printed sha: exit 0, the director log's last
-           line {"at", "kind": "digest", "repo", "days": ["2026-11-28"], "prs": [51, 52, 53],
-           "sha256", "sent": true}. Then `start` prints no due line, `digest` prints `No merge
-           digest due` with no gh call, and lane gh50's merge of PR #52 tells the director no
-           digest.
+           gh only the digest's reads (the day's, then the prior counts').
+  sent_recorded  the same world and day: `digest --repo <realcase> --sent <sha12>` (the sha12
+           due_until_sent's digest prints) from lane gh49's supervisor's pane: refused, `only the
+           director records a digest sent`, nothing recorded, no gh call; from the director's pane
+           with another sha: refused naming both, nothing recorded; with the printed sha: exit 0,
+           the director log's last line {"at", "kind": "digest", "repo", "days": ["2026-11-28"],
+           "prs": [51, 52, 53], "sha256", "sent": true}. Then `start` prints no due line and
+           `digest` prints `No merge digest due`, neither with a gh call.
+  sent_merge_quiet  the same world, lane gh49 merging on 2026-11-28; next day the director's
+           `digest --repo <realcase> --sent <sha12>` (the sha12 due_until_sent's digest prints)
+           records it sent, and lane gh50's merge of PR #52 then tells the director no digest
+           (due_from_merge's same merge, nothing sent, tells it).
+  due_until_sent, sent_recorded and sent_merge_quiet were one scenario, split so each item keeps
+  to the CPU budget (issue 1523, quality #acceptance-test-cpu-budget): each pays lane gh49's merge.
 """
 
 from __future__ import annotations
@@ -50,7 +56,7 @@ import shutil
 import sys
 from typing import TYPE_CHECKING
 
-from testkit import FIXTURES, Scratch, clock, fixture, kit, main
+from testkit import FIXTURES, Scratch, clock, fixture, kit, kit_locked, main
 from testkit.realcase import REALCASE, Case, RealCase, merged_view, recorded, recordings
 
 if TYPE_CHECKING:
@@ -58,6 +64,10 @@ if TYPE_CHECKING:
 
 DIGEST = Case("realcase-gh1337", "lane-merge-digest-51", 51, "gh49", "gh50")
 TAPE_B, TAPE_DAY, PR_B = "lane-merge-digest-52", "lane-digest-1339", 52
+# The digest's prior reads (issue 1491): the realcase default branch's docs/specs listing and each
+# status file, recorded apart (testkit/scenarios/realcase-prior-1491.json), read after the
+# day's reads.
+TAPE_PRIOR = "realcase-prior-1491"
 DAY = "2026-11-28"
 CALLS = "docs/specs/gh1337-demo.calls.jsonl"
 LIST = (
@@ -80,7 +90,7 @@ def head(tape: str, pr: int) -> str:
 
 # The worked examples (tests/fixtures/merge-digest/README.md): the due digest's text, and its
 # sha256 as sha256sum gave it for that file.
-DUE_SHA = "f2c56883dddae63e4bdff4eb940073f26a101be748adc0c734405e4cacc7ffbf"
+DUE_SHA = "c2f4aa808dc49b1d6c212b0e0c7a2d424c06032476441519a2e7b7fc9bdc55b1"
 
 
 def worked(name: str) -> str:
@@ -144,23 +154,31 @@ def due_from_merge(s: Scratch) -> None:
     assert s.gh.log() == merges, f"gh calls, want the recorded merges': {s.gh.log()}"
 
 
-def due_until_sent(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-merge-digest, the start edge, `digest` with no DAY and
-    `digest --sent` (the module docstring)."""
-    w = world(s, DIGEST.tape, TAPE_DAY, TAPE_DAY, TAPE_DAY, TAPE_B)
+def day_after(s: Scratch, *tapes: str) -> tuple[RealCase, dict[str, str]]:
+    """The world (gh answering from TAPES) beside the 2026-11-24 post-merge record, lane gh49
+    merged on 2026-11-28, now the next day; a scratch kit install at its origin's main with its
+    lock; the world and the director's start environment."""
+    w = world(s, *tapes)
     (w.top / "post-merge").mkdir()
     shutil.copy(FIXTURES / "post-merge" / "gh1224.json", w.top / "post-merge")
     clock(s, merged_at(51))
     merge_a(s, w)
     clock(s, NEXT_DAY)
-    log, calls = w.top / "director.handoffs.jsonl", len(s.gh.log())
     kit_origin, kit_clone = s.root / "kit-origin.git", s.root / "kit-install"
     s.run(["git", "init", "-q", "--bare", str(kit_origin)])
     s.run(["git", "clone", "-q", str(kit_origin), str(kit_clone)])
-    s.git(kit_clone, "commit", "-q", "--allow-empty", "-m", "kit")
+    kit_locked(s, kit_clone)
+    s.git(kit_clone, "commit", "-q", "-m", "kit")
     s.git(kit_clone, "push", "-q", "origin", "HEAD:main")
     s.git(kit_clone, "fetch", "-q", "origin")
-    start = {**DIRECTOR, "OCTO_FEATHER_KIT_INSTALL": str(kit_clone)}
+    return w, {**DIRECTOR, "OCTO_FEATHER_KIT_INSTALL": str(kit_clone)}
+
+
+def due_until_sent(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-merge-digest, the start edge and `digest` with no DAY (the
+    module docstring)."""
+    w, start = day_after(s, DIGEST.tape, TAPE_DAY, TAPE_PRIOR)
+    calls = len(s.gh.log())
     r = shown(s.run([kit("octo-feather-lane"), "start"], want=1, env=start), ["start"])
     due = DUE.replace(f" --repo {REALCASE}", "")
     assert r.out == due, r.out
@@ -170,7 +188,16 @@ def due_until_sent(s: Scratch) -> None:
     r = w.lane("digest", "--repo", REALCASE)
     sha = DUE_SHA[:12]
     assert r.out == f"{worked('due')}\n\nsha256 {sha}", r.out
-    assert s.gh.log()[calls:] == [str(x["request"]) for x in recordings(TAPE_DAY)], s.gh.log()
+    reads = [str(x["request"]) for t in (TAPE_DAY, TAPE_PRIOR) for x in recordings(t)]
+    assert s.gh.log()[calls:] == reads, s.gh.log()
+
+
+def sent_recorded(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-merge-digest, `digest --sent` and the start edge once sent
+    (the module docstring)."""
+    w, start = day_after(s, DIGEST.tape, *[TAPE_DAY, TAPE_PRIOR] * 2)
+    log = w.top / "director.handoffs.jsonl"
+    sha = DUE_SHA[:12]  # what due_until_sent's digest prints
     before = log.read_text()
 
     sent = ["digest", "--repo", REALCASE, "--sent", sha]
@@ -194,6 +221,19 @@ def due_until_sent(s: Scratch) -> None:
     r = w.lane("digest", "--repo", REALCASE)
     assert r.out.startswith("No merge digest due"), r.out
     assert len(s.gh.log()) == calls, s.gh.log()[calls:]
+
+
+def sent_merge_quiet(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-merge-digest, the merge edge once sent (the module docstring)."""
+    w = world(s, DIGEST.tape, TAPE_DAY, TAPE_PRIOR, TAPE_B)
+    (w.top / "post-merge").mkdir()
+    shutil.copy(FIXTURES / "post-merge" / "gh1224.json", w.top / "post-merge")
+    clock(s, merged_at(51))
+    merge_a(s, w)
+    clock(s, NEXT_DAY)
+    sent = ["digest", "--repo", REALCASE, "--sent", DUE_SHA[:12]]
+    ok = shown(s.run([kit("octo-feather-lane"), *sent], env=DIRECTOR), sent)
+    assert ok.out.startswith(f"recorded sent: merge digest of {DAY}, sha256 {DUE_SHA[:12]}"), ok.out
     merge_b(s, w)
     assert digest_told(w) == [], w.told()
 
@@ -208,7 +248,7 @@ def digest_lists_the_day(s: Scratch) -> None:
     and prints #51 (tier 1), #52 (tier 2, its one clarifying call as the bundle's merged main
     holds it) and #53 (merged outside the merge command, no recorded ask) in merge order, each
     in the form `octo-feather-lane --help`, digest, gives. Exit 0."""
-    w = world(s, DIGEST.tape, TAPE_B, TAPE_DAY)
+    w = world(s, DIGEST.tape, TAPE_B, TAPE_DAY, TAPE_PRIOR)
     m2 = merge_commit(TAPE_B, PR_B)
     merge_a(s, w)
     merge_b(s, w)
@@ -216,7 +256,7 @@ def digest_lists_the_day(s: Scratch) -> None:
     assert s.gh.log() == merges, f"gh calls, want the recorded merges': {s.gh.log()}"
 
     r = w.lane("digest", DAY, "--repo", REALCASE)
-    day = [str(x["request"]) for x in recordings(TAPE_DAY)]
+    day = [str(x["request"]) for t in (TAPE_DAY, TAPE_PRIOR) for x in recordings(t)]
     assert s.gh.log() == merges + day, f"the digest's gh calls: {s.gh.log()[len(merges) :]}"
     prs = {p["number"]: p for p in json.loads(recorded(TAPE_DAY, LIST))}
     assert sorted(prs) == [51, 52, 53], sorted(prs)
@@ -251,10 +291,18 @@ def digest_lists_the_day(s: Scratch) -> None:
             f"#53 {p53['title']} (tier not recorded: no merge record) {p53['url']}, merge "
             f"{p53['mergeCommit']['oid']}"
         ),
+        "",
+        (
+            f"Prior criteria on the default branch ({REALCASE}, docs/specs/*.status.json; neither "
+            "owed nor proven):"
+        ),
+        "  gh1491-prior-a: 2 prior",  # the recording: realcase PR #78's two specs with prior rows
+        "  gh1491-prior-b: 1 prior",
+        "  total: 3 prior in 2 of 6 specs",  # its 6 status files
     ]
     text = "\n".join(want)
     assert text == worked("day"), r.out
-    assert r.out == f"{text}\n\nsha256 9cd5a28ddf39", r.out
+    assert r.out == f"{text}\n\nsha256 3039b39f56ea", r.out
 
 
 def shown(r: Ran, args: list[str]) -> Ran:
@@ -266,4 +314,4 @@ def shown(r: Ran, args: list[str]) -> Ran:
 
 
 if __name__ == "__main__":
-    main(digest_lists_the_day, due_from_merge, due_until_sent)
+    main(digest_lists_the_day, due_from_merge, due_until_sent, sent_recorded, sent_merge_quiet)
