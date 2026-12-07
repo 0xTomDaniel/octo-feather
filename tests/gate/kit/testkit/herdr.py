@@ -71,11 +71,12 @@ A file `prompt-watch` holding a path makes each `agent prompt` note, a line in `
 agent_status, terminal_id, focused, revision}: PaneInfo's required fields), as Herdr 0.9.5
 does; `pane process-info --pane P` gives P's `shell_pid`: the agent's `shell_pid` a
 scenario wrote (a real process standing in for the pane's shell), else a stand-in shell it starts
-(a real process, ending once this world's dir is gone) and records, and as its one foreground
-process the agent's `pi_pid` a scenario wrote (a real process standing in for its Pi: pid, name,
-argv and cwd read from its /proc, as Herdr does), else none; `tab close` and `workspace
-close` send each closed pane's shell and its Pi (`pi_pid`) SIGHUP, as Herdr's close hangs up the
-pane's terminal.
+(a real process, ending once this world's dir is gone, running a file `run-P` a scenario writes in
+the world's dir once, as its child, within a second: a command typed into the pane) and records,
+and as its one foreground process the agent's `pi_pid` a scenario wrote (a real process standing
+in for its Pi: pid, name, argv and cwd read from its /proc, as Herdr does), else none; `tab close`
+and `workspace close` send each closed pane's shell and its Pi (`pi_pid`) SIGHUP, as Herdr's close
+hangs up the pane's terminal.
 `pane read` shows a ready Pi prompt; `pane send-keys|send-text` log only. `agent list` prints every
 agent in Herdr's envelope ({"id", "result": {"agents"}}), as `agent get` shows one, with AgentInfo's
 other required fields (terminal_id, focused, revision) as `pane list` gives them; a file
@@ -248,25 +249,40 @@ class World:
         if not isinstance(g.get("shell_pid"), int):
             import subprocess  # noqa: PLC0415 (lazy: the module comment above)
 
-            # One process, no child: it ends the moment this world's dir is removed (the scenario's
-            # end; inotify IN_DELETE_SELF), else in 600 s, where inotify is missing polled each
-            # second; a SIGHUP (a close) ends it at once, leaving nothing behind.
+            # One process, no child of its own: it ends the moment this world's dir is removed
+            # (the scenario's end; inotify IN_DELETE_SELF), else in 600 s, where inotify is missing
+            # polled each second; a SIGHUP (a close) ends it at once. Each second it runs a
+            # scenario's run-PANE once as its child (a command typed into the pane), reaping what
+            # ended.
             pane_shell = (
-                "import ctypes, os, select, sys, time\n"
+                "import ctypes, os, select, subprocess, sys, time\n"
                 "d = sys.argv[1]\n"
+                "run, ran = (os.path.join(d, f'{x}-{sys.argv[2]}') for x in ('run', 'ran'))\n"
                 "try:\n"
                 "    c = ctypes.CDLL(None, use_errno=True); fd = c.inotify_init1(0o2000000)\n"
                 "except AttributeError:\n"
                 "    fd = -1\n"
-                "if fd >= 0 and c.inotify_add_watch(fd, os.fsencode(d), 0x400) >= 0:\n"
-                "    select.select([fd], [], [], 600)\n"
-                "else:\n"
-                "    end = time.time() + 600\n"
-                "    while os.path.isdir(d) and time.time() < end:\n"
+                "if fd >= 0 and c.inotify_add_watch(fd, os.fsencode(d), 0x400) < 0:\n"
+                "    fd = -1\n"
+                "end = time.time() + 600\n"
+                "while os.path.isdir(d) and time.time() < end:\n"
+                "    try:\n"
+                "        os.rename(run, ran)\n"
+                "        subprocess.Popen(['sh', ran])\n"
+                "    except OSError:\n"
+                "        pass\n"
+                "    try:\n"
+                "        while os.waitpid(-1, os.WNOHANG)[0]:\n"
+                "            pass\n"
+                "    except ChildProcessError:\n"
+                "        pass\n"
+                "    if fd >= 0:\n"
+                "        select.select([fd], [], [], 1)\n"
+                "    else:\n"
                 "        time.sleep(1)\n"
             )
             shell = subprocess.Popen(
-                [sys.executable, "-c", pane_shell, str(self.dir)],
+                [sys.executable, "-c", pane_shell, str(self.dir), p[0]],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
