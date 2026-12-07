@@ -106,8 +106,9 @@ Inner (`inner` mode, srt's command, the caller's uid, no capabilities; the judge
      running when it was read, or the outside window when none was (Pi's launch, extensions, between calls)
   9. post-run: wait up to 10 s for the spend ledger's detached writers, count agents, stop and delete the
      sandbox session, kill and count every other process in the PID namespace (srt's own bridges aside); one
-     cleanup line on stderr and the record on QC_FD_POST; then the run's spend lines (the scratch ledger's
-     spend.jsonl, {"spend": [...]}) and with QC_SHOTS=1 the files the run wrote to $QC_SCREENSHOTS ({"shots":
+     cleanup line on stderr and the record on QC_FD_POST (`killed`, each `PID CMDLINE`; `session_server`,
+     of those the process step 6 started as HERDR --session S server, never the run's); then the run's spend
+     lines (the scratch ledger's spend.jsonl, {"spend": [...]}) and with QC_SHOTS=1 the files the run wrote to $QC_SCREENSHOTS ({"shots":
      [[name, base64]...]}); exiting makes the kernel kill anything left (bubblewrap's PID 1 ends the namespace)
 Then setup:
   10. the recorder's line {attempts, recorded, gh_misses, gh_miss_log, opens} (or {attempts_error}), opens the open
@@ -1856,14 +1857,15 @@ def inner(cfgp: str) -> NoReturn:
         say(
             f"ok   run record: shims first on PATH for {', '.join(c['recs'])} (each runs the next one of its name unchanged)"
         )
+    server_pid = None  # this sandbox's own session server (9: never the run's leftover)
     if HERDR:
-        subprocess.Popen(
+        server_pid = subprocess.Popen(
             [HERDR, "--session", S, "server"],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             start_new_session=True,
-        )
+        ).pid
         for _ in range(50):
             if t(HERDR, "--session", S, "workspace", "list") == 0:
                 break
@@ -2213,7 +2215,7 @@ def inner(cfgp: str) -> NoReturn:
     check(dirty.count("\n") == 0, f"worktree clean at {dirty}")
     if fails:
         say(f"proof failed ({fails} checks); judge not started (exit 66)")
-        reap(base, HERDR, S)
+        reap(base, HERDR, S, server_pid)
         sys.exit(66)
 
     # 8. the judge, the recorder told first: the open record starts once it answers (QC_OPENS=judge: the judge tells it).
@@ -2257,7 +2259,7 @@ def inner(cfgp: str) -> NoReturn:
         headless = max(0, len(open(f"{SCR}/agents.log").read().splitlines()) - 1)
     except OSError:
         headless = 0
-    killed = reap(base, HERDR, S)
+    killed, server = reap(base, HERDR, S, server_pid)
     left = len(nsprocs(base))
     say(
         f"cleanup: agents started {headless + panes} (headless pi {headless}, Herdr panes {panes}); leftover processes killed {len(killed)}, left {left} (the kernel kills those as PID 1 exits); session {S} stopped and deleted"
@@ -2269,6 +2271,7 @@ def inner(cfgp: str) -> NoReturn:
             "headless_pi": headless,
             "herdr_panes": panes,
             "killed": killed,
+            "session_server": server,
             "left_after_kill": left,
         }
     )
@@ -2308,7 +2311,11 @@ def nsprocs(base: set[str]) -> list[str]:
     return out
 
 
-def reap(base: set[str], herdr: str, session: str) -> list[str]:
+def reap(
+    base: set[str], herdr: str, session: str, server: int | None
+) -> tuple[list[str], list[str]]:
+    """Every process left in the namespace killed, each named `PID CMDLINE[:80]`; and of those, this sandbox's own
+    Herdr session server: SERVER, the process step 6 started as HERDR --session SESSION server, never the run's."""
     if herdr:
         for a in (("session", "stop", session), ("session", "delete", session)):
             subprocess.run([herdr, *a], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -2329,7 +2336,7 @@ def reap(base: set[str], herdr: str, session: str) -> list[str]:
         with contextlib.suppress(OSError):
             os.kill(int(p), 9)
     time.sleep(0.3)
-    return killed
+    return killed, [k for k in killed if k.split(" ", 1)[0] == str(server)]
 
 
 def main(a: list[str]) -> None:

@@ -30,6 +30,10 @@ tags = 'cp tags.json "$OCTO_FEATHER_QC_TAGS"'
 [entry]
 command = "true"
 
+[capture]
+prefix_env = "GATE_CASE_PREFIX"
+results_env = "GATE_RESULTS"
+
 [services]
 
 [fixture]

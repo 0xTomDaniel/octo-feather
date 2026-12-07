@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 
 from lane_merge import World
 from lane_post_merge_teardown import World as Teardown
+from slot import settles
 from testkit import Scratch, kit, main
 
 if TYPE_CHECKING:
@@ -118,4 +119,4 @@ def teardown_waits(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(refresh_waits, teardown_waits)
+    main(*map(settles, (refresh_waits, teardown_waits)))

@@ -94,7 +94,7 @@ def scenario() -> None:
             body = "echo light\n" if name == "light" else f"python3 -c '{BURN}'\n"
             (s / "tests" / f"{name}.sh").write_text(f"#!/usr/bin/env bash\n{head}{body}")
             (s / "tests" / f"{name}.sh").chmod(0o755)
-        drop = ("HERDR_SESSION", "OCTO_FEATHER_QC_CLAIMS", "OCTO_FEATHER_QC_CAPTURE_DIR")
+        drop = ("HERDR_SESSION", "OCTO_FEATHER_QC_CLAIMS", "GATE_CASE_PREFIX", "GATE_RESULTS")
         env = {k: v for k, v in os.environ.items() if k not in drop}
         env |= {"XDG_STATE_HOME": str(Path(t, "xdg")), "GATE_RECIPES": ""}
         trend = Path(t, "xdg", "octo-feather", "check-runs.jsonl")
