@@ -63,12 +63,12 @@ for p in g h; do printf '#!/usr/bin/env bash\n# criterion: carry#acceptance-%s\n
 for p in a b c f g; do echo "$p v1" > "src/$p"; done
 echo "seed v1" > fixtures/seed
 demo() { printf '[demo."carry#acceptance-%s"]\ncommand = %s\ncovers = ["src/%s"]\n' "$1" "$2" "$1"; }
-{ printf 'format = 2\n[entry]\ncommand = "true"\n[services]\n[fixture.seed]\nreset = "true"\npath = "fixtures/seed"\n[values]\n'
+{ printf 'format = 2\n[entry]\ncommand = "true"\n[capture]\nprefix_env = "GATE_CASE_PREFIX"\nresults_env = "GATE_RESULTS"\n[services]\n[fixture.seed]\nreset = "true"\npath = "fixtures/seed"\n[values]\n'
   demo a '"echo a ok"'; demo b '"echo b ok"'; demo c '"echo c ok"'; demo e '"echo e broke >&2; exit 3"'
   printf '[demo."carry#acceptance-%s"]\ncovers = ["src/%s"]\n' f f g g; demo i '"echo needs a GPU, none here >&2; exit 77"'; } > qc.toml
 git add -A; git commit -qm target
 git checkout -qb lane
-gate() { set +e; out="$(timeout -k 5 300 env OCTO_FEATHER_QC_CLAIMS="carry#acceptance-g carry#acceptance-h" just check 2>&1)"; rc=$?; set -e
+gate() { set +e; out="$(timeout -k 5 300 env OCTO_FEATHER_QC_CLAIMS="carry#acceptance-g carry#acceptance-h" octo-feather-gate full 2>&1)"; rc=$?; set -e
   [[ "$rc" == 0 ]] || fail "claims gate at $(git rev-parse --short HEAD): $rc: $out"; }
 qcrun() { # WANT-EXIT ID...: just qc for PR ${PR:-9} on the lane's head
   local want="$1"; shift; head="$(git rev-parse HEAD)"
