@@ -543,7 +543,7 @@ def drive_install_check(f: Feature) -> None:
             and re.search(r"(?m)^agent-browser (browser (ok  /|(MISSING|UNREADABLE IN THE QC SANDBOX) .*; agent-browser install)|MISSING)", c.out)
             and re.search(r"(?m)^pi +(version \S+ ok|WRONG VERSION)", c.out)
             and re.search(r"(?m)^agent-browser (version \S+ ok|WRONG VERSION|MISSING)", c.out)
-            and re.search(r"(?m)^gh +NOT authenticated \(gh auth login\)$", c.out)
+            and re.search(r"(?m)^gh +(NOT authenticated \(gh auth login\)|FAILED \S+ on \S+, the active account gh acts as: .*; re-authenticate it: gh auth refresh -h \S+)$", c.out)
             and re.search(r"(?m)^tracker \S+ \(target " + re.escape(c.kit) + r"\)$", c.out))
     # The model check, its own recipe (spec remote#host-models), offline: each role model's call cannot reach the
     # proxy, so no model is called and each is UNREACHABLE with its roles and the fix; the key never printed.

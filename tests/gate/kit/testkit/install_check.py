@@ -4,7 +4,9 @@ justfile run in a target as `just -f KIT/justfile install-check [TARGET]` (#996)
 
 Stand-ins, only for systems the kit does not own: Herdr, the testkit's herdr (FAKES; the recipe
 only finds it on PATH); GitHub, the testkit's gh over a tape of real gh's `gh auth status`
-(testkit/recordings/install-check.json; each install-check run asks it once, so the log is
+(plain, --active and --json hosts: testkit/recordings/install-check.json, one saved account;
+install-check-inactive-dead.json and install-check-active-dead.json, two, #1521; each
+install-check run asks it once, so the log is
 cleared before each run); Pi, tests/fixtures/install-check/pi, at the pin unless PI_STUB_VERSION
 says another, each call logged (nomodel reads it), which also plays the model proxy for
 `just install-check-models` (the testkit's other Pi stand-ins, classify-stub/pi and pi_agent.py,
@@ -115,7 +117,7 @@ class Box:
             "PI_STUB_LOG": str(self.calls),
             "PI_STUB_VERSION": self.pin,
         }
-        (s.gh.dir / "tape.json").write_text(GH_TAPE.read_text())
+        self.tape(GH_TAPE)
         self.stub("rg", "exit 0")
         self.stub("systemctl", f'[ "$1 $2" = "--user show" ] && exec cat "{t}/unit"\nexit 1')
         self.unit("active", "enabled")
@@ -171,6 +173,10 @@ class Box:
         p.write_text(f"#!/bin/sh\n{body}\n")
         p.chmod(0o755)
         return p
+
+    def tape(self, recordings: Path) -> None:
+        """The fake gh answering from RECORDINGS, a tape of real gh's (testkit/recordings)."""
+        (self.s.gh.dir / "tape.json").write_text(recordings.read_text())
 
     def unit(self, active: str, file: str) -> None:
         """The review service's state as `systemctl --user show` answers it."""
