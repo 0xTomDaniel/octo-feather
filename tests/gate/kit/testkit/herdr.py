@@ -247,9 +247,25 @@ class World:
         if not isinstance(g.get("shell_pid"), int):
             import subprocess  # noqa: PLC0415 (lazy: the module comment above)
 
-            loop = 'i=0; while [ -d "$0" ] && [ $i -lt 600 ]; do sleep 1; i=$((i+1)); done'
+            # One process, no child: it ends the moment this world's dir is removed (the scenario's
+            # end; inotify IN_DELETE_SELF), else in 600 s, where inotify is missing polled each
+            # second; a SIGHUP (a close) ends it at once, leaving nothing behind.
+            pane_shell = (
+                "import ctypes, os, select, sys, time\n"
+                "d = sys.argv[1]\n"
+                "try:\n"
+                "    c = ctypes.CDLL(None, use_errno=True); fd = c.inotify_init1(0o2000000)\n"
+                "except AttributeError:\n"
+                "    fd = -1\n"
+                "if fd >= 0 and c.inotify_add_watch(fd, os.fsencode(d), 0x400) >= 0:\n"
+                "    select.select([fd], [], [], 600)\n"
+                "else:\n"
+                "    end = time.time() + 600\n"
+                "    while os.path.isdir(d) and time.time() < end:\n"
+                "        time.sleep(1)\n"
+            )
             shell = subprocess.Popen(
-                ["sh", "-c", loop, str(self.dir)],  # noqa: S607
+                [sys.executable, "-c", pane_shell, str(self.dir)],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,

@@ -30,6 +30,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 from gate_recipes_first import gate, gate_env, kit_copy
+from slot import settles
 from testkit import ROOT, Scratch, main
 
 if TYPE_CHECKING:
@@ -245,4 +246,4 @@ def turn(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(fast, heavy, turn)
+    main(*map(settles, (fast, heavy, turn)))

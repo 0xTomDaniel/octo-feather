@@ -5,7 +5,7 @@ Status: PARTIAL. The full gate on the box's real slot was refused (lane gh1542 q
 
 Kit under test: worktree gh1542-w5 at 4c7478c8 (the lane head 20638af4 plus the slot-refusal repair). Spec Chat:
 `git clone https://github.com/0xTomDaniel/spec-chat /tmp/replay1555/repo` at origin/main dcd23ae, its remote then
-removed (nothing fetched into, committed to or pushed to 0xTomDaniel/spec-chat or /home/exedev/src/spec-chat).
+removed (nothing fetched into, committed to or pushed to 0xTomDaniel/spec-chat or ~/src/spec-chat).
 Scratch layout: `/tmp/replay1555/repo` (main = origin/main), lane worktree `lane` on branch `gh1542`, worker
 `w1` (commit 2db22a8: the additions below), `probe` (w1 plus two probe files, condition 2), `smoke` (a copy whose
 `check` runs four files).
@@ -82,9 +82,9 @@ Spec Chat's AGENTS.md would say how a test declares its criteria (the header lin
 ## Caller environment the capture needs on this box (no Spec Chat or kit change)
 
 ```sh
-export PLAYWRIGHT_CORE=/home/exedev/.npm/_npx/13ab0715f9f30c2e/node_modules/playwright-core   # 1.64.1
-export PLAYWRIGHT_BROWSERS_PATH=/home/exedev/.local/share/octo-feather/ms-playwright/1.64.1   # outside ~/.cache
-export OCTO_FEATHER_QC_PATH=/home/exedev/.local/share/mise/installs/node/22.23.3/bin          # node in the sandbox
+export PLAYWRIGHT_CORE=~/.npm/_npx/13ab0715f9f30c2e/node_modules/playwright-core   # 1.64.1
+export PLAYWRIGHT_BROWSERS_PATH=~/.local/share/octo-feather/ms-playwright/1.64.1   # outside ~/.cache
+export OCTO_FEATHER_QC_PATH=~/.local/share/mise/installs/node/22.23.3/bin          # node in the sandbox
 ```
 
 Why each: condition 2 (c) below.
@@ -170,7 +170,7 @@ FAIL tests/runtime-review-index.mjs
 
 ```
 $ OCTO_FEATHER_QC_PATH=.../node/22.23.3/bin PLAYWRIGHT_CORE=... SPEC_CHAT_TEST_WRAP=... sh scripts/run-tests tests/runtime-pin-marker.mjs
-browserType.launch: Executable doesn't exist at /home/exedev/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell
+browserType.launch: Executable doesn't exist at ~/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell
 FAIL tests/runtime-pin-marker.mjs
 ```
 

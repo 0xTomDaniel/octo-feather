@@ -68,6 +68,7 @@ from typing import TYPE_CHECKING
 
 from fast_slot_free import LOWEST, PANE, TIER, agent, box, held, status
 from gate_recipes_first import gate_env
+from slot import settles
 from testkit import FIXTURES, ROOT, Scratch, main
 
 if TYPE_CHECKING:
@@ -464,16 +465,21 @@ def e2e_only(s: Scratch) -> None:
 
 if __name__ == "__main__":
     main(
-        slot_free,
-        chooses,
-        behind,
-        unchanged,
-        one_script,
-        listed,
-        absent,
-        full_pass,
-        diff_base,
-        incremental,
-        no_venv,
-        e2e_only,
+        *map(
+            settles,
+            (
+                slot_free,
+                chooses,
+                behind,
+                unchanged,
+                one_script,
+                listed,
+                absent,
+                full_pass,
+                diff_base,
+                incremental,
+                no_venv,
+                e2e_only,
+            ),
+        )
     )

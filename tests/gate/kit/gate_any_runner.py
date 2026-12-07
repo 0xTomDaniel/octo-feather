@@ -34,6 +34,7 @@ import time
 from typing import TYPE_CHECKING
 
 import lane_report
+from slot import settles
 from testkit import FIXTURES, Scratch, kit, main
 from testkit.qc import target
 
@@ -206,4 +207,4 @@ def gate_time(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(slot, slot_failed, gate_time)
+    main(*map(settles, (slot, slot_failed, gate_time)))

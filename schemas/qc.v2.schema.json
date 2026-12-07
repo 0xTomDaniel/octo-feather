@@ -15,7 +15,8 @@
       "required": ["prefix_env", "results_env"],
       "properties": {
         "prefix_env": {"description": "The variable whose words the runner puts before each case's command, then the case id as one argument (the id the `tags` collector writes); unset or empty: the command alone", "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$"},
-        "results_env": {"description": "The variable naming the file the runner appends one JSON line to per case it ran: {\"case\": ..., \"outcome\": \"passed|failed|skipped|error\"} and optional seconds, why, test, output (octo-feather-qc --help, --capture-store)", "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$"}
+        "results_env": {"description": "The variable naming the file the runner appends one JSON line to per case it ran: {\"case\": ..., \"outcome\": \"passed|failed|skipped|error\"} and optional seconds, why, test, output (octo-feather-qc --help, --capture-store)", "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$"},
+        "browser": {"description": "True when the captured tagged tests drive a headless browser: each captured case gets the [browser] key's pin as a browser demo does, PLAYWRIGHT_BROWSERS_PATH bound read-only in its qc sandbox (needs [browser]); default false", "type": "boolean"}
       },
       "additionalProperties": false
     },
