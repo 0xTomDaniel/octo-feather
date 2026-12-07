@@ -233,10 +233,10 @@ class Scratch:
         its own line, shared-NAME (GATE_SHARED_CPU: tests/gate/conftest.py); each file whose path
         (relative to the scratch) matches a LINKED glob (fnmatch: `*` crosses `/`) hard-linked, not
         copied, where one filesystem holds both: files no case and no tool writes, as pnpm links
-        its store's package files into node_modules. Outside a gate run, BUILD fills this scratch
-        itself."""
+        its store's package files into node_modules. Outside a gate run, or in the qc sandbox (its
+        private /tmp has no run dir), BUILD fills this scratch itself."""
         run = os.environ.get("GATE_RUN_DIR")
-        if not run:
+        if not run or not Path(run).is_dir():
             build(self)
             return
         tree, done = Path(run) / f"prepared-{name}", Path(run) / f"prepared-{name}.done"

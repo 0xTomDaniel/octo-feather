@@ -4,6 +4,24 @@
 Which tier runs and when (checkpoints, provisional heads, the shared-machinery list):
 issue-lifecycle #lanes-checkpoints. What the fast tier runs: quality #recipe-fast.
 
+  octo-feather-gate full
+      The full gate of any target, run in its worktree at HEAD: `just check` (no arguments, so full
+      by construction), its exit the gate's, and around it the qc capture (quality #qc-capture), the
+      one command a full gate with the lane's claims runs through (octo-feather-integrate's full
+      tier). With OCTO_FEATHER_QC_CLAIMS set (even empty; space-separated <spec>#<anchor>): the
+      claims widen with `octo-feather-qc --stale` (the criteria the lane's commits make stale, the
+      prior ones), each must name a criterion (that anchor in docs/specs/<spec>.spec.html), and the
+      plan is the claimed tagged cases from the gate's own collector (qc.toml `tags`, else the
+      pytest default: octo-feather-qc --help, tagged_cases); then a capture dir D holds the plan,
+      the target's own prefix variable (qc.toml [capture] prefix_env) is set to `octo-feather-qc
+      --capture-case-in D` and its results variable (results_env) to D/results.jsonl, the claims are
+      left out of the run's environment (the runner only produces), and after the run D goes to
+      `octo-feather-qc --capture-store` (run.json: the claims, head and clean tree at start,
+      command, tier full, exit). A store that fails fails the gate (exit 1 when the run passed); a
+      run refused before anything ran (exit 75: octo-feather-slot --help) stores nothing. Refused
+      before anything runs, exit 64, naming why: a claim naming no criterion, claimed tagged cases
+      with no [capture] in qc.toml, the stale criteria or the tagged cases unknown, a contract
+      octo-feather-contract refuses. Without the claims: `just check` alone.
   octo-feather-gate checkpoint START [--full] [--no-fast]
       In a lane worktree whose HEAD is the candidate head integrated onto START: the tier, `full` or
       `fast`, on line 1, why on line 2. --no-fast: the repo has no fast recipe. Paths are matched by
@@ -104,15 +122,23 @@ import argparse
 import ast
 import datetime as dt
 import hashlib
+import importlib.machinery
+import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 from collections import Counter
 from pathlib import Path
-from typing import TypedDict, cast
+from typing import TYPE_CHECKING, NoReturn, TypedDict, cast
+
+if TYPE_CHECKING:
+    import types
+
+import tomllib
 
 LIST = "shared-machinery.txt"
 NOTES = "refs/notes/octo-feather-gate"
@@ -876,6 +902,113 @@ def untouched(action: str, file: Path, mise_state: str, run_tmp: str) -> int:
     return 0
 
 
+CLAIMS = "OCTO_FEATHER_QC_CLAIMS"
+CLAIM = re.compile(r"^([a-z0-9][a-z0-9._-]*)#([A-Za-z0-9][A-Za-z0-9._-]*)$")
+QC = Path(__file__).resolve().parent / "octo-feather-qc"
+REFUSED = 75  # refused before anything ran (octo-feather-slot --help): nothing to store
+
+
+def refuse(why: str) -> NoReturn:
+    sys.stderr.write(f"octo-feather-gate full: {why}; nothing ran\n")
+    sys.exit(64)
+
+
+def names_criterion(root: Path, claim: str) -> bool:
+    m = CLAIM.match(claim)
+    spec = root / "docs" / "specs" / f"{m.group(1)}.spec.html" if m else None
+    anchor = f'data-anchor="{m.group(2)}"' if m else ""
+    return bool(spec and spec.is_file() and anchor in spec.read_text(encoding="utf-8"))
+
+
+def qc_module() -> types.ModuleType:
+    """octo-feather-qc loaded as a module: the plan uses its contract check and its tagged-case
+    collector (one mechanism, as octo-feather-qc loads other kit scripts)."""
+    loader = importlib.machinery.SourceFileLoader("octo_feather_qc", str(QC))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    assert spec is not None
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def arrange(root: Path, env: dict[str, str]) -> tuple[Path, list[str]]:
+    """The claims' capture arranged before the run (--help, full): the capture dir holding
+    plan.json, and the claims; ENV given the target's two hook variables. Refused (exit 64)
+    before anything runs."""
+    p = subprocess.run([QC, "--stale"], cwd=root, capture_output=True, text=True, check=False)
+    if p.returncode:
+        refuse(
+            "the criteria this lane's commits make stale are unknown (octo-feather-qc --stale, "
+            f"exit {p.returncode}: {p.stderr.strip()[-300:]})"
+        )
+    claims = list(dict.fromkeys([*os.environ.get(CLAIMS, "").split(), *p.stdout.split()]))
+    if bad := [c for c in claims if not names_criterion(root, c)]:
+        refuse(
+            f"{CLAIMS}: {' '.join(bad)} names no criterion: want <spec>#<anchor> with that "
+            "anchor in docs/specs/<spec>.spec.html"
+        )
+    qc = qc_module()
+    qc.contract_demos(str(root))  # a contract octo-feather-contract refuses: refused (exit 64)
+    contract = root / "qc.toml"
+    doc = tomllib.loads(contract.read_text(encoding="utf-8")) if contract.is_file() else {}
+    route: dict[str, str] = doc.get("capture", {})
+    tagged: dict[str, list[str]] = qc.tagged_cases(str(root)) if claims else {}
+    plan: dict[str, dict[str, list[str] | str]] = {}
+    for c in claims:
+        for case in tagged.get(c, []):
+            got = plan.setdefault(case, {"criteria": [], "source": case})["criteria"]
+            cast("list[str]", got).append(c)
+    if plan and not route:
+        refuse(
+            f"claimed tagged cases ({' '.join(sorted(plan))}) and qc.toml declares no capture "
+            "route, [capture]: prefix_env and results_env, the names its test runner gives a "
+            "per-case command prefix and a results file (quality spec #qc-capture)"
+        )
+    d = Path(tempfile.mkdtemp(prefix="qc-capture-"))
+    (d / "plan.json").write_text(json.dumps(plan))
+    if route:  # words, as sh splits an unquoted variable (the runner's `$PREFIX CASE CMD`)
+        env[route["prefix_env"]] = " ".join([str(QC), "--capture-case-in", str(d)])
+        env[route["results_env"]] = str(d / "results.jsonl")
+    return d, claims
+
+
+def store(d: Path, claims: list[str], head: str, rc: int, *, clean: bool) -> int:
+    """The run's records from capture dir D (octo-feather-qc --capture-store): the gate's exit,
+    1 when the store failed after a green run."""
+    if rc == REFUSED:
+        sys.stderr.write(f"octo-feather-gate full: just check refused (exit {rc}): none stored\n")
+        return rc
+    run = {"claims": claims, "head_at_start": head, "clean_at_start": clean}
+    run |= {"command": "just check", "tier": "full", "exit": rc}
+    (d / "run.json").write_text(json.dumps(run))
+    sys.stdout.flush()
+    s = subprocess.run([QC, "--capture-store", d], check=False).returncode
+    if s:
+        sys.stderr.write(
+            f"octo-feather-gate full: octo-feather-qc --capture-store exited {s}: the claimed "
+            "criteria have no record from this run; the gate fails\n"
+        )
+    return rc or (1 if s else 0)
+
+
+def full() -> int:
+    """--help, full: the target's full gate, the claims' capture around it."""
+    root = Path(git("rev-parse", "--show-toplevel").strip())
+    os.chdir(root)
+    env = {k: v for k, v in os.environ.items() if k != CLAIMS}
+    # The one place around a target's full gate: the lane's heavy slot hold and its gate-time
+    # line (#1553), and a memory admission check (#1541), go here, around the run below.
+    capture = arrange(root, env) if CLAIMS in os.environ else None
+    head, clean = git("rev-parse", "HEAD").strip(), not git("status", "--porcelain").strip()
+    rc = subprocess.run(["just", "check"], env=env, check=False).returncode  # noqa: S607
+    if capture is None:
+        return rc
+    try:
+        return store(capture[0], capture[1], head, rc, clean=clean)
+    finally:
+        shutil.rmtree(capture[0], ignore_errors=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         prog="octo-feather-gate",
@@ -883,6 +1016,7 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("full")
     c = sub.add_parser("checkpoint")
     c.add_argument("start")
     c.add_argument("--full", action="store_true")
@@ -908,8 +1042,8 @@ def main() -> int:
     u.add_argument("--mise-state", default="")
     u.add_argument("--run-tmp", default="")
     a = ap.parse_args()
-    if a.cmd == "untouched":
-        return untouched(a.action, a.file, a.mise_state, a.run_tmp)
+    if a.cmd in ("full", "untouched"):
+        return full() if a.cmd == "full" else untouched(a.action, a.file, a.mise_state, a.run_tmp)
     if a.cmd == "checkpoint":
         tier, why = checkpoint(a.start, full=a.full, fast=not a.no_fast)
         sys.stdout.write(f"{tier}\n{why}\n")

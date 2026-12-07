@@ -9,7 +9,7 @@ route pi-role and herdr-spawn export to a pane, so a gate run in a pane of any s
 one outside Herdr does. Items share one dir per gate run, GATE_RUN_DIR, where tests/lib/prepared.py prepares the
 template installs several items repeat, once per run (pytest-xdist's documented "session fixture once" pattern: the
 xdist workers' shared tmp dir, the parent of each worker's basetemp; pytest keeps its last 3 basetemps); an item run
-through the qc capture gets none (its sandbox's /tmp is private) and prepares its own.
+in the qc sandbox, whose /tmp is private, finds no such dir there and prepares its own (prepared.py, testkit).
 Each item's processes carry its name, GATE_ITEM (a recipe, or a tests/*.sh path), unless a gate this item runs
 inside already set it: the coverage map of `just fast-map` files each process under the outermost item.
 A tests/*.sh tagged with a criterion it proves carries one header line (its leading `#` lines) per criterion, `# criterion: <spec>#<anchor>`
@@ -28,7 +28,7 @@ if "GATE_RECIPES" not in os.environ:
 RECIPES = os.environ["GATE_RECIPES"].split()
 PANE = ("OCTO_FEATHER_PARENT", "OCTO_FEATHER_SESSION_ID", "OCTO_FEATHER_ROLE", "OCTO_FEATHER_SPEND_SPACE",
         "OCTO_FEATHER_OPERATING_MODEL",
-        "OCTO_FEATHER_QC_CLAIMS", "OCTO_FEATHER_QC_CAPTURE_DIR")   # this run's capture (conftest.py): a nested gate captures nothing
+        "OCTO_FEATHER_QC_CLAIMS", "GATE_CASE_PREFIX", "GATE_RESULTS")   # this run's capture hooks (conftest.py): a nested gate captures nothing
 SCRIPTS = sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob("tests/*.sh"))
 TAG = re.compile(r"# criterion: (\S+)")
 SKIP = 77
@@ -57,8 +57,6 @@ def run(cmd: list[str], run_dir: str, item: str, qc_command: Callable[[list[str]
     env.setdefault("GATE_ITEM", item)
     env["TMPDIR"] = os.path.realpath(os.environ.get("TMPDIR") or "/tmp")
     argv = qc_command(cmd) if qc_command else cmd
-    if argv != cmd:   # a captured case runs alone in its qc sandbox, whose /tmp is private: it shares no run dir
-        del env["GATE_RUN_DIR"]
     rc = subprocess.run(argv, cwd=ROOT, env=env).returncode
     if rc == SKIP:
         pytest.skip(f"{' '.join(cmd)} exited {SKIP}, skipped (why: its output, Captured stdout/stderr)")

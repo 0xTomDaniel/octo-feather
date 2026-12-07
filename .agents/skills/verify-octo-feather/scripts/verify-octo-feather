@@ -2446,7 +2446,7 @@ TAGGED = {   # the one-execution drives' scratch tests: acceptance-a's passes, a
 
 def drive_tagged(f: Feature, feature: str, anchor: str, *, two: bool = False) -> None:
     """One execution for suite and QC on a scratch target whose gate is the kit's runner (tests/gate/ copied unchanged):
-    its full gate told the claim (OCTO_FEATHER_QC_CLAIMS=demo#ANCHOR) runs the tagged test once in the qc sandbox and
+    its full gate told the claim (OCTO_FEATHER_QC_CLAIMS=demo#ANCHOR octo-feather-gate full) runs the tagged test once in the qc sandbox and
     stores one record naming the case and its outcome; `just qc` then judges ANCHOR from that record, rerunning nothing.
     TWO: a second spec too, other (the demo spec, anchors acceptance-c and acceptance-d), acceptance-c tagged on
     tests/other.sh: the one gate claims both specs' criteria, and one `just qc` names both status files and both ids,
@@ -2472,7 +2472,8 @@ def drive_tagged(f: Feature, feature: str, anchor: str, *, two: bool = False) ->
         shutil.copy(f"{kit}/tests/gate/{g}", r / "tests" / "gate")
     (r / ".gitignore").write_text(".pytest_cache/\n__pycache__/\n")
     (r / "pytest.ini").write_text("[pytest]\ntestpaths = tests/gate\naddopts = --strict-markers --junitxml=.pytest_cache/junit.xml\n")
-    (r / "qc.toml").write_text('format = 2\n[entry]\ncommand = "true"\n[services]\n[fixture]\n[values]\n' + "".join(   # each passing
+    (r / "qc.toml").write_text('format = 2\n[entry]\ncommand = "true"\n[capture]\nprefix_env = "GATE_CASE_PREFIX"\n'
+                               'results_env = "GATE_RESULTS"\n[services]\n[fixture]\n[values]\n' + "".join(   # each passing
         f'[demo."{c}"]\ncovers = ["tests"]\n' for c in ("demo#acceptance-a", "other#acceptance-c")))   # one's paths (#qc-results)
     (r / "justfile").write_text('export GATE_RECIPES := "check-ok"\nexport OCTO_FEATHER_CHECK_RUN := `check-gate-free --run`\n'
                                 "check: check-tests\ncheck-ok:\n    @true\ncheck-tests *args:\n"
@@ -2509,7 +2510,7 @@ def drive_tagged(f: Feature, feature: str, anchor: str, *, two: bool = False) ->
     rid = r"([0-9]{8}T[0-9]{6}Z-[0-9a-f]{8})"
     # The final full gate, told the lane's claims: one record each, the case and its outcome named; each test ran once.
     f.pre = ["env", "-C", str(r), f"OCTO_FEATHER_QC_CLAIMS={' '.join(f'{s}#{a}' for s, a, _, _ in crits)}"]
-    f.run("gate", "just", "check")
+    f.run("gate", "octo-feather-gate", "full")
     store("gate")
 
     def gate_holds(c: Case) -> bool:
@@ -3965,7 +3966,7 @@ def ci_scope(f: Feature, lang: str, r: Path, sc: Path, git: Callable[..., str]) 
 def drive_starter_acceptance(f: Feature) -> None:
     """A template-born repo's starter criterion proven by its tagged acceptance test, per template: `just new-repo`, its
     packages from the box's caches offline, its status file made and committed; its full gate told the claim
-    (OCTO_FEATHER_QC_CLAIMS=app#acceptance-hello-json just check) stores one record naming the tagged case passed; `just
+    (OCTO_FEATHER_QC_CLAIMS=app#acceptance-hello-json octo-feather-gate full) stores one record naming the tagged case passed; `just
     qc` on the starter criterion then judges it PASS from that record, reruns nothing (no new record), runs no demo and
     no judge, and builds it naming the record, its commit and the test. The stub classifier at the model boundary."""
     sc = RUN_DIR / "scratch" / "starter-acceptance"
@@ -4001,7 +4002,7 @@ def drive_starter_acceptance(f: Feature) -> None:
 
         # The final full gate, told the claim: one record, its tagged case named passed.
         f.pre = ["env", "-C", str(r), f"OCTO_FEATHER_QC_CLAIMS={cid}"]
-        f.run(f"{lang}-gate", "just", "check")
+        f.run(f"{lang}-gate", "octo-feather-gate", "full")
         f.pre = []
         store(f"{lang}-gate")
 

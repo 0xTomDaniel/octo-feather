@@ -1,0 +1,9 @@
+#!/bin/sh
+# This target's collector of tagged tests, running none: {test: [<spec>#<anchor>, ...]} on stdout, from each
+# tests/*.sh header line `# Criterion: <spec>#<anchor>`.
+printf '{'; sep=''
+for f in tests/*.sh; do
+  ids=$(sed -n 's/^# Criterion: \([^ ]*\)$/"\1"/p' "$f" | paste -sd, -)
+  [ -z "$ids" ] || { printf '%s"%s":[%s]' "$sep" "$f" "$ids"; sep=','; }
+done
+printf '}\n'

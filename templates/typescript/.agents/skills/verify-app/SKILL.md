@@ -82,10 +82,10 @@ The kept record is this repo's evidence store (octo-feather quality spec `#evide
 
 ## Acceptance
 
-The starter criterion `app#acceptance-hello-json` is proven by its acceptance test, the end-to-end test in `tests/cli.e2e.test.ts` tagged with it through a Vitest tag (`{ tags: ["<spec>#<anchor>"] }`), its command run through `qcCommand` (`tests/qc-capture.ts`) (octo-feather quality spec `#qc-capture`). The lane's final full gate, told the claims, runs it once in the qc sandbox and stores its record; `just qc` judges the criterion from that record by the test's own assertions, with no separate demo (`qc.toml` declares none for it):
+The starter criterion `app#acceptance-hello-json` is proven by its acceptance test, the end-to-end test in `tests/cli.e2e.test.ts` tagged with it through a Vitest tag (`{ tags: ["<spec>#<anchor>"] }`), its command run through `qcCommand` (`tests/qc-capture.ts`) (octo-feather quality spec `#qc-capture`). The lane's final full gate, run through the octo-feather kit's `octo-feather-gate full` (its `just integrate --full` runs it), told the claims, runs it once in the qc sandbox and stores its record; `just qc` judges the criterion from that record by the test's own assertions, with no separate demo (`qc.toml` declares none for it):
 
 ```
-OCTO_FEATHER_QC_CLAIMS=app#acceptance-hello-json just check          # prints: qc capture: app#acceptance-hello-json: record <id>, 1 case(s): ... passed
+OCTO_FEATHER_QC_CLAIMS=app#acceptance-hello-json octo-feather-gate full   # prints: qc capture: app#acceptance-hello-json: record <id>, 1 case(s): ... passed
 just qc docs/specs/app.status.json <PR> acceptance-hello-json        # PASS ...; evidence complete; decision tagged test assertions; record <id>
 ```
 

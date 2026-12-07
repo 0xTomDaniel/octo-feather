@@ -1,0 +1,19 @@
+# The fixture target's driver contract (quality spec #qc-contract): its runner's two hooks named under [capture].
+format = 2
+tags = 'sh scripts/test-tags > "$OCTO_FEATHER_QC_TAGS"'
+
+[entry]
+command = "true"
+
+[capture]
+prefix_env = "FX_TEST_WRAP"
+results_env = "FX_TEST_RESULTS"
+
+[services]
+
+[fixture]
+
+[values]
+
+[demo."demo#acceptance-a"]
+covers = ["tests"]

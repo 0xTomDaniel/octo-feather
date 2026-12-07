@@ -32,6 +32,8 @@ scripts/stash-guard/git shell
 scripts/octo-feather-state shell
 tests/fixtures/herdr-say/herdr shell
 tests/fixtures/herdr-spawn/herdr shell
+tests/fixtures/sh-runner/scripts/run-tests shell
+tests/fixtures/sh-runner/scripts/test-tags shell
 
 # `language-exempt`: paths scripts/check-languages does not scan, each with its reason.
 # Each template is a target repo with its own gate and check-languages.

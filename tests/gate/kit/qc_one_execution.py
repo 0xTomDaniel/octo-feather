@@ -2,18 +2,19 @@
 #acceptance-one-execution, #acceptance-one-execution-incomplete), through commands: a scratch
 target whose gate is the kit's runner (tests/gate/ copied unchanged) has one test tagged `#
 criterion: demo#acceptance-a` (it leaves its declared artifact out/a.txt), one tagged
-demo#acceptance-b that skips (exit 77), and one untagged. Its full gate, told the claims
-(OCTO_FEATHER_QC_CLAIMS), runs each tagged test once in the qc sandbox and appends one record
-per criterion naming each case, its outcome, fixtures and artifacts; octo-feather-qc then judges
-acceptance-a pass from that record and acceptance-b insufficient evidence naming the skipped
-case, rerunning nothing (no new record, no demo, no judge). A gate without claims captures
-nothing; a claim naming no criterion, or a narrowed run with claims, stops the gate before any
-test runs. Two specs (issue-lifecycle spec #qc-interim): the target gains other.spec.html, its
-acceptance-c tagged on tests/other.sh; one full gate claims both specs' criteria, and one qc run
-naming both status files judges each from that gate's records and commits both in one
-status-only commit; an id in no named status file or in two is a usage error before anything
-runs. The fake herdr, a pi that only logs: no model. Those targets and their claims gates are
-prepared once per gate run (build, build_captured, build_two)."""
+demo#acceptance-b that skips (exit 77), and one untagged. Its full gate (octo-feather-gate full),
+told the claims (OCTO_FEATHER_QC_CLAIMS), runs each tagged test once in the qc sandbox and
+appends one record per criterion naming each case, its outcome, fixtures and artifacts;
+octo-feather-qc then judges acceptance-a pass from that record and acceptance-b insufficient
+evidence naming the skipped case, rerunning nothing (no new record, no demo, no judge). A gate
+without claims captures nothing; a claim naming no criterion, or a run told the claims outside
+octo-feather-gate full, stops the gate before any test runs. Two specs (issue-lifecycle spec
+#qc-interim): the target gains other.spec.html, its acceptance-c tagged on tests/other.sh; one
+full gate claims both specs' criteria, and one qc run naming both status files judges each from
+that gate's records and commits both in one status-only commit; an id in no named status file or
+in two is a usage error before anything runs. The fake herdr, a pi that only logs: no model.
+Those targets and their claims gates are prepared once per gate run (build, build_captured,
+build_two)."""
 
 from __future__ import annotations
 
@@ -39,6 +40,9 @@ check-tests *args:
 QC_TOML = """format = 2
 [entry]
 command = "true"
+[capture]
+prefix_env = "GATE_CASE_PREFIX"
+results_env = "GATE_RESULTS"
 [services]
 [fixture.seed]
 reset = "true"
@@ -101,9 +105,11 @@ def world(s: Scratch, name: str = "oe") -> Path:
 
 
 def gate(s: Scratch, *args: str, want: int | None = 0, claims: str | None = None) -> Ran:
-    """The target's gate (`just check`, or ARGS) told CLAIMS, bounded; WANT None: any exit."""
+    """The target's full gate (`octo-feather-gate full`, or `just ARGS`) told CLAIMS, bounded; WANT
+    None: any exit."""
     env = {CLAIMS: claims} if claims else {}
-    cmd = ["timeout", "-k", "5", "300", "just", *(args or ("check",))]
+    run = ["just", *args] if args else [kit("octo-feather-gate"), "full"]
+    cmd = ["timeout", "-k", "5", "300", *run]
     p = subprocess.run(
         cmd, cwd=s.root / "repo", env={**s.env, **env}, capture_output=True, text=True, check=False
     )
@@ -138,8 +144,9 @@ def captured(s: Scratch) -> tuple[Path, dict[str, Any]]:
 
 
 def claims_refused(s: Scratch) -> None:
-    """A claim naming no criterion, and a narrowed gate run with claims: each refused before any
-    test runs, no record appended."""
+    """A claim naming no criterion (octo-feather-gate full), and a gate run told the claims that
+    is not octo-feather-gate full (a narrowed one): each refused before any test runs, no record
+    appended."""
     world(s)
     g = gate(s, want=None, claims="demo#acceptance-nope")
     assert g.rc != 0, f"a claim naming no criterion: exit 0: {g.out}"
@@ -149,7 +156,7 @@ def claims_refused(s: Scratch) -> None:
         s, "check-tests", CASE.format("tests/accept.sh"), want=None, claims="demo#acceptance-a"
     )
     assert g.rc != 0, f"a narrowed capturing run: exit 0: {g.out}"
-    assert "needs the full gate" in g.out, g.out
+    assert "needs the full gate run through the kit's octo-feather-gate full" in g.out, g.out
     assert not re.search(r"RAN-accept|qc capture:", g.out), g.out
     assert records(s) == [], "a refused gate appended records"
 

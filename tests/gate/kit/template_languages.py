@@ -68,9 +68,8 @@ def claims_gate(s: Scratch) -> None:
     `just qc` judges the criterion from its record (Repo.qc_judges)."""
     r = Repo(s, "python")
     r.gate_recipes("check-scripts")
-    ran, rec = r.claims_gate(
-        TEST, "just", "check-tests", "--testmon-noselect", "--color=no", env=TWO
-    )  # just check, uncoloured
+    uncoloured = {"PYTEST_ADDOPTS": "--color=no"}
+    ran, rec = r.claims_gate(TEST, "octo-feather-gate", "full", env=TWO | uncoloured)
     kinds(ran.out)
     r.qc_judges(rec, TEST)
 

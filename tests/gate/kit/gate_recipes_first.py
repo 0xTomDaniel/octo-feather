@@ -51,7 +51,8 @@ OUTER = (
     "HERDR_SESSION",
     "VIRTUAL_ENV",
     "OCTO_FEATHER_QC_CLAIMS",
-    "OCTO_FEATHER_QC_CAPTURE_DIR",
+    "GATE_CASE_PREFIX",
+    "GATE_RESULTS",
 )
 SLOT = """#!/usr/bin/env bash
 echo "slot $*" >> "$PROBE"
