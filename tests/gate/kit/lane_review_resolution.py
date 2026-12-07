@@ -5,7 +5,9 @@
 comments posted and edited. `octo-feather-lane resolution` prints a conflicted merge's remerge
 diff and its files; `verdict --resolution` posts a verdict naming the merge and only those
 files; merge-ask passes on the earlier review verdict with it and refuses without it, naming the
-merge; a fix commit after the reviewed head needs a full review.
+merge; a fix commit after the reviewed head needs a full review. The blocking resolution verdict
+carries the shadow labels of its Finding lines and logs its would-be note (issue-lifecycle
+#acceptance-finding-shadow; #1588).
 
 The lane rebuilds, byte for byte, the commits the recording pushed (lane_ci_start's identity and
 dates, on its ROOT, the scratch base branch holding the recording's workflow): main B; the lane's
@@ -33,17 +35,25 @@ if TYPE_CHECKING:
 # closed, both branches deleted. Rewritten for #1220 (no live PR write): the two review verdict
 # writes' request bodies (the reports now carry Range, the comment its rounds) and those comment
 # bodies where later views echo them; every answer as recorded. Rewritten for #1588: the blocking
-# report's Finding line and the comment's Shadow line, in that write and the views echoing it.
+# report's Finding lines and the comment's shadow lines, in that write and the views echoing it.
 TAPE = Path(__file__).parent / "testkit" / "recordings" / "lane-review-resolution.json"
 PR = 946
 STATUS = "docs/specs/demo.status.json"
 ST = ("--status", STATUS)
 CLEAR = "Findings: none blocking.\nChecks: none\nVerdict: clear\n"
+# The blocking resolution report: one rule block and one robustness block whose starting state the
+# reviewer set by hand (issue-lifecycle #acceptance-finding-shadow; #1588).
+ROBUST = (
+    "Finding: block | class: lost-edit | kind: robustness | at: app.py | from: a checkout whose "
+    "app.py was edited after the merge | planted: app.py edited by hand | fix: refuse"
+)
 BLOCKING = (
     "Findings: the resolution drops main.\n"
     "Finding: block | class: dropped-main | kind: rule | at: app.py | "
-    "breaks: issue-lifecycle#lanes-one-head\nChecks: none\nVerdict: blocking\n"
+    f"breaks: issue-lifecycle#lanes-one-head\n{ROBUST}\nChecks: none\nVerdict: blocking\n"
 )
+REASON = "state set by hand: app.py edited by hand; no public command produces its starting state"
+PANE = "w9:p1"  # the lane's supervisor pane, its record lanes/gh930.toml
 RESOLVED = "Merge main, conflict resolved"
 
 
@@ -220,7 +230,7 @@ def resolution(s: Scratch) -> None:
     lane.setpr(h["h2"], lane.body(h["h2"], h["m"], want + "\n"))
     r = lane.lane(0, "merge-ask", str(PR), *ST)
     assert want in r.out.split("\n"), f"pass did not print the Reviewed proof: {r.out}"
-    lane.lane(0, "verdict", str(PR), m12, str(s.root / "blocking"), "--resolution")
+    shadow(lane, m12)
     r = lane.lane(1, "merge-ask", str(PR), *ST)
     assert f"Review verdict: merge {m12} '{RESOLVED}' resolved a conflict" in r.err, (
         f"blocking resolution verdict kept the review: {r.err}"
@@ -229,6 +239,38 @@ def resolution(s: Scratch) -> None:
     fix_commit(lane, want)
     clean_merge(lane)
     no_criterion(lane)
+
+
+def shadow(lane: Lane, m12: str) -> None:
+    """issue-lifecycle#acceptance-finding-shadow: the blocking resolution report, one rule block and
+    one block whose start the reviewer set by hand, posted from the lane supervisor's pane: the
+    comment says blocking, labels the robustness block with its reason, counts 1 of 2, and one
+    shadow line lands in the lane's log."""
+    s = lane.s
+    lanes = s.root / "xdg" / "octo-feather" / "lanes"
+    lanes.mkdir(parents=True, exist_ok=True)
+    (lanes / "gh930.toml").write_text(f'supervisor = "{PANE}"\n')
+    s.env["HERDR_PANE_ID"] = PANE
+    lane.lane(0, "verdict", str(PR), m12, str(s.root / "blocking"), "--resolution")
+    del s.env["HERDR_PANE_ID"]
+    sent = [x for x in s.gh.log() if x.startswith("api -X PATCH ")][-1]
+    body = json.loads(sent.split(" --input ", 1)[1].rsplit(" --jq ", 1)[0])["body"]
+    head = body.split("\n### Findings\n", 1)[0]
+    assert head.endswith(
+        f"\nVerdict: blocking\nChecks: none\nWould be note: lost-edit ({REASON})\n"
+        "Shadow: 1 of 2 blocks would be notes\n"
+    ), head
+    lines = [json.loads(x) for x in (lanes / "gh930.handoffs.jsonl").read_text().splitlines()]
+    assert [{k: v for k, v in x.items() if k != "at"} for x in lines] == [
+        {
+            "kind": "shadow",
+            "pr": PR,
+            "head": lane.h["m"],
+            "class": "lost-edit",
+            "where": "app.py",
+            "reason": REASON,
+        }
+    ], lines
 
 
 def fix_commit(lane: Lane, want: str) -> None:

@@ -1,25 +1,21 @@
 """The scenarios of tests/gate/kit/test_lane_verdict_findings.py (its items), this file their
-command (testkit.main): a code review's blocking findings carry labelled `Finding:` lines that
-`octo-feather-lane verdict` checks in form and labels in shadow (issue-lifecycle
-#lanes-review-findings, #acceptance-finding-fields, #acceptance-finding-kind-form,
-#acceptance-finding-shadow; #1588).
+command (testkit.main): `octo-feather-lane verdict` checks the form of a code review's labelled
+`Finding:` lines (issue-lifecycle #lanes-review-findings, #acceptance-finding-fields,
+#acceptance-finding-kind-form; #1588). The shadow labels (#acceptance-finding-shadow) are proved
+on a recorded PR's verdict comment by tests/gate/kit/lane_review_resolution.py.
 
-The recorded case is lane_verdict_rounds.py's (its docstring): PR #1216 in the fake gh at head
-ffba6ee7, offline, and round 2's recorded report (tests/fixtures/verdict-rounds/round2.md,
-`Verdict: blocking`, one block of class unexercised-smoke), each scenario adding the lines its
-reviewer would write: `Range: 6eaf8c7b..ffba6ee7` and the `Finding:` lines it names. The
-robustness block is lane gh1459's partial-promotion block of report 168605ef as
-evidence/gh1586-replay/gh1459.labels.json labels it (a smudge filter and a kill set by hand). The
-lane log is the one `octo-feather-handoff spawn --caller` finds: the scratch state's
-lanes/gh1121.toml names the caller's HERDR_PANE_ID its supervisor.
+The report is round 2 of PR #1216 as recorded (tests/fixtures/verdict-rounds/round2.md,
+`Verdict: blocking`, one block of class unexercised-smoke; lane_verdict_rounds.py's docstring),
+each case adding the lines its reviewer would write: `Range: 6eaf8c7b..ffba6ee7` and the
+`Finding:` lines it names. The robustness block is lane gh1459's partial-promotion block of
+report 168605ef as evidence/gh1586-replay/gh1459.labels.json labels it. Every refusal comes
+before verdict reads the PR: the testkit's gh is never called.
 """
 
 from __future__ import annotations
 
-import json
-
-from lane_verdict_rounds import R2, ROUND2_FINDING, Lane
-from testkit import Scratch, fixture, main
+from lane_verdict_rounds import R2, ROUND2_FINDING
+from testkit import Scratch, fixture, kit, main
 
 RANGE = "6eaf8c7b..ffba6ee7"
 RULE = ROUND2_FINDING.strip()
@@ -29,22 +25,19 @@ ROBUST = (
     f" | from: a clean lane whose promotion is killed inside the final checkout | {PLANTED}"
     " | fix: recover"
 )
-PANE = "w9:p1"
 
 
-def post(ln: Lane, findings: str, want: int = 0, name: str = "r") -> str:
-    """Round 2's recorded report with FINDINGS (lines) and its Range, posted at ffba6ee7: stderr."""
-    p = ln.s.root / f"{name}.md"
-    p.write_text(fixture("verdict-rounds/round2.md") + findings + f"Range: {RANGE}\n")
-    return ln.lane("verdict", "1216", R2[:12], str(p), want=want).err
-
-
-def refused(ln: Lane, cases: list[tuple[str, str]]) -> None:
-    """Each (findings, want) is refused, its stderr holding WANT, nothing written."""
+def refused(s: Scratch, cases: list[tuple[str, str]]) -> None:
+    """Round 2's recorded report with each case's findings (lines) and its Range, posted for PR
+    #1216 at ffba6ee7: refused, its stderr holding the case's want, before any gh call."""
     for n, (findings, want) in enumerate(cases):
-        err = post(ln, findings, want=1, name=f"refused{n}")
-        assert want in err, f"{findings!r}: want {want!r}: {err}"
-    assert ln.s.gh.writes() == 0, "a refused verdict wrote"
+        p = s.root / f"refused{n}.md"
+        p.write_text(fixture("verdict-rounds/round2.md") + findings + f"Range: {RANGE}\n")
+        r = s.run(
+            [kit("octo-feather-lane"), "verdict", "1216", R2[:12], str(p)], want=1, cwd=s.root
+        )
+        assert want in r.err, f"{findings!r}: want {want!r}: {r.err}"
+    assert s.gh.log() == [], f"a refused verdict called gh: {s.gh.log()}"
 
 
 def finding_fields(s: Scratch) -> None:
@@ -52,11 +45,9 @@ def finding_fields(s: Scratch) -> None:
     `Finding: block` line (as recorded, or with its line only quoted or fenced: outside the reader
     scope), and a Finding line missing a field its kind needs, naming the finding and the field;
     nothing written."""
-    ln = Lane(s)
-    ln.pr(R2)
     none = "report says `Verdict: blocking` with no `Finding: block` line"
     refused(
-        ln,
+        s,
         [
             ("", none),
             (f"> {RULE}\n", none),
@@ -102,11 +93,9 @@ def finding_kind_form(s: Scratch) -> None:
     """issue-lifecycle#acceptance-finding-kind-form: a rule, criterion or test block carrying
     from, planted, flow, fix or seen is refused, saying a block with a reproduction is robustness
     whatever it cites; a test block names its test; nothing written."""
-    ln = Lane(s)
-    ln.pr(R2)
     robust = "a block with a reproduction is robustness whatever it cites"
     refused(
-        ln,
+        s,
         [
             (f"{RULE} | from: a lane killed mid-checkout | planted: a smudge filter\n", robust),
             (
@@ -135,44 +124,5 @@ def finding_kind_form(s: Scratch) -> None:
     )
 
 
-def finding_shadow(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-finding-shadow: round 2's report with one rule block and one
-    robustness block whose start the reviewer set by hand posts `Verdict: blocking` unchanged; the
-    comment labels the robustness block a would-be note with its reason and counts 1 of 2; one
-    shadow line lands in the lane log of the caller's pane. With no lane record naming the pane
-    the same post writes no log line and says so."""
-    ln = Lane(s)
-    ln.pr(R2)
-    state = s.root / "xdg" / "octo-feather" / "lanes"
-    state.mkdir(parents=True)
-    (state / "gh1121.toml").write_text(f'supervisor = "{PANE}"\n')
-    s.env["HERDR_PANE_ID"] = "w9:p2"  # a pane supervising no lane
-    err = post(ln, f"{RULE}\n{ROBUST}\n")
-    assert "shadow line(s) not logged: this pane (w9:p2) supervises no lane record" in err, err
-    assert not (state / "gh1121.handoffs.jsonl").exists(), "a pane with no lane wrote a lane log"
-    s.env["HERDR_PANE_ID"] = PANE
-    post(ln, f"{ROBUST}\n{RULE}\n")  # the same blocks, another order: an updated comment
-    reason = (
-        "state set by hand: a slow smudge filter on z.txt and a SIGKILL of the promote process "
-        "group; no public command produces its starting state"
-    )
-    b = ln.body()
-    head = b.split("\n### Rounds\n", 1)[0]
-    assert "\nVerdict: blocking\n" in head, b
-    assert head.endswith(
-        f"\nWould be note: partial-promotion ({reason})\nShadow: 1 of 2 blocks would be notes\n"
-    ), head
-    lines = [json.loads(x) for x in (state / "gh1121.handoffs.jsonl").read_text().splitlines()]
-    assert len(lines) == 1, lines
-    assert {k: v for k, v in lines[0].items() if k != "at"} == {
-        "kind": "shadow",
-        "pr": 1216,
-        "head": R2,
-        "class": "partial-promotion",
-        "where": "octo-feather-lane promote",
-        "reason": reason,
-    }, lines
-
-
 if __name__ == "__main__":
-    main(finding_fields, finding_kind_form, finding_shadow)
+    main(finding_fields, finding_kind_form)
