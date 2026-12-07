@@ -258,7 +258,9 @@ def tree_line(evals: Path, fx: object, scratch: Path) -> str:
     """A --trees line's last field for case fixture FX (schema.md, Fixtures); raises FixtureError on a refused base."""
     if isinstance(fx, dict):
         f = cast("dict[str, object]", fx)
-        return f"history {f.get('repo')}@{f.get('commit')}"
+        ov = overlay(f)
+        return f"history {f.get('repo')}@{f.get('commit')}" + (
+            " overlay " + " ".join(f"{p}={tree_sha(fixture_tree(evals, n, scratch))}" for p, n in ov) if ov else "")
     return tree_sha(fixture_tree(evals, str(fx), scratch))
 
 
@@ -1094,7 +1096,8 @@ def tree_name(tree: object) -> str:
     """The fixture tree TREE as a problem names it: a fixture dir, or a history fixture's commit and repo."""
     if isinstance(tree, dict):
         t = cast("dict[str, object]", tree)
-        return f"commit {t.get('commit')} of {t.get('repo')}"
+        ov = overlay(t)
+        return f"commit {t.get('commit')} of {t.get('repo')}" + (" with overlay " + " ".join(f"{p}={n}" for p, n in ov) if ov else "")
     return f"fixture {tree}" if isinstance(tree, str) else ""
 
 
@@ -1108,6 +1111,11 @@ def tree_file(evals: Path, tree: object, rel: str) -> str | None:
     if not isinstance(tree, dict):
         return None
     fx = cast("dict[str, object]", tree)
+    for p, n in reversed(overlay(fx)):   # copied over the commit's tree (schema.md, Case): the deepest path's file wins
+        sub = rel if p == "." else rel[len(p) + 1:] if rel.startswith(p + "/") else None
+        o = read_tree(evals, n) if sub is not None else None
+        if o is not None and sub is not None and (o / sub).is_file():
+            return (o / sub).read_text(encoding="utf-8", errors="replace")
     repo, c = history_repo(fx.get("repo"), evals), fx.get("commit")
     if repo is None or not (isinstance(c, str) and SHA.fullmatch(c)):
         return None
@@ -1185,11 +1193,39 @@ def history_repo(name: object, evals: Path) -> Path | None:
     return None
 
 
+def overlay_path(p: object) -> bool:
+    """P is an overlay path (schema.md, Case): "." (the root) or a relative path inside the tree."""
+    return p == "." or (isinstance(p, str) and bool(p) and not p.startswith("/")
+                        and all(c not in ("", ".", "..") for c in p.split("/")))
+
+
+def overlay(fx: dict[str, object]) -> list[tuple[str, str]]:
+    """History fixture FX's overlay (schema.md, Case): its (path, fixture dir) pairs whose path is valid, in the
+    order they are copied, a path before any deeper one; none when it has no overlay or a malformed one."""
+    ov = fx.get("overlay")
+    pairs = [(p, n) for p, n in cast("dict[str, object]", ov).items() if overlay_path(p) and isinstance(n, str)] if isinstance(ov, dict) else []
+    return sorted(pairs, key=lambda pn: 0 if pn[0] == "." else pn[0].count("/") + 1)
+
+
 def check_history(at: str, fx: object, errs: list[str], evals: Path, field: str = "fixture") -> None:
-    """A history fixture {repo, commit} at FIELD (schema.md, Case): repo known, commit a full sha the repo holds."""
+    """A history fixture {repo, commit, optional overlay} at FIELD (schema.md, Case): repo known, commit a full sha
+    the repo holds, overlay (the case's own fixture only) {path in the tree: fixture dir}."""
     f = cast("dict[str, object]", fx)
     errs.extend(f"{at}: field {field}.{k}: missing" for k in sorted({"repo", "commit"} - set(f)))
-    errs.extend(f"{at}: field {field}.{k}: unknown field" for k in sorted(set(f) - {"repo", "commit"}))
+    errs.extend(f"{at}: field {field}.{k}: unknown field" for k in sorted(set(f) - {"repo", "commit", "overlay"}))
+    ov = f.get("overlay")
+    if "overlay" in f and field != "fixture":
+        errs.append(f"{at}: field {field}.overlay: only the case's own fixture takes an overlay (copied once onto main)")
+    elif "overlay" in f and not (isinstance(ov, dict) and ov):
+        errs.append(f"{at}: field {field}.overlay: must be a non-empty object {{\"<path in the tree, . for the root>\":"
+                    " \"<fixture dir>\"}")
+    elif "overlay" in f:
+        for p, n in cast("dict[str, object]", ov).items():
+            if not overlay_path(p):
+                errs.append(f"{at}: field {field}.overlay: path {p!r} must be \".\" or a relative path inside the tree"
+                            " (no leading /, no empty, . or .. component)")
+            if not (isinstance(n, str) and FIXTURE_NAME.fullmatch(n) and n not in (".", "..", POOL) and (evals / "fixtures" / n).is_dir()):
+                errs.append(f"{at}: field {field}.overlay.{p}: no fixture dir {evals / 'fixtures' / str(n)}")
     repo = history_repo(f.get("repo"), evals)
     if "repo" in f and repo is None:
         errs.append(f"{at}: field {field}.repo: {f['repo']!r} is not kit (the kit's own repository) or self (the git"

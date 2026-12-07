@@ -1014,3 +1014,9 @@ covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feathe
 # skill_read on their own copy, the mirror case fails, check-evals passes with no kit copy and names dir and commit.
 [demo."quality#acceptance-eval-target-skill-graded"]
 covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/pi-role", "tests/fixtures/qa-target-skill", "tests/gate/kit/qa_sections.py", "tests/gate/kit/testkit/pi_agent.py", "tests/gate/kit/testkit/qa_box.py"]
+
+# Proven by its tagged tests tests/qa-overlay.sh (check-evals and octo-feather-qa on tests/fixtures/qa-overlay copied
+# into a scratch git repo, the stand-in pi) and test_verdict_overlay (tests/gate/kit/test_qc_eval_verdict.py: an
+# overlay changed stales a pinned run): no command, the gate's capture of those tests is the record (quality spec #qc-capture).
+[demo."quality#acceptance-eval-fixture-overlay"]
+covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/pi-role", "tests/fixtures/qa-overlay", "tests/gate/kit/qa_sections.py", "tests/gate/kit/qc_eval_verdict.py", "tests/gate/kit/test_qc_eval_verdict.py", "tests/gate/kit/testkit/pi_agent.py", "tests/gate/kit/testkit/qa_box.py"]

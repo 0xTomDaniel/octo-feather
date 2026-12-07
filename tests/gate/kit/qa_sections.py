@@ -1177,6 +1177,132 @@ def target_refusals(q: Qa, ev: Path, one: str) -> None:
     cs.write_text(good)
 
 
+def overlay(s: Scratch) -> None:
+    """tests/qa-overlay.sh (quality #acceptance-eval-fixture-overlay): the target of tests/fixtures/qa-overlay,
+    which ignores *.review/, in a scratch git repo; its case replays it (`self`) at its commit with the overlay
+    {".": "spool", "spec.review": "spool-pending"}: skill/review-spec/SKILL.md at the root (tracked, replacing the
+    commit's copy) and draft.txt at spec.review/ (ignored). check-evals passes and --trees names each mapped
+    tree; octo-feather-qa runs the shaper, which sees the spool file ignored and untracked and the overlaid skill
+    committed in the one fixture commit, and is offered and graded on the overlaid copy. Refused: the string
+    form, a path outside the tree, a missing dir (naming it), an overlay on head or branches, a mapped skill whose
+    overlay copy names another skill (naming the overlay); a path through a link in the commit's tree fails the
+    case at setup, nothing written outside it."""
+    q = Qa(s)
+    tg = q.t / "target"
+    tree(ROOT / "tests" / "fixtures" / "qa-overlay", tg)
+    if [p for p in tg.rglob("*") if ".review" in p.name]:
+        fail("the fixture commits a .review path")
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+    q.sh("git", "init", "-q", str(tg))
+    q.sh("git", "-C", str(tg), "add", "-A")
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qm", "one")
+    one = q.sh("git", "-C", str(tg), "rev-parse", "HEAD")
+    ev = tg / "evals"
+    cs = ev / "overlay" / "cases.json"
+    cs.write_text(cs.read_text().replace("SELF_COMMIT", one))
+    out = q.run(0, C, str(ev))
+    note(f"check-evals {ev}: {out}")
+    out = q.run(0, C, "--trees", str(ev))
+    if not has(
+        rf"^overlay spool fixture history self@{one} overlay \.=[0-9a-f]{{64}} spec\.review=[0-9a-f]{{64}}$",
+        out,
+    ):
+        fail(f"--trees: no history self@{one} overlay line naming each mapped path: {out}")
+    out = q.run(0, Q, "--evals", str(ev), "--suite", "overlay")
+    note(f"octo-feather-qa --evals {ev} --suite overlay: {lines('^PASS |^FAIL ', out)}")
+    line = q.line("PASS", "spool", "overlay")
+    if not has(
+        rf"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /\S+/repo/{TARGET_SKILL}/SKILL.md\)",
+        line,
+    ):
+        fail(f"not graded on the case repo's overlaid {TARGET_SKILL}/SKILL.md: {line}")
+    seen = texts(q.last() / "overlay" / "spool" / "transcript.jsonl")
+    got = seen.splitlines()
+    want = ("spool: a draft the checkout holds and git ignores", "!! spec.review/",
+            f"tracked={TARGET_SKILL}/SKILL.md", "commits=1", "Rule: as overlaid.")  # fmt: skip
+    if (
+        [w for w in want if w not in got]
+        or "Rule: as committed." in seen
+        or " M " in seen
+        or "?? " in seen
+    ):
+        fail(
+            f"the role did not see the overlay as a checkout holds it (ignored spool untracked, skill committed): {seen}"
+        )
+    overlay_refusals(q, tg, one)
+    say("qa-overlay: ok (a history fixture's overlay maps tree paths to fixture dirs, copied over its commit's tree:"
+        " the role sees the ignored spool untracked and the tracked skill committed, and is offered and graded on the"
+        " overlaid skill; the string form, a path outside the tree, a missing dir, an overlay on head or branches"
+        " refused, a path through a link refused at setup, the mapped skill checked in the overlay)")  # fmt: skip
+
+
+def overlay_refusals(q: Qa, tg: Path, one: str) -> None:
+    """The overlay case of target TG at commit ONE refused (tests/qa-overlay.sh, overlay): the string form, an
+    empty map, a path outside the tree, a missing dir, an overlay on head or branches, a path through a link in
+    the commit's tree (at setup, nothing written outside), a mapped skill whose overlay copy names another skill.
+    The case is left as it was."""
+    ev = tg / "evals"
+    cs = ev / "overlay" / "cases.json"
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+    good = cs.read_text()
+    at_ = "overlay/cases.json case spool: field fixture.overlay"
+    for ov, want_ in (
+        ("spool", f"{at_}: must be a non-empty object"),
+        ({}, f"{at_}: must be a non-empty object"),
+        ({".": "spool", "/abs": "spool-pending"}, f"{at_}: path '/abs' must be"),
+        ({".": "spool", "a/../..": "spool-pending"}, f"{at_}: path 'a/../..' must be"),
+        (
+            {".": "spool", "spec.review": "nosuch"},
+            f"{at_}.spec.review: no fixture dir {ev / 'fixtures' / 'nosuch'}",
+        ),
+    ):
+        c = json.loads(good)
+        c[0]["fixture"]["overlay"] = ov
+        cs.write_text(json.dumps(c))
+        out = q.run(1, C, str(ev))
+        if want_ not in out:
+            fail(f"check-evals missed: want '{want_}', got: {out}")
+    on = {
+        "fixture": {"repo": "self", "commit": one, "overlay": {".": "spool"}},
+        "branch": "b",
+        "message": "m",
+    }
+    for key, val, field in (("head", on, "head"), ("branches", [on], "branches[0]")):
+        c = json.loads(good)
+        c[0][key] = val
+        cs.write_text(json.dumps(c))
+        out = q.run(1, C, str(ev))
+        want = f"overlay/cases.json case spool: field {field}.fixture.overlay: only the case's own fixture takes an overlay"
+        if want not in out:
+            fail(f"an overlay on {key} not refused: {out}")
+    # A link in the commit's tree never leads the copy out of it: the case fails at setup, nothing written there.
+    away = q.t / "away"
+    away.mkdir()
+    (tg / "out").symlink_to(away)
+    q.sh("git", "-C", str(tg), "add", "out")
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qm", "link")
+    two = q.sh("git", "-C", str(tg), "rev-parse", "HEAD")
+    c = json.loads(good)
+    c[0]["fixture"] |= {"commit": two, "overlay": {"out": "spool-pending"}}
+    cs.write_text(json.dumps(c))
+    out = q.run(1, Q, "--evals", str(ev), "--suite", "overlay")
+    if not has("fixture: history fixture: overlay path out leaves the tree", out) or any(
+        away.iterdir()
+    ):
+        fail(f"an overlay path through a link not refused, or written outside the tree: {out}")
+    cs.write_text(good)
+    # check-evals reads the mapped skill in the overlay first: a wrong name there (the commit's copy right) refused.
+    sk = ev / "fixtures" / "spool" / TARGET_SKILL / "SKILL.md"
+    copy = sk.read_text()
+    sk.write_text(copy.replace("name: spec-chat-review", "name: other"))
+    out = q.run(1, C, str(ev))
+    want = (f"overlay/cases.json case spool: field skills.spec-chat-review: {TARGET_SKILL}/SKILL.md in commit {one} of"
+            " self with overlay .=spool spec.review=spool-pending names 'other' in its frontmatter")  # fmt: skip
+    if want not in out:
+        fail(f"check-evals did not check the overlay's copy of the mapped skill: {out}")
+    sk.write_text(copy)
+
+
 def isolation(s: Scratch) -> None:
     """tests/qa-isolation.sh."""
     q, t = Qa(s), s.root
@@ -2595,4 +2721,4 @@ def shape_facts(q: Qa) -> None:
 if __name__ == "__main__":
     skip_on_macos()
     main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, host_skill, isolation, judgment_shape,
-         kit_ref, ran, review, rt, rt_targets, runs, self_repo, sent, shape, target_skill)  # fmt: skip
+         kit_ref, overlay, ran, review, rt, rt_targets, runs, self_repo, sent, shape, target_skill)  # fmt: skip

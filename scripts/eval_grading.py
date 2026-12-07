@@ -2712,13 +2712,20 @@ PIN = re.compile(r"[^-/][^/]*/[^/]+/[^/]+")  # RUN_ID/SUITE/CASE, never an optio
 
 
 def fixture_names(x: object) -> list[str]:
-    """Every fixture dir case X names, at any depth: each string value of a `fixture` key."""
+    """Every fixture dir case X names, at any depth: each string value of a `fixture` key, and each
+    fixture dir a history fixture's `overlay` maps (schema.md, Case)."""
     if isinstance(x, dict):
         d = cast("Result", x)
         return [
             n
             for k, v in d.items()
-            for n in ([v] if k == "fixture" and isinstance(v, str) else fixture_names(v))
+            for n in (
+                [v]
+                if k == "fixture" and isinstance(v, str)
+                else [x for x in cast("Result", v).values() if isinstance(x, str)]
+                if k == "overlay" and isinstance(v, dict)
+                else fixture_names(v)
+            )
         ]
     return (
         [n for v in cast("list[object]", x) for n in fixture_names(v)]
