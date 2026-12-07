@@ -1,34 +1,62 @@
 # gh1542 / #1555: Spec Chat replay, read-only
 
-Status: PARTIAL. The full gate on the box's real slot was refused (lane gh1542 queued, position 1, behind gh1541's
-735-item run); per the brief the worker stopped there. Sections marked PENDING need that one run.
+Status: RUN 1 DONE (red on one file, a kit defect, fixed), RUN 2 PENDING the heavy slot. Sections marked PENDING need
+that one rerun.
 
-Kit under test: worktree gh1542-w5 at 4c7478c8 (the lane head 20638af4 plus the slot-refusal repair). Spec Chat:
-`git clone https://github.com/0xTomDaniel/spec-chat /tmp/replay1555/repo` at origin/main dcd23ae, its remote then
-removed (nothing fetched into, committed to or pushed to 0xTomDaniel/spec-chat or ~/src/spec-chat).
-Scratch layout: `/tmp/replay1555/repo` (main = origin/main), lane worktree `lane` on branch `gh1542`, worker
-`w1` (commit 2db22a8: the additions below), `probe` (w1 plus two probe files, condition 2), `smoke` (a copy whose
-`check` runs four files).
+Kit under test: worktree gh1542-w7: b854f747 (#1580, the lane's final capture behaviour), 97be1129 (qc.toml covers)
+and da016f21 (the fix run 1 found, below). Spec Chat: `git clone https://github.com/0xTomDaniel/spec-chat
+/tmp/replay1555b/repo` at origin/main dcd23ae, its remote then removed (nothing fetched into, committed to or pushed
+to 0xTomDaniel/spec-chat or ~/src/spec-chat). Scratch layout under /tmp/replay1555b: `repo` (main), lane worktree
+`lane` on branch `gh1542`, worker `w1` (the additions below); `smoke` (a second clone: the smoke and the scratch
+examples, its own lane `smoke-lane`, scratch state `smoke-state`).
 
-## What Spec Chat would add (commit w1, 7 files, +48 -2)
+## What Spec Chat would add (branch w1: 4672ec8 + 059a882)
 
-qc.toml (top level, after `format = 2`, and at its end):
+qc.toml (after `format = 2`, and at its end):
 
 ```toml
+# The tagged test files (`Criterion: <spec>#<anchor>` header lines, AGENTS.md Tests as proof), listed by
+# scripts/test-tags, running none; the kit's QC names the file to write.
 tags = 'sh scripts/test-tags > "$OCTO_FEATHER_QC_TAGS"'
 
+# The two hooks of scripts/run-tests (its header) under the names it reads: the kit's full gate runs each claimed
+# tagged file through the prefix and reads every file's outcome from the results file.
 [capture]
 prefix_env = "SPEC_CHAT_TEST_WRAP"
 results_env = "SPEC_CHAT_TEST_RESULTS"
+# The browser tests drive Playwright's headless Chromium shell at the [browser] pin, which the capture gives them.
+browser = true
 
+# The headless browser the browser tests drive: Playwright's Chromium shell at this release (PLAYWRIGHT_CORE's).
+[browser]
+playwright = "1.64.1"
+
+# The code each tagged criterion's test covers (a tagged criterion's pass needs its covered paths).
 [demo."jev-suggestions#acceptance-pin-clear"]
 covers = ["docs/specs/.viz/runtime.js", "skill/review-spec/assets/viz/runtime.js"]
-# ... one [demo."<spec>#<anchor>"] covers = [...] per tagged criterion
+
+[demo."review-service#acceptance-restart"]
+covers = ["skill/review-spec/assets/review-serve.py"]
+
+[demo."prompt-first-shaping#acceptance-directions-seed"]
+covers = ["skill/shape-spec"]
+
+[demo."review-index#acceptance-index-find-title"]
+covers = ["skill/review-spec/assets"]
 ```
 
-The `covers` entries are needed beside `tags` and `[capture]`: `octo-feather-integrate` refuses a hand-in whose new
-tagged criterion has no covered path (`octo-feather-qc --covers`), and a pass without one is insufficient evidence
-(quality #acceptance-built-needs-paths). `octo-feather-contract .` (this kit): `./qc.toml: ok (format 2)`.
+The `covers` entries are needed: `octo-feather-integrate` refuses a hand-in whose new tagged criterion has no covered
+path (`octo-feather-qc --covers`), and a pass without one is insufficient evidence (quality
+#acceptance-built-needs-paths). `octo-feather-contract .`: `./qc.toml: ok (format 2)`.
+
+mise.toml (new): the qc sandbox resolves tools only from the worktree's own pins (mise offline, no system fallback),
+so node (every .mjs test) and just (tests/install-spec-chat.py runs `just --dry-run check`) are pinned:
+
+```toml
+[tools]
+node = "22.23.3"
+just = "1.21.0"
+```
 
 scripts/run-tests (no kit name; the results line is written after the leftover check, so a file that leaves a
 process is `failed` in the results too):
@@ -65,7 +93,7 @@ done
 printf '}\n'
 ```
 
-Headers, one line each, Spec Chat's own spec slugs and anchors (all four rows `planned` in their status files):
+The `Criterion:` header: one line per criterion, after any shebang, Spec Chat's own spec slugs and anchors:
 
 | file | header | kind |
 | --- | --- | --- |
@@ -74,194 +102,192 @@ Headers, one line each, Spec Chat's own spec slugs and anchors (all four rows `p
 | tests/review-serve-startup.py | `# Criterion: review-service#acceptance-restart` | python, starts the review server |
 | tests/skill-directions.sh | `# Criterion: prompt-first-shaping#acceptance-directions-seed` (line 2) | sh |
 
-`sh scripts/test-tags`:
-`{"tests/review-serve-startup.py":["review-service#acceptance-restart"],"tests/skill-directions.sh":["prompt-first-shaping#acceptance-directions-seed"],"tests/runtime-pin-marker.mjs":["jev-suggestions#acceptance-pin-clear"],"tests/runtime-review-index.mjs":["review-index#acceptance-index-find-title"]}`
+Replay only (condition (a)), not a Spec Chat addition: a scratch criterion `review-service#acceptance-replay-whole-suite`
+(a paragraph in review-service.spec.html, its status row planned, an `adds` call in review-service.calls.jsonl so
+`octo-feather-spec-status check` is ok, `[demo] covers = ["scripts/run-tests", "skill", "docs/specs/.viz"]`), and
+its header on every one of the 90 test files, so the whole suite runs in the capture.
+`sh scripts/test-tags`: 90 files, 94 tags.
 
-Spec Chat's AGENTS.md would say how a test declares its criteria (the header line) and point at the hooks.
+Spec Chat's AGENTS.md would say how a test declares its criteria (the header line) and point at the hooks. The only
+caller variable is Spec Chat's own `PLAYWRIGHT_CORE` (its AGENTS.md: install playwright-core once per box and point
+`PLAYWRIGHT_CORE` at it), here `~/.npm/_npx/13ab0715f9f30c2e/node_modules/playwright-core` (1.64.1). No
+`PLAYWRIGHT_BROWSERS_PATH`, `OCTO_FEATHER_QC_PATH` or `PATH` was passed by the caller in any run below.
 
-## Caller environment the capture needs on this box (no Spec Chat or kit change)
+## Smoke (the pipeline, before the full run)
 
-```sh
-export PLAYWRIGHT_CORE=~/.npm/_npx/13ab0715f9f30c2e/node_modules/playwright-core   # 1.64.1
-export PLAYWRIGHT_BROWSERS_PATH=~/.local/share/octo-feather/ms-playwright/1.64.1   # outside ~/.cache
-export OCTO_FEATHER_QC_PATH=~/.local/share/mise/installs/node/22.23.3/bin          # node in the sandbox
-```
-
-Why each: condition 2 (c) below.
-
-## Condition 2: exercised
-
-(a) and (b): probe `tests/zz-probe.sh` (prints TMPDIR and SPEC_CHAT_TEST_TMP, checks the run dir, writes
-`$TMPDIR/probe-written`, leaves `sh -c 'sleep 60' leak "$TMPDIR"` running) and `tests/zz-probe2.sh` (unwrapped,
-checks the write reached the runner's real run dir).
-
-Unwrapped, the runner's own behaviour:
+`smoke` clone, scratch `XDG_STATE_HOME`, `check` running four files (two browser):
 
 ```
-$ sh scripts/run-tests tests/zz-probe.sh tests/zz-probe2.sh   # unwrapped
-probe: TMPDIR=/tmp/spec-chat-tests.Rk4swS SPEC_CHAT_TEST_TMP=/tmp/spec-chat-tests.Rk4swS
-probe: run dir visible: yes
-probe: write under run dir: ok
-probe: mktemp -d gave /tmp/spec-chat-tests.Rk4swS/tmp.OeXD5Y9WZK
-probe: left pid 820864 (sh -c sleep 60 leak /tmp/spec-chat-tests.Rk4swS)
-ok tests/zz-probe.sh
-left running by the test run:
- 820864 sh -c sleep 60 leak /tmp/spec-chat-tests.Rk4swS
-FAIL tests/zz-probe.sh left processes running
-probe2: probe-written in the real run dir: yes
-ok tests/zz-probe2.sh
-exit 1
-```
-
-Wrapped (zz-probe.sh in the capture plan, the prefix the gate sets: `octo-feather-qc --capture-case-in D`):
-
-```
-$ SPEC_CHAT_TEST_WRAP="$K/octo-feather-qc --capture-case-in $D" SPEC_CHAT_TEST_RESULTS=$D/results.jsonl \
-    sh scripts/run-tests tests/zz-probe.sh tests/zz-probe2.sh
-qc sandbox: ok   /tmp is private (nothing the judge writes there outlives the run)
-... (24 more proof lines, all ok)
-qc sandbox: cleanup: agents started 0 (headless pi 0, Herdr panes 0); leftover processes killed 2, left 0 (the kernel kills those as PID 1 exits); session qc-ed388b416652-1e641f-t stopped and deleted
-probe: TMPDIR=/tmp SPEC_CHAT_TEST_TMP=/tmp/spec-chat-tests.kZDB8D
-probe: run dir visible: yes            <- the test of $TMPDIR, now /tmp
-probe: write under run dir: ok         <- into the sandbox's private /tmp
-probe: mktemp -d gave /tmp/tmp.bc0B5yiC7O
-probe: left pid 68 (sh -c sleep 60 leak /tmp)
-ok tests/zz-probe.sh
-probe2: probe-written in the real run dir: no
-ok tests/zz-probe2.sh
-exit 0
-$ cat $D/results.jsonl
-{"case":"tests/zz-probe.sh","outcome":"passed","seconds":3}
-{"case":"tests/zz-probe2.sh","outcome":"passed","seconds":0}
-note: {"ran": true, "exit": 0, "wrote": [], "sandbox": {"killed": ["68 sh -c sleep 60 leak /tmp", "72 sleep 60"], "left_after_kill": 0, ...}}
-```
-
-and, run again with an added check: `probe: SPEC_CHAT_TEST_TMP dir visible: no`.
-
-- (a) NO. A wrapped case does not write under the runner's exported run dir. The qc sandbox sets `TMPDIR=/tmp`
-  (scripts/octo-feather-qc-sandbox step 6, `jenv` TMPDIR="/tmp"), its own private tmpfs, and the run dir
-  (`/tmp/spec-chat-tests.*`) is not bound back (QC_KEEP binds only the worktree, git dir, kit, state, HOME and PATH
-  dirs), so `$SPEC_CHAT_TEST_TMP` does not exist inside. The case's temp files land in the sandbox's /tmp and die with
-  it. Tests still pass (pin-marker, review-index and review-serve-startup did, below): each test makes its own temp.
-- (b) NO. A process a wrapped case leaves is killed by the sandbox's own cleanup (its PID namespace) before the runner
-  checks, and named in the case's capture note (`killed`); `tests/leftover-processes` finds nothing, and the file
-  passes (`ok`, results `passed`). The leak is recorded, not failed. (Its command line names `/tmp`, not the run dir,
-  as (a) says.) Unclaimed files run unwrapped and keep the runner's check.
-- What would close them (not done here: each changes the sandbox policy, docs/adr/0022, or the capture rule,
-  quality #qc-capture, both the owner's or a spec call): (a) the sandbox making the case's TMPDIR path, empty, on its
-  private /tmp and keeping TMPDIR at it (writes still discarded); (b) `--capture-case-in` returning non-zero when the
-  sandbox killed a leftover process of the case (the runner then fails the file, as its own rule says), or
-  `--capture-store` naming it in the record.
-
-(c) Browser tests (17 files read `PLAYWRIGHT_CORE`): through the capture, in order of the failures met:
-
-```
-$ SPEC_CHAT_TEST_WRAP=... sh scripts/run-tests tests/zz-probe.sh tests/runtime-pin-marker.mjs tests/review-serve-startup.py tests/runtime-review-index.mjs
-mise ERROR No version is set for shim: node
-FAIL tests/runtime-pin-marker.mjs
-ok tests/review-serve-startup.py
-mise ERROR No version is set for shim: node
-FAIL tests/runtime-review-index.mjs
-```
-
-1. `node` is mise's shim; Spec Chat has no mise.toml, and the sandbox's mise is offline with no system fallback
-   (step 6b), so the shim resolves nothing. Fix: `OCTO_FEATHER_QC_PATH=<node bin dir>` (an existing kit input), or
-   Spec Chat pins node in a mise.toml (then the sandbox judges it as the worktree's tool).
-
-```
-$ OCTO_FEATHER_QC_PATH=.../node/22.23.3/bin PLAYWRIGHT_CORE=... SPEC_CHAT_TEST_WRAP=... sh scripts/run-tests tests/runtime-pin-marker.mjs
-browserType.launch: Executable doesn't exist at ~/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell
-FAIL tests/runtime-pin-marker.mjs
-```
-
-2. Playwright's default browser folder is under `~/.cache`, which the sandbox masks. Fix: point
-   `PLAYWRIGHT_BROWSERS_PATH` at the box's folder outside it, the one `just install-check` names for browser demos
-   (`~/.local/share/octo-feather/ms-playwright/1.64.1`, same Playwright as the PLAYWRIGHT_CORE used).
-
-```
-$ PLAYWRIGHT_BROWSERS_PATH=~/.local/share/octo-feather/ms-playwright/1.64.1 OCTO_FEATHER_QC_PATH=... PLAYWRIGHT_CORE=... \
-    SPEC_CHAT_TEST_WRAP=... sh scripts/run-tests tests/runtime-pin-marker.mjs tests/runtime-review-index.mjs
-qc sandbox: cleanup: agents started 0 ...; leftover processes killed 0, left 0 ...
+$ OCTO_FEATHER_QC_CLAIMS="review-service#acceptance-replay-whole-suite jev-suggestions#acceptance-pin-clear review-index#acceptance-index-find-title review-service#acceptance-restart prompt-first-shaping#acceptance-directions-seed" \
+    octo-feather-integrate --full 1542 w1s
+heavy slot: held: the heavy slot for lane gh1542, ..., a whole full gate (granted at once: the heavy slot free, queue empty)
 runtime pin marker tests passed
 ok tests/runtime-pin-marker.mjs
-qc sandbox: cleanup: agents started 0 ...; leftover processes killed 0, left 0 ...
 ok runtime review index
 ok tests/runtime-review-index.mjs
-real 1m8.162s
-{"case":"tests/runtime-pin-marker.mjs","outcome":"passed","seconds":34}
-{"case":"tests/runtime-review-index.mjs","outcome":"passed","seconds":34}
-```
-
-3. With both, they run, find their browser (PLAYWRIGHT_CORE under `~/.npm` is readable there) and pass, the
-   review-index one with its QA fixture services on loopback inside the sandbox's network namespace. Cost: about 1.5x
-   unwrapped (pin-marker 34 s wrapped against 22 s in the smoke gate's line, under load ~23).
-   Kit gap, named not fixed: `capture_case` passes no `browser=` to `sandboxed`, so a tagged browser test gets no
-   PLAYWRIGHT_BROWSERS_PATH from qc.toml `[browser] playwright` as a browser demo does; the caller's env stands in.
-
-## Smoke (the pipeline, before the one full run)
-
-A copy whose `check` runs four files, with a scratch box state (lane record gh1542, this lane's supervisor) and the
-caller env above; `octo-feather-integrate --full` with three claims, then `octo-feather-qc` (pi stubbed to exit 2,
-so the advisory is unavailable, nothing else changes):
-
-```
-$ OCTO_FEATHER_QC_CLAIMS="jev-suggestions#acceptance-pin-clear review-service#acceptance-restart prompt-first-shaping#acceptance-directions-seed" \
-    octo-feather-integrate --full 1542 w1s
-octo-feather-qc: covers: each of 4 criteria a test carries at the worktree has a covered path in qc.toml
-tier: full (forced (--full); no fast recipe in this repo: its one gate is the full tier; pilot: no full pass recorded on gh1542)
-heavy slot: held: the heavy slot for lane gh1542, run pid 901288 of lane gh1542 since 2026-12-07T08:20:53Z, a whole full gate (granted at once: the heavy slot free, queue empty)
-ok tests/runtime-pin-marker.mjs
 ok tests/review-serve-startup.py
 ok tests/skill-directions.sh
-ok tests/design-set.py
-qc capture: jev-suggestions#acceptance-pin-clear: record 20261207T082129Z-f30b7d50, 1 case(s): tests/runtime-pin-marker.mjs passed
-qc capture: review-service#acceptance-restart: record 20261207T082129Z-5a27e210, 1 case(s): tests/review-serve-startup.py passed
-qc capture: prompt-first-shaping#acceptance-directions-seed: record 20261207T082131Z-f34dfc7e, 1 case(s): tests/skill-directions.sh passed
-recorded: full pass of f199e0089724 (refs/notes/octo-feather-gate)
-integrated=1 branch=gh1542 head=f199e0089724 tier=full
-exit 0 (44 s)
-
-$ octo-feather-qc docs/specs/jev-suggestions.status.json 1 acceptance-pin-clear
-qc: tagged test jev-suggestions#acceptance-pin-clear: judged from the gate's record 20261207T082129Z-f30b7d50 at f199e0089724, not rerun
-PASS acceptance-pin-clear: $ node tests/runtime-pin-marker.mjs
-  1/1 tagged cases passed in the gate's run at f199e0089724, not rerun
-  evidence complete; decision tagged test assertions; record 20261207T082129Z-f30b7d50
-qc: 1/1 passed at f199e0089724; head now d3cd8d007282
+qc capture: jev-suggestions#acceptance-pin-clear: record 20261207T095508Z-0578821d, 1 case(s): tests/runtime-pin-marker.mjs passed
+qc capture: review-index#acceptance-index-find-title: record 20261207T095508Z-2a5fe1f1, 1 case(s): tests/runtime-review-index.mjs passed
+...
+integrated=1 branch=gh1542 head=3395d1b8d959 tier=full
+exit 0 (57 s)
 ```
 
-and its gate-time line read by `octo-feather-lane report` (scratch lane record, PR stand-in 943 replayed from the
-testkit tape as tests/gate/kit/gate_any_runner.py does; /tmp/replay1555/report.py):
+Browser tests reach the browser from the contract alone (node from mise.toml). pin-marker's sandbox killed one
+process, `8 herdr --session qc-3395d1b8d959-13cbfa-t server`, listed as `session_server`, so not the case's: passed.
+
+## Condition 2
+
+### (a) the private /tmp per case: the whole suite (run 1, below) and a two-file shared-state example
+
+Run 1 captured all 90 files, each in its own qc sandbox (its proof: `/tmp is private (nothing the judge writes
+there outlives the run)`): 89 passed, among them all 17 browser files; the one failure, tests/install-spec-chat.py,
+was not a shared-state failure (a kit defect and a missing pin, below). Run 2 PENDING confirms 90 of 90.
+
+A target whose cases share run-dir state: scratch branch w2, `check` runs two files tagged
+`review-service#acceptance-replay-share`: zz-share-a.sh writes `$SPEC_CHAT_TEST_TMP/share-note`, zz-share-b.sh reads it.
 
 ```
-  gate time: lane 32.835s exit 0, 4 steps, head 6f48fa199bd1, started 2026-12-07T08:20:53Z (1m ago)
-  slowest: tests/runtime-pin-marker.mjs 22s, tests/review-serve-startup.py 5s, tests/skill-directions.sh 3s, tests/design-set.py 2s
+$ just check   # plain
+share-a: wrote /tmp/spec-chat-tests.lx6n9P/share-note
+ok tests/zz-share-a.sh
+from zz-share-a
+ok tests/zz-share-b.sh
+exit 0
+$ OCTO_FEATHER_QC_CLAIMS=review-service#acceptance-replay-share octo-feather-integrate --full 1542 w2
+tests/zz-share-a.sh: 5: cannot create /tmp/spec-chat-tests.9SzJ22/share-note: Directory nonexistent
+FAIL tests/zz-share-a.sh
+cat: /tmp/spec-chat-tests.9SzJ22/share-note: No such file or directory
+FAIL tests/zz-share-b.sh
+qc capture: review-service#acceptance-replay-share: record 20261207T095614Z-d2c0312b, 2 case(s): tests/zz-share-a.sh failed, tests/zz-share-b.sh failed
+octo-feather-integrate: gh1542 reset to 3395d1b8d959
+red: just check, the full tier (...), failed after integrating w2
+exit 2
 ```
 
-## The full gate on the box's real slot: PENDING
-
-Preconditions held (`free -m`: 10887 MB available; `df -h /tmp`: 11G free). Run once, 08:53:42Z:
+The same through `$TMPDIR` (w2b): the writer passes into its own private /tmp, the reader misses it:
 
 ```
-$ OCTO_FEATHER_QC_CLAIMS="jev-suggestions#acceptance-pin-clear review-service#acceptance-restart prompt-first-shaping#acceptance-directions-seed review-index#acceptance-index-find-title" \
+share-a: wrote /tmp/share-note
+ok tests/zz-share-a.sh
+cat: /tmp/share-note: No such file or directory
+FAIL tests/zz-share-b.sh
+qc capture: review-service#acceptance-replay-share: record 20261207T095636Z-04cf3bd4, 2 case(s): tests/zz-share-a.sh passed, tests/zz-share-b.sh failed
+red: ... failed after integrating w2b
+exit 2
+```
+
+So such a target's full gate goes red on the reading file, named, never a silent pass (quality #qc-capture: not
+supported, stated limit).
+
+### (b) a file that leaves a process: insufficient evidence naming it
+
+Scratch branch w3: tests/zz-leak.sh, tagged `review-service#acceptance-replay-leak`, starts
+`python3 -m http.server 0 --bind 127.0.0.1 --directory "$TMPDIR"` and never stops it (as Spec Chat's server tests
+start servers on the run dir).
+
+```
+$ just check   # plain: Spec Chat's own check fails it
+ok tests/zz-leak.sh
+left running by the test run:
+2818382 python3 -m http.server 0 --bind 127.0.0.1 --directory /tmp/spec-chat-tests.xGvdoW
+FAIL tests/zz-leak.sh left processes running
+$ OCTO_FEATHER_QC_CLAIMS=review-service#acceptance-replay-leak octo-feather-integrate --full 1542 w3
+leak: left http.server pid 68
+ok tests/zz-leak.sh
+qc capture: review-service#acceptance-replay-leak: record 20261207T095645Z-d39c0539, 1 case(s): tests/zz-leak.sh error
+integrated=1 branch=gh1542 head=2bf17207f632 tier=full
+$ octo-feather-qc docs/specs/review-service.status.json 1556 acceptance-replay-leak   # pi stubbed: none called
+qc: tagged test review-service#acceptance-replay-leak: judged from the gate's record 20261207T095645Z-d39c0539 at 2bf17207f632, not rerun
+INSUFFICIENT EVIDENCE acceptance-replay-leak: $ the gate's run of tests/zz-leak.sh
+  missing: case tests/zz-leak.sh (tests/zz-leak.sh) error: left running when it ended, killed by the qc sandbox: 68 python3 -m http.server 0 --bind 127.0.0.1 --directory /tmp
+  evidence incomplete; decision tagged test assertions; record 20261207T095645Z-d39c0539
+exit 2
+```
+
+### (c) the browser tests through the contract only
+
+No `PLAYWRIGHT_BROWSERS_PATH`, `OCTO_FEATHER_QC_PATH` or `PATH` passed. Run 1: all 17 files that read
+`PLAYWRIGHT_CORE` passed in the capture (`ok tests/<file>` each, record c3acb732 `passed`); the browser came from
+`[capture] browser = true` + `[browser] playwright = "1.64.1"`, node from mise.toml.
+
+## Run 1: the full gate on the box's real slot (09:59:14Z, red, a kit defect found)
+
+Preconditions: `free -m` available 12492 MB; `df -h /tmp` 11G free. The first ask (09:58:33Z) was refused, gh1527
+holding (exit 75, queued position 1); the slot passed to gh1542 at 09:58:38Z and the run started then.
+
+```
+$ OCTO_FEATHER_QC_CLAIMS="review-service#acceptance-replay-whole-suite jev-suggestions#acceptance-pin-clear review-index#acceptance-index-find-title review-service#acceptance-restart prompt-first-shaping#acceptance-directions-seed" \
     octo-feather-integrate --full 1542 w1
-octo-feather-qc: covers: each of 4 criteria a test carries at the worktree has a covered path in qc.toml
-tier: full (forced (--full); no fast recipe in this repo: its one gate is the full tier; pilot: no full pass recorded on gh1542)
-octo-feather-slot: refused, nothing ran: this heavy run is a whole full gate (octo-feather-gate full), and lane gh1542 holds no heavy grant; current holder: gh1541 (granted 2026-12-07T08:51:31Z by queue, expires 2026-12-07T10:51:31Z); lane gh1542 queued for the heavy slot, position 1, by self wBJ:pB; the slot passes to it as the queue rule says (octo-feather-slot --help) and its supervisor is told then
-told wBJ:p2
+octo-feather-qc: covers: each of 5 criteria a test carries at the worktree has a covered path in qc.toml
+heavy slot: held: the heavy slot for lane gh1542, run pid 2884277 of lane gh1542 since 2026-12-07T09:59:14Z, a whole full gate
+ok tests/design-set.py
+FAIL tests/install-spec-chat.py
+... (88 more ok)
+qc capture: review-service#acceptance-replay-whole-suite: record 20261207T102805Z-c3acb732, 90 case(s): ... tests/install-spec-chat.py failed, (89 passed)
+qc capture: jev-suggestions#acceptance-pin-clear: record 20261207T102806Z-5860c121, 1 case(s): tests/runtime-pin-marker.mjs passed
+qc capture: review-index#acceptance-index-find-title: record 20261207T102806Z-fcec272e, 1 case(s): tests/runtime-review-index.mjs passed
+qc capture: review-service#acceptance-restart: record 20261207T102807Z-f806c3dc, 1 case(s): tests/review-serve-startup.py passed
+qc capture: prompt-first-shaping#acceptance-directions-seed: record 20261207T102807Z-484e563a, 1 case(s): tests/skill-directions.sh passed
 octo-feather-integrate: gh1542 reset to dcd23ae4b96c
-refused: no heavy slot, nothing ran: just check, the full tier (...), integrating w1: octo-feather-slot: refused, nothing ran: ...
-exit 75
+red: just check, the full tier (...), failed after integrating w1
+exit 2   wall 28:57 (integrate), gate line 1729.248 s
 ```
 
-Still owed from that run: `octo-feather-slot status` during it naming gh1542 the holder; its wall time and peak /tmp
-(sampler /tmp/replay1555/sample.sh); the qc demo on its record; the report's gate time; lane #56 below confirmed.
+During it:
+
+```
+--- 10:00:15 $ octo-feather-slot status
+heavy (1 slot(s), over heavy_items 30 items; gate runs over heavy_items items, timing):
+  holder: gh1542 (granted 2026-12-07T09:58:38Z by queue, expires 2026-12-07T11:58:38Z)
+  run holding it now: pid 2884277 of lane gh1542 since 2026-12-07T09:59:14Z, a whole full gate
+  queue: none
+```
+
+Peak /tmp (10 s samples): on disk, run dirs 4 KB and the gate's capture dir 800 KB; each case's private /tmp is a
+tmpfs, peak Shmem 878 MB (one sandbox at a time); MemAvailable never below 8373 MB. Slowest cases:
+qa-fixture-review-state.py 228 s, review-spec-scripts.sh 202 s, install-spec-chat.py 149 s, review-host.py 91 s.
+Leftovers: only two sandboxes' own Herdr session servers were killed, both listed `session_server`: no case error.
+
+The failure, two of install-spec-chat.py's 56 tests:
+1. `test_ci_runs_the_full_suite_alone...`: `just --dry-run check` -> `mise ERROR No version is set for shim: just`.
+   Spec Chat side: the sandbox resolves only the worktree's pins; mise.toml now pins just (059a882).
+2. `test_run_tests_runs_each_file_and_fails_on_failure_or_leak` (Spec Chat's runner self-test): every inner file
+   `FAIL`. The case inherited `SPEC_CHAT_TEST_WRAP`/`SPEC_CHAT_TEST_RESULTS` from the gate, so the inner
+   `scripts/run-tests` wrapped its scratch files in `octo-feather-qc --capture-case-in /tmp/qc-capture-...`, a dir
+   out of sight in the sandbox's private /tmp. Kit defect: the hooks are the runner's, never a case's (the kit's own
+   pytest runner already strips them from nested runs, tests/gate/conftest.py). Fix da016f21: `capture_case_in`
+   drops the contract's prefix_env and results_env before the case's command; test capture_any_runner any_runner
+   red first (`runner hooks: FX_TEST_WRAP FX_TEST_RESULTS`), green after.
+
+Proof of both, scratch state, `check` running install-spec-chat.py alone at w1 + 059a882 with the fix: the runner
+self-test passed and `just` resolved; the one remaining failure asserted `just --dry-run check` prints
+`sh scripts/run-tests`, which only the scratch `check` edit changed (`Ran 56 tests`, `FAILED (failures=1)`, that
+test only).
+
+Lane report on run 1's gate-time line (scratch lane record, PR stand-in 943 from the testkit tape, as
+tests/gate/kit/gate_any_runner.py does; /tmp/replay1555b/report.py):
+
+```
+  gate time: lane 1729.248s exit 1, 90 steps, head 6f48fa199bd1, started 2026-12-07T09:59:14Z (1h6m ago)
+```
+
+## Run 2: the one rerun after the fix: PENDING
+
+10:36:02Z: refused (exit 75), nothing ran: the grant had passed to gh694 at 10:29Z (no run within the bound while the
+fix was made); lane gh1542 queued, position 3, behind gh1527 and gh1566. Owed from it: 90 of 90 passed, the qc demo
+on its records, the report's gate time, wall time and peak /tmp.
 
 ## What lane #56 can then do
 
-With the kit's #1542 capture on main, #56's Done-when items map as:
+With #1542 on main (capture, b854f747's leftover and browser rules, da016f21), #56's items map as:
 - header form, `tags` the contract accepts, a full gate capturing each tagged case once and qc judging from it: the
-  additions above (plus AGENTS.md text), shown on real criteria, one python and one browser.
+  additions above (plus AGENTS.md text), shown on real criteria, python, sh and browser.
+- browser tests: from the contract alone, no box env but Spec Chat's own `PLAYWRIGHT_CORE`.
+- a leaking tagged file: insufficient evidence naming the process, as Spec Chat's own check would fail it.
 - `just check` and CI unchanged when the two variables are unset (the hooks add nothing then).
-Still blocking or open for #56: the caller env for browser tests in the sandbox (node on its PATH, a browser folder
-outside ~/.cache), which belongs in the factory's box set-up or the kit's capture (gap above), not in Spec Chat; and
-(a)/(b) above, which Spec Chat's own rules expect and the capture changes for claimed files.
+Still for #56: mise.toml with the node and just pins; a test
+that reads another file's leftovers in the shared run dir is not supported (none in the suite: run 1, 89 of 89
+non-defect files passed). Blocking: #1542 not yet on main (gh1542-w6 refused by main's covers check, fixed in
+97be1129).
