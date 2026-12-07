@@ -10,17 +10,22 @@ a whole full gate. gh8's integration then runs none of its tests: it is refused 
 gh8 is queued for the heavy slot and its place (1); its lane is reset. Told go, gh7's gate ends
 green, integrated.
 
-gate_time: lane gh7, its draft PR 7, integrates worker w1 through its full gate; `octo-feather-lane
-report` (the fake gh: the PR's commit is the lane head) shows that gate's wall time, exit and
-head for the lane, its two tests the steps."""
+gate_time: lane gh7 integrates worker w7 through its full gate, which writes one check-runs.jsonl
+line: its head the lane head, its lane gh7, exit 0. The lane's PR is a real one, PR 943 of
+0xTomDaniel/octo-feather, GitHub's answers replayed from tape (testkit gh.py, tape.json: the real
+recordings lane_report.py replays), so that line's head is bent to a real commit of that PR, as
+lane_report.py bends its heads; `octo-feather-lane report` then shows that gate's wall time, exit
+and head for lane gh7, its two tests the steps."""
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import time
 from typing import TYPE_CHECKING
 
+import lane_report
 from testkit import FIXTURES, Scratch, kit, main
 from testkit.qc import target
 
@@ -42,6 +47,9 @@ PANE = (
     "OCTO_FEATHER_QC_CLAIMS",
 )
 WAIT_S = 120
+# A real PR and one of its commits, as GitHub answered (testkit/recordings/lane-report.json,
+# lane_report.py's docstring): the lane's PR, and the head its gate-time line is bent to.
+PR, PR_HEAD = 943, "6f48fa199bd18b911216980958cd23504419913a"
 
 
 def agent(n: int) -> dict[str, str]:
@@ -55,16 +63,22 @@ def agent(n: int) -> dict[str, str]:
     }
 
 
-def world(s: Scratch, *lanes: int, extra: dict[str, str] | None = None) -> Path:
+def world(
+    s: Scratch,
+    *lanes: int,
+    extra: dict[str, str] | None = None,
+    repo: str = "o/r",
+    pr: int | None = None,
+) -> Path:
     """S's box (scratch state, a lane record per LANES, ghN supervised from wN:p1) and target:
     the fixture (with EXTRA files) on main, each lane ghN's worktree laneN and worker branch wN
-    adding one file. Returns the repo."""
+    adding one file; the records' repository REPO, their PR PR (else N). Returns the repo."""
     d = s.root / "state" / "octo-feather" / "lanes"
     d.mkdir(parents=True)
     for n in lanes:
         (d / f"gh{n}.toml").write_text(
-            f'supervisor = "w{n}:p1"\nrepository = "o/r"\nissue = "gh{n}"\ngoal = "g"\n'
-            f'pr = {n}\nstarted_at = "2026-12-07T00:00:00Z"\n'
+            f'supervisor = "w{n}:p1"\nrepository = "{repo}"\nissue = "gh{n}"\ngoal = "g"\n'
+            f'pr = {pr or n}\nstarted_at = "2026-12-07T00:00:00Z"\n'
             'last_handoff_at = "2026-12-07T00:00:00Z"\nwaiting_on = ""\n'
         )
     s.env = {k: v for k, v in s.env.items() if k not in PANE}
@@ -136,30 +150,24 @@ def slot(s: Scratch) -> None:
 
 
 def gate_time(s: Scratch) -> None:
-    r = world(s, 7)
+    """The lane's gate-time line, read by the report over real GitHub answers (the docstring)."""
+    r = world(s, 7, repo=lane_report.KIT, pr=PR)
     s.run(integrate(7), cwd=r, env=agent(7))
     head = s.git(s.root / "lane7", "rev-parse", "HEAD")
-    s.gh.put(
-        7,
-        {
-            "state": "OPEN",
-            "isDraft": True,
-            "baseRefName": "main",
-            "headRefName": "gh7",
-            "headRefOid": head,
-            "statusCheckRollup": [],
-            "comments": [],
-            "commits": [{"oid": head}],
-            "body": "",
-        },
-    )
-    (s.gh.dir / "commits.json").write_text("[]\n")
+    trend = s.root / "state" / "octo-feather" / "check-runs.jsonl"
+    [line] = [json.loads(x) for x in trend.read_text().splitlines()]
+    assert (line["head"], line["lane"], line["exit"]) == (head, "gh7", 0), line
+    trend.write_text(json.dumps(line | {"head": PR_HEAD}) + "\n")  # bent to the PR's real commit
+    s.gh.store("tape.json", lane_report.recordings())
     sock = s.home / ".config" / "herdr" / "herdr.sock"  # a running Herdr (testkit/herdr.py)
     sock.parent.mkdir(parents=True, exist_ok=True)
     sock.write_text("default\n")
     out = s.run([kit("octo-feather-lane"), "report"]).out
-    block = out[out.find("gh7") :]
-    want = rf"^  gate time: lane [0-9.]+s exit 0, 2 steps, head {head[:12]}, started "
+    block = out[out.find("lane gh7") :]
+    want = (
+        rf"^  gate time: lane {line['total_s']}s exit 0, 2 steps, head {PR_HEAD[:12]}, "
+        rf"started {line['start']} "
+    )
     assert re.search(want, block, re.MULTILINE), out
 
 
