@@ -5,6 +5,7 @@ Criteria:
 - [prototyping#acceptance-promotion](../../../../docs/specs/prototyping.spec.html#acceptance-promotion)
 - [prototyping#acceptance-promotion-conflict](../../../../docs/specs/prototyping.spec.html#acceptance-promotion-conflict)
 - [prototyping#acceptance-disposable-no-promotion](../../../../docs/specs/prototyping.spec.html#acceptance-disposable-no-promotion) (the `not-found` case's refusal; its realcase proof, spec PR #66 shaped with a throwaway prototype: tests/gate/kit/test_prototype_promote.py::test_promote_throwaway)
+- [prototyping#acceptance-promotion-stopped](../../../../docs/specs/prototyping.spec.html#acceptance-promotion-stopped) (the recovery contract, prototyping #to-main-promote-recovery: its kill and restore proofs are its tagged tests in tests/gate/kit/test_prototype_promote.py, not driven here; the `help` case shows the contract `promote --help` states)
 
 Drive criterion: `prototyping#acceptance-promotion`
 Drive criterion: `prototyping#acceptance-promotion-conflict`
@@ -17,6 +18,7 @@ The rules the command applies (what it finds, what it commits, its refusals): `o
 - `rerun` the same command again on that branch: it prints the same commit, nothing changed.
 - `not-found` a main with no removing commit for the slug (a spec shaped with a spike or a throwaway prototype, or a spec PR not merged with a merge commit): refused, saying a spike and a throwaway prototype have no promotion, the branch unchanged.
 - `own-commit` a lane branch with a commit of its own past main: refused, the branch unchanged.
+- `help` `octo-feather-lane promote --help`: promote's own entry of `octo-feather-lane --help`, the recovery contract and the restore command in it, nothing read or made.
 - `conflict` the realcase conflict demo (#1462): spec PR #67 of spec/gh1459-conflict merged with a merge commit, then main moved by #68 in both files its prototype changed (README.md, realcase/gh1459-conflict.txt), #69 a cleanup; a fresh clone's lane branch from main: refused naming both files, HEAD, index and worktree byte-for-byte unchanged.
 
 ## How to get to it (user POV)
@@ -37,6 +39,7 @@ Offline: git's origin is a scratch bare repo holding every ref of `tests/gate/ki
 - **Not found** (`not-found`). A scratch origin whose main holds a candidate merged as is (a merge commit with `Prototype-Candidate: p`, no removing commit), on lane branch `lane` from it: exit 1, `no commit in origin/main's history removes a prototype candidate of <slug> (trailer Prototype-Removed): a spike and a throwaway prototype have no promotion, ...`.
 - **Own commit** (`own-commit`). A branch `own` from the realcase's origin/main with one commit of its own: exit 1, `the promotion is the lane branch's first commit`, HEAD unchanged.
 - **Conflict** (`conflict`). A second scratch origin holding the same bundle's refs, then `prototype-conflict-realcase.bundle`'s (main after #69; tags `conflict-accepted`, `conflict-merged`, `conflict-advanced`), a fresh clone on `git switch -c gh1459-conflict-lane origin/main`: `octo-feather-lane promote gh1459-conflict`: exit 1, `promoting gh1459-conflict conflicts in README.md, realcase/gh1459-conflict.txt; gh1459-conflict-lane unchanged`; observe `conflict.obs.state` (HEAD, and sha256 of .git/index and of every worktree file) the same before and after.
+- **Help** (`help`). From the case's empty cwd (no git repository): `octo-feather-lane promote --help`: exit 0, stderr empty, stdout starting `  octo-feather-lane promote SLUG   the lane's first commit`, holding the line `  octo-feather-lane promote -h|--help this entry alone, nothing read or made`, `prototyping #to-main-promote-recovery`, `killed inside it, a rerun finishes it` and `` `octo-feather-lane promote --restore [REF]` ``.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged.
 
 ## Gotchas

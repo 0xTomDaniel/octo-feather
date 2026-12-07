@@ -5081,7 +5081,14 @@ def drive_lane_promote(f: Feature) -> None:
     f.obs("not-found", "head", git(t, "rev-parse", "HEAD"))
     f.check("not-found", lambda r: r.code == 1
             and "no commit in origin/main's history removes a prototype candidate of p" in r.err and r.o["head"] == lane)
+    # help: promote's own entry, from the case's empty cwd (no git repository): nothing read or made
     f.env, f.pre = {}, []
+    f.run("help", "octo-feather-lane", "promote", "--help")
+    f.check("help", lambda r: r.code == 0 and r.err == ""
+            and r.out.startswith("  octo-feather-lane promote SLUG   the lane's first commit")
+            and "\n  octo-feather-lane promote -h|--help this entry alone, nothing read or made\n" in r.out
+            and "prototyping #to-main-promote-recovery" in r.out and "killed inside it, a rerun finishes it" in r.out
+            and "`octo-feather-lane promote --restore [REF]`" in r.out)
     say(f"lane-promote evidence: {f.d}")
 
 
