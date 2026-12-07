@@ -391,6 +391,14 @@
       "status": "planned",
       "pr": null
     },
+    "acceptance-capture-leftover-error": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-capture-browser-any-runner": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-review-test-adequacy": {
       "status": "planned",
       "pr": null
