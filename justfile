@@ -725,7 +725,7 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     sys.path.insert(0, sys.argv[1] + "/scripts")
     from kit_env import kit_python
     from merge_ask import VALIDATE
-    class Account(NamedTuple): host: str; login: str; active: bool; ok: bool; why: str
+    class Account(NamedTuple): host: str; login: str; active: bool; ok: bool; why: str; env: str
     schema = sys.argv[1] + "/schemas/gh-auth-status.schema.json"
     ask = "gh auth status --json hosts"
     try: r = subprocess.run(ask.split(), capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
@@ -737,11 +737,15 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     if v.returncode:
         said = "; ".join(v.stderr.strip().splitlines())[:300] or f"exit {v.returncode}"
         print(f"gh     UNREADABLE {ask} fails schemas/gh-auth-status.schema.json ({said}); {fix}"); sys.exit(1)
-    accounts = [Account(a["host"], a["login"], a["active"], a["state"] == "success", a.get("error") or a["state"]) for rows in json.loads(r.stdout)["hosts"].values() for a in rows]
+    # A token from the environment (gh: a tokenSource ending _TOKEN, authTokenWriteable) has no saved account to refresh
+    # or log out; when GitHub refuses it gh names no login, so the line names the variable.
+    env = lambda a: a["tokenSource"] if a["tokenSource"].endswith("_TOKEN") else ""
+    accounts = [Account(a["host"], a["login"] or "the token in " + a["tokenSource"], a["active"], a["state"] == "success", " ".join((a.get("error") or a["state"]).split()), env(a)) for rows in json.loads(r.stdout)["hosts"].values() for a in rows]
     if not any(a.active for a in accounts): print("gh     NOT authenticated (gh auth login)"); sys.exit(1)
     bad = 0
     for a in accounts:
         if a.ok and a.active: print(f"gh     ok  {a.login} on {a.host} (the active account, the one gh acts as)")
+        elif a.active and a.env: print(f"gh     FAILED {a.login} on {a.host}, the active account gh acts as: {a.why}; set {a.env} to a token GitHub accepts, or unset it so gh uses a saved account (gh help environment: {a.env} takes precedence over stored credentials)"); bad = 1
         elif a.active: print(f"gh     FAILED {a.login} on {a.host}, the active account gh acts as: {a.why}; re-authenticate it: gh auth refresh -h {a.host}"); bad = 1
         elif not a.ok: print(f"gh     WARNING {a.login} on {a.host} fails: {a.why}; a saved account gh does not use, the check still passes; to remove it: gh auth logout -h {a.host} -u {a.login}")
     sys.exit(bad)' "$root" || bad=1
