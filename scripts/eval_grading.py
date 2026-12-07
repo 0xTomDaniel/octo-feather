@@ -2075,6 +2075,12 @@ def review(
     return lines
 
 
+def at_fixture(res: Result) -> str:
+    """A result line's fixture commit tag, ` [fixture <sha>]`, for a run of --fixture-baseline (its
+    config's fixture_commit); else nothing."""
+    return f" [fixture {res['fixture_commit']}]" if res.get("fixture_commit") else ""
+
+
 def result_line(res: Result, *, watched: bool) -> str:
     """One run's result line, as printed: with its stop record when the watcher ran (WATCHED)."""
     secs = res["seconds"]
@@ -2082,7 +2088,7 @@ def result_line(res: Result, *, watched: bool) -> str:
         f" [stop: {res['stop']}, {res['tool_calls']} tool calls, {secs} s]"
         if watched
         else f" [{secs} s]"
-    ) + f" [kit {res['kit_sha']}]"
+    ) + f" [kit {res['kit_sha']}]{at_fixture(res)}"
     return (
         f"{res['verdict']} {res['suite']}/{res['id']}: "
         f"{'; '.join(cast('list[str]', res['deciding']))}{stop}"
@@ -2149,12 +2155,13 @@ def combine(
     done: dict[str, list[tuple[str, Result]]],
     *,
     runs: int,
-    baseline: tuple[str | None, str | None] | None,
+    baseline: Result | None,
 ) -> tuple[Result, list[str]]:
-    """A case over its runs on each config (--runs, --baseline and the result fields: --help), from
-    its stored runs: DONE {config: [(run dir under CASE_DIR, its result)]} in config order, the
-    current kit's last; BASELINE the baseline kit's (ref, sha) when compared. Writes the case's
-    result.json; returns (its result, the lines to print)."""
+    """A case over its runs on each config (--runs, --baseline, --fixture-baseline and the result
+    fields: --help), from its stored runs: DONE {config: [(run dir under CASE_DIR, its result)]} in
+    config order, the current's last; BASELINE the baseline config's identity when compared:
+    {kit_ref, kit_sha}, with --fixture-baseline also {fixture_ref, fixture_commit}. Writes the
+    case's result.json; returns (its result, the lines to print)."""
     ags = {name: aggregate(done[name], case_dir, runs) for name in done}
     res = ags[list(done)[-1]]
     if baseline is not None:
@@ -2162,8 +2169,7 @@ def combine(
         res = {
             **res,
             "baseline": {
-                "kit_ref": baseline[0],
-                "kit_sha": baseline[1],
+                **baseline,
                 **{k: base[k] for k in BASE_KEYS},
             },
             "delta": {k: diff(res, base, k) for k in ("pass_rate", "time", "tokens", "cost_usd")},
@@ -2182,7 +2188,7 @@ def case_lines(res: Result) -> list[str]:
     def line(at: str, r: Result) -> str:
         return (
             f"{at}{r['verdict']} {name}: {'; '.join(cast('list[str]', r['deciding']))} "
-            f"[{r['seconds']} s] [kit {r['kit_sha']}]"
+            f"[{r['seconds']} s] [kit {r['kit_sha']}]{at_fixture(r)}"
         )
 
     b = res.get("baseline")
@@ -2295,11 +2301,17 @@ def compare(cur: Result) -> list[str]:
     ]
     delta = cast("Result", cur["delta"])
     base = cast("Result", cur["baseline"])
+    sides = (
+        f"baseline fixture {str(base['fixture_commit'])[:12]} beside current fixture "
+        f"{str(cur.get('fixture_commit'))[:12]} (kit {str(cur['kit_sha'])[:12]})"
+        if base.get("fixture_commit")
+        else (
+            f"baseline kit {str(base['kit_sha'])[:12]} beside current kit "
+            f"{str(cur['kit_sha'])[:12]}"
+        )
+    )
     out = [
-        (
-            f"  compare {cur['suite']}/{cur['id']}: baseline kit {str(base['kit_sha'])[:12]} "
-            f"beside current kit {str(cur['kit_sha'])[:12]}"
-        ),
+        f"  compare {cur['suite']}/{cur['id']}: {sides}",
         f"    {'':<10} {'baseline':<20} {'current':<20} difference",
     ]
 
@@ -2449,7 +2461,8 @@ def summarize(
     run_dir: Path, head: Result, cases: list[Result], benches: list[Result]
 ) -> tuple[Result, list[str]]:
     """An evaluation's end: RUN_DIR/summary.json written (the result fields: --help) from HEAD
-    {run_id, kit_ref, kit_sha, runs, seconds, baseline {kit_ref, kit_sha} when compared, and
+    {run_id, kit_ref, kit_sha, runs, seconds, baseline {kit_ref, kit_sha, and with
+    --fixture-baseline fixture_ref and fixture_commit} when compared, and
     capture_filter when given (--help, --capture-filter: the file written under it)}, its
     fact CASES (each combine's result) and judgment BENCHES; returns (the summary, the lines to
     print: the analysis with --runs or --baseline, the score lines, the totals)."""
@@ -2611,7 +2624,12 @@ def evidence_block(run_dir: Path, sm: Result) -> str:
         "",
         f"- run: {rid}, {sm.get('runs', 1)} run(s) per case",
         f"- current kit: {sm.get('kit_sha')} (kit ref {sm.get('kit_ref', 'HEAD')})",
-        f"- baseline kit: {base.get('kit_sha')} (--baseline {base.get('kit_ref')})"
+        (
+            f"- baseline: fixture commit {base.get('fixture_commit')} (--fixture-baseline "
+            f"{base.get('fixture_ref')}), on the current kit"
+            if base.get("fixture_commit")
+            else f"- baseline kit: {base.get('kit_sha')} (--baseline {base.get('kit_ref')})"
+        )
         if base
         else "- baseline kit: none",
         f"- cases passed: {sm.get('passed')}/{sm.get('total')}",
@@ -2704,6 +2722,7 @@ RUN_INPUT_KEYS = (
     "timeout_s",
     "kit_ref",
     "kit_sha",
+    "fixture_commit",
     "run",
     "of",
     "config",

@@ -1020,3 +1020,9 @@ covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feathe
 # overlay changed stales a pinned run): no command, the gate's capture of those tests is the record (quality spec #qc-capture).
 [demo."quality#acceptance-eval-fixture-overlay"]
 covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/pi-role", "tests/fixtures/qa-overlay", "tests/gate/kit/qa_sections.py", "tests/gate/kit/qc_eval_verdict.py", "tests/gate/kit/test_qc_eval_verdict.py", "tests/gate/kit/testkit/pi_agent.py", "tests/gate/kit/testkit/qa_box.py"]
+
+# Proven by its tagged test tests/qa-fixture-baseline.sh (octo-feather-qa --fixture-baseline on tests/fixtures/qa-target-skill
+# copied into a scratch git repo at two commits, the stand-in pi): both configs' results side by side, each graded on its
+# own commit's skill copy, the analysis; no command, the gate's capture of that test is the record (quality spec #qc-capture).
+[demo."quality#acceptance-eval-fixture-baseline"]
+covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/pi-role", "tests/fixtures/qa-target-skill", "tests/gate/kit/qa_sections.py", "tests/gate/kit/testkit/pi_agent.py", "tests/gate/kit/testkit/qa_box.py"]
