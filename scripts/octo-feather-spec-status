@@ -85,16 +85,24 @@ other file still counted; exit 1 then, else 0. Prior is counted apart: neither o
 A call log `<slug>.calls.jsonl` sits beside them (issue-lifecycle #gates-spec-calls),
 append-only, one judgement call per line:
   {"at": "<UTC ISO, Z>", "lane": "<lane key>", "role": "supervisor",
-   "kind": "clarifies" | "adds" | "weakens", "anchors": ["<data-anchor>"...],
+   "kind": "clarifies" | "adds" | "weakens" | "interface", "anchors": ["<data-anchor>"...],
    "criteria": ["<criterion id>"...], "what": "...", "why": "...",
    "passes_as_written": false, "evidence": "<failing command, error, or two
    contradicting spec lines>", "commit": "<optional sha>",
    "denied": {"at": "...", "note": "..."} (optional, written when the owner denies),
    "ruling": "<optional: the URL of the GitHub issue or issue comment where the owner's
    ruling on this change is written, made before the call (issue-lifecycle #gates-tiers)>"}
+An interface call (kind interface: a logged change to a screen of an accepted evolutionary prototype, prototyping
+#after-accept-rule; its tier: issue-lifecycle #gates-tiers) also sets, each required:
+  "steps": ["<mockup file>#<step>"...]   (non-empty; each a walkthrough step of a prototype mockup of the spec's
+                                          set at accepted_commit, named and read as scripts/prototype_compare.py
+                                          reads them, its docstring),
+  "commit": "<the sha that changed the screen>", "before": "<evidence record id>", "after": "<evidence record id>"
+(the screen before and after, as octo-feather-evidence append names a record).
 `check` fails on a line that is not JSON, a missing, empty or whitespace-only field, a lane that
 is no tracker's lane key (one some kit tracker skill's lane-key maps to itself: gh12, eng-123), a role other
-than supervisor, passes_as_written not false, an unknown kind, a ruling that is no such URL
+than supervisor, passes_as_written not false, an unknown kind, an interface call missing steps, commit,
+before or after, naming a step that mockup lacks at accepted_commit, or whose before or after is no record id, a ruling that is no such URL
 (https://github.com/<owner>/<repo>/issues/<n>, optionally #issuecomment-<id>), a call a log holds twice (the
 same call with or without `denied`, as `calls` reads it; the error names both lines: a log merges by git's union
 driver, `merge=union` in .gitattributes, so a lane's denial merged with an append keeps both copies), or a criterion id
@@ -111,10 +119,13 @@ such a call of kind weakens, an added one of kind adds.
 
 `calls` is read-only: it lists each call in DIR/*.calls.jsonl that is not in that
 log at REF (a call is the same call with or without `denied`), grouped as the
-loudness table orders them (#gates-call-loudness): weakens, adds, clarifies, each
+loudness table orders them (#gates-call-loudness): interface, weakens, adds, clarifies, each
 group by time. Each call shows its spec, lane, role, anchors, criteria, what, why
-and evidence, its ruling when it links one, and DENIED when the owner denied it. It ends with the count, and a
-line per lane with more than three calls.
+and evidence, its ruling when it links one, and DENIED when the owner denied it; an interface call (kind
+"interface", logged by `octo-feather-prototype call`: its --help) also its steps, its before and after evidence
+records and the link of its page showing the screen before and after, read from the target's evidence store on
+this box (none, naming why, when the store does not hold it). It ends with the count (interface named only when
+there is one), and a line per lane with more than three calls.
 
 `merge` is git's merge driver for a status file (why: issue-lifecycle #spec-status-file; the attribute:
 .gitattributes, merge=octo-status; its git config: scripts/pi-role --help, Merge driver). BASE is the merge
@@ -141,6 +152,10 @@ from typing import Any, Literal, NamedTuple, cast
 
 # the spec anchor reader, scripts/spec_anchors.py beside this script, found as scripts/eval_grading.py is (its docstring)
 from spec_anchors import anchors
+# an interface call's records and page (Call, call_page), scripts/prototype_compare.py beside this script, found so too
+import prototype_compare as pc
+# the walkthrough steps of a spec's prototype mockups at a commit, as QC's picture comparison reads them
+from prototype_compare import steps as prototype_steps
 
 STATUSES = ("planned", "prior", "built")
 
@@ -385,8 +400,39 @@ def link_error(v: Entry) -> str | None:
 
 
 KINDS = ("clarifies", "adds", "weakens")
+INTERFACE = "interface"   # a logged change to a screen of an accepted evolutionary prototype (prototyping)
 FIELDS = ("at", "lane", "role", "kind", "anchors", "criteria", "what", "why",
           "passes_as_written", "evidence")
+INTERFACE_FIELDS = ("steps", "commit", "before", "after")   # an interface call's own, each required
+
+
+def interface_errors(c: dict[str, Any], walk: set[str], commit: str) -> list[str]:
+    """C's interface fields' errors, one per field: a step not in WALK (each walkthrough step of the spec's prototype
+    mockups at its accepted COMMIT), a before or after that is no evidence record id."""
+    errs = [f"step {x} is not a walkthrough step of a prototype mockup of the spec at accepted_commit {commit} "
+            f"(<mockup file>#<step>: scripts/prototype_compare.py, its docstring)" for x in c["steps"] if x not in walk]
+    return errs + [f"{f} {c[f]!r} is not an evidence record id (<UTC stamp>-<hex>, as octo-feather-evidence append "
+                   f"prints it)" for f in ("before", "after") if not re.fullmatch(RECORD, c[f])]
+
+
+def unset(c: dict[str, Any]) -> list[str]:
+    """Each INTERFACE_FIELDS field C leaves unset or empty when it is an interface call: steps a non-empty list of
+    non-empty strings, the others non-empty strings. None for another kind."""
+    def ok(v: object, f: str) -> bool:
+        if f == "steps":
+            xs = cast("list[object]", v) if isinstance(v, list) else []
+            return bool(xs) and all(isinstance(x, str) and x.strip() for x in xs)
+        return isinstance(v, str) and bool(v.strip())
+    return [f for f in INTERFACE_FIELDS if c.get("kind") == INTERFACE and not ok(c.get(f), f)]
+
+
+def kind_errors(c: dict[str, Any], walk: set[str], commit: str) -> list[str]:
+    """C's kind's errors: none of KINDS or INTERFACE; an interface call's own (interface_errors)."""
+    if c["kind"] == INTERFACE:
+        return interface_errors(c, walk, commit)
+    return [] if c["kind"] in KINDS else [f"kind {c['kind']!r} is not one of {', '.join((*KINDS, INTERFACE))}"]
+
+
 # a call's optional ruling: where the owner's ruling is written, a GitHub issue or a comment on one
 RULING = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)(?:#issuecomment-(\d+))?")
 def criteria_of(html: str) -> set[str]:
@@ -443,10 +489,11 @@ def is_lane_key(lane: str) -> bool:
     return _LANE_KEYS[lane]
 
 
-def read_calls(log: Path, known: set[str], settled: "Counter[str] | None" = None) -> tuple[list[dict[str, Any]], list[str]]:
+def read_calls(log: Path, known: set[str], settled: "Counter[str] | None" = None,
+               walk: tuple[set[str], str] = (set(), "")) -> tuple[list[dict[str, Any]], list[str]]:
     """The valid calls in log, and an error per bad line naming file, line, the call and fix. A settled call (its
     _identity in SETTLED, counted: a copy added since is a new call) was checked when written, so its criteria need
-    not be in KNOWN any more."""
+    not be in KNOWN any more. WALK: the walkthrough steps an interface call may name, and the commit they are of."""
     calls, errs, first = [], list[str](), dict[str, tuple[int, bool]]()   # first: each call's first line (twice, below)
     left = Counter[str](settled or ())
     if not log.is_file():
@@ -469,9 +516,12 @@ def read_calls(log: Path, known: set[str], settled: "Counter[str] | None" = None
             isinstance(c[f], list) and all(isinstance(x, str) and x.strip() for x in c[f]))]
         bad += [f for f in FIELDS if f not in bad and f not in ("anchors", "criteria", "passes_as_written")
                 and not isinstance(c[f], str)]
+        bad += unset(cast("dict[str, Any]", c))
         if bad:
             errs.append(f"{where}: missing or empty field {', '.join(bad)}; fix: every field but commit "
-                        f"and denied is set, anchors and criteria are non-empty lists of ids"); continue
+                        f"and denied is set, anchors and criteria are non-empty lists of ids" + (
+                            "; an interface call also sets steps (a non-empty list of <mockup file>#<step>), "
+                            "commit, before and after" if c["kind"] == INTERFACE else "")); continue
         line_errs: list[str] = []
         if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z", c["at"]):
             line_errs.append(f"at {c['at']!r} is not a UTC ISO time ending in Z")
@@ -481,8 +531,7 @@ def read_calls(log: Path, known: set[str], settled: "Counter[str] | None" = None
             line_errs.append(f"role {c['role']!r}: only the supervisor edits a spec and logs its call")
         if c["passes_as_written"] is not False:
             line_errs.append("passes_as_written must be false: if the criteria pass as written there is no edit")
-        if c["kind"] not in KINDS:
-            line_errs.append(f"kind {c['kind']!r} is not one of {', '.join(KINDS)}")
+        line_errs += kind_errors(cast("dict[str, Any]", c), *walk)
         old = left[_identity(c)] > 0
         left[_identity(c)] -= old
         for i in c["criteria"]:
@@ -529,7 +578,10 @@ def check_calls(status: Path) -> list[str]:
         return [err]
     new = spec.read_text(encoding="utf-8")
     was, now = criteria_of(old), criteria_of(new)
-    calls, errs = read_calls(log, was | now, settled_calls(log, commit))
+    top = _run(spec.parent, "rev-parse", "--show-toplevel")[1].strip()
+    rel = spec.resolve().relative_to(Path(top).resolve()).as_posix()
+    walk = {s.id for s in prototype_steps(top, commit, rel)}
+    calls, errs = read_calls(log, was | now, settled_calls(log, commit), (walk, commit))
     live = [c for c in calls if not c.get("denied")]
     a, b = anchors(old), anchors(new)
     changed = sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
@@ -557,6 +609,8 @@ def settled_calls(log: Path, commit: str) -> Counter[str]:
 
 
 LOUDNESS = (  # (kind, heading): the order and wording of #gates-call-loudness
+    ("interface", "Changes a screen of an accepted evolutionary prototype (flagged with the screen "
+                  "before and after; the merge always waits for the owner)"),
     ("weakens", "Weakens or removes a criterion (flagged; the director told the owner at once)"),
     ("adds", "Adds scope or a criterion (flagged: added scope)"),
     ("clarifies", "Clarifies or adds detail, criteria unchanged (listed)"),
@@ -652,18 +706,21 @@ def list_calls(found: list[tuple[Path, dict]], base_desc: str) -> str:
             spec = log.with_name(log.name.removesuffix(".calls.jsonl") + ".spec.html")
             lines.append(f"{n}. {kind}{mark}: {spec}, lane {_field(c.get('lane'))}, role {_field(c.get('role'))}, "
                          f"at {_field(c.get('at'))}" + (f", commit {c['commit']}" if c.get("commit") else ""))
-            for f in ("anchors", "criteria", "what", "why", "evidence"):
+            for f in ("steps",) * (kind == "interface") + ("anchors", "criteria", "what", "why", "evidence"):
                 lines.append(f"   {f}: {_field(c.get(f))}")
             if ruling := cast("dict[str, Any]", c).get("ruling"):
                 lines.append(f"   ruling: {_field(ruling)}")
-    other = [x for x in found if x[1].get("kind") not in KINDS]
+            if kind == "interface":
+                lines += interface_lines(log, cast("dict[str, Any]", c))
+    other = [x for x in found if x[1].get("kind") not in dict(LOUDNESS)]
     if other:
         lines += ["", f"Unknown kind (fix: run `octo-feather-spec-status check`): {len(other)}"]
         for log, c in other:
             n += 1
             lines.append(f"{n}. {_field(c.get('kind'))}: {log}, lane {_field(c.get('lane'))}, what {_field(c.get('what'))}")
     denied = sum(1 for _, c in found if c.get("denied"))
-    counts = ", ".join(f"{sum(1 for _, c in found if c.get('kind') == k)} {k}" for k, _ in LOUDNESS)
+    of = Counter(str(c.get("kind")) for _, c in cast("list[tuple[Path, dict[str, Any]]]", found))
+    counts = ", ".join(f"{of[k]} {k}" for k, _ in LOUDNESS if of[k] or k != "interface")
     lines += ["", f"{len(found)} call{'s' if len(found) != 1 else ''} ({counts}; {denied} denied)."]
     lanes: dict[str, int] = {}
     for _, c in found:
@@ -673,6 +730,18 @@ def list_calls(found: list[tuple[Path, dict]], base_desc: str) -> str:
             lines.append(f"Lane {lane} made {k} calls, more than three: the director tells the owner "
                          f"(issue-lifecycle #gates-call-loudness).")
     return "\n".join(lines)
+
+
+def interface_lines(log: Path, c: dict[str, Any]) -> list[str]:
+    """An interface call's before and after records and its page's link, read from the target's evidence store
+    (scripts/prototype_compare.py: Call, call_page), or why there is none."""
+    lines = [f"   before: {_field(c.get('before'))}", f"   after: {_field(c.get('after'))}"]
+    try:
+        call = pc.Call.of_line(c, log.name)
+        lines.append(f"   page: {pc.call_page(str(log.parent), call)}")
+    except pc.RejectedError as e:
+        lines.append(f"   page: none ({e})")
+    return lines
 
 
 def calls_cmd(args: list[str]) -> int:

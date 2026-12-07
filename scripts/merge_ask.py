@@ -3563,7 +3563,8 @@ class Call:
     """A spec call: its spec's SLUG (its log `<slug>.calls.jsonl`) and the fields the call log
     holds (scripts/octo-feather-spec-status docstring): AT, KIND, ANCHORS, RULING ('' for none)
     and DENIED, the owner's denial's `at` ('' for none); LINE the whole call as its log holds
-    it, one JSON object (what the merge records, octo-feather-lane --help, merge)."""
+    it, one JSON object (what the merge records, octo-feather-lane --help, merge); STEPS an
+    interface call's walkthrough steps."""
 
     slug: str
     at: str
@@ -3572,6 +3573,7 @@ class Call:
     ruling: str = ""
     denied: str = ""
     line: str = ""
+    steps: tuple[str, ...] = ()
 
     @property
     def name(self) -> str:
@@ -3631,6 +3633,8 @@ def call_reasons(s: Snapshot, lines: list[str]) -> list[Reason]:
             out.append(Reason(2, f"{c.name}: denied {c.denied}"))
         elif c.kind == "clarifies":
             out.append(Reason(2, c.name))
+        elif c.kind == _spec_status().INTERFACE:  # however small, whatever ruling (#gates-tiers)
+            out.append(Reason(3, f"{c.name}: interface call, steps {', '.join(c.steps)}"))
         else:
             out.append(_ruled(c, s.calls.rulings.get(c.ruling), covers))
     return out
@@ -3679,6 +3683,7 @@ def _calls(head: str, fork: str) -> Calls:
                 continue
             denied = c.get("denied")
             anchors = c.get("anchors")
+            steps = c.get("steps")
             added.append(
                 Call(
                     Path(f).name.removesuffix(".calls.jsonl"),
@@ -3692,12 +3697,14 @@ def _calls(head: str, fork: str) -> Calls:
                     if isinstance(denied, dict) and denied
                     else "",
                     json.dumps(c, ensure_ascii=False),
+                    tuple(map(str, cast("list[object]", steps))) if isinstance(steps, list) else (),
                 )
             )
     rulings: dict[str, str | Unread] = {}
     for c in added:
         m = spec_status.RULING.fullmatch(c.ruling)
-        if c.denied or c.kind == "clarifies" or not m or c.ruling in rulings:
+        unread = c.denied or c.kind in ("clarifies", spec_status.INTERFACE)  # it lowers none
+        if unread or not m or c.ruling in rulings:
             continue
         repo, n, comment = m.groups()
         path = f"repos/{repo}/issues/comments/{comment}" if comment else f"repos/{repo}/issues/{n}"
@@ -3799,6 +3806,7 @@ class _Settled(Protocol):
 
 class _SpecStatus(Protocol):
     RULING: re.Pattern[str]
+    INTERFACE: str
 
     def settle(
         self, o: Mapping[str, object], a: Mapping[str, object], b: Mapping[str, object]
@@ -4763,7 +4771,9 @@ of that comment's header classed `class: declaration` (Declaration checks, above
 `declaration check: <the line after `Check: `>` (3): the owner rules on it before the merge; each spec call the lane diff adds (a
 line of a `*.calls.jsonl` the diff from the merge base to the PR head changes, read at both ends with git show,
 not at the merge base: the same call with or without `denied`, as `octo-feather-spec-status calls` counts it),
-named `spec call <slug> <at> <kind> <anchors>`: denied by the owner, `: denied <at>` (2); clarifies (2); any
+named `spec call <slug> <at> <kind> <anchors>`: denied by the owner, `: denied <at>` (2); clarifies (2); an
+interface call (kind interface, a change to a screen of an accepted evolutionary prototype), `: interface call,
+steps <its steps>` (3), however small, its ruling never read: a ruling never lowers it; any
 other kind (3, `: no ruling linked`), unless its `ruling` URL's issue or issue comment was created before its
 `at` (GitHub's created_at, `gh api ... --jq .created_at`) and the header of the review verdict comment the
 section links carries `Ruling covers: <that URL>` (verdict, above): then `: ruled by <url> (<created_at>), the
