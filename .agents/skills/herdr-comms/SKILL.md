@@ -99,8 +99,9 @@ whole agent). Within one scope the kernel takes the member with the highest
 score, at one `oom_score_adj` the largest. No memory limit is set by default
 (`MemoryMax=infinity`); one set on a live scope (`systemctl --user
 set-property --runtime UNIT MemoryMax=... MemorySwapMax=0`, swap else absorbs
-the excess) has the kernel kill inside that scope only. A table missing or a
-value at 200 or under, or the value not written: exit 69, tab closed, named.
+the excess) has the kernel kill inside that scope only. A table missing, any
+value in it at 200 or under, no `worker`, or the value not written: exit 69,
+tab closed, named.
 macOS has no systemd: agents launch unscoped there, with no
 `oom_score_adj`, OOM policy or memory limit, and `herdr-close` sweeps
 nothing of theirs (the stated limit).
