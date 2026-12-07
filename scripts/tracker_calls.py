@@ -18,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -124,14 +125,21 @@ def pr_view(pr: int, fields: str, repo: str | None, *, err: type[Exception]) -> 
     return cast("dict[str, Any]", d)
 
 
-def ci_workflows(repo: str | None, sha: str, *, err: type[Exception]) -> tuple[list[str], str]:
+def ci_workflows(
+    repo: str | None,
+    sha: str,
+    *,
+    err: type[Exception],
+    call: Callable[..., str] | None = None,
+) -> tuple[list[str], str]:
     """The no-CI fact (rule: octo-feather-lane --help, post-merge step 2): the workflow files at
-    commit SHA and the source as printed."""
+    commit SHA and the source as printed; each read through CALL (gh's signature, default gh: a
+    CI wait passes ci_wait.gh, which waits out a rate limit)."""
     name = repo or "{owner}/{repo}"  # gh fills the placeholders from this directory's repo
     src = f"gh api repos/{repo or '<this repo>'}/git/trees/{sha[:12]}"
     tree = sha
     for part in (".github", "workflows", None):
-        out = gh(
+        out = (call or gh)(
             ["api", f"repos/{name}/git/trees/{tree}"],
             f"check gh auth status and that {sha[:12]} is in {repo or 'this repo'}, then rerun",
             err=err,

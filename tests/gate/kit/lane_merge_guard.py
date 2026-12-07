@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING, cast
 from herdr_messaging import ASSETS, agent
 from lane_review_resolution import TAPE as RESOLUTION_TAPE
 from lane_review_resolution import Lane, build
-from testkit import Scratch, kit, main
+from testkit import Scratch, kit, main, unroute
 
 if TYPE_CHECKING:
     from testkit import Ran
@@ -76,8 +76,7 @@ class World:
     ) -> None:
         self.s, self.pr, self.head = s, pr, head
         self.lane = f"gh1255-1266-{lane}"
-        for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-            del s.env[k]
+        unroute(s)
         st = s.root / "state"
         self.st = st / "octo-feather"
         lanes = self.st / "lanes"

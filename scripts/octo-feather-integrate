@@ -33,6 +33,10 @@
 # --options prints the option table below as JSON and exits 0 (the eval grader reads it: scripts/eval_grading.py
 # PARSED; its form: eval-cases schema.md, Run record).
 set -euo pipefail
+# This run again under a scratch root of its own, kind integrate (scripts/octo-feather-scratch --help, run): its gate
+# log and every temp file it and what it runs make are there, removed at its end whatever the exit (#694, #1515).
+me="$(readlink -f "${BASH_SOURCE[0]}")"
+[[ "${OCTO_FEATHER_SCRATCH_KIND:-}" == integrate ]] || exec python3 "${me%/*}/octo-feather-scratch" run integrate -- "$me" "$@"
 
 # The option table, the one statement of this command's options (NAME:VALUES:THEN entries, OPTIONS_ANYWHERE,
 # OPTIONS_UNKNOWN; their form: scripts/option_table.py), read only by scripts/option_table.py: it parses the

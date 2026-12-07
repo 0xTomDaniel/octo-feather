@@ -135,6 +135,8 @@ class World:
                 "conclusion": "success",
                 "workflowName": "check",
                 "url": "https://github.com/o/r/actions/runs/1",
+                "headSha": self.m,  # the merge commit's push run, as GitHub lists every run
+                "event": "push",
             },
         )
 

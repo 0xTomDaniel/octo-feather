@@ -13,8 +13,8 @@ bundle clone behind it); the install a detached worktree of it, its scripts/octo
 PATH through a symlink; the lane's worktree on branch gh10 holds a commit with this kit's scripts
 and .agents, run from there. The install's own recipes are a scratch justfile the real just runs
 (it and the install's script git-excluded, so the install stays clean), each recording its call;
-`uv sync` and `pnpm install`, which would reach the registries, are testkit/argv_recorder.sh (as
-tests/gate/kit/lane_post_merge.py)."""
+`uv sync` (and its environment check) and `pnpm install`, which would reach the registries, are
+testkit/argv_recorder.sh (as tests/gate/kit/lane_post_merge.py)."""
 
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ def lane_worktree(s: Scratch) -> None:  # noqa: PLR0915 (one world, its runs in 
         "gh10",
     ), f"the lane's worktree moved: {out}"
     calls = [x.split("\0")[:2] for x in argv.read_text().splitlines()]
-    want = [[n, str(inst)] for n in ("just", "uv", "pnpm", "just")]
+    want = [[n, str(inst)] for n in ("just", "uv", "pnpm", "just", "uv")]
     assert calls == want, f"the refresh not run in the install: {calls}"
 
     stop = "step 3 kit refresh: stopped: "

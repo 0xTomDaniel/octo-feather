@@ -1,0 +1,874 @@
+#!/usr/bin/env python3
+"""octo-feather-scratch: the factory's scratch roots on the box, one per run, each removed at its
+run's end whatever the exit, and the ones a killed run left removed by the next run (#694, #1511).
+
+  octo-feather-scratch [list]
+      Each factory root under the factory dir, one line: kind, owner (the dir the run started in,
+      its pid; an agent root's pane), age, size, state and path. State: live (a process uses it:
+      Liveness below), stale (none does: its run was killed), kept (failure evidence, below) or
+      parked (an agent root, Agent roots below).
+  octo-feather-scratch sweep
+      Removes each stale root older than MIN_AGE (10 minutes) and each kept root over the bound,
+      one line each naming it with its size; leaves live roots, younger ones, and every dir
+      without the marker, whatever its age or name.
+  octo-feather-scratch need KIND
+      The space a KIND run needs against the free space it would start with (below, Space): the df
+      line of the filesystem holding the factory dir, the need and the run it was measured on,
+      and, when short, what holds the space. Exit 0 when the free space covers the need, else 75.
+  octo-feather-scratch run KIND [--] CMD [ARG...]
+      Sweeps (as sweep), then refuses (exit 75, the `need KIND` report on stderr, CMD never run)
+      when the free space is below KIND's need; else runs CMD with TMPDIR a new root of its own
+      (its name and length: Files) (also in OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is
+      inside one, and KIND in OCTO_FEATHER_SCRATCH_KIND: a command that runs itself under its own
+      root sees it is there), records the run's peak (Space) and removes that root when CMD ends,
+      green, red, or by SIGTERM, SIGINT or SIGHUP (each forwarded to CMD, then waited for), unless
+      a process CMD started still uses it END_WAIT (2 s) after CMD ended (Liveness): then it is
+      left, named with its users, for a later sweep. Exits with CMD's status (128+N for signal
+      N). KIND: lowercase letters, digits and dashes.
+  octo-feather-scratch keep PATH
+      Moves PATH, inside a run's root, out to a kept root of that run's kind, so it outlives the
+      run as failure evidence, naming it and its size on stderr and printing its new path on
+      stdout. The newest KEEP (3) kept roots per kind stay; keep and sweep remove older ones,
+      naming each.
+  octo-feather-scratch checkout KIND DIR
+      Prints the root of KIND kept for checkout DIR (a worktree), made when it has none: state
+      that outlives each run in DIR, as a verify skill's run state and evidence do, one root per
+      KIND and DIR. It stays while DIR exists; once DIR is gone the sweep removes it, naming it.
+
+Agent roots (#1514): a factory agent's TMPDIR for its life, kind agent, keyed by its Pi session
+(SESSION: one path component), its pane in the marker; herdr-spawn, herdr-close and park drive it
+(herdr-comms SKILL.md, Spawn an agent, Close an agent, Park an idle agent). The agent's processes
+are its liveness (Liveness below), so no process of this command's outlives the call. Without
+/proc (macOS) the sweep cannot read an agent's TMPDIR, so it leaves agent roots: only close
+removes one there (the stated limit).
+  octo-feather-scratch agent SESSION [--pane PANE]
+      Sweeps (as sweep), then prints SESSION's root: its parked one again (a resume), else a new
+      root (Files); PANE, when given, recorded as its pane.
+  octo-feather-scratch park SESSION [SESSION...]
+      Marks each SESSION's root parked: list shows it parked, and sweep leaves it until a resume's
+      agent takes it again, or until PARKED_MAX (14 days) after the park, when sweep removes it,
+      named; a resume after that gets a new root (TMPDIR is scratch). No root: nothing done.
+  octo-feather-scratch close SESSION [SESSION...]
+      Removes each SESSION's root, named with its size on stderr, once no process uses it
+      (waiting up to CLOSE_WAIT, 5 s, for the closed agent's to end); one still used is left,
+      named with its users, for a later sweep. No root: nothing done.
+
+Files. The factory dir: OCTO_FEATHER_SCRATCH, else /tmp/of-UID (made 0700, and refused unless a
+dir of this user's: /tmp is shared). Every root, of any kind (run, nested run, kept, checkout,
+agent), is a dir of 8 random characters directly in the factory dir, its kind in its marker only,
+so its path's length is the factory dir's plus 9 whatever the kind.
+
+Length budget (#694, CI run 47803289839): a root is a run's TMPDIR, and tools put unix sockets
+under TMPDIR (agent-browser, ssh-agent, tmux, postgres), whose path must fit sun_path: 104 bytes
+on macOS with its NUL, 108 on Linux, so 103 bytes usable everywhere. A root's path is at most 24
+bytes (/tmp/of-UID/XXXXXXXX: 17 plus the UID's digits, a UID of up to 7 digits), leaving 79 for
+what runs below it: a tool's own suffix (agent-browser's /agent-browser/<session>.sock, about 40)
+and the dirs its callers nest first (a gate item's scenario dir and the tool caller's own temp
+dir: the prototype call's agent-browser socket sits 77 below its gate root). Past the budget: a
+UID longer than 7 digits, or an OCTO_FEATHER_SCRATCH longer than /tmp/of-UID (the kit's own tests
+set one per scenario; the factory never does). A target whose UID or factory dir is that long is
+told here: set OCTO_FEATHER_SCRATCH to a dir of at most 15 bytes, or a socket-making tool under a
+root may refuse its path as too long.
+
+A root is the factory's only when it sits directly in the factory dir and holds MARKER (JSON:
+kind, pid, cwd, kept, parent, for a kept one the path it came from, for an agent root its
+session, pane and parked, for a checkout's root the checkout), written whole (renamed into place)
+after its lock is taken; nothing is matched by name. A root's age is its marker's mtime's.
+
+Liveness (prior art: systemd-tmpfiles, tmpfiles.d(5), Age, and systemd.io TEMPORARY_DIRECTORIES):
+a run holds a BSD lock, flock(2) LOCK_SH, on its root dir for its life, on a descriptor CMD
+inherits, so the root stays live while the run or any process it started keeping that descriptor
+is alive; the kernel drops the lock when the last one exits, however it dies (SIGKILL too). The
+lock alone is no proof: a process may close the descriptor and work on in the root (Python's
+subprocess closes inherited descriptors by default). So a root is live too while any process this
+user can read uses it, as fuser(1) and lsof(1) +D judge it, read from /proc/PID: its cwd or root
+dir, an open descriptor or a mapped file at or under the root, or TMPDIR in its environment at or
+under it (a run between files). Where /proc is absent (macOS), `lsof -t +D ROOT` answers, without
+the TMPDIR rule. The sweep takes LOCK_EX|LOCK_NB, as systemd-tmpfiles' ageing does, checks
+those processes under it, and removes only then. And never a root younger than MIN_AGE: a run
+just killed and started again is not raced, and a kill a moment ago is not proof its last process
+has gone. So systemd-tmpfiles, where it ages /tmp, skips a live root as well. Why the sweep is
+hand-written and not systemd-tmpfiles: tmpfiles ages by timestamps from a timer, a daemon this
+needs none of (the next run sweeps); it cannot tell the factory's roots by a marker or bound kept
+evidence by count, and is absent on macOS.
+
+A removal never crosses a mount: a root with a mount point at or under it (this namespace's
+/proc/self/mountinfo) is left, named.
+
+Space (owner ruling 2026-12-06 #694, #1513). A run's peak: the largest disk use (du -skx) of its
+root plus the roots of runs started inside it (their marker's parent), sampled while CMD runs (a gap
+of at least SAMPLE_MIN (5) s and 20 times the last du's own time, so du costs at most 5% of a core)
+and once as CMD ends, before the root goes; a run inside it that came and went between samples
+counts by its own recorded peak, over the root's size at the end. Each run that ran CMD appends one
+JSON line to PEAKS (scratch-peaks.jsonl) in the state dir the gate keeps its trend in
+(tests/gate/conftest.py: `octo-feather-state`'s output when on PATH, else
+${XDG_STATE_HOME:-~/.local/state}/octo-feather): kind, start and end (UTC), cwd, pid, exit, peak
+(bytes), samples, parent (the root it ran inside, or null). KIND's need: the largest peak among
+KIND's lines that ended in the last RECENT (7) days, else KIND's latest line, plus MARGIN (25%: a
+peak between samples, a suite grown since); with no line of KIND, DEFAULT_NEED (2 GiB). Free:
+statvfs f_bavail of the factory dir's filesystem, as df's Avail. The holders, when short: the
+factory's roots by size with their state, and the largest entries beside the factory dir (du -kx -d1
+of its parent, at most HOLDERS_S (30) s). The sweep runs first, so a refusal never counts a stale
+root. Neither the need nor the check reserves space for runs already going beside it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import fcntl
+import json
+import os
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import cast
+
+ENV = "OCTO_FEATHER_SCRATCH"
+MARKER = ".octo-feather-scratch.json"
+KEEP = 3  # kept roots per kind
+MIN_AGE = 600  # seconds: a stale root younger than this stays (docstring, Liveness)
+END_WAIT = 2  # seconds a run's end waits for its stopped group's last processes (run)
+CLOSE_WAIT = 5  # seconds close waits for a closed agent's processes to end (Agent roots)
+PARKED_MAX = 14 * 86400  # seconds: a parked agent root older than this is swept (Agent roots)
+KIND = re.compile(r"[a-z][a-z0-9-]*")
+SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+ME = "octo-feather-scratch"
+PROC = Path("/proc/self")  # absent on macOS: no TMPDIR liveness, so no agent root is swept there
+AGENT = "agent"  # an agent root's kind (docstring, Agent roots)
+SESSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # a Pi session as herdr-spawn takes it
+PEAKS = "scratch-peaks.jsonl"
+GIB = 1 << 30
+DEFAULT_NEED = 2 * GIB
+MARGIN = 0.25
+RECENT = 7 * 86400
+SAMPLE_MIN = 5.0
+HOLDERS_S = 30
+SHORT = 75  # EX_TEMPFAIL (sysexits.h): try again once space is freed
+
+
+@dataclass(frozen=True)
+class Root:
+    path: Path
+    kind: str
+    pid: int
+    cwd: str
+    start: float
+    kept: bool
+    session: str = ""  # an agent root's (docstring, Agent roots)
+    pane: str = ""
+    parked: bool = False
+    parent: str | None = None  # the root of the run this one started inside
+    checkout: str | None = None
+
+
+def factory() -> Path:
+    """The factory dir, made 0700 when missing; refused unless a real dir this user owns."""
+    f = Path(os.environ.get(ENV) or f"/tmp/of-{os.getuid()}")  # noqa: S108  short: Length budget
+    with contextlib.suppress(FileExistsError):
+        f.mkdir(mode=0o700, parents=True)
+    st = f.lstat()
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+        sys.exit(f"{ME}: {f} is not a dir of this user's (uid {os.getuid()}); not used")
+    return f
+
+
+def new_root(f: Path) -> Path:
+    """A new root's dir in factory dir F: 8 random characters, whatever its kind (Files)."""
+    return Path(tempfile.mkdtemp(prefix="", dir=f))
+
+
+def marker(d: Path) -> Root | None:
+    """D's marker as a Root; None when D holds none, or one this command did not write."""
+    try:
+        v = cast("object", json.loads((d / MARKER).read_text()))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(v, dict):
+        return None
+    m = cast("dict[str, object]", v)
+    kind, pid, cwd, kept = (m.get(k) for k in ("kind", "pid", "cwd", "kept"))
+    if not (
+        isinstance(kind, str)
+        and isinstance(pid, int)
+        and isinstance(cwd, str)
+        and isinstance(kept, bool)
+    ):
+        return None
+    try:
+        start = (d / MARKER).stat().st_mtime
+    except OSError:
+        return None
+    session, pane, parked = m.get("session", ""), m.get("pane", ""), m.get("parked", False)
+    if not (isinstance(session, str) and isinstance(pane, str) and isinstance(parked, bool)):
+        return None
+    parent = m.get("parent")
+    parent = parent if isinstance(parent, str) else None
+    co = m.get("checkout")
+    co = co if isinstance(co, str) else None
+    return Root(d, kind, pid, cwd, start, kept, session, pane, parked, parent, co)
+
+
+def roots(f: Path) -> list[Root]:
+    marked = (marker(d) for d in sorted(f.iterdir()) if d.is_dir() and not d.is_symlink())
+    return [r for r in marked if r is not None]
+
+
+def write_marker(d: Path, kind: str, **extra: object) -> None:
+    m = {
+        "kind": kind,
+        "pid": os.getpid(),
+        "cwd": str(Path.cwd()),
+        "kept": False,
+        "parent": os.environ.get(f"{ENV}_ROOT"),
+    }
+    tmp = d / f"{MARKER}.tmp"
+    tmp.write_text(json.dumps(m | extra))
+    tmp.replace(d / MARKER)
+
+
+@contextlib.contextmanager
+def locked(d: Path):  # noqa: ANN201
+    """D's lock taken exclusive, without waiting: yields True when taken (no holder), else False."""
+    try:
+        fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError:
+        yield False
+        return
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        yield False
+        return
+    try:
+        yield True
+    finally:
+        os.close(fd)
+
+
+def paths(pd: Path) -> list[tuple[str, str]]:
+    """The paths process PD (/proc/PID) uses, each with how (docstring, Liveness); [] when it is
+    gone or another user's."""
+    used: list[tuple[str, str]] = []
+    with contextlib.suppress(OSError):
+        used += [(str((pd / what).readlink()), what) for what in ("cwd", "root")]
+        for fd in (pd / "fd").iterdir():
+            with contextlib.suppress(OSError):
+                used.append((str(fd.readlink()), f"fd {fd.name}"))
+        maps = (ln.split(maxsplit=5) for ln in (pd / "maps").read_text().splitlines())
+        used += [(m[5], "a mapped file") for m in maps if len(m) == 6]  # noqa: PLR2004  the path field
+        env = (pd / "environ").read_bytes().split(b"\0")
+        used += [
+            (kv[7:].decode(errors="replace"), "its TMPDIR")
+            for kv in env
+            if kv.startswith(b"TMPDIR=")
+        ]
+    return [(p.removesuffix(" (deleted)"), what) for p, what in used]
+
+
+def users(roots: list[Path]) -> dict[Path, list[str]]:
+    """Each of ROOTS's live users (docstring, Liveness), one entry per process; this one aside."""
+    real = {d: os.path.realpath(d) for d in roots}
+    found: dict[Path, list[str]] = {d: [] for d in roots}
+    proc = Path("/proc")
+    if not (proc / "self").is_dir():  # no /proc (macOS): lsof's own walk
+        for d in roots:
+            cmd = ["lsof", "-t", "+D", str(d)]
+            out = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            found[d] += [f"pid {pid} (lsof)" for pid in out.stdout.split()]
+        return found
+    for pd in proc.iterdir():
+        if not pd.name.isdigit() or int(pd.name) == os.getpid():
+            continue
+        hits: dict[Path, str] = {}
+        for p, what in paths(pd):
+            for d, rd in real.items():
+                if p == rd or p.startswith(rd + "/"):
+                    hits.setdefault(d, what)
+        for d, what in hits.items():
+            found[d].append(f"pid {pd.name} ({what})")
+    return found
+
+
+def size(d: Path) -> int:
+    """D's disk use in bytes, as du counts it (the real tool: hard links once, no mount crossed)."""
+    out = subprocess.run(["du", "-skx", str(d)], capture_output=True, text=True, check=False)  # noqa: S607
+    first = out.stdout.split()
+    return int(first[0]) * 1024 if first and first[0].isdigit() else 0
+
+
+KIB = 1024
+
+
+def readable(n: float) -> str:
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < KIB or unit == "GB":
+            return f"{n:.0f} {unit}" if unit in ("B", "KB") else f"{n:.1f} {unit}"
+        n /= KIB
+    return f"{n:.1f} GB"
+
+
+def age(start: float) -> str:
+    s = max(0, int(time.time() - start))
+    d, s = divmod(s, 86400)
+    h, s = divmod(s, 3600)
+    m, s = divmod(s, 60)
+    if d:
+        return f"{d}d{h:02d}h"
+    if h:
+        return f"{h}h{m:02d}m"
+    return f"{m}m{s:02d}s" if m else f"{s}s"
+
+
+def tilde(cwd: str) -> str:
+    home = str(Path.home())
+    return "~" + cwd[len(home) :] if cwd == home or cwd.startswith(home + "/") else cwd
+
+
+def owner(r: Root) -> str:
+    """The dir R's run started in and its pid; an agent root's pane; a checkout root's checkout."""
+    if r.checkout is not None:
+        return f"checkout {tilde(r.checkout)}"
+    if r.kind == AGENT:
+        return f"{tilde(r.cwd)} (pane {r.pane})"
+    return f"{tilde(r.cwd)} (pid {r.pid})"
+
+
+def mounted(d: Path) -> list[str]:
+    """Mount points of this namespace at or under D (Linux; none elsewhere)."""
+    try:
+        lines = Path("/proc/self/mountinfo").read_text().splitlines()
+    except OSError:
+        return []
+    real = os.path.realpath(d)
+    points = [
+        re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), ln.split()[4]) for ln in lines
+    ]
+    return [p for p in points if p == real or p.startswith(real + "/")]
+
+
+def remove(d: Path) -> str | None:
+    """D removed whole (a read-only dir in it made writable first); why not, else None."""
+    if m := mounted(d):
+        return f"left: a mount under it ({', '.join(m)})"
+
+    def unlock(fn: object, p: str, _e: BaseException) -> None:
+        Path(p).parent.chmod(stat.S_IRWXU)
+        if os.path.isdir(p) and not os.path.islink(p):  # noqa: PTH112, PTH114
+            os.chmod(p, stat.S_IRWXU)  # noqa: PTH101
+            shutil.rmtree(p, ignore_errors=True)
+        else:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(p)  # noqa: PTH108
+        del fn
+
+    shutil.rmtree(d, onexc=unlock)
+    return None
+
+
+def discard(d: Path, wait: float = 0) -> int | None:
+    """D removed only under its lock, taken exclusive, with no process using it (docstring,
+    Liveness), waiting up to WAIT seconds for its users to end; its size when removed, else None,
+    D left and named in use (a later sweep removes it once unused) or held by a mount."""
+    end = time.monotonic() + wait
+    while True:
+        with locked(d) as free:
+            who = users([d])[d] if free else ["its lock held"]
+            if not who:
+                n = size(d)
+                if left := remove(d):
+                    say(f"{d} {left}")
+                    return None
+                return n
+        if time.monotonic() >= end:
+            say(f"{d} left: in use ({'; '.join(who)}); a later sweep removes it once unused")
+            return None
+        time.sleep(0.5)
+
+
+def say(line: str) -> None:
+    sys.stderr.write(f"{ME}: {line}\n")
+    sys.stderr.flush()
+
+
+def over_bound(rs: list[Root], kind: str | None = None) -> list[Root]:
+    """Kept roots past the newest KEEP of their kind (KIND only, when given)."""
+    out: list[Root] = []
+    for k in sorted({r.kind for r in rs if r.kept and kind in (None, r.kind)}):
+        mine = sorted((r for r in rs if r.kept and r.kind == k), key=lambda r: -r.start)
+        out += mine[KEEP:]
+    return out
+
+
+def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
+    """Stale roots (STALE) and kept ones over the bound (of KIND, if given) removed, each named."""
+    rs = roots(f)
+    extra = set(over_bound(rs, kind))
+    removed = 0
+    for r in rs:
+        expired = r.parked and time.time() - r.start >= PARKED_MAX
+        if (r.kept and r not in extra) or (r.parked and not expired):
+            continue
+        if r.kind == AGENT and not PROC.is_dir() and not expired:
+            continue
+        if r.checkout is not None:
+            if not stale or Path(r.checkout).is_dir():
+                continue  # its checkout is still there; once gone, exact: no MIN_AGE wait
+        elif not r.kept and (not stale or time.time() - r.start < MIN_AGE):
+            continue
+        with locked(r.path) as free:
+            if not free or users([r.path])[r.path]:
+                continue  # live: a run holds its lock, or a process works in it
+            n = size(r.path)
+            why = (
+                f"kept evidence past the newest {KEEP} of kind {r.kind}"
+                if r.kept
+                else f"its checkout {r.checkout} is gone, {age(r.start)} old"
+                if r.checkout is not None
+                else f"parked {age(r.start)} ago, never resumed (bound {PARKED_MAX // 86400} days)"
+                if r.parked
+                else f"stale: no process holds or uses it; owner {owner(r)}, {age(r.start)} old"
+            )
+            if left := remove(r.path):
+                say(f"{r.path} ({readable(n)}, {r.kind}) {left}")
+                continue
+            say(f"removed {r.path} ({readable(n)}, {r.kind}; {why})")
+            removed += 1
+    return removed
+
+
+def state(r: Root, used: dict[Path, list[str]]) -> str:
+    """R's state for a listing: kept, parked (an agent root), live (its lock held, or USED by a
+    process), checkout (a checkout's root whose checkout exists) or stale."""
+    if r.kept or r.parked:
+        return "kept" if r.kept else "parked"
+    with locked(r.path) as free:
+        if not free or used[r.path]:
+            return "live"
+    return "checkout" if r.checkout is not None and Path(r.checkout).is_dir() else "stale"
+
+
+def listing(f: Path) -> int:
+    rs = roots(f)
+    if not rs:
+        sys.stdout.write(f"no factory scratch roots in {f}\n")
+        return 0
+    used = users([r.path for r in rs])
+    rows = [
+        (
+            r.kind,
+            owner(r),
+            age(r.start),
+            readable(size(r.path)),
+            state(r, used),
+            str(r.path),
+        )
+        for r in rs
+    ]
+    head = ("KIND", "OWNER", "AGE", "SIZE", "STATE", "PATH")
+    widths = [max(len(x[i]) for x in [head, *rows]) for i in range(len(head))]
+    for row in [head, *rows]:
+        line = "  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True))
+        sys.stdout.write(line.rstrip() + "\n")
+    return 0
+
+
+def state_dir() -> Path:
+    """The state dir the gate's trend lines go to (tests/gate/conftest.py _state_dir)."""
+    if shutil.which("octo-feather-state"):
+        r = subprocess.run(["octo-feather-state"], capture_output=True, text=True, check=False)  # noqa: S607
+        if r.returncode == 0 and r.stdout.strip():
+            return Path(r.stdout.strip())
+    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    return Path(base) / "octo-feather"
+
+
+def utc(t: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+@dataclass(frozen=True)
+class Peak:
+    kind: str
+    start: str
+    end: float
+    cwd: str
+    exit: int
+    peak: int
+    parent: str | None  # the root of the run it ran inside
+
+
+def peaks() -> list[Peak]:
+    """The recorded peaks, oldest first; a line not of this command's form is passed over."""
+    try:
+        lines = (state_dir() / PEAKS).read_text().splitlines()
+    except OSError:
+        return []
+    out: list[Peak] = []
+    for ln in lines:
+        try:
+            v = cast("object", json.loads(ln))
+        except ValueError:
+            continue
+        if not isinstance(v, dict):
+            continue
+        m = cast("dict[str, object]", v)
+        k, start, end, cwd, rc, peak, parent = (
+            m.get(x) for x in ("kind", "start", "end", "cwd", "exit", "peak", "parent")
+        )
+        if (
+            isinstance(k, str)
+            and isinstance(start, str)
+            and isinstance(end, (int, float))
+            and isinstance(cwd, str)
+            and isinstance(rc, int)
+            and isinstance(peak, int)
+        ):
+            up = parent if isinstance(parent, str) else None
+            out.append(Peak(k, start, float(end), cwd, rc, peak, up))
+    return out
+
+
+def need(kind: str) -> tuple[int, str]:
+    """KIND's need in bytes and how it was measured (the docstring's Space)."""
+    ps = [p for p in peaks() if p.kind == kind]
+    if not ps:
+        return DEFAULT_NEED, (
+            f"the default {readable(DEFAULT_NEED)}: no {kind} run measured yet in"
+            f" {state_dir() / PEAKS}"
+        )
+    recent = [p for p in ps if p.end >= time.time() - RECENT]
+    top = max(recent, key=lambda p: p.peak) if recent else ps[-1]
+    within = (
+        f"the largest of {len(recent)} {kind} run{'s' * (len(recent) > 1)} in the last 7 days"
+        if recent
+        else f"the latest {kind} run (none in the last 7 days)"
+    )
+    return int(top.peak * (1 + MARGIN)), (
+        f"peak {readable(top.peak)} + {MARGIN:.0%} margin; {within}: started {top.start}"
+        f" in {tilde(top.cwd)}, exit {top.exit}; peak by du -skx of its root, {state_dir() / PEAKS}"
+    )
+
+
+def free(f: Path) -> int:
+    st = os.statvfs(f)
+    return st.f_bavail * st.f_frsize
+
+
+def df(f: Path) -> str:
+    out = subprocess.run(["df", "-hP", str(f)], capture_output=True, text=True, check=False)  # noqa: S607
+    return out.stdout.rstrip("\n") or f"df -hP {f}: {out.stderr.strip()}"
+
+
+def holders(f: Path) -> list[str]:
+    """The factory's roots by size, with state; then the largest entries beside the factory dir."""
+    rs = sorted(((size(r.path), r) for r in roots(f)), key=lambda x: -x[0])
+    used = users([r.path for _, r in rs])
+    out = ["factory roots, largest first:" if rs else f"factory roots: none in {f}"]
+    out += [f"  {readable(n):>9}  {state(r, used)}  {r.kind}  {owner(r)}  {r.path}" for n, r in rs]
+    partial = ""
+    try:
+        du = subprocess.run(
+            ["du", "-kx", "-d1", str(f.parent)],  # noqa: S607
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=HOLDERS_S,
+        ).stdout
+    except subprocess.TimeoutExpired as e:  # du prints each entry as it ends: those so far
+        raw = e.output or b""
+        du = raw.decode(errors="replace") if isinstance(raw, bytes) else raw
+        partial = f" (du stopped at {HOLDERS_S} s: the entries it had sized)"
+    mine = {os.path.realpath(f.parent), os.path.realpath(f)}
+    sized: list[tuple[int, str]] = []
+    for ln in du.splitlines():
+        k, _, p = ln.partition("\t")
+        if k.isdigit() and os.path.realpath(p) not in mine:
+            sized.append((int(k) * KIB, p))
+    sized.sort(key=lambda x: -x[0])
+    beside = f"largest beside it in {f.parent}{partial}:"
+    out.append(beside if sized else f"nothing beside it in {f.parent}{partial}")
+    out += [f"  {readable(n):>9}  {p}" for n, p in sized[:10]]
+    return out
+
+
+def space(f: Path, kind: str) -> tuple[bool, list[str]]:
+    """Whether the free space covers KIND's need, and the report saying so."""
+    n, how = need(kind)
+    have = free(f)
+    ok = have >= n
+    lines = [
+        df(f),
+        f"free: {readable(have)} on the filesystem holding {f}",
+        f"need: {readable(n)} for a {kind} run ({how})",
+    ]
+    if ok:
+        return True, [*lines, "enough: the free space covers the need"]
+    short = f"short: {readable(n - have)} more free space needed; what holds it:"
+    return False, [*lines, short, *holders(f)]
+
+
+def need_cmd(f: Path, kind: str) -> int:
+    if not KIND.fullmatch(kind):
+        sys.exit(f"{ME} need: KIND {kind!r}: lowercase letters, digits and dashes")
+    ok, lines = space(f, kind)
+    sys.stdout.write("".join(f"{ln}\n" for ln in lines))
+    return 0 if ok else SHORT
+
+
+def tree(f: Path, d: Path) -> list[Path]:
+    """D and the roots of runs started inside it, transitively (their markers' parent)."""
+    rs = [r for r in roots(f) if not r.kept and r.parent]
+    out = [d]
+    for p in out:
+        out += [r.path for r in rs if r.parent == str(p) and r.path not in out]
+    return out
+
+
+class Sampler(threading.Thread):
+    """The run's peak (the docstring's Space), sampled until stop() returns it."""
+
+    def __init__(self, f: Path, d: Path) -> None:
+        super().__init__(daemon=True)
+        self.f, self.d = f, d
+        self.peak, self.samples = 0, 0
+        self.done = threading.Event()
+
+    def sample(self) -> float:
+        t = time.monotonic()
+        self.peak = max(self.peak, sum(size(p) for p in tree(self.f, self.d)))
+        self.samples += 1
+        return time.monotonic() - t
+
+    def run(self) -> None:
+        gap = SAMPLE_MIN
+        while not self.done.wait(gap):
+            gap = max(SAMPLE_MIN, 20 * self.sample())
+
+    def stop(self) -> int:
+        """The peak, a run inside this one that came and went between samples counted by its own
+        recorded peak, over this root's size as it ends."""
+        self.done.set()
+        self.join()
+        self.sample()
+        inner = [p.peak for p in peaks() if p.parent == str(self.d)]
+        if inner:
+            self.peak = max(self.peak, size(self.d) + max(inner))
+        return self.peak
+
+
+def record(kind: str, start: float, rc: int, s: Sampler) -> None:
+    line = {
+        "kind": kind,
+        "start": utc(start),
+        "end": time.time(),
+        "cwd": str(Path.cwd()),
+        "pid": os.getpid(),
+        "exit": rc,
+        "peak": s.peak,
+        "samples": s.samples,
+        "parent": os.environ.get(f"{ENV}_ROOT"),
+    }
+    try:
+        d = state_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        with (d / PEAKS).open("a") as out:
+            out.write(json.dumps(line, separators=(",", ":")) + "\n")
+    except OSError as e:
+        say(f"peak not recorded in {PEAKS} ({e}); the run's status stands")
+
+
+class Relay:
+    """The signals a run gets (SIGNALS), each forwarded to CMD; one that came before CMD's Popen
+    returned (CMD may have begun already) sent to it as soon as it did."""
+
+    def __init__(self) -> None:
+        self.got: list[int] = []
+        self.held: list[int] = []
+        self.child: subprocess.Popen[bytes] | None = None
+
+    def on(self, sig: int, _frame: object) -> None:
+        self.got.append(sig)
+        if self.child is None:
+            self.held.append(sig)
+        elif self.child.poll() is None:
+            self.child.send_signal(sig)
+
+    def started(self, p: subprocess.Popen[bytes]) -> subprocess.Popen[bytes]:
+        self.child = p
+        while self.held:
+            p.send_signal(self.held.pop(0))
+        return p
+
+
+def run(f: Path, kind: str, cmd: list[str]) -> int:
+    if not KIND.fullmatch(kind):
+        sys.exit(f"{ME} run: KIND {kind!r}: lowercase letters, digits and dashes")
+    if not cmd:
+        sys.exit(f"{ME} run: no command")
+    relay = Relay()
+    for s in SIGNALS:
+        signal.signal(s, relay.on)
+    sweep(f)
+    ok, lines = space(f, kind)
+    if not ok:
+        say(f"run {kind}: refused, the free space is below a {kind} run's need; nothing run")
+        sys.stderr.write("".join(f"{ln}\n" for ln in lines))
+        return SHORT
+    d = new_root(f)
+    fd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
+    fcntl.flock(fd, fcntl.LOCK_SH)
+    os.set_inheritable(fd, True)  # noqa: FBT003  CMD and what it starts keep the root live (docstring)
+    write_marker(d, kind)
+    try:
+        if relay.got:
+            return 128 + relay.got[0]
+        env = os.environ | {"TMPDIR": str(d), f"{ENV}_ROOT": str(d), f"{ENV}_KIND": kind}
+        start = time.time()
+        try:
+            child = relay.started(subprocess.Popen(cmd, env=env, pass_fds=(fd,)))
+        except OSError as e:
+            say(f"run: {cmd[0]}: {e.strerror}")
+            return 127
+        sampler = Sampler(f, d)
+        sampler.start()
+        rc = child.wait()
+        rc = 128 - rc if rc < 0 else rc
+        sampler.stop()
+        record(kind, start, rc, sampler)
+        return rc
+    finally:
+        os.close(fd)
+        discard(d, END_WAIT)  # a process CMD started, still working in it, keeps it (code review)
+
+
+def keep(f: Path, path: Path) -> int:
+    p = Path(os.path.abspath(path))  # noqa: PTH100
+    if not p.exists():
+        sys.exit(f"{ME} keep: {path}: no such file or dir")
+    fr = os.path.realpath(f)
+    run_root = next(
+        (marker(a) for a in [p, *p.parents] if os.path.realpath(a.parent) == fr and marker(a)),
+        None,
+    )
+    if run_root is None or run_root.kept or run_root.path == p:
+        sys.exit(f"{ME} keep: {path} is not inside a run's root in {f}")
+    d = new_root(f)
+    shutil.move(p, d / p.name)
+    write_marker(d, run_root.kind, kept=True, source=str(p))
+    say(
+        f"kept as failure evidence: {d / p.name} ({readable(size(d))}); the newest {KEEP} kept"
+        f" {run_root.kind} roots stay, older ones go at the next sweep"
+    )
+    sweep(f, run_root.kind, stale=False)
+    sys.stdout.write(f"{d / p.name}\n")
+    return 0
+
+
+def checkout(f: Path, kind: str, where: Path) -> int:
+    if not KIND.fullmatch(kind):
+        sys.exit(f"{ME} checkout: KIND {kind!r}: lowercase letters, digits and dashes")
+    if not where.is_dir():
+        sys.exit(f"{ME} checkout: {where}: no such dir")
+    co = os.path.realpath(where)
+    fd = os.open(f, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)  # two runs in one checkout at once make one root
+        mine = [r for r in roots(f) if r.kind == kind and r.checkout == co]
+        if mine:
+            d = mine[0].path
+        else:
+            d = new_root(f)
+            write_marker(d, kind, checkout=co, parent=None)  # outlives any run it is made in
+    finally:
+        os.close(fd)
+    sys.stdout.write(f"{d}\n")
+    return 0
+
+
+def agent_roots(f: Path, session: str) -> list[Root]:
+    return [r for r in roots(f) if r.kind == AGENT and r.session == session]
+
+
+def agent(f: Path, session: str, pane: str | None) -> int:
+    if not SESSION.fullmatch(session):
+        sys.exit(f"{ME} agent: SESSION {session!r}: one path component")
+    sweep(f)
+    mine = agent_roots(f, session)
+    d = mine[0].path if mine else new_root(f)
+    if pane is None:
+        pane = mine[0].pane if mine else ""
+    write_marker(d, AGENT, session=session, pane=pane, parked=False)
+    sys.stdout.write(f"{d}\n")
+    return 0
+
+
+def park(f: Path, sessions: list[str]) -> int:
+    for r in (r for s in sessions for r in agent_roots(f, s)):
+        write_marker(r.path, AGENT, session=r.session, pane=r.pane, parked=True)
+    return 0
+
+
+def close(f: Path, sessions: list[str]) -> int:
+    for r in (r for s in sessions for r in agent_roots(f, s)):
+        if (n := discard(r.path, CLOSE_WAIT)) is not None:
+            say(f"removed {r.path} ({readable(n)}, {r.kind}; its agent {r.pane} closed)")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(
+        prog=ME, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    sub = ap.add_subparsers(dest="cmd")
+    sub.add_parser("list")
+    sub.add_parser("sweep")
+    n = sub.add_parser("need")
+    n.add_argument("kind")
+    r = sub.add_parser("run")
+    r.add_argument("kind")
+    r.add_argument("command", nargs=argparse.REMAINDER)
+    k = sub.add_parser("keep")
+    k.add_argument("path", type=Path)
+    g = sub.add_parser("agent")
+    g.add_argument("session")
+    g.add_argument("--pane")
+    sub.add_parser("park").add_argument("sessions", nargs="+")
+    sub.add_parser("close").add_argument("sessions", nargs="+")
+    c = sub.add_parser("checkout")
+    c.add_argument("kind")
+    c.add_argument("dir", type=Path)
+    a = ap.parse_args()
+    f = factory()
+    agents = {
+        "agent": lambda: agent(f, cast("str", a.session), cast("str | None", a.pane)),
+        "park": lambda: park(f, cast("list[str]", a.sessions)),
+        "close": lambda: close(f, cast("list[str]", a.sessions)),
+        "checkout": lambda: checkout(f, cast("str", a.kind), cast("Path", a.dir)),
+    }
+    if a.cmd in agents:
+        return agents[a.cmd]()
+    if a.cmd == "sweep":
+        sweep(f)
+        return 0
+    if a.cmd == "run":
+        cmd = cast("list[str]", a.command)
+        return run(f, cast("str", a.kind), cmd[1:] if cmd[:1] == ["--"] else cmd)
+    if a.cmd == "need":
+        return need_cmd(f, cast("str", a.kind))
+    if a.cmd == "keep":
+        return keep(f, cast("Path", a.path))
+    return listing(f)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

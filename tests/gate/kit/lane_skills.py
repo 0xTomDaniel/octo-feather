@@ -38,7 +38,7 @@ import sys
 from pathlib import Path
 
 from lane_tickets import NOTES, VIEW
-from testkit import FIXTURES, HERE, ROOT, Scratch, kit, main
+from testkit import FIXTURES, HERE, ROOT, Scratch, kit, main, unroute
 
 TAPE = Path(__file__).parent / "testkit" / "recordings" / "lane-skills.json"
 TAPE_1199 = TAPE.with_name("lane-skills-1199.json")
@@ -61,8 +61,7 @@ def world(s: Scratch) -> Path:
     d = s.root / "herdr"
     d.mkdir()
     (d / "agents.json").write_text("{}")
-    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-        del s.env[k]
+    unroute(s)
     s.env |= {"FAKE_HERDR": str(d), "PI_CODING_AGENT_DIR": str(s.root / "pi")}
     s.env |= {"HERDR_PANE_ID": SUP, "HERDR_WORKSPACE_ID": "w1"}
     s.identity()

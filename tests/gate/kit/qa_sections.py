@@ -1516,9 +1516,9 @@ def kit_ref(s: Scratch) -> None:
     assert all("/qa-kit-" in x for x in sk), sk  # the earlier kit's own skills, not the head's
     assert at(load(c / "input.json"), "kit_sha") == c1
     assert at(load(c / "result.json"), "kit_sha") == c1
-    left = list((t / "tmp").glob("qa-kit-*"))
+    left = list((t / "factory").iterdir())
     if left:
-        fail(f"the earlier kit's scratch copy outlived the run: {left}")
+        fail(f"the earlier kit's scratch copy outlived the run, in its root: {left}")
     out = q.run(0, kq, "--evals", ev, "--case", "reads", "--kit-ref", c2)
     if f"[kit {c2}]" not in q.line("PASS", "reads"):
         fail(f"kit-ref at the change: want PASS with its sha: {out}")
@@ -1567,7 +1567,7 @@ def repos(q: Qa, kq: str, c2: str) -> None:
         b,
     ):
         fail(f"repos: the head kit's listing in a --kit-ref run not recorded and refused: {b}")
-    tmp, kd = t / "tmp", f"{h}/src/kit"
+    tmp, kd = f"{t}/factory/[^/]*", f"{h}/src/kit"  # the kit under test: in the run's root
     proof = (
         f"qc sandbox: ok   other repos hidden: 2 git repos under {h} .*: src/kit \\[.agents scripts\\], src/sib; "
         f"visible: kit under test {tmp}/qa-kit-.*, worktree .*; bound back read-only: {kd}/scripts/eval_grading.py, {kd}/scripts/spec_anchors.py, {kd}/scripts/octo-feather-qc-sandbox, "

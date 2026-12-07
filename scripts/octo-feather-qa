@@ -934,6 +934,14 @@ def bench_end(out, res, problem):
 
 # ---- main -----------------------------------------------------------------------------------
 
+def own_root():
+    """This run again under a scratch root of its own, kind qa (octo-feather-scratch --help, run), once: its qa-kit,
+    qa-mise-state and per-case scratch there, removed at its end whatever the exit, a killed run's by the next sweep."""
+    if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "qa":
+        scratch = str(KIT / "scripts" / "octo-feather-scratch")
+        os.execv(scratch, [scratch, "run", "qa", "--", sys.executable, *sys.orig_argv[1:]])  # noqa: S606  this run again, as its caller ran it, no shell between
+
+
 def gate_free():
     p = subprocess.run([str(KIT / "scripts" / "check-gate-free"), "--refuse", "the factory evals (octo-feather-qa)"],
                        stdout=subprocess.PIPE, text=True)
@@ -1049,6 +1057,7 @@ def main(argv: list[str]):
         planned = grading.Plan.parse(raw, fake_qa=FAKE_QA.replace("@DOC@", repr(__doc__)))
         where = grading.Where(os.getcwd(), dict(os.environ), QA_TMP)
         return grading.watch(planned, argv[2:], where=where, out=sys.stdout.buffer)
+    own_root()
     try:
         if argv[:1] == ["--verdict"]:
             return verdicts(argv[1:])
