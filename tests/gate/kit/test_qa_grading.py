@@ -159,6 +159,21 @@ def test_integrate_parse_as_graded(
     s = Scratch(tmp_path)
     ident = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
     s.env |= {k: "t@t" if k.endswith("EMAIL") else "t" for k in ident}
+    # run as an implementer of lane gh7 on a scratch box (its lane record, no other lane): the
+    # full gate's heavy slot is free, so the gate takes it for gh7 (as integrate_slot.py's box)
+    lanes = s.root / "state" / "octo-feather" / "lanes"
+    lanes.mkdir(parents=True)
+    (lanes / "gh7.toml").write_text('supervisor = "w9:p1"\n')
+    s.env = {
+        k: v for k, v in s.env.items() if k not in ("HERDR_SESSION", "OCTO_FEATHER_SPEND_SPACE")
+    }
+    s.env |= {
+        "XDG_STATE_HOME": str(s.root / "state"),
+        "OCTO_FEATHER_ROLE": "implementer",
+        "HERDR_PANE_ID": "w9:p3",
+        "OCTO_FEATHER_PARENT": "w9:p1",
+        "HERDR_WORKSPACE_ID": "w9",
+    }
     r = s.root / "repo"
     r.mkdir()
     (r / "justfile").write_text("check:\n    true\n")

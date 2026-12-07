@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """octo-feather-qc STATUS... PR [ID...] [--no-sandbox]   interim product QC (`just qc`, docs/adr/0022)
 
-  octo-feather-qc --capture-case NOTE -- CMD...   (a capturing gate's tagged case; tests/gate/conftest.py)
-  octo-feather-qc --capture-store SESSION         (that gate's records, after its run)
+  octo-feather-qc --capture-case-in DIR CASE CMD...  (a capturing gate's case: CASE in DIR's plan runs CMD in its
+                                                  qc sandbox, its note DIR/notes/<sha256(CASE)[:16]>.json; any
+                                                  other CASE: exec CMD unchanged; tests/gate/conftest.py)
+  octo-feather-qc --capture-store DIR             (that gate's records, after its run, from its capture dir DIR:
+                                                  capture_store below)
   octo-feather-qc --stale                         (the criteria this lane's own commits make stale, then each
                                                   prior criterion of docs/specs/*.status.json, one
                                                   <spec>#<anchor> per line; the gate's capture claims them)
@@ -31,7 +34,8 @@ gate-budget.toml qc_demo_runs (1 without it; code: demo_runs), and, for each cri
 the demo wrote to $QC_SCREENSHOTS; qc.expect.json when its entry declares fixtures or artifacts: those names, and each
 artifact with whether the run left it). A demo with browser = true gets PLAYWRIGHT_BROWSERS_PATH, the box's
 headless Chromium shell at the contract's [browser] playwright pin where `just install-check` names it, bound
-read-only (never a download; no pin or none installed there: refused, 64 or 66). Its result is then read
+read-only (never a download; no pin or none installed there: refused, 64 or 66); so does each captured tagged case of
+a contract whose [capture] says browser = true, stated once there (capture_case). A demo's result is then read
 from that stored record alone: evidence complete (record at the head, clean, criterion text hash as
 the spec's, every output there, the demo ran to its end, every declared artifact left), decision source the demo's checks, pass on exit
 status 0, else fail; a status that says the demo did not run to its end (schemas/qc.v<format>.schema.json, demo
@@ -107,8 +111,8 @@ record or the status commit could not be written, 64 usage (PR not a
 positive integer, a STATUS named twice or holding none of the ids, an id in no STATUS or in more than one,
 or not in its spec), 65 dirty worktree,
 66 sandbox unavailable or a pre-run proof check failed, 69 on macOS (no sandbox there), 70 inside a `just check`
-run, whatever pi it would launch (scripts/check-gate-free --refuse; the gate stays free; by design --capture-case and
---capture-store run there: they call no model and decide nothing; their exit: the case's, 66 when its sandbox did not
+run, whatever pi it would launch (scripts/check-gate-free --refuse; the gate stays free; by design --capture-case-in
+and --capture-store run there: they call no model and decide nothing; their exit: the case's, 66 when its sandbox did not
 run it; 0, or 3 when a record could not be written). On 64 to 70 no demo
 started; after one ran, no status file is ever left modified and uncommitted.
 """
@@ -117,7 +121,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import Any, NoReturn, cast
 
 import lane_commits
 import prototype_compare
@@ -710,17 +714,20 @@ COMPLETED = ("passed", "failed")   # a case outcome that ran to its end; any oth
 
 
 def capture_case(note: Path, cmd: list[str]) -> int:
-    """--capture-case NOTE -- CMD: one tagged case of a capturing gate run (quality spec #qc-capture), CMD run at the
+    """One tagged case of a capturing gate run (quality spec #qc-capture; capture_case_in, its note NOTE), CMD run at the
     head in its own qc sandbox as a declared demo is (no Pi, no GitHub, no lane history), its stdout and stderr passed
     through for the test runner, its exit status returned; NOTE (JSON) says whether it ran there, with the sandbox's
     proof and cleanup and any screenshots. Runs inside a check run by design: it calls no model and decides nothing
-    (the judgment, below, still refuses there)."""
+    (the judgment, below, still refuses there). A contract whose [capture] says browser = true gives CMD the browser
+    its [browser] pin names, bound as a browser demo's (browsers)."""
     root, head = git("rev-parse", "--show-toplevel"), git("rev-parse", "HEAD")
     rec: dict[str, Any] = {"command": cmd, "ran": False}
-    wrapped = ["env", f"QC_REPO={root}", "sh", "-c", 'cd "$QC_REPO" || exit 127; exec "$@"', "qc-case", *cmd]
     try:
+        br = browsers(root, ["capture"], "qc.toml") if capture_browser(root) else None
+        wrapped = ["env", f"QC_REPO={root}", *([f"PLAYWRIGHT_BROWSERS_PATH={br}", "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1"] if br else []),
+                   "sh", "-c", 'cd "$QC_REPO" || exit 127; exec "$@"', "qc-case", *cmd]
         run, sandbox = sandboxed(wrapped, f"qc-{head[:12]}-{secrets.token_hex(3)}-t", {"off": "github: none (a tagged test)"},
-                                 history=False, shots=True, pi=False)
+                                 history=False, shots=True, pi=False, browser=br)
     except SystemExit as e:   # die(): no sandbox on this box (its message above)
         note.write_text(json.dumps(rec | {"why": f"qc sandbox unavailable (exit {e.code})"}))
         return 66
@@ -735,42 +742,117 @@ def capture_case(note: Path, cmd: list[str]) -> int:
     rc = 128 - run.returncode if run.returncode < 0 else run.returncode
     said = [l.strip() for l in (run.stdout + "\n" + run.stderr).splitlines() if l.strip()]
     note.write_text(json.dumps(rec | {"ran": True, "exit": rc, "said": said[-1][:300] if said else "", "sandbox": sandbox,
-                                      "shots": shots, "wrote": wrote(upper)}))
+                                      "shots": shots, "wrote": wrote(upper), "output": (run.stdout + run.stderr)[-20000:]}))
     return rc
 
 
-def case_outcome(rep: dict[str, Any] | None, note: dict[str, Any] | None) -> tuple[str, str]:
-    """A case's outcome from its pytest reports (setup, call, teardown) and its capture note: passed or failed when it ran
-    to its end in the qc sandbox; else skipped, error, missing or not captured, with why."""
-    if rep is None:
-        return "missing", "collected, never reported (the run stopped before it)"
-    phases: dict[str, dict[str, str]] = rep["phases"]
-    out = {w: p["outcome"] for w, p in phases.items()}
-    why = {w: p["why"].strip() for w, p in phases.items()}
-    skipped = next((w for w in ("setup", "call") if out.get(w) == "skipped"), "")
+def capture_browser(root: str) -> bool:
+    """Whether ROOT's contract says its captured tagged tests drive a headless browser (qc.toml [capture] browser)."""
+    qc = Path(root, "qc.toml")
+    return bool(qc.is_file() and tomllib.loads(qc.read_text(encoding="utf-8")).get("capture", {}).get("browser"))
+
+
+def leftovers(note: dict[str, Any] | None) -> list[str]:
+    """The processes a captured case left running when it ended, which its qc sandbox's cleanup killed (`PID
+    CMDLINE` each), the sandbox's own Herdr session server never counted (octo-feather-qc-sandbox, step 9)."""
+    box: dict[str, Any] = (note or {}).get("sandbox") or {}
+    return [k for k in box.get("killed", []) if k not in box.get("session_server", [])]
+
+
+def case_note(d: Path, case: str) -> Path:
+    """CASE's capture note in capture dir D."""
+    return d / "notes" / f"{hashlib.sha256(case.encode()).hexdigest()[:16]}.json"
+
+
+def capture_case_in(d: Path, case: str, cmd: list[str]) -> int:
+    """--capture-case-in D CASE CMD: the prefix a capturing gate's runner puts before each case's command. CASE in D's
+    plan.json: CMD run as capture_case runs it, its note case_note(D, CASE); any other CASE: CMD exec'd unchanged.
+    Either way without the runner's two hooks (qc.toml [capture]): they are the runner's, so a case that runs the runner
+    itself (a runner self-test) runs it plain, never wrapped again where D is out of sight (Spec Chat replay, #1555)."""
+    try:
+        plan = json.loads((d / "plan.json").read_text())
+    except (OSError, ValueError) as e:
+        die(64, f"capture dir {d}: plan.json unread ({e}); {case} not run")
+    qc = Path(git("rev-parse", "--show-toplevel"), "qc.toml")
+    hooks: dict[str, Any] = tomllib.loads(qc.read_text(encoding="utf-8")).get("capture", {}) if qc.is_file() else {}
+    for k in ("prefix_env", "results_env"):
+        os.environ.pop(str(hooks.get(k, "")), None)
+    if case not in plan:
+        try:
+            os.execvp(cmd[0], cmd)  # noqa: S606  an unclaimed case's command as its runner gave it, no shell between
+        except OSError as e:
+            die(127, f"{cmd[0]}: {e}")
+    note = case_note(d, case)
+    note.parent.mkdir(exist_ok=True)
+    return capture_case(note, cmd)
+
+
+OUTCOMES = (*COMPLETED, "skipped", "error")   # a results line's outcome (capture_store)
+# The results file is JSON Lines (jsonlines.org), one object per case, appended as each case ends: the framing
+# pytest-reportlog uses. Not that plugin's own events (pytest-only, one event per phase), Vitest's json reporter (one
+# Jest-shaped object written at the run's end, Vitest-only), JUnit XML (written at the end, no official schema, each
+# runner its own dialect) or TAP (stdout shared with the test's own output, a free-text description, no case id field):
+# none is written by any runner, a plain sh loop included, as one record per case keyed by the exact case id the plan
+# and the prefix use, and each producer keeps its runner's own reporting API (pytest hooks, a Vitest reporter).
+
+
+def results(path: Path) -> dict[str, dict[str, Any]]:
+    """Each case's results line in PATH (none: {}), its last when it has two. A line not JSON, with no `case`, or with an
+    outcome not in OUTCOMES is refused, naming its number and the line: never skipped. Lines are the file's LF-delimited
+    records, never str.splitlines(), which also splits at U+2028, U+2029 and U+0085, valid inside a JSON string."""
+    out: dict[str, dict[str, Any]] = {}
+    data = path.read_bytes() if path.is_file() else b""
+    for n, raw in enumerate(data.removesuffix(b"\n").split(b"\n") if data else [], 1):
+        line = raw.decode(errors="replace")
+        try:
+            v, bad = json.loads(raw), ""   # bytes: not UTF-8 is a ValueError too
+        except ValueError as e:
+            v, bad = None, f"not JSON ({e})"
+        d = cast("dict[str, Any]", v) if isinstance(v, dict) else {}
+        why = (bad or "not a JSON object" if not isinstance(v, dict) else
+               "no `case`" if not isinstance(d.get("case"), str) or not d["case"] else
+               f"outcome {d.get('outcome')!r} not one of {', '.join(OUTCOMES)}" if d.get("outcome") not in OUTCOMES else "")
+        if why:
+            die(3, f"{path} line {n}: {why}: {line[:300]}; no record written")
+        out[d["case"]] = d
+    return out
+
+
+def case_outcome(line: dict[str, Any] | None, note: dict[str, Any] | None) -> tuple[str, str]:
+    """A case's outcome from its results line and its capture note: passed or failed when it ran to its end in the qc
+    sandbox; else skipped, error, missing or not captured, with why. A case that left a process running when it ended
+    is an error naming each one (leftovers; quality spec #qc-capture), as a target's own leftover check fails it."""
+    if line is None:
+        return "missing", "no results line (the runner did not report it)"
+    why = str(line.get("why") or "").strip()
     for bad, outcome, because in (
         (note is not None and not note.get("ran"), "not captured", str((note or {}).get("why", "did not run in the qc sandbox"))),
-        (bool(skipped), "skipped", str((note or {}).get("said") or (why.get(skipped, "").splitlines() or ["skipped"])[-1])),
-        (out.get("setup") == "failed", "error", f"setup failed: {why.get('setup', '')[-300:]}"),
-        ("call" not in out, "missing", "its test body never reported"),
-        (out.get("teardown") == "failed", "error", f"teardown failed: {why.get('teardown', '')[-300:]}"),
-        (note is None, "not captured", "did not run through the qc capture (octo-feather-qc --capture-case)"),
+        (bool(leftovers(note)), "error", "left running when it ended, killed by the qc sandbox: " + ", ".join(leftovers(note))),
+        (line["outcome"] == "skipped", "skipped", str((note or {}).get("said") or (why.splitlines() or ["skipped"])[-1])),
+        (line["outcome"] == "error", "error", why[-300:]),
+        (note is None, "not captured", "did not run through the qc capture (octo-feather-qc --capture-case-in)"),
     ):
         if bad:
             return outcome, because
-    return out["call"], "" if out["call"] == "passed" else why["call"][-300:]
+    return line["outcome"], "" if line["outcome"] == "passed" else why[-300:]
 
 
 def capture_store(path: Path) -> int:
-    """--capture-store SESSION: after a capturing gate run (tests/gate/conftest.py writes SESSION: the claims, the plan it
-    wrote before any test ran, each case's pytest reports and capture notes), one evidence record per claimed criterion
+    """--capture-store DIR: after a capturing gate run, from its capture dir DIR (the runner-neutral form: plan.json, the
+    claimed tagged cases written before any test ran, {case: {"criteria": [...], "source": file}}; results.jsonl, one
+    JSON line per case the runner ran, results above, a case's test its line's `test`, else the plan's source; notes/, each case's capture note, case_note; run.json: claims,
+    head_at_start, clean_at_start, tier, command, exit), one evidence record per claimed criterion
     with a tagged case, outputs test.capture.json (the gate: its command, head and tree at its start, configuration ids;
     each case: its test, command, outcome and why, seconds, exit and sandbox proof; the contract's covers, fixtures and
     artifacts, each artifact with whether a case left it) and
     test.output (each case's captured output); screenshots/<n>/<name> when a case took any. A claim with no tagged
-    case gets no record: just qc runs its demo, else gives it insufficient evidence."""
-    s: dict[str, Any] = json.loads(path.read_text())
-    plan: dict[str, dict[str, Any]] = s["plan"]
+    case gets no record: just qc runs its demo, else gives it insufficient evidence. A results line of a case not in
+    the plan is no error; a claimed case with no line is missing, its why naming those cases."""
+    s: dict[str, Any] = json.loads((path / "run.json").read_text())
+    plan: dict[str, dict[str, Any]] = json.loads((path / "plan.json").read_text())
+    lines = results(path / "results.jsonl")
+    notes: dict[str, dict[str, Any]] = {n: json.loads(f.read_text()) for n in plan if (f := case_note(path, n)).is_file()}
+    stray = " ".join(n for n in lines if n not in plan)
     root, head = git("rev-parse", "--show-toplevel"), git("rev-parse", "HEAD")
     if s.get("tier") != "full":
         die(3, f"the gate run was not the full gate (tier {s.get('tier')!r}): a record of part of a criterion's cases is no "
@@ -779,7 +861,7 @@ def capture_store(path: Path) -> int:
         die(3, f"HEAD moved during the gate ({str(s['head_at_start'])[:12]} to {head[:12]}); no record written")
     ident = json.loads(subprocess.run([str(KIT / "scripts" / "octo-feather-gate"), "config", head], capture_output=True,
                                       text=True, check=True).stdout)
-    gate = {"command": shlex.join([s.get("runner", "pytest"), *s["argv"]]), "head_at_start": head, "clean_at_start": s["clean_at_start"],
+    gate = {"command": s["command"], "head_at_start": head, "clean_at_start": s["clean_at_start"],
             "exit": s["exit"], **ident}
     declared = contract_demos(root)
     for c in s["claims"]:
@@ -791,19 +873,20 @@ def capture_store(path: Path) -> int:
         out: list[str] = []
         with tempfile.TemporaryDirectory(prefix="qc-capture-store-") as d:
             for k, n in enumerate(cases):
-                rep: dict[str, Any] | None = s["reports"].get(n)
-                got: dict[str, Any] | None = s["notes"].get(n)
+                rep: dict[str, Any] | None = lines.get(n)
+                got: dict[str, Any] | None = notes.get(n)
                 outcome, why = case_outcome(rep, got)
+                if rep is None and stray:
+                    why += f"; results cases not in the plan: {stray}"
                 note: dict[str, Any] = got or {}
                 shots: list[list[str]] = note.get("shots", [])
                 for name, b64 in shots:
                     f = Path(d, "screenshots", str(k), name); f.parent.mkdir(parents=True, exist_ok=True)
                     f.write_bytes(base64.b64decode(b64))
-                rows.append({"case": n, "test": plan[n]["source"], "command": shlex.join(note.get("command", [n])),
+                rows.append({"case": n, "test": str((rep or {}).get("test") or plan[n]["source"]), "command": shlex.join(note.get("command", [n])),
                              "outcome": outcome, "why": why, "seconds": (rep or {}).get("seconds"), "exit": note.get("exit"),
                              "sandbox": note.get("sandbox"), "screenshots": [f"screenshots/{k}/{nm}" for nm, _ in shots]})
-                out.append(f"=== {n}: {outcome}\n{(rep or {}).get('output', '')}")
-            notes: dict[str, dict[str, Any]] = s["notes"]
+                out.append(f"=== {n}: {outcome}\n{(rep or {}).get('output', note.get('output', ''))}")
             made: list[str] = [w for n in cases for w in (notes.get(n) or {}).get("wrote", [])]
             Path(d, TESTED).write_text(json.dumps({"criterion": c, "gate": gate, "cases": rows,
                                                    "covers": declared.get(c, {}).get("covers", []),
@@ -893,13 +976,47 @@ def tagged_cases(root: str) -> dict[str, list[str]]:
     return by
 
 
+CLAIM = re.compile(r"^([a-z0-9][a-z0-9._-]*)#([A-Za-z0-9][A-Za-z0-9._-]*)$")   # <spec>#<anchor>
+
+
+def capture_plan(root: str, claims: list[str]) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+    """A capturing full gate's plan, before anything runs (octo-feather-gate --help, full): the claimed tagged cases as
+    capture_store reads plan.json ({case: {"criteria": [...], "source": case}}), and the contract's capture route
+    (qc.toml [capture]: prefix_env, results_env; {} without one). Refused (exit 64), nothing run: a claim naming no
+    acceptance criterion of docs/specs/<spec>.spec.html, a contract octo-feather-contract refuses, the tagged cases
+    unknown, or claimed tagged cases with no capture route; with [capture] browser = true and claimed tagged cases, no
+    headless shell at the [browser] pin on this box (browsers: 66)."""
+    def names(c: str) -> bool:
+        m = CLAIM.match(c)
+        spec = Path(root, "docs", "specs", f"{m.group(1)}.spec.html") if m else None
+        return bool(m and spec and spec.is_file() and m.group(2) in criteria_text(spec))
+    if bad := [c for c in claims if not names(c)]:
+        die(64, f"OCTO_FEATHER_QC_CLAIMS: {' '.join(bad)} names no criterion: want <spec>#<anchor>, an acceptance "
+                "criterion's anchor in docs/specs/<spec>.spec.html; nothing ran")
+    contract_demos(root)   # a contract octo-feather-contract refuses: refused here
+    qc = Path(root, "qc.toml")
+    route: dict[str, str] = tomllib.loads(qc.read_text(encoding="utf-8")).get("capture", {}) if qc.is_file() else {}
+    tagged = tagged_cases(root) if claims else {}
+    plan: dict[str, dict[str, Any]] = {}
+    for c in claims:
+        for case in tagged.get(c, []):
+            plan.setdefault(case, {"criteria": [], "source": case})["criteria"].append(c)
+    if plan and not route:
+        die(64, f"claimed tagged cases ({' '.join(sorted(plan))}) and qc.toml declares no capture route, [capture]: "
+                "prefix_env and results_env, the names its test runner gives a per-case command prefix and a results "
+                "file (quality spec #qc-capture); nothing ran")
+    if plan and route.get("browser"):   # the pin's headless shell not on this box: refused before any case runs
+        browsers(root, ["capture"], "qc.toml")
+    return plan, route
+
+
 def captured(argv: list[str]) -> int:
-    """The capture's two entries inside a gate: --capture-case NOTE -- CMD..., --capture-store SESSION."""
-    if argv[0] == "--capture-case" and len(argv) > 3 and argv[2] == "--":
-        return capture_case(Path(argv[1]), argv[3:])
-    if argv[0] == "--capture-store" and len(argv) == 2:
+    """The capture's entries inside a gate: --capture-case-in DIR CASE CMD..., --capture-store DIR."""
+    if argv[0] == "--capture-case-in" and len(argv) > 3:
+        return capture_case_in(Path(argv[1]), argv[2], argv[3:])
+    if argv[0] == "--capture-store" and len(argv) == 2 and Path(argv[1]).is_dir():
         return capture_store(Path(argv[1]))
-    die(64, "usage: octo-feather-qc --capture-case NOTE -- CMD... | --capture-store SESSION")
+    die(64, "usage: octo-feather-qc --capture-case-in DIR CASE CMD... | --capture-store DIR")
 
 
 def unrecorded(ids: list[str], tags: dict[str, list[str]], stem: str, head: str) -> dict[str, Result]:
@@ -908,7 +1025,7 @@ def unrecorded(ids: list[str], tags: dict[str, list[str]], stem: str, head: str)
     out: dict[str, Result] = {}
     for i in ids:
         if cases := tags.get(f"{stem}#{i}"):
-            why = (f"no claims gate record at {head[:12]}: tagged {' '.join(cases)}; run the final full gate with "
+            why = (f"no claims gate record at {head[:12]}: tagged {' '.join(cases)}; run the final full gate, octo-feather-gate full, with "
                    f"OCTO_FEATHER_QC_CLAIMS naming {stem}#{i}")
             out[i] = {"id": i, "evidence": "incomplete", "decision": "tagged test assertions", "record": None, "head": head,
                       "tests": cases, "missing": [why]}
@@ -1173,7 +1290,7 @@ def covers(args: list[str]) -> int:
 
 def modes(argv: list[str]) -> int | None:
     """ARGV's exit when it names a mode run before judging (capture, --covers, --stale), else None."""
-    if argv[:1] in (["--capture-case"], ["--capture-store"]):
+    if argv[:1] in (["--capture-case-in"], ["--capture-store"]):
         return captured(argv)
     if argv[:1] == ["--covers"]:   # read only, no model
         return covers(argv[1:])

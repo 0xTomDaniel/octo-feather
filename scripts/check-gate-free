@@ -41,7 +41,7 @@ check run also carries a runtime marker:
       launch, names WHAT on stderr, stops the outermost check run (SIGTERM to
       its just, so a script that swallows the refusal still fails the gate) and
       exits 1. A caller treats anything but the ok line as refusal. The qc capture of tagged tests
-      (octo-feather-qc --capture-case, --capture-store) runs inside the full gate by design and never
+      (octo-feather-qc --capture-case-in, --capture-case, --capture-store) runs inside the full gate by design and never
       asks: it calls no model and decides nothing (quality spec #qc-capture); the marker stays set.
 
 Stated limit: like `env -i`, a script that deliberately clears or forges the
