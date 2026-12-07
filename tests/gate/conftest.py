@@ -15,7 +15,9 @@ steps (name, node: its pytest node id, seconds, result: ok, FAIL, ERROR or skipp
 testcase (under xdist their seconds overlap, so their sum exceeds total_s), load1_start and load1_end (the box's
 1-minute load average when the session starts and when it ends, null where the OS has none: a slow run told apart from
 a heavy one). A missing junit file or an unwritable state dir is a
-warning on stderr, never a failure: the trend line never changes the run's exit status.
+warning on stderr, never a failure: the trend line never changes the run's exit status. One writer per run: with
+GATE_RESULTS set (below) the run is under the kit's `octo-feather-gate full`, which writes that run's line from its
+results lines, so this file writes none; outside it (just fast, a bare pytest) this line as above.
 
 Also copyable unchanged: longest items first (#618; gate-time discipline: quality spec #test-kinds). The run reads
 this repo's trend lines (repo the same git top level) once, on the controller, before any item runs: each item's
@@ -48,7 +50,7 @@ gate-budget.toml (its form: octo-feather-lane --help, report) but one carrying p
 #acceptance-test-cpu-budget). Such an item the change adds or changes (since the merge base with the default
 branch), as `octo-feather-gate changed` (when on PATH) names one, is measured again once, alone: after the run, in a
 pytest of its own (-n 0 under xdist) from the same root and environment, GATE_CPU_AGAIN set there so it judges
-nothing. Over again (or no CPU measured), it fails the run, named with both CPU times and the budget; under, the run
+nothing and writes no trend line (one line per run). Over again (or no CPU measured), it fails the run, named with both CPU times and the budget; under, the run
 passes and names it over once, with both. One unchanged is reported only, as is a shared line; no item over the
 budget, no second run. Stdlib getrusage, not a plugin: pytest-monitor (last release
 2023) measures the pytest process only, into its own sqlite, without xdist; pytest-timing (new in 2026) records CPU into its own report, with no
@@ -552,8 +554,8 @@ class _CpuShown:
 @pytest.hookimpl(trylast=True)   # after the junitxml plugin has written its file
 def pytest_sessionfinish(session: pytest.Session):   # its exit: session.exitstatus, a budget's failure in it
     config = session.config
-    if hasattr(config, "workerinput") or _COLLECT_ONLY:   # a worker, or no run: no line
-        return
+    if hasattr(config, "workerinput") or _COLLECT_ONLY or os.environ.get(RESULTS) or os.environ.get(AGAIN):
+        return   # a worker, no run, the wrapper's run (it writes the line) or a measure again: no line
     xml_path = config.option.xmlpath
     try:
         if not xml_path:

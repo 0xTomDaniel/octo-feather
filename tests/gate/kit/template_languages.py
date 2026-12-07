@@ -64,13 +64,20 @@ def rules(s: Scratch) -> None:
 
 
 def claims_gate(s: Scratch) -> None:
-    """The full tier told the starter claim (Repo.claims_gate), its run showing each kind; then
-    `just qc` judges the criterion from its record (Repo.qc_judges)."""
+    """The full tier told the starter claim (Repo.claims_gate), its run showing each kind and
+    leaving one trend line, the command's (its steps the results lines'); then `just qc` judges
+    the criterion from its record (Repo.qc_judges)."""
     r = Repo(s, "python")
     r.gate_recipes("check-scripts")
     uncoloured = {"PYTEST_ADDOPTS": "--color=no"}
+    h = r.git("rev-parse", "HEAD")
     ran, rec = r.claims_gate(TEST, "octo-feather-gate", "full", env=TWO | uncoloured)
     kinds(ran.out)
+    runs = r.trend()  # one writer per run: the command's line, pytest's own none
+    assert [(x["tier"], x["exit"], x["head"], x.get("runner")) for x in runs] == [
+        ("full", 0, h, "octo-feather-gate full")
+    ], runs
+    assert any(str(x.get("node", "")).startswith(TEST) for x in runs[0]["steps"]), runs
     r.qc_judges(rec, TEST)
 
 

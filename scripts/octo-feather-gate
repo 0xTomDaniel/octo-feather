@@ -20,8 +20,25 @@ issue-lifecycle #lanes-checkpoints. What the fast tier runs: quality #recipe-fas
       gate (exit 1 when the run passed); a run refused before anything ran (exit 75:
       octo-feather-slot --help) stores nothing. Refused before anything runs, exit 64, naming why:
       the stale criteria unknown, or what capture_plan refuses (a claim naming no acceptance
-      criterion, claimed tagged cases with no [capture] in qc.toml). Without the claims:
-      `just check` alone.
+      criterion, claimed tagged cases with no [capture] in qc.toml). Without the claims: no plan
+      and no prefix, but the results variable still set (to a file of its own), so every run
+      gives its steps.
+      The heavy slot (quality #recipes-full-any-runner): `octo-feather-slot hold --kind heavy`, no
+      item count (a whole full gate), held from before `just check` to after its gate-time line;
+      its refusal (exit 75 and the slot's line on stderr, its lane queued and its place) runs
+      nothing. Not where the target's gate-budget.toml sets gate_asks_slot = true: its runner asks
+      itself (the kit: tests/gate/heavy_slot.py, static checks first; why: the comment there), and
+      a gate nested under a holder finds `nested:` either way.
+      The gate-time line: one check-runs.jsonl line in the state dir (octo-feather-state) per run
+      not refused (exit 75), the format tests/gate/conftest.py's docstring gives (start, repo,
+      head, total_s: the wall seconds of `just check`, exit, tier full, steps, load1_start,
+      load1_end) plus lane (the caller's lane as octo-feather-slot resolves it, null outside a
+      lane) and runner `octo-feather-gate full`; steps from the results lines (quality
+      #qc-capture), one per case: name (the case), seconds, result (passed ok, failed FAIL, error
+      ERROR, skipped), and each extra field the runner wrote (pytest's node, cpu_s); [] when none
+      was written (no [capture] in qc.toml). The runners' own trend writers write no line while
+      the results variable is set: one writer per run.
+      The one place around the run where a memory admission check goes too (#1541).
   octo-feather-gate checkpoint START [--full] [--no-fast]
       In a lane worktree whose HEAD is the candidate head integrated onto START: the tier, `full` or
       `fast`, on line 1, why on line 2. --no-fast: the repo has no fast recipe. Paths are matched by
@@ -131,9 +148,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict, cast
+
+import tomllib
 
 if TYPE_CHECKING:
     import types
@@ -902,14 +922,21 @@ def untouched(action: str, file: Path, mise_state: str, run_tmp: str) -> int:
 
 
 CLAIMS = "OCTO_FEATHER_QC_CLAIMS"
-QC = Path(__file__).resolve().parent / "octo-feather-qc"
-REFUSED = 75  # refused before anything ran (octo-feather-slot --help): nothing to store
+HERE = Path(__file__).resolve().parent
+QC, SLOT, STATE = HERE / "octo-feather-qc", HERE / "octo-feather-slot", HERE / "octo-feather-state"
+REFUSED = 75  # refused before anything ran (octo-feather-slot --help): nothing to store, no line
+TREND, RUNNER = "check-runs.jsonl", "octo-feather-gate full"
+ASKS = "gate_asks_slot"  # gate-budget.toml: the gate's runner asks the heavy slot itself (--help)
+RESULT = {"passed": "ok", "failed": "FAIL", "error": "ERROR", "skipped": "skipped"}  # step result
+OWN = ("case", "outcome", "why", "seconds", "test", "output")  # a results line's own fields
+HOOK = re.compile(r"[A-Z_][A-Z0-9_]*")  # a hook variable's name (schemas/qc.v2.schema.json)
 
 
-def qc_module() -> types.ModuleType:
-    """octo-feather-qc loaded as a module: the plan is its capture_plan (the capture dir's one
-    owner), as octo-feather-qc loads other kit scripts."""
-    loader = importlib.machinery.SourceFileLoader("octo_feather_qc", str(QC))
+def kit_module(path: Path) -> types.ModuleType:
+    """The kit script at PATH loaded as a module, so the gate applies that script's own rule: qc's
+    capture_plan (the capture dir's one owner), the slot's caller_lane; as octo-feather-qc loads
+    other kit scripts."""
+    loader = importlib.machinery.SourceFileLoader(path.name.replace("-", "_"), str(path))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     assert spec is not None
     mod = importlib.util.module_from_spec(spec)
@@ -917,10 +944,27 @@ def qc_module() -> types.ModuleType:
     return mod
 
 
-def arrange(root: Path, env: dict[str, str]) -> tuple[Path, list[str]]:
-    """The claims' capture arranged before the run (--help, full): the capture dir holding
-    plan.json, and the claims; ENV given the target's two hook variables. Refused (exit 64)
-    before anything runs."""
+def route(root: Path) -> dict[str, str]:
+    """qc.toml [capture] for a run without claims: its hook names, each kept only when one, {}
+    where none is read. Read here, never refused: a contract qc refuses is the claims' check
+    (capture_plan), not a plain full gate's."""
+    try:
+        got = cast("object", tomllib.loads((root / "qc.toml").read_text()).get("capture"))
+    except (OSError, ValueError):
+        return {}
+    d = cast("dict[str, object]", got) if isinstance(got, dict) else {}
+    return {k: v for k, v in d.items() if isinstance(v, str) and HOOK.fullmatch(v)}
+
+
+def arrange(root: Path, env: dict[str, str]) -> tuple[Path, list[str] | None]:
+    """The run's capture dir D and the claims (None: not told any), ENV given the target's results
+    variable (D/results.jsonl) on every run, and with the claims its prefix variable too, D then
+    holding the claims' plan.json (--help, full). Refused (exit 64) before anything runs."""
+    if CLAIMS not in os.environ:
+        d = Path(tempfile.mkdtemp(prefix="gate-full-"))
+        if results := route(root).get("results_env"):
+            env[results] = str(d / "results.jsonl")
+        return d, None
     p = subprocess.run([QC, "--stale"], cwd=root, capture_output=True, text=True, check=False)
     if p.returncode:
         sys.stderr.write(
@@ -930,13 +974,90 @@ def arrange(root: Path, env: dict[str, str]) -> tuple[Path, list[str]]:
         )
         sys.exit(64)
     claims = list(dict.fromkeys([*os.environ.get(CLAIMS, "").split(), *p.stdout.split()]))
-    plan, route = qc_module().capture_plan(str(root), claims)
+    plan, hooks = kit_module(QC).capture_plan(str(root), claims)
     d = Path(tempfile.mkdtemp(prefix="qc-capture-"))
     (d / "plan.json").write_text(json.dumps(plan))
-    if route:  # words, as sh splits an unquoted variable (the runner's `$PREFIX CASE CMD`)
-        env[route["prefix_env"]] = " ".join([str(QC), "--capture-case-in", str(d)])
-        env[route["results_env"]] = str(d / "results.jsonl")
+    if hooks:  # words, as sh splits an unquoted variable (the runner's `$PREFIX CASE CMD`)
+        env[hooks["prefix_env"]] = " ".join([str(QC), "--capture-case-in", str(d)])
+        env[hooks["results_env"]] = str(d / "results.jsonl")
     return d, claims
+
+
+def told(line: str) -> None:
+    sys.stdout.write(line + "\n")
+    sys.stdout.flush()
+
+
+def hold(root: Path) -> subprocess.Popen[str] | None:
+    """The heavy slot for the whole run (--help, full): `octo-feather-slot hold --kind heavy`, no
+    item count (a whole full gate), kept open for this process's life; None where the gate's own
+    runner asks for it (gate-budget.toml gate_asks_slot). Its refusal: its lines on stderr, exit
+    75, nothing run."""
+    try:
+        asks = tomllib.loads((root / "gate-budget.toml").read_text()).get(ASKS) is True
+    except (OSError, ValueError):
+        asks = False
+    if asks:
+        told(f"heavy slot: asked by the gate's own runner (gate-budget.toml {ASKS})")
+        return None
+    cmd = [str(SLOT), "hold", "--kind", "heavy"]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    assert p.stdout is not None
+    said = p.stdout.readline().rstrip("\n")
+    if said.startswith(("held:", "free:", "nested:")):
+        told(f"heavy slot: {said}")
+        return p
+    said = (said + "\n" + p.stdout.read()).strip("\n")
+    sys.stderr.write(said + "\n")
+    sys.exit(p.wait() or REFUSED)
+
+
+def steps(results: Path) -> list[dict[str, object]]:
+    """The gate-time line's steps from the run's results lines (quality #qc-capture): one per
+    case, its last line's: name (the case), seconds, result (ok, FAIL, ERROR, skipped), and each
+    extra field the runner wrote (pytest's node, cpu_s); [] without the file. A line that is no
+    results line is skipped, said on stderr: the line is a record, never the verdict."""
+    try:
+        raw = results.read_bytes().split(b"\n")
+    except OSError:
+        return []
+    out: dict[str, dict[str, object]] = {}
+    bad = 0
+    for row in filter(None, raw):
+        try:
+            d = cast("dict[str, object]", json.loads(row))
+            case, outcome = d["case"], RESULT[str(d["outcome"])]
+        except (ValueError, KeyError, TypeError):
+            bad += 1
+            continue
+        step: dict[str, object] = {"name": str(case), "result": outcome}
+        if isinstance(sec := d.get("seconds"), (int, float)):
+            step["seconds"] = sec
+        out.pop(str(case), None)  # a case's last line, in the order the lines came
+        out[str(case)] = step | {k: v for k, v in d.items() if k not in OWN}
+    if bad:
+        sys.stderr.write(f"trend: {bad} results line(s) unread, left out of the steps\n")
+    return list(out.values())
+
+
+def load1() -> float | None:
+    try:
+        return round(os.getloadavg()[0], 2)
+    except OSError:
+        return None
+
+
+def trend(line: dict[str, object]) -> None:
+    """LINE appended to check-runs.jsonl in the state dir (octo-feather-state), the readers'
+    format (tests/gate/conftest.py's docstring); a failure a warning, never the gate's exit."""
+    try:
+        p = subprocess.run([STATE], capture_output=True, text=True, check=True)
+        d = Path(p.stdout.strip())
+        d.mkdir(parents=True, exist_ok=True)
+        with (d / TREND).open("a") as f:
+            f.write(json.dumps(line, separators=(",", ":")) + "\n")
+    except (OSError, subprocess.CalledProcessError) as e:
+        sys.stderr.write(f"trend: warning: line not written to {TREND} ({e}); the verdict stands\n")
 
 
 def store(d: Path, claims: list[str], head: str, rc: int, *, clean: bool) -> int:
@@ -959,21 +1080,44 @@ def store(d: Path, claims: list[str], head: str, rc: int, *, clean: bool) -> int
 
 
 def full() -> int:
-    """--help, full: the target's full gate, the claims' capture around it."""
+    """--help, full: the target's full gate, the heavy slot, the claims' capture and its gate-time
+    line around it."""
     root = Path(git("rev-parse", "--show-toplevel").strip())
     os.chdir(root)
     env = {k: v for k, v in os.environ.items() if k != CLAIMS}
-    # The one place around a target's full gate: the lane's heavy slot hold and its gate-time
-    # line (#1553), and a memory admission check (#1541), go here, around the run below.
-    capture = arrange(root, env) if CLAIMS in os.environ else None
-    head, clean = git("rev-parse", "HEAD").strip(), not git("status", "--porcelain").strip()
-    rc = subprocess.run(["just", "check"], env=env, check=False).returncode  # noqa: S607
-    if capture is None:
-        return rc
+    d, claims = arrange(root, env)
+    slot: subprocess.Popen[str] | None = None
     try:
-        return store(capture[0], capture[1], head, rc, clean=clean)
+        # The one place around a target's full gate: the lane's heavy slot, held for the whole
+        # run, and its gate-time line (#1553); a memory admission check (#1541) goes here too.
+        slot = hold(root)
+        head, clean = git("rev-parse", "HEAD").strip(), not git("status", "--porcelain").strip()
+        start, load_start, t0 = dt.datetime.now(dt.UTC), load1(), time.monotonic()
+        rc = subprocess.run(["just", "check"], env=env, check=False).returncode  # noqa: S607
+        wall = round(time.monotonic() - t0, 3)
+        if rc != REFUSED:
+            lane = cast("str | None", kit_module(SLOT).caller_lane())
+            trend(
+                {
+                    "start": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "repo": str(root),
+                    "head": head,
+                    "total_s": wall,
+                    "exit": rc,
+                    "tier": "full",
+                    "steps": steps(d / "results.jsonl"),
+                    "load1_start": load_start,
+                    "load1_end": load1(),
+                    "lane": lane,
+                    "runner": RUNNER,
+                }
+            )
+        return rc if claims is None else store(d, claims, head, rc, clean=clean)
     finally:
-        shutil.rmtree(capture[0], ignore_errors=True)
+        if slot is not None and slot.stdin is not None:
+            slot.stdin.close()  # the hold ends with the run: its end recorded (octo-feather-slot)
+            slot.wait()
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def main() -> int:

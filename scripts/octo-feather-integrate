@@ -128,7 +128,7 @@ SECONDS=0
 # by both its exit status, 75, and the slot's own refusal line, never by either alone.
 log="$(mktemp)"; rc=0
 # The full tier through the kit's command around a target's full gate (octo-feather-gate --help, full): `just check`
-# with the qc capture of the lane's claims (OCTO_FEATHER_QC_CLAIMS) arranged around it.
+# with the heavy slot, the qc capture of the lane's claims (OCTO_FEATHER_QC_CLAIMS) and its gate-time line around it.
 run=(just fast); [[ "$gate" == fast ]] || run=(python3 "$root/scripts/octo-feather-gate" full)
 "${run[@]}" 2> >(tee "$log" >&2) || rc=$?
 wait "$!" 2>/dev/null || true   # tee has written the whole log

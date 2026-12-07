@@ -262,8 +262,11 @@ class Run:
     since: str
     items: int | None
 
-    def show(self) -> str:
-        items = f", {self.items} items" if self.items is not None else ""
+    def show(self, kind: str = "") -> str:
+        """The run's line; a heavy run of no item count (hold without --items) is a whole full
+        gate (octo-feather-gate full), never a count made up."""
+        whole = ", a whole full gate" if kind == "heavy" and self.pid else ""
+        items = f", {self.items} items" if self.items is not None else whole
         return f"pid {self.pid} of lane {self.lane} since {self.since}{items}"
 
 
@@ -732,21 +735,20 @@ class SlotQueue:
         hold), `later:` (code 0, nothing held or queued) in place of any of those, so only a lane
         holding its grant takes the slot then."""
         kind, b = self.kind, self.rule
-        if kind == "heavy":
-            if items is None:
-                raise Refused(USAGE, "hold --kind heavy needs --items N")
-            if items <= b.heavy_items:
-                line = f"free: {items} items, heavy_items {b.heavy_items}: no heavy slot needed"
-                return Outcome((Line(line),))
+        if kind == "heavy" and items is not None and items <= b.heavy_items:  # None: a full gate
+            line = f"free: {items} items, heavy_items {b.heavy_items}: no heavy slot needed"
+            return Outcome((Line(line),))
         mine = set(ancestors)
         for r in self.runs():
             if r.pid in mine:
                 return Outcome(
-                    (Line(f"nested: under the {kind} run {r.show()}, which holds the slot"),)
+                    (Line(f"nested: under the {kind} run {r.show(kind)}, which holds the slot"),)
                 )
         ln = caller.lane()
         what = (
-            f"this heavy run selects {items} items, over heavy_items {b.heavy_items} "
+            "this heavy run is a whole full gate (octo-feather-gate full)"
+            if kind == "heavy" and items is None
+            else f"this heavy run selects {items} items, over heavy_items {b.heavy_items} "
             f"({BUDGET_NAME})"
             if kind == "heavy"
             else "this eval run (octo-feather-qa) runs model evals"
@@ -769,8 +771,10 @@ class SlotQueue:
             got = self._lock(r)
         if got:
             f, rec = got
-            return Taken(f, rec, under, f"held: the {kind} slot for lane {r.lane}, run {r.show()}")
-        busy = "; ".join(r.show() for r in self.runs()) or "a run now ending"
+            return Taken(
+                f, rec, under, f"held: the {kind} slot for lane {r.lane}, run {r.show(kind)}"
+            )
+        busy = "; ".join(r.show(kind) for r in self.runs()) or "a run now ending"
         msg = (
             f"octo-feather-slot: refused, nothing ran: {what}; lane {ln} holds the {kind} grant, "
             f"but every {kind} slot is held now by a run: {busy}; wait for it to end "
@@ -791,8 +795,8 @@ class SlotQueue:
                 under = next(g for g in self._grants(t) if g.lane == ln)
                 self._log(f"{_stamp(t)} {kind}: lane {ln} granted at once, by {by}")
                 held = (
-                    f"held: the {kind} slot for lane {ln}, run {r.show()} (granted at once: the "
-                    f"{kind} slot free, queue empty)"
+                    f"held: the {kind} slot for lane {ln}, run {r.show(kind)} (granted at once: "
+                    f"the {kind} slot free, queue empty)"
                 )
                 return Taken(f, rec, under, held)
         at = next((i for i, q in enumerate(qs, 1) if q.lane == ln), 0)
@@ -841,7 +845,7 @@ class SlotQueue:
         out = [
             f"{kind} ({b.count} slot(s){over}; {WHAT[kind]}):",
             f"  holder: {self._holders(t)}",
-            f"  run holding it now: {'; '.join(r.show() for r in rs) if rs else 'none'}",
+            f"  run holding it now: {'; '.join(r.show(kind) for r in rs) if rs else 'none'}",
             f"  queue: {qs or 'none'}",
         ]
         if freed is not None:
