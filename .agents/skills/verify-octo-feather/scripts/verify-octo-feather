@@ -2599,7 +2599,7 @@ echo "RAN-browser: $shell"
 def settles_left(root: Path) -> list[int]:
     """The pids of the detached `octo-feather-slot settle` checks a scratch slot under ROOT started (their stdout its
     KIND.settle.log: octo-feather-slot --help, the trigger), alive (a zombie is its parent's to reap)."""
-    mine = []
+    mine: list[int] = []
     for d in Path("/proc").glob("[0-9]*"):
         try:
             fd1 = str((d / "fd" / "1").readlink())
