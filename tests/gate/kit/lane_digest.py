@@ -104,6 +104,9 @@ DUE = (
 def world(s: Scratch, *tapes: str) -> RealCase:
     """The real case's world (the module docstring), gh answering from TAPES."""
     w = RealCase(s, *tapes, case=DIGEST)
+    # each merge's CI wait reads GitHub afresh (its recorded run list), never the shared answer
+    # the first merge left: the call log is the tapes' (scripts/ci_wait.py, the poll interval)
+    s.env["OCTO_FEATHER_CI_INTERVAL"] = "0"
     with (w.lanes / f"{DIGEST.other}.toml").open("a") as f:
         f.write(f"pr = {PR_B}\n")  # lane gh50's PR, as its supervisor recorded it
     return w
