@@ -116,8 +116,11 @@ def start(a: list[str]) -> None:
                     f"Failed to start transient service unit: Unit {unit}.service already exists."
                 )
         # the runner inherits the lock and holds it until the unit's end is logged
+        # without the caller's run root: a real systemd unit never inherits its starter's env
+        scratch = ("TMPDIR", "OCTO_FEATHER_SCRATCH_ROOT", "OCTO_FEATHER_SCRATCH_KIND")
         subprocess.Popen(
             runner,
+            env={k: v for k, v in os.environ.items() if k not in scratch},
             stdin=io,
             stdout=io,
             stderr=io,

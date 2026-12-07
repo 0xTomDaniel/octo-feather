@@ -28,6 +28,7 @@ import lane_promote
 import merge_digest
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode
+from kit_env import ENV_CHECK, env_check
 from lane_cli import Refuse, lanes_dir, live_install
 from tracker_calls import gh, tracker
 
@@ -288,9 +289,11 @@ def run(err: type[Exception], step: str, cmd: list[str], cwd: Path | None = None
 
 
 def current_kit(kit: Path, err: type[Exception]) -> None:
-    """Step 0, the kit install KIT current with main on its origin (the rule: `octo-feather-lane
-    --help`, start); ERR, nothing made, when it is behind. Seen 2026-11-14: lanes started from a
-    stale checkout ran stale kit scripts."""
+    """Step 0, the kit install KIT current with main on its origin and its environment holding
+    what its lock requires, by uv's check (env_check; the rule: `octo-feather-lane --help`,
+    start); ERR, nothing made, when either is behind. Seen 2026-11-14: lanes started from a
+    stale checkout ran stale kit scripts; 2026-12-03 (#1457): from an install whose environment
+    lacked a locked package, whose kit commands then failed on uv's download."""
     step = f"kit (kit install {kit}; nothing made)"
     if not (kit / ".git").exists():
         msg = (
@@ -305,9 +308,20 @@ def current_kit(kit: Path, err: type[Exception]) -> None:
     if behind != "0":
         msg = (
             f"step kit: kit install {kit} at {head} is behind main on its origin ({main}, {behind}"
-            " commit(s) it lacks); nothing made: refresh it (octo-feather-lane post-merge step 3,"
-            f" the kit refresh) or fast-forward it (git -C {kit} merge --ff-only origin/main),"
+            " commit(s) it lacks); nothing made: refresh it with octo-feather-lane kit-refresh,"
             " then rerun"
+        )
+        raise err(msg)
+    try:
+        said = env_check(kit)
+    except OSError as e:
+        msg = f"step {step}: {' '.join(ENV_CHECK)} not run ({e}): install uv, then rerun"
+        raise err(msg) from e
+    if said is not None:
+        msg = (
+            f"step kit: kit install {kit} at {head}: its environment is behind its lock"
+            f" ({' '.join(ENV_CHECK)}: {said}); nothing made: refresh it with octo-feather-lane"
+            " kit-refresh, then rerun"
         )
         raise err(msg)
 
@@ -701,8 +715,13 @@ HELP = {
 `start` (spec issue-lifecycle #acceptance-lane-start) first fetches the kit install's origin (the kit dir this command
 runs from, or OCTO_FEATHER_KIT_INSTALL: the install post-merge's step 3 refreshes, by its rule, never a lane's
 worktree) and refuses, exit 1 with nothing
-made, when main there has a commit the install lacks, naming the install, its commit, main's and the fix (post-merge's
-kit refresh, or a fast-forward of the install; #acceptance-lane-start-current-kit). Then, when a merge digest is due, it
+made, when main there has a commit the install lacks, naming the install, its commit, main's and the
+one fix, `octo-feather-lane kit-refresh` (its entry in octo-feather-lane --help; never a bare fast-forward, which
+leaves the install's environment behind its lock; #acceptance-lane-start-current-kit). An install at main is then
+refused the same way, exit 1 with nothing made, when its environment is behind its lock, by uv's own check (`uv sync
+--project <install> --locked --offline --check`, scripts/kit_env.py env_check; about 0.1 s), naming the install, its
+commit, that its environment is behind its lock with what uv said, and the same one fix, `octo-feather-lane kit-refresh`
+(#acceptance-lane-start-kit-env). Then, when a merge digest is due, it
 prints `merge digest due for ...` (`digest`, below; issue 1340), whatever it does after. Then it reads the lane key (the target's tracker skill's lane-key, as
 octo-feather-start resolves it), the ticket (issue-view), the repository (gh repo view) and the caller's
 $HERDR_PANE_ID (the director pane), each answer validated and refused naming its field before anything is made

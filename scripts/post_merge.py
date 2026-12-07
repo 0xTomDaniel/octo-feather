@@ -109,11 +109,13 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar, cast, get_args
 
+import ci_wait
 import slot_queue
 import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-party
 import tracker_calls
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode, read_log
+from kit_env import ENV_CHECK, env_check
 from lane_cli import KIT as LANE_KIT
 from lane_cli import (
     NAME,
@@ -522,14 +524,14 @@ def _gh(args: list[str], fix: str) -> str:
     return tracker_calls.gh(args, fix, err=Refused)
 
 
+def _ci_gh(args: list[str], fix: str) -> str:
+    """Step 2's gh calls, through the kit's CI-wait owner: a rate limit waited out (ci_wait.gh)."""
+    return ci_wait.gh(args, fix, err=Refused)
+
+
 def _last(p: subprocess.CompletedProcess[str]) -> list[str]:
     """P's stderr, else its stdout, as lines."""
     return (p.stderr or p.stdout).strip().splitlines()
-
-
-FIELDS = "databaseId,status,conclusion,workflowName,url"
-POLL = 10  # seconds between run lists while no run has appeared, or a watched run still unfinished
-BASE_FIELDS = FIELDS + ",headSha"
 
 
 def _merged(pm: PostMerge) -> str:
@@ -564,66 +566,10 @@ def _merged(pm: PostMerge) -> str:
     )
 
 
-def _runs(pm: PostMerge) -> list[dict[str, str]]:
-    """The merge commit's push runs as gh lists them, each field as text (a null as "")."""
-    out = _gh(
-        ["run", "list", "--commit", pm.merge, "--event", "push", "--json", FIELDS, *pm.r()],
-        f"check gh auth status and the repo of PR #{pm.pr}, then rerun",
-    )
-    raw: object = json.loads(out)
-    fields = FIELDS.split(",")
-    runs: list[dict[str, str]] = []
-    for x in cast("list[object]", raw) if isinstance(raw, list) else [None]:
-        if not isinstance(x, dict) or any(f not in x for f in fields):
-            msg = (
-                f"gh run list printed no run list ({out[:100]!r}): check the gh on PATH "
-                "(gh --version)"
-            )
-            raise Refused(msg)
-        r = cast("dict[str, object]", x)
-        runs.append({f: "" if r[f] is None else str(r[f]) for f in fields})
-    return runs
-
-
-def _watch(pm: PostMerge, run_id: str) -> subprocess.CompletedProcess[str]:
-    """`gh run watch RUN_ID --exit-status`: its end; Refused when gh is gone."""
-    try:
-        return subprocess.run(
-            ["gh", "run", "watch", run_id, "--exit-status", *pm.r()],  # noqa: S607 (gh from PATH)
-            capture_output=True,
-            text=True,
-            stdin=subprocess.DEVNULL,
-            check=False,
-        )
-    except FileNotFoundError as e:
-        msg = (
-            f"gh run watch {run_id}: gh not on PATH: install the GitHub CLI and log in (just "
-            "install-check), then rerun"
-        )
-        raise Refused(msg) from e
-
-
-def _watched(pm: PostMerge, runs: list[dict[str, str]]) -> list[dict[str, str]]:
-    """RUNS once every one reads completed, each unfinished one watched to its end; a failed
-    watch is the run's red end, or gh's own failure while the run goes on (a stop)."""
-    while pending := [x for x in runs if x["status"] != "completed"]:
-        failed: dict[str, str] = {}
-        for x in pending:
-            p = _watch(pm, x["databaseId"])
-            if p.returncode:
-                failed[x["databaseId"]] = (_last(p) or [f"exit {p.returncode}"])[-1][:200]
-        runs = _runs(pm)
-        for x in runs:
-            if x["databaseId"] in failed and x["status"] != "completed":
-                msg = (
-                    f"gh run watch {x['databaseId']} failed ({failed[x['databaseId']]}) while "
-                    f"{x['workflowName']} reads {x['status']}: {x['url']}; check gh auth status, "
-                    "then rerun"
-                )
-                raise Refused(msg)
-        if not failed and any(x["status"] != "completed" for x in runs):
-            time.sleep(POLL)
-    return runs
+def _runs(pm: PostMerge) -> list[ci_wait.Run]:
+    """The merge commit's push runs as gh lists them (ci_wait.runs)."""
+    fix = f"check gh auth status and the repo of PR #{pm.pr}, then rerun"
+    return ci_wait.runs(pm.merge, pm.repo, "push", fix, err=Refused)
 
 
 def _ci(pm: PostMerge) -> str:
@@ -632,7 +578,7 @@ def _ci(pm: PostMerge) -> str:
     m, deadline = pm.merge[:12], time.monotonic() + pm.wait
     runs, wf = _runs(pm), list[str]()
     if not runs:  # the no-CI fact (--help, post-merge step 2)
-        wf, src = ci_workflows(pm.repo, pm.merge, err=Refused)
+        wf, src = ci_workflows(pm.repo, pm.merge, err=Refused, call=ci_wait.gh)
         if not wf:
             return (
                 f"no CI: no workflow file under .github/workflows at merge commit {m} ({src}), "
@@ -647,16 +593,16 @@ def _ci(pm: PostMerge) -> str:
                 f"--commit {pm.merge}), then rerun"
             )
             raise Refused(msg)
-        time.sleep(min(POLL, left))
+        time.sleep(min(ci_wait.interval(), left))
         runs = _runs(pm)
-    runs = _watched(pm, runs)
+    runs = ci_wait.settled(runs, lambda: _runs(pm))
     red = [x for x in runs if x["conclusion"] not in ("success", "cancelled")]
     # a red run is green since in the first later push run of its workflow containing the merge
     # that succeeded (--help, step 2): none for any red run stops with the same line each time,
     # the director told once
     seen, greens = dict[str, bool](), list[str]()
     for x in red:
-        later = sorted(_later(pm, x), key=lambda r: int(r["databaseId"]))
+        later = sorted(_later(pm, x), key=lambda r: r["databaseId"])
         new = next(
             (
                 r
@@ -698,7 +644,7 @@ def _contains(pm: PostMerge, sha: str, seen: dict[str, bool]) -> bool:
     """Whether commit SHA has the merge commit as ancestor: `gh api
     repos/<repo>/compare/<merge>...<sha>` ahead or identical."""
     if sha not in seen:
-        out = _gh(
+        out = _ci_gh(
             [
                 "api",
                 f"repos/{pm.repo or '{owner}/{repo}'}/compare/{pm.merge}...{sha}",
@@ -711,10 +657,10 @@ def _contains(pm: PostMerge, sha: str, seen: dict[str, bool]) -> bool:
     return seen[sha]
 
 
-def _later(pm: PostMerge, run: dict[str, str]) -> list[dict[str, str]]:
+def _later(pm: PostMerge, run: ci_wait.Run) -> list[ci_wait.Run]:
     """The push runs of RUN's workflow on the base after it (a higher run id), on another head
     (rule: --help, step 2)."""
-    out = _gh(
+    out = _ci_gh(
         [
             "run",
             "list",
@@ -727,34 +673,24 @@ def _later(pm: PostMerge, run: dict[str, str]) -> list[dict[str, str]]:
             "--limit",
             "20",
             "--json",
-            BASE_FIELDS,
+            ci_wait.SHARED,
             *pm.r(),
         ],
         f"check gh auth status and the repo of PR #{pm.pr}, then rerun",
     )
-    try:
-        later = [
-            {f: "" if r[f] is None else str(r[f]) for f in BASE_FIELDS.split(",")}
-            for r in cast("list[dict[str, object]]", json.loads(out))
-        ]
-    except (ValueError, KeyError, TypeError) as e:
-        msg = (
-            f"gh run list printed no run list ({out[:100]!r}): check the gh on PATH (gh --version)"
-        )
-        raise Refused(msg) from e
     return [
         r
-        for r in later
+        for r in ci_wait.rows(out, err=Refused)
         if r["workflowName"] == run["workflowName"]
-        and int(r["databaseId"]) > int(run["databaseId"])
+        and r["databaseId"] > run["databaseId"]
         and r["headSha"] != pm.merge
     ]
 
 
-def _superseded(pm: PostMerge, gone: dict[str, str]) -> str:
+def _superseded(pm: PostMerge, gone: ci_wait.Run) -> str:
     """A cancelled push run on the merge commit: the run that superseded it, waited for (rule:
     --help, post-merge step 2)."""
-    m, deadline, first, failed = pm.merge[:12], time.monotonic() + pm.wait, gone, ""
+    m, deadline, first = pm.merge[:12], time.monotonic() + pm.wait, gone
     seen: dict[str, bool] = {}
     while True:
         later = [r for r in _later(pm, gone) if _contains(pm, r["headSha"], seen)]
@@ -766,18 +702,12 @@ def _superseded(pm: PostMerge, gone: dict[str, str]) -> str:
                     f"{pm.wait}s; check {pm.base}'s runs (gh run list --branch), then rerun"
                 )
                 raise Refused(msg)
-            time.sleep(POLL)
+            time.sleep(ci_wait.interval())
             continue
-        new = min(later, key=lambda r: int(r["databaseId"]))  # the push that cancelled it, or next
+        new = min(later, key=lambda r: r["databaseId"])  # the push that cancelled it, or next
         if new["status"] != "completed":
-            if failed == new["databaseId"]:  # its watch failed and it still runs: gh's own failure
-                msg = (
-                    f"gh run watch {failed} failed while {new['workflowName']} reads "
-                    f"{new['status']}: {new['url']}; check gh auth status, then rerun"
-                )
-                raise Refused(msg)
-            failed = new["databaseId"] if _watch(pm, new["databaseId"]).returncode else ""
-            continue  # re-list: its conclusion, or a newer run that cancelled it
+            time.sleep(ci_wait.interval())  # ci_wait's poll: then its conclusion, or a newer run
+            continue
         via = (
             f"{first['workflowName']} {first['url']} cancelled, superseded by {new['url']} on "
             f"{new['headSha'][:12]} (contains {m})"
@@ -845,9 +775,9 @@ def _repo(target: str | None, what: str) -> str:
     return str(name)
 
 
-def _kit(pm: PostMerge) -> str:
-    """Step 3: fast-forward the live kit install to the merge commit, then refresh its tools; any
-    failure stops."""
+def _install() -> tuple[Path, str]:
+    """The live kit install step 3 and kit-refresh move, and its origin's url; Refused, nothing
+    moved, when it is no git clone or has no origin."""
     kit = live_install(Refused)
     if not (kit / ".git").exists():
         msg = (
@@ -862,11 +792,11 @@ def _kit(pm: PostMerge) -> str:
             "rerun"
         )
         raise Refused(msg)
-    pr_repo = _repo(pm.repo, f"the repo of PR #{pm.pr}")
-    kit_repo = _repo(origin, f"the kit install's origin {origin}")
-    if pr_repo.lower() != kit_repo.lower():
-        return f"kit install unchanged: PR in {pr_repo}, install is {kit_repo}"
-    _wait_runs(pm, kit, "kit refresh", "nothing moved", program=True)
+    return kit, origin
+
+
+def _target(cmd: str) -> str:
+    """The top of the git repo CMD runs in, which `just install-check` checks; Refused when none."""
     top_ = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"],  # noqa: S607 (git from PATH)
         capture_output=True,
@@ -876,23 +806,56 @@ def _kit(pm: PostMerge) -> str:
     )
     if top_.returncode:
         msg = (
-            "the current directory is in no git repo: run post-merge in the target repo (just "
+            f"the current directory is in no git repo: run {cmd} in the target repo (just "
             "install-check checks it), then rerun"
         )
         raise Refused(msg)
+    return top_.stdout.strip()
+
+
+def _kit(pm: PostMerge) -> str:
+    """Step 3: fast-forward the live kit install to the merge commit, then refresh its tools; any
+    failure stops."""
+    kit, origin = _install()
+    pr_repo = _repo(pm.repo, f"the repo of PR #{pm.pr}")
+    kit_repo = _repo(origin, f"the kit install's origin {origin}")
+    if pr_repo.lower() != kit_repo.lower():
+        return f"kit install unchanged: PR in {pr_repo}, install is {kit_repo}"
+    _wait_runs(pm, kit, "kit refresh", "nothing moved", program=True)
+    target = _target("post-merge")
     checkout = top()
     same = os.path.realpath(checkout) == os.path.realpath(kit)
     if not same:  # checked before the install moves (--help, step 3)
         _follow(pm, checkout, "checkout", branch=pm.base, always_fetch=False, move=False)
-    moved = _follow(pm, kit, "kit install", branch=pm.base, detached_ok=not same)
+    return _refreshed(pm, kit, target, detached_ok=not same)
+
+
+def _refreshed(pm: PostMerge, kit: Path, target: str, *, detached_ok: bool) -> str:
+    """The kit refresh, step 3's and kit-refresh's one owner: KIT fast-forwarded to PM's merge
+    commit (_follow, DETACHED_OK), then REFRESH run in it (mise only with a mise.toml there) and
+    `just install-check TARGET`, then uv's check of its environment against its lock (env_check);
+    its line, any failure Refused."""
+    moved = _follow(pm, kit, "kit install", branch=pm.base, detached_ok=detached_ok)
     cmds = [
         c for c in REFRESH if c[0] != "octo-feather-mise-install" or (kit / "mise.toml").exists()
     ]
-    done = _refresh(kit, [*cmds, ("just", "install-check", top_.stdout.strip())], moved)
+    done = _refresh(kit, [*cmds, ("just", "install-check", target)], moved)
     skipped = (
         "" if cmds[0][0] == "octo-feather-mise-install" else " (no mise.toml: mise install skipped)"
     )
-    return f"{moved}; {'; '.join(done)}" + skipped
+    line, check = f"{moved}; {'; '.join(done)}" + skipped, " ".join(ENV_CHECK)
+    try:
+        behind = env_check(kit)
+    except OSError as e:
+        behind = f"uv did not run ({e})"
+    if behind:
+        msg = (
+            f"{line}; environment check failed: kit install {kit}'s environment is not as its"
+            f" uv.lock requires ({check}: {behind[:400]}): run `uv sync --locked` in {kit}, then"
+            " rerun"
+        )
+        raise Refused(msg)
+    return f"{line}; environment check ok ({check})"
 
 
 def _refresh(kit: Path, cmds: list[tuple[str, ...]], moved: str) -> list[str]:
@@ -1333,6 +1296,8 @@ def _map_build(  # noqa: PLR0913 (the build's parts)
     try:
         _git(at, "worktree", "add", "--detach", "--force", str(tree), m, what="clone")
         with tempfile.TemporaryFile("w+") as f:
+            # the cap counts from before the build starts: never from a moment after it already ran
+            t0 = time.monotonic()
             p = subprocess.Popen(
                 cmd,
                 cwd=tree,
@@ -1345,7 +1310,6 @@ def _map_build(  # noqa: PLR0913 (the build's parts)
             with _build_locked(maps) as b:
                 if b["running"]:
                     b["running"] = {**b["running"], "pgid": p.pid, "tmp": tmp}
-            t0 = time.monotonic()
             while p.poll() is None:
                 if cap is not None and (took := time.monotonic() - t0) >= cap:
                     _stop_group(p)
@@ -1658,6 +1622,7 @@ def _lever(d: Path, tree: Path, case: str, log: Path, left: float) -> tuple[int 
     gone = {*AGENT_VARS, "HERDR_PANE_ID"}
     env = {k: v for k, v in os.environ.items() if k not in gone}
     env["PYTHONUNBUFFERED"] = "1"  # its lines in the order it wrote them, the refusal last
+    end = time.monotonic() + max(left, 0.1)  # from before it starts, as _map_build's cap
     with log.open("w") as f:
         try:
             p = subprocess.Popen(
@@ -1673,7 +1638,6 @@ def _lever(d: Path, tree: Path, case: str, log: Path, left: float) -> tuple[int 
             f.write(f"{LEVER} {case} not run: {e}\n")
             return 126, f"{LEVER} {case} not run: {e}"
         _set(d, "lever", {"case": case, "pgid": p.pid})
-        end = time.monotonic() + max(left, 0.1)
         try:
             while (rc := p.poll()) is None:
                 text = log.read_text(encoding="utf-8", errors="replace")
@@ -3022,6 +2986,8 @@ UNIT_OWN = frozenset({
     "EXIT_CODE", "EXIT_STATUS", "MONITOR_SERVICE_RESULT", "MONITOR_EXIT_CODE",
     "MONITOR_EXIT_STATUS",
 })  # fmt: skip
+# This run's scratch root (own_root), never a unit's: the unit outlives the run that removes it.
+SCRATCH_OWN = frozenset({"TMPDIR", "OCTO_FEATHER_SCRATCH_ROOT", "OCTO_FEATHER_SCRATCH_KIND"})
 MANAGER_UP = ("running", "degraded", "starting", "initializing", "maintenance", "stopping")
 
 
@@ -3059,7 +3025,7 @@ def transient(  # noqa: PLR0913 (the unit's parts, each keyword-only)
     end, reading SERVICE_RESULT, EXIT_CODE, EXIT_STATUS); else FALLBACK in its own session
     (start_new_session), which runs RUN under the same limit (bounded) and then the same end.
     Empty when started, else why not."""
-    env = {k: v for k, v in os.environ.items() if k not in UNIT_OWN}
+    env = {k: v for k, v in os.environ.items() if k not in UNIT_OWN | SCRATCH_OWN}
     try:
         if managed:
             cmd = ["systemd-run", "--user", "--quiet", "--collect", f"--unit={unit}"]
@@ -3094,15 +3060,19 @@ def transient(  # noqa: PLR0913 (the unit's parts, each keyword-only)
 
 
 def bounded(run: Sequence[str], limit: int) -> tuple[str, str]:
-    """A fallback unit's run (transient): RUN in its own session, its group killed past LIMIT
-    seconds; its end as systemd names it, (SERVICE_RESULT, status)."""
+    """A fallback unit's run (transient): RUN in its own session, its group killed once LIMIT
+    seconds passed from before its start on the monotonic clock (read each poll, as the map
+    build's cap: the clock the testkit stands in for); its end as systemd names it,
+    (SERVICE_RESULT, status)."""
+    t0 = time.monotonic()
     with subprocess.Popen(run, stdin=subprocess.DEVNULL, start_new_session=True) as p:
-        try:
-            rc = p.wait(limit)
-        except subprocess.TimeoutExpired:
-            os.killpg(p.pid, signal.SIGKILL)
-            p.wait()
-            return "timeout", "killed KILL"
+        while (rc := p.poll()) is None:
+            if (left := limit - (time.monotonic() - t0)) <= 0:
+                os.killpg(p.pid, signal.SIGKILL)
+                p.wait()
+                return "timeout", "killed KILL"
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                p.wait(min(MAP_POLL, left))
     return ("success" if rc == 0 else "exit-code"), f"exited {rc}"
 
 
@@ -3335,7 +3305,36 @@ def pm_wait(wait: str | None) -> int:
     return int(wait or 300)
 
 
+def cmd_kit_refresh(args: list[str]) -> int:
+    """`kit-refresh` (--help): the live kit install refreshed to main on its origin by step 3's
+    refresh (_refreshed), with no PR: main there stands for the merge commit."""
+    args, wait = take_opt(args, "--wait")
+    if args:
+        msg = f"usage: octo-feather-lane kit-refresh [--wait SECONDS] (got {' '.join(args)})"
+        raise Refuse(msg)
+    secs = pm_wait(wait)
+    kit, _ = _install()
+    _git(kit, "fetch", "origin")
+    main_ = _git(kit, "rev-parse", "--verify", "origin/main^{commit}")[1]
+    pm = PostMerge(0, "", "kit-refresh", secs, None, lanes_dir(), merge=main_, base="main")
+    _wait_runs(pm, kit, "kit refresh", "nothing moved", program=True)
+    show_line(f"kit refresh: ok: {_refreshed(pm, kit, _target('kit-refresh'), detached_ok=True)}")
+    return 0
+
+
+def own_root() -> None:
+    """This run again under a scratch root of its own, kind post-merge (octo-feather-scratch
+    --help, run), once: its temp dirs there, removed at its end whatever the exit, a killed run's
+    by the next sweep. A unit it starts outlives it, so gets no part of it (SCRATCH_OWN): its own
+    post-merge run makes its own."""
+    if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "post-merge":
+        scratch = str(Path(__file__).resolve().parent / "octo-feather-scratch")
+        argv = [scratch, "run", "post-merge", "--", sys.executable, *sys.orig_argv[1:]]
+        os.execv(scratch, argv)  # noqa: S606  this run again, as its caller ran it, no shell
+
+
 def cmd_post_merge(args: list[str]) -> int:
+    own_root()
     args, repo = take_repo(args)
     args, lane = take_opt(args, "--lane")
     args, wait = take_opt(args, "--wait")
@@ -4047,13 +4046,14 @@ then per step `step <n> <name>: <outcome> at <time>: <line>` or `step <n> <name>
 `teardown unit <name> (<how>): started <time>, ended <time>: <result> (<status>)` (`running or ended unrecorded`
 before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable record.
   step 1 merged    `gh pr view PR`: the PR is MERGED, its head is HEAD (7+ hex prefix), and it has a merge commit
-  step 2 main CI   `gh run list --commit <merge commit> --event push`: waits up to --wait SECONDS (default 300)
-                   for a run to appear, then `gh run watch <id> --exit-status` on each run until every run gh
-                   lists is completed; ok only when every run concluded success, or cancelled and superseded. A run
+  step 2 main CI   the merge commit's push runs, read through the kit's one CI wait (`octo-feather-lane ci-wait`:
+                   the repo's shared run list, every 60 s; a rate limit told with its reset
+                   and waited out): waits up to --wait SECONDS (default 300) for a run to appear, then until every
+                   run is completed; ok only when every run concluded success, or cancelled and superseded. A run
                    cancelled (a later push's concurrency cancel-in-progress) is superseded by the first later push
                    run of its workflow (`gh run list --branch <base> --event push --workflow <name>`, a higher run
                    id) whose headSha contains the merge commit (`gh api repos/<repo>/compare/<merge>...<headSha>`
-                   ahead or identical): watched to its end, ok on success naming both runs, red stops; cancelled in
+                   ahead or identical): waited for to its end, ok on success naming both runs, red stops; cancelled in
                    turn, its own successor counts; none within --wait stops as red. A red run (any other
                    conclusion) stops at once, `main CI red on <m>: <wf> <conclusion> <url>`, each rerun with that
                    same line (the director told once), until a later push run of its workflow on the base (that
@@ -4084,8 +4084,12 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    not move. Then in the install, each failure stopping named: `octo-feather-mise-install .` (the
                    kit's own locked mise tools, never the user's global ones; only with a mise.toml there), `just vendored-fetch`, `uv sync --locked` (env UV_PYTHON_DOWNLOADS=never: a
                    pinned Python (.python-version) not installed stops, naming `uv python install --no-bin <pin>`),
-                   `pnpm install --frozen-lockfile`, `just install-check <the current repo's top>`. No service
-                   restart; each run of step 3 reruns these
+                   `pnpm install --frozen-lockfile`, `just install-check <the current repo's top>`; last the
+                   environment check, uv's own check of the install's environment against its lock (`uv sync
+                   --project <install> --locked --offline --check`, the groups `uv sync --locked` syncs, no
+                   Python download), `environment check ok (...)`, else a stop naming the install and what uv
+                   says is out of date (scripts/kit_env.py env_check). No service restart; each run of step 3
+                   reruns these; `kit-refresh` (below) runs the same refresh with no PR
   step 4 checkout  the director's own checkout of the target: the main checkout of the repo post-merge runs in (`git
                    worktree list`, first entry), for any target repo; when it is the kit install, step 3 is its
                    one move (`checkout <path> is the kit install, which step 3 moves`). Step 3's rules on it, nothing
@@ -4261,7 +4265,7 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
 Each step prints one line as it finishes, `step <n> <name>: ok: <what>` or `step <n> <name>: stopped: <why>`;
 a stopped step runs no later step (step 5's ok is the map's word: step 5). The last line is the summary, each step's outcome (ok, stopped, not run):
 `post-merge <lane> PR #<n>: step 1 merged ok; step 2 main CI ok`, ending `; NOT told: <lane> <pane>, ... (step 7
-names each re-send)` when step 7 failed a send. Exit 0 when every step is ok, 1 when one (not merged, merged at another head, a red run named by its URL, no run within the bound, a watch that failed,
+names each re-send)` when step 7 failed a send. Exit 0 when every step is ok, 1 when one (not merged, merged at another head, a red run named by its URL, no run within the bound,
 a checkout kept, a supervisor not told, a teardown refusal), 3 when steps 1-7 are ok and step 8 is pending (the run at the merge; the
 archive starts step 8), 1 with usage on stderr for bad arguments.
 
@@ -4284,6 +4288,20 @@ Lines, kit paths relative to the launcher's kit, skill folders with a trailing /
   stale agents: <n> stale, <n> unknown, <n> current of <n> live
 It relaunches nothing. Exit 0; 1 when Herdr's agent list cannot be read or is malformed, its one line `stale
 agents: not read: <why>`. post-merge step 6 prints the same report.
+
+""",  # noqa: E501
+    "kit-refresh": """\
+  octo-feather-lane kit-refresh [--wait SECONDS]
+                                   the live kit install refreshed to main on its origin, as post-merge step 3 does
+
+`kit-refresh` (issue 1522; issue-lifecycle #acceptance-lane-start-kit-refreshed), the one fix `start` names for a kit
+install behind main, is the director's, run in its checkout of a target. It runs post-merge step 3's refresh by the
+same code, with no PR: the live kit install (step 3's rule), `git fetch origin` there, main on its origin standing for
+the merge commit. Step 3's rules hold: a live run reading the install is waited for up to --wait (default 300 s);
+a dirty install, one on a branch other than main, or one diverged from main stops it naming why, nothing moved (a
+detached HEAD is fine); one behind fast-forwards. Then the refresh steps, each failure stopping named, and last the
+environment check (step 3, above). Prints one line, `kit refresh: ok: <step 3's line>`, exit 0; a stop exits 1, on
+stderr, naming what it did before. No gh call, no lane record.
 
 """,  # noqa: E501
 }

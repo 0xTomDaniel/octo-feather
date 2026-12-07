@@ -75,6 +75,15 @@ it set (unset in the caller, unset in the tab). The key comes only from the
 environment that starts the factory: never write it into a file, brief,
 message, lane record or log.
 
+Each agent's `TMPDIR` is its own scratch root (#1514): `octo-feather-scratch
+agent SESSION` makes it, kind `agent`, marked with its session and pane, and the
+spawn exports it into the tab, so Pi's tool output files, every mktemp, and any
+file the agent names for scratch land there (write scratch to `$TMPDIR`, never
+a literal `/tmp` path). `herdr-close` removes it, park keeps it, and a
+`--resume` of that session gets it back as its `TMPDIR`. One whose agent died
+unclosed, and its liveness: `octo-feather-scratch --help`, Agent roots and
+Liveness; `octo-feather-scratch` lists each with its pane.
+
 Each agent runs in its own systemd user scope (#1000): before `agent start`,
 the spawn adopts the new pane's shell (`herdr pane process-info`, `shell_pid`)
 into `octo-feather-agent-PANE-N.scope` through systemd's D-Bus
@@ -83,7 +92,27 @@ pid), so Pi and all it starts, detached or not, are that scope's members, and
 `herdr-close` ends them from it. On Linux with no reachable systemd user
 manager the spawn refuses: exit 69, tab closed, busctl's own error and the need
 named (on a server: `loginctl enable-linger $USER`, `XDG_RUNTIME_DIR=/run/user/$(id -u)`).
-macOS has no systemd: agents launch unscoped there, and `herdr-close` sweeps
+
+For memory, the scope carries (#1557; rule: an out-of-memory kill takes one
+agent's or run's process, never the user manager, owner ruling 2026-12-07,
+#1541): its role's `oom_score_adj` on the pane's shell before adoption and on
+every member once active, so Pi and all it starts inherit it, from the kit's
+`gate-budget.toml` table `[oom_score_adj]` (a role named there, else
+`worker`; the values and why each sits where it does: its comment), every
+value above systemd's user services (200) and the user manager (100), so the
+kernel picks an agent's process first; and `OOMPolicy=continue`: a member the
+kernel kills for memory ends alone, Pi and the scope live on (systemd.scope(5):
+"If set to continue and a process in the unit is killed by the OOM killer, this
+is logged but the unit continues running"; the default `stop` would end the
+whole agent). Within one scope the kernel takes the member with the highest
+score, at one `oom_score_adj` the largest. No memory limit is set by default
+(`MemoryMax=infinity`); one set on a live scope (`systemctl --user
+set-property --runtime UNIT MemoryMax=... MemorySwapMax=0`, swap else absorbs
+the excess) has the kernel kill inside that scope only. A table missing, any
+value in it at 200 or under, no `worker`, or the value not written: exit 69,
+tab closed, named.
+macOS has no systemd: agents launch unscoped there, with no
+`oom_score_adj`, OOM policy or memory limit, and `herdr-close` sweeps
 nothing of theirs (the stated limit).
 
 It wraps `herdr tab create` and `herdr agent start`, and handles three things
@@ -156,7 +185,7 @@ stops each one (`systemctl --user stop`: TERM, KILL 10 s on), which ends the
 detached children close alone leaves running, also when the agent's Pi already
 exited, and, the close succeeded, removes each closed pane's Herdr extension dir
 `$(octo-feather-state)/herdr-pi/SESSION/` (SESSION its Pi's, as park reads it;
-none without one). It reads no other process: one elsewhere tagged with the closed tab's
+none without one), and its scratch root, its `TMPDIR` (Spawn an agent). It reads no other process: one elsewhere tagged with the closed tab's
 `HERDR_TAB_ID` is untouched. A pane outside any agent scope (an agent spawned
 before scopes, a hand-started director, macOS) is unowned: closed, nothing
 swept, named in the report. Only the unit spawn named for that pane
@@ -192,12 +221,12 @@ read.
 When the pane's shell is in its own agent scope (as Close an agent names it), park refuses
 while that scope holds any live member other than Pi and the pane's shell: exit
 75, nothing closed, each member listed (pid and command), so a supervisor's
-background job (a CI watch, a gate run) is never ended by park. Wait for it or
+background job (a CI wait, a gate run) is never ended by park. Wait for it or
 end it, then park. With none, and for an unowned pane (no scope: spawned before
 scopes, the hand-started director), park closes PANE's tab, or its whole space
 when that tab is the space's only one (a supervisor in its own space), as
 `herdr-close` does (owned: its scope stopped; unowned: nothing swept, named
-`unowned=PANE`). Its output: `assets/herdr_scope.py`, park. Its parked line: comms spec
+`unowned=PANE`), its scratch root kept, parked, for the resume (Spawn an agent). Its output: `assets/herdr_scope.py`, park. Its parked line: comms spec
 `#roles-park`, `#handoff-fields` (parked); `octo-feather-handoff --help`, park.
 Refused, nothing closed: not idle or done, 75; no Pi
 process with a `herdr-spawn` session (a `--session-id` and the matching
@@ -254,13 +283,14 @@ Exit codes are the contract:
 Never hold your turn in a shell sleep or blocking wait over ~60 s. While one
 runs, every message sent to you queues unread as "Steering" (issue #29, block 3
 smoke). After a brief, end your turn: the result arrives as a new message in
-your pane. Run any long job (`just qc`, a CI watch, a worker) in the background
+your pane. Run any long job (`just qc`, a CI wait: only as the `github-pr` skill's
+Wait For CI says, a worker) in the background
 or in a pane, end your turn, and resume on its completion message or a
 `herdr-say` wake. A supervisor's or the director's background job wakes it
 itself (the up-chain guard refuses a worker's message to its own pane):
 
 ```
-(just qc ... >/tmp/qc.log 2>&1; herdr-say "$HERDR_PANE_ID" "qc done rc=$? log /tmp/qc.log") >/dev/null 2>&1 &
+(just qc ... >"$TMPDIR/qc.log" 2>&1; herdr-say "$HERDR_PANE_ID" "qc done rc=$? log $TMPDIR/qc.log") >/dev/null 2>&1 &
 ```
 
 Or poll in short bounded steps, 60 s at most each:

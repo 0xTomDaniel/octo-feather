@@ -2342,6 +2342,11 @@ def main(a: list[str]) -> None:
         a = a[1:]
     if not a:
         sys.exit(print("usage: octo-feather-qc-sandbox [--] JUDGE_CMD...", file=sys.stderr) or 64)
+    if "QC_SESSION" not in os.environ and os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "qc":
+        # By hand: this run again under a scratch root of its own, kind qc (octo-feather-scratch --help, run), removed
+        # at its end whatever the exit. Started by qc or qa (QC_SESSION set), it stays in their root.
+        scratch = os.path.join(os.path.dirname(os.path.realpath(__file__)), "octo-feather-scratch")
+        os.execv(scratch, [scratch, "run", "qc", "--", sys.executable, *sys.orig_argv[1:]])  # noqa: S606  this run again, as its caller ran it, no shell between
     setup(a)
 
 

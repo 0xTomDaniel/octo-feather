@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING
 
 from herdr_messaging import ASSETS, agent, lines
 from lane_post_merge import Lane, run1
-from testkit import Scratch, kit, main
+from testkit import Scratch, kit, main, unroute
 from testkit.realcase import REALCASE, REMERGE, RealCase, recorded, recordings
 
 if TYPE_CHECKING:
@@ -100,9 +100,7 @@ class World:
         }
         (self.herdr / "agents.json").write_text(json.dumps(world))
         # the caller's Herdr pane and role replaced: the merge runs as gh7's supervisor in its pane
-        for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-            if k != "OCTO_FEATHER_KIT_INSTALL":
-                del s.env[k]
+        unroute(s, "OCTO_FEATHER_KIT_INSTALL")
         s.env |= SUPERVISOR
         s.env["FAKE_HERDR"] = str(self.herdr)
         self.path = lane.path["rec"] + str(ASSETS) + os.pathsep + s.env["PATH"]
