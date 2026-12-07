@@ -84,6 +84,15 @@
         "playwright": {"description": "The Playwright release the verify skill pins, whose headless Chromium shell it drives", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"}
       },
       "additionalProperties": false
+    },
+    "prototype": {
+      "description": "The tolerance of just qc's picture comparison of a built screen with its accepted evolutionary prototype: what it applies to, its defaults and its use: scripts/prototype_compare.py's docstring, Tolerance",
+      "type": "object",
+      "properties": {
+        "max_mismatch_percent": {"description": "The largest share of a step picture's pixels, in percent, that may differ from the accepted picture's (agent-browser diff screenshot's mismatchPercentage)", "type": "number", "minimum": 0, "maximum": 100},
+        "threshold": {"description": "The colour distance, 0 to 1, above which a pixel counts as differing (agent-browser diff screenshot --threshold)", "type": "number", "minimum": 0, "maximum": 1}
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

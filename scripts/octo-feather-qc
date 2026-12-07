@@ -45,6 +45,11 @@ head; it stays planned like any other insufficient evidence.
 A pass for a criterion whose contract (qc.toml at the head) declares no path it covers, no [demo."<spec>#<id>"] entry
 there, is insufficient evidence naming the covered paths as missing (quality spec #qc-results, #acceptance-built-needs-paths;
 code: sources, judge below): it stays planned, as built needs an evidence record and the paths it covers.
+Each judged (not carried) criterion that a walkthrough step of its spec's accepted evolutionary prototype illustrates
+is then compared by picture with that prototype in one qc sandbox run (code: pictures below); which steps and widths,
+how both sides are served and pictured, the tolerance, the result each comparison gives the criterion and the records:
+scripts/prototype_compare.py's docstring, an interface call's picture as a step's baseline too; such a criterion is
+not carried when the interface call naming one of its steps changed since its built head (prototype_compare.baseline_moved).
 Each result with a record then gets the kit's judgment model's advisory answer (advise; no gate reads it).
 Then this script sets each passed criterion to built in
 PR, or, one the default branch's status file has built, in the PR that built it there (quality spec #qc-reprove;
@@ -81,7 +86,9 @@ Report: $(octo-feather-state)/qc/<head>-<UTC stamp>-<runid>.json, new per run an
 (each demo's capture;
 `spec`, the status file's spec slug; `pr`, the PR; `results`, one per criterion: verdict (pass, fail or insufficient evidence), evidence
 state (incomplete: `missing` names what), decision source, evidence record id, judged head, `carried` true on a carried one,
-`reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), `prior` true on a prior
+`reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), `compare` on one a
+prototype step illustrates ({record, steps: each step and width's figures, over, missing}; on a fail by it, `proof`
+there, the record its own proof gave), `prior` true on a prior
 row judged beside the claims with `proof`, its proof's kind (tagged test or demo), `run` on a demo's, the session of
 the run it was judged from, and with a record `advisory`:
 the model's answer and confidence, or unavailable with why; `runs`, each demo run its results were judged from: `run`,
@@ -105,6 +112,7 @@ from pathlib import Path
 from typing import Any, NoReturn, cast
 
 import lane_commits
+import prototype_compare
 from lane_commits import Stale
 from eval_grading import DEFAULT_TIMEOUT
 
@@ -232,7 +240,8 @@ def oauth_warning():
 
 def sandboxed(judge: list[str], session: str, gh: dict[str, Any], *, history: bool = True,
               kit: Path | None = None, browser: str | None = None,
-              shots: bool = False, pi: bool = True, qa: bool = False) -> tuple[subprocess.CompletedProcess[str] | None, dict[str, Any]]:
+              shots: bool = False, pi: bool = True, qa: bool = False,
+              binds: list[str] | None = None) -> tuple[subprocess.CompletedProcess[str] | None, dict[str, Any]]:
     """Run JUDGE inside octo-feather-qc-sandbox (srt, its own namespaces); return (run, sandbox record), run None if it never started.
     A judge that started but whose sandbox sent no cleanup record (its inner process killed: the run's agents, leftover
     processes and spend uncounted) is a run, its record's "end_lost" saying so (#1498).
@@ -240,7 +249,8 @@ def sandboxed(judge: list[str], session: str, gh: dict[str, Any], *, history: bo
     test (default this kit; what the sandbox shows of it: docs/adr/0022, sandbox paragraph); browser: the box's
     Playwright browsers folder, bound read-only (a browser demo); shots: a $QC_SCREENSHOTS dir whose files come back as
     the record's "shots" ([name, base64] pairs); pi False: no Pi runs (a declared demo), so no copy of Pi's auth.json or
-    models.json at all; qa: the qa runs dir bound read-only (which dir and when: docs/adr/0022, sandbox paragraph)."""
+    models.json at all; qa: the qa runs dir bound read-only (which dir and when: docs/adr/0022, sandbox paragraph);
+    binds: more paths bound read-only (a picture comparison's accepted checkout, baselines and browser: pictures)."""
     unshare = shutil.which("unshare")
     if not unshare and sys.platform == "darwin":
         die(69, "just qc: not on macOS (the judge's sandbox needs Linux unshare and /proc); run it on a Linux box, or say `just qc` not run (macOS) in the merge ask")
@@ -255,7 +265,7 @@ def sandboxed(judge: list[str], session: str, gh: dict[str, Any], *, history: bo
     got = {n: [] for n in names}
     state = Path(subprocess.run([str(KIT / "scripts" / "octo-feather-state")], capture_output=True, text=True).stdout.strip())
     top = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "octo-feather"
-    ro = [p for p in os.environ.get("OCTO_FEATHER_QC_RO_BINDS", "").split(":") if p] + ([gh["dir"]] if "dir" in gh else []) + ([browser] if browser else [])
+    ro = [p for p in os.environ.get("OCTO_FEATHER_QC_RO_BINDS", "").split(":") if p] + ([gh["dir"]] if "dir" in gh else []) + ([browser] if browser else []) + (binds or [])
     pre = [p for p in os.environ.get("OCTO_FEATHER_QC_PATH", "").split(":") if p]
     worktree = git("rev-parse", "--show-toplevel")
     # Paths under /tmp the run needs back after /tmp turns private (tests run repos from mktemp); a linked worktree's
@@ -1044,6 +1054,8 @@ def carry(ids: list[str], data: dict[str, Any], pr: int, spec: Path, stem: str, 
         if not why:
             kind, line = st.stale(spec, i, row, top, now)
             why = "" if kind == "current" else line
+        if not why:   # a step it illustrates compared with another picture now (an interface call)
+            why = prototype_compare.baseline_moved(root, spec.resolve().relative_to(top).as_posix(), data, at, i)
         if not why:
             p = subprocess.run([str(EVIDENCE_TOOL), "read", "--repo", root, "--criterion", cid, "--commit", at, "--json"],
                                capture_output=True, text=True)
@@ -1252,15 +1264,58 @@ def judge(g: Named, head: str, runs: dict[str, DemoRun], *, nosb: bool) -> None:
             print(f"qc: {stem}#{i}: passed, but {NO_COVERS}: insufficient evidence", file=sys.stderr)
             done[i] = done[i] | {"verdict": "insufficient evidence", "evidence": "incomplete", "missing": [NO_COVERS],
                                  "why": f"missing: {NO_COVERS}; {done[i].get('why', '')}"}
-    for i, paths in g.stale.items():   # made stale by this lane (quality spec #qc-reprove)
-        done[i] = done[i] | {"reprove": {"paths": paths}}
     for i in g.prior:   # a prior row judged beside the claims, and its proof's kind (quality spec #qc-prior)
         done[i] = done[i] | {"prior": True} | ({"proof": PROOF[d]} if (d := done[i]["decision"]) in PROOF else {})
+    pictures(g, head, done, nosb=nosb)
+    for i, paths in g.stale.items():   # made stale by this lane (quality spec #qc-reprove)
+        done[i] = done[i] | {"reprove": {"paths": paths}}
     g.done, g.report = done, report_path
     advise(done, text, stem, head, runid)
     shared = {id(d): d for i in ids if (d := runs.get(f"{stem}#{i}"))}   # the demo runs its results were judged from
     g.raw = {"head": head, "ids": ids, "run_id": runid, "sandbox": not nosb, "captures": caps,
              "runs": [d.view() for d in shared.values()]}
+
+
+def pictures(g: Named, head: str, done: dict[str, Result], *, nosb: bool) -> None:
+    """G's judged (not carried) criteria compared by picture with their spec's accepted prototype, in one qc sandbox
+    run, each outcome merged into DONE as scripts/prototype_compare.py's docstring says it decides."""
+    root = git("rev-parse", "--show-toplevel")
+    judged = {i: g.text[i] for i in g.ids if not done[i].get("carried")}
+    spec = g.spec.resolve().relative_to(Path(root).resolve()).as_posix()
+
+    def run(cmd: list[str], binds: list[str]) -> tuple[str | None, list[tuple[str, bytes]], str]:
+        print(f"qc: picture comparison of {g.stem}'s accepted prototype: $ {shlex.join(cmd[:3])} PLAN", file=sys.stderr)
+        if nosb:
+            with tempfile.TemporaryDirectory(prefix="qc-shots-") as d:
+                p = subprocess.run(cmd, capture_output=True, text=True, env=os.environ | {"QC_SCREENSHOTS": d})
+                files = [(f.relative_to(d).as_posix(), f.read_bytes()) for f in sorted(Path(d).rglob("*")) if f.is_file()]
+            return p.stdout, files, p.stderr.strip()[-300:]
+        r, sandbox = sandboxed(["env", f"QC_REPO={root}", *cmd], f"qc-{head[:12]}-{g.runid}-p",
+                               {"off": "github: none (a picture comparison)"}, history=False, shots=True, pi=False, binds=binds)
+        shots = [(n, base64.b64decode(b)) for n, b in sandbox.get("shots", [])]
+        why = "" if r else "qc sandbox proof failed or sandbox unavailable: " + "; ".join(
+            ln for ln in sandbox.get("proof", []) if "FAIL" in ln)[:300]
+        return (r.stdout if r else None), shots, why
+
+    try:
+        got = prototype_compare.compare(root, head, spec, status=g.data, judged=judged, run=run, record=not nosb,
+                                        where="qc --no-sandbox" if nosb else "qc sandbox")
+    except OSError as e:
+        die(3, f"picture comparison of {g.stem}: {e}")
+    for i, o in got.items():
+        r = done[i] | {"compare": {"record": o.record, "steps": o.rows, "over": o.over, "missing": o.missing}}
+        if o.over:
+            r["compare"] |= {"proof": r.get("record")}
+            r |= {"verdict": "fail", "evidence": "complete", "decision": "picture comparison",
+                  "record": o.record, "command": "agent-browser diff screenshot (picture comparison)",
+                  "output": "\n".join(o.over), "why": f"over tolerance: {'; '.join(o.over)}"
+                  + (f"; built, accepted and diff pictures in record {o.record}" if o.record else "")}
+        elif o.missing and r["verdict"] == "pass":
+            r |= {"verdict": "insufficient evidence", "evidence": "incomplete", "missing": o.missing,
+                  "why": f"missing: {'; '.join(o.missing)}"}
+        print(f"qc: {g.stem}#{i}: picture comparison: " + ("; ".join(o.over + o.missing) or
+              f"every step within tolerance ({len(o.rows)} pictures); the result is its own proof's"), file=sys.stderr)
+        done[i] = r
 
 
 def restore(*statuses: Path) -> None:

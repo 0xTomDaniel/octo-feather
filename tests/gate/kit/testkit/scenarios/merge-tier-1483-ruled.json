@@ -1,0 +1,44 @@
+{
+ "tape": "merge-tier-1483.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "group": "ruled",
+ "about": "realcase PR 75 (base gh1478-1483-base-ruled at B, head gh1478-1483-ruled at H 41922244c2d3): the reads `octo-feather-lane merge-ask 75 --status docs/specs/screen.status.json` makes there, its call log holding one interface call linking the owner's ruling (tests/gate/kit/lane_merge_interface.py, #1483)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "75",
+   "--json",
+   "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/git/trees/41922244c2d30de0c9e0b5d120f8f0b33b6884df"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/branches/gh1478-1483-base-ruled"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/rules/branches/gh1478-1483-base-ruled"
+  ],
+  [
+   "gh",
+   "pr",
+   "list",
+   "--state",
+   "open",
+   "--base",
+   "gh1478-1483-base-ruled",
+   "--limit",
+   "200",
+   "--json",
+   "number,headRefName,headRefOid"
+  ]
+ ]
+}
