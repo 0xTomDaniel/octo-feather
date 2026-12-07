@@ -498,7 +498,7 @@ def director_unread(s: Scratch) -> None:
 
 def watch_gh_gone(s: Scratch) -> None:
     """issue-lifecycle#acceptance-red-main-stops (#1172): the merge commit's push run in progress
-    and gh gone right after step 2's run list (every gh on PATH masked, a wrapper removing
+    and gh gone right after step 2's first run list (every gh on PATH masked, a wrapper removing
     itself): `merge` shows `step 2 main CI: stopped: ...` naming gh, exit 1, no traceback; the
     director told the stop once."""
     t = Lane(s)
@@ -515,11 +515,11 @@ def watch_gh_gone(s: Scratch) -> None:
     t.w.path = os.pathsep.join([str(gone), t.w.lane.path["rec"] + str(ASSETS), s.env["PATH"]])
     r = t.run(1, "merge", "7", t.w.h, "--repo", "o/r", cwd="t")
     assert not gh.exists(), "gh never gone"
-    stop = "step 2 main CI: stopped: gh run watch 11: gh not on PATH: "
+    stop = "step 2 main CI: stopped: gh not on PATH: "
     assert any(x.startswith(stop) for x in r.out.split("\n")), r.out
     said = t.said()
     assert len(said) == 1, said
-    assert "step 2 main CI stopped: gh run watch 11: gh not on PATH" in said[0], said
+    assert "step 2 main CI stopped: gh not on PATH" in said[0], said
 
 
 def unit_fails(s: Scratch, how: str = "fails") -> None:

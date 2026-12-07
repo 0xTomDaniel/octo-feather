@@ -527,13 +527,14 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
         # the sandbox's run shims: only the programs this case's ran facts name (schema, Run record)
         os.environ["QC_RECORD"] = planned.shims
         os.environ["QC_OPENS"] = "judge"   # the open record starts as the watcher starts Pi (Opens.starts)
+        os.environ["QC_SKILLS"] = "eval"   # no host skill copy readable, the sandbox's sweep proving it (quality #acceptance-eval-no-host-skill)
         os.environ["QA_WATCH"] = planned.watch_env
         try:
             run, rec = qc.sandboxed(cmd, f"qa-{runid}-{n}", {"off": GH_OFF}, history=False, kit=kit)
         except SystemExit as e:   # unshare missing or unusable: never run unsandboxed
             run, rec = None, {"error": f"sandbox unavailable (exit {e.code})"}
         finally:
-            os.chdir(here); os.environ.pop("QC_RECORD", None); os.environ.pop("QC_OPENS", None); os.environ.pop("QA_WATCH", None)
+            os.chdir(here); os.environ.pop("QC_RECORD", None); os.environ.pop("QC_OPENS", None); os.environ.pop("QC_SKILLS", None); os.environ.pop("QA_WATCH", None)
             if ro is None:
                 os.environ.pop("OCTO_FEATHER_QC_RO_BINDS", None)
             else:

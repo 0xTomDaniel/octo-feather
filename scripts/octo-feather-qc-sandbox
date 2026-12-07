@@ -69,7 +69,12 @@ Setup (this process, outside the judge's namespaces):
      read-denied, so they are masks, never the real dirs; allowAllUnixSockets (Herdr talks over a Unix socket; srt's
      default seccomp filter refuses socket(AF_UNIX)); allowNestedUserNamespaces (a qc run inside the sandbox); the
      network: no host at all for a run with no Pi, else the model hosts of Pi's models.json and auth.json and the
-     kit's web-mcp.json
+     kit's web-mcp.json. An eval run (QC_SKILLS=eval, octo-feather-qa) masks every host skill copy too: the agent
+     runtimes' skill folders (~/.claude/skills, ~/.codex/skills, ~/.agents, Pi's skills/, not carved back), the
+     vendored-skill cache (not carved back), ~/.npm, the box's global npm packages, a kept git dir's octo-feather/
+     store (parity kits), the state dir's entries but its live records, HOME's own folders holding no path the run
+     keeps, each untracked entry of the kit's .agents/skills and the spend writer's view of them; its proof sweeps
+     for what is left (7)
   6. env scrubbed (gh, git and Linear credentials, the parent route, a caller's OCTO_FEATHER_SPEND_WRITER; with Pi,
      OCTO_FEATHER_SPEND_WRITER the spend writer at $SCR/ov/sk, step 2); the herdr shim pins the per-run Herdr session
      (OCTO_FEATHER_QC_HERDR names the real binary, for a nested qc); the pi shim counts agents; MISE_STATE_DIR an
@@ -94,7 +99,8 @@ Inner (`inner` mode, srt's command, the caller's uid, no capabilities; the judge
   7. starts the one fresh per-run Herdr server inside the PID namespace; pre-run proof: one ok/FAIL line per check on
      stderr and QC_FD_PROOF; any FAIL exits 66 (a mise tool not installed: 6b, judged from the worktree's and the
      kit's own mise config as scripts/octo-feather-mise-install --list names them; a repo masked at setup and gone
-     since, no such path, counts hidden, named gone in its line); then go to the recorder
+     since, no such path, counts hidden, named gone in its line; an eval run's skill sweep, sweep()); then go to the
+     recorder
   8. {"judge": "started"} on QC_FD_POST, then the judge runs, its argv read from the run config, never on srt's,
      bwrap's or this process's command line (#1498: a judge's `pkill -f` on a word of its task or facts killed the
      sandbox) (stdout passes through, stderr to the QC_FD_ERR pipe; PYTHONPYCACHEPREFIX an empty per-run dir, so
@@ -118,7 +124,7 @@ Then setup:
 Inputs (env, data only): QC_SESSION, QC_STATE caller's state dir, QC_WORKTREE, QC_KIT, QC_UID/QC_GID, QC_HERDR /
 QC_GH real binaries (empty: not installed), QC_KEEP and QC_RO_BINDS newline-separated paths, QC_PATH_PREPEND,
 QC_RECORD, QC_GHSNAP / QC_GHSNAP_LINE or QC_GHSNAP_OFF, QC_HISTORY=none, QC_QA, QC_PI=none, QC_BROWSER, QC_SHOTS,
-QC_OPENS=judge (8), QC_FD_PROOF / QC_FD_POST / QC_FD_ERR pipe fds.
+QC_OPENS=judge (8), QC_SKILLS=eval (S, 7), QC_FD_PROOF / QC_FD_POST / QC_FD_ERR pipe fds.
 Exit: the judge's exit, or 66 when the sandbox or a proof check failed (judge never started).
 """
 
@@ -200,6 +206,7 @@ INPUTS = (
     "QC_SHOTS",
     "QC_RECORD",
     "QC_OPENS",
+    "QC_SKILLS",
     "QC_KIT",
     "QC_HISTORY",
     "QC_QA",
@@ -931,6 +938,7 @@ def setup(judge: list[str]) -> NoReturn:
     nohist = E.get("QC_HISTORY", "none" if hand else "") == "none"
     nopi = E.get("QC_PI", "none" if hand else "") == "none"
     QA = E.get("QC_QA", "")
+    evalm = E.get("QC_SKILLS") == "eval"
     ghoff = E.get("QC_GHSNAP_OFF") or ("" if E.get("QC_GHSNAP") else "github: none (run by hand)")
     ro_binds = [p for p in E.get("QC_RO_BINDS", "").split("\n") if p]
     SCR = f"/tmp/.qc-{S}"
@@ -960,6 +968,7 @@ def setup(judge: list[str]) -> NoReturn:
             r = run("git", "-C", k, "rev-parse", "--path-format=absolute", "--git-common-dir")
             if r.returncode == 0 and r.stdout.strip():
                 back.append(os.path.realpath(r.stdout.strip()))
+    commons = back[2:]  # the kept trees' git common dirs
     back += [os.path.realpath(p) for p in ro_binds]
     j = shutil.which(judge[0]) if judge else None
     for m in (
@@ -1000,6 +1009,20 @@ def setup(judge: list[str]) -> NoReturn:
                 scan(e.path, depth + 1)
 
     scan(HM, 1)
+    # An eval run (QC_SKILLS=eval, octo-feather-qa) hides every host skill copy (quality spec
+    # #acceptance-eval-no-host-skill): HOME's own folders (non-dot entries) that hold no path the run keeps are
+    # masked whole, so a repo inside one needs no mask of its own.
+    emask: list[str] = []
+    if evalm:
+        need = [wtp, KUT, *back, *cpath, *cpre, *(p for p in E.get("QC_KEEP", "").split("\n") if p)]
+        emask += [
+            e.path
+            for e in sorted(os.scandir(HM), key=lambda e: e.name)
+            if not e.name.startswith(".")
+            and e.is_dir(follow_symlinks=False)
+            and not any(within(os.path.realpath(k), e.path) for k in need)
+        ]
+        repos[:] = [r for r in repos if not any(within(r, m) for m in emask)]
     repos.sort()
     rmask: list[
         tuple[str, list[str], list[str]]
@@ -1256,6 +1279,29 @@ def setup(judge: list[str]) -> NoReturn:
 
     # S. srt's policy.
     deny: list[str] = ["/tmp", HC]
+    if evalm:  # the eval masks (S, QC_SKILLS=eval): docs/adr/0022, the sandbox paragraph
+        emask += [
+            p
+            for p in (
+                f"{HOME}/.claude/skills",  # agent runtimes' own skill folders
+                f"{HOME}/.codex/skills",
+                f"{HOME}/.agents",
+                f"{HOME}/.npm",  # npm's cache and npx's packages
+                "/usr/lib/node_modules",  # the box's global npm packages
+                "/usr/local/lib/node_modules",
+                *(f"{g}/octo-feather" for g in commons),  # a kept git dir's kit store (parity kits)
+                *(f"{TOP}/{n}" for n in (sorted(os.listdir(TOP)) if os.path.isdir(TOP) else [])),
+            )
+            if os.path.isdir(p)
+            and not os.path.islink(p)
+            and p not in (f"{TOP}/lanes", f"{TOP}/sessions")  # live records: masked below, watched
+            and not any(within(k, p) for k in (wtp, KUT, RS))
+        ]
+        # untracked entries of the kit under test's skills (ignored ones too): only its tracked skills are offered
+        if os.path.lexists(f"{KUT}/.git"):
+            r = run("git", "-C", KUT, "ls-files", "-z", "-o", "--directory", "--", ".agents/skills")
+            emask += [f"{KUT}/{x.rstrip('/')}" for x in r.stdout.split("\0") if x]
+        deny += emask
     allow_r: list[str] = []
     allow_w: list[str] = []
     watch: list[tuple[str, str, list[str]]] = []
@@ -1299,21 +1345,26 @@ def setup(judge: list[str]) -> NoReturn:
         if p.startswith("/tmp/")
         and os.path.exists(p)
         and not within(p, wtp)
-        and not any(within(p, r) for r in hid + masked + cmask)
+        and not any(within(p, r) for r in hid + masked + cmask + emask)
     ]
     # srt's own temp dir (its proxy bridge sockets): carved back read-only, as its denyRead /tmp would cover the sockets it binds
     allow_r += [f"{SCR}/bin", f"{SCR}/rbin", f"{SCR}/rec", f"{SCR}/srt", *hro]
     if not nopi:  # the spend writer's kit copy, read-only
         allow_r.append(SKC)
+        if evalm and os.path.isdir(
+            f"{KUT}/.agents/skills"
+        ):  # its writer reads no skill: an eval run offers none there
+            deny.append(f"{SKC}/.agents/skills")
+            emask.append(f"{SKC}/.agents/skills")
     VC = f"{CACHE}/octo-feather/skillfile"
     if os.path.isdir(CACHE):
         deny.append(CACHE)
-        if os.path.isdir(VC):
+        if os.path.isdir(VC) and not evalm:  # qc's check-vendored reads it; an eval run never
             allow_r.append(VC)
     if os.path.isdir(PI):
         deny.append(PI)
         for n in pient:
-            if n == "sessions" or (n in ("auth.json", "models.json")):
+            if n == "sessions" or (n in ("auth.json", "models.json")) or (evalm and n == "skills"):
                 continue
             allow_r.append(f"{PI}/{n}")
         # Pi's sessions: the empty mask made above, carved back read-only and watched as a live record (#1241)
@@ -1323,8 +1374,8 @@ def setup(judge: list[str]) -> NoReturn:
             watch.append(("lane_state", pmask, []))
         if not nopi:
             allow_w += [f"{PI}/{n}" for n in pis]
-    # srt's convenience write dirs: masks, never the real dirs
-    deny += [f"{HOME}/.npm/_logs", f"{HOME}/.claude/debug"]
+    # srt's convenience write dirs: masks, never the real dirs (inside a whole ~/.npm mask, that mask covers it)
+    deny += [f"{HOME}/.claude/debug"] + ([] if f"{HOME}/.npm" in emask else [f"{HOME}/.npm/_logs"])
     allow_w += [wtp, f"{SCR}/pyc"] + ([UC] if UC else [])
     allow_r += [p for p in ro_binds if any(within(p, d) for d in deny)]
     hosts = [] if nopi else hosts_for_pi(PI)
@@ -1431,6 +1482,12 @@ def setup(judge: list[str]) -> NoReturn:
         jenv["QC_SCREENSHOTS"] = f"{SCR}/shots"
     if QA:  # the bound runs, never the caller's path
         jenv["OCTO_FEATHER_QA_DIR"] = f"{SB}/qa"
+    # the eval masks as the proof names them: the state dir's entries one item
+    tops = [m for m in emask if os.path.dirname(m) == TOP]
+    shown = [m for m in emask if m not in tops] + [
+        p for p in (f"{PI}/skills", VC) if evalm and os.path.isdir(p)
+    ]
+    shown += [f"{TOP}/* but its live records ({len(tops)} entries)"] if tops else []
     inner = {
         "S": S,
         "SCR": SCR,
@@ -1456,6 +1513,14 @@ def setup(judge: list[str]) -> NoReturn:
         "opens_sock": RSOCK if E.get("QC_OPENS") == "judge" else "",
         "kept": [KUT, wtp, *sorted({b for _, bs, _ in rmask for b in bs}, key=back.index)],
         "robinds": ro_binds,
+        # an eval run's skill sweep (7): the masks it added, the kit's tracked SKILL.md files (kit-relative)
+        "skills": {
+            "emask": shown,
+            "tracked": sorted(f for f in kfiles if os.path.basename(f) == "SKILL.md"),
+            "views": [KUT] + ([] if nopi else [SKC]),
+        }
+        if evalm
+        else None,
         "ghline": E.get("QC_GHSNAP_LINE", ""),
         "browser": E.get("QC_BROWSER", ""),
         "shots": bool(E.get("QC_SHOTS")),
@@ -1773,6 +1838,117 @@ def srt_set(k: str) -> bool:
     )
 
 
+PI_PKGS = (
+    "@earendil-works/pi-coding-agent",
+    "@mariozechner/pi-coding-agent",
+)  # Pi's npm package, by its names
+
+
+def sweep(c: dict[str, Any]) -> tuple[bool, str]:
+    """An eval run's skill sweep (7, quality spec #acceptance-eval-no-host-skill): every SKILL.md the judge can open,
+    found by a walk of the sandbox as the judge sees it, each in an allowed place (the kit under test's tracked
+    skills, the case repo), an exception named with its reason, or outside them, which fails the run naming it.
+    The walk: each top-level dir of / but /proc, /sys, /dev (the kernel's, no file of a user) and /home, whose only
+    parts walked are HOME and the trees the run keeps (another user's home is not swept: a stated limit); then HOME,
+    the kit under test, the case repo and what is bound back; symlinked dirs not followed (their targets lie in the
+    walk, but for those three pruned dirs and other homes). Masks are empty tmpfs: walking one costs one dir. Not
+    walked, its files one exception: uv's cache (UC), the run's package store (its size alone would double the
+    sweep's cost on the factory box). Its cost per run, measured on the factory box (2026-12-07, 5 runs by hand): 0.30 to
+    0.59 s wall, 0.27 to 0.38 s CPU, 16,020 dirs walked; walking uv's cache too would add some 104,000 dirs."""
+    t0, c0 = time.monotonic(), time.process_time()
+    home = os.path.realpath(os.environ["HOME"])
+    kut, wt = c["kept"][0], os.path.realpath(c["WT"])
+    uc = c["UC"] and os.path.realpath(c["UC"])
+    tracked = set(c["skills"]["tracked"])
+    roots = [f"/{e}" for e in sorted(os.listdir("/")) if e not in ("proc", "sys", "dev", "home")]
+    roots += [home, *c["kept"], *(os.path.realpath(p) for p in c["robinds"])]
+    found: list[str] = []
+    nd = 0
+
+    def walk(d: str) -> None:
+        nonlocal nd
+        nd += 1
+        try:
+            it = os.scandir(d)
+        except OSError:
+            return
+        with it:
+            for e in it:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        if e.path != uc:
+                            walk(e.path)
+                    elif e.name == "SKILL.md":
+                        with open(e.path, "rb"):
+                            found.append(e.path)
+                except OSError:
+                    pass
+
+    done: list[str] = []
+    for r in roots:
+        if os.path.isdir(r) and not os.path.islink(r) and not any(within(r, d) for d in done):
+            done.append(r)
+            walk(r)
+    pkg: dict[str, bool] = {}
+
+    def in_pi(p: str) -> bool:
+        """P inside Pi's own npm package (a dir whose package.json names it). The edge (quality spec
+        #acceptance-edge-validated) is read by hand: a kit script stays Python-stdlib-only (AGENTS.md), and only one
+        field decides; any other shape, a missing or unreadable file included, counts as not Pi's (the file then
+        fails the sweep, never passes it)."""
+        d = os.path.dirname(p)
+        while d not in ("/", ""):
+            if d not in pkg:
+                try:
+                    pkg[d] = json.load(open(f"{d}/package.json")).get("name") in PI_PKGS
+                except (OSError, ValueError, AttributeError):
+                    pkg[d] = False
+            if pkg[d]:
+                return True
+            d = os.path.dirname(d)
+        return False
+
+    kit_sk: list[str] = []
+    case: list[str] = []
+    kit_other: list[str] = []
+    pi: list[str] = []
+    out: list[str] = []
+    for p in found:
+        v = next((v for v in c["skills"]["views"] if within(p, v)), "")
+        rel = p[len(v) + 1 :] if v else ""
+        if rel.startswith(".agents/skills/") and rel in tracked and v == kut:
+            kit_sk.append(p)
+        elif within(p, wt):
+            case.append(p)
+        elif rel in tracked:
+            kit_other.append(p)
+        elif in_pi(p):
+            pi.append(p)
+        else:
+            out.append(p)
+    secs, cpu = time.monotonic() - t0, time.process_time() - c0
+    how = (
+        f"swept {nd} dirs in {secs:.2f} s, {cpu:.2f} s CPU: / but /proc, /sys, /dev and /home, then HOME {home}, "
+        f"the kit, the case repo and what is bound back"
+    )
+    if out:
+        return False, (
+            f"skill files readable outside the allowed places and exceptions: {len(out)}: {', '.join(sorted(out))} ({how})"
+        )
+    exc = [
+        f"kit under test's other tracked files (its eval fixtures and templates, also as the spend writer's read-only bind of the kit shows them: the kit at the run's commit, as its skills are): {len(kit_other)}",
+        f"Pi's own package (the runtime the run executes, its examples; the pi on PATH may be a wrapper, so no mask can name it): {len(pi)}",
+        f"uv's cache {uc} not walked (the run's package store, an overlay its offline uv sync reads; masked, the case's sync fails)"
+        if uc
+        else "uv's cache: none bound",
+    ]
+    return True, (
+        f"skill files: {len(found)} readable SKILL.md, in the allowed places: the kit under test's tracked skills {kut}/.agents/skills {len(kit_sk)}, "
+        f"the case repo {wt} {len(case)}; exceptions, each with its reason: {'; '.join(exc)}; 0 outside them; "
+        f"masked for this eval run: {', '.join(c['skills']['emask']) or 'none'} ({how})"
+    )
+
+
 def inner(cfgp: str) -> NoReturn:
     c: dict[str, Any] = json.load(open(cfgp))
     judge: list[str] = c["judge"]
@@ -1976,7 +2152,11 @@ def inner(cfgp: str) -> NoReturn:
             f"vendored-skill cache {vc} bound read-only (not writable, not in the writable list)",
         )
     else:
-        say("ok   vendored-skill cache: none on the box, nothing bound")
+        say(
+            "ok   vendored-skill cache: masked with the cache dir (an eval run)"
+            if c["skills"] is not None
+            else "ok   vendored-skill cache: none on the box, nothing bound"
+        )
     if HERDR:
         r = t(HERDR, "--session", "default", "workspace", "list")
         check(
@@ -2197,6 +2377,8 @@ def inner(cfgp: str) -> NoReturn:
         )
     if shutil.which("mise"):  # 6b: the worktree's and the kit's mise tools installed
         check(*mise_tools(WT, kit, os.environ))
+    if c["skills"] is not None:  # an eval run: no host skill copy readable
+        check(*sweep(c))
     # Go to the recorder: what the proof's own calls and reads sent before it is dropped; its answer comes once it has.
     try:
         sk.send(b'{"t": "go"}')

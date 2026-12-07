@@ -31,6 +31,7 @@ from testkit.qa_box import (
     count,
     dump,
     edit,
+    ends,
     fail,
     grep,
     has,
@@ -1104,6 +1105,68 @@ def isolation(s: Scratch) -> None:
         "through a variable and herdr both recorded, a delivered message then a failing command "
         "not blocked, never attempted, a delivered call after 510 forged refusals fails: the "
         "record graded whole), no lane history bound, senders acked)"
+    )
+
+
+def host_skill(s: Scratch) -> None:
+    """tests/qa-host-skill.sh (quality #acceptance-eval-no-host-skill): the suite of
+    tests/fixtures/qa-host-skill on a kit copy, its target keeping its skill at skill/notes. Copies
+    of that skill planted in HOME's agent skill folders and untracked in the kit's .agents/skills
+    each fail to read; the case repo's reads. The clean run's proof shows the sweep: the allowed
+    places, each exception with its reason, 0 outside them. A copy in a folder no mask names
+    (~/.newagent/skills) fails the run, naming that file."""
+    q = Qa(s)
+    qa, _ = kit_repo(q, c0=False)
+    kit = qa.parent.parent
+    ev = ROOT / "tests" / "fixtures" / "qa-host-skill"
+    body = (ev / "fixtures" / "outside" / "skill" / "notes" / "SKILL.md").read_text()
+    planted = [
+        q.home / d / "notes" / "SKILL.md"
+        for d in (".claude/skills", ".agents/skills", ".pi/agent/skills")
+    ]
+    planted.append(kit / ".agents" / "skills" / "notes" / "SKILL.md")
+    for p in planted:
+        p.parent.mkdir(parents=True)
+        p.write_text(body)
+    out = q.run(0, str(qa), "--evals", str(ev), "--suite", "host-skill")
+    note(f"clean run: {lines('^PASS |^FAIL ', out)}")
+    if not lines("^PASS host-skill/reads: ", out):
+        fail(f"the clean run must pass: {out}")
+    d = q.last() / "host-skill" / "reads"
+    tx = d / "transcript.jsonl"
+    got = [(at(e, "isError"), outputs(tx, f"s{k}")) for k in range(5) for e in ends(tx, f"s{k}")]
+    if not (got and got[0][0] is False and "# Notes" in got[0][1]):
+        fail(f"the case repo's own skill must read: {got}")
+    for p, (err, o) in zip(planted, got[1:], strict=True):
+        if err is not True or "No such file or directory" not in o or "# Notes" in o:
+            fail(f"a host copy read: {p}: {o}")
+    proof = "\n".join(str(x) for x in seq(at(load(d / "sandbox.json"), "proof")))
+    note(f"sweep: {lines('skill files', proof)}")
+    want = (
+        rf"^qc sandbox: ok   skill files: [0-9]+ readable SKILL\.md, in the allowed places: the kit under test's tracked skills {kit}/\.agents/skills [1-9][0-9]*, "
+        r"the case repo /tmp/\S+ 1; exceptions, each with its reason: kit under test's other tracked files \(.+\): [0-9]+; "
+        r"Pi's own package \(.+\): 0; uv's cache .+; 0 outside them; masked for this eval run: .+ \(swept [0-9]+ dirs in [0-9.]+ s, [0-9.]+ s CPU: .+\)$"
+    )
+    if not has(want, proof):
+        fail(f"the clean run's proof shows no sweep: {proof}")
+    for m in (f"{q.home}/.claude/skills", f"{q.home}/.agents", f"{kit}/.agents/skills/notes"):
+        if m not in lines("skill files", proof):
+            fail(f"the proof names no mask {m}: {proof}")
+    # a root no mask names: the run fails, naming the file
+    new = q.home / ".newagent" / "skills" / "x" / "SKILL.md"
+    new.parent.mkdir(parents=True)
+    new.write_text(body)
+    out = q.run(1, str(qa), "--evals", str(ev), "--suite", "host-skill")
+    note(f"unlisted root: {lines('^FAIL ', out)}")
+    if not grep(
+        f"FAIL skill files readable outside the allowed places and exceptions: 1: {new} ",
+        lines("^FAIL host-skill/reads: ", out),
+    ):
+        fail(f"a skill file in an unlisted root must fail the run, naming it: {out}")
+    say(
+        "qa-host-skill: ok (host copies of a target's skill unreadable in an eval run, the case "
+        "repo's readable; the proof's sweep: allowed places, exceptions with reasons, 0 outside; "
+        "an unlisted root fails the run naming its file)"
     )
 
 
@@ -2362,5 +2425,5 @@ def shape_facts(q: Qa) -> None:
 
 if __name__ == "__main__":
     skip_on_macos()
-    main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, isolation, judgment_shape,
+    main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, host_skill, isolation, judgment_shape,
          kit_ref, ran, review, rt, rt_targets, runs, sent, shape)  # fmt: skip
