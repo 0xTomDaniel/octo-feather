@@ -1211,7 +1211,8 @@ def post_merge_busy(s: Scratch) -> None:
             "url": url,
         },
     )
-    run = {"databaseId": 1, "status": "completed", "conclusion": "success"}
+    run = {"databaseId": 1, "status": "completed", "conclusion": "success", "event": "push"}
+    run |= {"headSha": merge}  # the merge commit's push run, as GitHub lists every run
     s.gh.store("run/1.json", run | {"workflowName": "check", "url": f"{url}/checks"})
     # Step 3 asks `gh repo view` for the PR's repo and the kit install's origin: the fake gh knows
     # only o/r, so a gh first on PATH names the install's origin o/kit (step 3 then leaves it).
@@ -1337,9 +1338,12 @@ class Tell:
         self.m, self.h, self.m2, self.h2 = (shas[k] for k in ("m", "h", "m2", "h2"))
         s.gh.store("repo.json", {"nameWithOwner": "o/r"})
         s.gh.store("api/repos/o/kit.json", {"nameWithOwner": "o/kit"})
-        run = {"databaseId": 1, "status": "completed", "conclusion": "success"}
-        url = "https://github.com/o/r/actions/runs/1"
-        s.gh.store("run/1.json", run | {"workflowName": "check", "url": url})
+        # each merge commit's push run, as GitHub lists every run
+        for i, m in enumerate((self.m, self.m2), 1):
+            run = {"databaseId": i, "status": "completed", "conclusion": "success", "headSha": m}
+            url = f"https://github.com/o/r/actions/runs/{i}"
+            run |= {"workflowName": "check", "url": url, "event": "push"}
+            s.gh.store(f"run/{i}.json", run)
         self.store("o/r", "Add foo")
 
     def store(self, repo: str, title: str) -> None:

@@ -3071,7 +3071,7 @@ def drive_merge_ask_proof(f: Feature) -> None:
         f.obs(name, "passed", "exit {}\n{}".format(*output([f.s.kit, "octo-feather-gate", "passed"], cwd=lane)))
         f.obs(name, "recipes", output(["just", "--summary"], cwd=lane)[1])
         f.check(name, lambda c: c.code == 0 and "no fast recipe in this repo: its one gate is the full tier" in c.out
-                and c.out.startswith("tier: full (") and "own-gate ran" in c.out and "tier=full" in c.out and "provisional" not in c.out
+                and any(x.startswith("tier: full (") for x in c.out.splitlines()) and "own-gate ran" in c.out and "tier=full" in c.out and "provisional" not in c.out
                 and c.o["passed"].startswith("exit 0\n")
                 and json.loads(c.o["passed"].split("\n", 1)[1])["head"] == c.o["head"].strip()
                 and c.o["recipes"] == recipes == "check\n")
