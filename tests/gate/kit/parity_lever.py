@@ -124,12 +124,16 @@ def _kit(s: Scratch) -> Path:
     return k
 
 
-def _roots(f: Path) -> list[tuple[str, bool]]:
-    """Each root in factory dir F as (kind, kept), read from its marker (octo-feather-scratch
-    --help, Files: a root's name carries no kind)."""
-    marker = ".octo-feather-scratch.json"
-    marks = [json.loads((r / marker).read_text()) for r in sorted(f.iterdir())]
-    return [(m["kind"], bool(m.get("kept"))) for m in marks]
+def _roots(s: Scratch, f: Path) -> list[tuple[str, str]]:
+    """Each root in factory dir F as (kind, state), as `octo-feather-scratch list` shows it (its
+    --help: a root's name carries no kind)."""
+    listed = s.run(
+        [str(ROOT / "scripts" / "octo-feather-scratch"), "list"],
+        env={"OCTO_FEATHER_SCRATCH": str(f)},
+    )
+    # its header first; on each row PATH last, STATE before it
+    rows = [ln.split() for ln in listed.out.splitlines()[1:]]
+    return sorted((r[0], r[-2]) for r in rows)
 
 
 def _log(out: str, name: str) -> str:
@@ -155,7 +159,7 @@ def needs_as_git_holds(s: Scratch) -> None:
     # its root gone, its logs kept (--help, Scratch); three runs more: the newest three kept stay,
     # the first one's removed, named
     f = s.root / "factory"
-    assert _roots(f) == [("parity", True)], list(f.iterdir())
+    assert _roots(s, f) == [("parity", "kept")], list(f.iterdir())
     first = Path(re.findall(r"logs: (\S+)$", ran.out, re.MULTILINE)[-1]).parent
     lever = ["python3", str(k / "tests" / "parity" / "lever.py"), "needs"]
     said = [s.run(lever, cwd=k).err for _ in range(3)]
@@ -348,7 +352,7 @@ def stopped(s: Scratch, name: str) -> None:
     assert list(slots.glob("lever-*.run.json")) == [], "its run record left"
     assert list(kits.glob("parity-kit-*")) == [], "its kit copy left"
     assert list(tmp.glob("*/parity-mise-state-*")) == [], "its mise state dir left"
-    assert _roots(tmp) == [("parity", True)], list(tmp.iterdir())
+    assert _roots(s, tmp) == [("parity", "kept")], list(tmp.iterdir())
     named = re.search(r"logs: (\S+)$", err, re.MULTILINE)
     assert named, f"its logs not named: {err}"
     assert Path(named[1]).is_dir(), f"its logs not kept: {err}"
