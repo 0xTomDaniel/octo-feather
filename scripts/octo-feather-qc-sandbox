@@ -60,9 +60,10 @@ Setup (this process, outside the judge's namespaces):
      at its qa/ (why and when: docs/adr/0022, sandbox paragraph; none without QC_QA), and the box
         onboarding file (the commit identity a role launch applies) at its top
   S. srt's policy (one settings file on the private /tmp): denyRead /tmp (the judge's own empty /tmp), the Herdr and
-     gh config dirs, ~/.ssh, git credential files, live lanes/, sessions/, director.toml and director log, every
-     other repo (#182: each git repo up to 3 levels below HOME, dot-dirs aside, but the kit under test QC_KIT and
-     the worktree; what is bound back on each mask: docs/adr/0022), the cache dir and Pi's agent dir; allowRead
+     gh config dirs, ~/.ssh, git credential files, live lanes/, sessions/, director.toml and director log, the
+     cache dir and Pi's agent dir; every other repo (#182: each git repo up to 3 levels below HOME, dot-dirs aside,
+     but the kit under test QC_KIT and the worktree; what is bound back on each mask: docs/adr/0022) a tmpfs mask
+     the discard stage makes, never srt (a repo removed while srt starts stopped it, #1587); allowRead
      carve-outs under them, read-only (kept /tmp paths, the shims, the attempt record view, history, what a repo
      mask binds back, the vendored-skill cache, Pi's entries but sessions, Pi's empty sessions mask); allowWrite only the overlays and the Pi
      copies (their writes discarded by step D); srt's own convenience write dirs (~/.npm/_logs, ~/.claude/debug)
@@ -1234,8 +1235,17 @@ def setup(judge: list[str]) -> NoReturn:
     # A repo mask with paths bound back on it (a --kit-ref run's head-kit machinery): made here, a tmpfs with each path
     # bound back through an fd held on the repo, so srt's read-only root covers mask and binds alike. srt cannot: its
     # denyRead mask is a writable tmpfs mounted after the read-only root, and its denyWrite does not reach inside one.
+    # Every other repo's mask is made here too, never by srt: a repo removed (a peer lane's teardown) after srt stat'ed
+    # it and before bubblewrap mounted its mask stopped the sandbox (bwrap: Can't mkdir, #1587); one gone before its
+    # mask here has nothing left to hide, and the self-check counts it gone since setup.
     for r, bs, _ in rmask:
         if not bs:
+            try:
+                mount("tmpfs", r, "tmpfs", 0, "mode=755")
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                die(f"mask over {r} ({e})")
             continue
         rf, b = os.open(r, os.O_RDONLY | os.O_DIRECTORY), r
         try:
@@ -1288,9 +1298,7 @@ def setup(judge: list[str]) -> NoReturn:
     watch += [("credential", m, []) for m in cmask] + [
         ("lane_state", m, []) for m in masked if os.path.isdir(m)
     ]
-    for r, bs, names in rmask:
-        if not bs:
-            deny.append(r)  # one with paths bound back is masked above
+    for r, _, names in rmask:  # each masked above
         watch.append(("repo", r, names))
     # kept /tmp paths read-only, but the worktree (writable, below) and any inside a mask (a repo, a live record, a
     # credential dir; nested, the outer run's state dir is the caller's): the mask wins there
