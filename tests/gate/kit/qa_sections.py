@@ -1179,7 +1179,7 @@ def target_refusals(q: Qa, ev: Path, one: str) -> None:
 
 def overlay(s: Scratch) -> None:
     """tests/qa-overlay.sh (quality #acceptance-eval-fixture-overlay): the target of tests/fixtures/qa-overlay,
-    which ignores *.review/, in a scratch git repo; its case replays it (`self`) at its commit with the overlay
+    which ignores /drafts/, in a scratch git repo; its case replays it (`self`) at its commit with the overlay
     fixture spool copied over: spec.review/draft.txt (ignored) and skill/review-spec/SKILL.md (tracked, replacing
     the commit's copy). check-evals passes and --trees names the overlay; octo-feather-qa runs the shaper, which
     sees the spool file ignored and untracked and the overlaid skill committed in the one fixture commit, and is
@@ -1211,7 +1211,7 @@ def overlay(s: Scratch) -> None:
         fail(f"not graded on the case repo's overlaid {TARGET_SKILL}/SKILL.md: {line}")
     seen = texts(q.last() / "overlay" / "spool" / "transcript.jsonl")
     got = seen.splitlines()
-    want = ("spool: a review draft the checkout holds and git ignores", "!! spec.review/",
+    want = ("spool: a draft the checkout holds and git ignores", "!! drafts/",
             f"tracked={TARGET_SKILL}/SKILL.md", "commits=1", "Rule: as overlaid.")  # fmt: skip
     if (
         [w for w in want if w not in got]

@@ -1,2 +1,1 @@
-*.review/
-!evals/fixtures/*/*.review/
+/drafts/

@@ -358,14 +358,14 @@ def verdict_overlay(s: Scratch) -> None:
     files = {
         **FILES,
         "evals/s1/cases.json": json.dumps([ov]),
-        "evals/fixtures/ov/spec.review/draft.txt": "spool\n",
+        "evals/fixtures/ov/drafts/draft.txt": "spool\n",
     }
     r = target(s, files, exe=("scripts/pi-role",))
     store(s, s.git(r, "rev-parse", "HEAD~1"), case=ov)
     q = Qa(s)
     s.env["OCTO_FEATHER_QA_DIR"] = str(s.root / "qa")
     assert "fresh at HEAD" in verdict(q, r, PIN, want=0)
-    (r / "evals/fixtures/ov/spec.review/draft.txt").write_text("spool, changed\n")
+    (r / "evals/fixtures/ov/drafts/draft.txt").write_text("spool, changed\n")
     s.git(r, "commit", "-qam", "overlay byte")
     out = verdict(q, r, PIN, want=INSUFFICIENT)
     assert "evals/fixtures/ov tree changed" in out.splitlines()[-1], out
