@@ -10,18 +10,18 @@ issue-lifecycle #lanes-checkpoints. What the fast tier runs: quality #recipe-fas
       one command a full gate with the lane's claims runs through (octo-feather-integrate's full
       tier). With OCTO_FEATHER_QC_CLAIMS set (even empty; space-separated <spec>#<anchor>): the
       claims widen with `octo-feather-qc --stale` (the criteria the lane's commits make stale, the
-      prior ones), each must name a criterion (that anchor in docs/specs/<spec>.spec.html), and the
-      plan is the claimed tagged cases from the gate's own collector (qc.toml `tags`, else the
-      pytest default: octo-feather-qc --help, tagged_cases); then a capture dir D holds the plan,
-      the target's own prefix variable (qc.toml [capture] prefix_env) is set to `octo-feather-qc
-      --capture-case-in D` and its results variable (results_env) to D/results.jsonl, the claims are
-      left out of the run's environment (the runner only produces), and after the run D goes to
-      `octo-feather-qc --capture-store` (run.json: the claims, head and clean tree at start,
-      command, tier full, exit). A store that fails fails the gate (exit 1 when the run passed); a
-      run refused before anything ran (exit 75: octo-feather-slot --help) stores nothing. Refused
-      before anything runs, exit 64, naming why: a claim naming no criterion, claimed tagged cases
-      with no [capture] in qc.toml, the stale criteria or the tagged cases unknown, a contract
-      octo-feather-contract refuses. Without the claims: `just check` alone.
+      prior ones), and the plan, octo-feather-qc's capture_plan (its docstring: what it refuses), is
+      the claimed tagged cases from the gate's own collector (qc.toml `tags`, else the pytest
+      default); then a capture dir D holds the plan, the target's own prefix variable (qc.toml
+      [capture] prefix_env) is set to `octo-feather-qc --capture-case-in D` and its results variable
+      (results_env) to D/results.jsonl, the claims are left out of the run's environment (the runner
+      only produces), and after the run D goes to `octo-feather-qc --capture-store` (run.json: the
+      claims, head and clean tree at start, command, tier full, exit). A store that fails fails the
+      gate (exit 1 when the run passed); a run refused before anything ran (exit 75:
+      octo-feather-slot --help) stores nothing. Refused before anything runs, exit 64, naming why:
+      the stale criteria unknown, or what capture_plan refuses (a claim naming no acceptance
+      criterion, claimed tagged cases with no [capture] in qc.toml). Without the claims:
+      `just check` alone.
   octo-feather-gate checkpoint START [--full] [--no-fast]
       In a lane worktree whose HEAD is the candidate head integrated onto START: the tier, `full` or
       `fast`, on line 1, why on line 2. --no-fast: the repo has no fast recipe. Paths are matched by
@@ -133,12 +133,11 @@ import sys
 import tempfile
 from collections import Counter
 from pathlib import Path
-from typing import TYPE_CHECKING, NoReturn, TypedDict, cast
+from typing import TYPE_CHECKING, TypedDict, cast
 
 if TYPE_CHECKING:
     import types
 
-import tomllib
 
 LIST = "shared-machinery.txt"
 NOTES = "refs/notes/octo-feather-gate"
@@ -903,26 +902,13 @@ def untouched(action: str, file: Path, mise_state: str, run_tmp: str) -> int:
 
 
 CLAIMS = "OCTO_FEATHER_QC_CLAIMS"
-CLAIM = re.compile(r"^([a-z0-9][a-z0-9._-]*)#([A-Za-z0-9][A-Za-z0-9._-]*)$")
 QC = Path(__file__).resolve().parent / "octo-feather-qc"
 REFUSED = 75  # refused before anything ran (octo-feather-slot --help): nothing to store
 
 
-def refuse(why: str) -> NoReturn:
-    sys.stderr.write(f"octo-feather-gate full: {why}; nothing ran\n")
-    sys.exit(64)
-
-
-def names_criterion(root: Path, claim: str) -> bool:
-    m = CLAIM.match(claim)
-    spec = root / "docs" / "specs" / f"{m.group(1)}.spec.html" if m else None
-    anchor = f'data-anchor="{m.group(2)}"' if m else ""
-    return bool(spec and spec.is_file() and anchor in spec.read_text(encoding="utf-8"))
-
-
 def qc_module() -> types.ModuleType:
-    """octo-feather-qc loaded as a module: the plan uses its contract check and its tagged-case
-    collector (one mechanism, as octo-feather-qc loads other kit scripts)."""
+    """octo-feather-qc loaded as a module: the plan is its capture_plan (the capture dir's one
+    owner), as octo-feather-qc loads other kit scripts."""
     loader = importlib.machinery.SourceFileLoader("octo_feather_qc", str(QC))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     assert spec is not None
@@ -937,33 +923,14 @@ def arrange(root: Path, env: dict[str, str]) -> tuple[Path, list[str]]:
     before anything runs."""
     p = subprocess.run([QC, "--stale"], cwd=root, capture_output=True, text=True, check=False)
     if p.returncode:
-        refuse(
-            "the criteria this lane's commits make stale are unknown (octo-feather-qc --stale, "
-            f"exit {p.returncode}: {p.stderr.strip()[-300:]})"
+        sys.stderr.write(
+            "octo-feather-gate full: the criteria this lane's commits make stale are unknown "
+            f"(octo-feather-qc --stale, exit {p.returncode}: {p.stderr.strip()[-300:]}); "
+            "nothing ran\n"
         )
+        sys.exit(64)
     claims = list(dict.fromkeys([*os.environ.get(CLAIMS, "").split(), *p.stdout.split()]))
-    if bad := [c for c in claims if not names_criterion(root, c)]:
-        refuse(
-            f"{CLAIMS}: {' '.join(bad)} names no criterion: want <spec>#<anchor> with that "
-            "anchor in docs/specs/<spec>.spec.html"
-        )
-    qc = qc_module()
-    qc.contract_demos(str(root))  # a contract octo-feather-contract refuses: refused (exit 64)
-    contract = root / "qc.toml"
-    doc = tomllib.loads(contract.read_text(encoding="utf-8")) if contract.is_file() else {}
-    route: dict[str, str] = doc.get("capture", {})
-    tagged: dict[str, list[str]] = qc.tagged_cases(str(root)) if claims else {}
-    plan: dict[str, dict[str, list[str] | str]] = {}
-    for c in claims:
-        for case in tagged.get(c, []):
-            got = plan.setdefault(case, {"criteria": [], "source": case})["criteria"]
-            cast("list[str]", got).append(c)
-    if plan and not route:
-        refuse(
-            f"claimed tagged cases ({' '.join(sorted(plan))}) and qc.toml declares no capture "
-            "route, [capture]: prefix_env and results_env, the names its test runner gives a "
-            "per-case command prefix and a results file (quality spec #qc-capture)"
-        )
+    plan, route = qc_module().capture_plan(str(root), claims)
     d = Path(tempfile.mkdtemp(prefix="qc-capture-"))
     (d / "plan.json").write_text(json.dumps(plan))
     if route:  # words, as sh splits an unquoted variable (the runner's `$PREFIX CASE CMD`)

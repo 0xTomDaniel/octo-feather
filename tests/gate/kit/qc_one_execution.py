@@ -144,14 +144,16 @@ def captured(s: Scratch) -> tuple[Path, dict[str, Any]]:
 
 
 def claims_refused(s: Scratch) -> None:
-    """A claim naming no criterion (octo-feather-gate full), and a gate run told the claims that
+    """A claim naming no criterion (octo-feather-gate full): an anchor the spec lacks, or one of
+    the spec's that is no acceptance criterion (its section), and a gate run told the claims that
     is not octo-feather-gate full (a narrowed one): each refused before any test runs, no record
     appended."""
     world(s)
-    g = gate(s, want=None, claims="demo#acceptance-nope")
-    assert g.rc != 0, f"a claim naming no criterion: exit 0: {g.out}"
-    assert "names no criterion" in g.out, g.out
-    assert not re.search(r"RAN-accept|passed|skipped", g.out), g.out
+    for claim in ("demo#acceptance-nope", "demo#acceptance"):
+        g = gate(s, want=None, claims=claim)
+        assert g.rc == 64, f"a claim naming no criterion ({claim}): exit {g.rc}: {g.out}"
+        assert f"{claim} names no criterion" in g.out, g.out
+        assert not re.search(r"RAN-accept|passed|skipped", g.out), g.out
     g = gate(
         s, "check-tests", CASE.format("tests/accept.sh"), want=None, claims="demo#acceptance-a"
     )

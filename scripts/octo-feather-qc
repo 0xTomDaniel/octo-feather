@@ -921,6 +921,37 @@ def tagged_cases(root: str) -> dict[str, list[str]]:
     return by
 
 
+CLAIM = re.compile(r"^([a-z0-9][a-z0-9._-]*)#([A-Za-z0-9][A-Za-z0-9._-]*)$")   # <spec>#<anchor>
+
+
+def capture_plan(root: str, claims: list[str]) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+    """A capturing full gate's plan, before anything runs (octo-feather-gate --help, full): the claimed tagged cases as
+    capture_store reads plan.json ({case: {"criteria": [...], "source": case}}), and the contract's capture route
+    (qc.toml [capture]: prefix_env, results_env; {} without one). Refused (exit 64), nothing run: a claim naming no
+    acceptance criterion of docs/specs/<spec>.spec.html, a contract octo-feather-contract refuses, the tagged cases
+    unknown, or claimed tagged cases with no capture route."""
+    def names(c: str) -> bool:
+        m = CLAIM.match(c)
+        spec = Path(root, "docs", "specs", f"{m.group(1)}.spec.html") if m else None
+        return bool(m and spec and spec.is_file() and m.group(2) in criteria_text(spec))
+    if bad := [c for c in claims if not names(c)]:
+        die(64, f"OCTO_FEATHER_QC_CLAIMS: {' '.join(bad)} names no criterion: want <spec>#<anchor>, an acceptance "
+                "criterion's anchor in docs/specs/<spec>.spec.html; nothing ran")
+    contract_demos(root)   # a contract octo-feather-contract refuses: refused here
+    qc = Path(root, "qc.toml")
+    route: dict[str, str] = tomllib.loads(qc.read_text(encoding="utf-8")).get("capture", {}) if qc.is_file() else {}
+    tagged = tagged_cases(root) if claims else {}
+    plan: dict[str, dict[str, Any]] = {}
+    for c in claims:
+        for case in tagged.get(c, []):
+            plan.setdefault(case, {"criteria": [], "source": case})["criteria"].append(c)
+    if plan and not route:
+        die(64, f"claimed tagged cases ({' '.join(sorted(plan))}) and qc.toml declares no capture route, [capture]: "
+                "prefix_env and results_env, the names its test runner gives a per-case command prefix and a results "
+                "file (quality spec #qc-capture); nothing ran")
+    return plan, route
+
+
 def captured(argv: list[str]) -> int:
     """The capture's entries inside a gate: --capture-case-in DIR CASE CMD..., --capture-store DIR."""
     if argv[0] == "--capture-case-in" and len(argv) > 3:
