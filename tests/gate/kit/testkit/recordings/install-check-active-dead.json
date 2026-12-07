@@ -1,0 +1,38 @@
+[
+ {
+  "request": "auth status",
+  "out": "",
+  "err": "github.com\n  X Failed to log in to github.com account octo-dead (/tmp/box/.config/gh/hosts.yml)\n  - Active account: true\n  - The token in /tmp/box/.config/gh/hosts.yml is invalid.\n  - To re-authenticate, run: gh auth refresh -h github.com\n  - To forget about this account, run: gh auth logout -h github.com -u octo-dead\n\n  \u2713 Logged in to github.com account 0xTomDaniel (/tmp/box/.config/gh/hosts.yml)\n  - Active account: false\n  - Git operations protocol: https\n  - Token: gho_************************************\n  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'\n",
+  "exit": 1,
+  "source": {
+   "gh": "2.102.0",
+   "command": "gh auth status",
+   "date": "2026-12-07",
+   "how": "real gh run under env -i with HOME=/tmp/box, a neutral dir holding a gh config of two saved accounts: octo-dead, active, its token a made-up dead one, and the box's, inactive (#1572)"
+  }
+ },
+ {
+  "request": "auth status --active",
+  "out": "",
+  "err": "github.com\n  X Failed to log in to github.com account octo-dead (/tmp/box/.config/gh/hosts.yml)\n  - Active account: true\n  - The token in /tmp/box/.config/gh/hosts.yml is invalid.\n  - To re-authenticate, run: gh auth refresh -h github.com\n  - To forget about this account, run: gh auth logout -h github.com -u octo-dead\n",
+  "exit": 1,
+  "source": {
+   "gh": "2.102.0",
+   "command": "gh auth status --active",
+   "date": "2026-12-07",
+   "how": "real gh run under env -i with HOME=/tmp/box, a neutral dir holding a gh config of two saved accounts: octo-dead, active, its token a made-up dead one, and the box's, inactive (#1572)"
+  }
+ },
+ {
+  "request": "auth status --json hosts",
+  "out": "{\"hosts\":{\"github.com\":[{\"state\":\"error\",\"error\":\"HTTP 401: Bad credentials (https://api.github.com/)\",\"active\":true,\"host\":\"github.com\",\"login\":\"octo-dead\",\"tokenSource\":\"/tmp/box/.config/gh/hosts.yml\",\"gitProtocol\":\"https\"},{\"state\":\"success\",\"active\":false,\"host\":\"github.com\",\"login\":\"0xTomDaniel\",\"tokenSource\":\"/tmp/box/.config/gh/hosts.yml\",\"scopes\":\"gist, read:org, repo, workflow\",\"gitProtocol\":\"https\"}]}}\n",
+  "err": "",
+  "exit": 0,
+  "source": {
+   "gh": "2.102.0",
+   "command": "gh auth status --json hosts",
+   "date": "2026-12-07",
+   "how": "real gh run under env -i with HOME=/tmp/box, a neutral dir holding a gh config of two saved accounts: octo-dead, active, its token a made-up dead one, and the box's, inactive (#1572)"
+  }
+ }
+]

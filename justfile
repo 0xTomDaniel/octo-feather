@@ -707,7 +707,23 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     # pnpm under another HOME (corepack's shim) would download itself.
     if cmp -s "$root/pnpm-lock.yaml" "$root/node_modules/.pnpm/lock.yaml"; then echo "pnpm   kit TypeScript tools ok (pnpm-lock.yaml)"
     else echo "pnpm   kit TypeScript tools NOT FETCHED (pnpm-lock.yaml); fetch them once, with network: pnpm install --frozen-lockfile --dir $root"; bad=1; fi
-    gh auth status >/dev/null 2>&1 && echo "gh     authenticated" || { echo "gh     NOT authenticated (gh auth login)"; bad=1; }
+    # gh by the account it acts as (#1521): plain gh auth status exits 1 when any saved account fails, so its --json
+    # answer (exit 0 whatever their state; gh auth status --help) is judged: each host's active account must reach
+    # GitHub; another saved account that fails is a WARNING naming the removal gh itself prints for it.
+    python3 -c 'import json, subprocess, sys
+    try: r = subprocess.run(["gh", "auth", "status", "--json", "hosts"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError): r = None
+    try: hosts = json.loads(r.stdout)["hosts"] if r and not r.returncode else {}
+    except (ValueError, KeyError, TypeError): hosts = {}
+    accounts = [a for rows in hosts.values() for a in rows]
+    if not any(a.get("active") for a in accounts): print("gh     NOT authenticated (gh auth login)"); sys.exit(1)
+    bad = 0
+    for a in accounts:
+        h, who, why = a.get("host"), a.get("login"), a.get("error") or a.get("state")
+        if a.get("state") == "success" and a.get("active"): print(f"gh     ok  {who} on {h} (the active account, the one gh acts as)")
+        elif a.get("active"): print(f"gh     FAILED {who} on {h}, the active account gh acts as: {why}; re-authenticate it: gh auth refresh -h {h}"); bad = 1
+        elif a.get("state") != "success": print(f"gh     WARNING {who} on {h} fails: {why}; a saved account gh does not use, the check still passes; to remove it: gh auth logout -h {h} -u {who}")
+    sys.exit(bad)' || bad=1
     # The target's tracker skill, resolved as pi-role resolves {tracker}; its optional scripts/install-check checks its CLI.
     skill="$(python3 -c 'import importlib.machinery as m, importlib.util as u, sys
     s = u.spec_from_loader("pi_role", m.SourceFileLoader("pi_role", sys.argv[1] + "/scripts/pi-role")); r = u.module_from_spec(s); s.loader.exec_module(r)

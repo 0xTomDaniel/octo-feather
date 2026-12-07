@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from testkit import FIXTURES, HERE, ROOT, Scratch, asked, main
-from testkit.install_check import PI_STUB, Box, Out, argv, field
+from testkit.install_check import GH_TAPE, PI_STUB, Box, Out, argv, field
 
 LINEAR = str(HERE / "linear")  # the testkit's Linear stand-in, over a tape
 KIT = re.escape(str(ROOT))
@@ -135,6 +135,7 @@ def box(s: Scratch) -> None:
     """tests/install-check-box.sh: the box facts (#461) and the missing official tools."""
     b, t, home = Box(s), s.root, s.home
     gh = b.gh_target
+    gh_accounts(b)
     # Every probe at a good value, each line ok and the manual sharing step printed, exit 0.
     out = b.check(0, gh)
     for x in (
@@ -202,6 +203,32 @@ def box(s: Scratch) -> None:
         "ffmpeg each ok and each gap named with its fix, the sharing step printed; herdr, gh, jq, "
         "git MISSING with their install; no model call)"
     )
+
+
+def gh_accounts(b: Box) -> None:
+    """gh judged by the account it acts as (#1521), over tapes of real gh with two saved
+    github.com accounts: the active one working and the other dead, ok naming the active one
+    and a WARNING naming the dead one and its removal, exit 0; the active one dead, FAILED
+    naming it and its fix, exit 1."""
+    rec = GH_TAPE.parent
+    bad = "HTTP 401: Bad credentials (https://api.github.com/)"
+    b.tape(rec / "install-check-inactive-dead.json")
+    out = b.check(0, b.gh_target)
+    why = f"active account working, an inactive one dead: {out.text}"
+    assert out.has(
+        "gh     ok  0xTomDaniel on github.com (the active account, the one gh acts as)"
+    ), why
+    assert out.has(
+        f"gh     WARNING octo-dead on github.com fails: {bad}; a saved account gh does not use, "
+        "the check still passes; to remove it: gh auth logout -h github.com -u octo-dead"
+    ), why
+    b.tape(rec / "install-check-active-dead.json")
+    out = b.check(1, b.gh_target)
+    assert out.has(
+        f"gh     FAILED octo-dead on github.com, the active account gh acts as: {bad}; "
+        "re-authenticate it: gh auth refresh -h github.com"
+    ), f"active account dead: no FAILED line naming it and its fix: {out.text}"
+    b.tape(GH_TAPE)
 
 
 def kit_install(b: Box) -> None:
