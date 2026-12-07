@@ -6378,8 +6378,8 @@ def drive_scratch_roots(f: Feature) -> None:
         time.sleep(0.05)
     os.killpg(qa.pid, signal.SIGKILL)
     qa.wait()
-    marked = [e for e in fac.iterdir() if (e / ".octo-feather-scratch.json").is_file()]  # a root's kind: its marker only
-    qa_root = next((str(e) for e in marked if json.loads((e / ".octo-feather-scratch.json").read_text())["kind"] == "qa"), "")
+    listed = output([f.s.kit, "octo-feather-scratch", "list"], env=env)[1]  # a root's kind: its list row, not its name
+    qa_root = next((r[-1] for r in (ln.split() for ln in listed.splitlines()[1:]) if r[:1] == ["qa"]), "")
     if qa_root:  # past the sweep's minimum age, as above
         os.utime(Path(qa_root) / ".octo-feather-scratch.json", (hour_ago, hour_ago))
     f.run("qa-list", "octo-feather-scratch", "list")

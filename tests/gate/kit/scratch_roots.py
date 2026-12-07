@@ -13,14 +13,16 @@ kept: four runs each keeping a dir.
 checkout: `checkout verify DIR` for two dirs; `list`, `sweep`, a run's start, then one DIR removed
 (#1515).
 short: in the default factory dir (no OCTO_FEATHER_SCRATCH: the box's own, as the factory runs),
-a run, a run nested in it, and an agent root (then closed): each root's path within the length
-budget, 24 bytes (octo-feather-scratch --help, Length budget; CI run 47803289839).
+a run, a run nested in it, an agent root (then closed), a kept root and a checkout's root (both
+removed after): each root's path within the length budget, 24 bytes (octo-feather-scratch
+--help, Length budget; CI run 47803289839).
 """
 
 from __future__ import annotations
 
 import contextlib
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -337,16 +339,30 @@ def short(s: Scratch) -> None:
     session = f"short-{os.getpid()}"
     agent = s.run([CMD, "agent", session]).out
     s.run([CMD, "close", session])
+    # a kept root and a checkout's, of a kind of this test's own (kept roots are bounded per kind),
+    # removed below: they outlive their run by design
+    keep = f'mkdir "$TMPDIR/ev" && {CMD} keep "$TMPDIR/ev"'
+    kept = str(
+        Path(s.run([CMD, "run", "short-test", "--", "sh", "-c", keep]).out.splitlines()[-1]).parent
+    )
+    (s.root / "co").mkdir()
+    checked = s.run([CMD, "checkout", "short-test", str(s.root / "co")]).out
     roots = {
         "run": (s.root / "began").read_text().strip(),
         "nested run": (s.root / "inner").read_text().strip(),
         "agent": agent,
+        "kept": kept,
+        "checkout": checked,
     }
-    for what, root in roots.items():
-        n = len(root.encode())
-        assert n <= ROOT_MAX, f"{what} root {root}: {n} bytes, over the budget of {ROOT_MAX}"
-        default = Path(f"/tmp/of-{os.getuid()}")  # noqa: S108  the default factory dir (--help, Files)
-        assert Path(root).parent == default, f"{what} root {root}: not in {default}"
+    try:
+        for what, root in roots.items():
+            n = len(root.encode())
+            assert n <= ROOT_MAX, f"{what} root {root}: {n} bytes, over the budget of {ROOT_MAX}"
+            default = Path(f"/tmp/of-{os.getuid()}")  # noqa: S108  the default factory dir (--help, Files)
+            assert Path(root).parent == default, f"{what} root {root}: not in {default}"
+    finally:
+        for root in (kept, checked):
+            shutil.rmtree(root, ignore_errors=True)
 
 
 if __name__ == "__main__":
