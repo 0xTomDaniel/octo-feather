@@ -1945,14 +1945,14 @@ def _reads(pid: int, path: Path, *, program: bool) -> bool:
 
 def _wait_runs(pm: PostMerge, path: Path, what: str, kept: str, *, program: bool) -> None:
     """WHAT waits up to the routine's --wait while a live run of the box's slots (a lock held:
-    scripts/slot_queue.py, runs) reads PATH (_reads), then stops naming it, KEPT."""
+    scripts/slot_queue.py, held) reads PATH (_reads), then stops naming it, KEPT."""
     deadline = time.monotonic() + pm.wait
     while True:
         try:
             live = [
                 (k, r)
                 for k in ("heavy", "eval")
-                for r in slot_queue.box(k, KIT / "gate-budget.toml", os.environ).runs()
+                for r in slot_queue.box(k, KIT / "gate-budget.toml", os.environ).held()
             ]
         except slot_queue.Refused as e:
             msg = f"{what} cannot read the box's slot runs ({e}): fix it, then rerun; {kept}"

@@ -47,8 +47,10 @@ Interface:
                                           items)); one held with its record unreadable is
                                           Run(0, "unknown", "unknown", None)
       held() -> list[Run]                 runs(), read under KIND.files.lock: the probe of a
-                                          caller outside a take (the parity lever and pass), so
-                                          no take's flock is refused because it probed
+                                          caller outside a take (status, take's nested check,
+                                          the parity lever and pass, post-merge's wait on live
+                                          runs), so no take's flock is refused because it
+                                          probed (#1401)
     box(kind, budget, env) -> SlotQueue   KIND's queue over the box's slots dir, home(env),
         by BUDGET and ENV (Rule.load), on system_clock: the one way every command opens it
     home(env) -> Path                     the box's slots dir from ENV: octo-feather/slots
@@ -468,8 +470,15 @@ class SlotQueue:
 
     def held(self) -> list[Run]:
         """runs() under KIND.files.lock, the lock every take holds while it flocks a slot: a take
-        never finds a lock held by this probe (this module's docstring)."""
-        with self._locked():
+        never finds a lock held by this probe (this module's docstring). Opened read-only where
+        the slots dir is bound read-only (a fixture's, as _held_run reads): flock needs no write."""
+        p = self._file(".files.lock")
+        try:
+            f = p.open("a")
+        except OSError:
+            f = p.open()
+        with f:
+            fcntl.flock(f, fcntl.LOCK_EX)
             return self.runs()
 
     # The interface.
@@ -739,7 +748,7 @@ class SlotQueue:
                 line = f"free: {items} items, heavy_items {b.heavy_items}: no heavy slot needed"
                 return Outcome((Line(line),))
         mine = set(ancestors)
-        for r in self.runs():
+        for r in self.held():
             if r.pid in mine:
                 return Outcome(
                     (Line(f"nested: under the {kind} run {r.show()}, which holds the slot"),)
@@ -767,10 +776,10 @@ class SlotQueue:
                 return self._self_ask(caller, Run(pid, ln, _stamp(t), items), head, t)
             r = Run(pid, under.lane, _stamp(t), items)
             got = self._lock(r)
+            busy = "" if got else "; ".join(r.show() for r in self.runs()) or "a run now ending"
         if got:
             f, rec = got
             return Taken(f, rec, under, f"held: the {kind} slot for lane {r.lane}, run {r.show()}")
-        busy = "; ".join(r.show() for r in self.runs()) or "a run now ending"
         msg = (
             f"octo-feather-slot: refused, nothing ran: {what}; lane {ln} holds the {kind} grant, "
             f"but every {kind} slot is held now by a run: {busy}; wait for it to end "
@@ -835,7 +844,7 @@ class SlotQueue:
         """KIND's status lines: its count, grants, the run holding it, its queue, a free slot."""
         kind, b, t = self.kind, self.rule, self.clock()
         over = f", over heavy_items {b.heavy_items} items" if kind == "heavy" else ""
-        rs = self.runs()
+        rs = self.held()
         queued, freed = self._queue_file()
         qs = "; ".join(f"{i}. {q.show()}" for i, q in enumerate(queued, 1))
         out = [
