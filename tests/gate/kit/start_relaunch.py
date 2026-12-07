@@ -35,7 +35,7 @@ import time
 from pathlib import Path
 from typing import cast
 
-from testkit import ROOT, Scratch, kit, main
+from testkit import ROOT, Scratch, kit, main, unroute
 
 PI = ["python3", "-c", "import time; time.sleep(300)", "--session-id", "D1"]  # a stand-in Pi
 
@@ -54,8 +54,7 @@ def director(
     The Herdr world's dir, and the Pi and the shell."""
     d = s.root / "herdr"
     d.mkdir()
-    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-        del s.env[k]
+    unroute(s)
     s.env |= {"FAKE_HERDR": str(d), "HERDR_SESSION": f"relaunch-{os.getpid()}"}
     s.identity()
     s.git(s.root, "init", "-q", "-b", "main", "target")

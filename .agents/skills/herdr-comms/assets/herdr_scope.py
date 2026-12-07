@@ -13,12 +13,13 @@ Herdr's own exit when it fails. Closing the tab is the caller's.
 
 close TAB|SPACE (herdr-close's plain close): prints `tab=|space=ID ..._close_rc=RC killed=N
 [unowned=PANE,...]` and exits RC, Herdr's close status; closed, each herdr-spawn agent's Herdr
-extension dir goes (herdr-pi/SESSION in the state dir). A Herdr answer that fails or breaks the
-shape below stops it before anything is closed: Herdr's exit, or 76 for a malformed one. Before
-the close it reads each closed pane's agent (its name from `herdr agent get`, its role and
-session from its Pi process, as park reads them); once Herdr's close succeeded, it hands them to
-`octo-feather-handoff close --caller HERDR_PANE_ID`, and names on stderr a caller owning no log
-(the rule: herdr-comms SKILL.md, Close an agent or a lane space).
+extension dir goes (herdr-pi/SESSION in the state dir), and its scratch root, its TMPDIR
+(`octo-feather-scratch close SESSION`; park keeps it: `octo-feather-scratch park SESSION`). A Herdr
+answer that fails or breaks the shape below stops it before anything is closed: Herdr's exit, or 76
+for a malformed one. Before the close it reads each closed pane's agent (its name from `herdr agent
+get`, its role and session from its Pi process, as park reads them); once Herdr's close succeeded,
+it hands them to `octo-feather-handoff close --caller HERDR_PANE_ID`, and names on stderr a caller
+owning no log (the rule: herdr-comms SKILL.md, Close an agent or a lane space).
 
 park PANE (herdr-close --park): close's report on stderr, nothing on stdout, and exits close's
 status; it hands the parked line to `octo-feather-handoff park --caller HERDR_PANE_ID` (when:
@@ -326,9 +327,9 @@ def members(target: str) -> list[Pane]:
     return [p for p in shown if ":" not in target or p.tab_id == target]
 
 
-def close(target: str, out: TextIO = sys.stdout) -> int:
+def close(target: str, out: TextIO = sys.stdout, *, parked: bool = False) -> int:
     """Close TARGET through Herdr, then stop its panes' agent scopes (module docstring); the
-    report on OUT."""
+    report on OUT. Each closed agent's scratch root removed, unless PARKED (park keeps it)."""
     kind = "tab" if ":" in target else "space"
     shown = members(target)
     scopes: list[str] = []
@@ -361,6 +362,11 @@ def close(target: str, out: TextIO = sys.stdout) -> int:
         top = subprocess.run(state, capture_output=True, text=True, check=False).stdout.strip()
         for session in sessions if top else []:
             shutil.rmtree(Path(top, "herdr-pi", session), ignore_errors=True)
+    # Each closed agent's TMPDIR (herdr-spawn). A scope stop that failed, or an unowned pane, may
+    # leave a process in it: the scratch command removes no root a process uses, it names it.
+    if rc == 0 and sessions and not parked:
+        scratch = [str(KIT / "scripts" / "octo-feather-scratch"), "close", *sessions]
+        subprocess.run(scratch, stdout=subprocess.DEVNULL, check=False)
     report = f"{kind}={target} {kind}_close_rc={rc} killed={killed}"
     out.write(report + (f" unowned={','.join(unowned)}" if unowned else "") + "\n")
     return rc
@@ -478,7 +484,10 @@ def park(pane: str) -> int:
     fields |= {"parent": parent_now(encode[0], env, session)}
     encode += ["encode", *(x for k, v in fields.items() for x in ("--field", k, v))]
     line = subprocess.run(encode, capture_output=True, text=True, check=True).stdout
-    rc = close(workspace if only else me.tab_id, sys.stderr)
+    # Its scratch root kept for the resume, marked before its processes end (herdr-spawn).
+    scratch = [str(KIT / "scripts" / "octo-feather-scratch"), "park", session]
+    subprocess.run(scratch, stdout=subprocess.DEVNULL, check=False)
+    rc = close(workspace if only else me.tab_id, sys.stderr, parked=True)
     if rc != 0:
         return rc
     caller = os.environ.get("HERDR_PANE_ID", "")

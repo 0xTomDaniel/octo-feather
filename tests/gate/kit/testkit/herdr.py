@@ -77,7 +77,8 @@ scenario wrote (a real process standing in for the pane's shell), else a stand-i
 (a real process, ending once this world's dir is gone) and records, and as its one foreground
 process the agent's `pi_pid` a scenario wrote (a real process standing in for its Pi: pid, name,
 argv and cwd read from its /proc, as Herdr does), else none; `tab close` and `workspace
-close` send each closed pane's shell SIGHUP, as Herdr's close does.
+close` send each closed pane's shell and its Pi (`pi_pid`) SIGHUP, as Herdr's close hangs up the
+pane's terminal.
 `pane read` shows a ready Pi prompt; `pane send-keys|send-text` log only. `agent list` prints every
 agent in Herdr's envelope ({"id", "result": {"agents"}}), as `agent get` shows one, with AgentInfo's
 other required fields (terminal_id, focused, revision) as `pane list` gives them; a file
@@ -220,13 +221,13 @@ class World:
     def close(self, key: str, target: str) -> None:
         """The panes whose KEY is TARGET dropped, each one's shell sent SIGHUP."""
         for g in self.agents.values():
-            pid = g.get("shell_pid")
-            if g[key] == target and isinstance(pid, int):
-                import contextlib  # noqa: PLC0415 (lazy: the module comment above)
-                import signal  # noqa: PLC0415
+            for pid in (g.get("shell_pid"), g.get("pi_pid")):
+                if g[key] == target and isinstance(pid, int):
+                    import contextlib  # noqa: PLC0415 (lazy: the module comment above)
+                    import signal  # noqa: PLC0415
 
-                with contextlib.suppress(ProcessLookupError):
-                    os.kill(pid, signal.SIGHUP)
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(pid, signal.SIGHUP)
         self.agents = {p: g for p, g in self.agents.items() if g[key] != target}
         self.save()
 
