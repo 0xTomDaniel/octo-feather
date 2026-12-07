@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""herdr_scope.py adopt PANE | close TAB|SPACE | park PANE: an agent's own systemd user scope
+"""herdr_scope.py adopt PANE ROLE | close TAB|SPACE | park PANE: an agent's own systemd user scope
 (#1000), and parking it (#1001).
 
 The rule (the scoped launch, owned teardown, unowned panes, the no-manager refusal and the
 macOS limit; park's metadata and refusals): herdr-comms SKILL.md, Spawn an agent, Close an agent
 or a lane space, and Park an idle agent.
 
-adopt PANE (herdr-spawn's step, before agent start): PANE's shell adopted into a new scope
-octo-feather-agent-PANE-<hex>.scope, waited until active. Exit 0 scoped, or unscoped on macOS;
-69 the Linux refusal, busctl's own error and the need on stderr; 76 Herdr's answer malformed;
-Herdr's own exit when it fails. Closing the tab is the caller's.
+adopt PANE ROLE (herdr-spawn's step, before agent start): PANE's shell adopted into a new scope
+octo-feather-agent-PANE-<hex>.scope, waited until active, with ROLE's out-of-memory preference
+(#1557: its oom_score_adj on every member, the scope's OOMPolicy=continue; what each means:
+herdr-comms SKILL.md, Spawn an agent). Exit 0 scoped, or unscoped on macOS; 69 the Linux
+refusal, busctl's own error or the preference not set, and the need on stderr; 76 Herdr's answer
+malformed; Herdr's own exit when it fails. Closing the tab is the caller's.
 
 close TAB|SPACE (herdr-close's plain close): prints `tab=|space=ID ..._close_rc=RC killed=N
 [unowned=PANE,...]` and exits RC, Herdr's close status; closed, each herdr-spawn agent's Herdr
@@ -91,6 +93,12 @@ KIT = Path(__file__).resolve().parents[4]
 SESSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 NOT_NOW = 75  # EX_TEMPFAIL
 NOT_SPAWNED = 65  # EX_DATAERR
+# The kit's oom_score_adj table (gate-budget.toml, its comment says why each class sits where it
+# does): a role named there takes its value, any other role the worker's.
+OOM_TABLE = "oom_score_adj"
+# systemd's DefaultOOMScoreAdjust for user services (the user manager itself runs at 100): every
+# agent's value must be above it, so the kernel picks an agent first (#1557); 1000 the kernel's top.
+OOM_FLOOR, OOM_TOP = 200, 1000
 
 
 class BadAnswerError(Exception):
@@ -280,23 +288,65 @@ def scope_of(pid: int, pane: str) -> str | None:
     return path if mine and own else None
 
 
-def adopt(pane: str) -> int:
-    """PANE's shell into a new agent scope (module docstring). The one place an agent's launch
-    is decided: macOS unscoped; on Linux a failed adoption refuses, the one branch that could
-    become an unscoped launch (owner question open, #1000)."""
+def oom_adj(role: str) -> tuple[int, str]:
+    """ROLE's oom_score_adj from the kit's gate-budget.toml table (OOM_TABLE), and '', or 0 and
+    why it has none."""
+    import tomllib  # noqa: PLC0415 (Linux only: macOS's python3 may predate tomllib)
+
+    where = f"gate-budget.toml [{OOM_TABLE}]"
+    try:
+        d = tomllib.loads((KIT / "gate-budget.toml").read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        return 0, f"{where}: {e}"
+    table = d.get(OOM_TABLE)
+    if not isinstance(table, dict):
+        return 0, f"{where}: no such table"
+    key = role if role in table else "worker"
+    v = cast("dict[str, object]", table).get(key)
+    if not isinstance(v, int) or isinstance(v, bool) or not OOM_FLOOR < v <= OOM_TOP:
+        return 0, f"{where} {key} = {v!r}: not an integer above {OOM_FLOOR}, at most {OOM_TOP}"
+    return v, ""
+
+
+def prefer(pids: list[int], adj: int) -> str:
+    """ADJ written as each of PIDS' oom_score_adj (an unprivileged process may raise its own
+    user's), '' or why it failed; a process ended since is skipped."""
+    for pid in pids:
+        try:
+            Path(f"/proc/{pid}/oom_score_adj").write_text(f"{adj}\n")
+        except (FileNotFoundError, ProcessLookupError):  # noqa: PERF203 (each pid its own answer)
+            pass
+        except OSError as e:
+            return f"oom_score_adj {adj} on pid {pid}: {e}"
+    return ""
+
+
+def adopt(pane: str, role: str) -> int:
+    """PANE's shell into a new agent scope with ROLE's out-of-memory preference (module
+    docstring). The one place an agent's launch is decided: macOS unscoped; on Linux a failed
+    adoption refuses, the one branch that could become an unscoped launch (owner question open,
+    #1000)."""
     if platform.system() == "Darwin":
         return 0
     pid = shell_pid(pane)
     unit = f"{PREFIX}{pane}-{secrets.token_hex(4)}.scope"
     why = "herdr names no shell for the pane" if pid is None else ""
+    adj, bad = oom_adj(role)
+    # Set on the shell first, so all it starts from here inherits it; the members after.
+    bad = bad or (prefer([pid], adj) if pid is not None else "")
+    if bad:
+        return unpreferred(bad)
     if pid is not None:
         # systemd-run cannot adopt a running pid, and agent start types `pi ARGS` itself: so
         # systemd's own D-Bus StartTransientUnit with PIDs. It only queues the job: wait until
         # the shell is a member, or what it starts next escapes.
         call = ["busctl", "--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1"]
         call += ["org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))"]
-        call += [unit, "fail", "3", "PIDs", "au", "1", str(pid), "CollectMode", "s"]
-        call += ["inactive-or-failed", "TimeoutStopUSec", "t", "10000000", "0"]
+        call += [unit, "fail", "4", "PIDs", "au", "1", str(pid), "CollectMode", "s"]
+        call += ["inactive-or-failed", "TimeoutStopUSec", "t", "10000000"]
+        # A member the kernel kills for memory ends alone; Pi and the scope live on (systemd's
+        # DefaultOOMPolicy=stop would stop the whole scope): director's ruling on #1557.
+        call += ["OOMPolicy", "s", "continue", "0"]
         try:
             p = subprocess.run(call, capture_output=True, text=True, check=False)
             why = (
@@ -308,7 +358,7 @@ def adopt(pane: str) -> int:
             for _ in range(50):
                 active = ["systemctl", "--user", "is-active", "-q", unit]
                 if subprocess.run(active, check=False).returncode == 0:
-                    return 0
+                    return sweep(pid, pane, unit, adj)
                 time.sleep(0.1)
             why = f"{unit} never became active"
     uid = os.getuid()
@@ -316,6 +366,29 @@ def adopt(pane: str) -> int:
         f"herdr-spawn: could not start the agent in its own systemd user scope ({why}); it needs a"
         " reachable systemd user manager (on a server: loginctl enable-linger"
         f" {os.environ.get('USER', '$USER')}, then XDG_RUNTIME_DIR=/run/user/{uid})\n"
+    )
+    return REFUSED
+
+
+def sweep(pid: int, pane: str, unit: str, adj: int) -> int:
+    """ADJ on every member of UNIT, PID's new scope (any forked before PID had it); 0, or the
+    refusal."""
+    cg = scope_of(pid, pane) or ""
+    try:
+        pids = Path(f"/sys/fs/cgroup{cg}/cgroup.procs").read_text().split() if cg else []
+    except OSError:
+        pids = []
+    bad = prefer([int(x) for x in pids], adj) if cg.endswith(f"/{unit}") else ""
+    if not bad:
+        return 0
+    return unpreferred(bad)
+
+
+def unpreferred(bad: str) -> int:
+    """The refusal of an agent its out-of-memory preference could not be given: BAD, why."""
+    sys.stderr.write(
+        f"herdr-spawn: could not give the agent its out-of-memory preference ({bad}); not started"
+        " unpreferred, or an out-of-memory kill could take the user manager (#1557)\n"
     )
     return REFUSED
 
@@ -546,15 +619,18 @@ def close_recorded(target: str) -> int:
 
 
 def main() -> int:
-    if len(sys.argv) != 3 or sys.argv[1] not in ("adopt", "close", "park"):  # noqa: PLR2004
+    want = 4 if sys.argv[1:2] == ["adopt"] else 3
+    if len(sys.argv) != want or sys.argv[1] not in ("adopt", "close", "park"):
         sys.stderr.write(__doc__ or "")
         return 64
-    verb, arg = sys.argv[1:]
+    verb, arg = sys.argv[1:3]
     who, after = (
         ("herdr-spawn", "not started") if verb == "adopt" else ("herdr-close", "nothing closed")
     )
     try:
-        return {"adopt": adopt, "close": close_recorded, "park": park}[verb](arg)
+        if verb == "adopt":
+            return adopt(arg, sys.argv[3])
+        return {"close": close_recorded, "park": park}[verb](arg)
     except HerdrFailedError as e:
         sys.stderr.write(f"{who}: {e}; {after}\n")
         return e.rc
