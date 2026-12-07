@@ -605,8 +605,8 @@ def review(argv: list[str]) -> int:
     return 0
 
 
-# (name: "" alone, else baseline or current; kit dir, ref, sha; with --fixture-baseline its fixture commit and ref)
-Config = tuple[str, Path, "str | None", "str | None", "tuple[str, str] | None"]
+# (name: "" alone, else baseline or current; kit dir, ref, sha; with --fixture-baseline the commit its history fixture runs at)
+Config = tuple[str, Path, "str | None", "str | None", "str | None"]
 
 
 def run_runs(qc: object, evals: Path, suite: Result, case: Result, facts: list[Result], model: str | None, runid: str, n: int,
@@ -625,9 +625,9 @@ def run_runs(qc: object, evals: Path, suite: Result, case: Result, facts: list[R
             d = f"{name}/run-{k}" if name else f"run-{k}"
             done[name].append((d, one(qc, evals, suite, case, facts, model, runid, f"{n}r{k}" + (f"-{name[0]}" if name else ""),
                                       out / d, reviews, kit, ref, sha, rep=(k, runs, name), capture=capture,
-                                      fixture_commit=fx[0] if fx else None)))
+                                      fixture_commit=fx)))
     b = configs[0]
-    baseline = {"kit_ref": b[2] or "HEAD", "kit_sha": b[3], **({"fixture_ref": b[4][1], "fixture_commit": b[4][0]} if b[4] else {})}
+    baseline = {"kit_ref": b[2] or "HEAD", "kit_sha": b[3], **({"fixture_commit": b[4]} if b[4] else {})}
     res, lines = grading.combine(out, done, runs=runs, baseline=None if alone else baseline)
     if lines:
         print("\n".join(lines), flush=True)
@@ -1184,7 +1184,7 @@ def run_all(o, evals, picked, kit, sha, base: "tuple[Path, str | None] | None" =
 
     def configs(c: Result) -> "list[Config]":   # the case's: --help, --baseline and --fixture-baseline
         if fbase:
-            return [("baseline", kit, None, sha, (fbase, o["fixture-baseline"])), ("current", kit, None, sha, (c["fixture"]["commit"], ""))]
+            return [("baseline", kit, None, sha, fbase), ("current", kit, None, sha, c["fixture"]["commit"])]
         return [*([("baseline", base[0], o["baseline"], base[1], None)] if base else []), ("current" if base else "", kit, o["kit-ref"], sha, None)]
 
     qc = qc_sandbox()

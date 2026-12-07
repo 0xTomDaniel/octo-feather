@@ -2160,7 +2160,7 @@ def combine(
     """A case over its runs on each config (--runs, --baseline, --fixture-baseline and the result
     fields: --help), from its stored runs: DONE {config: [(run dir under CASE_DIR, its result)]} in
     config order, the current's last; BASELINE the baseline config's identity when compared:
-    {kit_ref, kit_sha}, with --fixture-baseline also {fixture_ref, fixture_commit}. Writes the
+    {kit_ref, kit_sha}, with --fixture-baseline also fixture_commit. Writes the
     case's result.json; returns (its result, the lines to print)."""
     ags = {name: aggregate(done[name], case_dir, runs) for name in done}
     res = ags[list(done)[-1]]

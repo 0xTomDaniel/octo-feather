@@ -1249,12 +1249,7 @@ def fixture_baseline_sides(q: Qa, out: str, shas: tuple[str, str], copies: tuple
             )
         res = cast("dict[str, object]", load(q.last() / "fx-baseline" / case / "result.json"))
         b = cast("dict[str, object]", res["baseline"])
-        if (res["fixture_commit"], b["fixture_commit"], b["fixture_ref"], b["kit_sha"]) != (
-            two,
-            one,
-            one[:10],
-            res["kit_sha"],
-        ):
+        if (res["fixture_commit"], b["fixture_commit"], b["kit_sha"]) != (two, one, res["kit_sha"]):
             fail(
                 f"{case}: result.json does not record each config's fixture commit on the one kit: {res}"
             )
