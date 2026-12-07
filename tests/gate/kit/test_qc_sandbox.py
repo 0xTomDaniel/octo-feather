@@ -14,6 +14,7 @@ from qc_sandbox import (
     reaped,
     refused_host,
     same_session,
+    slow_which,
     srt_missing,
 )
 
@@ -24,6 +25,11 @@ pytestmark = pytest.mark.skipif(sys.platform == "darwin", reason="the qc sandbox
 @pytest.mark.e2e  # real srt and namespaces (quality spec #test-kinds)
 def test_by_hand(case: Case) -> None:
     case(by_hand)
+
+
+@pytest.mark.e2e  # real srt and namespaces (quality spec #test-kinds)
+def test_slow_which(case: Case) -> None:
+    case(slow_which)
 
 
 def test_srt_missing(case: Case) -> None:
