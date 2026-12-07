@@ -25,7 +25,6 @@ step: comms #director-relaunch)."""
 
 from __future__ import annotations
 
-import importlib
 import json
 import os
 import re
@@ -34,10 +33,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
-
-if TYPE_CHECKING:
-    from types import ModuleType
+from typing import cast
 
 from testkit import ROOT, Scratch, kit, main, unroute
 
@@ -146,19 +142,18 @@ def bus() -> bool:
     return subprocess.run(probe, capture_output=True, check=False).returncode == 0
 
 
-def herdr_scope() -> ModuleType:
-    """herdr-comms's herdr_scope.py, the kit's reader of agent scopes."""
-    assets = str(ROOT / ".agents" / "skills" / "herdr-comms" / "assets")
-    if assets not in sys.path:
-        sys.path.insert(0, assets)
-    return importlib.import_module("herdr_scope")
-
-
 def own_agent_scope() -> str:
-    """The pane whose kit agent scope this process already runs in, from /proc/self/cgroup;
-    '' when none."""
-    cg = cast("str | None", herdr_scope().agent_scope(os.getpid())) or ""  # a run's binding too
-    m = AGENT_SCOPE.search(cg)
+    """The pane of the kit agent scope this process runs under: its own scope (/proc/self/cgroup)
+    when that is one, else, in a run's scope, the agent scope systemd's own record of that unit
+    binds it to (BindsTo= in the user manager's transient unit file, readable with no manager, as
+    in a qc sandbox); '' when none."""
+    cg = Path("/proc/self/cgroup").read_text().strip()
+    if m := AGENT_SCOPE.search(cg):
+        return m.group(1)
+    unit = Path(f"/run/user/{os.getuid()}/systemd/transient") / cg.rsplit("/", 1)[-1]
+    binds = unit.read_text() if "/user@" in cg and unit.is_file() else ""
+    bound = r"^BindsTo=octo-feather-agent-(w[^/]*:p[^/]*)-[0-9a-f]{8}\.scope$"
+    m = re.search(bound, binds, re.MULTILINE)
     return m.group(1) if m else ""
 
 
@@ -168,9 +163,9 @@ def relaunch_own_scope(s: Scratch) -> None:
     then the relaunch from outside with HERDR_PANE_ID the director's pane. The scope is real, by
     the first path the box gives: (1) a reachable user manager: a new scope for director w0:p1,
     made by systemd-run as herdr-spawn's adopt names one; (2) else the kit agent scope this
-    process already runs in (the qc sandbox reaches no manager; a claimed run starts in its
-    caller's agent scope): its pane is the director's, the shell and the job inherit it. Neither:
-    the scenario fails, naming why."""
+    process already runs under, its own or, inside a run, its caller's (own_agent_scope; the qc
+    sandbox reaches no manager): its pane is the director's, the shell and the job inherit it.
+    Neither: the scenario fails, naming why."""
     reachable = bus()
     pane = "w0:p1" if reachable else own_agent_scope()
     if not pane:
@@ -224,8 +219,9 @@ def relaunch_own_scope_in_run(s: Scratch) -> None:
     """comms #acceptance-director-relaunch-own-scope from inside a run (#1597): relaunch_own_scope
     run as `octo-feather-scratch run probe` runs it in the director pane's agent scope (a real one,
     octo-feather-agent-w0:p1-<hex>.scope), so in a run scope bound to that agent scope, with no user
-    manager reachable inside (as a qc capture's sandbox): its fallback finds the director pane's
-    agent scope through the run scope's binding, and the relaunch is refused there, exit 64."""
+    manager reachable inside (as a qc capture's sandbox): its fallback finds pane w0:p1, the scope
+    made here, as the run scope's BindsTo (systemd's record), and the relaunch is refused there,
+    exit 64."""
     unit = f"octo-feather-agent-w0:p1-{secrets.token_hex(4)}.scope"  # as adopt names it
     for name in ("busctl", "systemctl"):  # the box's real manager makes the run scope
         (s.bin / name).unlink(missing_ok=True)

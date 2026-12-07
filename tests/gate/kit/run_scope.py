@@ -1,5 +1,5 @@
-"""`octo-feather-scratch run KIND -- CMD` in its own transient systemd user scope (#1597; owner
-ruling 2026-12-07 #1541; the rule: scripts/octo-feather-scratch --help, Run scope), end to end
+"""`octo-feather-scratch run KIND -- CMD` (#1597; owner ruling 2026-12-07 #1541; the rule:
+scripts/octo-feather-scratch --help, Run scope), end to end
 against the box's real systemd user manager, as tests/gate/kit/agent_scope.py proves agent scopes:
 the command run as a command, each caller inside an agent scope a scenario makes with the real
 systemd-run (octo-feather-agent-probe-<hex>.scope, or the unit adopt names for pane w1:p1), so
