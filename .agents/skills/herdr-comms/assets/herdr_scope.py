@@ -412,11 +412,14 @@ def live_members(cg: str, own: set[int]) -> list[str]:
 
 
 def pi_session(info: ProcessInfo) -> tuple[Process, str] | None:
-    """The foreground process launched with `--session-id S`, and S."""
+    """The foreground process launched with `--session-id S`, and S; or, its argv rewritten to
+    `pi` (Pi's own title, #1543), the one whose own environ names S (OCTO_FEATHER_SESSION_ID)."""
     for p in info.foreground:
         argv = list(p.argv)
         if "--session-id" in argv[:-1]:
             return p, argv[argv.index("--session-id") + 1]
+        if argv == ["pi"] and environ(p.pid).get("OCTO_FEATHER_SESSION_ID"):
+            return p, environ(p.pid)["OCTO_FEATHER_SESSION_ID"]
     return None
 
 
@@ -434,7 +437,18 @@ def park(pane: str) -> int:
     got = pi_session(info)
     env = environ(got[0].pid) if got else {}
     if got is None or env.get("OCTO_FEATHER_SESSION_ID") != got[1]:
-        sys.stderr.write(f"herdr-close: no herdr-spawn Pi session in {pane}; not parked\n")
+        seen = "; ".join(
+            f"pid {p.pid} argv: {' '.join(p.argv)} (OCTO_FEATHER_SESSION_ID"
+            f" {environ(p.pid).get('OCTO_FEATHER_SESSION_ID') or 'unset'})"
+            for p in info.foreground
+        )
+        sys.stderr.write(
+            f"herdr-close: no herdr-spawn Pi session in {pane}; not parked: looked for its own Pi"
+            " process (argv `--session-id S`, or argv `pi` as Pi rewrites it) with"
+            " OCTO_FEATHER_SESSION_ID=S in that process's own environment; found"
+            f" {seen or 'no foreground process'}. Fix: start the agent with herdr-spawn, or leave"
+            " it running or close it with herdr-close\n"
+        )
         return NOT_SPAWNED
     pi, session = got
     workspace = pane.split(":", 1)[0]
