@@ -61,10 +61,13 @@ Induced once each, the file then removed: a file `prompt-down` refuses the next 
 refuses a blocked agent (`agent_blocked`, nothing sent); a file `prompt-timeout` has the next
 prompt to a found agent submitted (a line in `prompts`) and its wait end at once in `timeout`, as
 a target Herdr never saw start a turn.
-An agent holding `compacting_until` (an epoch time) is a Pi compacting until then: a prompt to it
+An agent holding `compacting_until` (an epoch time) is a Pi compacting until then, one holding
+`compacting_reads` (N) a Pi compacting through its pane's next N `agent read`s (an event the
+stand-in sees, not the clock, so a loaded box loses no window: #1518): a prompt to it
 is queued, not submitted (a line in `queued`), Herdr seeing no turn start (`agent_prompt_stalled`),
 and `agent read` shows Pi's compaction line and each queued text as Pi does (`Steering: TEXT`);
-once that time passed, the next call has Pi take each queued text (a line in `prompts`).
+once that time passed or those reads were made, the next call has Pi take each queued text (a
+line in `prompts`).
 A file `prompt-watch` holding a path makes each `agent prompt` note, a line in `watched`, `yes` or
 `no`: whether that path existed when the prompt was asked (what a sender wrote before it).
 `pane list [--workspace W]` lists every pane, or W's ({pane_id, tab_id, workspace_id,
@@ -147,8 +150,9 @@ class World:
 
     @staticmethod
     def compacting(g: dict[str, object]) -> bool:
-        until = g.get("compacting_until")
-        return isinstance(until, (int, float)) and time.time() < until
+        until, reads = g.get("compacting_until"), g.get("compacting_reads")
+        timed = isinstance(until, (int, float)) and time.time() < until
+        return timed or (isinstance(reads, int) and reads > 0)
 
     def settle(self) -> None:
         """Pi takes what it queued once its compaction ended: each queued text submitted."""
@@ -172,6 +176,9 @@ class World:
         queued = q.read_text().splitlines() if q.exists() else []
         shown = [f"Steering: {x[len(pane) :]}" for x in queued if x.startswith(pane)]
         busy = ["Auto-compacting... (escape to cancel)"] if self.compacting(g) else []
+        if busy and isinstance(reads := g.get("compacting_reads"), int):
+            g["compacting_reads"] = reads - 1  # one of the reads its compaction lasts, made
+            self.save()
         sys.stdout.write("\n".join([" pi", "", *busy, *shown, " > "]) + "\n")
         return 0
 
