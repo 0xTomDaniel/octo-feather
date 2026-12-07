@@ -34,8 +34,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261206T070946Z-2d0da2ff",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T151514Z-89e3d756",
+      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -47,8 +47,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261207T000311Z-e5bdfc07",
-      "commit": "da59bbae40243d2ae162a3a44dba28820912f11b",
+      "record": "20261207T151514Z-fe242700",
+      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
       "tests": [
         "tests/shape.sh"
       ]
@@ -76,8 +76,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261207T073113Z-ebc9a58f",
-      "commit": "a94aa9fe4d2a26d78e483513f017f80fa07577c4",
+      "record": "20261207T151515Z-ab6d5dc7",
+      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -93,8 +93,8 @@
     "acceptance-task-worker-route": {
       "status": "built",
       "pr": 833,
-      "record": "20261207T073114Z-7ef40b28",
-      "commit": "a94aa9fe4d2a26d78e483513f017f80fa07577c4",
+      "record": "20261207T151515Z-963fb38b",
+      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -157,8 +157,8 @@
     "acceptance-stash-guard": {
       "status": "built",
       "pr": 1309,
-      "record": "20261206T070949Z-f5ffb3dd",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T151516Z-9b60b34e",
+      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
@@ -166,8 +166,8 @@
     "acceptance-stash-guard-private-path": {
       "status": "built",
       "pr": 1324,
-      "record": "20261206T070949Z-98338e15",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T151516Z-4d1b9556",
+      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
