@@ -201,7 +201,7 @@ read.
 When the pane's shell is in its own agent scope (as Close an agent names it), park refuses
 while that scope holds any live member other than Pi and the pane's shell: exit
 75, nothing closed, each member listed (pid and command), so a supervisor's
-background job (a CI watch, a gate run) is never ended by park. Wait for it or
+background job (a CI wait, a gate run) is never ended by park. Wait for it or
 end it, then park. With none, and for an unowned pane (no scope: spawned before
 scopes, the hand-started director), park closes PANE's tab, or its whole space
 when that tab is the space's only one (a supervisor in its own space), as
@@ -263,7 +263,8 @@ Exit codes are the contract:
 Never hold your turn in a shell sleep or blocking wait over ~60 s. While one
 runs, every message sent to you queues unread as "Steering" (issue #29, block 3
 smoke). After a brief, end your turn: the result arrives as a new message in
-your pane. Run any long job (`just qc`, a CI watch, a worker) in the background
+your pane. Run any long job (`just qc`, a CI wait: only as the `github-pr` skill's
+Wait For CI says, a worker) in the background
 or in a pane, end your turn, and resume on its completion message or a
 `herdr-say` wake. A supervisor's or the director's background job wakes it
 itself (the up-chain guard refuses a worker's message to its own pane):
