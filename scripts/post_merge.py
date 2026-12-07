@@ -3024,15 +3024,19 @@ def transient(  # noqa: PLR0913 (the unit's parts, each keyword-only)
 
 
 def bounded(run: Sequence[str], limit: int) -> tuple[str, str]:
-    """A fallback unit's run (transient): RUN in its own session, its group killed past LIMIT
-    seconds; its end as systemd names it, (SERVICE_RESULT, status)."""
+    """A fallback unit's run (transient): RUN in its own session, its group killed once LIMIT
+    seconds passed from before its start on the monotonic clock (read each poll, as the map
+    build's cap: the clock the testkit stands in for); its end as systemd names it,
+    (SERVICE_RESULT, status)."""
+    t0 = time.monotonic()
     with subprocess.Popen(run, stdin=subprocess.DEVNULL, start_new_session=True) as p:
-        try:
-            rc = p.wait(limit)
-        except subprocess.TimeoutExpired:
-            os.killpg(p.pid, signal.SIGKILL)
-            p.wait()
-            return "timeout", "killed KILL"
+        while (rc := p.poll()) is None:
+            if (left := limit - (time.monotonic() - t0)) <= 0:
+                os.killpg(p.pid, signal.SIGKILL)
+                p.wait()
+                return "timeout", "killed KILL"
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                p.wait(min(MAP_POLL, left))
     return ("success" if rc == 0 else "exit-code"), f"exited {rc}"
 
 

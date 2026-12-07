@@ -5,8 +5,9 @@ and push runs on main (one in progress ends between two polls; one created later
 later run list), and logs every call. Step 1 stops, exit 1, on a PR not merged and on one merged at
 another head; step 2 (the kit's one CI wait, scripts/ci_wait.py, its polls back to back here:
 OCTO_FEATHER_CI_INTERVAL 0) stops on a red run naming its URL and on no run within the --wait
-bound, and waits out a rate-limited gh answer, told with its reset; all runs concluded success
-passes. Every run ends with a
+bound, and waits out a rate-limited gh answer (real gh's recorded refusal, then its recorded
+`gh api rate_limit`), told as rate_limit reads; all runs concluded success passes. Every run ends
+with a
 one-line summary of each step's outcome, and only gh reads run (rerun safe), asserted after every
 run. Step 3 (issue 397) refreshes a throwaway kit install clone (OCTO_FEATHER_KIT_INSTALL, always
 set here: never the live kit), its origin a local bare repo behind a GitHub URL: the install's own
@@ -28,13 +29,14 @@ prepared once per gate run (testkit Scratch.prepare); each case moves the clones
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
 import sys
 from typing import TYPE_CHECKING
 
-from testkit import HERE, ROOT, Ran, Scratch, kit, main, tool_homes
+from testkit import HERE, ROOT, Ran, Scratch, clock, kit, main, tool_homes
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -48,14 +50,20 @@ PR_FIELDS = "state,headRefOid,mergeCommit,baseRefName,headRefName"
 PIN = "{}.{}.{}".format(*sys.version_info[:3])  # an installed Python: the one running this
 NO_PIN = "3.8.1"  # a Python no box here installs
 TREES = "api/repos/o/r/git/trees"
-# gh api rate_limit as GitHub answered it at the limit (#1533: core 0 until 17:11:04Z), trimmed to
-# the two hourly limits the kit's gh calls spend
-RATE_LIMIT = {
-    "resources": {
-        "core": {"limit": 5000, "used": 5000, "remaining": 0, "reset": 1796577064},
-        "graphql": {"limit": 5000, "used": 912, "remaining": 4088, "reset": 1796577410},
-    }
-}
+# real gh's recorded answers at and about the limit, replayed unchanged (testkit/gh.py)
+LIMITED = json.loads((HERE / "recordings" / "gh-rate-limited.json").read_text())
+# what ci_wait tells of the recorded gh api rate_limit (2026-12-06T23:46:44Z): no hourly limit at 0
+TOLD = "gh rate-limited: no hourly limit at 0 (gh api rate_limit): a secondary limit; waiting 0s"
+
+
+def limited(s: Scratch, start: str, rate_limit: str = "rate_limit") -> None:
+    """gh's next call starting START refused at the limit (a run call with gh run view's recorded
+    refusal, any other with gh api's), then `gh api rate_limit` answered as RATE_LIMIT records."""
+    refused = LIMITED["run_refused" if start.startswith("run ") else "api_refused"][0]
+    s.gh.store("recorded.json", LIMITED[rate_limit])
+    s.gh.store("rate-limited", {"start": start, "recording": refused})
+
+
 # The gh calls post-merge may make: every one a read.
 READS = re.compile(
     r"pr view .*|run list .*|run watch .*|repo view .*|api repos/\S+/git/trees/\S+"
@@ -298,8 +306,8 @@ def main_ci(s: Scratch) -> None:
     """Step 2: a run in progress is polled to its end from the repo's shared run list (no gh run
     watch call), a second workflow joins; every run success: exit 3 (step 8 pending), one line per
     step and the summary; the PR's repo not the install's leaves it unchanged; a rerun the same.
-    A red run stops naming its URL. A rate-limited run list (#1536) is told with the reset GitHub
-    names and waited out, the wait then going on to its end."""
+    A red run stops naming its URL. A rate-limited run list (#1536), rate_limit reading core
+    spent, is told with the reset GitHub names and waited out, the wait then going on to its end."""
     lane = Lane(s)
     m = lane.m
     m12 = m[:12]
@@ -344,15 +352,17 @@ def main_ci(s: Scratch) -> None:
     red_line = f"step 2 main CI: stopped: main CI red on {m12}: check failure "
     says(r, "red", red_line + "https://github.com/o/r/actions/runs/13", summary=STOP2)
     assert "concluded success" not in r.out, f"red: {r.out}"
-    # a rate-limited gh answer during the wait (#1536): told with the reset GitHub names (gh api
-    # rate_limit, the hour of #1533: core at 0 until 17:11:04Z, already past), waited out, the
+    # a rate-limited gh answer during the wait (#1536), gh api rate_limit then reading core spent
+    # (its recording: GitHub's own exhausted answer, the IP limit's, 02:56:16Z reset): told with
+    # that reset and waited out on the clock's stand-in, set a second past it (no real sleep), the
     # wait going on to its end
     lane.store([busy, lint])
-    s.gh.store("api/rate_limit.json", RATE_LIMIT)
-    s.gh.store("rate-limited", "run list")
+    limited(s, "run list", "rate_limit_spent")
+    clock(s, "2026-12-07T02:56:17+00:00")
     r = lane.run(3, "post-merge", "7", H, "--lane", "gh7")
     says(r, "rate limited", f"step 2 main CI: ok: 2 push runs on {m12} concluded success")
-    told = "gh rate-limited: core 0 of 5000 left until 2026-12-06T17:11:04Z (gh api rate_limit)"
+    told = "gh rate-limited: core 0 of 60 left until 2026-12-07T02:56:16Z (gh api rate_limit); "
+    told += "waiting 0s"
     assert told in r.err, f"rate limit not told with its reset: {r.err}"
     assert "api rate_limit" in s.gh.log(), f"reset not read: {s.gh.log()}"
 
@@ -400,14 +410,12 @@ def no_ci(s: Scratch) -> None:
         assert last(r) == GREEN, f"no CI summary: {r.out}"
         lists = [x for x in s.gh.log() if x.startswith("run ")]
         assert len(lists) == 1, f"no CI listed runs again or watched: {s.gh.log()}"
-    # a rate-limited tree read (#1536): told with its reset and waited out, as the run list's
+    # a rate-limited tree read (#1536): told and waited out, as the run list's
     lane.store(wf=None)
-    s.gh.store("api/rate_limit.json", RATE_LIMIT)
-    s.gh.store("rate-limited", "api repos/")
+    limited(s, "api repos/")
     r = lane.run(3, "post-merge", "7", H, "--lane", "gh7", "--wait", "1")
     assert noci in r.out.split("\n"), f"no CI after a rate-limited tree read: {r.out}"
-    told = "gh rate-limited: core 0 of 5000 left until 2026-12-06T17:11:04Z (gh api rate_limit)"
-    assert told in r.err, f"tree read's rate limit not told with its reset: {r.err}"
+    assert TOLD in r.err, f"tree read's rate limit not told: {r.err}"
 
 
 def superseded(s: Scratch) -> None:

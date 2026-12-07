@@ -142,6 +142,11 @@ class _Failed(Exception):  # noqa: N818 (tracker_calls.gh's refusal, as post_mer
     """tracker_calls.gh's refusal, read here before it becomes the caller's ERR."""
 
 
+def _now() -> float:
+    """Now, as epoch seconds (the wall clock a rate limit's reset is told in)."""
+    return dt.datetime.now(dt.timezone.utc).timestamp()
+
+
 def interval() -> int:
     raw = os.environ.get("OCTO_FEATHER_CI_INTERVAL", "")
     return int(raw) if raw.isdigit() else INTERVAL
@@ -209,15 +214,15 @@ def _windows(out: str) -> list[Window]:
 def _limit(*, err: type[Exception]) -> tuple[float, str]:
     """(when the limit GitHub refused for resets, as epoch seconds; why, as told), read from `gh
     api rate_limit`, which GitHub never counts: unread (gh failing), interval() from now; no READ
-    limit at 0, a secondary limit, interval() from now. An answer it rejects: ERR naming the
-    field."""
-    until = time.time() + interval()
+    limit spent (0 left of a limit above 0; a limit of 0 grants none, so none is spent), a
+    secondary limit, interval() from now. An answer it rejects: ERR naming the field."""
+    until = _now() + interval()
     try:
         out = tracker_calls.gh(["api", "rate_limit"], "", err=_Failed)
     except _Failed as e:
         return until, f"gh api rate_limit unread ({e})"
     try:
-        spent = [w for w in _windows(out) if w.remaining == 0]
+        spent = [w for w in _windows(out) if w.remaining == 0 and w.limit > 0]
     except ValueError as e:
         msg = f"gh api rate_limit printed {e}: check the gh on PATH (gh --version)"
         raise err(msg) from e
@@ -231,7 +236,7 @@ def _limit(*, err: type[Exception]) -> tuple[float, str]:
 
 def _hold(until: float, why: str, args: list[str]) -> None:
     """Tell the limit and its reset on stderr, then sleep until it."""
-    wait = max(0.0, until - time.time())
+    wait = max(0.0, until - _now())
     call = f"`gh {' '.join(args[:3])}`"
     told = f"gh rate-limited: {why}; waiting {wait:.0f}s, then {call} again"
     print(told, file=sys.stderr, flush=True)  # noqa: T201 (told as it happens, the wait long)
@@ -358,10 +363,11 @@ def shared(repo: str, fix: str, *, err: type[Exception]) -> list[Run]:
         with path.with_suffix(".lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             d = _answer(path)
-            now = time.time()
+            now = _now()
             if d.get("limited_until", 0) > now:
                 held = d.get("limited_until", 0), d.get("why", "")
-            elif now - d.get("at", 0) < interval() and "runs" in d:
+            # fresh: refreshed within interval(), never later than now (a clock set back)
+            elif 0 <= now - d.get("at", 0) < interval() and "runs" in d:
                 return d["runs"]
             else:
                 try:

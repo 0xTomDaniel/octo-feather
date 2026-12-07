@@ -17,14 +17,14 @@ $ ls ~/.local/state/octo-feather/ci-wait/
 
 Whether a supervisor reads the skill and runs it: the owed eval, docs/owed-evals/1536.md.
 
-Rate limit, red on base 2b23aaad, green at the head (docs/adr/0024): `just test tests/gate/kit/test_lane_post_merge.py -k main_ci`, the head's tests over the base's `scripts/` (2026-12-06). Red as the test stands: base reads its commit's runs and runs `gh run watch` (`runs not read from the shared list of o/r: [... 'run watch 11 --exit-status -R o/r' ...]`). Red with those two assertions set aside, the rate-limit part alone: base stops at the first refusal:
+Rate limit, red on base, green at the head (docs/adr/0024). The refusals are real gh's, recorded and replayed unchanged (tests/gate/kit/testkit/recordings/gh-rate-limited.json: `gh run view` at a spent core limit, 2026-11-13; `gh api` at one, 2026-12-06 17:00:05Z), then the recorded `gh api rate_limit` (2026-12-06T23:46:44Z). An earlier version of these tests replayed a refusal and a rate_limit answer edited by hand (review of f32918f6, block synthetic-recording); they are gone. `just test tests/gate/kit/test_lane_post_merge.py -k "main_ci or no_ci"`, the head's tests over main 66a4ad1d's `scripts/` (2026-12-07): both red. main_ci: base reads its commit's runs and runs `gh run watch` (`runs not read from the shared list of o/r: [... 'run watch 11 --exit-status -R o/r' ...]`). no_ci, the rate-limit part: base stops at the refusal:
 
 ```
-step 2 main CI: stopped: gh run list --commit failed (failed to get runs: HTTP 403: API rate limit exceeded for user ID 1. ...): check gh auth status and the repo of PR #7, then rerun
-AssertionError: .../octo-feather-lane post-merge 7 1234567890abcdef1234567890abcdef12345678 --lane gh7: exit 1, want 3
+step 2 main CI: stopped: gh api repos/{owner}/{repo}/git/trees/ecbd4ffc...  failed (gh: API rate limit exceeded for user ID 26145937. ... 2026-12-06 17:00:05 UTC. ...)
+AssertionError: .../octo-feather-lane post-merge 7 1234567890abcdef1234567890abcdef12345678 --lane gh7 --wait 1: exit 1, want 3
 ```
 
-Green at the head: `just test tests/gate/kit/test_lane_post_merge.py`: 10 passed; the wait tells `gh rate-limited: core 0 of 5000 left until 2026-12-06T17:11:04Z (gh api rate_limit)` and goes on to `step 2 main CI: ok: 2 push runs on ... concluded success`.
+Green at the head: `just test tests/gate/kit/test_lane_post_merge.py tests/gate/kit/test_lane_ci_wait.py`: 14 passed; each rate-limited wait tells `gh rate-limited: no hourly limit at 0 (gh api rate_limit): a secondary limit; waiting 0s, then ...` and goes on to its end. Told with its reset (main_ci): a real exhausted `gh api rate_limit` answer, `rate_limit_spent` in that file, captured 2026-12-07T01:56:23Z from GitHub's unauthenticated limit for this box's IP (core limit 60, separate from the account's), spent by 60 unauthenticated GETs of actions/runs with gh's own request headers (User-Agent `GitHub CLI 2.102.0 Agent/pi`, `Accept: */*`, as `GH_DEBUG=api` shows), so GitHub answers in the compact form it gives gh; the body byte for byte (core 0 of 60, reset 02:56:16Z; its graphql reads 0 of 0: unauthenticated callers get none). The 61st request's refusal (403, headers, body) is kept beside it as provenance. The test waits on the clock's stand-in (TESTKIT_NOW a second past the reset; ci_wait reads now through datetime), never a real sleep: `gh rate-limited: core 0 of 60 left until 2026-12-07T02:56:16Z (gh api rate_limit); waiting 0s`. Red with 1fc221bd's ci_wait (time.time, and 0-of-0 graphql counted as spent): `just test tests/gate/kit/test_lane_post_merge.py -k main_ci` did not end within 120 s (exit 124): it slept toward the real reset.
 
 ## Agent smoke: a supervisor following Wait For CI (rework, review of PR #1550)
 

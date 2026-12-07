@@ -34,11 +34,9 @@ stored `completes` conclusion (no line), so the next list reads it completed, as
 the run ends; exit 1 unless it concluded success. A file
 $FAKE_GH/watch-fails makes every run watch fail as gh does on a rejected token, the run unchanged.
 `gh api PATH --jq .F` prints field F of api/PATH.json, a string bare (a compare's status).
-A file $FAKE_GH/rate-limited holding a request's start (`run list`) refuses the next call so
-starting, once (the file removed), as gh does at an exhausted hourly limit, exit 1: `run list`
-as gh 2.102.0 words it (pkg/cmd/run/list/list.go `failed to get runs: %w`, go-gh's HTTPError
-`HTTP %d: %s (%s)`), any other call as `gh api` printed it on 0xTomDaniel/octo-feather
-(2026-12-06 17:00:05Z); `api rate_limit` answers api/rate_limit.json, as any stored GET.
+A file $FAKE_GH/rate-limited, {"start": a request's start (`run list`), "recording": a recording}
+(the test's: real gh's refusal at an exhausted core limit, testkit/recordings/gh-rate-limited.json),
+answers the next call so starting with that recording, replayed unchanged, once (the file removed).
 run watch's texts are real gh's (gh 2.102.0 on vuejs/core, 2026-11-13; watch() names each call).
 Issue writes print what gh v2.102.0 prints with stdout not a terminal (cli/cli pkg/cmd/issue:
 create/create.go, close/close.go; pkg/cmd/pr/shared/commentable.go): `issue create --title T
@@ -397,19 +395,14 @@ def unresolved(n: str) -> None:
 def limited(a: list[str]) -> None:
     """A stored rate-limited count: this call refused as gh is at the limit (module docstring)."""
     p = STORE / "rate-limited"
-    if not p.is_file() or not request(a).startswith(p.read_text().strip()):
+    held = json.loads(p.read_text()) if p.is_file() else None
+    if held is None or not request(a).startswith(held["start"]):
         return
     p.unlink()
-    why = (
-        "API rate limit exceeded for user ID 1. If you reach out to GitHub Support for help, "
-        "please include the request ID B812:2A12B2:2052A43:22F70CE:6B159495 and timestamp "
-        "2026-12-06 17:00:05 UTC. For more on scraping GitHub and how it may affect your rights, "
-        "please review our Terms of Service (https://docs.github.com/en/site-policy/github-terms/"
-        "github-terms-of-service)"
-    )
-    if a[:2] == ["run", "list"]:
-        die(f"failed to get runs: HTTP 403: {why} (https://api.github.com/repos/o/r/actions/runs)")
-    die(f"gh: {why} (HTTP 403)")
+    r = held["recording"]
+    sys.stdout.write(r["out"])
+    sys.stderr.write(r["err"])
+    sys.exit(r["exit"])
 
 
 def main(a: list[str]) -> None:
