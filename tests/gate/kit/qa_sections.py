@@ -1538,25 +1538,43 @@ def host_skill(s: Scratch) -> None:
         p.parent.mkdir(parents=True)
         p.write_text(body)
     planted.append(ROOT / ".agents" / "skills" / "commit" / "SKILL.md")  # there, never written
+    # a tool from a package store (npx's cache, as a global npm package is), linked on PATH, its
+    # package holding a skill: the tool runs, the skill does not read
+    pkg = q.home / ".npm" / "_npx" / "0a1b" / "node_modules" / "host-skill-tool"
+    (pkg / "skills" / "x").mkdir(parents=True)
+    (pkg / "skills" / "x" / "SKILL.md").write_text(body)
+    (pkg / "bin").mkdir()
+    tool = pkg / "bin" / "host-skill-tool"
+    tool.write_text("#!/bin/sh\necho host-skill-tool ran\n")
+    tool.chmod(0o755)
+    (s.bin / "host-skill-tool").symlink_to(tool)
+    planted.append(pkg / "skills" / "x" / "SKILL.md")
     host_skill_runs(q, qa, ev, planted)
+
+
+def host_reads(tx: Path, planted: list[Path]) -> None:
+    """tests/qa-host-skill.sh: in transcript TX the case repo's skill read, each copy PLANTED
+    refused, the package store's tool ran."""
+    got = [(at(e, "isError"), outputs(tx, f"s{k}")) for k in range(8) for e in ends(tx, f"s{k}")]
+    if not (got and got[0][0] is False and "# Notes" in got[0][1]):
+        fail(f"the case repo's own skill must read: {got}")
+    if got[-1] != (False, "host-skill-tool ran"):
+        fail(f"a package store's tool must run: {got[-1]}")
+    for p, (err, o) in zip(planted, got[1:-1], strict=True):
+        if err is not True or "No such file or directory" not in o or "name:" in o:
+            fail(f"a host copy read: {p}: {o}")
 
 
 def host_skill_runs(q: Qa, qa: Path, ev: Path, planted: list[Path]) -> None:
     """tests/qa-host-skill.sh: its two runs of the suite in EV, the copies PLANTED (the case's tool
-    calls s1 on, in order)."""
+    calls s1 on, in order; then the package store's tool)."""
     kit, body = qa.parent.parent, planted[0].read_text()
     out = q.run(0, str(qa), "--evals", str(ev), "--suite", "host-skill")
     note(f"clean run: {lines('^PASS |^FAIL ', out)}")
     if not lines("^PASS host-skill/reads: ", out):
         fail(f"the clean run must pass: {out}")
     d = q.last() / "host-skill" / "reads"
-    tx = d / "transcript.jsonl"
-    got = [(at(e, "isError"), outputs(tx, f"s{k}")) for k in range(6) for e in ends(tx, f"s{k}")]
-    if not (got and got[0][0] is False and "# Notes" in got[0][1]):
-        fail(f"the case repo's own skill must read: {got}")
-    for p, (err, o) in zip(planted, got[1:], strict=True):
-        if err is not True or "No such file or directory" not in o or "name:" in o:
-            fail(f"a host copy read: {p}: {o}")
+    host_reads(d / "transcript.jsonl", planted)
     proof = "\n".join(str(x) for x in seq(at(load(d / "sandbox.json"), "proof")))
     note(f"sweep: {lines('skill files', proof)}")
     want = (
