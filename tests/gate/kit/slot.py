@@ -69,9 +69,9 @@ import time
 from pathlib import Path
 from typing import IO, TYPE_CHECKING
 
-from lane_post_merge_teardown import World as Teardown
 from testkit import ROOT, Scratch, kit, main, pnpm_store, tool_homes
 from testkit.qc import qc, target
+from testkit.realcase import GH1249, REALCASE, RealCase, recorded
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -874,7 +874,8 @@ def readers_wait(s: Scratch) -> None:
     the reader waits, so the take's flock (LOCK_NB) of the slot is never refused, and once the
     take's run holds the slot the reader sees it. Stepped by locks (stepped), no clock: status
     names the run; a hold under it (the run's pid its ancestor) is nested, not refused; post-merge
-    --wait 0 stops step 8, the run working in the lane's worktree."""
+    --wait 0 on gh1249's real case (testkit.realcase, its recorded tape), lane gh10 archived and
+    its worktree on gh10, stops step 8, the run working in that worktree."""
     world(s)
     s.run([SLOT, "grant", "gh7", "--kind", "heavy"], env=DIRECTOR)  # both files locks made
     slots = s.root / "state" / "octo-feather" / "slots"
@@ -892,24 +893,31 @@ def readers_wait(s: Scratch) -> None:
         out, _ = p.communicate()
     nested = f"nested: under the heavy run {shown}, which holds the slot\n"
     assert (p.returncode, out) == (0, nested), out
-    w = Teardown(s, "pm")
-    w.archived()
-    slots = w.state / "octo-feather" / "slots"
-    slots.mkdir(parents=True)
-    with subprocess.Popen(["/bin/cat"], cwd=w.wt, stdin=subprocess.PIPE, text=True) as live:
-        run = {"pid": live.pid, "lane": "other", "since": "2026-12-01T10:00:00Z", "items": 31}
-        cmd = [kit("octo-feather-lane"), "post-merge", "12", w.h, "--lane", "gh12"]
-        cmd += ["--repo", "o/r", "--wait", "0"]
-        p = subprocess.Popen(cmd, cwd=w.r, env=w.s.env, stdout=subprocess.PIPE, text=True)
+    (s.root / "pm").mkdir()
+    pm = Scratch(s.root / "pm")
+    w = RealCase(pm, GH1249.tape)  # gh answers only from its recorded tape
+    archive = w.lanes / "archive"
+    archive.mkdir()
+    (w.lanes / "gh10.toml").rename(archive / "gh10.toml")  # its archive starts step 8
+    wt = pm.root / "wt"
+    pm.git(w.checkout, "worktree", "add", "-q", "-b", "gh10", str(wt))
+    slots = w.top / "slots"
+    slots.mkdir()
+    head = json.loads(recorded(GH1249.tape, f"pr view 14 --json state,headRefOid -R {REALCASE}"))
+    with subprocess.Popen(["/bin/cat"], cwd=wt, stdin=subprocess.PIPE, text=True) as live:
+        run = {"pid": live.pid, "lane": "gh12", "since": "2026-12-01T10:00:00Z", "items": 31}
+        cmd = [kit("octo-feather-lane"), "post-merge", "14", head["headRefOid"][:12]]
+        cmd += ["--lane", "gh10", "--repo", REALCASE, "--wait", "0"]
+        p = subprocess.Popen(cmd, cwd=w.checkout, env=pm.env, stdout=subprocess.PIPE, text=True)
         with stepped(slots, p, run, settles=False):
             out, _ = p.communicate()
         assert live.stdin is not None
         live.stdin.close()
-    named = f"heavy run pid {live.pid} of lane other since 2026-12-01T10:00:00Z reads {w.wt}"
+    named = f"heavy run pid {live.pid} of lane gh12 since 2026-12-01T10:00:00Z reads {wt}"
     stop = f"step 8 teardown: stopped: teardown waits: {named}; nothing closed or removed"
     assert p.returncode == 1, out
     assert f"\n{stop}: rerun once it ends\n" in out, out
-    assert not w.closes(), f"closed under a live run: {w.closes()}"
+    assert wt.is_dir(), "worktree removed under a live run"
 
 
 if __name__ == "__main__":
