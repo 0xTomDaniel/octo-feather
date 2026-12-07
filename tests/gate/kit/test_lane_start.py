@@ -11,8 +11,10 @@ from lane_start import (
     files,
     help_,
     refused,
+    refused_off_ended,
     rerun,
     started,
+    started_off,
     sub_issue,
     unicode_title,
     unknown_send,
@@ -41,12 +43,24 @@ def test_lane_start_unicode_title(case: Case) -> None:
     "issue-lifecycle#acceptance-lane-start-usage",
     "issue-lifecycle#acceptance-lane-start-carried",
     "issue-lifecycle#acceptance-lane-start-room",
-    "issue-lifecycle#acceptance-lane-start-usage-off",
-    "issue-lifecycle#acceptance-lane-start-usage-off-ended",
     source="tests/gate/kit/lane_start.py",
 )
 def test_lane_start_refused(case: Case) -> None:
     case(refused)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-lane-start-usage-off-ended", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_refused_off_ended(case: Case) -> None:
+    case(refused_off_ended)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-lane-start-usage-off", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_started_off(case: Case) -> None:
+    case(started_off)
 
 
 @pytest.mark.criterion(
