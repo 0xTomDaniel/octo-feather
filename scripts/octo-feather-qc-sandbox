@@ -69,12 +69,14 @@ Setup (this process, outside the judge's namespaces):
      read-denied, so they are masks, never the real dirs; allowAllUnixSockets (Herdr talks over a Unix socket; srt's
      default seccomp filter refuses socket(AF_UNIX)); allowNestedUserNamespaces (a qc run inside the sandbox); the
      network: no host at all for a run with no Pi, else the model hosts of Pi's models.json and auth.json and the
-     kit's web-mcp.json. An eval run (QC_SKILLS=eval, octo-feather-qa) masks every host skill copy too: the agent
-     runtimes' skill folders (~/.claude/skills, ~/.codex/skills, ~/.agents, Pi's skills/, not carved back), the
-     vendored-skill cache (not carved back), ~/.npm, the box's global npm packages, a kept git dir's octo-feather/
-     store (parity kits), the state dir's entries but its live records, HOME's own folders holding no path the run
-     keeps, each untracked entry of the kit's .agents/skills and the spend writer's view of them; its proof sweeps
-     for what is left (7)
+     kit's web-mcp.json. An eval run (QC_SKILLS=eval, octo-feather-qa) masks every host skill copy too, in every
+     home (HOME and each dir under /home, whatever HOME and XDG_STATE_HOME the run got): the agent runtimes' skill
+     folders (~/.claude/skills, ~/.codex/skills, ~/.agents, Pi's skills/, not carved back), the vendored-skill cache
+     (not carved back), ~/.npm, the state dir's entries but this run's live records, a home's own folders holding no
+     path the run keeps (another home holding none: whole), its repos as HOME's (the proof's own line for
+     them), another home's uv cache the run does not use; the box's global npm packages, a kept git dir's
+     octo-feather/ store (parity kits), each untracked entry of the kit's .agents/skills and the spend writer's
+     view of them; its proof sweeps for what is left (7)
   6. env scrubbed (gh, git and Linear credentials, the parent route, a caller's OCTO_FEATHER_SPEND_WRITER; with Pi,
      OCTO_FEATHER_SPEND_WRITER the spend writer at $SCR/ov/sk, step 2); the herdr shim pins the per-run Herdr session
      (OCTO_FEATHER_QC_HERDR names the real binary, for a nested qc); the pi shim counts agents; MISE_STATE_DIR an
@@ -977,6 +979,11 @@ def setup(judge: list[str]) -> NoReturn:
         f"{SK}/scripts/octo-feather-mise-install",
         f"{SK}/.agents/skills/github-pr/scripts",
         j,
+        sys.prefix
+        if sys.prefix != sys.base_prefix
+        else None,  # the venv this script runs in: inner and shims run it
+        HERDR,  # the real binaries the herdr shim and the inner run
+        GH,
     ):
         if m and os.path.exists(m):
             back.append(os.path.realpath(m))
@@ -1008,21 +1015,95 @@ def setup(judge: list[str]) -> NoReturn:
             if depth < REPO_DEPTH:
                 scan(e.path, depth + 1)
 
+    # uv's cache, asked of uv itself, uncoloured (#637: under FORCE_COLOR uv colours even a path). A path that is not
+    # absolute, or names no dir, fails naming what uv printed; an absolute one not there yet (uv never ran under this
+    # HOME) is named in the proof, nothing bound.
+    ucr = run("uv", "--color", "never", "cache", "dir") if shutil.which("uv") else None
+    got = ucr.stdout.rstrip("\n") if ucr and ucr.returncode == 0 else ""
+    absent = bool(got) and not os.path.lexists(got)
+    bad = not got.startswith("/") or any(ch < " " or ch == "\x7f" for ch in got)
+    if got and (bad or not (os.path.isdir(got) or absent)):
+        die(f"uv --color never cache dir printed {got!r}: not a directory")
+    UC = got if got and not absent else ""
+    ucn = got if absent else ""
     scan(HM, 1)
     # An eval run (QC_SKILLS=eval, octo-feather-qa) hides every host skill copy (quality spec
-    # #acceptance-eval-no-host-skill): HOME's own folders (non-dot entries) that hold no path the run keeps are
-    # masked whole, so a repo inside one needs no mask of its own.
+    # #acceptance-eval-no-host-skill), in every home: HOME and each dir under /home, whatever HOME and
+    # XDG_STATE_HOME this run was given (a scratch HOME leaves the caller's real one readable otherwise). In each: its
+    # repos masked as HOME's are; its own folders (non-dot entries) that hold no path the run keeps masked whole (a
+    # home other than HOME holding none: the whole home); the agent runtimes' skill folders, npm's dir, and its
+    # octo-feather state dir's entries (but this run's live records and state dir); in a home other than HOME, its
+    # vendored-skill cache, uv's cache and Pi's skills/ too (HOME's: masked with the cache dir and Pi's dir, S), each
+    # unless the run uses it. Then the box's global npm packages, a kept git dir's octo-feather/ store (parity kits)
+    # and each untracked entry of the kit's .agents/skills. A repo inside a mask needs no mask of its own; the
+    # proof's sweep (7) finds whatever no rule here names.
     emask: list[str] = []
+    homes = [HM]
     if evalm:
-        need = [wtp, KUT, *back, *cpath, *cpre, *(p for p in E.get("QC_KEEP", "").split("\n") if p)]
-        emask += [
-            e.path
-            for e in sorted(os.scandir(HM), key=lambda e: e.name)
-            if not e.name.startswith(".")
-            and e.is_dir(follow_symlinks=False)
-            and not any(within(os.path.realpath(k), e.path) for k in need)
+        need = [
+            os.path.realpath(k)
+            for k in (wtp, KUT, RS, UC, *back, *cpath, *cpre, *E.get("QC_KEEP", "").split("\n"))
+            if k
         ]
-        repos[:] = [r for r in repos if not any(within(r, m) for m in emask)]
+        if os.path.isdir("/home"):
+            homes += sorted(
+                {
+                    os.path.realpath(e.path)
+                    for e in os.scandir("/home")
+                    if e.is_dir(follow_symlinks=False)
+                }
+                - {HM}
+            )
+        for h in homes[1:]:
+            scan(h, 1)
+
+        def kept_in(p: str) -> bool:
+            return any(within(k, p) for k in need)
+
+        def entries(d: str, *, dots: bool = True) -> list[str]:
+            try:
+                es = sorted(os.scandir(d), key=lambda e: e.name)
+            except OSError:
+                return []
+            return [
+                e.path
+                for e in es
+                if (dots or not e.name.startswith(".")) and e.is_dir(follow_symlinks=False)
+            ]
+
+        live = (f"{TOP}/lanes", f"{TOP}/sessions")  # masked below as live records, watched
+        for h in homes:
+            if h != HM and not kept_in(h):
+                emask.append(h)
+                continue
+            emask += entries(h, dots=False)
+            emask += [f"{h}/{n}" for n in (".claude/skills", ".codex/skills", ".agents", ".npm")]
+            if h != HM:
+                emask += [
+                    f"{h}/.pi/agent/skills",
+                    f"{h}/.cache/octo-feather/skillfile",
+                    f"{h}/.cache/uv",
+                ]
+            emask += entries(f"{h}/.local/state/octo-feather")
+        emask += [*entries(TOP), "/usr/lib/node_modules", "/usr/local/lib/node_modules"]
+        emask += [f"{g}/octo-feather" for g in commons]  # a kept git dir's kit store (parity kits)
+        emask = [
+            p
+            for p in dict.fromkeys(emask)
+            if os.path.isdir(p) and not os.path.islink(p) and p not in live and not kept_in(p)
+        ]
+        # untracked entries of the kit under test's skills (ignored ones too): only its tracked skills are offered
+        if os.path.lexists(f"{KUT}/.git"):
+            r = run("git", "-C", KUT, "ls-files", "-z", "-o", "--directory", "--", ".agents/skills")
+            emask += [f"{KUT}/{x.rstrip('/')}" for x in r.stdout.split("\0") if x]
+        emask = [m for m in emask if not any(m != o and within(m, o) for o in emask)]
+        repos[:] = sorted({r for r in repos if not any(within(r, m) for m in emask)})
+        # a mask inside a repo mask: that mask hides it, unless it lies in a path bound back there
+        emask = [
+            m
+            for m in emask
+            if not any(within(m, r) for r in repos) or any(within(m, b) for b in back)
+        ]
     repos.sort()
     rmask: list[
         tuple[str, list[str], list[str]]
@@ -1050,17 +1131,6 @@ def setup(judge: list[str]) -> NoReturn:
         return out
 
     jpath, jpre = swap(cpath), swap(cpre)
-    # uv's cache, asked of uv itself, uncoloured (#637: under FORCE_COLOR uv colours even a path). A path that is not
-    # absolute, or names no dir, fails naming what uv printed; an absolute one not there yet (uv never ran under this
-    # HOME) is named in the proof, nothing bound.
-    ucr = run("uv", "--color", "never", "cache", "dir") if shutil.which("uv") else None
-    got = ucr.stdout.rstrip("\n") if ucr and ucr.returncode == 0 else ""
-    absent = bool(got) and not os.path.lexists(got)
-    bad = not got.startswith("/") or any(ch < " " or ch == "\x7f" for ch in got)
-    if got and (bad or not (os.path.isdir(got) or absent)):
-        die(f"uv --color never cache dir printed {got!r}: not a directory")
-    UC = got if got and not absent else ""
-    ucn = got if absent else ""
     shimless = ":".join(p for p in E.get("PATH", "").split(":") if p and p != f"{SCR}/bin")
     realpi = shutil.which("pi", path=shimless) or ""
     if realpi and os.path.realpath(realpi).startswith(f"{SCR}/bin/"):
@@ -1279,28 +1349,7 @@ def setup(judge: list[str]) -> NoReturn:
 
     # S. srt's policy.
     deny: list[str] = ["/tmp", HC]
-    if evalm:  # the eval masks (S, QC_SKILLS=eval): docs/adr/0022, the sandbox paragraph
-        emask += [
-            p
-            for p in (
-                f"{HOME}/.claude/skills",  # agent runtimes' own skill folders
-                f"{HOME}/.codex/skills",
-                f"{HOME}/.agents",
-                f"{HOME}/.npm",  # npm's cache and npx's packages
-                "/usr/lib/node_modules",  # the box's global npm packages
-                "/usr/local/lib/node_modules",
-                *(f"{g}/octo-feather" for g in commons),  # a kept git dir's kit store (parity kits)
-                *(f"{TOP}/{n}" for n in (sorted(os.listdir(TOP)) if os.path.isdir(TOP) else [])),
-            )
-            if os.path.isdir(p)
-            and not os.path.islink(p)
-            and p not in (f"{TOP}/lanes", f"{TOP}/sessions")  # live records: masked below, watched
-            and not any(within(k, p) for k in (wtp, KUT, RS))
-        ]
-        # untracked entries of the kit under test's skills (ignored ones too): only its tracked skills are offered
-        if os.path.lexists(f"{KUT}/.git"):
-            r = run("git", "-C", KUT, "ls-files", "-z", "-o", "--directory", "--", ".agents/skills")
-            emask += [f"{KUT}/{x.rstrip('/')}" for x in r.stdout.split("\0") if x]
+    if evalm:  # the eval masks (S, QC_SKILLS=eval): computed with the repo masks; docs/adr/0022
         deny += emask
     allow_r: list[str] = []
     allow_w: list[str] = []
@@ -1375,7 +1424,7 @@ def setup(judge: list[str]) -> NoReturn:
         if not nopi:
             allow_w += [f"{PI}/{n}" for n in pis]
     # srt's convenience write dirs: masks, never the real dirs (inside a whole ~/.npm mask, that mask covers it)
-    deny += [f"{HOME}/.claude/debug"] + ([] if f"{HOME}/.npm" in emask else [f"{HOME}/.npm/_logs"])
+    deny += [f"{HOME}/.claude/debug"] + ([] if f"{HM}/.npm" in emask else [f"{HOME}/.npm/_logs"])
     allow_w += [wtp, f"{SCR}/pyc"] + ([UC] if UC else [])
     allow_r += [p for p in ro_binds if any(within(p, d) for d in deny)]
     hosts = [] if nopi else hosts_for_pi(PI)
@@ -1482,12 +1531,20 @@ def setup(judge: list[str]) -> NoReturn:
         jenv["QC_SCREENSHOTS"] = f"{SCR}/shots"
     if QA:  # the bound runs, never the caller's path
         jenv["OCTO_FEATHER_QA_DIR"] = f"{SB}/qa"
-    # the eval masks as the proof names them: the state dir's entries one item
-    tops = [m for m in emask if os.path.dirname(m) == TOP]
+    # the eval masks as the proof names them: a state dir's entries one item
+    sts = {TOP} | {f"{h}/.local/state/octo-feather" for h in homes}
+    tops = [m for m in emask if os.path.dirname(m) in sts]
     shown = [m for m in emask if m not in tops] + [
         p for p in (f"{PI}/skills", VC) if evalm and os.path.isdir(p)
     ]
-    shown += [f"{TOP}/* but its live records ({len(tops)} entries)"] if tops else []
+    for d in sorted(sts):
+        n = sum(1 for m in tops if os.path.dirname(m) == d)
+        if n:
+            shown.append(
+                f"{d}/* but this run's live records ({n} entries)"
+                if d == TOP
+                else f"{d}/* ({n} entries)"
+            )
     inner = {
         "S": S,
         "SCR": SCR,
@@ -1508,6 +1565,7 @@ def setup(judge: list[str]) -> NoReturn:
         "qa": QA,
         "masked": masked,
         "repos": [[r, "/".join(nm)] for r, _, nm in rmask],
+        "homes": homes,
         "kview": kview,
         "pyc": f"{SCR}/pyc",
         "opens_sock": RSOCK if E.get("QC_OPENS") == "judge" else "",
@@ -1848,19 +1906,21 @@ def sweep(c: dict[str, Any]) -> tuple[bool, str]:
     """An eval run's skill sweep (7, quality spec #acceptance-eval-no-host-skill): every SKILL.md the judge can open,
     found by a walk of the sandbox as the judge sees it, each in an allowed place (the kit under test's tracked
     skills, the case repo), an exception named with its reason, or outside them, which fails the run naming it.
-    The walk: each top-level dir of / but /proc, /sys, /dev (the kernel's, no file of a user) and /home, whose only
-    parts walked are HOME and the trees the run keeps (another user's home is not swept: a stated limit); then HOME,
-    the kit under test, the case repo and what is bound back; symlinked dirs not followed (their targets lie in the
-    walk, but for those three pruned dirs and other homes). Masks are empty tmpfs: walking one costs one dir. Not
+    The walk: each top-level dir of / but /proc, /sys, /dev (the kernel's, no file of a user), so every home under
+    /home, the caller's real one under a scratch HOME included; then HOME, the kit under test, the case repo and what
+    is bound back; symlinked dirs not followed (their targets lie in the walk, but for those three pruned dirs). A
+    dir the judge cannot list holds nothing it can read. Masks are empty tmpfs: walking one costs one dir. Not
     walked, its files one exception: uv's cache (UC), the run's package store (its size alone would double the
-    sweep's cost on the factory box). Its cost per run, measured on the factory box (2026-12-07, 5 runs by hand): 0.30 to
-    0.59 s wall, 0.27 to 0.38 s CPU, 16,020 dirs walked; walking uv's cache too would add some 104,000 dirs."""
+    sweep's cost on the factory box). Its cost per run, measured on the factory box
+    (2026-12-07, 5 runs by hand each): real HOME 0.32 to 0.40 s wall and CPU, 18,166 dirs; a scratch HOME (the real
+    home then swept as another home) 0.36 to 0.39 s, 19,919 dirs; under load (a just fast beside it, load average 23) 0.34 to
+    0.69 s wall, 0.34 to 0.66 s CPU."""
     t0, c0 = time.monotonic(), time.process_time()
     home = os.path.realpath(os.environ["HOME"])
     kut, wt = c["kept"][0], os.path.realpath(c["WT"])
     uc = c["UC"] and os.path.realpath(c["UC"])
     tracked = set(c["skills"]["tracked"])
-    roots = [f"/{e}" for e in sorted(os.listdir("/")) if e not in ("proc", "sys", "dev", "home")]
+    roots = [f"/{e}" for e in sorted(os.listdir("/")) if e not in ("proc", "sys", "dev")]
     roots += [home, *c["kept"], *(os.path.realpath(p) for p in c["robinds"])]
     found: list[str] = []
     nd = 0
@@ -1928,8 +1988,8 @@ def sweep(c: dict[str, Any]) -> tuple[bool, str]:
             out.append(p)
     secs, cpu = time.monotonic() - t0, time.process_time() - c0
     how = (
-        f"swept {nd} dirs in {secs:.2f} s, {cpu:.2f} s CPU: / but /proc, /sys, /dev and /home, then HOME {home}, "
-        f"the kit, the case repo and what is bound back"
+        f"swept {nd} dirs in {secs:.2f} s, {cpu:.2f} s CPU: / but /proc, /sys, /dev (every home under /home"
+        f" included), then HOME {home}, the kit, the case repo and what is bound back"
     )
     if out:
         return False, (
@@ -2314,6 +2374,7 @@ def inner(cfgp: str) -> NoReturn:
     rl: list[str] = []
     rgone: list[str] = []  # removed since setup (a lane's worktree teardown): hidden
     repo_masks: list[tuple[str, str]] = c["repos"]
+    ol: list[str] = []  # repos of the other homes (an eval run), listed apart
     for r, nmn in repo_masks:
         rel = r[len(HM) + 1 :] if r.startswith(HM + "/") else r
         try:
@@ -2325,15 +2386,25 @@ def inner(cfgp: str) -> NoReturn:
             g = str(e)
         if g != nmn:
             rbad.append(f"{r} shows [{g}]")
-        rl.append(rel + (f" [{nmn.replace('/', ' ')}]" if nmn else ""))
+        (rl if within(r, HM) else ol).append(rel + (f" [{nmn.replace('/', ' ')}]" if nmn else ""))
     kept = c["kept"]
+    others = c["homes"][1:]
+    hb = [b for b in kept[2:] if not any(within(b, h) and not within(b, HM) for h in others)]
     vis = f"visible: kit under test {kept[0]}, worktree {kept[1]}" + (
-        f"; bound back read-only: {', '.join(kept[2:])}" if len(kept) > len(kept[:2]) else ""
+        f"; bound back read-only: {', '.join(hb)}" if hb else ""
     )
-    if c["repos"]:
+    if ol or others:
+        ob = [b for b in kept[2:] if b not in hb]
+        say(
+            f"ok   other homes (an eval run): {', '.join(others) or 'none'}; {len(ol)} git repos there masked as HOME's are"
+            + (f": {', '.join(ol)}" if ol else "")
+            + (f"; bound back read-only: {', '.join(ob)}" if ob else "")
+            + " (each checked in the line below)"
+        )
+    if rl or rbad:
         check(
             not rbad,
-            f"other repos hidden: {len(c['repos'])} git repos under {HM} (up to 3 levels down, dot-dirs aside), each a tmpfs mask listing only what is bound back"
+            f"other repos hidden: {len(rl)} git repos under {HM} (up to 3 levels down, dot-dirs aside), each a tmpfs mask listing only what is bound back"
             + (f" (NOT: {' '.join(rbad)})" if rbad else "")
             + f": {', '.join(rl)}"
             + (f"; {len(rgone)} gone since setup: {', '.join(rgone)}" if rgone else "")
