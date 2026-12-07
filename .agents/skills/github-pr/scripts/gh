@@ -137,7 +137,7 @@ def item_list(kind, args):
     check_repo(o)
     if pos: miss(f"unexpected argument {pos[0]}")
     if o.get("template"): miss("--template not supported by the snapshot shim; use --json/--jq")
-    if kind == "pr": rows = [load(f"pr/{p['number']}.json") or p for p in load("pr-list.json")]
+    if kind == "pr": rows = [load(f"pr/{p['number']}.json") or p for p in (load("pr-list.json") or ())]
     else: rows = load("issue-list.json")
     st = o.get("state", "open").lower()
     want = {"open": ["OPEN"], "closed": ["CLOSED", "MERGED"], "merged": ["MERGED"], "all": None}.get(st, "bad")

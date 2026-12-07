@@ -8,6 +8,7 @@ import pytest
 from qc_gh import (
     diff_too_large,
     kit_on_kit,
+    no_pr_list,
     notes_query,
     refused_args,
     snapshot_misses,
@@ -36,6 +37,10 @@ def test_status_commit_owner(case: Case) -> None:
 
 def test_snapshot_misses(case: Case) -> None:
     case(snapshot_misses)
+
+
+def test_no_pr_list(case: Case) -> None:
+    case(no_pr_list)
 
 
 def test_diff_too_large(case: Case) -> None:
