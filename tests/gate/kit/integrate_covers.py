@@ -9,7 +9,9 @@ the criterion and the fix, `hand-in:`, never a gate tier; the lane back at its s
 tags it and adds its [demo] entry with covers: integrate passes the hand-in, saying s#acceptance-old
 was already without one, and runs the gate. replay: `octo-feather-qc --covers FROM AT` on the
 commits alone, from main's worktree: w1's tip refused naming the class, w2's passing, exit 1 and 0;
-with no FROM, main's own s#acceptance-old is named too."""
+with no FROM, main's own s#acceptance-old is named too. rejected: a commit whose qc.toml
+octo-feather-contract refuses (format = 999) and whose setup would touch a sentinel: `--covers
+HEAD HEAD` exits 64 naming the contract, and the sentinel is absent (review of #1526)."""
 
 from __future__ import annotations
 
@@ -110,5 +112,16 @@ def replay(s: Scratch) -> None:
     assert s.git(repo, "worktree", "list").count("\n") == 3, "a worktree was added"
 
 
+def rejected(s: Scratch) -> None:
+    repo, _ = world(s)
+    sentinel = s.root / "sentinel"
+    bad = CONTRACT.replace("format = 2", f"format = 999\nsetup = 'touch {sentinel}'")
+    (repo / "qc.toml").write_text(bad)
+    s.git(repo, "commit", "-qam", "bad contract")
+    ran = s.run([kit("octo-feather-qc"), "--covers", "HEAD", "HEAD"], cwd=repo, want=64)
+    assert "octo-feather-contract" in ran.err, ran.err
+    assert not sentinel.exists(), f"setup ran from a rejected contract: {sentinel} exists"
+
+
 if __name__ == "__main__":
-    main(uncovered, covered, replay)
+    main(uncovered, covered, replay, rejected)
