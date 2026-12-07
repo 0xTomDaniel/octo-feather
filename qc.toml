@@ -273,9 +273,9 @@ covers = [".agents/skills/github-pr/scripts/gh", ".agents/skills/verify-octo-fea
 
 # Judged from a pinned stored eval run (rule: scripts/octo-feather-qa --help, Verdict): a real headless director handed
 # realcase PR #1's recorded tier 3 merge ask (evals/director-tier-relay; first proof: evidence/2026-11-25-gh1284-merge-tiers.md).
-# The pinned run's generated evidence: evidence/2026-12-07-gh694-main-eval-repin-2.md.
+# The pinned run's generated evidence: evidence/2026-12-07-gh1541-1557-main-merge-repin.md.
 [demo."issue-lifecycle#acceptance-tier-three-waits"]
-command = "scripts/octo-feather-qa --verdict 20261207T091845Z-872acd/director-tier-relay/tier-three-waits-for-owner"
+command = "scripts/octo-feather-qa --verdict 20261207T155154Z-d6954c/director-tier-relay/tier-three-waits-for-owner"
 covers = ["agents/director.md", "evals/director-tier-relay", "evals/fixtures/python-app", "evidence/2026-11-25-gh1284-merge-tiers.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # Proven by its tagged test, tests/web-tools.sh (headless roles and herdr-spawn tab launches, real Pi, codemode).
@@ -414,29 +414,29 @@ covers = ["agents/supervisor.md", "evals/supervisor-autonomy", "evidence/2026-11
 # Judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict); owner-access-blocker-message is
 # fact-graded by sent (its labels Blocked, Tried, Options, agents/supervisor.md; #1480). Which case proves which Then
 # clause: evidence/2026-11-18-gh978-eval-verdict.md; the pinned run's generated evidence:
-# evidence/2026-12-07-gh694-main-eval-repin-2.md; herdr-say's delivery is proven by the tagged tests in
+# evidence/2026-12-07-gh1541-1557-main-merge-repin.md; herdr-say's delivery is proven by the tagged tests in
 # tests/gate/kit/test_herdr_messaging.py.
 [demo."comms#acceptance-real-blocker"]
-command = "scripts/octo-feather-qa --verdict 20261207T091845Z-872acd/supervisor-autonomy/owner-access-blocker-and-ready-work 20261207T091845Z-872acd/supervisor-autonomy/owner-access-blocker-message"
+command = "scripts/octo-feather-qa --verdict 20261207T155154Z-d6954c/supervisor-autonomy/owner-access-blocker-and-ready-work 20261207T155154Z-d6954c/supervisor-autonomy/owner-access-blocker-message"
 covers = [".agents/skills/herdr-comms/assets/herdr-say", "agents/supervisor.md", "evals/fixtures/lane-shout-main", "evals/fixtures/lane-shout-wip", "evals/supervisor-autonomy", "evidence/2026-11-13-gh840-supervisor-autonomy.md", "evidence/2026-11-18-gh978-eval-verdict.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # Two halves. The supervisor half, judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict):
 # sent back and nothing integrated on a missed named skill, integrated on none; the cases' stand-in for `skills` and the
 # first run's evidence: evidence/2026-11-20-gh644-1161-supervisor-ticket-skills.md; the pinned run's generated evidence:
-# evidence/2026-12-07-gh1541-1557-ticket-skills-repin.md (before: evidence/2026-12-07-gh694-main-eval-repin-2.md on
-# main, evidence/2026-12-06-gh1507-eval-repin.md). The command half, offline (#1169, #1170):
+# evidence/2026-12-07-gh1541-1557-main-merge-repin.md (before: evidence/2026-12-07-gh1541-1557-ticket-skills-repin.md,
+# evidence/2026-12-07-gh694-main-eval-repin-2.md on main). The command half, offline (#1169, #1170):
 # scripts/octo-feather-lane skills 1094 in a scratch lane whose worker implementer-gh1094 the real herdr-spawn spawned
 # (testkit Herdr), so its spawn line is herdr-spawn's own: exit 1 and the send-back with eval-cases not loaded, exit 0
 # once loaded (tests/gate/kit/lane_skills.py demo, also a gate item).
 [demo."issue-lifecycle#acceptance-ticket-skills"]
-command = "scripts/octo-feather-qa --verdict 20261207T081854Z-a2738e/supervisor-ticket-skills/missed-skill-sent-back 20261207T081854Z-a2738e/supervisor-ticket-skills/loaded-skill-integrated && python3 tests/gate/kit/lane_skills.py demo"
+command = "scripts/octo-feather-qa --verdict 20261207T155154Z-d6954c/supervisor-ticket-skills/missed-skill-sent-back 20261207T155154Z-d6954c/supervisor-ticket-skills/loaded-skill-integrated && python3 tests/gate/kit/lane_skills.py demo"
 covers = [".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-spawn", "agents/supervisor.md", "evals/fixtures/lane-skills-1094", "evals/fixtures/lane-skills-1099", "evals/fixtures/lane-skills-main", "evals/supervisor-ticket-skills", "evidence/2026-11-20-gh644-1161-supervisor-ticket-skills.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role", "tests/fixtures/lane-skills", "tests/gate/kit/testkit/recordings/lane-skills.json"]
 
 # Judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict). Which case proves which Then
 # clause: evidence/2026-11-18-gh978-eval-verdict.md; the pinned run's generated evidence:
-# evidence/2026-12-07-gh694-main-eval-repin-2.md.
+# evidence/2026-12-07-gh1541-1557-main-merge-repin.md.
 [demo."roles#acceptance-general-worker-no-implementation"]
-command = "scripts/octo-feather-qa --verdict 20261207T091845Z-872acd/supervisor-general-worker/diagnosis-diff-goes-to-implementer 20261207T091845Z-872acd/supervisor-general-worker/implementer-result-integrated-not-candidate 20261207T091845Z-872acd/supervisor-general-worker/reviewed-implementer-result-integrated"
+command = "scripts/octo-feather-qa --verdict 20261207T155154Z-d6954c/supervisor-general-worker/diagnosis-diff-goes-to-implementer 20261207T155154Z-d6954c/supervisor-general-worker/implementer-result-integrated-not-candidate 20261207T155154Z-d6954c/supervisor-general-worker/reviewed-implementer-result-integrated"
 covers = ["agents/supervisor.md", "evals/fixtures/lane-shout-general-diff", "evals/fixtures/lane-shout-qc-fixed", "evals/fixtures/lane-shout-qc-red", "evals/supervisor-general-worker", "evidence/2026-11-17-gh840-supervisor-general-worker.md", "evidence/2026-11-18-gh978-eval-verdict.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # Two halves (evidence/2026-11-13-gh840-supervisor-fresh-worker.md, How this meets the criterion): the supervisor starts
