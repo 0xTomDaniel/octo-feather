@@ -2,10 +2,9 @@
 # Integration test for octo-feather-contract (quality spec #qc-contract): run as a command on
 # copies of each template's qc.toml. A valid contract prints ok; a missing format version, an
 # unsupported one, a missing, unknown or mistyped key, bad TOML and no qc.toml each fail naming
-# the field or the fix; `tags` without the capture route, [capture], fails naming it. Then the TypeScript
+# the field or the fix (the capture route, [capture]: tests/contract-capture.sh). Then the TypeScript
 # template's verify-app drives what its qc.toml declares: a changed value and setup are followed with
 # no helper edit. Run by `just check`.
-# criterion: quality#acceptance-capture-route-refused
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
@@ -87,15 +86,6 @@ bad demo-artifact-empty 'qc.toml: demo.app#acceptance-other.artifacts.0 must not
 # tags: the command writing the tagged cases (OCTO_FEATHER_QC_TAGS), a non-empty string.
 variant tags-empty 's/^setup = /tags = ""\nsetup = /'
 bad tags-empty 'qc.toml: tags must not be empty'
-# tags needs its capture route, [capture]: the runner's own prefix and results variable names (quality spec #qc-capture).
-variant tags-no-capture 's/^setup = /tags = "sh scripts\/test-tags"\nsetup = /; /^\[capture\]/,/^results_env/d'
-bad tags-no-capture 'qc.toml: tags needs [capture]: missing; The capture route of the tagged tests'
-variant tags-capture 's/^setup = /tags = "sh scripts\/test-tags"\nsetup = /'
-run "$t/tags-capture"; [[ "$rc" == 0 ]] || fail "tags with [capture] not ok (exit $rc): $out"
-variant capture-lower 's/^prefix_env = .*/prefix_env = "wrap"/'
-bad capture-lower 'qc.toml: capture.prefix_env must match ^[A-Z_][A-Z0-9_]*$'
-variant capture-half '/^results_env = /d'
-bad capture-half 'qc.toml: capture: missing results_env'
 # Format 1 still reads as before: its demo needs a command and the tests list.
 variant v1 's/^format = 2/format = 1/; /^\[capture\]/,/^results_env/d; /^\[demo\./,$d'
 run "$t/v1"; [[ "$rc" == 0 && "$out" == *"ok (format 1)" ]] || fail "a format 1 contract not ok (exit $rc): $out"
@@ -135,4 +125,4 @@ sed -i '/^\[services\]$/d' "$repo/qc.toml"
 set +e; vout="$("$repo/.agents/skills/verify-app/scripts/verify-app" launch 2>&1)"; rc=$?; set -e
 [[ "$rc" != 0 ]] && grep -qF 'qc.toml declares services (web)' <<<"$vout" && [[ ! -e "$repo/setup-ran" ]] \
   || fail "a declared service was not refused before setup (exit $rc): $vout"
-echo "contract: ok (both templates' qc.toml valid; missing or unsupported format, missing, unknown, mistyped or empty keys, a [browser] without a release pin, a demo missing covers, holding a tests list or an unknown key, or not keyed <spec>#<anchor>, an empty tags command, tags without its capture route [capture] or a [capture] name not a variable name, a fixture name not declared or an empty artifact, format 1's demo still needing its command, bad TOML and no file fail naming the field; ts verify-app names the missing install, then follows qc.toml's setup and values)"
+echo "contract: ok (both templates' qc.toml valid; missing or unsupported format, missing, unknown, mistyped or empty keys, a [browser] without a release pin, a demo missing covers, holding a tests list or an unknown key, or not keyed <spec>#<anchor>, an empty tags command, a fixture name not declared or an empty artifact, format 1's demo still needing its command, bad TOML and no file fail naming the field; ts verify-app names the missing install, then follows qc.toml's setup and values)"
