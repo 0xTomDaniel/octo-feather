@@ -258,7 +258,9 @@ def tree_line(evals: Path, fx: object, scratch: Path) -> str:
     """A --trees line's last field for case fixture FX (schema.md, Fixtures); raises FixtureError on a refused base."""
     if isinstance(fx, dict):
         f = cast("dict[str, object]", fx)
-        return f"history {f.get('repo')}@{f.get('commit')}"
+        ov = f.get("overlay")
+        return f"history {f.get('repo')}@{f.get('commit')}" + (
+            f" overlay {tree_sha(fixture_tree(evals, ov, scratch))}" if isinstance(ov, str) else "")
     return tree_sha(fixture_tree(evals, str(fx), scratch))
 
 
@@ -1108,6 +1110,10 @@ def tree_file(evals: Path, tree: object, rel: str) -> str | None:
     if not isinstance(tree, dict):
         return None
     fx = cast("dict[str, object]", tree)
+    ov = fx.get("overlay")   # copied over the commit's tree (schema.md, Case): its file wins
+    o = read_tree(evals, ov) if isinstance(ov, str) and FIXTURE_NAME.fullmatch(ov) else None
+    if o is not None and (o / rel).is_file():
+        return (o / rel).read_text(encoding="utf-8", errors="replace")
     repo, c = history_repo(fx.get("repo"), evals), fx.get("commit")
     if repo is None or not (isinstance(c, str) and SHA.fullmatch(c)):
         return None
@@ -1186,10 +1192,17 @@ def history_repo(name: object, evals: Path) -> Path | None:
 
 
 def check_history(at: str, fx: object, errs: list[str], evals: Path, field: str = "fixture") -> None:
-    """A history fixture {repo, commit} at FIELD (schema.md, Case): repo known, commit a full sha the repo holds."""
+    """A history fixture {repo, commit, optional overlay} at FIELD (schema.md, Case): repo known, commit a full sha
+    the repo holds, overlay (the case's own fixture only) a fixture dir."""
     f = cast("dict[str, object]", fx)
     errs.extend(f"{at}: field {field}.{k}: missing" for k in sorted({"repo", "commit"} - set(f)))
-    errs.extend(f"{at}: field {field}.{k}: unknown field" for k in sorted(set(f) - {"repo", "commit"}))
+    errs.extend(f"{at}: field {field}.{k}: unknown field" for k in sorted(set(f) - {"repo", "commit", "overlay"}))
+    ov = f.get("overlay")
+    if "overlay" in f and field != "fixture":
+        errs.append(f"{at}: field {field}.overlay: only the case's own fixture takes an overlay (copied once onto main)")
+    elif "overlay" in f and not (isinstance(ov, str) and FIXTURE_NAME.fullmatch(ov) and ov not in (".", "..", POOL)
+                                       and (evals / "fixtures" / ov).is_dir()):
+        errs.append(f"{at}: field {field}.overlay: no fixture dir {evals / 'fixtures' / str(ov)}")
     repo = history_repo(f.get("repo"), evals)
     if "repo" in f and repo is None:
         errs.append(f"{at}: field {field}.repo: {f['repo']!r} is not kit (the kit's own repository) or self (the git"

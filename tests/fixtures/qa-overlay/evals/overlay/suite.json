@@ -1,0 +1,10 @@
+{
+  "suite": "overlay",
+  "kind": "role-transcript",
+  "description": "A case on the suites' own repository at a commit with the overlay fixture spool copied over it (tests/gate/kit/qa_sections.py overlay): the role sees the ignored spool file untracked and the overlaid skill copy committed, and is offered and graded on that copy.",
+  "max_tool_calls": 20,
+  "timeout_s": 60,
+  "skills": {
+    "spec-chat-review": "skill/review-spec"
+  }
+}

@@ -1177,6 +1177,79 @@ def target_refusals(q: Qa, ev: Path, one: str) -> None:
     cs.write_text(good)
 
 
+def overlay(s: Scratch) -> None:
+    """tests/qa-overlay.sh (quality #acceptance-eval-fixture-overlay): the target of tests/fixtures/qa-overlay,
+    which ignores *.review/, in a scratch git repo; its case replays it (`self`) at its commit with the overlay
+    fixture spool copied over: spec.review/draft.txt (ignored) and skill/review-spec/SKILL.md (tracked, replacing
+    the commit's copy). check-evals passes and --trees names the overlay; octo-feather-qa runs the shaper, which
+    sees the spool file ignored and untracked and the overlaid skill committed in the one fixture commit, and is
+    offered and graded on the overlaid copy. A missing overlay dir, and an overlay on head, are refused naming
+    it."""
+    q = Qa(s)
+    tg = q.t / "target"
+    tree(ROOT / "tests" / "fixtures" / "qa-overlay", tg)
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+    q.sh("git", "init", "-q", str(tg))
+    q.sh("git", "-C", str(tg), "add", "-A")
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qm", "one")
+    one = q.sh("git", "-C", str(tg), "rev-parse", "HEAD")
+    ev = tg / "evals"
+    cs = ev / "overlay" / "cases.json"
+    cs.write_text(cs.read_text().replace("SELF_COMMIT", one))
+    out = q.run(0, C, str(ev))
+    note(f"check-evals {ev}: {out}")
+    out = q.run(0, C, "--trees", str(ev))
+    if not has(rf"^overlay spool fixture history self@{one} overlay [0-9a-f]{{64}}$", out):
+        fail(f"--trees: no history self@{one} overlay line: {out}")
+    out = q.run(0, Q, "--evals", str(ev), "--suite", "overlay")
+    note(f"octo-feather-qa --evals {ev} --suite overlay: {lines('^PASS |^FAIL ', out)}")
+    line = q.line("PASS", "spool", "overlay")
+    if not has(
+        rf"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /\S+/repo/{TARGET_SKILL}/SKILL.md\)",
+        line,
+    ):
+        fail(f"not graded on the case repo's overlaid {TARGET_SKILL}/SKILL.md: {line}")
+    seen = texts(q.last() / "overlay" / "spool" / "transcript.jsonl")
+    got = seen.splitlines()
+    want = ("spool: a review draft the checkout holds and git ignores", "!! spec.review/",
+            f"tracked={TARGET_SKILL}/SKILL.md", "commits=1", "Rule: as overlaid.")  # fmt: skip
+    if (
+        [w for w in want if w not in got]
+        or "Rule: as committed." in seen
+        or " M " in seen
+        or "?? " in seen
+    ):
+        fail(
+            f"the role did not see the overlay as a checkout holds it (ignored spool untracked, skill committed): {seen}"
+        )
+    good = cs.read_text()
+    for name in ("nosuch", "../spool"):
+        cs.write_text(good.replace('"overlay": "spool"', f'"overlay": "{name}"'))
+        out = q.run(1, C, str(ev))
+        if (
+            f"overlay/cases.json case spool: field fixture.overlay: no fixture dir {ev / 'fixtures' / name}"
+            not in out
+        ):
+            fail(f"a missing overlay dir not refused naming it: {out}")
+    c = json.loads(good)
+    c[0]["head"] = {
+        "fixture": {"repo": "self", "commit": one, "overlay": "spool"},
+        "branch": "b",
+        "message": "m",
+    }
+    cs.write_text(json.dumps(c))
+    out = q.run(1, C, str(ev))
+    if (
+        "overlay/cases.json case spool: field head.fixture.overlay: only the case's own fixture takes an overlay"
+        not in out
+    ):
+        fail(f"an overlay on head not refused: {out}")
+    cs.write_text(good)
+    say("qa-overlay: ok (a history fixture's overlay copied over its commit's tree: the role sees the ignored file"
+        " untracked and the tracked one committed, and is offered and graded on the overlaid skill; a missing overlay"
+        " dir refused naming it, an overlay on head refused)")  # fmt: skip
+
+
 def isolation(s: Scratch) -> None:
     """tests/qa-isolation.sh."""
     q, t = Qa(s), s.root
@@ -2595,4 +2668,4 @@ def shape_facts(q: Qa) -> None:
 if __name__ == "__main__":
     skip_on_macos()
     main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, host_skill, isolation, judgment_shape,
-         kit_ref, ran, review, rt, rt_targets, runs, self_repo, sent, shape, target_skill)  # fmt: skip
+         kit_ref, overlay, ran, review, rt, rt_targets, runs, self_repo, sent, shape, target_skill)  # fmt: skip

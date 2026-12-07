@@ -169,8 +169,8 @@ id) in evals/SUITE/cases.json or reference/expectations.json differs, each named
 are asked of the launcher at HEAD, `scripts/pi-role --launch-set agents/<role>.md` (its launch set's files: spec
 roles#launch-set), run from an empty dir, so a skill a case's fixture selects is compared as a fixture file; a path
 outside the repo (an external skill) is not compared, and a launcher that lists no launch is insufficient evidence,
-naming it. Fixture trees: for each fixture the case names at any depth (every string value of a `fixture` key; a
-history fixture {repo, commit} is pinned by its commit), its materialized tree (schema.md, Fixtures) at K and at HEAD,
+naming it. Fixture trees: for each fixture the case names at any depth (every string value of a `fixture` key, and a
+history fixture's `overlay`; a history fixture {repo, commit} is pinned by its commit), its materialized tree (schema.md, Fixtures) at K and at HEAD,
 each rev's evals/ exported from git into scratch and built by this kit's materializer, hashed as `check-evals --trees`
 hashes it: a different hash is stale, `evals/fixtures/<name> tree changed`; a materializer refusal on either side is
 insufficient evidence, naming it. So a fixture rewritten onto a base or pool with the same tree stays fresh. The grader (this
@@ -463,7 +463,7 @@ def kit_at(ref, opt: str = "--kit-ref"):
 
 
 def fixture_src(evals: Path, fixture: object, scratch: Path) -> Path:
-    """The tree a case's fixture names (schema.md, Case): check-evals' fixture_tree (schema.md, Fixtures), or a history fixture's repo at its commit, exported into SCRATCH/history-<sha>. Raises
+    """The tree a case's fixture names (schema.md, Case): check-evals' fixture_tree (schema.md, Fixtures), or a history fixture's repo at its commit, exported into SCRATCH/history-<sha>, its overlay's tree copied over it. Raises
     RuntimeError when a base is refused or that repo or commit cannot be exported."""
     mod = grading.check_evals()
     if not isinstance(fixture, dict):
@@ -477,6 +477,8 @@ def fixture_src(evals: Path, fixture: object, scratch: Path) -> Path:
     err = grading.export(repo, str(fx.get("commit")), dest)
     if err is not None:
         raise RuntimeError(f"history fixture: {repo} at {fx.get('commit')}: {err}")
+    if isinstance(fx.get("overlay"), str):   # copied over the commit's tree before the first commit (schema.md, Case)
+        shutil.copytree(cast("Path", mod.fixture_tree(evals, str(fx["overlay"]), scratch)), dest, symlinks=True, dirs_exist_ok=True)
     return dest
 
 

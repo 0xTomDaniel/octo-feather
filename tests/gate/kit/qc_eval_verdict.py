@@ -351,5 +351,27 @@ def verdict_insufficient(s: Scratch) -> None:
         assert "--verdict takes one or more RUN_ID/SUITE/CASE" in out, out
 
 
+def verdict_overlay(s: Scratch) -> None:
+    """--verdict in the judged repo on a stored run of a case whose history fixture has an overlay
+    (schema.md, Case): fresh 0; a byte of the overlay dir changed 77, naming its tree."""
+    ov = dict(CASE, fixture={"repo": "self", "commit": "0" * 40, "overlay": "ov"})
+    files = {
+        **FILES,
+        "evals/s1/cases.json": json.dumps([ov]),
+        "evals/fixtures/ov/spec.review/draft.txt": "spool\n",
+    }
+    r = target(s, files, exe=("scripts/pi-role",))
+    store(s, s.git(r, "rev-parse", "HEAD~1"), case=ov)
+    q = Qa(s)
+    s.env["OCTO_FEATHER_QA_DIR"] = str(s.root / "qa")
+    assert "fresh at HEAD" in verdict(q, r, PIN, want=0)
+    (r / "evals/fixtures/ov/spec.review/draft.txt").write_text("spool, changed\n")
+    s.git(r, "commit", "-qam", "overlay byte")
+    out = verdict(q, r, PIN, want=INSUFFICIENT)
+    assert "evals/fixtures/ov tree changed" in out.splitlines()[-1], out
+
+
 if __name__ == "__main__":
-    main(same_verdict, insufficient, carry, verdict_freshness, verdict_insufficient)
+    main(
+        same_verdict, insufficient, carry, verdict_freshness, verdict_insufficient, verdict_overlay
+    )
