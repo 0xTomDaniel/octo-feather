@@ -18,8 +18,8 @@
     "acceptance-freeze-open-note": {
       "status": "built",
       "pr": 1447,
-      "record": "20261207T151450Z-bf220c8c",
-      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
+      "record": "20261207T104443Z-487c3e4a",
+      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
       "tests": [
         "tests/gate/kit/prototype_freeze.py"
       ]
@@ -27,8 +27,8 @@
     "acceptance-unfreeze": {
       "status": "built",
       "pr": 1447,
-      "record": "20261207T151451Z-edf7b042",
-      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
+      "record": "20261207T104443Z-4c088494",
+      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
       "tests": [
         "tests/gate/kit/prototype_state.py"
       ]
@@ -52,8 +52,8 @@
     "acceptance-qc-compare": {
       "status": "built",
       "pr": 1501,
-      "record": "20261207T151451Z-cde9a95e",
-      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
+      "record": "20261207T104443Z-0eb51afa",
+      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
       "tests": [
         "tests/gate/kit/qc_prototype_compare.py"
       ]
@@ -61,8 +61,8 @@
     "acceptance-qc-compare-within": {
       "status": "built",
       "pr": 1501,
-      "record": "20261207T151451Z-fb454769",
-      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
+      "record": "20261207T104444Z-ce73e06f",
+      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
       "tests": [
         "tests/gate/kit/qc_prototype_compare.py"
       ]
@@ -70,8 +70,8 @@
     "acceptance-interface-call": {
       "status": "built",
       "pr": 1501,
-      "record": "20261207T151452Z-a381b4d2",
-      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
+      "record": "20261207T104444Z-f60c24a6",
+      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
       "tests": [
         "tests/gate/kit/prototype_call.py"
       ]
@@ -79,15 +79,15 @@
     "acceptance-disposable-findings": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T071815Z-b6410dd9",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T105546Z-a47b52df",
+      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
       "tests": []
     },
     "acceptance-disposable-outside": {
       "status": "built",
       "pr": 1447,
-      "record": "20261207T151452Z-c51e0cff",
-      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
+      "record": "20261207T104444Z-a31c2c51",
+      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
       "tests": [
         "tests/gate/kit/prototype_disposable.py"
       ]
@@ -95,8 +95,8 @@
     "acceptance-findings-in-spec": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T071816Z-baba578b",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T105548Z-8ca8c55e",
+      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
       "tests": []
     },
     "acceptance-disposable-no-promotion": {
@@ -106,8 +106,8 @@
     "acceptance-fixture-write": {
       "status": "built",
       "pr": 1447,
-      "record": "20261207T151452Z-9f498684",
-      "commit": "840ca7b3a3b3f065cb660df7ac7d0601b36c6f8c",
+      "record": "20261207T104444Z-52f5b187",
+      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
       "tests": [
         "tests/gate/kit/prototype_restart.py"
       ]
@@ -115,15 +115,15 @@
     "acceptance-shaper-discovery": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T071818Z-987bdbd8",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T105550Z-dbf176e9",
+      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
       "tests": []
     },
     "acceptance-shaper-quiet": {
       "status": "built",
       "pr": 1447,
-      "record": "20261206T071819Z-c8c94a7f",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
+      "record": "20261207T105552Z-a5d19b12",
+      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
       "tests": []
     },
     "acceptance-build-context": {

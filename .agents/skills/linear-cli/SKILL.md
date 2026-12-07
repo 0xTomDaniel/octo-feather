@@ -140,7 +140,7 @@ When working with issue descriptions or comment bodies that contain markdown, **
 
 ```bash
 # Write markdown to a temporary file
-cat > /tmp/description.md <<'EOF'
+cat > "$TMPDIR/description.md" <<'EOF'
 ## Summary
 
 - First item
@@ -152,10 +152,10 @@ This is a detailed description with proper formatting.
 EOF
 
 # Create issue using the file
-linear issue create --title "My Issue" --description-file /tmp/description.md
+linear issue create --title "My Issue" --description-file "$TMPDIR/description.md"
 
 # Or for comments
-linear issue comment add ENG-123 --body-file /tmp/comment.md
+linear issue comment add ENG-123 --body-file "$TMPDIR/comment.md"
 ```
 
 **Only use inline flags** (`--description`, `--body`) for simple, single-line content.

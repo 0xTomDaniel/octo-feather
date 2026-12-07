@@ -16,7 +16,7 @@ import json
 import sys
 from typing import TYPE_CHECKING
 
-from testkit import ROOT, Scratch, kit, main
+from testkit import ROOT, Scratch, kit, main, unroute
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -35,8 +35,7 @@ def world(s: Scratch) -> Path:
     d = s.root / "herdr"
     d.mkdir()
     (d / "agents.json").write_text("{}")
-    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-        del s.env[k]
+    unroute(s)
     s.env["FAKE_HERDR"] = str(d)
     return d
 

@@ -130,11 +130,20 @@ before. Without --background nothing changes.
 Stopping (#1363 review): on SIGTERM or SIGINT (a pass's unit ended under it, its wall cap, a
 hand's Ctrl-C) the lever stops its runs and removes what it made, its run record (--background),
 its kit copy and its mise state dir, then exits 128 + the signal, saying `lever: stopped by
-SIGTERM` (or SIGINT); a second such signal while it cleans up is ignored. The log dir is kept.
+SIGTERM` (or SIGINT); a second such signal while it cleans up is ignored. The log dir is kept
+(below).
+
+Scratch (#694, #1515): the lever runs again under a scratch root of its own, kind parity
+(scripts/octo-feather-scratch --help, run: the kit's, else the one on PATH), so its log dir,
+mise state dir and every temp dir its runs make are there, removed at its end whatever the exit,
+and a killed run's by the next sweep. The log dir, the run's evidence whatever its result (parity
+holds or fails, a refusal, a stop), is kept past it (octo-feather-scratch keep), its path printed
+last (`logs: DIR`), bounded as octo-feather-scratch --help, keep, says.
 
 The caller's GATE_WORKERS reaches each run (but under --background). The copy: under the git
-common dir's octo-feather/, removed after, as is the runs' own mise state dir (the caller's is
-never written); each run's output: in the log dir printed last, kept.
+common dir's octo-feather/ (outside the scratch root: the qc sandbox makes /tmp private, below),
+removed after, as is the runs' own mise state dir (the caller's is never written); each run's
+output: in the log dir.
 """
 
 import json
@@ -652,6 +661,37 @@ class Lever:
         return old_rc, new_rc
 
 
+def scratch() -> str | None:
+    """The scratch command: the kit's beside this lever, else the one on PATH (a copy holding the
+    lever alone), else none (an old kit: the lever runs with no root, as before)."""
+    own = ROOT / "scripts" / "octo-feather-scratch"
+    return str(own) if own.is_file() else shutil.which("octo-feather-scratch")
+
+
+def own_root() -> None:
+    """This run again under a scratch root of its own, kind parity (--help, Scratch), once."""
+    if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "parity" and (s := scratch()):
+        argv = [s, "run", "parity", "--", sys.executable, *sys.orig_argv[1:]]
+        os.execv(s, argv)  # noqa: S606  this run again, as its caller ran it, no shell
+
+
+LOGS: list[Path] = []  # this run's log dir, once made
+
+
+def kept() -> str:
+    """The log dir kept past this run's root (--help, Scratch): its path, "" when none was made.
+    Kept once: a later call gives the kept path again."""
+    if not LOGS or not LOGS[0].exists():
+        return ""
+    where = str(LOGS[0])
+    if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") == "parity" and (s := scratch()):
+        sys.stdout.flush()
+        p = subprocess.run([s, "keep", where], stdout=subprocess.PIPE, text=True, check=False)
+        where = p.stdout.strip() or where
+        LOGS[0] = Path(where)
+    return where
+
+
 def main() -> int:
     args = sys.argv[1:]
     background = BACKGROUND in args
@@ -667,6 +707,7 @@ def main() -> int:
     old, old_at = case["old"], case["old_at"]
     defects = sorted(d.glob("*.patch"))
     logs = Path(tempfile.mkdtemp(prefix=f"parity-{args[0]}-"))
+    LOGS.append(logs)
     # The copy outside /tmp, where the kit itself lives: the qc sandbox makes /tmp private, so a
     # kit under /tmp holding a test's own kit copy under /tmp is a setup the real kit never has.
     common = git("rev-parse", "--path-format=absolute", "--git-common-dir").stdout.decode().strip()
@@ -707,7 +748,8 @@ def main() -> int:
             if defects and all(o == 0 for o, _ in results[1:]):
                 refuse("(b) the old test failed on no seeded defect: it shows no defect it catches")
         except RefusedError as e:
-            sys.stderr.write(f"lever: refused: {e}\n")
+            where = kept()
+            sys.stderr.write(f"lever: refused: {str(e).replace(str(logs), where)}; logs: {where}\n")
             return 2
         finally:
             if record is not None:
@@ -719,7 +761,7 @@ def main() -> int:
     )
     sys.stdout.write(
         f"parity {'holds' if good else 'FAILS'}: want both pass with no defect, both fail on "
-        f"each; logs: {logs}\n"
+        f"each; logs: {kept()}\n"
     )
     return 0 if good else 1
 
@@ -737,14 +779,17 @@ def stop(signum: int, _frame: object) -> NoReturn:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] not in (["-h"], ["--help"]):
+        own_root()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, stop)
     try:
         sys.exit(main())
     except Stopped as e:
         n = int(e.args[0])
+        where = kept()
         sys.stderr.write(
             f"lever: stopped by {signal.Signals(n).name}: its runs stopped, its run record, kit "
-            "copy and mise state dir removed\n"
+            f"copy and mise state dir removed{f'; logs: {where}' if where else ''}\n"
         )
         sys.exit(128 + n)
