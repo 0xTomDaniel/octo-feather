@@ -55,19 +55,27 @@ BLOCKING = (
 REASON = "state set by hand: app.py edited by hand; no public command produces its starting state"
 PANE = "w9:p1"  # the lane's supervisor pane, its record lanes/gh930.toml
 RESOLVED = "Merge main, conflict resolved"
+# The recording split in two items, each within the CPU budget (quality
+# #acceptance-test-cpu-budget): `resolution` replays its calls up to the blocking resolution
+# verdict's merge-ask, `after` the rest, from the second clear resolution verdict on (the tape is in
+# call order). URLS: the verdict comments the recording created, the earlier review's and the
+# resolution's, as its answers say.
+AFTER = 10
+URLS = (1, 4)
 
 
 class Lane:
     """The lane repo in S, its heads, and S's gh on the tape."""
 
-    def __init__(self, s: Scratch) -> None:
+    def __init__(self, s: Scratch, start: int = 0) -> None:
+        """START: the tape's first recording this scratch replays (AFTER: the later item's)."""
         self.s, self.repo = s, s.root / "repo"
         s.env.pop("HERDR_SESSION", None)
         s.env |= {"XDG_STATE_HOME": str(s.root / "xdg"), "OCTO_FEATHER_QC_DIR": str(s.root / "qc")}
         (s.root / "clear").write_text(CLEAR)
         (s.root / "blocking").write_text(BLOCKING)
         self.h: dict[str, str] = {}
-        self.tape = cast("list[dict[str, object]]", json.loads(TAPE.read_text()))
+        self.tape = cast("list[dict[str, object]]", json.loads(TAPE.read_text()))[start:]
         s.gh.store("tape.json", self.tape)
 
     def git(self, *args: str, want: int = 0) -> str:
@@ -185,10 +193,8 @@ def resolution(s: Scratch) -> None:
     naming the merge; `resolution` prints the remerge diff and only the files the resolution
     changed (notes.txt is main's own change), and refuses a non-merge; the resolution verdict names
     the merge and only its files (the body sent: its recording's request); merge-ask then asks for
-    the Reviewed proof, then passes printing it; a blocking resolution verdict keeps nothing; a fix
-    commit after the reviewed head still needs a full fresh review; --resolution on a merge with
-    nothing beyond git's automatic merge is refused; a lane that builds no criterion: the same
-    rule."""
+    the Reviewed proof, then passes printing it; a blocking resolution verdict keeps nothing, and
+    carries its shadow (`shadow`, issue-lifecycle#acceptance-finding-shadow). The rest: `after`."""
     lane = Lane(s)
     build(lane)
     h, clear = lane.h, str(s.root / "clear")
@@ -235,7 +241,24 @@ def resolution(s: Scratch) -> None:
     assert f"Review verdict: merge {m12} '{RESOLVED}' resolved a conflict" in r.err, (
         f"blocking resolution verdict kept the review: {r.err}"
     )
-    lane.lane(0, "verdict", str(PR), m12, clear, "--resolution")
+
+
+def after(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-review-resolution, after `resolution` (the same lane, its
+    verdict comments as the recording left them): a clear resolution verdict again; a fix commit
+    after the reviewed head still needs a full fresh review; --resolution on a merge with nothing
+    beyond git's automatic merge is refused; a lane that builds no criterion: the same rule."""
+    lane = Lane(s, AFTER)
+    build(lane)
+    h = lane.h
+    tape = cast("list[dict[str, object]]", json.loads(TAPE.read_text()))
+    h["url"], rurl = (str(tape[i]["out"]).strip() for i in URLS)
+    m12 = h["m"][:12]
+    lane.lane(0, "verdict", str(PR), m12, str(s.root / "clear"), "--resolution")
+    want = (
+        f"Reviewed: {h['j'][:12]} to {m12}: qc status commits {h['h'][:12]} change only {STATUS}; "
+        f"resolution of merge {m12} (app.py) reviewed clear: {rurl}"
+    )
     fix_commit(lane, want)
     clean_merge(lane)
     no_criterion(lane)
@@ -357,4 +380,4 @@ def no_criterion(lane: Lane) -> None:
 
 
 if __name__ == "__main__":
-    main(resolution)
+    main(resolution, after)
