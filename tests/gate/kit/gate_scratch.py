@@ -123,7 +123,7 @@ def exits(s: Scratch, how: str) -> None:
         rc, out = gate(s, k, f)
         assert (rc == 0) == (how == "green"), f"{how}: exit {rc}\n{out}"
     tmp = item_tmp(s)
-    assert tmp.startswith(f"{f}/gate."), f"items' TMPDIR {tmp}, want a root in {f}\n{out}"
+    assert Path(tmp).parent == f, f"items' TMPDIR {tmp}, want a root in {f}\n{out}"
     assert entries(f) == [], f"{how} left {entries(f)}\n{out}"
     left = own(caller_tmp)
     assert left == before, f"{how} left in the caller's TMPDIR: {left}, before {before}"

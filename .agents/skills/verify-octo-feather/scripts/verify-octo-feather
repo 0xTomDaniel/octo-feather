@@ -6378,7 +6378,8 @@ def drive_scratch_roots(f: Feature) -> None:
         time.sleep(0.05)
     os.killpg(qa.pid, signal.SIGKILL)
     qa.wait()
-    qa_root = next((str(e) for e in fac.iterdir() if e.name.startswith("qa.")), "")
+    marked = [e for e in fac.iterdir() if (e / ".octo-feather-scratch.json").is_file()]  # a root's kind: its marker only
+    qa_root = next((str(e) for e in marked if json.loads((e / ".octo-feather-scratch.json").read_text())["kind"] == "qa"), "")
     if qa_root:  # past the sweep's minimum age, as above
         os.utime(Path(qa_root) / ".octo-feather-scratch.json", (hour_ago, hour_ago))
     f.run("qa-list", "octo-feather-scratch", "list")
@@ -6392,13 +6393,13 @@ def drive_scratch_roots(f: Feature) -> None:
     wt = sc / "worktree"
     wt.mkdir()
     f.run("checkout", "octo-feather-scratch", "checkout", "verify", str(wt))
-    f.check("checkout", lambda c: c.code == 0 and c.out.startswith(f"{fac}/verify.") and Path(c.out.strip()).is_dir())
+    f.check("checkout", lambda c: c.code == 0 and Path(c.out.strip()).parent == fac and Path(c.out.strip()).is_dir())
     f.run("checkout-kept", "octo-feather-scratch", "sweep")
     f.check("checkout-kept", lambda c: c.code == 0 and c.err == "" and len(list(fac.iterdir())) == 2)  # noqa: PLR2004  it and gate.unmarked
     wt.rmdir()
     f.run("checkout-swept", "octo-feather-scratch", "sweep")
     f.check("checkout-swept", lambda c: c.code == 0
-            and re.fullmatch(rf"octo-feather-scratch: removed {re.escape(str(fac))}/verify\.\S+ \([0-9.]+ [KMG]?B, verify; its checkout {re.escape(str(wt))} is gone, .*\)\n", c.err)
+            and re.fullmatch(rf"octo-feather-scratch: removed {re.escape(str(fac))}/\S+ \([0-9.]+ [KMG]?B, verify; its checkout {re.escape(str(wt))} is gone, .*\)\n", c.err)
             and [e.name for e in fac.iterdir()] == ["gate.unmarked"])
     drive_agent_roots(f)
     say(f"scratch-roots evidence: {f.d}")

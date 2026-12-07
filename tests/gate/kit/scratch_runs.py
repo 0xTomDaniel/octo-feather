@@ -157,7 +157,7 @@ def qc(s: Scratch) -> None:
         ran = s.run(qc_cmd, want=1, cwd=repo, env={"RC": rc})  # --no-sandbox exits 1
         assert f"{'PASS' if rc == '0' else 'FAIL'} acceptance-a: $ ./demo.sh" in ran.out, ran
         tmp = probe.read_text().strip()
-        assert tmp.startswith(f"{f}/qc."), f"demo {rc}: its TMPDIR {tmp}, want a root in {f}"
+        assert Path(tmp).parent == f, f"demo {rc}: its TMPDIR {tmp}, want a root in {f}"
         clean(f, t, f"qc demo exit {rc}", ran.err)
     for sig in (signal.SIGTERM, signal.SIGKILL):
         probe.unlink(missing_ok=True)
