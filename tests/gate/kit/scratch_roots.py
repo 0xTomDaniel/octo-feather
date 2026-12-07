@@ -26,6 +26,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -334,35 +335,40 @@ ROOT_MAX = 24  # bytes: a root's path at most (octo-feather-scratch --help, Leng
 def short(s: Scratch) -> None:
     for k in ("OCTO_FEATHER_SCRATCH", "OCTO_FEATHER_SCRATCH_ROOT", "OCTO_FEATHER_SCRATCH_KIND"):
         s.env.pop(k, None)
-    inner = f'{CMD} run gate -- sh -c "echo \\$TMPDIR > {s.root}/inner"'
-    s.run([CMD, "run", "gate", "--", *sh(s, inner)])
-    session = f"short-{os.getpid()}"
-    agent = s.run([CMD, "agent", session]).out
-    s.run([CMD, "close", session])
-    # a kept root and a checkout's, of a kind of this test's own (kept roots are bounded per kind),
-    # removed below: they outlive their run by design
-    keep = f'mkdir "$TMPDIR/ev" && {CMD} keep "$TMPDIR/ev"'
-    kept = str(
-        Path(s.run([CMD, "run", "short-test", "--", "sh", "-c", keep]).out.splitlines()[-1]).parent
+    asked = subprocess.run([CMD, "need", "gate"], env=s.env, capture_output=True, check=False)
+    default = f"/tmp/of-{os.getuid()}"  # noqa: S108  the default factory dir (--help, Files)
+    assert f" on the filesystem holding {default}\n".encode() in asked.stdout, (
+        f"want {default}: {asked}"
     )
-    (s.root / "co").mkdir()
-    checked = s.run([CMD, "checkout", "short-test", str(s.root / "co")]).out
-    roots = {
-        "run": (s.root / "began").read_text().strip(),
-        "nested run": (s.root / "inner").read_text().strip(),
-        "agent": agent,
-        "kept": kept,
-        "checkout": checked,
-    }
+    # every root in a factory dir of the scenario's own as long as the longest default the budget
+    # covers (/tmp/of-UID, a 7-digit UID: 15 bytes), never the box's (#1602)
+    f = Path(tempfile.mkdtemp(prefix="of", dir="/tmp"))  # /tmp/ofXXXXXXXX
+    assert len(str(f)) == len("/tmp/of-1234567"), f  # noqa: S108
+    s.env["OCTO_FEATHER_SCRATCH"] = str(f)
     try:
+        inner = f'{CMD} run gate -- sh -c "echo \\$TMPDIR > {s.root}/inner"'
+        s.run([CMD, "run", "gate", "--", *sh(s, inner)])
+        session = f"short-{os.getpid()}"
+        agent = s.run([CMD, "agent", session]).out
+        s.run([CMD, "close", session])
+        # a kept root and a checkout's, of a kind of this test's own (kept roots are bounded per
+        # kind): they outlive their run by design, removed with the factory dir below
+        keep = f'mkdir "$TMPDIR/ev" && {CMD} keep "$TMPDIR/ev"'
+        out = s.run([CMD, "run", "short-test", "--", "sh", "-c", keep]).out
+        (s.root / "co").mkdir()
+        roots = {
+            "run": (s.root / "began").read_text().strip(),
+            "nested run": (s.root / "inner").read_text().strip(),
+            "agent": agent,
+            "kept": str(Path(out.splitlines()[-1]).parent),
+            "checkout": s.run([CMD, "checkout", "short-test", str(s.root / "co")]).out,
+        }
         for what, root in roots.items():
             n = len(root.encode())
             assert n <= ROOT_MAX, f"{what} root {root}: {n} bytes, over the budget of {ROOT_MAX}"
-            default = Path(f"/tmp/of-{os.getuid()}")  # noqa: S108  the default factory dir (--help, Files)
-            assert Path(root).parent == default, f"{what} root {root}: not in {default}"
+            assert Path(root).parent == f, f"{what} root {root}: not in {f}"
     finally:
-        for root in (kept, checked):
-            shutil.rmtree(root, ignore_errors=True)
+        shutil.rmtree(f, ignore_errors=True)
 
 
 if __name__ == "__main__":

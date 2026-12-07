@@ -102,7 +102,8 @@ class World:
         self.herdr.mkdir()
         self.agents(["zt1:p1", "zt5:p1", "zt6:p1"])
         for k in [k for k in w.env if k.startswith(("HERDR_", "OCTO_FEATHER_", "GH_REPO"))]:
-            del w.env[k]
+            if k != "OCTO_FEATHER_SCRATCH":  # the scenario's factory dir (testkit.Scratch), kept
+                del w.env[k]
         w.env |= {
             "FAKE_HERDR": str(self.herdr),
             "XDG_STATE_HOME": str(self.state),
