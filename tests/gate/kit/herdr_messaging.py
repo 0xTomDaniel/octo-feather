@@ -896,14 +896,14 @@ def noted(s: Scratch, worker: dict[str, str], owner: str = "lanes/gh7", name: st
 
 def result_compacting(s: Scratch) -> None:
     """comms result file (owner ruling 2026-11-18 #954): lane gh7's implementer reports with
-    `herdr-say --parent REPORT` while its supervisor compacts for 4 s: the result file
-    lanes/gh7.results/<its session>.md holds REPORT before any prompt (there when the prompt is
-    asked), with a heading naming it;
+    `herdr-say --parent REPORT` while its supervisor compacts through one read of its pane: the
+    result file lanes/gh7.results/<its session>.md holds REPORT before any prompt (there when the
+    prompt is asked), with a heading naming it;
     the supervisor receives one notice naming the file and REPORT's first line, one prompt sent,
     no resend (#882's queued path kept), exit 0. Each observation printed, for the qc demo."""
     d, sup, worker = supervised(s)
     agents = json.loads((d / "agents.json").read_text())
-    agents[sup["pane"]]["compacting_until"] = time.time() + 4
+    agents[sup["pane"]]["compacting_reads"] = 1
     (d / "agents.json").write_text(json.dumps(agents))
     path = results_dir(s) / f"{worker['OCTO_FEATHER_SESSION_ID']}.md"
     (d / "prompt-watch").write_text(str(path))
@@ -1626,29 +1626,28 @@ WORKER = {
 
 def queued_completion(s: Scratch) -> None:
     """comms #acceptance-queued-completion: an implementer's `herdr-say --parent COMPLETION`
-    while its supervisor w1:p1 compacts for 2 s, Herdr confirming nothing (agent_prompt_stalled)
-    and the supervisor's pane showing COMPLETION queued: herdr-say exits 0 only after compaction
-    ended, the supervisor received COMPLETION once, one prompt was sent. Compaction outlasting
-    the bound: no resend, a non-zero exit naming it queued, nothing received yet, no alert to the
-    director w0:p1. Each observation printed, for the verify drive."""
+    while its supervisor w1:p1 compacts through one read of its pane, Herdr confirming nothing
+    (agent_prompt_stalled) and the supervisor's pane showing COMPLETION queued: herdr-say exits 0
+    only after a read past compaction, the supervisor received COMPLETION once, one prompt was
+    sent. Compaction outlasting the bound: no resend, a non-zero exit naming it queued, nothing
+    received yet, no alert to the director w0:p1. Each observation printed, for the verify drive."""
     say = str(ASSETS / "herdr-say")
-    compacting = agent("w1:p1", "gh7", "idle") | {"compacting_until": time.time() + 2}
+    compacting = agent("w1:p1", "gh7", "idle") | {"compacting_reads": 1}
     d = herdr_world(s, {"w1:p1": compacting, "w0:p1": agent("w0:p1", "director", "idle")})
-    t0 = time.monotonic()
     ran = s.run([say, "--parent", COMPLETION], env=WORKER)
-    took = time.monotonic() - t0
     got = [x for x in lines(d / "prompts") if x.startswith("w1:p1\t")]
     sent = [x for x in lines(d / "log") if x.startswith("agent prompt ")]
-    sys.stdout.write(f"herdr-say exit 0 after {took:.1f}s: {ran.err}\n")
+    reads = [x for x in lines(d / "log") if x.startswith("agent read w1:p1 ")]
+    sys.stdout.write(f"herdr-say exit 0 after {len(reads)} pane reads: {ran.err}\n")
     sys.stdout.write(f"delivered {len(got)}, attempts {len(sent)}\n")
     assert got == [f"w1:p1\t{COMPLETION}"], lines(d / "prompts")
     assert len(sent) == 1, sent
-    assert took >= 2, f"exit 0 before compaction ended, after {took:.1f}s"
+    assert len(reads) >= 2, f"exit 0 before a read past compaction: {reads}"
     assert "queued" in ran.err, ran.err
 
     (s.root / "long").mkdir()
     s2 = Scratch(s.root / "long")
-    long = agent("w1:p1", "gh7", "idle") | {"compacting_until": time.time() + 3600}
+    long = agent("w1:p1", "gh7", "idle") | {"compacting_reads": 3600}
     d = herdr_world(s2, {"w1:p1": long, "w0:p1": agent("w0:p1", "director", "idle")})
     ran = s2.run([say, "--timeout", "1", "--parent", COMPLETION], want=1, env=WORKER)
     sent = [x for x in lines(d / "log") if x.startswith("agent prompt ")]
