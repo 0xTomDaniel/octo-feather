@@ -1,0 +1,44 @@
+{
+ "tape": "merge-ask-status-rows-1485.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "group": "m",
+ "about": "scratch PR 76 (base gh1477-1485-base at B2, head gh1477-1485-lane) at head M (H, then a merge of the base with the status-file merge driver configured): the reads `octo-feather-lane merge-ask 76 --status docs/specs/demo.status.json` makes there (tests/gate/kit/merge_ask_status_rows.py, #1485)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "76",
+   "--json",
+   "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/git/trees/9c08fe59ff1688561d67d0526b6f653f389e11a3"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/branches/gh1477-1485-base"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/{owner}/{repo}/rules/branches/gh1477-1485-base"
+  ],
+  [
+   "gh",
+   "pr",
+   "list",
+   "--state",
+   "open",
+   "--base",
+   "gh1477-1485-base",
+   "--limit",
+   "200",
+   "--json",
+   "number,headRefName,headRefOid"
+  ]
+ ]
+}

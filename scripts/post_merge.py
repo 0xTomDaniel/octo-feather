@@ -98,6 +98,7 @@ import os
 import re
 import resource
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -1018,14 +1019,19 @@ def _checkout(pm: PostMerge) -> str:
 # #acceptance-map-build-failed): --help, step 5. The clone's coverage map rebuilt for the merge by
 # one job per clone, in a transient unit (transient), never waited for. Its record, build.json in
 # the map dir, under build.lock beside it: running (the unit's build: merge, lane, pr, unit, how,
-# started, tree, full), queued (the one merge waiting: merge, lane, pr, at), last (the last build's
-# end: merge, lane, pr, full, result, why, items, mapped, not_passed, wall, cpu, ended) and full
-# (the last full map's merge and when it was built), each null until known.
+# started, limit, tree, full, and while a build runs pgid and tmp: _map_build), queued (the one
+# merge waiting: merge, lane, pr, at), last (the last build's end: merge, lane, pr, full, result,
+# why, ran_out, items, mapped, not_passed, wall, cpu, ended), full (the last full map's merge and
+# when it was built) and owed (a full build run out of its cap, #1510: since, told, merge, why),
+# each null until known.
 MAP_LIMIT = 3600  # s: the map job's runtime limit (systemd RuntimeMaxSec; the fallback's own kill)
+# with a full build cap (MAP_CAP), the cap plus this: room for the turn waits and the re-map
+MAP_CAP = "map_full_wall_seconds"  # the gate budget's full build wall cap, read at the merge commit
+MAP_OWED_TELL = 2 * 86400  # s: an owed full build told again only once this passed since told
 MAP_FULL_AGE = 86400  # s: a last full map older than this makes the next build a full one
 MAP_POLL = 1  # s between tries of the fast-run turns while the job waits for one free
 MAP_RECORD = "build.json"
-MAP_FIELDS = ("running", "queued", "last", "full")
+MAP_FIELDS = ("running", "queued", "last", "full", "owed")
 
 
 def map_dir(at: Path) -> Path:
@@ -1108,12 +1114,18 @@ def _map(pm: PostMerge) -> str:  # noqa: PLR0911 (one line per outcome)
         return f"coverage map: skipped: {why}"
     maps, m, why, how = map_dir(at), pm.merge, "", ""
     unit, log, m12 = _map_unit(maps), maps / "build.log", m[:12]
+    cap: list[float] | str = ""
+    limit = MAP_LIMIT
     if (maps / f"{m}.json").is_file():
         return f"coverage map: already done: {maps / (m + '.json')}"
     try:
+        cap = _budget_at(at, m, (MAP_CAP,))
+        limit = MAP_LIMIT + (0 if isinstance(cap, str) else int(cap[0]))
         with _build_locked(maps) as b:
             r, q = b["running"], b["queued"]
-            if r and _since(r.get("started")) < MAP_LIMIT + 60:  # past that its unit is gone
+            was = r.get("limit") if r else None
+            was = was if isinstance(was, int) else MAP_LIMIT
+            if r and _since(r.get("started")) < was + 60:  # past that its unit is gone
                 r12 = str(r.get("merge"))[:12]
                 if r.get("merge") == m:
                     return f"coverage map: already started: unit {unit} builds {m12}"
@@ -1127,7 +1139,7 @@ def _map(pm: PostMerge) -> str:  # noqa: PLR0911 (one line per outcome)
             managed = manager()
             how = "systemd-run --user" if managed else "start_new_session"
             b["running"] = {"merge": m, "lane": pm.lane, "pr": pm.pr, "unit": unit, "how": how}
-            b["running"] |= {"started": now(), "tree": "", "full": None}
+            b["running"] |= {"started": now(), "limit": limit, "tree": "", "full": None}
             b["queued"] = None
             me = str(Path(__file__).resolve().parent / "octo-feather-lane")
             job, end = [me, "post-merge", "--map-job"], [me, "post-merge", "--map-end"]
@@ -1135,9 +1147,9 @@ def _map(pm: PostMerge) -> str:  # noqa: PLR0911 (one line per outcome)
                 unit,
                 job,
                 hook=end,
-                fallback=[*job, "--unit-run"],
+                fallback=[*job, "--unit-run", str(limit)],
                 cwd=at,
-                limit=MAP_LIMIT,
+                limit=limit,
                 log=log,
                 managed=managed,
             )
@@ -1150,8 +1162,14 @@ def _map(pm: PostMerge) -> str:  # noqa: PLR0911 (one line per outcome)
     if why:
         pm.map_failed = f"unit {unit} not started ({why})"
         return f"coverage map: not started: {pm.map_failed}; the maps in {maps} stay as they are"
+    capped = (
+        ""
+        if isinstance(cap, str)
+        else f", a due full build's wall cap {cap[0]:g}s, past it the merge re-mapped onto the"
+        " newest map and the full build owed to the next merge"
+    )
     return (
-        f"coverage map: started: unit {unit} ({how}, limit {MAP_LIMIT}s, its lines in {log}) "
+        f"coverage map: started: unit {unit} ({how}, limit {limit}s{capped}, its lines in {log}) "
         f"builds the map for {m12}; the routine goes on without it"
     )
 
@@ -1219,7 +1237,7 @@ def _full_due(b: dict[str, Any], maps: Path, at: Path, m: str) -> str:
     return ""
 
 
-def map_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 (one build at a time, in order)
+def map_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: C901, PLR0915 (one build at a time, in order)
     """The clone's map job (--help, step 5), in its unit, cwd the clone's checkout: the running
     merge's map built, then the queued one's, if any, then it ends. 0 when every build wrote its
     map, else 1, each failure told its lane's director once."""
@@ -1242,29 +1260,23 @@ def map_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 (
         with _build_locked(maps) as b:
             full = _full_due(b, maps, at, m)
             b["running"] = r = {**r, "tree": str(tree), "full": bool(full)}
+        got = _budget_at(at, m, (MAP_CAP,)) if full else ""
+        cap = None if isinstance(got, str) else got[0]
         kind = f"full ({full})" if full else "incremental"
         cmd = ["just", "fast-map", *([] if full else ["--since-newest"])]
-        show(f"map job: {kind} build of {m[:12]}: {' '.join(cmd)} in {tree}")
+        capped = f", wall cap {cap:g} s" if cap else ""
+        show(f"map job: {kind} build of {m[:12]}: {' '.join(cmd)} in {tree}{capped}")
         t0, c0 = time.monotonic(), _children_cpu()
-        out, code = "", 0
-        try:
-            _git(at, "worktree", "add", "--detach", "--force", str(tree), m, what="clone")
-            p = subprocess.run(
-                cmd,
-                cwd=tree,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                check=False,
-            )
-            out, code = p.stdout, p.returncode
-            sys.stdout.write(out)
-        except (Refused, OSError) as e:
-            out, code = str(e), -1
-        finally:
-            _git(at, "worktree", "remove", "--force", str(tree), ok=(0, 128), what="clone")
-            _git(at, "worktree", "prune", ok=(0, 128), what="clone")
+        out, code, ran_out = _map_build(at, maps, m, tree, cmd, cap=cap)
+        due, tell = full, False
+        if ran_out:  # #1510: the merge re-mapped onto the newest map, the full build owed
+            show(f"map job: full build of {m[:12]} stopped: {ran_out}; the full build owed")
+            with _build_locked(maps) as b:
+                b["running"] = r = {**(b["running"] or r), "full": False}
+            full, kind = "", "incremental (the full build ran out of its cap)"
+            cmd = ["just", "fast-map", "--since-newest"]
+            show(f"map job: {kind} build of {m[:12]}: {' '.join(cmd)} in {tree}")
+            out, code, _ = _map_build(at, maps, m, tree, cmd, cap=None)
         wall, cpu = time.monotonic() - t0, _children_cpu() - c0
         made = maps / f"{m}.json"
         mapped = not_passed = 0
@@ -1276,12 +1288,19 @@ def map_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 (
         why = "" if made.is_file() else f"{' '.join(cmd)} exit {code}, no map written"
         with _build_locked(maps) as b:
             b["last"] = {"merge": m, "lane": r.get("lane"), "pr": r.get("pr"), "full": bool(full)}
-            b["last"] |= {"result": "failed" if why else "ok", "why": why}
+            b["last"] |= {"result": "failed" if why else "ok", "why": why, "ran_out": ran_out}
             b["last"] |= {"items": int(said[-1]) if said else None, "mapped": mapped}
             b["last"] |= {"not_passed": not_passed, "wall": round(wall, 1), "cpu": round(cpu, 1)}
             b["last"] |= {"ended": now()}
             if full and not why:
                 b["full"] = {"merge": m, "at": now()}
+                b["owed"] = None
+            owed = cast("dict[str, Any]", b["owed"] or {})
+            if ran_out:
+                tell = not owed or _since(str(owed.get("told") or "")) >= MAP_OWED_TELL
+                told = now() if tell else owed.get("told")
+                owed = {"since": owed.get("since") or now(), "told": told, "merge": m}
+                b["owed"] = owed = owed | {"why": f"due as {due}; {ran_out}"}
             q = b["queued"]
             b["running"] = {**r, **q, "tree": "", "full": None} if q else None
             b["queued"] = None
@@ -1296,6 +1315,111 @@ def map_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: PLR0915 (
         if why:
             _map_told(lanes, r, why, show)
             rc = 1
+        if tell:
+            _owed_told(lanes, r, owed, why, show)
+
+
+def _map_build(  # noqa: PLR0913 (the build's parts)
+    at: Path, maps: Path, m: str, tree: Path, cmd: list[str], *, cap: float | None
+) -> tuple[str, int, str]:
+    """CMD run in a scratch worktree TREE at merge M, in its own session with a TMPDIR of its own,
+    both removed at its end (with all it left in that TMPDIR); while it runs the record's running
+    build names its group and TMPDIR (pgid, tmp), so a unit ended under it ends them too (map_end,
+    _end_build). With CAP, its group is stopped once CAP s passed from its start, as the parity pass
+    stops a lever run (_stop_group: SIGINT, so its EXIT traps run, then SIGKILL). Its output, its
+    exit, and why it was stopped ("" when it ended)."""
+    out, code, stop = "", 0, ""
+    tmp = tempfile.mkdtemp(prefix=f"octo-feather-fast-map-{m[:12]}.")
+    try:
+        _git(at, "worktree", "add", "--detach", "--force", str(tree), m, what="clone")
+        with tempfile.TemporaryFile("w+") as f:
+            p = subprocess.Popen(
+                cmd,
+                cwd=tree,
+                env=os.environ | {"TMPDIR": tmp},
+                stdin=subprocess.DEVNULL,
+                stdout=f,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+            with _build_locked(maps) as b:
+                if b["running"]:
+                    b["running"] = {**b["running"], "pgid": p.pid, "tmp": tmp}
+            t0 = time.monotonic()
+            while p.poll() is None:
+                if cap is not None and (took := time.monotonic() - t0) >= cap:
+                    _stop_group(p)
+                    stop = f"the wall cap, {cap:g} s, reached ({took:.0f} s)"
+                    break
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    p.wait(MAP_POLL)
+            f.seek(0)
+            out, code = f.read(), p.returncode
+        sys.stdout.write(out)
+    except (Refused, OSError) as e:
+        out, code = str(e), -1
+    finally:
+        _git(at, "worktree", "remove", "--force", str(tree), ok=(0, 128), what="clone")
+        _git(at, "worktree", "prune", ok=(0, 128), what="clone")
+        shutil.rmtree(tmp, ignore_errors=True)
+        with _build_locked(maps) as b:
+            if b["running"]:
+                b["running"] = {**b["running"], "pgid": None, "tmp": None}
+    return out, code, stop
+
+
+def _stop_group(p: subprocess.Popen[Any]) -> None:
+    """P's process group, P its leader in a session of its own, stopped: SIGINT (its cleanups and
+    EXIT traps run), and PARITY_STOP s later or once P ended, SIGKILL to all left in it."""
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(p.pid, signal.SIGINT)
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        p.wait(PARITY_STOP)
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+
+
+def _end_build(r: dict[str, Any], show: Callable[[str], None]) -> None:
+    """The build R's record names (pgid, its group; tmp, its TMPDIR: _map_build) ended with its
+    whole group, SIGINT then SIGKILL PARITY_STOP s later, and its TMPDIR removed; nothing when
+    none is named. A group whose leader lives and runs no fast-map is another's (its pid reused):
+    left."""
+    g = r.get("pgid")
+    if isinstance(g, int) and g > 1 and _group(g):
+        try:
+            own = "fast-map" in Path(f"/proc/{g}/cmdline").read_bytes().decode(errors="replace")
+        except OSError:  # its leader gone, its group left: the build's
+            own = True
+        if own:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(g, signal.SIGINT)
+            for _ in range(PARITY_STOP * 5):  # sleeps, not time.monotonic: the hook's clock
+                if not _group(g):
+                    break
+                time.sleep(0.2)
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(g, signal.SIGKILL)
+            show(f"map job: its build's group {g} ended")
+    if isinstance(tmp := r.get("tmp"), str) and tmp:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _owed_told(
+    lanes: Path, r: dict[str, Any], owed: dict[str, Any], why: str, show: Callable[[str], None]
+) -> int:
+    """R's lane's director told the full build is owed (OWED: since, told, why), once per OWED's
+    told (tell_director): when one first runs out and each further MAP_OWED_TELL it stays owed."""
+    m = str(r.get("merge"))
+    remap = f"not re-mapped either ({why})" if why else "re-mapped onto the newest map instead"
+    msg = (
+        f"coverage map full build for {m[:12]} (lane {r.get('lane')}, PR #{r.get('pr')}) ran out "
+        f"of its cap: {owed.get('why')}; {m[:12]}'s map {remap}; the full build is owed since "
+        f"{owed.get('since')}: each next merge's routine tries it again until one ends, and you "
+        f"are told again only for each further {MAP_OWED_TELL // 86400} days it stays owed"
+    )
+    key = f"coverage map full owed {owed.get('told')}"
+    return tell_director(lanes, str(r.get("lane")), key, msg, show)
 
 
 def _children_cpu() -> float:
@@ -1326,6 +1450,7 @@ def map_end(lanes: Path, result: str, status: str, show: Callable[[str], None]) 
     show(f"map job unit {_map_unit(maps)} ended: {result} ({status})")
     if not r:
         return 0
+    _end_build(r, show)
     if tree := r.get("tree"):
         _git(at, "worktree", "remove", "--force", str(tree), ok=(0, 128), what="clone")
         _git(at, "worktree", "prune", ok=(0, 128), what="clone")
@@ -1387,6 +1512,16 @@ def _pass_unit(d: Path) -> str:
 def _pass_budget(at: Path, m: str) -> tuple[float, float, float] | str:
     """The pass's period, wall cap and CPU cap, in seconds, from gate-budget.toml at merge M (the
     repo's own, as the cases are), else why not."""
+    got = _budget_at(at, m, PARITY_KEYS)
+    if isinstance(got, str):
+        return got
+    period, wall, cpu = got
+    return period * 86400, wall, cpu
+
+
+def _budget_at(at: Path, m: str, keys: Sequence[str]) -> list[float] | str:
+    """KEYS' values from gate-budget.toml at merge M (the repo's own, as the parity cases are),
+    each a number > 0, else why not."""
     code, text = _git(at, "show", f"{m}:gate-budget.toml", ok=(0, 128), what="clone")
     if code:
         return f"no gate-budget.toml at {m[:12]}"
@@ -1394,16 +1529,15 @@ def _pass_budget(at: Path, m: str) -> tuple[float, float, float] | str:
         d = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         return f"gate-budget.toml at {m[:12]} unreadable ({e})"
-    got = [d.get(k) for k in PARITY_KEYS]
+    got = [d.get(k) for k in keys]
     bad = [
         k
-        for k, v in zip(PARITY_KEYS, got, strict=True)
+        for k, v in zip(keys, got, strict=True)
         if isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0
     ]
     if bad:
         return f"gate-budget.toml at {m[:12]} sets no {', '.join(bad)} (a number > 0)"
-    period, wall, cpu = (float(cast("float", v)) for v in got)
-    return period * 86400, wall, cpu
+    return [float(cast("float", v)) for v in got]
 
 
 def _cases(at: Path, m: str) -> list[str]:
@@ -1545,12 +1679,7 @@ def _lever(d: Path, tree: Path, case: str, log: Path, left: float) -> tuple[int 
                 text = log.read_text(encoding="utf-8", errors="replace")
                 held = next((x for x in text.splitlines() if x.startswith(HEAVY_WAIT)), "")
                 if held or time.monotonic() >= end:
-                    for sig, grace in ((signal.SIGINT, PARITY_STOP), (signal.SIGKILL, None)):
-                        with contextlib.suppress(ProcessLookupError):
-                            os.killpg(p.pid, sig)
-                        with contextlib.suppress(subprocess.TimeoutExpired):
-                            p.wait(grace)
-                            break
+                    _stop_group(p)
                     return (None, held) if held else None
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     p.wait(max(min(MAP_POLL, end - time.monotonic()), 0.01))
@@ -3233,6 +3362,8 @@ def cmd_post_merge(args: list[str]) -> int:
         "--map-end" in args,
     )  # step 5's job and its stop hook (--help, step 5)
     args = [a for a in args if a not in ("--unit-end", "--unit-run", "--map-job", "--map-end")]
+    # the fallback unit's run: `--map-job --unit-run LIMIT` (_map), its unit's limit
+    limit = args.pop() if unit_run and map_job and args[-1:] and args[-1].isdigit() else None
     if (map_job or map_end) and not args and lane is None and wait is None and repo is None:
         if map_end:
             return post_merge_map_end(
@@ -3245,7 +3376,7 @@ def cmd_post_merge(args: list[str]) -> int:
             return post_merge_map_job(lanes_dir(), show_line)
         result, status = bounded(
             [str(Path(__file__).resolve().parent / "octo-feather-lane"), "post-merge", "--map-job"],
-            MAP_LIMIT,
+            int(limit or MAP_LIMIT),
         )
         return post_merge_map_end(lanes_dir(), result, status, show_line)
     if unit_end and not args and lane and NAME.fullmatch(lane):
@@ -3979,18 +4110,23 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
   step 5 coverage map  where the repo builds a coverage map (`just --summary` in step 4's checkout names a fast-map
                    recipe; else `coverage map: skipped: <checkout> has no fast-map recipe (just --summary)`),
                    its map for the merge commit is built by the clone's one map job, never waited for (quality
-                   #acceptance-map-after-merge, #acceptance-map-full-daily, #acceptance-map-build-failed). The
+                   #acceptance-map-after-merge, #acceptance-map-full-daily, #acceptance-map-full-owed,
+                   #acceptance-map-build-failed). The
                    map dir, <git common dir>/octo-feather/fast-map/ (octo-feather-gate --help, map), holds its
                    record, build.json (its form: scripts/post_merge.py, step 5), under build.lock. Its line:
                    `coverage map: already done: <map file>` when the merge's map exists; `already started` or
                    `already queued` when the record has that merge; `queued: <m>, after unit <unit>'s build
                    of <r>[, replacing queued <q>, never mapped]` while a build runs (one merge queued at
-                   most, a newer one replacing it); else `started: unit <unit> (<how>, limit 3600s, its lines
-                   in <map dir>/build.log) builds the map for <m>; the routine goes on without it`. The job
+                   most, a newer one replacing it); else `started: unit <unit> (<how>, limit <l>s[, a due
+                   full build's wall cap <c>s, past it the merge re-mapped onto the newest map and the full
+                   build owed to the next merge], its lines in <map dir>/build.log) builds the map for <m>;
+                   the routine goes on without it`. The cap <c> is the merge commit's gate-budget.toml
+                   map_full_wall_seconds (read as the parity pass reads its caps; none set or not a number >
+                   0: no cap, and the bracket left out); the limit <l> is 3600, plus <c> where set. The job
                    is one transient unit per clone, octo-feather-fast-map-<clone id> (the teardown unit's
-                   start: `systemd-run --user`, RuntimeMaxSec 3600, ExecStopPost `post-merge --map-end`;
+                   start: `systemd-run --user`, RuntimeMaxSec <l>, ExecStopPost `post-merge --map-end`;
                    where no systemd user manager answers, its own session, `post-merge --map-job
-                   --unit-run`, killed past the same limit, then the same end), cwd the checkout, running
+                   --unit-run <l>`, killed past the same limit, then the same end), cwd the checkout, running
                    `post-merge --map-job`: at the lowest processor and disk priority (nice 19, ionice
                    idle), and only once a fast-run turn is free (no fast run waiting for one: the slots
                    dir's fast-I.lock, octo-feather-slot --help, Files), in a scratch worktree at the merge
@@ -3998,13 +4134,26 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    `just fast-map --since-newest` (re-mapping only the test items changed since the newest
                    map: the justfile's fast-map), or a full `just fast-map` when the record holds no full
                    map built less than a day before that is still an ancestor's map: a fast-tier run, no
-                   heavy slot. It then builds the queued merge, if any, and ends. Each build's end goes in
+                   heavy slot. Each build runs in its own session with a TMPDIR of its own, removed at its
+                   end. A full build still running <c> s after it started (timed from its start, never
+                   from the wait for a turn; #1510) is stopped, its whole process group (SIGINT, so its
+                   EXIT traps run, then SIGKILL to what is left of it once its leader ends, after at most
+                   30 s), its TMPDIR and worktree removed, and the job then
+                   re-maps that merge onto the newest map (`just fast-map --since-newest`): the merge gets
+                   its map, the record's full stays the last full map, so the next merge's routine tries
+                   the full build again, until one ends, and the record holds it owed (owed: since, told,
+                   merge, why). The merge's lane's director is told when a full build first runs out
+                   (`coverage map full build for <m> (lane <lane>, PR #<n>) ran out of its cap: due as
+                   <why due>; the wall cap, <c> s, reached (<s> s); ...`), and again only for each further
+                   two days it stays owed, never once per merge; a full build that ends clears owed. It
+                   then builds the queued merge, if any, and ends. Each build's end goes in
                    the record (last: merge, result, why, items run, mapped, not passed, wall, CPU). A build
                    that writes no map for its merge (just failed, killed, timed out, the unit not started)
                    leaves every map as it was, so select keeps the previous one, and tells the merge's
                    lane's director once (`coverage map build for <m> (lane <lane>, PR #<n>) failed: <why>;
                    ...`, as the routine's stops are told); a unit ended while building has that recorded
-                   by its stop hook, its scratch worktree removed and the queued merge dropped. A unit
+                   by its stop hook, its build's group ended, its TMPDIR and scratch worktree removed and
+                   the queued merge dropped. A unit
                    killed at its limit while still waiting for a fast-run turn built nothing: its stop
                    hook records it `no turn`, drops the queued merge, and tells the director once that the
                    job never got a turn (`coverage map job for <m> (lane <lane>, PR #<n>) never got a
@@ -4053,7 +4202,8 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    --help, No network). Each case's result goes in the record as it ends (pass exit 0, fails exit 1
                    or another, refused exit 2; its lever line, its last; the merge, when, the pass it ran in, its log
                    and the lever's log dir). The wall cap counts from the pass's start, waiting included: a lever run
-                   still going at it is stopped (SIGINT to its group, SIGKILL 30 s later) and its case stays owed;
+                   still going at it is stopped (SIGINT to its group, then SIGKILL to what is left of it once its
+                   leader ends, after at most 30 s) and its case stays owed;
                    the CPU cap (the pass's children's CPU) is checked before each case. At either cap the pass stops,
                    every case not run owed (last: result capped, why, ran, owed, owed_for: how many passes in a row
                    each has been owed, held, wall, CPU). When the pass

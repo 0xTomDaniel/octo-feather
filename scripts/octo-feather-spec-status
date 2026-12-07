@@ -2,29 +2,46 @@
 """octo-feather-spec-status: the per-criterion status file beside an accepted spec (docs/adr/0021).
 
   octo-feather-spec-status check [DIR...]          check every DIR/*.status.json (default docs/specs)
-  octo-feather-spec-status init SPEC COMMIT        write SPEC's status file, every criterion planned; over an
-                                                   existing one, an accepted revision (below)
+  octo-feather-spec-status init SPEC COMMIT        write SPEC's status file, each criterion prior or planned
+                                                   (below); over an existing one, an accepted revision
   octo-feather-spec-status built STATUS PR ID...   flip the named criteria to built in PR
   octo-feather-spec-status built STATUS PR ID --record RECORD --commit SHA [--test TEST]...
                                                    flip ID to built in PR with its evidence link
   octo-feather-spec-status planned STATUS ID...    put the named built criteria back to planned (docs/adr/0035)
   octo-feather-spec-status show [DIR|STATUS...]    each criterion's status, each built one current or stale
+  octo-feather-spec-status show --counts [DIR|STATUS...]
+                                                   each status file's count of planned, prior and built
   octo-feather-spec-status calls [--since REF] [DIR...]
                                                    list the calls added since REF (default: the merge
                                                    base with origin/main), for the merge ask and PR body
+  octo-feather-spec-status merge BASE OURS THEIRS PATH
+                                                   settle a status file's rows by the row rule, writing
+                                                   OURS: git's merge driver `octo-status` (%O %A %B %P)
 
 A status file `<slug>.status.json` sits beside `<slug>.spec.html`:
-  {"spec": "<slug>.spec.html", "accepted_commit": "<sha>",
-   "criteria": {"<id>": {"status": "planned" | "built", "pr": <N or null>}}}
+  {"spec": "<slug>.spec.html", "accepted_commit": "<sha>", "prior_at": "<sha>" (optional),
+   "criteria": {"<id>": {"status": "planned" | "prior" | "built", "pr": <N or null>}}}
+A prior criterion (issue-lifecycle #spec-status-prior) is behaviour the default branch already had when
+tracking began: neither owed nor proven, its row exactly {"status": "prior", "pr": null}, no evidence link.
+`prior_at`, the file's prior set, is the default-branch commit whose spec text its prior rows describe: written
+once, by the file's first init, and never moved.
 A built criterion `just qc` passed also names its evidence link (quality #qc-results):
   "record": "<evidence record id>", "commit": "<sha it was captured at>",
   "tests": ["<each test its demo declares>"...]   (empty with no declared demo)
 A criterion id is the `data-anchor` of each `data-acceptance-criterion` element
 (Spec Chat's shaped-sections-v1 contract). `check` fails on a missing spec, a
-missing, extra or duplicate id, a status other than planned/built, a planned
-criterion with a PR or an evidence link, a built one without a PR, or a partial or
+missing, extra or duplicate id, a status other than planned/prior/built, a planned
+or prior criterion with a PR or an evidence link, a built one without a PR, or a partial or
 malformed link, and on a built row with no link, naming the file and the criterion (issue-lifecycle
 #acceptance-status-record; init, built and planned still read such a row: planned puts it back).
+Of prior rows it also fails, naming file and criterion: one in a file with no prior_at (or one that is no
+sha); one whose element text (spec_anchors' normalization) differs from its text at prior_at, which makes it
+planned. Then, for a file with a prior row or prior_at, against the default branch's copy of it at HEAD's merge
+base with the default branch
+(`octo-feather-gate base`, beside this script): a copy with prior_at must keep it unchanged in this file, and
+holds each prior row prior too (prior only falls); a copy with none (the set-once path) holds each prior row
+planned with pr null; no copy (a first file) any. No default branch readable: those rules are skipped, and
+check says so on stdout.
 The spec HTML is never edited.
 
 `init` over an existing status file applies an owner-accepted revision as issue-lifecycle
@@ -32,6 +49,12 @@ The spec HTML is never edited.
 SPEC's order. It refuses, naming the problem and writing nothing, when the existing file is not JSON or a
 row fails the rules `check` applies to a row (status, pr, evidence link), when SPEC cannot be read or a
 criterion has no or a duplicate id, or when COMMIT is no commit sha.
+With no status file yet, it writes prior_at as HEAD's merge base with the default branch (`octo-feather-gate
+base`), and each criterion whose element text there equals its text in SPEC prior, the rest planned; SPEC not
+there: all planned, prior_at still written (an empty set: the file never gains one). No default branch
+readable: all planned, no prior_at. Over an existing file, a kept prior row whose text differs from its text at
+prior_at becomes planned; init never writes prior over another row and never moves prior_at. `planned` and
+`built` never write prior.
 
 `planned` puts each named built criterion back to planned, its PR and evidence link dropped (docs/adr/0035: a
 criterion with neither a tagged test nor a declared demo reads planned). It touches only the ids it is given, every
@@ -41,28 +64,45 @@ failing the rules `check` applies to a row.
 
 `show` is read-only and git-only, never part of `check` (a stale criterion stays
 built until a lane's just qc judges it again, quality #qc-stale). Per status file
-(default docs/specs/*.status.json) it prints each criterion: planned; built with no
-evidence link; or built current or STALE, naming the record and the commit it was
+(default docs/specs/*.status.json) it prints each criterion: planned; prior (neither owed nor
+proven, naming prior_at); built with no evidence link; or built current or STALE, naming the record and the commit it was
 captured at. Stale: the criterion's element differs from the spec at that commit;
 a path its demo covers (qc.toml at the repo root, at that commit) differs at HEAD,
 named with the commits that changed it; or the file of a test it names (a test
 id `path::name` by its path) differs at HEAD, edited or gone, named likewise, or is
 not at HEAD. A criterion with no declared demo at that commit (a row built before ADR
-0035, or in another target) has no covers or tests, so only its text makes it stale.
+0035, or in another target) has no covers or tests, so only its text makes it stale. Its counts line counts
+planned, prior and built apart.
+
+`show --counts` is the one counter of a status file's rows (issue-lifecycle #spec-status-prior, #gates-digest;
+comms #report-prior): read-only, no git and no spec, so it counts a copy fetched from anywhere (the merge digest
+and the factory report count each spec's status file on a default branch, fetched from GitHub, so: `octo-feather-lane
+--help`, digest, report). Per status file, in path order, one line `<path>: <n> planned, <n> prior, <n> built`;
+nothing more is printed, none with no status file. A file that is not JSON, or whose criteria is no object, or
+whose row fails the rules `check` applies to a row (status, pr, evidence link), is named with why on stderr, each
+other file still counted; exit 1 then, else 0. Prior is counted apart: neither owed nor proven.
 
 A call log `<slug>.calls.jsonl` sits beside them (issue-lifecycle #gates-spec-calls),
 append-only, one judgement call per line:
   {"at": "<UTC ISO, Z>", "lane": "<lane key>", "role": "supervisor",
-   "kind": "clarifies" | "adds" | "weakens", "anchors": ["<data-anchor>"...],
+   "kind": "clarifies" | "adds" | "weakens" | "interface", "anchors": ["<data-anchor>"...],
    "criteria": ["<criterion id>"...], "what": "...", "why": "...",
    "passes_as_written": false, "evidence": "<failing command, error, or two
    contradicting spec lines>", "commit": "<optional sha>",
    "denied": {"at": "...", "note": "..."} (optional, written when the owner denies),
    "ruling": "<optional: the URL of the GitHub issue or issue comment where the owner's
    ruling on this change is written, made before the call (issue-lifecycle #gates-tiers)>"}
+An interface call (kind interface: a logged change to a screen of an accepted evolutionary prototype, prototyping
+#after-accept-rule; its tier: issue-lifecycle #gates-tiers) also sets, each required:
+  "steps": ["<mockup file>#<step>"...]   (non-empty; each a walkthrough step of a prototype mockup of the spec's
+                                          set at accepted_commit, named and read as scripts/prototype_compare.py
+                                          reads them, its docstring),
+  "commit": "<the sha that changed the screen>", "before": "<evidence record id>", "after": "<evidence record id>"
+(the screen before and after, as octo-feather-evidence append names a record).
 `check` fails on a line that is not JSON, a missing, empty or whitespace-only field, a lane that
 is no tracker's lane key (one some kit tracker skill's lane-key maps to itself: gh12, eng-123), a role other
-than supervisor, passes_as_written not false, an unknown kind, a ruling that is no such URL
+than supervisor, passes_as_written not false, an unknown kind, an interface call missing steps, commit,
+before or after, naming a step that mockup lacks at accepted_commit, or whose before or after is no record id, a ruling that is no such URL
 (https://github.com/<owner>/<repo>/issues/<n>, optionally #issuecomment-<id>), a call a log holds twice (the
 same call with or without `denied`, as `calls` reads it; the error names both lines: a log merges by git's union
 driver, `merge=union` in .gitattributes, so a lane's denial merged with an append keeps both copies), or a criterion id
@@ -79,21 +119,45 @@ such a call of kind weakens, an added one of kind adds.
 
 `calls` is read-only: it lists each call in DIR/*.calls.jsonl that is not in that
 log at REF (a call is the same call with or without `denied`), grouped as the
-loudness table orders them (#gates-call-loudness): weakens, adds, clarifies, each
+loudness table orders them (#gates-call-loudness): interface, weakens, adds, clarifies, each
 group by time. Each call shows its spec, lane, role, anchors, criteria, what, why
-and evidence, its ruling when it links one, and DENIED when the owner denied it. It ends with the count, and a
-line per lane with more than three calls.
+and evidence, its ruling when it links one, and DENIED when the owner denied it; an interface call (kind
+"interface", logged by `octo-feather-prototype call`: its --help) also its steps, its before and after evidence
+records and the link of its page showing the screen before and after, read from the target's evidence store on
+this box (none, naming why, when the store does not hold it). It ends with the count (interface named only when
+there is one), and a line per lane with more than three calls.
+
+`merge` is git's merge driver for a status file (why: issue-lifecycle #spec-status-file; the attribute:
+.gitattributes, merge=octo-status; its git config: scripts/pi-role --help, Merge driver). BASE is the merge
+base, OURS the branch merged into (the lane), THEIRS the branch merged in (main); git shows a driver neither branch
+name, so the rule is positional. Per criterion row, an absent row counting as a value:
+  1. OURS and THEIRS equal, or only one side differs from BASE: that side.
+  2. Both changed it: THEIRS, unless OURS changed the row's status and THEIRS did not (then OURS); both changed
+     the status to different values: refuse.
+  3. Both changed it and one side has it `prior`, the other present and off prior: the off-prior side, before 2
+     (prior only falls). A row only one side changed keeps 1: a lane's first prior set (#1460) is such a change.
+Other top-level keys merge three-way per key, both changed differently refusing; `prior_at` is write-once: equal or
+one side absent takes the present value, two values refuse. Statuses the rule does not know are settled, never
+rejected (that is `check`'s). It writes OURS with this script's writer, rows in OURS's order with THEIRS's new rows
+after their predecessor in THEIRS, prints each row both sides changed that it took from THEIRS (main) on stderr (git
+merge-tree's stdout is its tree and file list), and exits 0.
+On a refusal, or a side that is not a status file, it writes git's conflicted text into OURS (git merge-file),
+names PATH, each row and each side's status on stderr, and exits 1: git stops with the file conflicted.
 """
 from collections import Counter
 import argparse, importlib.machinery, importlib.util, json, re, subprocess, sys, tomllib
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, NamedTuple, cast
 
 # the spec anchor reader, scripts/spec_anchors.py beside this script, found as scripts/eval_grading.py is (its docstring)
 from spec_anchors import anchors
+# an interface call's records and page (Call, call_page), scripts/prototype_compare.py beside this script, found so too
+import prototype_compare as pc
+# the walkthrough steps of a spec's prototype mockups at a commit, as QC's picture comparison reads them
+from prototype_compare import steps as prototype_steps
 
-STATUSES = ("planned", "built")
+STATUSES = ("planned", "prior", "built")
 
 
 class _Criteria(HTMLParser):
@@ -144,7 +208,109 @@ def check_file(status: Path) -> list[str]:
         errs.append(f"{rel}: missing criterion {m}")
     for x in sorted(got.keys() - want):
         errs.append(f"{rel}: extra criterion {x} (not in {spec.name})")
-    return errs + entry_errors(rel, cast("dict[str, object]", got)) + unrecorded(rel, cast("dict[str, object]", got))
+    rows = cast("dict[str, object]", got)
+    return errs + entry_errors(rel, rows) + unrecorded(rel, rows) + prior_errors(rel, spec, data.get("prior_at"), rows)
+
+
+def priors(rows: dict[str, object]) -> list[str]:
+    """The ids of ROWS' prior rows, in order."""
+    return [k for k, v in rows.items() if isinstance(v, dict) and cast("Entry", v).get("status") == "prior"]
+
+
+def unchanged(spec: Path, commit: str) -> tuple[set[str], str | None]:
+    """(the anchors whose element text at COMMIT equals SPEC's now, spec_anchors' normalization, error): none, with
+    the error, when SPEC cannot be read at COMMIT."""
+    old, err = accepted_html(spec, commit)
+    if old is None:
+        return set(), err
+    a, b = anchors(old), anchors(spec.read_text(encoding="utf-8"))
+    return {k for k, v in a.items() if b.get(k) == v}, None
+
+
+def prior_errors(rel: str, spec: Path, prior_at: object, rows: dict[str, object]) -> list[str]:
+    """Each prior row's problem against the file's prior set (issue-lifecycle #acceptance-status-prior-text)."""
+    if prior_at is not None and not (isinstance(prior_at, str) and re.fullmatch(r"[0-9a-f]{7,40}", prior_at)):
+        return [f"{rel}: prior_at must be a commit sha, the default-branch commit its prior rows describe"]
+    ids = priors(rows)
+    if not ids:
+        return []
+    if prior_at is None:
+        return [f"{rel}: {k}: a prior criterion needs the file's prior_at, the default-branch commit its text is from"
+                for k in ids]
+    same, err = unchanged(spec, prior_at)
+    return ([err] if err else []) + [
+        f"{rel}: {k}: a prior criterion's text changed since prior_at {prior_at[:12]}, so it is planned "
+        f"now; fix: init its spec again, which makes it planned (issue-lifecycle #spec-status-prior)"
+        for k in ids if k not in same]
+
+
+_BASES: dict[Path, str | None] = {}
+
+
+def default_base(top: Path) -> str | None:
+    """HEAD's merge base with the default branch in repo TOP, as the gate finds it (`octo-feather-gate base`,
+    beside this script), or None when there is none."""
+    if top not in _BASES:
+        p = subprocess.run([sys.executable, str(Path(__file__).resolve().with_name("octo-feather-gate")), "base"],
+                           cwd=top, capture_output=True, text=True)
+        _BASES[top] = p.stdout.split()[0] if not p.returncode and p.stdout.split() else None
+    return _BASES[top]
+
+
+def repo_top(d: Path) -> Path | None:
+    rc, top = _run(d, "rev-parse", "--show-toplevel")
+    return None if rc else Path(top.strip()).resolve()
+
+
+def held(row: object) -> str:
+    """How the default branch's copy holds a row, for an error."""
+    if not isinstance(row, dict):
+        return "absent"
+    r = cast("Entry", row)
+    return f"{r.get('status')}" + (f" with PR #{r.get('pr')}" if r.get("pr") is not None else "")
+
+
+def base_errors(status: Path) -> tuple[list[str], str | None]:
+    """(errors, note) of STATUS against the default branch's copy at HEAD's merge base with it: prior only falls, a
+    first prior set marks prior only rows planned there with pr null, prior_at never moves (issue-lifecycle
+    #acceptance-status-prior-never-up, #acceptance-status-prior-set-built). The note: skipped, no default branch. A
+    file with no prior row and no prior_at has nothing these rules judge: the default branch is not read (a subprocess
+    per check, quality #acceptance-test-cpu-budget)."""
+    rel = str(status)
+    try:
+        data: Entry = json.loads(status.read_text(encoding="utf-8"))
+        rows = cast("dict[str, object]", data["criteria"])
+        ids = priors(rows)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return [], None   # check_file names what is wrong with it
+    if not ids and "prior_at" not in data:
+        return [], None
+    top = repo_top(status.parent)
+    base = default_base(top) if top else None
+    if base is None or top is None:
+        note = (f"spec-status: {rel}: no default branch readable, so its prior rows were not checked against the "
+                f"default branch's copy (prior only falls, prior set once)")
+        return [], note
+    rc, shown = _run(top, "show", f"{base}:{status.resolve().relative_to(top).as_posix()}")
+    if rc:
+        return [], None   # a first file: no copy on the default branch
+    where = f"the default branch's copy (at {base[:12]})"
+    try:
+        copy: Entry = json.loads(shown)
+        was_rows = cast("dict[str, object]", copy.get("criteria") or {})
+    except (ValueError, AttributeError) as e:
+        return [f"{rel}: {where} cannot be read: {e}"], None
+    was = copy.get("prior_at")
+    if was is not None:
+        errs = [] if data.get("prior_at") == was else [
+            f"{rel}: prior_at is written once: {where} has {was}, this file {data.get('prior_at')}"]
+        return errs + [f"{rel}: {k}: prior only falls: {where} holds it {held(was_rows.get(k))}, not prior; fix: "
+                       f"keep its row as that copy holds it, planned if it holds none (issue-lifecycle "
+                       f"#spec-status-prior)"
+                       for k in ids if held(was_rows.get(k)) != "prior"], None
+    return [f"{rel}: {k}: a first prior set marks prior only a row {where} holds planned with pr null; it holds it "
+            f"{held(was_rows.get(k))} (issue-lifecycle #spec-status-prior)"
+            for k in ids if held(was_rows.get(k)) != "planned"], None
 
 
 def unrecorded(rel: str, got: dict[str, object]) -> list[str]:
@@ -173,9 +339,9 @@ def entry_errors(rel: str, got: dict[str, object]) -> list[str]:
         st = v.get("status") if isinstance(v, dict) else None
         pr = v.get("pr") if isinstance(v, dict) else None
         if st not in STATUSES:
-            errs.append(f"{rel}: {k}: status must be planned or built, not {st!r}")
-        elif st == "planned" and pr is not None:
-            errs.append(f"{rel}: {k}: a planned criterion has pr null")
+            errs.append(f"{rel}: {k}: status must be planned, prior or built, not {st!r}")
+        elif st in ("planned", "prior") and pr is not None:
+            errs.append(f"{rel}: {k}: a {st} criterion has pr null")
         elif st == "built" and not (isinstance(pr, int) and not isinstance(pr, bool) and pr > 0):
             errs.append(f"{rel}: {k}: a built criterion names the PR that built it")
     return errs + link_errors(rel, got)
@@ -208,8 +374,8 @@ def link_errors(rel: str, got: dict[str, object]) -> list[str]:
     errs: list[str] = []
     for k, v in sorted(got.items()):
         e = cast("Entry", v) if isinstance(v, dict) else {}
-        if e.get("status") == "planned" and any(f in e for f in LINK):
-            errs.append(f"{rel}: {k}: a planned criterion names no evidence ({', '.join(LINK)})")
+        if e.get("status") in ("planned", "prior") and any(f in e for f in LINK):
+            errs.append(f"{rel}: {k}: a {e['status']} criterion names no evidence ({', '.join(LINK)})")
         elif e.get("status") == "built" and (bad := link_error(e)):
             errs.append(f"{rel}: {k}: {bad}")
     return errs
@@ -234,8 +400,39 @@ def link_error(v: Entry) -> str | None:
 
 
 KINDS = ("clarifies", "adds", "weakens")
+INTERFACE = "interface"   # a logged change to a screen of an accepted evolutionary prototype (prototyping)
 FIELDS = ("at", "lane", "role", "kind", "anchors", "criteria", "what", "why",
           "passes_as_written", "evidence")
+INTERFACE_FIELDS = ("steps", "commit", "before", "after")   # an interface call's own, each required
+
+
+def interface_errors(c: dict[str, Any], walk: set[str], commit: str) -> list[str]:
+    """C's interface fields' errors, one per field: a step not in WALK (each walkthrough step of the spec's prototype
+    mockups at its accepted COMMIT), a before or after that is no evidence record id."""
+    errs = [f"step {x} is not a walkthrough step of a prototype mockup of the spec at accepted_commit {commit} "
+            f"(<mockup file>#<step>: scripts/prototype_compare.py, its docstring)" for x in c["steps"] if x not in walk]
+    return errs + [f"{f} {c[f]!r} is not an evidence record id (<UTC stamp>-<hex>, as octo-feather-evidence append "
+                   f"prints it)" for f in ("before", "after") if not re.fullmatch(RECORD, c[f])]
+
+
+def unset(c: dict[str, Any]) -> list[str]:
+    """Each INTERFACE_FIELDS field C leaves unset or empty when it is an interface call: steps a non-empty list of
+    non-empty strings, the others non-empty strings. None for another kind."""
+    def ok(v: object, f: str) -> bool:
+        if f == "steps":
+            xs = cast("list[object]", v) if isinstance(v, list) else []
+            return bool(xs) and all(isinstance(x, str) and x.strip() for x in xs)
+        return isinstance(v, str) and bool(v.strip())
+    return [f for f in INTERFACE_FIELDS if c.get("kind") == INTERFACE and not ok(c.get(f), f)]
+
+
+def kind_errors(c: dict[str, Any], walk: set[str], commit: str) -> list[str]:
+    """C's kind's errors: none of KINDS or INTERFACE; an interface call's own (interface_errors)."""
+    if c["kind"] == INTERFACE:
+        return interface_errors(c, walk, commit)
+    return [] if c["kind"] in KINDS else [f"kind {c['kind']!r} is not one of {', '.join((*KINDS, INTERFACE))}"]
+
+
 # a call's optional ruling: where the owner's ruling is written, a GitHub issue or a comment on one
 RULING = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)(?:#issuecomment-(\d+))?")
 def criteria_of(html: str) -> set[str]:
@@ -292,10 +489,11 @@ def is_lane_key(lane: str) -> bool:
     return _LANE_KEYS[lane]
 
 
-def read_calls(log: Path, known: set[str], settled: "Counter[str] | None" = None) -> tuple[list[dict[str, Any]], list[str]]:
+def read_calls(log: Path, known: set[str], settled: "Counter[str] | None" = None,
+               walk: tuple[set[str], str] = (set(), "")) -> tuple[list[dict[str, Any]], list[str]]:
     """The valid calls in log, and an error per bad line naming file, line, the call and fix. A settled call (its
     _identity in SETTLED, counted: a copy added since is a new call) was checked when written, so its criteria need
-    not be in KNOWN any more."""
+    not be in KNOWN any more. WALK: the walkthrough steps an interface call may name, and the commit they are of."""
     calls, errs, first = [], list[str](), dict[str, tuple[int, bool]]()   # first: each call's first line (twice, below)
     left = Counter[str](settled or ())
     if not log.is_file():
@@ -318,9 +516,12 @@ def read_calls(log: Path, known: set[str], settled: "Counter[str] | None" = None
             isinstance(c[f], list) and all(isinstance(x, str) and x.strip() for x in c[f]))]
         bad += [f for f in FIELDS if f not in bad and f not in ("anchors", "criteria", "passes_as_written")
                 and not isinstance(c[f], str)]
+        bad += unset(cast("dict[str, Any]", c))
         if bad:
             errs.append(f"{where}: missing or empty field {', '.join(bad)}; fix: every field but commit "
-                        f"and denied is set, anchors and criteria are non-empty lists of ids"); continue
+                        f"and denied is set, anchors and criteria are non-empty lists of ids" + (
+                            "; an interface call also sets steps (a non-empty list of <mockup file>#<step>), "
+                            "commit, before and after" if c["kind"] == INTERFACE else "")); continue
         line_errs: list[str] = []
         if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z", c["at"]):
             line_errs.append(f"at {c['at']!r} is not a UTC ISO time ending in Z")
@@ -330,8 +531,7 @@ def read_calls(log: Path, known: set[str], settled: "Counter[str] | None" = None
             line_errs.append(f"role {c['role']!r}: only the supervisor edits a spec and logs its call")
         if c["passes_as_written"] is not False:
             line_errs.append("passes_as_written must be false: if the criteria pass as written there is no edit")
-        if c["kind"] not in KINDS:
-            line_errs.append(f"kind {c['kind']!r} is not one of {', '.join(KINDS)}")
+        line_errs += kind_errors(cast("dict[str, Any]", c), *walk)
         old = left[_identity(c)] > 0
         left[_identity(c)] -= old
         for i in c["criteria"]:
@@ -378,7 +578,10 @@ def check_calls(status: Path) -> list[str]:
         return [err]
     new = spec.read_text(encoding="utf-8")
     was, now = criteria_of(old), criteria_of(new)
-    calls, errs = read_calls(log, was | now, settled_calls(log, commit))
+    top = _run(spec.parent, "rev-parse", "--show-toplevel")[1].strip()
+    rel = spec.resolve().relative_to(Path(top).resolve()).as_posix()
+    walk = {s.id for s in prototype_steps(top, commit, rel)}
+    calls, errs = read_calls(log, was | now, settled_calls(log, commit), (walk, commit))
     live = [c for c in calls if not c.get("denied")]
     a, b = anchors(old), anchors(new)
     changed = sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
@@ -406,6 +609,8 @@ def settled_calls(log: Path, commit: str) -> Counter[str]:
 
 
 LOUDNESS = (  # (kind, heading): the order and wording of #gates-call-loudness
+    ("interface", "Changes a screen of an accepted evolutionary prototype (flagged with the screen "
+                  "before and after; the merge always waits for the owner)"),
     ("weakens", "Weakens or removes a criterion (flagged; the director told the owner at once)"),
     ("adds", "Adds scope or a criterion (flagged: added scope)"),
     ("clarifies", "Clarifies or adds detail, criteria unchanged (listed)"),
@@ -501,18 +706,21 @@ def list_calls(found: list[tuple[Path, dict]], base_desc: str) -> str:
             spec = log.with_name(log.name.removesuffix(".calls.jsonl") + ".spec.html")
             lines.append(f"{n}. {kind}{mark}: {spec}, lane {_field(c.get('lane'))}, role {_field(c.get('role'))}, "
                          f"at {_field(c.get('at'))}" + (f", commit {c['commit']}" if c.get("commit") else ""))
-            for f in ("anchors", "criteria", "what", "why", "evidence"):
+            for f in ("steps",) * (kind == "interface") + ("anchors", "criteria", "what", "why", "evidence"):
                 lines.append(f"   {f}: {_field(c.get(f))}")
             if ruling := cast("dict[str, Any]", c).get("ruling"):
                 lines.append(f"   ruling: {_field(ruling)}")
-    other = [x for x in found if x[1].get("kind") not in KINDS]
+            if kind == "interface":
+                lines += interface_lines(log, cast("dict[str, Any]", c))
+    other = [x for x in found if x[1].get("kind") not in dict(LOUDNESS)]
     if other:
         lines += ["", f"Unknown kind (fix: run `octo-feather-spec-status check`): {len(other)}"]
         for log, c in other:
             n += 1
             lines.append(f"{n}. {_field(c.get('kind'))}: {log}, lane {_field(c.get('lane'))}, what {_field(c.get('what'))}")
     denied = sum(1 for _, c in found if c.get("denied"))
-    counts = ", ".join(f"{sum(1 for _, c in found if c.get('kind') == k)} {k}" for k, _ in LOUDNESS)
+    of = Counter(str(c.get("kind")) for _, c in cast("list[tuple[Path, dict[str, Any]]]", found))
+    counts = ", ".join(f"{of[k]} {k}" for k, _ in LOUDNESS if of[k] or k != "interface")
     lines += ["", f"{len(found)} call{'s' if len(found) != 1 else ''} ({counts}; {denied} denied)."]
     lanes: dict[str, int] = {}
     for _, c in found:
@@ -522,6 +730,18 @@ def list_calls(found: list[tuple[Path, dict]], base_desc: str) -> str:
             lines.append(f"Lane {lane} made {k} calls, more than three: the director tells the owner "
                          f"(issue-lifecycle #gates-call-loudness).")
     return "\n".join(lines)
+
+
+def interface_lines(log: Path, c: dict[str, Any]) -> list[str]:
+    """An interface call's before and after records and its page's link, read from the target's evidence store
+    (scripts/prototype_compare.py: Call, call_page), or why there is none."""
+    lines = [f"   before: {_field(c.get('before'))}", f"   after: {_field(c.get('after'))}"]
+    try:
+        call = pc.Call.of_line(c, log.name)
+        lines.append(f"   page: {pc.call_page(str(log.parent), call)}")
+    except pc.RejectedError as e:
+        lines.append(f"   page: none ({e})")
+    return lines
 
 
 def calls_cmd(args: list[str]) -> int:
@@ -615,7 +835,9 @@ def show(status: Path) -> tuple[list[str], list[str]]:
     now = anchors(spec.read_text(encoding="utf-8"))
     lines, n = [f"{status} ({spec.name}):"], dict[str, int]()
     for k, v in cast("dict[str, Entry]", data["criteria"]).items():
-        if v["status"] != "built":
+        if v["status"] == "prior":
+            kind, line = "prior", f"prior (neither owed nor proven: the default branch had it at {data['prior_at'][:12]})"
+        elif v["status"] != "built":
             kind, line = "planned", "planned"
         elif "record" not in v:
             kind, line = "no evidence link", f"built (PR #{v['pr']}), no evidence link (built before just qc linked records)"
@@ -624,8 +846,8 @@ def show(status: Path) -> tuple[list[str], list[str]]:
             line = f"built (PR #{v['pr']}), {line}"
         n[kind] = n.get(kind, 0) + 1
         lines.append(f"  {k}: {line}")
-    built = sum(x for kind, x in n.items() if kind != "planned")
-    lines.append(f"  {built} built: {n.get('current', 0)} current, {n.get('stale', 0)} stale, "
+    built = sum(x for kind, x in n.items() if kind not in ("planned", "prior"))
+    lines.append(f"  {n.get('planned', 0)} planned, {n.get('prior', 0)} prior, {built} built: {n.get('current', 0)} current, {n.get('stale', 0)} stale, "
                  f"{n.get('no evidence link', 0)} no evidence link" + (f", {n['unknown']} unknown" if n.get("unknown") else ""))
     return lines, []
 
@@ -639,6 +861,22 @@ def show_cmd(args: list[str]) -> int:
         lines, e = show(f) if f.is_file() else ([], [f"{f}: no status file"])
         out += lines; errs += e
     print("\n".join(out) if out else "spec-status: no status files")
+    if errs:
+        print("\n".join(errs), file=sys.stderr); return 1
+    return 0
+
+
+def counts_cmd(args: list[str]) -> int:
+    """`show --counts` (the docstring): each status file's planned, prior and built rows counted."""
+    files = [f for a in (args or ["docs/specs"])
+             for f in (sorted(Path(a).glob("*.status.json")) if Path(a).is_dir() else [Path(a)])]
+    errs: list[str] = []
+    for f in files:
+        rows, e = existing_rows(f) if f.is_file() else ({}, [f"{f}: no status file"])
+        if e:
+            errs += e; continue
+        n = Counter(str(cast("Entry", v)["status"]) for v in rows.values())
+        print(f"{f}: {n['planned']} planned, {n['prior']} prior, {n['built']} built")
     if errs:
         print("\n".join(errs), file=sys.stderr); return 1
     return 0
@@ -680,22 +918,179 @@ def planned(status: Path, ids: list[str]) -> int:
     write(status, data); return 0
 
 
+def prior_set(spec: Path, ids: list[str], out: Path, rows: dict[str, object]) -> tuple[str | None, dict[str, object], list[str]]:
+    """(prior_at, rows, errors) for init: over an existing file OUT its prior_at, never moved, each kept prior row whose
+    text changed since planned; else the first file's set, HEAD's merge base with the default branch, each of IDS whose
+    text there is unchanged prior (issue-lifecycle #spec-status-prior). Never prior over another row."""
+    if out.exists():
+        prior_at: object = json.loads(out.read_text(encoding="utf-8")).get("prior_at")
+        errs = prior_errors(str(out), spec, prior_at, {})   # a prior_at that is no sha
+        if errs:
+            return None, rows, errs
+        first = set[str]()
+    else:
+        top = repo_top(spec.parent)
+        prior_at, first = default_base(top) if top else None, set(ids)
+    same = unchanged(spec, cast("str", prior_at))[0] if prior_at else set[str]()
+    planned_row, prior_row = {"status": "planned", "pr": None}, {"status": "prior", "pr": None}
+    return cast("str | None", prior_at), rows | dict.fromkeys(first & same, prior_row) | {
+        i: planned_row for i in priors(rows) if i not in same}, []
+
+
 def write(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+PRIOR = "prior"      # a row status lane gh1460 adds (#1460): only ever falls, never settled back to
+PRIOR_AT = "prior_at"  # its write-once top-level key
+_ABSENT = object()    # a row or key one side lacks: a value of its own to the rule
+# The driver's data edge, a status file parsed by json: kit scripts stay stdlib-only (AGENTS.md), so no schema library
+# validates it, and `check` owns its shape. The rule compares values whole and reads only two shapes, narrowed here:
+# a side and its criteria are JSON objects, a row's status is whatever it holds (a status the kit does not know yet,
+# as gh1460's prior, still settles by rule).
+JsonObject = dict[str, object]
+Taken = Literal["ours", "theirs", "refuse"]
+
+
+class Settled(NamedTuple):
+    merged: JsonObject     # the status file the rule writes
+    took: list[str]        # each row both sides changed that took THEIRS (main)
+    refused: list[str]     # what the rule cannot settle, each naming the row or key and both sides
+
+
+def _obj(v: object) -> JsonObject | None:
+    """V as a JSON object (json.loads gives str keys), or None."""
+    return cast("JsonObject", v) if isinstance(v, dict) else None
+
+
+def _status(row: object) -> object:
+    if row is _ABSENT:
+        return "absent"
+    o = _obj(row)
+    return o.get("status") if o is not None else row
+
+
+def _order(a: list[str], b: list[str]) -> list[str]:
+    """A's keys in order, each key only B has after its predecessor in B."""
+    out = list(a)
+    for n, k in enumerate(b):
+        if k not in out:
+            out.insert(out.index(b[n - 1]) + 1 if n else 0, k)
+    return out
+
+
+def settle_row(o: object, a: object, b: object) -> tuple[object, Taken | None]:
+    """(the row the rule settles, the side taken when both changed it, or "refuse")."""
+    if b in (a, o):
+        return a, None
+    if a == o:
+        return b, None
+    so, sa, sb = _status(o), _status(a), _status(b)
+    if (sa == PRIOR) != (sb == PRIOR) and _ABSENT not in (a, b):
+        return (b, "theirs") if sa == PRIOR else (a, "ours")
+    if so not in (sa, sb) and sa != sb:
+        return None, "refuse"
+    return (a, "ours") if sa != so and sb == so else (b, "theirs")
+
+
+def settle_rows(co: JsonObject, ca: JsonObject, cb: JsonObject, out: Settled) -> JsonObject:
+    """The criteria rows the rule settles, each THEIRS row taken and each refusal added to OUT."""
+    rows: JsonObject = {}
+    for i in _order(list(ca), list(cb)):
+        ro, ra, rb = (x.get(i, _ABSENT) for x in (co, ca, cb))
+        row, side = settle_row(ro, ra, rb)
+        if side == "refuse":
+            out.refused.append(f"{i}: both sides moved its status apart: ours (the lane) {_status(ra)}, "
+                               f"theirs (main) {_status(rb)}, base {_status(ro)}")
+        elif row is not _ABSENT:
+            rows[i] = row
+        if side == "theirs":
+            out.took.append(i)
+    return rows
+
+
+def settle(o: JsonObject, a: JsonObject, b: JsonObject) -> Settled:
+    """The merged status file by the row rule, the rows both changed that took THEIRS, and the refusals."""
+    out = Settled({}, [], [])
+    for k in _order(list(a), list(b)):
+        ov, av, bv = (x.get(k, _ABSENT) for x in (o, a, b))
+        sides = [_obj(x) if x is not _ABSENT else {} for x in (ov, av, bv)]
+        if k == "criteria" and all(x is not None for x in sides):
+            co, ca, cb = (x or {} for x in sides)
+            out.merged[k] = settle_rows(co, ca, cb, out)
+            continue
+        if k == PRIOR_AT:
+            if av is not _ABSENT and bv is not _ABSENT and av != bv:
+                out.refused.append(f"{PRIOR_AT} is write-once and the sides differ: ours {av}, theirs {bv}")
+            v = bv if av is _ABSENT else av
+        elif bv in (av, ov):
+            v = av
+        elif av == ov:
+            v = bv
+        else:
+            out.refused.append(f"top-level key {k}: both sides changed it: ours {json.dumps(av)}, "
+                               f"theirs {json.dumps(bv)}")
+            continue
+        if v is not _ABSENT:
+            out.merged[k] = v
+    return out
+
+
+def _side(path: Path) -> JsonObject:
+    """One side of a merge: a status file's object; empty (a side git gives as an empty file) is no file."""
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        return {}
+    data = _obj(json.loads(text, object_pairs_hook=cast("Any", _pairs)))
+    if data is None:
+        msg = "not a JSON object"
+        raise TypeError(msg)
+    return data
+
+
+def merge(base: Path, ours: Path, theirs: Path, name: str) -> int:
+    """git's merge driver: settle OURS from BASE, OURS and THEIRS by the row rule, or leave git's conflict."""
+    me = "octo-feather-spec-status merge"
+    try:
+        o, a, b = _side(base), _side(ours), _side(theirs)
+    except (OSError, UnicodeDecodeError, ValueError, TypeError) as e:
+        refused = [f"a side is not a status file ({e}); nothing settled by rule"]
+    else:
+        merged, took, refused = settle(o, a, b)
+        if not refused:
+            write(ours, merged)
+            rows = _obj(merged.get("criteria")) or {}
+            for i in took:
+                print(f"{me}: {name}: {i}: both sides changed it; took main's row (theirs), "
+                      f"status {_status(rows.get(i, _ABSENT))}", file=sys.stderr)
+            return 0
+    subprocess.run(["git", "merge-file", "-L", "ours", "-L", "base", "-L", "theirs", str(ours), str(base), str(theirs)],
+                   check=False)
+    print("\n".join(f"{me}: {name}: {r}" for r in refused)
+          + f"\n{me}: {name}: refused, left conflicted with git's markers: the row rule cannot settle it "
+          f"(octo-feather-spec-status --help, merge); resolve it by hand", file=sys.stderr)
+    return 1
 
 
 def main(argv: list[str]) -> int:
     cmd, *args = argv or ["check"]
     if cmd == "check":
         files = [f for d in (args or ["docs/specs"]) for f in sorted(Path(d).glob("*.status.json"))]
-        errs = [e for f in files for e in check_file(f) + check_calls(f)]
+        errs: list[str] = []
+        for f in files:
+            mine, note = base_errors(f)
+            errs += check_file(f) + check_calls(f) + mine
+            if note:
+                print(note)
         if errs:
             print("\n".join(errs), file=sys.stderr); return 1
         print(f"spec-status: ok ({len(files)} status files)"); return 0
     if cmd == "calls":
         return calls_cmd(args)
     if cmd == "show":
-        return show_cmd(args)
+        return counts_cmd(args[1:]) if args[:1] == ["--counts"] else show_cmd(args)
+    if cmd == "merge" and len(args) == 4:
+        return merge(Path(args[0]), Path(args[1]), Path(args[2]), args[3])
     link: Entry | None = None
     if cmd == "built":
         args, link, bad = built_link(args)
@@ -712,9 +1107,11 @@ def main(argv: list[str]) -> int:
         errs = id_errors(spec, ids) + errs
         if not re.fullmatch(r"[0-9a-f]{7,40}", args[1]):
             errs.append(f"{args[1]}: COMMIT must be a commit sha, the accepted one")
+        prior_at, rows, more = prior_set(spec, ids, out, rows) if not errs else (None, rows, [])
+        errs += more
         if errs:
             print("\n".join(errs + [f"init: nothing written to {out}"]), file=sys.stderr); return 1
-        data = {"spec": spec.name, "accepted_commit": args[1],
+        data = {"spec": spec.name, "accepted_commit": args[1], **({"prior_at": prior_at} if prior_at else {}),
                 "criteria": {i: rows.get(i, {"status": "planned", "pr": None}) for i in ids}}
         write(out, data)
         errs = check_file(out)

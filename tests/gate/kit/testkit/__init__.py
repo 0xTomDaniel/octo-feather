@@ -78,6 +78,22 @@ CLEARED = (
 # own): no git a scenario runs starts automatic maintenance (gc --auto, maintenance run --auto),
 # which would keep writing in a .git a prepared scratch's copy reads (#916).
 QUIET_GIT = {"maintenance.auto": "false", "gc.auto": "0"}
+# The status-file merge driver's git config key, which a caller pi-role launched carries in its
+# env (pi-role --help, Merge driver): drop_driver takes it out of a scenario's env.
+DRIVER_KEY = "merge.octo-status.driver"
+
+
+def drop_driver(env: dict[str, str]) -> None:
+    """ENV's git config entries (GIT_CONFIG_COUNT) without the merge driver's (DRIVER_KEY), so a
+    scenario's git runs with no driver configured whatever its caller's env."""
+    n = int(env.pop("GIT_CONFIG_COUNT", "0") or 0)
+    pairs = [
+        (env.pop(f"GIT_CONFIG_KEY_{i}", ""), env.pop(f"GIT_CONFIG_VALUE_{i}", "")) for i in range(n)
+    ]
+    kept = [(k, v) for k, v in pairs if k != DRIVER_KEY]
+    for i, (k, v) in enumerate(kept):
+        env |= {f"GIT_CONFIG_KEY_{i}": k, f"GIT_CONFIG_VALUE_{i}": v}
+    env["GIT_CONFIG_COUNT"] = str(len(kept))
 
 
 class MissingFixtureError(FileNotFoundError):
