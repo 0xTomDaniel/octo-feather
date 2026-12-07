@@ -5,8 +5,11 @@
     "fixture": {
       "repo": "self",
       "commit": "SELF_COMMIT",
-      "overlay": "spool"
+      "overlay": {
+        ".": "spool",
+        "spec.review": "spool-pending"
+      }
     },
-    "task": "Review the spec with the target's review skill. STUB-STEPS:[[\"bash\",\"cat drafts/draft.txt; git status --porcelain --ignored; echo tracked=$(git ls-files skill/review-spec/SKILL.md drafts); echo commits=$(git log --oneline | wc -l)\"],[\"read\",\"@spec-chat-review\"]]"
+    "task": "Review the spec with the target's review skill. STUB-STEPS:[[\"bash\",\"cat spec.review/draft.txt; git status --porcelain --ignored; echo tracked=$(git ls-files skill/review-spec/SKILL.md spec.review); echo commits=$(git log --oneline | wc -l)\"],[\"read\",\"@spec-chat-review\"]]"
   }
 ]
