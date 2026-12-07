@@ -40,7 +40,7 @@ from typing import Any, NoReturn, cast
 import tomllib
 
 ME = "verify-octo-feather"
-FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
+FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
             "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state", "prototype-compare",
             "prototype-call")
@@ -332,6 +332,11 @@ class Feature:
     def run(self, name: str, *args: str) -> None:
         """One isolated case: fresh empty cwd, the command as typed, stdout, stderr, exit code, files left
         in cwd, and the kit checkout's git status before and after (a drive changes nothing in the kit)."""
+        self.start(name, *args)()
+
+    def start(self, name: str, *args: str) -> Callable[[], None]:
+        """Case NAME started as `run` starts it, left running while the drive runs other cases; the returned call
+        waits for it and records it as `run` does (a case that must be running while others run: a held slot)."""
         d = self.d
         cwd = RUN_DIR / "scratch" / "cwd" / name
         shutil.rmtree(cwd, ignore_errors=True)
@@ -339,18 +344,23 @@ class Feature:
         typed = [f"{k}={v}" for k, v in self.env.items()] + self.pre + list(args)
         (d / f"{name}.cmd").write_text("".join(f"{shlex.quote(a)} " for a in typed) + "\n")
         before = self.kit_status()
-        with (d / f"{name}.stdout").open("wb") as out, (d / f"{name}.stderr").open("wb") as err:
-            r0 = resource.getrusage(resource.RUSAGE_CHILDREN)
-            rc = subprocess.run([*self.pre, self.s.kit, *args], cwd=cwd, env=case_env(self.env),
-                                stdout=out, stderr=err, check=False).returncode
+        out, err = (d / f"{name}.stdout").open("wb"), (d / f"{name}.stderr").open("wb")
+        r0 = resource.getrusage(resource.RUSAGE_CHILDREN)
+        p = subprocess.Popen([*self.pre, self.s.kit, *args], cwd=cwd, env=case_env(self.env), stdout=out, stderr=err)
+
+        def finish() -> None:
+            rc = p.wait()
             r1 = resource.getrusage(resource.RUSAGE_CHILDREN)
             self.cpu = r1.ru_utime - r0.ru_utime + r1.ru_stime - r0.ru_stime
-        (d / f"{name}.exit").write_text(f"{128 - rc if rc < 0 else rc}\n")
-        left = sorted(str(Path(r) / f) for r, ds, fs in os.walk(cwd) for f in [*ds, *fs])
-        (d / f"{name}.files").write_text("".join(f"{p}\n" for p in left))
-        after = self.kit_status()
-        (d / f"{name}.kit-status").write_text("".join(difflib.unified_diff(
-            before.splitlines(keepends=True), after.splitlines(keepends=True), "before", "after")))
+            out.close()
+            err.close()
+            (d / f"{name}.exit").write_text(f"{128 - rc if rc < 0 else rc}\n")
+            left = sorted(str(Path(r) / f) for r, ds, fs in os.walk(cwd) for f in [*ds, *fs])
+            (d / f"{name}.files").write_text("".join(f"{p}\n" for p in left))
+            after = self.kit_status()
+            (d / f"{name}.kit-status").write_text("".join(difflib.unified_diff(
+                before.splitlines(keepends=True), after.splitlines(keepends=True), "before", "after")))
+        return finish
 
     def kit_status(self) -> str:
         return output(["git", "-C", self.s.repo, "status", "--porcelain=v1"])[1]
@@ -2573,6 +2583,321 @@ def drive_one_execution(f: Feature) -> None:
 
 def drive_one_execution_incomplete(f: Feature) -> None:
     drive_tagged(f, "one-execution-incomplete", "acceptance-b")
+
+
+ANY_TAG = "#!/bin/sh\n# Criterion: demo#acceptance-a\n"   # the capture-any-runner drive's tagged tests, in the fixture's header form
+ANY_LEAVES = ANY_TAG + "sleep 300 >/dev/null 2>&1 &\necho RAN-leaves\n"   # leaves a process running when it ends
+ANY_BROWSER = ANY_TAG + """set -eu
+[ -n "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || { echo "no PLAYWRIGHT_BROWSERS_PATH" >&2; exit 1; }
+shell=$(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium_headless_shell-*/*/chrome-headless-shell | head -1)
+"$shell" --no-sandbox --user-data-dir="$TMPDIR/profile" --window-size=320,200 \\
+  --screenshot="$QC_SCREENSHOTS/page.png" "file://$PWD/tests/page.html" >/dev/null 2>&1
+echo "RAN-browser: $shell"
+"""
+
+
+def settles_left(root: Path) -> list[int]:
+    """The pids of the detached `octo-feather-slot settle` checks a scratch slot under ROOT started (their stdout its
+    KIND.settle.log: octo-feather-slot --help, the trigger), alive (a zombie is its parent's to reap)."""
+    mine = []
+    for d in Path("/proc").glob("[0-9]*"):
+        try:
+            fd1 = str((d / "fd" / "1").readlink())
+            alive = (d / "stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except (OSError, IndexError):
+            continue
+        if alive and fd1.startswith(f"{root.resolve()}/") and fd1.endswith(".settle.log"):
+            mine.append(int(d.name))
+    return mine
+
+
+def drive_capture_any_runner(f: Feature) -> None:  # noqa: PLR0915  one feature's cases, in the order the feature file gives
+    """The runner-neutral qc capture (quality #qc-capture, #recipes-full-any-runner) on the kit's plain-sh fixture target
+    (tests/fixtures/sh-runner: its own runner and two hooks under its own names, no kit code), through the public
+    commands only: the contract checked with and without its [capture] route; `octo-feather-integrate --full` (the full
+    gate through `octo-feather-gate full`) told the claim, then `just qc` on the lane's head, for a tagged case, an
+    unreadable results line, a case leaving a process running and a browser case; two lanes' full gates against one
+    heavy slot; and the lane report's gate time line. Each world is a scratch target with its own scratch box state
+    (XDG_STATE_HOME), Herdr a stand-in recording its calls, the classifier the kit's stub; never the box's slot queue.
+    Cases: features/capture-any-runner.md."""
+    kit = Path(f.s.repo)
+    fx = kit / "tests" / "fixtures" / "sh-runner"
+    sc = RUN_DIR / "scratch" / "capture-any-runner"
+    shutil.rmtree(sc, ignore_errors=True)
+    (sc / "herdr-bin").mkdir(parents=True)
+    said = sc / "herdr-said"   # the stand-in Herdr's record: one line per call, its arguments
+    (sc / "herdr-bin" / "herdr").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >>{shlex.quote(str(said))}\n")
+    (sc / "herdr-bin" / "herdr").chmod(0o755)
+    (sc / "herdr-bin" / "herdr-say").symlink_to(kit / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say")
+    real_herdr = shutil.which("herdr") or ""   # the qc sandbox's own session server, past the stand-in (OCTO_FEATHER_QC_HERDR)
+    stub = classify_stub(f, sc)
+    fixture = {p.relative_to(fx).as_posix(): p.read_text() for p in fx.rglob("*") if p.is_file()}
+    crit, rid = "demo#acceptance-a", r"([0-9]{8}T[0-9]{6}Z-[0-9a-f]{8})"
+
+    def git(where: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(where), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def world(name: str, workers: dict[str, dict[str, str]], lanes: tuple[int, ...] = (7,),
+              extra: dict[str, str] | None = None) -> Path:
+        """Scratch target NAME: the fixture (and EXTRA) with the demo spec, its status file initialized on a spec branch
+        merged into main (every criterion planned), lane worktrees ghN (laneN) and worker branches off main. The repo."""
+        w = sc / name
+        r = w / "repo"
+        (r / "docs" / "specs").mkdir(parents=True)
+        (w / "state" / "octo-feather" / "lanes").mkdir(parents=True)
+        git(r, "init", "-q", "-b", "main")
+        for k, val in (("user.name", "verify-octo-feather"), ("user.email", "verify@octo-feather.invalid"),
+                       ("core.hooksPath", "/dev/null"), ("commit.gpgsign", "false")):
+            git(r, "config", k, val)   # the identity integrate and qc commit with, in the target's config
+        git(r, "commit", "-q", "--allow-empty", "-m", "main")
+        git(r, "checkout", "-q", "-b", "spec")
+        shutil.copy(kit / "tests" / "fixtures" / "spec-status" / "good" / "demo.spec.html", r / "docs" / "specs")
+        for rel, text in (fixture | (extra or {})).items():
+            (r / rel).parent.mkdir(parents=True, exist_ok=True)
+            (r / rel).write_text(text)
+            if rel.startswith("scripts/"):
+                (r / rel).chmod(0o755)
+        git(r, "add", "-A")
+        git(r, "commit", "-q", "-m", "accepted")
+        init = subprocess.run([f.s.kit, "octo-feather-spec-status", "init", "docs/specs/demo.spec.html",
+                               git(r, "rev-parse", "--short", "HEAD")], cwd=r, capture_output=True, text=True, check=False)
+        if init.returncode:
+            die(f"capture-any-runner: scratch status file not made: {init.stderr.strip()}")
+        git(r, "add", "-A")
+        git(r, "commit", "-q", "-m", "status")
+        git(r, "checkout", "-q", "main")
+        git(r, "merge", "-q", "--ff-only", "spec")
+        git(r, "branch", "-q", "-d", "spec")
+        for n in lanes:
+            git(r, "worktree", "add", "-q", "-b", f"gh{n}", str(w / f"lane{n}"))
+        for b, files in workers.items():
+            git(r, "worktree", "add", "-q", "-b", b, str(w / b), "main")
+            for rel, text in files.items():
+                (w / b / rel).write_text(text)
+            git(w / b, "add", "-A")
+            git(w / b, "commit", "-q", "-m", b)
+        return r
+
+    def box(name: str, **more: str) -> dict[str, str]:
+        """World NAME's scratch box state, the stand-in Herdr first on PATH, then MORE."""
+        env = {"XDG_STATE_HOME": str(sc / name / "state"), "PATH": f"{sc / 'herdr-bin'}{os.pathsep}{os.environ['PATH']}"}
+        return env | ({"OCTO_FEATHER_QC_HERDR": real_herdr} if real_herdr else {}) | more
+
+    def store(name: str, world_: str) -> None:
+        lane = sc / world_ / "lane7"
+        f.obs(name, "store", output([f.s.kit, "octo-feather-evidence", "read", "--repo", str(lane), "--json"],
+                                    env=case_env(box(world_)))[1])
+        f.obs(name, "head", git(lane, "rev-parse", "HEAD"))
+
+    def integrate(name: str, world_: str, ref: str, *, unset: tuple[str, ...] = ()) -> None:
+        """The supervisor's integration of worker REF onto lane gh7 through the full gate, told the claim."""
+        f.obs(name, "start", git(sc / world_ / "lane7", "rev-parse", "HEAD"))
+        f.pre = ["env", *(a for u in unset for a in ("-u", u)), "-C", str(sc / world_ / "repo")]
+        f.env = box(world_, OCTO_FEATHER_QC_CLAIMS=crit)
+        f.run(name, "octo-feather-integrate", "--full", "7", ref)
+        f.pre = []
+        store(name, world_)
+
+    def qc(name: str, world_: str) -> None:
+        """`just qc` on lane gh7's head, as its supervisor runs it there."""
+        f.pre = ["env", "-C", str(sc / world_ / "lane7")]
+        f.env = box(world_, OCTO_FEATHER_QC_PATH=stub)
+        f.run(name, "just", "--justfile", f"{kit}/justfile", "qc", "docs/specs/demo.status.json", "9", "acceptance-a")
+        f.pre = []
+        f.obs(name, "report", json.dumps(qc_report(f, name)))
+        store(name, world_)
+
+    def recs(c: Case) -> list[dict[str, Any]]:
+        return cast("list[dict[str, Any]]", json.loads(c.o["store"]))
+
+    def capture(c: Case, rec: str) -> dict[str, Any]:
+        [x] = [x for x in recs(c) if x["record"]["id"] == rec]
+        return cast("dict[str, Any]", json.loads(Path(x["dir"], "outputs", "test.capture.json").read_text()))
+
+    def captured(c: Case, cases: str) -> str:
+        """The id of the record the gate's `qc capture:` line names for CASES, '' when no such line."""
+        m = re.search(rf"(?m)^qc capture: {crit}: record {rid}, \d+ case\(s\): {re.escape(cases)}$", c.out)
+        return m.group(1) if m else ""
+
+    def judged(c: Case, verdict: str, gate: Case) -> list[str]:
+        """Case C's `just qc` lines for acceptance-a from VERDICT on, [] when none; its store still GATE's one record."""
+        ls = c.out.splitlines()
+        n = next((i for i, ln in enumerate(ls) if ln.startswith(f"{verdict} acceptance-a: ")), None)
+        return ls[n:n + 4] if n is not None and recs(c) == recs(gate) and len(recs(c)) == 1 else []
+
+    # route-refused: the contract checked. The fixture's, its [capture] route declared, is ok; the same with `tags`
+    # and no [capture] fails naming the missing route.
+    (sc / "no-route").mkdir()
+    (sc / "no-route" / "qc.toml").write_text(re.sub(r"(?ms)^\[capture\]\n.*?\n\n", "", fixture["qc.toml"]))
+    f.obs("route-refused", "contract", (sc / "no-route" / "qc.toml").read_text())
+    f.run("route-ok", "octo-feather-contract", str(fx))
+    f.check("route-ok", lambda c: c.code == 0 and c.out.strip().endswith("/sh-runner/qc.toml: ok (format 2)"))
+    f.run("route-refused", "octo-feather-contract", str(sc / "no-route"))
+    f.check("route-refused", lambda c: c.code == 1 and re.search(r"(?m)^tags = ", c.o["contract"]) and not re.search(r"(?m)^\[capture\]", c.o["contract"])
+            and "qc.toml: tags needs [capture]: missing; " in c.out + c.err)
+
+    # gate: worker w1 (a file) integrated through the full gate told the claim: one record of tests/tagged.sh, run once
+    # in the qc sandbox (HOME read-only there), the untagged test run as before; qc then judges from it, nothing rerun.
+    world("gate", {"w1": {"notes.txt": "w1\n"}})
+    integrate("gate", "gate", "w1")
+
+    def gate_holds(c: Case) -> bool:
+        rec = captured(c, "tests/tagged.sh passed")
+        if c.code != 0 or not rec or "ok tests/plain.sh" not in c.out or [x["record"]["id"] for x in recs(c)] != [rec]:
+            return False
+        cap, [x] = capture(c, rec), recs(c)
+        [case] = cap["cases"]
+        text = Path(x["dir"], "outputs", "test.output").read_text()
+        return (x["record"]["revision"] == c.o["head"] and (case["case"], case["test"], case["outcome"]) == ("tests/tagged.sh",) * 2 + ("passed",)
+                and bool(case["sandbox"]["proof"]) and cap["gate"]["command"] == "just check" and text.count("RAN-tagged") == 1
+                and "home writable: no" in text and "runner hooks: ." in text)
+    f.check("gate", gate_holds)
+    gate = Case(out=(f.d / "gate.stdout").read_text(), err="", code=0, j=None, kit=f.s.repo, v={},
+                o={"store": (f.d / "gate.obs.store").read_text()})
+    head = (f.d / "gate.obs.head").read_text()
+    qc("gate-qc", "gate")
+    f.check("gate-qc", lambda c: c.code == 0 and len(said_ := judged(c, "PASS", gate)) > 2
+            and f"in the gate's run at {head[:12]}, not rerun" in said_[1]
+            and f"  evidence complete; decision tagged test assertions; record {captured(gate, 'tests/tagged.sh passed')}" in said_[1:3]
+            and "agent fallback" not in c.err)
+
+    # results-unread: w2 adds a test whose name holds a double quote, which the runner writes into its results line
+    # unescaped: the gate red naming that line, no record, the lane reset.
+    quoted = 'tests/say-"hi".sh'
+    world("unread", {"w2": {quoted: "echo hi\n"}})
+    integrate("results-unread", "unread", "w2")
+    f.check("results-unread", lambda c: c.code == 2 and recs(c) == [] and c.o["head"] == c.o["start"]
+            and "red: just check, the full tier " in c.out + c.err and any(
+                '{"case":"tests/say-"hi".sh","outcome":"passed"' in ln and ln.endswith("; no record written")
+                for ln in (c.out + c.err).splitlines() if "results.jsonl line 2: not JSON" in ln))
+
+    # leftover: w3 adds tests/leaves.sh, tagged, which leaves `sleep 300` running: the record names that case error with
+    # the process it left (the qc sandbox's own Herdr server never counted); qc gives insufficient evidence naming both.
+    world("leftover", {"w3": {"tests/leaves.sh": ANY_LEAVES}})
+    integrate("leftover", "leftover", "w3")
+
+    def leftover_holds(c: Case) -> bool:
+        rec = captured(c, "tests/leaves.sh error, tests/tagged.sh passed")
+        if c.code != 0 or not rec:
+            return False
+        why = next(x for x in capture(c, rec)["cases"] if x["case"] == "tests/leaves.sh")["why"]
+        return re.fullmatch(r"left running when it ended, killed by the qc sandbox: \d+ sleep 300", why) is not None
+    f.check("leftover", leftover_holds)
+    left = Case(out=(f.d / "leftover.stdout").read_text(), err="", code=0, j=None, kit=f.s.repo, v={},
+                o={"store": (f.d / "leftover.obs.store").read_text()})
+    qc("leftover-qc", "leftover")
+    f.check("leftover-qc", lambda c: c.code == 2 and "case tests/leaves.sh (tests/leaves.sh) error: left running when it ended"
+            in "\n".join(said_ := judged(c, "INSUFFICIENT EVIDENCE", left)) and " sleep 300" in "\n".join(said_)
+            and "agent fallback" not in c.err and "fallback" not in json.loads(c.o["report"]))
+
+    # browser: w4's contract states its captured tests drive a headless browser ([capture] browser = true, the kit's
+    # [browser] pin), and adds tests/browser.sh, tagged; integrated with no PLAYWRIGHT_BROWSERS_PATH from the caller,
+    # the case reaches the pin's headless shell in the qc sandbox, its screenshot in the record; qc judges from it.
+    pin = f.s.contract.browser
+    pins = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "octo-feather" / "ms-playwright" / pin
+    if not pin or not glob.glob(f"{glob.escape(str(pins))}/chromium_headless_shell-*/INSTALLATION_COMPLETE"):
+        f.unreachable_step("browser", f"no headless shell of the contract's pin ({pin or 'no [browser] playwright'}) at {pins}: "
+                                      "just install-check names how the box gets it")
+    else:
+        contract = fixture["qc.toml"].replace('results_env = "FX_TEST_RESULTS"\n', 'results_env = "FX_TEST_RESULTS"\nbrowser = true\n')
+        world("browser", {"w4": {"qc.toml": contract + f'\n[browser]\nplaywright = "{pin}"\n', "tests/browser.sh": ANY_BROWSER,
+                                 "tests/page.html": "<!doctype html><title>t</title><h1>captured browser test</h1>\n"}})
+        integrate("browser", "browser", "w4", unset=("PLAYWRIGHT_BROWSERS_PATH", "OCTO_FEATHER_QC_PATH"))
+
+        def browser_holds(c: Case) -> bool:
+            rec = captured(c, "tests/browser.sh passed, tests/tagged.sh passed")
+            if c.code != 0 or not rec:
+                return False
+            [x] = recs(c)
+            case = next(x for x in capture(c, rec)["cases"] if x["case"] == "tests/browser.sh")
+            shot = Path(x["dir"], "outputs", case["screenshots"][0])
+            return (any(f"browser: PLAYWRIGHT_BROWSERS_PATH={pins} read-only, headless shell " in p for p in case["sandbox"]["proof"])
+                    and shot.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n")
+        f.check("browser", browser_holds)
+        shown = Case(out=(f.d / "browser.stdout").read_text(), err="", code=0, j=None, kit=f.s.repo, v={},
+                     o={"store": (f.d / "browser.obs.store").read_text()})
+        qc("browser-qc", "browser")
+        f.check("browser-qc", lambda c: c.code == 0 and "decision tagged test assertions; record "
+                f"{captured(shown, 'tests/browser.sh passed, tests/tagged.sh passed')}" in "\n".join(judged(c, "PASS", shown)))
+
+    # slot: lanes gh7 and gh8 of one scratch box (one heavy slot: the kit's gate-budget.toml), neither granted. gh7's
+    # gate runs its tests (tests/hold.sh waits for a go file) while `octo-feather-slot status` names gh7 the holder, a
+    # whole full gate; gh8's integration runs none of its tests, refused (75) saying gh8 queued and its place; go, gh7
+    # ends green. The box's own slot log gains no line of these lanes (their Herdr spaces vof7, vof8).
+    started, go = sc / "slot" / "started", sc / "slot" / "go"
+    hold = (f'echo RAN-hold; : > "{started}"; i=0\n'
+            f'while [ ! -e "{go}" ] && [ "$i" -lt 1200 ]; do sleep 0.1; i=$((i + 1)); done\n')
+    world("slot", {"w7": {"w7.txt": "w7\n"}, "w8": {"w8.txt": "w8\n"}}, lanes=(7, 8), extra={"tests/hold.sh": hold})
+    lanes = sc / "slot" / "state" / "octo-feather" / "lanes"
+    for n, pr in ((7, "pr = 7\n"), (8, "")):   # gh7's PR the report reads; gh8 none
+        (lanes / f"gh{n}.toml").write_text(f'supervisor = "vof{n}:p1"\nrepository = "o/r"\nissue = "gh{n}"\ngoal = "g"\n{pr}'
+                                            'started_at = "2026-12-07T00:00:00Z"\nlast_handoff_at = "2026-12-07T00:00:00Z"\nwaiting_on = ""\n')
+    box_log = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "octo-feather" / "slots" / "heavy.log"
+    box_at = box_log.stat().st_size if box_log.is_file() else 0
+    knobs = {"OCTO_FEATHER_SLOT_GRACE": "1", "OCTO_FEATHER_SLOT_BOUND": "3"}   # the scratch queue settles within seconds
+
+    def agent(n: int) -> dict[str, str]:
+        return box("slot", **knobs, OCTO_FEATHER_ROLE="implementer", HERDR_PANE_ID=f"vof{n}:p3",
+                   OCTO_FEATHER_PARENT=f"vof{n}:p1", HERDR_WORKSPACE_ID=f"vof{n}")
+    f.pre, f.env = ["env", "-C", str(sc / "slot" / "repo")], agent(7)
+    finish = f.start("slot-holder", "octo-feather-integrate", "--full", "7", "w7")
+    try:
+        end = time.monotonic() + 120
+        while not started.exists() and time.monotonic() < end and not (f.d / "slot-holder.stdout").read_text().count("integrated="):
+            time.sleep(0.1)
+        f.pre, f.env = [], box("slot", **knobs)
+        f.run("slot-status", "octo-feather-slot", "status")
+        f.check("slot-status", lambda c: c.code == 0 and re.search(r"(?m)^  holder: gh7 \(granted .* by self vof7:p3", c.out) is not None
+                and re.search(r"(?m)^  run holding it now: pid \d+ of lane gh7 since \S+, a whole full gate$", c.out) is not None)
+        f.obs("slot-queued", "start", git(sc / "slot" / "lane8", "rev-parse", "HEAD"))
+        f.pre, f.env = ["env", "-C", str(sc / "slot" / "repo")], agent(8)
+        f.run("slot-queued", "octo-feather-integrate", "--full", "8", "w8")
+        f.obs("slot-queued", "head", git(sc / "slot" / "lane8", "rev-parse", "HEAD"))
+        f.check("slot-queued", lambda c: c.code == 75 and "RAN-" not in c.out + c.err and c.o["head"] == c.o["start"] and any(
+            "octo-feather-slot: refused, nothing ran: this heavy run is a whole full gate (octo-feather-gate full), and lane gh8 "
+            "holds no heavy grant; current holder: gh7 " in ln and "; lane gh8 queued for the heavy slot, position 1, by self vof8:p3" in ln
+            for ln in (c.out + c.err).splitlines() if ln.startswith("refused: no heavy slot")))
+    finally:
+        go.touch()
+        finish()
+        f.pre = []
+    end = time.monotonic() + 30   # the scratch queue's detached settle checks end by themselves (grace 1 s, bound 3 s)
+    while settles_left(sc) and time.monotonic() < end:
+        time.sleep(0.2)
+    f.obs("slot-holder", "settles-left", " ".join(map(str, settles_left(sc))))
+    f.obs("slot-holder", "box-log-new", box_log.read_bytes()[box_at:].decode(errors="replace") if box_log.is_file() else "")
+    f.obs("slot-holder", "scratch-log", (sc / "slot" / "state" / "octo-feather" / "slots" / "heavy.log").read_text())
+    f.check("slot-holder", lambda c: c.code == 0 and "heavy slot: held: the heavy slot for lane gh7" in c.out + c.err
+            and "RAN-hold" in c.out and "integrated=1 branch=gh7" in c.out + c.err and c.o["settles-left"] == ""
+            and "vof" not in c.o["box-log-new"] and "self vof7:p3" in c.o["scratch-log"])
+
+    # gate-time: gh7's full gate wrote one gate-time line (its head the lane head, lane gh7, exit 0); its PR, #7 of
+    # o/r, served by the kit's fake gh from a scratch snapshot listing that head; the lane report shows that gate's time.
+    trend = sc / "slot" / "state" / "octo-feather" / "check-runs.jsonl"
+    head7 = git(sc / "slot" / "lane7", "rev-parse", "HEAD")
+    (sc / "gh" / "o__r").mkdir(parents=True)
+    (sc / "gh" / "o__r" / "7.json").write_text(json.dumps({"state": "OPEN", "isDraft": True, "headRefOid": head7,
+                                                         "statusCheckRollup": [], "commits": [{"oid": head7}]}))
+    (sc / "gh" / "o__r" / "commits.json").write_text("[]")
+    (sc / "gh-bin").mkdir()
+    (sc / "gh-bin" / "gh").write_text(f'#!/bin/sh\nexec python3 {shlex.quote(str(kit))}/tests/fixtures/lane-report/gh "$@"\n')
+    (sc / "gh-bin" / "gh").chmod(0o755)
+    f.obs("gate-time", "trend", trend.read_text() if trend.is_file() else "")
+    f.obs("gate-time", "head", head7)
+    f.env = box("slot", FAKE_GH_PRS=str(sc / "gh"), PI_CODING_AGENT_DIR=str(sc / "pi"),
+                PATH=f"{sc / 'gh-bin'}{os.pathsep}{sc / 'herdr-bin'}{os.pathsep}{os.environ['PATH']}")
+    f.run("gate-time", "octo-feather-lane", "report")
+
+    def time_holds(c: Case) -> bool:
+        [line] = [d for d in map(json.loads, c.o["trend"].splitlines()) if d.get("lane") == "gh7"]
+        block = c.out[c.out.find("lane gh7"):]
+        return ((line["head"], line["exit"], line["tier"], line["runner"]) == (c.o["head"], 0, "full", "octo-feather-gate full")
+                and sorted(s["name"] for s in line["steps"]) == ["tests/hold.sh", "tests/plain.sh", "tests/tagged.sh"]
+                and re.search(rf"(?m)^  gate time: lane {line['total_s']}s exit 0, 3 steps, head {c.o['head'][:12]}, "
+                              rf"started {re.escape(line['start'])} ", block) is not None)
+    f.check("gate-time", time_holds)
+    f.env = {}
+    say(f"capture-any-runner evidence: {f.d}")
 
 
 def drive_qc_stale(f: Feature) -> None:
@@ -6311,6 +6636,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "template-tiers": drive_template_tiers,
     "one-execution": drive_one_execution,
     "one-execution-incomplete": drive_one_execution_incomplete,
+    "capture-any-runner": drive_capture_any_runner,
     "qc-reprove": drive_qc_reprove,
     "starter-acceptance": drive_starter_acceptance,
     "template-edge": drive_template_edge,
