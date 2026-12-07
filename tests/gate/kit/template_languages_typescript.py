@@ -150,8 +150,9 @@ def gate_budget(r: Repo, h: str) -> None:
 
 
 def refusals(s: Scratch) -> None:
+    """A whole bare Vitest run told the claims is refused: the capture is the kit's to arrange."""
     r = Repo(s, "typescript")
-    r.refuses_claims("just", "check-tests", "--project", "e2e")
+    r.refuses_claims("just", "check-tests")
     r.no_python()
 
 

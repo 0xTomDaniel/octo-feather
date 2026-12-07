@@ -179,15 +179,19 @@ class Repo:
         return len(json.loads(got.out))
 
     def refuses_claims(self, *narrow: str) -> None:
-        """A claims run narrowed (NARROW), or the full gate (octo-feather-gate full) told a claim
-        naming no criterion, is refused before any test runs (no starter test output, no
-        record)."""
+        """A bare run told the claims (NARROW: the runner's own, outside octo-feather-gate full,
+        so neither capture hook set), or the full gate (octo-feather-gate full) told a claim
+        naming no criterion, is refused before any test runs, the first naming
+        octo-feather-gate full (no starter test output, no record)."""
         e = {**self.qc_env(), "OCTO_FEATHER_QC_CLAIMS": CRITERION}
         got = self.run(*narrow, want=None, env=e, nopy=False)
         assert got.rc != 0, f"a narrowed claims run ({' '.join(narrow)}) passed: {got.out}"
         assert re.search(
-            r"OCTO_FEATHER_QC_CLAIMS needs the full gate.*nothing ran", got.out, re.DOTALL
-        )
+            r"OCTO_FEATHER_QC_CLAIMS needs the full gate run through the kit's octo-feather-gate "
+            r"full.*nothing ran",
+            got.out,
+            re.DOTALL,
+        ), got.out
         assert "Hello, Grace" not in got.out, got.out
         e["OCTO_FEATHER_QC_CLAIMS"] = "app#acceptance-nope"
         got = self.run("octo-feather-gate", "full", want=None, env=e, nopy=False)

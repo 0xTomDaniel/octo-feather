@@ -2,7 +2,7 @@
 // #templates-tests-rule): `integration` (tests/**/*.test.ts) and `e2e` (tests/**/*.e2e.test.ts, the files that run the
 // app as a process), beside `gate` (tests/gate.test.ts, the gate's static steps). just check runs all three; just fast
 // only `integration` (justfile). Every run names each test (verbose) and appends one trend line (tests/trend-reporter.ts);
-// a run told the lane's claims captures each claimed criterion's tagged tests (tests/qc-capture.ts).
+// under the kit's `octo-feather-gate full`, tests/qc-capture.ts writes each case's results line and prefixes its command.
 import { defineConfig } from "vitest/config";
 import QcCapture from "./tests/qc-capture.ts";
 import TrendReporter from "./tests/trend-reporter.ts";
@@ -10,8 +10,8 @@ import TrendReporter from "./tests/trend-reporter.ts";
 export default defineConfig({
   test: {
     reporters: ["verbose", new QcCapture(), new TrendReporter()],
-    // A criterion tag, `<spec>#<anchor>`, needs no definition here, so no list of criteria: tests/qc-capture.ts checks
-    // each claimed one against its spec.
+    // A criterion tag, `<spec>#<anchor>`, needs no definition here, so no list of criteria: the kit's
+    // `octo-feather-gate full` checks each claimed one against its spec.
     strictTags: false,
     projects: [
       {
