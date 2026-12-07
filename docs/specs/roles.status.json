@@ -32,13 +32,8 @@
       "pr": null
     },
     "acceptance-codemode-every-role": {
-      "status": "built",
-      "pr": 833,
-      "record": "20261206T070946Z-2d0da2ff",
-      "commit": "c13dee53eabe1a86da0fefb8f49f527aeb8c7b66",
-      "tests": [
-        "tests/web-tools.sh"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-reflector-tools": {
       "status": "planned",
@@ -74,13 +69,8 @@
       "pr": null
     },
     "acceptance-fresh-independent-worker": {
-      "status": "built",
-      "pr": 882,
-      "record": "20261207T073113Z-ebc9a58f",
-      "commit": "a94aa9fe4d2a26d78e483513f017f80fa07577c4",
-      "tests": [
-        "tests/gate/kit/herdr_messaging.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-task-contract-fit": {
       "status": "planned",
