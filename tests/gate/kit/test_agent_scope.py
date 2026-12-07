@@ -14,6 +14,7 @@ from agent_scope import (
     park_malformed,
     park_owned,
     park_refused,
+    park_rewritten,
     park_unowned,
     spawn_no_manager,
     spawn_scoped,
@@ -69,6 +70,12 @@ def test_park_owned(case: Case) -> None:
 @linux
 def test_park_unowned(case: Case) -> None:
     case(park_unowned)
+
+
+@pytest.mark.e2e
+@linux
+def test_park_rewritten(case: Case) -> None:
+    case(park_rewritten)
 
 
 @pytest.mark.e2e

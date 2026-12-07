@@ -16,7 +16,7 @@ scenarios in a scope named for no agent, octo-feather-test-<hex>.scope, never th
 (a runner adopted for pane w1:p1 would otherwise be that pane's scope).
 
 `herdr-close --park w1:p1` (#1001), the rule herdr-comms SKILL.md, Park an idle agent, states:
-park_owned (the demo), park_unowned, park_refused and park_malformed drive it."""
+park_owned (the demo), park_unowned, park_rewritten, park_refused and park_malformed drive it."""
 
 from __future__ import annotations
 
@@ -395,23 +395,78 @@ def park_foreign(s: Scratch) -> None:
             pi.kill()
 
 
+def rewritten(cwd: Path, env: Mapping[str, str]) -> subprocess.Popen[bytes]:
+    """A stand-in Pi whose argv is `pi` only, as Pi 1.3.0 rewrites its title (#1543): cat with
+    argv `pi`, returned once it echoed a line (its exec done, so its /proc cmdline is `pi`)."""
+    pipe = subprocess.PIPE
+    cat = subprocess.Popen(
+        ["pi"],  # noqa: S607
+        executable="cat",
+        cwd=cwd,
+        env=env,
+        stdin=pipe,
+        stdout=pipe,
+        start_new_session=True,
+    )
+    assert cat.stdin
+    assert cat.stdout
+    cat.stdin.write(b"up\n")
+    cat.stdin.flush()
+    assert cat.stdout.readline() == b"up\n"
+    assert Path(f"/proc/{cat.pid}/cmdline").read_bytes() == b"pi\0"
+    return cat
+
+
+def park_rewritten(s: Scratch) -> None:
+    """`herdr-close --park w1:p1` over an idle agent whose Pi rewrote its argv to `pi`: parked,
+    the session from that Pi's own environment, never the foreign process tagged w1:p1's."""
+    wt = s.root / "wt"
+    wt.mkdir()
+    world(s, {})
+    env = s.env | TAB_ENV | {"OCTO_FEATHER_SESSION_ID": "S1"}
+    with probe(s, "octo-feather-test-") as (_, shell, _):
+        pi, other = rewritten(wt, env), foreign(s)
+        try:
+            agent = PANE | {"agent_status": "idle", "shell_pid": shell, "pi_pid": pi.pid}
+            world(s, {"w1:p1": agent} | {"w1:p9": PEER | {"agent_status": "idle"}})
+            out, err = park(s)
+            show(f"herdr-close --park w1:p1 (argv: pi): {out}; {err.strip()}")
+            parked_ok(out, wt)
+            assert alive(other.pid), "the foreign tagged process was ended"
+        finally:
+            for p in (pi, other):
+                p.kill()
+
+
 def park_refused(s: Scratch) -> None:
-    """`herdr-close --park w1:p1` over a working agent, and over a Pi without --session-id."""
+    """`herdr-close --park w1:p1` over a working agent, a Pi without --session-id, and a Pi
+    with argv `pi` and no session in its own environment (a foreign process tagged w1:p1 holds
+    one): each refusal names what it looked for, what it found and the fix."""
     world(s, {})
     env = s.env | TAB_ENV | {"OCTO_FEATHER_SESSION_ID": "S1"}
     pi = subprocess.Popen([*PI, "--session-id", "S1"], env=env, start_new_session=True)
     bare = subprocess.Popen(PI, env=s.env | TAB_ENV, start_new_session=True)
+    plain, other = rewritten(s.root, s.env | TAB_ENV), foreign(s)
+    found = {"idle": f"argv: {' '.join(PI)}", "rewritten": "argv: pi"}
     try:
-        for status, proc, want, how in (("working", pi, 75, "S1"), ("idle", bare, 65, "none")):
-            agent = PANE | {"agent_status": status, "pi_pid": proc.pid}
+        for status, proc, want, how in (
+            ("working", pi, 75, "S1"),
+            ("idle", bare, 65, "none"),
+            ("rewritten", plain, 65, "none"),
+        ):
+            agent = PANE | {"agent_status": status.replace("rewritten", "idle"), "pi_pid": proc.pid}
             (s.root / status).mkdir()
             d = world(sub := Scratch(s.root / status), {"w1:p1": agent})
             err = sub.run([str(ASSETS / "herdr-close"), "--park", "w1:p1"], want=want).err
             assert not any("close" in x for x in (d / "log").read_text().splitlines()), err
+            if want == 65:  # no herdr-spawn session
+                for named in ("looked for ", f"found pid {proc.pid} {found[status]}", "Fix: "):
+                    assert named in err, err
+                assert "foreign" not in err, err
             show(f"herdr-close --park w1:p1 ({status}, session {how}): exit {want}: {err.strip()}")
     finally:
-        pi.kill()
-        bare.kill()
+        for p in (pi, bare, plain, other):
+            p.kill()
 
 
 def park_malformed(s: Scratch) -> None:
@@ -442,7 +497,7 @@ def park_malformed(s: Scratch) -> None:
         pi.kill()
 
 
-PARK = (park_owned, park_unowned, park_foreign, park_refused, park_malformed)
+PARK = (park_owned, park_unowned, park_foreign, park_rewritten, park_refused, park_malformed)
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
