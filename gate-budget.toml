@@ -51,3 +51,15 @@ parity_pass_cpu_seconds = 7200
 # wall beside back-to-back full gates (3559 s beside lanes' fast runs, 1343 s on a quiet box, about 3000 s CPU each
 # time); about 1.2x the worst.
 map_full_wall_seconds = 6000
+# [oom_score_adj]: the kernel's out-of-memory preference by what a loss costs, higher killed first (#1557; director's
+# ruling on #1557, issuecomment-7470792488); how herdr-spawn reads it and the floor every value keeps: herdr-comms
+# SKILL.md, Spawn an agent. run: a run's scope (gate, qc, evals, browser), cheapest to redo, first; read once run
+# scopes exist (a later #1541 ticket). worker: a worker (implementer, corrector, code-reviewer, general and other task
+# roles), its work in commits. supervisor: a lane's supervisor, holding the lane's state. director, shaper: the
+# owner's dialogue, last.
+[oom_score_adj]
+run = 900
+worker = 700
+supervisor = 500
+director = 300
+shaper = 300

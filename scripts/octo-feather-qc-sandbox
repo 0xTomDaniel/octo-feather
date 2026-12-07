@@ -72,11 +72,12 @@ Setup (this process, outside the judge's namespaces):
      kit's web-mcp.json. An eval run (QC_SKILLS=eval, octo-feather-qa) masks every host skill copy too, in every
      home (HOME and each dir under /home, whatever HOME and XDG_STATE_HOME the run got): the agent runtimes' skill
      folders (~/.claude/skills, ~/.codex/skills, ~/.agents, Pi's skills/, not carved back), the vendored-skill cache
-     (not carved back), ~/.npm, the state dir's entries but this run's live records, a home's own folders holding no
+     (not carved back), the state dir's entries but this run's live records, a home's own folders holding no
      path the run keeps (another home holding none: whole), its repos as HOME's (the proof's own line for
-     them), another home's uv cache the run does not use; the box's global npm packages, a kept git dir's
-     octo-feather/ store (parity kits), each untracked entry of the kit's .agents/skills and the spend writer's
-     view of them; its proof sweeps for what is left (7)
+     them), another home's uv cache the run does not use; in package stores (the box's global npm packages, each
+     home's ~/.npm) only each folder holding a SKILL.md, never a tool a role runs; a kept git dir's octo-feather/
+     store (parity kits), each untracked entry of the kit's .agents/skills and the spend writer's view of them;
+     its proof sweeps for what is left (7)
   6. env scrubbed (gh, git and Linear credentials, the parent route, a caller's OCTO_FEATHER_SPEND_WRITER; with Pi,
      OCTO_FEATHER_SPEND_WRITER the spend writer at $SCR/ov/sk, step 2); the herdr shim pins the per-run Herdr session
      (OCTO_FEATHER_QC_HERDR names the real binary, for a nested qc); the pi shim counts agents; MISE_STATE_DIR an
@@ -1031,11 +1032,13 @@ def setup(judge: list[str]) -> NoReturn:
     # #acceptance-eval-no-host-skill), in every home: HOME and each dir under /home, whatever HOME and
     # XDG_STATE_HOME this run was given (a scratch HOME leaves the caller's real one readable otherwise). In each: its
     # repos masked as HOME's are; its own folders (non-dot entries) that hold no path the run keeps masked whole (a
-    # home other than HOME holding none: the whole home); the agent runtimes' skill folders, npm's dir, and its
+    # home other than HOME holding none: the whole home); the agent runtimes' skill folders and its
     # octo-feather state dir's entries (but this run's live records and state dir); in a home other than HOME, its
     # vendored-skill cache, uv's cache and Pi's skills/ too (HOME's: masked with the cache dir and Pi's dir, S), each
-    # unless the run uses it. Then the box's global npm packages, a kept git dir's octo-feather/ store (parity kits)
-    # and each untracked entry of the kit's .agents/skills. A repo inside a mask needs no mask of its own; the
+    # unless the run uses it ("uses": a path the run keeps, or the target of a link on its PATH). Then, in package
+    # stores (the box's global npm packages, each home's ~/.npm), only each folder holding a SKILL.md: the tools a
+    # role runs stay runnable. Then a kept git dir's octo-feather/ store (parity kits) and each untracked entry of
+    # the kit's .agents/skills. A repo inside a mask needs no mask of its own; the
     # proof's sweep (7) finds whatever no rule here names.
     emask: list[str] = []
     homes = [HM]
@@ -1057,8 +1060,23 @@ def setup(judge: list[str]) -> NoReturn:
         for h in homes[1:]:
             scan(h, 1)
 
+        # a program on PATH runs what its link names: its target is kept too (a global npm package's bin, a tool
+        # linked from a folder that would otherwise be masked whole)
+        for d in dict.fromkeys(cpath + cpre):
+            with contextlib.suppress(OSError), os.scandir(d) as es:
+                need += [os.path.realpath(e.path) for e in es if e.is_symlink()]
+
         def kept_in(p: str) -> bool:
             return any(within(k, p) for k in need)
+
+        def skill_dirs(root: str) -> list[str]:
+            """Each folder under ROOT holding a SKILL.md (one inside another: the outer), symlinks not followed."""
+            out: list[str] = []
+            for d, ds, fs in os.walk(root):
+                if "SKILL.md" in fs:
+                    out.append(d)
+                    ds[:] = []
+            return out
 
         def entries(d: str, *, dots: bool = True) -> list[str]:
             try:
@@ -1077,7 +1095,7 @@ def setup(judge: list[str]) -> NoReturn:
                 emask.append(h)
                 continue
             emask += entries(h, dots=False)
-            emask += [f"{h}/{n}" for n in (".claude/skills", ".codex/skills", ".agents", ".npm")]
+            emask += [f"{h}/{n}" for n in (".claude/skills", ".codex/skills", ".agents")]
             if h != HM:
                 emask += [
                     f"{h}/.pi/agent/skills",
@@ -1085,7 +1103,15 @@ def setup(judge: list[str]) -> NoReturn:
                     f"{h}/.cache/uv",
                 ]
             emask += entries(f"{h}/.local/state/octo-feather")
-        emask += [*entries(TOP), "/usr/lib/node_modules", "/usr/local/lib/node_modules"]
+        emask += entries(TOP)
+        # package stores hold tools a role runs (a global npm package, npx's cache): only their skill folders masked,
+        # each package and its binaries kept runnable
+        for root in (
+            "/usr/lib/node_modules",
+            "/usr/local/lib/node_modules",
+            *(f"{h}/.npm" for h in homes),
+        ):
+            emask += skill_dirs(root)
         emask += [f"{g}/octo-feather" for g in commons]  # a kept git dir's kit store (parity kits)
         emask = [
             p
