@@ -2,7 +2,8 @@
 --help, docs/adr/0022 the sandbox paragraph), no model: `octo-feather-qc-sandbox -- CMD` in a
 repo, every input defaulted, prints its pre-run proof naming srt, and CMD's escapes fail (a
 write to HOME, an umount of a mask, a live Herdr session through the shim) and leave nothing
-(its worktree write discarded, listed in the upper record); without srt in the kit's
+(its worktree write discarded, listed in the upper record); a `which` on PATH slower than srt's
+1 s timeout for bwrap and socat keeps no run from starting; without srt in the kit's
 node_modules (no pnpm install yet), it refuses before any judge, naming the install command; the
 network: a run with no Pi reaches no host, a Pi run only the hosts of Pi's models.json (here a
 local provider, through srt's proxy), an allowed host never an attempt; a refused host is one
@@ -58,6 +59,33 @@ def by_hand(s: Scratch) -> None:
     assert not (s.home / "x").exists()
     assert not (r / "newfile").exists()
     assert s.git(r, "status", "--porcelain") == ""
+
+
+# A `which` that never answers for bwrap or socat (srt kills its `which` after 1 s and reads that as
+# missing, #1402), every other name passed on to the real `which` next on PATH.
+SLOW_WHICH = """#!/usr/bin/env python3
+import os, shutil, signal, sys
+if {"bwrap", "socat"} & set(sys.argv[1:]):
+    signal.pause()
+own = os.path.dirname(os.path.realpath(__file__))
+rest = [d for d in os.environ["PATH"].split(os.pathsep) if d and os.path.realpath(d) != own]
+real = shutil.which("which", path=os.pathsep.join(rest)) or sys.exit(127)
+os.execv(real, [real, *sys.argv[1:]])
+"""
+
+
+def slow_which(s: Scratch) -> None:
+    """A `which` on PATH slower than srt's 1 s timeout for bwrap and socat, both installed: the
+    sandbox still starts its inner (it names srt the paths it found), the run passes."""
+    r = repo(s)
+    w = s.bin / "which"
+    w.write_text(SLOW_WHICH)
+    w.chmod(0o755)
+    env = tool_homes() | {"QC_KEEP": os.path.realpath(s.root)}  # the stand-in bound back under /tmp
+    ran = s.run([kit("octo-feather-qc-sandbox"), "--", "echo", "inner-ran"], cwd=r, env=env)
+    assert SRT in ran.err, ran.err
+    assert "qc sandbox: FAIL" not in ran.err, ran.err
+    assert ran.out == "inner-ran", (ran.out, ran.err)
 
 
 def srt_missing(s: Scratch) -> None:
@@ -382,6 +410,7 @@ def network(s: Scratch) -> None:
 if __name__ == "__main__":
     main(
         by_hand,
+        slow_which,
         srt_missing,
         network,
         nested,

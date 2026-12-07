@@ -67,7 +67,8 @@ Setup (this process, outside the judge's namespaces):
      mask binds back, the vendored-skill cache, Pi's entries but sessions, Pi's empty sessions mask); allowWrite only the overlays and the Pi
      copies (their writes discarded by step D); srt's own convenience write dirs (~/.npm/_logs, ~/.claude/debug)
      read-denied, so they are masks, never the real dirs; allowAllUnixSockets (Herdr talks over a Unix socket; srt's
-     default seccomp filter refuses socket(AF_UNIX)); allowNestedUserNamespaces (a qc run inside the sandbox); the
+     default seccomp filter refuses socket(AF_UNIX)); allowNestedUserNamespaces (a qc run inside the sandbox); bwrapPath and
+     socatPath, each as found on PATH (srt's own `which` of them times out at 1 s on a loaded box, #1402); the
      network: no host at all for a run with no Pi, else the model hosts of Pi's models.json and auth.json and the
      kit's web-mcp.json
   6. env scrubbed (gh, git and Linear credentials, the parent route, a caller's OCTO_FEATHER_SPEND_WRITER; with Pi,
@@ -1337,6 +1338,14 @@ def setup(judge: list[str]) -> NoReturn:
             "denyWrite": [],
         },
         "allowNestedUserNamespaces": True,
+        # bwrap and socat as found here, named to srt (its settings schema's bwrapPath, socatPath): srt then checks the
+        # path, never its own `which`, which it kills after 1 s and reads as not installed (a loaded box, #1402). One
+        # not found is left to srt's probe, which refuses it, named. Its shell and rg probes have no such setting.
+        **{
+            k: p
+            for k, t in (("bwrapPath", "bwrap"), ("socatPath", "socat"))
+            if (p := shutil.which(t))
+        },
     }
     json.dump(settings, open(f"{SCR}/srt.json", "w"))
 
