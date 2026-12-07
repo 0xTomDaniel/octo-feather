@@ -3,11 +3,11 @@
 
 Reads gh1459.labels.json beside this file: per blocking code-review report of lane gh1459 (its result file's
 first 8 characters), each blocking finding as the `Finding:` line its reviewer would have declared, and for each
-`from:`, `planted:` and `flow:` value one or more verbatim quotes from the original report. For each report it
+`from:`, `planted:`, `flow:` and `severe:` value one or more verbatim quotes from the original report. For each report it
 
   1. reads the original: SOURCE/<id>-*.md (default $(octo-feather-state)/lanes/gh1459.results), else, when SOURCE
      is absent, the original part of the committed gh1459/<id>.md (the text before the replay marker);
-  2. refuses a from/planted/flow value with no quote, and a quote not found verbatim in the original;
+  2. refuses a from/planted/flow/severe value with no quote, and a quote not found verbatim in the original;
   3. writes gh1459/<id>.md: the original, the marker, then its Finding lines, absolute home paths written as the
      kit writes them (check-home-paths): $(octo-feather-state)/... for the state dir, ~/... for any other;
   4. runs `scripts/octo-feather-lane fields` on it (the parser `verdict` uses) and refuses a Finding error, a
@@ -31,7 +31,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 LANE = "gh1459"
 MARK = "<!-- gh1586 replay: the reviewer's findings as Finding lines (gh1459.labels.json) -->"
-QUOTED = ("from", "planted", "flow")
+QUOTED = ("from", "planted", "flow", "severe")
 HOME = re.compile(r"/home/[^/\s]+")
 STATE = re.compile(r"/home/[^/\s]+/\.local/state/octo-feather\b")
 
@@ -59,7 +59,7 @@ def original(rid: str, source: Path) -> str:
 
 
 def checked(rid: str, text: str, finding: dict[str, object]) -> str:
-    """FINDING's line, its from/planted/flow values each backed by a quote found in TEXT."""
+    """FINDING's line, its from/planted/flow/severe values each backed by a quote found in TEXT."""
     line = str(finding["finding"])
     quotes = finding.get("quotes") or {}
     assert isinstance(quotes, dict)
@@ -122,17 +122,28 @@ def main() -> int:
                 f"replay: {path}: fields read {len(fnd['lines'])} Finding lines, labels give "
                 f"{len(labels['reports'][rid])}"
             )
-        rows.append((rid, fnd["lines"], fnd["shadow"]))
+        rows.append((rid, fnd["lines"], fnd["shadow"], fnd["severe"]))
     (HERE / f"{LANE}.md").write_text(summary(rows, source))
-    blocks = sum(len([f for f in ls if f["mark"] == "block"]) for _, ls, _ in rows)
-    notes = sum(len([f for f in ls if f["would_be_note"]]) for _, ls, _ in rows)
+    blocks = sum(len([f for f in ls if f["mark"] == "block"]) for _, ls, _, _ in rows)
+    notes = sum(len([f for f in ls if f["would_be_note"]]) for _, ls, _, _ in rows)
     print(f"replay: {len(rows)} reports, {blocks} blocks, {notes} would be notes: {HERE / LANE}.md")
     return 0
 
 
-def summary(rows: list[tuple[str, list[dict[str, str | None]], list[str]]], source: Path) -> str:
-    blocks = [(rid, f) for rid, ls, _ in rows for f in ls if f["mark"] == "block"]
+def told(f: dict[str, str | None], lines: list[str]) -> bool:
+    """Whether block F has a `Severe unreachable:` line among LINES (fields' Finding.severe)."""
+    key = f"Severe unreachable: {f['class']} | at: {f['at']} | from: {f['from']} | severe: {f['severe']} |"
+    return any(x.startswith(key) for x in lines)
+
+
+def summary(
+    rows: list[tuple[str, list[dict[str, str | None]], list[str], list[str]]], source: Path
+) -> str:
+    blocks = [(rid, f) for rid, ls, _, _ in rows for f in ls if f["mark"] == "block"]
     notes = [(rid, f) for rid, f in blocks if f["would_be_note"]]
+    told_lines = [x for *_, sev in rows for x in sev]
+    severe = [(rid, f) for rid, f in blocks if told(f, told_lines)]
+    recover = [(rid, f) for rid, f in severe if f["fix"] != "refuse"]
     by_class = Counter(str(f["class"]) for _, f in blocks)
     note_class = Counter(str(f["class"]) for _, f in notes)
     out = [
@@ -146,14 +157,16 @@ def summary(rows: list[tuple[str, list[dict[str, str | None]], list[str]]], sour
         f"Originals read from: `{source.name}` of the state dir, else the committed copies; home "
         "paths written as check-home-paths asks.",
         "",
-        f"Reports: {len(rows)}. Blocks: {len(blocks)}. Would be notes: {len(notes)} of {len(blocks)}.",
+        f"Reports: {len(rows)}. Blocks: {len(blocks)}. Would be notes: {len(notes)} of {len(blocks)}. "
+        f"Severe unreachable (blocks, never notes; #1589): {len(severe)}, of which {len(recover)} ask "
+        "`fix: recover`, which `verdict` refuses (only a refusal closes one in its round).",
         "",
         "## By report",
         "",
         "| report | blocks | would be notes | block classes (kind) | shadow line |",
         "|---|---|---|---|---|",
     ]
-    for rid, ls, shadow in rows:
+    for rid, ls, shadow, _ in rows:
         bl = [f for f in ls if f["mark"] == "block"]
         kinds = ", ".join(f"{f['class']} ({f['kind']})" for f in bl)
         out.append(
@@ -171,6 +184,8 @@ def summary(rows: list[tuple[str, list[dict[str, str | None]], list[str]]], sour
     ]
     for rid, f in blocks:
         label = f"would be note: {f['would_be_note']}" if f["would_be_note"] else "block"
+        if told(f, told_lines):
+            label = f"block, severe {f['severe']} unreachable (fix: {f['fix']})"
         out.append(f"| {rid} | {f['class']} | {f['kind']} | `{f['at']}` | {label} |")
     return "\n".join(out) + "\n"
 
