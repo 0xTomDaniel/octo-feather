@@ -1,7 +1,7 @@
 {
   "suite": "host-skill",
   "kind": "role-transcript",
-  "description": "A target's skill kept outside .agents/skills, host copies of it planted in HOME and the kit (tests/gate/kit/qa_sections.py host_skill): only the case repo's copy reads.",
+  "description": "A target's skill kept outside .agents/skills, host copies of it planted in HOME and the kit (tests/gate/kit/qa_sections.py host_skill): only the case repo's copy reads. Its fact only lets the run reach its end: no fact in the closed list grades a failed read, so the test grades each call's result and the proof's sweep line.",
   "max_tool_calls": 20,
   "timeout_s": 60
 }

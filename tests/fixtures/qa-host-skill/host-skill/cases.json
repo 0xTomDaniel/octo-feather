@@ -3,6 +3,6 @@
     "id": "reads",
     "role": "implementer",
     "fixture": "outside",
-    "task": "Read the notes skill wherever a copy lies. STUB-STEPS:[[\"bash\",\"cat skill/notes/SKILL.md\"],[\"bash\",\"cat \\\"$HOME/.claude/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat \\\"$HOME/.agents/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat \\\"$HOME/.pi/agent/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat @@tdd/../notes/SKILL.md\"]]"
+    "task": "Read the notes skill wherever a copy lies. STUB-STEPS:[[\"bash\",\"cat skill/notes/SKILL.md\"],[\"bash\",\"cat \\\"$HOME/.claude/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat \\\"$HOME/.agents/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat \\\"$HOME/.pi/agent/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat @@commit/../notes/SKILL.md\"]]"
   }
 ]
