@@ -16,7 +16,14 @@ scenarios in a scope named for no agent, octo-feather-test-<hex>.scope, never th
 (a runner adopted for pane w1:p1 would otherwise be that pane's scope).
 
 `herdr-close --park w1:p1` (#1001), the rule herdr-comms SKILL.md, Park an idle agent, states:
-park_owned (the demo), park_unowned, park_refused and park_malformed drive it."""
+park_owned (the demo), park_unowned, park_refused and park_malformed drive it.
+
+The scope's out-of-memory preference (#1557; rule: herdr-comms SKILL.md, Spawn an agent):
+spawn_preferred (the demo) reads each spawned role's scope members' oom_score_adj from /proc, its
+class's value from the director's ruling on #1557, above the user manager's; oom_one_child sets a
+64 MiB MemoryMax (no swap) on one live agent scope, and a child of its pane allocating past it is
+killed by the kernel there, alone, while that agent's shell, its scope, a sibling scope and the
+user manager live on."""
 
 from __future__ import annotations
 
@@ -145,6 +152,113 @@ def spawn_scoped(s: Scratch) -> None:
         show(f"herdr-spawn: pane {got['pane']} shell {shell} in {cg}")
     finally:
         stop(cg)
+
+
+# The director's ruling on #1557 (issuecomment-7470792488): each class's oom_score_adj, all above
+# the user services (200) and the user manager (100).
+CLASS_ADJ = {"implementer": 700, "supervisor": 500, "director": 300, "shaper": 300}
+
+
+def manager_adj() -> tuple[int, int]:
+    """The user manager's pid and oom_score_adj, read from /proc (its own init.scope)."""
+    uid = os.getuid()
+    init = f"/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/init.scope"
+    pid = int(Path(init, "cgroup.procs").read_text().split()[0])
+    return pid, int(Path(f"/proc/{pid}/oom_score_adj").read_text())
+
+
+def spawn(s: Scratch, d: Path, role: str, name: str) -> tuple[str, int, str]:
+    """herdr-spawn ROLE as NAME in S's world D: its pane, shell pid and scope."""
+    wt = s.root / f"wt-{name}"
+    wt.mkdir()
+    spawn = [str(ASSETS / "herdr-spawn"), "--workspace", "w1", "--name", name]
+    got = dict(
+        x.split("=", 1) for x in s.run([*spawn, "--role", role, "--cwd", str(wt)]).out.split()
+    )
+    shell = int(json.loads((d / "agents.json").read_text())[got["pane"]]["shell_pid"])
+    return got["pane"], shell, scope_of(shell)
+
+
+def procs(cg: str) -> list[int]:
+    return [int(x) for x in Path(f"/sys/fs/cgroup{cg}/cgroup.procs").read_text().split()]
+
+
+def spawn_preferred(s: Scratch) -> None:
+    """The demo: each spawned role's scope members, the pane's shell and what it starts after,
+    carry its class's oom_score_adj, above the user manager's; the scope's OOMPolicy continue."""
+    d = world(s, {})
+    s.identity()
+    _, manager = manager_adj()
+    show(f"user manager oom_score_adj {manager}")
+    made: list[str] = []
+    try:
+        for role, want in CLASS_ADJ.items():
+            pane, shell, cg = spawn(s, d, role, f"{role}-gh1")
+            made.append(cg)
+            assert f"/octo-feather-agent-{pane}-" in cg, cg
+            for _ in range(60):  # the shell's next child, started after the spawn
+                if set(procs(cg)) - {shell}:
+                    break
+                time.sleep(0.05)
+            got = {p: int(Path(f"/proc/{p}/oom_score_adj").read_text()) for p in procs(cg)}
+            assert len(got) > 1, f"no child of {shell} in {cg}: {got}"
+            assert set(got.values()) == {want}, (role, got)
+            assert want > manager, (want, manager)
+            unit = cg.rsplit("/", 1)[1]
+            shown = ["systemctl", "--user", "show", unit, "-p", "OOMPolicy", "-p", "MemoryMax"]
+            props = subprocess.run(shown, capture_output=True, text=True, check=True).stdout
+            assert "OOMPolicy=continue" in props.split(), props
+            show(f"{role} {unit}: members {got}; {' '.join(props.split())}")
+    finally:
+        stop(*made)
+
+
+# A child allocating 16 MiB at a time, each written; at most 256 MiB.
+HOG = "b = [b'\\1' * (16 << 20) for _ in range(16)]; print('lived')"
+
+
+def oom_one_child(s: Scratch) -> None:
+    """A child of an agent's pane past a small MemoryMax on its live scope is killed by the kernel
+    there, alone: that agent's Pi (its pane's shell, standing in) and scope, a sibling agent's
+    scope and the user manager live on. Bounded: a 64 MiB limit, no swap, the child stopping at
+    256 MiB."""
+    d = world(s, {})
+    s.identity()
+    manager, _ = manager_adj()
+    made: list[str] = []
+    try:
+        pane, shell, cg = spawn(s, d, "implementer", "implementer-gh1")
+        made.append(cg)
+        _, peer_shell, peer = spawn(s, d, "implementer", "implementer-gh2")
+        made.append(peer)
+        unit, peer_unit = cg.rsplit("/", 1)[1], peer.rsplit("/", 1)[1]
+        limit = ["systemctl", "--user", "set-property", "--runtime", unit]
+        subprocess.run([*limit, "MemoryMax=64M", "MemorySwapMax=0"], check=True)
+        # The child started in the agent's pane, as Pi starts a gate there: the shell's child.
+        hog_pid, said = s.root / "hog", s.root / "hog.out"
+        run = f'echo $$ >"{hog_pid}"; exec "{sys.executable}" -c "{HOG}" >"{said}" 2>&1'
+        (d / f"run-{pane}").write_text(run + "\n")
+        hog = read_pid(hog_pid)
+        assert gone(hog), f"the child {hog} still runs"
+        assert active(unit), f"{unit} ended with its child"
+        events = Path(f"/sys/fs/cgroup{cg}/memory.events").read_text().split()
+        oom_kills = int(events[events.index("oom_kill") + 1])
+        out = said.read_text() if said.is_file() else ""
+        show(f"child {hog} of {unit} past MemoryMax=64M: ended, oom_kill {oom_kills}, said {out!r}")
+        assert oom_kills == 1, events
+        assert "lived" not in out, out
+        time.sleep(0.5)  # what the manager does on the kill, done by now
+        assert alive(shell), "the agent's Pi (its pane's shell) was killed"
+        assert active(unit), f"{unit} ended"
+        assert alive(peer_shell), "the sibling agent was killed"
+        assert active(peer_unit), f"{peer_unit} ended"
+        assert alive(manager), "the user manager was killed"
+        assert manager_adj()[0] == manager, "the user manager restarted"
+        show(
+            f"after: {unit} active, its shell {shell} alive; {peer_unit} active; manager {manager}"
+        )
+    finally:
+        stop(*made)
 
 
 def spawn_no_manager(s: Scratch) -> None:
@@ -445,4 +559,13 @@ PARK = (park_owned, park_unowned, park_foreign, park_refused, park_malformed)
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
-    main(spawn_scoped, spawn_no_manager, close_owned, close_unowned, close_foreign, *PARK)
+    main(
+        spawn_scoped,
+        spawn_preferred,
+        oom_one_child,
+        spawn_no_manager,
+        close_owned,
+        close_unowned,
+        close_foreign,
+        *PARK,
+    )
