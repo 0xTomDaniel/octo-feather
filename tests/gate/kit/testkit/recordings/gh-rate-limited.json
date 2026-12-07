@@ -40,5 +40,26 @@
     "date": "2026-12-06T23:46:44+00:00"
    }
   }
- ]
+ ],
+ "rate_limit_spent": [
+  {
+   "request": "api rate_limit",
+   "out": "{\"resources\":{\"code_search\":{\"limit\":60,\"remaining\":0,\"reset\":1796612176,\"used\":60},\"core\":{\"limit\":60,\"remaining\":0,\"reset\":1796612176,\"used\":60},\"graphql\":{\"limit\":0,\"remaining\":0,\"reset\":1796612184,\"used\":0},\"integration_manifest\":{\"limit\":5000,\"remaining\":5000,\"reset\":1796612184,\"used\":0},\"search\":{\"limit\":10,\"remaining\":10,\"reset\":1796608644,\"used\":0}},\"rate\":{\"limit\":60,\"remaining\":0,\"reset\":1796612176,\"used\":60}}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "repo": "0xTomDaniel/octo-feather",
+    "command": "curl -sS -A 'GitHub CLI 2.102.0 Agent/pi' -H 'Accept: */*' https://api.github.com/rate_limit",
+    "date": "2026-12-07T01:56:23Z",
+    "how": "GitHub's unauthenticated limit for this box's IP (core limit 60, separate from the account's): spent by 60 unauthenticated GETs of repos/0xTomDaniel/octo-feather/actions/runs?per_page=1 (curl, no token), sent with gh's own request headers (User-Agent: GitHub CLI 2.102.0 Agent/pi, Accept: */*, as GH_DEBUG=api shows gh sends), so GitHub answers as it answers gh (compact JSON); the body as received, byte for byte, which is what gh api prints; status 200"
+   }
+  }
+ ],
+ "http_refused": {
+  "note": "provenance only, not replayed: the 61st request of that spend, refused; status line and headers as received, body byte for byte",
+  "date": "2026-12-07T01:56:23Z",
+  "command": "curl -sS -D - -A 'GitHub CLI 2.102.0 Agent/pi' -H 'Accept: */*' 'https://api.github.com/repos/0xTomDaniel/octo-feather/actions/runs?per_page=1'",
+  "headers": "HTTP/2 403 \ndate: Mon, 07 Dec 2026 01:56:23 GMT\nserver: Varnish\nstrict-transport-security: max-age=31536000; includeSubdomains; preload\nx-content-type-options: nosniff\nx-frame-options: deny\nx-xss-protection: 1; mode=block\ncontent-security-policy: default-src 'none'; style-src 'unsafe-inline'\naccess-control-allow-origin: *\naccess-control-expose-headers: ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-RateLimit-Used, X-RateLimit-Resource, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, Deprecation, Sunset\ncontent-type: application/json; charset=utf-8\nreferrer-policy: origin-when-cross-origin, strict-origin-when-cross-origin\nx-github-media-type: github.v3; format=json\nx-ratelimit-limit: 60\nx-ratelimit-remaining: 0\nx-ratelimit-used: 60\nx-ratelimit-resource: core\nx-ratelimit-reset: 1796612176\ncontent-length: 279\nx-github-request-id: D054:1FD554:2556C22:28824CE:6B161247\nx-github-edge-region: westus3\n\n",
+  "body": "{\"message\":\"API rate limit exceeded for 67.213.124.33. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.)\",\"documentation_url\":\"https://docs.github.com/rest/overview/resources-in-the-rest-api#rate-limiting\"}\n"
+ }
 }

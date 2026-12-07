@@ -36,7 +36,7 @@ import shutil
 import sys
 from typing import TYPE_CHECKING
 
-from testkit import HERE, ROOT, Ran, Scratch, kit, main, tool_homes
+from testkit import HERE, ROOT, Ran, Scratch, clock, kit, main, tool_homes
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -56,11 +56,11 @@ LIMITED = json.loads((HERE / "recordings" / "gh-rate-limited.json").read_text())
 TOLD = "gh rate-limited: no hourly limit at 0 (gh api rate_limit): a secondary limit; waiting 0s"
 
 
-def limited(s: Scratch, start: str) -> None:
+def limited(s: Scratch, start: str, rate_limit: str = "rate_limit") -> None:
     """gh's next call starting START refused at the limit (a run call with gh run view's recorded
-    refusal, any other with gh api's), then `gh api rate_limit` answered as recorded."""
+    refusal, any other with gh api's), then `gh api rate_limit` answered as RATE_LIMIT records."""
     refused = LIMITED["run_refused" if start.startswith("run ") else "api_refused"][0]
-    s.gh.store("recorded.json", LIMITED["rate_limit"])
+    s.gh.store("recorded.json", LIMITED[rate_limit])
     s.gh.store("rate-limited", {"start": start, "recording": refused})
 
 
@@ -306,8 +306,8 @@ def main_ci(s: Scratch) -> None:
     """Step 2: a run in progress is polled to its end from the repo's shared run list (no gh run
     watch call), a second workflow joins; every run success: exit 3 (step 8 pending), one line per
     step and the summary; the PR's repo not the install's leaves it unchanged; a rerun the same.
-    A red run stops naming its URL. A rate-limited run list (#1536) is told as gh api rate_limit
-    reads and waited out, the wait then going on to its end."""
+    A red run stops naming its URL. A rate-limited run list (#1536), rate_limit reading core
+    spent, is told with the reset GitHub names and waited out, the wait then going on to its end."""
     lane = Lane(s)
     m = lane.m
     m12 = m[:12]
@@ -352,14 +352,19 @@ def main_ci(s: Scratch) -> None:
     red_line = f"step 2 main CI: stopped: main CI red on {m12}: check failure "
     says(r, "red", red_line + "https://github.com/o/r/actions/runs/13", summary=STOP2)
     assert "concluded success" not in r.out, f"red: {r.out}"
-    # a rate-limited gh answer during the wait (#1536): told as gh api rate_limit reads, waited
-    # out (interval 0 here), the wait going on to its end
+    # a rate-limited gh answer during the wait (#1536), gh api rate_limit then reading core spent
+    # (its recording: GitHub's own exhausted answer, the IP limit's, 02:56:16Z reset): told with
+    # that reset and waited out on the clock's stand-in, set a second past it (no real sleep), the
+    # wait going on to its end
     lane.store([busy, lint])
-    limited(s, "run list")
+    limited(s, "run list", "rate_limit_spent")
+    clock(s, "2026-12-07T02:56:17+00:00")
     r = lane.run(3, "post-merge", "7", H, "--lane", "gh7")
     says(r, "rate limited", f"step 2 main CI: ok: 2 push runs on {m12} concluded success")
-    assert TOLD in r.err, f"rate limit not told: {r.err}"
-    assert "api rate_limit" in s.gh.log(), f"limit not read: {s.gh.log()}"
+    told = "gh rate-limited: core 0 of 60 left until 2026-12-07T02:56:16Z (gh api rate_limit); "
+    told += "waiting 0s"
+    assert told in r.err, f"rate limit not told with its reset: {r.err}"
+    assert "api rate_limit" in s.gh.log(), f"reset not read: {s.gh.log()}"
 
 
 def late_run(s: Scratch) -> None:
