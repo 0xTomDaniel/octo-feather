@@ -36,6 +36,7 @@ from testkit import (
     shown,
     tree,
     turn,
+    unroute,
 )
 
 if TYPE_CHECKING:
@@ -255,8 +256,7 @@ def at_start(s: Scratch) -> None:
     and its report line to director-reflection.out. A second start runs none."""
     d = Director(s)
     s.identity()
-    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-        del s.env[k]
+    unroute(s)
     s.env |= {
         "HERDR_SESSION": "",
         "XDG_CACHE_HOME": str(s.root / "cache"),

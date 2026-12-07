@@ -71,10 +71,12 @@ A file `prompt-watch` holding a path makes each `agent prompt` note, a line in `
 agent_status, terminal_id, focused, revision}: PaneInfo's required fields), as Herdr 0.9.5
 does; `pane process-info --pane P` gives P's `shell_pid`: the agent's `shell_pid` a
 scenario wrote (a real process standing in for the pane's shell), else a stand-in shell it starts
-(a real process, ending once this world's dir is gone) and records, and as its one foreground
-process the agent's `pi_pid` a scenario wrote (a real process standing in for its Pi: pid, name,
-argv and cwd read from its /proc, as Herdr does), else none; `tab close` and `workspace
-close` send each closed pane's shell SIGHUP, as Herdr's close does.
+(a real process, ending once this world's dir is gone, running a file `run-P` a scenario writes in
+the world's dir once, as its child, within a second: a command typed into the pane) and records,
+and as its one foreground process the agent's `pi_pid` a scenario wrote (a real process standing
+in for its Pi: pid, name, argv and cwd read from its /proc, as Herdr does), else none; `tab close`
+and `workspace close` send each closed pane's shell and its Pi (`pi_pid`) SIGHUP, as Herdr's close
+hangs up the pane's terminal.
 `pane read` shows a ready Pi prompt; `pane send-keys|send-text` log only. `agent list` prints every
 agent in Herdr's envelope ({"id", "result": {"agents"}}), as `agent get` shows one, with AgentInfo's
 other required fields (terminal_id, focused, revision) as `pane list` gives them; a file
@@ -213,13 +215,13 @@ class World:
     def close(self, key: str, target: str) -> None:
         """The panes whose KEY is TARGET dropped, each one's shell sent SIGHUP."""
         for g in self.agents.values():
-            pid = g.get("shell_pid")
-            if g[key] == target and isinstance(pid, int):
-                import contextlib  # noqa: PLC0415 (lazy: the module comment above)
-                import signal  # noqa: PLC0415
+            for pid in (g.get("shell_pid"), g.get("pi_pid")):
+                if g[key] == target and isinstance(pid, int):
+                    import contextlib  # noqa: PLC0415 (lazy: the module comment above)
+                    import signal  # noqa: PLC0415
 
-                with contextlib.suppress(ProcessLookupError):
-                    os.kill(pid, signal.SIGHUP)
+                    with contextlib.suppress(ProcessLookupError):
+                        os.kill(pid, signal.SIGHUP)
         self.agents = {p: g for p, g in self.agents.items() if g[key] != target}
         self.save()
 
@@ -247,9 +249,10 @@ class World:
         if not isinstance(g.get("shell_pid"), int):
             import subprocess  # noqa: PLC0415 (lazy: the module comment above)
 
-            loop = 'i=0; while [ -d "$0" ] && [ $i -lt 600 ]; do sleep 1; i=$((i+1)); done'
+            loop = 'i=0; while [ -d "$0" ] && [ $i -lt 600 ]; do sleep 1; i=$((i+1))'
+            loop += '; if mv "$0/run-$1" "$0/ran-$1" 2>/dev/null; then sh "$0/ran-$1" & fi; done'
             shell = subprocess.Popen(
-                ["sh", "-c", loop, str(self.dir)],  # noqa: S607
+                ["sh", "-c", loop, str(self.dir), p[0]],  # noqa: S607
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,

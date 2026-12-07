@@ -215,6 +215,15 @@ def github_snapshot(skip, runid, issues: "tuple[int, ...]" = ()):
     return {"dir": str(snap), "line": p.stdout.strip(), "repo": meta["repo"], "meta": meta}
 
 
+def own_root():
+    """This run again under a scratch root of its own, kind qc (octo-feather-scratch --help, run), once: its snapshot,
+    demo and tag dirs and its sandboxes' setup scratch there (a sandbox it starts stays in it: octo-feather-qc-sandbox),
+    removed at its end whatever the exit, a killed run's by the next sweep."""
+    if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "qc":
+        scratch = str(KIT / "scripts" / "octo-feather-scratch")
+        os.execv(scratch, [scratch, "run", "qc", "--", sys.executable, *sys.orig_argv[1:]])  # noqa: S606  this run again, as its caller ran it, no shell between
+
+
 def drop(path):
     # No child process here: a killed run's 2nd signal (timeout sends one to its whole group) would kill it
     # mid-cleanup and leave the read-only snapshot behind (issue #235).
@@ -1179,6 +1188,7 @@ def modes(argv: list[str]) -> int | None:
 def main(argv: list[str]) -> int:
     if (rc := modes(argv)) is not None:
         return rc
+    own_root()
     gate_free()
     nosb = "--no-sandbox" in argv
     argv = [a for a in argv if a != "--no-sandbox"]

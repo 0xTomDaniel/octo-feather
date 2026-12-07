@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import tomllib
-from testkit import HERE, ROOT, Scratch, kit, main
+from testkit import HERE, ROOT, Scratch, kit, main, unroute
 from testkit.realcase import REALCASE, RealCase, recorded, recordings
 
 if TYPE_CHECKING:
@@ -64,8 +64,7 @@ def herdr_world(s: Scratch, agents: dict[str, dict[str, object]] | None = None) 
 
 def herdr_env(s: Scratch, d: Path) -> Path:
     """S's env on the Herdr world in D (herdr_world): D."""
-    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-        del s.env[k]
+    unroute(s)
     s.env["FAKE_HERDR"] = str(d)
     return d
 
@@ -1212,7 +1211,8 @@ def post_merge_busy(s: Scratch) -> None:
             "url": url,
         },
     )
-    run = {"databaseId": 1, "status": "completed", "conclusion": "success"}
+    run = {"databaseId": 1, "status": "completed", "conclusion": "success", "event": "push"}
+    run |= {"headSha": merge}  # the merge commit's push run, as GitHub lists every run
     s.gh.store("run/1.json", run | {"workflowName": "check", "url": f"{url}/checks"})
     # Step 3 asks `gh repo view` for the PR's repo and the kit install's origin: the fake gh knows
     # only o/r, so a gh first on PATH names the install's origin o/kit (step 3 then leaves it).
@@ -1338,9 +1338,12 @@ class Tell:
         self.m, self.h, self.m2, self.h2 = (shas[k] for k in ("m", "h", "m2", "h2"))
         s.gh.store("repo.json", {"nameWithOwner": "o/r"})
         s.gh.store("api/repos/o/kit.json", {"nameWithOwner": "o/kit"})
-        run = {"databaseId": 1, "status": "completed", "conclusion": "success"}
-        url = "https://github.com/o/r/actions/runs/1"
-        s.gh.store("run/1.json", run | {"workflowName": "check", "url": url})
+        # each merge commit's push run, as GitHub lists every run
+        for i, m in enumerate((self.m, self.m2), 1):
+            run = {"databaseId": i, "status": "completed", "conclusion": "success", "headSha": m}
+            url = f"https://github.com/o/r/actions/runs/{i}"
+            run |= {"workflowName": "check", "url": url, "event": "push"}
+            s.gh.store(f"run/{i}.json", run)
         self.store("o/r", "Add foo")
 
     def store(self, repo: str, title: str) -> None:

@@ -3,13 +3,16 @@
 
 Usage: verify-octo-feather launch|doctor|drive <feature>|cleanup|run [--unreachable-exit N] [feature]
 Run state: $VERIFY_OCTO_FEATHER_RUN_DIR. Evidence: $VERIFY_OCTO_FEATHER_EVIDENCE_DIR.
-Both default outside the git dir, under ${TMPDIR:-/tmp}. What a drive may touch: ../SKILL.md.
+Both default outside the git dir, in this checkout's scratch root (`octo-feather-scratch checkout verify <checkout>`;
+its life: octo-feather-scratch --help, checkout). drive and run go again under a scratch root of their own, kind
+verify (octo-feather-scratch --help, run): every temp dir a drive makes is there. What a drive may touch: ../SKILL.md.
 Needs python3 3.11+ (tomllib reads qc.toml).
 """
 
 from __future__ import annotations
 
 import difflib
+import fcntl
 import glob
 import hashlib
 import html.parser
@@ -23,6 +26,7 @@ import re
 import resource
 import shlex
 import shutil
+import signal
 import socket
 import statistics
 import subprocess
@@ -43,29 +47,42 @@ ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
             "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state", "prototype-compare",
-            "prototype-call")
+            "prototype-call", "scratch-roots")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
 
 
-def cksum(data: bytes) -> int:
-    """POSIX cksum's CRC, so the default folders keep the name the shell helper gave them."""
-    n, tail = len(data), []
-    while n:
-        tail.append(n & 0xFF)
-        n >>= 8
-    crc = 0
-    for b in [*data, *tail]:
-        crc ^= b << 24
-        for _ in range(8):
-            crc = (((crc << 1) ^ 0x04C11DB7) if crc & 0x80000000 else crc << 1) & 0xFFFFFFFF
-    return ~crc & 0xFFFFFFFF
+SCRATCH = REPO / "scripts" / "octo-feather-scratch"
 
 
-BASE = Path(os.environ.get("TMPDIR") or "/tmp") / f"{ME}.{os.getuid()}.{cksum(str(REPO).encode())}"
-RUN_DIR = Path(os.environ.get("VERIFY_OCTO_FEATHER_RUN_DIR") or BASE / "run")
-EVIDENCE_DIR = Path(os.environ.get("VERIFY_OCTO_FEATHER_EVIDENCE_DIR") or BASE / "evidence")
+def checkout_root() -> Path:
+    """This checkout's scratch root (the module docstring): made once, the same for every run in it. This run holds
+    its lock, shared, for its whole life (the descriptor kept open and inherited, so the scratch run it goes again under
+    holds it too): no sweep removes a root a run holds (octo-feather-scratch --help, Liveness)."""
+    r = subprocess.run([str(SCRATCH), "checkout", "verify", str(REPO)], capture_output=True, text=True, check=False)
+    if r.returncode or not r.stdout.strip():
+        sys.exit(f"{ME}: no scratch root for {REPO}: {SCRATCH} checkout exited {r.returncode}: {r.stderr.strip()}")
+    root = Path(r.stdout.strip())
+    try:
+        fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as e:
+        sys.exit(f"{ME}: scratch root {root} for {REPO}: {e.strerror}")
+    fcntl.flock(fd, fcntl.LOCK_SH)
+    os.set_inheritable(fd, True)  # noqa: FBT003  held past this run's exec into its own scratch run
+    return root
+
+
+def own_root() -> None:
+    """This run again under a scratch root of its own, kind verify (the module docstring), once."""
+    if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "verify":
+        os.execv(SCRATCH, [str(SCRATCH), "run", "verify", "--", sys.executable, *sys.orig_argv[1:]])  # noqa: S606  this run again, as its caller ran it, no shell between
+
+
+_SET = (os.environ.get("VERIFY_OCTO_FEATHER_RUN_DIR"), os.environ.get("VERIFY_OCTO_FEATHER_EVIDENCE_DIR"))
+BASE = checkout_root() if not all(_SET) else Path()
+RUN_DIR = Path(_SET[0] or BASE / "run")
+EVIDENCE_DIR = Path(_SET[1] or BASE / "evidence")
 STATE = RUN_DIR / "state"
 CREATED = RUN_DIR / "created"
 # The driving agent's own Herdr, session and state variables, never a drive's: with them a case would resolve the
@@ -3054,7 +3071,7 @@ def drive_merge_ask_proof(f: Feature) -> None:
         f.obs(name, "passed", "exit {}\n{}".format(*output([f.s.kit, "octo-feather-gate", "passed"], cwd=lane)))
         f.obs(name, "recipes", output(["just", "--summary"], cwd=lane)[1])
         f.check(name, lambda c: c.code == 0 and "no fast recipe in this repo: its one gate is the full tier" in c.out
-                and c.out.startswith("tier: full (") and "own-gate ran" in c.out and "tier=full" in c.out and "provisional" not in c.out
+                and any(x.startswith("tier: full (") for x in c.out.splitlines()) and "own-gate ran" in c.out and "tier=full" in c.out and "provisional" not in c.out
                 and c.o["passed"].startswith("exit 0\n")
                 and json.loads(c.o["passed"].split("\n", 1)[1])["head"] == c.o["head"].strip()
                 and c.o["recipes"] == recipes == "check\n")
@@ -5721,9 +5738,9 @@ def drive_director_relaunch(f: Feature) -> None:
     shutil.rmtree(sc, ignore_errors=True)
     for d in ("state", "pi-agent", "pids", "tmp", "steps", "logs"):
         (sc / d).mkdir(parents=True)
-    # Herdr's config dir holds its socket, whose path must fit sun_path (108 bytes): a short dir of its own under
-    # /tmp, removed at the end, linked from the scratch as xdg-config.
-    xdg = Path(tempfile.mkdtemp(prefix="vof-", dir="/tmp"))
+    # Herdr's config dir holds its socket, whose path must fit sun_path (108 bytes): a short dir of its own in this
+    # run's scratch root (TMPDIR, own_root), removed at the end, linked from the scratch as xdg-config.
+    xdg = Path(tempfile.mkdtemp(prefix="vof-"))
     (xdg / "herdr").mkdir()
     (sc / "xdg-config").symlink_to(xdg)
     session = "verify-relaunch"
@@ -6328,6 +6345,158 @@ def drive_prototype_call(f: Feature) -> None:
 
 
 
+def drive_scratch_roots(f: Feature) -> None:
+    """The factory's scratch roots (#1511): a run SIGKILLed with its group leaves a stale root; `list` shows it beside a
+    live run's root, an unmarked dir not at all; `sweep` removes only the stale one, naming it with its size. A run's
+    disk need (#1513): `need gate` follows the live run's recorded peak; with a peak no filesystem holds recorded, it
+    refuses (75) with the df line, the need, its source run and the holders. #1515: the same stale root and sweep for a
+    killed qa run's root, kind qa; a checkout's root stays while its checkout exists, swept once gone."""
+    sc = RUN_DIR / "scratch" / "scratch-roots"
+    shutil.rmtree(sc, ignore_errors=True)
+    fac = sc / "factory"
+    (fac / "gate.unmarked").mkdir(parents=True)
+    f.env = {"OCTO_FEATHER_SCRATCH": str(fac), "XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": ""}
+    env = case_env(f.env)
+    env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
+
+    def started(name: str) -> subprocess.Popen[bytes]:
+        began = sc / f"{name}.began"
+        p = subprocess.Popen([f.s.kit, "octo-feather-scratch", "run", "gate", "--", "sh", "-c",
+                              f'echo "$TMPDIR" > {began}; exec sleep 300'], env=env, cwd=sc,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        for _ in range(200):
+            if began.is_file() and began.read_text().strip():
+                return p
+            time.sleep(0.05)
+        die(f"scratch-roots: the {name} run never began")
+
+    live = started("live")
+    killed = started("killed")
+    dead = (sc / "killed.began").read_text().strip()
+    mine = (sc / "live.began").read_text().strip()
+    os.killpg(killed.pid, signal.SIGKILL)
+    killed.wait()
+    hour_ago = time.time() - 3600  # past the sweep's minimum age (octo-feather-scratch --help), as a run killed an hour ago
+    for root in (dead, mine):
+        os.utime(Path(root) / ".octo-feather-scratch.json", (hour_ago, hour_ago))
+    try:
+        f.run("list", "octo-feather-scratch", "list")
+        f.obs("list", "roots", f"live {mine}\nstale {dead}\n")
+        f.check("list", lambda c: c.code == 0 and c.out.startswith("KIND  OWNER")
+                and any(ln.startswith("gate ") and " stale " in ln and ln.endswith(dead) for ln in c.out.splitlines())
+                and any(ln.startswith("gate ") and " live " in ln and ln.endswith(mine) for ln in c.out.splitlines())
+                and "gate.unmarked" not in c.out)
+        f.run("sweep", "octo-feather-scratch", "sweep")
+        f.obs("sweep", "left", "".join(f"{e.name}\n" for e in sorted(fac.iterdir())))
+        f.check("sweep", lambda c: c.code == 0
+                and re.fullmatch(rf"octo-feather-scratch: removed {re.escape(dead)} \([0-9.]+ [KMG]?B, gate; stale: .*\)\n", c.err)
+                and sorted(c.o["left"].split()) == sorted(["gate.unmarked", Path(mine).name]))
+    finally:
+        os.killpg(live.pid, signal.SIGTERM)
+        live.wait()
+        for _ in range(100):  # the run itself ends after the kit wrapper waited for: its root's removal
+            if not Path(mine).exists():
+                break
+            time.sleep(0.1)
+    f.run("after", "octo-feather-scratch", "list")
+    f.check("after", lambda c: c.code == 0 and c.out == f"no factory scratch roots in {fac}\n")
+    f.run("need", "octo-feather-scratch", "need", "gate")
+    f.check("need", lambda c: c.code == 0 and c.out.startswith("Filesystem ")
+            and re.search(r"^free: [0-9.]+ [KMG]?B on the filesystem holding ", c.out, re.MULTILINE)
+            and re.search(r"^need: [0-9.]+ [KMG]?B for a gate run \(peak [0-9.]+ [KMG]?B \+ 25% margin; the largest of 1 "
+                          rf"gate run in the last 7 days: started \S+ in {re.escape(str(sc))}, exit 143;", c.out, re.MULTILINE)
+            and c.out.endswith("enough: the free space covers the need\n"))
+    huge = {"kind": "gate", "start": "2026-12-06T00:00:00Z", "end": time.time(), "cwd": "/elsewhere", "pid": 1,
+            "exit": 0, "peak": 1 << 60, "samples": 1, "parent": None}
+    with (sc / "state" / "octo-feather" / "scratch-peaks.jsonl").open("a") as out:
+        out.write(json.dumps(huge) + "\n")
+    f.run("need-short", "octo-feather-scratch", "need", "gate")
+    f.check("need-short", lambda c: c.code == 75 and c.out.startswith("Filesystem ")
+            and "for a gate run (peak 1073741824.0 GB + 25% margin; the largest of 2 gate runs in the last 7 days: started"
+            " 2026-12-06T00:00:00Z in /elsewhere, exit 0;" in c.out
+            and re.search(r"^short: [0-9.]+ GB more free space needed; what holds it:$", c.out, re.MULTILINE)
+            and f"factory roots: none in {fac}\n" in c.out and f"largest beside it in {sc}:\n" in c.out)
+    # A qa run (#1515) SIGKILLed with its group while check-evals reads its cases (a suite file that is a FIFO).
+    (sc / "evals" / "s").mkdir(parents=True)
+    os.mkfifo(sc / "evals" / "s" / "suite.json")
+    qa = subprocess.Popen([f.s.kit, "octo-feather-qa", "--evals", str(sc / "evals")], env=env, cwd=sc,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(400):
+        held = subprocess.run(["ps", "-o", "args=", "-g", str(qa.pid)], capture_output=True, text=True, check=False)
+        if "check-evals" in held.stdout:
+            break
+        time.sleep(0.05)
+    os.killpg(qa.pid, signal.SIGKILL)
+    qa.wait()
+    listed = output([f.s.kit, "octo-feather-scratch", "list"], env=env)[1]  # a root's kind: its list row, not its name
+    qa_root = next((r[-1] for r in (ln.split() for ln in listed.splitlines()[1:]) if r[:1] == ["qa"]), "")
+    if qa_root:  # past the sweep's minimum age, as above
+        os.utime(Path(qa_root) / ".octo-feather-scratch.json", (hour_ago, hour_ago))
+    f.run("qa-list", "octo-feather-scratch", "list")
+    f.check("qa-list", lambda c: c.code == 0 and bool(qa_root)
+            and any(ln.startswith("qa ") and " stale " in ln and ln.endswith(qa_root) for ln in c.out.splitlines()))
+    f.run("qa-sweep", "octo-feather-scratch", "sweep")
+    f.check("qa-sweep", lambda c: c.code == 0
+            and re.fullmatch(rf"octo-feather-scratch: removed {re.escape(qa_root)} \([0-9.]+ [KMG]?B, qa; stale: .*\)\n", c.err)
+            and [e.name for e in fac.iterdir()] == ["gate.unmarked"])
+    # A checkout's root (#1515): kept while its checkout exists, swept once it is gone.
+    wt = sc / "worktree"
+    wt.mkdir()
+    f.run("checkout", "octo-feather-scratch", "checkout", "verify", str(wt))
+    f.check("checkout", lambda c: c.code == 0 and Path(c.out.strip()).parent == fac and Path(c.out.strip()).is_dir())
+    f.run("checkout-kept", "octo-feather-scratch", "sweep")
+    f.check("checkout-kept", lambda c: c.code == 0 and c.err == "" and len(list(fac.iterdir())) == 2)  # noqa: PLR2004  it and gate.unmarked
+    wt.rmdir()
+    f.run("checkout-swept", "octo-feather-scratch", "sweep")
+    f.check("checkout-swept", lambda c: c.code == 0
+            and re.fullmatch(rf"octo-feather-scratch: removed {re.escape(str(fac))}/\S+ \([0-9.]+ [KMG]?B, verify; its checkout {re.escape(str(wt))} is gone, .*\)\n", c.err)
+            and [e.name for e in fac.iterdir()] == ["gate.unmarked"])
+    drive_agent_roots(f)
+    say(f"scratch-roots evidence: {f.d}")
+
+
+def drive_agent_roots(f: Feature) -> None:
+    """Agent roots (#1514): an implementer herdr-spawn starts in a CommsWorld (its docstring) gets its own root as its
+    tab's TMPDIR; a Pi standing in for it runs with that TMPDIR and the session; `list` shows the root kind agent, its
+    pane, live; herdr-close of its tab removes it."""
+    w = comms_world(f, "scratch-roots-agent")
+    target = w.sc / "target"
+    for argv in (["git", "init", "-q", "-b", "main", str(target)],
+                 [str(Path(f.s.repo) / "scripts" / "pi-role"), "--set-identity", "t", "t@t"]):
+        subprocess.run(argv, env=case_env(w.base), check=True, capture_output=True)
+    afac = w.sc / "factory"
+    comms_env(f, w.supervisor() | {"OCTO_FEATHER_SCRATCH": str(afac)})
+    assets = Path(f.s.repo) / ".agents" / "skills" / "herdr-comms" / "assets"
+    f.run("agent", str(assets / "herdr-spawn"), "--workspace", "w1", "--name", "implementer-gh8", "--role",
+          "implementer", "--cwd", str(target))
+    line = dict(x.split("=", 1) for x in (f.d / "agent.stdout").read_text().split() if "=" in x)
+    pane, session = line.get("pane", ""), line.get("provider_session_id", "")
+    if not pane:
+        die(f"scratch-roots: herdr-spawn printed no pane: {(f.d / 'agent.stderr').read_text()}")
+    g = w.agents()[pane]
+    tmp = cast("dict[str, str]", g["env"]).get("TMPDIR", "")
+    f.obs("agent", "tmpdir", f"{tmp}\n")
+    f.check("agent", lambda c: c.code == 0 and Path(c.o["tmpdir"].strip()).parent == afac)
+    pi = subprocess.Popen(["python3", "-c", "import time; time.sleep(300)", "--session-id", session],
+                          env=case_env(w.base) | {"TMPDIR": tmp, "OCTO_FEATHER_SESSION_ID": session},
+                          cwd=target, start_new_session=True)
+    try:
+        w.put(w.agents() | {pane: g | {"pi_pid": pi.pid}})
+        (Path(tmp) / "spill.txt").write_text("Pi's tool output\n")
+        f.run("agent-list", "octo-feather-scratch", "list")
+        f.check("agent-list", lambda c: c.code == 0 and any(
+            ln.startswith("agent ") and f"(pane {pane})" in ln and " live " in ln and ln.endswith(tmp)
+            for ln in c.out.splitlines()))
+        f.run("agent-close", str(assets / "herdr-close"), str(g["tab_id"]))
+        f.obs("agent-close", "root", "present\n" if Path(tmp).exists() else "gone\n")
+        f.check("agent-close", lambda c: c.code == 0 and c.o["root"] == "gone\n")
+        f.run("agent-after", "octo-feather-scratch", "list")
+        f.check("agent-after", lambda c: c.code == 0 and c.out == f"no factory scratch roots in {afac}\n")
+    finally:
+        pi.kill()
+        pi.wait()
+
+
 DRIVES: dict[str, Callable[[Feature], None]] = {
     "new-repo": drive_new_repo,
     "install-check": drive_install_check,
@@ -6383,6 +6552,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "prototype-state": drive_prototype_state,
     "prototype-compare": drive_prototype_compare,
     "prototype-call": drive_prototype_call,
+    "scratch-roots": drive_scratch_roots,
 }
 
 
@@ -6493,13 +6663,16 @@ def main(argv: list[str]) -> int:
         case ["doctor"]:
             return cmd_doctor()
         case ["drive"]:
+            own_root()
             return cmd_drive(arg)
         case ["cleanup"]:
             cmd_cleanup()
             return 0
         case ["run"] if arg != "--unreachable-exit":
+            own_root()
             return cmd_run(arg)
         case ["run"] if len(argv) in (3, 4) and argv[2].isdigit() and 0 < int(argv[2]) < 256:
+            own_root()
             return cmd_run(argv[3] if len(argv) == 4 else None, int(argv[2]))
         case _:
             die(f"usage: {ME} launch|doctor|drive <feature>|cleanup|run [--unreachable-exit N] [feature] (features: {' '.join(FEATURES)})")
