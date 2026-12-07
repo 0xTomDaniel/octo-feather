@@ -131,12 +131,20 @@ for kv in "${role_env[@]}"; do tab_env+=(--env "$kv"); done
 # The Linear key comes only from the caller's environment (spec remote#host-tracker-key): passed
 # on when set, never written to any file; unset in the caller means unset in the tab.
 [[ -z "${LINEAR_API_KEY:-}" ]] || tab_env+=(--env "LINEAR_API_KEY=$LINEAR_API_KEY")
-out="$(herdr tab create --workspace "$workspace" --label "$label" --cwd "$cwd" "${tab_env[@]}" --no-focus)"
+# The agent's TMPDIR: its own scratch root, kind agent, keyed by its session, so a resume gets its parked
+# one back (octo-feather-scratch --help, Agent roots; herdr-comms SKILL.md, Spawn an agent). A failed spawn
+# drops it again: closed, or parked back for a resume.
+scratch="$root/scripts/octo-feather-scratch"
+tmp="$(cd "$cwd" && "$scratch" agent "$session")" || { echo "herdr-spawn: no scratch root for the agent (reason above); not started" >&2; exit 69; }
+tab_env+=(--env "TMPDIR=$tmp")
+drop_root() { "$scratch" "$([[ -n "$resume" ]] && echo park || echo close)" "$session" >/dev/null 2>&1 || true; }
+out="$(herdr tab create --workspace "$workspace" --label "$label" --cwd "$cwd" "${tab_env[@]}" --no-focus)" || { rc=$?; drop_root; exit "$rc"; }
 tab="$(jq -r '.result.tab.tab_id // empty' <<<"$out")"
 pane="$(jq -r '.result.root_pane.pane_id // empty' <<<"$out")"
-[[ -n "$tab" && -n "$pane" ]] || { echo "herdr-spawn: tab create returned no tab or pane" >&2; exit 1; }
+[[ -n "$tab" && -n "$pane" ]] || { echo "herdr-spawn: tab create returned no tab or pane" >&2; drop_root; exit 1; }
 
-close_orphan_tab() { herdr tab close "$tab" >/dev/null 2>&1 || true; }
+close_orphan_tab() { herdr tab close "$tab" >/dev/null 2>&1 || true; drop_root; }
+(cd "$cwd" && "$scratch" agent "$session" --pane "$pane" >/dev/null) || echo "herdr-spawn: pane $pane not recorded on its scratch root $tmp (reason above); the agent runs" >&2
 
 # The agent's own user scope, adopted before Pi starts (rule: herdr-comms SKILL.md, Spawn an agent;
 # how: herdr_scope.py beside this script). Any failure closes the tab.

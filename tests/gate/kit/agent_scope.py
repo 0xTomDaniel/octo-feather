@@ -30,7 +30,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from testkit import ROOT, Scratch, main
+from testkit import ROOT, Scratch, main, unroute
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
@@ -44,8 +44,7 @@ def world(s: Scratch, agents: Mapping[str, Mapping[str, object]]) -> Path:
     d = s.root / "herdr"
     d.mkdir(exist_ok=True)
     (d / "agents.json").write_text(json.dumps(agents))
-    for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-        del s.env[k]
+    unroute(s)
     s.env["FAKE_HERDR"] = str(d)
     for name in ("busctl", "systemctl"):
         (s.bin / name).unlink(missing_ok=True)

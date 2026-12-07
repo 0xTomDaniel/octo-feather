@@ -248,6 +248,13 @@ check-tests *args:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "$root"
+    # The run's scratch: this recipe run again under `octo-feather-scratch run gate` (what that gives: its --help; #1511),
+    # before anything here makes scratch (uv's locks too). A nested run (GATE_NESTED) inside a root keeps it; any other
+    # run gets its own. GATE_ROOT_RUN tells the run again by its parent: the scratch command, at this shell's pid (exec
+    # keeps it); a gate inside an item inherits it, another parent.
+    if [[ -z "${GATE_NESTED:-}" || -z "${OCTO_FEATHER_SCRATCH_ROOT:-}" ]] && [[ "${GATE_ROOT_RUN:-}" != "$PPID" ]]; then
+      exec python3 "$root/scripts/octo-feather-scratch" run gate -- env GATE_ROOT_RUN="$$" "$0" "$@"
+    fi
     if [[ -n "${GATE_NESTED:-}" ]]; then set -- -n 0 -x "$@"; else set -- -n "${GATE_WORKERS:-8}" "$@"; fi
     # The gate's Python: .python-version's release, owned by uv (owner ruling #422, #261), found as uv sync finds it
     # (a venv skipped); without it uv sync --offline only says no interpreter. The fix's --no-bin: its message.
@@ -272,10 +279,11 @@ check-tests *args:
     # The outermost run leaves the caller's mise state (tracked-configs, trusted-configs) and this repo's git config
     # as it found them, by content, failing and naming each change this run made (owner ruling #584, #587; attribution:
     # octo-feather-gate untouched).
-    # Its own TMPDIR, short (unix socket paths under it stay short), removed after: what is this run's is exact.
-    box="$(mktemp)"; gtmp="$(mktemp -d /tmp/gate.XXXXXX)"
-    python3 "$root/scripts/octo-feather-gate" untouched save "$box" --mise-state "$MISE_STATE_DIR" --run-tmp "$gtmp"
-    MISE_STATE_DIR="$(mktemp -d)"; export MISE_STATE_DIR TMPDIR="$gtmp"; trap 'rm -rf "$MISE_STATE_DIR" "$box" "$gtmp"' EXIT
+    # Its own TMPDIR, the run's root (above), short (unix socket paths under it stay short): what is this run's is
+    # exact. The box and the per-run MISE_STATE_DIR in it, removed with it.
+    box="$(mktemp)"
+    python3 "$root/scripts/octo-feather-gate" untouched save "$box" --mise-state "$MISE_STATE_DIR" --run-tmp "$TMPDIR"
+    MISE_STATE_DIR="$(mktemp -d)"; export MISE_STATE_DIR
     rc=0; GATE_NESTED=1 uv run --locked --offline --no-sync python -m pytest -p tests.gate.heavy_slot "$@" || rc=$?
     python3 "$root/scripts/octo-feather-gate" untouched check "$box" || { [[ "$rc" != 0 ]] || rc=1; }
     exit "$rc"
@@ -885,9 +893,11 @@ supervise issue cwd=invocation_directory():
 
 # Product QC (docs/adr/0022, octo-feather-qc): each claimed criterion, and each built one the lane's own commits make stale (no id needed), its qc.toml declares a demo for is captured and decided by the demo's checks, a tagged test's from the gate's record; one with neither gets insufficient evidence (ADR 0035); passed ones become built. Never inside `just check`.
 # Arguments reach bash as "$@" and exported variables, never as interpolated source (#30, #61).
+# Under octo-feather-scratch run qc (its --help, Space): refused at once below a qc run's measured need; its scratch
+# in one root, its peak recorded (#694, #1513).
 [no-cd]
 qc $status $pr *ids:
-    octo-feather-qc "$@"
+    octo-feather-scratch run qc -- octo-feather-qc "$@"
 
 # Factory QA: each eval case (evals/) runs its role headless in the qc sandbox; PASS/FAIL per case from transcript facts (octo-feather-qa --help). Never inside `just check`.
 qa *args:

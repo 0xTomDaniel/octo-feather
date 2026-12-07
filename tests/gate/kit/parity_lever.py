@@ -124,21 +124,48 @@ def _kit(s: Scratch) -> Path:
     return k
 
 
+def _roots(s: Scratch, f: Path) -> list[tuple[str, str]]:
+    """Each root in factory dir F as (kind, state), as `octo-feather-scratch list` shows it (its
+    --help: a root's name carries no kind)."""
+    listed = s.run(
+        [str(ROOT / "scripts" / "octo-feather-scratch"), "list"],
+        env={"OCTO_FEATHER_SCRATCH": str(f)},
+    )
+    # its header first; on each row PATH last, STATE before it
+    rows = [ln.split() for ln in listed.out.splitlines()[1:]]
+    return sorted((r[0], r[-2]) for r in rows)
+
+
 def _log(out: str, name: str) -> str:
-    """The run log NAME in the log dir the lever printed last."""
-    m = re.search(r"logs: (\S+)$", out)
+    """The run log NAME in the log dir the lever printed last, kept in a parity root of the
+    scenario's factory dir (--help, Scratch)."""
+    m = re.search(r"logs: (\S+)$", out, re.MULTILINE)
     assert m, out
+    kept = re.search(r"/factory/[^/]+/parity-", m[1])
+    assert kept, f"want a kept parity root: {m[1]}"
     return (Path(m[1]) / name).read_text()
 
 
 def needs_as_git_holds(s: Scratch) -> None:
     """The old side runs with the stand-in executable and the link a link, as at old_at: parity
-    holds, and the old run's log shows the stand-in ran through the link."""
+    holds, and the old run's log shows the stand-in ran through the link. Its logs are kept in a
+    parity root of their own, named; of four runs the newest three's stay, the first's removed,
+    named (lever.py --help, Scratch)."""
     k = _kit(s)
     ran = s.run(["python3", str(k / "tests" / "parity" / "lever.py"), "needs"], cwd=k)
     assert "defect: none  old: pass (exit 0)  new: pass (exit 0)" in ran.out, ran
     assert "parity holds" in ran.out, ran
     assert "stub ran" in _log(ran.out, "none.old.log"), ran
+    # its root gone, its logs kept (--help, Scratch); three runs more: the newest three kept stay,
+    # the first one's removed, named
+    f = s.root / "factory"
+    assert _roots(s, f) == [("parity", "kept")], list(f.iterdir())
+    first = Path(re.findall(r"logs: (\S+)$", ran.out, re.MULTILINE)[-1]).parent
+    lever = ["python3", str(k / "tests" / "parity" / "lever.py"), "needs"]
+    said = [s.run(lever, cwd=k).err for _ in range(3)]
+    assert f"removed {first} (" in said[-1], said
+    assert not first.exists(), f"{first} kept past the bound"
+    assert len(list(f.iterdir())) == 3, list(f.iterdir())
 
 
 def network_unreached(s: Scratch) -> None:
@@ -288,7 +315,7 @@ def stopped(s: Scratch, name: str) -> None:
     """--background on a case whose old test sleeps, its group sent signal NAME (TERM or INT) once
     the old run started: the lever removes its run record (the slots dir), its kit copy (the git
     common dir's octo-feather/parity-kit-*) and its mise state dir (parity-mise-state-* in
-    TMPDIR), then exits non-zero, saying so."""
+    its root), then exits non-zero, saying so, its logs kept and named (--help, Scratch)."""
     k = _kit(s)
     slots = s.home / ".local" / "state" / "octo-feather" / "slots"
     lever = ["python3", str(k / "tests" / "parity" / "lever.py"), "--background", "slow"]
@@ -303,7 +330,7 @@ def stopped(s: Scratch, name: str) -> None:
         line = p.stdout.readline()
         assert line, f"the lever ended before its run: {out}"
         out += line
-    tmp = s.root / "tmp"
+    tmp = s.root / "factory"
     kits = k / ".git" / "octo-feather"
     end = time.monotonic() + 60  # the old run under way: its sleep started
     while not any(
@@ -314,7 +341,7 @@ def stopped(s: Scratch, name: str) -> None:
     held = (
         list(slots.glob("lever-*.run.json")),
         list(kits.glob("parity-kit-*")),
-        list(tmp.glob("parity-mise-state-*")),
+        list(tmp.glob("*/parity-mise-state-*")),
     )
     assert all(held), f"not all three there before the signal: {held}"
     os.killpg(p.pid, getattr(signal, f"SIG{name}"))
@@ -324,7 +351,11 @@ def stopped(s: Scratch, name: str) -> None:
     assert f"lever: stopped by SIG{name}" in err, err
     assert list(slots.glob("lever-*.run.json")) == [], "its run record left"
     assert list(kits.glob("parity-kit-*")) == [], "its kit copy left"
-    assert list(tmp.glob("parity-mise-state-*")) == [], "its mise state dir left"
+    assert list(tmp.glob("*/parity-mise-state-*")) == [], "its mise state dir left"
+    assert _roots(s, tmp) == [("parity", "kept")], list(tmp.iterdir())
+    named = re.search(r"logs: (\S+)$", err, re.MULTILINE)
+    assert named, f"its logs not named: {err}"
+    assert Path(named[1]).is_dir(), f"its logs not kept: {err}"
 
 
 def _ours(cmdline: Path, sid: int) -> bool:

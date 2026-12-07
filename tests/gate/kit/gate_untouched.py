@@ -131,7 +131,7 @@ def seeded(s: Scratch) -> None:
     ours = gate(s, k, "ours gone config", None, tools)  # what this run left
     assert ours.rc != 0, ours.out
     assert "1 passed" in ours.out, ours.out
-    gt, mk = r"(/\S+/gate\.\w+)", r"tmp\.\w+"  # the run's own TMPDIR (check-tests), a mktemp -d
+    gt, mk = r"(/\S+/\w{8})", r"tmp\.\w+"  # the run's own TMPDIR (check-tests), a mktemp -d
     want = (
         rf"  {tc}/gone: added -> {gt}/{mk}/mise\.toml, under this run's TMPDIR \1\n"
         rf"  {tc}/ours: added -> \1/{mk}/mise\.toml, under this run's TMPDIR \1\n"
