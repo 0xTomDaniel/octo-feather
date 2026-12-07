@@ -35,14 +35,15 @@ FIXTURE = "shared fixture greetings.json: prepared once"
 WARN = r"^trend: warning: line not written to check-runs.jsonl \(.*\); the verdict stands$"
 
 
-def full_tier(r: Repo, out: str, head: str) -> None:
+def full_tier(r: Repo, out: str, head: str, runner: str | None = None) -> None:
     """OUT, a full tier run at HEAD, shows each test kind and the shared fixture prepared once,
-    and wrote one trend line of tier full, passed, on HEAD, with every GATE_RECIPES step ok, the
-    second module's test and the e2e test."""
+    and wrote one trend line of tier full, passed, on HEAD, by RUNNER (None: Vitest's own), with
+    every GATE_RECIPES step ok, the second module's test and the e2e test."""
     assert all(x in out for x in (INTEG, OTHER_T, E2E)), f"no test shown by kind: {out}"
     assert out.count(FIXTURE) == 1, f"the shared fixture not prepared exactly once: {out}"
     runs = r.trend()
     assert [(x["tier"], x["exit"], x["head"]) for x in runs] == [("full", 0, head)], runs
+    assert runs[0].get("runner") == runner, runs  # one writer per run
     ok = {str(s["name"]) for s in runs[0]["steps"] if s["result"] == "ok"}
     recipes = r.run("just", "--evaluate", "GATE_RECIPES").out.split()
     want = [f"tests/gate.test.ts > {x}" for x in recipes] + ["tests/other.test.ts > doubles"]
@@ -77,8 +78,8 @@ def claims_gate(s: Scratch) -> None:
     r = Repo(s, "typescript")
     r.gate_recipes("check-scripts")
     h = r.git("rev-parse", "HEAD")
-    ran, rec = r.claims_gate(TEST, "just", "check-tests", "--no-color")  # just check, uncoloured
-    full_tier(r, ran.out, h)
+    ran, rec = r.claims_gate(TEST, "octo-feather-gate", "full")  # NO_COLOR: testkit uncoloured
+    full_tier(r, ran.out, h, "octo-feather-gate full")
     gate_budget(r, h)
     r.qc_judges(rec, TEST)
     r.no_python()

@@ -179,8 +179,9 @@ class Repo:
         return len(json.loads(got.out))
 
     def refuses_claims(self, *narrow: str) -> None:
-        """A claims run narrowed (NARROW), or naming no criterion, is refused before any test
-        runs (no starter test output, no record)."""
+        """A claims run narrowed (NARROW), or the full gate (octo-feather-gate full) told a claim
+        naming no criterion, is refused before any test runs (no starter test output, no
+        record)."""
         e = {**self.qc_env(), "OCTO_FEATHER_QC_CLAIMS": CRITERION}
         got = self.run(*narrow, want=None, env=e, nopy=False)
         assert got.rc != 0, f"a narrowed claims run ({' '.join(narrow)}) passed: {got.out}"
@@ -189,7 +190,7 @@ class Repo:
         )
         assert "Hello, Grace" not in got.out, got.out
         e["OCTO_FEATHER_QC_CLAIMS"] = "app#acceptance-nope"
-        got = self.run("just", "check", want=None, env=e, nopy=False)
+        got = self.run("octo-feather-gate", "full", want=None, env=e, nopy=False)
         assert got.rc != 0, f"a claim naming no criterion passed: {got.out}"
         assert "app#acceptance-nope names no criterion" in got.out, got.out
         assert "Hello, Grace" not in got.out, got.out
@@ -198,8 +199,8 @@ class Repo:
     def claims_gate(
         self, test: str, *cmd: str, env: Mapping[str, str] | None = None
     ) -> tuple[Ran, str]:
-        """CMD, the full gate, told the starter claim: its run, and the one record it stores,
-        naming TEST passed."""
+        """CMD, the full gate (octo-feather-gate full), told the starter claim: its run, and the one
+        record it stores, naming TEST passed."""
         e = {**self.qc_env(), "OCTO_FEATHER_QC_CLAIMS": CRITERION, **(env or {})}
         ran = self.run(*cmd, env=e, nopy=False)
         m = re.search(

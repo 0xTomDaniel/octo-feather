@@ -11,7 +11,9 @@
 // the run's GATE_RECIPES is that value, so a bare `vitest run`, which skips them, is no full run; else `subset`),
 // steps (name, seconds, result: ok, FAIL, ERROR or skipped), one per test, plus one ERROR step per test file that failed to load (files run in parallel, so their sum exceeds
 // total_s). A missing state dir it cannot create, or an unwritable one, is a warning on stderr, never a failure: the
-// trend line never changes the run's exit status.
+// trend line never changes the run's exit status. One writer per run: with GATE_RESULTS set (the results hook,
+// tests/qc-capture.ts) the run is under the kit's `octo-feather-gate full`, which writes that run's line from its
+// results lines, so this reporter writes none; outside it (a bare `vitest run`, just fast) this line as above.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -19,6 +21,7 @@ import { join, relative } from "node:path";
 import type { Reporter, SerializedError, TestModule, TestRunEndReason, TestSpecification, Vitest } from "vitest/node";
 
 const TREND = "check-runs.jsonl";
+const RESULTS = "GATE_RESULTS";   // set: the wrapper writes the run's line (above)
 
 interface Step { name: string; seconds: number; result: "ok" | "FAIL" | "ERROR" | "skipped" }
 
@@ -83,6 +86,7 @@ export default class TrendReporter implements Reporter {
   }
 
   onTestRunEnd(testModules: readonly TestModule[], unhandledErrors: readonly SerializedError[], reason: TestRunEndReason): void {
+    if ((process.env[RESULTS] ?? "") !== "") return;
     const total = (performance.now() - this.t0) / 1000;
     try {
       const repo = ask("git", ["rev-parse", "--show-toplevel"]) ?? process.cwd();

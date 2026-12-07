@@ -8,6 +8,9 @@
 // reporter only after its tests may start) written into a capture dir; a claimed tagged case's command runs through
 // `octo-feather-qc --capture-case-in DIR CASE`; after the run the reporter writes one results line per case that ran
 // and the run's facts there and hands the dir to `octo-feather-qc --capture-store`. A store that fails fails the run. The tagged cases without running any: tests/qc-tags.ts.
+// Under the kit's `octo-feather-gate full` (which leaves the claims out of the run and does the rest) only the two hooks
+// qc.toml [capture] names: GATE_CASE_PREFIX, set and not empty, goes before every command qcCommand gives (its words,
+// then the case id), and GATE_RESULTS names the file the reporter appends one results line per case that ran to.
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,6 +23,8 @@ import { runTier } from "./trend-reporter.ts";
 const CLAIMS = "OCTO_FEATHER_QC_CLAIMS";
 const CAPTURE_DIR = "OCTO_FEATHER_QC_CAPTURE_DIR";   // set by the reporter before any test runs; the workers inherit it
 const CLAIM = /^([a-z0-9][a-z0-9._-]*)#([A-Za-z0-9][A-Za-z0-9._-]*)$/u;
+const PREFIX = "GATE_CASE_PREFIX";
+const RESULTS = "GATE_RESULTS";
 
 const claims = (): string[] => (process.env[CLAIMS] ?? "").split(/\s+/u).filter(Boolean);
 
@@ -33,6 +38,8 @@ export const caseId = (root: string, t: TestCase): string => `${relative(root, t
  * criterion and the run captures, else CMD itself. TASK: the test context's task (`({ task }) => ...`); its fullName,
  * the file from the root then the test's full name, is its case id (caseId). */
 export function qcCommand(task: { readonly fullName: string; readonly tags?: readonly string[] }, cmd: readonly string[]): string[] {
+  const prefix = (process.env[PREFIX] ?? "").split(/\s+/u).filter(Boolean);
+  if (prefix.length > 0) return [...prefix, task.fullName, ...cmd];
   const dir = process.env[CAPTURE_DIR];
   if (dir === undefined || dir === "" || !criteria(task.tags ?? []).some((c) => claims().includes(c))) return [...cmd];
   return ["octo-feather-qc", "--capture-case-in", dir, task.fullName, ...cmd];
@@ -107,25 +114,34 @@ export default class QcCapture implements Reporter {
   }
 
   onUserConsoleLog(log: UserConsoleLog): void {
-    if (this.dir === undefined || log.taskId === undefined) return;
+    if ((this.dir === undefined && (process.env[RESULTS] ?? "") === "") || log.taskId === undefined) return;
     this.logs.set(log.taskId, `${this.logs.get(log.taskId) ?? ""}--- ${log.type} ---\n${log.content}`);
+  }
+
+  /** One results line per test that ran, appended to OUT. */
+  private results(testModules: readonly TestModule[], out: string): void {
+    if (this.vitest === undefined) return;
+    const root = this.vitest.config.root;
+    for (const m of testModules) {
+      for (const t of m.children.allTests()) {
+        const r = t.result();
+        if (r.state === "pending") continue;   // collected, never run: no results line
+        const why = r.state === "failed" ? r.errors.map((e) => e.stack ?? e.message).join("\n")
+          : r.state === "skipped" ? r.note ?? "skipped" : "";
+        appendFileSync(out, `${JSON.stringify({ case: caseId(root, t), outcome: r.state, why: why.slice(-2000),
+          seconds: Math.round(t.diagnostic()?.duration ?? 0) / 1000, output: this.logs.get(t.id) ?? "",
+          test: relative(root, t.module.moduleId) })}\n`);
+      }
+    }
   }
 
   onTestRunEnd(testModules: readonly TestModule[], unhandledErrors: readonly SerializedError[], reason: TestRunEndReason): void {
     const dir = this.dir;
+    const out = process.env[RESULTS];
+    if (dir === undefined && out !== undefined && out !== "") this.results(testModules, out);
     if (dir === undefined || this.vitest === undefined) return;
     try {
-      const root = this.vitest.config.root;
-      for (const m of testModules) {
-        for (const t of m.children.allTests()) {
-          const r = t.result();
-          if (r.state === "pending") continue;   // collected, never run: no results line
-          const why = r.state === "failed" ? r.errors.map((e) => e.stack ?? e.message).join("\n")
-            : r.state === "skipped" ? r.note ?? "skipped" : "";
-          appendFileSync(join(dir, "results.jsonl"), `${JSON.stringify({ case: caseId(root, t), outcome: r.state,
-            why: why.slice(-2000), seconds: Math.round(t.diagnostic()?.duration ?? 0) / 1000, output: this.logs.get(t.id) ?? "" })}\n`);
-        }
-      }
+      this.results(testModules, join(dir, "results.jsonl"));
       writeFileSync(join(dir, "run.json"), JSON.stringify({
         claims: claims(), head_at_start: this.head, clean_at_start: this.clean, tier: "full",
         command: ["vitest", ...process.argv.slice(2)].join(" "), exit: reason === "passed" && unhandledErrors.length === 0 ? 0 : 1,

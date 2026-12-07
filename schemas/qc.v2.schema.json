@@ -9,6 +9,16 @@
     "format": {"description": "This contract's format version: picks schemas/qc.v<format>.schema.json", "type": "integer", "const": 2},
     "setup": {"description": "Installs or builds the app once, run from the repo root", "type": "string", "minLength": 1},
     "tags": {"description": "The command that writes every tagged test case at the head with the criterion ids it carries, one JSON object {case: [<spec>#<anchor>, ...]}, to the file OCTO_FEATHER_QC_TAGS names, running no test: the gate's own collector (quality spec #qc-capture), run under sh from the repo root. Absent: a repo whose justfile has a check-tests recipe collects through pytest (just check-tests --collect-only; the kit's tests/gate/conftest.py), and a repo with neither has no tagged test", "type": "string", "minLength": 1},
+    "capture": {
+      "description": "The capture route of the tagged tests (quality spec #qc-capture): the names the repo's own test runner gives its two hooks, which the kit's command around the full gate (octo-feather-gate full) sets so each claimed case runs in the qc sandbox and every case's result reaches its record. Required wherever `tags` declares how the tagged tests are collected",
+      "type": "object",
+      "required": ["prefix_env", "results_env"],
+      "properties": {
+        "prefix_env": {"description": "The variable whose words the runner puts before each case's command, then the case id as one argument (the id the `tags` collector writes); unset or empty: the command alone", "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$"},
+        "results_env": {"description": "The variable naming the file the runner appends one JSON line to per case it ran: {\"case\": ..., \"outcome\": \"passed|failed|skipped|error\"} and optional seconds, why, test, output (octo-feather-qc --help, --capture-store)", "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$"}
+      },
+      "additionalProperties": false
+    },
     "entry": {
       "description": "How the app is entered",
       "type": "object",

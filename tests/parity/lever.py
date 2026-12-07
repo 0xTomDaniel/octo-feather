@@ -161,7 +161,8 @@ DROP = (
     "COVERAGE_PROCESS_START",
     "OCTO_FEATHER_CHECK_RUN",
     "OCTO_FEATHER_QC_CLAIMS",
-    "OCTO_FEATHER_QC_CAPTURE_DIR",
+    "GATE_CASE_PREFIX",
+    "GATE_RESULTS",
 )
 # Git with the copy's commit identity; COPY: the copy's first commit, every run's start.
 GIT = ["git", "-c", "user.name=lever", "-c", "user.email=lever@t", "-c", "commit.gpgsign=false"]

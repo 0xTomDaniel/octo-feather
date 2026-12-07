@@ -15,7 +15,9 @@ steps (name, node: its pytest node id, seconds, result: ok, FAIL, ERROR or skipp
 testcase (under xdist their seconds overlap, so their sum exceeds total_s), load1_start and load1_end (the box's
 1-minute load average when the session starts and when it ends, null where the OS has none: a slow run told apart from
 a heavy one). A missing junit file or an unwritable state dir is a
-warning on stderr, never a failure: the trend line never changes the run's exit status.
+warning on stderr, never a failure: the trend line never changes the run's exit status. One writer per run: with
+GATE_RESULTS set (below) the run is under the kit's `octo-feather-gate full`, which writes that run's line from its
+results lines, so this file writes none; outside it (just fast, a bare pytest) this line as above.
 
 Also copyable unchanged: longest items first (#618; gate-time discipline: quality spec #test-kinds). The run reads
 this repo's trend lines (repo the same git top level) once, on the controller, before any item runs: each item's
@@ -48,28 +50,29 @@ gate-budget.toml (its form: octo-feather-lane --help, report) but one carrying p
 #acceptance-test-cpu-budget). Such an item the change adds or changes (since the merge base with the default
 branch), as `octo-feather-gate changed` (when on PATH) names one, is measured again once, alone: after the run, in a
 pytest of its own (-n 0 under xdist) from the same root and environment, GATE_CPU_AGAIN set there so it judges
-nothing. Over again (or no CPU measured), it fails the run, named with both CPU times and the budget; under, the run
+nothing and writes no trend line (one line per run). Over again (or no CPU measured), it fails the run, named with both CPU times and the budget; under, the run
 passes and names it over once, with both. One unchanged is reported only, as is a shared line; no item over the
 budget, no second run. Stdlib getrusage, not a plugin: pytest-monitor (last release
 2023) measures the pytest process only, into its own sqlite, without xdist; pytest-timing (new in 2026) records CPU into its own report, with no
 per-test budget.
 
-Also copyable unchanged: the qc capture's side of the gate (what it must capture: quality spec #qc-capture). A test
-carries pytest's `criterion` marker, `@pytest.mark.criterion("<spec>#<anchor>", ..., source=PATH)`. Inert unless
-OCTO_FEATHER_QC_CLAIMS (space-separated <spec>#<anchor>) is set: then, set even empty, each criterion this lane's own
-commits make stale and each prior one (`octo-feather-qc --stale`; quality spec #qc-reprove, #qc-prior) joins the claims, and, any claim left, before
-any test runs, a narrowed invocation (_tier) is refused and each claim checked against its spec; every collecting process writes the plan into a capture
-dir, the kit's runner-neutral form (`octo-feather-qc --help`, capture_store); a claimed tagged case runs through
-`octo-feather-qc --capture-case-in DIR CASE` (fixture qc_command); after the run the controller writes one results
-line per case it ran (its setup, call and teardown reports to one outcome: _outcome) and the run's facts there and
-hands the dir to `octo-feather-qc --capture-store`. A store that fails fails the run.
+Also copyable unchanged: the runner's two hooks of the qc capture (quality spec #qc-capture), the names the repo's
+qc.toml [capture] declares; the kit's `octo-feather-gate full` sets both around the full gate and does the rest (the
+claims, the plan, the store: `octo-feather-gate --help`, full). A test carries pytest's `criterion` marker,
+`@pytest.mark.criterion("<spec>#<anchor>", ..., source=PATH)`, and runs its command through the fixture qc_command.
+GATE_CASE_PREFIX, set and not empty: qc_command puts its words, then the case id (the item's node id) before the
+command, for every item (the prefix runs a case it was not asked for unchanged). GATE_RESULTS=FILE: the controller
+appends one JSON line per case it ran as its teardown is reported: case, outcome (its setup, call and teardown reports
+to one: _outcome), why, seconds, output, and as extra fields test (the marker's source, on a tagged case), node,
+cpu_s and cpu_shared. OCTO_FEATHER_QC_CLAIMS set with neither variable (a bare run told the claims, which would record
+nothing) is refused before any test runs, naming `octo-feather-gate full`.
 OCTO_FEATHER_QC_TAGS=FILE (octo-feather-qc, with --collect-only): the collecting process writes every tagged
 case and its criteria there as JSON, so qc knows exactly which criteria a test carries; such a run adds no trend line.
 OCTO_FEATHER_GATE_ITEMS=FILE (octo-feather-gate select, with --collect-only): the collecting process writes every
 collected item there as JSON, {node id: {"e2e": whether it carries pytest's e2e marker}}, so one collection names the
 items and their tier.
 """
-import datetime, functools, json, os, re, shlex, shutil, subprocess, sys, tempfile
+import datetime, functools, json, os, re, shutil, subprocess, sys, tempfile
 try:
     import resource
 except ImportError:   # not POSIX: no CPU measure
@@ -90,7 +93,8 @@ if TYPE_CHECKING:
 
 TREND = "check-runs.jsonl"
 CLAIMS = "OCTO_FEATHER_QC_CLAIMS"
-CAPTURE_DIR = "OCTO_FEATHER_QC_CAPTURE_DIR"   # set by the controller before any worker starts
+PREFIX, RESULTS = "GATE_CASE_PREFIX", "GATE_RESULTS"   # the two hooks (this file's docstring; qc.toml [capture])
+SOURCE = "source"   # a tagged case's test file, its criterion marker's source (a results line's test)
 TAGS = "OCTO_FEATHER_QC_TAGS"
 ITEMS = "OCTO_FEATHER_GATE_ITEMS"
 CPU = "cpu_s"
@@ -98,7 +102,6 @@ NODE = "node"   # a step's pytest node id, unique where its junit name is not
 BUDGET, BUDGET_KEY = "gate-budget.toml", "test_cpu_seconds"
 AGAIN = "GATE_CPU_AGAIN"   # set in the run that measures a changed over-budget item again alone
 SHARED, SHARED_PROP = "GATE_SHARED_CPU", "cpu_shared"   # shared set-up's own CPU lines (this file's docstring)
-CLAIM = re.compile(r"^([a-z0-9][a-z0-9._-]*)#([A-Za-z0-9][A-Za-z0-9._-]*)$")
 LAST = "octo_feather_last_seconds"   # the controller's read, in each xdist worker's workerinput
 _LAST = pytest.StashKey[dict[str, float]]()
 _LOAD_START = pytest.StashKey["float | None"]()
@@ -264,30 +267,6 @@ def _cpu_shared(case: ET.Element) -> dict[str, object]:
     return {} if p is None else {SHARED_PROP: json.loads(p.get("value") or "{}")}
 
 
-def _claims() -> list[str]:
-    return os.environ.get(CLAIMS, "").split()
-
-
-def _stale() -> list[str]:
-    """The criteria this lane's own commits make stale and the prior ones, as qc finds them (`octo-feather-qc --stale`);
-    unread, nothing runs."""
-    try:
-        p = subprocess.run(["octo-feather-qc", "--stale"], capture_output=True, text=True)
-    except OSError as e:
-        p = subprocess.CompletedProcess([], 127, "", str(e))
-    if p.returncode:
-        msg = (f"{CLAIMS}: the criteria this lane's commits make stale are unknown (octo-feather-qc --stale, exit "
-               f"{p.returncode}: {p.stderr.strip()[-300:]}); nothing ran")
-        raise pytest.UsageError(msg)
-    return p.stdout.split()
-
-
-def _names_criterion(root: Path, claim: str) -> bool:
-    m = CLAIM.match(claim)
-    spec = root / "docs" / "specs" / f"{m.group(1)}.spec.html" if m else None
-    return bool(m and spec and spec.is_file() and f'data-anchor="{m.group(2)}"' in spec.read_text(encoding="utf-8"))
-
-
 _COLLECT_ONLY: list[bool] = []   # non-empty in a --collect-only run: no tests ran, so no trend line
 
 
@@ -301,25 +280,15 @@ def pytest_configure(config: pytest.Config) -> None:
         config.pluginmanager.register(_CpuShown(config.rootpath), "cpu-shown")
     if not hasattr(config, "workerinput"):
         config.stash[_LAST] = _last_seconds()
-    if CLAIMS in os.environ and not hasattr(config, "workerinput") and not _COLLECT_ONLY:   # workers inherit it
-        os.environ[CLAIMS] = " ".join(dict.fromkeys([*_claims(), *_stale()]))
-    if not _claims() or hasattr(config, "workerinput"):
+    if hasattr(config, "workerinput") or _COLLECT_ONLY:
         return
-    # Arranged before execution: every claim names a criterion of its spec, else nothing runs.
-    root = Path(_git("rev-parse", "--show-toplevel") or Path.cwd())
-    if _tier(config) != "full":   # a narrowed run would record only part of a criterion's cases: refused, nothing runs
-        msg = (f"{CLAIMS} needs the full gate: this invocation narrows it (paths or node ids, -k, -m, --lf, --sw, "
-               "--deselect, --ignore, or not the justfile's GATE_RECIPES); run the full gate with the claims, or unset "
-               "them; nothing ran")
+    if CLAIMS in os.environ and not (os.environ.get(PREFIX) or os.environ.get(RESULTS)):
+        msg = (f"{CLAIMS} needs the full gate run through the kit's octo-feather-gate full, which arranges the claims' "
+               "capture (octo-feather-gate --help, full); told the claims, this run would record none; run "
+               "octo-feather-gate full, or unset them; nothing ran")
         raise pytest.UsageError(msg)
-    bad = [c for c in _claims() if not _names_criterion(root, c)]
-    if bad:
-        msg = (f"{CLAIMS}: {' '.join(bad)} names no criterion: want <spec>#<anchor> with that anchor in "
-               "docs/specs/<spec>.spec.html; nothing ran")
-        raise pytest.UsageError(msg)
-    d = tempfile.mkdtemp(prefix="qc-capture-")
-    os.environ[CAPTURE_DIR] = d   # xdist workers, started after this, inherit it
-    config.pluginmanager.register(_Capture(Path(d)), "qc-capture")
+    if out := os.environ.get(RESULTS):
+        config.pluginmanager.register(_Results(Path(out)), "gate-results")
 
 
 def _tags(item: pytest.Item) -> list[str]:
@@ -340,25 +309,15 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         Path(tags).write_text(json.dumps({i.nodeid: _tags(i) for i in items if _tags(i)}))
     if listed := os.environ.get(ITEMS):
         Path(listed).write_text(json.dumps({i.nodeid: {"e2e": i.get_closest_marker("e2e") is not None} for i in items}))
-    d = os.environ.get(CAPTURE_DIR)
-    if not d or not _claims():
-        return
-    plan = {i.nodeid: {"criteria": [c for c in _tags(i) if c in _claims()], "source": _source(i)} for i in items}
-    workerinput: dict[str, str] = getattr(config, "workerinput", {})
-    out = Path(d) / f"plan-{workerinput.get('workerid', 'main')}.json"   # each collector's plan is the same: last wins
-    out.write_text(json.dumps({k: v for k, v in plan.items() if v["criteria"]}))
-    out.replace(Path(d) / "plan.json")
 
 
 @pytest.fixture
 def qc_command(request: pytest.FixtureRequest) -> Callable[[list[str]], list[str]]:
-    """A function giving the command this item runs: through `octo-feather-qc --capture-case-in DIR CASE` when the
-    item is tagged with a claimed criterion and the run captures, else the command itself."""
+    """A function giving the command this item runs: GATE_CASE_PREFIX's words, the item's node id, then the command,
+    when that prefix is set and not empty; else the command itself."""
     item = cast("pytest.Item", request.node)  # pyright: ignore[reportUnknownMemberType]  # pytest leaves node unannotated
-    d = os.environ.get(CAPTURE_DIR)
-    if not d or not set(_tags(item)) & set(_claims()):
-        return lambda cmd: cmd
-    return lambda cmd: ["octo-feather-qc", "--capture-case-in", d, item.nodeid, *cmd]
+    prefix = os.environ.get(PREFIX, "").split()   # its words, as sh splits an unquoted variable
+    return (lambda cmd: [*prefix, item.nodeid, *cmd]) if prefix else (lambda cmd: cmd)
 
 
 def _outcome(phases: dict[str, dict[str, str]]) -> tuple[str, str]:
@@ -377,14 +336,13 @@ def _outcome(phases: dict[str, dict[str, str]]) -> tuple[str, str]:
     return out["call"], "" if out["call"] == "passed" else why["call"][-300:]
 
 
-class _Capture:
-    """The controller's side of a capturing run: the head and tree before any test runs, each case's report as pytest
-    (or xdist, from its workers) hands it over, and the store after the run."""
+class _Results:
+    """The controller's side of the results hook: each case's reports as pytest (or xdist, from its workers) hands them
+    over, one line appended to FILE once its teardown is reported (this file's docstring)."""
 
-    def __init__(self, d: Path) -> None:
-        self.dir = d
+    def __init__(self, out: Path) -> None:
+        self.out = out
         self.reports: dict[str, dict[str, Any]] = {}
-        self.head, self.clean = _git("rev-parse", "HEAD"), not _git("status", "--porcelain")
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         r = self.reports.setdefault(report.nodeid, {"phases": {}, "output": "", "seconds": 0.0})
@@ -393,28 +351,17 @@ class _Capture:
         r["seconds"] = round(r["seconds"] + report.duration, 3)
         if report.when == "call" or report.outcome != "passed":
             r["output"] = "".join(f"--- {name} ---\n{body}" for name, body in report.sections)
-
-    @pytest.hookimpl(tryfirst=True)   # before the trend line
-    def pytest_sessionfinish(self, session: pytest.Session, exitstatus: int) -> None:
-        try:
-            with (self.dir / "results.jsonl").open("a") as f:
-                for n, r in self.reports.items():
-                    outcome, why = _outcome(r["phases"])
-                    f.write(json.dumps({"case": n, "outcome": outcome, "why": why, "seconds": r["seconds"],
-                                        "output": r["output"]}) + "\n")
-            (self.dir / "run.json").write_text(json.dumps({
-                "claims": _claims(), "head_at_start": self.head, "clean_at_start": self.clean,
-                "command": shlex.join(["pytest", *sys.argv[1:]]), "tier": _tier(session.config), "exit": int(exitstatus)}))
-            p = subprocess.run(["octo-feather-qc", "--capture-store", str(self.dir)],  # noqa: S607
-                               capture_output=True, text=True, check=False)
-            sys.stdout.write("\n" + p.stdout)   # after the progress line
-            sys.stderr.write(p.stderr)
-            if p.returncode:
-                sys.stderr.write(f"qc capture: octo-feather-qc --capture-store exited {p.returncode}: the claimed "
-                                 "criteria have no record from this run; the gate fails\n")
-                session.exitstatus = 1
-        finally:
-            shutil.rmtree(self.dir, ignore_errors=True)
+        if report.when != "teardown":
+            return
+        outcome, why = _outcome(self.reports.pop(report.nodeid)["phases"])
+        props = dict(report.user_properties)
+        extra = {k: props[k] for k in (NODE, CPU) if k in props}
+        if SHARED_PROP in props:
+            extra[SHARED_PROP] = json.loads(str(props[SHARED_PROP]))
+        line = {"case": report.nodeid, "outcome": outcome, "why": why, "seconds": r["seconds"], "output": r["output"],
+                **({"test": props[SOURCE]} if SOURCE in props else {}), **extra}
+        with self.out.open("a") as f:
+            f.write(json.dumps(line) + "\n")
 
 
 
@@ -470,6 +417,8 @@ def _shared_row(row: str) -> tuple[str, float] | None:
 def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Generator[None, object, object]:
     if call.when == "teardown":   # before its report copies them
         item.user_properties.append((NODE, item.nodeid))
+        if _tags(item):
+            item.user_properties.append((SOURCE, _source(item)))
         if resource is not None and _CPU_START in item.stash:
             shared = _shared(item.stash[_SHARED_FILE]) if _SHARED_FILE in item.stash else {}
             own = _cpu() - item.stash[_CPU_START] - sum(shared.values())
@@ -528,7 +477,8 @@ class _CpuShown:
             cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={xml}", node]
             if config.pluginmanager.hasplugin("xdist"):
                 cmd[3:3] = ["-n", "0"]
-            env = {k: v for k, v in os.environ.items() if not k.startswith("OCTO_FEATHER_QC_")} | {AGAIN: "1"}
+            env = {k: v for k, v in os.environ.items() if not k.startswith("OCTO_FEATHER_QC_") and k not in (PREFIX, RESULTS)}
+            env[AGAIN] = "1"
             subprocess.run(cmd, cwd=self.root, env=env, capture_output=True, check=False)
             try:
                 cases = list(ET.parse(xml).getroot().iter("testcase"))
@@ -604,8 +554,8 @@ class _CpuShown:
 @pytest.hookimpl(trylast=True)   # after the junitxml plugin has written its file
 def pytest_sessionfinish(session: pytest.Session):   # its exit: session.exitstatus, a budget's failure in it
     config = session.config
-    if hasattr(config, "workerinput") or _COLLECT_ONLY:   # a worker, or no run: no line
-        return
+    if hasattr(config, "workerinput") or _COLLECT_ONLY or os.environ.get(RESULTS) or os.environ.get(AGAIN):
+        return   # a worker, no run, the wrapper's run (it writes the line) or a measure again: no line
     xml_path = config.option.xmlpath
     try:
         if not xml_path:

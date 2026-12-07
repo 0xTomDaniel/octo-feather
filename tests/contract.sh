@@ -2,8 +2,9 @@
 # Integration test for octo-feather-contract (quality spec #qc-contract): run as a command on
 # copies of each template's qc.toml. A valid contract prints ok; a missing format version, an
 # unsupported one, a missing, unknown or mistyped key, bad TOML and no qc.toml each fail naming
-# the field or the fix. Then the TypeScript template's verify-app drives what its qc.toml declares:
-# a changed value and setup are followed with no helper edit. Run by `just check`.
+# the field or the fix (the capture route, [capture]: tests/contract-capture.sh). Then the TypeScript
+# template's verify-app drives what its qc.toml declares: a changed value and setup are followed with
+# no helper edit. Run by `just check`.
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
@@ -86,9 +87,9 @@ bad demo-artifact-empty 'qc.toml: demo.app#acceptance-other.artifacts.0 must not
 variant tags-empty 's/^setup = /tags = ""\nsetup = /'
 bad tags-empty 'qc.toml: tags must not be empty'
 # Format 1 still reads as before: its demo needs a command and the tests list.
-variant v1 's/^format = 2/format = 1/; /^\[demo\./,$d'
+variant v1 's/^format = 2/format = 1/; /^\[capture\]/,/^results_env/d; /^\[demo\./,$d'
 run "$t/v1"; [[ "$rc" == 0 && "$out" == *"ok (format 1)" ]] || fail "a format 1 contract not ok (exit $rc): $out"
-variant v1-demo 's/^format = 2/format = 1/; /^\[demo\./,$c [demo."app#acceptance-other"]\ncovers = ["src"]'
+variant v1-demo 's/^format = 2/format = 1/; /^\[capture\]/,/^results_env/d; /^\[demo\./,$c [demo."app#acceptance-other"]\ncovers = ["src"]'
 bad v1-demo 'qc.toml: demo.app#acceptance-other: missing command'
 mkdir -p "$t/none"
 bad none "no qc.toml at $t/none/qc.toml"

@@ -9,6 +9,12 @@ format = 2
 [entry]
 command = 'env PATH="$QC_REPO/scripts:$PATH"'
 
+# The capture route of the tagged tests (quality spec #qc-capture): the two variables tests/gate/conftest.py reads,
+# its per-case command prefix and its results file; the kit's `octo-feather-gate full` sets both around the full gate.
+[capture]
+prefix_env = "GATE_CASE_PREFIX"
+results_env = "GATE_RESULTS"
+
 # None: every kit command is short-lived; nothing serves.
 [services]
 

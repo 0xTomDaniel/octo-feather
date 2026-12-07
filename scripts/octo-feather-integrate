@@ -4,8 +4,9 @@
 # Integrate named worker commits onto the lane's integration branch, then run
 # that worktree's gate on the candidate head (docs/adr/0017): the tier
 # issue-lifecycle #lanes-checkpoints names, which octo-feather-gate checkpoint
-# decides and prints with why (--full forces the full gate); each full pass
-# recorded with octo-feather-gate record.
+# decides and prints with why (--full forces the full gate): `just fast`, or the
+# full gate through `octo-feather-gate full` (`just check` with the qc capture of
+# OCTO_FEATHER_QC_CLAIMS around it); each full pass recorded with octo-feather-gate record.
 # Run from anywhere in the target repo. A branch REF is merged (--no-ff); any
 # other REF is a commit and is cherry-picked (-x), in the order given.
 #
@@ -126,7 +127,10 @@ SECONDS=0
 # The gate's stderr also kept in a file: a heavy-slot refusal (octo-feather-slot --help) is told from a red gate
 # by both its exit status, 75, and the slot's own refusal line, never by either alone.
 log="$(mktemp)"; rc=0
-just "$gate" 2> >(tee "$log" >&2) || rc=$?
+# The full tier through the kit's command around a target's full gate (octo-feather-gate --help, full): `just check`
+# with the heavy slot, the qc capture of the lane's claims (OCTO_FEATHER_QC_CLAIMS) and its gate-time line around it.
+run=(just fast); [[ "$gate" == fast ]] || run=(python3 "$root/scripts/octo-feather-gate" full)
+"${run[@]}" 2> >(tee "$log" >&2) || rc=$?
 wait "$!" 2>/dev/null || true   # tee has written the whole log
 if ((rc)); then
   rollback

@@ -2,18 +2,19 @@
 #acceptance-one-execution, #acceptance-one-execution-incomplete), through commands: a scratch
 target whose gate is the kit's runner (tests/gate/ copied unchanged) has one test tagged `#
 criterion: demo#acceptance-a` (it leaves its declared artifact out/a.txt), one tagged
-demo#acceptance-b that skips (exit 77), and one untagged. Its full gate, told the claims
-(OCTO_FEATHER_QC_CLAIMS), runs each tagged test once in the qc sandbox and appends one record
-per criterion naming each case, its outcome, fixtures and artifacts; octo-feather-qc then judges
-acceptance-a pass from that record and acceptance-b insufficient evidence naming the skipped
-case, rerunning nothing (no new record, no demo, no judge). A gate without claims captures
-nothing; a claim naming no criterion, or a narrowed run with claims, stops the gate before any
-test runs. Two specs (issue-lifecycle spec #qc-interim): the target gains other.spec.html, its
-acceptance-c tagged on tests/other.sh; one full gate claims both specs' criteria, and one qc run
-naming both status files judges each from that gate's records and commits both in one
-status-only commit; an id in no named status file or in two is a usage error before anything
-runs. The fake herdr, a pi that only logs: no model. Those targets and their claims gates are
-prepared once per gate run (build, build_captured, build_two)."""
+demo#acceptance-b that skips (exit 77), and one untagged. Its full gate (octo-feather-gate full),
+told the claims (OCTO_FEATHER_QC_CLAIMS), runs each tagged test once in the qc sandbox and
+appends one record per criterion naming each case, its outcome, fixtures and artifacts;
+octo-feather-qc then judges acceptance-a pass from that record and acceptance-b insufficient
+evidence naming the skipped case, rerunning nothing (no new record, no demo, no judge). A gate
+without claims captures nothing; a claim naming no criterion, or a run told the claims outside
+octo-feather-gate full, stops the gate before any test runs. Two specs (issue-lifecycle spec
+#qc-interim): the target gains other.spec.html, its acceptance-c tagged on tests/other.sh; one
+full gate claims both specs' criteria, and one qc run naming both status files judges each from
+that gate's records and commits both in one status-only commit; an id in no named status file or
+in two is a usage error before anything runs. The fake herdr, a pi that only logs: no model.
+Those targets and their claims gates are prepared once per gate run (build, build_captured,
+build_two)."""
 
 from __future__ import annotations
 
@@ -39,6 +40,9 @@ check-tests *args:
 QC_TOML = """format = 2
 [entry]
 command = "true"
+[capture]
+prefix_env = "GATE_CASE_PREFIX"
+results_env = "GATE_RESULTS"
 [services]
 [fixture.seed]
 reset = "true"
@@ -101,9 +105,11 @@ def world(s: Scratch, name: str = "oe") -> Path:
 
 
 def gate(s: Scratch, *args: str, want: int | None = 0, claims: str | None = None) -> Ran:
-    """The target's gate (`just check`, or ARGS) told CLAIMS, bounded; WANT None: any exit."""
+    """The target's full gate (`octo-feather-gate full`, or `just ARGS`) told CLAIMS, bounded; WANT
+    None: any exit."""
     env = {CLAIMS: claims} if claims else {}
-    cmd = ["timeout", "-k", "5", "300", "just", *(args or ("check",))]
+    run = ["just", *args] if args else [kit("octo-feather-gate"), "full"]
+    cmd = ["timeout", "-k", "5", "300", *run]
     p = subprocess.run(
         cmd, cwd=s.root / "repo", env={**s.env, **env}, capture_output=True, text=True, check=False
     )
@@ -138,18 +144,21 @@ def captured(s: Scratch) -> tuple[Path, dict[str, Any]]:
 
 
 def claims_refused(s: Scratch) -> None:
-    """A claim naming no criterion, and a narrowed gate run with claims: each refused before any
-    test runs, no record appended."""
+    """A claim naming no criterion (octo-feather-gate full): an anchor the spec lacks, or one of
+    the spec's that is no acceptance criterion (its section), and a gate run told the claims that
+    is not octo-feather-gate full (a narrowed one): each refused before any test runs, no record
+    appended."""
     world(s)
-    g = gate(s, want=None, claims="demo#acceptance-nope")
-    assert g.rc != 0, f"a claim naming no criterion: exit 0: {g.out}"
-    assert "names no criterion" in g.out, g.out
-    assert not re.search(r"RAN-accept|passed|skipped", g.out), g.out
+    for claim in ("demo#acceptance-nope", "demo#acceptance"):
+        g = gate(s, want=None, claims=claim)
+        assert g.rc == 64, f"a claim naming no criterion ({claim}): exit {g.rc}: {g.out}"
+        assert f"{claim} names no criterion" in g.out, g.out
+        assert not re.search(r"RAN-accept|passed|skipped", g.out), g.out
     g = gate(
         s, "check-tests", CASE.format("tests/accept.sh"), want=None, claims="demo#acceptance-a"
     )
     assert g.rc != 0, f"a narrowed capturing run: exit 0: {g.out}"
-    assert "needs the full gate" in g.out, g.out
+    assert "needs the full gate run through the kit's octo-feather-gate full" in g.out, g.out
     assert not re.search(r"RAN-accept|qc capture:", g.out), g.out
     assert records(s) == [], "a refused gate appended records"
 
@@ -325,7 +334,7 @@ def capture_dir(s: Scratch, head: str, lines: list[str]) -> Path:
     (d / "notes" / f"{hashlib.sha256(n.encode()).hexdigest()[:16]}.json").write_text(
         json.dumps(note)
     )
-    (d / "results.jsonl").write_text("".join(f"{x}\n" for x in lines))
+    (d / "results.jsonl").write_text("".join(f"{x}\n" for x in lines), encoding="utf-8")
     run = {"claims": ["demo#acceptance-a"], "head_at_start": head, "clean_at_start": True}
     run |= {"tier": "full", "command": "pytest -n 2", "exit": 0}
     (d / "run.json").write_text(json.dumps(run))
@@ -336,10 +345,20 @@ def results_refused(s: Scratch) -> None:
     """The store's results lines: one it cannot parse (not JSON, no case, an outcome outside
     passed, failed, skipped and error) fails it naming the line and its number, no record written;
     a parsable line of a case not in the plan is no error, and the claimed case with no line is
-    missing, its judgment naming the results cases not in the plan (a mistyped case id)."""
+    missing, its judgment naming the results cases not in the plan (a mistyped case id). A line is
+    one LF-delimited record: U+2028, U+2029 and U+0085 left literal in a JSON string (as
+    JSON.stringify writes them) split no line."""
     r = world(s)
     head = s.git(r, "rev-parse", "HEAD")
     plain = json.dumps({"case": CASE.format("tests/plain.sh"), "outcome": "passed"})
+    odd = "a\u2028b\u2029c\x85d"
+    accept = {"case": CASE.format("tests/accept.sh"), "outcome": "passed", "output": odd}
+    d = capture_dir(s, head, [json.dumps(accept, ensure_ascii=False)])
+    assert odd in (d / "results.jsonl").read_text(encoding="utf-8")
+    out = s.run([kit("octo-feather-qc"), "--capture-store", str(d)], cwd=r).out
+    assert "1 case(s): tests/accept.sh passed" in out, out
+    [x] = records(s)
+    assert odd in (Path(x["dir"]) / "outputs" / "test.output").read_text(encoding="utf-8")
     for bad, why in (
         ("{not json", "not JSON"),
         ('{"outcome": "passed"}', "no `case`"),
@@ -352,7 +371,7 @@ def results_refused(s: Scratch) -> None:
         q = s.run([kit("octo-feather-qc"), "--capture-store", str(d)], want=3, cwd=r)
         assert f"results.jsonl line 2: {why}" in q.err, q.err
         assert bad in q.err, q.err
-    assert records(s) == [], "a refused store appended a record"
+    assert len(records(s)) == 1, "a refused store appended a record"
     typo = CASE.format("tests/acept.sh")
     d = capture_dir(s, head, [plain, json.dumps({"case": typo, "outcome": "passed"})])
     out = s.run([kit("octo-feather-qc"), "--capture-store", str(d)], cwd=r).out

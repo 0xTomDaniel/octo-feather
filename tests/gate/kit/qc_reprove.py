@@ -37,7 +37,7 @@ import re
 import subprocess
 from typing import TYPE_CHECKING, Any, cast
 
-from testkit import ROOT, Ran, Scratch, main, tool_homes
+from testkit import ROOT, Ran, Scratch, kit, main, tool_homes
 from testkit.qc import LIMIT_S, STATUS, qc, reports, target
 
 if TYPE_CHECKING:
@@ -57,6 +57,9 @@ check-tests *args:
 QC_TOML = """format = 2
 [entry]
 command = "true"
+[capture]
+prefix_env = "GATE_CASE_PREFIX"
+results_env = "GATE_RESULTS"
 [services]
 [fixture]
 [values]
@@ -138,8 +141,9 @@ def world(
 
 
 def gate(s: Scratch, claims: str) -> str:
-    """The target's full gate told CLAIMS (set even when empty), green; its output."""
-    cmd = ["timeout", "-k", "5", "300", "just", "check"]
+    """The target's full gate (octo-feather-gate full) told CLAIMS (set even when empty), green;
+    its output."""
+    cmd = ["timeout", "-k", "5", "300", kit("octo-feather-gate"), "full"]
     p = subprocess.run(
         cmd,
         cwd=s.root / "repo",
