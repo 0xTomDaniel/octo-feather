@@ -15,7 +15,8 @@ Its one pane a prompt reaches, as the qa items' attempt cases need (#998): `agen
 prints {"result": "delivered"}; `agent prompt P ...` to any other P fails `pane_not_found: P`.
 
 With FAKE_HERDR set, it stands for Herdr's agents instead (#666): a world in that dir, each call one
-line in its `log`. `agents.json` maps each pane id to its agent, {name, pane_id, workspace_id,
+line in its `log` and one in `sessions`, naming the Herdr session it reaches (call).
+`agents.json` maps each pane id to its agent, {name, pane_id, workspace_id,
 tab_id, agent_status}, and `ready_at` (an epoch time: `unknown` until then, a Pi still booting);
 a scenario may write it. `tab create --workspace W [--label L] [--cwd D] [--env K=V]...` makes tab
 W:tN, pane W:pN (N past every earlier tab's), keeping L, D and the env (its agent's `label`, `cwd`,
@@ -435,8 +436,10 @@ class World:
         return 0
 
     def call(self, a: list[str]) -> int:
-        """One call A, logged."""
+        """One call A, logged; and in `sessions`, the Herdr session it reaches (HERDR_SESSION, else
+        default, as Herdr selects one), a tab, then A."""
         self.note("log", " ".join(a))
+        self.note("sessions", (os.environ.get("HERDR_SESSION") or "default") + "\t" + " ".join(a))
         if (self.dir / "down").exists():
             sys.stderr.write("error: could not connect to herdr server\n")
             return 1

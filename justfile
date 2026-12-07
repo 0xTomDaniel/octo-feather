@@ -368,7 +368,8 @@ test *args:
 check-user-mise *args:
     @"$root/tests/user-mise.sh" --gate "$@"
 
-# Every docs/specs/*.status.json names exactly its spec's criterion ids, planned or built, and every spec change
+# Every docs/specs/*.status.json names exactly its spec's criterion ids, each with a status the check accepts (its rows'
+# rules: scripts/octo-feather-spec-status, its docstring), and every spec change
 # since its accepted_commit is named by a call in <slug>.calls.jsonl (docs/adr/0021, issue-lifecycle #gates-spec-calls).
 check-spec-status:
     @python3 "$root/scripts/octo-feather-spec-status" check "$root/docs/specs"

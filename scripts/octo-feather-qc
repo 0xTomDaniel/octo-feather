@@ -3,7 +3,8 @@
 
   octo-feather-qc --capture-case NOTE -- CMD...   (a capturing gate's tagged case; tests/gate/conftest.py)
   octo-feather-qc --capture-store SESSION         (that gate's records, after its run)
-  octo-feather-qc --stale                         (the criteria this lane's own commits make stale, one
+  octo-feather-qc --stale                         (the criteria this lane's own commits make stale, then each
+                                                  prior criterion of docs/specs/*.status.json, one
                                                   <spec>#<anchor> per line; the gate's capture claims them)
 
 Run in a lane worktree at its integrated head. STATUS...: the first argument, then each next one ending .status.json;
@@ -12,7 +13,11 @@ the STATUS holding it. Beside the IDs, qc judges each built criterion this lane'
 #qc-reprove; code: made_stale below), with no ID named too: a row built on the default branch (octo-feather-gate base
 names it) whose qc.toml entry there covers a path (a file, or a folder and all under it) a one-parent commit of HEAD
 not on that branch changes (scripts/lane_commits.py, stale), so a merge of main, the main commits it brings and its
-resolution make none stale, and one a lane's qc set planned stays in the set until it passes. With no ID and none made stale, nothing is judged (exit 0). Which named criteria keep an earlier head's result: quality spec
+resolution make none stale, and one a lane's qc set planned stays in the set until it passes. Beside them too, qc judges
+each prior row (issue-lifecycle #spec-status-prior) of each STATUS that has a tagged test (tagged_cases) or a declared
+demo command (quality spec #qc-prior; code: priors, provable below), its tagged test captured by the gate as the made
+stale set's is (--stale); one with neither is not judged and stays prior; one named as an ID is judged as any claim. With
+no ID, none made stale and no such prior row, nothing is judged (exit 0). Which named criteria keep an earlier head's result: quality spec
 #qc-carry (code: carry below; a row built in an earlier PR, a reproved one, is carried by a report of this PR's own); stderr names why each other one with a built row is judged again. A named criterion a tagged test proves is judged from the record its
 head's full gate captured, never rerun, nor sent to the demo (rules: quality spec #qc-capture,
 #qc-judgment, #qc-fallback; code: capture_store, tested, tagged_cases, unrecorded below). Capture first, no model: each other
@@ -37,11 +42,18 @@ head; it stays planned like any other insufficient evidence.
 A pass for a criterion whose contract (qc.toml at the head) declares no path it covers, no [demo."<spec>#<id>"] entry
 there, is insufficient evidence naming the covered paths as missing (quality spec #qc-results, #acceptance-built-needs-paths;
 code: sources, judge below): it stays planned, as built needs an evidence record and the paths it covers.
+Each judged (not carried) criterion that a walkthrough step of its spec's accepted evolutionary prototype illustrates
+is then compared by picture with that prototype in one qc sandbox run (code: pictures below); which steps and widths,
+how both sides are served and pictured, the tolerance, the result each comparison gives the criterion and the records:
+scripts/prototype_compare.py's docstring, an interface call's picture as a step's baseline too; such a criterion is
+not carried when the interface call naming one of its steps changed since its built head (prototype_compare.baseline_moved).
 Each result with a record then gets the kit's judgment model's advisory answer (advise; no gate reads it).
 Then this script sets each passed criterion to built in
 PR, or, one the default branch's status file has built, in the PR that built it there (quality spec #qc-reprove;
 code: first_prs below), through octo-feather-spec-status built (its record, the commit that record was captured at, and the tests its
-demo declares) and each other one to planned, and commits only the status files, in one commit.
+demo declares) and each other one to planned, but a prior row that did not fail, which keeps its row byte for byte
+(insufficient evidence leaves it prior; qc never writes prior; a prior row that fails reads planned, a gap the merge ask
+lists, never this lane's failure: quality spec #qc-prior), and commits only the status files, in one commit.
 
 Each demo runs in a sandbox (scripts/octo-feather-qc-sandbox, on anthropics/sandbox-runtime,
 which documents its mounts and checks): a pre-run proof is printed and any
@@ -71,11 +83,15 @@ Report: $(octo-feather-state)/qc/<head>-<UTC stamp>-<runid>.json, new per run an
 (each demo's capture;
 `spec`, the status file's spec slug; `pr`, the PR; `results`, one per criterion: verdict (pass, fail or insufficient evidence), evidence
 state (incomplete: `missing` names what), decision source, evidence record id, judged head, `carried` true on a carried one,
-`reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), `run` on a demo's, the session of
+`reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), `compare` on one a
+prototype step illustrates ({record, steps: each step and width's figures, over, missing}; on a fail by it, `proof`
+there, the record its own proof gave), `prior` true on a prior
+row judged beside the claims with `proof`, its proof's kind (tagged test or demo), `run` on a demo's, the session of
 the run it was judged from, and with a record `advisory`:
 the model's answer and confidence, or unavailable with why; `runs`, each demo run its results were judged from: `run`,
 `command`, `exit` and `criteria`, every <spec>#<id> judged from it). OCTO_FEATHER_QC_DIR: another folder for them.
-Exit: 0 all passed, 1 some failed (or --no-sandbox), 2 none failed but some got insufficient evidence, 3 an evidence
+Exit (a prior row judged beside the claims counts in none): 0 all passed, 1 some failed (or --no-sandbox), 2 none
+failed but some got insufficient evidence, 3 an evidence
 record or the status commit could not be written, 64 usage (PR not a
 positive integer, a STATUS named twice or holding none of the ids, an id in no STATUS or in more than one,
 or not in its spec), 65 dirty worktree,
@@ -93,6 +109,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 import lane_commits
+import prototype_compare
 from lane_commits import Stale
 from eval_grading import DEFAULT_TIMEOUT
 
@@ -117,6 +134,7 @@ class Named:
     report: Path = Path()
     stale: dict[str, list[str]] = field(default_factory=dict)   # made stale by this lane: id -> changed covered paths
     bare: list[str] = field(default_factory=list)   # ids whose contract declares no covered path (sources)
+    prior: list[str] = field(default_factory=list)   # prior rows judged beside the claims, unnamed (quality spec #qc-prior)
 
 
 KIT = Path(__file__).resolve().parent.parent
@@ -228,7 +246,8 @@ def oauth_warning():
 
 def sandboxed(judge: list[str], session: str, gh: dict[str, Any], *, history: bool = True,
               kit: Path | None = None, browser: str | None = None,
-              shots: bool = False, pi: bool = True, qa: bool = False) -> tuple[subprocess.CompletedProcess[str] | None, dict[str, Any]]:
+              shots: bool = False, pi: bool = True, qa: bool = False,
+              binds: list[str] | None = None) -> tuple[subprocess.CompletedProcess[str] | None, dict[str, Any]]:
     """Run JUDGE inside octo-feather-qc-sandbox (srt, its own namespaces); return (run, sandbox record), run None if it never started.
     A judge that started but whose sandbox sent no cleanup record (its inner process killed: the run's agents, leftover
     processes and spend uncounted) is a run, its record's "end_lost" saying so (#1498).
@@ -236,7 +255,8 @@ def sandboxed(judge: list[str], session: str, gh: dict[str, Any], *, history: bo
     test (default this kit; what the sandbox shows of it: docs/adr/0022, sandbox paragraph); browser: the box's
     Playwright browsers folder, bound read-only (a browser demo); shots: a $QC_SCREENSHOTS dir whose files come back as
     the record's "shots" ([name, base64] pairs); pi False: no Pi runs (a declared demo), so no copy of Pi's auth.json or
-    models.json at all; qa: the qa runs dir bound read-only (which dir and when: docs/adr/0022, sandbox paragraph)."""
+    models.json at all; qa: the qa runs dir bound read-only (which dir and when: docs/adr/0022, sandbox paragraph);
+    binds: more paths bound read-only (a picture comparison's accepted checkout, baselines and browser: pictures)."""
     unshare = shutil.which("unshare")
     if not unshare and sys.platform == "darwin":
         die(69, "just qc: not on macOS (the judge's sandbox needs Linux unshare and /proc); run it on a Linux box, or say `just qc` not run (macOS) in the merge ask")
@@ -251,7 +271,7 @@ def sandboxed(judge: list[str], session: str, gh: dict[str, Any], *, history: bo
     got = {n: [] for n in names}
     state = Path(subprocess.run([str(KIT / "scripts" / "octo-feather-state")], capture_output=True, text=True).stdout.strip())
     top = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "octo-feather"
-    ro = [p for p in os.environ.get("OCTO_FEATHER_QC_RO_BINDS", "").split(":") if p] + ([gh["dir"]] if "dir" in gh else []) + ([browser] if browser else [])
+    ro = [p for p in os.environ.get("OCTO_FEATHER_QC_RO_BINDS", "").split(":") if p] + ([gh["dir"]] if "dir" in gh else []) + ([browser] if browser else []) + (binds or [])
     pre = [p for p in os.environ.get("OCTO_FEATHER_QC_PATH", "").split(":") if p]
     worktree = git("rev-parse", "--show-toplevel")
     # Paths under /tmp the run needs back after /tmp turns private (tests run repos from mktemp); a linked worktree's
@@ -954,6 +974,8 @@ def carry(ids: list[str], data: dict[str, Any], pr: int, spec: Path, stem: str, 
         if not why:
             kind, line = st.stale(spec, i, row, top, now)
             why = "" if kind == "current" else line
+        if not why:   # a step it illustrates compared with another picture now (an interface call)
+            why = prototype_compare.baseline_moved(root, spec.resolve().relative_to(top).as_posix(), data, at, i)
         if not why:
             p = subprocess.run([str(EVIDENCE_TOOL), "read", "--repo", root, "--criterion", cid, "--commit", at, "--json"],
                                capture_output=True, text=True)
@@ -994,10 +1016,35 @@ def made_stale(root: str, head: str) -> list[Stale]:
     return out
 
 
-def named(statuses: list[Path], ids: list[str], stale: list[Stale]) -> list[Named]:
+def priors(statuses: list[Path]) -> list[Stale]:
+    """Each prior row of STATUSES (issue-lifecycle #spec-status-prior), as a Stale with no paths: what qc judges beside
+    the claims when it has a tagged test or a declared demo (quality spec #qc-prior; provable), and what the gate's
+    capture claims (--stale)."""
+    out: list[Stale] = []
+    for st in statuses:
+        data = json.loads(st.read_text(encoding="utf-8"))
+        stem = str(data.get("spec", "")).removesuffix(".spec.html")
+        out += [Stale(st, i, f"{stem}#{i}", []) for i, r in data.get("criteria", {}).items() if r.get("status") == "prior"]
+    return out
+
+
+def provable(groups: list[Named], declared: dict[str, dict[str, Any]], tags: dict[str, list[str]]) -> list[Named]:
+    """GROUPS with each unnamed prior id that has neither a tagged test (TAGS) nor a declared demo command (DECLARED)
+    left out, unjudged, its row untouched; a group left with no id, out too (quality spec #qc-prior)."""
+    for g in groups:
+        bare = [i for i in g.prior if f"{g.stem}#{i}" not in tags and "command" not in declared.get(f"{g.stem}#{i}", {})]
+        if bare:
+            print(f"qc: {len(bare)} prior criteria of {g.status} with no tagged test and no declared demo: not judged, "
+                  "they stay prior", file=sys.stderr)
+        g.ids = [i for i in g.ids if i not in bare]
+        g.prior = [i for i in g.prior if i not in bare]
+    return [g for g in groups if g.ids]
+
+
+def named(statuses: list[Path], ids: list[str], stale: list[Stale], prior: list[Stale]) -> list[Named]:
     """Each of STATUSES with the IDS it holds and its spec's criteria, then each STALE one beside them, in its own status
-    file; a usage error (64) unless every id is in exactly one of them and in that one's spec, and, IDS given, every one
-    holds one of them or a stale one."""
+    file, then each PRIOR one not among them (g.prior); a usage error (64) unless every id is in exactly one of them and
+    in that one's spec, and, IDS given, every one holds one of them or a stale or prior one."""
     datas = [json.loads(s.read_text(encoding="utf-8")) for s in statuses]
     dup = sorted({i for i in ids if ids.count(i) > 1})
     if dup:
@@ -1020,6 +1067,10 @@ def named(statuses: list[Path], ids: list[str], stale: list[Stale]) -> list[Name
             groups.append(g := Named(x.status, json.loads(x.status.read_text(encoding="utf-8")), []))
         g.ids += [] if x.anchor in g.ids else [x.anchor]
         g.stale[x.anchor] = x.paths
+    for x in prior:
+        g = next(g for g in groups if g.status.resolve() == x.status.resolve())
+        if x.anchor not in g.ids:
+            g.ids.append(x.anchor); g.prior.append(x.anchor)
     idle = [str(g.status) for g in groups if not g.ids]
     if idle and ids:
         die(64, f"no id given is in {' '.join(idle)}")
@@ -1051,7 +1102,9 @@ def main(argv: list[str]) -> int:
     if argv[:1] in (["--capture-case"], ["--capture-store"]):
         return captured(argv)
     if argv == ["--stale"]:   # read only, no model: it runs inside the gate (tests/gate/conftest.py)
-        print("".join(f"{x.cid}\n" for x in made_stale(git("rev-parse", "--show-toplevel"), git("rev-parse", "HEAD"))), end="")
+        top = git("rev-parse", "--show-toplevel")
+        found = [*made_stale(top, git("rev-parse", "HEAD")), *priors(sorted(Path(top, "docs", "specs").glob("*.status.json")))]
+        print("".join(f"{c}\n" for c in dict.fromkeys(x.cid for x in found)), end="")
         return 0
     own_root()
     gate_free()
@@ -1068,12 +1121,18 @@ def main(argv: list[str]) -> int:
     head = git("rev-parse", "HEAD")
     root = git("rev-parse", "--show-toplevel")
     stale = made_stale(root, head)
-    if not ids and not stale:
+    prior = priors(statuses)
+    if not ids and not stale and not prior:
         print(f"qc: no id named and no built criterion made stale by this lane's own commits at {head[:12]}: nothing judged")
         return 0
-    groups = named(statuses, ids, stale)
+    groups = named(statuses, ids, stale, prior)
     declared = contract_demos(root)
     tags = tagged_cases(root)   # the head's tagged cases, from the gate's own collector
+    groups = provable(groups, declared, tags)
+    if not groups:
+        print(f"qc: no id named, no built criterion made stale by this lane's own commits and no prior criterion with a "
+              f"tagged test or a declared demo at {head[:12]}: nothing judged")
+        return 0
     for g in groups:
         sources(g, pr, head, root, declared, tags)
     demos = [i for g in groups for i in g.demos]
@@ -1126,6 +1185,9 @@ def judge(g: Named, head: str, runs: dict[str, DemoRun], *, nosb: bool) -> None:
             print(f"qc: {stem}#{i}: passed, but {NO_COVERS}: insufficient evidence", file=sys.stderr)
             done[i] = done[i] | {"verdict": "insufficient evidence", "evidence": "incomplete", "missing": [NO_COVERS],
                                  "why": f"missing: {NO_COVERS}; {done[i].get('why', '')}"}
+    for i in g.prior:   # a prior row judged beside the claims, and its proof's kind (quality spec #qc-prior)
+        done[i] = done[i] | {"prior": True} | ({"proof": PROOF[d]} if (d := done[i]["decision"]) in PROOF else {})
+    pictures(g, head, done, nosb=nosb)
     for i, paths in g.stale.items():   # made stale by this lane (quality spec #qc-reprove)
         done[i] = done[i] | {"reprove": {"paths": paths}}
     g.done, g.report = done, report_path
@@ -1133,6 +1195,48 @@ def judge(g: Named, head: str, runs: dict[str, DemoRun], *, nosb: bool) -> None:
     shared = {id(d): d for i in ids if (d := runs.get(f"{stem}#{i}"))}   # the demo runs its results were judged from
     g.raw = {"head": head, "ids": ids, "run_id": runid, "sandbox": not nosb, "captures": caps,
              "runs": [d.view() for d in shared.values()]}
+
+
+def pictures(g: Named, head: str, done: dict[str, Result], *, nosb: bool) -> None:
+    """G's judged (not carried) criteria compared by picture with their spec's accepted prototype, in one qc sandbox
+    run, each outcome merged into DONE as scripts/prototype_compare.py's docstring says it decides."""
+    root = git("rev-parse", "--show-toplevel")
+    judged = {i: g.text[i] for i in g.ids if not done[i].get("carried")}
+    spec = g.spec.resolve().relative_to(Path(root).resolve()).as_posix()
+
+    def run(cmd: list[str], binds: list[str]) -> tuple[str | None, list[tuple[str, bytes]], str]:
+        print(f"qc: picture comparison of {g.stem}'s accepted prototype: $ {shlex.join(cmd[:3])} PLAN", file=sys.stderr)
+        if nosb:
+            with tempfile.TemporaryDirectory(prefix="qc-shots-") as d:
+                p = subprocess.run(cmd, capture_output=True, text=True, env=os.environ | {"QC_SCREENSHOTS": d})
+                files = [(f.relative_to(d).as_posix(), f.read_bytes()) for f in sorted(Path(d).rglob("*")) if f.is_file()]
+            return p.stdout, files, p.stderr.strip()[-300:]
+        r, sandbox = sandboxed(["env", f"QC_REPO={root}", *cmd], f"qc-{head[:12]}-{g.runid}-p",
+                               {"off": "github: none (a picture comparison)"}, history=False, shots=True, pi=False, binds=binds)
+        shots = [(n, base64.b64decode(b)) for n, b in sandbox.get("shots", [])]
+        why = "" if r else "qc sandbox proof failed or sandbox unavailable: " + "; ".join(
+            ln for ln in sandbox.get("proof", []) if "FAIL" in ln)[:300]
+        return (r.stdout if r else None), shots, why
+
+    try:
+        got = prototype_compare.compare(root, head, spec, status=g.data, judged=judged, run=run, record=not nosb,
+                                        where="qc --no-sandbox" if nosb else "qc sandbox")
+    except OSError as e:
+        die(3, f"picture comparison of {g.stem}: {e}")
+    for i, o in got.items():
+        r = done[i] | {"compare": {"record": o.record, "steps": o.rows, "over": o.over, "missing": o.missing}}
+        if o.over:
+            r["compare"] |= {"proof": r.get("record")}
+            r |= {"verdict": "fail", "evidence": "complete", "decision": "picture comparison",
+                  "record": o.record, "command": "agent-browser diff screenshot (picture comparison)",
+                  "output": "\n".join(o.over), "why": f"over tolerance: {'; '.join(o.over)}"
+                  + (f"; built, accepted and diff pictures in record {o.record}" if o.record else "")}
+        elif o.missing and r["verdict"] == "pass":
+            r |= {"verdict": "insufficient evidence", "evidence": "incomplete", "missing": o.missing,
+                  "why": f"missing: {'; '.join(o.missing)}"}
+        print(f"qc: {g.stem}#{i}: picture comparison: " + ("; ".join(o.over + o.missing) or
+              f"every step within tolerance ({len(o.rows)} pictures); the result is its own proof's"), file=sys.stderr)
+        done[i] = r
 
 
 def restore(*statuses: Path) -> None:
@@ -1153,7 +1257,7 @@ def settle(groups: list[Named], pr: int, head: str, *, nosb: bool) -> int:
 
     verdicts = {i: r for g in groups for i, r in g.done.items()}
     passed = [i for g in groups for i in g.ids if verdicts[i]["verdict"] == "pass"]
-    failed = [i for g in groups for i in g.ids if i not in passed]
+    failed = [i for g in groups for i in g.ids if i not in passed and i not in g.prior]   # a prior gap: never the lane's
     if nosb:
         for g in groups:
             for i in g.ids:
@@ -1179,11 +1283,12 @@ def settle(groups: list[Named], pr: int, head: str, *, nosb: bool) -> int:
 
 def write_status(g: Named, pr: int, passed: list[str], verdicts: dict[str, Result]) -> None:
     """G's status file: its passed ids built in PR, or in the PR that built one on the default branch (first_prs), the
-    others planned (settle)."""
+    others planned, but a prior row not failed, which stays as it is (quality spec #qc-prior; qc never writes prior)
+    (settle)."""
     status, data = g.status, g.data
     first = first_prs(status, git("rev-parse", "--show-toplevel"))
     for i in g.ids:
-        if i not in passed:
+        if i not in passed and not (data["criteria"][i].get("status") == "prior" and verdicts[i]["verdict"] != "fail"):
             data["criteria"][i] = {"status": "planned", "pr": None}
     status.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     for i in (i for i in g.ids if i in passed):   # built with its evidence link (quality spec #qc-results): complete evidence was captured at the head
@@ -1199,13 +1304,29 @@ def shown(g: Named, verdicts: dict[str, Result], passed: list[str], head: str) -
     for i in g.ids:
         v = verdicts[i]
         print(f"{v['verdict'].upper()} {i}: $ {v['command']}\n  {v.get('why', '')}\n  {decided(v)}"
-              + (f"\n  made stale by this lane: {', '.join(v['reprove']['paths'])}" if v.get("reprove") else ""))
-    short = [i for i in g.ids if verdicts[i]["verdict"] == "insufficient evidence"]
+              + (f"\n  made stale by this lane: {', '.join(v['reprove']['paths'])}" if v.get("reprove") else "")
+              + (f"\n  prior criterion: {prior_said(v, g, i)}" if v.get("prior") else ""))
+    short = [i for i in g.ids if verdicts[i]["verdict"] == "insufficient evidence" and i not in g.prior]
     if short:
         print(f"qc: insufficient evidence, never a failure to triage: {' '.join(short)} (planned; merge-ask fails naming them "
               "until a rerun of just qc gives each pass or fail)")
     print(f"qc: {len([i for i in g.ids if i in passed])}/{len(g.ids)} passed at {head[:12]}; head now {git('rev-parse', 'HEAD')[:12]}; report {g.report}")
     return short
+
+
+PROOF = {"tagged test assertions": "tagged test", "demo checks": "demo"}   # a result's decision source: its proof's kind
+
+
+def prior_said(v: Result, g: Named, i: str) -> str:
+    """What qc made of I, a prior row judged beside the claims (quality spec #qc-prior), its row read back from G's
+    status file as written."""
+    row: dict[str, Any] = json.loads(g.status.read_text(encoding="utf-8"))["criteria"][i]
+    if v["verdict"] == "pass":
+        return f"built with PR #{row.get('pr')}, record {row.get('record')}"
+    if v["verdict"] == "fail":
+        return (f"a gap, its {v.get('proof', 'proof')} failed; planned, never this lane's failure: the merge ask lists "
+                "it for the director's gap lane (ADR 0021)")
+    return "insufficient evidence, it stays prior (never planned, never this lane's failure)"
 
 
 def decided(v: Result) -> str:

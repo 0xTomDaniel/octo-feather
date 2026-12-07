@@ -64,6 +64,9 @@ FX = FIXTURES / "lane-report"
 # Real gh's answers to the calls `octo-feather-lane report` makes over these lanes (each
 # recording's source): captured by testkit/capture.py from testkit/scenarios/lane-report.json.
 TAPE = Path(__file__).parent / "testkit" / "recordings" / "lane-report.json"
+# Its prior reads (issue 1491: each repository's docs/specs listing and status files), recorded
+# apart (testkit/scenarios/lane-report-prior-1491.json), each recording's source naming its capture.
+PRIOR_TAPE = TAPE.with_name("lane-report-prior-1491.json")
 KIT, SPEC = "0xTomDaniel/octo-feather", "0xTomDaniel/spec-chat"
 BUDGET = f"api repos/{KIT}/contents/gate-budget.toml -H Accept: application/vnd.github.raw"
 # The one constructed answer (the docstring): the real contents response's envelope (gh 2.102.0,
@@ -102,7 +105,9 @@ OTHERS = 'usage_brake_off_until = "2026-12-10T03:00:00Z"\nsome_later_reader_key 
 def recordings(*, invalid: bool = False, others: str = "") -> list[dict[str, object]]:
     """The real recordings; INVALID: octo-feather's gate-budget.toml answer the constructed one;
     OTHERS: that answer's bytes with OTHERS appended."""
-    real: list[dict[str, object]] = json.loads(TAPE.read_text())
+    real: list[dict[str, object]] = json.loads(TAPE.read_text()) + json.loads(
+        PRIOR_TAPE.read_text()
+    )
     if others:
         real = [r | {"out": f"{r['out']}{others}"} if r["request"] == BUDGET else r for r in real]
     return [CONSTRUCTED if invalid and r["request"] == BUDGET else r for r in real]
