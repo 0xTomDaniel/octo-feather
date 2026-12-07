@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 from typing import cast
 
+import tomllib
+
 # The identity fields every reader keys on (a line's kind and time, the agent's name, role, pane and
 # Pi session id): a string wherever a line has one (quality #acceptance-edge-validated, #1131). A
 # hand-written check: kit scripts stay stdlib-only, and the log's other fields are open per kind.
@@ -24,6 +26,28 @@ class MalformedLineError(ValueError):
 def encode(record: dict[str, object]) -> str:
     """Encode every field without imposing a handoff schema."""
     return json.dumps(record, ensure_ascii=False)
+
+
+def lane_log(state: Path, pane: str) -> Path | None:
+    """The hand-off log of the lane whose record in session STATE (octo-feather-state) names PANE
+    its `supervisor`, or None (octo-feather-handoff, spawn --caller)."""
+    records = sorted((state / "lanes").glob("*.toml"))
+    lane = next((r for r in records if supervisor(r) == pane), None)
+    return lane.with_suffix(".handoffs.jsonl") if lane is not None else None
+
+
+def supervisor(record: Path) -> object:
+    """The lane RECORD's `supervisor`, or None when it is unreadable."""
+    try:
+        return tomllib.loads(record.read_text()).get("supervisor")
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+
+
+def append(path: Path, records: list[dict[str, object]]) -> None:
+    """Append RECORDS to the hand-off log at PATH, one line each, in one write."""
+    with path.open("a", encoding="utf-8") as f:
+        f.write("".join(encode(r) + "\n" for r in records))
 
 
 def read_log(path: Path) -> tuple[list[dict[str, object]], list[int]]:

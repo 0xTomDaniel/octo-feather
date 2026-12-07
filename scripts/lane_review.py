@@ -2,11 +2,13 @@
 """lane_review: octo-feather-lane's verdict, fields, resolution and judge. Moved from scripts/octo-feather-lane, the dispatcher (ticket #1333)."""
 
 import dataclasses
+import datetime as dt
 import functools
 import hashlib
 import importlib.machinery
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
@@ -17,6 +19,7 @@ from typing import TYPE_CHECKING, Any, cast
 import lane_cli
 import merge_ask
 from eval_grading import DEFAULT_TIMEOUT
+from handoff_log import append, lane_log
 from lane_cli import KIT, Refuse, gh, pr_number, pr_view, take_repo
 from merge_ask import (
     CHECK_SHAPE,
@@ -74,6 +77,94 @@ def owner_lines(text: str) -> tuple[list[dict], bool, list[str]]:
     return owners, bool(nones) and not bad_none and not owners, why
 
 
+# One line per finding (form: .agents/skills/code-review/SKILL.md, Verdict step; rule: issue-lifecycle #lanes-review-findings).
+FINDING_LINE = re.compile(r"^Finding:[ \t]*(.*?)\s*$")
+FINDING_FORM = ("`Finding: block|note | class: <tag> | kind: rule|criterion|test|robustness | at: <path[:line] or public "
+                "command>`, then `| breaks: <owner>` (rule, criterion), `| test: <test id>` (test), or `| from: <state> "
+                "| planted: none|<what was set by hand> | flow: <public command> | fix: refuse|recover` (robustness; "
+                "flow needed when planted is none; optional `| seen: <url> | severe: data-loss|security`)")
+FINDING_KEYS = ("class", "kind", "at", "breaks", "test", "from", "planted", "flow", "fix", "seen", "severe")
+REPRODUCTION = ("from", "planted", "flow", "fix", "seen")
+KIND_NEEDS = {"rule": ("breaks",), "criterion": ("breaks",), "test": ("test",), "robustness": ("from", "planted", "fix")}
+CHOICES = {"kind": tuple(KIND_NEEDS), "fix": ("refuse", "recover"), "severe": ("data-loss", "security")}
+
+
+def would_be_note(f: dict[str, str | None]) -> str | None:
+    """Why block F would be a note (a robustness block whose starting state was set by hand or that no public
+    command produces; issue-lifecycle #lanes-review-findings), else None."""
+    if f["mark"] != "block" or f["kind"] != "robustness":
+        return None
+    why = [f"state set by hand: {f['planted']}"] if (f["planted"] or "").lower() != "none" else []
+    why += [] if f["flow"] else ["no public command produces its starting state"]
+    return "; ".join(why) or None
+
+
+def finding_lines(text: str) -> tuple[list[dict[str, str | None]], list[str]]:
+    """(TEXT's `Finding:` lines in the verdict reader's scope, each {mark, FINDING_KEYS..., would_be_note}, why a
+    line is unusable, naming the finding and the field) (form: FINDING_FORM)."""
+    found: list[dict[str, str | None]] = []
+    why: list[str] = []
+    values = [m.group(1) for ln in outside(text) if (m := FINDING_LINE.match(ln))]
+    for n, value in enumerate(values, 1):
+        mark, *parts = [p.strip() for p in value.split("|")]
+        f: dict[str, str | None] = {"mark": mark.strip("`").lower(), **dict.fromkeys(FINDING_KEYS)}
+        bad: list[str] = []
+        for p in parts:
+            k, sep, v = (x.strip().strip("`") for x in p.partition(":"))
+            if not sep or k not in FINDING_KEYS or not v or f[k] is not None:
+                bad.append(f"`{p}`" + (" repeats a field" if sep and k in FINDING_KEYS and f[k] is not None else ""))
+            else:
+                f[k] = v
+        name = f"finding {n}" + (f" (class {f['class']})" if f["class"] else "") + f" `Finding: {value}`"
+        if f["mark"] not in ("block", "note"):
+            bad.append(f"starts `{mark}`, not `block` or `note`")
+        bad += [f"has {k} `{f[k]}`, not one of {', '.join(c)}" for k, c in CHOICES.items() if f[k] and f[k] not in c]
+        if bad:
+            why.append(f"{name}: {'; '.join(bad)}; write {FINDING_FORM}")
+            continue
+        if missing := [k for k in ("class", "kind", "at") if not f[k]]:
+            why.append(f"{name} has no `{missing[0]}:`; every finding names class, kind and at; write {FINDING_FORM}")
+            continue
+        kind = cast("str", f["kind"])
+        if kind != "robustness" and (repro := [k for k in REPRODUCTION if f[k]]):
+            why.append(f"{name} is kind: {kind} but carries `{repro[0]}:`: a block with a reproduction is robustness "
+                       "whatever it cites; write `kind: robustness`, or drop from, planted, flow, fix and seen (a rule or "
+                       "criterion block names `breaks:` and `at:`, the line that breaches it; a test block `test:`)")
+            continue
+        needs = [*KIND_NEEDS[kind], *(["flow"] if kind == "robustness" and (f["planted"] or "").lower() == "none" else [])]
+        if missing := [k for k in needs if not f[k]]:
+            why.append(f"{name} has no `{missing[0]}:`, which a {kind} finding needs"
+                       + (" when planted is none" if missing[0] == "flow" else "") + f"; write {FINDING_FORM}")
+            continue
+        found.append({**f, "would_be_note": would_be_note(f)})
+    return found, why
+
+
+def shadow_lines(findings: list[dict[str, str | None]]) -> list[str]:
+    """The verdict comment's shadow: each block that would be a note, then their count, when any finding blocks."""
+    blocks = [f for f in findings if f["mark"] == "block"]
+    notes = [f"Would be note: {f['class']} ({f['would_be_note']})" for f in blocks if f["would_be_note"]]
+    return [*notes, f"Shadow: {len(notes)} of {len(blocks)} blocks would be notes"] if blocks else []
+
+
+def log_shadow(pr: int, head: str, findings: list[dict[str, str | None]]) -> None:
+    """Append one `shadow` line per would-be note to the lane log HERDR_PANE_ID supervises (comms #handoff-kind-shadow),
+    or say on stderr why none was written."""
+    notes = [f for f in findings if f["would_be_note"]]
+    if not notes:
+        return
+    pane = os.environ.get("HERDR_PANE_ID", "")
+    log = lane_log(lane_cli.state_dir(), pane) if pane else None
+    if log is None:
+        print(f"verdict: {len(notes)} shadow line(s) not logged: this pane ({pane or 'no HERDR_PANE_ID'}) supervises no "
+              "lane record in $(octo-feather-state)/lanes", file=sys.stderr)
+        return
+    at = f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    append(log, [{"at": at, "kind": "shadow", "pr": pr, "head": head, "class": f["class"], "where": f["at"],
+                  "reason": f["would_be_note"]} for f in notes])
+    print(f"verdict: {len(notes)} shadow line(s) logged in {log}", file=sys.stderr)
+
+
 def cmd_fields(args: list[str]) -> int:
     if len(args) != 1:
         raise Refuse(f"usage: octo-feather-lane fields REPORT|- (got {' '.join(args) or 'nothing'})")
@@ -89,14 +180,16 @@ def cmd_fields(args: list[str]) -> int:
         checks.append({"path": path, "rule": o.group(1), "owner": o.group(2).strip(), "reads": reads, "class": kind})
     owners, onone, owhy = owner_lines(report)
     decided, cleared, dwhy = merge_ask.decision_lines(report)
+    findings, fwhy = finding_lines(report)
     other = {}
     for l in outside(report):
         m = FIELD_LINE.match(l)
-        if m and m.group(1) not in ("Check", "Checks", "Owner", "Owners"):
+        if m and m.group(1) not in ("Check", "Checks", "Owner", "Owners", "Finding"):
             other.setdefault(m.group(1), []).append(m.group(2))
     print(json.dumps({"Check": {"lines": checks, "none": cls == ["Checks: none"] and not cwhy, "errors": cwhy},
                       "Owner": {"lines": owners, "none": onone and not owhy, "errors": owhy},
-                      "Decision": {"owner": decided, "cleared": cleared, "errors": dwhy}, "fields": other}))
+                      "Decision": {"owner": decided, "cleared": cleared, "errors": dwhy},
+                      "Finding": {"lines": findings, "shadow": shadow_lines(findings), "errors": fwhy}, "fields": other}))
     return 0
 
 
@@ -131,6 +224,11 @@ def cmd_verdict(args: list[str]) -> int:
     why += dwhy
     prior, pwhy = merge_ask.prior_lines(report)
     why += pwhy
+    findings, fwhy = finding_lines(report)
+    why += fwhy
+    if verdict == "blocking" and not fwhy and not any(f["mark"] == "block" for f in findings):
+        why.append(f"report says `Verdict: blocking` with no `Finding: block` line: name each finding on its own line {FINDING_FORM}")
+    shadow = "".join(f"{s}\n" for s in shadow_lines(findings))
     if why:
         raise Refuse("; ".join(why) + "; fix the report, then rerun")
     proxy = [c for c in cls if c.endswith("| class: proxy")]
@@ -157,9 +255,12 @@ def cmd_verdict(args: list[str]) -> int:
         _, files = merge_resolution(judged)
         marker = RESOLUTION_MARKER.format(judged.lower())
         body = (f"{marker}\n## Code review verdict: resolution of a main merge\n\nMerge: {judged}\nFiles: {', '.join(files)}\n"
-                f"PR head: {head}\nVerdict: {verdict}\n" + "".join(f"{c}\n" for c in cls) + f"\n### Findings\n\n{report.strip()}\n")
+                f"PR head: {head}\nVerdict: {verdict}\n" + "".join(f"{c}\n" for c in cls) + shadow
+                + f"\n### Findings\n\n{report.strip()}\n")
         out, said = post_comment(pr, repo, cast("list[dict[str, object]]", d["comments"]), marker, body, f"resolution verdict for {judged[:12]}")
         print(f"verdict: {said} ({verdict}, resolution of merge {judged[:12]})", file=sys.stderr)
+        if said != "unchanged":   # a rerun posting the same comment logs nothing again
+            log_shadow(pr, judged, findings)
         print(out)
         return 0
     mine = [c for c in cast("list[dict[str, str]]", d["comments"] or []) if (c.get("body") or "").lstrip().startswith(MARKER)]
@@ -173,11 +274,13 @@ def cmd_verdict(args: list[str]) -> int:
     if prior is not None or kept is not None:
         carried.append(f"Prior affected: {' '.join(dict.fromkeys([*(kept or []), *(prior or [])])) or 'none'}")
     body = (f"{MARKER}\n## Code review verdict\n\nHead: {judged}\nPR head: {head}\nVerdict: {verdict}\n"
-            + "".join(f"{c}\n" for c in [*merge_ask.check_set(rounds), *carried]) + "".join(f"Ruling covers: {u}\n" for u in covers)
+            + "".join(f"{c}\n" for c in [*merge_ask.check_set(rounds), *carried]) + "".join(f"Ruling covers: {u}\n" for u in covers) + shadow
             + f"\n{merge_ask.ROUNDS}\n\n" + "".join(f"{x}\n" for x in lines)
             + f"\n### Findings\n\n{report.strip()}\n")
     out, said = post_comment(pr, repo, d["comments"], MARKER, body, "verdict")
     print(f"verdict: {said} ({verdict}, head {judged[:12]})", file=sys.stderr)
+    if said != "unchanged":
+        log_shadow(pr, judged, findings)
     print(out)
     return 0
 
@@ -442,7 +545,21 @@ in another form): merge-ask reads it (merge-ask, Prior affected). The header car
 in another form, as is any other field line in scope whose name holds the word ruling or rulings, as
 `Rulings: ... covered by #1458's ...`, naming that field and this form): the reviewer's word that the
 owner's ruling covers that call's change (merge-ask's tier, below);
-each post carries the report's own, never an earlier round's. HEAD is the head the review judged, H, a commit
+each post carries the report's own, never an earlier round's.
+Findings (rule: issue-lifecycle #lanes-review-findings; form: Report fields, above): one `Finding:` line per
+finding, `Finding: block|note | class: <tag> | kind: rule|criterion|test|robustness | at: <path[:line] or public
+command>`, then `| breaks: <owner>` for rule and criterion, `| test: <test id>` for test, `| from: <state> |
+planted: none|<what was set by hand> | flow: <public command> | fix: refuse|recover` for robustness (flow
+needed when planted is none), optionally `| seen: <url> | severe: data-loss|security`. Refused, naming the
+finding and the field: `Verdict: blocking` with no `Finding: block` line, a line missing a field its kind needs,
+an unknown, repeated or empty field, a value outside its choices, and a rule, criterion or test line carrying
+from, planted, flow, fix or seen (a block with a reproduction is robustness whatever it cites). Shadow (no
+verdict changes): a robustness block whose `planted:` is not none, or with no `flow:`, would be a note; the header
+carries one `Would be note: <class> (<reason>)` line each, then `Shadow: <k> of <n> blocks would be notes` when
+any finding blocks, and a post that changes the comment appends one `shadow` line per such block (pr, head,
+class, where, reason: comms #handoff-kind-shadow) to the hand-off log of the lane whose record names the caller's
+HERDR_PANE_ID its supervisor (as `octo-feather-handoff spawn --caller` finds it); none: nothing written, said on
+stderr. HEAD is the head the review judged, H, a commit
 of the PR (7+ hex prefix); the comment names it (`Head:`) and the PR's head when posted (`PR head:`).
 Review rounds (rule: issue-lifecycle #lanes-one-head, #acceptance-verdict-covers-lane): the report's one `Range:`
 line (its form: Report fields, above). Refused: no Range, `to` not HEAD, `from` not an ancestor of `to`, and a
@@ -463,7 +580,11 @@ merge or a merge with nothing beyond git's automatic merge.
 "Check" {lines: [{path, rule, owner, reads, class}], none, errors} from the check field (errors:
 `verdict`'s refusals, an absent field included); "Owner" {lines: [{path, rule, restated: [path...]}], none,
 errors} from the Owner field (`:<line>` stripped from every path); "Decision" {owner: [line as written],
-cleared: [sha], errors} from the owner decision and `Opt-out cleared:` lines (errors: `verdict`'s refusals); "fields" {Name: [value...]} for every
+cleared: [sha], errors} from the owner decision and `Opt-out cleared:` lines (errors: `verdict`'s refusals);
+"Finding" {lines: [{mark, class, kind, at, breaks, test, from, planted, flow, fix, seen, severe, would_be_note}],
+shadow: [line...], errors} from the Finding lines (an absent field null; would_be_note: the shadow's reason, null
+for a block that stays one and for a note; shadow: the lines the verdict comment carries; errors: `verdict`'s
+refusals of their form, the blocking report with no block aside); "fields" {Name: [value...]} for every
 other `Name: value` line in scope (Name: a capital, then letters or -, in words one space apart: `Prior art`). Exit 0; 1 on an unreadable report.
 The factory evals' field_lines fact runs it (scripts/octo-feather-qa).
 

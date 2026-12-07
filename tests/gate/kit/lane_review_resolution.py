@@ -32,13 +32,18 @@ if TYPE_CHECKING:
 # gh930-recording (its parent key 930), each head pushed and body edited as setpr names; then
 # closed, both branches deleted. Rewritten for #1220 (no live PR write): the two review verdict
 # writes' request bodies (the reports now carry Range, the comment its rounds) and those comment
-# bodies where later views echo them; every answer as recorded.
+# bodies where later views echo them; every answer as recorded. Rewritten for #1588: the blocking
+# report's Finding line and the comment's Shadow line, in that write and the views echoing it.
 TAPE = Path(__file__).parent / "testkit" / "recordings" / "lane-review-resolution.json"
 PR = 946
 STATUS = "docs/specs/demo.status.json"
 ST = ("--status", STATUS)
 CLEAR = "Findings: none blocking.\nChecks: none\nVerdict: clear\n"
-BLOCKING = "Findings: the resolution drops main.\nChecks: none\nVerdict: blocking\n"
+BLOCKING = (
+    "Findings: the resolution drops main.\n"
+    "Finding: block | class: dropped-main | kind: rule | at: app.py | "
+    "breaks: issue-lifecycle#lanes-one-head\nChecks: none\nVerdict: blocking\n"
+)
 RESOLVED = "Merge main, conflict resolved"
 
 
