@@ -10,7 +10,8 @@ logs each call and answers as the real one does for a lane (scripts/octo-feather
 hold): without a grant (the default) `later:` to `hold --if-granted` and `free:` to a plain hold
 (the real one's answer under heavy_items); with SLOT_GRANTED set, `held:` to any hold, holding
 until its stdin closes, then logging `slot released`. One log, PROBE, so its order is the run's.
-A scratch state dir holds the trend file.
+A scratch state dir holds the trend file. red's copy leaves out what its runs never read (UNREAD)
+and stands pnpm in (no_pnpm): its item's CPU budget.
 
 red (fast, check or nested, the lane without a grant; granted, `just check` with it): one em
 dash committed in the copy makes check-dashes red. `just fast`, `just check` and a nested `just
@@ -41,6 +42,10 @@ RECIPES = ("check-dashes", "check-probe")
 SCRIPTS = ("a", "b")
 ITEMS = 4  # every recipe and test item of the copy
 LEFT_OUT = r"tests/[^/]*\.sh|tests/gate/test_cpu\.py|tests/gate/kit/(.*/)?test_[^/]*\.py"
+# What a copy's gate runs of a static check or two and two test items never read: kit_copy's LEAVE
+# for a caller whose item's CPU budget the copy's tar, git commits and check-dashes' read of every
+# file would cost (#1555; red, #1584: 10.6 to 11 s CPU, budget 10 s).
+UNREAD = r"(evidence|evals|docs|templates|tests/parity|tests/fixtures)/.*"
 # The kit gate's own settings, venv and capture, never the copy's run's.
 OUTER = (
     "GATE_NESTED",
@@ -115,6 +120,15 @@ def kit_copy(s: Scratch, leave: str = "") -> Path:
     return k
 
 
+def no_pnpm(s: Scratch) -> None:
+    """pnpm, outside what a copy's gate run proves, a stand-in first on S's PATH: the copy's recipes
+    need no package (no-packages.py), so each check-tests prelude's `pnpm install` and `pnpm store
+    path` (node starts, ~1.5 to 3 s CPU a run) answer at once, the store the gate's own."""
+    pnpm = s.bin / "pnpm"
+    pnpm.write_text('#!/bin/sh\n[ "$1" != store ] || echo "$npm_config_store_dir"\n')
+    pnpm.chmod(0o755)
+
+
 def gate_env(s: Scratch, probe: Path, **env: str) -> dict[str, str]:
     """The env a copy's gate runs in: S's but the kit gate's own, PROBE its log, ENV over it."""
     run_env = {k: v for k, v in s.env.items() if k not in OUTER}
@@ -158,9 +172,14 @@ def red(s: Scratch, how: str) -> None:
     """HOW: fast, check, nested (`just check` under GATE_NESTED), or granted (`just check`, the
     lane holding its grant)."""
     (s.root / "user-mise").mkdir()
-    k = kit_copy(s)
+    k = kit_copy(s, leave=UNREAD)
+    no_pnpm(s)
     (k / "red.txt").write_text(f"one {DASH} dash\n")
-    s.git(k, "add", "red.txt")
+    # the fast tier on one worker, not the kit's fast_workers: one item runs (#1584: CPU budget)
+    budget = k / "gate-budget.toml"
+    cap = re.compile(r"^fast_workers = \d+$", re.MULTILINE)
+    budget.write_text(cap.sub("fast_workers = 1", budget.read_text()))
+    s.git(k, "add", "red.txt", "gate-budget.toml")
     s.git(k, "commit", "-qm", "red")
     recipe = "fast" if how == "fast" else "check"
     env = {"GATE_NESTED": "1"} if how == "nested" else {}
