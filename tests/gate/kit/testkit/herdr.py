@@ -249,10 +249,40 @@ class World:
         if not isinstance(g.get("shell_pid"), int):
             import subprocess  # noqa: PLC0415 (lazy: the module comment above)
 
-            loop = 'i=0; while [ -d "$0" ] && [ $i -lt 600 ]; do sleep 1; i=$((i+1))'
-            loop += '; if mv "$0/run-$1" "$0/ran-$1" 2>/dev/null; then sh "$0/ran-$1" & fi; done'
+            # One process, no child of its own: it ends the moment this world's dir is removed
+            # (the scenario's end; inotify IN_DELETE_SELF), else in 600 s, where inotify is missing
+            # polled each second; a SIGHUP (a close) ends it at once. Each second it runs a
+            # scenario's run-PANE once as its child (a command typed into the pane), reaping what
+            # ended.
+            pane_shell = (
+                "import ctypes, os, select, subprocess, sys, time\n"
+                "d = sys.argv[1]\n"
+                "run, ran = (os.path.join(d, f'{x}-{sys.argv[2]}') for x in ('run', 'ran'))\n"
+                "try:\n"
+                "    c = ctypes.CDLL(None, use_errno=True); fd = c.inotify_init1(0o2000000)\n"
+                "except AttributeError:\n"
+                "    fd = -1\n"
+                "if fd >= 0 and c.inotify_add_watch(fd, os.fsencode(d), 0x400) < 0:\n"
+                "    fd = -1\n"
+                "end = time.time() + 600\n"
+                "while os.path.isdir(d) and time.time() < end:\n"
+                "    try:\n"
+                "        os.rename(run, ran)\n"
+                "        subprocess.Popen(['sh', ran])\n"
+                "    except OSError:\n"
+                "        pass\n"
+                "    try:\n"
+                "        while os.waitpid(-1, os.WNOHANG)[0]:\n"
+                "            pass\n"
+                "    except ChildProcessError:\n"
+                "        pass\n"
+                "    if fd >= 0:\n"
+                "        select.select([fd], [], [], 1)\n"
+                "    else:\n"
+                "        time.sleep(1)\n"
+            )
             shell = subprocess.Popen(
-                ["sh", "-c", loop, str(self.dir), p[0]],  # noqa: S607
+                [sys.executable, "-c", pane_shell, str(self.dir), p[0]],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,

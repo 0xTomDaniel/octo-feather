@@ -29,7 +29,8 @@ import subprocess
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
-from gate_recipes_first import gate, gate_env, kit_copy
+from gate_recipes_first import UNREAD, gate, gate_env, kit_copy, no_pnpm
+from slot import settles
 from testkit import ROOT, Scratch, main
 
 if TYPE_CHECKING:
@@ -84,7 +85,8 @@ def box(s: Scratch) -> Path:
     (s.root / "user-mise").mkdir()
     s.env = {k: v for k, v in s.env.items() if k not in PANE}
     s.env |= {"XDG_STATE_HOME": str(s.root / "state")}
-    k = kit_copy(s)
+    k = kit_copy(s, leave=UNREAD)
+    no_pnpm(s)
     slot = (ROOT / "scripts" / "octo-feather-slot").read_text()
     (k / "scripts" / "octo-feather-slot").write_text(slot)
     (k / "tests" / "a.sh").write_text(A_SH)
@@ -245,4 +247,4 @@ def turn(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(fast, heavy, turn)
+    main(*map(settles, (fast, heavy, turn)))
