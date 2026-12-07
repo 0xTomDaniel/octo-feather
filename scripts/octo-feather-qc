@@ -736,16 +736,24 @@ def capture_case_in(d: Path, case: str, cmd: list[str]) -> int:
 
 
 OUTCOMES = (*COMPLETED, "skipped", "error")   # a results line's outcome (capture_store)
+# The results file is JSON Lines (jsonlines.org), one object per case, appended as each case ends: the framing
+# pytest-reportlog uses. Not that plugin's own events (pytest-only, one event per phase), Vitest's json reporter (one
+# Jest-shaped object written at the run's end, Vitest-only), JUnit XML (written at the end, no official schema, each
+# runner its own dialect) or TAP (stdout shared with the test's own output, a free-text description, no case id field):
+# none is written by any runner, a plain sh loop included, as one record per case keyed by the exact case id the plan
+# and the prefix use, and each producer keeps its runner's own reporting API (pytest hooks, a Vitest reporter).
 
 
 def results(path: Path) -> dict[str, dict[str, Any]]:
     """Each case's results line in PATH (none: {}), its last when it has two. A line not JSON, with no `case`, or with an
-    outcome not in OUTCOMES is refused, naming its number and the line: never skipped."""
+    outcome not in OUTCOMES is refused, naming its number and the line: never skipped. Lines are the file's LF-delimited
+    records, never str.splitlines(), which also splits at U+2028, U+2029 and U+0085, valid inside a JSON string."""
     out: dict[str, dict[str, Any]] = {}
-    text = path.read_text() if path.is_file() else ""
-    for n, line in enumerate(text.splitlines(), 1):
+    data = path.read_bytes() if path.is_file() else b""
+    for n, raw in enumerate(data.removesuffix(b"\n").split(b"\n") if data else [], 1):
+        line = raw.decode(errors="replace")
         try:
-            v, bad = json.loads(line), ""
+            v, bad = json.loads(raw), ""   # bytes: not UTF-8 is a ValueError too
         except ValueError as e:
             v, bad = None, f"not JSON ({e})"
         d = cast("dict[str, Any]", v) if isinstance(v, dict) else {}

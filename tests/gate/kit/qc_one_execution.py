@@ -325,7 +325,7 @@ def capture_dir(s: Scratch, head: str, lines: list[str]) -> Path:
     (d / "notes" / f"{hashlib.sha256(n.encode()).hexdigest()[:16]}.json").write_text(
         json.dumps(note)
     )
-    (d / "results.jsonl").write_text("".join(f"{x}\n" for x in lines))
+    (d / "results.jsonl").write_text("".join(f"{x}\n" for x in lines), encoding="utf-8")
     run = {"claims": ["demo#acceptance-a"], "head_at_start": head, "clean_at_start": True}
     run |= {"tier": "full", "command": "pytest -n 2", "exit": 0}
     (d / "run.json").write_text(json.dumps(run))
@@ -336,10 +336,20 @@ def results_refused(s: Scratch) -> None:
     """The store's results lines: one it cannot parse (not JSON, no case, an outcome outside
     passed, failed, skipped and error) fails it naming the line and its number, no record written;
     a parsable line of a case not in the plan is no error, and the claimed case with no line is
-    missing, its judgment naming the results cases not in the plan (a mistyped case id)."""
+    missing, its judgment naming the results cases not in the plan (a mistyped case id). A line is
+    one LF-delimited record: U+2028, U+2029 and U+0085 left literal in a JSON string (as
+    JSON.stringify writes them) split no line."""
     r = world(s)
     head = s.git(r, "rev-parse", "HEAD")
     plain = json.dumps({"case": CASE.format("tests/plain.sh"), "outcome": "passed"})
+    odd = "a\u2028b\u2029c\x85d"
+    accept = {"case": CASE.format("tests/accept.sh"), "outcome": "passed", "output": odd}
+    d = capture_dir(s, head, [json.dumps(accept, ensure_ascii=False)])
+    assert odd in (d / "results.jsonl").read_text(encoding="utf-8")
+    out = s.run([kit("octo-feather-qc"), "--capture-store", str(d)], cwd=r).out
+    assert "1 case(s): tests/accept.sh passed" in out, out
+    [x] = records(s)
+    assert odd in (Path(x["dir"]) / "outputs" / "test.output").read_text(encoding="utf-8")
     for bad, why in (
         ("{not json", "not JSON"),
         ('{"outcome": "passed"}', "no `case`"),
@@ -352,7 +362,7 @@ def results_refused(s: Scratch) -> None:
         q = s.run([kit("octo-feather-qc"), "--capture-store", str(d)], want=3, cwd=r)
         assert f"results.jsonl line 2: {why}" in q.err, q.err
         assert bad in q.err, q.err
-    assert records(s) == [], "a refused store appended a record"
+    assert len(records(s)) == 1, "a refused store appended a record"
     typo = CASE.format("tests/acept.sh")
     d = capture_dir(s, head, [plain, json.dumps({"case": typo, "outcome": "passed"})])
     out = s.run([kit("octo-feather-qc"), "--capture-store", str(d)], cwd=r).out
