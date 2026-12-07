@@ -130,8 +130,8 @@
     "acceptance-pilot-pr": {
       "status": "built",
       "pr": 882,
-      "record": "20261206T202721Z-c6d41792",
-      "commit": "78f2cc5d54898876f0a372899e273255d4989baa",
+      "record": "20261207T000256Z-71796b1b",
+      "commit": "da59bbae40243d2ae162a3a44dba28820912f11b",
       "tests": [
         "tests/lane-pilot-pr.sh"
       ]
@@ -152,8 +152,8 @@
     "acceptance-qc-interim": {
       "status": "built",
       "pr": 880,
-      "record": "20261206T202722Z-6b0fb428",
-      "commit": "78f2cc5d54898876f0a372899e273255d4989baa",
+      "record": "20261207T000257Z-6941dd6f",
+      "commit": "da59bbae40243d2ae162a3a44dba28820912f11b",
       "tests": [
         "tests/gate/kit/test_qc_one_execution.py"
       ]
@@ -314,8 +314,8 @@
     "acceptance-correction-replay-missing": {
       "status": "built",
       "pr": 1242,
-      "record": "20261206T202728Z-94176e54",
-      "commit": "78f2cc5d54898876f0a372899e273255d4989baa",
+      "record": "20261207T000258Z-da5c2003",
+      "commit": "da59bbae40243d2ae162a3a44dba28820912f11b",
       "tests": [
         "tests/gate/kit/lane_correction_replay.py"
       ]
@@ -323,8 +323,8 @@
     "acceptance-correction-replay-shown": {
       "status": "built",
       "pr": 1242,
-      "record": "20261206T202728Z-a87dbf03",
-      "commit": "78f2cc5d54898876f0a372899e273255d4989baa",
+      "record": "20261207T000259Z-96c3bd0f",
+      "commit": "da59bbae40243d2ae162a3a44dba28820912f11b",
       "tests": [
         "tests/gate/kit/lane_correction_replay.py"
       ]
