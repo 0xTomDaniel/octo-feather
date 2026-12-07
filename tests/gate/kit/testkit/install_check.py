@@ -14,9 +14,10 @@ answer no version and no proxy keyed by Pi's models.json and auth.json); and the
 recipe reads, shell stubs in Box.bin: systemctl (`--user show` answers the file unit), agent-browser
 (`doctor` answers doctor.json, else its version), uname (-r answers kver, the rest the real one),
 unshare (refused while userns-off exists), ffmpeg, rg. Real: mise, uv, just, git, python3, their
-installs the caller's (MISE_DATA_DIR, UV_PYTHON_INSTALL_DIR kept while HOME is a fresh dir; nothing
-is installed). The state folder with its lanes/, the commit identity, and the live kit install (a
-clone of a bare origin, on main) are made fresh.
+installs the caller's (MISE_DATA_DIR, UV_PYTHON_INSTALL_DIR, UV_CACHE_DIR, the gh line's locked
+jsonschema, kept while HOME is a fresh dir; nothing is installed). The state folder with its
+lanes/, the commit identity, and the live kit install (a clone of a bare origin, on main) are made
+fresh.
 
 PATH (#422 item 10): `hide` drops only the named programs, each PATH dir holding one mirrored minus
 them (links to the rest), never dropped, so the tools sharing its dir stay. `clean` is the caller's
@@ -111,6 +112,7 @@ class Box:
             "MISE_DATA_DIR": os.environ.get("MISE_DATA_DIR")
             or str(Path.home() / ".local/share/mise"),
             "UV_PYTHON_INSTALL_DIR": asked("uv", "python", "dir"),
+            "UV_CACHE_DIR": asked("uv", "cache", "dir"),
         }
         s.env |= homes | {
             "XDG_STATE_HOME": str(t / "state"),
