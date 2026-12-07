@@ -23,3 +23,20 @@ Source: `docs/adr/0003-herdr-handoffs-no-workflow-engine.md`
 - **Amendment (owner ruling 2026-12-06, issue #1534):** the "no daemon" clause only ever meant the director's ad-hoc daemons, not the kit's. That is why the kit may now have one. The director's rule against ad-hoc daemons still stands; the ADR says `agents/director.md` (Rules) owns it, but I didn't open that file.
 - **No workflow engine:** the ADR points to `docs/future.md`, under "A workflow engine after v1.0". `AGENTS.md` (Rules) says the same and cites the same ADR.
 ```
+
+## Rerun after review (duplicated-rule fix, AGENTS.md, agents/director.md and docs/future.md point to ADR 0003's amendment)
+
+Same command, exit 0. Output:
+
+```
+[pi-exe-dev] missing pricing for 13 integration models; pi usage cost will be reported as zero
+Yes. A kit design may add a long-running process, timer or receiver when its design calls for one. The no-workflow-engine rule holds until the owner declares octo-feather v1.0.
+
+Source: `docs/adr/0003-herdr-handoffs-no-workflow-engine.md`, its 2026-12-06 amendment (owner ruling, issue #1534):
+
+- The ADR's original "no daemon" clause meant the director's own ad-hoc daemons, not the kit's. "The kit may have a long-running process, timer or receiver where its design calls for one."
+- The director's rule against ad-hoc daemons still applies. It now lives in `agents/director.md` (Rules).
+- "'No workflow engine' holds until the owner declares octo-feather v1.0." The ADR points to `docs/future.md`, under "A workflow engine after v1.0".
+
+`AGENTS.md` (Rules) sends you to this ADR and its amendment for these questions.
+```
