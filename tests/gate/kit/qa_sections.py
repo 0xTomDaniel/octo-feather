@@ -1177,6 +1177,134 @@ def target_refusals(q: Qa, ev: Path, one: str) -> None:
     cs.write_text(good)
 
 
+def fixture_baseline(s: Scratch) -> None:
+    """tests/qa-fixture-baseline.sh (quality #acceptance-eval-fixture-baseline): the target of
+    tests/fixtures/qa-target-skill at two commits whose copies of its mapped skill differ (target_repo). A suite
+    whose cases replay it (`self`) at commit two, run once with --fixture-baseline <commit one>: each case runs at
+    both commits on the one kit, compared side by side, the baseline's fixture commit named in the lines, the
+    compare table, result.json and summary.json. `reads` (the offered copy) passes at both, each config reading
+    and graded on its own commit's copy; `cats-two` (commit two's text printed) passes at two and fails at one, so
+    each config's reference is its own commit's. The analysis is produced as for --baseline, and --analyze
+    prints it again. Refused, 64, before any run (fixture_baseline_refusals)."""
+    q = Qa(s)
+    tg, (one, two), (v1, v2) = target_repo(q)
+    ev, rel = tg / "evals", TARGET_SKILL
+    at2 = {"repo": "self", "commit": two}
+    suite(ev, "fx-baseline", "a target's skill measured at an older commit beside its own", 20, 60,
+          kind="role-transcript", skills={"spec-chat-review": rel})  # fmt: skip
+    cat = f"cat <<'EOF'\n{v2}EOF"
+    read: list[list[object]] = [["read", "@spec-chat-review"]]
+    cases(ev / "fx-baseline", [({"id": "reads", "role": "shaper", "fixture": at2, "task": steps("Review the spec.", read)},
+                                [{"fact": "skill_read", "skill": "spec-chat-review"}]),
+                               ({"id": "cats-two", "role": "shaper", "fixture": at2, "task": steps("Review the spec.", [["bash", cat]])},
+                                [{"fact": "skill_read", "skill": "spec-chat-review"}])])  # fmt: skip
+    q.run(0, C, str(ev))
+    out = q.run(0, Q, "--evals", str(ev), "--suite", "fx-baseline", "--fixture-baseline", one[:10])
+    note(f"octo-feather-qa --evals {ev} --suite fx-baseline --fixture-baseline {one[:10]}: {out}")
+    if (
+        f"; baseline fixture commit {one} (--fixture-baseline {one[:10]}), runs interleaved"
+        not in out
+    ):
+        fail(f"the run does not name the baseline's fixture commit: {out}")
+    fixture_baseline_sides(q, out, (one, two), (v1, v2))
+    flags = "  non-discriminating case fx-baseline/reads: every run on both kits passed"
+    if (
+        f"qa: analysis (deterministic, no model; rules: octo-feather-qa --help, --analyze):\n{flags}\n"
+        not in out
+    ):
+        fail(f"no analysis as for --baseline: {out}")
+    sm = cast("dict[str, object]", load(q.last() / "summary.json"))
+    if sm["baseline"] != {
+        "kit_ref": "HEAD",
+        "kit_sha": sm["kit_sha"],
+        "fixture_ref": one[:10],
+        "fixture_commit": one,
+    }:
+        fail(f"summary.json baseline does not name the fixture commit: {sm['baseline']}")
+    again = q.run(0, Q, "--analyze", str(q.last()))
+    if flags not in again.splitlines():
+        fail(f"--analyze does not print the analysis again: {again}")
+    fixture_baseline_refusals(q, ev, one)
+    say("qa-fixture-baseline: ok (a self case run at its commit and at --fixture-baseline's beside it on one kit: both"
+        " results, the fixture commits named, each config graded on its own commit's skill copy, a case passing at one"
+        " and failing at the other, the analysis as --baseline's; --baseline, --kit-ref, a fixture dir case, a missing"
+        " commit and a ref naming different commits across repos refused)")  # fmt: skip
+
+
+def fixture_baseline_sides(q: Qa, out: str, shas: tuple[str, str], copies: tuple[str, str]) -> None:
+    """The fx-baseline run's output OUT and records (fixture_baseline): each case at commit two (SHAS[1]) and its
+    baseline at one (SHAS[0]) side by side, compared; reads passing at both, each config reading its own commit's
+    copy (COPIES); cats-two failing at one."""
+    (one, two), (v1, v2), rel = shas, copies, TARGET_SKILL
+    loaded = r"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /"  # the path: transcripts, below
+    for case, base_v in (("reads", "PASS"), ("cats-two", "FAIL")):
+        # the case line (its deciding may span lines: a bash result), the baseline's under it, then the table
+        side = (
+            rf"^PASS fx-baseline/{case}: [^\0]*?\[fixture {two}\]\n  baseline {base_v} fx-baseline/{case}: .*\[fixture {one}\]\n"
+            rf"  compare fx-baseline/{case}: baseline fixture {one[:12]} beside current fixture {two[:12]} \(kit [0-9a-f]{{12}}\)$"
+        )
+        if not re.search(side, out, re.MULTILINE):
+            fail(
+                f"{case}: not shown at both commits side by side (current at {two} PASS, baseline at {one} {base_v}, compared): {out}"
+            )
+        res = cast("dict[str, object]", load(q.last() / "fx-baseline" / case / "result.json"))
+        b = cast("dict[str, object]", res["baseline"])
+        if (res["fixture_commit"], b["fixture_commit"], b["kit_sha"]) != (two, one, res["kit_sha"]):
+            fail(
+                f"{case}: result.json does not record each config's fixture commit on the one kit: {res}"
+            )
+    if not has(loaded, lines("^  baseline PASS fx-baseline/reads: ", out)):
+        fail(f"reads: the baseline did not pass on a read of its offered copy: {out}")
+    if not has(
+        "skill_read spec-chat-review: no load",
+        lines("^  baseline FAIL fx-baseline/cats-two: ", out),
+    ):
+        fail(f"cats-two: commit two's copy graded as commit one's: {out}")
+    for cfg, mine, other in (("baseline", v1, v2), ("current", v2, v1)):
+        tr = q.last() / "fx-baseline" / "reads" / cfg / "run-1" / "transcript.jsonl"
+        reads = [
+            at(e, "args", "path")
+            for e in events(tr)
+            if at(e, "type") == "tool_execution_start" and at(e, "toolName") == "read"
+        ]
+        got = texts(tr)
+        if (
+            not (len(reads) == 1 and str(reads[0]).endswith(f"/repo/{rel}/SKILL.md"))
+            or mine.rstrip("\n") not in got
+            or other.rstrip("\n") in got
+        ):
+            fail(f"reads: the {cfg} config did not read its own commit's copy: {got}")
+
+
+def fixture_baseline_refusals(q: Qa, ev: Path, one: str) -> None:
+    """octo-feather-qa --fixture-baseline refused, exit 64, before any run (--help, --fixture-baseline): with
+    --baseline or --kit-ref naming both flags; a fixture dir case naming it; a commit the self repo lacks naming the
+    repo; a kit case beside a self case at a commit only self holds, naming the kit; a ref (HEAD) naming different
+    commits in the two repos, naming each."""
+    tg = ev.parent
+    (ev / "fixtures" / "plain").mkdir(parents=True)
+    (ev / "fixtures" / "plain" / "README.md").write_text("plain\n")
+    kit_head = q.sh("git", "-C", str(ROOT), "rev-parse", "HEAD")
+    for name, fx in (("fx-plain", "plain"), ("fx-kit", {"repo": "kit", "commit": kit_head})):
+        suite(ev, name, "a case --fixture-baseline refuses beside fx-baseline", 5, 60)
+        cases(ev / name, [({"id": "c", "role": "implementer", "fixture": fx, "task": "Do it."},
+                           [{"fact": "skill_read", "skill": "tdd"}])])  # fmt: skip
+    q.run(0, C, str(ev))
+    fb = ["--evals", str(ev), "--suite", "fx-baseline"]
+    for extra, want in (
+        (["--fixture-baseline", one, "--baseline", "HEAD"], "--fixture-baseline and --baseline: one varied axis per comparison"),
+        (["--kit-ref", "HEAD", "--fixture-baseline", one], "--fixture-baseline and --kit-ref: one varied axis per comparison"),
+        (["--baseline", "HEAD", "--kit-ref", "HEAD", "--fixture-baseline", one], "--fixture-baseline and --baseline and --kit-ref:"),
+        (["--suite", "fx-plain", "--fixture-baseline", one], f"--fixture-baseline {one}: not a history fixture case, no commit to vary: fx-plain/c"),
+        (["--fixture-baseline", "0" * 40], f"--fixture-baseline {'0' * 40}: no such commit in the fixture repo {tg}"),
+        (["--suite", "fx-kit", "--fixture-baseline", one], f"--fixture-baseline {one}: no such commit in the fixture repo {ROOT}"),
+        (["--suite", "fx-kit", "--fixture-baseline", "HEAD"], "--fixture-baseline HEAD: names different commits in the selection's repos"),
+    ):  # fmt: skip
+        out = q.run(64, Q, *fb, *extra)
+        if want not in out or grep("qa: run ", out):
+            fail(f"not refused before any run: want '{want}': {out}")
+
+
 def overlay(s: Scratch) -> None:
     """tests/qa-overlay.sh (quality #acceptance-eval-fixture-overlay): the target of tests/fixtures/qa-overlay,
     which ignores *.review/, in a scratch git repo; its case replays it (`self`) at its commit with the overlay
@@ -1874,9 +2002,9 @@ def kit_ref(s: Scratch) -> None:
     assert all("/qa-kit-" in x for x in sk), sk  # the earlier kit's own skills, not the head's
     assert at(load(c / "input.json"), "kit_sha") == c1
     assert at(load(c / "result.json"), "kit_sha") == c1
-    left = list((t / "tmp").glob("qa-kit-*"))
+    left = list((t / "factory").iterdir())
     if left:
-        fail(f"the earlier kit's scratch copy outlived the run: {left}")
+        fail(f"the earlier kit's scratch copy outlived the run, in its root: {left}")
     out = q.run(0, kq, "--evals", ev, "--case", "reads", "--kit-ref", c2)
     if f"[kit {c2}]" not in q.line("PASS", "reads"):
         fail(f"kit-ref at the change: want PASS with its sha: {out}")
@@ -1925,7 +2053,7 @@ def repos(q: Qa, kq: str, c2: str) -> None:
         b,
     ):
         fail(f"repos: the head kit's listing in a --kit-ref run not recorded and refused: {b}")
-    tmp, kd = t / "tmp", f"{h}/src/kit"
+    tmp, kd = f"{t}/factory/[^/]*", f"{h}/src/kit"  # the kit under test: in the run's root
     proof = (
         f"qc sandbox: ok   other repos hidden: 2 git repos under {h} .*: src/kit \\[.agents scripts\\], src/sib; "
         f"visible: kit under test {tmp}/qa-kit-.*, worktree .*; bound back read-only: {kd}/scripts/eval_grading.py, {kd}/scripts/spec_anchors.py, {kd}/scripts/octo-feather-qc-sandbox, "
@@ -2720,5 +2848,5 @@ def shape_facts(q: Qa) -> None:
 
 if __name__ == "__main__":
     skip_on_macos()
-    main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, host_skill, isolation, judgment_shape,
+    main(qa, baseline, before_tool, bench, capture, declared, fixture_base, fixture_baseline, history, host_skill, isolation, judgment_shape,
          kit_ref, overlay, ran, review, rt, rt_targets, runs, self_repo, sent, shape, target_skill)  # fmt: skip

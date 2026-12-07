@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""octo-feather-qa [--suite NAME]... [--case ID]... [--classifier P/ID]... [--sample N] [--runs N] [--model MODEL] [--evals DIR] [--kit-ref COMMIT] [--baseline COMMIT] [--capture-filter home]   factory evals (`just qa`)
+"""octo-feather-qa [--suite NAME]... [--case ID]... [--classifier P/ID]... [--sample N] [--runs N] [--model MODEL] [--evals DIR] [--kit-ref COMMIT] [--baseline COMMIT] [--fixture-baseline COMMIT] [--capture-filter home]   factory evals (`just qa`)
 octo-feather-qa --analyze RUN_DIR [--evidence]   the analysis of a stored run (Analysis, below), or its evidence block (Evidence)
 octo-feather-qa --review RUN_DIR SUITE/CASE [pass|fail NOTE]   show or record a maintainer's verdict (Review, below)
 octo-feather-qa --verdict [--json] RUN_ID/SUITE/CASE...   a qc verdict from pinned stored runs (Verdict, below)
@@ -90,6 +90,27 @@ runs, stddev as for the pass rate; summary.json `runs` is the runs per case.
                             (pass_rate, time, tokens, cost_usd); summary.json `baseline` {kit_ref, kit_sha}. The
                             verdicts, scores and exit status are the current kit's only. An unknown COMMIT exits 64.
                             A judgment bench is not compared.
+  --fixture-baseline COMMIT also run each selected case on its history fixture's repo at COMMIT (schema, Case:
+                            the same repo and overlay, `commit` replaced), the baseline, beside the case at its own
+                            commit, the current, on the one kit: a before/after on a target's own instruction (a
+                            skill or rule the target's tree holds). Run, compared and analysed as --baseline is
+                            (its lines, artifacts, `compare` table, analysis, verdicts and exit status); each
+                            config's skill facts graded against its own commit's copy (schema, Skill load: the
+                            copy the launch offers in that config's case repo). Each run's input.json and result.json
+                            and each case line name its config's `fixture_commit` (full sha), so result.json holds the
+                            current's and `baseline` the baseline's, beside kit_ref and kit_sha (the kit's, the same on
+                            both); summary.json `baseline` {kit_ref, kit_sha, fixture_ref (COMMIT as given),
+                            fixture_commit}; its compare table heads `baseline fixture <sha> beside current
+                            fixture <sha> (kit <sha>)`. Refused, exit 64 before any run: with --baseline or
+                            --kit-ref, naming both flags (one varied axis per comparison: the kit or the target);
+                            a selected case whose own `fixture` is not a history fixture (a fixture dir, a
+                            judgment bench), naming each, since it has no commit to vary and run once it would
+                            stand in the report with no before beside it (select with --suite or --case); a
+                            COMMIT a selected case's repo does not hold, naming the repo; COMMIT naming different
+                            commits in the selection's repos (kit and self, say), naming each: one commit per
+                            comparison, so a selection may span repos only where each holds that commit (the kit's
+                            own evals, whose kit and self are one repo). `head`, `then` and `branches` keep their
+                            own fixtures.
   --capture-filter home     write the run's record under a capture filter, for a run kept as a fixture (#1229, #237;
                             as capture.py scrubs a gh tape): as each fact case's run dir files, its case result.json
                             and summary.json are written, each absolute home dir check-home-paths finds (its own
@@ -115,7 +136,8 @@ cost, errors), each unavailable one, then the kit's one judgment model (EVALS/ju
 question's best, the kit model's proposed threshold, whether held-out meets it, and its confidence buckets.
 Artifacts <run-id>/<suite>/: input.json (what the classifiers see), extension.js,
 stdout.txt, stderr.txt, sandbox.json, answers.json, bench.json, report.txt; summary.json `benches`.
-Analysis (spec quality#acceptance-qa-analyst): after a run with --baseline or --runs N > 1, a `qa: analysis` block, one
+Analysis (spec quality#acceptance-qa-analyst): after a run with --baseline (or --fixture-baseline: its baseline config
+as the baseline kit, below) or --runs N > 1, a `qa: analysis` block, one
 line per flag (or `no flags`), and always summary.json `analysis` {threshold, non_discriminating_cases,
 non_discriminating_facts, high_variance, cost_tradeoffs}, each a list. Deterministic code over the cases' results, no
 model. The flags, per fact case:
@@ -462,6 +484,26 @@ def kit_at(ref, opt: str = "--kit-ref"):
 
 
 
+def fixture_at(ref: str, evals: Path, picked: list[tuple[Result, Result, object]]) -> str:
+    """--fixture-baseline REF's full sha: every picked case's own fixture a history fixture, REF naming one commit in each
+    of their repos (rules: --help, --fixture-baseline); else exit 64 naming what is refused."""
+    mod = grading.check_evals()
+    plain = [f"{s['suite']}/{c['id']}" for s, c, _ in picked if not isinstance(c.get("fixture"), dict)]
+    if plain:
+        die(64, f"--fixture-baseline {ref}: not a history fixture case, no commit to vary: {' '.join(plain)} (select with --suite or --case)")
+    shas: dict[str, str] = {}
+    for repo in dict.fromkeys(cast("Path", mod.history_repo(c["fixture"]["repo"], evals)) for _, c, _ in picked):
+        s = subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+                           capture_output=True, text=True).stdout.strip()
+        if not s:
+            die(64, f"--fixture-baseline {ref}: no such commit in the fixture repo {repo}")
+        shas[str(repo)] = s
+    if len(set(shas.values())) > 1:
+        die(64, f"--fixture-baseline {ref}: names different commits in the selection's repos, one per comparison: "
+                + "; ".join(f"{r} {s}" for r, s in shas.items()))
+    return next(iter(shas.values()))
+
+
 def fixture_src(evals: Path, fixture: object, scratch: Path) -> Path:
     """The tree a case's fixture names (schema.md, Case): check-evals' fixture_tree (schema.md, Fixtures), or a history fixture's repo at its commit, exported into SCRATCH/history-<sha>, each overlay dir's tree copied to its path over it. Raises
     RuntimeError when a base is refused or that repo or commit cannot be exported."""
@@ -488,11 +530,13 @@ def fixture_src(evals: Path, fixture: object, scratch: Path) -> Path:
 
 def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: list[Result], model: str | None, runid: str,
              n: int | str, out: Path, reviews: Path, kit: Path = KIT, kit_ref: str | None = None, kit_sha: str | None = None,
-             rep: tuple[int, int, str] | None = None, capture: tuple[str, ...] = ()) -> Result:
+             rep: tuple[int, int, str] | None = None, capture: tuple[str, ...] = (), fixture_commit: str | None = None) -> Result:
     """One run of a case; rep: (k, N, config), run k of N (--runs) on config ("" alone, else --baseline's baseline or
     current), recorded in its input.json and result.json; reviews: the reviews dir (--help, Review); capture: the
-    capture filter its record is written under (--help, --capture-filter)."""
-    kits = {"kit_ref": kit_ref or "HEAD", "kit_sha": kit_sha, **({"run": rep[0], "of": rep[1], "config": rep[2]} if rep else {})}
+    capture filter its record is written under (--help, --capture-filter); fixture_commit: the commit its history
+    fixture runs at, recorded (--fixture-baseline; None: the case's own, not recorded)."""
+    kits = {"kit_ref": kit_ref or "HEAD", "kit_sha": kit_sha, **({"fixture_commit": fixture_commit} if fixture_commit else {}),
+            **({"run": rep[0], "of": rep[1], "config": rep[2]} if rep else {})}
 
     slot = grading.Slot(out, suite, case, kits, reviews, capture)
 
@@ -510,7 +554,8 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
     role_model = model or front(kit, case["role"], "model")
     try:
         try:
-            src = fixture_src(*cast("tuple[Path, object, Path]", (evals, case["fixture"], scratch)))
+            fx = {**case["fixture"], "commit": fixture_commit} if fixture_commit else case["fixture"]
+            src = fixture_src(*cast("tuple[Path, object, Path]", (evals, fx, scratch)))
             repo, head = cast("tuple[Path, str]", fixture_copy(src, scratch, case, evals))
             planned = grading.plan(suite, case, facts, (repo, head), kit=kit)   # pi-role refusing the case's skills fails it here
         except (RuntimeError, subprocess.CalledProcessError, OSError) as e:
@@ -560,25 +605,30 @@ def review(argv: list[str]) -> int:
     return 0
 
 
-Config = tuple[str, Path, "str | None", "str | None"]   # (name: "" alone, else baseline or current; kit dir, ref, sha)
+# (name: "" alone, else baseline or current; kit dir, ref, sha; with --fixture-baseline the commit its history fixture runs at)
+Config = tuple[str, Path, "str | None", "str | None", "str | None"]
 
 
 def run_runs(qc: object, evals: Path, suite: Result, case: Result, facts: list[Result], model: str | None, runid: str, n: int,
              out: Path, runs: int, configs: list[Config], reviews: Path, capture: tuple[str, ...] = ()) -> Result:
-    """A case run RUNS times on each config, interleaved, and its result (--runs, --baseline and the result fields: --help)."""
+    """A case run RUNS times on each config, interleaved, and its result (--runs, --baseline, --fixture-baseline and the
+    result fields: --help)."""
     one = cast("Callable[..., Result]", run_case)
     alone = len(configs) == 1
     done: dict[str, list[tuple[str, Result]]] = {c[0]: [] for c in configs}
     for k in range(1, runs + 1):
-        for name, kit, ref, sha in configs:   # run k on each config before run k + 1
+        for name, kit, ref, sha, fx in configs:   # run k on each config before run k + 1
             if alone and runs == 1:
                 done[name].append((".", one(qc, evals, suite, case, facts, model, runid, n, out, reviews, kit, ref, sha,
                                             capture=capture)))
                 continue
             d = f"{name}/run-{k}" if name else f"run-{k}"
             done[name].append((d, one(qc, evals, suite, case, facts, model, runid, f"{n}r{k}" + (f"-{name[0]}" if name else ""),
-                                      out / d, reviews, kit, ref, sha, rep=(k, runs, name), capture=capture)))
-    res, lines = grading.combine(out, done, runs=runs, baseline=None if alone else (configs[0][2], configs[0][3]))
+                                      out / d, reviews, kit, ref, sha, rep=(k, runs, name), capture=capture,
+                                      fixture_commit=fx)))
+    b = configs[0]
+    baseline = {"kit_ref": b[2] or "HEAD", "kit_sha": b[3], **({"fixture_commit": b[4]} if b[4] else {})}
+    res, lines = grading.combine(out, done, runs=runs, baseline=None if alone else baseline)
     if lines:
         print("\n".join(lines), flush=True)
     return res
@@ -939,6 +989,14 @@ def bench_end(out, res, problem):
 
 # ---- main -----------------------------------------------------------------------------------
 
+def own_root():
+    """This run again under a scratch root of its own, kind qa (octo-feather-scratch --help, run), once: its qa-kit,
+    qa-mise-state and per-case scratch there, removed at its end whatever the exit, a killed run's by the next sweep."""
+    if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "qa":
+        scratch = str(KIT / "scripts" / "octo-feather-scratch")
+        os.execv(scratch, [scratch, "run", "qa", "--", sys.executable, *sys.orig_argv[1:]])  # noqa: S606  this run again, as its caller ran it, no shell between
+
+
 def gate_free():
     p = subprocess.run([str(KIT / "scripts" / "check-gate-free"), "--refuse", "the factory evals (octo-feather-qa)"],
                        stdout=subprocess.PIPE, text=True)
@@ -964,13 +1022,13 @@ def eval_slot():
 
 def parse(argv):
     opts = {"suite": [], "case": [], "classifier": [], "model": None, "evals": None, "sample": None, "runs": None, "kit-ref": None, "baseline": None,
-            "capture-filter": None}
+            "fixture-baseline": None, "capture-filter": None}
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
             print(__doc__.strip()); sys.exit(0)
         k = a[2:] if a in ("--suite", "--case", "--classifier", "--model", "--evals", "--sample", "--runs", "--kit-ref", "--baseline",
-                           "--capture-filter") else None
+                           "--fixture-baseline", "--capture-filter") else None
         if k is None:
             die(64, f"unknown argument {a!r} (see --help)")
         v = next(it, None)
@@ -980,6 +1038,9 @@ def parse(argv):
             opts[k].append(v)
         else:
             opts[k] = v
+    both = [f"--{k}" for k in ("baseline", "kit-ref") if opts[k] is not None]
+    if opts["fixture-baseline"] is not None and both:   # one varied axis per comparison (--help, --fixture-baseline)
+        die(64, f"--fixture-baseline and {' and '.join(both)}: one varied axis per comparison, the target's commit or the kit")
     if opts["sample"] is not None and not (opts["sample"].isdigit() and int(opts["sample"]) > 0):
         die(64, f"--sample needs a positive integer, got {opts['sample']!r}")
     cf = cast("str | None", opts["capture-filter"])
@@ -1054,6 +1115,7 @@ def main(argv: list[str]):
         planned = grading.Plan.parse(raw, fake_qa=FAKE_QA.replace("@DOC@", repr(__doc__)))
         where = grading.Where(os.getcwd(), dict(os.environ), QA_TMP)
         return grading.watch(planned, argv[2:], where=where, out=sys.stdout.buffer)
+    own_root()
     try:
         if argv[:1] == ["--verdict"]:
             return verdicts(argv[1:])
@@ -1092,6 +1154,7 @@ def main(argv: list[str]):
         show_case = lambda c: f"{c['id']} (should_trigger {str(c.get('should_trigger')).lower()}, {c.get('split', 'no split')})"
         print(f"qa: sample {len(picked)} of {total} (seed {SAMPLE_SEED!r}, stratified by should_trigger and split): "
               + ", ".join(f"{s['suite']}/{show_case(c)}" for s, c, _ in picked), flush=True)
+    fbase = fixture_at(cast("str", o["fixture-baseline"]), evals, cast("list[tuple[Result, Result, object]]", picked)) if o["fixture-baseline"] else None
     kit, sha = kit_at(o["kit-ref"])
     base: tuple[Path, str | None] | None = None
     # mise's state dir one per qa run, removed after it: a mise shim (uv) run in a case repo outside the sandbox
@@ -1101,7 +1164,7 @@ def main(argv: list[str]):
     os.environ["MISE_STATE_DIR"] = ms
     try:
         base = kit_at(o["baseline"], "--baseline") if o["baseline"] else None
-        return run_all(o, evals, picked, kit, sha, base)
+        return run_all(o, evals, picked, kit, sha, base, fbase)
     finally:
         shutil.rmtree(ms, ignore_errors=True)
         for k in (kit, base[0] if base else KIT):
@@ -1109,20 +1172,27 @@ def main(argv: list[str]):
                 shutil.rmtree(k, ignore_errors=True)
 
 
-def run_all(o, evals, picked, kit, sha, base: "tuple[Path, str | None] | None" = None):
+def run_all(o, evals, picked, kit, sha, base: "tuple[Path, str | None] | None" = None, fbase: str | None = None):
     runid = f"{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{secrets.token_hex(3)}"
     root = qa_root()
     run_dir = root / runid; run_dir.mkdir(parents=True)
     runs = int(cast("str | None", o["runs"]) or "1")
     print(f"qa: run {runid}: {len(picked)} case(s)" + (f", {runs} runs each" if runs > 1 else "") + f"; kit {sha}" + (f" (--kit-ref {o['kit-ref']})" if o["kit-ref"] else "")
-          + (f"; baseline kit {base[1]} (--baseline {o['baseline']}), runs interleaved" if base else "") + f"; artifacts {run_dir}", flush=True)
+          + (f"; baseline kit {base[1]} (--baseline {o['baseline']}), runs interleaved" if base else "")
+          + (f"; baseline fixture commit {fbase} (--fixture-baseline {o['fixture-baseline']}), runs interleaved" if fbase else "")
+          + f"; artifacts {run_dir}", flush=True)
+
+    def configs(c: Result) -> "list[Config]":   # the case's: --help, --baseline and --fixture-baseline
+        if fbase:
+            return [("baseline", kit, None, sha, fbase), ("current", kit, None, sha, c["fixture"]["commit"])]
+        return [*([("baseline", base[0], o["baseline"], base[1], None)] if base else []), ("current" if base else "", kit, o["kit-ref"], sha, None)]
+
     qc = qc_sandbox()
     t0 = time.time()
     cf = cast("str | None", o["capture-filter"])
     capture: tuple[str, ...] = (cf,) if cf else ()
     results = [run_runs(qc, evals, s, c, f, o["model"], runid.split("-")[-1], n, run_dir / s["suite"] / c["id"], runs,
-                        [*([("baseline", base[0], o["baseline"], base[1])] if base else []),
-                         ("current" if base else "", kit, o["kit-ref"], sha)], root / "reviews", capture)
+                        configs(cast("Result", c)), root / "reviews", capture)
                for n, (s, c, f) in enumerate(picked, 1) if s["kind"] != "judgment"]
     benches = []
     for name in dict.fromkeys(s["suite"] for s, _, _ in picked if s["kind"] == "judgment"):
@@ -1130,7 +1200,9 @@ def run_all(o, evals, picked, kit, sha, base: "tuple[Path, str | None] | None" =
         benches.append(run_bench(qc, evals / name, s, [(c, e) for x, c, e in picked if x is s], o["classifier"],
                                  runid.split("-")[-1], run_dir / name, judgment_model(evals)))
     head: Result = {"run_id": runid, "kit_ref": o["kit-ref"] or "HEAD", "kit_sha": sha, "runs": runs,
-            **({"baseline": {"kit_ref": o["baseline"], "kit_sha": base[1]}} if base else {}), "seconds": round(time.time() - t0, 1),
+            **({"baseline": {"kit_ref": o["baseline"], "kit_sha": base[1]}} if base else {}),
+            **({"baseline": {"kit_ref": "HEAD", "kit_sha": sha, "fixture_ref": o["fixture-baseline"], "fixture_commit": fbase}} if fbase else {}),
+            "seconds": round(time.time() - t0, 1),
             **({"capture_filter": list(capture)} if capture else {})}
     benched = cast("list[Result]", benches)
     sm, lines = grading.summarize(run_dir, head, results, benched)
