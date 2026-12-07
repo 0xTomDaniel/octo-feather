@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from testkit import ROOT, Scratch, main
+from testkit import ROOT, Scratch, main, unroute
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -41,8 +41,7 @@ class Factory:
         self.s, self.d = s, s.root / "herdr"
         self.d.mkdir()
         (self.d / "agents.json").write_text("{}")
-        for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-            del s.env[k]
+        unroute(s)
         s.env["FAKE_HERDR"] = str(self.d)
         s.identity()
         self.kit = s.root / "kit"
@@ -81,8 +80,9 @@ class Factory:
         out = self.s.run([str(spawn), *args, "--cwd", str(self.wt)]).out
         pane = dict(x.split("=", 1) for x in out.split())["pane"]
         env = cast("dict[str, str]", self.agents()[pane]["env"])
-        # Pi's environment holds the tab's (herdr-close --park reads its session there).
-        own = {k: env[k] for k in ("OCTO_FEATHER_SESSION_ID", "OCTO_FEATHER_ROLE")}
+        # Pi's environment holds the tab's (herdr-close --park reads its session there; TMPDIR its
+        # scratch root, live while Pi uses it).
+        own = {k: env[k] for k in ("OCTO_FEATHER_SESSION_ID", "OCTO_FEATHER_ROLE", "TMPDIR")}
         pi = self.pi("--session-id", env["OCTO_FEATHER_SESSION_ID"], env=own)
         self.agents({pane: {"pi_pid": pi}})
         return pane
