@@ -993,3 +993,8 @@ covers = ["scripts/check-evals", "scripts/check_rules.py", "scripts/eval_grading
 # Covers from coverage of its tagged tests (#1517, evidence/gh1274-split/covers/covers.py run_items): tests tests/gate/kit/test_qa_grading.py::test_qa_before_tool tests/gate/kit/test_qa_grading.py::test_qa_declared tests/gate/kit/test_qa_grading.py::test_qa_field_lines tests/gate/kit/test_qa_grading.py::test_qa_rt tests/gate/kit/test_qa_grading.py::test_qa_rt_targets tests/gate/kit/test_qa_grading.py::test_qa_spec_anchors
 [demo."quality#acceptance-qa-role-cases"]
 covers = ["scripts/check-evals", "scripts/check_rules.py", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/fixtures/classify-stub/pi", "tests/fixtures/install-check/pi", "tests/gate/kit/qa_grading.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/install_check.py", "tests/gate/kit/testkit/jsonwalk.py", "tests/gate/kit/testkit/qa_box.py", "tests/gate/kit/testkit/qc_box.py"]
+
+# Proven by its tagged test tests/qa-host-skill.sh (octo-feather-qa on tests/fixtures/qa-host-skill, the stand-in pi):
+# no command, the gate's capture of that test is the record (quality spec #qc-capture).
+[demo."quality#acceptance-eval-no-host-skill"]
+covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/pi-role", "tests/fixtures/qa-host-skill", "tests/gate/kit/qa_sections.py", "tests/gate/kit/testkit/pi_agent.py", "tests/gate/kit/testkit/qa_box.py"]

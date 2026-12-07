@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # gate: e2e
+# criterion: quality#acceptance-eval-no-host-skill
 # Integration test for scripts/octo-feather-qa (factory evals), driven as a command with a stub `pi` first on PATH: no
 # model, no live Herdr (tests/gate/kit/testkit/qa_box.py). One section of the factory-evals test per gate item (#506).
 # Proves (quality #acceptance-eval-no-host-skill): on the suite of tests/fixtures/qa-host-skill, run from a kit copy,
