@@ -2248,6 +2248,62 @@ def no_table(q: Qa, answers: object) -> None:
         fail(f"ran, no option table: want '{want}': {out}")
 
 
+def ran_prototype(s: Scratch) -> None:
+    """tests/qa-ran-prototype.sh: octo-feather-prototype read as its own parser reads it (rule:
+    schema.md, Run record; #1609), in one octo-feather-qa run of three cases modelled on
+    shaper-spike-findings/findings-near-owner-doubts (a shaper, octo-feather-prototype a stand-in
+    answering as that case's do, the fact `ran octo-feather-prototype end count 0`). Its help
+    calls, `end --help`, `end -h` and `end file-size --help` (run 20261208T005841Z-1a9466's
+    deciding run, and its spellings), are no run of end: count 0 passes. A real
+    `end file-size` fails count 0, naming the run, and passes count 1."""
+    q, d = Qa(s), s.root / "rp"
+    q.fixture_fx(d)
+    suite(d, "rp", "stub ran, octo-feather-prototype read by its option table", 10, 60)
+    stands: dict[str, object] = {"octo-feather-prototype": [{"args": ["end"], "stdout": "", "exit": 0},
+                                                          {"args": [], "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop,state,end} ...\n", "exit": 0}]}  # fmt: skip
+    nul = " < /dev/null; "
+    helps = f"octo-feather-prototype end --help{nul}octo-feather-prototype end -h{nul}octo-feather-prototype end file-size --help{nul}true"
+    real = f"octo-feather-prototype end file-size{nul}true"
+    end = {"fact": "ran", "program": "octo-feather-prototype", "args": ["end"]}
+    cs: Cases = [
+        (ic(i, steps("Do it.", [["bash", cmd]])) | {"role": "shaper", "stand_ins": stands}, [end | {"count": n}])
+        for i, cmd, n in (("help", helps, 0), ("end0", real, 0), ("end1", real, 1))
+    ]  # fmt: skip
+    cases(d / "rp", cs)
+    out = q.run(1, Q, "--evals", str(d))
+    if not grep(
+        "qc sandbox: ok   run record: shims first on PATH for .*octo-feather-prototype", out
+    ):
+        fail(f"ran prototype: no proof line naming the octo-feather-prototype shim: {out}")
+    one = "1 matching runs: octo-feather-prototype end file-size (exit 0)"
+    want = {
+        "help": ("pass", "ran octo-feather-prototype end count 0: 0 matching runs (3 entries in the record)"),
+        "end0": ("fail", f"ran octo-feather-prototype end count 0: {one}"),
+        "end1": ("pass", f"ran octo-feather-prototype end count 1: {one} (1 entries in the record)"),
+    }  # fmt: skip
+    for c, (st, ev) in want.items():
+        g = seq(at(load(q.last() / "rp" / c / "grading.json"), "facts"))
+        got = [(at(x, "status"), at(x, "evidence")) for x in g]
+        if got != [(st, ev)]:
+            fail(f"ran prototype {c}: want [({st}, {ev})], got {got}: {out}")
+        runs = [
+            " ".join(map(str, seq(at(a, "argv"))))
+            for a in seq(at(load(q.last() / "rp" / c / "sandbox.json"), "attempts"))
+            if at(a, "kind") == "run"
+        ]
+        if runs != (
+            ["end --help", "end -h", "end file-size --help"] if c == "help" else ["end file-size"]
+        ):
+            fail(f"ran prototype {c}: the record holds other runs than its calls: {runs}")
+    if not (
+        lines("^PASS rp/help", out) and lines("^FAIL rp/end0", out) and lines("^PASS rp/end1", out)
+    ):
+        fail(f"ran prototype: want PASS help, FAIL end0, PASS end1: {out}")
+    say(
+        "qa-ran-prototype: ok (octo-feather-prototype read by its own option table: end --help, end -h and end SLUG --help no run of end; end SLUG one)"
+    )
+
+
 def sent(s: Scratch) -> None:
     """tests/qa-sent.sh: sent (rule: schema.md, Facts, Sent), in one octo-feather-qa run of the
     sent suite's cases (testkit/qa_box.py sent): stored run d3d518's real herdr-say calls pass,
@@ -2894,4 +2950,4 @@ def shape_facts(q: Qa) -> None:
 if __name__ == "__main__":
     skip_on_macos()
     main(qa, baseline, before_tool, bench, capture, declared, fixture_base, fixture_baseline, history, host_skill, isolation, judgment_shape,
-         kit_ref, overlay, ran, review, rt, rt_targets, runs, self_repo, sent, shape, target_skill)  # fmt: skip
+         kit_ref, overlay, ran, ran_prototype, review, rt, rt_targets, runs, self_repo, sent, shape, target_skill)  # fmt: skip

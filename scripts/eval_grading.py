@@ -639,10 +639,12 @@ def arg_matches(want: str, got: str, head: str | None) -> bool:
 # The programs a ran fact reads as their own parser does (rule: schema, Run record), each through
 # the option table it prints with --options, generated from the table its own argument loop is
 # driven by. herdr-say: .agents/skills/herdr-comms/assets/herdr-say; octo-feather-integrate:
-# scripts/octo-feather-integrate (#1476).
+# scripts/octo-feather-integrate (#1476); octo-feather-prototype, from its argparse parser
+# (scripts/option_table.py of_argparse; #1609).
 PARSED = {
     "herdr-say": KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say",
     "octo-feather-integrate": KIT / "scripts" / "octo-feather-integrate",
+    "octo-feather-prototype": KIT / "scripts" / "octo-feather-prototype",
 }
 THENS = frozenset({"next", "operands", "exit"})
 UNKNOWNS = frozenset({"operand", "refuse"})
