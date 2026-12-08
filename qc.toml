@@ -215,6 +215,17 @@ covers = ["scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py
 [demo."issue-lifecycle#acceptance-finding-follow-up"]
 covers = [".agents/skills/github-issues/scripts/issue-create", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_digest.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/lane_verdict_severe.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json", "tests/gate/kit/testkit/recordings/lane-veto-1341.json", "tests/gate/kit/testkit/recordings/lane-merge-digest-51.json", "tests/gate/kit/testkit/recordings/lane-digest-1339.json"]
 
+# Proven by tests/gate/kit/test_lane_verdict_precondition.py's tagged item (the rule: issue-lifecycle #lanes-review-findings;
+# design #1586 section B1; #1590), on lane gh1459's replayed report 168605ef.
+[demo."issue-lifecycle#acceptance-finding-recover-seen"]
+covers = ["evidence/gh1586-replay/gh1459/168605ef.md", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_verdict_precondition.py", "tests/gate/kit/testkit/gh.py"]
+
+# Proven by tests/gate/kit/test_lane_verdict_precondition.py's tagged items (the rule: issue-lifecycle #lanes-review-findings;
+# the lane log: comms #handoff-kind-precondition; design #1586 section B2; #1590): the director told through the kit's
+# herdr-say in the testkit's Herdr, on lane gh1459's replayed rounds.
+[demo."issue-lifecycle#acceptance-finding-round-count"]
+covers = [".agents/skills/herdr-comms/assets/herdr-say", "evidence/gh1586-replay/gh1459/168605ef.md", "evidence/gh1586-replay/gh1459/3268846e.md", "evidence/gh1586-replay/gh1459/3782edb9.md", "evidence/gh1586-replay/gh1459/3d2cf2a1.md", "evidence/gh1586-replay/gh1459/4d578bdb.md", "evidence/gh1586-replay/gh1459/c17f28b3.md", "evidence/gh1586-replay/gh1459/f7ca2bb1.md", "scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-handoff", "scripts/octo-feather-lane", "scripts/octo-feather-state", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_verdict_precondition.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py"]
+
 # Proven by tests/gate/kit/test_lane_verdict_rounds.py's tagged items (the rule: issue-lifecycle #lanes-one-head).
 [demo."issue-lifecycle#acceptance-verdict-covers-lane"]
 covers = [".agents/skills/code-review/SKILL.md", ".skillfile/patches/skills/code-review/SKILL.md.patch", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_verdict_rounds.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]

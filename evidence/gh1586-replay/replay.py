@@ -10,10 +10,12 @@ first 8 characters), each blocking finding as the `Finding:` line its reviewer w
   2. refuses a from/planted/flow/severe value with no quote, and a quote not found verbatim in the original;
   3. writes gh1459/<id>.md: the original, the marker, then its Finding lines, absolute home paths written as the
      kit writes them (check-home-paths): $(octo-feather-state)/... for the state dir, ~/... for any other;
-  4. runs `scripts/octo-feather-lane fields` on it (the parser `verdict` uses) and refuses a Finding error, a
-     verdict other than blocking, or a line count other than the labels';
+  4. runs `scripts/octo-feather-lane fields` on it (the parser `verdict` uses) and refuses a Finding error (but
+     B1's, a recover block with no seen link, which it counts: #1590), a verdict other than blocking, or a line
+     count other than the labels';
 
-then writes gh1459.md: blocks and would-be notes in total, by report and by class, and each block's label.
+then writes gh1459.md: blocks and would-be notes in total, by report and by class, each block's label, and B1's
+refusals. B2, the round count, is `verdict`'s on posted rounds: gh1459.precondition.md (its own header).
 Exit 0, or 1 naming the first refusal (a refused quote writes nothing). Run from anywhere: python3 replay.py.
 """
 
@@ -32,6 +34,7 @@ ROOT = HERE.parent.parent
 LANE = "gh1459"
 MARK = "<!-- gh1586 replay: the reviewer's findings as Finding lines (gh1459.labels.json) -->"
 QUOTED = ("from", "planted", "flow", "severe")
+B1 = "asks `fix: recover` with no `seen: <url>`"  # verdict's refusal of a recover block with no seen link
 HOME = re.compile(r"/home/[^/\s]+")
 STATE = re.compile(r"/home/[^/\s]+/\.local/state/octo-feather\b")
 
@@ -55,7 +58,7 @@ def original(rid: str, source: Path) -> str:
         sys.exit(
             f"replay: no {source} and no {committed}: pass --source with the lane's results dir"
         )
-    return committed.read_text().split(f"\n{MARK}\n", 1)[0] + "\n"
+    return committed.read_text().split(f"\n{MARK}\n", 1)[0]  # as written: text, then its tail
 
 
 def checked(rid: str, text: str, finding: dict[str, object]) -> str:
@@ -113,8 +116,8 @@ def main() -> int:
         got = fields(path)
         fnd = got["Finding"]
         assert isinstance(fnd, dict)
-        if fnd["errors"]:
-            sys.exit(f"replay: {path}: {fnd['errors'][0]}")
+        if other := [e for e in fnd["errors"] if B1 not in e]:
+            sys.exit(f"replay: {path}: {other[0]}")
         if got["fields"].get("Verdict") != ["blocking"]:  # type: ignore[union-attr]
             sys.exit(f"replay: {path} is not one `Verdict: blocking` report")
         if len(fnd["lines"]) != len(labels["reports"][rid]):
@@ -122,10 +125,10 @@ def main() -> int:
                 f"replay: {path}: fields read {len(fnd['lines'])} Finding lines, labels give "
                 f"{len(labels['reports'][rid])}"
             )
-        rows.append((rid, fnd["lines"], fnd["shadow"], fnd["severe"]))
+        rows.append((rid, fnd["lines"], fnd["shadow"], fnd["severe"], fnd["errors"]))
     (HERE / f"{LANE}.md").write_text(summary(rows, source))
-    blocks = sum(len([f for f in ls if f["mark"] == "block"]) for _, ls, _, _ in rows)
-    notes = sum(len([f for f in ls if f["would_be_note"]]) for _, ls, _, _ in rows)
+    blocks = sum(len([f for f in ls if f["mark"] == "block"]) for _, ls, *_ in rows)
+    notes = sum(len([f for f in ls if f["would_be_note"]]) for _, ls, *_ in rows)
     print(f"replay: {len(rows)} reports, {blocks} blocks, {notes} would be notes: {HERE / LANE}.md")
     return 0
 
@@ -137,11 +140,13 @@ def told(f: dict[str, str | None], lines: list[str]) -> bool:
 
 
 def summary(
-    rows: list[tuple[str, list[dict[str, str | None]], list[str], list[str]]], source: Path
+    rows: list[tuple[str, list[dict[str, str | None]], list[str], list[str], list[str]]],
+    source: Path,
 ) -> str:
-    blocks = [(rid, f) for rid, ls, _, _ in rows for f in ls if f["mark"] == "block"]
+    blocks = [(rid, f) for rid, ls, *_ in rows for f in ls if f["mark"] == "block"]
     notes = [(rid, f) for rid, f in blocks if f["would_be_note"]]
-    told_lines = [x for *_, sev in rows for x in sev]
+    told_lines = [x for *_, sev, _ in rows for x in sev]
+    b1 = [(rid, e) for rid, *_, errs in rows for e in errs]
     severe = [(rid, f) for rid, f in blocks if told(f, told_lines)]
     recover = [(rid, f) for rid, f in severe if f["fix"] != "refuse"]
     by_class = Counter(str(f["class"]) for _, f in blocks)
@@ -159,14 +164,16 @@ def summary(
         "",
         f"Reports: {len(rows)}. Blocks: {len(blocks)}. Would be notes: {len(notes)} of {len(blocks)}. "
         f"Severe unreachable (blocks, never notes; #1589): {len(severe)}, of which {len(recover)} ask "
-        "`fix: recover`, which `verdict` refuses (only a refusal closes one in its round).",
+        "`fix: recover`, which `verdict` refuses (only a refusal closes one in its round). Recover blocks "
+        f"refused for want of a seen link (B1, #1590): {len(b1)}, in "
+        f"{', '.join(dict.fromkeys(rid for rid, _ in b1)) or 'no report'}.",
         "",
         "## By report",
         "",
         "| report | blocks | would be notes | block classes (kind) | shadow line |",
         "|---|---|---|---|---|",
     ]
-    for rid, ls, shadow, _ in rows:
+    for rid, ls, shadow, *_ in rows:
         bl = [f for f in ls if f["mark"] == "block"]
         kinds = ", ".join(f"{f['class']} ({f['kind']})" for f in bl)
         out.append(
@@ -187,6 +194,13 @@ def summary(
         if told(f, told_lines):
             label = f"block, severe {f['severe']} unreachable (fix: {f['fix']})"
         out.append(f"| {rid} | {f['class']} | {f['kind']} | `{f['at']}` | {label} |")
+    out += ["", "## B1: recover refused for want of a seen link (#1590)", ""]
+    out += [f"- {rid}: {e}" for rid, e in b1]
+    out += [
+        "",
+        "B2, the round count, runs on posted rounds, so `verdict` itself replays it: "
+        "gh1459.precondition.md.",
+    ]
     return "\n".join(out) + "\n"
 
 

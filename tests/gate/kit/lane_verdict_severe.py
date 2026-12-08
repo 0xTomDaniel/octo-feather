@@ -108,12 +108,15 @@ class Tape:
         self.lane.s.gh.store("tape.json", self.out)
 
     def comment(self, verdict: str, report: str, line: str, shadow: str = "") -> str:
-        """The verdict comment on J, round 1 (B..J) its VERDICT, its header holding LINE."""
+        """The verdict comment on J, round 1 (B..J) its VERDICT, its header holding LINE; a blocking
+        round keeps its robustness block's class (#1590)."""
         h = self.h
+        robust = "  - Robustness blocks: lost-edit\n" if verdict == "blocking" else ""
         return (
             f"<!-- octo-feather-review-verdict -->\n## Code review verdict\n\nHead: {h['j']}\n"
             f"PR head: {h['h2']}\nVerdict: {verdict}\nChecks: none\n{line}\n{shadow}\n### Rounds"
-            f"\n\n- Round 1: {h['b']}..{h['j']}, full, verdict {verdict}\n  - Checks: none\n\n"
+            f"\n\n- Round 1: {h['b']}..{h['j']}, full, verdict {verdict}\n  - Checks: none\n"
+            f"{robust}\n"
             f"### Findings\n\n{report}Range: {h['b']}..{h['j']}\n"
         )
 
