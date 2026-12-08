@@ -13,6 +13,13 @@ refused: a recorded gate peak over the filesystem's size: `need gate` exits 75 w
 the need and its source run, and the holders: a stale root and a live one by size with their state,
 and the largest entry beside the factory dir; `run gate` refuses at once, exit 75, the same report
 on stderr, its command never run; a qc run (no such peak) still runs.
+memory: in a kit copy whose gate-budget.toml seeds [memory_need] run 3 GiB, worker 500 MiB,
+supervisor 1 GiB: with nothing recorded, `need gate` prints the run default beside the default disk
+need, and `need --role implementer` and `--role supervisor` their class's default (implementer a
+worker); a gate line with a 4 MiB memory peak (a line with none passed over) makes `need gate`'s
+memory need 5.0 MB from that line, its number named, its disk need as before; two implementer
+agent lines (agent-peak) of 200 and 300 MiB make the implementer's need 375.0 MB from the larger's
+line, a code-reviewer's line aside; `need` with both or neither of KIND and --role is refused.
 check_tests: a kit copy's `just check-tests` (gate_scratch.py's world) green records a gate peak
 `need gate` names; with a gate peak no filesystem holds recorded after it, the next `just
 check-tests` refuses at once, non-zero, with the df line, the need and the holders, and no item
@@ -24,6 +31,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import time
@@ -200,6 +208,98 @@ def refused(s: Scratch) -> None:
         live.wait()
 
 
+MEMORY_BUDGET = """[oom_score_adj]
+run = 900
+worker = 700
+supervisor = 500
+[memory_need]
+run = 3221225472
+worker = 524288000
+supervisor = 1073741824
+"""
+
+
+def memory_kit(s: Scratch) -> str:
+    """A kit copy of what `need` reads (the command, herdr_scope.py, gate-budget.toml with
+    MEMORY_BUDGET's seeded defaults); its command's path."""
+    k = s.root / "kit"
+    assets = k / ".agents" / "skills" / "herdr-comms" / "assets"
+    assets.mkdir(parents=True)
+    (k / "scripts").mkdir()
+    shutil.copy2(ROOT / "scripts" / "octo-feather-scratch", k / "scripts")
+    shutil.copy2(ROOT / ".agents/skills/herdr-comms/assets/herdr_scope.py", assets)
+    (k / "gate-budget.toml").write_text(MEMORY_BUDGET)
+    return str(k / "scripts" / "octo-feather-scratch")
+
+
+def agent_line(s: Scratch, cmd: str, role: str, pane: str, peak: int) -> None:
+    """An agent's line, as herdr-close records one (agent-peak), session s-N for pane w1:pN."""
+    unit = f"octo-feather-agent-{pane}-0123abcd.scope"
+    who = [f"--role={role}", "--class=worker", f"--pane={pane}", f"--session=s-{pane[4:]}"]
+    s.run([cmd, "agent-peak", *who, f"--scope={unit}", f"--memory-peak={peak}", "--ended=close"])
+
+
+def memory(s: Scratch) -> None:
+    world(s)
+    cmd = memory_kit(s)
+    peaks = s.root / "state" / "octo-feather" / "scratch-peaks.jsonl"
+    fresh = s.run([cmd, "need", "gate"]).out
+    assert "need: 2.0 GB for a gate run (the default 2.0 GB: no gate run measured yet" in fresh
+    assert (
+        "memory: 3.0 GB for a gate run (the seeded default for a run, gate-budget.toml"
+        f" [memory_need] run; no gate run with a memory peak in {peaks})"
+    ) in fresh, fresh
+    for role, n, cls in (
+        ("implementer", "500.0 MB", "worker"),
+        ("supervisor", "1.0 GB", "supervisor"),
+    ):
+        got = s.run([cmd, "need", "--role", role]).out
+        assert got == (
+            f"memory: {n} for role {role} (the seeded default of its class {cls}, gate-budget.toml"
+            f" [memory_need] {cls}; no {role} agent's peak in {peaks})"
+        ), got
+
+    huge(s, "gate", 1 << 20)  # line 1: a disk peak, no memory peak
+    with peaks.open("a") as out:  # line 2: the PEAKS form with a memory peak
+        line = {
+            "kind": "gate",
+            "start": "2026-12-08T01:00:00Z",
+            "end": time.time(),
+            "cwd": "/w",
+            "pid": 2,
+            "exit": 0,
+            "peak": 2 << 20,
+            "memory_peak": 4 << 20,
+            "samples": 3,
+            "parent": None,
+        }
+        out.write(json.dumps(line) + "\n")
+    got = s.run([cmd, "need", "gate"]).out
+    assert (
+        "memory: 5.0 MB for a gate run (memory peak 4.0 MB + 25% margin; the largest of 1 gate"
+        " run with a memory peak in the last 7 days: started 2026-12-08T01:00:00Z in /w, exit 0;"
+        f" line 2 of {peaks})"
+    ) in got, got
+    assert "need: 2.5 MB for a gate run (peak 2.0 MB + 25% margin;" in got, got
+
+    agent_line(s, cmd, "implementer", "w1:p1", 200 << 20)
+    agent_line(s, cmd, "implementer", "w1:p2", 300 << 20)
+    agent_line(s, cmd, "code-reviewer", "w1:p3", 900 << 20)
+    got = s.run([cmd, "need", "--role", "implementer"]).out
+    assert re.fullmatch(
+        r"memory: 375\.0 MB for role implementer \(memory peak 300\.0 MB \+ 25% margin; the"
+        r" largest of 2 implementer agents in the last 7 days: pane w1:p2, session s-2,"
+        rf" ended close at \S+Z; line 4 of {re.escape(str(peaks))}\)",
+        got,
+    ), got
+    assert (
+        "for role supervisor (the seeded default"
+        in s.run([cmd, "need", "--role", "supervisor"]).out
+    )
+    for bad in (["need"], ["need", "gate", "--role", "implementer"]):
+        assert "KIND or --role ROLE" in s.run([cmd, *bad], want=2).err
+
+
 def check_tests(s: Scratch) -> None:
     k, f = gate_world(s)
     e = gate_env(s, f)
@@ -239,4 +339,4 @@ def check_tests(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(follows, refused, check_tests)
+    main(follows, refused, memory, check_tests)

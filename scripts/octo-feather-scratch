@@ -15,6 +15,10 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       The space a KIND run needs against the free space it would start with (below, Space): the df
       line of the filesystem holding the factory dir, the need and the run it was measured on,
       and, when short, what holds the space. Exit 0 when the free space covers the need, else 75.
+      Beside the need, a line naming a KIND run's memory need and its source (Space, Memory need);
+      nothing waits or is refused on memory.
+  octo-feather-scratch need --role ROLE
+      An agent of role ROLE's memory need and its source (Space, Memory need), one line; exit 0.
   octo-feather-scratch run KIND [--] CMD [ARG...]
       Sweeps (as sweep), then refuses (exit 75, the `need KIND` report on stderr, CMD never run)
       when the free space is below KIND's need; else runs CMD with TMPDIR a new root of its own
@@ -122,6 +126,12 @@ no scope of its own or the file was unreadable (Run scope, the bounds).
 An agent's line (#1605): at (UTC), role, class (its [oom_score_adj] class), pane, session, scope
 (its agent scope's unit), memory_peak (that scope's cgroup v2 memory.peak in bytes, read before it
 stopped), ended (close or park); it holds no kind, so no KIND's need counts it.
+Memory need (#1611): a KIND run's, the largest memory_peak among KIND's lines that hold one and
+ended in the last RECENT days, else the latest such line, plus MARGIN, named with its line's
+number in PEAKS; with no such line, the seeded default `run` of gate-budget.toml's [memory_need]
+table. A ROLE agent's, the same over ROLE's agent lines (by at), else the seeded default of ROLE's
+class in [oom_score_adj] (as herdr-spawn reads it: herdr_scope.py role_class). Where the seeded
+defaults come from: that table's comment.
 
 Run scope (#1597; owner ruling 2026-12-07 #1541: an out-of-memory kill inside a run takes the run,
 never its agent's Pi, a sibling agent or the user manager). A run's CMD runs in its own transient
@@ -149,6 +159,7 @@ value cover the gate case.
 from __future__ import annotations
 
 import argparse
+import calendar
 import contextlib
 import fcntl
 import functools
@@ -169,10 +180,10 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, TypeVar, cast
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
 ENV = "OCTO_FEATHER_SCRATCH"
 MARKER = ".octo-feather-scratch.json"
@@ -566,25 +577,74 @@ class Peak:
     exit: int
     peak: int
     parent: str | None  # the root of the run it ran inside
+    memory: int | None = None  # its run scope's memory.peak (Run scope)
+    line: int = 0  # its line's number in PEAKS
 
 
-def peaks() -> list[Peak]:
-    """The recorded peaks, oldest first; a line not of this command's form is passed over."""
+@dataclass(frozen=True)
+class AgentPeak:
+    """An agent's line (Space, An agent's line)."""
+
+    role: str
+    at: str
+    end: float  # AT as seconds since the epoch
+    pane: str
+    session: str
+    ended: str
+    memory: int
+    line: int
+
+
+def peak_lines() -> list[tuple[int, dict[str, object]]]:
+    """PEAKS' JSON object lines with their numbers; a line not JSON is passed over."""
     try:
         lines = (state_dir() / PEAKS).read_text().splitlines()
     except OSError:
         return []
-    out: list[Peak] = []
-    for ln in lines:
+    out: list[tuple[int, dict[str, object]]] = []
+    for i, ln in enumerate(lines, 1):
         try:
             v = cast("object", json.loads(ln))
         except ValueError:
             continue
-        if not isinstance(v, dict) or "role" in v:  # an agent's line: no run kind's (Space)
+        if isinstance(v, dict):
+            out.append((i, cast("dict[str, object]", v)))
+    return out
+
+
+def agent_peaks() -> list[AgentPeak]:
+    """The recorded agents' lines, oldest first; one not of agent-peak's form is passed over."""
+    out: list[AgentPeak] = []
+    for i, m in peak_lines():
+        role, at, pane, session, ended, peak = (
+            m.get(x) for x in ("role", "at", "pane", "session", "ended", "memory_peak")
+        )
+        if not (
+            isinstance(role, str)
+            and isinstance(at, str)
+            and isinstance(pane, str)
+            and isinstance(session, str)
+            and isinstance(ended, str)
+            and isinstance(peak, int)
+        ):
             continue
-        m = cast("dict[str, object]", v)
-        k, start, end, cwd, rc, peak, parent = (
-            m.get(x) for x in ("kind", "start", "end", "cwd", "exit", "peak", "parent")
+        try:
+            end = float(calendar.timegm(time.strptime(at, "%Y-%m-%dT%H:%M:%SZ")))
+        except ValueError:
+            continue
+        out.append(AgentPeak(role, at, end, pane, session, ended, peak, i))
+    return out
+
+
+def peaks() -> list[Peak]:
+    """The recorded peaks, oldest first; a line not of this command's form is passed over."""
+    out: list[Peak] = []
+    for i, m in peak_lines():
+        if "role" in m:  # an agent's line: no run kind's (Space)
+            continue
+        k, start, end, cwd, rc, peak, parent, mem = (
+            m.get(x)
+            for x in ("kind", "start", "end", "cwd", "exit", "peak", "parent", "memory_peak")
         )
         if (
             isinstance(k, str)
@@ -595,7 +655,8 @@ def peaks() -> list[Peak]:
             and isinstance(peak, int)
         ):
             up = parent if isinstance(parent, str) else None
-            out.append(Peak(k, start, float(end), cwd, rc, peak, up))
+            memory = mem if isinstance(mem, int) else None
+            out.append(Peak(k, start, float(end), cwd, rc, peak, up, memory, i))
     return out
 
 
@@ -617,6 +678,82 @@ def need(kind: str) -> tuple[int, str]:
     return int(top.peak * (1 + MARGIN)), (
         f"peak {readable(top.peak)} + {MARGIN:.0%} margin; {within}: started {top.start}"
         f" in {tilde(top.cwd)}, exit {top.exit}; peak by du -skx of its root, {state_dir() / PEAKS}"
+    )
+
+
+MEMORY_TABLE = "memory_need"
+T = TypeVar("T", Peak, AgentPeak)
+
+
+def largest(ps: list[T], of: Callable[[T], int]) -> tuple[T, int]:
+    """The largest by OF of PS that ended in the last RECENT seconds, and how many did; when none
+    did, the latest of PS, and 0."""
+    recent = [p for p in ps if p.end >= time.time() - RECENT]
+    return (max(recent, key=of), len(recent)) if recent else (ps[-1], 0)
+
+
+def seeded(key: str) -> tuple[int, str]:
+    """KEY's seeded memory need in the kit's gate-budget.toml [MEMORY_TABLE], and '', or 0 and
+    why it has none."""
+    import tomllib  # noqa: PLC0415 (as herdr_scope.py: macOS's python3 may predate tomllib)
+
+    where = f"gate-budget.toml [{MEMORY_TABLE}]"
+    try:
+        d = tomllib.loads((KIT / "gate-budget.toml").read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        return 0, f"{where}: {e}"
+    # Checked by hand, not a schema library: this script stays standard-library-only (AGENTS.md).
+    table = cast("object", d.get(MEMORY_TABLE))
+    v = cast("dict[str, object]", table).get(key) if isinstance(table, dict) else None
+    if not isinstance(v, int) or isinstance(v, bool) or v <= 0:
+        return 0, f"{where} {key} = {v!r}: not a byte count above 0"
+    return v, ""
+
+
+def memory_need(kind: str) -> tuple[int, str]:
+    """A KIND run's memory need in bytes and its source (Memory need); 0 and why, with none."""
+    where = state_dir() / PEAKS
+    ps = [p for p in peaks() if p.kind == kind and p.memory is not None]
+    if not ps:
+        n, bad = seeded("run")
+        return n, bad or (
+            f"the seeded default for a run, gate-budget.toml [{MEMORY_TABLE}] run; no {kind} run"
+            f" with a memory peak in {where}"
+        )
+    top, count = largest(ps, lambda p: p.memory or 0)
+    m = top.memory or 0
+    within = (
+        f"the largest of {count} {kind} run{'s' * (count > 1)} with a memory peak in the last 7"
+        " days"
+        if count
+        else f"the latest {kind} run with a memory peak (none in the last 7 days)"
+    )
+    return int(m * (1 + MARGIN)), (
+        f"memory peak {readable(m)} + {MARGIN:.0%} margin; {within}: started {top.start} in"
+        f" {tilde(top.cwd)}, exit {top.exit}; line {top.line} of {where}"
+    )
+
+
+def role_need(role: str) -> tuple[int, str]:
+    """A ROLE agent's memory need in bytes and its source (Memory need); 0 and why, with none."""
+    where = state_dir() / PEAKS
+    ps = [p for p in agent_peaks() if p.role == role]
+    if not ps:
+        cls, bad = herdr_scope().role_class(role)
+        n, bad = (0, bad) if bad else seeded(cls)
+        return n, bad or (
+            f"the seeded default of its class {cls}, gate-budget.toml [{MEMORY_TABLE}] {cls}; no"
+            f" {role} agent's peak in {where}"
+        )
+    top, count = largest(ps, lambda p: p.memory)
+    within = (
+        f"the largest of {count} {role} agent{'s' * (count > 1)} in the last 7 days"
+        if count
+        else f"the latest {role} agent (none in the last 7 days)"
+    )
+    return int(top.memory * (1 + MARGIN)), (
+        f"memory peak {readable(top.memory)} + {MARGIN:.0%} margin; {within}: pane {top.pane},"
+        f" session {top.session}, ended {top.ended} at {top.at}; line {top.line} of {where}"
     )
 
 
@@ -682,8 +819,21 @@ def need_cmd(f: Path, kind: str) -> int:
     if not KIND.fullmatch(kind):
         sys.exit(f"{ME} need: KIND {kind!r}: lowercase letters, digits and dashes")
     ok, lines = space(f, kind)
+    n, how = memory_need(kind)
+    at = next(i for i, ln in enumerate(lines) if ln.startswith("need: ")) + 1
+    lines.insert(at, f"memory: {readable(n)} for a {kind} run ({how})" if n else f"memory: {how}")
     sys.stdout.write("".join(f"{ln}\n" for ln in lines))
     return 0 if ok else SHORT
+
+
+def role_need_cmd(role: str) -> int:
+    if not KIND.fullmatch(role):
+        sys.exit(f"{ME} need: ROLE {role!r}: lowercase letters, digits and dashes")
+    n, how = role_need(role)
+    if not n:
+        sys.exit(f"{ME} need: {how}")
+    sys.stdout.write(f"memory: {readable(n)} for role {role} ({how})\n")
+    return 0
 
 
 def tree(f: Path, d: Path) -> list[Path]:
@@ -1095,7 +1245,8 @@ def main() -> int:
     sub.add_parser("list")
     sub.add_parser("sweep")
     n = sub.add_parser("need")
-    n.add_argument("kind")
+    n.add_argument("kind", nargs="?")
+    n.add_argument("--role")
     r = sub.add_parser("run")
     r.add_argument("kind")
     r.add_argument("command", nargs=argparse.REMAINDER)
@@ -1133,7 +1284,10 @@ def main() -> int:
         cmd = cast("list[str]", a.command)
         return run(f, cast("str", a.kind), cmd[1:] if cmd[:1] == ["--"] else cmd)
     if a.cmd == "need":
-        return need_cmd(f, cast("str", a.kind))
+        kind, role = cast("str | None", a.kind), cast("str | None", a.role)
+        if (kind is None) == (role is None):
+            n.error("one of KIND or --role ROLE")
+        return need_cmd(f, kind) if kind is not None else role_need_cmd(cast("str", role))
     if a.cmd == "keep":
         return keep(f, cast("Path", a.path))
     return listing(f)
