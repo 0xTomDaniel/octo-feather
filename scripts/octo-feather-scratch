@@ -102,8 +102,10 @@ a capability this one lacks (ptrace(2); systemd --user); nor is a refusal of a p
 zombie (no memory: it uses nothing), each reason read after the refusal. A blind sweep removes only
 what a lock alone proves: kept roots over the bound, under their lock. It leaves stale, agent,
 parked and checkout roots (a checkout may be hidden by a mount too), one line naming why and how
-many it left; a later sweep that sees removes them. A blind run's end and `close` leave the root
-likewise, one line naming it and why. Without /proc (macOS) lsof answers, as above.
+many it left; a later sweep that sees removes them. A blind `close` leaves the root likewise, one
+line naming it and why. A blind run's end leaves its own root and says nothing: a run's output is
+CMD's own (a caller such as qc reads CMD's last line), and the root, stale once the run ended, is
+named by the seeing sweep that removes it. Without /proc (macOS) lsof answers, as above.
 
 A removal never crosses a mount: a root with a mount point at or under it (this namespace's
 /proc/self/mountinfo) is left, named.
@@ -442,9 +444,6 @@ def discard(d: Path, wait: float = 0) -> int | None:
     """D removed only under its lock, taken exclusive, with no process using it (docstring,
     Liveness), waiting up to WAIT seconds for its users to end; its size when removed, else None,
     D left and named in use (a later sweep removes it once unused) or held by a mount."""
-    if why := blind():
-        say(f"{d} left: the /proc scan is blind, {why}; a later sweep that sees removes it unused")
-        return None
     end = time.monotonic() + wait
     while True:
         with locked(d) as free:
@@ -822,7 +821,10 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
         return rc
     finally:
         os.close(fd)
-        discard(d, END_WAIT)  # a process CMD started, still working in it, keeps it (code review)
+        # a process CMD started, still working in it, keeps it (code review); blind: left unsaid,
+        # CMD's output its own (docstring, Blind)
+        if not blind():
+            discard(d, END_WAIT)
 
 
 def keep(f: Path, path: Path) -> int:
@@ -893,8 +895,11 @@ def park(f: Path, sessions: list[str]) -> int:
 
 
 def close(f: Path, sessions: list[str]) -> int:
+    why = blind()
     for r in (r for s in sessions for r in agent_roots(f, s)):
-        if (n := discard(r.path, CLOSE_WAIT)) is not None:
+        if why:
+            say(f"{r.path} left: the /proc scan is blind, {why}; a sweep that sees removes it")
+        elif (n := discard(r.path, CLOSE_WAIT)) is not None:
             say(f"removed {r.path} ({readable(n)}, {r.kind}; its agent {r.pane} closed)")
     return 0
 

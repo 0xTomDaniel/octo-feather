@@ -7,9 +7,11 @@ the dir holding a checkout mounted over by an empty tmpfs. The factory dir is th
 blind: in one factory, an agent root whose agent (a process, TMPDIR the root, as herdr-spawn gives
 Pi) lives, a live run's root and a checkout's root, the first two aged 20 minutes (past MIN_AGE),
 and three kept roots of kind k. In the namespace: `run k` keeping a fourth (its sweep, keep's
-sweep and its own end), then `close` of the live agent's session. Each of the three roots stays;
-the oldest kept root, over the bound, goes (its lock alone proves it); the sweep, the run's end
-and the close each say, in one line, that the scan is blind and why."""
+sweep and its own end; its command's last stderr line LAST), then `close` of the live agent's
+session. Each of the three roots stays; the oldest kept root, over the bound, goes (its lock alone
+proves it); the sweep and the close each say, in one line, that the scan is blind and why; the
+run's end leaves its own root unsaid, so the run's last stderr line is its command's (qc reads it
+as the step a demo could not run)."""
 
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ CMD = str(ROOT / "scripts" / "octo-feather-scratch")
 MARKER = ".octo-feather-scratch.json"  # the marker (octo-feather-scratch --help, Files)
 AGED = 20 * 60  # seconds: past MIN_AGE (octo-feather-scratch --help, sweep)
 KEEP = 'mkdir "$TMPDIR/ev" && "$0" keep "$TMPDIR/ev"'  # $0: the command, CMD
+LAST = "demo: a step it needs could not run here"
 
 
 def aged(root: Path) -> None:
@@ -64,7 +67,8 @@ def blind(s: Scratch) -> None:
         assert run_root.parent == f, f"run root {run_root}: want it in {f}"
         for r in (agent_root, run_root):
             aged(r)
-        ran = in_namespace(s, s.home, CMD, "run", "k", "--", "sh", "-c", KEEP, CMD)
+        last = f'echo "$TMPDIR"; {KEEP} && echo "{LAST}" >&2'
+        ran = in_namespace(s, s.home, CMD, "run", "k", "--", "sh", "-c", last, CMD)
         closed = in_namespace(s, s.home, CMD, "close", session)
         said = f"run k: exit {ran.returncode}\n{ran.stderr}\n"
         said += f"close: exit {closed.returncode}\n{closed.stderr}"
@@ -85,8 +89,10 @@ def blind(s: Scratch) -> None:
     swept = [ln for ln in blinds if ln.startswith("octo-feather-scratch: sweep: ")]
     assert swept, f"no sweep line naming why: {said}"
     assert all("in a user namespace" in ln for ln in swept), said
-    ended = [ln for ln in blinds if " left: " in ln]
-    assert len(ended) == 1, f"want the run's end to name its root left: {said}"
+    assert ran.stderr.splitlines()[-1:] == [LAST], f"want its command's line last: {said}"
+    own = Path(ran.stdout.splitlines()[0])
+    assert own.parent == f, f"run k's root {own}: want it in {f}"
+    assert own.is_dir(), f"run k's own root {own} removed at its blind end: {said}"
     told = [ln for ln in closed.stderr.splitlines() if "/proc scan is blind" in ln]
     left = f"octo-feather-scratch: {agent_root} left: "
     assert [ln[: len(left)] for ln in told] == [left], f"want the close to name it left: {said}"
