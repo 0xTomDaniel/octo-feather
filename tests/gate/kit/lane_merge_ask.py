@@ -572,7 +572,18 @@ def merge_ask_passes(s: Scratch) -> None:
     classes = "Review check classes (from the verdict comment, docs/adr/0008):"
     rounds = "Review rounds (from the verdict comment, issue-lifecycle #lanes-one-head):"
     full = f"- Round 1: {ln.b[:12]}..{ln.j[:12]} full, verdict clear"
-    assert lines[-6:] == [classes, "- Checks: none", "", rounds, full, "  - Checks: none"], out
+    facts = lines.index(
+        "Review facts (beside the review verdict, issue-lifecycle #lanes-review-findings):"
+    )
+    assert lines[facts - 7 : facts] == [
+        classes,
+        "- Checks: none",
+        "",
+        rounds,
+        full,
+        "  - Checks: none",
+        "",
+    ], out
     assert f"Review verdict: {ln.url}" in lines, out
     assert "Notes" not in out, out
     assert "Summary" not in out, out
