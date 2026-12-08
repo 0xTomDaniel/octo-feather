@@ -1955,13 +1955,18 @@ SWEEP_DEADLINE = 180.0
 
 
 class SweepIncompleteError(Exception):
-    """A sweep past SWEEP_DEADLINE: the dirs whose find had not ended."""
+    """A sweep that did not read every tree: past SWEEP_DEADLINE, or a find that ended abnormally (skill_walk).
+    PENDING names each tree unread, with why."""
 
     def __init__(self, pending: list[str], nd: int) -> None:
-        super().__init__(
-            f"{len(pending)} trees unread after {SWEEP_DEADLINE:.0f} s ({nd} dirs read)"
-        )
+        super().__init__(f"{len(pending)} trees unread ({nd} dirs read)")
         self.pending, self.nd = pending, nd
+
+
+# The one error a sweep's find may report and still have read its tree whole: a dir it could not open (GNU find's
+# message, in the C locale, for EACCES, prefixed with the argv[0] find was run as). A dir the judge cannot list holds
+# nothing it can read (sweep()).
+FIND_DENIED = re.compile(r"^(?:\S*/)?find: .*: Permission denied$")
 
 
 def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], int]:
@@ -1972,8 +1977,15 @@ def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], i
     once; on a CI runner's cold network disk one reader took 127 s for 165,000 dirs, 2.7 s of it CPU (#1559, CI run
     48002806579), so the trees two levels below each root are read by up to SWEEP_JOBS find processes at once.
     Readable is access(2) (find -readable), so no file is opened: a FIFO named SKILL.md cannot block the walk.
-    Bounded by design: past SWEEP_DEADLINE the finds still running are killed and SweepIncompleteError names their
-    trees, so a stuck mount fails the run by name, never hangs it."""
+    A find counts only when it ended whole: GNU find exits 0 when every file was processed, greater than 0 on any
+    error (find(1), EXIT STATUS), so exit 0 is accepted, exit 1 only when each line on its stderr (LC_ALL=C) is a
+    permission-denied one (FIND_DENIED); a find killed by a signal, or any other exit or message, raises
+    SweepIncompleteError naming the tree and why, never a partial list taken as the inventory. Bounded by design:
+    the clock starts at the call; past SWEEP_DEADLINE the walk stops, the finds still running are killed, and
+    SweepIncompleteError names their trees, so a stuck mount fails the run by name. Stated limit: a scandir of the top
+    two levels (the roots and their children, read here before any find) blocked in the kernel is not interruptible;
+    the deadline is checked between them."""
+    end = time.monotonic() + SWEEP_DEADLINE
     skip = {uc, *prune} - {""}
 
     def kids(d: str) -> tuple[list[str], list[str]]:
@@ -1996,7 +2008,11 @@ def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], i
     level = done
     for _ in range(2):  # the top two levels here, the trees below them one find each
         nxt: list[str] = []
-        for d in level:
+        for i, d in enumerate(level):
+            if time.monotonic() > end:
+                raise SweepIncompleteError(
+                    [f"{x} (past {SWEEP_DEADLINE:.0f} s)" for x in level[i:]], nd
+                )
             sub, md = kids(d)
             nd += 1
             found += md
@@ -2022,20 +2038,27 @@ def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], i
         return ["find", "-P", d, *(["(", *pr, ")", "-prune", "-o"] if pr else []), *tail]
 
     out: dict[str, subprocess.Popen[bytes]] = {}
-    end = time.monotonic() + SWEEP_DEADLINE
     lock = threading.Lock()
+    fenv = {**os.environ, "LC_ALL": "C"}  # find's messages as FIND_DENIED reads them
 
-    def one(d: str) -> bytes:
-        p = subprocess.Popen(cmd(d), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    def one(d: str) -> bytes | str:
+        """D's find output, or why it is not a whole read of D."""
+        p = subprocess.Popen(cmd(d), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=fenv)
         with lock:
             out[d] = p
         try:
-            data, _ = p.communicate(timeout=max(0.0, end - time.monotonic()))
+            data, err = p.communicate(timeout=max(0.0, end - time.monotonic()))
         except subprocess.TimeoutExpired:
             p.kill()
             p.wait()
-            raise
-        return data
+            return f"past {SWEEP_DEADLINE:.0f} s"
+        rc = p.returncode
+        bad = [ln for ln in err.decode(errors="replace").splitlines() if not FIND_DENIED.match(ln)]
+        if rc < 0:
+            return f"find killed by signal {-rc}"
+        if rc == 0 or (rc == 1 and not bad and err):
+            return data
+        return f"find exit {rc}" + (f": {bad[0][:200]}" if bad else "")
 
     from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415  # only a sweep needs it
 
@@ -2045,8 +2068,11 @@ def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], i
         for d, f in futs.items():
             try:
                 data = f.result(timeout=max(0.0, end - time.monotonic()) + 5)
-            except Exception:  # noqa: BLE001  # TimeoutExpired, or the pool's own timeout: the tree unread
-                late.append(d)
+            except Exception as e:  # noqa: BLE001  # the pool's own timeout, or find not started: the tree unread
+                late.append(f"{d} ({type(e).__name__}: {e})")
+                continue
+            if isinstance(data, str):
+                late.append(f"{d} ({data})")
                 continue
             for x in data.split(b"\0"):
                 if x == b"D":
