@@ -1,0 +1,9 @@
+{
+ "tape": "merge-mode-allowed.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "about": "the realcase repository's merge commit setting as the kickoff check reads it, merge commits allowed (scripts/octo-feather-accepted; tests/gate/kit/merge_mode.py, spec_pr.py prototype)",
+ "commands": [
+  ["gh", "repo", "view", "--json", "mergeCommitAllowed"]
+ ],
+ "want": "{\"mergeCommitAllowed\":true}\n"
+}
