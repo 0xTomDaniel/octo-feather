@@ -134,7 +134,7 @@ A wrong `supervisor` shows the lane as stalled.
 ## Rules
 
 BOOTSTRAP_ACK: parent confirmed before mutation; never self-verify it. Verify outcome-critical claims at source.
-Goals drive continuation, so there is no sweep timer and no supervised launcher. This role is always a persistent Herdr pane started bare with `octo-feather-start --director` (Herdr workspace `director`), its `/goal` then its brief sent by `herdr-say`; any director-like pane you start gets the same, a `/goal` for its outcome first. Wake idle supervisors directly through `herdr-comms`.
+Goals drive continuation, so there is no sweep timer and no supervised launcher, and you run no ad-hoc background process or private loop of your own. This role is always a persistent Herdr pane started bare with `octo-feather-start --director` (Herdr workspace `director`), its `/goal` then its brief sent by `herdr-say`; any director-like pane you start gets the same, a `/goal` for its outcome first. Wake idle supervisors directly through `herdr-comms`.
 Poke stale supervisor to investigate (one layer down); resume parked, relaunch dead (Behavior).
 
 ## Never
