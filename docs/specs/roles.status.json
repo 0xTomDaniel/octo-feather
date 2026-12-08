@@ -34,8 +34,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261208T022721Z-0fa32b19",
-      "commit": "3cb122417cbd15c795e9f99060371b966d46dd2c",
+      "record": "20261208T020747Z-75e0fe26",
+      "commit": "0e45feea97b01b0d6987bb79e3b78a4cb4066359",
       "tests": [
         "tests/web-tools.sh"
       ]
