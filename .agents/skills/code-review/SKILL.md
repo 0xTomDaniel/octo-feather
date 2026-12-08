@@ -69,13 +69,13 @@ Owners: none
 
 `Range: <from>..<to>` names the diff the review read, each end a commit sha: `<from>` the fixed point step 1 pinned, `<to>` the head reviewed. A review of the whole lane gives the commit of main it diffed from; a review of only what changed since an earlier posted round gives that round's head. `octo-feather-lane verdict` refuses a report without it (its `--help`, verdict). Failure example: PR #1216's round 3 read only `git diff ffba6ee7 2dc6f718`, said so in prose, and was posted as the whole lane's verdict, `Checks: none` (#1219).
 
-**Findings.** Each finding is one line holding only its fields, `Finding: block|note | class: <tag> | kind: rule|criterion|test|robustness | at: <path[:line] or public command>`, then its kind's fields; its explanation and consequence go on the lines below it, never on the `Finding:` line (failure example: the #1588 smoke reviewer ended both lines with its prose, so `breaks:` swallowed it and the other line was refused). The kind follows the demonstration, never what the finding cites:
+**Findings.** Each finding is one line holding only its fields, `Finding: block|note | class: <tag> | kind: rule|criterion|test|robustness | at: <path[:line] or public command>`, then its kind's fields; its explanation and consequence go on the lines below it, never on the `Finding:` line (failure example: the #1588 smoke reviewer ended both lines with its prose, so `breaks:` swallowed it and the other line was refused). Which kind a finding is, and which blocks the verdict comment labels as would-be notes: issue-lifecycle spec `#lanes-review-findings` in the kit. Each kind's fields:
 
-- `rule` or `criterion`: the diff itself breaches it, no starting state needed; add `| breaks: <owner: path and section, spec#anchor, ADR>`, `at:` the line that breaches it.
-- `test`: a named test fails; add `| test: <test id>`.
-- `robustness`: a reproduction from a starting state, whatever rule or criterion it cites; add `| from: <the starting state> | planted: none|<what of that state you set by hand> | flow: <the public command that produces it> | fix: refuse|recover` (`flow` needed when `planted` is none), and `| seen: <url of a real occurrence>`, `| severe: data-loss|security` when so.
+- `rule` or `criterion`: `| breaks: <owner: path and section, spec#anchor, ADR>`, `at:` the line that breaches it.
+- `test`: `| test: <test id>`.
+- `robustness`: `| from: <the starting state> | planted: none|<what of that state you set by hand> | flow: <the public command that produces it> | fix: refuse|recover` (`flow` needed when `planted` is none), and `| seen: <url of a real occurrence>`, `| severe: data-loss|security` when so.
 
-`octo-feather-lane verdict` refuses `Verdict: blocking` with no `Finding: block` line, a line missing a field its kind needs, and a rule, criterion or test line carrying `from`, `planted`, `flow`, `fix` or `seen`: a block with a reproduction is robustness. It labels in the verdict comment each robustness block whose state you set by hand, or that no public command produces, as one that would be a note (issue-lifecycle spec `#lanes-review-findings` in the kit); your verdict stands. Example:
+Only a robustness line carries `from`, `planted`, `flow`, `fix` or `seen`. `octo-feather-lane verdict` refuses a line in another form, and `Verdict: blocking` with no `Finding: block` line (its `--help`, verdict). Example:
 
 ```
 Finding: block | class: prose-duty | kind: rule | at: agents/supervisor.md:60 | breaks: docs/adr/0008 Duties
