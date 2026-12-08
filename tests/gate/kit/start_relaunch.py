@@ -25,6 +25,7 @@ step: comms #director-relaunch)."""
 
 from __future__ import annotations
 
+import configparser
 import json
 import os
 import re
@@ -32,6 +33,7 @@ import secrets
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
@@ -134,6 +136,58 @@ def relaunch_short_wait(s: Scratch) -> None:
 AGENT_SCOPE = re.compile(
     r"/user@\d+\.service/(?:.*/)?octo-feather-agent-(w[^/]*:p[^/]*)-[0-9a-f]{8}\.scope$"
 )
+AGENT_UNIT = re.compile(r"octo-feather-agent-(w[^/]*:p[^/]*)-[0-9a-f]{8}\.scope")
+UNIT_NAME = re.compile(r"[A-Za-z0-9:_.\\@-]+\.[a-z]+")  # a unit name: systemd.unit(5)
+
+
+class _Repeated(dict[str, object]):
+    """configparser's dict_type that keeps each assignment of a repeated key (a unit file may
+    repeat one: systemd.syntax(7)), so its value reads back one assignment per line."""
+
+    def __setitem__(self, key: str, value: object) -> None:
+        old = self.get(key)
+        if isinstance(old, list) and isinstance(value, list):
+            cast("list[object]", old).extend(cast("list[object]", value))
+        else:
+            super().__setitem__(key, value)
+
+
+@dataclass(frozen=True)
+class RunUnit:
+    """A transient unit file's [Unit] section as this test uses it: the units BindsTo= names."""
+
+    binds_to: tuple[str, ...]
+
+
+def run_unit(unit: Path) -> RunUnit:
+    """UNIT, a transient unit file systemd wrote, parsed and validated once, here: an INI
+    (systemd.syntax(7)) read by stdlib configparser, with repeated keys kept, '=' its only
+    delimiter, keys case-sensitive and no interpolation; [Unit] BindsTo= each assignment a list
+    of unit names, an empty one resetting it, as systemd.unit(5) reads it. The kit's scripts stay
+    stdlib-only (AGENTS.md Rules; quality spec #edge-validation-kit): that is the reason this
+    check is hand-written. A file that does not parse, or a field that does not validate, fails
+    the scenario naming the file and the field."""
+    ini = configparser.RawConfigParser(
+        dict_type=_Repeated,  # pyright: ignore[reportArgumentType]
+        strict=False,
+        delimiters=("=",),
+        comment_prefixes=("#", ";"),
+        empty_lines_in_values=False,
+        interpolation=None,
+    )
+    ini.optionxform = str  # type: ignore[assignment,method-assign]
+    try:
+        ini.read_string(unit.read_text(), source=str(unit))
+    except configparser.Error as e:
+        msg = f"{unit}: not a unit file: {e}"
+        raise AssertionError(msg) from e
+    assert ini.has_section("Unit"), f"{unit}: no [Unit] section: {ini.sections()}"
+    names: list[str] = []
+    for line in ini.get("Unit", "BindsTo", fallback="").splitlines():
+        names = names + line.split() if line.strip() else []
+    bad = [n for n in names if not UNIT_NAME.fullmatch(n)]
+    assert not bad, f"{unit}: [Unit] BindsTo: not a unit name: {bad}"
+    return RunUnit(binds_to=tuple(names))
 
 
 def bus() -> bool:
@@ -151,10 +205,9 @@ def own_agent_scope() -> str:
     if m := AGENT_SCOPE.search(cg):
         return m.group(1)
     unit = Path(f"/run/user/{os.getuid()}/systemd/transient") / cg.rsplit("/", 1)[-1]
-    binds = unit.read_text() if "/user@" in cg and unit.is_file() else ""
-    bound = r"^BindsTo=octo-feather-agent-(w[^/]*:p[^/]*)-[0-9a-f]{8}\.scope$"
-    m = re.search(bound, binds, re.MULTILINE)
-    return m.group(1) if m else ""
+    binds = run_unit(unit).binds_to if "/user@" in cg and unit.is_file() else ()
+    panes = [m.group(1) for b in binds if (m := AGENT_UNIT.fullmatch(b))]
+    return panes[0] if panes else ""
 
 
 def relaunch_own_scope(s: Scratch) -> None:
