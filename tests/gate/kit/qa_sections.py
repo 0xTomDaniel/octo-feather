@@ -2718,7 +2718,9 @@ def shape(s: Scratch) -> None:
     q.run(
         0, C, str(ev)
     )  # a neighbour skill's path, the skill's name in prose, a JSON object that is no fact (schema.md, Leaks)
-    shape_rt(q)
+    shape_facts(q)
+    # last: the malformed suite octo-feather-qa then refuses
+    b('c[0]["role"] = "nobody"', "case reads: field role: no kit role agents/nobody.md")
     out = q.run(2, Q, "--evals", str(t / "evals"))
     if not grep("field role: no kit role", out) or grep("qa: run ", out):
         fail(f"evals ran a malformed suite: {out}")
@@ -2727,8 +2729,17 @@ def shape(s: Scratch) -> None:
     )
 
 
+def shape_roles(s: Scratch) -> None:
+    """tests/qa-shape-rt.sh: the shape check's role-transcript fields, its own gate item so each
+    shape item stays within the CPU budget."""
+    q = Qa(s)
+    q.rt()
+    shape_rt(q)
+    say("qa-shape-rt: ok (shape check names case and field for role-transcript fields)")
+
+
 def shape_rt(q: Qa) -> None:
-    """tests/qa-shape.sh: role-transcript fields and facts."""
+    """tests/qa-shape-rt.sh: role-transcript fields."""
     t = q.t
     rtg = t / "rt-good"
     b = q.bad
@@ -2836,7 +2847,6 @@ def shape_rt(q: Qa) -> None:
         "rt",
     )
     b('del e["incl"]["facts"][0]["field"]', "case incl fact #1: field field: missing", rtg, "rt")
-    shape_facts(q)
 
 
 def shape_facts(q: Qa) -> None:
@@ -3000,11 +3010,9 @@ def shape_facts(q: Qa) -> None:
     _, se = data.sent(q)  # its cases' grading: tests/qa-sent.sh
     for code, refusal in se:  # schema.md, Facts, Sent
         b(code, refusal, t / "sent-good", "sent")
-    # last: the malformed suite octo-feather-qa then refuses (shape)
-    b('c[0]["role"] = "nobody"', "case reads: field role: no kit role agents/nobody.md")
 
 
 if __name__ == "__main__":
     skip_on_macos()
     main(qa, baseline, before_tool, bench, capture, declared, fixture_base, fixture_baseline, history, host_skill, isolation, judgment_shape,
-         kit_ref, overlay, ran, ran_prototype, review, rt, rt_targets, runs, self_repo, sent, shape, target_skill)  # fmt: skip
+         kit_ref, overlay, ran, ran_prototype, review, rt, rt_targets, runs, self_repo, sent, shape, shape_roles, target_skill)  # fmt: skip
