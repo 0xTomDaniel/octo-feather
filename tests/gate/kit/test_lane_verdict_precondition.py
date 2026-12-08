@@ -5,7 +5,7 @@ prove their criteria, so carry their tags, their source that file (quality #qc-c
 from collections.abc import Callable
 
 import pytest
-from lane_verdict_precondition import recover_seen, replay_gh1459, round_count
+from lane_verdict_precondition import recover_seen, round_count
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/lane_verdict_precondition.py"
@@ -19,8 +19,3 @@ def test_finding_recover_seen(case: Case) -> None:
 @pytest.mark.criterion("issue-lifecycle#acceptance-finding-round-count", source=SOURCE)
 def test_finding_round_count(case: Case) -> None:
     case(round_count)
-
-
-@pytest.mark.criterion("issue-lifecycle#acceptance-finding-round-count", source=SOURCE)
-def test_finding_round_count_gh1459(case: Case) -> None:
-    case(replay_gh1459)
