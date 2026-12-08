@@ -44,12 +44,34 @@ PR's, zt1:p1, idle) under the kit's herdr-say, a kit install whose origin is the
 call goes to the real gh through a logger (the testkit's recording format: the request line,
 `--body-file -` standing as its stdin's text; stdout, stderr, exit; a source naming this script;
 the home path scrubbed to `~`). Writes to GitHub, realcase only: live-loop, #90's body edited and
-#90 merged; main, spec/gh1614-merge pushed, its PR opened, its body edited, it merged.
+#90 merged; main, spec/gh1614-merge pushed, its PR opened, its body edited, it merged. Each gh
+answer this script itself reads (a PR's body, a PR number, the tape it resumes) is validated once
+before use, naming what it rejects.
+
+Prior art (quality #acceptance-prior-art-extends; what this script uses and extends):
+- The real gh, 2.102.0 (2026-09-30), the box's: every recording is its own answer, unmodified.
+- The testkit's recording format and replay (tests/gate/kit/testkit/gh.py, its tape mode), the
+  kit's one mechanism for gh answers: this script writes it unchanged, one list per phase in one
+  JSON object, the form testkit/recordings/merge-tier-1257.json already has (a named list per
+  scenario); the logger is record-live-loop-pr's (#1613), the request line as gh.py logs it.
+- testkit/capture.py, the testkit's recorder of committed scenarios, is read-only by design: its
+  logging gh refuses every write. This demo's phases write (a body edit, a merge), so it cannot
+  run them; record-live-loop-pr's write-capable logger is reused instead, as #1613 did.
+- pytest 9.1.1 and pytest-xdist 3.8.0 (uv.lock) run the tests that replay the tapes; the
+  verify-octo-feather drive replays them the same way.
+- A maintained recorder covering this was searched for: vcrpy 9.4.2 (MIT, released 2026-11-02,
+  6 maintainers) and pytest-recording 0.15.0 (2026-11) record HTTP made inside the Python process
+  through the libraries they patch; go-vcr (BSD-2) records inside Go code. gh is a Go binary run
+  as a subprocess, so none of them sees its calls without rebuilding gh; recording at gh's
+  command line, the edge the kit's commands call, is what gh.py replays.
+- Python's standard library (json, subprocess, re, pathlib): a kit script, stdlib only where the
+  standard library covers the job (AGENTS.md, infrastructure), as here.
 """
 
 import datetime as dt
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -94,6 +116,29 @@ def sh(*cmd: str, cwd: Path | None = None, env: dict[str, str] | None = None) ->
     if p.returncode:
         sys.exit(f"{' '.join(cmd)}: {p.stderr.strip()}")
     return p.stdout.strip()
+
+
+def pr_body(n: str) -> str:
+    """PR N's body as `gh pr view N --json body` answers it, validated once: one JSON object
+    holding exactly `body`, a string; else exit naming what was rejected."""
+    said = sh("/usr/local/bin/gh", "pr", "view", n, "-R", REPO, "--json", "body")
+    try:
+        raw: object = json.loads(said)
+    except ValueError as e:
+        sys.exit(f"gh pr view {n} --json body printed no JSON ({e}): {said[:200]!r}")
+    if not isinstance(raw, dict) or set(raw) != {"body"}:
+        sys.exit(f"gh pr view {n} --json body: not an object of exactly `body`: {said[:200]!r}")
+    body = raw["body"]
+    if not isinstance(body, str):
+        sys.exit(f"gh pr view {n} --json body: field body {body!r} is no string")
+    return body
+
+
+def pr_number(said: str, what: str) -> str:
+    """SAID, WHAT's answer, as a PR number (a positive integer's digits); else exit naming it."""
+    if not re.fullmatch(r"[1-9][0-9]*", said.strip()):
+        sys.exit(f"{what} printed {said[:80]!r}, no PR number")
+    return said.strip()
 
 
 def section(head: str, *extra: str) -> str:
@@ -174,7 +219,14 @@ class Phases:
 
     def load(self) -> None:
         """The tape this case recorded so far, its phases kept."""
-        self.tape = json.loads((REC / f"spec-pr-merge-{self.case}.json").read_text())
+        path = REC / f"spec-pr-merge-{self.case}.json"
+        raw: object = json.loads(path.read_text())
+        keys = {"request", "out", "err", "exit", "source"}
+        if not isinstance(raw, dict) or not all(
+                isinstance(v, list) and all(isinstance(c, dict) and set(c) == keys for c in v)
+                for v in raw.values()):
+            sys.exit(f"{path}: no object of phase lists of {sorted(keys)} recordings")
+        self.tape = raw
 
 
 def merged_bundle(checkout: Path, base: str, head: str, case: str) -> None:
@@ -202,8 +254,7 @@ def live_loop(d: Path) -> None:
     sh("git", "-C", str(w), "checkout", "-q", "live-loop-base")
     spec = d / "spec"
     sh("git", "-C", str(w), "worktree", "add", "-q", str(spec), "spec/live-loop")
-    body = json.loads(sh("/usr/local/bin/gh", "pr", "view", "90", "-R", REPO, "--json", "body"))
-    text = f"{body['body'].rstrip()}\n\n{section(head, OWNER)}"
+    text = f"{pr_body('90').rstrip()}\n\n{section(head, OWNER)}"
     ph.run("edit", ["gh", "pr", "edit", "90", "--body-file", "-", "-R", REPO], spec,
            extra=SUPERVISOR, stdin=text)
     ph.run("refused", [str(LANE), "merge", "90", head[:12], "--repo", REPO], spec,
@@ -249,8 +300,8 @@ def main_resume(d: Path) -> None:
     ph.tape["refused"] = ph.tape.pop("merge")
     ph.tape.pop("digest")
     head = sh("git", "-C", str(spec), "rev-parse", "HEAD")
-    n = sh("/usr/local/bin/gh", "pr", "view", "spec/gh1614-merge", "-R", REPO, "--json", "number",
-           "--jq", ".number")
+    n = pr_number(sh("/usr/local/bin/gh", "pr", "view", "spec/gh1614-merge", "-R", REPO, "--json",
+                     "number", "--jq", ".number"), "gh pr view spec/gh1614-merge --jq .number")
     ph.run("relay", [str(LANE), "relay", n, head[:12], "--repo", REPO], spec, extra=DIRECTOR)
     ph.run("merge", [str(LANE), "merge", n, head[:12], "--repo", REPO], spec, extra=SUPERVISOR)
     today = f"{dt.datetime.now(dt.UTC):%Y-%m-%d}"
@@ -267,6 +318,7 @@ def main_case(d: Path) -> None:
     bundle = REC / "spec-pr-merge-main.bundle"
     prs = sh("/usr/local/bin/gh", "pr", "list", "-R", REPO, "--base", "main", "--state", "open",
              "--json", "number", "--jq", ".[].number").split()
+    prs = [pr_number(x, "gh pr list --jq .[].number") for x in prs]
     pulls = [f"refs/pull/{n}/head" for n in prs]  # the merge order fetches each (build_main_spec)
     sh("git", "-C", str(rc), "fetch", "-q", "origin", *(f"{x}:{x}" for x in pulls))
     sh("git", "-C", str(rc), "bundle", "create", str(bundle), "main", *pulls)
@@ -280,10 +332,9 @@ def main_case(d: Path) -> None:
     page = "docs/specs/gh1614-merge/gh1614-merge.spec.html"  # in its own dir (build_main_spec.py)
     p = ph.run("publish", [str(SPEC_PR), page], spec, extra=who(DATES["main"]))
     head = sh("git", "-C", str(spec), "rev-parse", "HEAD")
-    n = sh("/usr/local/bin/gh", "pr", "view", "spec/gh1614-merge", "-R", REPO, "--json", "number",
-           "--jq", ".number")
-    body = json.loads(sh("/usr/local/bin/gh", "pr", "view", n, "-R", REPO, "--json", "body"))
-    text = f"{body['body'].rstrip()}\n\n{section(head)}"
+    n = pr_number(sh("/usr/local/bin/gh", "pr", "view", "spec/gh1614-merge", "-R", REPO, "--json",
+                     "number", "--jq", ".number"), "gh pr view spec/gh1614-merge --jq .number")
+    text = f"{pr_body(n).rstrip()}\n\n{section(head)}"
     ph.run("edit", ["gh", "pr", "edit", n, "--body-file", "-", "-R", REPO], spec,
            extra=SUPERVISOR, stdin=text)
     ph.run("merge", [str(LANE), "merge", n, head[:12], "--repo", REPO], spec, extra=SUPERVISOR)

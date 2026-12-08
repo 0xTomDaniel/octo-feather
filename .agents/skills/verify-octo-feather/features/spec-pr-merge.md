@@ -24,8 +24,8 @@ The record and its form: `octo-feather-spec-pr --help` (pr step). How merge, rel
 
 ## How to get to it (user POV)
 
-- The director publishes with `octo-feather-spec-pr` in the shaping worktree; the record lands in `$(octo-feather-state)/spec-prs/<slug>.toml`.
-- The supervisor named for it writes the PR body's `## Merge ask` section and runs `octo-feather-lane merge <PR> <head>`; a tier 3 ask or one waiting for the director's order goes up, and the director runs `octo-feather-lane relay <PR> <head>`; the merge then goes. A routine stop is fixed and resumed with `octo-feather-lane post-merge <PR> <head> --lane spec-<slug>`.
+- The director publishes with `octo-feather-spec-pr` in the shaping worktree; where its record goes: `octo-feather-spec-pr --help` (pr step) and `lane_cli.SpecPrs`.
+- The spec PR's supervisor writes the PR body's `## Merge ask` section and runs `octo-feather-lane merge <PR> <head>`; when the merge waits and who relays it, and how a stopped routine resumes: `octo-feather-lane --help` (merge, relay, post-merge).
 - The director reads `octo-feather-lane digest`.
 
 ## Driving it with verify-octo-feather
