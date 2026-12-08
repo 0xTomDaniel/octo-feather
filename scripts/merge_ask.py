@@ -1478,22 +1478,23 @@ def judged_proof(
     s: Snapshot, lines: list[str], judged: str | None, resolved: dict[str, str], *, no_crit: bool
 ) -> tuple[str | None, str | None, list[str]]:
     """(the judged head, its proof line to the PR head, the gaps): with no criterion the
-    review verdict's head, or the PR head past a resolved merge; the Judged line names its proof
-    (spec #lanes-one-head)."""
+    review verdict's head, or past a resolved merge the head qc judged; the Judged line names
+    its proof (spec #lanes-one-head)."""
     head = s.head
     miss: list[str] = []
     jl = field(lines, "Judged")
     if no_crit:  # no qc: the review verdict's head is the judged head (spec #lanes-one-head)
         judged, why = verdict_head(lines, s.comments, s.commits, head, s.pr)
         miss += [why] if why else []
-        # a resolved merge after it: the PR head is judged, the review verdict kept below by its
-        # resolution verdict; a refused proof leaves it (named by the proof below)
+        # a resolved merge after it: the head qc judged (the PR head past qc's status-only
+        # commits) is judged, the review verdict kept below by its resolution verdict; a refused
+        # proof leaves it (named by the proof below)
         if judged and resolved:
             plain = _proved(s, judged, head)
             if not isinstance(plain, _RefusedError) and plain[1]:
                 kept = _proved(s, judged, head, resolved=resolved)
                 if not isinstance(kept, _RefusedError) and not kept[1]:
-                    judged = head.lower()
+                    judged = qc_followed(s.git or Git(""), head)
     if not judged:
         return None, None, miss
     proof, why = _why(_proved(s, judged, head))
@@ -1966,6 +1967,16 @@ def qc_status_only(k: Commit, status: frozenset[str]) -> bool:
     (judged <sha>)`, its change only the status files STATUS."""
     q = QC_COMMIT.match(k.subject)
     return bool(q and q.group(2)) and k.files <= status
+
+
+def qc_followed(g: Git, head: str) -> str:
+    """The commit qc's status-only commits at the top of HEAD follow, the head qc judged (spec
+    #lanes-one-head): HEAD itself when it is no such commit."""
+    c = head.lower()
+    status = g.status if isinstance(g.status, frozenset) else frozenset[str]()
+    while (k := g.commits.get(c)) and len(k.parents) == 1 and qc_status_only(k, status):
+        c = k.parents[0].lower()
+    return c
 
 
 def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit kind (moved whole)
@@ -5278,7 +5289,8 @@ criteria its own commits made stale, proved again) and no --status entry built w
 the check needs Head, Checks, the parent line and Review verdict, and `Judged:` only when H is not the
 PR head (the same proof as above).
 
-A review verdict on a head before the judged head (or, building no criterion, before the PR head) holds when the
+A review verdict on a head before the judged head (or, building no criterion, before the PR head, or the head
+qc judged when only qc's status-only commits follow it) holds when the
 same proof carries it there, with each main merge that resolved a conflict or changed anything beyond git's
 automatic merge allowed when a clear `verdict --resolution` comment names it, and only its resolution's files moved
 in the lane diff; the section then needs `Reviewed: <proof>`, the line the check prints, naming the reviewed head,
