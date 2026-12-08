@@ -119,6 +119,7 @@ from kit_env import ENV_CHECK, env_check
 from lane_cli import KIT as LANE_KIT
 from lane_cli import (
     NAME,
+    SPEC_PR,
     Ended,
     Refuse,
     SpecPr,
@@ -2799,15 +2800,25 @@ def _teardown(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's
 
 def _spec_teardown(pm: PostMerge, rec: SpecPr) -> str:
     """Step 8 for a spec PR's merge (#1614): its record archived, merged (lane_cli.SpecPrs
-    archive), nothing else: no lane worktree, lane branch or lane space
-    is its own (spec/<slug> and its worktree are the director's), and its supervisor, when named,
-    runs this routine."""
+    archive); no lane worktree, lane branch or lane space
+    is its own (spec/<slug> and its worktree are the director's). Its supervisor's space, when
+    one is named (octo-feather-start --spec-pr; #1616), closed with herdr-close, never from inside
+    it: a run in that space (HERDR_PANE_ID's) outside the teardown unit is pending, the unit
+    (spec_unit, merge's last act) closing it."""
     where, moved = SpecPrs(pm.lanes.parent, Refused).archive(rec, "merged")
-    sup = (
-        f"supervisor {rec.supervisor} left open: it runs this routine"
-        if rec.supervisor
-        else "no supervisor named in it"
-    )
+    sup = "no supervisor named in it"
+    if rec.supervisor:
+        space = rec.supervisor.split(":", 1)[0]
+        mine = read(records(pm.lanes), pm.lane)
+        unit = mine.unit if mine else None
+        inside = os.environ.get("HERDR_PANE_ID", "").split(":", 1)[0] == space
+        if inside and (unit is None or unit.ended):
+            msg = (
+                f"spec PR {rec.slug}: record archived to {where}; supervisor {rec.supervisor}'s "
+                f"space {space} runs this routine: its teardown unit closes it"
+            )
+            raise Pending(msg)
+        sup = f"supervisor {rec.supervisor}'s {_close(space, space, shared=False)}"
     return (
         f"spec PR {rec.slug}: record {'archived' if moved else 'already archived'} to "
         f"{where}; no "
@@ -3294,8 +3305,14 @@ def show_line(line: str) -> None:
 
 
 def run_routine(pr: int, head: str, lane: str, wait: int, repo: str | None) -> int:
-    """post_merge.post_merge for LANE, each line printed as it comes; post-merge's exit code (--help, post-merge)."""  # noqa: E501
-    return post_merge(PostMerge(pr, head, lane, wait, repo, lanes_dir()), show_line).code
+    """post_merge.post_merge for LANE, each line printed as it comes; post-merge's exit code (--help, post-merge).
+    A spec PR's step 8 pending (its supervisor's space runs this: _spec_teardown) starts its teardown unit, as a
+    lane's archive does (pm_unit_start); a unit not started, exit 1."""  # noqa: E501
+    ran = post_merge(PostMerge(pr, head, lane, wait, repo, lanes_dir()), show_line)
+    last = ran.record.steps[-1] if len(ran.record.steps) == len(STEPS) else None
+    if lane.startswith(SPEC_PR) and last is not None and last.outcome == "pending":
+        return pm_unit_start(lane, pr, head, repo) or ran.code
+    return ran.code
 
 
 # --- stale launch sets (issue 1079; rules: --help, stale) ---
@@ -4369,9 +4386,15 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    archive: ...`
   step 8 teardown  a spec PR's merge (its name spec-<slug> and its spec PR record, open or archived, of PR): its
                    record archived, reason merged (lane_cli.SpecPrs; `already archived`
-                   on a rerun), nothing else torn down: no lane worktree, branch or space is its own
-                   (spec/<slug> and its worktree are the director's), and its supervisor, when named, runs
-                   this routine; `spec PR <slug>: record archived to <path>; ...`. Its steps all ok, the
+                   on a rerun); no lane worktree, branch or space is its own
+                   (spec/<slug> and its worktree are the director's); `spec PR <slug>: record archived to
+                   <path>; ...`. Its supervisor, when the record names one (octo-feather-start --spec-pr;
+                   #1616): its space (the pane id's prefix) closed with `herdr-close <space>` (`supervisor
+                   <pane>'s space <space> closed`, or `already closed` once Herdr finds none), never from
+                   inside it: a run whose HERDR_PANE_ID is in that space, outside a running teardown unit,
+                   is `pending: ... its teardown unit closes it`, and the routine's command then starts
+                   that unit as a lane's archive does (`archive`, above: octo-feather-teardown-spec-<slug>,
+                   its log, limit and stop hook; `teardown: started unit ...`), which runs this step. Its steps all ok, the
                    director gets the one message for the merge: `spec PR <slug> merged: PR #<n> merged as
                    <sha12>; post-merge <summary> | done: skipped: a spec PR has no parent issue | main CI:
                    <line> | kit refresh: <line> | tell supervisors: <line> | teardown: <line>`, once, as

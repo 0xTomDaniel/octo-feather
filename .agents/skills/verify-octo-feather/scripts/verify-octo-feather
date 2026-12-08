@@ -5421,6 +5421,119 @@ def drive_spec_pr_merge(f: Feature) -> None:
     # #1615's end states: spec gh1615-ends into realcase main, PRs #92 (closed), #93 (superseded by #94) and #94 (its
     # head moved after the relay), the recording's ends case.
     spec_pr_merge_ends(f, git, world, tape, phases, edit, sc, rec, sup, director)
+    # #1616: the spec PR's supervisor named by octo-feather-start --spec-pr, refused while it lives, replaced once gone,
+    # and its space closed by the merge's teardown unit, in a world of its own (#91 again).
+    spec_pr_merge_named(f, git, world, tape, phases, edit, sc, rec, director)
+
+
+def spec_pr_merge_named(f: Feature, git: Callable[..., str], world: Callable[[Path], dict[str, str]],  # noqa: PLR0913, PLR0917
+                        tape: Callable[[list[dict[str, object]]], None],
+                        phases: Callable[[str], dict[str, list[dict[str, object]]]],
+                        edit: Callable[[list[dict[str, object]], Path], None], sc: Path, rec: Path,
+                        director: dict[str, str]) -> None:
+    """The spec-pr-merge `named-*` cases (features/spec-pr-merge.md; #1616), as tests/gate/kit/spec_pr_start.py
+    drives them: realcase #91 published again (spec-pr-merge-main.json), its supervisor named by `octo-feather-start
+    --spec-pr` from the director's pane, then relayed and merged by that supervisor, its teardown unit closing its
+    space. The testkit's systemd stand-in as busctl, systemctl and systemd-run (herdr-spawn's scope, the teardown
+    unit), first on this world's PATH alone."""
+    repo, slug = "0xTomDaniel/octo-feather-realcase", "gh1614-merge"
+    name, tk = f"spec-{slug}", Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit"
+    sp = sc / "sp"
+    subprocess.run([sys.executable, str(Path(f.s.repo) / "tests" / "fixtures" / "spec-pr" / "build_main_spec.py"),
+                    str(sp), str(rec / "spec-pr-merge-main.bundle")], check=True, capture_output=True, text=True,
+                   env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"}))
+    (sp / "bin").mkdir()
+    for s in ("busctl", "systemctl", "systemd-run"):
+        (sp / "bin" / s).symlink_to(tk / "systemd.py")
+    d, spec, log = sp / "director", sp / "spec", sp / "systemd.log"
+    date = "1796800000 +0000"
+    f.env = world(sp) | {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "FAKE_SYSTEMD_LOG": str(log)}
+    f.env["PATH"] = f"{sp / 'bin'}:{f.env['PATH']}"
+    subprocess.run([str(Path(f.s.repo) / "scripts" / "pi-role"), "--set-identity", "t", "t@t"], check=True,
+                   capture_output=True, env=case_env(f.env))
+    ph = phases("main")
+    order = ("publish", "edit", "relay", "merge")
+    tape([c for p in order for c in ph[p]])
+    top = sp / "xdg" / "octo-feather"
+    path = top / "spec-prs" / f"{slug}.toml"
+
+    def herdr(*args: str) -> str:
+        return subprocess.run(["herdr", *args], check=True, capture_output=True, text=True,
+                              env=case_env(f.env)).stdout
+
+    def seen(case: str) -> None:
+        """Herdr's workspaces labelled NAME, its agents, the record and the prompts, after CASE."""
+        spaces = json.loads(herdr("workspace", "list"))["result"]["workspaces"]
+        f.obs(case, "spaces", json.dumps([x["workspace_id"] for x in spaces if x["label"] == name]))
+        f.obs(case, "agents", (sp / "herdr" / "agents.json").read_text())
+        f.obs(case, "record", path.read_text() if path.exists() else "")
+        p = sp / "herdr" / "prompts"
+        f.obs(case, "told", p.read_text() if p.exists() else "")
+
+    def pane_of(r: Case) -> str:
+        return dict(w.split("=", 1) for w in r.out.split() if "=" in w).get("pane", "")
+
+    def named(r: Case, head: str) -> bool:
+        """R started one supervisor: printed its pane and space, Herdr's one workspace NAME holds it alone, the record
+        names it, its one prompt the pointer."""
+        pane = pane_of(r)
+        space = pane.split(":", 1)[0]
+        agents = json.loads(r.o["agents"])
+        rec_ = tomllib.loads(r.o["record"]) if r.o["record"] else {}
+        pointer = [x for x in r.o["told"].splitlines() if x.startswith(f"{pane}\t")]
+        return (r.code == 0 and f"supervisor {pane} in space {name} ({space}); record {path}" in r.out
+                and json.loads(r.o["spaces"]) == [space]
+                and [p for p, a in agents.items() if a["workspace_id"] == space] == [pane]
+                and agents[pane]["name"] == name and rec_.get("supervisor") == pane and len(pointer) == 1
+                and f"octo-feather-lane merge 91 {head}" in pointer[0] and "merge-ask" in pointer[0])
+
+    f.env |= director
+    f.pre = ["env", "-C", str(spec)]
+    f.run("named-none", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
+    f.check("named-none", lambda r: r.code == 66 and "has pr = 91 (none): nothing started" in r.err
+            and "octo-feather-spec-pr" in r.err)
+    f.run("named-published", "octo-feather-spec-pr", f"docs/specs/{slug}/{slug}.spec.html")
+    head = git(spec, "rev-parse", "HEAD")
+    f.check("named-published", lambda r: r.code == 0 and f"(#91 at {head[:12]} in {repo}, written)" in r.out)
+    f.run("named", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
+    seen("named")
+    f.check("named", lambda r: named(r, head))
+    pane = dict(w.split("=", 1) for w in (f.d / "named.stdout").read_text().split() if "=" in w).get("pane", "")
+    f.run("named-again", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
+    f.check("named-again", lambda r: r.code == 73 and f"has a live supervisor: {pane} (Herdr agent {name}" in r.err
+            and "nothing started" in r.err)
+    tab = json.loads((sp / "herdr" / "agents.json").read_text())[pane]["tab_id"]
+    herdr("tab", "close", tab)
+    f.run("named-replaced", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
+    seen("named-replaced")
+    f.check("named-replaced", lambda r: named(r, head) and pane_of(r) != pane)
+    pane = dict(w.split("=", 1) for w in (f.d / "named-replaced.stdout").read_text().split() if "=" in w)["pane"]
+    space = pane.split(":", 1)[0]
+    git(d, "fetch", "-q", str(rec / "spec-pr-merge-main-merged.bundle"), "merged:refs/github/merged")
+    edit(ph["edit"], spec)
+    f.run("named-relayed", "octo-feather-lane", "relay", "91", head[:12], "--repo", repo)
+    f.check("named-relayed", lambda r: r.code == 0)
+    f.env |= {"OCTO_FEATHER_ROLE": "supervisor", "OCTO_FEATHER_PARENT": "w9:p99", "HERDR_PANE_ID": pane,
+              "HERDR_WORKSPACE_ID": space}
+    f.run("named-merged", "octo-feather-lane", "merge", "91", head[:12], "--repo", repo)
+    f.check("named-merged", lambda r: r.code == 0 and f"step 8 teardown: pending: spec PR {slug}: record archived to "
+            in r.out and f"supervisor {pane}'s space {space} runs this routine: its teardown unit closes it" in r.out
+            and f"teardown: started unit octo-feather-teardown-{name} " in r.out)
+    with Path(f"{log}.octo-feather-teardown-{name}.lock").open("a") as held:  # the unit's end (systemd.py)
+        fcntl.flock(held, fcntl.LOCK_EX)
+    f.env |= director
+    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
+        f.env.pop(k)
+    f.pre = ["env", "-C", str(d)]
+    f.run("named-torn-down", "octo-feather-lane", "post-merge", "--lane", name)
+    seen("named-torn-down")
+    f.obs("named-torn-down", "gh-calls", (sc / "gh" / "log").read_text())
+    f.check("named-torn-down", lambda r: r.code == 0 and f"supervisor {pane}'s space {space} closed" in r.out
+            and "step 8 teardown: ok at " in r.out and json.loads(r.o["spaces"]) == []
+            and pane not in json.loads(r.o["agents"])
+            and sum(x.startswith(f"w9:p99\tspec PR {slug} merged: ") and x.endswith(f"space {space} closed")
+                    for x in r.o["told"].splitlines()) == 1
+            and r.o["gh-calls"].splitlines() == [str(c["request"]) for p in order for c in ph[p]])
 
 
 def spec_pr_merge_ends(f: Feature, git: Callable[..., str], world: Callable[[Path], dict[str, str]],  # noqa: PLR0913, PLR0917

@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import tempfile
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import cast
 
@@ -276,6 +276,22 @@ class SpecPrs:
         self.dir.mkdir(parents=True, exist_ok=True)
         self._write(path, asdict(rec))
         return path, "written" if was is None else "head rewritten", gone
+
+    def supervise(self, pr: int, was: str, pane: str) -> tuple[Path, SpecPr]:
+        """PANE written as the open record of PR's `supervisor` (#1616; octo-feather-start --spec-pr), only while
+        the record still names WAS (what the start checked), else ERR naming who changed it. Its path and the
+        record now."""
+        rec = self.of(pr)
+        if rec is None:
+            raise self._err(f"no open spec PR record in {self.dir} has pr = {pr} any more: supervisor {pane} "
+                            "recorded nowhere; close it (herdr-close), then rerun")
+        if rec.supervisor != was:
+            raise self._err(f"spec PR record {self.dir / (rec.slug + '.toml')} names supervisor "
+                            f"{rec.supervisor!r} now, not {was!r}: another start named it; close {pane} "
+                            "(herdr-close), then rerun")
+        path, rec = self.dir / f"{rec.slug}.toml", replace(rec, supervisor=pane)
+        self._write(path, asdict(rec))
+        return path, rec
 
     def archive(self, rec: SpecPr, reason: str) -> tuple[Path, bool]:
         """REC, the open record of its slug, archived with REASON (ENDED): its archived path, and whether this call

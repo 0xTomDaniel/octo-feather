@@ -165,6 +165,12 @@ covers = ["scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-l
 [demo."issue-lifecycle#acceptance-spec-pr-record-head-moved"]
 covers = ["scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.json"]
 
+# #1616: proven by tests/gate/kit/test_spec_pr_start.py's tagged items: octo-feather-start --spec-pr in the testkit's
+# Herdr stand-in (start_spec_pr.py, herdr-spawn, herdr-say), then the named supervisor's merge of realcase spec PR #91
+# and its teardown unit closing its space (gh replaying the #1614 recordings).
+[demo."issue-lifecycle#acceptance-spec-pr-supervisor"]
+covers = [".agents/skills/herdr-comms/assets/herdr-close", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/lane_cli.py", "scripts/octo-feather-handoff", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-start", "scripts/post_merge.py", "scripts/start_spec_pr.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/spec_pr_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/systemd.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-main.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-main.json", "tests/gate/kit/testkit/recordings/spec-pr-merge-main-merged.bundle"]
+
 [demo."quality#acceptance-fast-affected"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 gate-tiers"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "justfile", "scripts/check-dashes", "scripts/check-gate-free", "scripts/check_rules.py", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/pi-role", "shared-machinery.txt", "tests/gate/conftest.py", "tests/gate/heavy_slot.py", "tests/gate/kit/conftest.py", "tests/gate/test_gate.py"]
