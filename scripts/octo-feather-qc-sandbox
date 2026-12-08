@@ -1453,7 +1453,10 @@ def setup(judge: list[str]) -> NoReturn:
         roots = [f"/{e}" for e in sorted(os.listdir("/")) if e not in ("proc", "sys", "dev", "tmp")]
         roots += [HM, KUT, *(b for _, bs, _ in rmask for b in bs), *allow_r, *ro_binds]
         roots = [os.path.realpath(r) for r in roots if not within(r, SCR)]
-        found, nd = skill_walk(roots, {*deny, *hid}, UC)
+        try:
+            found, nd = skill_walk(roots, {*deny, *hid}, UC)
+        except SweepIncompleteError as e:
+            die(f"pre-run skill sweep incomplete: {e}: {', '.join(e.pending[:20])}")
         cls = skill_class(
             found, KUT, wtp, {f for f in kfiles if os.path.basename(f) == "SKILL.md"}, [KUT]
         )
@@ -1946,36 +1949,116 @@ PI_PKGS = (
 )  # Pi's npm package, by its names
 
 
+SWEEP_JOBS = 8  # a sweep's concurrent find processes (skill_walk)
+# seconds a sweep may take before it fails the run, naming what it did not read (a qa test's own kill: 240 s)
+SWEEP_DEADLINE = 180.0
+
+
+class SweepIncompleteError(Exception):
+    """A sweep past SWEEP_DEADLINE: the dirs whose find had not ended."""
+
+    def __init__(self, pending: list[str], nd: int) -> None:
+        super().__init__(
+            f"{len(pending)} trees unread after {SWEEP_DEADLINE:.0f} s ({nd} dirs read)"
+        )
+        self.pending, self.nd = pending, nd
+
+
 def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], int]:
     """Every SKILL.md readable under ROOTS (symlinked dirs not followed; a dir in PRUNE, or uv's cache UC, not
-    entered unless it is a root), and the number of dirs walked."""
-    found: list[str] = []
-    nd = 0
+    entered unless it is a root), and the number of dirs walked. The walk is GNU find, the real tool: a Python walk
+    pays the interpreter per entry, and Python threads to overlap a cold disk's reads serialize on the GIL (16
+    threads took 31 to 47 s on the factory box's warm 201,195 dirs, one took 3 s). Its cost is reading each dir
+    once; on a CI runner's cold network disk one reader took 127 s for 165,000 dirs, 2.7 s of it CPU (#1559, CI run
+    48002806579), so the trees two levels below each root are read by up to SWEEP_JOBS find processes at once.
+    Readable is access(2) (find -readable), so no file is opened: a FIFO named SKILL.md cannot block the walk.
+    Bounded by design: past SWEEP_DEADLINE the finds still running are killed and SweepIncompleteError names their
+    trees, so a stuck mount fails the run by name, never hangs it."""
+    skip = {uc, *prune} - {""}
 
-    def walk(d: str) -> None:
-        nonlocal nd
-        nd += 1
+    def kids(d: str) -> tuple[list[str], list[str]]:
+        """D's subdirs to walk and its own readable SKILL.md."""
         try:
-            it = os.scandir(d)
+            es = list(os.scandir(d))
         except OSError:
-            return
-        with it:
-            for e in it:
-                try:
-                    if e.is_dir(follow_symlinks=False):
-                        if e.path != uc and e.path not in prune:
-                            walk(e.path)
-                    elif e.name == "SKILL.md":
-                        with open(e.path, "rb"):
-                            found.append(e.path)
-                except OSError:
-                    pass
+            return [], []
+        sub = [e.path for e in es if e.is_dir(follow_symlinks=False) and e.path not in skip]
+        md = [e.path for e in es if e.name == "SKILL.md" and not e.is_dir(follow_symlinks=False)]
+        return sub, [f for f in md if os.access(f, os.R_OK)]
 
     done: list[str] = []
     for r in roots:
         if os.path.isdir(r) and not os.path.islink(r) and not any(within(r, d) for d in done):
             done.append(r)
-            walk(r)
+    found: list[str] = []
+    nd = 0
+    jobs: list[str] = []
+    level = done
+    for _ in range(2):  # the top two levels here, the trees below them one find each
+        nxt: list[str] = []
+        for d in level:
+            sub, md = kids(d)
+            nd += 1
+            found += md
+            nxt += sub
+        level = nxt
+    jobs = level
+    esc = re.compile(r"([*?\[\]\\])")
+    pr = [a for p in sorted(skip) for a in ("-o", "-path", esc.sub(r"\\\1", p))][1:]
+    tail = [
+        "-type",
+        "d",
+        "-printf",
+        "D\\0",
+        "-o",
+        "-name",
+        "SKILL.md",
+        "-readable",
+        "-printf",
+        "F%p\\0",
+    ]
+
+    def cmd(d: str) -> list[str]:
+        return ["find", "-P", d, *(["(", *pr, ")", "-prune", "-o"] if pr else []), *tail]
+
+    out: dict[str, subprocess.Popen[bytes]] = {}
+    end = time.monotonic() + SWEEP_DEADLINE
+    lock = threading.Lock()
+
+    def one(d: str) -> bytes:
+        p = subprocess.Popen(cmd(d), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        with lock:
+            out[d] = p
+        try:
+            data, _ = p.communicate(timeout=max(0.0, end - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+            raise
+        return data
+
+    from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415  # only a sweep needs it
+
+    late: list[str] = []
+    with ThreadPoolExecutor(SWEEP_JOBS) as ex:
+        futs = {d: ex.submit(one, d) for d in jobs}
+        for d, f in futs.items():
+            try:
+                data = f.result(timeout=max(0.0, end - time.monotonic()) + 5)
+            except Exception:  # noqa: BLE001  # TimeoutExpired, or the pool's own timeout: the tree unread
+                late.append(d)
+                continue
+            for x in data.split(b"\0"):
+                if x == b"D":
+                    nd += 1
+                elif x.startswith(b"F"):
+                    found.append(os.fsdecode(x[1:]))
+        if late:
+            for p in out.values():
+                with contextlib.suppress(OSError):
+                    p.kill()
+            ex.shutdown(cancel_futures=True)
+            raise SweepIncompleteError(late, nd)
     return found, nd
 
 
@@ -2041,7 +2124,10 @@ def sweep(c: dict[str, Any]) -> tuple[bool, str]:
     tracked = set(c["skills"]["tracked"])
     roots = [f"/{e}" for e in sorted(os.listdir("/")) if e not in ("proc", "sys", "dev")]
     roots += [home, *c["kept"], *(os.path.realpath(p) for p in c["robinds"])]
-    found, nd = skill_walk(roots, set(), uc)
+    try:
+        found, nd = skill_walk(roots, set(), uc)
+    except SweepIncompleteError as e:
+        return False, f"skill sweep incomplete: {e}: {', '.join(e.pending[:20])}"
     b = skill_class(found, kut, wt, tracked, c["skills"]["views"])
     kit_sk, case, kit_other, pi, out = b["kit"], b["case"], b["kit_other"], b["pi"], b["out"]
     secs, cpu = time.monotonic() - t0, time.process_time() - c0
