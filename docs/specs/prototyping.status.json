@@ -36,8 +36,8 @@
     "acceptance-spec-pr-artifacts": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T205125Z-96b6069e",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190321Z-a10b8f7b",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": [
         "tests/gate/kit/owner_field.py",
         "tests/gate/kit/spec_pr.py"
@@ -46,8 +46,8 @@
     "acceptance-merge-mode": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T205126Z-ddab9203",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190321Z-73937094",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": [
         "tests/gate/kit/merge_mode.py"
       ]
@@ -55,8 +55,8 @@
     "acceptance-promotion": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T205126Z-ca92e8a8",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190320Z-bf757d11",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
@@ -64,8 +64,8 @@
     "acceptance-promotion-conflict": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T205126Z-ea35a5bb",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190320Z-b4361c03",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
@@ -73,8 +73,8 @@
     "acceptance-promotion-stopped": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T205127Z-6c0112bd",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190319Z-754ed2aa",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
@@ -134,8 +134,8 @@
     "acceptance-disposable-no-promotion": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T205127Z-f85cb0aa",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190320Z-b11757c1",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
@@ -166,8 +166,8 @@
     "acceptance-build-context": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T205127Z-59d4e7cd",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190322Z-549a1047",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]

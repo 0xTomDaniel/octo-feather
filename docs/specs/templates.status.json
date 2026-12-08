@@ -22,8 +22,8 @@
     "acceptance-same-gate": {
       "status": "built",
       "pr": 608,
-      "record": "20261208T210024Z-3891fd46",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190807Z-c46c9271",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": []
     },
     "acceptance-target-agents-md": {
@@ -37,36 +37,36 @@
     "acceptance-fresh-fast": {
       "status": "built",
       "pr": 546,
-      "record": "20261208T210026Z-660f970f",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190808Z-2f108238",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": []
     },
     "acceptance-test-kinds": {
       "status": "built",
       "pr": 546,
-      "record": "20261208T210028Z-d92afa36",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190809Z-cbea117e",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": []
     },
     "acceptance-shared-fixture": {
       "status": "built",
       "pr": 546,
-      "record": "20261208T210030Z-4da4851e",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190811Z-74bf6504",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": []
     },
     "acceptance-starter-acceptance-test": {
       "status": "built",
       "pr": 546,
-      "record": "20261208T210032Z-d7187c86",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190812Z-4fc5c922",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": []
     },
     "acceptance-edge-rejects": {
       "status": "built",
       "pr": 899,
-      "record": "20261208T210034Z-5e1dbde7",
-      "commit": "698553db860f397018c385a39eecb2f160044757",
+      "record": "20261208T190814Z-62dc656e",
+      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
       "tests": []
     }
   }
