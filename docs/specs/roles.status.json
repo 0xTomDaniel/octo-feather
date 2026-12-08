@@ -34,8 +34,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261208T154558Z-f3d2abda",
-      "commit": "487313d191a761834c1386f2abe47e7da4e4241f",
+      "record": "20261208T171403Z-b929e0dc",
+      "commit": "5a230b2801cddc41719307380c93b48ceae935e7",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -76,8 +76,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261208T154559Z-b09e112e",
-      "commit": "487313d191a761834c1386f2abe47e7da4e4241f",
+      "record": "20261208T171404Z-404b9452",
+      "commit": "5a230b2801cddc41719307380c93b48ceae935e7",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -93,8 +93,8 @@
     "acceptance-task-worker-route": {
       "status": "built",
       "pr": 833,
-      "record": "20261208T154559Z-6896cca1",
-      "commit": "487313d191a761834c1386f2abe47e7da4e4241f",
+      "record": "20261208T171404Z-7f5d2479",
+      "commit": "5a230b2801cddc41719307380c93b48ceae935e7",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -122,8 +122,8 @@
     "acceptance-general-worker-no-implementation": {
       "status": "built",
       "pr": 1021,
-      "record": "20261208T155633Z-9f3c55e6",
-      "commit": "487313d191a761834c1386f2abe47e7da4e4241f",
+      "record": "20261208T172427Z-be7d605e",
+      "commit": "5a230b2801cddc41719307380c93b48ceae935e7",
       "tests": []
     },
     "acceptance-supervisor-delegates-execution": {
