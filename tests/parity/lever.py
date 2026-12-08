@@ -140,10 +140,12 @@ and a killed run's by the next sweep. The log dir, the run's evidence whatever i
 holds or fails, a refusal, a stop), is kept past it (octo-feather-scratch keep), its path printed
 last (`logs: DIR`), bounded as octo-feather-scratch --help, keep, says.
 
-The caller's GATE_WORKERS reaches each run (but under --background). The copy: under the git
-common dir's octo-feather/ (outside the scratch root: the qc sandbox makes /tmp private, below),
-removed after, as is the runs' own mise state dir (the caller's is never written); each run's
-output: in the log dir.
+The caller's GATE_WORKERS reaches each run (but under --background). The copy: a repo of its own
+beside the kit's clone (parity-kit-* in the dir holding the git common dir's parent), outside the
+scratch root (the qc sandbox makes /tmp private, below) and nested in no repo (an eval run masks
+every repo under every home, the clone with its git dir and the post-merge parity pass's worktree
+there, #1636), removed after, as is the runs' own mise state dir (the caller's is never written);
+each run's output: in the log dir.
 """
 
 import json
@@ -708,12 +710,13 @@ def main() -> int:
     defects = sorted(d.glob("*.patch"))
     logs = Path(tempfile.mkdtemp(prefix=f"parity-{args[0]}-"))
     LOGS.append(logs)
-    # The copy outside /tmp, where the kit itself lives: the qc sandbox makes /tmp private, so a
-    # kit under /tmp holding a test's own kit copy under /tmp is a setup the real kit never has.
+    # The copy beside the kit's clone (the git common dir's parent), a repo of its own as the clone
+    # is (#1636): the qc sandbox sees it as it sees the clone. Not under /tmp, which the sandbox
+    # makes private; not in the clone's git dir (the post-merge parity pass's worktree is there), a
+    # repo an eval run masks (every repo under every home) with no kit bound back on it.
     common = git("rev-parse", "--path-format=absolute", "--git-common-dir").stdout.decode().strip()
-    (Path(common) / "octo-feather").mkdir(exist_ok=True)
     with (
-        tempfile.TemporaryDirectory(prefix="parity-kit-", dir=Path(common) / "octo-feather") as t,
+        tempfile.TemporaryDirectory(prefix="parity-kit-", dir=Path(common).parent.parent) as t,
         tempfile.TemporaryDirectory(prefix="parity-mise-state-") as ms,
     ):
         # mise's state dir one per lever run, removed after it: the `just` shim each run starts in
