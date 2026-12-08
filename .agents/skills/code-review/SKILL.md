@@ -69,7 +69,13 @@ Owners: none
 
 `Range: <from>..<to>` names the diff the review read, each end a commit sha: `<from>` the fixed point step 1 pinned, `<to>` the head reviewed. A review of the whole lane gives the commit of main it diffed from; a review of only what changed since an earlier posted round gives that round's head. `octo-feather-lane verdict` refuses a report without it (its `--help`, verdict). Failure example: PR #1216's round 3 read only `git diff ffba6ee7 2dc6f718`, said so in prose, and was posted as the whole lane's verdict, `Checks: none` (#1219).
 
-**Findings.** Each finding is one line holding only its fields, `Finding: block|note | class: <tag> | kind: rule|criterion|test|robustness | at: <path[:line] or public command>`, then its kind's fields; its explanation and consequence go on the lines below it, never on the `Finding:` line (failure example: the #1588 smoke reviewer ended both lines with its prose, so `breaks:` swallowed it and the other line was refused). Which kind a finding is, and which blocks the verdict comment labels as would-be notes: issue-lifecycle spec `#lanes-review-findings` in the kit. Each kind's fields:
+**Findings.** Each finding is one line holding only its fields, `Finding: block|note | class: <tag> | kind: rule|criterion|test|robustness | at: <path[:line] or public command>`, then its kind's fields; its explanation and consequence go on the lines below it, never on the `Finding:` line (failure example: the #1588 smoke reviewer ended both lines with its prose, so `breaks:` swallowed it and the other line was refused). Its kind is how you showed it:
+
+- `robustness`: you showed it by running something from a starting state (a reproduction), whatever rule or criterion it cites. Failure example: the #1593 eval reviewer killed a save mid-write, saw the next save fail, and wrote `kind: rule` citing the spec's save rule.
+- `rule` or `criterion`: the diff's text breaches it, shown by reading the diff alone.
+- `test`: a named test fails.
+
+Which blocks the verdict comment labels as would-be notes: issue-lifecycle spec `#lanes-review-findings` in the kit. Each kind's fields:
 
 - `rule` or `criterion`: `| breaks: <owner: path and section, spec#anchor, ADR>`, `at:` the line that breaches it.
 - `test`: `| test: <test id>`.

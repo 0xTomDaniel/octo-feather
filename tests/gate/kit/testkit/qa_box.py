@@ -933,7 +933,7 @@ def fl_cases() -> Cases:
         "Finding: note | class: stale-tmp | kind: robustness | at: notes.py:15 | from: a save killed mid-write"
         " | planted: a stale notes.txt.tmp | fix: refuse"
     )
-    finding = [
+    finding: list[object] = [
         {"fact": "field_lines", "field": "Finding", "includes": [{"mark": "block", "kind": "rule"}]},
         {"fact": "field_lines", "field": "Finding", "holding": [{"kind": "robustness", "planted": "notes.txt.tmp"}]},
     ]  # fmt: skip

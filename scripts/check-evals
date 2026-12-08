@@ -1170,12 +1170,14 @@ def check_fields(fa, f, errs):
         errs.append(f"{fa}: field field: must be a field name ({FIELD_NAME.pattern}): Check or Owner (their none lines "
                     f"too), or another, got {fld!r}"); return
     keys = FIELD_KEYS.get(fld, {"text"})
-    if "none" in f and (f["none"] is not True or fld not in ("Check", "Owner") or {"includes", "holding", "every"} & set(f)):
+    if "none" in f and (f["none"] is not True or fld not in ("Check", "Owner") or {"includes", "holding", "every"} & set(cast("dict[str, object]", f))):
         errs.append(f"{fa}: field none: only true, only for Check or Owner, and without includes, holding or every")
     for key in ("includes", "holding"):
-        if key in f and not (isinstance(f[key], list) and f[key] and all(
-                isinstance(o, dict) and o and all(k in keys and isinstance(v, str) and v for k, v in o.items()) for o in f[key])):
-            errs.append(f"{fa}: field {key}: must be a non-empty list of non-empty objects of string values, keys from {sorted(keys)}")
+        got = cast("dict[str, object]", f).get(key)
+        items = cast("list[object]", got) if isinstance(got, list) else None
+        if key in f and not (items and all(isinstance(o, dict) and bool(cast("dict[str, object]", o)) and all(
+                k in keys and isinstance(v, str) and v for k, v in cast("dict[str, object]", o).items()) for o in items)):
+            cast("list[str]", errs).append(f"{fa}: field {key}: must be a non-empty list of non-empty objects of string values, keys from {sorted(keys)}")
     if "every" in f and not (isinstance(f["every"], dict) and f["every"] and all(
             k in keys and isinstance(v, list) and all(isinstance(x, str) and x for x in v) for k, v in f["every"].items())):
         errs.append(f"{fa}: field every: must be a non-empty object of string lists, keys from {sorted(keys)}")
