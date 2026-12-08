@@ -8,7 +8,12 @@ file, no trend line); a held slot stays held by that command until this process 
 to its stdin closes with it). The count: the session's items (without xdist), or the first
 worker's collection (with it: the controller collects nothing; xdist's
 pytest_xdist_node_collection_finished comes before it schedules any item). A --collect-only
-run, which runs nothing, asks nothing; an xdist worker neither.
+run, which runs nothing, asks nothing; an xdist worker neither. Under `octo-feather-gate full`
+(which holds the slot around any other target's whole gate) this plugin still asks for the kit:
+the kit's gate-budget.toml declares gate_asks_slot, so the command takes none of its own, since
+holding the slot through the static checks would add about 5% to every kit hold (#1553,
+evidence/2026-12-07-gh1553-slot-static-phase.md). A gate nested under a run holding it finds
+`nested:`.
 
 Static checks first (quality #recipes-static-first, #1019): the gate's static checks, its
 GATE_RECIPES items (test_gate.py's test_recipe), run before every other item, in every process's

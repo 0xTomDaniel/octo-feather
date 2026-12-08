@@ -244,10 +244,10 @@ class Scratch:
         its own line, shared-NAME (GATE_SHARED_CPU: tests/gate/conftest.py); each file whose path
         (relative to the scratch) matches a LINKED glob (fnmatch: `*` crosses `/`) hard-linked, not
         copied, where one filesystem holds both: files no case and no tool writes, as pnpm links
-        its store's package files into node_modules. Outside a gate run, BUILD fills this scratch
-        itself."""
+        its store's package files into node_modules. Outside a gate run, or in the qc sandbox (its
+        private /tmp has no run dir), BUILD fills this scratch itself."""
         run = os.environ.get("GATE_RUN_DIR")
-        if not run:
+        if not run or not Path(run).is_dir():
             build(self)
             return
         tree, done = Path(run) / f"prepared-{name}", Path(run) / f"prepared-{name}.done"
@@ -393,6 +393,17 @@ def tool_homes() -> dict[str, str]:
         "UV_CACHE_DIR": asked("uv", "cache", "dir"),
         "UV_PYTHON_INSTALL_DIR": asked("uv", "python", "dir"),
     }
+
+
+def kit_locked(s: Scratch, at: Path) -> None:
+    """AT, a scratch kit install's worktree, given what every kit install has, a pyproject.toml
+    (no dependency) and its uv.lock (the real uv, offline), staged: what the lane start's
+    environment check (scripts/kit_env.py env_check) finds in sync, with no environment synced."""
+    (at / "pyproject.toml").write_text(
+        '[project]\nname = "k"\nversion = "0"\nrequires-python = ">=3.10"\ndependencies = []\n'
+    )
+    s.run(["uv", "lock", "--offline", "--quiet"], cwd=at)
+    s.git(at, "add", "pyproject.toml", "uv.lock")
 
 
 def pnpm_store() -> str:
