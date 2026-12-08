@@ -226,6 +226,21 @@ covers = ["scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py
 [demo."issue-lifecycle#acceptance-finding-round-count"]
 covers = [".agents/skills/herdr-comms/assets/herdr-say", "scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-handoff", "scripts/octo-feather-lane", "scripts/octo-feather-state", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_ci_start.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/lane_verdict_precondition.py", "tests/gate/kit/lane_verdict_severe.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json", "tests/gate/kit/testkit/herdr.py"]
 
+# Proven by tests/gate/kit/test_lane_verdict_escape.py's tagged items (the rule: issue-lifecycle #lanes-review-findings;
+# the lane log: comms #handoff-kind-escape; the director's condition 1 on #1586; #1591), on PR #946's recorded verdict calls.
+[demo."issue-lifecycle#acceptance-escape-scope"]
+covers = ["scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/tracker_calls.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_ci_start.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/lane_verdict_escape.py", "tests/gate/kit/lane_verdict_severe.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json"]
+
+[demo."issue-lifecycle#acceptance-escape-clear"]
+covers = ["scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/tracker_calls.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_ci_start.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/lane_verdict_escape.py", "tests/gate/kit/lane_verdict_severe.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json"]
+
+[demo."issue-lifecycle#acceptance-escape-seen"]
+covers = ["scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/tracker_calls.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_ci_start.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/lane_verdict_escape.py", "tests/gate/kit/lane_verdict_severe.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json"]
+
+# Proven by tests/gate/kit/test_lane_report.py's tagged item (the rule: comms #report-review-notes; #1591).
+[demo."comms#acceptance-report-review-notes"]
+covers = ["scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-reflect", "scripts/octo-feather-state", "scripts/pi_sessions.py", "scripts/tracker_calls.py", "tests/fixtures/lane-report/state/lanes/lane-a.handoffs.jsonl", "tests/fixtures/lane-report/state/lanes/lane-c.handoffs.jsonl", "tests/gate/kit/lane_report.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py"]
+
 # Proven by tests/gate/kit/test_lane_verdict_rounds.py's tagged items (the rule: issue-lifecycle #lanes-one-head).
 [demo."issue-lifecycle#acceptance-verdict-covers-lane"]
 covers = [".agents/skills/code-review/SKILL.md", ".skillfile/patches/skills/code-review/SKILL.md.patch", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_verdict_rounds.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
