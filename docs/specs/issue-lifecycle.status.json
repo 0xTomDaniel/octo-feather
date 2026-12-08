@@ -7,43 +7,58 @@
       "pr": null
     },
     "acceptance-spec-pr": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1380,
+      "record": "20261208T090721Z-455d0e86",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
+      "tests": [
+        "tests/gate/kit/spec_pr.py"
+      ]
     },
     "acceptance-spec-pr-page-accepted": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1622,
+      "record": "20261208T090720Z-720d74fc",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
+      "tests": [
+        "tests/gate/kit/spec_pr.py"
+      ]
     },
     "acceptance-spec-pr-other-commit": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1622,
+      "record": "20261208T090720Z-5d7e4c98",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
+      "tests": [
+        "tests/gate/kit/spec_pr.py"
+      ]
     },
     "acceptance-revision-preserve": {
       "status": "built",
       "pr": 1190,
-      "record": "20261208T075050Z-70b91ca8",
-      "commit": "fcc31ee864693c8ac648ff36f87f36ae83f02474",
+      "record": "20261208T091140Z-aa196c34",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
       "tests": []
     },
     "acceptance-revision-remove": {
       "status": "built",
       "pr": 1190,
-      "record": "20261208T075052Z-124a4107",
-      "commit": "fcc31ee864693c8ac648ff36f87f36ae83f02474",
+      "record": "20261208T091141Z-03e24dca",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
       "tests": []
     },
     "acceptance-revision-repeat": {
       "status": "built",
       "pr": 1190,
-      "record": "20261208T075053Z-d79c4332",
-      "commit": "fcc31ee864693c8ac648ff36f87f36ae83f02474",
+      "record": "20261208T091142Z-757dd352",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
       "tests": []
     },
     "acceptance-revision-invalid": {
       "status": "built",
       "pr": 1190,
-      "record": "20261208T075054Z-65e399ab",
-      "commit": "fcc31ee864693c8ac648ff36f87f36ae83f02474",
+      "record": "20261208T091143Z-ac6de459",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
       "tests": []
     },
     "acceptance-chat-not-acceptance": {
@@ -221,8 +236,8 @@
     "acceptance-merge-ask-gate-budget": {
       "status": "built",
       "pr": 546,
-      "record": "20261208T075056Z-5fd82387",
-      "commit": "fcc31ee864693c8ac648ff36f87f36ae83f02474",
+      "record": "20261208T091145Z-70701e3e",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
       "tests": []
     },
     "acceptance-ci-alongside": {
@@ -412,8 +427,8 @@
     "acceptance-writer-route-lane": {
       "status": "built",
       "pr": 545,
-      "record": "20261208T075058Z-277add71",
-      "commit": "fcc31ee864693c8ac648ff36f87f36ae83f02474",
+      "record": "20261208T091146Z-e560387b",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
       "tests": []
     },
     "acceptance-checkout-follows-main": {
@@ -886,16 +901,32 @@
       ]
     },
     "acceptance-status-prior-init": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1506,
+      "record": "20261208T090721Z-5f247c4a",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
+      "tests": [
+        "tests/gate/kit/spec_pr.py"
+      ]
     },
     "acceptance-spec-pr-prior-counts": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1506,
+      "record": "20261208T090722Z-80f364f0",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
+      "tests": [
+        "tests/gate/kit/spec_pr.py"
+      ]
     },
     "acceptance-status-prior-revision": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1506,
+      "record": "20261208T090722Z-8b0775a5",
+      "commit": "dc7040f5b0964228bd599e203745a0871f757e0f",
+      "tests": [
+        "tests/gate/kit/spec_pr.py",
+        "tests/gate/kit/test_spec_status_prior.py"
+      ]
     },
     "acceptance-status-prior-check": {
       "status": "built",
