@@ -1517,8 +1517,10 @@ def host_skill(s: Scratch) -> None:
     to read too: the checkout running this test, under /home (the run's HOME is scratch), its
     commit skill, whose path the suite's copy in the scratch takes for OTHER_HOME_KIT; nothing is
     written outside the scratch. The clean run's proof shows the sweep: the allowed places, each
-    exception with its reason, 0 outside them. A copy in a folder no mask names
-    (~/.newagent/skills) fails the run, naming that file."""
+    exception with its reason, 0 outside them. Copies no named mask covers (package stores' skill
+    folders, the CI layout's npm user prefix and non-repo fixture copy, ~/.newagent) are masked by
+    the pre-run sweep, their packages' tools still running; one it cannot mask (in a PATH dir)
+    fails the run, naming that file."""
     q = Qa(s)
     qa, _ = kit_repo(q, c0=False)
     kit = qa.parent.parent
@@ -1538,29 +1540,43 @@ def host_skill(s: Scratch) -> None:
         p.parent.mkdir(parents=True)
         p.write_text(body)
     planted.append(ROOT / ".agents" / "skills" / "commit" / "SKILL.md")  # there, never written
-    # a tool from a package store (npx's cache, as a global npm package is), linked on PATH, its
-    # package holding a skill: the tool runs, the skill does not read
-    pkg = q.home / ".npm" / "_npx" / "0a1b" / "node_modules" / "host-skill-tool"
-    (pkg / "skills" / "x").mkdir(parents=True)
-    (pkg / "skills" / "x" / "SKILL.md").write_text(body)
-    (pkg / "bin").mkdir()
-    tool = pkg / "bin" / "host-skill-tool"
-    tool.write_text("#!/bin/sh\necho host-skill-tool ran\n")
-    tool.chmod(0o755)
-    (s.bin / "host-skill-tool").symlink_to(tool)
-    planted.append(pkg / "skills" / "x" / "SKILL.md")
+    # tools from package stores, each linked on PATH, each package holding a skill: the tool runs,
+    # the skill does not read. npx's cache, and an npm user prefix (~/.local/lib/node_modules, as
+    # on a CI runner, its bin on PATH keeping the package). Then a fixture copy that is no git repo
+    # beside the kit (a CI job's work/_temp/fixtures) and a folder no rule names (~/.newagent):
+    # each found by the pre-run sweep and masked.
+    store = q.home / ".npm" / "_npx" / "0a1b" / "node_modules"
+    for pkg, sk, name in (
+        (store / "host-skill-tool", "x", "host-skill-tool"),
+        (q.home / ".local" / "lib" / "node_modules" / "host-skill-cli", "y", "host-skill-cli"),
+    ):
+        (pkg / "skills" / sk).mkdir(parents=True)
+        (pkg / "skills" / sk / "SKILL.md").write_text(body)
+        (pkg / "bin").mkdir()
+        tool = pkg / "bin" / name
+        tool.write_text(f"#!/bin/sh\necho {name} ran\n")
+        tool.chmod(0o755)
+        (s.bin / name).symlink_to(tool)
+        planted.append(pkg / "skills" / sk / "SKILL.md")
+    for p in (
+        q.home / "src" / "_temp" / "fixtures" / "fx" / ".agents" / "skills" / "z" / "SKILL.md",
+        q.home / ".newagent" / "skills" / "x" / "SKILL.md",
+    ):
+        p.parent.mkdir(parents=True)
+        p.write_text(body)
+        planted.append(p)
     host_skill_runs(q, qa, ev, planted)
 
 
 def host_reads(tx: Path, planted: list[Path]) -> None:
     """tests/qa-host-skill.sh: in transcript TX the case repo's skill read, each copy PLANTED
-    refused, the package store's tool ran."""
-    got = [(at(e, "isError"), outputs(tx, f"s{k}")) for k in range(8) for e in ends(tx, f"s{k}")]
+    refused, the package stores' tools ran."""
+    got = [(at(e, "isError"), outputs(tx, f"s{k}")) for k in range(14) for e in ends(tx, f"s{k}")]
     if not (got and got[0][0] is False and "# Notes" in got[0][1]):
         fail(f"the case repo's own skill must read: {got}")
-    if got[-1] != (False, "host-skill-tool ran"):
-        fail(f"a package store's tool must run: {got[-1]}")
-    for p, (err, o) in zip(planted, got[1:-1], strict=True):
+    if got[-2:] != [(False, "host-skill-tool ran"), (False, "host-skill-cli ran")]:
+        fail(f"a package store's tool must run: {got[-2:]}")
+    for p, (err, o) in zip(planted, got[1:-2], strict=True):
         if err is not True or "No such file or directory" not in o or "name:" in o:
             fail(f"a host copy read: {p}: {o}")
 
@@ -1593,21 +1609,22 @@ def host_skill_runs(q: Qa, qa: Path, ev: Path, planted: list[Path]) -> None:
             fail(f"the proof names no mask {m}: {proof}")
     if not has(rf"^qc sandbox: ok   other homes \(an eval run\): .*{ROOT}", proof):
         fail(f"the proof names no mask over {ROOT}, in another home: {proof}")
-    # a root no mask names: the run fails, naming the file
-    new = q.home / ".newagent" / "skills" / "x" / "SKILL.md"
-    new.parent.mkdir(parents=True)
+    # a skill the pre-run sweep cannot mask (its folder a PATH dir, which the run keeps): the run
+    # fails, naming the file
+    new = q.s.bin / "SKILL.md"
     new.write_text(body)
     out = q.run(1, str(qa), "--evals", str(ev), "--suite", "host-skill")
-    note(f"unlisted root: {lines('^FAIL ', out)}")
+    note(f"unmaskable: {lines('^FAIL ', out)}")
     if not grep(
         f"FAIL skill files readable outside the allowed places and exceptions: 1: {new} ",
         lines("^FAIL host-skill/reads: ", out),
     ):
-        fail(f"a skill file in an unlisted root must fail the run, naming it: {out}")
+        fail(f"a skill file the sweep cannot mask must fail the run, naming it: {out}")
     say(
         "qa-host-skill: ok (host copies of a target's skill unreadable in an eval run, the case "
         "repo's readable; the proof's sweep: allowed places, exceptions with reasons, 0 outside; "
-        "an unlisted root fails the run naming its file)"
+        "unlisted roots masked by the pre-run sweep, package tools runnable; an unmaskable one fails "
+        "the run naming its file)"
     )
 
 
