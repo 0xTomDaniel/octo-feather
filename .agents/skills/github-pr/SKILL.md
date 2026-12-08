@@ -78,6 +78,10 @@ durable workflow artifacts.
   and refusals. On a refusal, do its fix, then rerun it.
 - The open PRs on the same spec it prints are your input for merge order; the
   command never acts on them.
+- Then name its supervisor: `octo-feather-start --spec-pr <PR>` (its `--help`).
+  The spec PR merges as a lane's (Merge And Issue Sync): that supervisor writes
+  its merge ask and runs the merge; the director relays it as a lane's, as spec
+  `#gates-merge` says.
 
 ## Wait For CI
 
@@ -94,7 +98,8 @@ GitHub every few seconds, and seven of them spent the account's hourly API limit
   (docs/specs/issue-lifecycle.spec.html); read it there, never restate it.
   The command, with the head that rule names:
   `octo-feather-lane merge <N> <head>` (what it runs after the merge, tickets
-  done included: its `--help`). A spec PR, with no lane record: `gh pr merge <N> --merge --match-head-commit <head>`.
+  done included: its `--help`). A spec PR's too, run by
+  the supervisor `octo-feather-start --spec-pr` named.
   Required failed checks remain blockers until fixed or durably waived
   through a repository-approved path.
 - Supervisor, once `octo-feather-lane merge-ask <N>` passes: run the
