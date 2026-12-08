@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 from typing import TYPE_CHECKING, NamedTuple, cast
 
@@ -245,6 +246,12 @@ def overlaps(s: Scratch) -> None:
 
 def fixture(name: str) -> str:
     return (FIXTURES / "accepted" / name).read_text()
+
+
+def nxt(w: Target, n: int) -> str:
+    """The last line of a run that read CI: the step naming PR #N's supervisor, in W's worktree."""
+    step = f"octo-feather-start --spec-pr {n} --cwd {os.path.realpath(w.w)}"
+    return f"next: name the PR's supervisor: {step}"
 
 
 def oks(out: str, steps: tuple[str, ...]) -> None:
@@ -891,6 +898,7 @@ def spec_pr(s: Scratch) -> None:
         assert state.split(" ")[0] in ("running", "passed", "failed"), x
         assert url.startswith(RUNS), x
     assert r.out.splitlines()[0] == f"overlap: ok {CONFLICT}", r.out
+    assert r.out.splitlines()[-1] == nxt(w, 73), r.out
     line = (
         f"Open PRs on the same specs: #44 (gh275-other) conflicts in {SPEC}; "
         "#58 (spec/gh275-demo-rev) clean."
@@ -955,11 +963,11 @@ def status_push(s: Scratch) -> None:
     its base gh275-ci (the kit's scope job), its branch at its merge of main (push-base). The run
     commits the status, pushes it (a status-only push), reads #58 again until GitHub shows the
     pushed head (the demo's first view read the old head: one 10 s step) and reads its run still
-    running: no close or reopen, the last line running. Its rerun changes no commit (already
-    there) nor the body, finds the check job skipped on that run (the jobs read): one `gh pr
-    close 58` then one `gh pr reopen 58`, one printed line naming the job and the run, then the
-    runs read again and the new run printed, passed. No `gh pr create` in either; #44's conflict
-    printed by both."""
+    running: no close or reopen, the ci line running, then the next step's line. Its rerun
+    changes no commit (already there) nor the body, finds the check job skipped on that run (the
+    jobs read): one `gh pr close 58` then one `gh pr reopen 58`, one printed line naming the job
+    and the run, then the runs read again and the new run printed, passed, then the next line.
+    No `gh pr create` in either; #44's conflict printed by both."""
     w = Realcase(s, PUSHED, json.loads(STATUS_PUSH.read_text()))
     r = w.go()
     oks(r.out, STEPS)
@@ -968,7 +976,10 @@ def status_push(s: Scratch) -> None:
     assert w.git("show", "--name-only", "--format=", head) == STATUS
     assert f"push: ok origin/spec/gh275-demo-rev at {head[:12]} (pushed)" in r.out.splitlines()
     assert w.writes() == [], w.writes()
-    assert r.out.splitlines()[-1] == f"ci: ok check (pull_request) running {RUNS}47546714451"
+    assert r.out.splitlines()[-2:] == [
+        f"ci: ok check (pull_request) running {RUNS}47546714451",
+        nxt(w, 58),
+    ]
     assert s.gh.log().count("pr view 58 --json number,url,headRefOid,body,isDraft,state") == 2
     n = len(s.gh.log())
     again = w.go()
@@ -983,7 +994,8 @@ def status_push(s: Scratch) -> None:
     assert log[at + 2].startswith("run list --commit "), log
     shut = [x for x in lines if "closed and reopened" in x]
     assert shut == [f"ci: ok #58 closed and reopened: job check skipped on check {RUNS}47546714451"]
-    assert lines[-1] == f"ci: ok check (pull_request) passed {RUNS}47546841373", again.out
+    passed = f"ci: ok check (pull_request) passed {RUNS}47546841373"
+    assert lines[-2:] == [passed, nxt(w, 58)], again.out
     for out in (r.out, again.out):
         assert f"overlap: ok {CONFLICT}" in out.splitlines(), out
     assert not [x for x in s.gh.log() if x.startswith("pr create")], s.gh.log()
@@ -993,8 +1005,8 @@ def no_ci(s: Scratch) -> None:
     """The rule (owner ruling 2026-11-25 on #275): a target with no workflow prints that it has
     none and exits 0. The new-spec demo's answers up to the CI read, then GitHub's workflow list
     of a repo with no .github/workflows (octocat/Hello-World: only GitHub's dynamic Copilot ones,
-    recorded unmodified): `ci: ok none in 0xTomDaniel/octo-feather-realcase: ...`, the last
-    line; no run list read."""
+    recorded unmodified): `ci: ok none in 0xTomDaniel/octo-feather-realcase: ...`, then the
+    last line, the next step naming #73's supervisor; no run list read."""
     tape = [
         r
         for r in json.loads(NEW.tape.read_text())
@@ -1003,8 +1015,9 @@ def no_ci(s: Scratch) -> None:
     w = Realcase(s, NEW, tape + json.loads(NO_CI.read_text()))
     r = w.go()
     oks(r.out, STEPS)
-    last = r.out.splitlines()[-1]
+    last, after = r.out.splitlines()[-2:]
     assert last.startswith("ci: ok none in 0xTomDaniel/octo-feather-realcase: "), r.out
+    assert after == nxt(w, 73), r.out
     assert not [x for x in s.gh.log() if x.startswith("run list")], s.gh.log()
 
 

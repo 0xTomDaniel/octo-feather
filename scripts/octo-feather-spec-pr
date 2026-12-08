@@ -89,7 +89,7 @@ nothing and exits 0. The steps, in order:
             <sha12> in <O/R>, written|head rewritten|unchanged)`; a record there it cannot read
             refuses, naming it.
   ci        the repo's active .github/workflows (gh api .../actions/workflows; GitHub's dynamic
-            ones aside): none prints so and exits 0.
+            ones aside): none prints so.
             Else the runs on HEAD, waited for until one shows (10 s steps, 3 minutes at most),
             the newest per workflow and event printed with its URL and state, running, passed or
             failed (its conclusion); it never waits for a run to end: a rerun reads the
@@ -98,6 +98,9 @@ nothing and exits 0. The steps, in order:
             range changes only docs/specs/*.status.json): the PR closed and reopened, at most
             once per run and printed, then the runs read again, waited for until a new one
             shows; the job still skipped refuses naming it.
+  next      the step after publishing, the last line once CI is read: `next: name the PR's
+            supervisor: octo-feather-start --spec-pr <n> --cwd <this worktree>`; run it (its
+            --help; issue-lifecycle #gates-merge). Never run by this command.
 
 The PR body: one acceptance line per distinct acceptance (the owner's Accept time, the
 acceptance id and the accepted commit, from octo-feather-accepted), a criteria line per SPEC
@@ -1018,6 +1021,9 @@ def main(argv: list[str]) -> int:
     n = pr(branch, main_ref.removeprefix("origin/"), head, args.title or f"spec: {a.slug}", text)
     record(named.group(1), n, repo, branch, head)
     ci(repo, head, n)
+    sys.stdout.write(
+        f"next: name the PR's supervisor: octo-feather-start --spec-pr {n} --cwd {Path.cwd()}\n"
+    )
     return 0
 
 
