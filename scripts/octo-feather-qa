@@ -567,7 +567,7 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
         # the plan (its facts name the case's paths) in the env, never the watcher's argv: a run's `pkill -f` on a path
         # of its own work then stops what it started, never the grader (#1498)
         cmd = [str(SELF), "--watch", "--",
-               str(kit / "scripts" / "pi-role"), *grading.skill_dir_args(grading.check_evals().skill_dirs(suite, case), repo), str(kit / "agents" / f"{case['role']}.md"),
+               str(kit / "scripts" / "pi-role"), str(kit / "agents" / f"{case['role']}.md"),
                *(["--model", model] if model else []), "--mode", "json", "--session-dir", "/tmp/qa-session", "-p", task]
         here = os.getcwd(); os.chdir(repo)
         ro = os.environ.get("OCTO_FEATHER_QC_RO_BINDS")

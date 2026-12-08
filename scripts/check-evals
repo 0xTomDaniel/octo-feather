@@ -1136,18 +1136,23 @@ def kit_skill(sk: str) -> bool:
 
 
 def role_offers(role: str, tree: object, evals: Path) -> set[str] | None:
-    """The skill names kit role ROLE's launch offers in fixture tree TREE: its skills ({tracker} as pi-role resolves
-    it there) and externalSkills (pi-role --help); None when the role file is unreadable (reported elsewhere)."""
+    """The skill names kit role ROLE's launch takes from fixture tree TREE's .agents/skills (pi-role --help): its
+    externalSkills, and those of its skills ({tracker} as pi-role resolves it there) the tree's AGENTS.md declares on
+    its `Repo skills:` line; None when the role file is unreadable (reported elsewhere)."""
     try:
         text = (KIT / "agents" / f"{role}.md").read_text(encoding="utf-8")
     except OSError:
         return None
     m = re.match(r"---\n(.*?)\n---", text, re.S)
-    names: set[str] = set()
     pr = pi_role()
-    for key in ("skills", "externalSkills"):
+
+    def listed(key: str) -> set[str]:
         line = re.search(rf"^{key}:(.*)$", m.group(1), re.M) if m else None
-        names |= {x.strip() for x in (line.group(1).split(",") if line else []) if x.strip()}
+        return {x.strip() for x in (line.group(1).split(",") if line else []) if x.strip()}
+
+    decl = pr.REPO_SKILLS.search(tree_file(evals, tree, "AGENTS.md") or "")
+    declared = {x.strip() for x in (decl.group(1).split(",") if decl else []) if x.strip()}
+    names = listed("skills")
     if pr.TRACKER_SLOT in names:
         cfg = tree_file(evals, tree, ".octo-feather.toml")
         try:
@@ -1155,7 +1160,7 @@ def role_offers(role: str, tree: object, evals: Path) -> set[str] | None:
         except ValueError:
             t = pr.DEFAULT_TRACKER
         names = names - {pr.TRACKER_SLOT} | ({pr.TRACKERS[t]} if t in pr.TRACKERS else set())
-    return names
+    return (names & declared) | listed("externalSkills")
 
 
 def frontmatter_name(text: str) -> str | None:
@@ -1176,9 +1181,11 @@ def check_skill_dirs(at: str, dirs: dict[str, str], role: str, tree: object, eva
             errs.append(f"{at}: field skills.{s}: no {d}/SKILL.md in {where}")
         elif (n := frontmatter_name(text)) != s:
             errs.append(f"{at}: field skills.{s}: {d}/SKILL.md in {where} names {n!r} in its frontmatter, not {s!r}")
+        if tree_file(evals, tree, f".agents/skills/{s}/SKILL.md") is not None:
+            errs.append(f"{at}: field skills.{s}: {where} holds .agents/skills/{s} already; the map links that name there")
         if offers is not None and s not in offers:
-            errs.append(f"{at}: field skills.{s}: role {role} is offered no skill {s} (agents/{role}.md skills and"
-                        " externalSkills); a mapped skill only replaces the copy the role's launch offers")
+            errs.append(f"{at}: field skills.{s}: role {role} takes no skill {s} from the target's .agents/skills (agents/{role}.md"
+                        " externalSkills, or skills the tree's AGENTS.md declares); the map links the skill there")
 
 
 def history_repo(name: object, evals: Path) -> Path | None:

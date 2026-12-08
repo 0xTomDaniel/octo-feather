@@ -1085,6 +1085,8 @@ def self_repo(s: Scratch) -> None:
 
 # where tests/fixtures/qa-target-skill keeps its skill spec-chat-review
 TARGET_SKILL = "skill/review-spec"
+# where the role reads a mapped skill: its link in the case repo (eval-cases schema, Suite skills)
+LINKED = ".agents/skills/spec-chat-review"
 
 
 def target_repo(q: Qa) -> tuple[Path, list[str], list[str]]:
@@ -1118,7 +1120,7 @@ def target_skill(s: Scratch) -> None:
     target of tests/fixtures/qa-target-skill keeps its skill spec-chat-review at skill/review-spec, copied into a
     scratch git repo at two commits whose copies differ (target_repo). Its suite maps the name; a case at each
     commit (`self`) runs the shaper, which lists it in externalSkills: the launch offers exactly the case repo's
-    copy, the stand-in reads it there, and each passes skill_read against its own commit's copy. A mirror case
+    copy (through the link qa installs at .agents/skills/spec-chat-review, git status clean), the stand-in reads it there, and each passes skill_read against its own commit's copy. A mirror case
     reading the other commit's copy fails. check-evals passes with no kit copy (target_refusals: and refuses)."""
     q = Qa(s)
     tg, (one, _), (v1, v2) = target_repo(q)
@@ -1131,14 +1133,14 @@ def target_skill(s: Scratch) -> None:
     note(f"octo-feather-qa --evals {ev} --suite target-skill: {lines('^PASS |^FAIL ', out)}")
     for case, text, other in (("at-one", v1, v2), ("at-two", v2, v1)):
         line = q.line("PASS", case, "target-skill")
-        want = rf"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /\S+/repo/{rel}/SKILL.md\)"
+        want = rf"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /\S+/repo/{LINKED}/S"  # the grader's line cuts a long path
         if not has(want, line):
             fail(f"{case}: not graded on the case repo's {rel}/SKILL.md: {line}")
         ev_ = events(q.last() / "target-skill" / case / "transcript.jsonl")
         argv = cast("list[str]", next(at(e, "argv") for e in ev_ if at(e, "type") == "stub_argv"))
         offered = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--skill"]
         mine = [d for d in offered if Path(d).name in ("review-spec", "spec-chat-review")]
-        if not (len(mine) == 1 and mine[0].endswith(f"/repo/{rel}")):
+        if not (len(mine) == 1 and mine[0].endswith(f"/repo/{LINKED}")):
             fail(f"{case}: the launch does not offer exactly the case repo's {rel}: {offered}")
         starts = [e for e in ev_ if at(e, "type") == "tool_execution_start"]
         reads = [at(e, "args", "path") for e in starts if at(e, "toolName") == "read"]
@@ -1166,7 +1168,7 @@ def target_refusals(q: Qa, ev: Path, one: str) -> None:
     for edit_, want in (
         ({"skills": {"spec-chat-review": "skill/nope"}}, f"{at_one}.spec-chat-review: no skill/nope/SKILL.md in commit {one} of self"),
         ({"skills": {"repair-specs": rel}}, f"{at_one}.repair-specs: {rel}/SKILL.md in commit {one} of self names 'spec-chat-review' in its frontmatter, not 'repair-specs'"),
-        ({"role": "implementer"}, f"{at_one}.spec-chat-review: role implementer is offered no skill spec-chat-review"),
+        ({"role": "implementer"}, f"{at_one}.spec-chat-review: role implementer takes no skill spec-chat-review from the target's .agents/skills"),
     ):  # fmt: skip
         c = json.loads(good)
         c[0] |= edit_
@@ -1235,7 +1237,7 @@ def fixture_baseline_sides(q: Qa, out: str, shas: tuple[str, str], copies: tuple
     """The fx-baseline run's output OUT and records (fixture_baseline): each case at commit two (SHAS[1]) and its
     baseline at one (SHAS[0]) side by side, compared; reads passing at both, each config reading its own commit's
     copy (COPIES); cats-two failing at one."""
-    (one, two), (v1, v2), rel = shas, copies, TARGET_SKILL
+    (one, two), (v1, v2) = shas, copies
     loaded = r"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /"  # the path: transcripts, below
     for case, base_v in (("reads", "PASS"), ("cats-two", "FAIL")):
         # the case line (its deciding may span lines: a bash result), the baseline's under it, then the table
@@ -1269,7 +1271,7 @@ def fixture_baseline_sides(q: Qa, out: str, shas: tuple[str, str], copies: tuple
         ]
         got = texts(tr)
         if (
-            not (len(reads) == 1 and str(reads[0]).endswith(f"/repo/{rel}/SKILL.md"))
+            not (len(reads) == 1 and str(reads[0]).endswith(f"/repo/{LINKED}/SKILL.md"))
             or mine.rstrip("\n") not in got
             or other.rstrip("\n") in got
         ):
@@ -1340,7 +1342,7 @@ def overlay(s: Scratch) -> None:
     note(f"octo-feather-qa --evals {ev} --suite overlay: {lines('^PASS |^FAIL ', out)}")
     line = q.line("PASS", "spool", "overlay")
     if not has(
-        rf"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /\S+/repo/{TARGET_SKILL}/SKILL.md\)",
+        rf"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /\S+/repo/{LINKED}/S",  # the grader's line cuts a long path
         line,
     ):
         fail(f"not graded on the case repo's overlaid {TARGET_SKILL}/SKILL.md: {line}")

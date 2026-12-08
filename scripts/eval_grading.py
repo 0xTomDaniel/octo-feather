@@ -1716,27 +1716,34 @@ def watch(plan: Plan, cmd: list[str], *, where: Where, out: IO[bytes]) -> int:
     return Watcher(plan, where, out).run(cmd)
 
 
-def skill_dir_args(dirs: dict[str, str], repo: Path) -> list[str]:
-    """pi-role's --skill-dir args for a case's skills map DIRS in the case repo REPO (pi-role
-    --help)."""
-    return [a for n, d in dirs.items() for a in ("--skill-dir", f"{n}={repo / d}")]
+def link_skills(dirs: dict[str, str], repo: Path) -> None:
+    """A case's skills map DIRS installed in the case repo REPO (rule: schema, Suite): each name a
+    relative link .agents/skills/<name> to its dir, as an installer links a skill into a target,
+    kept out of git by REPO's .git/info/exclude, so the role's launch (pi-role, the target's
+    .agents/skills) finds it and the tree stays clean. Raises RuntimeError when the tree holds
+    .agents/skills/<name> already."""
+    ex = repo / ".git" / "info" / "exclude"
+    for n, d in dirs.items():
+        link = repo / ".agents" / "skills" / n
+        if link.exists() or link.is_symlink():
+            msg = f"skills map: {n}: the tree holds .agents/skills/{n} already"
+            raise RuntimeError(msg)
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(os.path.relpath(repo / d, link.parent))
+        ex.parent.mkdir(parents=True, exist_ok=True)
+        with ex.open("a") as f:
+            f.write(f"/.agents/skills/{n}\n")
 
 
-def offered_skills(role_file: Path, dirs: dict[str, str], repo: Path) -> dict[str, Path]:
-    """Skill name to the folder the launch of ROLE_FILE in the case repo REPO offers it from, with
-    the case's skills map DIRS (pi-role --launch-set, run there: the one resolver). Raises
-    CalledProcessError when pi-role refuses."""
-    cmd = [
-        str(KIT / "scripts" / "pi-role"),
-        *skill_dir_args(dirs, repo),
-        "--launch-set",
-        str(role_file),
-    ]
+def offered_skills(role_file: Path, repo: Path) -> dict[str, Path]:
+    """Skill name to the folder the launch of ROLE_FILE in the case repo REPO offers it from
+    (pi-role --launch-set, run there: the one resolver; a mapped skill through its link,
+    link_skills). Raises CalledProcessError when pi-role refuses."""
+    cmd = [str(KIT / "scripts" / "pi-role"), "--launch-set", str(role_file)]
     r = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, check=True)
-    named = {str(repo / d): n for n, d in dirs.items()}
     files = cast("dict[str, object]", json.loads(r.stdout)["files"])
     folders = [f[:-1] for f in files if f.endswith("/")]
-    return {named.get(f, Path(f).name): Path(f) for f in folders}
+    return {Path(f).name: Path(f) for f in folders}
 
 
 def skill_source(fact: Fact, kit: Path, repo: Path, offered: dict[str, Path]) -> Fact:
@@ -1819,10 +1826,11 @@ def plan(
     suite: Result, case: Result, facts: list[Fact], repo: tuple[Path, str], *, kit: Path
 ) -> Plan:
     """The plan of one run of CASE (of SUITE) graded on FACTS, in the case repo REPO (its dir and
-    HEAD, as set up), on the kit KIT."""
+    HEAD, as set up), on the kit KIT. The case's skills map is linked into the case repo first
+    (link_skills), so the launch the role gets, and the one graded here, takes it there."""
+    link_skills(check_evals().skill_dirs(suite, case), repo[0])
     if any("skill" in f for f in facts):
-        dirs = check_evals().skill_dirs(suite, case)
-        offered = offered_skills(kit / "agents" / f"{case['role']}.md", dirs, repo[0])
+        offered = offered_skills(kit / "agents" / f"{case['role']}.md", repo[0])
         facts = [skill_source(f, kit, repo[0], offered) if "skill" in f else f for f in facts]
     facts, shims = ran_setup(facts, repo[1])
     if case.get("review"):  # it keeps what it sent through its stand-ins (--help, Review)
