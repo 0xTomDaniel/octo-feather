@@ -15,6 +15,14 @@
         "tests/gate/kit/spec_pr.py"
       ]
     },
+    "acceptance-spec-pr-page-accepted": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-spec-pr-other-commit": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-revision-preserve": {
       "status": "built",
       "pr": 1190,
