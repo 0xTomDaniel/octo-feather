@@ -23,7 +23,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 3. Create the integration branch. If the issue tracker closes work through PRs, or the user asks for one, open a draft PR after the first merge in step 5 (a branch with no commits ahead of main can't open one), its body starting with the line the tracker skill's `pr-line <parent key>` prints.
 
-4. Pilot first (docs/adr/0019): run the lane's first ticket alone through steps 4, 5 and 7, then fix the brief template and re-cut the remaining tickets before fanning out. Use **implementer subagents** to implement each ticket, each in its own worktree on its own branch: a Herdr worker, `herdr-spawn --role implementer` in tab `worker-<k>`. Each implementer subagent:
+4. Pilot first (docs/adr/0019): run the lane's first ticket alone through steps 4, 5 and 7, then fix the brief template and re-cut the remaining tickets before fanning out. In a lane that owns an accepted evolutionary prototype, the pilot ticket's first commit is `octo-feather-lane promote <slug>`, which you run on the lane branch made from main before briefing its implementer (its `--help`; issue-lifecycle spec `#lanes-promotion`); a prototype's promotion, not a release. Use **implementer subagents** to implement each ticket, each in its own worktree on its own branch: a Herdr worker, `herdr-spawn --role implementer` in tab `worker-<k>`. Each implementer subagent:
    - confirms its worktree is based on the integration branch before starting, and resets onto it if not;
    - builds the ticket with the `tdd` skill (`../tdd/SKILL.md`);
    - merges the integration branch tip into its own branch before reporting done, on its hand-off gate green (quality spec `#acceptance-gate-green`)
