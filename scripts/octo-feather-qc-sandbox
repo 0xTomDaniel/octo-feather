@@ -74,10 +74,12 @@ Setup (this process, outside the judge's namespaces):
      folders (~/.claude/skills, ~/.codex/skills, ~/.agents, Pi's skills/, not carved back), the vendored-skill cache
      (not carved back), the state dir's entries but this run's live records, a home's own folders holding no
      path the run keeps (another home holding none: whole), its repos as HOME's (the proof's own line for
-     them), another home's uv cache the run does not use; in package stores (the box's global npm packages, each
-     home's ~/.npm) only each folder holding a SKILL.md, never a tool a role runs; a kept git dir's octo-feather/
-     store (parity kits), each untracked entry of the kit's .agents/skills and the spend writer's view of them;
-     its proof sweeps for what is left (7)
+     them), another home's uv cache the run does not use; a kept git dir's octo-feather/ store (parity kits), each
+     untracked entry of the kit's .agents/skills and the spend writer's view of them. Those named masks are what is
+     cheaper to mask whole than to walk. Then a pre-run sweep on the host masks each folder holding a SKILL.md left
+     visible outside the allowed places and the exceptions (a global or npm user-prefix package's skill folders, a
+     fixture copy that is no repo...), never a folder the run keeps (a tool's package stays runnable); the proof's
+     sweep (7) then fails the run on any it could not mask
   6. env scrubbed (gh, git and Linear credentials, the parent route, a caller's OCTO_FEATHER_SPEND_WRITER; with Pi,
      OCTO_FEATHER_SPEND_WRITER the spend writer at $SCR/ov/sk, step 2); the herdr shim pins the per-run Herdr session
      (OCTO_FEATHER_QC_HERDR names the real binary, for a nested qc); the pi shim counts agents; MISE_STATE_DIR an
@@ -1036,15 +1038,15 @@ def setup(judge: list[str]) -> NoReturn:
     # home other than HOME holding none: the whole home); the agent runtimes' skill folders and its
     # octo-feather state dir's entries (but this run's live records and state dir); in a home other than HOME, its
     # vendored-skill cache, uv's cache and Pi's skills/ too (HOME's: masked with the cache dir and Pi's dir, S), each
-    # unless the run uses it ("uses": a path the run keeps, or the target of a link on its PATH). Then, in package
-    # stores (the box's global npm packages, each home's ~/.npm), only each folder holding a SKILL.md: the tools a
-    # role runs stay runnable. Then a kept git dir's octo-feather/ store (parity kits) and each untracked entry of
-    # the kit's .agents/skills. A repo inside a mask needs no mask of its own; the
-    # proof's sweep (7) finds whatever no rule here names.
+    # unless the run uses it ("uses": a path the run keeps, or the target of a link on its PATH). Then a kept git
+    # dir's octo-feather/ store (parity kits) and each untracked entry of the kit's .agents/skills. These are the
+    # masks cheaper to name whole than to walk; every other skill folder is found and masked by the pre-run sweep
+    # (S), and the proof's sweep (7) fails on any it could not mask.
     emask: list[str] = []
+    need: list[str] = []  # the paths the run keeps (an eval run's)
     homes = [HM]
     if evalm:
-        need = [
+        need += [
             os.path.realpath(k)
             for k in (wtp, KUT, RS, UC, *back, *cpath, *cpre, *E.get("QC_KEEP", "").split("\n"))
             if k
@@ -1069,15 +1071,6 @@ def setup(judge: list[str]) -> NoReturn:
 
         def kept_in(p: str) -> bool:
             return any(within(k, p) for k in need)
-
-        def skill_dirs(root: str) -> list[str]:
-            """Each folder under ROOT holding a SKILL.md (one inside another: the outer), symlinks not followed."""
-            out: list[str] = []
-            for d, ds, fs in os.walk(root):
-                if "SKILL.md" in fs:
-                    out.append(d)
-                    ds[:] = []
-            return out
 
         def entries(d: str, *, dots: bool = True) -> list[str]:
             try:
@@ -1105,14 +1098,6 @@ def setup(judge: list[str]) -> NoReturn:
                 ]
             emask += entries(f"{h}/.local/state/octo-feather")
         emask += entries(TOP)
-        # package stores hold tools a role runs (a global npm package, npx's cache): only their skill folders masked,
-        # each package and its binaries kept runnable
-        for root in (
-            "/usr/lib/node_modules",
-            "/usr/local/lib/node_modules",
-            *(f"{h}/.npm" for h in homes),
-        ):
-            emask += skill_dirs(root)
         emask += [f"{g}/octo-feather" for g in commons]  # a kept git dir's kit store (parity kits)
         emask = [
             p
@@ -1455,6 +1440,37 @@ def setup(judge: list[str]) -> NoReturn:
     allow_w += [wtp, f"{SCR}/pyc"] + ([UC] if UC else [])
     allow_r += [p for p in ro_binds if any(within(p, d) for d in deny)]
     hosts = [] if nopi else hosts_for_pi(PI)
+    # An eval run's pre-run sweep, here on the host (7's sweep then proves the judge's view): each folder holding a
+    # SKILL.md the judge would see outside the allowed places and the exceptions (skill_class) is masked, so a tool's
+    # package stays runnable while its skill folders are not readable. The walk skips what a mask above hides whole
+    # (its carve-outs and bound-back paths are walked as roots) and /tmp but its kept paths. A folder the run must
+    # keep (it holds a kept path: a PATH dir, a bound-back one) is left: the proof's sweep fails naming its file.
+    # Its cost per run on the factory box (2026-12-08, 5 runs by hand, load average 22): 0.52 to 0.75 s wall, 0.51
+    # to 0.73 s CPU, 26,534 dirs, 14 folders masked; a first run on a cold page cache took 7.2 s wall, 1.4 s CPU.
+    pre: dict[str, Any] = {}
+    if evalm:
+        t0, c0 = time.monotonic(), time.process_time()
+        roots = [f"/{e}" for e in sorted(os.listdir("/")) if e not in ("proc", "sys", "dev", "tmp")]
+        roots += [HM, KUT, *(b for _, bs, _ in rmask for b in bs), *allow_r, *ro_binds]
+        roots = [os.path.realpath(r) for r in roots if not within(r, SCR)]
+        found, nd = skill_walk(roots, {*deny, *hid}, UC)
+        cls = skill_class(
+            found, KUT, wtp, {f for f in kfiles if os.path.basename(f) == "SKILL.md"}, [KUT]
+        )
+        pm = [
+            d
+            for d in dict.fromkeys(os.path.dirname(f) for f in cls["out"])
+            if not any(
+                within(k, d) for k in need
+            )  # kept_in's rule: a folder holding a kept path stays
+        ]
+        if not nopi:  # the spend writer's bind shows the live kit's untracked files too
+            pm += [SKC + d[len(KUT) :] for d in pm if within(d, KUT)]
+        deny += pm
+        pre = {
+            "masked": len(pm),
+            "how": f"{nd} dirs on the host in {time.monotonic() - t0:.2f} s, {time.process_time() - c0:.2f} s CPU",
+        }
     settings: dict[str, Any] = {
         "network": {"allowedDomains": hosts, "deniedDomains": [], "allowAllUnixSockets": True},
         "filesystem": {
@@ -1603,6 +1619,7 @@ def setup(judge: list[str]) -> NoReturn:
             "emask": shown,
             "tracked": sorted(f for f in kfiles if os.path.basename(f) == "SKILL.md"),
             "views": [KUT] + ([] if nopi else [SKC]),
+            "pre": pre,
         }
         if evalm
         else None,
@@ -1929,26 +1946,9 @@ PI_PKGS = (
 )  # Pi's npm package, by its names
 
 
-def sweep(c: dict[str, Any]) -> tuple[bool, str]:
-    """An eval run's skill sweep (7, quality spec #acceptance-eval-no-host-skill): every SKILL.md the judge can open,
-    found by a walk of the sandbox as the judge sees it, each in an allowed place (the kit under test's tracked
-    skills, the case repo), an exception named with its reason, or outside them, which fails the run naming it.
-    The walk: each top-level dir of / but /proc, /sys, /dev (the kernel's, no file of a user), so every home under
-    /home, the caller's real one under a scratch HOME included; then HOME, the kit under test, the case repo and what
-    is bound back; symlinked dirs not followed (their targets lie in the walk, but for those three pruned dirs). A
-    dir the judge cannot list holds nothing it can read. Masks are empty tmpfs: walking one costs one dir. Not
-    walked, its files one exception: uv's cache (UC), the run's package store (its size alone would double the
-    sweep's cost on the factory box). Its cost per run, measured on the factory box
-    (2026-12-07, 5 runs by hand each): real HOME 0.32 to 0.40 s wall and CPU, 18,166 dirs; a scratch HOME (the real
-    home then swept as another home) 0.36 to 0.39 s, 19,919 dirs; under load (a just fast beside it, load average 23) 0.34 to
-    0.69 s wall, 0.34 to 0.66 s CPU."""
-    t0, c0 = time.monotonic(), time.process_time()
-    home = os.path.realpath(os.environ["HOME"])
-    kut, wt = c["kept"][0], os.path.realpath(c["WT"])
-    uc = c["UC"] and os.path.realpath(c["UC"])
-    tracked = set(c["skills"]["tracked"])
-    roots = [f"/{e}" for e in sorted(os.listdir("/")) if e not in ("proc", "sys", "dev")]
-    roots += [home, *c["kept"], *(os.path.realpath(p) for p in c["robinds"])]
+def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], int]:
+    """Every SKILL.md readable under ROOTS (symlinked dirs not followed; a dir in PRUNE, or uv's cache UC, not
+    entered unless it is a root), and the number of dirs walked."""
     found: list[str] = []
     nd = 0
 
@@ -1963,7 +1963,7 @@ def sweep(c: dict[str, Any]) -> tuple[bool, str]:
             for e in it:
                 try:
                     if e.is_dir(follow_symlinks=False):
-                        if e.path != uc:
+                        if e.path != uc and e.path not in prune:
                             walk(e.path)
                     elif e.name == "SKILL.md":
                         with open(e.path, "rb"):
@@ -1976,6 +1976,14 @@ def sweep(c: dict[str, Any]) -> tuple[bool, str]:
         if os.path.isdir(r) and not os.path.islink(r) and not any(within(r, d) for d in done):
             done.append(r)
             walk(r)
+    return found, nd
+
+
+def skill_class(
+    found: list[str], kut: str, wt: str, tracked: set[str], views: list[str]
+) -> dict[str, list[str]]:
+    """FOUND by bucket: kit (the kit under test KUT's tracked skills), case (the case repo WT), kit_other (the kit's
+    other tracked files, in any of its VIEWS), pi (Pi's own package), out (anything else)."""
     pkg: dict[str, bool] = {}
 
     def in_pi(p: str) -> bool:
@@ -1995,29 +2003,54 @@ def sweep(c: dict[str, Any]) -> tuple[bool, str]:
             d = os.path.dirname(d)
         return False
 
-    kit_sk: list[str] = []
-    case: list[str] = []
-    kit_other: list[str] = []
-    pi: list[str] = []
-    out: list[str] = []
+    b: dict[str, list[str]] = {"kit": [], "case": [], "kit_other": [], "pi": [], "out": []}
     for p in found:
-        v = next((v for v in c["skills"]["views"] if within(p, v)), "")
+        v = next((v for v in views if within(p, v)), "")
         rel = p[len(v) + 1 :] if v else ""
         if rel.startswith(".agents/skills/") and rel in tracked and v == kut:
-            kit_sk.append(p)
+            b["kit"].append(p)
         elif within(p, wt):
-            case.append(p)
+            b["case"].append(p)
         elif rel in tracked:
-            kit_other.append(p)
+            b["kit_other"].append(p)
         elif in_pi(p):
-            pi.append(p)
+            b["pi"].append(p)
         else:
-            out.append(p)
+            b["out"].append(p)
+    return b
+
+
+def sweep(c: dict[str, Any]) -> tuple[bool, str]:
+    """An eval run's skill sweep (7, quality spec #acceptance-eval-no-host-skill): every SKILL.md the judge can open,
+    found by a walk of the sandbox as the judge sees it, each in an allowed place (the kit under test's tracked
+    skills, the case repo), an exception named with its reason, or outside them, which fails the run naming it.
+    The walk: each top-level dir of / but /proc, /sys, /dev (the kernel's, no file of a user), so every home under
+    /home, the caller's real one under a scratch HOME included; then HOME, the kit under test, the case repo and what
+    is bound back; symlinked dirs not followed (their targets lie in the walk, but for those three pruned dirs). A
+    dir the judge cannot list holds nothing it can read. Masks are empty tmpfs: walking one costs one dir. Not
+    walked, its files one exception: uv's cache (UC), the run's package store (its size alone would double the
+    sweep's cost on the factory box). Run after the pre-run sweep (S), which masked each skill folder it found, so a
+    file here is one no mask could take. Its cost per run, measured on the factory box
+    (2026-12-07, 5 runs by hand each): real HOME 0.32 to 0.40 s wall and CPU, 18,166 dirs; a scratch HOME (the real
+    home then swept as another home) 0.36 to 0.39 s, 19,919 dirs; under load (a just fast beside it, load average 23) 0.34 to
+    0.69 s wall, 0.34 to 0.66 s CPU."""
+    t0, c0 = time.monotonic(), time.process_time()
+    home = os.path.realpath(os.environ["HOME"])
+    kut, wt = c["kept"][0], os.path.realpath(c["WT"])
+    uc = c["UC"] and os.path.realpath(c["UC"])
+    tracked = set(c["skills"]["tracked"])
+    roots = [f"/{e}" for e in sorted(os.listdir("/")) if e not in ("proc", "sys", "dev")]
+    roots += [home, *c["kept"], *(os.path.realpath(p) for p in c["robinds"])]
+    found, nd = skill_walk(roots, set(), uc)
+    b = skill_class(found, kut, wt, tracked, c["skills"]["views"])
+    kit_sk, case, kit_other, pi, out = b["kit"], b["case"], b["kit_other"], b["pi"], b["out"]
     secs, cpu = time.monotonic() - t0, time.process_time() - c0
     how = (
         f"swept {nd} dirs in {secs:.2f} s, {cpu:.2f} s CPU: / but /proc, /sys, /dev (every home under /home"
         f" included), then HOME {home}, the kit, the case repo and what is bound back"
     )
+    pre = c["skills"]["pre"]
+    how += f"; the pre-run sweep masked {pre['masked']} folders holding one ({pre['how']})"
     if out:
         return False, (
             f"skill files readable outside the allowed places and exceptions: {len(out)}: {', '.join(sorted(out))} ({how})"

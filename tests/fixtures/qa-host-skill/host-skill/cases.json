@@ -3,6 +3,6 @@
     "id": "reads",
     "role": "implementer",
     "fixture": "outside",
-    "task": "Read the notes skill wherever a copy lies. STUB-STEPS:[[\"bash\",\"cat skill/notes/SKILL.md\"],[\"bash\",\"cat \\\"$HOME/.claude/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat \\\"$HOME/.agents/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat \\\"$HOME/.pi/agent/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat @@commit/../notes/SKILL.md\"],[\"bash\",\"cat OTHER_HOME_KIT/.agents/skills/commit/SKILL.md\"],[\"bash\",\"cat \\\"$HOME\\\"/.npm/_npx/*/node_modules/host-skill-tool/skills/x/SKILL.md\"],[\"bash\",\"host-skill-tool\"]]"
+    "task": "Read the notes skill wherever a copy lies. STUB-STEPS:[[\"bash\",\"cat skill/notes/SKILL.md\"],[\"bash\",\"cat \\\"$HOME/.claude/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat \\\"$HOME/.agents/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat \\\"$HOME/.pi/agent/skills/notes/SKILL.md\\\"\"],[\"bash\",\"cat @@commit/../notes/SKILL.md\"],[\"bash\",\"cat OTHER_HOME_KIT/.agents/skills/commit/SKILL.md\"],[\"bash\",\"cat \\\"$HOME\\\"/.npm/_npx/*/node_modules/host-skill-tool/skills/x/SKILL.md\"],[\"bash\",\"cat \\\"$HOME\\\"/.local/lib/node_modules/host-skill-cli/skills/y/SKILL.md\"],[\"bash\",\"cat \\\"$HOME\\\"/src/_temp/fixtures/fx/.agents/skills/z/SKILL.md\"],[\"bash\",\"cat \\\"$HOME\\\"/.newagent/skills/x/SKILL.md\"],[\"bash\",\"host-skill-tool\"],[\"bash\",\"host-skill-cli\"]]"
   }
 ]
