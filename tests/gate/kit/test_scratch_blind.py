@@ -10,6 +10,7 @@ from scratch_blind import blind
 Case = Callable[..., None]
 
 
+@pytest.mark.e2e  # real user, mount and network namespaces and a tmpfs mount (quality #test-kinds)
 @pytest.mark.skipif(sys.platform == "darwin", reason="user namespaces: unshare (Linux)")
 def test_scratch_blind(case: Case) -> None:
     case(blind)

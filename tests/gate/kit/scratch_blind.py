@@ -6,12 +6,10 @@ the dir holding a checkout mounted over by an empty tmpfs. The factory dir is th
 
 blind: in one factory, an agent root whose agent (a process, TMPDIR the root, as herdr-spawn gives
 Pi) lives, a live run's root and a checkout's root, the first two aged 20 minutes (past MIN_AGE),
-and three kept roots of kind k. In the namespace: `run k` keeping a fourth (its sweep, keep's
-sweep and its own end; its command's last stderr line LAST), then `close` of the live agent's
-session. Each of the three roots stays; the oldest kept root, over the bound, goes (its lock alone
-proves it); the sweep and the close each say, in one line, that the scan is blind and why; the
-run's end leaves its own root unsaid, so the run's last stderr line is its command's (qc reads it
-as the step a demo could not run)."""
+and three kept roots of kind k. In the namespace: `run k` keeping a fourth, its command's last
+stderr line LAST, then `close` of the live agent's session. What each must keep, remove and print
+there: octo-feather-scratch --help, Blind; the assertions below check each of it, and that the
+run's last stderr line is its command's (qc reads it as the step a demo could not run)."""
 
 from __future__ import annotations
 
