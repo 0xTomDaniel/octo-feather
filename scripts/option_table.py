@@ -17,13 +17,25 @@ Usage (the command passes its table and its argv):
   option_table.py json ANYWHERE UNKNOWN ENTRY...
       The table as its --options JSON line, entries in the order given.
 Exit 0; 64 usage; 70 a table that is not that form (named on stderr), nothing printed. Python
-stdlib only, as every kit script (AGENTS.md)."""
+stdlib only, as every kit script (AGENTS.md).
+
+A Python command parsing with argparse (scripts/octo-feather-prototype) states no second table:
+`add_options(parser)` gives it `--options`, printing `of_argparse(parser)`, the table read from the
+very parser its parse_args runs (#1609). Its subcommands' names and their positionals are
+operands, every subcommand's options are listed together, options stand anywhere (argparse's
+intermixing), `--` makes the rest operands, and an unlisted `-x` is refused (argparse's
+`unrecognized arguments`). Stated limits: the form has no place for argparse's `--name=value`
+spelling, its abbreviations (`--quest` for `--question`), an option that a subcommand other than
+the one given would take, or a negative number read as a positional; a call spelling one reads as
+refused or as the listed table, never as argparse would."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from dataclasses import dataclass
+from typing import NoReturn, cast
 
 THENS = ("next", "operands", "exit")
 UNKNOWNS = ("operand", "refuse")
@@ -89,6 +101,53 @@ def as_json(t: Table) -> str:
     return json.dumps(
         {"options": opts, "anywhere": t.anywhere, "unknown": "refuse" if t.refuse else "operand"}
     )
+
+
+def of_argparse(parser: argparse.ArgumentParser) -> Table:
+    """PARSER's table (module docstring), read from its actions and its subcommands' parsers', as
+    argparse's own completers read them (argcomplete, shtab: argparse has no public walk), else
+    TableError naming an option the form cannot state."""
+    options: dict[str, tuple[int, str]] = {"--": (0, "operands")}
+    todo = [parser]
+    while todo:
+        p = todo.pop(0)
+        for a in p._actions:  # noqa: SLF001  # pyright: ignore[reportPrivateUsage]
+            if isinstance(a, argparse._SubParsersAction):  # noqa: SLF001  # pyright: ignore[reportPrivateUsage]
+                todo += list(cast("dict[str, argparse.ArgumentParser]", a.choices).values())
+                continue
+            n = 1 if a.nargs is None else a.nargs
+            if not isinstance(n, int):
+                msg = f"option {a.option_strings}: nargs {n!r} has no fixed value count"
+                raise TableError(msg)
+            exits = isinstance(a, (argparse._HelpAction, argparse._VersionAction, _OptionsAction))  # noqa: SLF001  # pyright: ignore[reportPrivateUsage]
+            for name in a.option_strings:
+                entry = (n, "exit" if exits else "next")
+                if options.setdefault(name, entry) != entry:
+                    msg = f"option {name}: {options[name]} in one parser, {entry} in another"
+                    raise TableError(msg)
+    return Table(options, anywhere=True, refuse=True)
+
+
+class _OptionsAction(argparse.Action):
+    """`--options`: prints the parser's table (of_argparse) and exits 0, as `--help` does."""
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> NoReturn:
+        del namespace, values, option_string  # argparse's call; only the parser is read
+        sys.stdout.write(as_json(of_argparse(parser)) + "\n")
+        parser.exit(0)
+
+
+def add_options(parser: argparse.ArgumentParser) -> None:
+    """Top-level PARSER gains `--options`, printing its whole table (subcommands included) and
+    exiting."""
+    # kept out of --help, which stays as it was: the table is the grader's, not the user's
+    parser.add_argument("--options", action=_OptionsAction, nargs=0, help=argparse.SUPPRESS)
 
 
 def main(args: list[str]) -> int:
