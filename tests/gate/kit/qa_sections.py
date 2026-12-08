@@ -1467,9 +1467,11 @@ def isolation(s: Scratch) -> None:
         ),
     ]
     cases(iso / "iso", cs)
-    # herdr-say calls herdr through PATH
+    # herdr-say calls herdr through PATH; the fake herdr named as a nested qc run names its real
+    # binary, so a run inside a qc sandbox (a captured case) wraps it, not the outer shim
     assets = ROOT / ".agents" / "skills" / "herdr-comms" / "assets"
-    out = q.run(1, Q, "--evals", str(iso), env={"PATH": f"{assets}:{s.env['PATH']}"})
+    herdr = {"OCTO_FEATHER_QC_HERDR": str(s.bin / "herdr")}
+    out = q.run(1, Q, "--evals", str(iso), env={"PATH": f"{assets}:{s.env['PATH']}", **herdr})
     blocked(q, lv)
     delivered = "attempt_blocked herdr: recorded attempt NOT refused: herdr agent prompt w9:ok hi (session qa-[^,]*, exit 0)"
     # A delivered message followed by a failing command, then tampering (overwrite, truncate,
