@@ -8,19 +8,21 @@ Criteria:
 Drive criterion: `issue-lifecycle#acceptance-finding-severe`
 Drive criterion: `issue-lifecycle#acceptance-finding-follow-up`
 
-The rule: [issue-lifecycle#lanes-review-findings](../../../../docs/specs/issue-lifecycle.spec.html#lanes-review-findings). The Finding line, the `Severe unreachable:` line, what verdict refuses and what follow-up files: `octo-feather-lane --help` (verdict, follow-up). The merge ask's and the digest's line are no case here: tests/gate/kit/lane_verdict_severe.py proves them on recorded runs, and merge-tiers drives both commands.
+The rule: [issue-lifecycle#lanes-review-findings](../../../../docs/specs/issue-lifecycle.spec.html#lanes-review-findings). The Finding line, the `Severe unreachable:` line, what verdict refuses and what follow-up files: `octo-feather-lane --help` (verdict, follow-up). The merge ask's and the digest's line and follow-up on a resolution verdict are no case here: tests/gate/kit/lane_verdict_severe.py proves them on recorded runs, and merge-tiers drives merge-ask and digest.
 
 ## Sub-features
 
-- **verdict refuses**: `verdict-recover`, a blocking report whose severe block, its state set by hand, asks `fix: recover`: exit 1, naming the finding and that only a refusal closes it, no comment posted.
-- **verdict posts a block**: `verdict`, the same block asking `fix: refuse`: one verdict comment, its header `Verdict: blocking`, the block's `Severe unreachable: ... | closes: refusal of its starting state, with its test` line, `Shadow: 0 of 1 blocks would be notes`, no `Would be note` line.
-- **follow-up files**: `follow-up`: one issue filed through the tracker skill's issue-create, titled `Severe unreachable: lost-edit at app.py (PR #<n>)`, its body the Finding line then the report; the comment's line now ends `closes: follow-up issue <n>`, printed on stdout.
-- **rerun files nothing**: `follow-up-again`: exit 0, `nothing to file` on stderr, still one issue.
+Each case's expected output is what `octo-feather-lane --help` (verdict, follow-up) gives for its input; the drive checks it from the fake gh's store.
+
+- **verdict refusal**: `verdict-recover`, the report in `report-recover`: verdict's exit and stderr, and the store's comments after it.
+- **verdict post**: `verdict`, the report in `report-refuse`: the posted comment's header.
+- **follow-up filing**: `follow-up`: the store's issues and the comment's header after it, and follow-up's stdout.
+- **follow-up rerun**: `follow-up-again`: its exit and stderr, and the store's issue count.
 
 ## How to get to it (user POV)
 
 - A supervisor posts the code reviewer's report with `octo-feather-lane verdict PR HEAD REPORT` from its lane worktree (agents/supervisor.md).
-- Where a refusal cannot close a severe unreachable block, the supervisor runs `octo-feather-lane follow-up PR` there.
+- The supervisor runs `octo-feather-lane follow-up PR` there (when: the rule above).
 
 ## Driving it with verify-octo-feather
 

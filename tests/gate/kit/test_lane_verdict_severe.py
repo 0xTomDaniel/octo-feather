@@ -5,7 +5,7 @@ prove their criteria, so carry their tags, their source that file (quality #qc-c
 from collections.abc import Callable
 
 import pytest
-from lane_verdict_severe import digest_told, finding_severe, follow_up
+from lane_verdict_severe import digest_told, finding_severe, follow_up, follow_up_resolution
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/lane_verdict_severe.py"
@@ -19,6 +19,11 @@ def test_finding_severe(case: Case) -> None:
 @pytest.mark.criterion("issue-lifecycle#acceptance-finding-follow-up", source=SOURCE)
 def test_finding_follow_up(case: Case) -> None:
     case(follow_up)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-finding-follow-up", source=SOURCE)
+def test_finding_follow_up_resolution(case: Case) -> None:
+    case(follow_up_resolution)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-finding-follow-up", source=SOURCE)

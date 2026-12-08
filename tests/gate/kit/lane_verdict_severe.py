@@ -31,6 +31,11 @@ hand, a refusal asked), marked `severe: data-loss`.
            comment so the line ends `closes: follow-up issue 54`; again: nothing filed; the
            clear rerun keeps that line; merge-ask passes printing it, tier 1, its wait as in
            finding_severe.
+  follow_up_resolution  the review of J clear, then a blocking resolution verdict on M holding the
+           severe block: `follow-up 946` files its issue and edits the resolution comment (its
+           line `closes: follow-up issue 54`); the resolution's clear rerun keeps the line;
+           merge-ask passes printing it once in its tier block (the review round 3 finding of
+           #1589: resolution blocks had no follow-up route).
   digest_told        lane gh49's tier 1 merge of realcase PR #51 (tests/gate/kit/lane_digest.py's
            world and tapes), its post-merge record's tier block holding follow_up's line as
            merge-ask printed it: `digest 2026-11-28` prints it under #51, once.
@@ -61,6 +66,8 @@ LINE = f"Severe unreachable: lost-edit | at: app.py | from: {FROM} | severe: dat
 BY_REFUSAL = LINE + "refusal of its starting state, with its test"
 FILED = LINE + "follow-up issue 54"
 ISSUE = "https://github.com/0xTomDaniel/octo-feather-realcase/issues/54\n"  # lane-veto-1341.json
+RESOLVED_VIEW, RESOLVED_PATCH = 7, 8  # a view holding both comments; the resolution comment's PATCH
+RESOLUTION_ID = 6937141301
 VERDICT = 1  # the recording's verdict comment POST; 15 its PATCH, 3 a view holding it, 4 and 6
 PATCH, VIEW, RESOLUTION, ASK = 15, 3, 4, 6  # the resolution's POST, the passing merge-ask's view
 
@@ -82,6 +89,34 @@ class Tape:
         d = json.loads(str(self.rec[n]["out"]))
         d["comments"] = [d["comments"][0] | {"body": body}, *d["comments"][1:]] if body else []
         return json.dumps(d, separators=(",", ":")) + "\n"
+
+    def views(self, n: int, *bodies: str) -> str:
+        """Recording N's PR view, its comments' bodies BODIES in order (verdict, resolution)."""
+        d = json.loads(str(self.rec[n]["out"]))
+        d["comments"] = [c | {"body": b} for c, b in zip(d["comments"], bodies, strict=True)]
+        return json.dumps(d, separators=(",", ":")) + "\n"
+
+    def resolution_post(self, body: str, before: str | None) -> None:
+        """`verdict --resolution` posting BODY over the resolution comment BEFORE (none: new)."""
+        clear_j = json.loads(str(self.rec[VIEW]["out"]))["comments"][0]["body"]
+        if before is None:
+            self.add(VIEW)
+            call, n = f"-X POST repos/{{owner}}/{{repo}}/issues/{PR}/comments", RESOLUTION
+        else:
+            self.add(VIEW, out=self.views(RESOLVED_VIEW, clear_j, before))
+            call, n = (
+                f"-X PATCH repos/{{owner}}/{{repo}}/issues/comments/{RESOLUTION_ID}",
+                RESOLVED_PATCH,
+            )
+        self.add(n, f"api {call} --input {json.dumps({'body': body})} --jq .html_url")
+
+    def resolution_comment(self, verdict: str, report: str, line: str, shadow: str = "") -> str:
+        """The resolution verdict on M: VERDICT, LINE in its header, SHADOW, REPORT."""
+        m, head = self.h["m"], self.h["h2"]
+        top = f"<!-- octo-feather-review-resolution: {m} -->\n"
+        top += "## Code review verdict: resolution of a main merge\n\n"
+        top += f"Merge: {m}\nFiles: app.py\nPR head: {head}\nVerdict: {verdict}\nChecks: none\n"
+        return f"{top}{line}\n{shadow}\n### Findings\n\n{report.strip()}\n"
 
     def verdict(self, body: str, before: str | None) -> None:
         """`verdict` posting BODY over the comment BEFORE (none: a new one)."""
@@ -189,7 +224,7 @@ def follow_up(s: Scratch) -> None:
     body = (
         f"Follow-up of a severe unreachable review block of PR #{PR} (issue-lifecycle "
         "#lanes-review-findings): a refusal of its starting state cannot close it in the lane, so "
-        "this issue holds its reproduction; the owner is told, not asked. Verdict comment: "
+        "this issue holds its reproduction; the owner is told, not asked. Review comment: "
         f"{h['url']} (PR head {h['h2']} onto {BASE})\n\n{SEVERE}\n\n"
         f"## The review report\n\n{report}\n"
     )
@@ -218,6 +253,56 @@ def follow_up(s: Scratch) -> None:
     assert taped == [r["request"] for r in t.out], s.gh.log()
 
 
+def follow_up_resolution(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-finding-follow-up, a resolution verdict (the module docstring)."""
+    lane, t = world_946(s)
+    h = lane.h
+    clear_j = json.loads(str(t.rec[VIEW]["out"]))["comments"][0]["body"]
+    t.add(0)  # the review of J, clear, as recorded
+    t.add(VERDICT)
+    blocking_m = t.resolution_comment(
+        "blocking", BLOCKING, BY_REFUSAL, "Shadow: 0 of 1 blocks would be notes\n"
+    )
+    t.resolution_post(blocking_m, None)
+    t.add(0, None, t.views(RESOLVED_VIEW, clear_j, blocking_m))
+    url = f"https://github.com/0xTomDaniel/octo-feather/pull/{PR}#issuecomment-{RESOLUTION_ID}"
+    body = (
+        f"Follow-up of a severe unreachable review block of PR #{PR} (issue-lifecycle "
+        "#lanes-review-findings): a refusal of its starting state cannot close it in the lane, so "
+        "this issue holds its reproduction; the owner is told, not asked. Review comment: "
+        f"{url} (PR head {h['h2']} onto {BASE})\n\n{SEVERE}\n\n"
+        f"## The review report\n\n{BLOCKING.strip()}\n"
+    )
+    title = f"Severe unreachable: lost-edit at app.py (PR #{PR})"
+    veto = recordings("lane-veto-1341")[3]
+    request = f"issue create --title {title} --body-file {json.dumps(body)}"
+    t.out.append(veto | {"request": request, "out": ISSUE})
+    filed_m = t.resolution_comment(
+        "blocking", BLOCKING, FILED, "Shadow: 0 of 1 blocks would be notes\n"
+    )
+    call = f"-X PATCH repos/{{owner}}/{{repo}}/issues/comments/{RESOLUTION_ID}"
+    t.add(RESOLVED_PATCH, f"api {call} --input {json.dumps({'body': filed_m})} --jq .html_url")
+    clear_m = t.resolution_comment("clear", CLEAR, FILED)
+    t.resolution_post(clear_m, filed_m)
+    t.add(ASK, out=t.views(ASK, clear_j, clear_m))
+    t.play()
+    lane.lane(0, "verdict", str(PR), h["j"], str(s.root / "clear-j"))
+    (s.root / "severe-m").write_text(BLOCKING)
+    m12 = h["m"][:12]
+    lane.lane(0, "verdict", str(PR), m12, str(s.root / "severe-m"), "--resolution")
+    r = lane.lane(0, "follow-up", str(PR))
+    assert r.out == FILED, r.out
+    lane.lane(0, "verdict", str(PR), m12, str(s.root / "clear"), "--resolution")
+    r = lane.lane(0, "merge-ask", str(PR), *ST)
+    out = r.out.split("\n")
+    i = out.index("Tier: 1")
+    assert out[i + 1].startswith("Waits for: "), r.out
+    assert out[i + 2] == FILED, r.out
+    assert sum(x.startswith("Severe unreachable:") for x in out) == 1, r.out
+    taped = [x for x in s.gh.log() if not x.startswith("pr list ")]
+    assert taped == [r["request"] for r in t.out], s.gh.log()
+
+
 def digest_told(s: Scratch) -> None:
     """issue-lifecycle#acceptance-finding-follow-up, the digest (the module docstring)."""
     w = world(s, DIGEST.tape, TAPE_DAY, TAPE_PRIOR)
@@ -237,4 +322,4 @@ def digest_told(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(finding_severe, follow_up, digest_told)
+    main(finding_severe, follow_up, follow_up_resolution, digest_told)
