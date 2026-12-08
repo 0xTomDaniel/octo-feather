@@ -1,5 +1,5 @@
 """Each kit gate run on this box with a memory peak, sorted into the run kinds of #1624 (the rule:
-the justfile's check-tests), printed by kind, largest first. Read only.
+`octo-feather-gate --help`, kind), printed by kind, largest first. Read only.
 
 Usage: python3 classify.py STATE_DIR (the octo-feather state dir: `octo-feather-state`).
 
@@ -8,7 +8,8 @@ check-runs.jsonl (tests/gate/conftest.py): same repo as the run's cwd, the trend
 before the run's start to 300 s after it and not after the run's end, the nearest. Its kind:
 gate when the trend's tier is full; gate-fast when its steps hold a static recipe item
 (tests/gate/test_gate.py::test_recipe[...]), as the fast tier's do; else gate-select. A run with
-no trend line (refused, or stopped before pytest) is listed apart, unsorted.
+no trend line (refused, or stopped before pytest) is listed apart, unsorted. The kind is read off
+what the trend line recorded, as close to the rule as a past run's record allows.
 """
 
 import datetime as dt

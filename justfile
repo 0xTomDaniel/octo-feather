@@ -252,12 +252,9 @@ check-tests *args:
     # before anything here makes scratch (uv's locks too). A nested run (GATE_NESTED) inside a root keeps it; any other
     # run gets its own. GATE_ROOT_RUN tells the run again by its parent: the scratch command, at this shell's pid (exec
     # keeps it); a gate inside an item inherits it, another parent. Its run kind, so it is admitted at the
-    # need of runs like it (#1624): no argument, the whole suite, gate; every argument a kit test (tests/gate/kit/) or a
-    # tests/*.sh item (test_script), so no static recipe, gate-select; else gate-fast, as just fast's selection
-    # holds the static recipes, which set its peak: a recipe item, a directory or an option may run them.
+    # need of runs like it (#1624): octo-feather-gate --help, kind.
     if [[ -z "${GATE_NESTED:-}" || -z "${OCTO_FEATHER_SCRATCH_ROOT:-}" ]] && [[ "${GATE_ROOT_RUN:-}" != "$PPID" ]]; then
-      kind=gate; (( $# == 0 )) || kind=gate-select
-      for a in "$@"; do [[ "$a" == tests/gate/kit/* || "$a" == "tests/gate/test_gate.py::test_script["* ]] || kind=gate-fast; done
+      kind="$(python3 "$root/scripts/octo-feather-gate" kind -- "$@")"
       exec python3 "$root/scripts/octo-feather-scratch" run "$kind" -- env GATE_ROOT_RUN="$$" "$0" "$@"
     fi
     if [[ -n "${GATE_NESTED:-}" ]]; then set -- -n 0 -x "$@"; else set -- -n "${GATE_WORKERS:-8}" "$@"; fi

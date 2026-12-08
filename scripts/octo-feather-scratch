@@ -773,8 +773,7 @@ def seeded(key: str) -> tuple[int, str]:
 
 
 def seed_key(kind: str) -> str:
-    """The [MEMORY_TABLE] key seeding a KIND run (Memory need): KIND when the table holds it and
-    [oom_score_adj] does not (its keys seed agents by class, and run itself), else run."""
+    """The [MEMORY_TABLE] key seeding a KIND run: the rule, --help Memory need."""
     import tomllib  # noqa: PLC0415 (as budget)
 
     try:

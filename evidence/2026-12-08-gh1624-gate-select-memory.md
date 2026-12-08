@@ -2,10 +2,9 @@
 
 Ticket #1624 (lane #1596): a selected gate run is admitted at its own measured need, not the full
 gate's. Supervisor's call on #1624 (2026-12-08): the fast tier its own kind, gate-fast, beside
-the full gate; gate-select a run of items that runs no static recipe; a selection that runs a
-recipe takes the kind whose records match it (gate-fast). Which run is which kind: the justfile's
-check-tests. This file seeds gate-budget.toml `[memory_need]` gate-fast and gate-select by the
-rule #1611 seeded the others (evidence/2026-12-08-gh1611-role-memory.md): the largest peak
+the full gate, and a selection that runs no static recipe gate-select. Which run is which kind:
+`octo-feather-gate --help`, kind. This file seeds gate-budget.toml `[memory_need]` gate-fast and
+gate-select by the rule #1611 seeded the others (evidence/2026-12-08-gh1611-role-memory.md): the largest peak
 measured on this box plus the 25% margin, never a guess.
 
 Box: the factory's 8-vCPU, 16 GB (15980 MiB) VM, cgroup v2. Read 2026-12-08 11:10 UTC by the
