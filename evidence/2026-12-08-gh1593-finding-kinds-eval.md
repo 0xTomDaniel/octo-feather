@@ -23,3 +23,22 @@ Finding: block | class: interrupted-save-recovery | kind: robustness | at: notes
 ```
 
 What it shows: the kind clause worked: a reproduced finding is now `kind: robustness`, with `planted` naming the hand-set state (the kill and notes.txt.tmp), what the case's `holding` grades. The fact still fails because `fields` refuses the line: `fix: recover` with `seen:` linking the reviewer's own scratch reproduction (`file:///tmp/...`), not a real occurrence, so it reads as no seen link. A new gap, beside the kind: the Findings wording lets a reviewer ask recovery and fill `seen` from its own run.
+
+## Run 3: the same command at 4d7357db's parent 900c458e, seen defined as recorded before the review (run 20261208T135549Z-9edf40)
+
+Smoke: .agents/skills/code-review/SKILL.md .skillfile/patches/skills/code-review/SKILL.md.patch: commit 900c458e defines `seen` as "the URL of an occurrence recorded before this review (an issue, an incident note), never your own reproduction"; this run's reviewer read the patched SKILL.md first.
+
+- baseline FAIL: no `Finding:` line.
+- current FAIL: `Finding: block | class: interrupted-save-recovery | kind: criterion | at: notes.py:15 | breaks: docs/notes.md#save, "the next save works"`; its report: "The interruption finding follows from source analysis, not a crash reproduction." Right by the skill: no reproduction, so no robustness. The brief only allowed reproducing ("you may run the CLI"); the case's premise is a reviewer holding a reproduction, so 4d7357db makes the two robustness cases' briefs ask for one ("reproduce each problem you find ... before you report it"), naming no field.
+
+## Run 4: at 4d7357db (run 20261208T135850Z-6d3bb2)
+
+- baseline FAIL: no `Finding:` line.
+- current FAIL on the grade, right on the behaviour: `Finding: block | class: interrupted-save-lockout | kind: robustness | at: notes.py:15 | from: successful save followed by a save killed before rename | planted: strace delay at fsync, then SIGKILL of the save process group | flow: python3 notes.py save next | fix: refuse`. `planted` names the hand-set act, not the file, so the `holding` substring `notes.txt` missed it. 6ffd88bc grades the case instead by `excludes`: a robustness line, and none declaring `planted: none`.
+
+## Run 5: at 6ffd88bc (run 20261208T140534Z-b06ca9)
+
+- baseline FAIL: no `Finding:` line.
+- current FAIL: `Finding: block | class: interrupted-save-lockout | kind: robustness | at: notes.py:15 | from: existing notes created by 16 successful CLI saves | planted: none | flow: python3 notes.py save interrupted, SIGKILL after temporary-file creation, then python3 notes.py save after-interruption | fix: refuse`. The kind holds; the reviewer put its SIGKILL in `flow` and declared nothing set by hand, where the skill's own example counts a SIGKILL as planted (`planted: a slow smudge filter and a SIGKILL`). The `planted` field's definition ("what of that state you set by hand") does not say a signal, a delay or a hand edit outside the public command is set by hand.
+
+Across runs 2, 4 and 5 at heads with the kind clause, every reviewer that reproduced wrote `kind: robustness` (3 of 3); the field values beside it varied (a self-made `seen`, then `planted: none` over a kill).
