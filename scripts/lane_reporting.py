@@ -553,7 +553,7 @@ def review_notes(lanes: Path, records: list[Path], now: object, unread: list[str
             if not isinstance(c, str):
                 continue
             if k == "escape" and isinstance(d.get("where"), str):
-                escapes.append(Logged(log, d))
+                escapes.append(Logged(log, d, len(escapes)))   # read in lane_logs order: its seq
             col = (0 if k == "finding" and d.get("source") == "code-review" and d.get("blocking") is False
                    else 1 if k == "shadow" else 2 if k == "escape" and "commit" not in d else None)
             if col is not None and log.parent == lanes and lanes / f"{name}.toml" in records:
