@@ -113,7 +113,6 @@ Exit: 0 done, 1 a step refused, 2 usage.
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import io
 import json
 import os
@@ -136,7 +135,7 @@ KIT = Path(__file__).resolve().parent
 # The kit modules beside this script (scripts/correction_lanes.py docstring): the prototype history
 # octo-feather-lane promote reads, one rule for the removing commit both sides check.
 sys.path.insert(0, str(KIT))
-from lane_cli import SpecPr, spec_pr_read, spec_pr_write, spec_prs_dir, state_dir  # noqa: E402
+from lane_cli import SpecPrs, state_dir  # noqa: E402
 from lane_promote import candidate_slug, removed, removing_commit  # noqa: E402
 
 ACCEPTED = KIT / "octo-feather-accepted"
@@ -878,28 +877,16 @@ def pr(branch: str, base: str, head: str, title: str, text: str) -> int:
     return n
 
 
-class Unread(Exception):  # noqa: N818 (spec_pr_read's refusal, refused at the pr step)
+class Unread(Exception):  # noqa: N818 (SpecPrs' refusal, refused at the pr step)
     """A spec PR record that cannot be read: its message names the file and the fix."""
 
 
 def record(slug: str, n: int, repo: str, branch: str, head: str) -> None:
-    """The spec PR's own record, $(octo-feather-state)/spec-prs/<slug>.toml (lane_cli.SpecPr):
-    written once PR N is open at HEAD; a rerun for the same PR keeps opened_at and supervisor and
-    rewrites head."""
-    path = spec_prs_dir(state_dir()) / f"{slug}.toml"
+    """The spec PR's own record (lane_cli.SpecPrs put), once PR N is open at HEAD."""
     try:
-        was = spec_pr_read(path, Unread)
+        path, done = SpecPrs(state_dir(), Unread).put(slug, n, repo, branch, head)
     except Unread as e:
-        refuse("pr", str(e), f"fix or remove {path}, rerun")
-    same = was is not None and was.pr == n
-    at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    opened, sup = (was.opened_at, was.supervisor) if was is not None and same else (at, "")
-    rec = SpecPr(slug, n, repo, branch, head, opened, sup)
-    if rec == was:
-        done = "unchanged"
-    else:
-        spec_pr_write(state_dir(), rec)
-        done = "written" if was is None else "head rewritten" if same else f"was PR #{was.pr}'s"
+        refuse("pr", str(e), "fix or remove it, rerun")
     ok("pr", f"record {path} (#{n} at {short(head)} in {repo}, {done})")
 
 

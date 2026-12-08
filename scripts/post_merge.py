@@ -121,6 +121,7 @@ from lane_cli import (
     NAME,
     Refuse,
     SpecPr,
+    SpecPrs,
     director_only,
     dtm,
     gh,
@@ -129,11 +130,6 @@ from lane_cli import (
     lanes_dir,
     live_install,
     pr_number,
-    spec_pr_archive,
-    spec_pr_archived,
-    spec_pr_named,
-    spec_pr_of,
-    spec_prs_dir,
     state_dir,
     take_repo,
 )
@@ -2450,8 +2446,8 @@ def _tell(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's one
         due.append((name, sup, issue))
     files = _rule_files(pm) if due else []
     listed = ", ".join(files) or "none"
-    spec = spec_pr_named(lanes.parent, pm.lane, pm.pr, Refused)  # a spec PR's merge: named as such
-    merging_name = f"spec PR {spec[0].slug}" if spec else f"lane {pm.lane}"
+    spec = SpecPrs(lanes.parent, Refused).named(pm.lane, pm.pr)  # a spec PR's merge: named as such
+    merging_name = f"spec PR {spec.slug}" if spec else f"lane {pm.lane}"
     sender = f"from the post-merge routine of {merging_name}"
     msg = (
         f"main moved to {pm.merge[:12]} (#{pm.pr} {d['title']}); rule files changed: {listed}; "
@@ -2681,8 +2677,8 @@ def _teardown(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's
     branch, delete the branch locally (merged only) and on origin. Any refusal stops the step,
     what ran before named."""
     lanes = pm.lanes
-    if spec := spec_pr_named(lanes.parent, pm.lane, pm.pr, Refused):
-        return _spec_teardown(pm, *spec)
+    if spec := SpecPrs(lanes.parent, Refused).named(pm.lane, pm.pr):
+        return _spec_teardown(pm, spec)
     path = lanes / "archive" / f"{pm.lane}.toml"
     if not path.exists():
         msg = f"lane {pm.lane} not archived; its archive starts this step"
@@ -2800,20 +2796,19 @@ def _teardown(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's
     return "; ".join(done)
 
 
-def _spec_teardown(pm: PostMerge, rec: SpecPr, archived: bool) -> str:  # noqa: FBT001 (its pair)
+def _spec_teardown(pm: PostMerge, rec: SpecPr) -> str:
     """Step 8 for a spec PR's merge (#1614): its record archived
     (spec-prs/archive/<slug>-<pr>.toml), nothing else: no lane worktree, lane branch or lane space
     is its own (spec/<slug> and its worktree are the director's), and its supervisor, when named,
     runs this routine."""
-    state = pm.lanes.parent
-    where = spec_pr_archived(state, rec.slug, rec.pr) if archived else spec_pr_archive(state, rec)
+    where, moved = SpecPrs(pm.lanes.parent, Refused).archive(rec)
     sup = (
         f"supervisor {rec.supervisor} left open: it runs this routine"
         if rec.supervisor
         else "no supervisor named in it"
     )
     return (
-        f"spec PR {rec.slug}: record {'already archived' if archived else 'archived'} to "
+        f"spec PR {rec.slug}: record {'archived' if moved else 'already archived'} to "
         f"{where}; no "
         f"lane worktree, branch or space torn down (spec/{rec.slug} and its worktree are the "
         f"director's); {sup}"
@@ -3165,7 +3160,7 @@ def _tell_spec_end(lanes: Path, rec: Record, show: Callable[[str], None]) -> int
     read, kit refresh, the lanes told and the record archived; none for a record of no spec PR (a
     lane's, which the archive's part makes whole)."""
     try:
-        spec = spec_pr_named(lanes.parent, rec.lane, rec.pr, Refused)
+        spec = SpecPrs(lanes.parent, Refused).named(rec.lane, rec.pr)
     except Refused as e:
         show(f"director NOT told: {e}")
         return 1
@@ -3176,7 +3171,7 @@ def _tell_spec_end(lanes: Path, rec: Record, show: Callable[[str], None]) -> int
     msg = " | ".join(
         [
             (
-                f"spec PR {spec[0].slug} merged: PR #{rec.pr} merged as {rec.merge[:12]}; "
+                f"spec PR {spec.slug} merged: PR #{rec.pr} merged as {rec.merge[:12]}; "
                 f"post-merge {summary}"
             ),
             "done: skipped: a spec PR has no parent issue",
@@ -3454,7 +3449,7 @@ def merge_lane(
     pr: int, nothing: str = "nothing merged"
 ) -> tuple[str, dict[str, object], SpecPr | None]:
     """The open lane record whose `pr` is PR: its name and record; with none, the open spec PR record whose `pr` is PR
-    (lane_cli.spec_pr_of): its name spec-<slug>, its fields and itself (#1614); none or two refuses, saying NOTHING."""  # noqa: E501
+    (lane_cli.SpecPrs of): its name spec-<slug>, its fields and itself (#1614); none or two refuses, saying NOTHING."""  # noqa: E501
     import tomllib  # noqa: PLC0415
 
     lanes, hits = lanes_dir(), list[tuple[str, dict[str, object]]]()
@@ -3467,13 +3462,13 @@ def merge_lane(
             hits.append((p.stem, rec))
     if not hits:
         try:
-            spec = spec_pr_of(state_dir(), pr, Refuse)
+            spec = SpecPrs(state_dir(), Refuse).of(pr)
         except Refuse as e:
             raise Refuse(f"{e}; {nothing}")  # noqa: B904, EM102, TRY003
         if spec is not None:
             return spec.name, dict(dataclasses.asdict(spec)), spec
         raise Refuse(  # noqa: TRY003
-            f"no open lane record in {lanes} has pr = {pr}, nor any spec PR record in {spec_prs_dir(state_dir())}: "  # noqa: E501, EM102
+            f"no open lane record in {lanes} has pr = {pr}, nor any spec PR record in {SpecPrs(state_dir(), Refuse).dir}: "  # noqa: E501, EM102
             f"set `pr = {pr}` in the lane's record (octo-feather-lane --help, report), or publish the spec PR with "  # noqa: E501
             f"octo-feather-spec-pr, then rerun; {nothing}"
         )
@@ -4024,7 +4019,7 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
            `issue` the parent; none, two or more, or one with no `issue` refuses naming the fix. With no lane
            record, a spec PR (#1614; issue-lifecycle #gates-merge): the open spec PR record whose `pr` is PR
            ($(octo-feather-state)/spec-prs/<slug>.toml, which octo-feather-spec-pr writes at its pr step; its
-           form: lane_cli.SpecPr), its name spec-<slug> (no lane key takes it) in every step below, its
+           form: lane_cli.SpecPrs), its name spec-<slug> (no lane key takes it) in every step below, its
            `repository` the lane record's; none refuses (`no open lane record ... nor any spec PR record ...`),
            two or more refuse, a record unreadable or of another form refuses naming it
   allowed  merge_allowed, the one place the merge asks whether it may go (issue-lifecycle #gates-merge-guard):

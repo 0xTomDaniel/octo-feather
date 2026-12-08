@@ -53,7 +53,7 @@ import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode, read_log
 from kit_env import kit_python
-from lane_cli import Refuse, director_only, spec_pr_named, state_dir
+from lane_cli import Refuse, SpecPrs, director_only, state_dir
 from merge_ask import VALIDATE
 from tracker_calls import KIT, gh, tracker
 
@@ -607,15 +607,15 @@ def _sent_days(state: Path, repo: str | None, err: type[Exception]) -> set[dt.da
 def _lane_repo(lanes: Path, lane: str, pr: int, err: type[Exception]) -> str | None:
     """The `repository` lane LANE's record names (open or archived); with no lane record, the
     repository of spec PR PR's record when LANE is its name, spec-<slug> (open or archived,
-    lane_cli.spec_pr_named; #1614); None when none does."""
+    lane_cli.SpecPrs named; #1614); None when none does."""
     for p in (lanes / f"{lane}.toml", lanes / "archive" / f"{lane}.toml"):
         try:
             v = tomllib.loads(p.read_text(encoding="utf-8")).get("repository")
         except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
             continue
         return v if isinstance(v, str) and v else None
-    spec = spec_pr_named(lanes.parent, lane, pr, err)
-    return spec[0].repository if spec else None
+    spec = SpecPrs(lanes.parent, err).named(lane, pr)
+    return spec.repository if spec else None
 
 
 def _args(args: list[str], err: type[Exception]) -> tuple[dt.date | None, str | None]:
