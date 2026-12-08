@@ -646,6 +646,92 @@ def prior_revision(s: Scratch) -> None:
     ), body
 
 
+LIVE_PAGES = [f"docs/specs/p{i:02}.spec.html" for i in range(1, 20)]
+MOCKUPS = "docs/specs/mockups.spec.html"
+TEST_FIX = "tests/test_directions.sh"
+SKILL = "skills/live-loop/SKILL.md"
+LIVE_LOOP = FIXTURES / "spec-pr" / "build_live_loop.py"
+
+
+def live_loop(t: Target) -> tuple[str, str, str, str]:
+    """Spec Chat #25's shape (0xTomDaniel/spec-chat#25, issue #1545) on spec/live-loop, built by
+    its one fixture, tests/fixtures/spec-pr/build_live_loop.py, as T's origin, clone and Spec Chat
+    state: main holds the test and README; commit A adds 19 pages, the mockups page and the
+    live-loop skill text, the 19 pages accepted at A on their rows; A+1 adds a criterion to
+    mockups, accepted at A+1 on its row; then a test fix following the spec and a commit holding
+    back the skill text. (A, A+1, the test fix, the hold.)"""
+    said = t.s.run([str(LIVE_LOOP), str(t.s.root)]).out.splitlines()[0].split()
+    a, a1 = said[2], said[6]
+    return a, a1, t.git("rev-parse", "HEAD~1"), t.git("rev-parse", "HEAD")
+
+
+def pages_accepted(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-spec-pr-page-accepted on Spec Chat #25's shape (live_loop): 19
+    pages accepted at A, mockups at A+1, each on its own row at its real base. `--dry-run`: exit
+    0, every step ok in order; each page at HEAD as at its own accepted commit; each status file's
+    accepted_commit its spec's own (A for the 19, A+1 for mockups); one commit after the last,
+    the status files alone, its subject naming both commits; the body cites each acceptance with
+    its commit, 19 at A and one at A+1. The registry is byte-for-byte as the fixture wrote it: no
+    row registered again."""
+    t = Target(s, "spec/live-loop")
+    a, a1, _, hold = live_loop(t)
+    registry = t.state / "spec-chat" / "hosting" / "default" / "registry.toml"
+    rows = registry.read_bytes()
+    overlaps(s)
+    r = t.run(0, "--dry-run")
+    oks(r.out, DRY)
+    pages = {**dict.fromkeys(LIVE_PAGES, a), MOCKUPS: a1}
+    for p, c in pages.items():
+        assert t.git("diff", c, "HEAD", "--", p) == "", p
+        status = json.loads((t.w / p.replace(".spec.html", ".status.json")).read_text())
+        assert status["accepted_commit"] == c, (p, status)
+    assert t.first_parents(hold) == [t.git("rev-parse", "HEAD")]
+    files = t.git("show", "--name-only", "--format=", "HEAD").split()
+    assert files == sorted(p.replace(".spec.html", ".status.json") for p in pages), files
+    want = f"spec status: live-loop accepted at {a[:8]}, {a1[:8]}, 21 new criteria planned"
+    assert t.git("log", "-1", "--format=%s") == want
+    body = r.out.split("the PR body:\n")[1].splitlines()
+    cited = [x for x in body if x.startswith("Spec acceptance: ")]
+    assert len(cited) == len(pages), body
+    for p, c in pages.items():
+        assert any(f"id spec:live-loop:p::{p}, commit {c}." in x for x in cited), (p, body)
+    assert registry.read_bytes() == rows, "a review row was registered again"
+
+
+def other_commit(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-spec-pr-other-commit on Spec Chat #25's shape (live_loop), whose
+    test fix and skill hold follow both acceptances. Before the run, a commit changing mockups away
+    from its accepted text: exit 1, `spec: refused: docs/specs/mockups.spec.html in HEAD differs
+    from its accepted commit <A+1>`, its fix restoring the accepted text (git checkout <A+1>),
+    nothing committed. That fix followed (a commit restoring it): `--dry-run` exits 0, every page
+    as accepted, and the body names each commit after an acceptance that is no page's own with
+    the files it changes: the test fix (tests/test_directions.sh), the skill hold
+    (skills/live-loop/SKILL.md), the edit and its restore (the mockups page), oldest first."""
+    t = Target(s, "spec/live-loop")
+    a, a1, fix, hold = live_loop(t)
+    edited = t.commit("mockups edited after its Accept", {MOCKUPS: page("acceptance-x|Then x.")})
+    overlaps(s)
+    r = t.run(1, "--dry-run")
+    last = r.out.splitlines()[-1]
+    want = f"spec: refused: {MOCKUPS} in HEAD differs from its accepted commit {a1[:12]}"
+    assert last.startswith(want), r.out
+    assert f"git checkout {a1[:12]} -- {MOCKUPS}" in last.split("; fix: ", 1)[1], r.out
+    assert t.git("rev-parse", "HEAD") == edited
+    t.git("checkout", a1[:12], "--", MOCKUPS)
+    t.git("commit", "-q", "-m", "mockups: restore the accepted text", "-m", "Owners: none")
+    restore = t.git("rev-parse", "HEAD")
+    r = t.run(0, "--dry-run")
+    oks(r.out, DRY)
+    for p, c in {**dict.fromkeys(LIVE_PAGES, a), MOCKUPS: a1}.items():
+        assert t.git("diff", c, "HEAD", "--", p) == "", p
+    body = r.out.split("the PR body:\n")[1].splitlines()
+    named = [x for x in body if x.startswith("Commit ")]
+    assert [x.split(" ")[1] for x in named] == [fix, hold, edited, restore], body
+    assert named[0].endswith(f"changes {TEST_FIX}; every page stays as accepted."), named
+    assert named[1].endswith(f"changes {SKILL}; every page stays as accepted."), named
+    assert named[2].endswith(f"changes {MOCKUPS}; every page stays as accepted."), named
+
+
 class Realcase(Target):
     """A realcase demo's target in S: origin from the bundle, its main the one DEMO found, the
     clone on DEMO's branch at the accepted commit, the owner's Accept as the demo's, the demo's
@@ -1066,4 +1152,6 @@ if __name__ == "__main__":
         no_ci,
         prototype,
         prototype_rules,
+        pages_accepted,
+        other_commit,
     )

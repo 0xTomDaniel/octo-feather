@@ -5,10 +5,14 @@ Criteria:
 - [issue-lifecycle#acceptance-spec-pr](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-spec-pr)
 - [prototyping#acceptance-spec-pr-artifacts](../../../../docs/specs/prototyping.spec.html#acceptance-spec-pr-artifacts)
 - [prototyping#acceptance-merge-mode](../../../../docs/specs/prototyping.spec.html#acceptance-merge-mode)
+- [issue-lifecycle#acceptance-spec-pr-page-accepted](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-spec-pr-page-accepted)
+- [issue-lifecycle#acceptance-spec-pr-other-commit](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-spec-pr-other-commit)
 
 Drive criterion: `issue-lifecycle#acceptance-spec-pr`
 Drive criterion: `prototyping#acceptance-spec-pr-artifacts`
 Drive criterion: `prototyping#acceptance-merge-mode`
+Drive criterion: `issue-lifecycle#acceptance-spec-pr-page-accepted`
+Drive criterion: `issue-lifecycle#acceptance-spec-pr-other-commit`
 
 The rules the command applies (its steps, refusals, body lines): `octo-feather-spec-pr --help`. Which Accept counts, and the merge mode a prototype candidate needs: `octo-feather-accepted` usage (`--slug`, Merge mode).
 
@@ -23,6 +27,9 @@ The rules the command applies (its steps, refusals, body lines): `octo-feather-s
 - `skipped-reopen` its rerun: the check job skipped on that run, #58 closed and reopened once, the new run read.
 - `prototype` a spec accepted at a prototype candidate after a second freeze (realcase PR #81, spec/gh1459-demo, based on gh1459-proto-base at main-before; #1461): the strip step's removing commit between the accepted commit and the status commit, the PR's files only the spec and its status file.
 - `merge-mode` the same candidate in a repository that does not allow merge commits (#1464): the kickoff check refuses naming GitHub's "Allow merge commits", and the spec PR stops at its accepted step, nothing pushed.
+- `pages-accepted` Spec Chat #25's shape (0xTomDaniel/spec-chat#25, #1613): 19 pages accepted at one commit, mockups one commit later, then a test fix and a skill hold: each page checked against its own acceptance, each status file naming its own accepted commit, no review row registered again.
+- `other-commit-refused` the same shape plus a commit moving mockups off its accepted text: refused, the fix restoring that text.
+- `other-commit` that fix followed: the spec PR's body names each later commit no page owns with the files it changes.
 - `prior-counts` a spec on main with no status file there, one criterion reworded and one added: `--dry-run` prints the body counting new planned, changed planned and prior apart.
 
 ## How to get to it (user POV)
@@ -41,6 +48,9 @@ Offline: the testkit's gh (`tests/gate/kit/testkit/gh.py`) first on PATH answers
 - **Branch refused** (`branch-refused`). A scratch target on branch `a-flow`, its spec accepted: observe exit 1, the last line `branch: refused: branch a-flow is not named spec/<slug>; fix: ...`, no gh call.
 - **Main conflict** (`main-conflict`). The same target renamed `spec/a-flow`, origin's main moved to another edit of the spec's criterion line: observe exit 1, `main: refused: ... conflicts in docs/specs/a.spec.html`, HEAD the accepted commit, no merge in progress.
 - **Prior counts** (`prior-counts`). A scratch target whose main holds `b.spec.html` (three criteria), no status file; `spec/prior` rewords one and adds one, accepted: `octo-feather-spec-pr --dry-run` exits 0, the body's `Criteria: b: 1 new and 1 changed planned (acceptance-four, acceptance-two); 2 prior; ...`, the status commit `... 1 new and 1 changed planned, 2 prior`, the unchanged rows prior.
+- **Pages accepted at two commits** (`pages-accepted`). A world built by the kit's fixture `tests/fixtures/spec-pr/build_live_loop.py` (its docstring: 19 pages accepted at A, mockups at A+1, a test fix and a skill hold after; the registry rows at their real bases): `octo-feather-spec-pr --dry-run` exits 0; each `pNN.status.json` names A, `mockups.status.json` A+1; the status commit `spec status: live-loop accepted at <A>, <A+1>, 21 new criteria planned`; the body's 20 `Spec acceptance:` lines, 19 at A and mockups at A+1; registry.toml byte for byte as built; the only gh call the open PR list.
+- **Other commit refused** (`other-commit-refused`). A fresh world from the same fixture plus a commit editing mockups after its Accept: exit 1, the last line `spec: refused: docs/specs/mockups.spec.html in HEAD differs from its accepted commit <A+1>; fix: restore its accepted text (git checkout <A+1> -- docs/specs/mockups.spec.html, then commit it)...`, HEAD unmoved.
+- **Other commit** (`other-commit`). That fix followed (a commit restoring mockups): exit 0, mockups at HEAD as at A+1, four `spec: ok commit ... named in the body` lines, and the body's `Commit <commit> after the acceptance at <commit>, no page's own, changes <files>; ...` lines, oldest first: the test fix (tests/test_directions.sh), the skill hold (skills/live-loop/SKILL.md), the edit and the restore (the mockups page).
 - **New spec** (`new-spec`). `octo-feather-spec-pr docs/specs/gh275-demo.spec.html --notes notes.md` on `spec/gh275-demo`: observe exit 0, the first line `overlap: ok #44 gh275-other conflicts in ...`; the first-parent commits after the accepted one the demo's status commit over a merge of the main origin held, the spec unchanged; one gh write, `pr create --head spec/gh275-demo` citing the accepted commit; no `issue` call.
 - **Rerun** (`rerun`). `new-spec` again, the same tape and call log: exit 0, HEAD unchanged, no gh write.
 - **Revision** (`revision`). `octo-feather-spec-pr --notes notes.md` on `spec/gh275-demo-rev`: exit 0, the same commit shape, the status line naming `criterion text changed acceptance-greet-name; 2 kept unchanged`, the status commit `... 1 new and 1 changed planned`, one gh write, `pr edit` (the body updated).

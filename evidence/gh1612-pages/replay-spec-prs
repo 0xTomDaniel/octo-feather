@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""replay-spec-prs DIR [CASE...]: #1613's replay of real spec PRs through octo-feather-spec-pr's
+steps, before the change and after it, written as DIR/<case>.txt and printed.
+
+Each case is a merged spec PR whose review rows (Spec Chat's registry on this box, read only)
+still hold the owner's Accept of each page: Spec Chat #25 (spec-chat#25, live-loop, the seen
+case of #1545) and the kit's own spec PRs. For each, in DIR/<case>/ (nothing written elsewhere):
+  - origin.git, a bare clone sharing the objects of the box's local clone (git clone --shared,
+    which reads it only), the PR's head and each open PR's head fetched from GitHub; its main the
+    merge base of the replay's start with the main the PR merged into, so the start holds main;
+  - w, its clone on spec/<slug> at the start: the PR's first-parent commit before its last
+    `spec status:` commit (the state the director ran the tool on), else the PR's head, or the
+    commit the case names;
+  - xdg, a Spec Chat state dir holding the slug's real registry rows, root set to w, and each
+    row's spool copied (the owner's hand-offs, unmodified).
+Then `octo-feather-spec-pr --dry-run` there twice, with GH_REPO the real repo (gh reads only:
+the open PR list): the kit's script at BEFORE (origin/main before #1613) and this worktree's.
+The branch is put back at the start between runs.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+KIT = HERE.parents[1]
+BEFORE = "640bf5b3"  # gh1612's base: origin/main before this ticket
+SIDE = "hu" + "man"  # Spec Chat's owner side of a spool (scripts/octo-feather-accepted SPOOL_SIDE)
+REGISTRY = Path.home() / ".local/state/spec-chat/hosting/default/registry.toml"
+SRC = Path.home() / "src"
+CASES = {
+    "spec-chat-25": ("0xTomDaniel/spec-chat", 25, "live-loop", SRC / "spec-chat"),
+    "octo-feather-1405": ("0xTomDaniel/octo-feather", 1405, "prototyping", SRC / "octo-feather"),
+    # its start merged main, which had moved issue-lifecycle: the same PR from its last Accept
+    "octo-feather-1405-at-accept": ("0xTomDaniel/octo-feather", 1405, "prototyping",
+                                    SRC / "octo-feather", "a5f7afbd4bb5"),
+    "octo-feather-1282": ("0xTomDaniel/octo-feather", 1282, "retire-fallback", SRC / "octo-feather"),
+    "octo-feather-1270": ("0xTomDaniel/octo-feather", 1270, "proven-built", SRC / "octo-feather"),
+    "octo-feather-1264": ("0xTomDaniel/octo-feather", 1264, "merge-guard", SRC / "octo-feather"),
+    "octo-feather-1248": ("0xTomDaniel/octo-feather", 1248, "merge-tiers", SRC / "octo-feather"),
+    "octo-feather-827": ("0xTomDaniel/octo-feather", 827, "reporting-autonomy", SRC / "octo-feather"),
+}
+WHO = {f"GIT_{r}_{f}": v for r in ("AUTHOR", "COMMITTER")
+       for f, v in (("NAME", "replay"), ("EMAIL", "replay@example.com"))}
+
+
+def sh(*cmd: str, cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
+    p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True)
+    if p.returncode:
+        sys.exit(f"{' '.join(cmd)}: {p.stderr.strip()}")
+    return p.stdout.strip()
+
+
+def replay(out: Path, name: str) -> str:
+    repo, pr, slug, local, *at = CASES[name]
+    d = out / name
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    view = json.loads(sh("gh", "pr", "view", str(pr), "-R", repo, "--json",
+                         "commits,headRefOid,mergeCommit"))
+    origin, w, xdg = d / "origin.git", d / "w", d / "xdg"
+    url = f"https://github.com/{repo}"
+    sh("git", "clone", "-q", "--bare", "--shared", str(local), str(origin))
+    merged = view["mergeCommit"]["oid"]
+    sh("git", "-C", str(origin), "fetch", "-q", url, f"pull/{pr}/head", merged)
+    head = view["headRefOid"]
+    first_line = sh("git", "-C", str(origin), "rev-list", "--first-parent", head).split()
+    status = [c["oid"] for c in view["commits"]
+              if c["messageHeadline"].startswith("spec status:") and c["oid"] in first_line]
+    start = sh("git", "-C", str(origin), "rev-parse", f"{status[-1]}^") if status else head
+    start = sh("git", "-C", str(origin), "rev-parse", at[0]) if at else start
+    why = ("the commit the case names" if at else
+           "the PR's commit before its last status commit" if status else
+           "no status commit: the PR's head")
+    main = sh("git", "-C", str(origin), "merge-base", start, f"{merged}^1")
+    sh("git", "-C", str(origin), "update-ref", "refs/heads/main", main)
+    sh("git", "-C", str(origin), "symbolic-ref", "HEAD", "refs/heads/main")
+    opened = json.loads(sh("gh", "pr", "list", "-R", repo, "--state", "open", "--limit", "1000",
+                           "--json", "number"))
+    for o in opened:
+        n = o["number"]
+        sh("git", "-C", str(origin), "fetch", "-q", url, f"+pull/{n}/head:refs/pull/{n}/head")
+    sh("git", "clone", "-q", str(origin), str(w))
+    sh("git", "-C", str(w), "checkout", "-q", "-B", f"spec/{slug}", start)
+    sh("git", "-C", str(w), "remote", "set-head", "origin", "main")
+    rows = [r for r in tomllib.loads(REGISTRY.read_text())["resource"]
+            if r.get("slug") == slug and r.get("spec") and not r.get("test")]
+    reg = xdg / "spec-chat" / "hosting" / "default"
+    reg.mkdir(parents=True)
+    lines = []
+    for r in rows:
+        spool = Path(r["root"]) / f"{r['spec']}.review" / SIDE
+        shutil.copytree(spool, w / f"{r['spec']}.review" / SIDE)
+        lines.append(f'[[resource]]\nid = "{r["id"]}"\nslug = "{slug}"\nroot = "{w}"\n'
+                     f'spec = "{r["spec"]}"\nbase = "{r["base"]}"\n')
+    (reg / "registry.toml").write_text("".join(lines))
+    old = d / "kit-before"
+    old.mkdir()
+    sh("sh", "-c", f"git -C {KIT} archive {BEFORE} scripts | tar -x -C {old}")
+    env = {**os.environ, **WHO, "XDG_STATE_HOME": str(xdg), "GH_REPO": repo}
+    report = [
+        f"# {name}: {url}/pull/{pr} (spec/{slug})",
+        f"start {start} ({why})",
+        f"main  {main} (the merge base of the start and the main the PR merged into)",
+        "rows  " + "; ".join(f"{r['spec']} at {r['base'][:12]}" for r in rows),
+        f"after the start on the PR: {', '.join(c[:12] for c in reversed(first_line[:first_line.index(start)])) or 'none'}",
+    ]
+    for label, script in (("before", old / "scripts"), ("after", KIT / "scripts")):
+        sh("git", "-C", str(w), "reset", "-q", "--hard", start)
+        p = subprocess.run([str(script / "octo-feather-spec-pr"), "--dry-run"], cwd=w, env=env,
+                           capture_output=True, text=True)
+        report += ["", f"## {label} ({script / 'octo-feather-spec-pr'}): exit {p.returncode}",
+                   p.stdout.rstrip(), p.stderr.rstrip()]
+    text = "\n".join(report).rstrip() + "\n"
+    (out / f"{name}.txt").write_text(text)
+    return text
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1].startswith("-"):
+        sys.exit(__doc__)
+    for case in sys.argv[2:] or list(CASES):
+        sys.stdout.write(replay(Path(sys.argv[1]).resolve(), case) + "\n")

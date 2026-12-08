@@ -1,0 +1,109 @@
+overlap: ok none: no other open PR touches docs/specs/mockups.calls.jsonl, docs/specs/mockups.spec.html, docs/specs/mockups.status.json, docs/specs/p01.calls.jsonl, docs/specs/p01.spec.html, docs/specs/p01.status.json, docs/specs/p02.calls.jsonl, docs/specs/p02.spec.html, docs/specs/p02.status.json, docs/specs/p03.calls.jsonl, docs/specs/p03.spec.html, docs/specs/p03.status.json, docs/specs/p04.calls.jsonl, docs/specs/p04.spec.html, docs/specs/p04.status.json, docs/specs/p05.calls.jsonl, docs/specs/p05.spec.html, docs/specs/p05.status.json, docs/specs/p06.calls.jsonl, docs/specs/p06.spec.html, docs/specs/p06.status.json, docs/specs/p07.calls.jsonl, docs/specs/p07.spec.html, docs/specs/p07.status.json, docs/specs/p08.calls.jsonl, docs/specs/p08.spec.html, docs/specs/p08.status.json, docs/specs/p09.calls.jsonl, docs/specs/p09.spec.html, docs/specs/p09.status.json, docs/specs/p10.calls.jsonl, docs/specs/p10.spec.html, docs/specs/p10.status.json, docs/specs/p11.calls.jsonl, docs/specs/p11.spec.html, docs/specs/p11.status.json, docs/specs/p12.calls.jsonl, docs/specs/p12.spec.html, docs/specs/p12.status.json, docs/specs/p13.calls.jsonl, docs/specs/p13.spec.html, docs/specs/p13.status.json, docs/specs/p14.calls.jsonl, docs/specs/p14.spec.html, docs/specs/p14.status.json, docs/specs/p15.calls.jsonl, docs/specs/p15.spec.html, docs/specs/p15.status.json, docs/specs/p16.calls.jsonl, docs/specs/p16.spec.html, docs/specs/p16.status.json, docs/specs/p17.calls.jsonl, docs/specs/p17.spec.html, docs/specs/p17.status.json, docs/specs/p18.calls.jsonl, docs/specs/p18.spec.html, docs/specs/p18.status.json, docs/specs/p19.calls.jsonl, docs/specs/p19.spec.html, docs/specs/p19.status.json
+accepted: ok docs/specs/mockups.spec.html at dff7a274f049 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/mockups.spec.html)
+accepted: ok docs/specs/p01.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p01.spec.html)
+accepted: ok docs/specs/p02.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p02.spec.html)
+accepted: ok docs/specs/p03.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p03.spec.html)
+accepted: ok docs/specs/p04.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p04.spec.html)
+accepted: ok docs/specs/p05.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p05.spec.html)
+accepted: ok docs/specs/p06.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p06.spec.html)
+accepted: ok docs/specs/p07.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p07.spec.html)
+accepted: ok docs/specs/p08.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p08.spec.html)
+accepted: ok docs/specs/p09.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p09.spec.html)
+accepted: ok docs/specs/p10.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p10.spec.html)
+accepted: ok docs/specs/p11.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p11.spec.html)
+accepted: ok docs/specs/p12.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p12.spec.html)
+accepted: ok docs/specs/p13.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p13.spec.html)
+accepted: ok docs/specs/p14.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p14.spec.html)
+accepted: ok docs/specs/p15.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p15.spec.html)
+accepted: ok docs/specs/p16.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p16.spec.html)
+accepted: ok docs/specs/p17.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p17.spec.html)
+accepted: ok docs/specs/p18.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p18.spec.html)
+accepted: ok docs/specs/p19.spec.html at e26dc3963257 (owner Accept 2026-11-25T16:41:00.000Z, id spec:live-loop:p::docs/specs/p19.spec.html)
+spec: ok docs/specs/mockups.spec.html identical to the accepted commit dff7a274f049
+spec: ok docs/specs/p01.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p02.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p03.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p04.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p05.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p06.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p07.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p08.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p09.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p10.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p11.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p12.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p13.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p14.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p15.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p16.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p17.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p18.spec.html identical to the accepted commit e26dc3963257
+spec: ok docs/specs/p19.spec.html identical to the accepted commit e26dc3963257
+spec: ok commit b169e60fe508 after the acceptance at dff7a274f049, no page's own, changes tests/test_directions.sh; named in the body
+spec: ok commit fd9719a625a0 after the acceptance at dff7a274f049, no page's own, changes skills/live-loop/SKILL.md; named in the body
+main: ok origin/main 97b7aa6df276 already in HEAD
+status: ok docs/specs/mockups.status.json: added acceptance-mock-one, acceptance-mock-commit; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p01.status.json: added acceptance-p00; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p02.status.json: added acceptance-p01; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p03.status.json: added acceptance-p02; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p04.status.json: added acceptance-p03; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p05.status.json: added acceptance-p04; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p06.status.json: added acceptance-p05; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p07.status.json: added acceptance-p06; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p08.status.json: added acceptance-p07; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p09.status.json: added acceptance-p08; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p10.status.json: added acceptance-p09; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p11.status.json: added acceptance-p10; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p12.status.json: added acceptance-p11; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p13.status.json: added acceptance-p12; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p14.status.json: added acceptance-p13; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p15.status.json: added acceptance-p14; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p16.status.json: added acceptance-p15; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p17.status.json: added acceptance-p16; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p18.status.json: added acceptance-p17; removed none; criterion text changed none; 0 kept unchanged; check passed
+status: ok docs/specs/p19.status.json: added acceptance-p18; removed none; criterion text changed none; 0 kept unchanged; check passed
+commit: ok ce5194f16031 spec status: live-loop accepted at e26dc396, dff7a274, 21 new criteria planned (committed; the only commit after the accepted one changing docs/specs/mockups.status.json, docs/specs/p01.status.json, docs/specs/p02.status.json, docs/specs/p03.status.json, docs/specs/p04.status.json, docs/specs/p05.status.json, docs/specs/p06.status.json, docs/specs/p07.status.json, docs/specs/p08.status.json, docs/specs/p09.status.json, docs/specs/p10.status.json, docs/specs/p11.status.json, docs/specs/p12.status.json, docs/specs/p13.status.json, docs/specs/p14.status.json, docs/specs/p15.status.json, docs/specs/p16.status.json, docs/specs/p17.status.json, docs/specs/p18.status.json, docs/specs/p19.status.json, them alone)
+push: dry run, stopped before the push; the PR body:
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/mockups.spec.html, commit dff7a274f049f8f544bfd02d5861ac7f715feb12.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p01.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p02.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p03.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p04.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p05.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p06.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p07.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p08.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p09.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p10.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p11.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p12.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p13.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p14.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p15.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p16.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p17.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p18.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Spec acceptance: owner "Accept spec" on the review page (2026-11-25T16:41:00.000Z), id spec:live-loop:p::docs/specs/p19.spec.html, commit e26dc396325715248189b743d5e20e4a04d12b2f.
+Criteria: mockups: 2 new and 0 changed planned (acceptance-mock-one, acceptance-mock-commit); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p01: 1 new and 0 changed planned (acceptance-p00); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p02: 1 new and 0 changed planned (acceptance-p01); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p03: 1 new and 0 changed planned (acceptance-p02); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p04: 1 new and 0 changed planned (acceptance-p03); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p05: 1 new and 0 changed planned (acceptance-p04); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p06: 1 new and 0 changed planned (acceptance-p05); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p07: 1 new and 0 changed planned (acceptance-p06); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p08: 1 new and 0 changed planned (acceptance-p07); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p09: 1 new and 0 changed planned (acceptance-p08); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p10: 1 new and 0 changed planned (acceptance-p09); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p11: 1 new and 0 changed planned (acceptance-p10); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p12: 1 new and 0 changed planned (acceptance-p11); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p13: 1 new and 0 changed planned (acceptance-p12); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p14: 1 new and 0 changed planned (acceptance-p13); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p15: 1 new and 0 changed planned (acceptance-p14); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p16: 1 new and 0 changed planned (acceptance-p15); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p17: 1 new and 0 changed planned (acceptance-p16); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p18: 1 new and 0 changed planned (acceptance-p17); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Criteria: p19: 1 new and 0 changed planned (acceptance-p18); 0 prior; 0 existing rows kept as they were (0 built); removed: none.
+Commit b169e60fe508054fcaafe6d74cae746d1781ef08 after the acceptance at dff7a274f049f8f544bfd02d5861ac7f715feb12, no page's own, changes tests/test_directions.sh; every page stays as accepted.
+Commit fd9719a625a085fb520e813d73f9f1beb0f44781 after the acceptance at dff7a274f049f8f544bfd02d5861ac7f715feb12, no page's own, changes skills/live-loop/SKILL.md; every page stays as accepted.
+Open PRs on the same specs: none.

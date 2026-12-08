@@ -1,0 +1,54 @@
+# octo-feather-1270: https://github.com/0xTomDaniel/octo-feather/pull/1270 (spec/proven-built)
+start 5e2116385f4bdcbfce1b27b9e9a28d1da416efec (the PR's commit before its status commit)
+main  e3f772dccaaa2d3ddfc5e40c1199b073c7f084f4 (the merge base of the start and the main the PR merged into)
+rows  docs/specs/quality.spec.html at 5e2116385f4b; docs/specs/issue-lifecycle.spec.html at 5e2116385f4b
+after the start on the PR: 03c12dd66f56
+
+## before (<DIR>/octo-feather-1270/kit-before/scripts/octo-feather-spec-pr): exit 1
+overlap: ok #1575 gh1527 clean (trial merge with HEAD, not acted on)
+overlap: ok #1583 gh1566 clean (trial merge with HEAD, not acted on)
+overlap: ok #1600 gh1596 clean (trial merge with HEAD, not acted on)
+overlap: ok #1604 gh1586 clean (trial merge with HEAD, not acted on)
+overlap: ok #1610 gh1535 clean (trial merge with HEAD, not acted on)
+accepted: ok docs/specs/issue-lifecycle.spec.html at 5e2116385f4b (owner Accept 2026-11-24T23:42:05.343Z, id spec:proven-built:octo-feather::docs/specs/issue-lifecycle.spec.html)
+accepted: ok docs/specs/quality.spec.html at 5e2116385f4b (owner Accept 2026-11-24T22:51:57.696Z, id spec:proven-built:octo-feather::docs/specs/quality.spec.html)
+spec: ok docs/specs/issue-lifecycle.spec.html identical to the accepted commit 5e2116385f4b
+spec: ok docs/specs/quality.spec.html identical to the accepted commit 5e2116385f4b
+main: ok origin/main e3f772dccaaa already in HEAD
+status: refused: docs/specs/issue-lifecycle.status.json: acceptance-call-evidence: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-call-guard: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-integrate-conflict: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-integrate-red: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-merge-approved-head: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-merge-ask-evidence: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-merge-ask-no-criterion: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-on-main: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-one-head: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-status-check: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-sub-issues: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-tracer-tickets: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned; fix: as octo-feather-spec-status says
+
+
+## after (~/src/octo-feather-gh1612-1613/scripts/octo-feather-spec-pr): exit 1
+overlap: ok #1575 gh1527 clean (trial merge with HEAD, not acted on)
+overlap: ok #1583 gh1566 clean (trial merge with HEAD, not acted on)
+overlap: ok #1600 gh1596 clean (trial merge with HEAD, not acted on)
+overlap: ok #1604 gh1586 clean (trial merge with HEAD, not acted on)
+overlap: ok #1610 gh1535 clean (trial merge with HEAD, not acted on)
+accepted: ok docs/specs/issue-lifecycle.spec.html at 5e2116385f4b (owner Accept 2026-11-24T23:42:05.343Z, id spec:proven-built:octo-feather::docs/specs/issue-lifecycle.spec.html)
+accepted: ok docs/specs/quality.spec.html at 5e2116385f4b (owner Accept 2026-11-24T22:51:57.696Z, id spec:proven-built:octo-feather::docs/specs/quality.spec.html)
+spec: ok docs/specs/issue-lifecycle.spec.html identical to the accepted commit 5e2116385f4b
+spec: ok docs/specs/quality.spec.html identical to the accepted commit 5e2116385f4b
+main: ok origin/main e3f772dccaaa already in HEAD
+status: refused: docs/specs/issue-lifecycle.status.json: acceptance-call-evidence: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-call-guard: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-integrate-conflict: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-integrate-red: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-merge-approved-head: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-merge-ask-evidence: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-merge-ask-no-criterion: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-on-main: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-one-head: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-status-check: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-sub-issues: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/issue-lifecycle.status.json: acceptance-tracer-tickets: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned; fix: as octo-feather-spec-status says
