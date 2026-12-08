@@ -586,8 +586,8 @@
     "acceptance-tier-three-waits": {
       "status": "built",
       "pr": 1269,
-      "record": "20261207T235342Z-99f87151",
-      "commit": "d33276c8f94b2bdc4e152ab2d995a713f4720f48",
+      "record": "20261208T020859Z-fa4de678",
+      "commit": "0e45feea97b01b0d6987bb79e3b78a4cb4066359",
       "tests": []
     },
     "acceptance-merge-guard-owner": {
