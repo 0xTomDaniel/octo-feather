@@ -154,6 +154,17 @@ covers = ["scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.p
 [demo."issue-lifecycle#acceptance-spec-pr-digest"]
 covers = ["scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_live_loop.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-live-loop.json", "tests/gate/kit/testkit/recordings/spec-pr-merge-live-loop.json", "tests/gate/kit/testkit/recordings/spec-pr-merge-live-loop-merged.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-main.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-main.json", "tests/gate/kit/testkit/recordings/spec-pr-merge-main-merged.bundle"]
 
+# #1615: proven by tests/gate/kit/test_spec_pr_merge.py end_states: the spec PR record's end states on realcase spec
+# PRs #92, #93 and #94 of spec/gh1615-ends, gh replaying their recordings (evidence/gh1612-merge/record-spec-pr-merge ends).
+[demo."issue-lifecycle#acceptance-spec-pr-record-closed"]
+covers = ["scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.json"]
+
+[demo."issue-lifecycle#acceptance-spec-pr-record-superseded"]
+covers = ["scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.json"]
+
+[demo."issue-lifecycle#acceptance-spec-pr-record-head-moved"]
+covers = ["scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.json"]
+
 [demo."quality#acceptance-fast-affected"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 gate-tiers"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "justfile", "scripts/check-dashes", "scripts/check-gate-free", "scripts/check_rules.py", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/pi-role", "shared-machinery.txt", "tests/gate/conftest.py", "tests/gate/heavy_slot.py", "tests/gate/kit/conftest.py", "tests/gate/test_gate.py"]

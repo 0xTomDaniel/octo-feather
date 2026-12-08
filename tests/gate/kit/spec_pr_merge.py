@@ -356,5 +356,133 @@ def tier_one_digest(s: Scratch) -> None:
     assert [c.request for c in phases["digest"]] == s.gh.log(), s.gh.log()
 
 
+ENDS = "gh1615-ends"
+ENDS_DATES = ("1796900000 +0000", "1796900600 +0000")  # the recording's status commit, its amend
+
+
+def dated(date: str) -> dict[str, str]:
+    """The recording's git identity at DATE (its author and committer)."""
+    return {
+        f"GIT_{r}_{f}": v
+        for r in ("AUTHOR", "COMMITTER")
+        for f, v in (("NAME", "t"), ("EMAIL", "t@example.com"), ("DATE", date))
+    }
+
+
+def end_states(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-spec-pr-record-closed, -record-superseded and -record-head-moved
+    (#1615) on spec gh1615-ends into realcase main (build_main_spec.py, its slug given), the
+    recording's ends case: realcase PRs #92, #93 and #94 of one branch, spec/gh1615-ends.
+
+    Closed: #92 published, then closed on GitHub; the supervisor's `merge 92 <head>` exits 1,
+    printing `archived: ...` and refusing, closed unmerged, nothing merged; its record archived
+    with reason closed, the open one gone. A later PR does not match it: republished, #93's record
+    is written anew, nothing archived, #92's archived record as it was. Superseded: #93 closed,
+    the spec published again as #94, #93's record archived with reason `superseded by PR #94`
+    (the pr step's archive line); the director's `relay 93` and the supervisor's `merge 93` each
+    exit 1 naming #94, nothing recorded or merged, no gh call. Head moved: #94's section (tier 3),
+    the director's relay of its head H; spec/gh1615-ends force-pushed to H2 (the status commit
+    amended); `merge 94 H` exits 1 naming the relayed head H and the new head H2, nothing merged,
+    the record kept at H; `merge 94 H2` exits 1 too, the relay of H not carried to it. No
+    post-merge record; gh asked exactly the recorded calls."""
+    bundle = RECORDINGS / "spec-pr-merge-ends.bundle"
+    build = FIXTURES / "spec-pr" / "build_main_spec.py"
+    said = s.run(["python3", str(build), str(s.root), str(bundle), ENDS])
+    assert said.out.startswith("# S "), said.out
+    e = Ends(s, World(s, s.root / "xdg"))
+    play(s, [c for calls in e.phases.values() for c in calls])
+    head = e.closed()
+    e.superseded(head)
+    e.moved(head)
+    assert not (e.w.top / "post-merge").exists(), "a refused merge recorded something"
+    assert [c.request for calls in e.phases.values() for c in calls] == s.gh.log(), s.gh.log()
+
+
+class Ends:
+    """end_states' world: spec gh1615-ends' worktree, its records' paths and the ends tape."""
+
+    def __init__(self, s: Scratch, w: World) -> None:
+        self.s, self.w, self.spec, self.phases = s, w, s.root / "spec", tape("ends")
+        self.specs = w.top / "spec-prs"
+        self.open = self.specs / f"{ENDS}.toml"
+
+    def publish(self) -> Ran:
+        page = f"docs/specs/{ENDS}/{ENDS}.spec.html"
+        return self.s.run([SPEC_PR, page], cwd=self.spec, env=dated(ENDS_DATES[0]))
+
+    def written(self, r: Ran, pr: int, head: str) -> None:
+        assert f"pr: ok record {self.open} (#{pr} at {head[:12]} in {REPO}, written)" in r.out, (
+            r.out
+        )
+
+    def close(self, pr: str) -> None:
+        self.s.run(["gh", "pr", "close", pr, "-R", REPO], cwd=self.spec)
+
+    def lane(self, who: dict[str, str], *args: str) -> Ran:
+        return self.w.lane(self.spec, who, *args, "--repo", REPO, want=1)
+
+    def closed(self) -> str:
+        """#92 closed unmerged, merge refused and its record archived; #93 matches nothing of it.
+        Its head."""
+        r = self.publish()
+        head = self.s.git(self.spec, "rev-parse", "HEAD")
+        self.written(r, 92, head)
+        self.close("92")
+        no = self.lane(SUPERVISOR, "merge", "92", head[:12])
+        a92 = self.specs / "archive" / f"{ENDS}-92.toml"
+        assert no.out == f"archived: spec PR {ENDS}'s record of PR #92 to {a92} (closed)", no.out
+        refused = f"PR #92 (spec PR {ENDS}) is closed unmerged: nothing merged; its record archived"
+        assert refused in no.err, no.err
+        assert record_of(a92)["reason"] == "closed", record_of(a92)
+        assert not self.open.exists(), "the closed PR's open record left"
+        kept = a92.read_text()
+        r = self.publish()
+        self.written(r, 93, head)
+        assert "pr: ok archived" not in r.out, r.out
+        assert a92.read_text() == kept, "the closed PR's archived record changed"
+        return head
+
+    def superseded(self, head: str) -> None:
+        """#93 superseded by #94 at publication; its relay and merge refused naming #94."""
+        self.close("93")
+        r = self.publish()
+        a93 = self.specs / "archive" / f"{ENDS}-93.toml"
+        assert f"pr: ok archived PR #93's record to {a93} (superseded by PR #94)" in r.out, r.out
+        self.written(r, 94, head)
+        assert record_of(a93)["reason"] == "superseded by PR #94", record_of(a93)
+        assert record_of(self.open)["pr"] == 94, record_of(self.open)
+        older = (
+            f"PR #93 (spec PR {ENDS}) is superseded by spec PR #94: its record archived at {a93}"
+        )
+        for who, cmd, nothing in ((DIRECTOR, "relay", "recorded"), (SUPERVISOR, "merge", "merged")):
+            no = self.lane(who, cmd, "93", head[:12])
+            assert older in no.err, no.err
+            assert f"; nothing {nothing}; relay or merge PR #94" in no.err, no.err
+        assert self.w.director_log() == [], self.w.director_log()
+
+    def moved(self, head: str) -> None:
+        """#94 relayed at HEAD, then force-pushed: merge at HEAD and at the new head refused."""
+        pr, body = edited(self.phases["edit"])
+        assert pr == "94", pr
+        edit = ["gh", "pr", "edit", "94", "--body-file", "-", "-R", REPO]
+        self.s.run(edit, cwd=self.spec, stdin=body)
+        self.w.lane(self.spec, DIRECTOR, "relay", "94", head[:12], "--repo", REPO)
+        moved = dated(ENDS_DATES[1])
+        amend = ["git", "commit", "-q", "--amend", "--no-edit", "--date", ENDS_DATES[1]]
+        self.s.run(amend, cwd=self.spec, env=moved)
+        self.s.run(["git", "push", "-q", "-f", "origin", f"spec/{ENDS}"], cwd=self.spec, env=moved)
+        new = self.s.git(self.spec, "rev-parse", "HEAD")
+        assert new != head, "the amend made no new head"
+        no = self.lane(SUPERVISOR, "merge", "94", head[:12])
+        both = f"relayed head {head[:12]}, new head {new[:12]}: nothing merged, PR #94 stays open"
+        said = f"PR #94 (spec PR {ENDS}): its head moved after the director's relay: {both}"
+        assert said in no.err, no.err
+        assert record_of(self.open)["head"] == head, record_of(self.open)
+        no = self.lane(SUPERVISOR, "merge", "94", new[:12])
+        relay = f"PR #94: the director's relay on record allows head {head[:12]}, the merge was "
+        assert f"{relay}given head {new[:12]} (" in no.err, no.err
+        assert "nothing merged, PR #94 stays open" in no.err, no.err
+
+
 if __name__ == "__main__":
-    main(relay_merge, tier_one_digest)
+    main(relay_merge, tier_one_digest, end_states)
