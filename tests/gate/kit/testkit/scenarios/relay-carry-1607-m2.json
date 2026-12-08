@@ -2,13 +2,13 @@
  "tape": "relay-carry-1607.json",
  "repo": "0xTomDaniel/octo-feather-realcase",
  "group": "m2",
- "about": "scratch PR 82 (base gh1535-1607-base at B2, head gh1535-1607-lane) at head M2, M's resolution, never reviewed: the reads `octo-feather-lane relay 82 <head> --approved J` makes there, its lane record naming the repository (tests/gate/kit/lane_relay_carry.py, #1607)",
+ "about": "scratch PR 84 (base gh1535-1607-base at B2, head gh1535-1607-lane) at head M2, M's resolution, never reviewed: the reads `octo-feather-lane relay 84 <head> --approved J` makes there, its lane record naming the repository (tests/gate/kit/lane_relay_carry.py, #1607)",
  "commands": [
   [
    "gh",
    "pr",
    "view",
-   "82",
+   "84",
    "--json",
    "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments",
    "-R",
