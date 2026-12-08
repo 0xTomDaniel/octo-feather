@@ -94,8 +94,9 @@ SEEN = re.compile(r"https?://\S+")   # a `seen:` link to a real occurrence (prec
 
 def would_be_note(f: dict[str, str | None]) -> str | None:
     """Why block F would be a note (a robustness block whose starting state was set by hand or that no public
-    command produces, unless severe; issue-lifecycle #lanes-review-findings), else None."""
-    return None if f["severe"] else unreachable(f)
+    command produces, unless it links a state seen for real or is severe; issue-lifecycle #lanes-review-findings),
+    else None."""
+    return None if f["seen"] or f["severe"] else unreachable(f)
 
 
 def unreachable(f: dict[str, str | None]) -> str | None:
@@ -224,10 +225,12 @@ def where_key(at: str) -> str:
 
 @dataclasses.dataclass(frozen=True)
 class Logged:
-    """One hand-off log line of kind escape or shadow, with the lane log holding it."""
+    """One hand-off log line of kind escape or shadow, with the lane log holding it and SEQ, its place in the
+    session's logs read in order (handoff_log.lane_logs, then line by line)."""
 
     log: Path
     line: dict[str, object]
+    seq: int = 0
 
     @property
     def key(self) -> Key:
@@ -241,20 +244,21 @@ class Logged:
 def logged(state: Path, kind: str) -> list[Logged]:
     """Every KIND line (escape or shadow) with a string class and where, across every lane log of session STATE
     (handoff_log.lane_logs); OSError or MalformedLineError on a log that cannot be read."""
-    return [Logged(log, x) for log in lane_logs(state) for x in read_log(log)[0]
-            if x.get("kind") == kind and isinstance(x.get("class"), str) and isinstance(x.get("where"), str)]
+    lines = [Logged(log, x, n) for n, (log, x) in enumerate((log, x) for log in lane_logs(state) for x in read_log(log)[0])]
+    return [x for x in lines if x.line.get("kind") == kind and isinstance(x.line.get("class"), str)
+            and isinstance(x.line.get("where"), str)]
 
 
 def open_escapes(escapes: list[Logged]) -> dict[Key, list[Logged]]:
-    """Each escape key still open, its sightings (escape lines with no commit) logged after the key's last clear
-    (an escape line with a commit), oldest first: one cleared at the same instant stays cleared."""
-    cleared: dict[Key, dt.datetime] = {}
-    for e in escapes:
-        if "commit" in e.line:
-            cleared[e.key] = max(e.when, cleared.get(e.key, e.when))
+    """Each escape key still open, its sightings (escape lines with no commit) that no clear of the key (an escape
+    line with a commit) comes after, oldest first. After: in the same log, a later line (its seq), whatever the
+    times say (review round 5 at 54dfc53e: a sighting appended in the clear's second was lost); in another log, an
+    `at` at or after the sighting's."""
+    clears = [e for e in escapes if "commit" in e.line]
     out: dict[Key, list[Logged]] = {}
-    for e in sorted(escapes, key=lambda x: x.when):
-        if "commit" not in e.line and (e.key not in cleared or e.when > cleared[e.key]):
+    for e in sorted(escapes, key=lambda x: (x.when, x.seq)):
+        if "commit" not in e.line and not any(
+                c.key == e.key and (c.seq > e.seq if c.log == e.log else c.when >= e.when) for c in clears):
             out.setdefault(e.key, []).append(e)
     return out
 
@@ -306,7 +310,7 @@ def log_escapes(met: list[dict[str, str]]) -> None:
 
 def append(log: Path, lines: list[dict[str, object]]) -> None:
     """LINES, each stamped `at` now, appended to LOG in one write (handoff_log.encode)."""
-    at = f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    at = f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%M:%S.%fZ}"   # microseconds: open_escapes orders logs by it
     with log.open("a", encoding="utf-8") as out:
         out.write("".join(encode({"at": at, **x}) + "\n" for x in lines))
 
@@ -965,7 +969,8 @@ needed when planted is none), optionally `| seen: <url> | severe: data-loss|secu
 finding and the field: `Verdict: blocking` with no `Finding: block` line, a line missing a field its kind needs,
 an unknown, repeated or empty field, a value outside its choices, and a rule, criterion or test line carrying
 from, planted, flow, fix or seen (a block with a reproduction is robustness whatever it cites). Shadow (no
-verdict changes): a robustness block whose `planted:` is not none, or with no `flow:`, would be a note; the header
+verdict changes): a robustness block whose `planted:` is not none, or with no `flow:`, would be a note, unless it
+carries `seen:` (a state seen for real) or `severe:` (below); the header
 carries one `Would be note: <class> (<reason>)` line each, then `Shadow: <k> of <n> blocks would be notes` when
 any finding blocks, and a post that changes the comment appends one `shadow` line per such block (pr, head,
 class, where, reason: comms #handoff-kind-shadow) to the hand-off log of the lane whose record names the caller's
@@ -1033,8 +1038,9 @@ The factory evals' field_lines fact runs it (scripts/octo-feather-qa).
 reads (verdict, Escapes, above), keyed by class and where, never class alone. WHERE is a path (`:<line>` dropped) or
 a public command, as a Finding line's `at:`. Recording appends one `escape` line (class, where, evidence) to lanes/
 LANE.handoffs.jsonl; refused: no record lanes/LANE.toml, EVIDENCE no http(s) link; one open there with that
-evidence: nothing recorded, exit 0. An escape is open while a sighting (a line with no commit) is logged after the
-last clear of its class and where, across every lane log. --clear, run in the target's checkout, appends one
+evidence: nothing recorded, exit 0. An escape is open while a sighting (a line with no commit) has no clear of its
+class and where after it: in its own log a later line, in another log one whose `at` is the same or later (each line's
+`at` to the microsecond). --clear, run in the target's checkout, appends one
 `escape` line with commit (the full sha) and the evidence it clears to the log of the newest open sighting. Refused,
 nothing recorded, naming why: no open escape of CLASS at WHERE; COMMIT not a commit here; COMMIT not on origin's
 default branch (origin/HEAD's target, else origin/main; git fetch origin first); COMMIT not touching WHERE (a file

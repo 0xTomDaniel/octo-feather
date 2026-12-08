@@ -19,7 +19,7 @@ from its pane w9:p1 (lane gh930's record names it), the director at w0:p1, in th
 
   recover_seen    the block as written (`fix: recover`, no seen) is refused before any gh call,
            naming it and a refusal of its state as the fix; with a seen line that is no URL, the
-           same; with `seen: <url>` it posts.
+           same; with `seen: <url>` it posts, labelling no would-be note (`Shadow: 0 of 1`).
   round_count     round 1 (the block asking `fix: refuse`, the reviewer's answer to the refusal)
            posts, nothing sent; round 2 blocking on partial-promotion again: the director gets one
            message naming the class, 2 rounds and PR #946, the lane log one precondition line; the
@@ -66,6 +66,9 @@ REASON = (
     "no public command produces its starting state"
 )
 SHADOW = f"Would be note: {CLASS} ({REASON})\nShadow: 1 of 1 blocks would be notes\n"
+# A block linking a state seen for real is no would-be note (issue-lifecycle
+# #lanes-review-findings).
+SEEN_SHADOW = "Shadow: 0 of 1 blocks would be notes\n"
 
 
 def findings(fix: str) -> str:
@@ -109,8 +112,8 @@ class World:
 
     def comment(self, head: str, report: str, rounds: list[tuple[str, str]]) -> str:
         """The verdict comment on HEAD, its last round's REPORT, ROUNDS (from, to) each blocking on
-        CLASS."""
-        h = self.h
+        CLASS; its shadow SHADOW, none would-be when the block links a state seen for real."""
+        h, shadow = self.h, SEEN_SHADOW if "| seen: " in report else SHADOW
         lines = "".join(
             f"- Round {n}: {h[a]}..{h[b]}, {'full' if n == 1 else 'delta'}, verdict blocking\n"
             f"  - Checks: none\n  - Robustness blocks: {CLASS}\n"
@@ -119,7 +122,7 @@ class World:
         a, b = rounds[-1]
         return (
             f"<!-- octo-feather-review-verdict -->\n## Code review verdict\n\nHead: {h[head]}\n"
-            f"PR head: {h['h2']}\nVerdict: blocking\nChecks: none\n{SHADOW}\n### Rounds\n\n{lines}"
+            f"PR head: {h['h2']}\nVerdict: blocking\nChecks: none\n{shadow}\n### Rounds\n\n{lines}"
             f"\n### Findings\n\n{report}Checks: none\nVerdict: blocking\nRange: {h[a]}..{h[b]}\n"
         )
 
