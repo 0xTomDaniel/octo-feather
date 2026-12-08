@@ -584,6 +584,34 @@
         "tests/gate/kit/lane_merge_tier.py"
       ]
     },
+    "acceptance-spec-pr-supervisor": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-spec-pr-relay-merge": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-spec-pr-post-merge": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-spec-pr-digest": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-spec-pr-record-closed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-spec-pr-record-superseded": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-spec-pr-record-head-moved": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-tier-self-merge": {
       "status": "built",
       "pr": 1269,
