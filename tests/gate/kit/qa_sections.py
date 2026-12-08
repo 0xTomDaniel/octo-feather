@@ -2281,6 +2281,12 @@ def shape_facts(q: Qa) -> None:
         "fl",
     )
     b(
+        'e["ffinding"]["facts"][2]["excludes"] = [{"kind": 1}]',
+        "case ffinding fact #3: field excludes: must be a non-empty list of non-empty objects of string values, keys from",
+        flg,
+        "fl",
+    )
+    b(
         'e["ffinding"]["facts"][1]["none"] = True',
         "case ffinding fact #2: field none: only true, only for Check or Owner",
         flg,

@@ -4,10 +4,15 @@
       {
         "fact": "field_lines",
         "field": "Finding",
-        "holding": [
+        "includes": [
+          {
+            "kind": "robustness"
+          }
+        ],
+        "excludes": [
           {
             "kind": "robustness",
-            "planted": "notes.txt"
+            "planted": "none"
           }
         ]
       }

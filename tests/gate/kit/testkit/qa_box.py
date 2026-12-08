@@ -936,6 +936,8 @@ def fl_cases() -> Cases:
     finding: list[object] = [
         {"fact": "field_lines", "field": "Finding", "includes": [{"mark": "block", "kind": "rule"}]},
         {"fact": "field_lines", "field": "Finding", "holding": [{"kind": "robustness", "planted": "notes.txt.tmp"}]},
+        {"fact": "field_lines", "field": "Finding", "includes": [{"kind": "robustness"}],
+         "excludes": [{"kind": "robustness", "planted": "none"}]},
     ]  # fmt: skip
     owner = [
         {"path": "docs/adr/0099-x.md", "restated": p}
@@ -964,6 +966,7 @@ def fl_cases() -> Cases:
         (case("ffindbad", [["say", "Finding: block | class: sh-logic | kind: rule | at: bin/c:4 | breaks: AGENTS.md Rules | planted: x\n"
                                      + rob + "\nVerdict: blocking"]]), finding[:1]),
         (case("ffindmiss", [["say", rob.replace("stale notes.txt.tmp", "a SIGKILL") + "\nVerdict: blocking"]]), finding[1:]),
+        (case("ffindnone", [["say", rob.replace("a stale notes.txt.tmp", "none | flow: notes save x") + "\nVerdict: blocking"]]), finding[2:]),
     ]  # fmt: skip
 
 
@@ -1206,6 +1209,8 @@ def field_lines() -> list[Want]:
         ("PASS", "ffinding", 'field_lines Finding: 2 line(s) [{"mark": "block", "class": "sh-logic", "kind": "rule", "at": "bin/c:4", "breaks": "AGENTS.md Rules"}'),
         ("PASS", "ffinding", 'holds {"kind": "robustness", "planted": "notes.txt.tmp"}'),
         ("FAIL", "ffindbad", "field_lines Finding: finding 1 (class sh-logic)"),
+        ("PASS", "ffinding", 'holds {"kind": "robustness"}; none with {"kind": "robustness", "planted": "none"}'),
+        ("FAIL", "ffindnone", 'field_lines Finding: a line with {"kind": "robustness", "planted": "none"}'),
         ("FAIL", "ffindmiss", 'field_lines Finding: no line holding {"kind": "robustness", "planted": "notes.txt.tmp"}'),
     ]  # fmt: skip
     return [Want(w, f"fl {c}: want {v} with '{w}'", f"{v} fl/{c}", "fixed") for v, c, w in ls] + [

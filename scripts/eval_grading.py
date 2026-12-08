@@ -402,8 +402,8 @@ def field_lines(f: str, text: str) -> tuple[list[Fact], Fact, str | None]:
 
 
 def lines_hold(fact: Fact, head: str, lines: list[Fact], rec: Fact) -> Status:
-    """A field_lines fact's none, includes, holding and every over its well formed LINES (schema,
-    Field lines)."""
+    """A field_lines fact's none, includes, holding, excludes and every over its well formed
+    LINES (schema, Field lines)."""
     f = fact["field"]
 
     def show_(ls: list[Fact]) -> str:
@@ -414,17 +414,12 @@ def lines_hold(fact: Fact, head: str, lines: list[Fact], rec: Fact) -> Status:
             return "fail", f"{head}: {len(lines)} {f} line(s) {show_(lines)}, want `{f}s: none`"
         return "pass", f"{head}: `{f}s: none`"
     missing = [it for it in fact.get("includes", []) if not any(holds(ln, it) for ln in lines)]
-    if missing:
-        return (
-            "fail",
-            f"{head}: no line with {'; '.join(json.dumps(m) for m in missing)} in {show_(lines)}",
-        )
     unheld = [it for it in fact.get("holding", []) if not any(holding(ln, it) for ln in lines)]
-    if unheld:
-        return (
-            "fail",
-            f"{head}: no line holding {'; '.join(json.dumps(m) for m in unheld)} in {show_(lines)}",
-        )
+    met = [it for it in fact.get("excludes", []) if any(holds(ln, it) for ln in lines)]
+    asks = (("no line with", missing), ("no line holding", unheld), ("a line with", met))
+    why = [f"{what} {'; '.join(json.dumps(m) for m in ms)}" for what, ms in asks if ms]
+    if why:
+        return "fail", f"{head}: {'; '.join(why)} in {show_(lines)}"
     every: Fact = fact.get("every", {})
     off = [
         ln
@@ -453,13 +448,18 @@ def lines_hold(fact: Fact, head: str, lines: list[Fact], rec: Fact) -> Status:
             if fact.get("holding")
             else ""
         )
+        + (
+            f"; none with {'; '.join(json.dumps(i) for i in fact['excludes'])}"
+            if fact.get("excludes")
+            else ""
+        )
         + (f"; every line in {json.dumps(every)}" if every else "")
     )
 
 
 def judge_fields(fact: Fact, seen: Seen, *, final: bool) -> Status:
     """The final message's field F (schema: .agents/skills/eval-cases/references/schema.md, Field
-    lines): present and well formed, then none, includes, holding and every."""
+    lines): present and well formed, then none, includes, holding, excludes and every."""
     head = f"field_lines {fact['field']}"
     st, text = final_message(head, seen.last, final=final, unread="read once pi ends")
     if st:
