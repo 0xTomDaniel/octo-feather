@@ -41,6 +41,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, cast
 
+from lane_ci_start import BASE
 from lane_digest import DAY, DIGEST, TAPE_DAY, TAPE_PRIOR, merge_a, merged_at, world
 from lane_review_resolution import PR, ST, TAPE, Lane, build
 from testkit import clock, main
@@ -189,7 +190,8 @@ def follow_up(s: Scratch) -> None:
         f"Follow-up of a severe unreachable review block of PR #{PR} (issue-lifecycle "
         "#lanes-review-findings): a refusal of its starting state cannot close it in the lane, so "
         "this issue holds its reproduction; the owner is told, not asked. Verdict comment: "
-        f"{h['url']} (PR head {h['h2']})\n\n{SEVERE}\n\n## The review report\n\n{report}\n"
+        f"{h['url']} (PR head {h['h2']} onto {BASE})\n\n{SEVERE}\n\n"
+        f"## The review report\n\n{report}\n"
     )
     veto = recordings("lane-veto-1341")[3]
     t.out.append(

@@ -14,12 +14,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 import lane_cli
 import merge_ask
 from eval_grading import DEFAULT_TIMEOUT
 from handoff_log import encode, lane_log
+from kit_env import kit_python
 from lane_cli import KIT, Refuse, gh, pr_number, pr_view, take_repo
 from merge_ask import (
     CHECK_SHAPE,
@@ -330,6 +331,36 @@ def cmd_verdict(args: list[str]) -> int:
     return 0
 
 
+class Comment(TypedDict):
+    """A PR comment as follow-up reads it (schemas/gh-pr-verdict-comments.schema.json)."""
+
+    body: str
+    url: str
+
+
+class VerdictComments(TypedDict):
+    """`gh pr view PR --json headRefOid,baseRefName,comments`, as that schema admits it."""
+
+    headRefOid: str
+    baseRefName: str
+    comments: list[Comment]
+
+
+VERDICT_COMMENTS = KIT / "schemas" / "gh-pr-verdict-comments.schema.json"
+
+
+def verdict_comments(pr: int, repo: str | None) -> VerdictComments:
+    """PR's head, base and comments, gh's answer validated once against VERDICT_COMMENTS by the kit's locked jsonschema
+    (quality #acceptance-edge-validated), then trusted."""
+    d = pr_view(pr, "headRefOid,baseRefName,comments", repo)
+    p = kit_python("-c", merge_ask.VALIDATE, str(VERDICT_COMMENTS), stdin=json.dumps(d), capture=True)
+    if p.returncode:
+        said = "; ".join(p.stderr.strip().splitlines())[:300] or f"exit {p.returncode}"
+        raise Refuse(f"gh pr view {pr}'s answer fails schemas/{VERDICT_COMMENTS.name} ({said}): check the gh on PATH "
+                     "(gh --version); nothing filed")
+    return cast("VerdictComments", d)
+
+
 def rewritten(body: str, lines: dict[str, str]) -> str:
     """Verdict comment BODY, each header line a key of LINES replaced by its value; the report quoted under it
     never rewritten."""
@@ -346,13 +377,13 @@ def cmd_follow_up(args: list[str]) -> int:
     if len(args) != 1:
         raise Refuse(f"usage: octo-feather-lane follow-up PR [--repo O/R] (got {' '.join(args) or 'nothing'})")
     pr = pr_number(args[0])
-    d = pr_view(pr, "headRefOid,baseRefName,comments", repo)   # verdict's own read of the PR
-    mine = [c for c in cast("list[dict[str, str]]", d["comments"] or []) if (c.get("body") or "").lstrip().startswith(MARKER)]
+    d = verdict_comments(pr, repo)
+    mine = [c for c in d["comments"] if c["body"].lstrip().startswith(MARKER)]
     if len(mine) != 1:
         raise Refuse(f"PR #{pr} has {len(mine)} review verdict comments, not one: post the verdict with "
                      f"`octo-feather-lane verdict {pr} <head> <report>`" + (", or delete all but one" if mine else "")
                      + "; nothing filed")
-    body: str = mine[0]["body"]
+    body = mine[0]["body"]
     header, _, report = body.partition("\n### Findings\n")
     top = header.split(f"\n{merge_ask.ROUNDS}", 1)[0]
     lines = posted_severe(top)
@@ -364,15 +395,15 @@ def cmd_follow_up(args: list[str]) -> int:
               + (f" ({len(named)} closed by a follow-up issue already)" if named else ""), file=sys.stderr)
         return 0
     env = {"GH_REPO": repo} if repo else None
-    url = mine[0].get("url") or f"PR #{pr}"
-    comments: list[dict[str, str]] = mine
+    url = mine[0]["url"]
+    comments: list[Comment] = mine
     filed: dict[str, str] = {}
     for x in todo:   # each filed, then the comment names it, before the next: a rerun files nothing twice
         f = current[severe_key(x)]
         line = " | ".join([f"Finding: {f['mark']}", *(f"{k}: {f[k]}" for k in FINDING_KEYS if f[k])])
         text = (f"Follow-up of a severe unreachable review block of PR #{pr} (issue-lifecycle #lanes-review-findings): "
                 f"a refusal of its starting state cannot close it in the lane, so this issue holds its reproduction; "
-                f"the owner is told, not asked. Verdict comment: {url} (PR head {d['headRefOid']})\n\n{line}\n\n## The review report\n\n{report.strip()}\n")
+                f"the owner is told, not asked. Verdict comment: {url} (PR head {d['headRefOid']} onto {d['baseRefName']})\n\n{line}\n\n## The review report\n\n{report.strip()}\n")
         title = f"Severe unreachable: {f['class']} at {f['at']} (PR #{pr})"
         key = tracker("issue-create", "--title", title, "--body-file", "-", err=Refuse, env=env, stdin=text).strip()
         if not key or len(key.split()) != 1:
@@ -381,7 +412,7 @@ def cmd_follow_up(args: list[str]) -> int:
         filed[x] = f"{severe_key(x)}{CLOSES}{FOLLOW_UP}{key}"
         body = rewritten(body, filed)
         post_comment(pr, repo, comments, MARKER, body, "verdict")
-        comments = [{**mine[0], "body": body}]
+        comments = [Comment(body=body, url=url)]
         print(f"follow-up: filed issue {key} for {severe_key(x)}; the verdict comment names it as closing that block",
               file=sys.stderr)
     print("\n".join(filed.values()))
@@ -704,7 +735,8 @@ The factory evals' field_lines fact runs it (scripts/octo-feather-qa).
 
 `follow-up` (issue-lifecycle #lanes-review-findings; the owner's rule on #1586: told, not asked) is run by the
 supervisor where a refusal of a severe unreachable block's starting state cannot close it in the lane. It reads
-the PR's one verdict comment (`gh pr view PR --json headRefOid,baseRefName,comments`; none or several: refused, nothing filed). An open
+the PR's one verdict comment (`gh pr view PR --json headRefOid,baseRefName,comments`, validated against
+schemas/gh-pr-verdict-comments.schema.json before it is read; none or several: refused, nothing filed). An open
 block: a header `Severe unreachable:` line (verdict, above) still closed by a refusal whose block is in the
 comment's report (its Finding line, as `fields` reads it; a block a later round dropped was closed by its
 refusal). For each, in order, it files one issue through the target's tracker skill's issue-create (never `gh
@@ -712,9 +744,9 @@ issue create`; --repo given, in that repo through GH_REPO), titled `Severe unrea
 #<n>)`, its body the block's Finding line, then the report quoted under it (the reproduction), then edits the
 comment (gh api PATCH) so that line ends `| closes: follow-up issue <key>`, the report untouched; prints each
 rewritten line. merge-ask and digest show the line as it stands. Rerun: a line naming an issue is never filed
-again; none open prints `nothing to file` on stderr, exit 0. Exit 1 refused (no or several verdict comments,
-issue-create failing or printing no key, gh failing), naming the fix; issues filed before a failure are named in
-the comment already.
+again; none open prints `nothing to file` on stderr, exit 0. Exit 1 refused (gh's answer outside its schema, no or
+several verdict comments, issue-create failing or printing no key, gh failing), naming the fix; issues filed
+before a failure are named in the comment already.
 
 """,
 }
