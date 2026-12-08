@@ -182,7 +182,7 @@ covers = ["scripts/check-behavior-smoke", "scripts/kit_env.py", "scripts/lane_cl
 
 # Proven by tests/gate/kit/test_lane_merge_ask.py's tagged items (the rule: issue-lifecycle #lanes-one-head).
 [demo."issue-lifecycle#acceptance-ci-status-only"]
-covers = [".github/workflows/check.yml", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/.github/workflows/check.yml", "templates/python/src/app/__init__.py", "templates/typescript/.github/workflows/check.yml", "tests/gate/kit/lane_merge_ask.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+covers = [".github/workflows/check.yml", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/.github/workflows/check.yml", "templates/python/src/app/__init__.py", "templates/typescript/.github/workflows/check.yml", "tests/gate/kit/lane_merge_ask.py", "tests/gate/kit/lane_resolved_qc.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
 # Proven by tests/gate/kit/test_lane_merge_ask_hunks.py's tagged item (the rule: issue-lifecycle #lanes-one-head).
 [demo."issue-lifecycle#acceptance-one-head-hunks"]
@@ -190,7 +190,7 @@ covers = ["evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-
 
 # Proven by tests/gate/kit/test_lane_review_resolution.py's tagged item (the rule: issue-lifecycle #lanes-one-head).
 [demo."issue-lifecycle#acceptance-review-resolution"]
-covers = ["agents/code-reviewer.md", "agents/supervisor.md", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/lane_ci_start.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+covers = ["agents/code-reviewer.md", "agents/supervisor.md", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/lane_ci_start.py", "tests/gate/kit/lane_resolved_qc.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
 # Proven by tests/gate/kit/test_lane_verdict_rounds.py's tagged items (the rule: issue-lifecycle #lanes-one-head).
 [demo."issue-lifecycle#acceptance-verdict-covers-lane"]

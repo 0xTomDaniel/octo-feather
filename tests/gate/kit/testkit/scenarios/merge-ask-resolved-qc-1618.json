@@ -1,0 +1,37 @@
+{
+ "tape": "merge-ask-resolved-qc-1618.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "about": "scratch PR 87 (base gh1535-1618-base at B2, head gh1535-1618-lane at S): review verdict at R, B2 merged into R as M resolving a conflict, M's clear resolution verdict, qc's status-only commit S judging M, CI run on M and its check skipped on S: the reads `octo-feather-lane merge-ask 87 --status docs/specs/demo.status.json --repo 0xTomDaniel/octo-feather-realcase` makes there (tests/gate/kit/lane_resolved_qc.py, #1618)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "87",
+   "--json",
+   "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments",
+   "-R",
+   "0xTomDaniel/octo-feather-realcase"
+  ],
+  [
+   "gh",
+   "pr",
+   "list",
+   "--state",
+   "open",
+   "--base",
+   "gh1535-1618-base",
+   "--limit",
+   "200",
+   "--json",
+   "number,headRefName,headRefOid",
+   "-R",
+   "0xTomDaniel/octo-feather-realcase"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/commits/79994de2c4230f81108701ff006d6bb4875c01a0/check-runs?per_page=100"
+  ]
+ ]
+}
