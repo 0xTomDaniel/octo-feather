@@ -17,9 +17,25 @@
       "pattern": "^[a-z0-9][a-z0-9.-]*\\.json$"
     },
     "repo": {
-      "description": "OWNER/NAME of the GitHub repository the scratch clone's origin names",
+      "description": "OWNER/NAME of the GitHub repository the scratch clone's origin names, or a list of them, the commands run once per repository",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/repo"
+        },
+        {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/repo"
+          }
+        }
+      ]
+    },
+    "want": {
+      "description": "A call's whole stdout that some listed repository must still give, else the capture fails naming each repository",
       "type": "string",
-      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+      "minLength": 1
     },
     "about": {
       "description": "What the run records, into each recording's source",
@@ -44,5 +60,11 @@
       "pattern": "^[a-z0-9_]+$"
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "repo": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    }
+  }
 }

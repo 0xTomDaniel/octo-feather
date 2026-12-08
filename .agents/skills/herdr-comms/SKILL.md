@@ -199,7 +199,9 @@ what it closes: the spawner closes a tab; a lane's teardown: comms spec
 `#transport-close-space`.
 Prints `tab= tab_close_rc= killed=` or `space= space_close_rc= killed=`
 (`killed=` the scopes' members when stopped), plus `unowned=PANE[,PANE...]`
-when any, and exits with the close status.
+when any, and exits with the close status. Each closed agent's memory peak
+(`memory_peak=`) and the record it appends: `assets/herdr_scope.py`, close; the
+file: `octo-feather-scratch --help`, Space.
 
 Its close line: comms spec `#roles-park`, `#handoff-fields` (close),
 `#acceptance-close-no-log`; `octo-feather-handoff --help`, close.
@@ -227,7 +229,7 @@ end it, then park. With none, and for an unowned pane (no scope: spawned before
 scopes, the hand-started director), park closes PANE's tab, or its whole space
 when that tab is the space's only one (a supervisor in its own space), as
 `herdr-close` does (owned: its scope stopped; unowned: nothing swept, named
-`unowned=PANE`), its scratch root kept, parked, for the resume (Spawn an agent). Its output: `assets/herdr_scope.py`, park. Its parked line: comms spec
+`unowned=PANE`), its scratch root kept, parked, for the resume (Spawn an agent). Its output: `assets/herdr_scope.py`, park. Its memory peak record, ended park: as Close an agent. Its parked line: comms spec
 `#roles-park`, `#handoff-fields` (parked); `octo-feather-handoff --help`, park.
 Refused, nothing closed: not idle or done, 75; no Pi
 process with a `herdr-spawn` session (a `--session-id` and the matching
