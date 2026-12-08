@@ -1,6 +1,6 @@
 # Kickoff brief
 
-The owner (or the owner's assistant) fills this in and sends it to the director with `herdr-say` after `just start` and the director's `/goal`, one per `build <spec>`. Every field gets a value; write `none` rather than leaving one out. The director asks the owner about any missing field before it cuts a lane, and copies the tooling, gate, QA and merge fields into every lane brief.
+The owner (or the owner's assistant) fills this in and sends it to the director with `herdr-say` after `just start` and the director's `/goal`, one per `build <spec>`. Every field gets a value; write `none` rather than leaving one out. The director asks the owner about any missing field before it cuts a lane, and copies the tooling, gate, QA and merge fields into every lane brief. The lane start carries SPEC itself: the director names each spec a lane builds with `octo-feather-lane start --spec <spec path>`, which reads it from main and its status file only and heads the lane brief with the spec, its accepted commit and, for a spec accepted with an evolutionary prototype, the prototype and the command that promotes it (`octo-feather-lane start --help`).
 
 ```
 BUILD       build <spec path> [<spec path>...]
