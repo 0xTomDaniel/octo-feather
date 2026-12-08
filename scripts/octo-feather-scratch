@@ -22,6 +22,13 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
   octo-feather-scratch need --role ROLE
       An agent of role ROLE's memory need and its source (Space, Memory need), one line, then the
       check its spawn makes, as need KIND's; exit 0 when it would start now, else 75.
+  octo-feather-scratch memory
+      The box's memory admission state, read now, read only (Memory admission; the factory
+      report's source, octo-feather-lane --help, report): the available memory and its reckoning,
+      as need's, then each start waiting for memory with its need and how long it has waited, as
+      MEMORY_LOG records the waits: a wait's start line with no end line, its process alive. Exit
+      0; 74, each part read still printed, when a part is unread, named with its reason on stdout
+      and stderr.
   octo-feather-scratch run KIND [--] CMD [ARG...]
       Sweeps (as sweep), then refuses (exit 75, the `need KIND` report on stderr, CMD never run)
       when the free space is below KIND's need; then, unless inside a run, waits for KIND's memory
@@ -162,9 +169,13 @@ stand-ins; #1621).
 A need or bound that cannot be read (gate-budget.toml) refuses at once, exit 69.
 The director told once: a start's first short check sends one notice to the director's pane
 (director.toml `pane` in the state dir, through herdr-say, as octo-feather-slot's notices go)
-naming what waits, its need, the available memory and the largest holders, and appends it, with
-whether it was told, to MEMORY_LOG (scratch-memory.log) in the state dir, `TIME memory: NOTICE
-(told PANE|not told: WHY)`; none for the rest of that wait, none for a start admitted at once.
+naming what waits (a run's or a spawn's pid among it), its need, the available memory and the
+largest holders, and appends it, with whether it was told, to MEMORY_LOG (scratch-memory.log) in
+the state dir, `TIME memory: NOTICE (told PANE|not told: WHY)`, TIME the wait's start; none for
+the rest of that wait, none for a start admitted at once. The wait's end, admitted, refused or
+stopped by a signal, appends `TIME memory: octo-feather-scratch: WHAT ended its wait: HOW`; a
+waiting process killed outright writes none, so a reader takes a wait as open only while its
+process lives (memory).
 Order with the heavy slot: the kit's gate runs `run gate` (justfile check-tests) before it asks
 the slot (tests/gate/heavy_slot.py), so its memory wait never holds the slot. `octo-feather-gate
 full` of a target that does not ask itself (gate_asks_slot) holds the slot around the target's
@@ -1155,17 +1166,37 @@ def tell(text: str) -> str:
     return f"told {pane}"
 
 
-def notice(what: str, c: Check, bound: int) -> None:
-    """The one director notice of WHAT's wait, sent and logged (Memory admission)."""
+def logged(at: float, text: str) -> None:
+    """TEXT appended to MEMORY_LOG at time AT (Memory admission); named on stderr when not."""
+    try:
+        with (state_dir() / MEMORY_LOG).open("a") as log:
+            log.write(f"{utc(at)} memory: {text}\n")
+    except OSError as e:
+        say(f"not logged in {state_dir() / MEMORY_LOG} ({e}): {text}")
+
+
+def notice(what: str, c: Check, bound: int, began: float) -> None:
+    """The one director notice of WHAT's wait, begun at BEGAN, sent and logged (Memory
+    admission)."""
     text = f"{ME}: {what} waits for memory, up to {bound} s, then is refused: {c.brief()}"
     how = tell(text)
     say(how)
-    line = f"{utc(time.time())} memory: {text} ({how})\n"
-    try:
-        with (state_dir() / MEMORY_LOG).open("a") as log:
-            log.write(line)
-    except OSError as e:
-        say(f"notice not logged in {state_dir() / MEMORY_LOG} ({e})")
+    logged(began, f"{text} ({how})")
+
+
+def wait_ended(what: str, began: float, how: str) -> None:
+    """WHAT's wait, begun at BEGAN (0: it never waited), ended HOW: its MEMORY_LOG line."""
+    if began:
+        logged(time.time(), f"{ME}: {what} ended its wait: {how} after {age(began)}")
+
+
+# MEMORY_LOG's lines as notice and admit write them, read by memory: a wait's start (its time,
+# what waits, its pid, its need) and its end (what waited).
+WAIT_START = re.compile(
+    rf"(\S+Z) memory: {ME}: (.+ \(.*pid (\d+)\)) waits for memory, up to \d+ s, then is refused:"
+    r" need ([0-9.]+ [KMG]?B) "
+)
+WAIT_END = re.compile(rf"\S+Z memory: {ME}: (.+) ended its wait: ")
 
 
 def admit(what: str, need: tuple[int, str], stop: Callable[[], int] = lambda: 0) -> int:
@@ -1177,25 +1208,33 @@ def admit(what: str, need: tuple[int, str], stop: Callable[[], int] = lambda: 0)
     if not n or bad:
         say(f"{what}: refused, no memory admission possible ({bad or source}); not started")
         return UNSCOPED
-    end = time.monotonic() + bound
-    waited = False
+    end, start = time.monotonic() + bound, time.time()
+    began = 0.0  # the wait's start (the admission's), once a check is short
+
+    def ended(how: str) -> None:
+        wait_ended(what, began, how)
+
     while True:
         c = check(n, source)
         if c.bad:
             say(f"{what}: refused, no memory admission possible ({c.bad}); not started")
+            ended("refused, no memory admission possible")
             return UNSCOPED
         if c.ok:
-            if waited:
+            if began:
                 say(f"{what}: admitted after a wait: {c.brief()}")
+                ended("admitted")
             return 0
-        if not waited:
+        if not began:
             say(f"{what}: waits for memory, up to {bound} s (gate-budget.toml {MEMORY_WAIT})")
-            notice(what, c, bound)
-            waited = True
+            began = start
+            notice(what, c, bound, began)
         left = end - time.monotonic()
         if sig := stop():
+            ended(f"stopped by signal {sig}")
             return 128 + sig
         if left <= 0:
+            ended("refused")
             say(f"{what}: refused after {bound} s: its memory need exceeds the available memory;"
                 " not started")  # fmt: skip
             short = f"short: {readable(n - c.available)} more available memory needed"
@@ -1204,6 +1243,62 @@ def admit(what: str, need: tuple[int, str], stop: Callable[[], int] = lambda: 0)
             sys.stderr.write("".join(f"{ln}\n" for ln in lines))
             return SHORT
         time.sleep(min(POLL, left))
+
+
+def alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:  # another user's: alive
+        pass
+    return True
+
+
+def waits() -> list[str]:
+    """Each start waiting for memory now, one line, as MEMORY_LOG records the waits (memory);
+    OSError when the log is unread."""
+    log = state_dir() / MEMORY_LOG
+    try:
+        lines = log.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        lines = []
+    open_: dict[str, tuple[str, int, str]] = {}
+    for ln in lines:
+        if m := WAIT_START.match(ln):
+            open_[m[2]] = (m[1], int(m[3]), m[4])
+        elif m := WAIT_END.match(ln):
+            open_.pop(m[1], None)
+    out: list[str] = []
+    for what, (at, pid, need) in open_.items():
+        if not alive(pid):
+            continue
+        began = calendar.timegm(time.strptime(at, "%Y-%m-%dT%H:%M:%SZ"))
+        out.append(f"  {what}: need {need}, waiting since {at} ({age(began)})")
+    head = f"waiting for memory ({log}: each wait begun, not ended, its process alive):"
+    return [head, *out] if out else [f"waiting for memory: none ({log}: no wait open)"]
+
+
+def memory_cmd() -> int:
+    """The box's memory admission state, read now, read only (docstring, memory)."""
+    unread: list[str] = []
+    c = check(0, "")
+    if c.kernel <= 0:
+        unread.append(f"available: unread: {c.kernel_from}")
+        lines = unread[-1:]
+    elif c.bad:
+        unread.append(f"available: unread: {c.bad}")
+        lines = unread[-1:]
+    else:
+        lines = c.reckoning()
+    try:
+        lines += waits()
+    except (OSError, UnicodeDecodeError) as e:
+        unread.append(f"waiting for memory: unread: {state_dir() / MEMORY_LOG}: {e}")
+        lines.append(unread[-1])
+    sys.stdout.write("".join(f"{ln}\n" for ln in lines))
+    sys.stderr.write("".join(f"{ME} memory: {u}\n" for u in unread))
+    return 74 if unread else 0
 
 
 def tree(f: Path, d: Path) -> list[Path]:
@@ -1608,7 +1703,8 @@ def agent(f: Path, session: str, pane: str | None, role: str | None) -> int:
     if inside:
         say(f"agent {session}: spawned inside {inside}: no memory admission of its own")
     elif role is not None:
-        what = f"a spawn of role {role} (session {session}" + (f", pane {pane})" if pane else ")")
+        where = f"session {session}" + (f", pane {pane}" if pane else "")
+        what = f"a spawn of role {role} ({where}, pid {os.getpid()})"
         if got := admit(what, role_need(role)):
             return got
     mine = agent_roots(f, session)
@@ -1640,6 +1736,7 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("list")
     sub.add_parser("sweep")
+    sub.add_parser("memory")
     n = sub.add_parser("need")
     n.add_argument("kind", nargs="?")
     n.add_argument("--role")
@@ -1664,6 +1761,8 @@ def main() -> int:
     p.add_argument("--memory-peak", type=int, required=True)
     p.add_argument("--ended", choices=("close", "park"), required=True)
     a = ap.parse_args()
+    if a.cmd == "memory":  # read only: no factory dir made
+        sys.exit(memory_cmd())
     f = factory()
     agents = {
         "agent": lambda: agent(
