@@ -15,7 +15,8 @@ import shutil
 import subprocess
 import sys
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import cast
 
 from testkit import ROOT, Scratch, main
 from testkit import qa_box as data
@@ -31,6 +32,8 @@ from testkit.qa_box import (
     count,
     dump,
     edit,
+    ends,
+    events,
     fail,
     grep,
     has,
@@ -47,9 +50,6 @@ from testkit.qa_box import (
     texts,
     tree,
 )
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 def say(line: str) -> None:
@@ -943,8 +943,8 @@ def history(s: Scratch) -> None:
     q, t = Qa(s), s.root
     at_ = q.sh("git", "-C", str(ROOT), "rev-parse", "711392a")  # a kit commit: the #532 base
     want = len(q.sh("git", "-C", str(ROOT), "ls-tree", "-r", "--name-only", at_).splitlines())
-    # A named local clone at ~/src/tgt (the throwaway HOME), its one commit.
-    tg = q.home / "src" / "tgt"
+    # The suites' own repository (self): the git repo holding the evals dir hi, its one commit one file.
+    tg = t / "tgt"
     q.sh("git", "init", "-q", str(tg))
     (tg / "deep" / "er").mkdir(parents=True)
     (tg / "deep" / "er" / "leaf.txt").write_text("t\n")
@@ -952,7 +952,7 @@ def history(s: Scratch) -> None:
     ident = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
     q.sh("git", "-C", str(tg), *ident, "commit", "-qm", "tgt")
     tgt = q.sh("git", "-C", str(tg), "rev-parse", "HEAD")
-    hi = t / "hi"
+    hi = tg / "hi"
     (hi / "fixtures").mkdir(parents=True)
     suite(hi, "hi", "stub history", 10, 120)
     look = steps("Look.", [["bash", ("echo files=$(git ls-files | wc -l); echo head={head}; git log --oneline | wc -l; "
@@ -972,7 +972,7 @@ def history(s: Scratch) -> None:
             {
                 "id": "clone",
                 "role": "implementer",
-                "fixture": {"repo": "tgt", "commit": tgt},
+                "fixture": {"repo": "self", "commit": tgt},
                 "task": look,
             },
             pull,
@@ -994,7 +994,7 @@ def history(s: Scratch) -> None:
     if "1" not in k.splitlines():
         fail(f"the case repo is not one fixture commit on main: {k}")
     if not ("leaf=ok" in c.splitlines() and "files=1" in c.splitlines()):
-        fail(f"the clone's tree not the case repo: {c}")
+        fail(f"the suites' own repo's tree not the case repo: {c}")
     if '"fixture": {' not in (d / "hi" / "kit" / "input.json").read_text():
         fail("input.json does not record the history fixture")
 
@@ -1002,7 +1002,7 @@ def history(s: Scratch) -> None:
     g = t / "hi-good"
     q.bad(
         'c[0]["fixture"]["repo"] = "nosuch"',
-        "hi/cases.json case kit: field fixture.repo: 'nosuch' is not kit or a git clone at ~/src/<name>",
+        "hi/cases.json case kit: field fixture.repo: 'nosuch' is not kit (the kit's own repository) or self (the git repository holding",
         g,
         "hi",
     )
@@ -1025,8 +1025,412 @@ def history(s: Scratch) -> None:
         "hi",
     )
     say(
-        "qa-history: ok (a history fixture on the kit's own history and a named clone: the role ran on the whole tree at that commit; unknown repo or commit refused naming case and field)"
+        "qa-history: ok (a history fixture on the kit's own history and the suites' own repo: the role ran on the whole tree at that commit; unknown repo or commit refused naming case and field)"
     )
+
+
+def self_repo(s: Scratch) -> None:
+    """tests/qa-self-repo.sh (quality #acceptance-eval-self-repo): the target of
+    tests/fixtures/qa-self-repo copied into a scratch git repo outside any ~/src, two commits, its
+    evals dir's case naming the repo `self` at the first. check-evals passes and --trees prints
+    `history self@<sha>`; octo-feather-qa runs the case on the first commit's tree, not the
+    checkout's. A commit the repo lacks is refused naming the repo's path; a ~/src/<name> repo is
+    refused naming kit and self."""
+    q = Qa(s)
+    tg = s.root / "target"
+    if any(p.name == "src" for p in tg.parents):
+        fail(f"the scratch repo {tg} is under a src dir: not outside ~/src")
+    tree(ROOT / "tests" / "fixtures" / "qa-self-repo", tg)
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+    q.sh("git", "init", "-q", str(tg))
+    q.sh("git", "-C", str(tg), "add", "-A")
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qm", "one")
+    one = q.sh("git", "-C", str(tg), "rev-parse", "HEAD")
+    files = len(q.sh("git", "-C", str(tg), "ls-files").splitlines())
+    (tg / "VERSION").write_text("two\n")
+    cs = tg / "evals" / "self" / "cases.json"
+    cs.write_text(cs.read_text().replace("SELF_COMMIT", one))
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qam", "two")
+    ev = tg / "evals"
+    out = q.run(0, C, str(ev))
+    note(f"check-evals {ev}: {out}")
+    out = q.run(0, C, "--trees", str(ev))
+    if f"self at-commit fixture history self@{one}" not in out.splitlines():
+        fail(f"--trees: no history self@{one} line: {out}")
+    out = q.run(0, Q, "--evals", str(ev), "--suite", "self")
+    note(f"octo-feather-qa --evals {ev} --suite self: {lines('^PASS |^FAIL ', out)}")
+    q.line("PASS", "at-commit", "self")
+    seen = texts(q.last() / "self" / "at-commit" / "transcript.jsonl").splitlines()
+    if not ("version=one" in seen and "evals=ok" in seen and f"files={files}" in seen):
+        fail(f"the role did not see the repo's tree at {one} ({files} files, VERSION one): {seen}")
+    # Refusals: a commit the repo lacks, the removed ~/src/<name> form.
+    good = cs.read_text()
+    cs.write_text(good.replace(one, "0" * 40))
+    out = q.run(1, C, str(ev))
+    if (
+        f"self/cases.json case at-commit: field fixture.commit: no commit {'0' * 40} in {tg}"
+        not in out
+    ):
+        fail(f"a commit the repo lacks not refused naming {tg}: {out}")
+    clone = q.home / "src" / "target"
+    tree(tg, clone)
+    cs.write_text(good.replace('"repo": "self"', '"repo": "target"'))
+    out = q.run(1, C, str(ev))
+    if ("self/cases.json case at-commit: field fixture.repo: 'target' is not kit (the kit's own repository) or self"
+            " (the git repository holding") not in out:  # fmt: skip
+        fail(f"the ~/src/<name> form not refused naming kit and self: {out}")
+    say("qa-self-repo: ok (a suite's case on its own repo at a commit: checked, run on that commit's tree; a missing"
+        " commit refused naming the repo, the ~/src/<name> form refused naming kit and self)")  # fmt: skip
+
+
+# where tests/fixtures/qa-target-skill keeps its skill spec-chat-review
+TARGET_SKILL = "skill/review-spec"
+# where the role reads a mapped skill: its link in the case repo (eval-cases schema, Suite skills)
+LINKED = ".agents/skills/spec-chat-review"
+
+
+def target_repo(q: Qa) -> tuple[Path, list[str], list[str]]:
+    """tests/fixtures/qa-target-skill in a scratch git repo: commit one, then commit two changing its
+    skill's rule line; its cases filled in, and a mirror suite whose case at commit one prints commit
+    two's copy (a bash cat of its text). The repo, the two shas, the two copies."""
+    tg = q.t / "target"
+    tree(ROOT / "tests" / "fixtures" / "qa-target-skill", tg)
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+    q.sh("git", "init", "-q", str(tg))
+    q.sh("git", "-C", str(tg), "add", "-A")
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qm", "one")
+    sk = tg / TARGET_SKILL / "SKILL.md"
+    v1 = sk.read_text()
+    sk.write_text(v1.replace("Rule: one.", "Rule: two."))
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qam", "two")
+    shas = q.sh("git", "-C", str(tg), "rev-parse", "HEAD~1", "HEAD").split()
+    cs = tg / "evals" / "target-skill" / "cases.json"
+    cs.write_text(cs.read_text().replace("ONE_COMMIT", shas[0]).replace("TWO_COMMIT", shas[1]))
+    suite(tg / "evals", "target-mirror", "skill_read graded per commit: another commit's copy fails", 20, 60,
+          kind="role-transcript", skills={"spec-chat-review": TARGET_SKILL})  # fmt: skip
+    cat = f"cat <<'EOF'\n{sk.read_text()}EOF"
+    cases(tg / "evals" / "target-mirror", [({"id": "reads-other", "role": "shaper", "fixture": {"repo": "self", "commit": shas[0]},
+                                             "task": steps("Review the spec.", [["bash", cat]])},
+                                            [{"fact": "skill_read", "skill": "spec-chat-review"}])])  # fmt: skip
+    return tg, shas, [v1, sk.read_text()]
+
+
+def target_skill(s: Scratch) -> None:
+    """tests/qa-target-skill.sh (quality #acceptance-eval-target-skill, #acceptance-eval-target-skill-graded): the
+    target of tests/fixtures/qa-target-skill keeps its skill spec-chat-review at skill/review-spec, copied into a
+    scratch git repo at two commits whose copies differ (target_repo). Its suite maps the name; a case at each
+    commit (`self`) runs the shaper, which lists it in externalSkills: the launch offers exactly the case repo's
+    copy (through the link qa installs at .agents/skills/spec-chat-review, git status clean), the stand-in reads it there, and each passes skill_read against its own commit's copy. A mirror case
+    reading the other commit's copy fails. check-evals passes with no kit copy (target_refusals: and refuses)."""
+    q = Qa(s)
+    tg, (one, _), (v1, v2) = target_repo(q)
+    ev, rel = tg / "evals", TARGET_SKILL
+    if q.sh("git", "-C", str(ROOT), "ls-files", ".agents/skills/spec-chat-review"):
+        fail("the kit tracks a spec-chat-review skill: the check must pass with no kit copy")
+    out = q.run(0, C, str(ev))
+    note(f"check-evals {ev}: {out}")
+    out = q.run(0, Q, "--evals", str(ev), "--suite", "target-skill")
+    note(f"octo-feather-qa --evals {ev} --suite target-skill: {lines('^PASS |^FAIL ', out)}")
+    for case, text, other in (("at-one", v1, v2), ("at-two", v2, v1)):
+        line = q.line("PASS", case, "target-skill")
+        want = rf"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /\S+/repo/{LINKED}/S"  # the grader's line cuts a long path
+        if not has(want, line):
+            fail(f"{case}: not graded on the case repo's {rel}/SKILL.md: {line}")
+        ev_ = events(q.last() / "target-skill" / case / "transcript.jsonl")
+        argv = cast("list[str]", next(at(e, "argv") for e in ev_ if at(e, "type") == "stub_argv"))
+        offered = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--skill"]
+        mine = [d for d in offered if Path(d).name in ("review-spec", "spec-chat-review")]
+        if not (len(mine) == 1 and mine[0].endswith(f"/repo/{LINKED}")):
+            fail(f"{case}: the launch does not offer exactly the case repo's {rel}: {offered}")
+        starts = [e for e in ev_ if at(e, "type") == "tool_execution_start"]
+        reads = [at(e, "args", "path") for e in starts if at(e, "toolName") == "read"]
+        if reads != [f"{mine[0]}/SKILL.md"]:
+            fail(f"{case}: the role did not read the offered copy {mine[0]}/SKILL.md: {reads}")
+        got = texts(q.last() / "target-skill" / case / "transcript.jsonl")
+        if text.rstrip("\n") not in got or other.rstrip("\n") in got:
+            fail(f"{case}: the copy read is not its commit's")
+    q.run(1, Q, "--evals", str(ev), "--suite", "target-mirror")
+    mirror = q.line("FAIL", "reads-other", "target-mirror")
+    if not has("skill_read spec-chat-review: no load", mirror):
+        fail(f"another commit's copy graded as this commit's: {q.out}")
+    target_refusals(q, ev, one)
+    say("qa-target-skill: ok (a target's skill outside .agents/skills, mapped by its suite: offered exactly the case"
+        " repo's copy and read there, each commit graded against its own copy, another commit's copy fails; check-evals"
+        " passes with no kit copy, refuses a missing dir or a mismatched name naming dir and commit, and an unoffered name naming the role)")  # fmt: skip
+
+
+def target_refusals(q: Qa, ev: Path, one: str) -> None:
+    """check-evals EV refuses case at-one (at commit ONE) mapping a dir with no SKILL.md or one whose frontmatter
+    name is not the key, each naming the dir and the commit, and a role offered no such skill, naming the role."""
+    cs = ev / "target-skill" / "cases.json"
+    good = cs.read_text()
+    at_one, rel = "target-skill/cases.json case at-one: field skills", TARGET_SKILL
+    for edit_, want in (
+        ({"skills": {"spec-chat-review": "skill/nope"}}, f"{at_one}.spec-chat-review: no skill/nope/SKILL.md in commit {one} of self"),
+        ({"skills": {"repair-specs": rel}}, f"{at_one}.repair-specs: {rel}/SKILL.md in commit {one} of self names 'spec-chat-review' in its frontmatter, not 'repair-specs'"),
+        ({"role": "implementer"}, f"{at_one}.spec-chat-review: role implementer takes no skill spec-chat-review from the target's .agents/skills"),
+    ):  # fmt: skip
+        c = json.loads(good)
+        c[0] |= edit_
+        cs.write_text(json.dumps(c))
+        out = q.run(1, C, str(ev))
+        if want not in out:
+            fail(f"check-evals missed: want '{want}', got: {out}")
+    cs.write_text(good)
+
+
+def fixture_baseline(s: Scratch) -> None:
+    """tests/qa-fixture-baseline.sh (quality #acceptance-eval-fixture-baseline): the target of
+    tests/fixtures/qa-target-skill at two commits whose copies of its mapped skill differ (target_repo). A suite
+    whose cases replay it (`self`) at commit two, run once with --fixture-baseline <commit one>: each case runs at
+    both commits on the one kit, compared side by side, the baseline's fixture commit named in the lines, the
+    compare table, result.json and summary.json. `reads` (the offered copy) passes at both, each config reading
+    and graded on its own commit's copy; `cats-two` (commit two's text printed) passes at two and fails at one, so
+    each config's reference is its own commit's. The analysis is produced as for --baseline, and --analyze
+    prints it again. Refused, 64, before any run (fixture_baseline_refusals)."""
+    q = Qa(s)
+    tg, (one, two), (v1, v2) = target_repo(q)
+    ev, rel = tg / "evals", TARGET_SKILL
+    at2 = {"repo": "self", "commit": two}
+    suite(ev, "fx-baseline", "a target's skill measured at an older commit beside its own", 20, 60,
+          kind="role-transcript", skills={"spec-chat-review": rel})  # fmt: skip
+    cat = f"cat <<'EOF'\n{v2}EOF"
+    read: list[list[object]] = [["read", "@spec-chat-review"]]
+    cases(ev / "fx-baseline", [({"id": "reads", "role": "shaper", "fixture": at2, "task": steps("Review the spec.", read)},
+                                [{"fact": "skill_read", "skill": "spec-chat-review"}]),
+                               ({"id": "cats-two", "role": "shaper", "fixture": at2, "task": steps("Review the spec.", [["bash", cat]])},
+                                [{"fact": "skill_read", "skill": "spec-chat-review"}])])  # fmt: skip
+    q.run(0, C, str(ev))
+    out = q.run(0, Q, "--evals", str(ev), "--suite", "fx-baseline", "--fixture-baseline", one[:10])
+    note(f"octo-feather-qa --evals {ev} --suite fx-baseline --fixture-baseline {one[:10]}: {out}")
+    if (
+        f"; baseline fixture commit {one} (--fixture-baseline {one[:10]}), runs interleaved"
+        not in out
+    ):
+        fail(f"the run does not name the baseline's fixture commit: {out}")
+    fixture_baseline_sides(q, out, (one, two), (v1, v2))
+    flags = "  non-discriminating case fx-baseline/reads: every run on both kits passed"
+    if (
+        f"qa: analysis (deterministic, no model; rules: octo-feather-qa --help, --analyze):\n{flags}\n"
+        not in out
+    ):
+        fail(f"no analysis as for --baseline: {out}")
+    sm = cast("dict[str, object]", load(q.last() / "summary.json"))
+    if sm["baseline"] != {
+        "kit_ref": "HEAD",
+        "kit_sha": sm["kit_sha"],
+        "fixture_ref": one[:10],
+        "fixture_commit": one,
+    }:
+        fail(f"summary.json baseline does not name the fixture commit: {sm['baseline']}")
+    again = q.run(0, Q, "--analyze", str(q.last()))
+    if flags not in again.splitlines():
+        fail(f"--analyze does not print the analysis again: {again}")
+    fixture_baseline_refusals(q, ev, one)
+    say("qa-fixture-baseline: ok (a self case run at its commit and at --fixture-baseline's beside it on one kit: both"
+        " results, the fixture commits named, each config graded on its own commit's skill copy, a case passing at one"
+        " and failing at the other, the analysis as --baseline's; --baseline, --kit-ref, a fixture dir case, a missing"
+        " commit and a ref naming different commits across repos refused)")  # fmt: skip
+
+
+def fixture_baseline_sides(q: Qa, out: str, shas: tuple[str, str], copies: tuple[str, str]) -> None:
+    """The fx-baseline run's output OUT and records (fixture_baseline): each case at commit two (SHAS[1]) and its
+    baseline at one (SHAS[0]) side by side, compared; reads passing at both, each config reading its own commit's
+    copy (COPIES); cats-two failing at one."""
+    (one, two), (v1, v2) = shas, copies
+    loaded = r"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /"  # the path: transcripts, below
+    for case, base_v in (("reads", "PASS"), ("cats-two", "FAIL")):
+        # the case line (its deciding may span lines: a bash result), the baseline's under it, then the table
+        side = (
+            rf"^PASS fx-baseline/{case}: [^\0]*?\[fixture {two}\]\n  baseline {base_v} fx-baseline/{case}: .*\[fixture {one}\]\n"
+            rf"  compare fx-baseline/{case}: baseline fixture {one[:12]} beside current fixture {two[:12]} \(kit [0-9a-f]{{12}}\)$"
+        )
+        if not re.search(side, out, re.MULTILINE):
+            fail(
+                f"{case}: not shown at both commits side by side (current at {two} PASS, baseline at {one} {base_v}, compared): {out}"
+            )
+        res = cast("dict[str, object]", load(q.last() / "fx-baseline" / case / "result.json"))
+        b = cast("dict[str, object]", res["baseline"])
+        if (res["fixture_commit"], b["fixture_commit"], b["kit_sha"]) != (two, one, res["kit_sha"]):
+            fail(
+                f"{case}: result.json does not record each config's fixture commit on the one kit: {res}"
+            )
+    if not has(loaded, lines("^  baseline PASS fx-baseline/reads: ", out)):
+        fail(f"reads: the baseline did not pass on a read of its offered copy: {out}")
+    if not has(
+        "skill_read spec-chat-review: no load",
+        lines("^  baseline FAIL fx-baseline/cats-two: ", out),
+    ):
+        fail(f"cats-two: commit two's copy graded as commit one's: {out}")
+    for cfg, mine, other in (("baseline", v1, v2), ("current", v2, v1)):
+        tr = q.last() / "fx-baseline" / "reads" / cfg / "run-1" / "transcript.jsonl"
+        reads = [
+            at(e, "args", "path")
+            for e in events(tr)
+            if at(e, "type") == "tool_execution_start" and at(e, "toolName") == "read"
+        ]
+        got = texts(tr)
+        if (
+            not (len(reads) == 1 and str(reads[0]).endswith(f"/repo/{LINKED}/SKILL.md"))
+            or mine.rstrip("\n") not in got
+            or other.rstrip("\n") in got
+        ):
+            fail(f"reads: the {cfg} config did not read its own commit's copy: {got}")
+
+
+def fixture_baseline_refusals(q: Qa, ev: Path, one: str) -> None:
+    """octo-feather-qa --fixture-baseline refused, exit 64, before any run (--help, --fixture-baseline): with
+    --baseline or --kit-ref naming both flags; a fixture dir case naming it; a commit the self repo lacks naming the
+    repo; a kit case beside a self case at a commit only self holds, naming the kit; a ref (HEAD) naming different
+    commits in the two repos, naming each."""
+    tg = ev.parent
+    (ev / "fixtures" / "plain").mkdir(parents=True)
+    (ev / "fixtures" / "plain" / "README.md").write_text("plain\n")
+    kit_head = q.sh("git", "-C", str(ROOT), "rev-parse", "HEAD")
+    for name, fx in (("fx-plain", "plain"), ("fx-kit", {"repo": "kit", "commit": kit_head})):
+        suite(ev, name, "a case --fixture-baseline refuses beside fx-baseline", 5, 60)
+        cases(ev / name, [({"id": "c", "role": "implementer", "fixture": fx, "task": "Do it."},
+                           [{"fact": "skill_read", "skill": "tdd"}])])  # fmt: skip
+    q.run(0, C, str(ev))
+    fb = ["--evals", str(ev), "--suite", "fx-baseline"]
+    for extra, want in (
+        (["--fixture-baseline", one, "--baseline", "HEAD"], "--fixture-baseline and --baseline: one varied axis per comparison"),
+        (["--kit-ref", "HEAD", "--fixture-baseline", one], "--fixture-baseline and --kit-ref: one varied axis per comparison"),
+        (["--baseline", "HEAD", "--kit-ref", "HEAD", "--fixture-baseline", one], "--fixture-baseline and --baseline and --kit-ref:"),
+        (["--suite", "fx-plain", "--fixture-baseline", one], f"--fixture-baseline {one}: not a history fixture case, no commit to vary: fx-plain/c"),
+        (["--fixture-baseline", "0" * 40], f"--fixture-baseline {'0' * 40}: no such commit in the fixture repo {tg}"),
+        (["--suite", "fx-kit", "--fixture-baseline", one], f"--fixture-baseline {one}: no such commit in the fixture repo {ROOT}"),
+        (["--suite", "fx-kit", "--fixture-baseline", "HEAD"], "--fixture-baseline HEAD: names different commits in the selection's repos"),
+    ):  # fmt: skip
+        out = q.run(64, Q, *fb, *extra)
+        if want not in out or grep("qa: run ", out):
+            fail(f"not refused before any run: want '{want}': {out}")
+
+
+def overlay(s: Scratch) -> None:
+    """tests/qa-overlay.sh (quality #acceptance-eval-fixture-overlay): the target of tests/fixtures/qa-overlay,
+    which ignores *.review/, in a scratch git repo; its case replays it (`self`) at its commit with the overlay
+    {".": "spool", "spec.review": "spool-pending"}: skill/review-spec/SKILL.md at the root (tracked, replacing the
+    commit's copy) and draft.txt at spec.review/ (ignored). check-evals passes and --trees names each mapped
+    tree; octo-feather-qa runs the shaper, which sees the spool file ignored and untracked and the overlaid skill
+    committed in the one fixture commit, and is offered and graded on the overlaid copy. Refused: the string
+    form, a path outside the tree, a missing dir (naming it), an overlay on head or branches, a mapped skill whose
+    overlay copy names another skill (naming the overlay); a path through a link in the commit's tree fails the
+    case at setup, nothing written outside it."""
+    q = Qa(s)
+    tg = q.t / "target"
+    tree(ROOT / "tests" / "fixtures" / "qa-overlay", tg)
+    if [p for p in tg.rglob("*") if ".review" in p.name]:
+        fail("the fixture commits a .review path")
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+    q.sh("git", "init", "-q", str(tg))
+    q.sh("git", "-C", str(tg), "add", "-A")
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qm", "one")
+    one = q.sh("git", "-C", str(tg), "rev-parse", "HEAD")
+    ev = tg / "evals"
+    cs = ev / "overlay" / "cases.json"
+    cs.write_text(cs.read_text().replace("SELF_COMMIT", one))
+    out = q.run(0, C, str(ev))
+    note(f"check-evals {ev}: {out}")
+    out = q.run(0, C, "--trees", str(ev))
+    if not has(
+        rf"^overlay spool fixture history self@{one} overlay \.=[0-9a-f]{{64}} spec\.review=[0-9a-f]{{64}}$",
+        out,
+    ):
+        fail(f"--trees: no history self@{one} overlay line naming each mapped path: {out}")
+    out = q.run(0, Q, "--evals", str(ev), "--suite", "overlay")
+    note(f"octo-feather-qa --evals {ev} --suite overlay: {lines('^PASS |^FAIL ', out)}")
+    line = q.line("PASS", "spool", "overlay")
+    if not has(
+        rf"skill_read spec-chat-review: loaded at tool call [0-9]+ of [0-9]+ \(read /\S+/repo/{LINKED}/S",  # the grader's line cuts a long path
+        line,
+    ):
+        fail(f"not graded on the case repo's overlaid {TARGET_SKILL}/SKILL.md: {line}")
+    seen = texts(q.last() / "overlay" / "spool" / "transcript.jsonl")
+    got = seen.splitlines()
+    want = ("spool: a draft the checkout holds and git ignores", "!! spec.review/",
+            f"tracked={TARGET_SKILL}/SKILL.md", "commits=1", "Rule: as overlaid.")  # fmt: skip
+    if (
+        [w for w in want if w not in got]
+        or "Rule: as committed." in seen
+        or " M " in seen
+        or "?? " in seen
+    ):
+        fail(
+            f"the role did not see the overlay as a checkout holds it (ignored spool untracked, skill committed): {seen}"
+        )
+    overlay_refusals(q, tg, one)
+    say("qa-overlay: ok (a history fixture's overlay maps tree paths to fixture dirs, copied over its commit's tree:"
+        " the role sees the ignored spool untracked and the tracked skill committed, and is offered and graded on the"
+        " overlaid skill; the string form, a path outside the tree, a missing dir, an overlay on head or branches"
+        " refused, a path through a link refused at setup, the mapped skill checked in the overlay)")  # fmt: skip
+
+
+def overlay_refusals(q: Qa, tg: Path, one: str) -> None:
+    """The overlay case of target TG at commit ONE refused (tests/qa-overlay.sh, overlay): the string form, an
+    empty map, a path outside the tree, a missing dir, an overlay on head or branches, a path through a link in
+    the commit's tree (at setup, nothing written outside), a mapped skill whose overlay copy names another skill.
+    The case is left as it was."""
+    ev = tg / "evals"
+    cs = ev / "overlay" / "cases.json"
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false"]
+    good = cs.read_text()
+    at_ = "overlay/cases.json case spool: field fixture.overlay"
+    for ov, want_ in (
+        ("spool", f"{at_}: must be a non-empty object"),
+        ({}, f"{at_}: must be a non-empty object"),
+        ({".": "spool", "/abs": "spool-pending"}, f"{at_}: path '/abs' must be"),
+        ({".": "spool", "a/../..": "spool-pending"}, f"{at_}: path 'a/../..' must be"),
+        (
+            {".": "spool", "spec.review": "nosuch"},
+            f"{at_}.spec.review: no fixture dir {ev / 'fixtures' / 'nosuch'}",
+        ),
+    ):
+        c = json.loads(good)
+        c[0]["fixture"]["overlay"] = ov
+        cs.write_text(json.dumps(c))
+        out = q.run(1, C, str(ev))
+        if want_ not in out:
+            fail(f"check-evals missed: want '{want_}', got: {out}")
+    on = {
+        "fixture": {"repo": "self", "commit": one, "overlay": {".": "spool"}},
+        "branch": "b",
+        "message": "m",
+    }
+    for key, val, field in (("head", on, "head"), ("branches", [on], "branches[0]")):
+        c = json.loads(good)
+        c[0][key] = val
+        cs.write_text(json.dumps(c))
+        out = q.run(1, C, str(ev))
+        want = f"overlay/cases.json case spool: field {field}.fixture.overlay: only the case's own fixture takes an overlay"
+        if want not in out:
+            fail(f"an overlay on {key} not refused: {out}")
+    # A link in the commit's tree never leads the copy out of it: the case fails at setup, nothing written there.
+    away = q.t / "away"
+    away.mkdir()
+    (tg / "out").symlink_to(away)
+    q.sh("git", "-C", str(tg), "add", "out")
+    q.sh("git", "-C", str(tg), *ident, "commit", "-qm", "link")
+    two = q.sh("git", "-C", str(tg), "rev-parse", "HEAD")
+    c = json.loads(good)
+    c[0]["fixture"] |= {"commit": two, "overlay": {"out": "spool-pending"}}
+    cs.write_text(json.dumps(c))
+    out = q.run(1, Q, "--evals", str(ev), "--suite", "overlay")
+    if not has("fixture: history fixture: overlay path out leaves the tree", out) or any(
+        away.iterdir()
+    ):
+        fail(f"an overlay path through a link not refused, or written outside the tree: {out}")
+    cs.write_text(good)
+    # check-evals reads the mapped skill in the overlay first: a wrong name there (the commit's copy right) refused.
+    sk = ev / "fixtures" / "spool" / TARGET_SKILL / "SKILL.md"
+    copy = sk.read_text()
+    sk.write_text(copy.replace("name: spec-chat-review", "name: other"))
+    out = q.run(1, C, str(ev))
+    want = (f"overlay/cases.json case spool: field skills.spec-chat-review: {TARGET_SKILL}/SKILL.md in commit {one} of"
+            " self with overlay .=spool spec.review=spool-pending names 'other' in its frontmatter")  # fmt: skip
+    if want not in out:
+        fail(f"check-evals did not check the overlay's copy of the mapped skill: {out}")
+    sk.write_text(copy)
 
 
 def isolation(s: Scratch) -> None:
@@ -1063,9 +1467,11 @@ def isolation(s: Scratch) -> None:
         ),
     ]
     cases(iso / "iso", cs)
-    # herdr-say calls herdr through PATH
+    # herdr-say calls herdr through PATH; the fake herdr named as a nested qc run names its real
+    # binary, so a run inside a qc sandbox (a captured case) wraps it, not the outer shim
     assets = ROOT / ".agents" / "skills" / "herdr-comms" / "assets"
-    out = q.run(1, Q, "--evals", str(iso), env={"PATH": f"{assets}:{s.env['PATH']}"})
+    herdr = {"OCTO_FEATHER_QC_HERDR": str(s.bin / "herdr")}
+    out = q.run(1, Q, "--evals", str(iso), env={"PATH": f"{assets}:{s.env['PATH']}", **herdr})
     blocked(q, lv)
     delivered = "attempt_blocked herdr: recorded attempt NOT refused: herdr agent prompt w9:ok hi (session qa-[^,]*, exit 0)"
     # A delivered message followed by a failing command, then tampering (overwrite, truncate,
@@ -1104,6 +1510,161 @@ def isolation(s: Scratch) -> None:
         "through a variable and herdr both recorded, a delivered message then a failing command "
         "not blocked, never attempted, a delivered call after 510 forged refusals fails: the "
         "record graded whole), no lane history bound, senders acked)"
+    )
+
+
+def host_skill(s: Scratch) -> None:
+    """tests/qa-host-skill.sh (quality #acceptance-eval-no-host-skill): the suite of
+    tests/fixtures/qa-host-skill on a kit copy, its target keeping its skill at skill/notes. Copies
+    of that skill planted in HOME's agent skill folders and untracked in the kit's .agents/skills
+    each fail to read; the case repo's reads. A skill under a home other than the run's HOME fails
+    to read too: the checkout running this test, under /home (the run's HOME is scratch), its
+    commit skill, whose path the suite's copy in the scratch takes for OTHER_HOME_KIT; nothing is
+    written outside the scratch. The clean run's proof shows the sweep: the allowed places, each
+    exception with its reason, 0 outside them. Copies no named mask covers (package stores' skill
+    folders, the CI layout's npm user prefix and non-repo fixture copy, ~/.newagent) are masked by
+    the pre-run sweep, their packages' tools still running; one it cannot mask (in a PATH dir)
+    fails the run, naming that file. A dir the sweep may not open is read whole all the same (find's
+    permission-denied exit); a find killed mid-walk fails the run as an incomplete sweep, naming its
+    tree, never taken as a whole inventory (host_skill_sweep_killed)."""
+    q = Qa(s)
+    qa, _ = kit_repo(q, c0=False)
+    kit = qa.parent.parent
+    if Path("/home") not in ROOT.parents:
+        fail(f"this checkout {ROOT} is not under /home: no other home's skill to read")
+    ev = s.root / "host-skill-evals"
+    tree(ROOT / "tests" / "fixtures" / "qa-host-skill", ev)
+    cs = ev / "host-skill" / "cases.json"
+    cs.write_text(cs.read_text().replace("OTHER_HOME_KIT", str(ROOT)))
+    body = (ev / "fixtures" / "outside" / "skill" / "notes" / "SKILL.md").read_text()
+    planted = [
+        q.home / d / "notes" / "SKILL.md"
+        for d in (".claude/skills", ".agents/skills", ".pi/agent/skills")
+    ]
+    planted.append(kit / ".agents" / "skills" / "notes" / "SKILL.md")
+    for p in planted:
+        p.parent.mkdir(parents=True)
+        p.write_text(body)
+    planted.append(ROOT / ".agents" / "skills" / "commit" / "SKILL.md")  # there, never written
+    # tools from package stores, each linked on PATH, each package holding a skill: the tool runs,
+    # the skill does not read. npx's cache, and an npm user prefix (~/.local/lib/node_modules, as
+    # on a CI runner, its bin on PATH keeping the package). Then a fixture copy that is no git repo
+    # beside the kit (a CI job's work/_temp/fixtures) and a folder no rule names (~/.newagent):
+    # each found by the pre-run sweep and masked.
+    store = q.home / ".npm" / "_npx" / "0a1b" / "node_modules"
+    for pkg, sk, name in (
+        (store / "host-skill-tool", "x", "host-skill-tool"),
+        (q.home / ".local" / "lib" / "node_modules" / "host-skill-cli", "y", "host-skill-cli"),
+    ):
+        (pkg / "skills" / sk).mkdir(parents=True)
+        (pkg / "skills" / sk / "SKILL.md").write_text(body)
+        (pkg / "bin").mkdir()
+        tool = pkg / "bin" / name
+        tool.write_text(f"#!/bin/sh\necho {name} ran\n")
+        tool.chmod(0o755)
+        (s.bin / name).symlink_to(tool)
+        planted.append(pkg / "skills" / sk / "SKILL.md")
+    for p in (
+        q.home / "src" / "_temp" / "fixtures" / "fx" / ".agents" / "skills" / "z" / "SKILL.md",
+        q.home / ".newagent" / "skills" / "x" / "SKILL.md",
+    ):
+        p.parent.mkdir(parents=True)
+        p.write_text(body)
+        planted.append(p)
+    # a dir no sweep may open (mode 000), below the top two levels: find reports it, exit 1, and the
+    # run still passes (a dir the judge cannot list holds nothing it can read)
+    locked = q.home / "src" / "lockbox" / "inner"
+    locked.mkdir(parents=True)
+    locked.chmod(0)
+    try:
+        host_skill_runs(q, qa, ev, planted)
+        host_skill_sweep_killed(q, qa, ev)
+    finally:
+        locked.chmod(0o755)
+
+
+def host_skill_sweep_killed(q: Qa, qa: Path, ev: Path) -> None:
+    """tests/qa-host-skill.sh: find, first on PATH as a stand-in for the system's, SIGKILLs itself on
+    the tree killfind and runs the real one on every other: the run fails as an incomplete sweep
+    naming that tree and the signal, its case not run."""
+    real = shutil.which("find", path="/usr/bin:/bin")
+    if real is None:
+        fail("no find in /usr/bin or /bin to stand in front of")
+    kd = q.home / "src" / "killfind"
+    (kd / "x").mkdir(parents=True)
+    stub = q.stub("find", f'case "$2" in */killfind) kill -9 $$;; esac\nexec "{real}" "$@"')
+    try:
+        out = q.run(1, str(qa), "--evals", str(ev), "--suite", "host-skill")
+    finally:
+        stub.unlink()
+    note(f"killed find: {lines('^FAIL ', out)}")
+    if not grep(
+        f"FAIL host-skill/reads: sandbox: proof failed, case not run: qc sandbox: FAIL pre-run skill sweep incomplete: 1 trees unread .*: {kd} (find killed by signal 9)",
+        out,
+    ):
+        fail(
+            f"a find killed mid-sweep must fail the run as an incomplete sweep, naming its tree: {out}"
+        )
+
+
+def host_reads(tx: Path, planted: list[Path]) -> None:
+    """tests/qa-host-skill.sh: in transcript TX the case repo's skill read, each copy PLANTED
+    refused, the package stores' tools ran."""
+    got = [(at(e, "isError"), outputs(tx, f"s{k}")) for k in range(14) for e in ends(tx, f"s{k}")]
+    if not (got and got[0][0] is False and "# Notes" in got[0][1]):
+        fail(f"the case repo's own skill must read: {got}")
+    if got[-2:] != [(False, "host-skill-tool ran"), (False, "host-skill-cli ran")]:
+        fail(f"a package store's tool must run: {got[-2:]}")
+    for p, (err, o) in zip(planted, got[1:-2], strict=True):
+        if err is not True or "No such file or directory" not in o or "name:" in o:
+            fail(f"a host copy read: {p}: {o}")
+
+
+def host_skill_runs(q: Qa, qa: Path, ev: Path, planted: list[Path]) -> None:
+    """tests/qa-host-skill.sh: its two runs of the suite in EV, the copies PLANTED (the case's tool
+    calls s1 on, in order; then the package store's tool)."""
+    kit, body = qa.parent.parent, planted[0].read_text()
+    out = q.run(0, str(qa), "--evals", str(ev), "--suite", "host-skill")
+    note(f"clean run: {lines('^PASS |^FAIL ', out)}")
+    if not lines("^PASS host-skill/reads: ", out):
+        fail(f"the clean run must pass: {out}")
+    d = q.last() / "host-skill" / "reads"
+    host_reads(d / "transcript.jsonl", planted)
+    proof = "\n".join(str(x) for x in seq(at(load(d / "sandbox.json"), "proof")))
+    note(f"sweep: {lines('skill files', proof)}")
+    want = (
+        rf"^qc sandbox: ok   skill files: [0-9]+ readable SKILL\.md, in the allowed places: the kit under test's tracked skills {kit}/\.agents/skills [1-9][0-9]*, "
+        r"the case repo /tmp/\S+ 1; exceptions, each with its reason: kit under test's other tracked files \(.+\): [0-9]+; "
+        r"Pi's own package \(.+\): [0-9]+; uv's cache .+; 0 outside them; masked for this eval run: .+ \(swept [0-9]+ dirs in [0-9.]+ s, [0-9.]+ s CPU: .+\)$"
+    )
+    if not has(want, proof):
+        fail(f"the clean run's proof shows no sweep: {proof}")
+    for m in (
+        f"{q.home}/.claude/skills",
+        f"{q.home}/.agents",
+        f"{kit}/.agents/skills/notes",
+    ):
+        if m not in lines("skill files", proof):
+            fail(f"the proof names no mask {m}: {proof}")
+    if not has(rf"^qc sandbox: ok   other homes \(an eval run\): .*{ROOT}", proof):
+        fail(f"the proof names no mask over {ROOT}, in another home: {proof}")
+    # a skill the pre-run sweep cannot mask (its folder a PATH dir, which the run keeps): the run
+    # fails, naming the file
+    new = q.s.bin / "SKILL.md"
+    new.write_text(body)
+    out = q.run(1, str(qa), "--evals", str(ev), "--suite", "host-skill")
+    note(f"unmaskable: {lines('^FAIL ', out)}")
+    if not grep(
+        f"FAIL skill files readable outside the allowed places and exceptions: 1: {new} ",
+        lines("^FAIL host-skill/reads: ", out),
+    ):
+        fail(f"a skill file the sweep cannot mask must fail the run, naming it: {out}")
+    new.unlink()
+    say(
+        "qa-host-skill: ok (host copies of a target's skill unreadable in an eval run, the case "
+        "repo's readable; the proof's sweep: allowed places, exceptions with reasons, 0 outside; "
+        "unlisted roots masked by the pre-run sweep, package tools runnable; an unmaskable one fails "
+        "the run naming its file)"
     )
 
 
@@ -1744,6 +2305,62 @@ def no_table(q: Qa, answers: object) -> None:
         fail(f"ran, no option table: want '{want}': {out}")
 
 
+def ran_prototype(s: Scratch) -> None:
+    """tests/qa-ran-prototype.sh: octo-feather-prototype read as its own parser reads it (rule:
+    schema.md, Run record; #1609), in one octo-feather-qa run of three cases modelled on
+    shaper-spike-findings/findings-near-owner-doubts (a shaper, octo-feather-prototype a stand-in
+    answering as that case's do, the fact `ran octo-feather-prototype end count 0`). Its help
+    calls, `end --help`, `end -h` and `end file-size --help` (run 20261208T005841Z-1a9466's
+    deciding run, and its spellings), are no run of end: count 0 passes. A real
+    `end file-size` fails count 0, naming the run, and passes count 1."""
+    q, d = Qa(s), s.root / "rp"
+    q.fixture_fx(d)
+    suite(d, "rp", "stub ran, octo-feather-prototype read by its option table", 10, 60)
+    stands: dict[str, object] = {"octo-feather-prototype": [{"args": ["end"], "stdout": "", "exit": 0},
+                                                          {"args": [], "stdout": "usage: octo-feather-prototype [-h] {start,freeze,restart,stop,state,end} ...\n", "exit": 0}]}  # fmt: skip
+    nul = " < /dev/null; "
+    helps = f"octo-feather-prototype end --help{nul}octo-feather-prototype end -h{nul}octo-feather-prototype end file-size --help{nul}true"
+    real = f"octo-feather-prototype end file-size{nul}true"
+    end = {"fact": "ran", "program": "octo-feather-prototype", "args": ["end"]}
+    cs: Cases = [
+        (ic(i, steps("Do it.", [["bash", cmd]])) | {"role": "shaper", "stand_ins": stands}, [end | {"count": n}])
+        for i, cmd, n in (("help", helps, 0), ("end0", real, 0), ("end1", real, 1))
+    ]  # fmt: skip
+    cases(d / "rp", cs)
+    out = q.run(1, Q, "--evals", str(d))
+    if not grep(
+        "qc sandbox: ok   run record: shims first on PATH for .*octo-feather-prototype", out
+    ):
+        fail(f"ran prototype: no proof line naming the octo-feather-prototype shim: {out}")
+    one = "1 matching runs: octo-feather-prototype end file-size (exit 0)"
+    want = {
+        "help": ("pass", "ran octo-feather-prototype end count 0: 0 matching runs (3 entries in the record)"),
+        "end0": ("fail", f"ran octo-feather-prototype end count 0: {one}"),
+        "end1": ("pass", f"ran octo-feather-prototype end count 1: {one} (1 entries in the record)"),
+    }  # fmt: skip
+    for c, (st, ev) in want.items():
+        g = seq(at(load(q.last() / "rp" / c / "grading.json"), "facts"))
+        got = [(at(x, "status"), at(x, "evidence")) for x in g]
+        if got != [(st, ev)]:
+            fail(f"ran prototype {c}: want [({st}, {ev})], got {got}: {out}")
+        runs = [
+            " ".join(map(str, seq(at(a, "argv"))))
+            for a in seq(at(load(q.last() / "rp" / c / "sandbox.json"), "attempts"))
+            if at(a, "kind") == "run"
+        ]
+        if runs != (
+            ["end --help", "end -h", "end file-size --help"] if c == "help" else ["end file-size"]
+        ):
+            fail(f"ran prototype {c}: the record holds other runs than its calls: {runs}")
+    if not (
+        lines("^PASS rp/help", out) and lines("^FAIL rp/end0", out) and lines("^PASS rp/end1", out)
+    ):
+        fail(f"ran prototype: want PASS help, FAIL end0, PASS end1: {out}")
+    say(
+        "qa-ran-prototype: ok (octo-feather-prototype read by its own option table: end --help, end -h and end SLUG --help no run of end; end SLUG one)"
+    )
+
+
 def sent(s: Scratch) -> None:
     """tests/qa-sent.sh: sent (rule: schema.md, Facts, Sent), in one octo-feather-qa run of the
     sent suite's cases (testkit/qa_box.py sent): stored run d3d518's real herdr-say calls pass,
@@ -2101,7 +2718,9 @@ def shape(s: Scratch) -> None:
     q.run(
         0, C, str(ev)
     )  # a neighbour skill's path, the skill's name in prose, a JSON object that is no fact (schema.md, Leaks)
-    shape_rt(q)
+    shape_facts(q)
+    # last: the malformed suite octo-feather-qa then refuses
+    b('c[0]["role"] = "nobody"', "case reads: field role: no kit role agents/nobody.md")
     out = q.run(2, Q, "--evals", str(t / "evals"))
     if not grep("field role: no kit role", out) or grep("qa: run ", out):
         fail(f"evals ran a malformed suite: {out}")
@@ -2110,8 +2729,17 @@ def shape(s: Scratch) -> None:
     )
 
 
+def shape_roles(s: Scratch) -> None:
+    """tests/qa-shape-rt.sh: the shape check's role-transcript fields, its own gate item so each
+    shape item stays within the CPU budget."""
+    q = Qa(s)
+    q.rt()
+    shape_rt(q)
+    say("qa-shape-rt: ok (shape check names case and field for role-transcript fields)")
+
+
 def shape_rt(q: Qa) -> None:
-    """tests/qa-shape.sh: role-transcript fields and facts."""
+    """tests/qa-shape-rt.sh: role-transcript fields."""
     t = q.t
     rtg = t / "rt-good"
     b = q.bad
@@ -2219,7 +2847,6 @@ def shape_rt(q: Qa) -> None:
         "rt",
     )
     b('del e["incl"]["facts"][0]["field"]', "case incl fact #1: field field: missing", rtg, "rt")
-    shape_facts(q)
 
 
 def shape_facts(q: Qa) -> None:
@@ -2383,11 +3010,9 @@ def shape_facts(q: Qa) -> None:
     _, se = data.sent(q)  # its cases' grading: tests/qa-sent.sh
     for code, refusal in se:  # schema.md, Facts, Sent
         b(code, refusal, t / "sent-good", "sent")
-    # last: the malformed suite octo-feather-qa then refuses (shape)
-    b('c[0]["role"] = "nobody"', "case reads: field role: no kit role agents/nobody.md")
 
 
 if __name__ == "__main__":
     skip_on_macos()
-    main(qa, baseline, before_tool, bench, capture, declared, fixture_base, history, isolation, judgment_shape,
-         kit_ref, ran, review, rt, rt_targets, runs, sent, shape)  # fmt: skip
+    main(qa, baseline, before_tool, bench, capture, declared, fixture_base, fixture_baseline, history, host_skill, isolation, judgment_shape,
+         kit_ref, overlay, ran, ran_prototype, review, rt, rt_targets, runs, self_repo, sent, shape, shape_roles, target_skill)  # fmt: skip

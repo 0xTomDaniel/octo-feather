@@ -1,0 +1,10 @@
+{
+  "reads": {
+    "facts": [
+      {
+        "fact": "skill_not_read",
+        "skill": "tdd"
+      }
+    ]
+  }
+}
