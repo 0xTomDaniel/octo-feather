@@ -1142,8 +1142,64 @@ def drive_factory_report(f: Feature) -> None:
         "\nskill reach (Pi sessions active in the last 7 days; per role: skill read/offered, sessions):\n"
         "  code reviewer (1 session): code-review 0/1; read, not offered: tdd 1\n"
         "  implementer (4 sessions): commit 1/4, tdd 2/4\n") in c.out)
+    drive_report_memory(f, sc)
     f.env = {}
     say(f"factory-report evidence: {f.d}")
+
+
+# The kernel stood in for a command (comms #report-memory's case): MemAvailable bound over /proc/meminfo and a cgroup
+# tree over /sys/fs/cgroup, in a user, mount and cgroup namespace of its own (so inside no run), $1 the stand-in's dir.
+KERNEL_BIND = 'mount --bind "$1/meminfo" /proc/meminfo && mount --bind "$1/cgroup" /sys/fs/cgroup && shift && exec "$@"'
+
+
+def drive_report_memory(f: Feature, sc: Path) -> None:
+    """memory-admission: over a stood-in kernel (MemAvailable 1200 MiB, a gate run scope just started at 100 MiB, its
+    kind's recorded memory peak 400 MiB), an implementer spawn whose recorded peak no box holds waiting for memory in
+    the drive's own state dir and factory dir (no director pane there: nobody told), the report's memory admission
+    block shows the available memory, the gate's reservation and the waiting spawn with its need and wait."""
+    k = sc / "kernel"
+    shutil.rmtree(k, ignore_errors=True)
+    (k / "cgroup" / "user.slice").mkdir(parents=True)
+    (k / "meminfo").write_text(f"MemAvailable:   {1200 * 1024} kB\n")
+    for unit, mib in (("octo-feather-run-gate-0123abcd.scope", 100), ("session-1.scope", 1024)):
+        (k / "cgroup" / "user.slice" / unit).mkdir()
+        (k / "cgroup" / "user.slice" / unit / "memory.current").write_text(f"{mib << 20}\n")
+    state = sc / "state" / "octo-feather"
+    peak = {"start": "2026-12-08T00:00:00Z", "end": time.time(), "cwd": "/elsewhere", "pid": 1, "exit": 0, "peak": 1 << 20,
+            "samples": 1, "parent": None}
+    agent = {"at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "role": "implementer", "class": "worker", "pane": "w1:p8",
+             "session": "s-8", "scope": "octo-feather-agent-w1:p8-0123abcd.scope", "memory_peak": 1 << 50, "ended": "close"}
+    with (state / "scratch-peaks.jsonl").open("a") as out:
+        out.write(json.dumps(peak | {"kind": "gate", "memory_peak": 400 << 20}) + "\n" + json.dumps(agent) + "\n")
+    log = state / "scratch-memory.log"
+    f.env = {**f.env, "OCTO_FEATHER_SCRATCH": str(sc / "factory")}
+    unshare = ["unshare", "-UrmC", "sh", "-c", KERNEL_BIND, "sh", str(k)]
+    spawn = [str(Path(f.s.repo) / "scripts" / "octo-feather-scratch"), "agent", "s-5", "--pane", "w2:p5", "--role", "implementer"]
+    env = {k_: v for k_, v in case_env(f.env).items() if k_ != "OCTO_FEATHER_SCRATCH_ROOT"}
+    waiting = subprocess.Popen([*unshare, *spawn], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(600):
+            if (log.is_file() and " waits for memory, " in log.read_text()) or waiting.poll() is not None:
+                break
+            time.sleep(0.05)
+        time.sleep(1)
+        f.obs("memory-admission", "pid", str(waiting.pid))
+        f.obs("memory-admission", "log-path", str(log))
+        f.pre = unshare
+        f.run("memory-admission", "octo-feather-lane", "report")
+    finally:
+        f.pre = []
+        waiting.kill()
+        waiting.wait()
+    f.check("memory-admission", lambda c: c.code == 0 and (
+        "\nmemory admission (octo-feather-scratch memory):\n"
+        "  available: 800.0 MB = MemAvailable (/proc/meminfo) 1.2 GB - 400.0 MB reserved by 1 kit scope starting or running"
+        " (each max(0, its need - its memory.current)):\n"
+        "     400.0 MB  run gate: need 500.0 MB, memory.current 100.0 MB; run: reserves for its life;"
+        " octo-feather-run-gate-0123abcd.scope\n"
+        f"  waiting for memory ({c.o['log-path']}: each wait begun, not ended, its process alive):\n") in c.out
+        and re.search(rf"(?m)^    a spawn of role implementer \(session s-5, pane w2:p5, pid {c.o['pid']}\): need 1310720\.0 GB,"
+                      r" waiting since \S+Z \([1-9][0-9]?s\)$", c.out) is not None)
 def manifest(c: Case) -> dict[str, Any]:
     """What a `pi-role --json` launch gives Pi, as the role-launch checks read it."""
     a: list[str] = c.j["args"]
@@ -7115,8 +7171,9 @@ def drive_admission(f: Feature, sc: Path) -> None:
                           r"(holders, the kit's scopes by memory\.current:|holders: no kit scope)", c.err, re.MULTILINE)
             and "the largest other cgroups by memory.current (of /sys/fs/cgroup):" in c.err
             and re.fullmatch(r"\S+Z memory: octo-feather-scratch: a probe run in \S+ \(pid \d+\) waits for memory, up "
-                             r"to 2 s, then is refused: need 1310720\.0 GB .*\(not told: no director pane: .*\)\n",
-                             c.o["log"]))
+                             r"to 2 s, then is refused: need 1310720\.0 GB .*\(not told: no director pane: .*\)\n"
+                             r"\S+Z memory: octo-feather-scratch: a probe run in \S+ \(pid \d+\) ended its wait: refused after "
+                             r"[2-9]s\n", c.o["log"]))
 
 
 def drive_agent_roots(f: Feature) -> None:

@@ -29,8 +29,8 @@ refused: a run of a kind of its own whose recorded memory peak no box holds wait
 after the 2 s bound, exit 75, its command never run, naming its need and its source line, the
 available memory and its reckoning, and the holders; the scenario's director (its director.toml
 `pane`, an idle agent of the testkit Herdr) receives one notice through the kit's own herdr-say,
-the notice logged once in its state dir's scratch-memory.log; a small run is admitted at once: no
-notice, no log line.
+the notice logged once in its state dir's scratch-memory.log as the wait's start, then the wait's
+end (refused); a small run is admitted at once: no notice, no log line.
 nested: such a run (its own kind) inside an outer run starts, named, no admission of its own.
 spawn_refused: herdr-spawn of an implementer whose recorded peak no box holds, outside any run,
 waits 1 s, then is refused: herdr-spawn exits 75 naming the refusal, its tab closed, no agent
@@ -240,10 +240,15 @@ def refused(s: Scratch) -> None:
         calls[0],
     ), calls
     log = (state(s) / "scratch-memory.log").read_text().splitlines()
-    assert len(log) == 1, log
+    assert len(log) == 2, log  # the wait's start, then its end
     assert re.fullmatch(
         rf"\S+Z memory: octo-feather-scratch: a {kind} run in .+ \(told w1:p9\)", log[0]
     )
+    assert re.fullmatch(
+        rf"\S+Z memory: octo-feather-scratch: a {kind} run in .+ \(pid \d+\) ended its wait:"
+        r" refused after [2-9]s",
+        log[1],
+    ), log
 
     unit = test_unit()
     try:
@@ -253,7 +258,7 @@ def refused(s: Scratch) -> None:
     assert (s.root / "ok").exists(), "a small run, admitted at once, never ran"
     assert "waits for memory" not in ok.err, ok.err
     assert len(told()) == 1, "the director told of a start admitted at once"
-    assert len((state(s) / "scratch-memory.log").read_text().splitlines()) == 1
+    assert len((state(s) / "scratch-memory.log").read_text().splitlines()) == 2
     show(f"director w1:p9 received: {calls[0]}\nlogged: {log[0]}")
 
 
@@ -352,7 +357,9 @@ def spawn_refused(s: Scratch) -> None:
             stop(f"/{unit}")
         show(f"herdr-spawn outside any run, its memory short: exit 75\n{err}")
         assert re.search(
-            r"a spawn of role implementer \(session \S+, pane (w1:p\d+)\): refused after 1 s", err
+            r"a spawn of role implementer \(session \S+, pane (w1:p\d+), pid \d+\): refused after"
+            r" 1 s",
+            err,
         ), err
         assert re.search(
             r"^herdr-spawn: not started: octo-feather-scratch agent refused it, exit 75 \(reason"
