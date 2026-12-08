@@ -283,13 +283,22 @@ def resolution_carry(s: Scratch) -> None:
     assert "gate, CI and qc green on" in line, line
 
 
+# M1's resolution outside its conflict, as `git show --remerge-diff M1` prints it: line 15's
+# `15` (line 19 of git's automatic merge, its conflict markers above it) made `x`
+M1_LINES = (
+    "- numbered in git's automatic merge, + in the merge): app.py (outside its conflicts): "
+    "app.py:19 -15; app.py:15 +x"
+)
+
+
 def resolution_refused(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-guard-resolution-refused: at M1 (a line changed outside
-    the conflict), M2 (no review of its resolution), M3 (CI red) and M4 (a spec call added) each
-    relay refused, naming the merge and that condition alone, nothing recorded."""
+    the conflict, named with its commit, file, numbers and text), M2 (no review of its
+    resolution), M3 (CI red) and M4 (a spec call added) each relay refused, naming the merge and
+    that condition alone, nothing recorded."""
     w = World(s)
     for at, n, what in (
-        ("m1", 1, "app.py (lines 19, outside conflicted 1-5)"),
+        ("m1", 1, f"`git show --remerge-diff {w.h['m1'][:12]}`: {M1_LINES}"),
         ("m2", 2, "no clear review of its resolution"),
         ("m3", 3, "CI not green on"),
         ("m4", 4, "spec call demo"),

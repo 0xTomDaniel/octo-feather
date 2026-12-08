@@ -1,6 +1,6 @@
 # Relay carry rule replay (#1607, lane gh1535)
 
-Built by `evidence/2026-12-07-gh1535-relay-carry-replay.py` (its docstring says how: the public relay command as the director, in an isolated state dir and clone per PR), at kit commit 88a78134dc77. No relay recorded in the box's state.
+Built by `evidence/2026-12-07-gh1535-relay-carry-replay.py` (its docstring says how: the public relay command as the director, in an isolated state dir and clone per PR), at kit commit 88a78134dc77. No relay recorded in the box's state. PR #1556's section regenerated alone at 499f568c (`--pr 1556`), condition 1 naming each line.
 
 | PR | approved | head | base | the rule | commits needing the owner | the director's call | against it |
 |---|---|---|---|---|---|---|---|
@@ -106,10 +106,10 @@ Against the director's call: agrees
 
 ```text
 octo-feather-lane relay: PR #1556 at b7336fe6b308: the approval of 7f354113a060 (--approved) does not carry, nothing recorded:
-  resolved main merge 746663d45b57 'Merge origin/main (f2dd8d32, #1561 gh1541) into gh1542-w10' after the relayed head 7f354113a060: condition 1 fails: its resolution changes lines outside any region that conflicted (against git's automatic merge): tests/gate/kit/agent_scope.py (lines after 198, no conflict in it)
+  resolved main merge 746663d45b57 'Merge origin/main (f2dd8d32, #1561 gh1541) into gh1542-w10' after the relayed head 7f354113a060: condition 1 fails: its resolution changes lines outside any region that conflicted (`git show --remerge-diff 746663d45b57`: - numbered in git's automatic merge, + in the merge): tests/gate/kit/agent_scope.py (no conflict in it): tests/gate/kit/agent_scope.py:199 +            (d / f"run-{pane}").write_text("exec sleep 60\n")  # a command typed after the spawn
   lane merge 9239d516db42 "Merge branch 'gh1542-w10' into gh1542" after the relayed head 7f354113a060: it brings in 746663d45b57, neither held by the relayed head nor carried
 commits after 7f354113a060 that do not carry, for the owner:
-  746663d45b57 resolved main merge 'Merge origin/main (f2dd8d32, #1561 gh1541) into gh1542-w10': tests/gate/kit/agent_scope.py, tests/gate/kit/testkit/herdr.py; resolution verdict: https://github.com/0xTomDaniel/octo-feather/pull/1556#issuecomment-7497267387; condition 1 fails: its resolution changes lines outside any region that conflicted (against git's automatic merge): tests/gate/kit/agent_scope.py (lines after 198, no conflict in it)
+  746663d45b57 resolved main merge 'Merge origin/main (f2dd8d32, #1561 gh1541) into gh1542-w10': tests/gate/kit/agent_scope.py, tests/gate/kit/testkit/herdr.py; resolution verdict: https://github.com/0xTomDaniel/octo-feather/pull/1556#issuecomment-7497267387; condition 1 fails: its resolution changes lines outside any region that conflicted (`git show --remerge-diff 746663d45b57`: - numbered in git's automatic merge, + in the merge): tests/gate/kit/agent_scope.py (no conflict in it): tests/gate/kit/agent_scope.py:199 +            (d / f"run-{pane}").write_text("exec sleep 60\n")  # a command typed after the spawn
   9239d516db42 lane merge "Merge branch 'gh1542-w10' into gh1542"; it brings in 746663d45b57, neither held by the relayed head nor carried
 once the owner approves them: octo-feather-lane relay 1556 b7336fe6b308249dbfd0139d3416b1791be84e7c --approved 7f354113a060 --owner-approved <link to the owner's word>
 ```

@@ -3507,7 +3507,7 @@ class Carry:
 QC_TOML = "qc.toml"  # the driver contract at the repo's top (quality spec #qc-contract)
 MARK_START = re.compile(r"^<{7,}(?: |$)")  # a conflict region's first marker line, git's own
 MARK_END = re.compile(r"^>{7,}(?: |$)")  # its last
-HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,\d+)? @@")
 
 
 def relay_steps(s: Snapshot, relayed: str, head: str) -> dict[str, Carry]:
@@ -3712,7 +3712,8 @@ def _resolution(
     if outside:
         why.append(
             "condition 1 fails: its resolution changes lines outside any region that conflicted "
-            f"(against git's automatic merge): {'; '.join(outside)}"
+            f"(`git show --remerge-diff {c[:12]}`: - numbered in git's automatic merge, + in "
+            f"the merge): {'; '.join(outside)}"
         )
     url = resolution_verdicts(s.comments).get(c)
     if not url:
@@ -3738,44 +3739,81 @@ def _resolution(
     return Carry("resolved main merge", tuple(dict.fromkeys(files)), proof)
 
 
+SHOWN = 5  # lines outside a conflicted region printed per file, the rest counted
+
+
 def _outside(c: str, ours: str, theirs: str) -> list[str]:
-    """Each change of merge C's resolution outside a region that conflicted: C's tree against
-    git's automatic merge of OURS and THEIRS (merge-tree with the kit's merge driver, what `git
-    show --remerge-diff` diffs against), its line numbers that merge's. A region: the lines from
-    git's `<<<<<<<` to its `>>>>>>>`; a conflicted file with no markers (binary, modify/delete)
-    is one region whole."""
+    """Each file whose resolution in merge C changes lines outside a region that conflicted, with
+    those lines as `git show --remerge-diff` prints them (-U0, the kit's merge driver config):
+    `<file>:<n> -<text>` numbered in git's automatic merge, `<file>:<n> +<text>` in C; SHOWN per
+    file, then a count of the rest. A region: the lines of git's automatic merge of OURS and
+    THEIRS (_auto) from `<<<<<<<` to `>>>>>>>`; a conflicted file with no markers (binary,
+    modify/delete) is one region whole."""
     auto, conflicted = _auto(c, ours, theirs)
     found: list[str] = []
-    for part in re.split(r"^diff --git ", _patch(auto, c, _Unread), flags=re.MULTILINE)[1:]:
-        top, *body = part.split("\n")
-        hm = re.fullmatch(r"a/(.*) b/\1", top)
-        path = hm.group(1) if hm else top
-        hunks = [(int(h.group(1)), int(h.group(2) or 1)) for ln in body if (h := HUNK.match(ln))]
-        if path not in conflicted:
-            found.append(f"{path} ({_lines(hunks) or 'changed'}, no conflict in it)")
-            continue
-        lines = _text(f"{auto}:{path}").split("\n")
+    for path, hunks in _remerge(c):
         regions: list[tuple[int, int]] = []
-        start = 0
-        for i, ln in enumerate(lines, 1):
-            if MARK_START.match(ln):
-                start = i
-            elif MARK_END.match(ln) and start:
-                regions.append((start, i))
-                start = 0
-        if not regions:
-            continue  # conflicted whole
+        if path in conflicted:
+            start = 0
+            for i, ln in enumerate(_text(f"{auto}:{path}").split("\n"), 1):
+                if MARK_START.match(ln):
+                    start = i
+                elif MARK_END.match(ln) and start:
+                    regions.append((start, i))
+                    start = 0
+            if not regions:
+                continue  # conflicted whole
         bad = [
-            (a, n)
-            for a, n in hunks
+            shown
+            for (a, n), shown in hunks
             if not any(
                 (st <= a < en) if n == 0 else (st <= a and a + n - 1 <= en) for st, en in regions
             )
         ]
-        if bad:
-            got = _lines([(st, en - st + 1) for st, en in regions], "conflicted")
-            found.append(f"{path} ({_lines(bad)}, outside {got})")
+        lines = [f"{path}:{x}" for b in bad for x in b]
+        if lines:
+            more = len(lines) - SHOWN
+            where = "no conflict in it" if path not in conflicted else "outside its conflicts"
+            found.append(
+                f"{path} ({where}): {'; '.join(lines[:SHOWN])}"
+                + (f"; and {more} more line{'s' * (more > 1)}" if more > 0 else "")
+            )
     return found
+
+
+def _remerge(c: str) -> list[tuple[str, list[tuple[tuple[int, int], list[str]]]]]:
+    """Each file of `git show --remerge-diff -U0` of merge C (driver_config): its hunks, each its
+    old (start, count) and its lines, `<n> -<text>` (n in git's automatic merge) and `<n>
+    +<text>` (n in C), each text cut at 200 characters."""
+    args = [*driver_config(c), "show", "--remerge-diff", "-U0", "--format=", "--no-color"]
+    args += ["--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", c]
+    p = subprocess.run(  # bytes: a file need not be UTF-8 (as _patch)
+        ["git", *args],  # noqa: S607 (git from PATH)
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+        check=False,
+    )
+    if p.returncode:
+        git(*args, err=_Unread)  # git's refusal, named
+    out: list[tuple[str, list[tuple[tuple[int, int], list[str]]]]] = []
+    text = p.stdout.decode(errors="surrogateescape")
+    for part in re.split(r"^diff --git ", text, flags=re.MULTILINE)[1:]:
+        top, *body = part.split("\n")
+        hm = re.fullmatch(r"a/(.*) b/\1", top)
+        hunks: list[tuple[tuple[int, int], list[str]]] = []
+        old = new = 0
+        for ln in body:
+            if h := HUNK.match(ln):
+                old, new = int(h.group(1)), int(h.group(3))
+                hunks.append(((old, int(h.group(2) or 1)), []))
+            elif hunks and ln[:1] == "-":
+                hunks[-1][1].append(f"{old} -{ln[1:201]}")
+                old += 1
+            elif hunks and ln[:1] == "+":
+                hunks[-1][1].append(f"{new} +{ln[1:201]}")
+                new += 1
+        out.append((hm.group(1) if hm else top, hunks))
+    return out
 
 
 def _auto(c: str, ours: str, theirs: str) -> tuple[str, set[str]]:
@@ -3802,13 +3840,6 @@ def _text(blob: str) -> str:
     except UnicodeDecodeError:
         return ""
     return "" if rc else out
-
-
-def _lines(hunks: list[tuple[int, int]], what: str = "lines") -> str:
-    """Hunks (start, count) of git's automatic merge as `lines 3, 7-9`; a count 0 is `after
-    line N`."""
-    shown = [f"after {a}" if n == 0 else str(a) if n == 1 else f"{a}-{a + n - 1}" for a, n in hunks]
-    return f"{what} {', '.join(shown)}" if shown else ""
 
 
 def _green(s: Snapshot, head: str) -> list[str]:
