@@ -31,10 +31,11 @@ import importlib.util
 import shlex
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from lane_cli import Refuse, SpecPrs, pr_number, state_dir
+from lane_cli import PANE, Refuse, SpecPrs, pr_number, state_dir
 
 KIT = Path(__file__).resolve().parent.parent
 ASSETS = KIT / ".agents" / "skills" / "herdr-comms" / "assets"
@@ -63,6 +64,44 @@ class Stop(Exception):  # noqa: N818 (a refusal with its exit)
         self.rc = rc
 
 
+@dataclass(frozen=True)
+class Spawned:
+    """herdr-spawn's printed line, validated once (spawned): the new agent's pane and name."""
+
+    pane: str
+    name: str
+
+
+def spawned(line: str, name: str) -> Spawned:
+    """LINE, herdr-spawn's `name=... role=... tab=... pane=... ...` (its last line), as Spawned: one
+    name= and one pane= word, the pane a Herdr pane id (lane_cli.PANE), the name NAME; else Stop 1,
+    nothing recorded. Hand-written: one line of key=value words, no format a library parses."""
+    words = [w.split("=", 1) for w in line.split() if "=" in w]
+    got = {k: [v for key, v in words if key == k] for k in ("pane", "name")}
+    pane, said = got["pane"], got["name"]
+    if len(pane) != 1 or not PANE.fullmatch(pane[0]) or said != [name]:
+        shown = line.strip()[:200]
+        msg = f"herdr-spawn printed no pane of agent {name} ({shown!r}): nothing recorded"
+        raise Stop(1, msg)
+    return Spawned(pane[0], name)
+
+
+def live_name(pane: str) -> str:
+    """The name Herdr gives the agent at PANE, "" when none (herdr_scope.agent_name, its answer
+    validated there); Stop with Herdr's exit, or 76 for a malformed answer, nothing started."""
+    scope = _load("herdr_scope", ASSETS / "herdr_scope.py")
+    try:
+        found: object = scope.agent_name(pane)
+    except scope.HerdrFailedError as e:
+        msg = f"herdr agent get {pane} failed ({e}): nothing started"
+        raise Stop(int(e.rc), msg) from e
+    except scope.BadAnswerError as e:
+        raise Stop(int(scope.BAD_ANSWER), f"{e}: nothing started") from e
+    if not isinstance(found, str):
+        raise Stop(76, f"herdr agent get {pane}: no agent name ({found!r}): nothing started")
+    return found
+
+
 def check(pr: int) -> str:
     """The `check` line (module docstring)."""
     specs = SpecPrs(state_dir(), Refuse)
@@ -76,32 +115,29 @@ def check(pr: int) -> str:
             " branch, then rerun"
         )
         raise Stop(66, msg)
-    if rec.supervisor:
-        scope = _load("herdr_scope", ASSETS / "herdr_scope.py")
-        try:
-            found = scope.agent_name(rec.supervisor)
-        except scope.HerdrFailedError as e:
-            msg = f"herdr agent get {rec.supervisor} failed ({e}): nothing started"
-            raise Stop(e.rc, msg) from e
-        except scope.BadAnswerError as e:
-            raise Stop(scope.BAD_ANSWER, f"{e}: nothing started") from e
-        if found == rec.name:
-            msg = (
-                f"spec PR #{pr} ({rec.slug}) has a live supervisor: {rec.supervisor} (Herdr agent"
-                f" {rec.name}, in {specs.dir / (rec.slug + '.toml')}); nothing started"
-            )
-            raise Stop(73, msg)
+    if rec.supervisor and live_name(rec.supervisor) == rec.name:
+        msg = (
+            f"spec PR #{pr} ({rec.slug}) has a live supervisor: {rec.supervisor} (Herdr agent"
+            f" {rec.name}, in {specs.dir / (rec.slug + '.toml')}); nothing started"
+        )
+        raise Stop(73, msg)
     return f"{rec.name}\t{rec.supervisor}"
 
 
 def named(pr: int, was: str, line: str) -> str:
     """The `named` line (module docstring)."""
-    got = dict(w.split("=", 1) for w in line.split() if "=" in w)
-    pane = got.get("pane", "")
-    if ":" not in pane:
-        raise Stop(1, f"herdr-spawn printed no pane ({line.strip()[:200]!r}): nothing recorded")
+    specs = SpecPrs(state_dir(), Refuse)
+    rec = specs.of(pr)
+    if rec is None:
+        msg = (
+            f"no open spec PR record in {specs.dir} has pr = {pr} any more: the supervisor"
+            f" herdr-spawn started ({line.strip()[:200]!r}) recorded nowhere; close it"
+            " (herdr-close), then rerun"
+        )
+        raise Stop(1, msg)
+    pane = spawned(line, rec.name).pane
     try:
-        path, rec = SpecPrs(state_dir(), Refuse).supervise(pr, was, pane)
+        path, rec = specs.supervise(pr, was, pane)
     except Refuse as e:
         raise Stop(1, f"supervisor {pane} started, not recorded: {e}") from e
     text = POINTER.format(
@@ -122,8 +158,7 @@ def named(pr: int, was: str, line: str) -> str:
             f" when it lacks it re-send by hand: herdr-say {shlex.quote(pane)} {shlex.quote(text)}"
         )
         raise Stop(1, msg)
-    space = pane.split(":", 1)[0]
-    said = f"spec PR #{pr}: supervisor {pane} in space {rec.name} ({space})"
+    said = f"spec PR #{pr}: supervisor {pane} in space {rec.name} ({rec.space})"
     return f"{said}; record {path}; pointer sent"
 
 

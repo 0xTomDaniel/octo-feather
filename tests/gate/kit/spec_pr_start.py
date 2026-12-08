@@ -26,7 +26,9 @@ the merge as the supervisor in its own pane.
            supervisor in that same workspace, no third workspace create.
   refused  no open record of PR 99: exit 66 naming the spec-prs dir, PR 99 and the fix
            (octo-feather-spec-pr); an archived record of PR 92 (closed): exit 66 naming its
-           reason; each starting nothing (no Herdr call that makes a workspace, tab or agent).
+           reason; an open record whose supervisor is no Herdr pane id: exit 65 naming the
+           record and the value; each starting nothing (no Herdr call that makes a workspace, tab
+           or agent).
   torn_down  spec PR #91 of spec_pr_merge.py's tier_one_digest (its realcase recordings: publish,
            the section, relay, merge), its supervisor named by the start; the supervisor's
            `merge 91 <head>` from its pane: steps 1-7 ok, step 8 pending (its space runs the
@@ -40,10 +42,11 @@ the merge as the supervisor in its own pane.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from typing import TYPE_CHECKING, cast
 
-from spec_pr_merge import DIRECTOR, RECORDINGS, REPO, SPEC_PR, World, edited, play, record_of, tape
+import tomllib
+from spec_pr_merge import DIRECTOR, RECORDINGS, REPO, SPEC_PR, World, edited, play, tape
 from testkit import FIXTURES, HERE, clock, kit, main, unit_ended
 
 if TYPE_CHECKING:
@@ -63,6 +66,33 @@ def calls(w: World) -> list[str]:
     log = w.herdr / "log"
     made = ("workspace create", "tab create", "agent start")
     return [x for x in log.read_text().splitlines() if x.startswith(made)] if log.exists() else []
+
+
+@dataclass(frozen=True)
+class Record:
+    """A spec PR record as octo-feather-spec-pr writes it (the state dir's spec-prs/)."""
+
+    slug: str
+    pr: int
+    repository: str
+    branch: str
+    head: str
+    opened_at: str
+    supervisor: str
+
+
+def record_of(path: Path) -> Record:
+    """The spec PR record at PATH, validated once: exactly Record's keys (an archived one adds a
+    `reason` string), each a string but `pr`, an int."""
+    raw = tomllib.loads(path.read_text())
+    keys = {f.name for f in fields(Record)}
+    assert set(raw) - {"reason"} == keys, raw
+    assert isinstance(raw.get("reason", ""), str), raw
+    for k in keys:
+        want = int if k == "pr" else str
+        assert isinstance(raw[k], want), (k, raw)
+        assert not isinstance(raw[k], bool), (k, raw)
+    return Record(**{k: raw[k] for k in keys})
 
 
 @dataclass(frozen=True)
@@ -153,7 +183,7 @@ def named(w: World, r: Ran, path: Path, pr: int, head: str) -> str:
     mine = {p: a for p, a in agents(w).items() if a.space == space and a.name != LEFT}
     assert list(mine) == [pane], mine
     assert (mine[pane].name, mine[pane].role) == (NAME, "supervisor"), mine
-    assert record_of(path)["supervisor"] == pane, record_of(path)
+    assert record_of(path).supervisor == pane, record_of(path)
     pointer = [x for x in w.told() if x.startswith(f"{pane}\t")]
     assert len(pointer) == 1, w.told()
     for part in (
@@ -176,12 +206,13 @@ def started(s: Scratch) -> None:
     r = start(w, spec, "91")
     pane = named(w, r, path, 91, HEAD)
     print(f"started: {r.out}")  # noqa: T201
-    assert {k: v for k, v in record_of(path).items() if k != "supervisor"} == {
-        k: v for k, v in before.items() if k != "supervisor"
-    }
+    assert replace(record_of(path), supervisor="") == before, (record_of(path), before)
     spawn = [x for x in w.director_log() if x.get("kind") == "spawn" and x.get("pane") == pane]
     assert len(spawn) == 1, w.director_log()
-    who = {"OCTO_FEATHER_SESSION_ID": str(spawn[0]["session"]), "OCTO_FEATHER_ROLE": "supervisor"}
+    session = spawn[0].get("session")
+    assert isinstance(session, str), spawn
+    assert session, spawn
+    who = {"OCTO_FEATHER_SESSION_ID": session, "OCTO_FEATHER_ROLE": "supervisor"}
     parent = s.run([kit("octo-feather-handoff"), "parent", "x"], env=who | {"HERDR_PANE_ID": pane})
     assert parent.out == "w9:p99", parent.out
     made, told, rec = calls(w), w.told(), path.read_text()
@@ -224,6 +255,10 @@ def refused(s: Scratch) -> None:
         f.write('reason = "closed"\n')
     no = start(w, spec, "92", want=66)
     assert f"has pr = 92 (its record ended (closed, {archived}))" in no.err, no.err
+    bad = record(w, 93, supervisor="not a pane")
+    no = start(w, spec, "93", want=65)
+    said = f"spec PR record {bad} is no record (supervisor 'not a pane' is neither \"\" nor a Herdr"
+    assert said in no.err, no.err
     assert calls(w) == [], calls(w)
     assert spaces(w) == [], spaces(w)
 
@@ -278,7 +313,7 @@ def torn_down(s: Scratch) -> None:
     assert f"supervisor {pane}'s space {space} closed" in shown.out, shown.out
     assert "step 8 teardown: ok at " in shown.out, shown.out
     archived = w.top / "spec-prs" / "archive" / f"{SLUG}-91.toml"
-    assert record_of(archived)["supervisor"] == pane, archived
+    assert record_of(archived).supervisor == pane, archived
     ends = [x for x in w.told() if x.startswith(f"w9:p99\tspec PR {SLUG} merged: ")]
     assert len(ends) == 1, w.told()
     assert f"| teardown: spec PR {SLUG}: record already archived to {archived}; " in ends[0], ends

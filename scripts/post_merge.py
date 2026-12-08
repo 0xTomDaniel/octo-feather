@@ -2808,7 +2808,7 @@ def _spec_teardown(pm: PostMerge, rec: SpecPr) -> str:
     where, moved = SpecPrs(pm.lanes.parent, Refused).archive(rec, "merged")
     sup = "no supervisor named in it"
     if rec.supervisor:
-        space = rec.supervisor.split(":", 1)[0]
+        space = rec.space
         mine = read(records(pm.lanes), pm.lane)
         unit = mine.unit if mine else None
         inside = os.environ.get("HERDR_PANE_ID", "").split(":", 1)[0] == space

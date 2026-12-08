@@ -169,6 +169,7 @@ def state_dir() -> Path:
 # relay, merge, the post-merge routine and digest; apart from lanes/, so no reader of lanes/ sees it ---
 
 SPEC_PR = "spec-"  # a spec PR's name in post-merge and the director log: spec-<slug>; no lane key (gh<n>, eng-<n>) takes it
+PANE = re.compile(r"[A-Za-z0-9_-]+:p[A-Za-z0-9_-]+")  # a Herdr pane id, <space>:p<n>: a record's supervisor, or ""
 SPEC_PR_KEYS = {"slug": str, "pr": int, "repository": str, "branch": str, "head": str, "opened_at": str,
                 "supervisor": str}
 
@@ -191,6 +192,11 @@ class SpecPr:
     def name(self) -> str:
         """Its name in the post-merge records and the director log: spec-<slug>."""
         return SPEC_PR + self.slug
+
+    @property
+    def space(self) -> str:
+        """Its supervisor's Herdr space id, the pane id's prefix; "" when none is named."""
+        return self.supervisor.split(":", 1)[0]
 
 
 ENDED = re.compile(r"merged|closed|superseded by PR #([1-9][0-9]*)")  # an archived record's `reason`
@@ -281,6 +287,8 @@ class SpecPrs:
         """PANE written as the open record of PR's `supervisor` (#1616; octo-feather-start --spec-pr), only while
         the record still names WAS (what the start checked), else ERR naming who changed it. Its path and the
         record now."""
+        if not PANE.fullmatch(pane):
+            raise self._err(f"{pane!r} is no Herdr pane id (<space>:p<n>): nothing recorded")
         rec = self.of(pr)
         if rec is None:
             raise self._err(f"no open spec PR record in {self.dir} has pr = {pr} any more: supervisor {pane} "
@@ -336,6 +344,8 @@ class SpecPrs:
         bad += [f"{k} {raw[k]!r} is no {t.__name__}" for k, t in keys.items()
                 if k in raw and (not isinstance(raw[k], t) or isinstance(raw[k], bool))]
         reason = str(raw.pop("reason", ""))
+        if not bad and raw["supervisor"] and not PANE.fullmatch(str(raw["supervisor"])):
+            bad.append(f"supervisor {raw['supervisor']!r} is neither \"\" nor a Herdr pane id (<space>:p<n>)")
         if archived and not bad and not ENDED.fullmatch(reason):
             bad.append(f"reason {reason!r} is none of merged, closed, superseded by PR #<n>")
         if bad:
