@@ -650,32 +650,19 @@ LIVE_PAGES = [f"docs/specs/p{i:02}.spec.html" for i in range(1, 20)]
 MOCKUPS = "docs/specs/mockups.spec.html"
 TEST_FIX = "tests/test_directions.sh"
 SKILL = "skills/live-loop/SKILL.md"
+LIVE_LOOP = FIXTURES / "spec-pr" / "build-live-loop"
 
 
 def live_loop(t: Target) -> tuple[str, str, str, str]:
-    """Spec Chat #25's shape (0xTomDaniel/spec-chat#25, issue #1545) on spec/live-loop: main
-    holds the test and README; commit A adds 19 pages, the mockups page and the live-loop skill
-    text, the 19 pages accepted at A on their rows; A+1 adds a criterion to mockups, accepted at
-    A+1 on its row; then a test fix following the spec and a commit holding back the skill text.
-    (A, A+1, the test fix, the hold.)"""
-    t.scratch("spec/live-loop", {"README": "r\n", TEST_FIX: "grep -q directions\n"})
-    pages = {p: page(f"acceptance-p{i:02}|Then page {i} holds.") for i, p in enumerate(LIVE_PAGES)}
-    mock = page("acceptance-mock-one|Then a mockup shows.")
-    a = t.commit("spec: live loop", {**pages, MOCKUPS: mock, SKILL: "live loop\n"})
-    for i, (p, text) in enumerate(pages.items()):
-        version = hashlib.sha256(text.encode()).hexdigest()
-        t.accept(p, "live-loop", f"spec:live-loop:p::{p}", a, acc(f"a{i}", version))
-    mock = page(
-        "acceptance-mock-one|Then a mockup shows.",
-        "acceptance-mock-commit|Then a prototype mockup names its commit.",
-    )
-    a1 = t.commit("spec(mockups): the commit its prototype runs from", {MOCKUPS: mock})
-    version = hashlib.sha256(mock.encode()).hexdigest()
-    t.accept(MOCKUPS, "live-loop", f"spec:live-loop:p::{MOCKUPS}", a1, acc("am", version))
-    fix = t.commit("test: follow the reworded directions", {TEST_FIX: "grep -q Directions\n"})
-    t.git("rm", "-q", SKILL)
-    t.git("commit", "-q", "-m", "skill: hold the live-loop text", "-m", "Owners: none")
-    return a, a1, fix, t.git("rev-parse", "HEAD")
+    """Spec Chat #25's shape (0xTomDaniel/spec-chat#25, issue #1545) on spec/live-loop, built by
+    its one fixture, tests/fixtures/spec-pr/build-live-loop, as T's origin, clone and Spec Chat
+    state: main holds the test and README; commit A adds 19 pages, the mockups page and the
+    live-loop skill text, the 19 pages accepted at A on their rows; A+1 adds a criterion to
+    mockups, accepted at A+1 on its row; then a test fix following the spec and a commit holding
+    back the skill text. (A, A+1, the test fix, the hold.)"""
+    said = t.s.run([str(LIVE_LOOP), str(t.s.root)]).out.splitlines()[0].split()
+    a, a1 = said[2], said[6]
+    return a, a1, t.git("rev-parse", "HEAD~1"), t.git("rev-parse", "HEAD")
 
 
 def pages_accepted(s: Scratch) -> None:

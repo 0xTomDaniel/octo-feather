@@ -34,14 +34,15 @@ Not replayed through every step, and why:
 - spec-chat-25's status counts differ from the real PR's `813 new criteria planned`: the prior
   rows (#1506) came after it, so today's init counts 27 new, 121 changed, 665 prior.
 
-## Demo (`build-live-loop-fixture`)
+## Demo (`tests/fixtures/spec-pr/build-live-loop`)
 
-Spec Chat #25's shape built with plain git, as the test fixture
-(`tests/gate/kit/spec_pr.py` `live_loop`):
+Spec Chat #25's shape built with plain git by the one fixture the tests
+(`tests/gate/kit/spec_pr.py` `live_loop`) and the verify drive (spec-pr `pages-accepted`,
+`other-commit`) use (moved there from this folder after the first report):
 
 ```
 DEMO=<a new dir>    # the run below: ~/logs/gh1612/live-loop-demo
-evidence/gh1612-pages/build-live-loop-fixture "$DEMO"
+tests/fixtures/spec-pr/build-live-loop "$DEMO"
 cd "$DEMO/w"
 export XDG_STATE_HOME="$DEMO/xdg"
 GH_REPO=0xTomDaniel/octo-feather-realcase <kit>/scripts/octo-feather-spec-pr --dry-run
