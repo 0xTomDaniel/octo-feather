@@ -1,0 +1,24 @@
+== named-none (exit 66)
+octo-feather-start --spec-pr: no open spec PR record in <sp>/xdg/octo-feather/spec-prs has pr = 91 (none): nothing started; name an open spec PR, or publish it with octo-feather-spec-pr on its spec/<slug> branch, then rerun
+== named (exit 0)
+spec PR #91: supervisor w10:p5 in space spec-gh1614-merge (w10); record <sp>/xdg/octo-feather/spec-prs/gh1614-merge.toml; pointer sent
+workspace=w10 name=spec-gh1614-merge role=supervisor tab=w10:t5 pane=w10:p5 cwd=<sp>/spec contract=pi-role provider_session_id=745b38d0-08f3-4c5e-bad8-eaff7468b3e5
+octo-feather-exclude: review state ignored in <sp>/director/.git/info/exclude
+== named-again (exit 73)
+octo-feather-start --spec-pr: spec PR #91 (gh1614-merge) has a live supervisor: w10:p5 (Herdr agent spec-gh1614-merge, in <sp>/xdg/octo-feather/spec-prs/gh1614-merge.toml); nothing started
+== named-replaced (exit 0)
+spec PR #91: supervisor w10:p7 in space spec-gh1614-merge (w10); record <sp>/xdg/octo-feather/spec-prs/gh1614-merge.toml; pointer sent
+workspace=w10 name=spec-gh1614-merge role=supervisor tab=w10:t7 pane=w10:p7 cwd=<sp>/spec contract=pi-role provider_session_id=f73f6bff-a1ab-419d-800a-f004db4a2999
+octo-feather-exclude: review state ignored in <sp>/director/.git/info/exclude
+== named-merged (exit 0)
+merged: PR #91 at head f22674cce382 (spec PR gh1614-merge)
+done: skipped: a spec PR has no parent issue
+step 8 teardown: pending: spec PR gh1614-merge: record archived to <sp>/xdg/octo-feather/spec-prs/archive/gh1614-merge-91.toml; supervisor w10:p7's space w10 runs this routine: its teardown unit closes it
+post-merge spec-gh1614-merge PR #91: step 1 merged ok; step 2 main CI ok; step 3 kit refresh ok; step 4 checkout ok; step 5 coverage map skipped; step 6 stale agents ok; step 7 tell supervisors ok; step 8 teardown pending
+teardown: started unit octo-feather-teardown-spec-gh1614-merge (systemd-run --user, cwd <sp>/director, limit 900s, its lines in <sp>/xdg/octo-feather/post-merge/spec-gh1614-merge.teardown.log); the director gets one message when it ends
+allowed: PR #91 at f22674cce382 on the director's relay of that head, its merge ask (Tier: 1; Waits for: the director's order (PR #44: its head conflicts with this head in docs/specs/gh275-demo.spec.html))
+== named-torn-down (exit 0)
+post-merge record spec-gh1614-merge: PR #91, head f22674cce382, merge commit deee5611fca8e4752fa823bdec0b0bb7842995e3 (<sp>/xdg/octo-feather/post-merge/spec-gh1614-merge.json)
+step 8 teardown: ok at 2026-12-08T16:52:28+00:00: spec PR gh1614-merge: record already archived to <sp>/xdg/octo-feather/spec-prs/archive/gh1614-merge-91.toml; no lane worktree, branch or space torn down (spec/gh1614-merge and its worktree are the director's); supervisor w10:p7's space w10 closed
+teardown unit octo-feather-teardown-spec-gh1614-merge (systemd-run --user): started 2026-12-08T16:52:27+00:00, ended 2026-12-08T16:52:28+00:00: success (exited 0)
+director told: end

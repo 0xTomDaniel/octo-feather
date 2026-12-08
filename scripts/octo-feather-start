@@ -8,6 +8,12 @@
 #     one supervisor in its own workspace named by the lane key, tab `supervisor`:
 #     TICKET as the target's tracker writes it (12 or ENG-123), the key from that
 #     tracker skill's lane-key (gh12, eng-123; roles spec #lane-key)
+#   octo-feather-start --spec-pr PR --cwd SPEC_WORKTREE
+#     the supervisor of the director's open spec PR PR (issue-lifecycle #gates-merge; #1616) in its
+#     own workspace spec-<slug>, tab `supervisor`, its pane written into the spec PR record and sent
+#     one pointer; its record steps, refusals and exits: scripts/start_spec_pr.py. A replacement lands in
+#     the old supervisor's workspace when that still stands. No director reflection runs for it (its
+#     launch stays light: it only asks and merges)
 #
 # Layout per docs/adr/0011. Workers later get their own tab
 # in the lane workspace, spawned by the supervisor with herdr-spawn.
@@ -29,10 +35,10 @@
 # workspace `director`, director.toml repointed to it.
 set -euo pipefail
 
-cwd="$PWD"; name=""; issue=""; label=""; role="supervisor"; model=(); resume=(); parent=(); relaunch=""; wait=1800
+cwd="$PWD"; name=""; issue=""; specpr=""; was=""; label=""; role="supervisor"; model=(); resume=(); parent=(); relaunch=""; wait=1800
 replace=""; fresh=""
 usage() {
-  echo "usage: octo-feather-start (--director [--relaunch|--replace [--wait SECONDS]] | --issue TICKET | --name LANE) [--cwd DIR]" \
+  echo "usage: octo-feather-start (--director [--relaunch|--replace [--wait SECONDS]] | --issue TICKET | --spec-pr PR | --name LANE) [--cwd DIR]" \
        "[--label LABEL] [--operating-model FILE] [--resume SESSION] [--parent PANE]" >&2
   exit 64
 }
@@ -40,6 +46,7 @@ while (($#)); do
   case "$1" in
     --director) name="director"; label="director"; role="director"; shift ;;
     --issue) issue="${2:?}"; shift 2 ;;
+    --spec-pr) specpr="${2:?}"; shift 2 ;;
     --cwd) cwd="${2:?}"; shift 2 ;;
     --name) name="${2:?}"; shift 2 ;;
     --label) label="${2:?}"; shift 2 ;;
@@ -54,7 +61,8 @@ while (($#)); do
     *) usage ;;
   esac
 done
-[[ -n "$name$issue" ]] || usage
+[[ -n "$name$issue$specpr" ]] || usage
+[[ -z "$specpr" ]] || { [[ -z "$name$issue$relaunch$replace$fresh" ]] && ((${#resume[@]} == 0)); } || usage
 [[ -z "$relaunch$replace$fresh" || "$role" == director ]] || usage
 [[ -z "$replace$fresh" ]] || { [[ -z "$relaunch" ]] && ((${#resume[@]} == 0)); } || usage
 [[ -n "$label" ]] || label="supervisor"
@@ -62,6 +70,11 @@ done
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd -P)"
 [[ -d "$cwd" ]] || { echo "octo-feather-start: no such directory: $cwd" >&2; exit 66; }
 cwd="$(cd "$cwd" && pwd -P)"
+# A spec PR's supervisor is named by its record (scripts/start_spec_pr.py check): its refusals come first.
+if [[ -n "$specpr" ]]; then
+  checked="$("$root/scripts/start_spec_pr.py" check "$specpr")" || exit $?
+  IFS=$'\t' read -r name was <<<"$checked"
+fi
 # The role must start in the target at --cwd: pi-role resolves its {tracker} skill there, and an unknown
 # tracker refuses here, before any workspace exists (spec skills#acceptance-tracker-unknown).
 # Its launch env too: a role that would commit refuses here without the factory commit identity (pi-role --help).
@@ -107,6 +120,9 @@ repoint() { # $1: herdr-spawn's line; a resume or a --fresh-tab only
   "$root/scripts/octo-feather-handoff" repoint "$name" <<<"$1" ||
     echo "octo-feather-start: $name's record not repointed to its new pane (error above); the agent runs" >&2
 }
+named() { # $1: herdr-spawn's line; a spec PR's supervisor recorded and pointed (start_spec_pr.py named)
+  [[ -z "$specpr" ]] || "$root/scripts/start_spec_pr.py" named "$specpr" "$was" <<<"$1" || exit $?
+}
 kickoff() { # a fresh director's next step
   [[ "$role" != director ]] || ((${#resume[@]})) || echo "octo-feather-start: next, send the director its /goal, then a kickoff brief filled from $root/docs/kickoff-brief.md" >&2
 }
@@ -118,13 +134,14 @@ kickoff() { # a fresh director's next step
 existing="$(herdr workspace list 2>/dev/null | jq -r --arg n "$name" \
   '[.result.workspaces[]? | select(.label == $n) | .workspace_id] | first // empty' 2>/dev/null || true)"
 if [[ -n "$existing" ]]; then
-  ((${#resume[@]})) || [[ -n "$fresh" ]] || {
+  ((${#resume[@]})) || [[ -n "$fresh$specpr" ]] || {
     echo "octo-feather-start: workspace $name already exists$([[ "$role" != director ]] ||
       echo "; relaunch the director on its own session with --director --relaunch, or start a fresh one with --director --replace")" >&2
     exit 73; }
   spawned="$(spawn "$existing")"
   repoint "$spawned"
-  reflect_due
+  named "$spawned"
+  [[ -n "$specpr" ]] || reflect_due
   echo "workspace=$existing $spawned"; kickoff; exit 0
 fi
 
@@ -137,6 +154,7 @@ spawned="$(spawn "$workspace")" || {
 # The workspace's seed tab is a bare shell; the agent's tab is the only one left.
 herdr tab close "$seed" >/dev/null
 repoint "$spawned"
-reflect_due
+named "$spawned"
+[[ -n "$specpr" ]] || reflect_due
 echo "workspace=$workspace $spawned"
 kickoff
