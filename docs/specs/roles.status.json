@@ -32,8 +32,13 @@
       "pr": null
     },
     "acceptance-codemode-every-role": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 833,
+      "record": "20261208T000849Z-f155cf09",
+      "commit": "5e78dd00b0b2cb4c6976c88fe3be7a5cf5002d4b",
+      "tests": [
+        "tests/web-tools.sh"
+      ]
     },
     "acceptance-reflector-tools": {
       "status": "planned",
