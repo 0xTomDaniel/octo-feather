@@ -34,23 +34,12 @@
       ]
     },
     "acceptance-spec-pr-artifacts": {
-      "status": "built",
-      "pr": 1475,
-      "record": "20261207T233830Z-8c9c5fd3",
-      "commit": "d33276c8f94b2bdc4e152ab2d995a713f4720f48",
-      "tests": [
-        "tests/gate/kit/owner_field.py",
-        "tests/gate/kit/spec_pr.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-merge-mode": {
-      "status": "built",
-      "pr": 1475,
-      "record": "20261207T233834Z-b0b1f8e9",
-      "commit": "d33276c8f94b2bdc4e152ab2d995a713f4720f48",
-      "tests": [
-        "tests/gate/kit/merge_mode.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-promotion": {
       "status": "built",
