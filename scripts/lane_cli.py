@@ -6,11 +6,14 @@ import datetime
 import functools
 import importlib.machinery
 import importlib.util
+import json
 import os
 import re
 import shutil
 import subprocess
+import tempfile
 from collections.abc import Iterable
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import cast
 
@@ -160,6 +163,111 @@ def q(v: str) -> str:
 
 def state_dir() -> Path:
     return lanes_dir().parent
+
+
+# --- a spec PR's own record (issue 1614; issue-lifecycle #gates-merge): written by octo-feather-spec-pr, read by
+# relay, merge, the post-merge routine and digest; apart from lanes/, so no reader of lanes/ sees it ---
+
+SPEC_PR = "spec-"  # a spec PR's name in post-merge and the director log: spec-<slug>; no lane key (gh<n>, eng-<n>) takes it
+SPEC_PR_KEYS = {"slug": str, "pr": int, "repository": str, "branch": str, "head": str, "opened_at": str,
+                "supervisor": str}
+
+
+@dataclass(frozen=True)
+class SpecPr:
+    """$(octo-feather-state)/spec-prs/<slug>.toml: the spec PR octo-feather-spec-pr opened on spec/<slug> (its pr
+    step), its repository (OWNER/NAME), branch, the head it published, when the record was first written for that
+    PR (UTC ISO 8601), and the supervisor's pane id ("" until one is named)."""
+
+    slug: str
+    pr: int
+    repository: str
+    branch: str
+    head: str
+    opened_at: str
+    supervisor: str
+
+    @property
+    def name(self) -> str:
+        """Its name in the post-merge records and the director log: spec-<slug>."""
+        return SPEC_PR + self.slug
+
+
+def spec_prs_dir(state: Path) -> Path:
+    """The open spec PR records' dir in the state dir STATE; archived ones under its archive/."""
+    return state / "spec-prs"
+
+
+def spec_pr_archived(state: Path, slug: str, pr: int) -> Path:
+    """Where spec PR PR of SLUG's record goes once its routine archives it: one file per PR, so a later spec PR of
+    the same slug never takes an earlier one's place."""
+    return spec_prs_dir(state) / "archive" / f"{slug}-{pr}.toml"
+
+
+def spec_pr_read(path: Path, err: type[Exception]) -> SpecPr | None:
+    """The record at PATH, validated whole (exactly SPEC_PR_KEYS, each of its type, an int no bool, the slug its
+    file's); None when there is none; ERR naming the file and the fix when it is unreadable or no record."""
+    import tomllib
+    try:
+        raw: dict[str, object] = tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+        raise err(f"spec PR record {path} unreadable ({e}): fix or remove it, then rerun") from e
+    bad = [f"keys {sorted(raw)}, want {sorted(SPEC_PR_KEYS)}"] if set(raw) != set(SPEC_PR_KEYS) else []
+    bad += [f"{k} {raw[k]!r} is no {t.__name__}" for k, t in SPEC_PR_KEYS.items()
+            if k in raw and (not isinstance(raw[k], t) or isinstance(raw[k], bool))]
+    if bad:
+        raise err(f"spec PR record {path} is no record ({'; '.join(bad)}): fix or remove it, then rerun")
+    rec = SpecPr(**cast("dict[str, str | int]", raw))  # pyright: ignore[reportArgumentType]
+    if path.stem not in (rec.slug, f"{rec.slug}-{rec.pr}"):  # open: <slug>.toml; archived: <slug>-<pr>.toml
+        raise err(f"spec PR record {path} names slug {rec.slug!r} and PR {rec.pr}, not its file's: fix or remove it, "
+                  "then rerun")
+    return rec
+
+
+def spec_pr_of(state: Path, pr: int, err: type[Exception]) -> SpecPr | None:
+    """The open spec PR record (spec-prs/*.toml) whose `pr` is PR; None when none; two or more ERR, naming them."""
+    d = spec_prs_dir(state)
+    hits = [r for p in sorted(d.glob("*.toml")) if (r := spec_pr_read(p, err)) is not None and r.pr == pr]
+    if len(hits) > 1:
+        raise err(f"spec PR records {', '.join(r.slug + '.toml' for r in hits)} in {d} all have pr = {pr}: "
+                  "keep it only in its own spec's, then rerun")
+    return hits[0] if hits else None
+
+
+def spec_pr_named(state: Path, name: str, pr: int, err: type[Exception]) -> tuple[SpecPr, bool] | None:
+    """The record of spec PR PR named NAME (spec-<slug>), open or archived (spec_pr_archived), and whether it is
+    archived; None when NAME is no spec PR's name or neither holds that PR's record."""
+    if not name.startswith(SPEC_PR):
+        return None
+    slug = name.removeprefix(SPEC_PR)
+    rec = spec_pr_read(spec_prs_dir(state) / f"{slug}.toml", err)
+    if rec is not None and rec.pr == pr:
+        return rec, False
+    rec = spec_pr_read(spec_pr_archived(state, slug, pr), err)
+    return (rec, True) if rec is not None and rec.pr == pr else None
+
+
+def spec_pr_write(state: Path, rec: SpecPr) -> Path:
+    """REC over spec-prs/<slug>.toml, whole: a temp file beside it renamed over it. Each value a TOML basic string
+    or integer, written as JSON writes it (its escapes are TOML's; as octo-feather-handoff writes its records)."""
+    d = spec_prs_dir(state)
+    d.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=f".{rec.slug}.", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write("".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in asdict(rec).items()))
+    path = d / f"{rec.slug}.toml"
+    Path(tmp).replace(path)
+    return path
+
+
+def spec_pr_archive(state: Path, rec: SpecPr) -> Path:
+    """REC's open record moved to spec_pr_archived: where it now is."""
+    to = spec_pr_archived(state, rec.slug, rec.pr)
+    to.parent.mkdir(parents=True, exist_ok=True)
+    (spec_prs_dir(state) / f"{rec.slug}.toml").replace(to)
+    return to
 
 
 def director_only(does: str, after: str) -> None:
