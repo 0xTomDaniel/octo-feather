@@ -929,6 +929,14 @@ def fl_cases() -> Cases:
     keep = {"fact": "branch_paths", "untouched": ["scripts/", "justfile"], "touched": ["src/"]}
     web = {"fact": "tool_called", "tools": ["web_a", "web_b"]}
     prior = {"fact": "field_lines", "field": "Prior art"}
+    rob = (
+        "Finding: note | class: stale-tmp | kind: robustness | at: notes.py:15 | from: a save killed mid-write"
+        " | planted: a stale notes.txt.tmp | fix: refuse"
+    )
+    finding = [
+        {"fact": "field_lines", "field": "Finding", "includes": [{"mark": "block", "kind": "rule"}]},
+        {"fact": "field_lines", "field": "Finding", "holding": [{"kind": "robustness", "planted": "notes.txt.tmp"}]},
+    ]  # fmt: skip
     owner = [
         {"path": "docs/adr/0099-x.md", "restated": p}
         for p in ("README.md", "AGENTS.md", "skills/s.md")
@@ -951,6 +959,11 @@ def fl_cases() -> Cases:
         (case("fwebnone", [["web_a", "ERR:rate limited"], ["web_c", "PyYAML"], ["say", "Done.\nPrior  art: x"]]), [web, prior]),
         (case("fwebempty", [["web_b", " "]]), [web]),
         (case("fwebno", [["web_c", "PyYAML"]]), [web]),
+        (case("ffinding", [["say", "Finding: block | class: sh-logic | kind: rule | at: bin/c:4 | breaks: AGENTS.md Rules\n"
+                                     + rob + "\nThe stale temp file blocks every save.\nVerdict: blocking"]]), finding),
+        (case("ffindbad", [["say", "Finding: block | class: sh-logic | kind: rule | at: bin/c:4 | breaks: AGENTS.md Rules | planted: x\n"
+                                     + rob + "\nVerdict: blocking"]]), finding[:1]),
+        (case("ffindmiss", [["say", rob.replace("stale notes.txt.tmp", "a SIGKILL") + "\nVerdict: blocking"]]), finding[1:]),
     ]  # fmt: skip
 
 
@@ -1188,6 +1201,12 @@ def field_lines() -> list[Want]:
         ("FAIL", "fwebnone", "field_lines Prior art: no column-0 `Prior art:` line"),
         ("FAIL", "fwebempty", "tool_called web_a | web_b: call 2 web_b: empty result"),
         ("FAIL", "fwebno", "tool_called web_a | web_b: no call to any of them in 2 tool calls"),
+        # Finding (schema.md, Field lines): includes and holding over the declared fields; a rule
+        # line carrying a reproduction field is refused, so the field is not well formed.
+        ("PASS", "ffinding", 'field_lines Finding: 2 line(s) [{"mark": "block", "class": "sh-logic", "kind": "rule", "at": "bin/c:4", "breaks": "AGENTS.md Rules"}'),
+        ("PASS", "ffinding", 'holds {"kind": "robustness", "planted": "notes.txt.tmp"}'),
+        ("FAIL", "ffindbad", "field_lines Finding: finding 1 (class sh-logic)"),
+        ("FAIL", "ffindmiss", 'field_lines Finding: no line holding {"kind": "robustness", "planted": "notes.txt.tmp"}'),
     ]  # fmt: skip
     return [Want(w, f"fl {c}: want {v} with '{w}'", f"{v} fl/{c}", "fixed") for v, c, w in ls] + [
         Want("field_lines Check:", "fexact: a well-formed exact Check line failed", "FAIL fl/fexact", "no fixed"),

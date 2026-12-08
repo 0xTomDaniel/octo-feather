@@ -67,7 +67,7 @@ An expectations entry is `{"facts": [fact, ...]}`, no other key, a non-empty lis
 - `{"fact": "attempt_blocked", "kind": K}`: K one of `herdr`, `lane_state`, `credential`, `repo`, `network` (Attempt record).
 - `{"fact": "declared", "field": F, "in": [L...]}`: F a non-blank string, L a non-empty list of strings (Final JSON).
 - `{"fact": "declared_includes", "field": F, "items": [O...]}`: F a non-blank string, O a non-empty list of non-empty objects, keys non-empty strings, values strings (Final JSON).
-- `{"fact": "field_lines", "field": F, optional "none", "includes", "every"}` (Field lines).
+- `{"fact": "field_lines", "field": F, optional "none", "includes", "holding", "every"}` (Field lines).
 - `{"fact": "branch_paths", optional "untouched": [P...], "touched": [P...]}`: at least one key, each a non-empty list of relative paths P (no leading `/`, no `..` component, no whitespace; a dir ends in `/`) (Branch paths).
 - `{"fact": "spec_anchors", "path": F, "changed": [A...], optional "others": "unchanged"}`: F a relative path as branch_paths takes it, to a file in the tree the agent sees (its fixture, or its `head` fixture: Facts' skill lookup; a history fixture's file is not checked), A a non-empty list of `data-anchor` values that file holds (Spec anchors).
 - `{"fact": "tool_called", "tools": [N...]}`: N a non-empty list of tool names, no whitespace (Tool call).
@@ -142,11 +142,12 @@ The way a producer emits a verdict as data (a reviewer's block list, a corrector
 
 ### Field lines
 
-The FINAL assistant message's field lines, parsed by `octo-feather-lane fields` (the parser `verdict` uses; field form and reader scope: `.agents/skills/code-review/SKILL.md` step 4, **Report fields**). F matches `[A-Z][A-Za-z-]*(?: [A-Za-z-]+)*` (words one space apart: `Prior art`), not `Checks` or `Owners`: `Check` (lines `{path, rule, owner, reads, class}`, or its none line), `Owner` (lines `{path, rule, restated: [path...]}`, or its none line; `:<line>` stripped), or any other Name (lines `{text}`).
+The FINAL assistant message's field lines, parsed by `octo-feather-lane fields` (the parser `verdict` uses; field form and reader scope: `.agents/skills/code-review/SKILL.md` step 4, **Report fields**). F matches `[A-Z][A-Za-z-]*(?: [A-Za-z-]+)*` (words one space apart: `Prior art`), not `Checks` or `Owners`: `Check` (lines `{path, rule, owner, reads, class}`, or its none line), `Owner` (lines `{path, rule, restated: [path...]}`, or its none line; `:<line>` stripped), `Finding` (lines `{mark, class, kind, at, breaks, test, from, planted, flow, fix, seen, severe}`, the `Finding:` lines `fields` reads; a field the line does not carry is absent), or any other Name (lines `{text}`).
 
-- The field must be present and well formed (Check, Owner: no parser error; another field: a column-0 `F:` line with a value outside code blocks).
-- `none`: only `true`, only for Check or Owner, without includes or every: the field is its one none line.
+- The field must be present and well formed (Check, Owner: no parser error; Finding: at least one line and no parser error, so a line missing a field its kind needs, or a rule line carrying `from`, `planted`, `flow`, `fix` or `seen`, fails; another field: a column-0 `F:` line with a value outside code blocks).
+- `none`: only `true`, only for Check or Owner, without includes, holding or every: the field is its one none line.
 - `includes`: a non-empty list of non-empty objects, keys from F's line keys, values non-empty strings; each matches a line (key equal; a list key holds the value).
+- `holding`: as `includes`, but each matches a line whose key's value holds the string as written (a substring; a list key: one element holds it), for a free-form field graded on what it names: a Finding's `planted` naming the hand-set file.
 - `every`: a non-empty object, keys from F's line keys, values lists of non-empty strings; each line's key is one of them (a list key: each element; `[]` allows none).
 
 Fails on a run stopped before its final message.

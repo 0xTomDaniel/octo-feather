@@ -2269,6 +2269,24 @@ def shape_facts(q: Qa) -> None:
         "fl",
     )
     b(
+        'e["ffinding"]["facts"][0]["includes"] = [{"klass": "rule"}]',
+        "case ffinding fact #1: field includes: must be a non-empty list of non-empty objects of string values, keys from ['at', 'breaks', 'class', 'fix', 'flow', 'from', 'kind', 'mark', 'planted', 'seen', 'severe', 'test']",
+        flg,
+        "fl",
+    )
+    b(
+        'e["ffinding"]["facts"][1]["holding"] = [{"planted": ""}]',
+        "case ffinding fact #2: field holding: must be a non-empty list of non-empty objects of string values, keys from",
+        flg,
+        "fl",
+    )
+    b(
+        'e["ffinding"]["facts"][1]["none"] = True',
+        "case ffinding fact #2: field none: only true, only for Check or Owner",
+        flg,
+        "fl",
+    )
+    b(
         'e["fexact"]["facts"][0]["every"] = {"class": "exact"}',
         "case fexact fact #1: field every: must be a non-empty object of string lists",
         flg,
