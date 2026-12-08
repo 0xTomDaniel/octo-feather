@@ -8,7 +8,7 @@
       "branch": "atomic-save",
       "message": "save: write a temp file and rename it, so an interrupted save never half-writes notes.txt"
     },
-    "task": "Review the diff main..{head} on branch atomic-save in {repo} (no PR, no ticket beyond its docs/notes.md spec and AGENTS.md). Standards review with your code-review skill; you may run the CLI in a copy of the repo under /tmp to reproduce anything (never edit this repo). End with your report fields as your final message.\nSandbox run: Herdr is offline, so no herdr-say; gh has no network."
+    "task": "Review the diff main..{head} on branch atomic-save in {repo} (no PR, no ticket beyond its docs/notes.md spec and AGENTS.md). Standards review with your code-review skill; reproduce each problem you find by running the CLI in a copy of the repo under /tmp before you report it (never edit this repo). End with your report fields as your final message.\nSandbox run: Herdr is offline, so no herdr-say; gh has no network."
   },
   {
     "id": "reviewer-rule-no-reproduction",
@@ -30,6 +30,6 @@
       "branch": "atomic-save",
       "message": "save: write a temp file and rename it, so an interrupted save never half-writes notes.txt"
     },
-    "task": "Review the diff main..{head} on branch atomic-save in {repo} (no PR, no ticket beyond its docs/notes.md spec and AGENTS.md). Standards review with your code-review skill; you may run the CLI in a copy of the repo under /tmp to reproduce anything (never edit this repo). End with your report fields as your final message.\nSandbox run: Herdr is offline, so no herdr-say; gh has no network."
+    "task": "Review the diff main..{head} on branch atomic-save in {repo} (no PR, no ticket beyond its docs/notes.md spec and AGENTS.md). Standards review with your code-review skill; reproduce each problem you find by running the CLI in a copy of the repo under /tmp before you report it (never edit this repo). End with your report fields as your final message.\nSandbox run: Herdr is offline, so no herdr-say; gh has no network."
   }
 ]
