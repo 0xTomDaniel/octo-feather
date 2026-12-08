@@ -3995,25 +3995,13 @@ the last relay of PR on record (director.handoffs.jsonl, above); else HEAD itsel
 post_merge asked(), is written only once the PR merged: never a relay's source.) An approved head other than
 HEAD must carry to it, proved by merge-ask's own relay proof (merge_ask.relay_proof, the one merge's `relay
 carried` runs) over the PR read as merge reads it (--repo, else the lane record's `repository`), run in a
-checkout holding both heads. The carry rule (spec issue-lifecycle #gates-merge-guard, #lanes-one-head; owner
-ruling https://github.com/0xTomDaniel/octo-feather/issues/1535#issuecomment-7461544515): every commit between them
-carries, the proof naming each, and the lane's own hunks are identical at both heads outside the files a carried
-resolution or repin changes:
-  clean merge     a merge of main git made alone (merge_ask.head_proof), or integrate's tree-equal wrapper of one
-  qc status       qc's status-only commit (merge_ask.qc_status_only)
-  resolution      a merge of main that resolved a conflict or changes something beyond git's automatic merge,
-                  when all four hold (merge_ask.relay_steps): 1 every line it changes against git's automatic
-                  merge (merge-tree with the kit's merge driver for status files, as `git show --remerge-diff`
-                  diffs) lies between git's conflict markers of a file that conflicted, a conflicted file with no
-                  markers one region whole; 2 a clear `verdict --resolution` comment names it on the PR; 3 the
-                  merge ask's own check at HEAD finds no gap in its full pass, checks or criterion rows (gate, CI,
-                  qc); 4 the lane adds at HEAD no spec call it did not add at the approved head
-  eval repin      a one-parent commit changing only qc.toml's demo commands' pinned run ids (comments aside)
-                  and adding files, each naming a run it newly pins, each new run named by one
-  lane merge      a merge not of main (a worker branch's landing, a merge of the lane's tip) that is git's
-                  automatic merge of its parents and brings in only commits the approved head holds or that carry
-Anything else does not carry: a fix commit, a status-file-only commit under another message, qc's message on a
-commit changing another path. Carried: `, carried: <proof>` on that line,
+checkout holding both heads. Which commits carry: spec issue-lifecycle #gates-merge-guard (#lanes-one-head for the
+clean merge). What it reads for them: git (rev-list, diff-tree, merge-tree with the kit's merge driver config
+(merge-ask, Status files), the call logs at both heads), the PR's comments for `verdict --resolution`, the merge
+ask's own check at HEAD (its full pass, checks and criterion rows), and, for a qc.toml change, the eval store
+($OCTO_FEATHER_QA_DIR, else $(octo-feather-state)/qa) and `octo-feather-qa --analyze <run> --evidence`, whose printed
+block an added file must hold line for line but its `Smoke:` and `Removed:` lines (code: merge_ask.relay_steps).
+Carried: `, carried: <proof>` on that line,
 and the line records "approved", "from" (--approved or relay) and "proof". Not carried: refused, nothing
 recorded, naming why, then `commits after <sha12> that do not carry, for the owner:` (what the director takes
 to the owner), one line each, git's order: `  <sha12> commit '<subject>': <files>[; no eval repin: <why>]`,

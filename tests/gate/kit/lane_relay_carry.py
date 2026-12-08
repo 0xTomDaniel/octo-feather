@@ -11,7 +11,7 @@ The real case (#1607), on 0xTomDaniel/octo-feather-realcase (public, throwaway c
 branch BASE (B: app.py, notes.txt, the spec call log CALLS, qc.toml pinning its one demo to run
 RUN1, and the check workflow, red only on the head branch RED; then BN, main's change to
 notes.txt; then B2, main's line 1 of app.py and a call of its own, both in conflict with the
-lane), PR #82 on LANE (the lane's code J0, then J, the approved head) and PR #83 on RED (LANE_PR,
+lane), PR #84 on LANE (the lane's code J0, then J, the approved head) and PR #85 on RED (LANE_PR,
 RED_PR), each closed and every branch deleted once recorded. Each head was force-pushed to
 LANE in turn and the PR read there, one group per head; each reviewed merge's clear `verdict
 --resolution` comment posted on its PR:
@@ -20,7 +20,8 @@ LANE in turn and the PR read there, one group per head; each reviewed merge's cl
   m2  M2, the same resolution as M, never reviewed
   m3  M3 on RED, the same resolution as M (reviewed), CI red there
   m4  M4, the same with a spec call added inside the conflicted region (reviewed)
-  p   P, J's eval repin: qc.toml's demo moved to run RUN2, its evidence added
+  p   P, J's eval repin: qc.toml's demo moved to the stored run RUN2, its evidence as
+      `octo-feather-qa --analyze <RUN2> --evidence` prints it (Smoke: and Removed: filled)
   p2  P2, the same repin that also changes the demo's covers
   l   L, the lane's landing of a worker branch from J0 that merged BN cleanly (W1), then J (W2)
   l2  L2, the same with the worker's own commit X between W1 and its merge of J
@@ -47,10 +48,14 @@ L = kit("octo-feather-lane")
 TAPES = Path(__file__).parent / "testkit" / "recordings" / "relay-carry-1607.json"
 REPO = "0xTomDaniel/octo-feather-realcase"
 BASE, LANE, RED = "gh1535-1607-base", "gh1535-1607-lane", "gh1535-1607-red"
-LANE_PR, RED_PR = 82, 83
+LANE_PR, RED_PR = 84, 85
 DIRECTOR = "zd1:p1"
 CALLS = "docs/specs/demo.calls.jsonl"
-RUN1, RUN2 = "20261207T100000Z-aaaaaa", "20261207T110000Z-bbbbbb"
+# The eval store the relay reads (OCTO_FEATHER_QA_DIR): one real stored run, RUN2, of CASE
+# (tests/fixtures/qa-open-record, qa_pinned_opens.py's); RUN1 the run the base pins, not stored.
+QA = Path(__file__).resolve().parents[2] / "fixtures" / "qa-open-record"
+CASE = "supervisor-ticket-skills/missed-skill-sent-back"
+RUN1, RUN2 = "20261207T100000Z-aaaaaa", "20261203T012118Z-57469b"
 DATE = "2026-12-07T00:00:00Z"
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "t",
@@ -86,7 +91,7 @@ def qc_toml(run: str, covers: str = '["app.py"]', note: str = "") -> str:
     return (
         f'format = 2\n\n[entry]\ncommand = "sh"\n\n[services]\n\n[fixture]\n\n[values]\n\n'
         f"# The pinned run's evidence: {note or 'none'}.\n"
-        f'[demo."demo#acceptance-a"]\ncommand = "octo-feather-qa --verdict {run}/suite/case"\n'
+        f'[demo."demo#acceptance-a"]\ncommand = "octo-feather-qa --verdict {run}/{CASE}"\n'
         f"covers = {covers}\n"
     )
 
@@ -96,9 +101,23 @@ def app(**lines: str) -> str:
     return "".join(f"{lines.get(f'l{i}', str(i))}\n" for i in range(1, 21))
 
 
-def build(git: Callable[..., str], r: Path) -> dict[str, str]:
+def filled(block: str) -> str:
+    """BLOCK, the evidence `octo-feather-qa --analyze <RUN2> --evidence` prints, its Smoke: and
+    Removed: stubs filled, as a repin's evidence file holds it."""
+    out: list[str] = []
+    for ln in block.splitlines(keepends=True):
+        if ln.startswith("Smoke: "):
+            ln = f"Smoke: none: no role or skill changed; run {RUN2} repinned\n"  # noqa: PLW2901
+        elif ln.startswith("Removed: "):
+            ln = f"Removed: the pin of run {RUN1}\n"  # noqa: PLW2901
+        out.append(ln)
+    return "".join(out)
+
+
+def build(git: Callable[..., str], r: Path, evidence: str) -> dict[str, str]:
     """The real case's commits (the docstring) rebuilt in a new repo R by GIT (git ARGS in R, its
-    stdout): {name: sha}; BASE at B2, LANE at J, RED at M3."""
+    stdout), EVIDENCE the evidence block octo-feather-qa prints for RUN2: {name: sha}; BASE at B2,
+    LANE at J, RED at M3."""
     h: dict[str, str] = {}
 
     def commit(name: str, msg: str, parents: list[str], files: dict[str, str]) -> str:
@@ -153,7 +172,7 @@ def build(git: Callable[..., str], r: Path) -> dict[str, str]:
     ):
         commit(name, msg, [h["j"], h["b2"]], resolved | extra)
     ev = f"evidence/{RUN2}.md"
-    repin = {"qc.toml": qc_toml(RUN2, note=ev), ev: f"# Eval run {RUN2}\n\nPASS 3/3\n"}
+    repin = {"qc.toml": qc_toml(RUN2, note=ev), ev: filled(evidence)}
     commit("p", f"evals(qc): repin the demo to run {RUN2}; evidence", [h["j"]], repin)
     covers = {"qc.toml": qc_toml(RUN2, '["app.py", "notes.txt"]', ev)}
     commit(
@@ -185,9 +204,20 @@ class World:
         self.s, self.r = s, s.root / "repo"
         s.env.pop("HERDR_SESSION", None)
         self.st = s.root / "xdg" / "octo-feather"
-        s.env |= {"XDG_STATE_HOME": str(self.st.parent), "OCTO_FEATHER_QC_DIR": str(s.root / "qc")}
+        s.env |= {
+            "XDG_STATE_HOME": str(self.st.parent),
+            "OCTO_FEATHER_QC_DIR": str(s.root / "qc"),
+            "OCTO_FEATHER_QA_DIR": str(QA),
+        }
         self.r.mkdir()
-        self.h = build(lambda *a: s.run(["git", "-C", str(self.r), *a], env=GIT_ENV).out, self.r)
+        made = s.run(
+            [kit("octo-feather-qa"), "--analyze", str(QA / RUN2), "--evidence"], cwd=s.root
+        )
+
+        def git(*a: str) -> str:
+            return s.run(["git", "-C", str(self.r), *a], env=GIT_ENV).out
+
+        self.h = build(git, self.r, made.out + "\n")
         s.git(self.r, "update-ref", f"refs/remotes/origin/{BASE}", self.h["b2"])
         (self.st / "lanes").mkdir(parents=True)
         for lane, pr in (("gh1607", LANE_PR), ("gh1608", RED_PR)):
@@ -275,7 +305,8 @@ def repin(s: Scratch) -> None:
     naming the repin P; `relay PR P2 --approved J` refused naming P2 and its covers."""
     w = World(s)
     line = w.carried("p")
-    assert f"eval repin {w.h['p'][:12]} moves qc's demos to run {RUN2}" in line, line
+    ev = f"evidence evidence/{RUN2}.md (run {RUN2})"
+    assert f"eval repin {w.h['p'][:12]} moves qc's demos to run {RUN2}, {ev}" in line, line
     p2 = w.h["p2"][:12]
     w.refused("p2", f"commit {p2} ", "demo 'demo#acceptance-a' changes covers")
 

@@ -3474,8 +3474,8 @@ def tier(s: Snapshot) -> Tier:
 
 def relay_proof(s: Snapshot, relayed: str, head: str) -> tuple[str | None, list[str]]:
     """(proof line, []) when the director's relay recorded for the full head RELAYED carries to
-    the full HEAD over S's facts, else (None, why) (the rule: octo-feather-lane --help, relay):
-    the head proof, each commit relay_steps judges left to it."""
+    the full HEAD over S's facts, else (None, why) (which commits carry: spec issue-lifecycle
+    #gates-merge-guard): the head proof, each commit relay_steps judges left to it."""
     r, h = relayed.lower(), head.lower()
     rerun = f"send a new merge ask for {h[:12]}"
     kw = {"at": "relayed head", "kept": "the director's relay", "rerun": rerun}
@@ -3492,8 +3492,8 @@ def relay_proof(s: Snapshot, relayed: str, head: str) -> tuple[str | None, list[
 
 @dataclass(frozen=True)
 class Carry:
-    """A commit after the relayed head that the relay rule judges beyond the head proof (spec
-    issue-lifecycle #gates-merge-guard; octo-feather-lane --help, relay): KIND, `eval repin`,
+    """A commit after the relayed head that relay_steps judges (spec issue-lifecycle
+    #gates-merge-guard): KIND, `eval repin`,
     `resolved main merge` or `lane merge`; FILES, those its change may move in the lane's diff;
     PROOF, its part of the proof line ('' when it does not carry); WHY, each condition it fails
     (none: it carries)."""
@@ -3511,11 +3511,9 @@ HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")
 
 
 def relay_steps(s: Snapshot, relayed: str, head: str) -> dict[str, Carry]:
-    """Each commit after RELAYED up to HEAD of a kind the relay rule judges beyond the head proof
-    (octo-feather-lane --help, relay), oldest first: a one-parent commit that changes qc.toml (an
-    eval repin or not), a merge of the base that resolved a conflict or changes something beyond
-    git's automatic merge, and a merge not of the base that is no integrate wrapper the head proof
-    keeps (a lane merge); a commit whose git read failed does not carry, named."""
+    """Each commit after RELAYED up to HEAD that the head proof leaves to the relay's own kinds
+    (spec issue-lifecycle #gates-merge-guard), oldest first, judged by _step; a commit whose git
+    read failed does not carry, named."""
     g = s.git
     if g is None or relayed not in g.walks or head not in g.walks or relayed not in g.walks[head]:
         return {}
@@ -3570,9 +3568,9 @@ def _step(
 
 
 def _repin(c: str, parent: str) -> Carry:
-    """Commit C (of PARENT) as an eval repin: it changes only which stored eval run qc.toml's
-    demos are judged from (each demo the same but for its pins' run ids; comments aside) and
-    adds that run's evidence, each file it adds naming a run it newly pins."""
+    """Commit C (of PARENT) read as an eval repin (spec issue-lifecycle #gates-merge-guard):
+    qc.toml at both (pins cut: _unpinned), the eval store's run dirs, and each added file against
+    _evidence's block (_filled); each mismatch named."""
     said = git("diff-tree", "-r", "-z", "--no-renames", "--name-status", parent, c, err=_Unread)[1]
     parts = said.split("\0")
     changed = dict(zip(parts[1::2], parts[0::2], strict=False))
@@ -3584,27 +3582,73 @@ def _repin(c: str, parent: str) -> Carry:
         docs = [tomllib.loads(_text(f"{rev}:{QC_TOML}")) for rev in (parent, c)]
     except tomllib.TOMLDecodeError as e:
         return Carry("commit", why=(f"no eval repin: qc.toml not read ({e})",))
-    (before, b_runs), (after, a_runs) = (_unpinned(d) for d in docs)
+    (before, b_pins), (after, a_pins) = (_unpinned(d) for d in docs)
     why += [f"no eval repin: {w}" for w in _changed(before, after)]
-    runs = sorted(a_runs - b_runs)
-    added = sorted(f for f, st in changed.items() if st == "A")
-    texts = {f: _text(f"{c}:{f}") for f in added}
+    pins = sorted(a_pins - b_pins)
+    runs = sorted({p.split("/", 1)[0] for p in pins} - {p.split("/", 1)[0] for p in b_pins})
     if not runs:
         why.append("no eval repin: it moves no demo to another stored run")
+    qa = Path(os.environ.get("OCTO_FEATHER_QA_DIR") or state_dir() / "qa")
     why += [
-        f"no eval repin: it adds {f}, which names no run it pins ({', '.join(runs)})"
-        for f in added
-        if not any(r in texts[f] for r in runs)
+        f"no eval repin: pin {p} is no case of a stored run in {qa}"
+        for p in pins
+        if not (qa / p).is_dir()
+    ]
+    made = {r: _evidence(qa / r) for r in runs if (qa / r).is_dir()}
+    added = sorted(f for f, st in changed.items() if st == "A")
+    of: dict[str, str] = {}
+    for f in added:
+        text = _text(f"{c}:{f}")
+        r = next((r for r, e in made.items() if isinstance(e, str) and _filled(e, text)), None)
+        if r:
+            of[f] = r
+        else:
+            why.append(
+                f"no eval repin: it adds {f}, not the evidence `octo-feather-qa --analyze` "
+                f"prints for {' or '.join(runs) or 'any run it pins'} (only its Smoke: and "
+                "Removed: lines filled)"
+            )
+    why += [
+        f"no eval repin: run {r}'s evidence not made ({e[1]})"
+        for r, e in made.items()
+        if isinstance(e, tuple)
     ]
     why += [
         f"no eval repin: no file it adds is run {r}'s evidence"
-        for r in runs
-        if not any(r in t for t in texts.values())
+        for r in made
+        if isinstance(made[r], str) and r not in of.values()
     ]
     if why:
         return Carry("commit", why=tuple(why))
-    proof = f"eval repin {c[:12]} moves qc's demos to run {', '.join(runs)}, evidence "
-    return Carry("eval repin", (QC_TOML, *added), proof + ", ".join(added))
+    shown = ", ".join(f"{f} (run {r})" for f, r in of.items())
+    proof = f"eval repin {c[:12]} moves qc's demos to run {', '.join(runs)}, evidence {shown}"
+    return Carry("eval repin", (QC_TOML, *added), proof)
+
+
+STUBS = ("Smoke: ", "Removed: ")  # the evidence block's lines left to fill (octo-feather-qa --help)
+
+
+def _evidence(run: Path) -> str | tuple[None, str]:
+    """The evidence block `octo-feather-qa --analyze RUN --evidence` prints for stored run RUN,
+    run here (the lane's checkout); (None, why) when it exits non-zero."""
+    p = subprocess.run(
+        [str(KIT / "scripts" / "octo-feather-qa"), "--analyze", str(run), "--evidence"],
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        check=False,
+    )
+    return p.stdout if p.returncode == 0 else (None, _said(p))
+
+
+def _filled(block: str, text: str) -> bool:
+    """TEXT is BLOCK, line for line, but for the lines starting with a STUBS prefix, which TEXT
+    fills (the same prefix, any rest)."""
+    a, b = block.rstrip("\n").split("\n"), text.rstrip("\n").split("\n")
+    return len(a) == len(b) and all(
+        x == y or any(x.startswith(t) and y.startswith(t) for t in STUBS)
+        for x, y in zip(a, b, strict=True)
+    )
 
 
 def _changed(before: dict[str, object], after: dict[str, object]) -> list[str]:
@@ -3631,12 +3675,12 @@ def _changed(before: dict[str, object], after: dict[str, object]) -> list[str]:
 
 
 def _unpinned(doc: dict[str, object]) -> tuple[dict[str, object], set[str]]:
-    """qc.toml DOC with each demo command's pinned run ids (_pins: RUN_ID/SUITE/CASE) cut to
-    their SUITE/CASE, and the run ids cut."""
-    runs: set[str] = set()
+    """qc.toml DOC with each demo command's pins (_pins: RUN_ID/SUITE/CASE) cut to `<run>/SUITE/
+    CASE`, and the pins cut."""
+    pins: set[str] = set()
     demos = doc.get("demo")
     if not isinstance(demos, dict):
-        return doc, runs
+        return doc, pins
     out: dict[str, object] = {}
     for name, d in cast("dict[str, object]", demos).items():
         entry = cast("dict[str, object]", d) if isinstance(d, dict) else None
@@ -3645,11 +3689,10 @@ def _unpinned(doc: dict[str, object]) -> tuple[dict[str, object], set[str]]:
             out[name] = d
             continue
         for p in _pins(cmd):
-            run, _, rest = p.partition("/")
-            runs.add(run)
-            cmd = cmd.replace(p, f"<run>/{rest}")
+            pins.add(p)
+            cmd = cmd.replace(p, f"<run>/{p.partition('/')[2]}")
         out[name] = {**entry, "command": cmd}
-    return {**doc, "demo": out}, runs
+    return {**doc, "demo": out}, pins
 
 
 def _resolution(
@@ -3659,9 +3702,10 @@ def _resolution(
     heads: tuple[str, str],
     once: dict[str, list[str]],
 ) -> Carry:
-    """Merge C (its commit and merge facts KM) of the base that resolved a conflict, judged by the
-    four conditions (spec issue-lifecycle #gates-merge-guard) between HEADS (the relayed head, the
-    head): each that fails named; ONCE keeps the head-wide ones."""
+    """Merge C (its commit and merge facts KM) of the base that resolved a conflict, read for the
+    conditions spec issue-lifecycle #gates-merge-guard numbers (_outside, resolution_verdicts,
+    _green, _new_calls) between HEADS (the relayed head, the head): each that fails named; ONCE
+    keeps the head-wide reads."""
     (k, m), (relayed, head) = km, heads
     why: list[str] = []
     outside = _outside(c, k.parents[0], k.parents[1])
@@ -3799,9 +3843,9 @@ def _new_calls(s: Snapshot, relayed: str) -> list[str]:
 
 
 def _lane_merge(c: str, k: Commit, base: str, carries: Callable[[str], bool]) -> Carry:
-    """Merge C not of BASE (a landing of a worker branch, a merge of the lane's tip): it carries
-    when its tree is git's automatic merge of its parents and each commit it brings in is held
-    by the relayed head or carries (CARRIES)."""
+    """Merge C not of BASE (spec issue-lifecycle #gates-merge-guard, the lane's own merge): its
+    tree against git's automatic merge of its parents (_auto), and each commit it brings in (git
+    rev-list) through CARRIES; each mismatch named."""
     ours, theirs = k.parents[0], k.parents[1]
     why: list[str] = []
     auto, conflicted = _auto(c, ours, theirs)
