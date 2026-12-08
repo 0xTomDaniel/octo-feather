@@ -650,12 +650,12 @@ LIVE_PAGES = [f"docs/specs/p{i:02}.spec.html" for i in range(1, 20)]
 MOCKUPS = "docs/specs/mockups.spec.html"
 TEST_FIX = "tests/test_directions.sh"
 SKILL = "skills/live-loop/SKILL.md"
-LIVE_LOOP = FIXTURES / "spec-pr" / "build-live-loop"
+LIVE_LOOP = FIXTURES / "spec-pr" / "build_live_loop.py"
 
 
 def live_loop(t: Target) -> tuple[str, str, str, str]:
     """Spec Chat #25's shape (0xTomDaniel/spec-chat#25, issue #1545) on spec/live-loop, built by
-    its one fixture, tests/fixtures/spec-pr/build-live-loop, as T's origin, clone and Spec Chat
+    its one fixture, tests/fixtures/spec-pr/build_live_loop.py, as T's origin, clone and Spec Chat
     state: main holds the test and README; commit A adds 19 pages, the mockups page and the
     live-loop skill text, the 19 pages accepted at A on their rows; A+1 adds a criterion to
     mockups, accepted at A+1 on its row; then a test fix following the spec and a commit holding

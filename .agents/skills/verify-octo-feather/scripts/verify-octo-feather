@@ -5218,9 +5218,9 @@ def drive_spec_pr(f: Feature) -> None:
 
 def spec_pr_pages(f: Feature, sc: Path, base: dict[str, str], store: Path, overlap: Callable[[], None]) -> None:
     """The spec-pr `pages-accepted`, `other-commit-refused` and `other-commit` cases (features/spec-pr.md; #1613): Spec
-    Chat #25's shape, each world built by the kit's fixture tests/fixtures/spec-pr/build-live-loop (19 pages accepted
+    Chat #25's shape, each world built by the kit's fixture tests/fixtures/spec-pr/build_live_loop.py (19 pages accepted
     at A, mockups at A+1, a test fix and a skill hold after), gh answering only the open PR list (OVERLAP)."""
-    build = Path(f.s.repo) / "tests" / "fixtures" / "spec-pr" / "build-live-loop"
+    build = Path(f.s.repo) / "tests" / "fixtures" / "spec-pr" / "build_live_loop.py"
     mockups, fix, hold = "docs/specs/mockups.spec.html", "tests/test_directions.sh", "skills/live-loop/SKILL.md"
 
     def world(name: str) -> tuple[Path, str, str]:
