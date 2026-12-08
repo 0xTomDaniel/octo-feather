@@ -21,9 +21,9 @@ the merge as the supervisor in its own pane.
            the director's pane. Run again: exit 73 naming the live supervisor, nothing started (no
            workspace create, tab create or agent start, no prompt), the record as it was. Its tab
            closed (Herdr no longer finds it): a third start exits 0, a new supervisor in a new
-           workspace spec-gh1614-merge, the record naming the new pane. That one gone too while its
-           workspace still stands (another agent left in it): a fourth start lands a new supervisor in
-           that same workspace, no third workspace create.
+           workspace spec-gh1614-merge, the record naming the new pane. That one gone too while
+           its workspace still stands (another agent left in it): a fourth start lands a new
+           supervisor in that same workspace, no third workspace create.
   refused  no open record of PR 99: exit 66 naming the spec-prs dir, PR 99 and the fix
            (octo-feather-spec-pr); an archived record of PR 92 (closed): exit 66 naming its
            reason; each starting nothing (no Herdr call that makes a workspace, tab or agent).
@@ -40,13 +40,15 @@ the merge as the supervisor in its own pane.
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
 
 from spec_pr_merge import DIRECTOR, RECORDINGS, REPO, SPEC_PR, World, edited, play, record_of, tape
 from testkit import FIXTURES, HERE, clock, kit, main, unit_ended
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from testkit import Ran, Scratch
 
 START = kit("octo-feather-start")
@@ -63,13 +65,59 @@ def calls(w: World) -> list[str]:
     return [x for x in log.read_text().splitlines() if x.startswith(made)] if log.exists() else []
 
 
-def agents(w: World) -> dict[str, dict[str, object]]:
-    return json.loads((w.herdr / "agents.json").read_text())
+@dataclass(frozen=True)
+class Agent:
+    """One agent of the stand-in Herdr's world (testkit/herdr.py, agents.json)."""
+
+    pane: str
+    name: str
+    space: str
+    tab: str
+    role: str  # OCTO_FEATHER_ROLE in its env, "" when none
 
 
-def spaces(w: World) -> list[dict[str, object]]:
-    got = json.loads(w.s.run(["herdr", "workspace", "list"]).out)
-    return [x for x in got["result"]["workspaces"] if x["label"] == NAME]
+def world(w: World) -> dict[str, dict[str, object]]:
+    """The stand-in's agents.json, validated once: pane id to an agent object holding name,
+    pane_id, workspace_id and tab_id strings and, when given, an env object of strings."""
+    raw: object = json.loads((w.herdr / "agents.json").read_text())
+    assert isinstance(raw, dict), raw
+    out = cast("dict[str, object]", raw)
+    for pane, a in out.items():
+        assert isinstance(a, dict), (pane, a)
+        d = cast("dict[str, object]", a)
+        ids = ("name", "pane_id", "workspace_id", "tab_id")
+        assert all(isinstance(d.get(k), str) for k in ids), (pane, d)
+        env = d.get("env", {})
+        assert isinstance(env, dict), (pane, d)
+        assert all(isinstance(v, str) for v in cast("dict[str, object]", env).values()), (pane, d)
+    return cast("dict[str, dict[str, object]]", out)
+
+
+def agents(w: World) -> dict[str, Agent]:
+    """The stand-in's agents (world), as Agent records."""
+    out: dict[str, Agent] = {}
+    for pane, d in world(w).items():
+        env = cast("dict[str, str]", d.get("env", {}))
+        name, space, tab = (str(d[k]) for k in ("name", "workspace_id", "tab_id"))
+        out[pane] = Agent(pane, name, space, tab, env.get("OCTO_FEATHER_ROLE", ""))
+    return out
+
+
+def spaces(w: World) -> list[str]:
+    """The ids of the workspaces labelled NAME, from `herdr workspace list` validated once:
+    result.workspaces a list of objects, each a workspace_id and a label string."""
+    got: object = json.loads(w.s.run(["herdr", "workspace", "list"]).out)
+    res = cast("dict[str, object]", got).get("result") if isinstance(got, dict) else None
+    each = cast("dict[str, object]", res).get("workspaces") if isinstance(res, dict) else None
+    assert isinstance(each, list), got
+    found: list[tuple[str, str]] = []
+    for x in cast("list[object]", each):
+        d = cast("dict[str, object]", x) if isinstance(x, dict) else {}
+        wid, label = d.get("workspace_id"), d.get("label")
+        assert isinstance(wid, str), x
+        assert isinstance(label, str), x
+        found.append((wid, label))
+    return [wid for wid, label in found if label == NAME]
 
 
 def target(s: Scratch) -> Path:
@@ -101,16 +149,20 @@ def named(w: World, r: Ran, path: Path, pr: int, head: str) -> str:
     pane, space = said["pane"], said["workspace"]
     assert said["name"] == NAME, r.out
     assert f"spec PR #{pr}: supervisor {pane} in space {NAME} ({space}); record {path}" in r.out
-    got = spaces(w)
-    assert [x["workspace_id"] for x in got] == [space], got
-    mine = {p: a for p, a in agents(w).items() if a["workspace_id"] == space and a["name"] != LEFT}
+    assert spaces(w) == [space], spaces(w)
+    mine = {p: a for p, a in agents(w).items() if a.space == space and a.name != LEFT}
     assert list(mine) == [pane], mine
-    assert mine[pane]["name"] == NAME, mine
-    assert mine[pane]["env"]["OCTO_FEATHER_ROLE"] == "supervisor", mine
+    assert (mine[pane].name, mine[pane].role) == (NAME, "supervisor"), mine
     assert record_of(path)["supervisor"] == pane, record_of(path)
     pointer = [x for x in w.told() if x.startswith(f"{pane}\t")]
     assert len(pointer) == 1, w.told()
-    for part in (str(path), f"PR #{pr} ", head, "merge-ask", f"octo-feather-lane merge {pr} {head}"):
+    for part in (
+        str(path),
+        f"PR #{pr} ",
+        head,
+        "merge-ask",
+        f"octo-feather-lane merge {pr} {head}",
+    ):
         assert part in pointer[0], (part, pointer)
     return pane
 
@@ -138,16 +190,17 @@ def started(s: Scratch) -> None:
     assert f"spec PR #91 ({SLUG}) has a live supervisor: {pane} (Herdr agent {NAME}" in no.err
     assert "nothing started" in no.err, no.err
     assert (calls(w), w.told(), path.read_text()) == (made, told, rec)
-    s.run(["herdr", "tab", "close", str(agents(w)[pane]["tab_id"])])
+    s.run(["herdr", "tab", "close", agents(w)[pane].tab])
     again = start(w, spec, "91")
     new = named(w, again, path, 91, HEAD)
     assert new != pane, (new, pane)
     print(f"replaced: {again.out}")  # noqa: T201
-    world = agents(w)
-    gone = world.pop(new)
+    raw = world(w)
+    gone = raw.pop(new)
     space = str(gone["workspace_id"])
-    world[f"{space}:p90"] = gone | {"name": LEFT, "pane_id": f"{space}:p90", "tab_id": f"{space}:t90"}
-    (w.herdr / "agents.json").write_text(json.dumps(world))
+    left = {"name": LEFT, "pane_id": f"{space}:p90", "tab_id": f"{space}:t90"}
+    raw[f"{space}:p90"] = gone | left
+    (w.herdr / "agents.json").write_text(json.dumps(raw))
     kept = start(w, spec, "91")
     last = named(w, kept, path, 91, HEAD)
     assert f"\nworkspace={space} name={NAME} " in kept.out, kept.out
@@ -178,7 +231,9 @@ def refused(s: Scratch) -> None:
 def torn_down(s: Scratch) -> None:
     clock(s, "2026-12-08T10:49:00Z")
     bundle = RECORDINGS / "spec-pr-merge-main.bundle"
-    built = s.run(["python3", str(FIXTURES / "spec-pr" / "build_main_spec.py"), str(s.root), str(bundle)])
+    built = s.run(
+        ["python3", str(FIXTURES / "spec-pr" / "build_main_spec.py"), str(s.root), str(bundle)]
+    )
     assert built.out.startswith("# S "), built.out
     director, spec = s.root / "director", s.root / "spec"
     w = World(s, s.root / "xdg")
@@ -210,7 +265,10 @@ def torn_down(s: Scratch) -> None:
     print(merged.out)  # noqa: T201
     runs = f"step 8 teardown: pending: spec PR {SLUG}: record archived to "
     assert runs in merged.out, merged.out
-    assert f"supervisor {pane}'s space {space} runs this routine: its teardown unit closes it" in merged.out
+    assert (
+        f"supervisor {pane}'s space {space} runs this routine: its teardown unit closes it"
+        in merged.out
+    )
     assert f"teardown: started unit octo-feather-teardown-{NAME} " in merged.out, merged.out
     unit_ended(log, f"octo-feather-teardown-{NAME}", wait=True)
     assert spaces(w) == [], spaces(w)

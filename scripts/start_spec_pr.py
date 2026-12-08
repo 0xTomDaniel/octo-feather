@@ -123,7 +123,8 @@ def named(pr: int, was: str, line: str) -> str:
         )
         raise Stop(1, msg)
     space = pane.split(":", 1)[0]
-    return f"spec PR #{pr}: supervisor {pane} in space {rec.name} ({space}); record {path}; pointer sent"
+    said = f"spec PR #{pr}: supervisor {pane} in space {rec.name} ({space})"
+    return f"{said}; record {path}; pointer sent"
 
 
 def main(argv: list[str]) -> int:

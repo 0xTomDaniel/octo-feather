@@ -5462,10 +5462,30 @@ def spec_pr_merge_named(f: Feature, git: Callable[..., str], world: Callable[[Pa
                               env=case_env(f.env)).stdout
 
     def seen(case: str) -> None:
-        """Herdr's workspaces labelled NAME, its agents, the record and the prompts, after CASE."""
-        spaces = json.loads(herdr("workspace", "list"))["result"]["workspaces"]
-        f.obs(case, "spaces", json.dumps([x["workspace_id"] for x in spaces if x["label"] == name]))
-        f.obs(case, "agents", (sp / "herdr" / "agents.json").read_text())
+        """Herdr's workspaces labelled NAME, its agents ({pane: [name, workspace]}), the record and the prompts,
+        after CASE; Herdr's answer and the stand-in's agents.json validated once (TypeError naming the shape)."""
+        got: object = json.loads(herdr("workspace", "list"))
+        res = cast("dict[str, object]", got).get("result") if isinstance(got, dict) else None
+        each = cast("dict[str, object]", res).get("workspaces") if isinstance(res, dict) else None
+        ws: list[tuple[str, str]] = []
+        for x in cast("list[object]", each) if isinstance(each, list) else [None]:
+            d = cast("dict[str, object]", x) if isinstance(x, dict) else {}
+            wid, label = d.get("workspace_id"), d.get("label")
+            if not isinstance(wid, str) or not isinstance(label, str):
+                msg = f"herdr workspace list: no result.workspaces of id and label strings: {got}"
+                raise TypeError(msg)
+            ws.append((wid, label))
+        f.obs(case, "spaces", json.dumps([wid for wid, label in ws if label == name]))
+        raw: object = json.loads((sp / "herdr" / "agents.json").read_text())
+        ag: dict[str, list[str]] = {}
+        for p, a in cast("dict[str, object]", raw).items() if isinstance(raw, dict) else [("", None)]:
+            d = cast("dict[str, object]", a) if isinstance(a, dict) else {}
+            who, where = d.get("name"), d.get("workspace_id")
+            if not isinstance(who, str) or not isinstance(where, str):
+                msg = f"agents.json: no object of agents with name and workspace_id strings: {raw}"
+                raise TypeError(msg)
+            ag[p] = [who, where]
+        f.obs(case, "agents", json.dumps(ag))
         f.obs(case, "record", path.read_text() if path.exists() else "")
         p = sp / "herdr" / "prompts"
         f.obs(case, "told", p.read_text() if p.exists() else "")
@@ -5483,8 +5503,8 @@ def spec_pr_merge_named(f: Feature, git: Callable[..., str], world: Callable[[Pa
         pointer = [x for x in r.o["told"].splitlines() if x.startswith(f"{pane}\t")]
         return (r.code == 0 and f"supervisor {pane} in space {name} ({space}); record {path}" in r.out
                 and json.loads(r.o["spaces"]) == [space]
-                and [p for p, a in agents.items() if a["workspace_id"] == space] == [pane]
-                and agents[pane]["name"] == name and rec_.get("supervisor") == pane and len(pointer) == 1
+                and [p for p, a in agents.items() if a[1] == space] == [pane]
+                and agents[pane][0] == name and rec_.get("supervisor") == pane and len(pointer) == 1
                 and f"octo-feather-lane merge 91 {head}" in pointer[0] and "merge-ask" in pointer[0])
 
     f.env |= director
@@ -5502,8 +5522,7 @@ def spec_pr_merge_named(f: Feature, git: Callable[..., str], world: Callable[[Pa
     f.run("named-again", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
     f.check("named-again", lambda r: r.code == 73 and f"has a live supervisor: {pane} (Herdr agent {name}" in r.err
             and "nothing started" in r.err)
-    tab = json.loads((sp / "herdr" / "agents.json").read_text())[pane]["tab_id"]
-    herdr("tab", "close", tab)
+    subprocess.run(["herdr-close", pane], check=True, capture_output=True, env=case_env(f.env))  # it gone from Herdr
     f.run("named-replaced", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
     seen("named-replaced")
     f.check("named-replaced", lambda r: named(r, head) and pane_of(r) != pane)
