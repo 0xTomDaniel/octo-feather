@@ -15,7 +15,9 @@ an implementer's agent scope at 50 MiB with role, name and start time written, a
 `need --role implementer` while the agent starts prints 1.2 GB - 850.0 MB reserved by 2 kit
 scopes (450.0 MB the agent's, 400.0 MB the run's) = 350.0 MB available, short 150.0 MB, exit 75,
 though MemAvailable alone covers the need; its start window past, 1.2 GB - 400.0 MB = 800.0 MB,
-admitted, exit 0.
+admitted, exit 0; the hold run's recorded peak then 1600 MiB (its need 2000 MiB, 1900 MiB reserved
+over the 1200 MiB), the available memory prints signed in its unit: 1.2 GB - 1.9 GB = -700.0 MB,
+exit 75.
 
 demo: with a hold run live (its recorded memory peak 400 MiB: need 500.0 MB), an implementer
 spawned by herdr-spawn into its own real scope (an implementer's 400 MiB peak recorded) and a scope
@@ -101,7 +103,7 @@ def small(f: Factory, wait: int, window: int) -> str:
     for key, v in (("memory_wait_seconds", wait), ("agent_start_seconds", window)):
         assert re.search(rf"^{key} = \d+$", text, re.MULTILINE), f"no {key}"
         text = re.sub(rf"^{key} = \d+$", f"{key} = {v}", text, flags=re.MULTILINE)
-    text = re.sub(r"^(\w+) = \d{7,}$", r"\1 = 2097152", text, flags=re.MULTILINE)
+    text = re.sub(r"^([\w-]+) = \d{7,}$", r"\1 = 2097152", text, flags=re.MULTILINE)
     budget.write_text(text)
     return str(f.kit / "scripts" / "octo-feather-scratch")
 
@@ -324,6 +326,11 @@ def reckoned(s: Scratch) -> None:
             " start now"
         ),
     ], ok
+
+    memory_line(s, "hold", 1600 * MIB)  # its need 2000 MiB: 1900 MiB reserved, over MemAvailable
+    under = s.run(need, want=75).out
+    show(f"$ octo-feather-scratch need --role implementer (reserved over MemAvailable)\n{under}")
+    assert under.splitlines()[1] == reckoning.format("-700.0 MB", "1.9 GB", "1 kit scope"), under
 
 
 def nested(s: Scratch) -> None:

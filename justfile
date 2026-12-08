@@ -248,12 +248,17 @@ check-tests *args:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "$root"
-    # The run's scratch: this recipe run again under `octo-feather-scratch run gate` (what that gives: its --help; #1511),
+    # The run's scratch: this recipe run again under `octo-feather-scratch run KIND` (what that gives: its --help; #1511),
     # before anything here makes scratch (uv's locks too). A nested run (GATE_NESTED) inside a root keeps it; any other
     # run gets its own. GATE_ROOT_RUN tells the run again by its parent: the scratch command, at this shell's pid (exec
-    # keeps it); a gate inside an item inherits it, another parent.
+    # keeps it); a gate inside an item inherits it, another parent. Its run kind, so it is admitted at the
+    # need of runs like it (#1624): no argument, the whole suite, gate; every argument a kit test (tests/gate/kit/) or a
+    # tests/*.sh item (test_script), so no static recipe, gate-select; else gate-fast, as just fast's selection
+    # holds the static recipes, which set its peak: a recipe item, a directory or an option may run them.
     if [[ -z "${GATE_NESTED:-}" || -z "${OCTO_FEATHER_SCRATCH_ROOT:-}" ]] && [[ "${GATE_ROOT_RUN:-}" != "$PPID" ]]; then
-      exec python3 "$root/scripts/octo-feather-scratch" run gate -- env GATE_ROOT_RUN="$$" "$0" "$@"
+      kind=gate; (( $# == 0 )) || kind=gate-select
+      for a in "$@"; do [[ "$a" == tests/gate/kit/* || "$a" == "tests/gate/test_gate.py::test_script["* ]] || kind=gate-fast; done
+      exec python3 "$root/scripts/octo-feather-scratch" run "$kind" -- env GATE_ROOT_RUN="$$" "$0" "$@"
     fi
     if [[ -n "${GATE_NESTED:-}" ]]; then set -- -n 0 -x "$@"; else set -- -n "${GATE_WORKERS:-8}" "$@"; fi
     # The gate's Python: .python-version's release, owned by uv (owner ruling #422, #261), found as uv sync finds it

@@ -13,15 +13,21 @@ refused: a recorded gate peak over the filesystem's size: `need gate` exits 75 w
 the need and its source run, and the holders: a stale root and a live one by size with their state,
 and the largest entry beside the factory dir; `run gate` refuses at once, exit 75, the same report
 on stderr, its command never run; a qc run (no such peak) still runs.
-memory: in a kit copy whose gate-budget.toml seeds [memory_need] run 3 MiB, worker 2 MiB,
-supervisor 4 MiB (small, so the box's own scopes reserve next to nothing): with nothing recorded,
-`need gate` prints the run default beside the default disk need, and `need --role implementer` and
-`--role supervisor` their class's default (implementer a worker); a gate line with a 4 MiB memory
-peak (a line with none passed over) makes `need gate`'s memory need 5.0 MB from that line, its
-number named, its disk need as before; two implementer agent lines (agent-peak) of 1 MiB and 1.5
-MiB leave the implementer's need at its class's 2.0 MB, the floor (#1621), naming the larger's
-1.9 MB; a third of 4 MiB makes it 5.0 MB from that line, a code-reviewer's line aside; `need` with
-both or neither of KIND and --role is refused. Each `need` here exits 0, its start admitted now.
+memory: in a kit copy whose gate-budget.toml seeds [memory_need] run 3 MiB, gate-select 1 MiB,
+worker 2 MiB, supervisor 4 MiB (small, so the box's own scopes reserve next to nothing): with
+nothing recorded, `need gate` prints the run default beside the default disk need, `need
+gate-select` its own seed, `need worker` the run default (a class's key seeds agents only), and
+`need --role implementer` and `--role supervisor` their class's default (implementer a worker); a
+gate line with a 4 MiB memory peak (a line with none passed over) makes `need gate`'s memory need
+5.0 MB from that line, its number named, its disk need as before; two implementer agent lines
+(agent-peak) of 1 MiB and 1.5 MiB leave the implementer's need at its class's 2.0 MB, the floor
+(#1621), naming the larger's 1.9 MB; a third of 4 MiB makes it 5.0 MB from that line, a
+code-reviewer's line aside; `need` with both or neither of KIND and --role is refused. Each `need`
+here exits 0, its start admitted now.
+kinds: in a kit copy (gate_recipes_first.py's; its whole-suite run records kind gate:
+check_tests), `just check-tests` with one test item (no static recipe) records one run of kind
+gate-select and `just fast` one of kind gate-fast, each named by `need KIND`, and no gate run (the
+kind rule: the justfile's check-tests).
 check_tests: a kit copy's `just check-tests` (gate_scratch.py's world) green records a gate peak
 `need gate` names; with a gate peak no filesystem holds recorded after it, the next `just
 check-tests` refuses at once, non-zero, with the df line, the need and the holders, and no item
@@ -39,14 +45,15 @@ import subprocess
 import time
 from pathlib import Path
 
+from gate_recipes_first import UNREAD, kit_copy, no_pnpm
 from gate_scratch import env as gate_env
 from gate_scratch import world as gate_world
 from testkit import ROOT, Scratch, main
 
 HUGE = 1 << 60  # bytes: more than any filesystem a box holds
 NEED = re.compile(
-    r"^need: ([0-9.]+) ([KMG]?B) for a (\w+) run \(peak ([0-9.]+) ([KMG]?B) \+ 25% margin;"
-    r" the largest of (\d+) \w+ runs? in the last 7 days: started (\S+) in (.+), exit (\d+);",
+    r"^need: ([0-9.]+) ([KMG]?B) for a ([\w-]+) run \(peak ([0-9.]+) ([KMG]?B) \+ 25% margin;"
+    r" the largest of (\d+) [\w-]+ runs? in the last 7 days: started (\S+) in (.+), exit (\d+);",
     re.MULTILINE,
 )
 UNITS = {"B": 1, "KB": 1 << 10, "MB": 1 << 20, "GB": 1 << 30}
@@ -219,6 +226,7 @@ worker = 700
 supervisor = 500
 [memory_need]
 run = 3145728
+gate-select = 1048576
 worker = 2097152
 supervisor = 4194304
 """
@@ -254,6 +262,14 @@ def memory(s: Scratch) -> None:
         "memory: 3.0 MB for a gate run (the seeded default for a run, gate-budget.toml"
         f" [memory_need] run; no gate run with a memory peak in {peaks})"
     ) in fresh, fresh
+    sel = s.run([cmd, "need", "gate-select"]).out
+    assert (
+        "memory: 1.0 MB for a gate-select run (the seeded default for a gate-select run,"
+        " gate-budget.toml [memory_need] gate-select; no gate-select run with a memory peak in"
+        f" {peaks})"
+    ) in sel, sel
+    worker = s.run([cmd, "need", "worker"]).out  # a class's key seeds agents, never a run
+    assert "memory: 3.0 MB for a worker run (the seeded default for a run, " in worker, worker
     for role, n, cls in (
         ("implementer", "2.0 MB", "worker"),
         ("supervisor", "4.0 MB", "supervisor"),
@@ -353,5 +369,24 @@ def check_tests(s: Scratch) -> None:
     assert (s.root / "probe").read_text() == "", f"an item ran: {(s.root / 'probe').read_text()}"
 
 
+def kinds(s: Scratch) -> None:
+    (s.root / "user-mise").mkdir()
+    k = kit_copy(s, leave=UNREAD)  # what its runs never read left out, pnpm stood in: CPU budget
+    no_pnpm(s)
+    e = gate_env(s, s.root / "factory")
+    cmd = memory_kit(s)
+    for run in (
+        ["just", "check-tests", "tests/gate/test_gate.py::test_script[tests/b.sh]"],  # no recipe
+        ["just", "fast"],  # the fast tier: its selection holds the static recipes
+    ):
+        p = subprocess.run(run, cwd=k, env=e, capture_output=True, text=True, check=False)
+        assert p.returncode == 0, f"{run}: exit {p.returncode}\n{p.stdout}{p.stderr}"
+    for kind in ("gate-select", "gate-fast"):
+        got = need_of(s.run([cmd, "need", kind], env=e).out)
+        assert (got["kind"], got["count"], got["cwd"]) == (kind, 1, str(k)), got
+    full = s.run([cmd, "need", "gate"], env=e).out
+    assert "need: 2.0 GB for a gate run (the default 2.0 GB: no gate run measured yet" in full, full
+
+
 if __name__ == "__main__":
-    main(follows, refused, memory, check_tests)
+    main(follows, refused, memory, check_tests, kinds)
