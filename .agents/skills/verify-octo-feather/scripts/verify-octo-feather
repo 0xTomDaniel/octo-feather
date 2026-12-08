@@ -5435,7 +5435,16 @@ def spec_pr_merge_named(f: Feature, git: Callable[..., str], world: Callable[[Pa
     drives them: realcase #91 published again (spec-pr-merge-main.json), its supervisor named by `octo-feather-start
     --spec-pr` from the director's pane, then relayed and merged by that supervisor, its teardown unit closing its
     space. The testkit's systemd stand-in as busctl, systemctl and systemd-run (herdr-spawn's scope, the teardown
-    unit), first on this world's PATH alone."""
+    unit), first on this world's PATH alone.
+
+    Prior art (#1616 review B1; quality #acceptance-prior-art-extends): these cases add no runner machinery: each runs
+    through this helper's existing Feature.run, obs and check, as every other drive does. pytest (the kit pins 9.1.1
+    in uv.lock; 9.2.0 is the latest, 2026-10-27; MIT, about 1G downloads a month) already runs the same behaviour as
+    the gate's tagged tests (tests/gate/kit/spec_pr_start.py). It cannot take this drive's place: the drive is the
+    skill's user-path proof (quality #verify-skill-what). It runs under the box's python3 with the standard library
+    only (../SKILL.md), outside the kit's uv environment, and writes per-case .cmd, .stdout, .stderr, .exit, .files,
+    .kit-status and .obs files, summary.txt and an octo-feather-evidence record, none of which pytest's reports
+    hold. So the extension stays in the helper."""
     repo, slug = "0xTomDaniel/octo-feather-realcase", "gh1614-merge"
     name, tk = f"spec-{slug}", Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit"
     sp = sc / "sp"
