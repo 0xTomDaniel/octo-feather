@@ -5,7 +5,8 @@ the command run as a command, each caller inside an agent scope a scenario makes
 systemd-run (octo-feather-agent-probe-<hex>.scope, or the unit adopt names for pane w1:p1), so
 no run here is inside the gate's own run scope. Each scope a scenario makes is stopped when it
 ends, pass or fail. The factory dir and the peaks file are the scenario's own (scratch_need.py's
-world).
+world), the command a kit copy's with small memory needs (world), so no start here waits for
+memory.
 
 demo: the ticket's demo, `run probe -- python3 -c "bytearray(300 << 20)"`, exits 0, and the last
 peaks line names kind probe, a memory peak of at least 300 MiB beside its disk peak.
@@ -39,23 +40,38 @@ from typing import TYPE_CHECKING, cast
 
 from agent_scope import active, alive, gone, manager_adj, probe, read_pid, scope_of, show, stop
 from agent_scope import world as herdr_world
+from scratch_need import memory_kit
 from scratch_need import world as scratch_world
 from testkit import ROOT, Scratch, main
 
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-SCRATCH = str(ROOT / "scripts" / "octo-feather-scratch")
 ASSETS = ROOT / ".agents" / "skills" / "herdr-comms" / "assets"
 RUN_ADJ = 900  # the run class's oom_score_adj: director's ruling on #1557 (issuecomment-7470792488)
 RUN_UNIT = re.compile(r"/octo-feather-run-probe-[0-9a-f]{8}\.scope")
 MIB = 1 << 20
 
 
-def world(s: Scratch) -> None:
-    """S's world: the box's real busctl and systemctl, its own factory dir and peaks file."""
+def world(s: Scratch) -> str:
+    """S's world: the box's real busctl and systemctl, its own factory dir and peaks file, and a
+    kit copy of the command whose gate-budget.toml seeds small memory needs and a 2 s wait
+    (scratch_need.py memory_kit), so a start here is admitted at once and never reckons by the
+    box's own seeds (octo-feather-scratch --help, Memory admission); the copy's command."""
     herdr_world(s, {})
     scratch_world(s)
+    return memory_kit(s)
+
+
+def memory_line(s: Scratch, kind: str, memory: int, d: Path | None = None) -> None:
+    """A KIND run's line with a memory peak MEMORY (the command's PEAKS form) in state dir D, by
+    default S's (scratch_need.py world)."""
+    d = d or s.root / "state" / "octo-feather"
+    d.mkdir(parents=True, exist_ok=True)
+    line = {"kind": kind, "start": "2026-12-08T00:00:00Z", "end": time.time(), "cwd": "/elsewhere"}
+    line |= {"pid": 1, "exit": 0, "peak": MIB, "memory_peak": memory, "samples": 1}
+    with (d / "scratch-peaks.jsonl").open("a") as out:
+        out.write(json.dumps(line | {"parent": None}) + "\n")
 
 
 def lines(s: Scratch) -> list[dict[str, object]]:
@@ -84,10 +100,10 @@ def stopped(*units: str) -> Generator[None]:
 
 def demo(s: Scratch) -> None:
     """The ticket's demo, in an agent scope."""
-    world(s)
+    cmd = world(s)
     unit = agent_unit()
     with stopped(unit):
-        cmd = [SCRATCH, "run", "probe", "--", "python3", "-c", "bytearray(300 << 20)"]
+        cmd = [cmd, "run", "probe", "--", "python3", "-c", "bytearray(300 << 20)"]
         s.run(in_agent(unit, *cmd))
     last = lines(s)[-1]
     show(f"last peaks line: {json.dumps(last)}")
@@ -114,9 +130,9 @@ exit "$RC"
 def scoped(s: Scratch) -> None:
     """Green, red and SIGTERMed runs, each in its own run scope bound to the caller's agent
     scope, gone after."""
-    world(s)
+    cmd = world(s)
     unit = agent_unit()
-    run = [SCRATCH, "run", "probe", "--", "sh", "-c", PROBE]
+    run = [cmd, "run", "probe", "--", "sh", "-c", PROBE]
     with stopped(unit):
         for how, rc in (("green", 0), ("red", 3), ("SIGTERM", 143)):
             out = s.root / how
@@ -168,7 +184,7 @@ def waited(f: Path, seconds: float = 60) -> int:
 
 def oom_alone(s: Scratch) -> None:
     """An over-allocation in a run scope past its MemoryMax kills the run alone."""
-    world(s)
+    cmd = world(s)
     manager, _ = manager_adj()
     unit = agent_unit()
     out = s.root / "oom"
@@ -176,7 +192,7 @@ def oom_alone(s: Scratch) -> None:
     scratch = '"$0" run probe -- sh -c "$INNER"; echo $? > "$OUT/rc"; exec sleep 300'
     env = s.env | {"OUT": str(out), "INNER": OOM}
     with stopped(unit), probe(s) as (peer, peer_shell, _):
-        shell = subprocess.Popen(in_agent(unit, "sh", "-c", scratch, SCRATCH), env=env)
+        shell = subprocess.Popen(in_agent(unit, "sh", "-c", scratch, cmd), env=env)
         try:
             cmd = read_pid(out / "cmd")
             cg = scope_of(cmd)
@@ -207,14 +223,14 @@ def oom_alone(s: Scratch) -> None:
 
 def close_ends_runs(s: Scratch) -> None:
     """`herdr-close w1:t1` over an agent scope running a run ends the run's scope."""
-    world(s)
+    cmd = world(s)
     unit = f"octo-feather-agent-w1:p1-{secrets.token_hex(4)}.scope"  # as adopt names it
     out = s.root / "close"
     out.mkdir()
     shell_cmd = '"$0" run probe -- sh -c "$INNER" & exec sleep 300'
     env = s.env | {"OUT": str(out), "INNER": 'echo $$ > "$OUT/cmd"; exec sleep 300'}
     with stopped(unit):
-        shell = subprocess.Popen(in_agent(unit, "sh", "-c", shell_cmd, SCRATCH), env=env)
+        shell = subprocess.Popen(in_agent(unit, "sh", "-c", shell_cmd, cmd), env=env)
         try:
             cmd = read_pid(out / "cmd")
             run_unit = scope_of(cmd).rsplit("/", 1)[1]
@@ -231,11 +247,11 @@ def close_ends_runs(s: Scratch) -> None:
 
 def bounds(s: Scratch) -> None:
     """A run inside a run stays in the outer scope; no user manager: unscoped, named."""
-    world(s)
+    cmd = world(s)
     unit = agent_unit()
     where = "cut -d: -f3 /proc/self/cgroup"
     with stopped(unit):
-        nested = [SCRATCH, "run", "outer", "--", SCRATCH, "run", "inner", "--", "sh", "-c", where]
+        nested = [cmd, "run", "outer", "--", cmd, "run", "inner", "--", "sh", "-c", where]
         ran = s.run(in_agent(unit, *nested))
         assert re.search(r"/octo-feather-run-outer-[0-9a-f]{8}\.scope$", ran.out), ran.out
         assert "run inner: a inner run inside the run of root " in ran.err, ran.err
@@ -246,7 +262,7 @@ def bounds(s: Scratch) -> None:
         assert isinstance(outer["memory_peak"], int), outer
         show(f"nested: inner in {ran.out.rsplit('/', 1)[1]}; {ran.err}")
         off = ["env", "-u", "DBUS_SESSION_BUS_ADDRESS", f"XDG_RUNTIME_DIR={s.root}/none"]
-        ran = s.run(in_agent(unit, *off, SCRATCH, "run", "probe", "--", "sh", "-c", where))
+        ran = s.run(in_agent(unit, *off, cmd, "run", "probe", "--", "sh", "-c", where))
         assert ran.out.endswith(f"/{unit}"), ran.out
         assert "no reachable systemd user manager (busctl: " in ran.err, ran.err
         assert "CMD runs unscoped, no memory peak recorded" in ran.err, ran.err

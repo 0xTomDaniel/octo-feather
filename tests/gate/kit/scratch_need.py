@@ -13,13 +13,15 @@ refused: a recorded gate peak over the filesystem's size: `need gate` exits 75 w
 the need and its source run, and the holders: a stale root and a live one by size with their state,
 and the largest entry beside the factory dir; `run gate` refuses at once, exit 75, the same report
 on stderr, its command never run; a qc run (no such peak) still runs.
-memory: in a kit copy whose gate-budget.toml seeds [memory_need] run 3 GiB, worker 500 MiB,
-supervisor 1 GiB: with nothing recorded, `need gate` prints the run default beside the default disk
-need, and `need --role implementer` and `--role supervisor` their class's default (implementer a
-worker); a gate line with a 4 MiB memory peak (a line with none passed over) makes `need gate`'s
-memory need 5.0 MB from that line, its number named, its disk need as before; two implementer
-agent lines (agent-peak) of 200 and 300 MiB make the implementer's need 375.0 MB from the larger's
-line, a code-reviewer's line aside; `need` with both or neither of KIND and --role is refused.
+memory: in a kit copy whose gate-budget.toml seeds [memory_need] run 3 MiB, worker 2 MiB,
+supervisor 4 MiB (small, so the box's own scopes reserve next to nothing): with nothing recorded,
+`need gate` prints the run default beside the default disk need, and `need --role implementer` and
+`--role supervisor` their class's default (implementer a worker); a gate line with a 4 MiB memory
+peak (a line with none passed over) makes `need gate`'s memory need 5.0 MB from that line, its
+number named, its disk need as before; two implementer agent lines (agent-peak) of 1 MiB and 1.5
+MiB leave the implementer's need at its class's 2.0 MB, the floor (#1621), naming the larger's
+1.9 MB; a third of 4 MiB makes it 5.0 MB from that line, a code-reviewer's line aside; `need` with
+both or neither of KIND and --role is refused. Each `need` here exits 0, its start admitted now.
 check_tests: a kit copy's `just check-tests` (gate_scratch.py's world) green records a gate peak
 `need gate` names; with a gate peak no filesystem holds recorded after it, the next `just
 check-tests` refuses at once, non-zero, with the df line, the need and the holders, and no item
@@ -41,7 +43,6 @@ from gate_scratch import env as gate_env
 from gate_scratch import world as gate_world
 from testkit import ROOT, Scratch, main
 
-CMD = str(ROOT / "scripts" / "octo-feather-scratch")
 HUGE = 1 << 60  # bytes: more than any filesystem a box holds
 NEED = re.compile(
     r"^need: ([0-9.]+) ([KMG]?B) for a (\w+) run \(peak ([0-9.]+) ([KMG]?B) \+ 25% margin;"
@@ -110,7 +111,8 @@ def huge(s: Scratch, kind: str, peak: int = HUGE) -> None:
 
 def follows(s: Scratch) -> None:
     world(s)
-    fresh = s.run([CMD, "need", "gate"]).out
+    cmd = memory_kit(s)  # its memory need small: each start admitted at once
+    fresh = s.run([cmd, "need", "gate"]).out
     df_line(fresh)
     assert re.search(r"^free: [0-9.]+ [KMG]?B on the filesystem holding ", fresh, re.MULTILINE), (
         fresh
@@ -118,32 +120,33 @@ def follows(s: Scratch) -> None:
     assert "need: 2.0 GB for a gate run (the default 2.0 GB: no gate run measured yet" in fresh
     assert fresh.endswith("enough: the free space covers the need"), fresh
 
-    s.run([CMD, "run", "gate", "--", "sh", "-c", 'head -c 3000000 /dev/zero > "$TMPDIR/x"'])
-    one = need_of(s.run([CMD, "need", "gate"]).out)
+    s.run([cmd, "run", "gate", "--", "sh", "-c", 'head -c 3000000 /dev/zero > "$TMPDIR/x"'])
+    one = need_of(s.run([cmd, "need", "gate"]).out)
     assert 2.8 < float(str(one["peak"])) < 3.3, f"3 MB written, peak {one}"
     assert (one["count"], one["cwd"], one["exit"]) == (1, str(s.root), 0), one
 
-    inner = f"{CMD} run gate -- sh -c 'head -c 6000000 /dev/zero > \"$TMPDIR/x\"'"
-    s.run([CMD, "run", "qc", "--", "sh", "-c", inner])
-    qc = need_of(s.run([CMD, "need", "qc"]).out)
+    inner = f"{cmd} run gate -- sh -c 'head -c 6000000 /dev/zero > \"$TMPDIR/x\"'"
+    s.run([cmd, "run", "qc", "--", "sh", "-c", inner])
+    qc = need_of(s.run([cmd, "need", "qc"]).out)
     assert float(str(qc["peak"])) > 5.6, f"its gate wrote 6 MB, qc peak {qc}"
-    two = need_of(s.run([CMD, "need", "gate"]).out)
+    two = need_of(s.run([cmd, "need", "gate"]).out)
     assert two["count"] == 2, two
     assert 5.6 < float(str(two["peak"])) < 6.2, two
 
     # a worked example, in a state dir of its own: a recorded 4 MiB gate peak needs 5.0 MB
     s.env["XDG_STATE_HOME"] = str(s.root / "state-worked")
     huge(s, "gate", 4 << 20)
-    worked = s.run([CMD, "need", "gate"]).out
+    worked = s.run([cmd, "need", "gate"]).out
     assert "need: 5.0 MB for a gate run (peak 4.0 MB + 25% margin;" in worked, worked
 
 
 def refused(s: Scratch) -> None:
     f = world(s)
+    cmd = memory_kit(s)
     began = s.root / "began"
     with (s.root / "out").open("w") as out:
         live = subprocess.Popen(
-            [CMD, "run", "qc", "--", "sh", "-c", f'touch "{began}"; exec sleep 60'],
+            [cmd, "run", "qc", "--", "sh", "-c", f'touch "{began}"; exec sleep 60'],
             env=s.env,
             stdout=out,
             stderr=subprocess.STDOUT,
@@ -151,7 +154,7 @@ def refused(s: Scratch) -> None:
         )
         dead = subprocess.Popen(
             [
-                CMD,
+                cmd,
                 "run",
                 "gate",
                 "--",
@@ -177,7 +180,7 @@ def refused(s: Scratch) -> None:
         (s.root / "beside" / "big").write_bytes(b"\0" * 5_000_000)
         huge(s, "gate")
 
-        got = s.run([CMD, "need", "gate"], want=75).out
+        got = s.run([cmd, "need", "gate"], want=75).out
         df_line(got)
         n = need_of(got)
         assert (n["start"], n["cwd"]) == ("2026-12-06T00:00:00Z", "/elsewhere"), n
@@ -194,41 +197,43 @@ def refused(s: Scratch) -> None:
         assert " 4.8 MB  " in beside[0], got
 
         t = time.monotonic()
-        ran = s.run([CMD, "run", "gate", "--", "touch", str(s.root / "ran")], want=75)
+        ran = s.run([cmd, "run", "gate", "--", "touch", str(s.root / "ran")], want=75)
         assert time.monotonic() - t < 30, "want the refusal at once"
         assert not (s.root / "ran").exists(), "refused, yet its command ran"
         assert "run gate: refused, the free space is below a gate run's need" in ran.err, ran
         assert "short: " in ran.err, ran
         assert str(s.root / "beside") in ran.err, ran
         df_line(ran.err.split("nothing run\n", 1)[1])
-        s.run([CMD, "run", "qc", "--", "touch", str(s.root / "ran")])
+        s.run([cmd, "run", "qc", "--", "touch", str(s.root / "ran")])
         assert (s.root / "ran").exists(), "a qc run, no qc peak over the free space, never ran"
     finally:
         os.killpg(live.pid, signal.SIGTERM)
         live.wait()
 
 
-MEMORY_BUDGET = """[oom_score_adj]
+MEMORY_BUDGET = """memory_wait_seconds = 2
+agent_start_seconds = 30
+[oom_score_adj]
 run = 900
 worker = 700
 supervisor = 500
 [memory_need]
-run = 3221225472
-worker = 524288000
-supervisor = 1073741824
+run = 3145728
+worker = 2097152
+supervisor = 4194304
 """
 
 
-def memory_kit(s: Scratch) -> str:
-    """A kit copy of what `need` reads (the command, herdr_scope.py, gate-budget.toml with
-    MEMORY_BUDGET's seeded defaults); its command's path."""
-    k = s.root / "kit"
+def memory_kit(s: Scratch, budget: str = MEMORY_BUDGET) -> str:
+    """A kit copy of what `need` reads (the command, herdr_scope.py, gate-budget.toml BUDGET,
+    by default MEMORY_BUDGET's seeded defaults and a 2 s memory wait); its command's path."""
+    k = s.root / "memory-kit"
     assets = k / ".agents" / "skills" / "herdr-comms" / "assets"
     assets.mkdir(parents=True)
     (k / "scripts").mkdir()
     shutil.copy2(ROOT / "scripts" / "octo-feather-scratch", k / "scripts")
     shutil.copy2(ROOT / ".agents/skills/herdr-comms/assets/herdr_scope.py", assets)
-    (k / "gate-budget.toml").write_text(MEMORY_BUDGET)
+    (k / "gate-budget.toml").write_text(budget)
     return str(k / "scripts" / "octo-feather-scratch")
 
 
@@ -246,14 +251,14 @@ def memory(s: Scratch) -> None:
     fresh = s.run([cmd, "need", "gate"]).out
     assert "need: 2.0 GB for a gate run (the default 2.0 GB: no gate run measured yet" in fresh
     assert (
-        "memory: 3.0 GB for a gate run (the seeded default for a run, gate-budget.toml"
+        "memory: 3.0 MB for a gate run (the seeded default for a run, gate-budget.toml"
         f" [memory_need] run; no gate run with a memory peak in {peaks})"
     ) in fresh, fresh
     for role, n, cls in (
-        ("implementer", "500.0 MB", "worker"),
-        ("supervisor", "1.0 GB", "supervisor"),
+        ("implementer", "2.0 MB", "worker"),
+        ("supervisor", "4.0 MB", "supervisor"),
     ):
-        got = s.run([cmd, "need", "--role", role]).out
+        got = s.run([cmd, "need", "--role", role]).out.splitlines()[0]
         assert got == (
             f"memory: {n} for role {role} (the seeded default of its class {cls}, gate-budget.toml"
             f" [memory_need] {cls}; no {role} agent's peak in {peaks})"
@@ -282,14 +287,24 @@ def memory(s: Scratch) -> None:
     ) in got, got
     assert "need: 2.5 MB for a gate run (peak 2.0 MB + 25% margin;" in got, got
 
-    agent_line(s, cmd, "implementer", "w1:p1", 200 << 20)
-    agent_line(s, cmd, "implementer", "w1:p2", 300 << 20)
+    agent_line(s, cmd, "implementer", "w1:p1", 1 << 20)
+    agent_line(s, cmd, "implementer", "w1:p2", 3 << 19)
     agent_line(s, cmd, "code-reviewer", "w1:p3", 900 << 20)
-    got = s.run([cmd, "need", "--role", "implementer"]).out
+    got = s.run([cmd, "need", "--role", "implementer"]).out.splitlines()[0]
     assert re.fullmatch(
-        r"memory: 375\.0 MB for role implementer \(memory peak 300\.0 MB \+ 25% margin; the"
-        r" largest of 2 implementer agents in the last 7 days: pane w1:p2, session s-2,"
-        rf" ended close at \S+Z; line 4 of {re.escape(str(peaks))}\)",
+        r"memory: 2\.0 MB for role implementer \(the seeded default of its class worker,"
+        r" gate-budget\.toml \[memory_need\] worker, its floor; over the recorded 1\.9 MB"
+        r" \(memory peak 1\.5 MB \+ 25% margin; the largest of 2 implementer agents in the last 7"
+        r" days: pane w1:p2, session s-2, ended close at \S+Z; line 4 of"
+        rf" {re.escape(str(peaks))}\)\)",
+        got,
+    ), got
+    agent_line(s, cmd, "implementer", "w1:p4", 4 << 20)
+    got = s.run([cmd, "need", "--role", "implementer"]).out.splitlines()[0]
+    assert re.fullmatch(
+        r"memory: 5\.0 MB for role implementer \(memory peak 4\.0 MB \+ 25% margin; the"
+        r" largest of 3 implementer agents in the last 7 days: pane w1:p4, session s-4,"
+        rf" ended close at \S+Z; line 6 of {re.escape(str(peaks))}\)",
         got,
     ), got
     assert (
@@ -314,7 +329,7 @@ def check_tests(s: Scratch) -> None:
     assert green.returncode == 0, (
         f"green gate: exit {green.returncode}\n{green.stdout}{green.stderr}"
     )
-    measured = need_of(s.run([CMD, "need", "gate"], env=e).out)
+    measured = need_of(s.run([memory_kit(s), "need", "gate"], env=e).out)
     assert (measured["count"], measured["cwd"]) == (1, str(k)), measured
     huge(s, "gate")
     (s.root / "probe").write_text("")

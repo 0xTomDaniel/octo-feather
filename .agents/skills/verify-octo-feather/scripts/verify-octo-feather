@@ -6910,7 +6910,8 @@ def drive_scratch_roots(f: Feature) -> None:
     live run's root, an unmarked dir not at all; `sweep` removes only the stale one, naming it with its size. A run's
     disk need (#1513): `need gate` follows the live run's recorded peak; with a peak no filesystem holds recorded, it
     refuses (75) with the df line, the need, its source run and the holders. #1611: the memory need beside it, and an
-    agent role's (`need --role`), from its class's seeded default, then from a recorded agent line. #1515: the same stale root and sweep for a
+    agent role's (`need --role`), from its class's seeded default, then from a recorded agent line, never below that
+    default (#1621), each with the memory check a start makes (drive_admission: a run waiting, then refused). #1515: the same stale root and sweep for a
     killed qa run's root, kind qa; a checkout's root stays while its checkout exists, swept once gone."""
     sc = RUN_DIR / "scratch" / "scratch-roots"
     shutil.rmtree(sc, ignore_errors=True)
@@ -6962,7 +6963,7 @@ def drive_scratch_roots(f: Feature) -> None:
     f.run("after", "octo-feather-scratch", "list")
     f.check("after", lambda c: c.code == 0 and c.out == f"no factory scratch roots in {fac}\n")
     f.run("need", "octo-feather-scratch", "need", "gate")
-    f.check("need", lambda c: c.code == 0 and c.out.startswith("Filesystem ")
+    f.check("need", lambda c: c.code in (0, 75) and c.out.startswith("Filesystem ")
             and re.search(r"^free: [0-9.]+ [KMG]?B on the filesystem holding ", c.out, re.MULTILINE)
             and re.search(r"^need: [0-9.]+ [KMG]?B for a gate run \(peak [0-9.]+ [KMG]?B \+ 25% margin; the largest of 1 "
                           rf"gate run in the last 7 days: started \S+ in {re.escape(str(sc))}, exit 143;", c.out, re.MULTILINE)
@@ -6970,22 +6971,37 @@ def drive_scratch_roots(f: Feature) -> None:
                           rf"the largest of 1 gate run with a memory peak in the last 7 days: started \S+ in {re.escape(str(sc))}, "
                           r"exit 143; line 1 of \S+|the seeded default for a run, gate-budget.toml \[memory_need\] run; no gate "
                           r"run with a memory peak in \S+)\)$", c.out, re.MULTILINE)
+            and re.search(MEMORY_CHECK + r"(admitted: .* a gate run would start now|short: .* a gate run would wait up to \d+ s "
+                          r"\(gate-budget.toml memory_wait_seconds\), then refuse)$", c.out, re.MULTILINE)
             and c.out.endswith("enough: the free space covers the need\n"))
     # An agent role's memory need (#1611): its class's seeded default, then a recorded agent line's peak.
     peaks = sc / "state" / "octo-feather" / "scratch-peaks.jsonl"
     f.run("need-role", "octo-feather-scratch", "need", "--role", "implementer")
-    f.check("need-role", lambda c: c.code == 0 and re.fullmatch(
+    f.check("need-role", lambda c: c.code in (0, 75) and re.match(
         r"memory: [0-9.]+ [KMG]?B for role implementer \(the seeded default of its class worker, gate-budget.toml "
-        rf"\[memory_need\] worker; no implementer agent's peak in {re.escape(str(peaks))}\)\n", c.out))
+        rf"\[memory_need\] worker; no implementer agent's peak in {re.escape(str(peaks))}\)\n" + MEMORY_CHECK
+        + r"(admitted: .* a spawn of role implementer would start now\n|short: [\s\S]*)$", c.out)
+        and (c.code == 0) == ("\nadmitted: " in c.out))
     output([f.s.kit, "octo-feather-scratch", "agent-peak", "--role=implementer", "--class=worker", "--pane=w1:p2",
             "--session=s-2", "--scope=octo-feather-agent-w1:p2-0123abcd.scope", "--memory-peak=314572800",
             "--ended=close"], env=env)
     line = len(peaks.read_text().splitlines())
     f.run("need-role-peak", "octo-feather-scratch", "need", "--role", "implementer")
-    f.check("need-role-peak", lambda c: c.code == 0 and re.fullmatch(
-        r"memory: 375\.0 MB for role implementer \(memory peak 300\.0 MB \+ 25% margin; the largest of 1 implementer "
-        r"agent in the last 7 days: pane w1:p2, session s-2, ended close at \S+Z; "
-        rf"line {line} of {re.escape(str(peaks))}\)\n", c.out))
+    f.check("need-role-peak", lambda c: c.code in (0, 75) and re.match(
+        r"memory: [0-9.]+ [KMG]?B for role implementer \(the seeded default of its class worker, gate-budget.toml "
+        r"\[memory_need\] worker, its floor; over the recorded 375\.0 MB \(memory peak 300\.0 MB \+ 25% margin; the "
+        r"largest of 1 implementer agent in the last 7 days: pane w1:p2, session s-2, ended close at \S+Z; "
+        rf"line {line} of {re.escape(str(peaks))}\)\)\n", c.out))
+    # Above its class's floor (#1621), a recorded peak sets it.
+    output([f.s.kit, "octo-feather-scratch", "agent-peak", "--role=implementer", "--class=worker", "--pane=w1:p3",
+            "--session=s-3", "--scope=octo-feather-agent-w1:p3-0123abcd.scope", "--memory-peak=1073741824",
+            "--ended=close"], env=env)
+    f.run("need-role-over", "octo-feather-scratch", "need", "--role", "implementer")
+    f.check("need-role-over", lambda c: c.code in (0, 75) and re.match(
+        r"memory: 1\.2 GB for role implementer \(memory peak 1\.0 GB \+ 25% margin; the largest of 2 implementer "
+        r"agents in the last 7 days: pane w1:p3, session s-3, ended close at \S+Z; "
+        rf"line {line + 1} of {re.escape(str(peaks))}\)\n" + MEMORY_CHECK, c.out))
+    drive_admission(f, sc)
     huge = {"kind": "gate", "start": "2026-12-06T00:00:00Z", "end": time.time(), "cwd": "/elsewhere", "pid": 1,
             "exit": 0, "peak": 1 << 60, "samples": 1, "parent": None}
     with (sc / "state" / "octo-feather" / "scratch-peaks.jsonl").open("a") as out:
@@ -7033,6 +7049,54 @@ def drive_scratch_roots(f: Feature) -> None:
             and [e.name for e in fac.iterdir()] == ["gate.unmarked"])
     drive_agent_roots(f)
     say(f"scratch-roots evidence: {f.d}")
+
+
+# The memory check's reckoning line (octo-feather-scratch --help, Memory admission), then its reservations.
+MEMORY_CHECK = (r"available: -?[0-9.]+ [KMG]?B = MemAvailable \(/proc/meminfo\) [0-9.]+ [KMG]?B - [0-9.]+ [KMG]?B reserved by \d+ "
+                r"kit scopes? starting or running \(each max\(0, its need - its memory\.current\)\):?\n(  .*\n)*")
+
+
+def drive_admission(f: Feature, sc: Path) -> None:
+    """Memory admission (#1621): a probe run whose recorded memory peak no box holds, started in a plain scope of the
+    user's systemd manager (inside no run: the drive itself runs under `run verify`), from a copy of the kit's command
+    whose gate-budget.toml waits 2 s: it waits, is refused, exit 75, its command never run, naming its need and source,
+    the available memory and its reckoning and the holders; its one notice logged in the state dir (no director pane in
+    the drive's state: not told, named)."""
+    k = sc / "kit"
+    assets = k / ".agents" / "skills" / "herdr-comms" / "assets"
+    assets.mkdir(parents=True)
+    (k / "scripts").mkdir()
+    shutil.copy2(Path(f.s.repo) / "scripts" / "octo-feather-scratch", k / "scripts")
+    shutil.copy2(Path(f.s.repo) / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr_scope.py", assets)
+    budget = (Path(f.s.repo) / "gate-budget.toml").read_text()
+    (k / "gate-budget.toml").write_text(re.sub(r"^memory_wait_seconds = \d+$", "memory_wait_seconds = 2", budget,
+                                               flags=re.MULTILINE))
+    state = sc / "state" / "octo-feather"
+    huge = {"kind": "probe", "start": "2026-12-08T00:00:00Z", "end": time.time(), "cwd": "/elsewhere", "pid": 1,
+            "exit": 0, "peak": 1 << 20, "memory_peak": 1 << 50, "samples": 1, "parent": None}
+    with (state / "scratch-peaks.jsonl").open("a") as out:
+        out.write(json.dumps(huge) + "\n")
+    line = len((state / "scratch-peaks.jsonl").read_text().splitlines())
+    f.pre = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit",
+             f"octo-feather-verify-{os.urandom(4).hex()}.scope"]
+    try:
+        f.run("admit-refused", str(k / "scripts" / "octo-feather-scratch"), "run", "probe", "--", "touch", "ran")
+    finally:
+        f.pre = []
+    log = state / "scratch-memory.log"
+    f.obs("admit-refused", "log", log.read_text() if log.is_file() else "")
+    f.check("admit-refused", lambda c: c.code == 75
+            and re.search(r"^octo-feather-scratch: a probe run in \S+ \(pid \d+\): waits for memory, up to 2 s "
+                          r"\(gate-budget.toml memory_wait_seconds\)$", c.err, re.MULTILINE)
+            and "a probe run in " in c.err and "refused after 2 s: its memory need exceeds the available memory; not "
+            "started" in c.err
+            and re.search(r"^memory: 1310720\.0 GB for a probe run in .* \(memory peak 1048576\.0 GB \+ 25% margin; .*; "
+                          rf"line {line} of \S+\)\n" + MEMORY_CHECK + r"short: [0-9.]+ GB more available memory needed\n"
+                          r"(holders, the kit's scopes by memory\.current:|holders: no kit scope)", c.err, re.MULTILINE)
+            and "the largest other cgroups by memory.current (of /sys/fs/cgroup):" in c.err
+            and re.fullmatch(r"\S+Z memory: octo-feather-scratch: a probe run in \S+ \(pid \d+\) waits for memory, up "
+                             r"to 2 s, then is refused: need 1310720\.0 GB .*\(not told: no director pane: .*\)\n",
+                             c.o["log"]))
 
 
 def drive_agent_roots(f: Feature) -> None:

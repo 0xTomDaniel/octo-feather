@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""herdr_scope.py adopt PANE ROLE | close TAB|SPACE | park PANE: an agent's own systemd user scope
-(#1000), and parking it (#1001).
+"""herdr_scope.py adopt PANE ROLE NAME | close TAB|SPACE | park PANE: an agent's own systemd user
+scope (#1000), and parking it (#1001).
 
 The rule (the scoped launch, owned teardown, unowned panes, the no-manager refusal and the
 macOS limit; park's metadata and refusals): herdr-comms SKILL.md, Spawn an agent, Close an agent
 or a lane space, and Park an idle agent.
 
-adopt PANE ROLE (herdr-spawn's step, before agent start): PANE's shell adopted into a new scope
+adopt PANE ROLE NAME (herdr-spawn's step, before agent start): PANE's shell adopted into a new scope
 octo-feather-agent-PANE-<hex>.scope, waited until active, with ROLE's out-of-memory preference
 (#1557: its oom_score_adj on every member, the scope's OOMPolicy=continue; what each means:
-herdr-comms SKILL.md, Spawn an agent). Exit 0 scoped, or unscoped on macOS; 69 the Linux
-refusal, busctl's own error or the preference not set, and the need on stderr; 76 Herdr's answer
-malformed; Herdr's own exit when it fails. Closing the tab is the caller's.
+herdr-comms SKILL.md, Spawn an agent), and ROLE, the agent's NAME and its start time written on its
+cgroup (ROLE_ATTR, NAME_ATTR, STARTED_ATTR), where octo-feather-scratch reads them for its memory
+reservations and holders (its --help, Memory admission; #1621). Exit 0 scoped, or unscoped on macOS;
+69 the Linux refusal, busctl's own error, the preference or the labels not set, and the need on
+stderr; 76 Herdr's answer malformed; Herdr's own exit when it fails. Closing the tab is the
+caller's.
 
 close TAB|SPACE (herdr-close's plain close): prints `tab=|space=ID ..._close_rc=RC killed=N
 [memory_peak=PANE=BYTES|unreadable,...] [unowned=PANE,...]` and exits RC, Herdr's close status;
@@ -68,6 +71,10 @@ PREFIX = "octo-feather-agent-"
 # cgroup naming the agent scope it is bound to (that scope's cgroup path), written as it starts.
 RUN_SCOPE = re.compile(r"octo-feather-run-[a-z][a-z0-9-]*-[0-9a-f]{8}\.scope")
 BOUND = "user.octo-feather.agent"
+# The extended attributes on an agent scope's cgroup naming its role, its Herdr name and when it
+# started (seconds since the epoch), written by adopt.
+ROLE_ATTR, NAME_ATTR = "user.octo-feather.role", "user.octo-feather.name"
+STARTED_ATTR = "user.octo-feather.started"
 ENVELOPE = {"id", "result"}
 # Herdr 0.9.5 PaneInfo: its fields, and the required ones.
 PANE_FIELDS = {
@@ -382,11 +389,11 @@ def prefer(pids: list[int], adj: int) -> str:
     return ""
 
 
-def adopt(pane: str, role: str) -> int:
-    """PANE's shell into a new agent scope with ROLE's out-of-memory preference (module
-    docstring). The one place an agent's launch is decided: macOS unscoped; on Linux a failed
-    adoption refuses, the one branch that could become an unscoped launch (owner question open,
-    #1000)."""
+def adopt(pane: str, role: str, name: str) -> int:
+    """PANE's shell into a new agent scope with ROLE's out-of-memory preference, labelled with
+    ROLE and NAME (module docstring). The one place an agent's launch is decided: macOS unscoped;
+    on Linux a failed adoption refuses, the one branch that could become an unscoped launch (owner
+    question open, #1000)."""
     if platform.system() == "Darwin":
         return 0
     pid = shell_pid(pane)
@@ -401,7 +408,7 @@ def adopt(pane: str, role: str) -> int:
         # systemd-run cannot adopt a running pid, and agent start types `pi ARGS` itself.
         why = start_scope(unit, [pid])
         if not why:
-            return sweep(pid, pane, unit, adj)
+            return sweep(pid, pane, unit, adj, (role, name, str(int(time.time()))))
     uid = os.getuid()
     sys.stderr.write(
         f"herdr-spawn: could not start the agent in its own systemd user scope ({why}); it needs a"
@@ -439,18 +446,30 @@ def start_scope(unit: str, pids: list[int], extra: tuple[tuple[str, ...], ...] =
     return f"{unit} never became active"
 
 
-def sweep(pid: int, pane: str, unit: str, adj: int) -> int:
-    """ADJ on every member of UNIT, PID's new scope (any forked before PID had it); 0, or the
-    refusal."""
+def sweep(pid: int, pane: str, unit: str, adj: int, labels: tuple[str, str, str]) -> int:
+    """ADJ on every member of UNIT, PID's new scope (any forked before PID had it), and LABELS,
+    its role, name and start time, on its cgroup; 0, or the refusal."""
     cg = scope_of(pid, pane) or ""
     try:
         pids = Path(f"/sys/fs/cgroup{cg}/cgroup.procs").read_text().split() if cg else []
     except OSError:
         pids = []
     bad = prefer([int(x) for x in pids], adj) if cg.endswith(f"/{unit}") else ""
-    if not bad:
+    if bad:
+        return unpreferred(bad)
+    if not cg.endswith(f"/{unit}"):
         return 0
-    return unpreferred(bad)
+    try:
+        for attr, v in zip((ROLE_ATTR, NAME_ATTR, STARTED_ATTR), labels, strict=True):
+            os.setxattr(f"/sys/fs/cgroup{cg}", attr, v.encode())
+    except OSError as e:
+        sys.stderr.write(
+            f"herdr-spawn: could not write {ROLE_ATTR}, {NAME_ATTR}, {STARTED_ATTR} on {unit}"
+            f" ({e}); not started unlabelled, or octo-feather-scratch's memory admission could not"
+            " reckon it\n"
+        )
+        return REFUSED
+    return 0
 
 
 def unpreferred(bad: str) -> int:
@@ -751,7 +770,7 @@ def close_recorded(target: str) -> int:
 
 
 def main() -> int:
-    want = 4 if sys.argv[1:2] == ["adopt"] else 3
+    want = 5 if sys.argv[1:2] == ["adopt"] else 3
     if len(sys.argv) != want or sys.argv[1] not in ("adopt", "close", "park"):
         sys.stderr.write(__doc__ or "")
         return 64
@@ -761,7 +780,7 @@ def main() -> int:
     )
     try:
         if verb == "adopt":
-            return adopt(arg, sys.argv[3])
+            return adopt(arg, sys.argv[3], sys.argv[4])
         return {"close": close_recorded, "park": park}[verb](arg)
     except HerdrFailedError as e:
         sys.stderr.write(f"{who}: {e}; {after}\n")

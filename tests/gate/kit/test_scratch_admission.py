@@ -1,0 +1,59 @@
+"""The pytest items of tests/gate/kit/scratch_admission.py's scenarios (what they prove: its
+docstring), each run as that file's command through `case` (tests/gate/kit/conftest.py). End to
+end: each start runs in a plain scope of the box's real systemd user manager (CI: linger,
+.github/workflows), so it is inside no run; where none answers (a container, macOS) these skip,
+named."""
+
+import subprocess
+import sys
+from collections.abc import Callable
+
+import pytest
+from scratch_admission import demo, nested, refused, spawn_refused
+
+Case = Callable[..., None]
+PROBE = [
+    "busctl",
+    "--user",
+    "get-property",
+    "org.freedesktop.systemd1",
+    "/org/freedesktop/systemd1",
+]
+
+
+def _manager() -> bool:
+    """This user's systemd manager answers on its bus (as octo-feather-scratch asks it)."""
+    if sys.platform == "darwin":
+        return False
+    try:
+        cmd = [*PROBE, "org.freedesktop.systemd1.Manager", "Version"]
+        return subprocess.run(cmd, capture_output=True, check=False).returncode == 0
+    except OSError:
+        return False
+
+
+scoped_box = pytest.mark.skipif(not _manager(), reason="no reachable systemd user manager")
+
+
+@pytest.mark.e2e
+@scoped_box
+def test_demo(case: Case) -> None:
+    case(demo)
+
+
+@pytest.mark.e2e
+@scoped_box
+def test_refused(case: Case) -> None:
+    case(refused)
+
+
+@pytest.mark.e2e
+@scoped_box
+def test_nested(case: Case) -> None:
+    case(nested)
+
+
+@pytest.mark.e2e
+@scoped_box
+def test_spawn_refused(case: Case) -> None:
+    case(spawn_refused)
