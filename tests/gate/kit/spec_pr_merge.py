@@ -36,6 +36,7 @@ import json
 import os
 import shutil
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import tomllib
@@ -43,8 +44,6 @@ from spec_pr import Target, live_loop, publish
 from testkit import FIXTURES, HERE, ROOT, clock, kit, main
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from testkit import Ran, Scratch
 
 LANE = kit("octo-feather-lane")
@@ -116,10 +115,18 @@ def edited(calls: list[Recording]) -> tuple[str, str]:
 
 
 class World:
-    """S's state dir STATE (XDG_STATE_HOME) made the merge's world (module docstring)."""
+    """S made the merge's world (module docstring), its state dir under XDG_STATE_HOME STATE. Built
+    before any command runs: it drops the caller's Herdr and octo-feather environment (a Herdr
+    session, as the qc capture's HERDR_SESSION, moves the state dir: octo-feather-state), and
+    TOP is the state dir the kit's octo-feather-state then names."""
 
     def __init__(self, s: Scratch, state: Path) -> None:
-        self.s, self.top = s, state / "octo-feather"
+        for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
+            if k != "OCTO_FEATHER_SCRATCH":
+                s.env.pop(k)
+        s.env["XDG_STATE_HOME"] = str(state)
+        self.s, self.top = s, Path(s.run([kit("octo-feather-state")]).out)
+        assert self.top == state / "octo-feather", self.top
         (self.top / "lanes").mkdir(parents=True, exist_ok=True)
         (self.top / "director.toml").write_text('pane = "w9:p99"\n')
         (self.top / "lanes" / "gh8.toml").write_text(
@@ -143,9 +150,6 @@ class World:
         install = s.root / "kit"
         s.git(s.root, "init", "-q", str(install))
         s.git(install, "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather")
-        for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
-            if k != "OCTO_FEATHER_SCRATCH":
-                s.env.pop(k)
         s.env |= {
             "FAKE_HERDR": str(self.herdr),
             "OCTO_FEATHER_KIT_INSTALL": str(install),
@@ -194,10 +198,11 @@ def relay_merge(s: Scratch) -> None:
     spec-prs/archive/live-loop-90.toml, and the director gets the end: the main CI read, the kit
     refresh, the lanes told. gh is asked exactly the recorded calls; no record enters lanes/."""
     t = Target(s, "spec/live-loop")
+    w = World(s, t.state)
     live_loop(t)
     r, _ = publish(t)
     head = t.git("rev-parse", "HEAD")
-    rec_path = t.state / "octo-feather" / "spec-prs" / "live-loop.toml"
+    rec_path = w.top / "spec-prs" / "live-loop.toml"
     assert f"pr: ok record {rec_path} (#90 at {head[:12]} in {REPO}, written)" in r.out, r.out
     rec = record_of(rec_path)
     assert {k: v for k, v in rec.items() if k != "opened_at"} == {
@@ -208,7 +213,6 @@ def relay_merge(s: Scratch) -> None:
         "head": head,
         "supervisor": "",
     }, rec
-    w = World(s, t.state)
     phases = tape("live-loop")
     t.git("checkout", "-q", "live-loop-base")
     spec = s.root / "spec"
@@ -306,7 +310,6 @@ def tier_one_digest(s: Scratch) -> None:
     )
     assert said.out.startswith("# S "), said.out
     director, spec = s.root / "director", s.root / "spec"
-    s.env["XDG_STATE_HOME"] = str(s.root / "xdg")
     w = World(s, s.root / "xdg")
     phases = tape("main")
     order = ("publish", "edit", "refused", "relay", "merge")
