@@ -7,7 +7,7 @@
         "holding": [
           {
             "kind": "robustness",
-            "planted": "notes.txt.tmp"
+            "planted": "notes.txt"
           }
         ]
       }
