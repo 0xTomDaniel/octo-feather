@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""record-spec-pr-merge live-loop|live-loop-resume|main|main-resume DIR: #1614's recordings of a spec PR merged by the lane commands on
+0xTomDaniel/octo-feather-realcase, the kit's demo repository: the gh tape
+tests/gate/kit/testkit/recordings/spec-pr-merge-<CASE>.json, one list of recordings per phase,
+and the merged base as GitHub left it, recordings/spec-pr-merge-<CASE>-merged.bundle.
+
+CASE live-loop: realcase PR #90, the Spec Chat #25 shaped fixture's spec PR #1613 published on
+live-loop-base (tests/fixtures/spec-pr/build_live_loop.py). The fixture built in DIR/ll, its clone
+w's origin realcase; `octo-feather-spec-pr --notes notes.md` run again for real (the PR already
+open at the fixture's head, its body as #1613 wrote it: nothing written; its run writes the spec
+PR record); then w on live-loop-base, the director's checkout, and spec/live-loop in the linked
+worktree DIR/ll/spec, where each phase runs, gh logged: `edit` the supervisor's `## Merge ask`
+section added to the body (an `Owner decision:` line: tier 3, waiting for the owner); `refused`
+`octo-feather-lane merge 90 <head>`; `relay` `octo-feather-lane relay 90 <head>` in the director's
+pane; `merge` the merge again, merging #90 and running the post-merge routine. Its step 4 stopped
+there: the director's checkout w held the Spec Chat review spools of the pages (untracked
+docs/specs/*.review/, which the fixture writes beside the pages it shapes in w), and the director
+was told the stop. `live-loop-resume DIR` then records the director's fix and rerun: the spools
+moved into the spec worktree, whose pages they review, and `rerun`, `octo-feather-lane post-merge
+90 <head> --lane spec-live-loop --repo <realcase>` in w, the routine resumed at step 4; its phase
+added to the tape.
+
+CASE main: a fresh small spec PR on realcase main (tests/fixtures/spec-pr/build_main_spec.py),
+since the digest lists only merges into the default branch. Realcase main bundled first
+(recordings/spec-pr-merge-main.bundle), the fixture built in DIR/mn from it, origin realcase;
+phases: `publish` `octo-feather-spec-pr <the page>` run for real (it pushes spec/gh1614-merge and
+opens the PR; the page in a dir of its own, as realcase main's docs/specs holds status files of
+older demos that its status check refuses); `edit` the section (tier 1, no owner decision); `merge` `octo-feather-lane merge <n>
+<head>`; `digest` `octo-feather-lane digest <today> --repo <realcase>`. That run (PR #91) found
+the merge waiting for the director's order (open PR #44, the overlap fixture of #1487's demos,
+conflicts with its head), so `merge` refused and the digest listed nothing; `main-resume DIR`
+then records, in the same world, `relay` (the director's relay of that head), `merge` again
+(merged, the routine run) and `digest` again, those phases replacing the first run's `merge`
+(kept as `refused`) and `digest`. (That resume ran before a phase's log was emptied first: its
+`merge` and `digest` logs held the first run's calls too, the first 3 and 9, cut from the tape by
+hand, every recording left as recorded. The first run bundled main alone; its merge order's
+fetches of the open PRs' heads, pull/44, 58 and 65, were bundled with main after, by hand, as
+main_case now does, each head the one its recorded gh pr list names.)
+
+The world each phase runs in is the test's (tests/gate/kit/spec_pr_merge.py World): the state dir
+DIR/<case>/xdg/octo-feather (director.toml pane w9:p99, lane gh8 open on realcase, supervisor
+zt2:p1), the testkit's Herdr stand-in (FAKE_HERDR: the director, gh8's supervisor and the spec
+PR's, zt1:p1, idle) under the kit's herdr-say, a kit install whose origin is the kit's URL. Every
+call goes to the real gh through a logger (the testkit's recording format: the request line,
+`--body-file -` standing as its stdin's text; stdout, stderr, exit; a source naming this script;
+the home path scrubbed to `~`). Writes to GitHub, realcase only: live-loop, #90's body edited and
+#90 merged; main, spec/gh1614-merge pushed, its PR opened, its body edited, it merged.
+"""
+
+import datetime as dt
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+KIT = HERE.parents[1]
+REPO = "0xTomDaniel/octo-feather-realcase"
+REC = KIT / "tests/gate/kit/testkit/recordings"
+TESTKIT = KIT / "tests/gate/kit/testkit"
+ASSETS = KIT / ".agents/skills/herdr-comms/assets"
+LANE = KIT / "scripts/octo-feather-lane"
+SPEC_PR = KIT / "scripts/octo-feather-spec-pr"
+LIVE_NOTES = "Build notes (the shaper's, not spec text): the live-loop fixture of #1613.\n"
+DATES = {"live-loop": "1796700000 +0000", "main": "1796800000 +0000"}
+# the supervisor's section, as agents/supervisor.md has it write one: tier 3 for the live loop
+OWNER = "Owner decision: publish the 20 pages of Spec Chat #25's shape as accepted"
+SUPERVISOR = {"OCTO_FEATHER_ROLE": "supervisor", "OCTO_FEATHER_PARENT": "w9:p99",
+              "HERDR_PANE_ID": "zt1:p1", "HERDR_WORKSPACE_ID": "zt1"}
+DIRECTOR = {"HERDR_PANE_ID": "w9:p99", "HERDR_WORKSPACE_ID": "w9"}
+LOGGER = '''#!/usr/bin/env python3
+import json, os, subprocess, sys
+a = sys.argv[1:]
+piped = "--body-file" in a[:-1] and a[a.index("--body-file") + 1] == "-"
+stdin = sys.stdin.read() if piped else None
+req = list(a)
+if stdin is not None:
+    req[a.index("--body-file") + 1] = json.dumps(stdin)
+p = subprocess.run(["/usr/local/bin/gh", *a], input=stdin, capture_output=True, text=True)
+home = os.path.expanduser("~")
+with open(os.environ["RECORD_LOG"], "a") as f:
+    f.write(json.dumps({"request": " ".join(req), "out": p.stdout.replace(home, "~"),
+                        "err": p.stderr.replace(home, "~"), "exit": p.returncode}) + "\\n")
+sys.stdout.write(p.stdout)
+sys.stderr.write(p.stderr)
+sys.exit(p.returncode)
+'''
+
+
+def sh(*cmd: str, cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
+    p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, check=False)
+    if p.returncode:
+        sys.exit(f"{' '.join(cmd)}: {p.stderr.strip()}")
+    return p.stdout.strip()
+
+
+def section(head: str, *extra: str) -> str:
+    """The `## Merge ask` section the spec PR's supervisor writes at HEAD (no criterion built)."""
+    return "\n".join(["## Merge ask", "", f"Head: {head[:12]}", "Built: none", "Failed: none",
+                      *extra]) + "\n"
+
+
+def world(d: Path) -> dict[str, str]:
+    """The test's world in D (module docstring): the environment every phase runs in."""
+    top = d / "xdg" / "octo-feather"
+    (top / "lanes").mkdir(parents=True, exist_ok=True)
+    (top / "director.toml").write_text('pane = "w9:p99"\n')
+    (top / "lanes" / "gh8.toml").write_text(
+        f'supervisor = "zt2:p1"\nrepository = "{REPO}"\nissue = "gh8"\ngoal = "g"\n'
+        'started_at = "2026-12-08T00:00:00Z"\n')
+    herdr = d / "herdr"
+    herdr.mkdir()
+    agents = {p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0],
+                  "tab_id": f"{p.split(':')[0]}:t1", "agent_status": "idle", "ready_at": 0}
+              for p, n in (("w9:p99", "director"), ("zt2:p1", "gh8"), ("zt1:p1", "spec"))}
+    (herdr / "agents.json").write_text(json.dumps(agents))
+    b = d / "bin"
+    b.mkdir()
+    (b / "gh").write_text(LOGGER)
+    (b / "gh").chmod(0o755)
+    (b / "herdr").symlink_to(TESTKIT / "herdr.py")
+    kit = d / "kit"
+    sh("git", "init", "-q", str(kit))
+    sh("git", "-C", str(kit), "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather")
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(("HERDR_", "OCTO_FEATHER_", "GH_REPO"))}
+    return env | {"XDG_STATE_HOME": str(d / "xdg"), "FAKE_HERDR": str(herdr),
+                  "OCTO_FEATHER_KIT_INSTALL": str(kit),
+                  "PATH": f"{b}{os.pathsep}{ASSETS}{os.pathsep}{os.environ['PATH']}"}
+
+
+def who(date: str) -> dict[str, str]:
+    return {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+            "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+
+
+class Phases:
+    """Each phase's run, its gh calls logged under its name, printed as the demo."""
+
+    def __init__(self, d: Path, env: dict[str, str], case: str) -> None:
+        self.d, self.env, self.case = d, env, case
+        self.tape: dict[str, list[dict[str, object]]] = {}
+        self.version = sh("/usr/local/bin/gh", "--version").splitlines()[0].split()[2]
+
+    def run(self, name: str, cmd: list[str], cwd: Path, *, extra: dict[str, str] | None = None,
+            stdin: str | None = None) -> subprocess.CompletedProcess[str]:
+        log = self.d / f"{name}.jsonl"
+        log.unlink(missing_ok=True)  # a phase run again is that run's calls alone
+        env = {**self.env, **(extra or {}), "RECORD_LOG": str(log)}
+        p = subprocess.run(cmd, cwd=cwd, env=env, input=stdin, capture_output=True, text=True,
+                           check=False)
+        said = f"$ {' '.join(cmd)}  # {name}, exit {p.returncode}\n{p.stdout}{p.stderr}"
+        sys.stdout.write(said)
+        with (self.d / "demo.txt").open("a") as f:
+            f.write(said)
+        now = dt.datetime.now(dt.UTC).isoformat()
+        calls: list[dict[str, object]] = []
+        for line in log.read_text().splitlines() if log.exists() else []:
+            r = json.loads(line)
+            if not isinstance(r, dict) or set(r) != {"request", "out", "err", "exit"}:
+                sys.exit(f"{log}: no logger line: {line[:200]}")
+            r["source"] = {"gh": self.version, "repo": REPO, "command": f"gh {r['request']}",
+                           "date": now[:10], "caller": "implementer gh1612-1614, "
+                           f"evidence/gh1612-merge/record-spec-pr-merge {self.case} {name}, {now}"}
+            calls.append(r)
+        self.tape[name] = calls
+        return p
+
+    def save(self) -> None:
+        (REC / f"spec-pr-merge-{self.case}.json").write_text(json.dumps(self.tape, indent=1) + "\n")
+
+    def load(self) -> None:
+        """The tape this case recorded so far, its phases kept."""
+        self.tape = json.loads((REC / f"spec-pr-merge-{self.case}.json").read_text())
+
+
+def merged_bundle(checkout: Path, base: str, head: str, case: str) -> None:
+    """The base branch as GitHub left it after the merge, past HEAD and the base before it."""
+    sh("git", "-C", str(checkout), "fetch", "-q", "origin", base)
+    m = sh("git", "-C", str(checkout), "rev-parse", "FETCH_HEAD")
+    sh("git", "-C", str(checkout), "update-ref", "refs/heads/merged", m)
+    out = REC / f"spec-pr-merge-{case}-merged.bundle"
+    sh("git", "-C", str(checkout), "bundle", "create", str(out), "merged", f"^{head}", f"^{m}^1")
+
+
+def live_loop(d: Path) -> None:
+    d = d / "ll"
+    sh(str(KIT / "tests/fixtures/spec-pr/build_live_loop.py"), str(d))
+    w = d / "w"
+    sh("git", "-C", str(w), "remote", "set-url", "origin", f"https://github.com/{REPO}.git")
+    sh("git", "-C", str(w), "fetch", "-q", "origin")
+    sh("git", "-C", str(w), "remote", "set-head", "origin", "live-loop-base")
+    env = world(d)
+    (d / "notes.md").write_text(LIVE_NOTES)
+    ph = Phases(d, env, "live-loop")
+    ph.run("publish", [str(SPEC_PR), "--notes", str(d / "notes.md")], w,
+           extra=who(DATES["live-loop"]))
+    head = sh("git", "-C", str(w), "rev-parse", "HEAD")
+    sh("git", "-C", str(w), "checkout", "-q", "live-loop-base")
+    spec = d / "spec"
+    sh("git", "-C", str(w), "worktree", "add", "-q", str(spec), "spec/live-loop")
+    body = json.loads(sh("/usr/local/bin/gh", "pr", "view", "90", "-R", REPO, "--json", "body"))
+    text = f"{body['body'].rstrip()}\n\n{section(head, OWNER)}"
+    ph.run("edit", ["gh", "pr", "edit", "90", "--body-file", "-", "-R", REPO], spec,
+           extra=SUPERVISOR, stdin=text)
+    ph.run("refused", [str(LANE), "merge", "90", head[:12], "--repo", REPO], spec,
+           extra=SUPERVISOR)
+    ph.run("relay", [str(LANE), "relay", "90", head[:12], "--repo", REPO], spec, extra=DIRECTOR)
+    ph.run("merge", [str(LANE), "merge", "90", head[:12], "--repo", REPO], spec,
+           extra=SUPERVISOR)
+    ph.save()
+    merged_bundle(w, "live-loop-base", head, "live-loop")
+
+
+def live_loop_resume(d: Path) -> None:
+    """The director's fix of step 4's stop and its rerun (module docstring), in live-loop's DIR."""
+    d = d / "ll"
+    w, spec = d / "w", d / "spec"
+    for review in sorted((w / "docs" / "specs").glob("*.review")):
+        review.rename(spec / "docs" / "specs" / review.name)
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(("HERDR_", "OCTO_FEATHER_", "GH_REPO"))}
+    env |= {"XDG_STATE_HOME": str(d / "xdg"), "FAKE_HERDR": str(d / "herdr"),
+            "OCTO_FEATHER_KIT_INSTALL": str(d / "kit"),
+            "PATH": f"{d / 'bin'}{os.pathsep}{ASSETS}{os.pathsep}{os.environ['PATH']}"}
+    ph = Phases(d, env, "live-loop")
+    ph.load()
+    head = sh("git", "-C", str(spec), "rev-parse", "HEAD")
+    ph.run("rerun", [str(LANE), "post-merge", "90", head[:12], "--lane", "spec-live-loop",
+                     "--repo", REPO], w, extra=DIRECTOR)
+    ph.save()
+
+
+def main_resume(d: Path) -> None:
+    """The director's relay of the main case's PR and the merge and digest again (module
+    docstring), in main's DIR."""
+    d = d / "mn"
+    director, spec = d / "director", d / "spec"
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(("HERDR_", "OCTO_FEATHER_", "GH_REPO"))}
+    env |= {"XDG_STATE_HOME": str(d / "xdg"), "FAKE_HERDR": str(d / "herdr"),
+            "OCTO_FEATHER_KIT_INSTALL": str(d / "kit"),
+            "PATH": f"{d / 'bin'}{os.pathsep}{ASSETS}{os.pathsep}{os.environ['PATH']}"}
+    ph = Phases(d, env, "main")
+    ph.load()
+    ph.tape["refused"] = ph.tape.pop("merge")
+    ph.tape.pop("digest")
+    head = sh("git", "-C", str(spec), "rev-parse", "HEAD")
+    n = sh("/usr/local/bin/gh", "pr", "view", "spec/gh1614-merge", "-R", REPO, "--json", "number",
+           "--jq", ".number")
+    ph.run("relay", [str(LANE), "relay", n, head[:12], "--repo", REPO], spec, extra=DIRECTOR)
+    ph.run("merge", [str(LANE), "merge", n, head[:12], "--repo", REPO], spec, extra=SUPERVISOR)
+    today = f"{dt.datetime.now(dt.UTC):%Y-%m-%d}"
+    ph.run("digest", [str(LANE), "digest", today, "--repo", REPO], director, extra=DIRECTOR)
+    ph.save()
+    merged_bundle(director, "main", head, "main")
+
+
+def main_case(d: Path) -> None:
+    d = d / "mn"
+    d.mkdir()
+    rc = d / "rc"
+    sh("git", "clone", "-q", f"https://github.com/{REPO}.git", str(rc))
+    bundle = REC / "spec-pr-merge-main.bundle"
+    prs = sh("/usr/local/bin/gh", "pr", "list", "-R", REPO, "--base", "main", "--state", "open",
+             "--json", "number", "--jq", ".[].number").split()
+    pulls = [f"refs/pull/{n}/head" for n in prs]  # the merge order fetches each (build_main_spec)
+    sh("git", "-C", str(rc), "fetch", "-q", "origin", *(f"{x}:{x}" for x in pulls))
+    sh("git", "-C", str(rc), "bundle", "create", str(bundle), "main", *pulls)
+    shutil.rmtree(rc)
+    sh(sys.executable, str(KIT / "tests/fixtures/spec-pr/build_main_spec.py"), str(d), str(bundle))
+    director, spec = d / "director", d / "spec"
+    sh("git", "-C", str(director), "remote", "set-url", "origin", f"https://github.com/{REPO}.git")
+    sh("git", "-C", str(director), "fetch", "-q", "origin")
+    env = world(d)
+    ph = Phases(d, env, "main")
+    page = "docs/specs/gh1614-merge/gh1614-merge.spec.html"  # in its own dir (build_main_spec.py)
+    p = ph.run("publish", [str(SPEC_PR), page], spec, extra=who(DATES["main"]))
+    head = sh("git", "-C", str(spec), "rev-parse", "HEAD")
+    n = sh("/usr/local/bin/gh", "pr", "view", "spec/gh1614-merge", "-R", REPO, "--json", "number",
+           "--jq", ".number")
+    body = json.loads(sh("/usr/local/bin/gh", "pr", "view", n, "-R", REPO, "--json", "body"))
+    text = f"{body['body'].rstrip()}\n\n{section(head)}"
+    ph.run("edit", ["gh", "pr", "edit", n, "--body-file", "-", "-R", REPO], spec,
+           extra=SUPERVISOR, stdin=text)
+    ph.run("merge", [str(LANE), "merge", n, head[:12], "--repo", REPO], spec, extra=SUPERVISOR)
+    today = f"{dt.datetime.now(dt.UTC):%Y-%m-%d}"
+    ph.run("digest", [str(LANE), "digest", today, "--repo", REPO], director, extra=DIRECTOR)
+    ph.save()
+    merged_bundle(director, "main", head, "main")
+    sys.stdout.write(f"publish exit {p.returncode}; PR #{n} at {head}\n")
+
+
+if __name__ == "__main__":
+    cases = {"live-loop": live_loop, "live-loop-resume": live_loop_resume, "main": main_case,
+             "main-resume": main_resume}
+    if len(sys.argv) != 3 or sys.argv[1] not in cases:  # noqa: PLR2004
+        sys.exit(__doc__)
+    root = Path(sys.argv[2]).resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    cases[sys.argv[1]](root)

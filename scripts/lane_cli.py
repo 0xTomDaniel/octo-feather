@@ -6,11 +6,14 @@ import datetime
 import functools
 import importlib.machinery
 import importlib.util
+import json
 import os
 import re
 import shutil
 import subprocess
+import tempfile
 from collections.abc import Iterable
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import cast
 
@@ -160,6 +163,115 @@ def q(v: str) -> str:
 
 def state_dir() -> Path:
     return lanes_dir().parent
+
+
+# --- a spec PR's own record (issue 1614; issue-lifecycle #gates-merge): written by octo-feather-spec-pr, read by
+# relay, merge, the post-merge routine and digest; apart from lanes/, so no reader of lanes/ sees it ---
+
+SPEC_PR = "spec-"  # a spec PR's name in post-merge and the director log: spec-<slug>; no lane key (gh<n>, eng-<n>) takes it
+SPEC_PR_KEYS = {"slug": str, "pr": int, "repository": str, "branch": str, "head": str, "opened_at": str,
+                "supervisor": str}
+
+
+@dataclass(frozen=True)
+class SpecPr:
+    """$(octo-feather-state)/spec-prs/<slug>.toml: the spec PR octo-feather-spec-pr opened on spec/<slug> (its pr
+    step), its repository (OWNER/NAME), branch, the head it published, when the record was first written for that
+    PR (UTC ISO 8601), and the supervisor's pane id ("" until one is named)."""
+
+    slug: str
+    pr: int
+    repository: str
+    branch: str
+    head: str
+    opened_at: str
+    supervisor: str
+
+    @property
+    def name(self) -> str:
+        """Its name in the post-merge records and the director log: spec-<slug>."""
+        return SPEC_PR + self.slug
+
+
+class SpecPrs:
+    """The spec PR records of state dir STATE (one interface for octo-feather-spec-pr, relay, merge, the post-merge
+    routine and digest): open ones in spec-prs/<slug>.toml, archived ones in spec-prs/archive/<slug>-<pr>.toml (one
+    file per PR, so a later spec PR of the same slug never takes an earlier one's place). Every read validates the
+    record whole (exactly SPEC_PR_KEYS, each of its type, an int no bool, the slug and PR its file's); one that is
+    unreadable or no record raises ERR naming the file and the fix. Each write replaces a file whole (a temp file
+    renamed over it)."""
+
+    def __init__(self, state: Path, err: type[Exception]) -> None:
+        self.dir, self._err = state / "spec-prs", err
+
+    def of(self, pr: int) -> SpecPr | None:
+        """The open record whose `pr` is PR; None when none; two or more ERR, naming them."""
+        hits = [r for p in sorted(self.dir.glob("*.toml")) if (r := self._read(p)) is not None and r.pr == pr]
+        if len(hits) > 1:
+            raise self._err(f"spec PR records {', '.join(r.slug + '.toml' for r in hits)} in {self.dir} all have "
+                            f"pr = {pr}: keep it only in its own spec's, then rerun")
+        return hits[0] if hits else None
+
+    def named(self, name: str, pr: int) -> SpecPr | None:
+        """The record of spec PR PR named NAME (spec-<slug>), open or archived; None when NAME is no spec PR's name
+        or neither holds that PR's record."""
+        if not name.startswith(SPEC_PR):
+            return None
+        slug = name.removeprefix(SPEC_PR)
+        for path in (self.dir / f"{slug}.toml", self._archived(slug, pr)):
+            if (rec := self._read(path)) is not None and rec.pr == pr:
+                return rec
+        return None
+
+    def put(self, slug: str, pr: int, repository: str, branch: str, head: str) -> tuple[Path, str]:
+        """Spec PR PR of SLUG published at HEAD, recorded: a record of the same PR keeps its opened_at and
+        supervisor (now, and none, for a new one) and takes HEAD; one of another PR is replaced. The record's path
+        and what happened: written, head rewritten, unchanged, or `was PR #<m>'s`."""
+        path = self.dir / f"{slug}.toml"
+        was = self._read(path)
+        same = was is not None and was.pr == pr
+        at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        opened, sup = (was.opened_at, was.supervisor) if was is not None and same else (at, "")
+        rec = SpecPr(slug, pr, repository, branch, head, opened, sup)
+        if rec == was:
+            return path, "unchanged"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=self.dir, prefix=f".{slug}.", suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:  # TOML basic strings and integers as JSON writes them
+            f.write("".join(f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in asdict(rec).items()))
+        Path(tmp).replace(path)
+        return path, "written" if was is None else "head rewritten" if same else f"was PR #{was.pr}'s"
+
+    def archive(self, rec: SpecPr) -> tuple[Path, bool]:
+        """REC archived: its archived path, and whether this call moved it there (False: it already was)."""
+        to = self._archived(rec.slug, rec.pr)
+        if self._read(to) == rec:
+            return to, False
+        to.parent.mkdir(parents=True, exist_ok=True)
+        (self.dir / f"{rec.slug}.toml").replace(to)
+        return to, True
+
+    def _archived(self, slug: str, pr: int) -> Path:
+        return self.dir / "archive" / f"{slug}-{pr}.toml"
+
+    def _read(self, path: Path) -> SpecPr | None:
+        import tomllib
+        try:
+            raw: dict[str, object] = tomllib.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+            raise self._err(f"spec PR record {path} unreadable ({e}): fix or remove it, then rerun") from e
+        bad = [f"keys {sorted(raw)}, want {sorted(SPEC_PR_KEYS)}"] if set(raw) != set(SPEC_PR_KEYS) else []
+        bad += [f"{k} {raw[k]!r} is no {t.__name__}" for k, t in SPEC_PR_KEYS.items()
+                if k in raw and (not isinstance(raw[k], t) or isinstance(raw[k], bool))]
+        if bad:
+            raise self._err(f"spec PR record {path} is no record ({'; '.join(bad)}): fix or remove it, then rerun")
+        rec = SpecPr(**cast("dict[str, str | int]", raw))  # pyright: ignore[reportArgumentType]
+        if path.stem not in (rec.slug, f"{rec.slug}-{rec.pr}"):  # open: <slug>.toml; archived: <slug>-<pr>.toml
+            raise self._err(f"spec PR record {path} names slug {rec.slug!r} and PR {rec.pr}, not its file's: fix or "
+                            "remove it, then rerun")
+        return rec
 
 
 def director_only(does: str, after: str) -> None:

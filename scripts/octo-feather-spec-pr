@@ -78,6 +78,14 @@ nothing and exits 0. The steps, in order:
             not draft, at HEAD (read again in the ci step's 10 s steps until GitHub shows the
             pushed head), with the body as written. An open PR with another body: gh pr
             edit --body-file, then that same check (a rerun updates the body, never a second PR).
+            Then the spec PR's own record (#1614; issue-lifecycle #gates-merge), apart from the
+            lanes: $(octo-feather-state)/spec-prs/<slug>.toml, slug, pr, repository (gh repo view's
+            OWNER/NAME), branch, head, opened_at (UTC, when first written for that PR) and
+            supervisor ("" until one is named), which octo-feather-lane relay, merge, post-merge and
+            digest read (octo-feather-lane --help, merge). A rerun for the same PR rewrites head and
+            keeps the rest; a record of another PR of the slug is replaced. Prints `pr: ok record
+            <path> (#<n> at <sha12> in <O/R>, written|head rewritten|unchanged|was PR #<m>'s)`; a
+            record there it cannot read refuses, naming it.
   ci        the repo's active .github/workflows (gh api .../actions/workflows; GitHub's dynamic
             ones aside): none prints so and exits 0.
             Else the runs on HEAD, waited for until one shows (10 s steps, 3 minutes at most),
@@ -127,6 +135,7 @@ KIT = Path(__file__).resolve().parent
 # The kit modules beside this script (scripts/correction_lanes.py docstring): the prototype history
 # octo-feather-lane promote reads, one rule for the removing commit both sides check.
 sys.path.insert(0, str(KIT))
+from lane_cli import SpecPrs, state_dir  # noqa: E402
 from lane_promote import candidate_slug, removed, removing_commit  # noqa: E402
 
 ACCEPTED = KIT / "octo-feather-accepted"
@@ -868,6 +877,19 @@ def pr(branch: str, base: str, head: str, title: str, text: str) -> int:
     return n
 
 
+class Unread(Exception):  # noqa: N818 (SpecPrs' refusal, refused at the pr step)
+    """A spec PR record that cannot be read: its message names the file and the fix."""
+
+
+def record(slug: str, n: int, repo: str, branch: str, head: str) -> None:
+    """The spec PR's own record (lane_cli.SpecPrs put), once PR N is open at HEAD."""
+    try:
+        path, done = SpecPrs(state_dir(), Unread).put(slug, n, repo, branch, head)
+    except Unread as e:
+        refuse("pr", str(e), "fix or remove it, rerun")
+    ok("pr", f"record {path} (#{n} at {short(head)} in {repo}, {done})")
+
+
 def runs_on(repo: str, head: str, seen: set[int]) -> list[Run]:
     """The newest run per workflow and event on HEAD (gh lists newest first), once a run not in
     SEEN shows: waited for, bounded."""
@@ -990,6 +1012,7 @@ def main(argv: list[str]) -> int:
     repo = gh("push", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
     push(branch, head)
     n = pr(branch, main_ref.removeprefix("origin/"), head, args.title or f"spec: {a.slug}", text)
+    record(named.group(1), n, repo, branch, head)
     ci(repo, head, n)
     return 0
 
