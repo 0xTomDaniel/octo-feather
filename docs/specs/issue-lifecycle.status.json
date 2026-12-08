@@ -578,6 +578,14 @@
         "tests/gate/kit/lane_merge_calls.py"
       ]
     },
+    "acceptance-ruling-posted": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-ruling-post-refused": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-tier-ruling-unconfirmed": {
       "status": "built",
       "pr": 1269,
