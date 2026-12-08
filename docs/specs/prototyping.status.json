@@ -36,8 +36,8 @@
     "acceptance-spec-pr-artifacts": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T215232Z-530895f0",
-      "commit": "34cf87fdb86f61e6bababd1db7154807506c876b",
+      "record": "20261208T222704Z-a1d83e8b",
+      "commit": "30624b2d7c7f7a9234acd471f64865fe9b139cee",
       "tests": [
         "tests/gate/kit/owner_field.py",
         "tests/gate/kit/spec_pr.py"
@@ -46,8 +46,8 @@
     "acceptance-merge-mode": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T215232Z-3ac32997",
-      "commit": "34cf87fdb86f61e6bababd1db7154807506c876b",
+      "record": "20261208T222704Z-57647f10",
+      "commit": "30624b2d7c7f7a9234acd471f64865fe9b139cee",
       "tests": [
         "tests/gate/kit/merge_mode.py"
       ]
@@ -166,8 +166,8 @@
     "acceptance-build-context": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T215234Z-ffaabcba",
-      "commit": "34cf87fdb86f61e6bababd1db7154807506c876b",
+      "record": "20261208T222706Z-bb954755",
+      "commit": "30624b2d7c7f7a9234acd471f64865fe9b139cee",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
