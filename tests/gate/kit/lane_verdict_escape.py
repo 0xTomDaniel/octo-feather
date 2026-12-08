@@ -32,7 +32,9 @@ it), its starting state set by hand, `at:` this world's files.
            why, the command's without --file refused naming it, with --file app.py and N2
            cleared, app.py's with N2 cleared, again refused (none open); the report lists both
            cleared, none open; gh930's review blocking on that class at app.py is labelled a
-           would-be note again.
+           would-be note again; then, in one second (the testkit clock): app.py's met again
+           by hand, cleared with N2, met again with a third link: that last one is open, the
+           report listing it (review round 5: a same-second sighting after a clear was lost).
   shadow_seen    issue-lifecycle#acceptance-finding-shadow, a block linking a state seen for real
            (#1588, the spec call of 477dafba): gh930's review blocking on two hand-set robustness
            blocks, partial-promotion at notes.txt and lost-edit at app.py with `seen: <url>` (no
@@ -49,7 +51,7 @@ from herdr_messaging import herdr_world
 from lane_ci_start import BASE
 from lane_review_resolution import PR, Lane, build
 from lane_verdict_severe import Tape
-from testkit import Ran, kit, main
+from testkit import Ran, clock, kit, main
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -71,6 +73,8 @@ SEEN = (
 )
 URL = "https://github.com/0xTomDaniel/octo-feather/issues/1462"  # where it was met for real
 URL2 = "https://github.com/0xTomDaniel/octo-feather/issues/1463"
+URL3 = "https://github.com/0xTomDaniel/octo-feather/issues/1464"
+SECOND = "2030-01-01T09:33:52.000+00:00"  # the clock stand-in's now for the reopen steps
 NOTE = f"Would be note: {CLASS} (state set by hand: {PLANTED})\n"
 COMMAND = "octo-feather-lane promote"
 
@@ -214,6 +218,20 @@ def escape_clear(s: Scratch) -> None:
     w.tape.play()
     w.verdict(report)
     w.taped()
+    # met again, cleared, met again, all in one second (the clock's stand-in): the last sighting,
+    # logged after the clear, is open (review round 5 at 54dfc53e, #1591)
+    clock(s, SECOND)
+    w.escape(0, "gh1300", CLASS, "app.py", URL2)
+    w.escape(0, "--clear", CLASS, "app.py", h["n2"])
+    w.escape(0, "gh1300", CLASS, "app.py", URL3)
+    out = s.run([kit("octo-feather-lane"), "report"]).out.split("\n")
+    opened = [x.split(" (lane ", 1)[0] for x in out if x.startswith("  open: ")]
+    assert opened == [f"  open: class {CLASS} at app.py, seen {URL3}"], out
+    ats = [
+        x["at"]
+        for x in map(json.loads, (w.lanes / "gh1300.handoffs.jsonl").read_text().splitlines())
+    ]
+    assert len({a[:19] for a in ats[-3:]}) == 1, f"not one second: {ats}"
 
 
 def shadow_seen(s: Scratch) -> None:
