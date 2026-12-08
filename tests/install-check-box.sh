@@ -9,11 +9,11 @@
 #     OCTO_FEATHER_KIT_INSTALL unset: the kit dir, octo-feather-lane's kit_install()), on a branch or off main NOT ON MAIN; agent-browser's Chrome outside the cache folder ok, under it
 #     UNREADABLE IN THE QC SANDBOX, none MISSING, both naming agent-browser install; ffmpeg ok, absent OPTIONAL with
 #     exit 0; the sharing MANUAL step always. herdr, gh, jq and git absent: MISSING with each install command, exit 1.
-#   gh by the account it acts as (#1521), the testkit's gh over tapes of real gh with two saved github.com accounts
-#     (testkit/recordings/install-check-*-dead.json): the active one working, the other dead: ok naming the active
-#     one and a WARNING naming the dead one and gh auth logout for it, exit 0; the active one dead: FAILED naming it
-#     and gh auth refresh, exit 1. An answer outside schemas/gh-auth-status.schema.json (a wrong type, a field gh never
-#     prints): UNREADABLE naming the field rejected and the fix, no account judged, exit 1.
+#   gh by the account it acts as (#1521), the testkit's gh over tapes of real gh (testkit/recordings/install-check-*-dead.json):
+#     two saved github.com accounts, the active one working, the other dead: ok naming the active one and a WARNING
+#     naming the dead one and gh auth logout for it, exit 0; the active one dead: FAILED naming it and gh auth refresh,
+#     exit 1; GH_TOKEN a token GitHub refuses (no login): FAILED naming GH_TOKEN and its fix, exit 1. An answer
+#     schemas/gh-auth-status.schema.json rejects: UNREADABLE naming the field rejected and the fix, exit 1.
 # Run by `just check`: its scenario `box` in tests/gate/kit/install_check.py, whose box is tests/gate/kit/testkit/install_check.py.
 # Each install-check fact runs once per platform (#1200): on Linux tests/user-mise-ic-box.sh runs this item inside the
 # user-mise fixture (USER_MISE_FIXTURE set), so here it skips (exit 77); on macOS, where user-mise skips, it runs here.

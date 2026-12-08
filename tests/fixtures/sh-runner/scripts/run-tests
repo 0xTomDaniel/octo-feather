@@ -1,0 +1,15 @@
+#!/bin/sh
+# This target's own test runner: each tests/*.sh run with sh, no kit code. Its two hooks, under its own names
+# (qc.toml [capture]): FX_TEST_WRAP, set and not empty, goes before each test's command, then the test's id;
+# FX_TEST_RESULTS names a file it appends one JSON line per test to (case, outcome, seconds).
+set -u
+fails=0
+for f in tests/*.sh; do
+  w=""; [ -z "${FX_TEST_WRAP:-}" ] || w="$FX_TEST_WRAP $f"
+  t0=$(date +%s)
+  # shellcheck disable=SC2086  # the prefix's words, split as the hook says
+  if $w sh "$f"; then o=passed; echo "ok $f"; else o=failed; echo "FAIL $f"; fails=$((fails + 1)); fi
+  [ -z "${FX_TEST_RESULTS:-}" ] \
+    || printf '{"case":"%s","outcome":"%s","seconds":%s}\n' "$f" "$o" "$(($(date +%s) - t0))" >>"$FX_TEST_RESULTS"
+done
+[ "$fails" -eq 0 ]

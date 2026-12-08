@@ -34,8 +34,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261207T202912Z-73fa2089",
-      "commit": "3f94a39de6da13d6c193fb6cf02d9c3e23648067",
+      "record": "20261207T234017Z-9799f481",
+      "commit": "d33276c8f94b2bdc4e152ab2d995a713f4720f48",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -76,8 +76,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261207T202912Z-1ae695d5",
-      "commit": "3f94a39de6da13d6c193fb6cf02d9c3e23648067",
+      "record": "20261207T234019Z-e6679fa0",
+      "commit": "d33276c8f94b2bdc4e152ab2d995a713f4720f48",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -93,8 +93,8 @@
     "acceptance-task-worker-route": {
       "status": "built",
       "pr": 833,
-      "record": "20261207T202913Z-77ebc5ef",
-      "commit": "3f94a39de6da13d6c193fb6cf02d9c3e23648067",
+      "record": "20261207T234020Z-956e210c",
+      "commit": "d33276c8f94b2bdc4e152ab2d995a713f4720f48",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -154,8 +154,8 @@
     "acceptance-stash-guard": {
       "status": "built",
       "pr": 1309,
-      "record": "20261207T104457Z-e0dbd6e3",
-      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
+      "record": "20261207T215127Z-55921c25",
+      "commit": "9239d516db425eb6a1b42ef6a0311d79ea013f4c",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
@@ -163,8 +163,8 @@
     "acceptance-stash-guard-private-path": {
       "status": "built",
       "pr": 1324,
-      "record": "20261207T104457Z-59f72a5d",
-      "commit": "72f78588d2d7054389738efbf773f2f9cbfd4274",
+      "record": "20261207T215127Z-763d6219",
+      "commit": "9239d516db425eb6a1b42ef6a0311d79ea013f4c",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]

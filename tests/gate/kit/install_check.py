@@ -209,7 +209,8 @@ def gh_accounts(b: Box) -> None:
     """gh judged by the account it acts as (#1521), over tapes of real gh with two saved
     github.com accounts: the active one working and the other dead, ok naming the active one
     and a WARNING naming the dead one and its removal, exit 0; the active one dead, FAILED
-    naming it and its fix, exit 1."""
+    naming it and its fix, exit 1; GH_TOKEN set to a token GitHub refuses (no login, gh's
+    answer), FAILED naming the token source and its fix, exit 1."""
     rec = GH_TAPE.parent
     bad = "HTTP 401: Bad credentials (https://api.github.com/)"
     b.tape(rec / "install-check-inactive-dead.json")
@@ -228,14 +229,21 @@ def gh_accounts(b: Box) -> None:
         f"gh     FAILED octo-dead on github.com, the active account gh acts as: {bad}; "
         "re-authenticate it: gh auth refresh -h github.com"
     ), f"active account dead: no FAILED line naming it and its fix: {out.text}"
+    b.tape(rec / "install-check-env-token-dead.json")
+    out = b.check(1, b.gh_target)
+    assert out.full(
+        r"gh     FAILED the token in GH_TOKEN on github\.com, the active account gh acts as: "
+        r"non-200 OK status code: 401 Unauthorized body: [^\n]*Bad credentials[^\n]*; set GH_TOKEN "
+        r"to a token GitHub accepts, or unset it so gh uses a saved account \(gh help "
+        r"environment: GH_TOKEN takes precedence over stored credentials\)"
+    ), f"GH_TOKEN refused: no FAILED line naming the token source and its fix: {out.text}"
     gh_malformed(b, rec / "install-check-inactive-dead.json")
     b.tape(GH_TAPE)
 
 
 def gh_malformed(b: Box, real: Path) -> None:
-    """gh's --json hosts answer outside the shape gh documents (schemas/gh-auth-status.schema.json):
-    REAL's answer with the active account's `active` a string, then with a field gh never
-    prints; each UNREADABLE naming the field rejected and the fix, exit 1, no account judged."""
+    """REAL's --json hosts answer altered outside schemas/gh-auth-status.schema.json, two ways:
+    each UNREADABLE naming the field rejected and the fix, exit 1, no account judged."""
     tape = json.loads(real.read_text())
     ask = next(r for r in tape if r["request"] == "auth status --json hosts")
     good = ask["out"]

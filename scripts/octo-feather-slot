@@ -32,8 +32,11 @@
       detached as the queue rule's trigger says; harmless by hand.
   octo-feather-slot hold --kind heavy|eval [--items N] [--if-granted]
       Run by the heavy run's own process (the gate's pytest plugin, tests/gate/heavy_slot.py;
-      octo-feather-qa for eval; tests/lib/user-mise.sh for `just check-user-mise` in its
-      fixture's pane), never by hand. Prints one line on stdout: `free: ...` (exit 0, no
+      octo-feather-gate full around any target's full gate; octo-feather-qa for eval;
+      tests/lib/user-mise.sh for `just check-user-mise` in its fixture's pane), never by hand.
+      --items N: the run's item count (heavy: free at or under heavy_items); none, with heavy: a
+      whole full gate, heavy by construction (quality #recipes-full-any-runner), its run shown
+      as `a whole full gate`, never a count. Prints one line on stdout: `free: ...` (exit 0, no
       slot needed), `nested: ...` (exit 0, an ancestor process holds this kind's slot), or
       `held: ...` (the lock is taken; the command then stays, holding it, until its stdin closes:
       the caller keeps the pipe open for its life, and its exit or crash closes it, so the lock
@@ -58,7 +61,8 @@
 
 The rule (owner ruling #660 2026-11-06, director design, #668). Two independent kinds, each with
 its own grants and locks; they may run together:
-  heavy  a gate run selecting more than heavy_items items (timing is a full run);
+  heavy  a gate run selecting more than heavy_items items (timing is a full run), or a whole
+         full gate (hold without --items: octo-feather-gate full);
          the runs it exempts: quality #recipes-static-first (tests/gate/heavy_slot.py).
   eval   model evals through octo-feather-qa.
 Counts: heavy_slots, eval_slots and heavy_items in the kit's gate-budget.toml (defaults 1, 1 and
