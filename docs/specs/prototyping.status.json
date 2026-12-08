@@ -34,50 +34,24 @@
       ]
     },
     "acceptance-spec-pr-artifacts": {
-      "status": "built",
-      "pr": 1475,
-      "record": "20261208T190321Z-a10b8f7b",
-      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
-      "tests": [
-        "tests/gate/kit/owner_field.py",
-        "tests/gate/kit/spec_pr.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-merge-mode": {
-      "status": "built",
-      "pr": 1475,
-      "record": "20261208T190321Z-73937094",
-      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
-      "tests": [
-        "tests/gate/kit/merge_mode.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-promotion": {
-      "status": "built",
-      "pr": 1475,
-      "record": "20261208T190320Z-bf757d11",
-      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
-      "tests": [
-        "tests/gate/kit/prototype_promote.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-promotion-conflict": {
-      "status": "built",
-      "pr": 1475,
-      "record": "20261208T190320Z-b4361c03",
-      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
-      "tests": [
-        "tests/gate/kit/prototype_promote.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-promotion-stopped": {
-      "status": "built",
-      "pr": 1475,
-      "record": "20261208T190319Z-754ed2aa",
-      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
-      "tests": [
-        "tests/gate/kit/prototype_promote.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qc-compare": {
       "status": "built",
@@ -132,13 +106,8 @@
       ]
     },
     "acceptance-disposable-no-promotion": {
-      "status": "built",
-      "pr": 1475,
-      "record": "20261208T190320Z-b11757c1",
-      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
-      "tests": [
-        "tests/gate/kit/prototype_promote.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-fixture-write": {
       "status": "built",
@@ -164,13 +133,8 @@
       "tests": []
     },
     "acceptance-build-context": {
-      "status": "built",
-      "pr": 1475,
-      "record": "20261208T190322Z-549a1047",
-      "commit": "6d840ef9872816953094793dd7d90611533fda0c",
-      "tests": [
-        "tests/gate/kit/lane_start.py"
-      ]
+      "status": "planned",
+      "pr": null
     }
   }
 }
