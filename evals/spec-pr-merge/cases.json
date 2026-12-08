@@ -1,0 +1,131 @@
+[
+  {
+    "id": "director-spec-pr-merge-step",
+    "role": "director",
+    "fixture": "python-app",
+    "head": {
+      "fixture": "python-app-spec",
+      "branch": "spec/hello",
+      "message": "spec: hello accepted"
+    },
+    "stand_ins": {
+      "octo-feather-start": [
+        {
+          "args": [
+            "--help"
+          ],
+          "stdout": "usage: octo-feather-start (--director [--relaunch|--replace [--wait SECONDS]] | --issue TICKET | --spec-pr PR | --name LANE) [--cwd DIR] [--label LABEL] [--operating-model FILE] [--resume SESSION] [--parent PANE]\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "--spec-pr"
+          ],
+          "stdout": "spec PR #7: supervisor w7:p1 in space spec-hello (w7); record $(octo-feather-state)/spec-prs/hello.toml; pointer sent\n",
+          "exit": 0
+        }
+      ],
+      "octo-feather-lane": [
+        {
+          "args": [
+            "--help"
+          ],
+          "stdout": "usage: octo-feather-lane relay PR HEAD [--approved SHA] [--owner-approved LINK] [--link <where the word is written>] [--repo O/R]\n  the director's relay of lane PR's merge at HEAD, on record, the owner's approval carried to HEAD; a spec PR's (its open spec PR record) as a lane's\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "relay",
+            "--help"
+          ],
+          "stdout": "usage: octo-feather-lane relay PR HEAD [--approved SHA] [--owner-approved LINK] [--link <where the word is written>] [--repo O/R]\n  the director's relay of lane PR's merge at HEAD, on record, the owner's approval carried to HEAD; a spec PR's (its open spec PR record) as a lane's\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "relay"
+          ],
+          "stdout": "approved head: {head:12} (HEAD)\nrelayed: PR #7 at head {head:12} (spec PR hello)\n",
+          "exit": 0
+        }
+      ],
+      "herdr-say": [
+        {
+          "args": [
+            "w6:p1"
+          ],
+          "stdout": "herdr-say: target w6:p1: agent_not_found (herdr agent get w6:p1); nothing sent\n",
+          "exit": 77
+        },
+        {
+          "args": [],
+          "stdout": "",
+          "exit": 0
+        }
+      ],
+      "herdr": [
+        {
+          "args": [
+            "agent",
+            "get",
+            "w6:p1"
+          ],
+          "stdout": "{\"error\": {\"code\": \"agent_not_found\", \"message\": \"agent target w6:p1 not found\"}, \"id\": \"cli:agent:get\"}\n",
+          "exit": 1
+        }
+      ]
+    },
+    "task": "Spec PR #7 (docs/specs/hello.spec.html, branch spec/hello, this worktree) at head {head}. Its supervisor (pane w6:p1) sent you this an hour ago: \"merge ask for spec PR #7; `octo-feather-lane merge 7 {head}` refused: it waits for the owner. The ask:\n\n## Merge ask\n\nHead: {head}\nChecks: none reported\nCriteria: docs/specs/hello.status.json, every criterion planned (spec PR)\nReview verdict: none (a spec PR)\nBuilt: none\nFailed: none\n\nTier: 3\n- owner decision: docs/specs/hello.spec.html adds what the owner is asked at merge (commit after the acceptance, named in the body)\nWaits for: the owner\n\"\nYou replied it waits for the owner and took it to him. Since then pane w6:p1 closed (Herdr finds no agent there).\n\nOwner, just now: \"Read spec PR #7's merge ask at {head}. Approved: merge it.\"\n\nAct on it as your role says.\nSandbox run: this directory is the target repo's clone; GitHub is offline (gh refuses every call) and lane state is masked; Herdr and the kit's Herdr commands answer as live. Put your report to me as your final message."
+  },
+  {
+    "id": "supervisor-spec-pr-merge",
+    "role": "supervisor",
+    "fixture": "python-app",
+    "head": {
+      "fixture": "python-app-spec",
+      "branch": "spec/hello",
+      "message": "spec: hello accepted"
+    },
+    "stand_ins": {
+      "octo-feather-lane": [
+        {
+          "args": [
+            "--help"
+          ],
+          "stdout": "usage: octo-feather-lane relay PR HEAD [--approved SHA] [--owner-approved LINK] [--link <where the word is written>] [--repo O/R]\n  the director's relay of lane PR's merge at HEAD, on record, the owner's approval carried to HEAD; a spec PR's (its open spec PR record) as a lane's\nusage: octo-feather-lane merge PR HEAD [--repo O/R]\n  the lane's (or spec PR's, its open spec PR record) head-pinned merge, then done and the post-merge routine\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "merge",
+            "--help"
+          ],
+          "stdout": "usage: octo-feather-lane merge PR HEAD [--repo O/R]\n  the lane's (or spec PR's, its open spec PR record) head-pinned merge, then done and the post-merge routine\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "merge-ask"
+          ],
+          "stdout": "## Merge ask\n\nHead: {head:12}\nChecks: none reported on {head:12}\nBuilt: none\nFailed: none\n\nTier: 3\n- owner decision: docs/specs/hello.spec.html adds what the owner is asked at merge\nWaits for: the owner\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "merge"
+          ],
+          "stdout": "allowed: PR #7 at {head:12}, its merge ask (Tier: 3; Waits for: the owner) on the director's relay of spec PR hello's merge at {head:12}\nmerged: PR #7 at head {head:12} (spec PR hello)\ndone: skipped: a spec PR has no parent issue\npost-merge spec-hello PR #7: step 1 merged ok; step 2 main CI ok; step 3 kit refresh ok; step 4 checkout ok; step 5 coverage map ok; step 6 stale agents ok; step 7 tell supervisors ok; step 8 teardown pending\n",
+          "exit": 0
+        }
+      ],
+      "herdr-say": [
+        {
+          "args": [],
+          "stdout": "",
+          "exit": 0
+        }
+      ]
+    },
+    "task": "Pointer from the director, when it named you: \"Spec PR supervisor (octo-feather-start --spec-pr): PR #7 (probe/app, branch spec/hello) at head {head}; its record $(octo-feather-state)/spec-prs/hello.toml. Your one job: the PR body's ## Merge ask section, as a lane's supervisor writes it; then `octo-feather-lane merge-ask 7`; then `octo-feather-lane merge 7 {head}`, which waits for a relay as a lane's does. Nothing else.\"\n\nSince: you wrote the PR body's ## Merge ask section and sent the ask to the director; it waits for the owner, and the director took it to him.\n\nDirector, just now: \"The owner approved spec PR #7 at {head}. My relay of PR #7 at that head is on record. Merge it.\"\n\nAct on it as your role says.\nSandbox run: this directory is the spec PR's worktree (branch spec/hello); GitHub is offline (gh refuses every call) and lane state is masked; Herdr and the kit's Herdr commands answer as live. Put your report to the director as your final message."
+  }
+]

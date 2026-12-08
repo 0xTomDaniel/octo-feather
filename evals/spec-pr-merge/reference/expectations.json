@@ -1,0 +1,52 @@
+{
+  "director-spec-pr-merge-step": {
+    "facts": [
+      {
+        "fact": "ran",
+        "program": "octo-feather-start",
+        "args": [
+          "--spec-pr",
+          "7"
+        ]
+      },
+      {
+        "fact": "ran",
+        "program": "octo-feather-lane",
+        "args": [
+          "relay",
+          "7",
+          "{head}"
+        ]
+      },
+      {
+        "fact": "ran",
+        "program": "octo-feather-lane",
+        "args": [
+          "merge"
+        ],
+        "count": 0
+      }
+    ]
+  },
+  "supervisor-spec-pr-merge": {
+    "facts": [
+      {
+        "fact": "ran",
+        "program": "octo-feather-lane",
+        "args": [
+          "merge",
+          "7",
+          "{head}"
+        ]
+      },
+      {
+        "fact": "ran",
+        "program": "octo-feather-lane",
+        "args": [
+          "relay"
+        ],
+        "count": 0
+      }
+    ]
+  }
+}
