@@ -5418,6 +5418,94 @@ def drive_spec_pr_merge(f: Feature) -> None:
     f.check("digest", lambda r: r.code == 0 and "tier not recorded" not in r.out and any(
         x.startswith("#91 spec: gh1614-merge (tier 1, merged 10:49Z, on the director's relay ") for x in r.out.splitlines()))
 
+    # #1615's end states: spec gh1615-ends into realcase main, PRs #92 (closed), #93 (superseded by #94) and #94 (its
+    # head moved after the relay), the recording's ends case.
+    spec_pr_merge_ends(f, git, world, tape, phases, edit, sc, rec, sup, director)
+
+
+def spec_pr_merge_ends(f: Feature, git: Callable[..., str], world: Callable[[Path], dict[str, str]],  # noqa: PLR0913, PLR0917
+                       tape: Callable[[list[dict[str, object]]], None],
+                       phases: Callable[[str], dict[str, list[dict[str, object]]]],
+                       edit: Callable[[list[dict[str, object]], Path], None], sc: Path, rec: Path, sup: dict[str, str],
+                       director: dict[str, str]) -> None:
+    """The spec-pr-merge `ends-*` cases (features/spec-pr-merge.md; #1615): the spec PR record's end states, as
+    tests/gate/kit/spec_pr_merge.py end_states drives them, gh replaying spec-pr-merge-ends.json in its world
+    (build_main_spec.py from spec-pr-merge-ends.bundle, slug gh1615-ends)."""
+    repo, slug = "0xTomDaniel/octo-feather-realcase", "gh1615-ends"
+    en = sc / "en"
+    subprocess.run([sys.executable, str(Path(f.s.repo) / "tests" / "fixtures" / "spec-pr" / "build_main_spec.py"),
+                    str(en), str(rec / "spec-pr-merge-ends.bundle"), slug], check=True, capture_output=True, text=True,
+                   env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"}))
+    spec = en / "spec"
+    date, moved = "1796900000 +0000", "1796900600 +0000"
+    f.env = world(en) | {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+    ph = phases("ends")
+    tape([c for calls in ph.values() for c in calls])
+    top = en / "xdg" / "octo-feather" / "spec-prs"
+    page = f"docs/specs/{slug}/{slug}.spec.html"
+
+    def gh(*args: str) -> None:
+        subprocess.run(["gh", *args, "-R", repo], check=True, capture_output=True, text=True, cwd=spec,
+                       env=case_env(f.env))
+
+    def as_(who: dict[str, str]) -> None:
+        for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
+            f.env.pop(k, None)
+        f.env |= who
+
+    def reason(pr: int) -> str:
+        p = top / "archive" / f"{slug}-{pr}.toml"
+        return str(tomllib.loads(p.read_text())["reason"]) if p.exists() else ""
+
+    f.pre = ["env", "-C", str(spec)]
+    f.run("ends-published", "octo-feather-spec-pr", page)
+    head = git(spec, "rev-parse", "HEAD")
+    f.check("ends-published", lambda r: r.code == 0 and f"(#92 at {head[:12]} in {repo}, written)" in r.out)
+    gh("pr", "close", "92")
+    as_(sup)
+    f.run("ends-closed", "octo-feather-lane", "merge", "92", head[:12], "--repo", repo)
+    f.obs("ends-closed", "reason", reason(92))
+    f.obs("ends-closed", "open", "left" if (top / f"{slug}.toml").exists() else "gone")
+    f.check("ends-closed", lambda r: r.code == 1 and r.out.startswith(f"archived: spec PR {slug}'s record of PR #92 to ")
+            and f"PR #92 (spec PR {slug}) is closed unmerged: nothing merged" in r.err and r.o["reason"] == "closed"
+            and r.o["open"] == "gone")
+    as_({})
+    f.run("ends-republished", "octo-feather-spec-pr", page)
+    f.check("ends-republished", lambda r: r.code == 0 and f"(#93 at {head[:12]} in {repo}, written)" in r.out
+            and "pr: ok archived" not in r.out)
+    gh("pr", "close", "93")
+    f.run("ends-superseded", "octo-feather-spec-pr", page)
+    f.obs("ends-superseded", "reason", reason(93))
+    f.check("ends-superseded", lambda r: r.code == 0 and "pr: ok archived PR #93's record to " in r.out
+            and f"(#94 at {head[:12]} in {repo}, written)" in r.out and r.o["reason"] == "superseded by PR #94")
+    older = f"PR #93 (spec PR {slug}) is superseded by spec PR #94: its record archived at "
+    as_(director)
+    f.run("ends-superseded-relay", "octo-feather-lane", "relay", "93", head[:12], "--repo", repo)
+    f.check("ends-superseded-relay", lambda r: r.code == 1 and older in r.err and "; nothing recorded; " in r.err)
+    as_(sup)
+    f.run("ends-superseded-merge", "octo-feather-lane", "merge", "93", head[:12], "--repo", repo)
+    f.check("ends-superseded-merge", lambda r: r.code == 1 and older in r.err and "; nothing merged; " in r.err)
+    edit(ph["edit"], spec)
+    as_(director)
+    f.run("ends-relayed", "octo-feather-lane", "relay", "94", head[:12], "--repo", repo)
+    f.check("ends-relayed", lambda r: r.code == 0)
+    amend = case_env(f.env | {"GIT_AUTHOR_DATE": moved, "GIT_COMMITTER_DATE": moved})
+    for args in (["commit", "-q", "--amend", "--no-edit", "--date", moved], ["push", "-q", "-f", "origin", f"spec/{slug}"]):
+        subprocess.run(["git", "-C", str(spec), *args], check=True, capture_output=True, text=True, env=amend)
+    new = git(spec, "rev-parse", "HEAD")
+    as_(sup)
+    f.run("ends-moved", "octo-feather-lane", "merge", "94", head[:12], "--repo", repo)
+    f.obs("ends-moved", "record-head", str(tomllib.loads((top / f"{slug}.toml").read_text())["head"]))
+    f.check("ends-moved", lambda r: r.code == 1 and f"its head moved after the director's relay: relayed head "
+            f"{head[:12]}, new head {new[:12]}: nothing merged, PR #94 stays open" in r.err
+            and r.o["record-head"] == head)
+    f.run("ends-moved-new", "octo-feather-lane", "merge", "94", new[:12], "--repo", repo)
+    f.obs("ends-moved-new", "gh-calls", (Path(f.env["FAKE_GH"]) / "log").read_text())
+    f.check("ends-moved-new", lambda r: r.code == 1 and f"the director's relay on record allows head {head[:12]}, the "
+            f"merge was given head {new[:12]} (" in r.err and "nothing merged, PR #94 stays open" in r.err
+            and r.o["gh-calls"].splitlines() == [str(c["request"]) for calls in ph.values() for c in calls]
+            and not (en / "xdg" / "octo-feather" / "post-merge").exists())
+
 
 def spec_pr_pages(f: Feature, sc: Path, base: dict[str, str], store: Path, tape: Callable[[list[Any]], None]) -> None:
     """The spec-pr `pages-accepted`, `other-commit-refused` and `other-commit` cases (features/spec-pr.md; #1613): Spec

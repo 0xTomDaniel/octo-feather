@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""record-spec-pr-merge live-loop|live-loop-resume|main|main-resume DIR: #1614's recordings of a spec PR merged by the lane commands on
+"""record-spec-pr-merge live-loop|live-loop-resume|main|main-resume|ends DIR: #1614's recordings of a spec PR merged by the lane commands on
 0xTomDaniel/octo-feather-realcase, the kit's demo repository: the gh tape
 tests/gate/kit/testkit/recordings/spec-pr-merge-<CASE>.json, one list of recordings per phase,
 and the merged base as GitHub left it, recordings/spec-pr-merge-<CASE>-merged.bundle.
@@ -36,6 +36,23 @@ then records, in the same world, `relay` (the director's relay of that head), `m
 hand, every recording left as recorded. The first run bundled main alone; its merge order's
 fetches of the open PRs' heads, pull/44, 58 and 65, were bundled with main after, by hand, as
 main_case now does, each head the one its recorded gh pr list names.)
+
+CASE ends (#1615, the spec PR record's end states; spec-pr-merge-ends.json, its world from
+spec-pr-merge-ends.bundle, realcase main and its open PRs' heads bundled first, as main's): the
+fixture's spec gh1615-ends (build_main_spec.py DIR/en BUNDLE gh1615-ends), its phases in order:
+`publish` octo-feather-spec-pr opens PR A; `close` gh pr close A (as anyone closes a PR on GitHub);
+`closed` the supervisor's merge of A refuses, A closed unmerged, its record archived (closed);
+`republish` octo-feather-spec-pr opens PR B, its record written anew (A's archived one matched by
+no later PR); `close-b` gh pr close B; `supersede` octo-feather-spec-pr opens PR C, B's open
+record archived (superseded by PR #C); `superseded-relay` the director's relay of B and
+`superseded-merge` the supervisor's merge of B, each refused naming C (no gh call); `edit` C's
+section (an owner decision: tier 3); `relay` the director's relay of C at its head H; then the
+status commit amended (its dates DATES["ends-moved"]) and force-pushed to spec/gh1615-ends, H2,
+no gh call, and GitHub read until C's head is H2; `moved` the supervisor's merge of C at H
+refuses naming H and H2; `moved-new` its merge at H2 refuses as any other head the relay of H does
+not carry. Then C closed, unrecorded, so realcase keeps no open PR of it. Its GitHub writes,
+realcase only: spec/gh1615-ends pushed and force-pushed once, three PRs opened and each closed, the
+last one's body edited.
 
 The world each phase runs in is the test's (tests/gate/kit/spec_pr_merge.py World): the state dir
 DIR/<case>/xdg/octo-feather (director.toml pane w9:p99, lane gh8 open on realcase, supervisor
@@ -75,6 +92,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -86,7 +104,9 @@ ASSETS = KIT / ".agents/skills/herdr-comms/assets"
 LANE = KIT / "scripts/octo-feather-lane"
 SPEC_PR = KIT / "scripts/octo-feather-spec-pr"
 LIVE_NOTES = "Build notes (the shaper's, not spec text): the live-loop fixture of #1613.\n"
-DATES = {"live-loop": "1796700000 +0000", "main": "1796800000 +0000"}
+DATES = {"live-loop": "1796700000 +0000", "main": "1796800000 +0000", "ends": "1796900000 +0000",
+         "ends-moved": "1796900600 +0000"}
+ENDS = "gh1615-ends"
 # the supervisor's section, as agents/supervisor.md has it write one: tier 3 for the live loop
 OWNER = "Owner decision: publish the 20 pages of Spec Chat #25's shape as accepted"
 SUPERVISOR = {"OCTO_FEATHER_ROLE": "supervisor", "OCTO_FEATHER_PARENT": "w9:p99",
@@ -345,9 +365,96 @@ def main_case(d: Path) -> None:
     sys.stdout.write(f"publish exit {p.returncode}; PR #{n} at {head}\n")
 
 
+def open_pr(branch: str) -> str:
+    """The one open PR of BRANCH on realcase, validated: exactly one PR number; else exit."""
+    said = sh("/usr/local/bin/gh", "pr", "list", "-R", REPO, "--head", branch, "--state", "open",
+              "--json", "number", "--jq", ".[].number").split()
+    if len(said) != 1:
+        sys.exit(f"gh pr list --head {branch} --state open: {said}, not one PR")
+    return pr_number(said[0], f"gh pr list --head {branch}")
+
+
+def head_of(n: str) -> str:
+    """PR N's head as `gh pr view N --json headRefOid` answers it, validated once: one object of
+    exactly `headRefOid`, a 40-hex string; else exit naming it."""
+    said = sh("/usr/local/bin/gh", "pr", "view", n, "-R", REPO, "--json", "headRefOid")
+    try:
+        raw: object = json.loads(said)
+    except ValueError as e:
+        sys.exit(f"gh pr view {n} --json headRefOid printed no JSON ({e}): {said[:200]!r}")
+    if not isinstance(raw, dict) or set(raw) != {"headRefOid"}:
+        sys.exit(f"gh pr view {n} --json headRefOid: not an object of exactly it: {said[:200]!r}")
+    oid = raw["headRefOid"]
+    if not isinstance(oid, str) or not re.fullmatch(r"[0-9a-f]{40}", oid):
+        sys.exit(f"gh pr view {n} --json headRefOid: {oid!r} is no sha")
+    return oid
+
+
+def ends_case(d: Path) -> None:
+    """#1615's end states (module docstring, CASE ends) in DIR/en."""
+    d = d / "en"
+    d.mkdir()
+    rc = d / "rc"
+    sh("git", "clone", "-q", f"https://github.com/{REPO}.git", str(rc))
+    bundle = REC / "spec-pr-merge-ends.bundle"
+    prs = sh("/usr/local/bin/gh", "pr", "list", "-R", REPO, "--base", "main", "--state", "open",
+             "--json", "number", "--jq", ".[].number").split()
+    pulls = [f"refs/pull/{pr_number(x, 'gh pr list --jq .[].number')}/head" for x in prs]
+    sh("git", "-C", str(rc), "fetch", "-q", "origin", *(f"{x}:{x}" for x in pulls))
+    sh("git", "-C", str(rc), "bundle", "create", str(bundle), "main", *pulls)
+    shutil.rmtree(rc)
+    sh(sys.executable, str(KIT / "tests/fixtures/spec-pr/build_main_spec.py"), str(d), str(bundle),
+       ENDS)
+    director, spec = d / "director", d / "spec"
+    sh("git", "-C", str(director), "remote", "set-url", "origin", f"https://github.com/{REPO}.git")
+    sh("git", "-C", str(director), "fetch", "-q", "origin")
+    env = world(d)
+    ph = Phases(d, env, "ends")
+    page = f"docs/specs/{ENDS}/{ENDS}.spec.html"
+    branch = f"spec/{ENDS}"
+    gh = ["gh", "pr", "close"]
+    ph.run("publish", [str(SPEC_PR), page], spec, extra=who(DATES["ends"]))
+    head = sh("git", "-C", str(spec), "rev-parse", "HEAD")
+    a = open_pr(branch)
+    ph.run("close", [*gh, a, "-R", REPO], spec)
+    ph.run("closed", [str(LANE), "merge", a, head[:12], "--repo", REPO], spec, extra=SUPERVISOR)
+    ph.run("republish", [str(SPEC_PR), page], spec, extra=who(DATES["ends"]))
+    b = open_pr(branch)
+    ph.run("close-b", [*gh, b, "-R", REPO], spec)
+    ph.run("supersede", [str(SPEC_PR), page], spec, extra=who(DATES["ends"]))
+    c = open_pr(branch)
+    ph.run("superseded-relay", [str(LANE), "relay", b, head[:12], "--repo", REPO], spec,
+           extra=DIRECTOR)
+    ph.run("superseded-merge", [str(LANE), "merge", b, head[:12], "--repo", REPO], spec,
+           extra=SUPERVISOR)
+    text = f"{pr_body(c).rstrip()}\n\n{section(head, OWNER)}"
+    ph.run("edit", ["gh", "pr", "edit", c, "--body-file", "-", "-R", REPO], spec,
+           extra=SUPERVISOR, stdin=text)
+    ph.run("relay", [str(LANE), "relay", c, head[:12], "--repo", REPO], spec, extra=DIRECTOR)
+    moved = {**env, **who(DATES["ends-moved"])}
+    sh("git", "-C", str(spec), "commit", "-q", "--amend", "--no-edit", "--date",
+       DATES["ends-moved"], env=moved)
+    sh("git", "-C", str(spec), "push", "-q", "-f", "origin", branch, env=moved)
+    new = sh("git", "-C", str(spec), "rev-parse", "HEAD")
+    for _ in range(30):  # GitHub moves a PR's head some seconds after the push
+        if head_of(c) == new:
+            break
+        time.sleep(5)
+    else:
+        sys.exit(f"PR #{c} never showed the force-pushed head {new}")
+    with (d / "demo.txt").open("a") as f:
+        f.write(f"$ git commit --amend; git push -f origin {branch}  # {head[:12]} -> {new[:12]}\n")
+    ph.run("moved", [str(LANE), "merge", c, head[:12], "--repo", REPO], spec, extra=SUPERVISOR)
+    ph.run("moved-new", [str(LANE), "merge", c, new[:12], "--repo", REPO], spec,
+           extra=SUPERVISOR)
+    ph.save()
+    sh("/usr/local/bin/gh", "pr", "close", c, "-R", REPO)
+    sys.stdout.write(f"PRs A #{a}, B #{b}, C #{c}; heads {head} -> {new}\n")
+
+
 if __name__ == "__main__":
     cases = {"live-loop": live_loop, "live-loop-resume": live_loop_resume, "main": main_case,
-             "main-resume": main_resume}
+             "main-resume": main_resume, "ends": ends_case}
     if len(sys.argv) != 3 or sys.argv[1] not in cases:  # noqa: PLR2004
         sys.exit(__doc__)
     root = Path(sys.argv[2]).resolve()

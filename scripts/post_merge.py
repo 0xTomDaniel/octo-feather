@@ -119,6 +119,7 @@ from kit_env import ENV_CHECK, env_check
 from lane_cli import KIT as LANE_KIT
 from lane_cli import (
     NAME,
+    Ended,
     Refuse,
     SpecPr,
     SpecPrs,
@@ -2797,11 +2798,11 @@ def _teardown(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's
 
 
 def _spec_teardown(pm: PostMerge, rec: SpecPr) -> str:
-    """Step 8 for a spec PR's merge (#1614): its record archived
-    (spec-prs/archive/<slug>-<pr>.toml), nothing else: no lane worktree, lane branch or lane space
+    """Step 8 for a spec PR's merge (#1614): its record archived, merged (lane_cli.SpecPrs
+    archive), nothing else: no lane worktree, lane branch or lane space
     is its own (spec/<slug> and its worktree are the director's), and its supervisor, when named,
     runs this routine."""
-    where, moved = SpecPrs(pm.lanes.parent, Refused).archive(rec)
+    where, moved = SpecPrs(pm.lanes.parent, Refused).archive(rec, "merged")
     sup = (
         f"supervisor {rec.supervisor} left open: it runs this routine"
         if rec.supervisor
@@ -3449,7 +3450,8 @@ def merge_lane(
     pr: int, nothing: str = "nothing merged"
 ) -> tuple[str, dict[str, object], SpecPr | None]:
     """The open lane record whose `pr` is PR: its name and record; with none, the open spec PR record whose `pr` is PR
-    (lane_cli.SpecPrs of): its name spec-<slug>, its fields and itself (#1614); none or two refuses, saying NOTHING."""  # noqa: E501
+    (lane_cli.SpecPrs of): its name spec-<slug>, its fields and itself (#1614); none or two refuses, saying NOTHING;
+    an archived spec PR record of PR refuses naming why it ended (lane_cli.SpecPrs ended; #1615)."""  # noqa: E501
     import tomllib  # noqa: PLC0415
 
     lanes, hits = lanes_dir(), list[tuple[str, dict[str, object]]]()
@@ -3463,10 +3465,13 @@ def merge_lane(
     if not hits:
         try:
             spec = SpecPrs(state_dir(), Refuse).of(pr)
+            ended = SpecPrs(state_dir(), Refuse).ended(pr) if spec is None else None
         except Refuse as e:
             raise Refuse(f"{e}; {nothing}")  # noqa: B904, EM102, TRY003
         if spec is not None:
             return spec.name, dict(dataclasses.asdict(spec)), spec
+        if ended is not None:
+            raise Refuse(spec_ended(ended, nothing))
         raise Refuse(  # noqa: TRY003
             f"no open lane record in {lanes} has pr = {pr}, nor any spec PR record in {SpecPrs(state_dir(), Refuse).dir}: "  # noqa: E501, EM102
             f"set `pr = {pr}` in the lane's record (octo-feather-lane --help, report), or publish the spec PR with "  # noqa: E501
@@ -3490,7 +3495,27 @@ def merge_lane(
     return name, rec, None
 
 
-def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str, Ask]":  # noqa: C901
+def spec_ended(e: Ended, nothing: str) -> str:
+    """The refusal of a relay or merge of E's spec PR, its record archived (lane_cli.SpecPrs; #1615), saying NOTHING."""  # noqa: E501
+    pr, slug = e.rec.pr, e.rec.slug
+    said = f"PR #{pr} (spec PR {slug}) "
+    if e.by is not None:
+        said += f"is superseded by spec PR #{e.by}"
+        fix = (
+            f"relay or merge PR #{e.by}, the spec PR of {slug} now, at the head its merge ask names"
+        )
+    elif e.reason == "closed":
+        said += "was closed unmerged"
+        fix = f"for a new spec PR of {slug}, the director runs octo-feather-spec-pr on spec/{slug}"
+    else:
+        said += "is merged"
+        fix = f"its routine resumes with `octo-feather-lane post-merge {pr} <head> --lane {e.rec.name}`"  # noqa: E501
+    return f"{said}: its record archived at {e.path} ({e.reason}); {nothing}; {fix}"
+
+
+def merge_allowed(  # noqa: C901
+    pr: int, head: str, repo: str | None, lane: str, spec: SpecPr | None = None
+) -> "tuple[str, Ask]":
     """Whether lane LANE's merge of PR at HEAD may go, the one place the merge asks it (the rule: --help, merge,
     allowed). The PR's full head, the one the merge pins, and the ask it goes on (merge records it); refuses naming
     why."""  # noqa: E501
@@ -3500,10 +3525,30 @@ def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str
 
     d = cast("dict[str, object]", lane_pr_view(pr, "state,headRefOid", repo))
     oid = str(d["headRefOid"])
+    if spec is not None and d["state"] == "CLOSED":  # closed unmerged: its record ends (SpecPrs)
+        where, _ = SpecPrs(state_dir(), Refuse).archive(spec, "closed")
+        print(f"archived: spec PR {spec.slug}'s record of PR #{pr} to {where} (closed)", flush=True)  # noqa: T201
+        raise Refuse(  # noqa: TRY003
+            f"PR #{pr} (spec PR {spec.slug}) is closed unmerged: nothing merged; its record archived to {where} "  # noqa: E501, EM102
+            f"(closed), so no later PR matches it; for a new spec PR of {spec.slug}, the director runs "  # noqa: E501
+            f"octo-feather-spec-pr on {spec.branch}"
+        )
     if d["state"] != "OPEN":
         raise Refuse(  # noqa: TRY003
             f"PR #{pr} is {d['state']}, not open: nothing merged; a merged PR's routine resumes with "  # noqa: E501, EM102
             f"`octo-feather-lane post-merge {pr} {head} --lane <lane>`"
+        )
+    relayed = relays_of(lane, pr) if spec is not None else []
+    moved = [
+        x
+        for x in relayed
+        if head_matches(head, str(x["head"])) or head_matches(str(x["head"]), head)
+    ]
+    if moved and not head_matches(head, oid) and SHA.fullmatch(oid):
+        raise Refuse(  # noqa: TRY003
+            f"PR #{pr} (spec PR {spec.slug if spec else lane}): its head moved after the director's relay: relayed "  # noqa: E501, EM102
+            f"head {head[:12]}, new head {oid[:12]}: nothing merged, PR #{pr} stays open, its record kept; nothing "  # noqa: E501
+            f"merges until a new merge ask and the director's relay name {oid[:12]}"
         )
     if not head_matches(head, oid) or not SHA.fullmatch(oid):
         raise Refuse(  # noqa: TRY003
@@ -3769,7 +3814,7 @@ def cmd_merge(args: list[str]) -> int:
         raise Refuse(f"HEAD must be the approved head, 7 to 40 hex, got {args[1]!r}")  # noqa: EM102, TRY003
     pr, head, secs = pr_number(args[0]), args[1].lower(), pm_wait(wait)
     lane, rec, spec = merge_lane(pr)
-    oid, ask = merge_allowed(pr, head, repo, lane)
+    oid, ask = merge_allowed(pr, head, repo, lane, spec)
     gh(
         [
             "pr",
@@ -4018,10 +4063,13 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
   lane     the open lane record ($(octo-feather-state)/lanes/*.toml) whose `pr` is PR, its name the lane's, its
            `issue` the parent; none, two or more, or one with no `issue` refuses naming the fix. With no lane
            record, a spec PR (#1614; issue-lifecycle #gates-merge): the open spec PR record whose `pr` is PR
-           ($(octo-feather-state)/spec-prs/<slug>.toml, which octo-feather-spec-pr writes at its pr step; its
-           form: lane_cli.SpecPrs), its name spec-<slug> (no lane key takes it) in every step below, its
-           `repository` the lane record's; none refuses (`no open lane record ... nor any spec PR record ...`),
-           two or more refuse, a record unreadable or of another form refuses naming it
+           (octo-feather-spec-pr writes it; where it lies and its form: lane_cli.SpecPrs), its name spec-<slug>
+           (no lane key takes it) in every step below, its `repository` the lane record's; none refuses (`no open
+           lane record ... nor any spec PR record ...`), two or more refuse, a record unreadable or of another
+           form refuses naming it. With no open one, PR's archived record (#1615) refuses naming why it ended:
+           `PR #<n> (spec PR <slug>) is superseded by spec PR #<m>: its record archived at <path> (superseded by
+           PR #<m>); ...; relay or merge PR #<m> ...` (octo-feather-spec-pr archived it, publishing #<m>),
+           `... was closed unmerged ...` (allowed, below) or `... is merged ...`
   allowed  merge_allowed, the one place the merge asks whether it may go (issue-lifecycle #gates-merge-guard):
            `gh pr view PR` reads it OPEN and its head is HEAD (7+ hex prefix); a PR closed or merged, or at another
            head, refuses. Then the merge ask check, run here afresh as merge-ask runs it (never a stored print),
@@ -4034,7 +4082,14 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
            #gates-merge-guard; printed `relay carried: ...`, naming each). No relay
            refuses, `its merge waits for <whom>` (the owner; the director's order, naming each set-back PR) with
            the tier block (its form: merge-ask) and `PR #<n> stays open`; a relay naming another head refuses
-           naming the head it allows, the head given and why it does not carry
+           naming the head it allows, the head given and why it does not carry.
+           A spec PR (#1615): closed unmerged, its record archived with reason closed first, so no later PR
+           matches it, printing `archived: spec PR <slug>'s record of PR #<n> to <path> (closed)`, then refused
+           `PR #<n> (spec PR <slug>) is closed unmerged: nothing merged; its record archived to <path> (closed),
+           ...`; its head moved after the director's relay of HEAD (a force-push) refuses `PR #<n> (spec PR
+           <slug>): its head moved after the director's relay: relayed head <HEAD12>, new head <sha12>: nothing
+           merged, PR #<n> stays open, its record kept; ...`, and merge at the new head goes only as any other
+           head's: the old head's relay carries only as the one-head check allows
   merge    `gh pr merge PR --merge --match-head-commit <the PR's full head>`, printing `merged: PR #<n> at head
            <sha12> (lane <name>)`; a gh failure refuses, naming it. Once merged, the ask allowed went on is
            recorded, no gh call added: the post-merge record's `ask` (scripts/post_merge.py docstring), which
@@ -4058,7 +4113,7 @@ with `post-merge PR HEAD --lane <name>`.
 `relay` (issue 1266; issue-lifecycle #gates-merge-guard, #gates-tier-relay) runs only in the director's pane:
 HERDR_PANE_ID must be the `pane` of $(octo-feather-state)/director.toml, else it refuses, `only the director relays
 a merge`, nothing recorded. The open lane record whose `pr` is PR names the lane, else the open spec PR record names spec-<slug> (merge's
-rule above). It appends
+rule above, an archived spec PR record's refusal too, saying nothing recorded). It appends
 one line to $(octo-feather-state)/director.handoffs.jsonl, {"at", "kind": "relay", "lane", "pr", "head"} and
 "link" when given (stored, never required or checked), and prints `relayed: PR #<n> at head <sha12> (lane
 <name>)` (`(spec PR <slug>)` for a spec PR, its line's "lane" spec-<slug>). merge reads these lines (above). Check class: declaration (docs/adr/0008): for a tier 3 ask the line
@@ -4313,7 +4368,7 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    `NOT told: ...; told: ...; already told: ...; not woken: ...; gone: director to resume or
                    archive: ...`
   step 8 teardown  a spec PR's merge (its name spec-<slug> and its spec PR record, open or archived, of PR): its
-                   record moved to $(octo-feather-state)/spec-prs/archive/<slug>-<PR>.toml (`already archived`
+                   record archived, reason merged (lane_cli.SpecPrs; `already archived`
                    on a rerun), nothing else torn down: no lane worktree, branch or space is its own
                    (spec/<slug> and its worktree are the director's), and its supervisor, when named, runs
                    this routine; `spec PR <slug>: record archived to <path>; ...`. Its steps all ok, the

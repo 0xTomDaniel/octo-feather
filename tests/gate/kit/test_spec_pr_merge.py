@@ -4,7 +4,7 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 from collections.abc import Callable
 
 import pytest
-from spec_pr_merge import relay_merge, tier_one_digest
+from spec_pr_merge import end_states, relay_merge, tier_one_digest
 
 Case = Callable[..., None]
 
@@ -27,3 +27,16 @@ def test_spec_pr_relay_merge(case: Case) -> None:
 )
 def test_spec_pr_merge_digest(case: Case) -> None:
     case(tier_one_digest)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-spec-pr-record-closed", source="tests/gate/kit/spec_pr_merge.py"
+)
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-spec-pr-record-superseded", source="tests/gate/kit/spec_pr_merge.py"
+)
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-spec-pr-record-head-moved", source="tests/gate/kit/spec_pr_merge.py"
+)
+def test_spec_pr_record_end_states(case: Case) -> None:
+    case(end_states)

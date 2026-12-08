@@ -37,3 +37,27 @@ Offline replay of both: `.agents/skills/verify-octo-feather/scripts/verify-octo-
 The first main run found #91 waiting for the director's order, so its `merge` refused and its digest listed nothing;
 the relay, merge and digest were then recorded by `record-spec-pr-merge main-resume` (the script's docstring says what
 was cut from that tape by hand and why). #90's step 4 stop and rerun: `live-loop-resume`.
+
+## #1615: the spec PR record's end states
+
+`record-spec-pr-merge ends` ran this for real on realcase (spec gh1615-ends off realcase main, `build_main_spec.py`
+with the slug), recording `spec-pr-merge-ends.json` and `spec-pr-merge-ends.bundle`. Its output, paths shortened:
+`demo-ends.txt`. In the spec worktree `spec`, merge as the supervisor, relay in the director's pane:
+
+    scripts/octo-feather-spec-pr docs/specs/gh1615-ends/gh1615-ends.spec.html       # PR #92 opened, record written
+    gh pr close 92 -R 0xTomDaniel/octo-feather-realcase                             # closed unmerged on GitHub
+    scripts/octo-feather-lane merge 92 ade8e2ecc5d5 --repo 0xTomDaniel/octo-feather-realcase   # `archived: ... (closed)`; refused: closed unmerged
+    scripts/octo-feather-spec-pr docs/specs/gh1615-ends/gh1615-ends.spec.html       # PR #93, its record written anew
+    gh pr close 93 -R 0xTomDaniel/octo-feather-realcase
+    scripts/octo-feather-spec-pr docs/specs/gh1615-ends/gh1615-ends.spec.html       # PR #94; `pr: ok archived PR #93's record ... (superseded by PR #94)`
+    scripts/octo-feather-lane relay 93 ade8e2ecc5d5 --repo 0xTomDaniel/octo-feather-realcase   # director: refused, superseded by spec PR #94
+    scripts/octo-feather-lane merge 93 ade8e2ecc5d5 --repo 0xTomDaniel/octo-feather-realcase   # refused, superseded by spec PR #94
+    gh pr edit 94 --body-file - -R 0xTomDaniel/octo-feather-realcase                # the section: an owner decision, tier 3
+    scripts/octo-feather-lane relay 94 ade8e2ecc5d5 --repo 0xTomDaniel/octo-feather-realcase   # director: relay recorded
+    git commit --amend --no-edit; git push -f origin spec/gh1615-ends               # head ade8e2ecc5d5 -> 5b9253a7a7df
+    scripts/octo-feather-lane merge 94 ade8e2ecc5d5 --repo 0xTomDaniel/octo-feather-realcase   # refused: relayed head ade8e2ecc5d5, new head 5b9253a7a7df
+    scripts/octo-feather-lane merge 94 5b9253a7a7df --repo 0xTomDaniel/octo-feather-realcase   # refused: the relay of ade8e2ecc5d5 does not carry
+
+Offline replay: `just test tests/gate/kit/test_spec_pr_merge.py` (end_states) and the verify drive's `ends-*` cases.
+GitHub writes (realcase only): spec/gh1615-ends pushed and force-pushed once; PRs #92, #93 and #94 opened and each
+closed (#94 after the recording, unrecorded); #94's body edited.
