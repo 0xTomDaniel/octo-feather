@@ -79,7 +79,7 @@ Which blocks the verdict comment labels as would-be notes: issue-lifecycle spec 
 
 - `rule` or `criterion`: `| breaks: <owner: path and section, spec#anchor, ADR>`, `at:` the line that breaches it.
 - `test`: `| test: <test id>`.
-- `robustness`: `| from: <the starting state> | planted: none|<what of that state you set by hand> | flow: <the public command that produces it> | fix: refuse|recover` (`flow` needed when `planted` is none, `seen` when `fix` is recover), and `| seen: <url of a real occurrence>`, `| severe: data-loss|security` when so.
+- `robustness`: `| from: <the starting state> | planted: none|<what of that state you set by hand> | flow: <the public command that produces it> | fix: refuse|recover` (`flow` needed when `planted` is none, `seen` when `fix` is recover), and `| seen: <the URL of an occurrence recorded before this review (an issue, an incident note), never your own reproduction>`, `| severe: data-loss|security` when so.
 
 Only a robustness line carries `from`, `planted`, `flow`, `fix` or `seen`. `octo-feather-lane verdict` refuses a line in another form, and `Verdict: blocking` with no `Finding: block` line (its `--help`, verdict). Example:
 
