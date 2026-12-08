@@ -1522,7 +1522,9 @@ def host_skill(s: Scratch) -> None:
     exception with its reason, 0 outside them. Copies no named mask covers (package stores' skill
     folders, the CI layout's npm user prefix and non-repo fixture copy, ~/.newagent) are masked by
     the pre-run sweep, their packages' tools still running; one it cannot mask (in a PATH dir)
-    fails the run, naming that file."""
+    fails the run, naming that file. A dir the sweep may not open is read whole all the same (find's
+    permission-denied exit); a find killed mid-walk fails the run as an incomplete sweep, naming its
+    tree, never taken as a whole inventory (host_skill_sweep_killed)."""
     q = Qa(s)
     qa, _ = kit_repo(q, c0=False)
     kit = qa.parent.parent
@@ -1567,7 +1569,40 @@ def host_skill(s: Scratch) -> None:
         p.parent.mkdir(parents=True)
         p.write_text(body)
         planted.append(p)
-    host_skill_runs(q, qa, ev, planted)
+    # a dir no sweep may open (mode 000), below the top two levels: find reports it, exit 1, and the
+    # run still passes (a dir the judge cannot list holds nothing it can read)
+    locked = q.home / "src" / "lockbox" / "inner"
+    locked.mkdir(parents=True)
+    locked.chmod(0)
+    try:
+        host_skill_runs(q, qa, ev, planted)
+        host_skill_sweep_killed(q, qa, ev)
+    finally:
+        locked.chmod(0o755)
+
+
+def host_skill_sweep_killed(q: Qa, qa: Path, ev: Path) -> None:
+    """tests/qa-host-skill.sh: find, first on PATH as a stand-in for the system's, SIGKILLs itself on
+    the tree killfind and runs the real one on every other: the run fails as an incomplete sweep
+    naming that tree and the signal, its case not run."""
+    real = shutil.which("find", path="/usr/bin:/bin")
+    if real is None:
+        fail("no find in /usr/bin or /bin to stand in front of")
+    kd = q.home / "src" / "killfind"
+    (kd / "x").mkdir(parents=True)
+    stub = q.stub("find", f'case "$2" in */killfind) kill -9 $$;; esac\nexec "{real}" "$@"')
+    try:
+        out = q.run(1, str(qa), "--evals", str(ev), "--suite", "host-skill")
+    finally:
+        stub.unlink()
+    note(f"killed find: {lines('^FAIL ', out)}")
+    if not grep(
+        f"FAIL host-skill/reads: sandbox: proof failed, case not run: qc sandbox: FAIL pre-run skill sweep incomplete: 1 trees unread .*: {kd} (find killed by signal 9)",
+        out,
+    ):
+        fail(
+            f"a find killed mid-sweep must fail the run as an incomplete sweep, naming its tree: {out}"
+        )
 
 
 def host_reads(tx: Path, planted: list[Path]) -> None:
@@ -1622,6 +1657,7 @@ def host_skill_runs(q: Qa, qa: Path, ev: Path, planted: list[Path]) -> None:
         lines("^FAIL host-skill/reads: ", out),
     ):
         fail(f"a skill file the sweep cannot mask must fail the run, naming it: {out}")
+    new.unlink()
     say(
         "qa-host-skill: ok (host copies of a target's skill unreadable in an eval run, the case "
         "repo's readable; the proof's sweep: allowed places, exceptions with reasons, 0 outside; "
