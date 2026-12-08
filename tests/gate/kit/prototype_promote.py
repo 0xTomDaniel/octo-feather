@@ -670,10 +670,9 @@ def promote_stopped(s: Scratch) -> None:
     found by its Prototype-Candidate trailer), the files M a.txt, A app/new.py, A local.cfg, A
     z.txt; the tree clean; the .venv byte for byte as written."""
     origin = target(s, STOPPED_BASE, STOPPED_PROTO, {"README": "r2\n"})
-    w, mark, flag = clone(s, origin, "lane"), s.root / "mark", s.root / "slow"
+    st = Stops(s, origin)
+    w = st.lane("lane")
     main_tip = s.git(w, "rev-parse", "origin/main")
-    s.git(w, "config", "filter.slow.smudge", f"touch {mark}; [ -e {flag} ] && sleep 60; cat")
-    s.git(w, "config", "filter.slow.clean", "cat")
     kept = venv(w)
     (w / "local.cfg").write_bytes(MINE)
     (w / "local.cfg").chmod(MINE_MODE)
@@ -684,28 +683,13 @@ def promote_stopped(s: Scratch) -> None:
     assert snapshot(s, w) == before, "a refused promotion changed the lane"
     aside = s.root / "local.cfg"
     (w / "local.cfg").rename(aside)
-    flag.touch()
-    p = subprocess.Popen(
-        [CMD, "promote", "p"],
-        cwd=w,
-        env=s.env,
-        start_new_session=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    until = time.monotonic() + 30
-    while not mark.exists() and p.poll() is None and time.monotonic() < until:
-        time.sleep(0.02)
-    assert mark.exists(), f"z.txt never smudged (promote exited {p.poll()})"
-    os.killpg(p.pid, signal.SIGKILL)
-    p.wait()
-    flag.unlink()
+    st.killed(w, {"KILL_ON": "z.txt"})
     assert s.git(w, "rev-parse", "HEAD") == main_tip, "the branch moved"
     assert (w / "local.cfg").read_bytes() == b"p\n", "not stopped inside the move"
-    r = s.run([CMD, "promote", "p"], cwd=w)
+    out = st.rerun(w)
     head = s.git(w, "rev-parse", "HEAD")
-    assert r.out.startswith(f"promote: ok {head} Promote prototype p onto main "), r.out
-    assert r.out.splitlines()[0].endswith("(resumed: a run killed partway)"), r.out
+    assert out.startswith(f"promote: ok {head} Promote prototype p onto main "), out
+    assert out.splitlines()[0].endswith("(resumed: a run killed partway)"), out
     assert s.git(w, "rev-list", "--reverse", f"{main_tip}..lane").split() == [head]
     assert s.git(w, "rev-parse", "HEAD^") == main_tip
     fmt = "--format=%H %(trailers:key=Prototype-Candidate,valueonly)"
