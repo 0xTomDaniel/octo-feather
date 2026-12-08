@@ -26,6 +26,7 @@ def test_lane_report_skill_reach(case: Case) -> None:
     case(skill_reach)
 
 
+@pytest.mark.e2e
 @pytest.mark.criterion("comms#acceptance-report-memory", source="tests/gate/kit/lane_report.py")
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo and cgroup v2")
 def test_lane_report_memory(case: Case) -> None:

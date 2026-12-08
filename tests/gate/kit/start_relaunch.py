@@ -210,6 +210,18 @@ def own_agent_scope() -> str:
     return panes[0] if panes else ""
 
 
+def scope_pane(reachable: bool) -> str:  # noqa: FBT001
+    """The director pane of the real agent scope a scenario runs in: w0:p1, a new scope made for
+    it, when REACHABLE (a user manager answers); else own_agent_scope's. Neither: fails, naming
+    why."""
+    pane = "w0:p1" if reachable else own_agent_scope()
+    if not pane:
+        msg = "no real agent scope: no user manager answers, and this process sits in no kit"
+        msg += f" agent scope ({Path('/proc/self/cgroup').read_text().strip()})"
+        raise AssertionError(msg)
+    return pane
+
+
 def relaunch_own_scope(s: Scratch) -> None:
     """comms #acceptance-director-relaunch-own-scope: the director's shell in its own agent
     scope, and from it a detached job, with no HERDR_PANE_ID of its own, running the relaunch;
@@ -220,11 +232,7 @@ def relaunch_own_scope(s: Scratch) -> None:
     sandbox reaches no manager): its pane is the director's, the shell and the job inherit it.
     Neither: the scenario fails, naming why."""
     reachable = bus()
-    pane = "w0:p1" if reachable else own_agent_scope()
-    if not pane:
-        msg = "no real agent scope: no user manager answers, and this process sits in no kit"
-        msg += f" agent scope ({Path('/proc/self/cgroup').read_text().strip()})"
-        raise AssertionError(msg)
+    pane = scope_pane(reachable)
     unit = f"octo-feather-agent-{pane}-{secrets.token_hex(4)}.scope"  # as adopt names it
     out, rc, go = s.root / "job.out", s.root / "job.rc", s.root / "go"
     d, procs = director(s, "idle", pane)
@@ -272,24 +280,30 @@ def relaunch_own_scope_in_run(s: Scratch) -> None:
     """comms #acceptance-director-relaunch-own-scope from inside a run (#1597): relaunch_own_scope
     run as `octo-feather-scratch run probe` runs it in the director pane's agent scope (a real one,
     octo-feather-agent-w0:p1-<hex>.scope), so in a run scope bound to that agent scope, with no user
-    manager reachable inside (as a qc capture's sandbox): its fallback finds pane w0:p1, the scope
-    made here, as the run scope's BindsTo (systemd's record), and the relaunch is refused there,
-    exit 64."""
-    unit = f"octo-feather-agent-w0:p1-{secrets.token_hex(4)}.scope"  # as adopt names it
+    manager reachable inside: its fallback finds pane w0:p1, the scope made here, as the run
+    scope's BindsTo (systemd's record), and the relaunch is refused there, exit 64. With no user
+    manager here either (a qc capture's sandbox), the agent scope is the one this process already
+    runs under (scope_pane, as relaunch_own_scope takes it), the run nested in the caller's."""
+    reachable = bus()
+    pane = scope_pane(reachable)
+    unit = f"octo-feather-agent-{pane}-{secrets.token_hex(4)}.scope"  # as adopt names it
     for name in ("busctl", "systemctl"):  # the box's real manager makes the run scope
         (s.bin / name).unlink(missing_ok=True)
     s.env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
     s.env |= {"XDG_STATE_HOME": str(s.root / "state"), "HERDR_SESSION": ""}
-    agent = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit", unit]
+    made = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit", unit]
+    agent = made if reachable else []
     off = ["env", "-u", "DBUS_SESSION_BUS_ADDRESS", f"XDG_RUNTIME_DIR={s.root}/none"]
     me = [sys.executable, __file__, "relaunch_own_scope"]
     try:
         ran = s.run([*agent, kit("octo-feather-scratch"), "run", "probe", "--", *off, *me])
     finally:
-        stop = ["systemctl", "--user", "stop", unit]
-        subprocess.run(stop, check=False, capture_output=True)
-    assert "--relaunch from a detached job in its own agent scope (pane w0:p1)" in ran.out, ran
-    show(f"in a run scope bound to {unit}: {ran.out}")
+        if reachable:
+            stop = ["systemctl", "--user", "stop", unit]
+            subprocess.run(stop, check=False, capture_output=True)
+    assert f"--relaunch from a detached job in its own agent scope (pane {pane})" in ran.out, ran
+    how = unit if reachable else f"this process's agent scope (pane {pane})"
+    show(f"in a run scope bound to {how}: {ran.out}")
 
 
 def resume_same_session(s: Scratch) -> None:

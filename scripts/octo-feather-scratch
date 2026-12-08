@@ -141,8 +141,9 @@ An agent's line (#1605): at (UTC), role, class (its [oom_score_adj] class), pane
 stopped), ended (close or park); it holds no kind, so no KIND's need counts it.
 Memory need (#1611): a KIND run's, the largest memory_peak among KIND's lines that hold one and
 ended in the last RECENT days, else the latest such line, plus MARGIN, named with its line's
-number in PEAKS; with no such line, the seeded default `run` of gate-budget.toml's [memory_need]
-table. A ROLE agent's, the same over ROLE's agent lines (by at), never below the seeded default of
+number in PEAKS; with no such line, the seeded default of gate-budget.toml's [memory_need] table:
+its KIND key when it has one and [oom_score_adj] has none (#1624: gate-select, gate-fast), else
+run. A ROLE agent's, the same over ROLE's agent lines (by at), never below the seeded default of
 ROLE's class in [oom_score_adj] (as herdr-spawn reads it: herdr_scope.py role_class), which it is
 with no line (#1621: a short-lived spawn records about 194 MiB, a working implementer peaked at
 486 MiB). Where the seeded defaults come from: that table's comment.
@@ -176,7 +177,7 @@ the rest of that wait, none for a start admitted at once. The wait's end, admitt
 stopped by a signal, appends `TIME memory: octo-feather-scratch: WHAT ended its wait: HOW`; a
 waiting process killed outright writes none, so a reader takes a wait as open only while its
 process lives (memory).
-Order with the heavy slot: the kit's gate runs `run gate` (justfile check-tests) before it asks
+Order with the heavy slot: the kit's gate runs `run` (its kind: justfile check-tests) before it asks
 the slot (tests/gate/heavy_slot.py), so its memory wait never holds the slot. `octo-feather-gate
 full` of a target that does not ask itself (gate_asks_slot) holds the slot around the target's
 `just check`, so a `run` inside that gate waits with the slot held: at most memory_wait_seconds,
@@ -201,7 +202,7 @@ whose scope is due and not made (the table missing, without run, or a value out 
 manager refusing the unit; the value not written) is refused: exit 69, the reason on stderr, CMD
 never run. The bounds, each named on stderr: a run inside a run (OCTO_FEATHER_SCRATCH_ROOT set, its
 marker's parent, or the caller in a run scope) stays in the outer run's scope, its line with no
-memory peak (the outer run's covers it), so the gate, run again under `run gate`, keeps one scope
+memory peak (the outer run's covers it), so the gate, run again under `run`, keeps one scope
 for all of it; no reachable systemd user manager (a container, CI without linger) or macOS: CMD
 runs unscoped as before the scope, its line with no memory peak; an unreadable memory.peak (a
 kernel before 5.19, no memory controller): none recorded. The known limit (#1541 closing note):
@@ -435,6 +436,8 @@ KIB = 1024
 
 
 def readable(n: float) -> str:
+    if n < 0:  # an available memory under the reservations (Memory admission)
+        return f"-{readable(-n)}"
     for unit in ("B", "KB", "MB", "GB"):
         if n < KIB or unit == "GB":
             return f"{n:.0f} {unit}" if unit in ("B", "KB") else f"{n:.1f} {unit}"
@@ -769,15 +772,30 @@ def seeded(key: str) -> tuple[int, str]:
     return budget(key, MEMORY_TABLE)
 
 
+def seed_key(kind: str) -> str:
+    """The [MEMORY_TABLE] key seeding a KIND run: the rule, --help Memory need."""
+    import tomllib  # noqa: PLC0415 (as budget)
+
+    try:
+        d = tomllib.loads((KIT / "gate-budget.toml").read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return "run"  # seeded("run") then names why
+    seeds, classes = d.get(MEMORY_TABLE), d.get("oom_score_adj")
+    own = isinstance(seeds, dict) and kind in seeds
+    return kind if own and not (isinstance(classes, dict) and kind in classes) else "run"
+
+
 def memory_need(kind: str) -> tuple[int, str]:
     """A KIND run's memory need in bytes and its source (Memory need); 0 and why, with none."""
     where = state_dir() / PEAKS
     ps = [p for p in peaks() if p.kind == kind and p.memory is not None]
     if not ps:
-        n, bad = seeded("run")
+        key = seed_key(kind)
+        n, bad = seeded(key)
+        run = "a run" if key == "run" else f"a {kind} run"
         return n, bad or (
-            f"the seeded default for a run, gate-budget.toml [{MEMORY_TABLE}] run; no {kind} run"
-            f" with a memory peak in {where}"
+            f"the seeded default for {run}, gate-budget.toml [{MEMORY_TABLE}] {key}; no {kind}"
+            f" run with a memory peak in {where}"
         )
     top, count = largest(ps, lambda p: p.memory or 0)
     m = top.memory or 0

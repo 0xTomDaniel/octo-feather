@@ -7050,6 +7050,15 @@ def drive_scratch_roots(f: Feature) -> None:
             and re.search(MEMORY_CHECK + r"(admitted: .* a gate run would start now|short: .* a gate run would wait up to \d+ s "
                           r"\(gate-budget.toml memory_wait_seconds\), then refuse)$", c.out, re.MULTILINE)
             and c.out.endswith("enough: the free space covers the need\n"))
+    # A selected gate run's memory need (#1624): no gate-select line in the drive's peaks, its own seed.
+    f.run("need-select", "octo-feather-scratch", "need", "gate-select")
+    f.check("need-select", lambda c: c.code in (0, 75)
+            and "\nneed: 2.0 GB for a gate-select run (the default 2.0 GB: no gate-select run measured yet" in c.out
+            and re.search(r"^memory: 1\.4 GB for a gate-select run \(the seeded default for a gate-select run, "
+                          r"gate-budget.toml \[memory_need\] gate-select; no gate-select run with a memory peak in \S+\)$",
+                          c.out, re.MULTILINE)
+            and re.search(MEMORY_CHECK + r"(admitted: .* a gate-select run would start now|short: .* a gate-select run "
+                          r"would wait up to \d+ s \(gate-budget.toml memory_wait_seconds\), then refuse)$", c.out, re.MULTILINE))
     # An agent role's memory need (#1611): its class's seeded default, then a recorded agent line's peak.
     peaks = sc / "state" / "octo-feather" / "scratch-peaks.jsonl"
     f.run("need-role", "octo-feather-scratch", "need", "--role", "implementer")

@@ -774,7 +774,7 @@ After the lanes:
   memory admission (octo-feather-scratch memory):
     available: <memory> = MemAvailable (/proc/meminfo) <memory> - <memory> reserved by <N> kit scopes ...
       <reserved>  <run KIND | agent PANE NAME (ROLE)>: need <memory>, memory.current <memory>; <state>; <unit>
-    waiting for memory (<state dir>/scratch-memory.log: each wait begun, not ended, its process alive):
+    waiting for memory (<state dir>/scratch-memory.log: <which waits are open: octo-feather-scratch --help, memory>):
       <what, its pid>: need <memory>, waiting since <at> (<age>)
                                                  spec comms #report-memory: `octo-feather-scratch memory`'s
                                                  lines as it prints them, read now (what each says, how the
