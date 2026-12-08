@@ -1124,6 +1124,11 @@ covers = ["scripts/check-evals", "scripts/check_rules.py", "scripts/eval_grading
 [demo."quality#acceptance-qa-role-cases"]
 covers = ["scripts/check-evals", "scripts/check_rules.py", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/fixtures/classify-stub/pi", "tests/fixtures/install-check/pi", "tests/gate/kit/qa_grading.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/install_check.py", "tests/gate/kit/testkit/jsonwalk.py", "tests/gate/kit/testkit/qa_box.py", "tests/gate/kit/testkit/qc_box.py"]
 
+# The eval case shape check (#1626): check-evals and the module it imports, the scenario and its testkit.
+# tests tests/gate/kit/test_qa_cases_checked.py::test_refused
+[demo."quality#acceptance-qa-cases-checked"]
+covers = ["scripts/check-evals", "scripts/spec_anchors.py", "tests/gate/kit/qa_cases_checked.py", "tests/gate/kit/testkit/__init__.py"]
+
 # The capture and the full gate through any runner (#1542; the rules: quality #qc-capture, #recipes-full-any-runner).
 # Covers from coverage of its tagged tests (evidence/gh1274-split/covers/covers.py run_items and read_data), plus the
 # paths coverage cannot see: scripts/octo-feather-integrate (bash), the sh-runner fixture, the contract schema, and
