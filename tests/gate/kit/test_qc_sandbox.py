@@ -16,6 +16,7 @@ from qc_sandbox import (
     same_session,
     slow_which,
     srt_missing,
+    vanished,
 )
 
 Case = Callable[..., None]
@@ -69,3 +70,8 @@ def test_live_survivor(case: Case) -> None:
 @pytest.mark.e2e  # real srt and namespaces, two runs of one session at once
 def test_same_session(case: Case) -> None:
     case(same_session)
+
+
+@pytest.mark.e2e  # real srt, namespaces and GNU find
+def test_vanished(case: Case) -> None:
+    case(vanished)

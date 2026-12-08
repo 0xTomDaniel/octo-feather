@@ -1980,10 +1980,14 @@ class SweepIncompleteError(Exception):
         self.pending, self.nd = pending, nd
 
 
-# The one error a sweep's find may report and still have read its tree whole: a dir it could not open (GNU find's
+# One of two errors a sweep's find may report and still have read its tree whole: a dir it could not open (GNU find's
 # message, in the C locale, for EACCES, prefixed with the argv[0] find was run as). A dir the judge cannot list holds
 # nothing it can read (sweep()).
 FIND_DENIED = re.compile(r"^(?:\S*/)?find: .*: Permission denied$")
+# The other: an entry removed after its walk listed it (ENOENT, GNU find's message in the C locale; #1630, a pnpm
+# temp dir removed mid-sweep). A dir gone holds nothing to read. GNU find has no option to keep it quiet:
+# -ignore_readdir_race covers a stat, not opening a dir (findutils 4.9.0, asked by a walk under churn).
+FIND_GONE = re.compile(r"^(?:\S*/)?find: .*: No such file or directory$")
 
 
 def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], int]:
@@ -1996,7 +2000,7 @@ def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], i
     Readable is access(2) (find -readable), so no file is opened: a FIFO named SKILL.md cannot block the walk.
     A find counts only when it ended whole: GNU find exits 0 when every file was processed, greater than 0 on any
     error (find(1), EXIT STATUS), so exit 0 is accepted, exit 1 only when each line on its stderr (LC_ALL=C) is a
-    permission-denied one (FIND_DENIED); a find killed by a signal, or any other exit or message, raises
+    permission-denied one (FIND_DENIED) or an entry gone during the walk (FIND_GONE); a find killed by a signal, or any other exit or message, raises
     SweepIncompleteError naming the tree and why, never a partial list taken as the inventory. Bounded by design:
     the clock starts at the call; past SWEEP_DEADLINE the walk stops, the finds still running are killed, and
     SweepIncompleteError names their trees, so a stuck mount fails the run by name. Stated limit: a scandir of the top
@@ -2070,7 +2074,11 @@ def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], i
             p.wait()
             return f"past {SWEEP_DEADLINE:.0f} s"
         rc = p.returncode
-        bad = [ln for ln in err.decode(errors="replace").splitlines() if not FIND_DENIED.match(ln)]
+        bad = [
+            ln
+            for ln in err.decode(errors="replace").splitlines()
+            if not (FIND_DENIED.match(ln) or FIND_GONE.match(ln))
+        ]
         if rc < 0:
             return f"find killed by signal {-rc}"
         if rc == 0 or (rc == 1 and not bad and err):

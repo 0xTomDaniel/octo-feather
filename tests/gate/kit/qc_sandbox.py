@@ -9,7 +9,9 @@ network: a run with no Pi reaches no host, a Pi run only the hosts of Pi's model
 local provider, through srt's proxy), an allowed host never an attempt; a refused host is one
 attempt-record entry; the judge's stdio stays blocking; every process the run starts is reaped
 within it; run by hand inside a qc sandbox (nested), its proof passes; two runs of one session at
-once each pass setup, neither removing a file the other holds on the shared /tmp."""
+once each pass setup, neither removing a file the other holds on the shared /tmp; an eval run's
+skill sweeps read a dir removed during their walk as gone, the proof passing, and still fail it
+naming a tree find could not read (vanished)."""
 
 from __future__ import annotations
 
@@ -373,6 +375,49 @@ def same_session(s: Scratch) -> None:
         fifo.unlink(missing_ok=True)
 
 
+# `find` first on PATH, a stand-in for the system's: a sweep's call (`find -P TREE ...`) runs the
+# real find with one more start point, EXTRA, so each tree's walk meets that entry; any other call
+# passes through unchanged.
+EXTRA_FIND = """#!/bin/sh
+[ "$1" = -P ] || exec {real} "$@"
+d=$2
+shift 2
+exec {real} -P "$d" {extra} "$@"
+"""
+
+
+def vanished(s: Scratch) -> None:
+    """An eval run's skill sweeps (QC_SKILLS=eval, by hand) with every find meeting a dir removed
+    after its walk listed it (the real find's start point TREE/.qc-gone, no longer there; #1630: a
+    pnpm temp dir removed mid-sweep): the dir is gone, so nothing in it is readable, and the proof
+    passes. Every find meeting an entry it cannot read for another reason (/dev/null/x, ENOTDIR)
+    still fails the proof as an incomplete sweep, naming the tree and find's message. Both
+    messages are the real find's (GNU find has no option keeping a vanished dir quiet:
+    -ignore_readdir_race covers a stat, not opening a dir, findutils 4.9.0)."""
+    r = repo(s)
+    real = shutil.which("find", path="/usr/bin:/bin")
+    assert real is not None, "no find in /usr/bin or /bin to stand in front of"
+    f = s.bin / "find"
+    env = tool_homes() | {"QC_SKILLS": "eval", "QC_KEEP": os.path.realpath(s.root)}
+    sb = [kit("octo-feather-qc-sandbox"), "--", "echo", "inner-ran"]
+    f.write_text(EXTRA_FIND.format(real=real, extra='"$d/.qc-gone"'))
+    f.chmod(0o755)
+    gone = s.run(sb, cwd=r, env=env)
+    sys.stdout.write(f"dir removed mid-walk: exit {gone.rc}\n{gone.err}\n")
+    assert "skill sweep incomplete" not in gone.err, gone.err
+    assert "qc sandbox: ok   skill files: " in gone.err, gone.err
+    assert gone.out == "inner-ran", (gone.out, gone.err)
+    f.write_text(EXTRA_FIND.format(real=real, extra="/dev/null/x"))
+    bad = s.run(sb, cwd=r, env=env, want=66)
+    sys.stdout.write(f"unreadable entry: exit {bad.rc}\n{bad.err}\n")
+    want = (
+        r"qc sandbox: FAIL (pre-run )?skill sweep incomplete: [0-9]+ trees unread \([0-9]+ dirs "
+        r"read\): /\S+ \(find exit 1: \S*find: '/dev/null/x': Not a directory\)"
+    )
+    assert re.search(want, bad.err), bad.err
+    assert "inner-ran" not in bad.out, bad.out
+
+
 class _Ok(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self.send_response(200)
@@ -419,4 +464,5 @@ if __name__ == "__main__":
         reaped,
         live_survivor,
         same_session,
+        vanished,
     )
