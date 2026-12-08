@@ -20,7 +20,6 @@ bundle above's main, as a thin bundle on it; lane-promote-throwaway.json, #66 as
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import json
 import os
 import shutil
@@ -46,9 +45,6 @@ DRAFT = RECORDINGS / "lane-promote-realcase.json"
 # The #1462 conflict demo, on top of the bundle above (its prerequisite: that bundle's main).
 CONFLICT_BUNDLE = RECORDINGS / "prototype-conflict-realcase.bundle"
 CONFLICT_TAPE = RECORDINGS / "lane-promote-conflict-realcase.json"
-# promote's refusal when a killed run's pending promotion stands and paths are in no state its
-# move leaves (--help promote); the paths follow.
-LEFT = "a run killed partway left changes no move between the trees leaves: "
 CONFLICTS = ("README.md", "realcase/gh1459-conflict.txt")
 THROWAWAY = RECORDINGS / "promote-throwaway-realcase.bundle"
 THROWAWAY_PR = RECORDINGS / "lane-promote-throwaway.json"
@@ -354,17 +350,6 @@ WHOLE_PROMOTED = {
         'source = { editable = "." }\nversion = "0.2.0"\n'
     ),
 }
-# A git first on PATH that runs the real one (REAL_GIT), counting the calls its caller makes
-# (git's own nested calls pass through, uncounted), and SIGKILLs its caller, the promote, once call
-# KILL_AT has run: the command stopped between two of its steps, at every such point (a kill before
-# call k leaves what a kill after call k-1 does; before the first, nothing ran).
-KILLER = """#!/bin/sh
-[ -n "$KILLER_INNER" ] && exec "$REAL_GIT" "$@"
-n=$(( $(cat "$KILL_COUNT") + 1 )); echo "$n" > "$KILL_COUNT"
-KILLER_INNER=1 "$REAL_GIT" "$@"; rc=$?
-[ "$n" = "$KILL_AT" ] && kill -9 "$PPID"
-exit "$rc"
-"""
 
 
 def promoted_whole(s: Scratch, w: Path, main_tip: str) -> str:
@@ -386,46 +371,20 @@ def promoted_whole(s: Scratch, w: Path, main_tip: str) -> str:
 
 
 def promote_whole(s: Scratch) -> None:
-    """prototyping#acceptance-promotion, renames, deletion, dependencies and interruption: the
-    prototype renames app/old.py to app/new.py (edited), deletes app/gone.py, adds idna to
-    pyproject.toml and uv.lock; main, since the spec PR merged, edited app/old.py, bumped its
-    version in both and pinned requires-python in uv.lock. In a fresh clone on lane branch `lane`,
+    """prototyping#acceptance-promotion, renames, deletion and dependencies: the prototype renames
+    app/old.py to app/new.py (edited), deletes app/gone.py, adds idna to pyproject.toml and
+    uv.lock; main, since the spec PR merged, edited app/old.py, bumped its version in both and
+    pinned requires-python in uv.lock. In a fresh clone on lane branch `lane`,
     `octo-feather-lane promote p` exits 0: one commit on main, the rename with both edits in
     app/new.py, app/gone.py gone, pyproject.toml and uv.lock holding main's change and the
-    prototype's (WHOLE_PROMOTED, written by hand), the tree clean. Then, per git call the command
-    makes (N, counted on a clean run), in a fresh clone each: the command SIGKILLed once that call
-    ran (KILLER): the lane is unchanged (byte-for-byte, as
-    promote_conflict reads it) or promoted whole, and a rerun exits 0 promoted whole, the tree the
-    clean run's."""
+    prototype's (WHOLE_PROMOTED, written by hand), the tree clean. (Stopped partway, then rerun:
+    promote_killed.)"""
     origin = target(s, WHOLE_BASE, WHOLE_PROTO, WHOLE_MOVED)
     w = clone(s, origin, "lane")
     main_tip = s.git(w, "rev-parse", "origin/main")
     r = s.run([CMD, "promote", "p"], cwd=w)
     head = promoted_whole(s, w, main_tip)
     assert r.out.startswith(f"promote: ok {head} Promote prototype p onto main "), r.out
-    tree = s.git(w, "rev-parse", "HEAD^{tree}")
-    shim = s.root / "killer"
-    shim.mkdir()
-    (shim / "git").write_text(KILLER)
-    (shim / "git").chmod(0o755)
-    count = s.root / "count"
-    real = shutil.which("git", path=s.env["PATH"])
-    assert real, "no git"
-    env = {"PATH": f"{shim}:{s.env['PATH']}", "REAL_GIT": real, "KILL_COUNT": str(count)}
-    count.write_text("0")
-    s.run([CMD, "promote", "p"], cwd=clone(s, origin, "counted"), env=env | {"KILL_AT": "0"})
-    n = int(count.read_text())
-    assert n > 3, n
-    for at in range(1, n + 1):
-        w = clone(s, origin, f"killed{at}")
-        before = snapshot(s, w)
-        count.write_text("0")
-        s.run([CMD, "promote", "p"], cwd=w, env=env | {"KILL_AT": str(at)}, want=-9)
-        if snapshot(s, w) != before:
-            promoted_whole(s, w, main_tip)
-        s.run([CMD, "promote", "p"], cwd=w)
-        promoted_whole(s, w, main_tip)
-        assert s.git(w, "rev-parse", "HEAD^{tree}") == tree, at
 
 
 def promote_throwaway(s: Scratch) -> None:
@@ -463,101 +422,118 @@ def promote_throwaway(s: Scratch) -> None:
     assert s.git(w, "status", "--porcelain", "--untracked-files=all") == ""
 
 
-def promote_killed_checkout(s: Scratch) -> None:
-    """prototyping#acceptance-promotion, killed inside the worktree's move (review gh1459,
-    partial-promotion): the prototype changes a.txt and adds z.txt, whose smudge filter (the lane's
-    .gitattributes, its config) touches a mark and, while a flag file exists, sleeps. Started in
-    its own process group, `octo-feather-lane promote p` is SIGKILLed with its git once the filter
-    runs: a.txt holds the prototype's text, HEAD main's tip, git's index lock left. Each of these
-    makes the rerun refuse naming the path (`a run killed partway left changes no move between the
-    trees leaves: <path>; nothing written`), the lane byte-for-byte unchanged (snapshot):
-    a README edit (a path the promotion does not change); with the lock removed, README and then
-    a.txt staged as "my staged work" with the worktree text put back to an allowed state (the
-    staged text still in the index after); a.txt made executable (mode 0755 kept). Each undone,
-    the rerun is killed the same way inside its own move; the next,
-    the flag gone, exits 0 `(resumed: a run killed partway)`: the lane promoted whole, its tree
-    clean, no pending ref left."""
-    base: Files = {"README": "r\n", "a.txt": "a\n", ".gitattributes": "z.txt filter=slow\n"}
-    origin = target(s, base, {"a.txt": "proto\n", "z.txt": "z\n"}, {"README": "r2\n"})
-    w = clone(s, origin, "lane")
-    main_tip = s.git(w, "rev-parse", "HEAD")
-    mark, flag = s.root / "mark", s.root / "slow"
-    flag.touch()
-    slow = f"touch {mark}; [ -e {flag} ] && sleep 60; cat"
-    s.git(w, "config", "filter.slow.smudge", slow)
-    s.git(w, "config", "filter.slow.clean", "cat")
+# The ignored .venv the lane holds outside every path a promotion touches: promote and its rerun
+# leave it byte for byte and mode for mode (prototyping #to-main-promote-recovery).
+def venv(w: Path) -> dict[str, tuple[str, int, bytes]]:
+    """W's ignored .venv written (files, an executable, a symlink; ignored by .git/info/exclude),
+    and returned as untouched() reads it."""
+    with (w / ".git" / "info" / "exclude").open("a") as f:
+        f.write(".venv/\n")
+    (w / ".venv" / "bin").mkdir(parents=True)
+    (w / ".venv" / "lib.py").write_text("site\n")
+    (w / ".venv" / "bin" / "python").write_text("#!/bin/sh\n")
+    (w / ".venv" / "bin" / "python").chmod(0o755)
+    (w / ".venv" / "bin" / "python3").symlink_to("python")
+    return untouched(w / ".venv")
 
-    def killed() -> None:
-        mark.unlink(missing_ok=True)
+
+def untouched(d: Path) -> dict[str, tuple[str, int, bytes]]:
+    """Every entry below D by kind, mode and bytes (a symlink's target)."""
+    out: dict[str, tuple[str, int, bytes]] = {}
+    for f in sorted(d.rglob("*")):
+        st = f.lstat()
+        if f.is_symlink():
+            out[str(f.relative_to(d))] = ("link", st.st_mode, os.fsencode(f.readlink()))
+        elif f.is_file():
+            out[str(f.relative_to(d))] = ("file", st.st_mode, f.read_bytes())
+        else:
+            out[str(f.relative_to(d))] = ("dir", st.st_mode, b"")
+    return out
+
+
+# A git first on PATH that runs the real one (REAL_GIT; git's own nested calls pass through) and,
+# once a call whose arguments start with KILL_AFTER has run while SLOW exists, touches HIT and
+# sleeps: promote held between two of its steps, for the test to kill.
+KILLER = """#!/bin/sh
+[ -n "$KILLER_INNER" ] && exec "$REAL_GIT" "$@"
+KILLER_INNER=1 "$REAL_GIT" "$@"; rc=$?
+if [ -n "$KILL_AFTER" ] && [ -e "$SLOW" ]; then
+  case "$*" in "$KILL_AFTER"*) touch "$HIT"; sleep 60;; esac
+fi
+exit "$rc"
+"""
+# The smudge filter every file goes through: on path KILL_ON, while SLOW exists, touches HIT and
+# sleeps (git's checkout held with the index still the tip's).
+SMUDGE = """#!/bin/sh
+[ "$1" = "$KILL_ON" ] && [ -e "$SLOW" ] && { touch "$HIT"; sleep 60; }
+exec cat
+"""
+# The lane's reference-transaction hook: preparing an update of KILL_REF while SLOW exists, touches
+# HIT and sleeps (git's move held after the index and worktree are written, before the branch).
+HOOK = """#!/bin/sh
+[ "$1" = prepared ] && [ -n "$KILL_REF" ] && [ -e "$SLOW" ] && grep -q "$KILL_REF" && {
+  touch "$HIT"; sleep 60; }
+exit 0
+"""
+
+
+class Stops:
+    """Lanes of ORIGIN whose promote can be held at a chosen point (KILLER, SMUDGE, HOOK) and
+    SIGKILLed there with every git it runs."""
+
+    def __init__(self, s: Scratch, origin: Path) -> None:
+        self.s, self.origin = s, origin
+        bin_ = s.root / "stops"
+        bin_.mkdir()
+        for name, text in (("git", KILLER), ("smudge", SMUDGE), ("hook", HOOK)):
+            (bin_ / name).write_text(text)
+            (bin_ / name).chmod(0o755)
+        self.bin, self.hit, self.slow = bin_, s.root / "hit", s.root / "slow"
+        real = shutil.which("git", path=s.env["PATH"])
+        assert real, "no git"
+        self.env = {"PATH": f"{bin_}:{s.env['PATH']}", "REAL_GIT": real}
+        self.env |= {"HIT": str(self.hit), "SLOW": str(self.slow)}
+
+    def lane(self, name: str) -> Path:
+        """A fresh clone on lane branch `lane`, every file smudged through SMUDGE, HOOK its
+        reference-transaction hook."""
+        w = clone(self.s, self.origin, name)
+        self.s.git(w, "config", "filter.slow.smudge", f"{self.bin / 'smudge'} %f")
+        self.s.git(w, "config", "filter.slow.clean", "cat")
+        shutil.copy(self.bin / "hook", w / ".git" / "hooks" / "reference-transaction")
+        return w
+
+    def killed(self, w: Path, at: dict[str, str]) -> None:
+        """`octo-feather-lane promote p` in W, started in its own process group, held where AT
+        says (KILL_AFTER, KILL_ON or KILL_REF) and SIGKILLed there."""
+        self.hit.unlink(missing_ok=True)
+        self.slow.touch()
         p = subprocess.Popen(
             [CMD, "promote", "p"],
             cwd=w,
-            env=s.env,
+            env=self.s.env | self.env | at,
             start_new_session=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
         until = time.monotonic() + 30
-        while not mark.exists() and p.poll() is None and time.monotonic() < until:
+        while not self.hit.exists() and p.poll() is None and time.monotonic() < until:
             time.sleep(0.02)
-        assert mark.exists(), f"the smudge filter never ran (promote exited {p.poll()})"
+        assert self.hit.exists(), f"{at}: never held (promote exited {p.poll()})"
         os.killpg(p.pid, signal.SIGKILL)
         p.wait()
+        self.slow.unlink()
 
-    killed()
-    assert s.git(w, "rev-parse", "HEAD") == main_tip
-    assert (w / "a.txt").read_text() == "proto\n", "not killed inside the move"
-    assert (w / ".git" / "index.lock").exists(), "git's lock not left"
-
-    def refused(what: str, path: str) -> None:
-        before = snapshot(s, w)
-        r = s.run([CMD, "promote", "p"], cwd=w, want=1)
-        named = f"{LEFT}{path}; nothing written"
-        assert named in r.err, (what, r.err)
-        assert snapshot(s, w) == before, f"a refused rerun changed the lane: {what}"
-
-    (w / "README").write_text("mine\n")
-    refused("README edited", "README")
-    (w / "README").write_text("r2\n")
-    (w / ".git" / "index.lock").unlink()  # a user's stale-lock removal, as git add needs
-    for path, kept in (("README", "r2\n"), ("a.txt", "proto\n")):
-        (w / path).write_text("my staged work\n")
-        s.git(w, "add", path)
-        (w / path).write_text(kept)  # the worktree an allowed state; only the index differs
-        refused(f"{path} staged", path)
-        assert s.git(w, "show", f":{path}") == "my staged work", f"{path}'s staged text lost"
-        s.git(w, "reset", "-q", "--", path)
-    (w / "a.txt").chmod(0o755)
-    refused("a.txt made executable", "a.txt")
-    assert (w / "a.txt").stat().st_mode & 0o777 == 0o755, "a.txt's mode reset"
-    (w / "a.txt").chmod(0o644)
-    killed()
-    flag.unlink()
-    resumed_whole(s, w, main_tip)
+    def rerun(self, w: Path, want: int = 0) -> str:
+        """The same command again in W, nothing held; its stdout, or its stderr when refused."""
+        r = self.s.run([CMD, "promote", "p"], cwd=w, env=self.env, want=want)
+        return r.out if want == 0 else r.err
 
 
-def resumed_whole(s: Scratch, w: Path, main_tip: str) -> None:
-    """promote_killed_checkout's last run: exit 0 resumed, the lane promoted whole on MAIN_TIP
-    (a.txt changed, z.txt added), its tree clean, no pending ref; a rerun prints the same commit."""
-    r = s.run([CMD, "promote", "p"], cwd=w)
-    head = s.git(w, "rev-parse", "HEAD")
-    assert r.out.startswith(f"promote: ok {head} Promote prototype p onto main "), r.out
-    assert r.out.splitlines()[0].endswith("(resumed: a run killed partway)"), r.out
-    assert s.git(w, "rev-list", f"{main_tip}..HEAD").split() == [head]
-    changed = s.git(w, "diff", "--name-status", main_tip, "HEAD").splitlines()
-    assert changed == ["M\ta.txt", "A\tz.txt"], changed
-    assert (w / "a.txt").read_text() == "proto\n"
-    assert (w / "z.txt").read_text() == "z\n"
-    assert s.git(w, "status", "--porcelain", "--untracked-files=all") == ""
-    assert s.git(w, "for-each-ref", "refs/octo-feather/promote/") == "", "pending ref left"
-    again = s.run([CMD, "promote", "p"], cwd=w)
-    assert again.out.startswith(f"promote: ok {head} "), again.out
-
-
-# Every kind of change git's move from main's tree to the promotion's makes, in one prototype:
-# modify m.txt, add add.txt, delete del.txt, rename old/r.py to new/r.py (a directory gone, one
-# made), file f2d to directory f2d/child, directory d2f/x to file d2f, file tolink to a symlink and
-# a new symlink lnk, mode of exe.sh 0644 to 0755. Every file goes through the smudge filter SMUDGE.
+# promote_killed's target: every kind of change git's move from main's tree to the promotion's
+# makes: modify m.txt, add add.txt, delete del.txt, rename old/r.py to new/r.py (a directory gone,
+# one made), file f2d to directory f2d/child, directory d2f/x to file d2f, file tolink to a symlink
+# and a new symlink lnk, mode of exe.sh 0644 to 0755. Every file goes through the smudge filter.
 TRANSITIONS_BASE: Files = {
     ".gitattributes": "* filter=slow\n",
     "README": "r\n",
@@ -580,11 +556,21 @@ TRANSITIONS_PROTO: Files = {
     "d2f/x": None,
     "d2f": "file\n",
 }
-# The filter: logs each path git smudges; on KILL_ON (while SLOW exists) touches HIT and sleeps.
-SMUDGE = """#!/bin/sh
-[ "$1" = "$KILL_ON" ] && [ -e "$SLOW" ] && { touch "$HIT"; sleep 60; }
-exec cat
-"""
+# The kill points that differ in what the rerun sees (each a fresh lane): the git call promote's
+# step ends with, the file whose smudge it is held in, or the ref git's move is preparing.
+STOPS: dict[str, dict[str, str]] = {
+    # the pending ref recorded, nothing moved: HEAD, index and worktree the tip's
+    "before the move": {"KILL_AFTER": "update-ref refs/octo-feather/promote/"},
+    # inside git's checkout: part of the worktree written, the index the tip's, its lock left
+    "mid-checkout": {"KILL_ON": "f2d/child"},
+    # index and worktree the promotion's, HEAD the tip, the locks of HEAD and the branch left
+    "before the ref": {"KILL_REF": "refs/heads/lane"},
+    # the move done, HEAD the promotion, its pending ref and pid file left
+    "after the move": {"KILL_AFTER": "merge -q --ff-only"},
+}
+
+
+LANE_LOCK = "refs/heads/lane.lock"
 
 
 def transitions_shape(w: Path) -> None:
@@ -594,599 +580,67 @@ def transitions_shape(w: Path) -> None:
     (w / "exe.sh").chmod(0o755)
 
 
-def promote_killed_transitions(s: Scratch) -> None:
-    """prototyping#acceptance-promotion, killed inside the worktree's move at every point a file is
-    written (review gh1459, partial-promotion, rule over instances): the prototype makes each kind
-    of change (TRANSITIONS_PROTO, transitions_shape). A clean run in a fresh clone promotes it,
-    its tree T. Then, per file the move writes through the smudge filter (its log on the clean
-    run), in a fresh clone: `octo-feather-lane promote p` SIGKILLed with its git while that file's
-    smudge runs: HEAD still main's tip; the rerun exits 0 `(resumed: a run killed partway)`, HEAD's
-    tree T, the tree clean, no pending ref. One more such kill, at f2d/child, with a user's file
-    added inside the new directory f2d: the rerun refuses naming f2d/mine, nothing
-    changed; the file removed, it resumes."""
-    moved: Files = {"README": "r2\n"}
-    origin = target(s, TRANSITIONS_BASE, TRANSITIONS_PROTO, moved, shape=transitions_shape)
-    smudge = s.root / "smudge"
-    smudge.write_text(SMUDGE)
-    smudge.chmod(0o755)
-    hit, slow = s.root / "hit", s.root / "slow"
-    env = {"SLOW": str(slow), "HIT": str(hit)}
-
-    def lane(name: str) -> Path:
-        w = clone(s, origin, name)
-        s.git(w, "config", "filter.slow.smudge", f"{smudge} %f")
-        s.git(w, "config", "filter.slow.clean", "cat")
-        return w
-
-    def killed(w: Path, at: str) -> None:
-        hit.unlink(missing_ok=True)
-        slow.touch()
-        p = subprocess.Popen(
-            [CMD, "promote", "p"],
-            cwd=w,
-            env=s.env | env | {"KILL_ON": at},
-            start_new_session=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        until = time.monotonic() + 30
-        while not hit.exists() and p.poll() is None and time.monotonic() < until:
-            time.sleep(0.02)
-        assert hit.exists(), f"{at}: never smudged (promote exited {p.poll()})"
-        os.killpg(p.pid, signal.SIGKILL)
-        p.wait()
-        slow.unlink()
-
-    w = lane("clean")
+def promote_killed(s: Scratch) -> None:
+    """prototyping#acceptance-promotion-stopped, a promotion stopped partway finished by its rerun
+    (prototyping #to-main-promote-recovery), every kind of change (TRANSITIONS_PROTO,
+    transitions_shape) and an ignored .venv outside the promotion's paths. A clean run promotes
+    it, its tree T. Then per kill point (STOPS), in a fresh lane: `octo-feather-lane promote p`
+    SIGKILLed with its git there, the state the kill point names asserted (HEAD, the pending ref,
+    the locks); the rerun exits 0 `(resumed: a run killed partway)`, HEAD's tree T on main's tip,
+    the checkout clean, no pending ref, the .venv byte for byte as written. Mid-checkout and
+    before the ref, first: unchanged_refusals()."""
+    origin = target(s, TRANSITIONS_BASE, TRANSITIONS_PROTO, {"README": "r2\n"}, transitions_shape)
+    st = Stops(s, origin)
+    w = st.lane("clean")
     main_tip = s.git(w, "rev-parse", "HEAD")
-    s.run([CMD, "promote", "p"], cwd=w, env=env)
+    st.rerun(w)
     tree = s.git(w, "rev-parse", "HEAD^{tree}")
     kinds = s.git(w, "diff", "--name-status", "--no-renames", main_tip, "HEAD").splitlines()
     assert {k.split("\t")[0] for k in kinds} >= {"A", "D", "M", "T"}, kinds
-    assert s.git(w, "ls-tree", "HEAD", "exe.sh", "lnk", "tolink").split()[::4] == [
-        "100755",
-        "120000",
-        "120000",
-    ]
-    written = [p for p in TRANSITIONS_PROTO if TRANSITIONS_PROTO[p] is not None]
-    for at in [*written, "exe.sh"]:
-        w = lane(at.replace("/", "_"))
-        killed(w, at)
-        assert s.git(w, "rev-parse", "HEAD") == main_tip, at
-        resumed_to(s, w, env, tree, at)
-    w = lane("user-file")
-    killed(w, "f2d/child")
-    assert (w / "f2d").is_dir(), "f2d not yet a directory at its child's smudge"
-    (w / "f2d" / "mine").write_text("mine\n")
+    pending = "refs/octo-feather/promote/lane"
+    for name, at in STOPS.items():
+        w = st.lane(name.replace(" ", "-"))
+        kept = venv(w)
+        st.killed(w, at)
+        locks = sorted(str(x.relative_to(w / ".git")) for x in (w / ".git").rglob("*.lock"))
+        p = s.git(w, "rev-parse", "--verify", pending)
+        head = s.git(w, "rev-parse", "HEAD")
+        assert head == (p if name == "after the move" else main_tip), (name, head)
+        staged = s.git(w, "--no-optional-locks", "diff", "--cached", "--name-only", p)
+        assert (staged == "") == (name in ("before the ref", "after the move")), (name, staged)
+        want = {"mid-checkout": ["index.lock"], "before the ref": ["HEAD.lock", LANE_LOCK]}
+        assert locks == want.get(name, []), (name, locks)
+        if name in ("mid-checkout", "before the ref"):
+            unchanged_refusals(s, st, w, name)
+        out = st.rerun(w)
+        assert out.splitlines()[0].endswith("(resumed: a run killed partway)"), (name, out)
+        assert s.git(w, "rev-parse", "HEAD^{tree}") == tree, name
+        assert s.git(w, "rev-parse", "HEAD^") == main_tip, name
+        assert s.git(w, "status", "--porcelain", "--untracked-files=all") == "", name
+        assert s.git(w, "for-each-ref", "refs/octo-feather/promote/") == "", name
+        assert untouched(w / ".venv") == kept, f"{name}: the .venv changed"
+
+
+def unchanged_refusals(s: Scratch, st: Stops, w: Path, name: str) -> None:
+    """promote_killed's refused reruns: README, a path the promotion does not touch, edited
+    (mid-checkout, git's index lock left) or staged with its worktree put back (before the ref,
+    the index free): the rerun exits 1 naming it, the lane byte-for-byte unchanged, the staged
+    text kept; undone. Mid-checkout, m.txt, a path it touches, is then edited: the rerun takes
+    it."""
+    refused = "would overwrite changes at paths it does not touch: README; nothing written"
+    (w / "README").write_text("my work\n")
+    if name == "before the ref":
+        s.git(w, "add", "README")
+        (w / "README").write_text("r2\n")
     before = snapshot(s, w)
-    r = s.run([CMD, "promote", "p"], cwd=w, env=env, want=1)
-    named = f"{LEFT}f2d/mine; nothing written"
-    assert named in r.err, r.err
-    assert snapshot(s, w) == before, "a refused rerun changed the lane"
-    (w / "f2d" / "mine").unlink()
-    resumed_to(s, w, env, tree, "user-file")
-
-
-def resumed_to(s: Scratch, w: Path, env: dict[str, str], tree: str, at: str) -> None:
-    """The rerun in W after a kill at AT: exit 0 resumed, HEAD's tree TREE, clean, no pending
-    ref."""
-    r = s.run([CMD, "promote", "p"], cwd=w, env=env)
-    assert r.out.splitlines()[0].endswith("(resumed: a run killed partway)"), (at, r.out)
-    assert s.git(w, "rev-parse", "HEAD^{tree}") == tree, at
-    assert s.git(w, "status", "--porcelain", "--untracked-files=all") == "", at
-    assert s.git(w, "for-each-ref", "refs/octo-feather/promote/") == "", at
-
-
-# The backup sweep's target: the prototype adds add_f, add_l, add_d and z.txt, removes old/
-# (old/r.py renamed to new/r.py) and retypes d2f (directory d2f/x to file d2f). Strays, ignored
-# by the lane's .gitignore (git's own move deletes ignored content it is in the way of): a file, a
-# symlink and a directory at each of an added path, inside the removed directory and inside the
-# retyped one.
-SWEEP_BASE: Files = {
-    ".gitignore": "add_*\ns_*\n.venv/\n",
-    ".gitattributes": "z.txt filter=slow\n",
-    "README": "r\n",
-    "old/r.py": "r\n",
-    "d2f/x": "x\n",
-}
-SWEEP_PROTO: Files = {
-    "old/r.py": None,
-    "new/r.py": "r\n",
-    "d2f/x": None,
-    "d2f": "file\n",
-    "add_f": "a\n",
-    "add_l": "a\n",
-    "add_d": "a\n",
-    "z.txt": "z\n",
-}
-STRAYS: dict[str, tuple[str, str]] = {  # path: ("file", text) or ("link", target)
-    "add_f": ("file", "stray add_f\n"),
-    "add_l": ("link", "README"),
-    "add_d/x": ("file", "stray add_d\n"),
-    "old/s_f": ("file", "stray old\n"),
-    "old/s_l": ("link", "../README"),
-    "old/s_d/x": ("file", "stray old dir\n"),
-    "d2f/s_f": ("file", "stray d2f\n"),
-    "d2f/s_l": ("link", "../README"),
-    "d2f/s_d/x": ("file", "stray d2f dir\n"),
-}
-
-
-# The strays git's own move deletes before z.txt's smudge (an added path's, the retyped
-# directory's): with only these, the resume's own backup and reset run (old/'s strays are
-# unknown state to the resume's state check, which refuses).
-NOT_OLD = {p for p in STRAYS if not p.startswith("old/")}
-
-
-def strays(w: Path, which: set[str]) -> None:
-    for path, (kind, what) in STRAYS.items():
-        if path not in which:
-            continue
-        (w / path).parent.mkdir(parents=True, exist_ok=True)
-        if kind == "file":
-            (w / path).write_text(what)
-        else:
-            (w / path).symlink_to(what)
-
-
-def stray_here(w: Path, path: str) -> bool:
-    kind, what = STRAYS[path]
-    f = w / path
-    if kind == "link":
-        return f.is_symlink() and str(f.readlink()) == what
-    return not f.is_symlink() and f.is_file() and f.read_text() == what
-
-
-def git_blob(data: bytes) -> str:
-    """The sha1 id git gives a blob of DATA (the scratch repositories are sha1)."""
-    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()  # noqa: S324 git's own id
-
-
-def held(s: Scratch, w: Path, kept: set[str], which: set[str]) -> None:
-    """The backup sweep's invariant in W: every worktree file or symlink and every index entry is
-    one of main's tree (HEAD^ of the promotion, or HEAD before it), the pending promotion's, a
-    backup's (ref refs/octo-feather/promote-backup/lane, any of its reflog: worktree tree and
-    index tree), or a stray as written; every stray is in the worktree as written or in a backup
-    (KEPT: the strays found in a backup; WHICH: those written). .venv/ is untouched()'s."""
-    backups = rev(w, "log", "-g", "--format=%H", BACKUP_REF)
-    backups += "\n" + rev(w, "log", "-g", "--format=%H", RESTORE_BACKUP_REF)
-    trees: list[str] = [f"{b}{x}" for b in backups.split() for x in ("^{tree}", "^2^{tree}")]
-    trees += ["main^{tree}"]
-    promoted = rev(w, "rev-parse", "-q", "--verify", "refs/octo-feather/promote/lane")
-    head = s.git(w, "rev-parse", "HEAD")
-    trees += [f"{head}^{{tree}}"] + ([f"{promoted}^{{tree}}"] if promoted else [])
-    known: set[tuple[str, str, str]] = set()
-    for tree in trees:
-        for line in s.git(w, "ls-tree", "-r", "--full-tree", tree).splitlines():
-            meta, path = line.split("\t", 1)
-            known.add((path, meta.split()[0], meta.split()[2]))
-    for line in s.git(w, "ls-files", "-s").splitlines():
-        meta, path = line.split("\t", 1)
-        assert (path, meta.split()[0], meta.split()[1]) in known, f"index {path} held nowhere"
-    for f in sorted(w.rglob("*")):
-        rel = str(f.relative_to(w))
-        if rel.split("/", maxsplit=1)[0] in (".git", ".venv") or (
-            f.is_dir() and not f.is_symlink()
-        ):
-            continue
-        if rel in which and stray_here(w, rel):
-            continue
-        if f.is_symlink():
-            oid = git_blob(os.fsencode(f.readlink()))
-            entry = (rel, "120000", oid)
-        else:
-            mode = "100755" if os.access(f, os.X_OK) else "100644"
-            entry = (rel, mode, git_blob(f.read_bytes()))  # the sweep's filters: cat
-        assert entry in known, f"worktree {rel} held nowhere"
-    for path in which:
-        if stray_here(w, path):
-            continue
-        assert path in kept, f"stray {path} gone and in no backup"
-
-
-BACKUP_REF = "refs/octo-feather/promote-backup/lane"
-RESTORE_BACKUP_REF = "refs/octo-feather/promote-restore-backup/lane"
-
-
-def rev(w: Path, *args: str) -> str:
-    """git ARGS in W, its stdout; empty when git exits non-zero (a ref not there)."""
-    argv = ["git", "-C", str(w), *args]
-    p = subprocess.run(argv, capture_output=True, text=True, check=False)
-    return p.stdout.strip() if p.returncode == 0 else ""
-
-
-def untouched(d: Path) -> dict[str, tuple[str, int, bytes]]:
-    """Every entry below D by kind, mode and bytes (a symlink's target): what a move must leave
-    as it is when D is not reachable (--help, promote)."""
-    out: dict[str, tuple[str, int, bytes]] = {}
-    for f in sorted(d.rglob("*")):
-        st = f.lstat()
-        if f.is_symlink():
-            out[str(f.relative_to(d))] = ("link", st.st_mode, os.fsencode(f.readlink()))
-        elif f.is_file():
-            out[str(f.relative_to(d))] = ("file", st.st_mode, f.read_bytes())
-        else:
-            out[str(f.relative_to(d))] = ("dir", st.st_mode, b"")
-    return out
-
-
-def restored(s: Scratch, w: Path) -> set[str]:
-    """The strays the printed restore command (`octo-feather-lane promote --restore`) brings back,
-    run in a copy of W (nothing when no backup was taken: then all must still be in W); a stale
-    index.lock a kill left removed first, as promote's refusal says."""
-    if not rev(w, "rev-parse", "-q", "--verify", BACKUP_REF):
-        return set()
-    copy = w.parent / f"{w.name}-restored"
-    shutil.rmtree(copy, ignore_errors=True)
-    shutil.copytree(w, copy, symlinks=True)
-    (copy / ".git" / "index.lock").unlink(missing_ok=True)
-    r = s.run([CMD, "promote", "--restore"], cwd=copy)
-    assert r.out.splitlines()[-1].startswith(f"promote: restored {BACKUP_REF}: "), r.out
-    back = {p for p in STRAYS if (copy / p).is_symlink() or (copy / p).exists()}
-    back = {p for p in back if stray_here(copy, p)}
-    shutil.rmtree(copy)
-    return back
-
-
-def promote_backup_sweep(s: Scratch, phase: str) -> None:
-    """prototyping#acceptance-promotion, no content lost at any kill point (director ruling on
-    #1462, option b), one PHASE per run (promotion, resume-all, resume-deleted; the gate runs
-    them apart, in parallel): the lane holds STRAYS (ignored; a file, a symlink and a directory
-    at a path the prototype adds, inside the directory it removes and inside the one it
-    retypes). Phase promotion: per git call the clean run makes (counted through KILLER), a
-    fresh clone killed once that call ran, then a rerun, which ends promoted. Phases resume-all
-    and resume-deleted: a fresh clone whose first run is killed inside git's checkout (z.txt's
-    smudge), then per git call its rerun makes, a fresh such clone whose rerun is killed once
-    that call ran, then another rerun: with every stray (resume-all), the resume refuses (old/'s
-    strays are unknown state); with only NOT_OLD (resume-deleted), it ends promoted through its
-    own backup check and reset. After every run, killed or not, held(): every worktree and index
-    entry is main's, the promotion's, a backup's or a stray as written, and every stray is in
-    place or in a backup; the printed restore command (`octo-feather-lane promote --restore`),
-    run in a copy, brings back every stray not in place; and the ignored .venv/ (files, an
-    executable, a symlink), not reachable (--help, promote), is byte for byte and mode for mode
-    as written. The clean run prints the restore line and ends promoted."""
-    origin = target(s, SWEEP_BASE, SWEEP_PROTO, {"README": "r2\n"})
-    sw = Sweep(s, origin)
-    if phase == "promotion":
-        w = sw.lane("clean")
-        r = s.run([CMD, "promote", "p"], cwd=w)
-        assert r.out.splitlines()[1].startswith(f"promote: backup {BACKUP_REF}, restore: "), r.out
-        sw.check(w)
-        assert sw.promote(sw.lane("counted"), 0) == 0
-        for at in range(1, int(sw.count.read_text()) + 1):
-            w = sw.lane(f"a{at}")
-            assert sw.promote(w, at) == -9, at
-            assert sw.promote(w, 0) == 0, at
-        return
-    sw.which, rc = {"resume-all": (set(STRAYS), 1), "resume-deleted": (NOT_OLD, 0)}[phase]
-    assert sw.promote(sw.killed_in_checkout("k0"), 0) == rc, phase
-    for at in range(1, int(sw.count.read_text()) + 1):
-        w = sw.killed_in_checkout(f"k{at}")
-        assert sw.promote(w, at) in (-9, rc), (phase, at)
-        assert sw.promote(w, 0) == rc, (phase, at)
-
-
-class Sweep:
-    """promote_backup_sweep's lanes, runs and checks over ORIGIN."""
-
-    def __init__(self, s: Scratch, origin: Path) -> None:
-        self.s, self.origin, self.which = s, origin, set(STRAYS)
-        self.venv: dict[str, tuple[str, int, bytes]] = {}
-        shim = s.root / "killer"
-        shim.mkdir()
-        (shim / "git").write_text(KILLER)
-        (shim / "git").chmod(0o755)
-        self.count, self.flag, self.mark = s.root / "count", s.root / "slow", s.root / "mark"
-        real = shutil.which("git", path=s.env["PATH"])
-        assert real, "no git"
-        self.env = {"PATH": f"{shim}:{s.env['PATH']}", "REAL_GIT": real}
-        self.env["KILL_COUNT"] = str(self.count)
-
-    def lane(self, name: str) -> Path:
-        """A fresh clone on lane branch `lane`, z.txt's smudge slow while the flag exists, the
-        strays written."""
-        s, w = self.s, clone(self.s, self.origin, name)
-        slow = f"touch {self.mark}; [ -e {self.flag} ] && sleep 60; cat"
-        s.git(w, "config", "filter.slow.smudge", slow)
-        s.git(w, "config", "filter.slow.clean", "cat")
-        strays(w, self.which)
-        venv = w / ".venv"
-        (venv / "lib").mkdir(parents=True)
-        (venv / "lib" / "site.py").write_text("site\n")
-        (venv / "bin").mkdir()
-        (venv / "bin" / "python").write_text("#!/bin/sh\n")
-        (venv / "bin" / "python").chmod(0o755)
-        (venv / "bin" / "python3").symlink_to("python")
-        self.venv = untouched(venv)
-        return w
-
-    def check(self, w: Path) -> None:
-        """held() in W, and every stray not in place brought back by the restore command."""
-        back = restored(self.s, w)
-        held(self.s, w, back, self.which)
-        assert untouched(w / ".venv") == self.venv, "the unreachable .venv changed"
-        missing = {p for p in self.which if not stray_here(w, p)} - back
-        assert not missing, f"restore did not bring back {missing}"
-
-    def promote(self, w: Path, at: int) -> int:
-        """`octo-feather-lane promote p` in W, killed once its git call AT ran (0: never); its
-        exit, after check()."""
-        self.count.write_text("0")
-        r = subprocess.run(
-            [CMD, "promote", "p"],
-            cwd=w,
-            env=self.s.env | self.env | {"KILL_AT": str(at)},
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        assert "Traceback" not in r.stderr, r.stderr
-        self.check(w)
-        return r.returncode
-
-    def killed_in_checkout(self, name: str) -> Path:
-        """A fresh lane whose promote was SIGKILLed with its git inside the checkout (z.txt's
-        smudge), checked."""
-        w = self.lane(name)
-        self.mark.unlink(missing_ok=True)
-        self.flag.touch()
-        p = subprocess.Popen(
-            [CMD, "promote", "p"],
-            cwd=w,
-            env=self.s.env,
-            start_new_session=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        until = time.monotonic() + 30
-        while not self.mark.exists() and p.poll() is None and time.monotonic() < until:
-            time.sleep(0.02)
-        assert self.mark.exists(), f"z.txt never smudged (promote exited {p.poll()})"
-        os.killpg(p.pid, signal.SIGKILL)
-        p.wait()
-        self.flag.unlink()
-        self.check(w)
-        return w
-
-
-def promote_backup_raw(s: Scratch) -> None:
-    """prototyping#acceptance-promotion, a lossy clean filter (review gh1459 at 9878014b): add_f,
-    which the prototype adds, has filter strip (clean `tr a-z A-Z`, smudge cat) and is ignored on
-    main; the lane holds an ignored add_f reading "irreplaceable user content". Promoted, the
-    printed restore line names `octo-feather-lane promote --restore`, which brings that literal
-    back. Again with the first run SIGKILLed inside git's checkout (z.txt's smudge): the rerun
-    resumes, and the restore brings the literal back."""
-    base: Files = {"README": "r\n", ".gitattributes": "add_f filter=strip\nz.txt filter=slow\n"}
-    moved: Files = {"README": "r2\n", ".gitignore": "add_f\n"}
-    origin = target(s, base, {"add_f": "prototype\n", "z.txt": "z\n"}, moved)
-    literal = "irreplaceable user content\n"
-    mark, flag = s.root / "mark", s.root / "slow"
-    for name in ("clean", "killed"):
-        w = clone(s, origin, name)
-        s.git(w, "config", "filter.strip.clean", "tr a-z A-Z")
-        s.git(w, "config", "filter.strip.smudge", "cat")
-        s.git(w, "config", "filter.slow.clean", "cat")
-        s.git(w, "config", "filter.slow.smudge", f"touch {mark}; [ -e {flag} ] && sleep 60; cat")
-        (w / "add_f").write_text(literal)
-        if name == "killed":
-            mark.unlink(missing_ok=True)
-            flag.touch()
-            p = subprocess.Popen(
-                [CMD, "promote", "p"],
-                cwd=w,
-                env=s.env,
-                start_new_session=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            until = time.monotonic() + 30
-            while not mark.exists() and p.poll() is None and time.monotonic() < until:
-                time.sleep(0.02)
-            assert mark.exists(), f"z.txt never smudged (promote exited {p.poll()})"
-            os.killpg(p.pid, signal.SIGKILL)
-            p.wait()
-            flag.unlink()
-            assert (w / "add_f").read_text() == "prototype\n", "not killed after add_f's move"
-        r = s.run([CMD, "promote", "p"], cwd=w)
-        assert r.out.splitlines()[-1].endswith("restore: octo-feather-lane promote --restore"), (
-            r.out
-        )
-        assert (w / "add_f").read_text() == "prototype\n"
-        r = s.run([CMD, "promote", "--restore"], cwd=w)
-        assert r.out.splitlines()[-1].startswith(f"promote: restored {BACKUP_REF}: "), r.out
-        assert (w / "add_f").read_text() == literal, name
-
-
-def promote_restore_refused(s: Scratch) -> None:
-    """`octo-feather-lane promote --restore` refuses, before any write, to remove what neither the
-    backup nor a checkout holds, a symlink to a directory included (review gh1459 at 0c47dc91):
-    the lane's ignored add_f ("irreplaceable user content") is backed up and replaced by the
-    promotion. Then (dirlink) add_f is made a symlink to a directory outside the lane: restore
-    exits 1 naming add_f, the link and its directory kept; (nested) add_f is made a directory
-    holding link, a symlink to that directory: restore, which would remove the directory add_f
-    to write the file back, exits 1 naming add_f/link, kept. Each removed, restore exits 0 and
-    the literal is back. (staged) README staged as "irreplaceable staged content" after the
-    promotion, its worktree put back: restore exits 1 naming README, the staged text kept.
-    (mode) add_f made 0600 before the promotion: restore brings the literal back at 0600."""
-    moved: Files = {"README": "r2\n", ".gitignore": "add_f\n"}
-    origin = target(s, {"README": "r\n"}, {"add_f": "prototype\n"}, moved)
-    literal = "irreplaceable user content\n"
-    outside = s.root / "outside"
-    outside.mkdir()
-    (outside / "mine").write_text("mine\n")
-    for case, named in (("dirlink", "add_f"), ("nested", "add_f/link")):
-        w = clone(s, origin, case)
-        (w / "add_f").write_text(literal)
-        s.run([CMD, "promote", "p"], cwd=w)
-        (w / "add_f").unlink()
-        if case == "nested":
-            (w / "add_f").mkdir()
-        (w / named).symlink_to(outside, target_is_directory=True)
-        before = snapshot(s, w)
-        r = s.run([CMD, "promote", "--restore"], cwd=w, want=1)
-        assert f"would remove what neither it nor the index holds: {named};" in r.err, r.err
-        assert snapshot(s, w) == before, f"{case}: a refused restore changed the lane"
-        assert (w / named).is_symlink(), f"{case}: the link is gone"
-        assert (outside / "mine").read_text() == "mine\n"
-        (w / named).unlink()
-        s.run([CMD, "promote", "--restore"], cwd=w)
-        assert (w / "add_f").read_text() == literal, case
-    w = clone(s, origin, "staged")
-    (w / "add_f").write_text(literal)
-    s.run([CMD, "promote", "p"], cwd=w)
-    (w / "README").write_text("irreplaceable staged content\n")
-    s.git(w, "add", "README")
+    assert refused in st.rerun(w, want=1), name
+    assert snapshot(s, w) == before, f"a refused rerun changed the lane: {name}"
+    if name == "before the ref":
+        assert s.git(w, "show", ":README") == "my work", "the staged text lost"
+        s.git(w, "reset", "-q", "--", "README")
     (w / "README").write_text("r2\n")
-    before = snapshot(s, w)
-    r = s.run([CMD, "promote", "--restore"], cwd=w, want=1)
-    assert (
-        "would replace index entries neither it, HEAD nor the pending commit holds: README;"
-        in r.err
-    )
-    assert snapshot(s, w) == before, "a refused restore changed the lane"
-    assert s.git(w, "show", ":README") == "irreplaceable staged content"
-    w = clone(s, origin, "mode")
-    (w / "add_f").write_text(literal)
-    (w / "add_f").chmod(0o600)
-    s.run([CMD, "promote", "p"], cwd=w)
-    s.run([CMD, "promote", "--restore"], cwd=w)
-    assert (w / "add_f").read_text() == literal
-    assert (w / "add_f").stat().st_mode & 0o777 == 0o600, oct((w / "add_f").stat().st_mode)
-    restore_refused_unmerged(s, origin, literal)
-
-
-def restore_refused_unmerged(s: Scratch, origin: Path, literal: str) -> None:
-    """promote_restore_refused's last cases (review gh1459 at 7b7f2d50): (unmerged) README given
-    a stage-2 entry "irreplaceable conflict content" after the promotion: `promote --restore` and
-    `promote p` each exit 1 naming README, the lane byte-for-byte unchanged, the stage-2 content
-    kept; (newmode) add_f made 0600 after the promotion (a mode neither the backup nor a checkout
-    holds): restore exits 1 naming add_f, its mode kept."""
-    w = clone(s, origin, "unmerged")
-    (w / "add_f").write_text(literal)
-    s.run([CMD, "promote", "p"], cwd=w)
-    oid = s.run(
-        ["git", "hash-object", "-w", "--stdin"], cwd=w, stdin="irreplaceable conflict content\n"
-    ).out
-    s.run(
-        ["git", "update-index", "--index-info"],
-        cwd=w,
-        stdin=f"0 {'0' * 40}\tREADME\n100644 {oid} 2\tREADME\n",
-    )
-    before = snapshot(s, w)
-    for cmd in (["--restore"], ["p"]):
-        r = s.run([CMD, "promote", *cmd], cwd=w, want=1)
-        assert "the index has unmerged entries: README; nothing written" in r.err, r.err
-        assert snapshot(s, w) == before, f"promote {cmd[0]} changed the lane"
-    assert s.git(w, "show", ":2:README") == "irreplaceable conflict content"
-    w = clone(s, origin, "newmode")
-    (w / "add_f").write_text(literal)
-    s.run([CMD, "promote", "p"], cwd=w)
-    (w / "add_f").chmod(0o600)
-    before = snapshot(s, w)
-    r = s.run([CMD, "promote", "--restore"], cwd=w, want=1)
-    assert "would remove what neither it nor the index holds: add_f;" in r.err, r.err
-    assert snapshot(s, w) == before, "a refused restore changed the lane"
-    assert (w / "add_f").stat().st_mode & 0o7777 == 0o600
-
-
-def promote_restore_sweep(s: Scratch) -> None:
-    """prototyping#acceptance-promotion, `promote --restore` killed at every git call it makes
-    (director's principle applied to restore, review gh1459 at 7b7f2d50): the backup sweep's lane
-    (STRAYS, an unreachable .venv/) promoted, which removes the strays git's move deletes. Per git
-    call a clean restore makes (counted through KILLER), a fresh such lane whose restore is killed
-    once that call ran: check() (every worktree and index entry main's, the promotion's, a
-    backup's or restore backup's, any of their reflogs, or a stray as written; every stray in
-    place or brought back by `promote --restore` in a copy; .venv untouched); then a rerun of the
-    restore exits 0 and every stray is in place as written. Before the sweep, on the clean run: the
-    printed undo, `promote --restore <restore backup>`, brings the promoted lane back (its git
-    status as before the restore, add_f the promotion's), and restoring again brings every stray
-    back."""
-    origin = target(s, SWEEP_BASE, SWEEP_PROTO, {"README": "r2\n"})
-    sw = Sweep(s, origin)
-
-    def promoted(name: str) -> Path:
-        w = sw.lane(name)
-        s.run([CMD, "promote", "p"], cwd=w)
-        return w
-
-    def restore(w: Path, at: int) -> int:
-        sw.count.write_text("0")
-        r = subprocess.run(
-            [CMD, "promote", "--restore"],
-            cwd=w,
-            env=s.env | sw.env | {"KILL_AT": str(at)},
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        assert "Traceback" not in r.stderr, r.stderr
-        sw.check(w)
-        return r.returncode
-
-    w = promoted("counted")
-    promoted_status = s.git(w, "status", "--porcelain")
-    assert restore(w, 0) == 0
-    calls = int(sw.count.read_text())
-    assert all(stray_here(w, p) for p in STRAYS)
-    r = s.run([CMD, "promote", "--restore", RESTORE_BACKUP_REF], cwd=w)
-    assert r.out.splitlines()[-1].startswith(f"promote: restored {RESTORE_BACKUP_REF}: "), r.out
-    assert s.git(w, "status", "--porcelain") == promoted_status, (
-        "undo did not bring the promotion back"
-    )
-    assert not stray_here(w, "add_f"), "undo left the restored stray"
-    s.run([CMD, "promote", "--restore"], cwd=w)
-    assert all(stray_here(w, p) for p in STRAYS)
-    for at in range(1, calls + 1):
-        w = promoted(f"r{at}")
-        assert restore(w, at) == -9, at
-        assert restore(w, 0) == 0, at
-        missing = [p for p in STRAYS if not stray_here(w, p)]
-        assert not missing, (at, missing)
-
-
-def promote_hidden_edit(s: Scratch) -> None:
-    """prototyping#acceptance-promotion, an edit git is told not to see (review gh1459 at
-    386c250d): per flag (--assume-unchanged, --skip-worktree), README so marked in a fresh clone
-    and edited to "irreplaceable hidden edit" (git diff shows nothing); `octo-feather-lane promote
-    p` SIGKILLed inside git's checkout (z.txt's smudge): README still holds the edit and the
-    promote backup holds its bytes; the rerun resumes (exit 0); `promote --restore` exits 0 and
-    README holds the edit again."""
-    base: Files = {"README": "r\n", "a.txt": "a\n", ".gitattributes": "z.txt filter=slow\n"}
-    origin = target(s, base, {"a.txt": "proto\n", "z.txt": "z\n"}, {"other": "r2\n"})
-    literal = "irreplaceable hidden edit\n"
-    mark, flag = s.root / "mark", s.root / "slow"
-    for bit in ("--assume-unchanged", "--skip-worktree"):
-        w = clone(s, origin, bit[2:])
-        s.git(w, "update-index", bit, "README")
-        (w / "README").write_text(literal)
-        assert s.git(w, "diff", "--name-only") == "", "git sees the hidden edit"
-        s.git(w, "config", "filter.slow.smudge", f"touch {mark}; [ -e {flag} ] && sleep 60; cat")
-        s.git(w, "config", "filter.slow.clean", "cat")
-        mark.unlink(missing_ok=True)
-        flag.touch()
-        p = subprocess.Popen(
-            [CMD, "promote", "p"],
-            cwd=w,
-            env=s.env,
-            start_new_session=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        until = time.monotonic() + 30
-        while not mark.exists() and p.poll() is None and time.monotonic() < until:
-            time.sleep(0.02)
-        assert mark.exists(), f"{bit}: z.txt never smudged (promote exited {p.poll()})"
-        os.killpg(p.pid, signal.SIGKILL)
-        p.wait()
-        flag.unlink()
-        assert (w / "README").read_text() == literal, bit
-        held = s.git(w, "cat-file", "blob", f"{BACKUP_REF}:README")
-        assert held + "\n" == literal, (bit, held)
-        r = s.run([CMD, "promote", "p"], cwd=w)
-        assert r.out.splitlines()[0].endswith("(resumed: a run killed partway)"), r.out
-        r = s.run([CMD, "promote", "--restore"], cwd=w)
-        assert r.out.splitlines()[-1].startswith(f"promote: restored {BACKUP_REF}: "), r.out
-        assert (w / "README").read_text() == literal, f"{bit}: the hidden edit is lost"
+    if name == "mid-checkout":
+        (w / "m.txt").write_text("mine\n")
 
 
 # promote_stopped's target: the prototype changes a.txt and adds app/new.py, local.cfg and z.txt
@@ -1205,25 +659,31 @@ MINE_MODE = 0o600
 
 def promote_stopped(s: Scratch) -> None:
     """prototyping#acceptance-promotion-stopped: the lane holds its own local.cfg (MINE, mode
-    0600, ignored by its .git/info/exclude) at a path the prototype adds (STOPPED_PROTO).
-    `octo-feather-lane promote p`, stopped partway: SIGKILLed with its git inside the worktree's
-    move (z.txt's smudge), HEAD still main's tip and local.cfg already written over with the
-    prototype's (every other kill point, with such files: promote_backup_sweep). Then run again:
-    exit 0 `(resumed: a run killed partway)`, and the lane
-    branch's one commit on origin's main, its first, holds the accepted prototype's whole
-    change: its diff against main the candidate's against its first parent, to the byte (the
-    candidate found by its Prototype-Candidate trailer), the files M a.txt, A app/new.py, A
-    local.cfg, A z.txt; the tree clean. Then `octo-feather-lane promote --restore` exits 0 and
-    local.cfg is the lane's file again: a regular file, MINE byte for byte, mode 0600."""
+    0600, untracked) at a path the prototype adds (STOPPED_PROTO), and an ignored .venv elsewhere.
+    `octo-feather-lane promote p` exits 1 naming local.cfg (`untracked or ignored at a path the
+    promotion touches: local.cfg; nothing written`): HEAD, the branch, the index and every
+    worktree file byte-for-byte as they were. local.cfg moved out of the checkout (still MINE,
+    0600), promote is SIGKILLed with its git inside the worktree's move (z.txt's smudge), HEAD
+    still main's tip, then run again: exit 0 `(resumed: a run killed partway)`, and the lane
+    branch's one commit on origin's main, its first, holds the accepted prototype's whole change:
+    its diff against main the candidate's against its first parent, to the byte (the candidate
+    found by its Prototype-Candidate trailer), the files M a.txt, A app/new.py, A local.cfg, A
+    z.txt; the tree clean; the .venv byte for byte as written."""
     origin = target(s, STOPPED_BASE, STOPPED_PROTO, {"README": "r2\n"})
     w, mark, flag = clone(s, origin, "lane"), s.root / "mark", s.root / "slow"
     main_tip = s.git(w, "rev-parse", "origin/main")
     s.git(w, "config", "filter.slow.smudge", f"touch {mark}; [ -e {flag} ] && sleep 60; cat")
     s.git(w, "config", "filter.slow.clean", "cat")
-    with (w / ".git" / "info" / "exclude").open("a") as f:
-        f.write("local.cfg\n")
+    kept = venv(w)
     (w / "local.cfg").write_bytes(MINE)
     (w / "local.cfg").chmod(MINE_MODE)
+    before = snapshot(s, w)
+    r = s.run([CMD, "promote", "p"], cwd=w, want=1)
+    named = "untracked or ignored at a path the promotion touches: local.cfg; nothing written"
+    assert named in r.err, r.err
+    assert snapshot(s, w) == before, "a refused promotion changed the lane"
+    aside = s.root / "local.cfg"
+    (w / "local.cfg").rename(aside)
     flag.touch()
     p = subprocess.Popen(
         [CMD, "promote", "p"],
@@ -1257,19 +717,66 @@ def promote_stopped(s: Scratch) -> None:
     changed = s.git(w, "diff", "--name-status", main_tip, head).splitlines()
     assert changed == ["M\ta.txt", "A\tapp/new.py", "A\tlocal.cfg", "A\tz.txt"], changed
     assert s.git(w, "status", "--porcelain", "--untracked-files=all") == ""
-    r = s.run([CMD, "promote", "--restore"], cwd=w)
-    assert r.out.splitlines()[-1].startswith(f"promote: restored {BACKUP_REF}: "), r.out
-    st = (w / "local.cfg").lstat()
-    assert stat.S_ISREG(st.st_mode), oct(st.st_mode)
-    assert stat.S_IMODE(st.st_mode) == MINE_MODE, oct(st.st_mode)
-    assert (w / "local.cfg").read_bytes() == MINE
+    assert untouched(w / ".venv") == kept, "the .venv changed"
+    assert aside.read_bytes() == MINE
+    assert stat.S_IMODE(aside.lstat().st_mode) == MINE_MODE
+
+
+def promote_unclean(s: Scratch) -> None:
+    """prototyping#acceptance-promotion-stopped, the clean-checkout precondition (prototyping
+    #to-main-promote-recovery) on promote_stopped's target, its lane holding an ignored .venv
+    throughout: each of these makes `octo-feather-lane promote p` exit 1 naming the path under its
+    kind, nothing written (HEAD, the branch, the index and every worktree file byte-for-byte as
+    they were), and is undone: README staged (`staged or unmerged: README`); README given an
+    unmerged entry (the same); README edited, a path the promotion does not touch (`changed:
+    README`); at the paths it touches an ignored z.txt, an untracked file app where it adds
+    app/new.py, and an untracked file inside a directory local.cfg where it adds that file
+    (`untracked or ignored at a path the promotion touches: app, local.cfg/inner, z.txt`). Then
+    it promotes: exit 0, the .venv never named and byte for byte as written."""
+    origin = target(s, STOPPED_BASE, STOPPED_PROTO, {"README": "r2\n"})
+    w = clone(s, origin, "lane")
+    kept = venv(w)
+
+    def refused(what: str) -> None:
+        before = snapshot(s, w)
+        r = s.run([CMD, "promote", "p"], cwd=w, want=1)
+        assert f"the lane checkout is not clean, {what}; nothing written" in r.err, r.err
+        assert ".venv" not in r.err, r.err
+        assert snapshot(s, w) == before, f"a refused promotion changed the lane: {what}"
+
+    (w / "README").write_text("staged\n")
+    s.git(w, "add", "README")
+    (w / "README").write_text("r2\n")
+    refused("staged or unmerged: README")
+    s.git(w, "reset", "-q", "--", "README")
+    oid = s.run(["git", "hash-object", "-w", "--stdin"], cwd=w, stdin="theirs\n").out
+    entry = f"0 {'0' * 40}\tREADME\n100644 {oid} 2\tREADME\n"
+    s.run(["git", "update-index", "--index-info"], cwd=w, stdin=entry)
+    refused("staged or unmerged: README")
+    s.git(w, "reset", "-q", "--", "README")
+    (w / "README").write_text("mine\n")
+    refused("changed: README")
+    s.git(w, "checkout", "--", "README")
+    with (w / ".git" / "info" / "exclude").open("a") as f:
+        f.write("z.txt\n")
+    (w / "z.txt").write_text("ignored\n")
+    (w / "app").write_text("untracked\n")
+    (w / "local.cfg").mkdir()
+    (w / "local.cfg" / "inner").write_text("below\n")
+    refused("untracked or ignored at a path the promotion touches: app, local.cfg/inner, z.txt")
+    for f in ("z.txt", "app", "local.cfg/inner"):
+        (w / f).unlink()
+    (w / "local.cfg").rmdir()
+    r = s.run([CMD, "promote", "p"], cwd=w)
+    assert r.out.startswith("promote: ok "), r.out
+    assert untouched(w / ".venv") == kept, "the .venv changed"
 
 
 def promote_help(s: Scratch) -> None:
     """`octo-feather-lane promote --help` and `-h`, in a directory that is no git repository:
     exit 0, stderr empty, stdout promote's entry of `octo-feather-lane --help` alone, naming
-    itself, the recovery contract (a rerun finishes a run killed partway) and the restore
-    command; nothing read or made (the directory stays empty)."""
+    itself and the recovery contract (a clean checkout, a rerun finishes a run stopped partway, no
+    restore); no `--restore`; nothing read or made (the directory stays empty)."""
     d = s.root / "empty"
     d.mkdir()
     whole = s.run([CMD, "--help"], cwd=d, want=64).err
@@ -1277,17 +784,18 @@ def promote_help(s: Scratch) -> None:
         r = s.run([CMD, "promote", flag], cwd=d)
         assert r.err == "", r.err
         assert r.out.startswith("  octo-feather-lane promote SLUG   the lane's first commit"), r.out
-        assert r.out.rstrip().endswith("uncommitted\nchanges refuse as above."), r.out
+        assert r.out.rstrip().endswith("overwritten by\nthe rerun."), r.out
         assert r.out.rstrip() in whole, "not promote's entry of octo-feather-lane --help"
         for said in (
             "\n  octo-feather-lane promote -h|--help this entry alone, nothing read or made\n",
             "prototyping #to-main-promote-recovery",
-            "killed inside it, a rerun finishes it",
-            "(resumed: a\nrun killed partway)",
-            "promote: backup <ref>, restore: octo-feather-lane\npromote --restore`",
-            "`octo-feather-lane promote --restore [REF]`, run on the lane branch, writes",
+            "It runs only in a clean lane checkout",
+            "a rerun of the same command\nfinishes it",
+            "(resumed: a run killed partway)",
+            "No copy is kept and there is no restore",
         ):
             assert said in r.out, (said, r.out)
+        assert "--restore" not in r.out, r.out
     assert list(d.iterdir()) == [], list(d.iterdir())
 
 
@@ -1299,13 +807,8 @@ if __name__ == "__main__":
         promote_conflict_realcase,
         promote_whole,
         promote_throwaway,
-        promote_killed_checkout,
-        promote_killed_transitions,
-        promote_backup_sweep,
-        promote_backup_raw,
-        promote_restore_refused,
-        promote_restore_sweep,
-        promote_hidden_edit,
+        promote_killed,
+        promote_unclean,
         promote_stopped,
         promote_help,
     )
