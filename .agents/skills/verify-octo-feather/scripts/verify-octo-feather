@@ -5197,6 +5197,7 @@ def drive_spec_pr(f: Feature) -> None:
             f.obs(name, "spec-diff", git(w, "diff", at, "HEAD", "--", SPEC_PR_SPEC))
             f.obs(name, "published", pub)
             f.obs(name, "main", git(o, "rev-parse", "main"))
+            f.obs(name, "cwd", os.path.realpath(w))
 
             def ran(r: Case, branch: str = branch, at: str = at, writes: tuple[str, ...] = writes, line: str = line) -> bool:
                 after = [x.split(" ") for x in r.o["after"].splitlines()]
@@ -5208,6 +5209,8 @@ def drive_spec_pr(f: Feature) -> None:
                         and all(x.startswith(f"pr create --base main --head {branch} ") and f"commit {at}." in x
                                 for x in made if x.startswith("pr create"))
                         and r.out.startswith("overlap: ok #44 gh275-other conflicts in ")
+                        and r.out.splitlines()[-1].startswith("next: name the PR's supervisor: octo-feather-start --spec-pr ")
+                        and r.out.splitlines()[-1].endswith(f" --cwd {r.o['cwd']}")
                         and not [x for x in calls if x.startswith("issue ")])
             f.check(name, ran)
     spec_pr_prototype(f, sc, base, side, tape, accept)
