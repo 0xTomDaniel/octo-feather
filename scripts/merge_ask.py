@@ -3125,6 +3125,10 @@ ROUND_LINE = re.compile(
     r"verdict (clear|blocking)$"
 )
 ROUND_CHECK = re.compile(r"^  - (Checks?: .*)$")
+# The robustness classes a round's blocks name (issue-lifecycle #lanes-review-findings; #1590):
+# verdict counts the rounds in a row that block on one class from these posted lines alone; ` | `
+# parts them, as no class holds `|` (a Finding line's field separator).
+ROUND_ROBUST = re.compile(r"^  - Robustness blocks: (.+)$")
 Kind = Literal["full", "delta", "legacy"]
 
 
@@ -3132,19 +3136,22 @@ Kind = Literal["full", "delta", "legacy"]
 class Round:
     """One posted review round: START..END the range its reviewer diffed (START '' for a legacy
     round, the whole lane), KIND full (START on the base), delta (START the previous round's END)
-    or legacy, its VERDICT and its CHECKS (normalized check lines, `Checks: none` alone)."""
+    or legacy, its VERDICT, its CHECKS (normalized check lines, `Checks: none` alone) and the
+    ROBUST classes its blocking report's robustness blocks name."""
 
     start: str
     end: str
     kind: Kind
     verdict: str
     checks: tuple[str, ...]
+    robust: tuple[str, ...] = ()
 
     def line(self, n: int) -> list[str]:
         """Its lines in the comment, as round N."""
         kind = "legacy (posted before rounds)" if self.kind == "legacy" else self.kind
         head = f"- Round {n}: {self.start or 'lane'}..{self.end}, {kind}, verdict {self.verdict}"
-        return [head, *(f"  - {c}" for c in self.checks)]
+        robust = [f"  - Robustness blocks: {' | '.join(self.robust)}"] if self.robust else []
+        return [head, *(f"  - {c}" for c in self.checks), *robust]
 
     def shown(self, n: int) -> list[str]:
         """Its lines as merge-ask prints them, as round N."""
@@ -3176,6 +3183,9 @@ def posted_rounds(body: str) -> tuple[list[Round], list[str]]:
         elif (c := ROUND_CHECK.match(ln)) and rounds:
             r = rounds[-1]
             rounds[-1] = dataclasses.replace(r, checks=(*r.checks, c.group(1)))
+        elif (c := ROUND_ROBUST.match(ln)) and rounds:
+            robust = tuple(x.strip() for x in c.group(1).split(" | "))
+            rounds[-1] = dataclasses.replace(rounds[-1], robust=robust)
         elif ln.strip():
             bad.append(
                 f"unreadable round line `{ln.strip()[:80]}` in the comment's {ROUNDS}; post the "

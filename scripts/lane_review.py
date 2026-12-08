@@ -10,6 +10,7 @@ import importlib.util
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -19,7 +20,7 @@ from typing import TYPE_CHECKING, Any, TypedDict, cast
 import lane_cli
 import merge_ask
 from eval_grading import DEFAULT_TIMEOUT
-from handoff_log import encode, lane_log
+from handoff_log import MalformedLineError, encode, lane_log, read_log
 from kit_env import kit_python
 from lane_cli import KIT, Refuse, gh, pr_number, pr_view, take_repo
 from merge_ask import (
@@ -88,6 +89,7 @@ FINDING_KEYS = ("class", "kind", "at", "breaks", "test", "from", "planted", "flo
 REPRODUCTION = ("from", "planted", "flow", "fix", "seen")
 KIND_NEEDS = {"rule": ("breaks",), "criterion": ("breaks",), "test": ("test",), "robustness": ("from", "planted", "fix")}
 CHOICES = {"kind": tuple(KIND_NEEDS), "fix": ("refuse", "recover"), "severe": ("data-loss", "security")}
+SEEN = re.compile(r"https?://\S+")   # a `seen:` link to a real occurrence (precondition before recovery)
 
 
 def would_be_note(f: dict[str, str | None]) -> str | None:
@@ -143,6 +145,11 @@ def finding_lines(text: str) -> tuple[list[dict[str, str | None]], list[str]]:
             why.append(f"{name} has no `{missing[0]}:`, which a {kind} finding needs"
                        + (" when planted is none" if missing[0] == "flow" else "") + f"; write {FINDING_FORM}")
             continue
+        if f["mark"] == "block" and kind == "robustness" and f["fix"] == "recover" and not SEEN.fullmatch(f["seen"] or ""):
+            why.append(f"{name} asks `fix: recover` with no `seen: <url>` linking a real occurrence of its starting state: "
+                       "a precondition comes before recovery (issue-lifecycle #lanes-review-findings); ask `fix: refuse`, "
+                       "the command refusing that state and naming what is in the way, or link where it was seen for "
+                       "real (`| seen: <url>`)")
         found.append({**f, "would_be_note": would_be_note(f)})
     return found, why
 
@@ -314,7 +321,9 @@ def cmd_verdict(args: list[str]) -> int:
     mine = [c for c in cast("list[dict[str, str]]", d["comments"] or []) if (c.get("body") or "").lstrip().startswith(MARKER)]
     base = pr_base(cast("str | None", d["baseRefName"]) or "", None)
     posted = mine[0]["body"] if len(mine) == 1 else ""
-    rounds = review_rounds(report, judged, base, posted, verdict, tuple(cls))
+    robust = tuple(dict.fromkeys(cast("str", f["class"]) for f in findings if f["mark"] == "block"
+                                 and f["kind"] == "robustness")) if verdict == "blocking" else ()
+    rounds = review_rounds(report, judged, base, posted, verdict, tuple(cls), robust)
     lines = [ln for n, r in enumerate(rounds, 1) for ln in r.line(n)]
     was = merge_ask.decision_lines(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0])   # kept: only the check lowers a tier
     carried = [*dict.fromkeys([*was[0], *decided])] + [f"Opt-out cleared: {c}" for c in dict.fromkeys([*was[1], *cleared])]
@@ -330,8 +339,70 @@ def cmd_verdict(args: list[str]) -> int:
     print(f"verdict: {said} ({verdict}, head {judged[:12]})", file=sys.stderr)
     if said != "unchanged":
         log_shadow(pr, judged, findings)
+    tell_precondition(pr, judged, rounds)   # a rerun too: the lane log says what was told
     print(out)
     return 0
+
+
+# The director's "narrow the precondition" message (issue-lifecycle #lanes-review-findings; comms
+# #handoff-kind-precondition; #1590), sent from the supervisor's pane, as the kit's herdr-say bounds a send.
+SAY = KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say"
+TELL_BOUND, TELL_GRACE = 20, 15   # herdr-say --timeout; a send still running TELL_GRACE s past it is killed
+
+
+def repeated(rounds: list[merge_ask.Round]) -> list[tuple[str, int]]:
+    """Each robustness class the last of ROUNDS blocks on that the round before it also blocked on, with the number
+    of rounds in a row, up to the last, that blocked on it."""
+    out: list[tuple[str, int]] = []
+    for c in rounds[-1].robust if rounds else ():
+        n = next((k for k, r in enumerate(reversed(rounds)) if c not in r.robust), len(rounds))
+        if n >= 2:
+            out.append((c, n))
+    return out
+
+
+def tell_precondition(pr: int, head: str, rounds: list[merge_ask.Round]) -> None:
+    """Tell the director (`herdr-say --parent`) to narrow the precondition, once per class `repeated` names for the
+    round ending at HEAD, and log one `precondition` line each (pr, class, rounds, head) in the lane log
+    HERDR_PANE_ID supervises; a class that log already holds for PR and HEAD is not told again. No lane log: nothing
+    sent, said on stderr."""
+    due = repeated(rounds)
+    if not due:
+        return
+    pane = os.environ.get("HERDR_PANE_ID", "")
+    log = lane_log(lane_cli.state_dir(), pane) if pane else None
+    if log is None:
+        print(f"verdict: the director was not told to narrow the precondition ({', '.join(c for c, _ in due)}): this "
+              f"pane ({pane or 'no HERDR_PANE_ID'}) supervises no lane record in $(octo-feather-state)/lanes", file=sys.stderr)
+        return
+    try:
+        lines = read_log(log)[0] if log.exists() else []
+    except (OSError, MalformedLineError) as e:
+        raise Refuse(f"the verdict is posted; the lane log {log} is unreadable ({e}), so the director was not told to "
+                     "narrow the precondition: fix that line, then rerun the same verdict")
+    told = {x.get("class") for x in lines if x.get("kind") == "precondition" and x.get("pr") == pr and x.get("head") == head}
+    for c, n in due:
+        if c in told:
+            continue
+        msg = (f"narrow the precondition: class {c}, {n} rounds, PR #{pr} (review rounds in a row blocking on this "
+               "robustness class; issue-lifecycle #lanes-review-findings)")
+        with subprocess.Popen([str(SAY), "--timeout", str(TELL_BOUND), "--parent", msg], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True) as p:
+            try:
+                _, err = p.communicate(timeout=TELL_BOUND + TELL_GRACE)
+            except subprocess.TimeoutExpired:
+                os.killpg(p.pid, signal.SIGKILL)
+                _, err = p.communicate()
+                err = f"still running {TELL_BOUND + TELL_GRACE} s on, killed"
+        if p.returncode:
+            raise Refuse(f"the verdict is posted; the director was not told to narrow the precondition (class {c}): "
+                         f"herdr-say exited {p.returncode} ({' '.join(err.split())[:300]}): rerun the same verdict "
+                         "to send it")
+        at = f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+        with log.open("a", encoding="utf-8") as out:
+            out.write(encode({"at": at, "kind": "precondition", "pr": pr, "class": c, "rounds": n, "head": head}) + "\n")
+        print(f"verdict: told the director to narrow the precondition (class {c}, {n} rounds); logged in {log}",
+              file=sys.stderr)
 
 
 class Comment(TypedDict):
@@ -439,9 +510,10 @@ RANGE_LINE = re.compile(r"^Range:[ \t]*(.*?)\s*$")
 RANGE = re.compile(r"`?([0-9a-fA-F]{7,40})\.\.([0-9a-fA-F]{7,40})`?")
 
 
-def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str, checks: tuple[str, ...]) -> list[merge_ask.Round]:
-    """The rounds of POSTED (the PR's verdict comment, '' for none) with the review REPORT of JUDGED (its VERDICT and
-    CHECKS) added, its Range checked against git and BASE, the PR's base branch (#1220; the rules: --help, verdict,
+def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str, checks: tuple[str, ...],
+                  robust: tuple[str, ...] = ()) -> list[merge_ask.Round]:
+    """The rounds of POSTED (the PR's verdict comment, '' for none) with the review REPORT of JUDGED (its VERDICT,
+    CHECKS and ROBUST block classes) added, its Range checked against git and BASE, the PR's base branch (#1220; the rules: --help, verdict,
     Review rounds)."""
     said = [m.group(1) for l in outside(report) if (m := RANGE_LINE.match(l))]
     form = "`Range: <from>..<to>`, the commit the review diffed from and the head it reviewed (scope: .agents/skills/code-review/SKILL.md (Verdict step))"
@@ -484,7 +556,7 @@ def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str
         raise Refuse(f"Range {said[0]} starts neither on {base} (a full round: the lane from main) nor {at} (a delta "
                      f"round): post the round that reviewed up to {start[:12]} first, or review the lane from "
                      f"{fork} ({base}) and post that report")
-    return [*rounds, merge_ask.Round(start, end, kind, verdict, checks)]
+    return [*rounds, merge_ask.Round(start, end, kind, verdict, checks, robust)]
 
 
 def merge_resolution(merge: str) -> tuple[str, list[str]]:
@@ -715,6 +787,16 @@ with its test, closes it in that round), and the header carries one `Severe unre
 from: <from> | severe: <kind> | closes: refusal of its starting state, with its test` line each, kept by later
 rounds (a later round only adds; a line `follow-up` rewrote keeps its issue), a --resolution comment's by a
 later post for the same merge; merge-ask and digest show them.
+Precondition first (#1590): a robustness block asking `fix: recover` with no `seen: <url>` (an http(s) link to
+where its starting state was met for real) is refused, naming the finding and `fix: refuse` (the command refusing
+that state, naming what is in the way) as the fix to ask for. Each round of a blocking report keeps its robustness
+blocks' classes (`  - Robustness blocks: <class> | <class>` under its round line). When the round posted blocks
+on a robustness class the round before it also blocked on, verdict, after the post, sends the director
+`narrow the precondition: class <c>, <n> rounds, PR #<pr> (...)` (n: the rounds in a row, up to this one, that
+blocked on it) through the kit's `herdr-say --timeout 20 --parent`, then appends one `precondition` line (pr,
+class, rounds, head: comms #handoff-kind-precondition) to the lane log found as for `shadow`; a class that log
+holds for the PR and this round's head is not sent again (a rerun sends and logs nothing more). No lane log:
+nothing sent, said on stderr; a send that fails: exit 1 naming it, nothing logged, the same verdict's rerun sends it.
 HEAD is the head the review judged, H, a commit
 of the PR (7+ hex prefix); the comment names it (`Head:`) and the PR's head when posted (`PR head:`).
 Review rounds (rule: issue-lifecycle #lanes-one-head, #acceptance-verdict-covers-lane): the report's one `Range:`

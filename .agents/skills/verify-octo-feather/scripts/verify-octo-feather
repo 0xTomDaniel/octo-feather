@@ -44,7 +44,7 @@ from typing import Any, NoReturn, cast
 import tomllib
 
 ME = "verify-octo-feather"
-FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "review-follow-up", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
+FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "review-follow-up", "review-precondition", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
             "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
             "prototype-compare", "prototype-call", "scratch-roots")
@@ -4189,6 +4189,102 @@ def drive_review_follow_up(f: Feature) -> None:
     say(f"review-follow-up evidence: {f.d}")
 
 
+# The review-precondition drive's robustness block (issue-lifecycle #lanes-review-findings; #1590): its state reached by a
+# public command, so it stays a block; `fix: {fix}` and the rest as each case asks.
+PRECONDITION_FINDING = ("Finding: block | class: half-written | kind: robustness | at: app.py | from: an app.py a killed "
+                        "write left half written | planted: none | flow: python3 app.py, killed | fix: {fix}")
+SEEN_URL = "https://github.com/o/r/issues/5"
+
+
+def drive_review_precondition(f: Feature) -> None:
+    """A precondition before recovery, on a scratch target with a bare origin, GitHub faked (the kit's offline gh,
+    tests/fixtures/tracker-gh) and Herdr stood in by the testkit Herdr (tests/gate/kit/testkit/herdr.py, FAKE_HERDR):
+    the supervisor (w1:p1, lane gh7's record) runs `octo-feather-lane verdict`, which refuses a robustness block asking
+    `fix: recover` with no seen link, posts it with one, then on the next round blocking on the same class tells the
+    director (w0:p1) to narrow the precondition, once, logging it. Cases: features/review-precondition.md."""
+    sc = RUN_DIR / "scratch" / "review-precondition"
+    r, origin, store, world = sc / "repo", sc / "origin.git", sc / "gh.json", sc / "herdr"
+    shutil.rmtree(sc, ignore_errors=True)
+    r.mkdir(parents=True)
+    (sc / "bin").mkdir()
+    (sc / "bin" / "herdr").symlink_to(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "herdr.py")
+    world.mkdir()
+    agents = {p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0], "tab_id": p.replace(":p", ":t"),
+                  "agent_status": "idle"} for p, n in (("w0:p1", "director"), ("w1:p1", "gh7"))}
+    (world / "agents.json").write_text(json.dumps(agents))
+    state = sc / "state" / "octo-feather"
+    (state / "lanes").mkdir(parents=True)
+    (state / "director.toml").write_text('pane = "w0:p1"\n')
+    (state / "lanes" / "gh7.toml").write_text('supervisor = "w1:p1"\ngoal = "g"\n')
+    log = state / "lanes" / "gh7.handoffs.jsonl"
+    ident = {"GIT_AUTHOR_NAME": "verify-octo-feather", "GIT_AUTHOR_EMAIL": "verify@octo-feather.invalid",
+             "GIT_COMMITTER_NAME": "verify-octo-feather", "GIT_COMMITTER_EMAIL": "verify@octo-feather.invalid"}
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(r), "-c", "core.hooksPath=/dev/null", *args], check=True,
+                              capture_output=True, text=True, env=case_env(ident)).stdout.strip()
+
+    git("init", "-q", "--bare", str(origin))
+    git("init", "-q", "-b", "main")
+    git("remote", "add", "origin", str(origin))
+    (r / "app.py").write_text("one\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    git("push", "-q", "origin", "main")
+    git("checkout", "-q", "-b", "gh7")
+    heads: list[str] = []
+    for line in ("two", "three"):
+        with (r / "app.py").open("a") as out:
+            out.write(f"{line}\n")
+        git("commit", "-q", "-am", f"feat: {line}")
+        heads.append(git("rev-parse", "HEAD"))
+    git("push", "-q", "-u", "origin", "gh7")
+    git("fetch", "-q", "origin")
+    b, (j1, j2) = git("rev-parse", "main"), heads
+    reports = {"recover": ("recover", b, j1), "seen": (f"recover | seen: {SEEN_URL}", b, j1), "round-2": ("refuse", j1, j2)}
+    for name, (fix, start, end) in reports.items():
+        (sc / f"report-{name}").write_text(f"Findings: a half-written app.py is overwritten.\n"
+                                           f"{PRECONDITION_FINDING.format(fix=fix)}\nChecks: none\nVerdict: blocking\n"
+                                           f"Range: {start}..{end}\n")
+    (sc / "body").write_text("Closes #7\n")
+    f.env = {**ident, "XDG_STATE_HOME": str(sc / "state"), "FAKE_GH_STORE": str(store), "GH_REPO": "o/r",
+             "FAKE_HERDR": str(world), "OCTO_FEATHER_ROLE": "supervisor", "OCTO_FEATHER_PARENT": "w0:p1",
+             "HERDR_PANE_ID": "w1:p1", "HERDR_WORKSPACE_ID": "w1",
+             "PATH": f"{f.s.repo}/tests/fixtures/tracker-gh:{sc / 'bin'}:{os.environ.get('PATH', '')}"}
+    f.pre = ["env", "-C", str(r)]   # the supervisor stands in the lane worktree
+    f.run("pr-create", "gh", "pr", "create", "--draft", "--base", "main", "--head", "gh7", "--title", "gh7",
+          "--body-file", str(sc / "body"))
+    f.check("pr-create", lambda c: c.code == 0 and re.fullmatch(r"https://github\.com/o/r/pull/\d+\n", c.out) is not None)
+    pr = (f.d / "pr-create.stdout").read_text().strip().rsplit("/", 1)[-1]
+
+    def seen(name: str) -> None:
+        db = json.loads(store.read_text())
+        f.obs(name, "comments", json.dumps([c["body"] for p in db["prs"] for c in p["comments"]], indent=1) + "\n")
+        got = (world / "prompts").read_text().splitlines() if (world / "prompts").exists() else []
+        f.obs(name, "director", json.dumps([x.split("\t", 1)[1] for x in got if x.startswith("w0:p1\t")]) + "\n")
+        lines = [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
+        f.obs(name, "log", json.dumps([x for x in lines if x.get("kind") == "precondition"]) + "\n")
+
+    f.run("verdict-recover", "octo-feather-lane", "verdict", pr, j1, str(sc / "report-recover"))
+    seen("verdict-recover")
+    f.check("verdict-recover", lambda c: c.code == 1 and "asks `fix: recover` with no `seen: <url>`" in c.err
+            and "ask `fix: refuse`" in c.err and json.loads(c.o["comments"]) == [])
+    f.run("verdict-seen", "octo-feather-lane", "verdict", pr, j1, str(sc / "report-seen"))
+    seen("verdict-seen")
+    f.check("verdict-seen", lambda c: c.code == 0 and len(json.loads(c.o["comments"])) == 1
+            and "\n  - Robustness blocks: half-written\n" in json.loads(c.o["comments"])[0]
+            and json.loads(c.o["director"]) == [] and json.loads(c.o["log"]) == [])
+    told = f"narrow the precondition: class half-written, 2 rounds, PR #{pr} ("
+    for name in ("round-2", "round-2-again"):
+        f.run(name, "octo-feather-lane", "verdict", pr, j2, str(sc / "report-round-2"))
+        seen(name)
+        f.check(name, lambda c: c.code == 0 and len(d := json.loads(c.o["director"])) == 1 and d[0].startswith(told)
+                and [{k: v for k, v in x.items() if k != "at"} for x in json.loads(c.o["log"])]
+                == [{"kind": "precondition", "pr": int(pr), "class": "half-written", "rounds": 2, "head": j2}])
+    f.env, f.pre = {}, []
+    say(f"review-precondition evidence: {f.d}")
+
+
 @dataclass(frozen=True)
 class Shows:
     """What a template repo's runner prints: a test of each kind (the second module's, the CLI's, the e2e one), the
@@ -7171,6 +7267,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "merge-ask-proof": drive_merge_ask_proof,
     "merge-tiers": drive_merge_tiers,
     "review-follow-up": drive_review_follow_up,
+    "review-precondition": drive_review_precondition,
     "pilot-pr": drive_pilot_pr,
     "template-tiers": drive_template_tiers,
     "one-execution": drive_one_execution,
