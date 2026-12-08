@@ -3453,6 +3453,31 @@ def drive_merge_ask_proof(f: Feature) -> None:
             and f"\nProved again (built criteria this lane's own commits made stale, each passed at the judged head "
                 f"{c.o['head'].strip()[:12]}; quality spec #qc-reprove):\n- demo#acceptance-b: pass (changed by this lane: g2; "
                 f"qc report {c.o['head'].strip()}-20261203T000000Z-v0.json)\n" in c.out)
+    # The lane's review history beside the verdict (issue-lifecycle #lanes-review-findings; #1592): lane gh534's record
+    # names PR #9, its log three review runs, two blocking, one blocking finding and one would-be note; the PR no
+    # resolution comment. The ask passes, its Review facts block counting each (octo-feather-lane --help, merge-ask).
+    # Last in the drive: no integrate after it meets the lane record.
+    (state / "lanes").mkdir(exist_ok=True)
+    (state / "lanes" / "gh534.toml").write_text('supervisor = "w1:p1"\nrepository = "o/r"\npr = 9\n')
+    (state / "lanes" / "gh534.handoffs.jsonl").write_text("".join(json.dumps(x) + "\n" for x in (
+        {"at": "2026-10-04T09:00:00Z", "kind": "spawn", "role": "code-reviewer", "name": "code-reviewer-gh534"},
+        {"at": "2026-10-04T09:10:00Z", "kind": "review", "ticket": "gh534", "commit": h[:12], "verdict": "blocking",
+         "blockers": 1, "round": 1},
+        {"at": "2026-10-04T09:10:01Z", "kind": "finding", "source": "code-review", "class": "half-written",
+         "blocking": True, "summary": "a stopped write"},
+        {"at": "2026-10-04T09:10:02Z", "kind": "shadow", "pr": 9, "head": h, "class": "half-written", "where": "g",
+         "reason": "state set by hand: a kill"},
+        {"at": "2026-10-04T09:20:00Z", "kind": "review", "ticket": "gh534", "commit": h[:12], "verdict": "blocking",
+         "blockers": 1, "round": 2},
+        {"at": "2026-10-04T09:30:00Z", "kind": "review", "ticket": "gh534", "commit": h[:12], "verdict": "clear",
+         "blockers": 0, "round": 3})))
+    ask("review-facts")
+    f.check("review-facts", lambda c: c.code == 0 and (
+        "\nReview facts (beside the review verdict, issue-lifecycle #lanes-review-findings):\n"
+        "- code reviewer runs: 3 (lane gh534's hand-off log, review lines; its code-reviewer spawn lines: 1)\n"
+        "- blocking runs: 2 (its blocking code-review finding lines: 1)\n"
+        "- resolution reviews: 0 (the PR's verdict --resolution comments)\n"
+        "- would-be notes: 1 (the lane's shadow lines for PR #9): half-written 1\n") in c.out)
     f.env = {}
     say(f"merge-ask-proof evidence: {f.d}")
 

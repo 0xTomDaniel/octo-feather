@@ -210,6 +210,11 @@ covers = ["scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/lane_review.
 [demo."issue-lifecycle#acceptance-finding-severe"]
 covers = ["scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/lane_verdict_severe.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json"]
 
+# Proven by tests/gate/kit/test_lane_merge_review_facts.py's tagged items (the rule: issue-lifecycle #lanes-review-findings,
+# its last sentence; the lane log: comms #handoff-kind-review, #handoff-kind-shadow; #1592).
+[demo."issue-lifecycle#acceptance-merge-ask-review-facts"]
+covers = ["scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/tracker_calls.py", "tests/gate/kit/lane_ci_start.py", "tests/gate/kit/lane_merge_review_facts.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json"]
+
 # Proven by tests/gate/kit/test_lane_verdict_severe.py's tagged items (the rule: issue-lifecycle #lanes-review-findings,
 # #gates-digest; #1589): the follow-up filed through the tracker skill's issue-create, the merge ask's and digest's line.
 [demo."issue-lifecycle#acceptance-finding-follow-up"]

@@ -1,0 +1,606 @@
+{
+ "until": "2026-12-08T12:00:00Z",
+ "about": "Each drawn hand-off log line's blocking finding as the reviewer would have declared it on a Finding line (issue-lifecycle #lanes-review-findings), labelled from its matched report alone. kind: robustness for a block whose demonstration is a run from a starting state (a reproduction), whatever it cites; test for a block that is a failing test by its id; criterion for a tagged test not demonstrating its criterion; rule otherwise. at: the public command a robustness reproduction drives, else the first path:line the block cites. planted: what the reviewer set by hand beside the public command, none when the state comes only through the command. fix: the reviewer's first ask: refuse the state, or recover (handle it: make the command work from it). severe: only where the report itself says user content or a credential is lost or leaked, quoted. Quotes are matched with em and en dashes as - and home paths as check-home-paths writes them.",
+ "findings": {
+  "gh1074.handoffs.jsonl:10": {
+   "report": "91a9dcff@2026-11-20T01:26:19Z",
+   "finding": "Finding: block | class: implementation-coupled-test | kind: rule | at: tests/gate/kit/herdr_close_log.py:100 | breaks: tdd Anti-patterns"
+  },
+  "gh1075.handoffs.jsonl:107": {
+   "report": "62210cd3@2026-11-20T21:30:34Z",
+   "finding": "Finding: block | class: duplicated-rule | kind: rule | at: .agents/skills/herdr-comms/SKILL.md:163 | breaks: docs/adr/0008 rung 1; comms#transport-close-space"
+  },
+  "gh1085.handoffs.jsonl:29": {
+   "report": "032d3f9b@2026-11-20T00:51:59Z",
+   "finding": "Finding: block | class: script-loaded-test | kind: rule | at: tests/gate/kit/testkit/qa_box.py:561 | breaks: #1089 acceptance; #1087 test contract"
+  },
+  "gh1085.handoffs.jsonl:40": {
+   "report": "b561546a@2026-11-20T02:26:45Z",
+   "finding": "Finding: block | class: unlisted-test-seam | kind: rule | at: tests/gate/kit/testkit/qa_box.py:769 | breaks: AGENTS.md Rules; code-review Verdict, Seams"
+  },
+  "gh1085.handoffs.jsonl:50": {
+   "report": "943883ee@2026-11-20T03:54:07Z",
+   "finding": "Finding: block | class: tautological-test | kind: rule | at: tests/gate/kit/test_qa_summary.py:76 | breaks: .agents/skills/tdd/SKILL.md Anti-patterns, Tautological"
+  },
+  "gh1141.handoffs.jsonl:10": {
+   "report": "d6e53aae@2026-11-25T21:18:17Z",
+   "finding": "Finding: block | class: unvalidated-edge | kind: rule | at: .agents/skills/verify-octo-feather/scripts/verify-octo-feather:4072 | breaks: quality#acceptance-edge-validated; quality#edge-validation-kit"
+  },
+  "gh1141.handoffs.jsonl:21": {
+   "report": "6f4a2a22@2026-11-25T22:08:43Z",
+   "finding": "Finding: block | class: unvalidated-edge | kind: rule | at: .agents/skills/verify-octo-feather/scripts/verify-octo-feather:4145 | breaks: quality#acceptance-edge-validated; quality#edge-validation-kit"
+  },
+  "gh1141.handoffs.jsonl:22": {
+   "report": "6f4a2a22@2026-11-25T22:08:43Z",
+   "finding": "Finding: block | class: duplicated-mechanism | kind: rule | at: qc.toml:440 | breaks: quality#qc-contract"
+  },
+  "gh1176.handoffs.jsonl:11": {
+   "report": "e9c5e9f7@2026-11-20T07:50:06Z",
+   "finding": "Finding: block | class: persistent-credential-copies | kind: robustness | at: scripts/octo-feather-qc-sandbox | breaks: docs/adr/0022 sandbox paragraph | from: a judge that copies its models.json into the coverage directory | planted: the judge's copy of models.json, scripted by the reviewer with fixture Pi credentials | fix: refuse | severe: security",
+   "quotes": {
+    "from": [
+     "the judge copied its models.json into the coverage directory"
+    ],
+    "planted": [
+     "Reproduced through the public sandbox CLI using the real mapping config and fixture Pi credentials"
+    ],
+    "severe": [
+     "the host copy retained the fixture API key byte-for-byte"
+    ]
+   }
+  },
+  "gh1176.handoffs.jsonl:12": {
+   "report": "e9c5e9f7@2026-11-20T07:50:06Z",
+   "finding": "Finding: block | class: test-kind-mismatch | kind: rule | at: tests/fast.sh:7 | breaks: quality#test-kinds"
+  },
+  "gh1176.handoffs.jsonl:54": {
+   "report": "bd1b4a21@2026-11-20T09:10:21Z",
+   "finding": "Finding: block | class: unlisted-test-seam | kind: rule | at: tests/gate/kit/cpu_budget.py:140 | breaks: AGENTS.md Rules; quality#acceptance-public-surfaces; code-review Verdict, Seams"
+  },
+  "gh1185.handoffs.jsonl:11": {
+   "report": "28c8b53c@2026-11-25T18:03:29Z",
+   "finding": "Finding: block | class: stash-guard-bypass | kind: rule | at: scripts/stash_guard.py:68 | breaks: docs/specs/roles.spec.html#launch-stash-guard"
+  },
+  "gh1185.handoffs.jsonl:12": {
+   "report": "28c8b53c@2026-11-25T18:03:29Z",
+   "finding": "Finding: block | class: git-command-regression | kind: robustness | at: pi-role (its git stash guard) | breaks: docs/specs/roles.spec.html#launch-stash-guard | from: any worktree under the guard | planted: none | flow: git --version stash, git -h stash through the guard | fix: recover",
+   "quotes": {
+    "from": [
+     "guarded `git --version stash` and `git -h stash` exit 1 with the WIP refusal"
+    ],
+    "flow": [
+     "Reproduced harmlessly: guarded `git --version stash` and `git -h stash` exit 1"
+    ]
+   },
+   "note": "fix: the ask is to pass these commands through as git does (handle, not refuse)"
+  },
+  "gh1185.handoffs.jsonl:22": {
+   "report": "9d6f8bb5@2026-11-25T18:28:00Z",
+   "finding": "Finding: block | class: git-command-regression | kind: robustness | at: pi-role (its git stash guard) | breaks: docs/specs/roles.spec.html#launch-stash-guard | from: a repository with multiple worktrees under the guard | planted: none | flow: git stash -mspam --help through the guard | fix: recover",
+   "quotes": {
+    "from": [
+     "head instead refuses, exit 1, in multiple worktrees"
+    ],
+    "flow": [
+     "`git stash -mspam --help`: head skips --help"
+    ]
+   },
+   "note": "fix: the ask is to pass the command through as git does (handle, not refuse)"
+  },
+  "gh1186.handoffs.jsonl:5": {
+   "report": "86abe922@2026-11-21T04:35:53Z",
+   "finding": "Finding: block | class: unlisted-test-seam | kind: rule | at: tests/gate/kit/fast_slot_free.py:120 | breaks: AGENTS.md Rules; code-review Verdict, Seams"
+  },
+  "gh1186.handoffs.jsonl:6": {
+   "report": "86abe922@2026-11-21T04:35:53Z",
+   "finding": "Finding: block | class: test-adequacy | kind: criterion | at: tests/gate/kit/fast_slot_free.py:80 | breaks: quality#acceptance-fast-slot-free; quality#acceptance-review-test-adequacy"
+  },
+  "gh1186.handoffs.jsonl:26": {
+   "report": "3a5599c2@2026-11-21T10:09:03Z",
+   "finding": "Finding: block | class: unlisted-test-seam | kind: rule | at: tests/gate/kit/fast_slot_free.py:181 | breaks: AGENTS.md Rules; docs/adr/0002"
+  },
+  "gh1224.handoffs.jsonl:25": {
+   "report": "e72fce6d@2026-11-23T23:08:37Z",
+   "finding": "Finding: block | class: unvalidated-edge | kind: rule | at: scripts/merge_ask.py:3024 | breaks: quality#acceptance-edge-validated; quality#edge-validation-kit"
+  },
+  "gh1234.handoffs.jsonl:21": {
+   "report": "908c9d8f@2026-11-23T22:53:06Z",
+   "finding": "Finding: block | class: inadequate-acceptance-test | kind: criterion | at: tests/gate/kit/test_hook_guards.py:17 | breaks: quality#acceptance-review-test-adequacy"
+  },
+  "gh1234.handoffs.jsonl:22": {
+   "report": "908c9d8f@2026-11-23T22:53:06Z",
+   "finding": "Finding: block | class: shell-policy-logic | kind: rule | at: .githooks/pre-commit:7 | breaks: AGENTS.md Rules (shell is thin glue)"
+  },
+  "gh1234.handoffs.jsonl:23": {
+   "report": "908c9d8f@2026-11-23T22:53:06Z",
+   "finding": "Finding: block | class: duplicated-rule | kind: rule | at: docs/specs/quality.spec.html:126 | breaks: docs/adr/0008 rung 1"
+  },
+  "gh1234.handoffs.jsonl:118": {
+   "report": "d354fd0b@2026-11-24T22:10:22Z",
+   "finding": "Finding: block | class: misclassified-test | kind: rule | at: tests/gate/kit/lane_post_merge_map.py:228 | breaks: quality#test-kinds"
+  },
+  "gh1234.handoffs.jsonl:137": {
+   "report": "3f3725db@2026-11-24T23:02:59Z",
+   "finding": "Finding: block | class: implementation-coupled-test | kind: rule | at: tests/gate/kit/lane_post_merge_map.py:119 | breaks: tdd Anti-patterns"
+  },
+  "gh1252.handoffs.jsonl:27": {
+   "report": "eb53d22a@2026-11-25T04:12:46Z",
+   "finding": "Finding: block | class: scattered-test-support | kind: rule | at: tests/gate/kit/herdr_messaging.py:111 | breaks: .agents/skills/tdd/mocking.md, Test support"
+  },
+  "gh1255.handoffs.jsonl:11": {
+   "report": "a3ad86f4@2026-11-24T22:19:30Z",
+   "finding": "Finding: block | class: fake-gh-store | kind: rule | at: tests/gate/kit/lane_merge_order.py:140 | breaks: #1255 tape-only ruling"
+  },
+  "gh1255.handoffs.jsonl:90": {
+   "report": "67bf32bd@2026-11-25T06:50:45Z",
+   "finding": "Finding: block | class: proxy-check | kind: rule | at: .agents/skills/verify-octo-feather/scripts/verify-octo-feather:3239 | breaks: docs/adr/0008 rung 2"
+  },
+  "gh1274.handoffs.jsonl:10": {
+   "report": "1f634b9d@2026-11-28T05:40:43Z",
+   "finding": "Finding: block | class: unvalidated-codemod-input | kind: robustness | at: evidence/gh1274-split/split.py --tree | breaks: #1333 What to build; design 4.2 | from: a hub source holding an unlisted __doc__ or sys.argv[0] read | planted: either read added by hand to scratch copies of f7f16367 | fix: refuse",
+   "quotes": {
+    "from": [
+     "adding either read to q gives exit 0"
+    ],
+    "planted": [
+     "scratch copies of f7f16367: adding either read to q"
+    ]
+   }
+  },
+  "gh1274.handoffs.jsonl:36": {
+   "report": "b251b055@2026-11-28T11:58:52Z",
+   "finding": "Finding: block | class: tautological-check | kind: robustness | at: evidence/gh1274-split/covers/covers.py check | breaks: docs/adr/0008 rung 2 | from: the actual defective qc.toml of 91d3c2a8 | planted: none | flow: covers.py check, its default (no --declared) | fix: refuse",
+   "quotes": {
+    "from": [
+     "Reproduced against the actual defective 91d3c2a8 qc.toml in scratch"
+    ],
+    "flow": [
+     "default check exits 0"
+    ]
+   },
+   "note": "the state is the real incident's file; the report links no URL, so no seen"
+  },
+  "gh1274.handoffs.jsonl:50": {
+   "report": "07b254db@2026-11-28T14:24:05Z",
+   "finding": "Finding: block | class: unvalidated-edge | kind: rule | at: evidence/gh1274-split/covers/launch.py:141 | breaks: quality#acceptance-edge-validated; quality#edge-validation-kit"
+  },
+  "gh1275.handoffs.jsonl:25": {
+   "report": "e34bdc59@2026-11-26T11:01:07Z",
+   "finding": "Finding: block | class: implementation-coupled | kind: rule | at: tests/gate/kit/test_slot_queue.py:243 | breaks: tdd Anti-patterns"
+  },
+  "gh1337.handoffs.jsonl:18": {
+   "report": "dbbecb47@2026-11-28T09:10:33Z",
+   "finding": "Finding: block | class: unexercised-smoke | kind: rule | at: evidence/2026-11-28-gh1340-merge-digest-due.md:10 | breaks: docs/adr/0008-prose-last.md recorded live smoke"
+  },
+  "gh1337.handoffs.jsonl:19": {
+   "report": "dbbecb47@2026-11-28T09:10:33Z",
+   "finding": "Finding: block | class: duplicated-rule | kind: rule | at: .agents/skills/verify-octo-feather/features/merge-tiers.md:48 | breaks: docs/adr/0008-prose-last.md rung 1"
+  },
+  "gh1345.handoffs.jsonl:8": {
+   "report": "f5e8ade2@2026-11-28T08:24:54Z",
+   "finding": "Finding: block | class: fail-open-violation | kind: robustness | at: octo-feather-lane start | breaks: issue-lifecycle#acceptance-lane-start-unread | from: a usage endpoint answering 401 with a short body then disconnecting, or a models.json baseUrl that is no URL | planted: the induced 401 answer and baseUrl=not-a-url, set by hand | fix: recover",
+   "quotes": {
+    "from": [
+     "GET /v1/models returns 401, Content-Length: 100, body {}, then disconnects",
+     "models.json baseUrl=not-a-url"
+    ],
+    "planted": [
+     "GET /v1/models returns 401, Content-Length: 100, body {}, then disconnects",
+     "baseUrl=not-a-url"
+    ]
+   },
+   "note": "fix: the ask is to fail open (start, the reading unread), not to refuse"
+  },
+  "gh1345.handoffs.jsonl:27": {
+   "report": "27c3a3d0@2026-11-28T11:39:42Z",
+   "finding": "Finding: block | class: unvalidated-edge | kind: robustness | at: octo-feather-lane start | breaks: quality#acceptance-edge-validated | from: a usage answer whose utilization is NaN | planted: the induced HTTP answer holding utilization: NaN | fix: refuse",
+   "quotes": {
+    "from": [
+     "utilization: NaN starts the supervisor"
+    ],
+    "planted": [
+     "an induced HTTP answer containing utilization: NaN"
+    ]
+   }
+  },
+  "gh1439.handoffs.jsonl:35": {
+   "report": "76b6354c@2026-12-04T08:23:53Z",
+   "finding": "Finding: block | class: prose-duty | kind: rule | at: agents/shaper.md:28 | breaks: docs/adr/0008 Duties"
+  },
+  "gh1450.handoffs.jsonl:5": {
+   "report": "ca804e88@2026-12-04T15:08:13Z",
+   "finding": "Finding: block | class: overstrict-assertion | kind: rule | at: tests/gate/kit/user_mise_cleanup.py:68 | breaks: tests/lib/user-mise.sh Exit contract; #1453"
+  },
+  "gh1457.handoffs.jsonl:6": {
+   "report": "bf985a9f@2026-12-06T17:02:05Z",
+   "finding": "Finding: block | class: acceptance-test-gap | kind: criterion | at: tests/gate/kit/lane_kit_refresh.py:165 | breaks: issue-lifecycle#acceptance-lane-start-kit-refreshed; quality#acceptance-review-test-adequacy"
+  },
+  "gh1458.handoffs.jsonl:5": {
+   "report": "ac4b6e83@2026-12-04T18:10:00Z",
+   "finding": "Finding: block | class: stale-feature-map | kind: rule | at: .agents/skills/verify-octo-feather/features/merge-tiers.md | breaks: quality#acceptance-verify-map-current; quality#verify-skill-upkeep"
+  },
+  "gh1459.handoffs.jsonl:45": {
+   "report": "0f1fd6ed@2026-12-05T00:37:20Z",
+   "findings": [
+    {
+     "finding": "Finding: block | class: proxy-check | kind: rule | at: scripts/eval_grading.py:656 | breaks: AGENTS.md Rules; docs/adr/0008 rung 2"
+    }
+   ],
+   "note": "label as the pilot gave it (gh1459.labels.json)"
+  },
+  "gh1459.handoffs.jsonl:89": {
+   "report": "3d2cf2a1@2026-12-06T13:28:31Z",
+   "findings": [
+    {
+     "finding": "Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-lane promote | from: an ignored file at a path the promotion adds, under a lossy clean filter | planted: a lossy clean filter (filter.strip, tr a-z A-Z) configured by hand | fix: recover | severe: data-loss",
+     "quotes": {
+      "from": [
+       "Main ignores add_f",
+       "Ignored add_f contains literal"
+      ],
+      "planted": [
+       "attributes select filter.strip, clean=\"tr a-z A-Z\""
+      ],
+      "severe": [
+       "the filtered add_f demonstrates actual irreversible loss"
+      ]
+     }
+    }
+   ],
+   "note": "label as the pilot gave it (gh1459.labels.json)"
+  },
+  "gh1459.handoffs.jsonl:98": {
+   "report": "3782edb9@2026-12-06T15:07:57Z",
+   "findings": [
+    {
+     "finding": "Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-lane promote --restore | from: a promoted lane whose index holds an unmerged README | planted: a README stage 2 entry created by hand after promotion | fix: refuse | severe: data-loss",
+     "quotes": {
+      "from": [
+       "Scratch reproduction creates README stage 2 containing \"irreplaceable conflict content\" after promotion"
+      ],
+      "planted": [
+       "creates README stage 2"
+      ],
+      "severe": [
+       "discards conflict-stage content absent from backup, HEAD and pending commit"
+      ]
+     }
+    },
+    {
+     "finding": "Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-lane promote --restore | from: a promoted lane whose ignored add_f has mode 0600 | planted: chmod add_f 0600 by hand after promotion | fix: refuse",
+     "quotes": {
+      "from": [
+       "After promotion, chmod add_f 0600"
+      ],
+      "planted": [
+       "chmod add_f 0600"
+      ]
+     }
+    }
+   ],
+   "note": "the log line summarizes both of the report's blocks; labels as the pilot gave them (gh1459.labels.json)"
+  },
+  "gh1459.handoffs.jsonl:107": {
+   "report": "11d4d469@2026-12-06T18:08:53Z",
+   "findings": [
+    {
+     "finding": "Finding: block | class: backup-scope | kind: robustness | at: octo-feather-lane promote | from: a README edit hidden by assume-unchanged, promotion killed during a slow smudge | planted: git update-index --assume-unchanged README, the edit, a slow smudge filter and the kill | fix: refuse | severe: data-loss",
+     "quotes": {
+      "from": [
+       "Mark README assume-unchanged",
+       "kill its process group during a slow smudge of z.txt"
+      ],
+      "planted": [
+       "With `git update-index --assume-unchanged README`",
+       "kill its process group during a slow smudge of z.txt"
+      ],
+      "severe": [
+       "Reachable caller content is lost on resume."
+      ]
+     }
+    }
+   ],
+   "note": "label as the pilot gave it (gh1459.labels.json)"
+  },
+  "gh1459.handoffs.jsonl:109": {
+   "report": "11d4d469@2026-12-06T18:08:53Z",
+   "findings": [
+    {
+     "finding": "Finding: block | class: shell-logic | kind: rule | at: .agents/skills/herdr-comms/assets/herdr-say:63 | breaks: AGENTS.md:17 (Logic, parsing and rules go in Python)"
+    }
+   ],
+   "note": "label as the pilot gave it (gh1459.labels.json)"
+  },
+  "gh1460.handoffs.jsonl:6": {
+   "report": "1f40e700@2026-12-05T19:18:11Z",
+   "finding": "Finding: block | class: unlisted-test-seam | kind: rule | at: evidence/gh1460-prior/replay.py:47 | breaks: AGENTS.md Rules; docs/adr/0002"
+  },
+  "gh1478.handoffs.jsonl:18": {
+   "report": "5d0e91ae@2026-12-05T22:30:42Z",
+   "finding": "Finding: block | class: wrong-session-owner | kind: rule | at: scripts/octo-feather-prototype:1139 | breaks: comms#session-wake-owner"
+  },
+  "gh1492.handoffs.jsonl:26": {
+   "report": "52bd5f4e@2026-12-05T21:23:42Z",
+   "finding": "Finding: block | class: missing-fixture | kind: test | at: tests/gate/kit/lane_skipped_duplicate.py:55 | test: tests/gate/kit/test_lane_skipped_duplicate.py::test_merge_ask_skipped_duplicate",
+   "note": "the block is a test failing on a fresh checkout (CI's): a failing test by its id"
+  },
+  "gh1519.handoffs.jsonl:11": {
+   "report": "55ed0f80@2026-12-06T17:18:19Z",
+   "finding": "Finding: block | class: target-setup-missing | kind: robustness | at: octo-feather-qc --covers HEAD | breaks: AGENTS.md Rules (every kit mechanism is built for any target repo) | from: a TypeScript-template target with its dependencies installed (node_modules ignored) | planted: none | flow: pnpm install, then octo-feather-qc --covers HEAD, as octo-feather-integrate runs it | fix: recover",
+   "quotes": {
+    "from": [
+     "Reproduced using an unchanged TypeScript-template scratch repo"
+    ],
+    "flow": [
+     "`octo-feather-qc --covers HEAD` exits 64, ERR_MODULE_NOT_FOUND for vitest",
+     "Integrate always supplies FROM"
+    ]
+   },
+   "note": "fix: the ask is to prepare the checkout with the target's setup (handle, not refuse)"
+  },
+  "gh1519.handoffs.jsonl:33": {
+   "report": "a6a0bd06@2026-12-06T23:27:19Z",
+   "finding": "Finding: block | class: unvalidated-edge | kind: robustness | at: octo-feather-qc --covers HEAD HEAD | breaks: quality#acceptance-edge-validated; quality#edge-validation-kit | from: a commit whose qc.toml has an unsupported format and a setup command | planted: a qc.toml with format = 999 and a sentinel setup, written by hand in a temporary repo | fix: refuse",
+   "quotes": {
+    "from": [
+     "format = 999 plus setup = \"touch <temporary sentinel>\""
+    ],
+    "planted": [
+     "Reproduced through the CLI in a temporary repo: format = 999 plus setup"
+    ]
+   }
+  },
+  "gh1527.handoffs.jsonl:83": {
+   "report": "96e85357@2026-12-08T06:53:27Z",
+   "finding": "Finding: block | class: adr-conflict | kind: rule | at: scripts/pi-role | breaks: docs/adr/0013; skills#loading-external"
+  },
+  "gh1528.handoffs.jsonl:12": {
+   "report": "6465b3b6@2026-12-06T21:07:51Z",
+   "finding": "Finding: block | class: implementation-coupled-test | kind: rule | at: tests/gate/kit/lane_ci_wait.py:47 | breaks: tdd Anti-patterns; AGENTS.md Rules"
+  },
+  "gh1535.handoffs.jsonl:12": {
+   "report": "553f36b2@2026-12-08T01:58:36Z",
+   "finding": "Finding: block | class: non-public-demo | kind: rule | at: evidence/2026-12-07-gh1535-relay-carry-replay.py:29 | breaks: AGENTS.md Rules; docs/adr/0002"
+  },
+  "gh1542.handoffs.jsonl:5": {
+   "report": "da7e3c93@2026-12-07T00:09:04Z",
+   "finding": "Finding: block | class: reinvented-library | kind: rule | at: both #1542 worker reports, Prior art: none | breaks: quality#acceptance-prior-art-extends; code-review Verdict, Prior art"
+  },
+  "gh1542.handoffs.jsonl:11": {
+   "report": "14d84d80@2026-12-07T02:48:49Z",
+   "finding": "Finding: block | class: reinvented-library | kind: rule | at: $(octo-feather-state)/lanes/archive/gh1542.results/3a140763-6d1a-40af-9f93-0b259a885bfd.md | breaks: code-review Verdict step, Prior art"
+  },
+  "gh1566.handoffs.jsonl:31": {
+   "report": "c7143682@2026-12-07T18:52:46Z",
+   "finding": "Finding: block | class: unvalidated-edge | kind: rule | at: justfile:724 | breaks: quality#acceptance-edge-validated"
+  },
+  "gh1566.handoffs.jsonl:37": {
+   "report": "72a9fbd1@2026-12-07T20:34:12Z",
+   "finding": "Finding: block | class: overstrict-schema | kind: robustness | at: just install-check | breaks: #1572 failure criterion | from: an environment token that fails its user lookup, gh answering login \"\" | planted: GH_TOKEN set to an invalid token and GH_CONFIG_DIR=/nonexistent by hand | fix: recover",
+   "quotes": {
+    "from": [
+     "real gh 2.102.0 returns login:\"\" when an environment token fails its user lookup"
+    ],
+    "planted": [
+     "GH_TOKEN=ghp_this_is_an_invalid_token_for_review GH_CONFIG_DIR=/nonexistent"
+    ]
+   },
+   "note": "fix: the ask is to accept gh's empty-login error answer and name its auth fix (handle, not refuse)"
+  },
+  "gh1566.handoffs.jsonl:52": {
+   "report": "5c8ed6a5@2026-12-08T02:31:11Z",
+   "finding": "Finding: block | class: test-kind | kind: rule | at: tests/gate/kit/test_scratch_blind.py:13 | breaks: quality#test-kinds"
+  },
+  "gh1585.handoffs.jsonl:5": {
+   "report": "6025ee26@2026-12-08T04:43:56Z",
+   "finding": "Finding: block | class: tautological-test | kind: rule | at: tests/gate/kit/prototype_promote.py:595 | breaks: tdd Anti-patterns, Tautological"
+  },
+  "gh1586.handoffs.jsonl:38": {
+   "report": "2966f3d9@2026-12-08T07:04:15Z",
+   "finding": "Finding: block | class: duplicated-rule | kind: rule | at: .agents/skills/verify-octo-feather/features/review-precondition.md:15-18 | breaks: docs/adr/0008-prose-last.md rung 1; code-review Verdict owned-rule rule",
+   "note": "the report's own Finding line, verbatim"
+  },
+  "gh1586.handoffs.jsonl:39": {
+   "report": "2966f3d9@2026-12-08T07:04:15Z",
+   "finding": "Finding: block | class: missing-behavior-smoke | kind: rule | at: .agents/skills/code-review/SKILL.md:76 | breaks: docs/adr/0008-prose-last.md behaviour-change smoke and opt-out rule",
+   "note": "the report's own Finding line, verbatim"
+  },
+  "gh1586.handoffs.jsonl:51": {
+   "report": "b6c415d0@2026-12-08T09:34:57Z",
+   "finding": "Finding: block | class: missing-behavior-smoke | kind: rule | at: evidence/2026-12-08-gh1590-seen-recover-smoke.md:66 | breaks: docs/adr/0008-prose-last.md recorded live smoke, coverage judged by review",
+   "note": "the report's own Finding line, verbatim"
+  },
+  "gh1596.handoffs.jsonl:10": {
+   "report": "08466eac@2026-12-07T21:05:32Z",
+   "finding": "Finding: block | class: duplicated-rule | kind: rule | at: .agents/skills/herdr-comms/SKILL.md:113 | breaks: docs/adr/0008 rung 1"
+  },
+  "gh1596.handoffs.jsonl:57": {
+   "report": "2f5e1313@2026-12-08T08:12:21Z",
+   "finding": "Finding: block | class: prose-duty | kind: rule | at: .agents/skills/verify-octo-feather/features/scratch-roots.md:58 | breaks: docs/adr/0008 Duties"
+  },
+  "gh1596.handoffs.jsonl:58": {
+   "report": "2f5e1313@2026-12-08T08:12:21Z",
+   "finding": "Finding: block | class: tautological-test | kind: rule | at: tests/gate/kit/scratch_admission.py:133 | breaks: tdd Anti-patterns"
+  },
+  "gh237.handoffs.jsonl:13": {
+   "report": "b7b4f944@2026-12-01T11:59:01Z",
+   "finding": "Finding: block | class: unvalidated-edge | kind: rule | at: tests/gate/kit/testkit/capture.py:175 | breaks: quality#acceptance-edge-validated"
+  },
+  "gh275.handoffs.jsonl:26": {
+   "report": "7593b689@2026-12-01T03:15:45Z",
+   "finding": "Finding: block | class: criterion-not-demonstrated | kind: criterion | at: tests/gate/kit/test_spec_pr.py:16 | breaks: issue-lifecycle#acceptance-spec-pr; quality#acceptance-review-test-adequacy"
+  },
+  "gh275.handoffs.jsonl:44": {
+   "report": "53b2e0c0@2026-12-01T07:16:38Z",
+   "finding": "Finding: block | class: unlisted-test-seam | kind: rule | at: evidence/2026-12-01-gh1307-spec-pr-replay.py:522 | breaks: AGENTS.md Rules; quality#acceptance-public-surfaces; docs/adr/0002"
+  },
+  "gh644.handoffs.jsonl:34": {
+   "report": "041bbccd@2026-11-20T01:40:57Z",
+   "finding": "Finding: block | class: implementation-coupled-test | kind: rule | at: tests/gate/kit/lane_tickets.py:1206 | breaks: tdd Anti-patterns"
+  },
+  "gh694.handoffs.jsonl:5": {
+   "report": "cade71e6@2026-12-06T07:42:08Z",
+   "finding": "Finding: block | class: unsafe-scratch-removal | kind: robustness | at: octo-feather-scratch sweep | from: a run whose wrapper died leaving a descendant alive with its cwd in the run root | planted: SIGKILL of the wrapper and its Python by hand, leaving the sleep alive | fix: refuse",
+   "quotes": {
+    "from": [
+     "run a Python command spawning sleep with cwd=$TMPDIR",
+     "list reports stale; sweep deletes its cwd"
+    ],
+    "planted": [
+     "SIGKILL wrapper and Python, leaving sleep alive"
+    ]
+   }
+  },
+  "gh694.handoffs.jsonl:6": {
+   "report": "cade71e6@2026-12-06T07:42:08Z",
+   "finding": "Finding: block | class: tautological-test | kind: rule | at: tests/gate/kit/gate_scratch.py:123 | breaks: tdd Anti-patterns, Tautological"
+  },
+  "gh694.handoffs.jsonl:22": {
+   "report": "08cde53d@2026-12-06T13:01:17Z",
+   "finding": "Finding: block | class: unsafe-scratch-removal | kind: robustness | at: octo-feather-scratch run | from: a live detached process still using a run's or agent's scratch root when the run ends or the agent closes | planted: none | flow: octo-feather-scratch run gate (its command leaves a detached process), octo-feather-scratch close | fix: refuse",
+   "quotes": {
+    "from": [
+     "starts a detached sleep with cwd/TMPDIR in its root, then exits 0",
+     "a live sleep using its root, then `close S` deletes it"
+    ],
+    "flow": [
+     "Reproduced through commands in isolated factory dirs: `run gate`'s Python command starts a detached sleep"
+    ]
+   },
+   "note": "the detached process is the run's own command's, given through the public command: no state set beside the command"
+  },
+  "gh694.handoffs.jsonl:23": {
+   "report": "08cde53d@2026-12-06T13:01:17Z",
+   "finding": "Finding: block | class: tautological-test | kind: rule | at: tests/gate/kit/scratch_need.py:117 | breaks: tdd Anti-patterns"
+  },
+  "gh706.handoffs.jsonl:10": {
+   "report": "f5e6119f@2026-11-20T10:51:27Z",
+   "finding": "Finding: block | class: duplicated-rule | kind: rule | at: .agents/skills/verify-octo-feather/features/README.md:55 | breaks: docs/adr/0008 rung 1; code-review Verdict, Owner"
+  },
+  "gh905.handoffs.jsonl:4": {
+   "report": "450144cd@2026-11-20T03:37:18Z",
+   "finding": "Finding: block | class: invalid-serialization | kind: robustness | at: octo-feather-lane start | breaks: comms#lane-record | from: a goal holding a character outside the BMP | planted: none | flow: octo-feather-lane start --goal with an emoji | fix: recover",
+   "quotes": {
+    "from": [
+     "Public-CLI scratch reproduction with --goal 'Ship"
+    ],
+    "flow": [
+     "Public-CLI scratch reproduction with --goal 'Ship"
+    ]
+   },
+   "note": "fix: the ask is valid TOML for that input (handle, not refuse)"
+  },
+  "gh905.handoffs.jsonl:22": {
+   "report": "863a0faa@2026-11-20T05:38:12Z",
+   "finding": "Finding: block | class: prose-duty | kind: rule | at: agents/director.md:85 | breaks: docs/adr/0008 Duties"
+  },
+  "gh994.handoffs.jsonl:63": {
+   "report": "1079f651@2026-11-20T00:16:31Z",
+   "finding": "Finding: block | class: misclassified-test-kind | kind: rule | at: tests/gate/kit/test_qc_gh.py | breaks: quality#test-kinds"
+  }
+ },
+ "later": {
+  "gh1274.handoffs.jsonl:37": {
+   "report": "b251b055@2026-11-28T11:58:52Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "casts over gh PR JSON breach the edge rule; no reproduction, no test"
+  },
+  "gh1274.handoffs.jsonl:50": {
+   "report": "07b254db@2026-11-28T14:24:05Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "as labelled among the drawn lines"
+  },
+  "gh1345.handoffs.jsonl:26": {
+   "report": "27c3a3d0@2026-11-28T11:39:42Z",
+   "kind": "robustness",
+   "seen": null,
+   "note": "a public CLI reproduction from an induced key-command answer; links no real occurrence"
+  },
+  "gh1478.handoffs.jsonl:17": {
+   "report": "5d0e91ae@2026-12-05T22:30:42Z",
+   "kind": "robustness",
+   "seen": null,
+   "note": "reproduced with threshold=true and max_mismatch_percent=101 written by hand; links no real occurrence"
+  },
+  "gh1478.handoffs.jsonl:25": {
+   "report": "4406721a@2026-12-06T03:24:06Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "unchecked TOML read in a test breaches the edge rule; no reproduction"
+  },
+  "gh1478.handoffs.jsonl:34": {
+   "report": "d1a7bc01@2026-12-06T09:56:01Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "PNG header read without validation; no reproduction, no test"
+  },
+  "gh1478.handoffs.jsonl:5": {
+   "report": "58a8629e@2026-12-05T18:02:16Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "unvalidated agent-browser JSON breaches the edge rule; no reproduction, no test"
+  },
+  "gh1519.handoffs.jsonl:33": {
+   "report": "a6a0bd06@2026-12-06T23:27:19Z",
+   "kind": "robustness",
+   "seen": null,
+   "note": "as labelled among the drawn lines (a would-be note)"
+  },
+  "gh1528.handoffs.jsonl:14": {
+   "report": "6465b3b6@2026-12-06T21:07:51Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "unvalidated gh JSON in ci_wait.py; no reproduction"
+  },
+  "gh1528.handoffs.jsonl:27": {
+   "report": "556daf82@2026-12-06T23:46:02Z",
+   "kind": "robustness",
+   "seen": null,
+   "note": "a public-CLI probe with reset=not-an-epoch induced; the report says no claim that GitHub emits it"
+  },
+  "gh1566.handoffs.jsonl:31": {
+   "report": "c7143682@2026-12-07T18:52:46Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "as labelled among the drawn lines"
+  },
+  "gh1596.handoffs.jsonl:20": {
+   "report": "2c496667@2026-12-07T23:18:04Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "regex over a systemd unit file; no reproduction"
+  },
+  "gh1612.handoffs.jsonl:6": {
+   "report": "ff80d858@2026-12-08T07:52:09Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "unvalidated gh PR JSON and registry TOML in an evidence script; no reproduction"
+  },
+  "gh237.handoffs.jsonl:13": {
+   "report": "b7b4f944@2026-12-01T11:59:01Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "as labelled among the drawn lines"
+  },
+  "gh275.handoffs.jsonl:16": {
+   "report": "e03243ab@2026-12-01T02:32:05Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "unvalidated gh JSON in octo-feather-spec-pr; no reproduction"
+  },
+  "gh694.handoffs.jsonl:22": {
+   "report": "08cde53d@2026-12-06T13:01:17Z",
+   "kind": "robustness",
+   "seen": null,
+   "note": "as labelled among the drawn lines (planted none); links no real occurrence"
+  },
+  "gh694.handoffs.jsonl:57": {
+   "report": "d4991b7a@2026-12-07T12:26:26Z",
+   "kind": "rule",
+   "seen": null,
+   "note": "unvalidated scratch-marker JSON readers; no reproduction"
+  }
+ }
+}
