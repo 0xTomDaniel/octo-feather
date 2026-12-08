@@ -14,6 +14,7 @@ from qc_one_execution import (
     metadata_only,
     partial,
     plain_gate,
+    results_refused,
     strict,
     two_specs,
 )
@@ -48,6 +49,11 @@ def test_strict(case: Case) -> None:
 @pytest.mark.e2e  # the real qc sandbox runs (quality spec #test-kinds)
 def test_partial(case: Case) -> None:
     case(partial)
+
+
+@pytest.mark.criterion("quality#acceptance-one-execution")
+def test_results_refused(case: Case) -> None:
+    case(results_refused)
 
 
 @pytest.mark.e2e  # the real qc sandbox runs (quality spec #test-kinds)

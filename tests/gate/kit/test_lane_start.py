@@ -6,13 +6,17 @@ from collections.abc import Callable
 import pytest
 from lane_start import (
     behind_kit,
+    build_context,
+    build_context_none,
     exists,
     filed_stopped,
     files,
     help_,
     refused,
+    refused_off_ended,
     rerun,
     started,
+    started_off,
     sub_issue,
     unicode_title,
     unknown_send,
@@ -41,12 +45,24 @@ def test_lane_start_unicode_title(case: Case) -> None:
     "issue-lifecycle#acceptance-lane-start-usage",
     "issue-lifecycle#acceptance-lane-start-carried",
     "issue-lifecycle#acceptance-lane-start-room",
-    "issue-lifecycle#acceptance-lane-start-usage-off",
-    "issue-lifecycle#acceptance-lane-start-usage-off-ended",
     source="tests/gate/kit/lane_start.py",
 )
 def test_lane_start_refused(case: Case) -> None:
     case(refused)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-lane-start-usage-off-ended", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_refused_off_ended(case: Case) -> None:
+    case(refused_off_ended)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-lane-start-usage-off", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_started_off(case: Case) -> None:
+    case(started_off)
 
 
 @pytest.mark.criterion(
@@ -104,6 +120,20 @@ def test_lane_start_unknown_send(case: Case) -> None:
 )
 def test_lane_start_behind_kit(case: Case) -> None:
     case(behind_kit)
+
+
+@pytest.mark.criterion(
+    "prototyping#acceptance-build-context", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_build_context(case: Case) -> None:
+    case(build_context)
+
+
+@pytest.mark.criterion(
+    "prototyping#acceptance-build-context", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_build_context_none(case: Case) -> None:
+    case(build_context_none)
 
 
 def test_lane_start_help(case: Case) -> None:

@@ -32,3 +32,4 @@ Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather d
 ## Gotchas
 
 - The argument is a repo folder or a `qc.toml` path; with none it reads `./qc.toml`, so a case's empty cwd would read as no contract.
+- The command re-runs itself in the kit's locked environment: an install behind its lock that uv cannot fill offline is refused as scripts/kit_env.py kit_python's docstring says (issue-lifecycle#acceptance-kit-env-offline). A drive that sees that refusal is driving a stale install: refresh it, never read it as a contract result.

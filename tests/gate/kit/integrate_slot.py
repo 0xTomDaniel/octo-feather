@@ -1,8 +1,9 @@
 """`just integrate` tells a heavy-slot refusal from a red gate (#668; owner #660, no silent
 failures; director finding refusal-reported-as-red), through octo-feather-integrate in a scratch
 target whose lane gh7's gate (`just check`) runs the kit's gate plugin over its 31-item suite
-(end-to-end by pytest's e2e marker, so it asks the slot: quality #recipes-static-first), as an
-implementer of gh7 with a scratch box state dir.
+(end-to-end by pytest's e2e marker, so it asks the slot: quality #recipes-static-first; its
+gate-budget.toml declares gate_asks_slot, as the kit's does, so octo-feather-gate full takes no
+slot of its own around it), as an implementer of gh7 with a scratch box state dir.
 
 refused: without gh7's heavy grant, gh8 holding it, the gate queues gh7 and is refused before
 any item runs: integrate prints `refused: no heavy slot, nothing ran` with the slot's refusal (gh7
@@ -58,6 +59,7 @@ def world(s: Scratch) -> tuple[Path, Path]:
     r, lane = s.root / "repo", s.root / "lane"
     (r / "suite").mkdir(parents=True)
     (r / "justfile").write_text(JUSTFILE)
+    (r / "gate-budget.toml").write_text("gate_asks_slot = true\n")
     (r / "suite" / "pytest.ini").write_text("[pytest]\naddopts = -p no:cacheprovider\n")
     (r / "suite" / "test_many.py").write_text(MANY)
     s.git(r, "init", "-q", "-b", "main")

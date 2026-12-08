@@ -3391,23 +3391,27 @@ SHA_NAMED = re.compile(r"[0-9a-fA-F]{7,40}")
 @dataclass(frozen=True)
 class Tier:
     """The ask's tier N, its REASONS and whom its merge WAITS for (octo-feather-lane --help,
-    merge-ask)."""
+    merge-ask); TOLD, the verdict comment's `Severe unreachable:` lines, told to the owner after
+    them, never a reason: they raise no tier and wait for no one."""
 
     n: int
     reasons: list[Reason]
     waits: str
+    told: list[str] = dataclasses.field(default_factory=list)
 
     @property
     def lines(self) -> list[str]:
         """The tier block as merge-ask prints it."""
         reasons = [f"- {r.text}" for r in self.reasons]
-        return [f"Tier: {self.n}", *reasons, f"Waits for: {self.waits}"]
+        return [f"Tier: {self.n}", *reasons, f"Waits for: {self.waits}", *self.told]
 
 
 # a column-0 line starting `Owner decision` up to its first colon (#1184 wrote `Owner decision 1
 # (...): ...`); it only raises a tier, so the looser match is the safe side
 OWNER_DECISION = re.compile(r"Owner decision[^:\n]*:", re.IGNORECASE)
 OWNER_TIER = 3  # the tier that waits for the owner, whatever the merge order names
+# a severe unreachable block's line in the verdict comment's header (octo-feather-lane verdict)
+SEVERE = re.compile(r"^Severe unreachable:[ \t]*\S")
 
 
 def sets_back(o: Order) -> list[str]:
@@ -3462,7 +3466,8 @@ def tier(s: Snapshot) -> Tier:
         waits = f"the director's order ({'; '.join(back)})"
     else:
         waits = "nobody"
-    return Tier(n, reasons, waits)
+    told = [ln.strip() for ln in hdr.split(f"\n{ROUNDS}", 1)[0].splitlines() if SEVERE.match(ln)]
+    return Tier(n, reasons, waits, told)
 
 
 def relay_proof(s: Snapshot, relayed: str, head: str) -> tuple[str | None, list[str]]:
@@ -4758,6 +4763,9 @@ highest any reason gives (no reason: 1), printed on a pass right after the secti
   Tier: N
   - <reason>                      one line per reason
   Waits for: nobody | the director's order (PR #N: <why>) | the owner
+  Severe unreachable: <...>       each such line of the verdict comment's header, as written (verdict,
+                                  follow-up, above): told to the owner, never a reason; it raises no tier
+                                  and makes no merge wait (issue-lifecycle #lanes-review-findings)
 
 Reasons (tier): each criterion the section's `Failed:` lists, with its triage (3); each line of the section that
 starts at column 0 with `Owner decision` and holds a colon (`Owner decision: <text>`, `Owner decision 1 (<what>):

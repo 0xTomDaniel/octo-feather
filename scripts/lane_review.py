@@ -14,12 +14,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 import lane_cli
 import merge_ask
 from eval_grading import DEFAULT_TIMEOUT
 from handoff_log import encode, lane_log
+from kit_env import kit_python
 from lane_cli import KIT, Refuse, gh, pr_number, pr_view, take_repo
 from merge_ask import (
     CHECK_SHAPE,
@@ -91,7 +92,13 @@ CHOICES = {"kind": tuple(KIND_NEEDS), "fix": ("refuse", "recover"), "severe": ("
 
 def would_be_note(f: dict[str, str | None]) -> str | None:
     """Why block F would be a note (a robustness block whose starting state was set by hand or that no public
-    command produces; issue-lifecycle #lanes-review-findings), else None."""
+    command produces, unless severe; issue-lifecycle #lanes-review-findings), else None."""
+    return None if f["severe"] else unreachable(f)
+
+
+def unreachable(f: dict[str, str | None]) -> str | None:
+    """Why robustness block F is not shown reachable (its starting state set by hand, or no public command
+    produces it), else None."""
     if f["mark"] != "block" or f["kind"] != "robustness":
         return None
     why = [f"state set by hand: {f['planted']}"] if (f["planted"] or "").lower() != "none" else []
@@ -147,6 +154,37 @@ def shadow_lines(findings: list[dict[str, str | None]]) -> list[str]:
     return [*notes, f"Shadow: {len(notes)} of {len(blocks)} blocks would be notes"] if blocks else []
 
 
+# One header line per severe unreachable block (issue-lifecycle #lanes-review-findings; its reader: merge_ask.SEVERE):
+# told to the owner, never asked.
+CLOSES = " | closes: "
+BY_REFUSAL = "refusal of its starting state, with its test"
+FOLLOW_UP = "follow-up issue "
+
+
+def severe_lines(findings: list[dict[str, str | None]]) -> list[str]:
+    """`Severe unreachable: <class> | at: <at> | from: <from> | severe: <kind> | closes: <BY_REFUSAL>` for each severe
+    block of FINDINGS whose starting state is not shown reachable (unreachable)."""
+    return [f"Severe unreachable: {f['class']} | at: {f['at']} | from: {f['from']} | severe: {f['severe']}{CLOSES}{BY_REFUSAL}"
+            for f in findings if f["severe"] and unreachable(f)]
+
+
+def severe_key(line: str) -> str:
+    """A `Severe unreachable:` line's block: the line up to what closes it."""
+    return line.split(CLOSES, 1)[0].strip()
+
+
+def posted_severe(header: str) -> list[str]:
+    """The `Severe unreachable:` lines of a verdict comment's HEADER (the text before its rounds), as written."""
+    return [ln.strip() for ln in header.splitlines() if merge_ask.SEVERE.match(ln)]
+
+
+def kept_severe(kept: list[str], new: list[str]) -> list[str]:
+    """KEPT (the posted comment's lines, each block's closing as last written: a follow-up stays named), then each of
+    NEW whose block KEPT lacks: a later round only adds."""
+    have = {severe_key(x) for x in kept}
+    return [*kept, *dict.fromkeys(x for x in new if severe_key(x) not in have)]
+
+
 def log_shadow(pr: int, head: str, findings: list[dict[str, str | None]]) -> None:
     """Append one `shadow` line per would-be note to the lane log HERDR_PANE_ID supervises (comms #handoff-kind-shadow),
     or say on stderr why none was written."""
@@ -190,7 +228,8 @@ def cmd_fields(args: list[str]) -> int:
     print(json.dumps({"Check": {"lines": checks, "none": cls == ["Checks: none"] and not cwhy, "errors": cwhy},
                       "Owner": {"lines": owners, "none": onone and not owhy, "errors": owhy},
                       "Decision": {"owner": decided, "cleared": cleared, "errors": dwhy},
-                      "Finding": {"lines": findings, "shadow": shadow_lines(findings), "errors": fwhy}, "fields": other}))
+                      "Finding": {"lines": findings, "shadow": shadow_lines(findings), "severe": severe_lines(findings),
+                                  "errors": fwhy}, "fields": other}))
     return 0
 
 
@@ -229,6 +268,11 @@ def cmd_verdict(args: list[str]) -> int:
     why += fwhy
     if verdict == "blocking" and not fwhy and not any(f["mark"] == "block" for f in findings):
         why.append(f"report says `Verdict: blocking` with no `Finding: block` line: name each finding on its own line {FINDING_FORM}")
+    why += [f"finding `{f['class']}` at {f['at']} is severe ({f['severe']}) and not shown reachable ({unreachable(f)}) "
+            f"but asks `fix: {f['fix']}`: only a refusal of its starting state, with its test, closes it in this round "
+            "(issue-lifecycle #lanes-review-findings); write `fix: refuse` (where a refusal cannot close it, the "
+            "supervisor files its follow-up with `octo-feather-lane follow-up PR` after the verdict is posted)"
+            for f in findings if f["severe"] and unreachable(f) and f["fix"] != "refuse"]
     shadow = "".join(f"{s}\n" for s in shadow_lines(findings))
     if why:
         raise Refuse("; ".join(why) + "; fix the report, then rerun")
@@ -256,7 +300,7 @@ def cmd_verdict(args: list[str]) -> int:
         _, files = merge_resolution(judged)
         marker = RESOLUTION_MARKER.format(judged.lower())
         body = (f"{marker}\n## Code review verdict: resolution of a main merge\n\nMerge: {judged}\nFiles: {', '.join(files)}\n"
-                f"PR head: {head}\nVerdict: {verdict}\n" + "".join(f"{c}\n" for c in cls) + shadow
+                f"PR head: {head}\nVerdict: {verdict}\n" + "".join(f"{c}\n" for c in [*cls, *severe_lines(findings)]) + shadow
                 + f"\n### Findings\n\n{report.strip()}\n")
         out, said = post_comment(pr, repo, cast("list[dict[str, object]]", d["comments"]), marker, body, f"resolution verdict for {judged[:12]}")
         print(f"verdict: {said} ({verdict}, resolution of merge {judged[:12]})", file=sys.stderr)
@@ -274,6 +318,7 @@ def cmd_verdict(args: list[str]) -> int:
     kept = merge_ask.prior_lines(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0])[0]   # kept: a later round only adds
     if prior is not None or kept is not None:
         carried.append(f"Prior affected: {' '.join(dict.fromkeys([*(kept or []), *(prior or [])])) or 'none'}")
+    carried += kept_severe(posted_severe(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0]), severe_lines(findings))
     body = (f"{MARKER}\n## Code review verdict\n\nHead: {judged}\nPR head: {head}\nVerdict: {verdict}\n"
             + "".join(f"{c}\n" for c in [*merge_ask.check_set(rounds), *carried]) + "".join(f"Ruling covers: {u}\n" for u in covers) + shadow
             + f"\n{merge_ask.ROUNDS}\n\n" + "".join(f"{x}\n" for x in lines)
@@ -283,6 +328,94 @@ def cmd_verdict(args: list[str]) -> int:
     if said != "unchanged":
         log_shadow(pr, judged, findings)
     print(out)
+    return 0
+
+
+class Comment(TypedDict):
+    """A PR comment as follow-up reads it (schemas/gh-pr-verdict-comments.schema.json)."""
+
+    body: str
+    url: str
+
+
+class VerdictComments(TypedDict):
+    """`gh pr view PR --json headRefOid,baseRefName,comments`, as that schema admits it."""
+
+    headRefOid: str
+    baseRefName: str
+    comments: list[Comment]
+
+
+VERDICT_COMMENTS = KIT / "schemas" / "gh-pr-verdict-comments.schema.json"
+
+
+def verdict_comments(pr: int, repo: str | None) -> VerdictComments:
+    """PR's head, base and comments, gh's answer validated once against VERDICT_COMMENTS by the kit's locked jsonschema
+    (quality #acceptance-edge-validated), then trusted."""
+    d = pr_view(pr, "headRefOid,baseRefName,comments", repo)
+    p = kit_python("-c", merge_ask.VALIDATE, str(VERDICT_COMMENTS), stdin=json.dumps(d), capture=True)
+    if p.returncode:
+        said = "; ".join(p.stderr.strip().splitlines())[:300] or f"exit {p.returncode}"
+        raise Refuse(f"gh pr view {pr}'s answer fails schemas/{VERDICT_COMMENTS.name} ({said}): check the gh on PATH "
+                     "(gh --version); nothing filed")
+    return cast("VerdictComments", d)
+
+
+def rewritten(body: str, lines: dict[str, str]) -> str:
+    """Verdict comment BODY, each header line a key of LINES replaced by its value; the report quoted under it
+    never rewritten."""
+    header, sep, rest = body.partition("\n### Findings\n")
+    return "\n".join(lines.get(ln.strip(), ln) for ln in header.split("\n")) + sep + rest
+
+
+@no_traceback
+def cmd_follow_up(args: list[str]) -> int:
+    """`follow-up PR [--repo O/R]` (--help, follow-up): one issue per open severe unreachable block of PR's verdict
+    comment, filed through the target's tracker skill, the comment then naming it as closing that block."""
+    from tracker_calls import tracker
+    args, repo = take_repo(args)
+    if len(args) != 1:
+        raise Refuse(f"usage: octo-feather-lane follow-up PR [--repo O/R] (got {' '.join(args) or 'nothing'})")
+    pr = pr_number(args[0])
+    d = verdict_comments(pr, repo)
+    mine = [c for c in d["comments"] if c["body"].lstrip().startswith(MARKER)]
+    if len(mine) != 1:
+        raise Refuse(f"PR #{pr} has {len(mine)} review verdict comments, not one: post the verdict with "
+                     f"`octo-feather-lane verdict {pr} <head> <report>`" + (", or delete all but one" if mine else "")
+                     + "; nothing filed")
+    body = mine[0]["body"]
+    header, _, report = body.partition("\n### Findings\n")
+    top = header.split(f"\n{merge_ask.ROUNDS}", 1)[0]
+    lines = posted_severe(top)
+    current = {severe_key(x): f for f in finding_lines(report)[0] for x in severe_lines([f])}
+    todo = [x for x in lines if x.endswith(CLOSES + BY_REFUSAL) and severe_key(x) in current]
+    if not todo:
+        named = [x for x in lines if x.split(CLOSES, 1)[-1].startswith(FOLLOW_UP)]
+        print(f"follow-up: nothing to file: PR #{pr}'s verdict comment has no open severe unreachable block"
+              + (f" ({len(named)} closed by a follow-up issue already)" if named else ""), file=sys.stderr)
+        return 0
+    env = {"GH_REPO": repo} if repo else None
+    url = mine[0]["url"]
+    comments: list[Comment] = mine
+    filed: dict[str, str] = {}
+    for x in todo:   # each filed, then the comment names it, before the next: a rerun files nothing twice
+        f = current[severe_key(x)]
+        line = " | ".join([f"Finding: {f['mark']}", *(f"{k}: {f[k]}" for k in FINDING_KEYS if f[k])])
+        text = (f"Follow-up of a severe unreachable review block of PR #{pr} (issue-lifecycle #lanes-review-findings): "
+                f"a refusal of its starting state cannot close it in the lane, so this issue holds its reproduction; "
+                f"the owner is told, not asked. Verdict comment: {url} (PR head {d['headRefOid']} onto {d['baseRefName']})\n\n{line}\n\n## The review report\n\n{report.strip()}\n")
+        title = f"Severe unreachable: {f['class']} at {f['at']} (PR #{pr})"
+        key = tracker("issue-create", "--title", title, "--body-file", "-", err=Refuse, env=env, stdin=text).strip()
+        if not key or len(key.split()) != 1:
+            raise Refuse(f"issue-create printed {key[:200]!r}, no issue key: check the tracker; the verdict comment "
+                         f"names {len(filed)} follow-up(s) filed before it, rerun to file the rest")
+        filed[x] = f"{severe_key(x)}{CLOSES}{FOLLOW_UP}{key}"
+        body = rewritten(body, filed)
+        post_comment(pr, repo, comments, MARKER, body, "verdict")
+        comments = [Comment(body=body, url=url)]
+        print(f"follow-up: filed issue {key} for {severe_key(x)}; the verdict comment names it as closing that block",
+              file=sys.stderr)
+    print("\n".join(filed.values()))
     return 0
 
 
@@ -560,7 +693,12 @@ carries one `Would be note: <class> (<reason>)` line each, then `Shadow: <k> of 
 any finding blocks, and a post that changes the comment appends one `shadow` line per such block (pr, head,
 class, where, reason: comms #handoff-kind-shadow) to the hand-off log of the lane whose record names the caller's
 HERDR_PANE_ID its supervisor (as `octo-feather-handoff spawn --caller` finds it); none: nothing written, said on
-stderr. HEAD is the head the review judged, H, a commit
+stderr. Severe (owner's rule, #1586: told, not asked): a block with `severe:` is never a would-be note; one not
+shown reachable (planted not none, or no flow) must ask `fix: refuse`, else refused (only a refusal of its state,
+with its test, closes it in that round), and the header carries one `Severe unreachable: <class> | at: <at> |
+from: <from> | severe: <kind> | closes: refusal of its starting state, with its test` line each, kept by later
+rounds (a later round only adds; a line `follow-up` rewrote keeps its issue); merge-ask and digest show them.
+HEAD is the head the review judged, H, a commit
 of the PR (7+ hex prefix); the comment names it (`Head:`) and the PR's head when posted (`PR head:`).
 Review rounds (rule: issue-lifecycle #lanes-one-head, #acceptance-verdict-covers-lane): the report's one `Range:`
 line (its form: Report fields, above). Refused: no Range, `to` not HEAD, `from` not an ancestor of `to`, and a
@@ -583,11 +721,32 @@ merge or a merge with nothing beyond git's automatic merge.
 errors} from the Owner field (`:<line>` stripped from every path); "Decision" {owner: [line as written],
 cleared: [sha], errors} from the owner decision and `Opt-out cleared:` lines (errors: `verdict`'s refusals);
 "Finding" {lines: [{mark, class, kind, at, breaks, test, from, planted, flow, fix, seen, severe, would_be_note}],
-shadow: [line...], errors} from the Finding lines (an absent field null; would_be_note: the shadow's reason, null
-for a block that stays one and for a note; shadow: the lines the verdict comment carries; errors: `verdict`'s
+shadow: [line...], severe: [line...], errors} from the Finding lines (an absent field null; would_be_note: the shadow's reason, null
+for a block that stays one and for a note; shadow and severe: the Would be note, Shadow and Severe unreachable lines the verdict comment carries; errors: `verdict`'s
 refusals of their form, the blocking report with no block aside); "fields" {Name: [value...]} for every
 other `Name: value` line in scope (Name: a capital, then letters or -, in words one space apart: `Prior art`). Exit 0; 1 on an unreadable report.
 The factory evals' field_lines fact runs it (scripts/octo-feather-qa).
+
+""",
+    "follow-up": """\
+  octo-feather-lane follow-up PR [--repo O/R]
+                                   file one follow-up issue per open severe unreachable block of the
+                                   PR's verdict comment; the comment then names it as closing that block
+
+`follow-up` (issue-lifecycle #lanes-review-findings; the owner's rule on #1586: told, not asked) is run by the
+supervisor where a refusal of a severe unreachable block's starting state cannot close it in the lane. It reads
+the PR's one verdict comment (`gh pr view PR --json headRefOid,baseRefName,comments`, validated against
+schemas/gh-pr-verdict-comments.schema.json before it is read; none or several: refused, nothing filed). An open
+block: a header `Severe unreachable:` line (verdict, above) still closed by a refusal whose block is in the
+comment's report (its Finding line, as `fields` reads it; a block a later round dropped was closed by its
+refusal). For each, in order, it files one issue through the target's tracker skill's issue-create (never `gh
+issue create`; --repo given, in that repo through GH_REPO), titled `Severe unreachable: <class> at <at> (PR
+#<n>)`, its body the block's Finding line, then the report quoted under it (the reproduction), then edits the
+comment (gh api PATCH) so that line ends `| closes: follow-up issue <key>`, the report untouched; prints each
+rewritten line. merge-ask and digest show the line as it stands. Rerun: a line naming an issue is never filed
+again; none open prints `nothing to file` on stderr, exit 0. Exit 1 refused (gh's answer outside its schema, no or
+several verdict comments, issue-create failing or printing no key, gh failing), naming the fix; issues filed
+before a failure are named in the comment already.
 
 """,
 }

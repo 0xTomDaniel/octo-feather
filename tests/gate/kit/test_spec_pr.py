@@ -14,6 +14,8 @@ from spec_pr import (
     owner_range,
     prior_counts,
     prior_revision,
+    prototype,
+    prototype_rules,
     revised_pair,
     revision,
     several,
@@ -83,3 +85,18 @@ def test_spec_pr_status_push(case: Case) -> None:
 
 def test_spec_pr_no_ci(case: Case) -> None:
     case(no_ci)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion(
+    "prototyping#acceptance-spec-pr-artifacts", source="tests/gate/kit/spec_pr.py"
+)
+def test_spec_pr_prototype(case: Case) -> None:
+    case(prototype)
+
+
+@pytest.mark.criterion(
+    "prototyping#acceptance-spec-pr-artifacts", source="tests/gate/kit/spec_pr.py"
+)
+def test_spec_pr_prototype_rules(case: Case) -> None:
+    case(prototype_rules)

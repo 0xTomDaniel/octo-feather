@@ -44,10 +44,10 @@ from typing import Any, NoReturn, cast
 import tomllib
 
 ME = "verify-octo-feather"
-FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
+FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "review-follow-up", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
-            "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state", "prototype-compare",
-            "prototype-call", "scratch-roots")
+            "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
+            "prototype-compare", "prototype-call", "scratch-roots")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -349,6 +349,11 @@ class Feature:
     def run(self, name: str, *args: str) -> None:
         """One isolated case: fresh empty cwd, the command as typed, stdout, stderr, exit code, files left
         in cwd, and the kit checkout's git status before and after (a drive changes nothing in the kit)."""
+        self.start(name, *args)()
+
+    def start(self, name: str, *args: str) -> Callable[[], None]:
+        """Case NAME started as `run` starts it, left running while the drive runs other cases; the returned call
+        waits for it and records it as `run` does (a case that must be running while others run: a held slot)."""
         d = self.d
         cwd = RUN_DIR / "scratch" / "cwd" / name
         shutil.rmtree(cwd, ignore_errors=True)
@@ -356,18 +361,23 @@ class Feature:
         typed = [f"{k}={v}" for k, v in self.env.items()] + self.pre + list(args)
         (d / f"{name}.cmd").write_text("".join(f"{shlex.quote(a)} " for a in typed) + "\n")
         before = self.kit_status()
-        with (d / f"{name}.stdout").open("wb") as out, (d / f"{name}.stderr").open("wb") as err:
-            r0 = resource.getrusage(resource.RUSAGE_CHILDREN)
-            rc = subprocess.run([*self.pre, self.s.kit, *args], cwd=cwd, env=case_env(self.env),
-                                stdout=out, stderr=err, check=False).returncode
+        out, err = (d / f"{name}.stdout").open("wb"), (d / f"{name}.stderr").open("wb")
+        r0 = resource.getrusage(resource.RUSAGE_CHILDREN)
+        p = subprocess.Popen([*self.pre, self.s.kit, *args], cwd=cwd, env=case_env(self.env), stdout=out, stderr=err)
+
+        def finish() -> None:
+            rc = p.wait()
             r1 = resource.getrusage(resource.RUSAGE_CHILDREN)
             self.cpu = r1.ru_utime - r0.ru_utime + r1.ru_stime - r0.ru_stime
-        (d / f"{name}.exit").write_text(f"{128 - rc if rc < 0 else rc}\n")
-        left = sorted(str(Path(r) / f) for r, ds, fs in os.walk(cwd) for f in [*ds, *fs])
-        (d / f"{name}.files").write_text("".join(f"{p}\n" for p in left))
-        after = self.kit_status()
-        (d / f"{name}.kit-status").write_text("".join(difflib.unified_diff(
-            before.splitlines(keepends=True), after.splitlines(keepends=True), "before", "after")))
+            out.close()
+            err.close()
+            (d / f"{name}.exit").write_text(f"{128 - rc if rc < 0 else rc}\n")
+            left = sorted(str(Path(r) / f) for r, ds, fs in os.walk(cwd) for f in [*ds, *fs])
+            (d / f"{name}.files").write_text("".join(f"{p}\n" for p in left))
+            after = self.kit_status()
+            (d / f"{name}.kit-status").write_text("".join(difflib.unified_diff(
+                before.splitlines(keepends=True), after.splitlines(keepends=True), "before", "after")))
+        return finish
 
     def kit_status(self) -> str:
         return output(["git", "-C", self.s.repo, "status", "--porcelain=v1"])[1]
@@ -2464,7 +2474,7 @@ TAGGED = {   # the one-execution drives' scratch tests: acceptance-a's passes, a
 
 def drive_tagged(f: Feature, feature: str, anchor: str, *, two: bool = False) -> None:
     """One execution for suite and QC on a scratch target whose gate is the kit's runner (tests/gate/ copied unchanged):
-    its full gate told the claim (OCTO_FEATHER_QC_CLAIMS=demo#ANCHOR) runs the tagged test once in the qc sandbox and
+    its full gate told the claim (OCTO_FEATHER_QC_CLAIMS=demo#ANCHOR octo-feather-gate full) runs the tagged test once in the qc sandbox and
     stores one record naming the case and its outcome; `just qc` then judges ANCHOR from that record, rerunning nothing.
     TWO: a second spec too, other (the demo spec, anchors acceptance-c and acceptance-d), acceptance-c tagged on
     tests/other.sh: the one gate claims both specs' criteria, and one `just qc` names both status files and both ids,
@@ -2490,7 +2500,8 @@ def drive_tagged(f: Feature, feature: str, anchor: str, *, two: bool = False) ->
         shutil.copy(f"{kit}/tests/gate/{g}", r / "tests" / "gate")
     (r / ".gitignore").write_text(".pytest_cache/\n__pycache__/\n")
     (r / "pytest.ini").write_text("[pytest]\ntestpaths = tests/gate\naddopts = --strict-markers --junitxml=.pytest_cache/junit.xml\n")
-    (r / "qc.toml").write_text('format = 2\n[entry]\ncommand = "true"\n[services]\n[fixture]\n[values]\n' + "".join(   # each passing
+    (r / "qc.toml").write_text('format = 2\n[entry]\ncommand = "true"\n[capture]\nprefix_env = "GATE_CASE_PREFIX"\n'
+                               'results_env = "GATE_RESULTS"\n[services]\n[fixture]\n[values]\n' + "".join(   # each passing
         f'[demo."{c}"]\ncovers = ["tests"]\n' for c in ("demo#acceptance-a", "other#acceptance-c")))   # one's paths (#qc-results)
     (r / "justfile").write_text('export GATE_RECIPES := "check-ok"\nexport OCTO_FEATHER_CHECK_RUN := `check-gate-free --run`\n'
                                 "check: check-tests\ncheck-ok:\n    @true\ncheck-tests *args:\n"
@@ -2527,7 +2538,7 @@ def drive_tagged(f: Feature, feature: str, anchor: str, *, two: bool = False) ->
     rid = r"([0-9]{8}T[0-9]{6}Z-[0-9a-f]{8})"
     # The final full gate, told the lane's claims: one record each, the case and its outcome named; each test ran once.
     f.pre = ["env", "-C", str(r), f"OCTO_FEATHER_QC_CLAIMS={' '.join(f'{s}#{a}' for s, a, _, _ in crits)}"]
-    f.run("gate", "just", "check")
+    f.run("gate", "octo-feather-gate", "full")
     store("gate")
 
     def gate_holds(c: Case) -> bool:
@@ -2589,6 +2600,321 @@ def drive_one_execution(f: Feature) -> None:
 
 def drive_one_execution_incomplete(f: Feature) -> None:
     drive_tagged(f, "one-execution-incomplete", "acceptance-b")
+
+
+ANY_TAG = "#!/bin/sh\n# Criterion: demo#acceptance-a\n"   # the capture-any-runner drive's tagged tests, in the fixture's header form
+ANY_LEAVES = ANY_TAG + "sleep 300 >/dev/null 2>&1 &\necho RAN-leaves\n"   # leaves a process running when it ends
+ANY_BROWSER = ANY_TAG + """set -eu
+[ -n "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || { echo "no PLAYWRIGHT_BROWSERS_PATH" >&2; exit 1; }
+shell=$(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium_headless_shell-*/*/chrome-headless-shell | head -1)
+"$shell" --no-sandbox --user-data-dir="$TMPDIR/profile" --window-size=320,200 \\
+  --screenshot="$QC_SCREENSHOTS/page.png" "file://$PWD/tests/page.html" >/dev/null 2>&1
+echo "RAN-browser: $shell"
+"""
+
+
+def settles_left(root: Path) -> list[int]:
+    """The pids of the detached `octo-feather-slot settle` checks a scratch slot under ROOT started (their stdout its
+    KIND.settle.log: octo-feather-slot --help, the trigger), alive (a zombie is its parent's to reap)."""
+    mine: list[int] = []
+    for d in Path("/proc").glob("[0-9]*"):
+        try:
+            fd1 = str((d / "fd" / "1").readlink())
+            alive = (d / "stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except (OSError, IndexError):
+            continue
+        if alive and fd1.startswith(f"{root.resolve()}/") and fd1.endswith(".settle.log"):
+            mine.append(int(d.name))
+    return mine
+
+
+def drive_capture_any_runner(f: Feature) -> None:  # noqa: PLR0915  one feature's cases, in the order the feature file gives
+    """The runner-neutral qc capture (quality #qc-capture, #recipes-full-any-runner) on the kit's plain-sh fixture target
+    (tests/fixtures/sh-runner: its own runner and two hooks under its own names, no kit code), through the public
+    commands only: the contract checked with and without its [capture] route; `octo-feather-integrate --full` (the full
+    gate through `octo-feather-gate full`) told the claim, then `just qc` on the lane's head, for a tagged case, an
+    unreadable results line, a case leaving a process running and a browser case; two lanes' full gates against one
+    heavy slot; and the lane report's gate time line. Each world is a scratch target with its own scratch box state
+    (XDG_STATE_HOME), Herdr a stand-in recording its calls, the classifier the kit's stub; never the box's slot queue.
+    Cases: features/capture-any-runner.md."""
+    kit = Path(f.s.repo)
+    fx = kit / "tests" / "fixtures" / "sh-runner"
+    sc = RUN_DIR / "scratch" / "capture-any-runner"
+    shutil.rmtree(sc, ignore_errors=True)
+    (sc / "herdr-bin").mkdir(parents=True)
+    said = sc / "herdr-said"   # the stand-in Herdr's record: one line per call, its arguments
+    (sc / "herdr-bin" / "herdr").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >>{shlex.quote(str(said))}\n")
+    (sc / "herdr-bin" / "herdr").chmod(0o755)
+    (sc / "herdr-bin" / "herdr-say").symlink_to(kit / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say")
+    real_herdr = shutil.which("herdr") or ""   # the qc sandbox's own session server, past the stand-in (OCTO_FEATHER_QC_HERDR)
+    stub = classify_stub(f, sc)
+    fixture = {p.relative_to(fx).as_posix(): p.read_text() for p in fx.rglob("*") if p.is_file()}
+    crit, rid = "demo#acceptance-a", r"([0-9]{8}T[0-9]{6}Z-[0-9a-f]{8})"
+
+    def git(where: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(where), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    def world(name: str, workers: dict[str, dict[str, str]], lanes: tuple[int, ...] = (7,),
+              extra: dict[str, str] | None = None) -> Path:
+        """Scratch target NAME: the fixture (and EXTRA) with the demo spec, its status file initialized on a spec branch
+        merged into main (every criterion planned), lane worktrees ghN (laneN) and worker branches off main. The repo."""
+        w = sc / name
+        r = w / "repo"
+        (r / "docs" / "specs").mkdir(parents=True)
+        (w / "state" / "octo-feather" / "lanes").mkdir(parents=True)
+        git(r, "init", "-q", "-b", "main")
+        for k, val in (("user.name", "verify-octo-feather"), ("user.email", "verify@octo-feather.invalid"),
+                       ("core.hooksPath", "/dev/null"), ("commit.gpgsign", "false")):
+            git(r, "config", k, val)   # the identity integrate and qc commit with, in the target's config
+        git(r, "commit", "-q", "--allow-empty", "-m", "main")
+        git(r, "checkout", "-q", "-b", "spec")
+        shutil.copy(kit / "tests" / "fixtures" / "spec-status" / "good" / "demo.spec.html", r / "docs" / "specs")
+        for rel, text in (fixture | (extra or {})).items():
+            (r / rel).parent.mkdir(parents=True, exist_ok=True)
+            (r / rel).write_text(text)
+            if rel.startswith("scripts/"):
+                (r / rel).chmod(0o755)
+        git(r, "add", "-A")
+        git(r, "commit", "-q", "-m", "accepted")
+        init = subprocess.run([f.s.kit, "octo-feather-spec-status", "init", "docs/specs/demo.spec.html",
+                               git(r, "rev-parse", "--short", "HEAD")], cwd=r, capture_output=True, text=True, check=False)
+        if init.returncode:
+            die(f"capture-any-runner: scratch status file not made: {init.stderr.strip()}")
+        git(r, "add", "-A")
+        git(r, "commit", "-q", "-m", "status")
+        git(r, "checkout", "-q", "main")
+        git(r, "merge", "-q", "--ff-only", "spec")
+        git(r, "branch", "-q", "-d", "spec")
+        for n in lanes:
+            git(r, "worktree", "add", "-q", "-b", f"gh{n}", str(w / f"lane{n}"))
+        for b, files in workers.items():
+            git(r, "worktree", "add", "-q", "-b", b, str(w / b), "main")
+            for rel, text in files.items():
+                (w / b / rel).write_text(text)
+            git(w / b, "add", "-A")
+            git(w / b, "commit", "-q", "-m", b)
+        return r
+
+    def box(name: str, **more: str) -> dict[str, str]:
+        """World NAME's scratch box state, the stand-in Herdr first on PATH, then MORE."""
+        env = {"XDG_STATE_HOME": str(sc / name / "state"), "PATH": f"{sc / 'herdr-bin'}{os.pathsep}{os.environ['PATH']}"}
+        return env | ({"OCTO_FEATHER_QC_HERDR": real_herdr} if real_herdr else {}) | more
+
+    def store(name: str, world_: str) -> None:
+        lane = sc / world_ / "lane7"
+        f.obs(name, "store", output([f.s.kit, "octo-feather-evidence", "read", "--repo", str(lane), "--json"],
+                                    env=case_env(box(world_)))[1])
+        f.obs(name, "head", git(lane, "rev-parse", "HEAD"))
+
+    def integrate(name: str, world_: str, ref: str, *, unset: tuple[str, ...] = ()) -> None:
+        """The supervisor's integration of worker REF onto lane gh7 through the full gate, told the claim."""
+        f.obs(name, "start", git(sc / world_ / "lane7", "rev-parse", "HEAD"))
+        f.pre = ["env", *(a for u in unset for a in ("-u", u)), "-C", str(sc / world_ / "repo")]
+        f.env = box(world_, OCTO_FEATHER_QC_CLAIMS=crit)
+        f.run(name, "octo-feather-integrate", "--full", "7", ref)
+        f.pre = []
+        store(name, world_)
+
+    def qc(name: str, world_: str) -> None:
+        """`just qc` on lane gh7's head, as its supervisor runs it there."""
+        f.pre = ["env", "-C", str(sc / world_ / "lane7")]
+        f.env = box(world_, OCTO_FEATHER_QC_PATH=stub)
+        f.run(name, "just", "--justfile", f"{kit}/justfile", "qc", "docs/specs/demo.status.json", "9", "acceptance-a")
+        f.pre = []
+        f.obs(name, "report", json.dumps(qc_report(f, name)))
+        store(name, world_)
+
+    def recs(c: Case) -> list[dict[str, Any]]:
+        return cast("list[dict[str, Any]]", json.loads(c.o["store"]))
+
+    def capture(c: Case, rec: str) -> dict[str, Any]:
+        [x] = [x for x in recs(c) if x["record"]["id"] == rec]
+        return cast("dict[str, Any]", json.loads(Path(x["dir"], "outputs", "test.capture.json").read_text()))
+
+    def captured(c: Case, cases: str) -> str:
+        """The id of the record the gate's `qc capture:` line names for CASES, '' when no such line."""
+        m = re.search(rf"(?m)^qc capture: {crit}: record {rid}, \d+ case\(s\): {re.escape(cases)}$", c.out)
+        return m.group(1) if m else ""
+
+    def judged(c: Case, verdict: str, gate: Case) -> list[str]:
+        """Case C's `just qc` lines for acceptance-a from VERDICT on, [] when none; its store still GATE's one record."""
+        ls = c.out.splitlines()
+        n = next((i for i, ln in enumerate(ls) if ln.startswith(f"{verdict} acceptance-a: ")), None)
+        return ls[n:n + 4] if n is not None and recs(c) == recs(gate) and len(recs(c)) == 1 else []
+
+    # route-refused: the contract checked. The fixture's, its [capture] route declared, is ok; the same with `tags`
+    # and no [capture] fails naming the missing route.
+    (sc / "no-route").mkdir()
+    (sc / "no-route" / "qc.toml").write_text(re.sub(r"(?ms)^\[capture\]\n.*?\n\n", "", fixture["qc.toml"]))
+    f.obs("route-refused", "contract", (sc / "no-route" / "qc.toml").read_text())
+    f.run("route-ok", "octo-feather-contract", str(fx))
+    f.check("route-ok", lambda c: c.code == 0 and c.out.strip().endswith("/sh-runner/qc.toml: ok (format 2)"))
+    f.run("route-refused", "octo-feather-contract", str(sc / "no-route"))
+    f.check("route-refused", lambda c: c.code == 1 and re.search(r"(?m)^tags = ", c.o["contract"]) and not re.search(r"(?m)^\[capture\]", c.o["contract"])
+            and "qc.toml: tags needs [capture]: missing; " in c.out + c.err)
+
+    # gate: worker w1 (a file) integrated through the full gate told the claim: one record of tests/tagged.sh, run once
+    # in the qc sandbox (HOME read-only there), the untagged test run as before; qc then judges from it, nothing rerun.
+    world("gate", {"w1": {"notes.txt": "w1\n"}})
+    integrate("gate", "gate", "w1")
+
+    def gate_holds(c: Case) -> bool:
+        rec = captured(c, "tests/tagged.sh passed")
+        if c.code != 0 or not rec or "ok tests/plain.sh" not in c.out or [x["record"]["id"] for x in recs(c)] != [rec]:
+            return False
+        cap, [x] = capture(c, rec), recs(c)
+        [case] = cap["cases"]
+        text = Path(x["dir"], "outputs", "test.output").read_text()
+        return (x["record"]["revision"] == c.o["head"] and (case["case"], case["test"], case["outcome"]) == ("tests/tagged.sh",) * 2 + ("passed",)
+                and bool(case["sandbox"]["proof"]) and cap["gate"]["command"] == "just check" and text.count("RAN-tagged") == 1
+                and "home writable: no" in text and "runner hooks: ." in text)
+    f.check("gate", gate_holds)
+    gate = Case(out=(f.d / "gate.stdout").read_text(), err="", code=0, j=None, kit=f.s.repo, v={},
+                o={"store": (f.d / "gate.obs.store").read_text()})
+    head = (f.d / "gate.obs.head").read_text()
+    qc("gate-qc", "gate")
+    f.check("gate-qc", lambda c: c.code == 0 and len(said_ := judged(c, "PASS", gate)) > 2
+            and f"in the gate's run at {head[:12]}, not rerun" in said_[1]
+            and f"  evidence complete; decision tagged test assertions; record {captured(gate, 'tests/tagged.sh passed')}" in said_[1:3]
+            and "agent fallback" not in c.err)
+
+    # results-unread: w2 adds a test whose name holds a double quote, which the runner writes into its results line
+    # unescaped: the gate red naming that line, no record, the lane reset.
+    quoted = 'tests/say-"hi".sh'
+    world("unread", {"w2": {quoted: "echo hi\n"}})
+    integrate("results-unread", "unread", "w2")
+    f.check("results-unread", lambda c: c.code == 2 and recs(c) == [] and c.o["head"] == c.o["start"]
+            and "red: just check, the full tier " in c.out + c.err and any(
+                '{"case":"tests/say-"hi".sh","outcome":"passed"' in ln and ln.endswith("; no record written")
+                for ln in (c.out + c.err).splitlines() if "results.jsonl line 2: not JSON" in ln))
+
+    # leftover: w3 adds tests/leaves.sh, tagged, which leaves `sleep 300` running: the record names that case error with
+    # the process it left (the qc sandbox's own Herdr server never counted); qc gives insufficient evidence naming both.
+    world("leftover", {"w3": {"tests/leaves.sh": ANY_LEAVES}})
+    integrate("leftover", "leftover", "w3")
+
+    def leftover_holds(c: Case) -> bool:
+        rec = captured(c, "tests/leaves.sh error, tests/tagged.sh passed")
+        if c.code != 0 or not rec:
+            return False
+        why = next(x for x in capture(c, rec)["cases"] if x["case"] == "tests/leaves.sh")["why"]
+        return re.fullmatch(r"left running when it ended, killed by the qc sandbox: \d+ sleep 300", why) is not None
+    f.check("leftover", leftover_holds)
+    left = Case(out=(f.d / "leftover.stdout").read_text(), err="", code=0, j=None, kit=f.s.repo, v={},
+                o={"store": (f.d / "leftover.obs.store").read_text()})
+    qc("leftover-qc", "leftover")
+    f.check("leftover-qc", lambda c: c.code == 2 and "case tests/leaves.sh (tests/leaves.sh) error: left running when it ended"
+            in "\n".join(said_ := judged(c, "INSUFFICIENT EVIDENCE", left)) and " sleep 300" in "\n".join(said_)
+            and "agent fallback" not in c.err and "fallback" not in json.loads(c.o["report"]))
+
+    # browser: w4's contract states its captured tests drive a headless browser ([capture] browser = true, the kit's
+    # [browser] pin), and adds tests/browser.sh, tagged; integrated with no PLAYWRIGHT_BROWSERS_PATH from the caller,
+    # the case reaches the pin's headless shell in the qc sandbox, its screenshot in the record; qc judges from it.
+    pin = f.s.contract.browser
+    pins = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "octo-feather" / "ms-playwright" / pin
+    if not pin or not glob.glob(f"{glob.escape(str(pins))}/chromium_headless_shell-*/INSTALLATION_COMPLETE"):
+        f.unreachable_step("browser", f"no headless shell of the contract's pin ({pin or 'no [browser] playwright'}) at {pins}: "
+                                      "just install-check names how the box gets it")
+    else:
+        contract = fixture["qc.toml"].replace('results_env = "FX_TEST_RESULTS"\n', 'results_env = "FX_TEST_RESULTS"\nbrowser = true\n')
+        world("browser", {"w4": {"qc.toml": contract + f'\n[browser]\nplaywright = "{pin}"\n', "tests/browser.sh": ANY_BROWSER,
+                                 "tests/page.html": "<!doctype html><title>t</title><h1>captured browser test</h1>\n"}})
+        integrate("browser", "browser", "w4", unset=("PLAYWRIGHT_BROWSERS_PATH", "OCTO_FEATHER_QC_PATH"))
+
+        def browser_holds(c: Case) -> bool:
+            rec = captured(c, "tests/browser.sh passed, tests/tagged.sh passed")
+            if c.code != 0 or not rec:
+                return False
+            [x] = recs(c)
+            case = next(x for x in capture(c, rec)["cases"] if x["case"] == "tests/browser.sh")
+            shot = Path(x["dir"], "outputs", case["screenshots"][0])
+            return (any(f"browser: PLAYWRIGHT_BROWSERS_PATH={pins} read-only, headless shell " in p for p in case["sandbox"]["proof"])
+                    and shot.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n")
+        f.check("browser", browser_holds)
+        shown = Case(out=(f.d / "browser.stdout").read_text(), err="", code=0, j=None, kit=f.s.repo, v={},
+                     o={"store": (f.d / "browser.obs.store").read_text()})
+        qc("browser-qc", "browser")
+        f.check("browser-qc", lambda c: c.code == 0 and "decision tagged test assertions; record "
+                f"{captured(shown, 'tests/browser.sh passed, tests/tagged.sh passed')}" in "\n".join(judged(c, "PASS", shown)))
+
+    # slot: lanes gh7 and gh8 of one scratch box (one heavy slot: the kit's gate-budget.toml), neither granted. gh7's
+    # gate runs its tests (tests/hold.sh waits for a go file) while `octo-feather-slot status` names gh7 the holder, a
+    # whole full gate; gh8's integration runs none of its tests, refused (75) saying gh8 queued and its place; go, gh7
+    # ends green. The box's own slot log gains no line of these lanes (their Herdr spaces vof7, vof8).
+    started, go = sc / "slot" / "started", sc / "slot" / "go"
+    hold = (f'echo RAN-hold; : > "{started}"; i=0\n'
+            f'while [ ! -e "{go}" ] && [ "$i" -lt 1200 ]; do sleep 0.1; i=$((i + 1)); done\n')
+    world("slot", {"w7": {"w7.txt": "w7\n"}, "w8": {"w8.txt": "w8\n"}}, lanes=(7, 8), extra={"tests/hold.sh": hold})
+    lanes = sc / "slot" / "state" / "octo-feather" / "lanes"
+    for n, pr in ((7, "pr = 7\n"), (8, "")):   # gh7's PR the report reads; gh8 none
+        (lanes / f"gh{n}.toml").write_text(f'supervisor = "vof{n}:p1"\nrepository = "o/r"\nissue = "gh{n}"\ngoal = "g"\n{pr}'
+                                            'started_at = "2026-12-07T00:00:00Z"\nlast_handoff_at = "2026-12-07T00:00:00Z"\nwaiting_on = ""\n')
+    box_log = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state") / "octo-feather" / "slots" / "heavy.log"
+    box_at = box_log.stat().st_size if box_log.is_file() else 0
+    knobs = {"OCTO_FEATHER_SLOT_GRACE": "1", "OCTO_FEATHER_SLOT_BOUND": "3"}   # the scratch queue settles within seconds
+
+    def agent(n: int) -> dict[str, str]:
+        return box("slot", **knobs, OCTO_FEATHER_ROLE="implementer", HERDR_PANE_ID=f"vof{n}:p3",
+                   OCTO_FEATHER_PARENT=f"vof{n}:p1", HERDR_WORKSPACE_ID=f"vof{n}")
+    f.pre, f.env = ["env", "-C", str(sc / "slot" / "repo")], agent(7)
+    finish = f.start("slot-holder", "octo-feather-integrate", "--full", "7", "w7")
+    try:
+        end = time.monotonic() + 120
+        while not started.exists() and time.monotonic() < end and not (f.d / "slot-holder.stdout").read_text().count("integrated="):
+            time.sleep(0.1)
+        f.pre, f.env = [], box("slot", **knobs)
+        f.run("slot-status", "octo-feather-slot", "status")
+        f.check("slot-status", lambda c: c.code == 0 and re.search(r"(?m)^  holder: gh7 \(granted .* by self vof7:p3", c.out) is not None
+                and re.search(r"(?m)^  run holding it now: pid \d+ of lane gh7 since \S+, a whole full gate$", c.out) is not None)
+        f.obs("slot-queued", "start", git(sc / "slot" / "lane8", "rev-parse", "HEAD"))
+        f.pre, f.env = ["env", "-C", str(sc / "slot" / "repo")], agent(8)
+        f.run("slot-queued", "octo-feather-integrate", "--full", "8", "w8")
+        f.obs("slot-queued", "head", git(sc / "slot" / "lane8", "rev-parse", "HEAD"))
+        f.check("slot-queued", lambda c: c.code == 75 and "RAN-" not in c.out + c.err and c.o["head"] == c.o["start"] and any(
+            "octo-feather-slot: refused, nothing ran: this heavy run is a whole full gate (octo-feather-gate full), and lane gh8 "
+            "holds no heavy grant; current holder: gh7 " in ln and "; lane gh8 queued for the heavy slot, position 1, by self vof8:p3" in ln
+            for ln in (c.out + c.err).splitlines() if ln.startswith("refused: no heavy slot")))
+    finally:
+        go.touch()
+        finish()
+        f.pre = []
+    end = time.monotonic() + 30   # the scratch queue's detached settle checks end by themselves (grace 1 s, bound 3 s)
+    while settles_left(sc) and time.monotonic() < end:
+        time.sleep(0.2)
+    f.obs("slot-holder", "settles-left", " ".join(map(str, settles_left(sc))))
+    f.obs("slot-holder", "box-log-new", box_log.read_bytes()[box_at:].decode(errors="replace") if box_log.is_file() else "")
+    f.obs("slot-holder", "scratch-log", (sc / "slot" / "state" / "octo-feather" / "slots" / "heavy.log").read_text())
+    f.check("slot-holder", lambda c: c.code == 0 and "heavy slot: held: the heavy slot for lane gh7" in c.out + c.err
+            and "RAN-hold" in c.out and "integrated=1 branch=gh7" in c.out + c.err and c.o["settles-left"] == ""
+            and "vof" not in c.o["box-log-new"] and "self vof7:p3" in c.o["scratch-log"])
+
+    # gate-time: gh7's full gate wrote one gate-time line (its head the lane head, lane gh7, exit 0); its PR, #7 of
+    # o/r, served by the kit's fake gh from a scratch snapshot listing that head; the lane report shows that gate's time.
+    trend = sc / "slot" / "state" / "octo-feather" / "check-runs.jsonl"
+    head7 = git(sc / "slot" / "lane7", "rev-parse", "HEAD")
+    (sc / "gh" / "o__r").mkdir(parents=True)
+    (sc / "gh" / "o__r" / "7.json").write_text(json.dumps({"state": "OPEN", "isDraft": True, "headRefOid": head7,
+                                                         "statusCheckRollup": [], "commits": [{"oid": head7}]}))
+    (sc / "gh" / "o__r" / "commits.json").write_text("[]")
+    (sc / "gh-bin").mkdir()
+    (sc / "gh-bin" / "gh").write_text(f'#!/bin/sh\nexec python3 {shlex.quote(str(kit))}/tests/fixtures/lane-report/gh "$@"\n')
+    (sc / "gh-bin" / "gh").chmod(0o755)
+    f.obs("gate-time", "trend", trend.read_text() if trend.is_file() else "")
+    f.obs("gate-time", "head", head7)
+    f.env = box("slot", FAKE_GH_PRS=str(sc / "gh"), PI_CODING_AGENT_DIR=str(sc / "pi"),
+                PATH=f"{sc / 'gh-bin'}{os.pathsep}{sc / 'herdr-bin'}{os.pathsep}{os.environ['PATH']}")
+    f.run("gate-time", "octo-feather-lane", "report")
+
+    def time_holds(c: Case) -> bool:
+        [line] = [d for d in map(json.loads, c.o["trend"].splitlines()) if d.get("lane") == "gh7"]
+        block = c.out[c.out.find("lane gh7"):]
+        return ((line["head"], line["exit"], line["tier"], line["runner"]) == (c.o["head"], 0, "full", "octo-feather-gate full")
+                and sorted(s["name"] for s in line["steps"]) == ["tests/hold.sh", "tests/plain.sh", "tests/tagged.sh"]
+                and re.search(rf"(?m)^  gate time: lane {line['total_s']}s exit 0, 3 steps, head {c.o['head'][:12]}, "
+                              rf"started {re.escape(line['start'])} ", block) is not None)
+    f.check("gate-time", time_holds)
+    f.env = {}
+    say(f"capture-any-runner evidence: {f.d}")
 
 
 def drive_qc_stale(f: Feature) -> None:
@@ -3778,6 +4104,91 @@ def drive_pilot_pr(f: Feature) -> None:
     say(f"pilot-pr evidence: {f.d}")
 
 
+# The review-follow-up drive's severe block: hand-set, so not shown reachable (issue-lifecycle #lanes-review-findings).
+SEVERE_FINDING = ("Finding: block | class: lost-edit | kind: robustness | at: app.py | from: a checkout whose app.py was "
+                  "edited after the review | planted: app.py edited by hand | fix: {fix} | severe: data-loss")
+
+
+def drive_review_follow_up(f: Feature) -> None:
+    """A severe review block whose starting state was set by hand, on a scratch target with a bare origin and GitHub
+    faked (the kit's offline gh, tests/fixtures/tracker-gh): `octo-feather-lane verdict` refusing it with `fix:
+    recover`, posting it with `fix: refuse` as a block with its `Severe unreachable:` line, then `octo-feather-lane
+    follow-up` filing its issue through the tracker skill and naming it on that line, and again filing nothing.
+    Cases: features/review-follow-up.md."""
+    sc = RUN_DIR / "scratch" / "review-follow-up"
+    r, origin, store = sc / "repo", sc / "origin.git", sc / "gh.json"
+    shutil.rmtree(sc, ignore_errors=True)
+    r.mkdir(parents=True)
+    (sc / "state").mkdir()
+    ident = {"GIT_AUTHOR_NAME": "verify-octo-feather", "GIT_AUTHOR_EMAIL": "verify@octo-feather.invalid",
+             "GIT_COMMITTER_NAME": "verify-octo-feather", "GIT_COMMITTER_EMAIL": "verify@octo-feather.invalid"}
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(r), "-c", "core.hooksPath=/dev/null", *args], check=True,
+                              capture_output=True, text=True, env=case_env(ident)).stdout.strip()
+
+    git("init", "-q", "--bare", str(origin))
+    git("init", "-q", "-b", "main")
+    git("remote", "add", "origin", str(origin))
+    (r / "app.py").write_text("one\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    git("push", "-q", "origin", "main")
+    git("checkout", "-q", "-b", "gh7")
+    (r / "app.py").write_text("one\ntwo\n")
+    git("commit", "-q", "-am", "feat: two")
+    git("push", "-q", "-u", "origin", "gh7")
+    git("fetch", "-q", "origin")
+    b, j = git("rev-parse", "main"), git("rev-parse", "HEAD")
+    for fix in ("recover", "refuse"):
+        (sc / f"report-{fix}").write_text(f"Findings: a resume overwrites the edit.\n{SEVERE_FINDING.format(fix=fix)}\n"
+                                          f"Checks: none\nVerdict: blocking\nRange: {b}..{j}\n")
+    (sc / "body").write_text("Closes #7\n")
+    f.env = {**ident, "XDG_STATE_HOME": str(sc / "state"), "FAKE_GH_STORE": str(store), "GH_REPO": "o/r",
+             "PATH": f"{f.s.repo}/tests/fixtures/tracker-gh:{os.environ.get('PATH', '')}"}
+    f.pre = ["env", "-C", str(r)]   # the supervisor stands in the lane worktree
+    f.run("pr-create", "gh", "pr", "create", "--draft", "--base", "main", "--head", "gh7", "--title", "gh7",
+          "--body-file", str(sc / "body"))
+    f.check("pr-create", lambda c: c.code == 0 and re.fullmatch(r"https://github\.com/o/r/pull/\d+\n", c.out) is not None)
+    pr = (f.d / "pr-create.stdout").read_text().strip().rsplit("/", 1)[-1]
+
+    def stored(name: str) -> None:
+        db = json.loads(store.read_text())
+        f.obs(name, "comments", json.dumps([c["body"] for p in db["prs"] for c in p["comments"]], indent=1) + "\n")
+        f.obs(name, "issues", json.dumps([{"number": i["number"], "title": i["title"], "body": i["body"]}
+                                          for i in db["issues"]], indent=1) + "\n")
+
+    line = ("Severe unreachable: lost-edit | at: app.py | from: a checkout whose app.py was edited after the review | "
+            "severe: data-loss | closes: ")
+    f.run("verdict-recover", "octo-feather-lane", "verdict", pr, j, str(sc / "report-recover"))
+    stored("verdict-recover")
+    f.check("verdict-recover", lambda c: c.code == 1 and "is severe (data-loss) and not shown reachable" in c.err
+            and "only a refusal of its starting state, with its test, closes it in this round" in c.err
+            and json.loads(c.o["comments"]) == [])
+    f.run("verdict", "octo-feather-lane", "verdict", pr, j, str(sc / "report-refuse"))
+    stored("verdict")
+    f.check("verdict", lambda c: c.code == 0 and len(json.loads(c.o["comments"])) == 1 and (
+        (hdr := json.loads(c.o["comments"])[0].split("\n### Rounds", 1)[0]).endswith(
+            f"\nVerdict: blocking\nChecks: none\n{line}refusal of its starting state, with its test\n"
+            "Shadow: 0 of 1 blocks would be notes\n") and "Would be note" not in hdr))
+    f.run("follow-up", "octo-feather-lane", "follow-up", pr)
+    stored("follow-up")
+
+    def filed(c: Case) -> bool:
+        issues, comments = json.loads(c.o["issues"]), json.loads(c.o["comments"])
+        return (c.code == 0 and len(issues) == 1 and issues[0]["title"] == f"Severe unreachable: lost-edit at app.py (PR #{pr})"
+                and f"\n\n{SEVERE_FINDING.format(fix='refuse')}\n\n## The review report\n\n" in issues[0]["body"]
+                and c.out.strip() == f"{line}follow-up issue {issues[0]['number']}"
+                and f"\n{line}follow-up issue {issues[0]['number']}\n" in comments[0].split("\n### Findings", 1)[0])
+    f.check("follow-up", filed)
+    f.run("follow-up-again", "octo-feather-lane", "follow-up", pr)
+    stored("follow-up-again")
+    f.check("follow-up-again", lambda c: c.code == 0 and c.out.strip() == "" and "nothing to file" in c.err
+            and len(json.loads(c.o["issues"])) == 1)
+    f.env, f.pre = {}, []
+    say(f"review-follow-up evidence: {f.d}")
+
+
 @dataclass(frozen=True)
 class Shows:
     """What a template repo's runner prints: a test of each kind (the second module's, the CLI's, the e2e one), the
@@ -3998,7 +4409,7 @@ def ci_scope(f: Feature, lang: str, r: Path, sc: Path, git: Callable[..., str]) 
 def drive_starter_acceptance(f: Feature) -> None:
     """A template-born repo's starter criterion proven by its tagged acceptance test, per template: `just new-repo`, its
     packages from the box's caches offline, its status file made and committed; its full gate told the claim
-    (OCTO_FEATHER_QC_CLAIMS=app#acceptance-hello-json just check) stores one record naming the tagged case passed; `just
+    (OCTO_FEATHER_QC_CLAIMS=app#acceptance-hello-json octo-feather-gate full) stores one record naming the tagged case passed; `just
     qc` on the starter criterion then judges it PASS from that record, reruns nothing (no new record), runs no demo and
     no judge, and builds it naming the record, its commit and the test. The stub classifier at the model boundary."""
     sc = RUN_DIR / "scratch" / "starter-acceptance"
@@ -4034,7 +4445,7 @@ def drive_starter_acceptance(f: Feature) -> None:
 
         # The final full gate, told the claim: one record, its tagged case named passed.
         f.pre = ["env", "-C", str(r), f"OCTO_FEATHER_QC_CLAIMS={cid}"]
-        f.run(f"{lang}-gate", "just", "check")
+        f.run(f"{lang}-gate", "octo-feather-gate", "full")
         f.pre = []
         store(f"{lang}-gate")
 
@@ -4717,7 +5128,8 @@ def drive_spec_pr(f: Feature) -> None:
     #58 on base gh275-ci, a status-only push and the rerun that closes and reopens it once) replayed: origin a bare
     repo holding every ref of the bundle (refs/pull/N/head as GitHub served them), its main the one each demo found, the
     owner's Accept as the demo's in a scratch Spec Chat state, the demo's commit identity and dates, the testkit's gh
-    first on PATH answering only the demo's recorded gh calls, unmodified. Cases: features/spec-pr.md."""
+    first on PATH answering only the demo's recorded gh calls, unmodified; last the prototype demo (PR #81, its strip;
+    spec_pr_prototype). Cases: features/spec-pr.md."""
     kit = Path(f.s.repo)
     rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
     side = "hu" + "man"  # Spec Chat's owner side of a spool (scripts/octo-feather-accepted SPOOL_SIDE)
@@ -4882,8 +5294,230 @@ def drive_spec_pr(f: Feature) -> None:
                         and r.out.startswith("overlap: ok #44 gh275-other conflicts in ")
                         and not [x for x in calls if x.startswith("issue ")])
             f.check(name, ran)
+    spec_pr_prototype(f, sc, base, side, tape, accept)
     f.env, f.pre = {}, []
     say(f"spec-pr evidence: {f.d}")
+
+
+# The prototype demo (#1461): realcase spec PR #81 (re-recorded after #1506; first #62) from a candidate accepted after a second freeze; its git side
+# prototype-realcase.bundle (main-before, accepted, published, merged), its gh side the reads of the run's rerun.
+SPEC_PR_PROTO_SPEC = "docs/specs/gh1459-demo.spec.html"
+SPEC_PR_PROTO_ACCEPTED = "50429368a030ad7ef48fd948591bfe614215562e"
+SPEC_PR_PROTO_HANDOFF = ("1796492000000000000-handoff-hgh1459demo1.json",
+                 ('{{"id": "hgh1459demo1", "event": "handoff", "anchorId": "", "target": null, "quote": null, '
+                 '"text": "batch from http", "actor": "{side}", "createdAt": "2026-12-04T17:31:00.000Z", '
+                 '"schemaVersion": 1, "version": "8d88720df59f8c9808eb5e2f433576ea331fe9d1893ed79501668b98e8aff461"}}'))
+SPEC_PR_PROTO_NOTES = ("Build notes (the shaper's, not spec text): the prototype demo of lane gh1459, #1461.\n"
+               "One lane owns the prototype: it promotes it first.\n")
+
+
+def demo_identity(git: Callable[..., str], o: Path, rev: str) -> dict[str, str]:
+    """The commit identity and dates of REV in repo O, as git's environment."""
+    who = git(o, "log", "-1", "--format=%an%n%ae%n%ad%n%cn%n%ce%n%cd", "--date=raw", rev).split("\n")
+    return dict(zip([f"GIT_{r}_{k}" for r in ("AUTHOR", "COMMITTER") for k in ("NAME", "EMAIL", "DATE")], who, strict=True))
+
+
+def spec_pr_prototype(f: Feature, sc: Path, base: dict[str, str], side: str,  # noqa: PLR0913, PLR0917
+                      tape: Callable[[list[Any]], None], accept: Callable[..., None]) -> None:
+    """The spec-pr `prototype` case (features/spec-pr.md): the strip step on the realcase demo, replayed; then
+    its `merge-mode` cases."""
+    rec = Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "recordings"
+    store = Path(base["FAKE_GH"])
+    d = sc / "prototype"
+    o, w, xdg = d / "origin.git", d / "w", d / "xdg"
+
+    def git(at: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
+                              env=case_env(base)).stdout.strip()
+
+    main, pub = spec_pr_proto_world(git, rec, sc, d, side, accept)
+    # the kickoff check's read on the candidate: realcase's own answer, merge commits allowed (#1464)
+    tape(json.loads((rec / "spec-pr-prototype.json").read_text()) + json.loads((rec / "merge-mode-allowed.json").read_text()))
+    f.env = base | demo_identity(git, o, pub) | {"XDG_STATE_HOME": str(xdg)}
+    f.pre = ["env", "-C", str(w)]
+    f.run("prototype", "octo-feather-spec-pr", "--notes", str(d / "notes.md"))
+    spec_pr_prototype_checks(f, git, w, store, main, pub)
+    spec_pr_merge_mode(f, git, rec, sc, side, tape, accept)
+
+
+def spec_pr_proto_world(git: Callable[..., str], rec: Path, sc: Path, d: Path, side: str,  # noqa: PLR0913, PLR0917
+                        accept: Callable[..., None]) -> tuple[str, str]:
+    """The prototype demo's world in D: origin from prototype-realcase.bundle, its main main-before, the clone w on
+    spec/gh1459-demo at the accepted candidate, the owner's Accept in D/xdg, the notes; (main, the published head)."""
+    o, w, xdg = d / "origin.git", d / "w", d / "xdg"
+    git(sc, "init", "-q", "--bare", "-b", "main", str(o))
+    git(o, "fetch", "-q", str(rec / "prototype-realcase.bundle"), "refs/*:refs/*")
+    main = git(o, "rev-parse", "main-before^{commit}")
+    git(o, "update-ref", "refs/heads/main", main)
+    git(o, "update-ref", "refs/heads/spec/gh1459-demo", SPEC_PR_PROTO_ACCEPTED)
+    git(sc, "clone", "-q", "-b", "spec/gh1459-demo", str(o), str(w))
+    git(w, "remote", "set-head", "origin", "main")
+    pub = git(o, "rev-parse", "published^{commit}")
+    accept(w, xdg, (SPEC_PR_PROTO_SPEC, "gh1459-demo", f"spec:gh1459-demo:octo-feather-realcase::{SPEC_PR_PROTO_SPEC}", SPEC_PR_PROTO_ACCEPTED),
+           (SPEC_PR_PROTO_HANDOFF[0], SPEC_PR_PROTO_HANDOFF[1].format(side=side)))
+    (d / "notes.md").write_text(SPEC_PR_PROTO_NOTES)
+    return main, pub
+
+
+def spec_pr_merge_mode(f: Feature, git: Callable[..., str], rec: Path, sc: Path, side: str,  # noqa: PLR0913, PLR0917
+                       tape: Callable[[list[Any]], None], accept: Callable[..., None]) -> None:
+    """The spec-pr `merge-mode` cases (features/spec-pr.md; #1464): the prototype demo's candidate in a fresh world,
+    gh answering the setting's read as recorded in a clone of a public project with merge commits off."""
+    d = sc / "merge-mode"
+    o, w = d / "origin.git", d / "w"
+    spec_pr_proto_world(git, rec, sc, d, side, accept)
+    off = next(r for r in json.loads((rec / "merge-mode-forbidden.json").read_text())
+               if r["out"] == '{"mergeCommitAllowed":false}\n')
+    overlap = [r for r in json.loads((rec / "spec-pr-prototype.json").read_text()) if r["request"] == SPEC_PR_OVERLAP]
+    tape([off, *overlap, off])
+    log = Path(f.env["FAKE_GH"]) / "log"
+    log.write_text("")
+    f.env = f.env | {"XDG_STATE_HOME": str(d / "xdg")}
+    f.pre = ["env", "-C", str(w)]
+    setting = 'GitHub\'s "Allow merge commits"'
+    f.run("merge-mode-accepted", "octo-feather-accepted", SPEC_PR_PROTO_SPEC, "--slug", "gh1459-demo")
+    f.check("merge-mode-accepted", lambda r: r.code == 1 and r.out.startswith("kickoff refused: ") and setting in r.out)
+    f.run("merge-mode", "octo-feather-spec-pr", "--notes", str(d / "notes.md"))
+    f.obs("merge-mode", "gh-calls", log.read_text())
+    f.obs("merge-mode", "head", git(w, "rev-parse", "HEAD"))
+    f.obs("merge-mode", "origin-branch", git(o, "rev-parse", "refs/heads/spec/gh1459-demo"))
+    f.check("merge-mode", lambda r: r.code == 1 and r.out.splitlines()[-1].startswith("accepted: refused: kickoff refused: ")
+            and setting in r.out.splitlines()[-1] and r.o["head"] == r.o["origin-branch"] == SPEC_PR_PROTO_ACCEPTED
+            and r.o["gh-calls"].split("\n")[:3] == ["repo view --json mergeCommitAllowed", SPEC_PR_OVERLAP,
+                                                  "repo view --json mergeCommitAllowed"])
+
+
+def spec_pr_prototype_checks(f: Feature, git: Callable[..., str], w: Path, store: Path,  # noqa: PLR0913, PLR0917
+                             main: str, pub: str) -> None:
+    """The `prototype` case's observations and check."""
+    after = git(w, "rev-list", "--first-parent", f"{SPEC_PR_PROTO_ACCEPTED}..HEAD").split()
+    removing = after[-1] if after else ""
+    f.obs("prototype", "gh-calls", (store / "log").read_text())
+    f.obs("prototype", "after", "\n".join(after))
+    f.obs("prototype", "published", pub)
+    f.obs("prototype", "removing-parents", git(w, "rev-list", "--parents", "-n1", removing).split(" ", 1)[1] if removing else "")
+    f.obs("prototype", "removing-tree", git(w, "rev-parse", f"{removing}^{{tree}}") if removing else "")
+    f.obs("prototype", "spec-only-tree", git(w, "rev-parse", f"{SPEC_PR_PROTO_ACCEPTED}^1^{{tree}}"))
+    f.obs("prototype", "removing-trailer", git(w, "log", "-1", "--format=%(trailers:key=Prototype-Removed,valueonly)",
+                                               removing) if removing else "")
+    f.obs("prototype", "pr-files", git(w, "diff", "--name-only", f"{main}...HEAD"))
+    f.check("prototype", lambda r: r.code == 0 and r.o["after"].split() == [r.o["published"], removing]
+            and r.o["removing-parents"] == SPEC_PR_PROTO_ACCEPTED and r.o["removing-tree"] == r.o["spec-only-tree"]
+            and r.o["removing-trailer"].strip() == SPEC_PR_PROTO_ACCEPTED
+            and r.o["pr-files"].split() == [SPEC_PR_PROTO_SPEC, SPEC_PR_PROTO_SPEC.replace(".spec.html", ".status.json")]
+            and any(x.startswith(f"strip: ok {removing[:12]} removes candidate {SPEC_PR_PROTO_ACCEPTED[:12]}'s change")
+                    for x in r.out.splitlines())
+            and not [x for x in r.o["gh-calls"].splitlines()
+                     if x.startswith(("pr create", "pr edit", "pr close", "pr reopen", "api -X", "issue "))])
+
+
+def drive_lane_promote(f: Feature) -> None:
+    """octo-feather-lane promote as the supervisor runs it first in the pilot of a lane owning an accepted prototype,
+    offline: the realcase demo (prototype-realcase.bundle: main after spec PR #62 and #64; tags accepted, promoted)
+    in a fresh clone on a lane branch from origin/main, with the demo's identity and date (the tag promoted's), then its
+    rerun; refusals on a scratch main with no removing commit and on a lane branch with a commit of its own. No gh call:
+    draft PR #65's first commit is read from lane-promote-realcase.json. Cases: features/lane-promote.md."""
+    kit = Path(f.s.repo)
+    rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
+    sc = RUN_DIR / "scratch" / "lane-promote"
+    shutil.rmtree(sc, ignore_errors=True)
+    sc.mkdir(parents=True)
+    base = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto",
+            "GIT_CONFIG_VALUE_0": "false", "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false"}
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com"}
+
+    def git(at: Path, *args: str, env: dict[str, str] | None = None) -> str:
+        return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
+                              env=case_env(base | (env or {}))).stdout.strip()
+
+    o, w = sc / "origin.git", sc / "w"
+    git(sc, "init", "-q", "--bare", "-b", "main", str(o))
+    git(o, "fetch", "-q", str(rec / "prototype-realcase.bundle"), "refs/*:refs/*")
+    git(sc, "clone", "-q", str(o), str(w))
+    git(w, "switch", "-q", "-c", "gh1459-promote-demo", "origin/main")
+    main = git(w, "rev-parse", "origin/main")
+    promoted = git(o, "rev-parse", "promoted^{commit}")
+    tape = json.loads((rec / "lane-promote-realcase.json").read_text())
+    draft = json.loads(next(x["out"] for x in tape if x["request"].startswith("pr view 65 ")))
+    f.env = base | demo_identity(git, o, promoted)
+    f.pre = ["env", "-C", str(w)]
+    f.run("realcase", "octo-feather-lane", "promote", "gh1459-demo")
+    head = git(w, "rev-parse", "HEAD")
+    f.obs("realcase", "head", head)
+    f.obs("realcase", "own", git(w, "rev-list", f"{main}..HEAD"))
+    f.obs("realcase", "draft-first", f"{draft['isDraft']} {draft['commits'][0]['oid']}")
+    f.obs("realcase", "diff", git(w, "diff", "--name-status", main, "HEAD"))
+    f.check("realcase", lambda r: r.code == 0 and r.out.startswith(f"promote: ok {r.o['head']} ")
+            and r.o["head"] == promoted and r.o["own"].split() == [promoted]
+            and r.o["draft-first"] == f"True {promoted}"
+            and r.o["diff"].splitlines() == ["A\trealcase/app/greet.py", "A\trealcase/app/test_greet.sh"])
+    f.run("rerun", "octo-feather-lane", "promote", "gh1459-demo")
+    f.obs("rerun", "head", git(w, "rev-parse", "HEAD"))
+    f.check("rerun", lambda r: r.code == 0 and r.out.startswith(f"promote: ok {promoted} ") and "already" in r.out
+            and r.o["head"] == promoted)
+    git(w, "switch", "-q", "-c", "own", "origin/main")
+    (w / "x.txt").write_text("x\n")
+    git(w, "add", "-A")
+    git(w, "commit", "-q", "-m", "x", env=ident)
+    own = git(w, "rev-parse", "HEAD")
+    f.run("own-commit", "octo-feather-lane", "promote", "gh1459-demo")
+    f.obs("own-commit", "head", git(w, "rev-parse", "HEAD"))
+    f.check("own-commit", lambda r: r.code == 1 and "the promotion is the lane branch's first commit" in r.err
+            and r.o["head"] == own)
+    # conflict: the #1462 realcase demo, main moved in both files the gh1459-conflict prototype changed
+    o3, c = sc / "conflict.git", sc / "c"
+    git(sc, "init", "-q", "--bare", "-b", "main", str(o3))
+    git(o3, "fetch", "-q", str(rec / "prototype-realcase.bundle"), "refs/*:refs/*")
+    git(o3, "fetch", "-q", str(rec / "prototype-conflict-realcase.bundle"), "refs/*:refs/*")
+    git(sc, "clone", "-q", str(o3), str(c))
+    git(c, "switch", "-q", "-c", "gh1459-conflict-lane", "origin/main")
+
+    def state() -> str:
+        files = sorted(p for p in c.rglob("*") if p.is_file() and ".git" not in p.relative_to(c).parts)
+        sums = [hashlib.sha256(p.read_bytes()).hexdigest() + " " + str(p.relative_to(c)) for p in files]
+        index = hashlib.sha256((c / ".git" / "index").read_bytes()).hexdigest()
+        return "\n".join([git(c, "rev-parse", "HEAD"), "index " + index, *sums])
+
+    before = state()
+    f.pre = ["env", "-C", str(c)]
+    f.run("conflict", "octo-feather-lane", "promote", "gh1459-conflict")
+    f.obs("conflict", "state", state())
+    f.check("conflict", lambda r: r.code == 1 and r.o["state"] == before and (
+        "promoting gh1459-conflict conflicts in README.md, realcase/gh1459-conflict.txt; gh1459-conflict-lane "
+        "unchanged") in r.err)
+    # not-found: a scratch main holding a candidate merged as is, with no removing commit
+    o2, t = sc / "scratch.git", sc / "t"
+    git(sc, "init", "-q", "--bare", "-b", "main", str(o2))
+    git(sc, "clone", "-q", str(o2), str(t))
+    (t / "README").write_text("r\n")
+    git(t, "add", "-A")
+    git(t, "commit", "-q", "-m", "base", env=ident)
+    git(t, "switch", "-q", "-c", "prototype/p")
+    (t / "app.py").write_text("v1\n")
+    git(t, "add", "-A")
+    git(t, "commit", "-q", "-m", "prototype", env=ident)
+    git(t, "switch", "-q", "main")
+    git(t, "merge", "-q", "--no-ff", "-m", "Prototype candidate of spec/p\n\nPrototype-Candidate: p", "prototype/p",
+        env=ident)
+    git(t, "push", "-q", "origin", "main")
+    git(t, "switch", "-q", "-c", "lane", "origin/main")
+    lane = git(t, "rev-parse", "HEAD")
+    f.env = base | ident
+    f.pre = ["env", "-C", str(t)]
+    f.run("not-found", "octo-feather-lane", "promote", "p")
+    f.obs("not-found", "head", git(t, "rev-parse", "HEAD"))
+    f.check("not-found", lambda r: r.code == 1
+            and "no commit in origin/main's history removes a prototype candidate of p" in r.err and r.o["head"] == lane)
+    # help: promote's own entry, from the case's empty cwd (no git repository): nothing read or made
+    f.env, f.pre = {}, []
+    f.run("help", "octo-feather-lane", "promote", "--help")
+    f.check("help", lambda r: r.code == 0 and r.err == ""
+            and r.out.startswith("  octo-feather-lane promote SLUG   the lane's first commit")
+            and "\n  octo-feather-lane promote -h|--help this entry alone, nothing read or made\n" in r.out
+            and "prototyping #to-main-promote-recovery" in r.out and "killed inside it, a rerun finishes it" in r.out
+            and "`octo-feather-lane promote --restore [REF]`" in r.out)
+    say(f"lane-promote evidence: {f.d}")
 
 
 class _ShownValue(html.parser.HTMLParser):
@@ -5088,17 +5722,40 @@ LANE_TITLE = "Lane start as one command"
 LANE_GOAL = ("/goal a scratch proof for gh905, delivered through implement-spec; done when an owner gate is pending "
              "(review link or merge ask sent) or PR merged and lane torn down")
 LANE_BRIEF = "Build the lane start.\nSpec: docs/specs/issue-lifecycle.spec.html\n"
+# --spec docs/specs/gh1459-demo.spec.html on realcase's history (prototype-realcase.bundle): its Lane facts lines, the
+# accepted commit the tag accepted, a prototype candidate, removed by spec PR #62's removing commit (prototyping
+# #acceptance-build-context).
+LANE_SPEC = ("Spec: docs/specs/gh1459-demo.spec.html\nAccepted commit: 50429368a030ad7ef48fd948591bfe614215562e "
+             "(docs/specs/gh1459-demo.status.json on main)\nPrototype: candidate 50429368a030ad7ef48fd948591bfe614215562e, "
+             "removed on main by 2b3ff66bafec861066568840e6e6f25291e59b90; the lane's first ticket promotes it: "
+             "octo-feather-lane promote gh1459-demo\n")
+LANE_KIT_PYPROJECT = '[project]\nname = "k"\nversion = "0"\nrequires-python = ">=3.10"\ndependencies = [{}]\n'
+LANE_KIT_SOURCE = '\n[tool.uv.sources]\ntinyp = { path = "tinyp-0.1-py3-none-any.whl" }\n'
+
+
+def lane_tinyp(at: Path) -> None:
+    """The wheel of package tinyp 0.1 in AT, written by hand: a real wheel uv installs offline."""
+    import zipfile  # noqa: PLC0415 (the lane-start drive's only)
+
+    info = "tinyp-0.1.dist-info"
+    with zipfile.ZipFile(at / "tinyp-0.1-py3-none-any.whl", "w") as z:
+        z.writestr("tinyp/__init__.py", "")
+        z.writestr(f"{info}/METADATA", "Metadata-Version: 2.1\nName: tinyp\nVersion: 0.1\n")
+        z.writestr(f"{info}/WHEEL", "Wheel-Version: 1.0\nGenerator: hand\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+        z.writestr(f"{info}/RECORD", "")
 
 
 def drive_lane_start(f: Feature) -> None:
     """issue-lifecycle#acceptance-lane-start: the director (w0:p1) runs `octo-feather-lane start 905 --goal TITLE
-    --outcome TEXT --brief-file brief.md` in its scratch target clone, whose origin's main moved past the clone; Herdr
+    --outcome TEXT --brief-file brief.md --spec docs/specs/gh1459-demo.spec.html` in its scratch target clone, whose
+    origin holds realcase's history (prototype-realcase.bundle) and whose main moved past the clone; Herdr
     is the kit's testkit Herdr and GitHub the testkit's fake gh (tests/gate/kit/testkit/gh.py: repo o/r, open issue
     905), first on PATH, the real octo-feather-start and herdr-spawn behind the command. Then reads, as the director
     would: the supervisor in Herdr, the worktree's branch and head, the lane record, what the supervisor received, the
     director log. First, issue-lifecycle#acceptance-lane-start-current-kit: the kit install (OCTO_FEATHER_KIT_INSTALL, a
-    scratch kit clone) one commit behind its origin's main is refused with nothing made; the install fast-forwarded as
-    the refusal says, the start runs. Cases: features/lane-start.md."""
+    scratch kit clone) one commit behind its origin's main is refused with nothing made, naming kit-refresh; then
+    issue-lifecycle#acceptance-lane-start-kit-refreshed: `octo-feather-lane kit-refresh` refreshes it (main's uv.lock adds
+    a package its environment lacks; the real uv), and the start runs. Cases: features/lane-start.md."""
     w = comms_world(f, "lane-start")
     w.put({"w0:p1": comms_agent("w0:p1", "director")})
     (w.state / "lanes" / "gh7.toml").unlink()
@@ -5117,7 +5774,10 @@ def drive_lane_start(f: Feature) -> None:
     clean = {k: v for k, v in case_env(base).items() if k != "GH_REPO"}
     origin, seed, checkout = w.sc / "origin.git", w.sc / "seed", w.sc / "src" / "target"
     ident = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
-    for argv in (["git", "init", "-q", "--bare", "-b", "main", str(origin)], ["git", "clone", "-q", str(origin), str(seed)],
+    bundle = Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "recordings" / "prototype-realcase.bundle"
+    for argv in (["git", "init", "-q", "--bare", "-b", "main", str(origin)],
+                 ["git", "-C", str(origin), "fetch", "-q", "--force", str(bundle), "+refs/*:refs/*"],
+                 ["git", "clone", "-q", str(origin), str(seed)],
                  ["git", "-C", str(seed), *ident, "commit", "-q", "--allow-empty", "-m", "first"],
                  ["git", "-C", str(seed), "push", "-q", "origin", "main"],
                  ["git", "clone", "-q", str(origin), str(checkout)],
@@ -5127,13 +5787,24 @@ def drive_lane_start(f: Feature) -> None:
         subprocess.run(argv, env=clean, check=True, capture_output=True)
     main = output(["git", "-C", str(seed), "rev-parse", "HEAD"])[1].strip()
     kit_origin, kit_seed, kit = w.sc / "kit-origin.git", w.sc / "kit-seed", w.sc / "kit-install"
-    for argv in (["git", "init", "-q", "--bare", "-b", "main", str(kit_origin)], ["git", "clone", "-q", str(kit_origin), str(kit_seed)],
-                 ["git", "-C", str(kit_seed), *ident, "commit", "-q", "--allow-empty", "-m", "kit"],
-                 ["git", "-C", str(kit_seed), "push", "-q", "origin", "main"],
-                 ["git", "clone", "-q", str(kit_origin), str(kit)],
-                 ["git", "-C", str(kit_seed), *ident, "commit", "-q", "--allow-empty", "-m", "kit main moved"],
-                 ["git", "-C", str(kit_seed), "push", "-q", "origin", "main"]):
+    for argv in (["git", "init", "-q", "--bare", "-b", "main", str(kit_origin)], ["git", "clone", "-q", str(kit_origin), str(kit_seed)]):
         subprocess.run(argv, env=clean, check=True, capture_output=True)
+    # The install's refresh (kit-refresh, issue 1522): its own justfile recipes, pnpm the testkit's argv recorder,
+    # the real uv; main's uv.lock adds tinyp, a wheel written here, which the install's synced environment lacks.
+    (kit_seed / ".gitignore").write_text(".venv/\n")
+    (kit_seed / "justfile").write_text("vendored-fetch:\n    @true\n\ninstall-check target:\n    @true\n")
+    (kit_seed / "pyproject.toml").write_text(LANE_KIT_PYPROJECT.format(""))
+    (w.sc / "bin" / "pnpm").symlink_to(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "argv_recorder.sh")
+    refresh_env = clean | {"ARGV_LOG": str(w.sc / "argv.log"), "UV_PYTHON_DOWNLOADS": "never"}
+    for argv in (["uv", "lock", "--offline", "--quiet"], ["git", "add", "-A"], ["git", *ident, "commit", "-q", "-m", "kit"],
+                 ["git", "push", "-q", "origin", "main"], ["git", "clone", "-q", str(kit_origin), str(kit)],
+                 ["uv", "sync", "--project", str(kit), "--locked", "--offline", "--quiet"]):
+        subprocess.run(argv, cwd=kit_seed, env=refresh_env, check=True, capture_output=True)
+    lane_tinyp(kit_seed)
+    (kit_seed / "pyproject.toml").write_text(LANE_KIT_PYPROJECT.format('"tinyp"') + LANE_KIT_SOURCE)
+    for argv in (["uv", "lock", "--offline", "--quiet"], ["git", "add", "-A"], ["git", *ident, "commit", "-q", "-m", "kit main moved: tinyp"],
+                 ["git", "push", "-q", "origin", "main"]):
+        subprocess.run(argv, cwd=kit_seed, env=refresh_env, check=True, capture_output=True)
     kit_head = output(["git", "-C", str(kit), "rev-parse", "HEAD"])[1].strip()
     kit_main = output(["git", "-C", str(kit_seed), "rev-parse", "HEAD"])[1].strip()
     say(f"kit install {kit} at {kit_head[:12]}, its origin's main {kit_main[:12]} one commit ahead")
@@ -5153,17 +5824,41 @@ def drive_lane_start(f: Feature) -> None:
             "a gh call": bool((store / "log").read_text())}
     f.obs("current-kit", "made", ", ".join(k for k, v in made.items() if v))
     f.check("current-kit", lambda c: c.code == 1 and f"kit install {kit} at {kit_head} is behind main on its origin ({kit_main}" in c.err
-            and f"git -C {kit} merge --ff-only origin/main" in c.err and c.o["made"] == "")
-    subprocess.run(["git", "-C", str(kit), "merge", "-q", "--ff-only", "origin/main"], env=clean, check=True, capture_output=True)
-    say(f"kit install fast-forwarded as the refusal says: {kit} at {kit_main[:12]}")
+            and "refresh it with octo-feather-lane kit-refresh, then rerun" in c.err and "merge --ff-only" not in c.err
+            and c.o["made"] == "")
+    comms_env(f, director | {"ARGV_LOG": str(w.sc / "argv.log"), "UV_PYTHON_DOWNLOADS": "never"})
+    f.run("kit-refresh", "sh", "-c", 'cd "$1" && exec octo-feather-lane kit-refresh', "sh", str(checkout))
+    f.obs("kit-refresh", "head", output(["git", "-C", str(kit), "rev-parse", "HEAD"])[1].strip())
+    f.obs("kit-refresh", "tinyp", "\n".join(str(p) for p in kit.glob(".venv/lib/python*/site-packages/tinyp/__init__.py")))
+    f.check("kit-refresh", lambda c: c.code == 0 and c.out == (
+        f"kit refresh: ok: kit install {kit} fast-forwarded {kit_head[:12]}..{kit_main[:12]}; just vendored-fetch ok; uv sync"
+        f" --locked ok; pnpm install --frozen-lockfile ok; just install-check {checkout} ok (no mise.toml: mise install skipped);"
+        " environment check ok (uv sync --locked --offline --check)\n") and c.o["head"] == kit_main and c.o["tinyp"] != "")
+    # Criterion issue-lifecycle#acceptance-lane-start-kit-env (issue 1523): the install at main, tinyp uninstalled from its
+    # environment (the real uv), is refused at step kit naming kit-refresh, nothing made; then synced again for `start`.
+    subprocess.run(["uv", "pip", "uninstall", "--offline", "--quiet", "--python", str(kit / ".venv"), "tinyp"],
+                   cwd=kit, env=refresh_env, check=True, capture_output=True)
+    comms_env(f, director)
+    f.run("kit-env", "sh", "-c", 'cd "$1" && exec octo-feather-lane start 905 --goal "$2" --outcome "$3" --brief-file "$4"',
+          "sh", str(checkout), LANE_TITLE, "a scratch proof", str(brief))
+    made = {f"worktree {wt}": wt.exists(), "branch gh905": bool(output(["git", "-C", str(checkout), "branch", "--list", "gh905"])[1]),
+            "a herdr call": log.exists() and bool(log.read_text()), "a prompt": prompts.exists(), f"record {record}": record.exists(),
+            "a gh call": bool((store / "log").read_text())}
+    f.obs("kit-env", "made", ", ".join(k for k, v in made.items() if v))
+    f.check("kit-env", lambda c: c.code == 1 and c.err.startswith(
+        f"octo-feather-lane start: step kit: kit install {kit} at {kit_main}: its environment is behind its lock")
+        and "tinyp" in c.err and c.err.rstrip().endswith("nothing made: refresh it with octo-feather-lane kit-refresh, then rerun")
+        and c.o["made"] == "")
+    subprocess.run(["uv", "sync", "--project", str(kit), "--locked", "--offline", "--quiet"], cwd=kit, env=refresh_env,
+                   check=True, capture_output=True)
     replay = subprocess.Popen([sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
                                "--replay", str(Path(f.s.repo) / LANE_RECORDED)], stdout=subprocess.PIPE, text=True)
     try:
         host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
         lane_route(w.sc, host)
         say(f"brake route {host}: the testkit provider replaying the real route's recording ({LANE_RECORDED})")
-        f.run("start", "sh", "-c", 'cd "$1" && exec octo-feather-lane start 905 --goal "$2" --outcome "$3" --brief-file "$4"',
-              "sh", str(checkout), LANE_TITLE, "a scratch proof", str(brief))
+        f.run("start", "sh", "-c", 'cd "$1" && exec octo-feather-lane start 905 --goal "$2" --outcome "$3" --brief-file "$4"'
+              ' --spec docs/specs/gh1459-demo.spec.html', "sh", str(checkout), LANE_TITLE, "a scratch proof", str(brief))
     finally:
         replay.kill()
         replay.wait()
@@ -5190,7 +5885,7 @@ def drive_lane_start(f: Feature) -> None:
         'started_at = "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ"\nwaiting_on = ""\n', c.out) is not None)
     head = (f"Lane facts (octo-feather-lane start):\nLane key: gh905\nParent issue: 905 {LANE_TITLE} "
             f"(https://github.com/o/r/issues/905)\nDirector pane: w0:p1\nWorktree: {wt}\nBranch: gh905\n"
-            f"Main commit: {main}\n\n")
+            f"Main commit: {main}\n{LANE_SPEC}\n")
     f.run("messages", "cat", str(w.world / "prompts"))
     f.check("messages", lambda c: c.code == 0 and c.out == f"{pane}\t{LANE_GOAL}\n{pane}\t{head}{LANE_BRIEF}\n")
     f.run("director-log", "cat", str(w.state / "director.handoffs.jsonl"))
@@ -6475,10 +7170,12 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "kit-hook": drive_kit_hook,
     "merge-ask-proof": drive_merge_ask_proof,
     "merge-tiers": drive_merge_tiers,
+    "review-follow-up": drive_review_follow_up,
     "pilot-pr": drive_pilot_pr,
     "template-tiers": drive_template_tiers,
     "one-execution": drive_one_execution,
     "one-execution-incomplete": drive_one_execution_incomplete,
+    "capture-any-runner": drive_capture_any_runner,
     "qc-reprove": drive_qc_reprove,
     "starter-acceptance": drive_starter_acceptance,
     "template-edge": drive_template_edge,
@@ -6496,6 +7193,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "lane-start": drive_lane_start,
     "director-relaunch": drive_director_relaunch,
     "spec-pr": drive_spec_pr,
+    "lane-promote": drive_lane_promote,
     "prototype-restart": drive_prototype_restart,
     "prototype-spike": drive_prototype_spike,
     "prototype-freeze": drive_prototype_freeze,

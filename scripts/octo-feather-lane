@@ -14,6 +14,7 @@ COMMANDS = {
     "reflect": ("lane_reflection", "cmd_reflect"),
     "verdict": ("lane_review", "cmd_verdict"),
     "fields": ("lane_review", "cmd_fields"),
+    "follow-up": ("lane_review", "cmd_follow_up"),
     "merge-ask": ("merge_ask", "cmd_merge_ask"),
     "ci-start": ("ci_start", "cmd_ci_start"),
     "ci-wait": ("ci_wait", "cmd_ci_wait"),
@@ -30,10 +31,12 @@ COMMANDS = {
     "merge": ("post_merge", "cmd_merge"),
     "relay": ("post_merge", "cmd_relay"),
     "post-merge": ("post_merge", "cmd_post_merge"),
+    "kit-refresh": ("post_merge", "cmd_kit_refresh"),
     "stale": ("post_merge", "cmd_stale"),
     "start": ("start_lane", "cmd_start"),
     "digest": ("merge_digest", "cmd_digest"),
     "veto": ("merge_digest", "cmd_veto"),
+    "promote": ("lane_promote", "cmd_promote"),
 }
 
 
