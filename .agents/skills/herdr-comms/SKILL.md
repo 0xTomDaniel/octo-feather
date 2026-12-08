@@ -116,6 +116,13 @@ macOS has no systemd: agents launch unscoped there, with no
 `oom_score_adj`, OOM policy or memory limit, and `herdr-close` sweeps
 nothing of theirs (the stated limit).
 
+Memory admission (#1621): once the tab exists, before the scope and Pi, the
+spawn passes the role to `octo-feather-scratch agent SESSION --pane PANE --role
+ROLE`, which may wait for the role's memory need and refuse; a refusal closes
+the tab and exits with its code, named. The rule, the reckoning, the director's
+notice and macOS (`vm_stat`, default needs): `octo-feather-scratch --help`,
+Memory admission. The scope carries the role and name it reads.
+
 It wraps `herdr tab create` and `herdr agent start`, and handles three things
 those leave to the caller:
 

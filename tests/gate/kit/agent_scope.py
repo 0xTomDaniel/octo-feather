@@ -4,7 +4,8 @@ user manager (the scope is what this proves), through the commands with the test
 stand-in (testkit/herdr.py, its FAKE_HERDR world) and real processes standing in for agents.
 
 herdr-spawn adopts the new pane's shell into octo-feather-agent-PANE-N.scope before it starts
-Pi; with no reachable user manager it refuses, exit 69, naming the need and busctl's own
+Pi, its role and name on it, so the memory admission names it (`octo-feather-scratch need --role`,
+#1621); with no reachable user manager it refuses, exit 69, naming the need and busctl's own
 failure, the tab closed. `herdr-close w1:t1` over an owned pane whose Pi already exited (its
 shell and a detached, reparented job left in its scope) prints `tab=w1:t1 tab_close_rc=0
 killed=N` and the job is gone, while a process outside any scope tagged HERDR_TAB_ID=w1:t1 of
@@ -182,6 +183,10 @@ def spawn_scoped(s: Scratch) -> None:
     try:
         assert f"/octo-feather-agent-{got['pane']}-" in cg, cg
         assert cg.endswith(".scope"), cg
+        # its role and name on its scope, as the memory admission reckons and names it (#1621)
+        held = need(s, "need", "--role", "implementer")
+        show(f"need --role implementer:\n{held}")
+        assert f"  agent {got['pane']} implementer-gh1 (implementer)" in held, held
         log = (d / "log").read_text().splitlines()
         assert log.index(f"pane process-info --pane {got['pane']}") < next(
             i for i, x in enumerate(log) if x.startswith("agent start ")
@@ -637,9 +642,16 @@ def close_peak(s: Scratch) -> None:
 
 
 def need_line(s: Scratch, kind: str) -> str:
-    """`octo-feather-scratch need KIND`'s need line."""
-    out = s.run([SCRATCH, "need", kind]).out
-    return next(x for x in out.splitlines() if x.startswith("need: "))
+    """`octo-feather-scratch need KIND`'s need line, its exit 0 or 75 (a start not admitted now on
+    the box's memory: its --help, Memory admission)."""
+    return next(x for x in need(s, "need", kind).splitlines() if x.startswith("need: "))
+
+
+def need(s: Scratch, *args: str) -> str:
+    """`octo-feather-scratch ARGS`'s stdout, its exit 0 or 75 (as need_line)."""
+    p = subprocess.run([SCRATCH, *args], env=s.env, capture_output=True, text=True, check=False)
+    assert p.returncode in (0, 75), f"{args}: exit {p.returncode}\n{p.stdout}{p.stderr}"
+    return p.stdout
 
 
 def close_space_peaks(s: Scratch) -> None:
