@@ -10,22 +10,22 @@
     "acceptance-skill-frontmatter": {
       "status": "built",
       "pr": 570,
-      "record": "20261207T220341Z-a8e12aaa",
-      "commit": "9239d516db425eb6a1b42ef6a0311d79ea013f4c",
+      "record": "20261207T235427Z-f24b4624",
+      "commit": "d33276c8f94b2bdc4e152ab2d995a713f4720f48",
       "tests": []
     },
     "acceptance-only-listed": {
       "status": "built",
       "pr": 570,
-      "record": "20261207T220343Z-1ae50fbc",
-      "commit": "9239d516db425eb6a1b42ef6a0311d79ea013f4c",
+      "record": "20261207T235429Z-0d4d45f9",
+      "commit": "d33276c8f94b2bdc4e152ab2d995a713f4720f48",
       "tests": []
     },
     "acceptance-launch-refuses-unloaded": {
       "status": "built",
       "pr": 570,
-      "record": "20261207T220345Z-6b7e8a94",
-      "commit": "9239d516db425eb6a1b42ef6a0311d79ea013f4c",
+      "record": "20261207T235430Z-c0d5645a",
+      "commit": "d33276c8f94b2bdc4e152ab2d995a713f4720f48",
       "tests": []
     },
     "acceptance-external-skill": {

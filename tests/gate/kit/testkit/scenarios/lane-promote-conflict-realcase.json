@@ -1,0 +1,31 @@
+{
+ "tape": "lane-promote-conflict-realcase.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "about": "realcase after the #1462 demo: spec PR #67 of spec/gh1459-conflict (a prototype changing README.md and adding realcase/gh1459-conflict.txt) merged with a merge commit, then PR #68 merged, moving main in both those files, and #69 (removing a review spool file #68 committed by mistake); a fresh clone's octo-feather-lane promote gh1459-conflict then stops naming README.md and realcase/gh1459-conflict.txt: the three merges as gh lists them, their files read from the bundle prototype-conflict-realcase.bundle (tests/gate/kit/prototype_promote.py)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "67",
+   "--json",
+   "state,mergeCommit,headRefOid"
+  ],
+  [
+   "gh",
+   "pr",
+   "view",
+   "68",
+   "--json",
+   "state,mergeCommit,headRefOid"
+  ],
+  [
+   "gh",
+   "pr",
+   "view",
+   "69",
+   "--json",
+   "state,mergeCommit,headRefOid"
+  ]
+ ]
+}
