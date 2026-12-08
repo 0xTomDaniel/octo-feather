@@ -95,8 +95,8 @@ which no sent `digest` line of the director log ($(octo-feather-state)/director.
 names, counted from the oldest day a sent line names, or with none at all from the first day a
 record carries an ask, never all history. With --repo, only records whose lane record
 (lanes/<lane>.toml, or lanes/archive/) names that `repository` or none, and sent lines of that
-repo or null (a spec PR's merge, record spec-<slug>: its spec PR record's `repository`,
-spec-prs/<slug>.toml or archived, #1614).
+repo or null (a spec PR's merge, record spec-<slug>: its spec PR record's `repository`, as
+lane_cli.SpecPrs named finds it, #1614).
 No gh call: `merge` and `start` run this due check (one function, `due`). Known
 limit: a record's day is when step 1 recorded the merge, seconds after GitHub's mergedAt, so a
 merge in the last seconds of a day counts on the next; and a lane's record is replaced by its

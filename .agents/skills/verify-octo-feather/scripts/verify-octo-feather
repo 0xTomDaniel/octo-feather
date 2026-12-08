@@ -5221,9 +5221,9 @@ def drive_spec_pr(f: Feature) -> None:
 
 def drive_spec_pr_merge(f: Feature) -> None:
     """A spec PR merged by the lane's commands (#1614; issue-lifecycle #gates-merge), offline, as
-    tests/gate/kit/spec_pr_merge.py drives it: octo-feather-spec-pr writes its record, the supervisor's `## Merge ask`
-    section goes on the body (gh pr edit), `octo-feather-lane merge` refuses while it waits, `relay` records the
-    director's relay, `merge` merges and runs the post-merge routine as spec-<slug>, `digest` lists it. The testkit's gh
+    tests/gate/kit/spec_pr_merge.py drives it: octo-feather-spec-pr writes its record (lane_cli.SpecPrs), the
+    supervisor's `## Merge ask` section goes on the body (gh pr edit), then merge, relay, merge again and digest
+    (each one's rule: octo-feather-lane --help). The testkit's gh
     first on PATH answers only the realcase recordings (spec-pr-merge-<case>.json, a list per phase), the testkit's
     Herdr stand-in holds the director, lane gh8's supervisor and the spec PR's. Cases: features/spec-pr-merge.md."""
     kit = Path(f.s.repo)

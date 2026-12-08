@@ -10,8 +10,8 @@
 #     tracker skill's lane-key (gh12, eng-123; roles spec #lane-key)
 #   octo-feather-start --spec-pr PR --cwd SPEC_WORKTREE
 #     the supervisor of the director's open spec PR PR (issue-lifecycle #gates-merge; #1616) in its
-#     own workspace spec-<slug>, tab `supervisor`, its pane written into the spec PR record and sent
-#     one pointer; its record steps, refusals and exits: scripts/start_spec_pr.py. A replacement lands in
+#     own workspace spec-<slug>, tab `supervisor`; what it records and sends, its refusals and
+#     exits: scripts/start_spec_pr.py. A replacement lands in
 #     the old supervisor's workspace when that still stands. No director reflection runs for it (its
 #     launch stays light: it only asks and merges)
 #
