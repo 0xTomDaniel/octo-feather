@@ -6909,7 +6909,8 @@ def drive_scratch_roots(f: Feature) -> None:
     """The factory's scratch roots (#1511): a run SIGKILLed with its group leaves a stale root; `list` shows it beside a
     live run's root, an unmarked dir not at all; `sweep` removes only the stale one, naming it with its size. A run's
     disk need (#1513): `need gate` follows the live run's recorded peak; with a peak no filesystem holds recorded, it
-    refuses (75) with the df line, the need, its source run and the holders. #1515: the same stale root and sweep for a
+    refuses (75) with the df line, the need, its source run and the holders. #1611: the memory need beside it, and an
+    agent role's (`need --role`), from its class's seeded default, then from a recorded agent line. #1515: the same stale root and sweep for a
     killed qa run's root, kind qa; a checkout's root stays while its checkout exists, swept once gone."""
     sc = RUN_DIR / "scratch" / "scratch-roots"
     shutil.rmtree(sc, ignore_errors=True)
@@ -6965,7 +6966,26 @@ def drive_scratch_roots(f: Feature) -> None:
             and re.search(r"^free: [0-9.]+ [KMG]?B on the filesystem holding ", c.out, re.MULTILINE)
             and re.search(r"^need: [0-9.]+ [KMG]?B for a gate run \(peak [0-9.]+ [KMG]?B \+ 25% margin; the largest of 1 "
                           rf"gate run in the last 7 days: started \S+ in {re.escape(str(sc))}, exit 143;", c.out, re.MULTILINE)
+            and re.search(r"^need: .*\nmemory: [0-9.]+ [KMG]?B for a gate run \((memory peak [0-9.]+ [KMG]?B \+ 25% margin; "
+                          rf"the largest of 1 gate run with a memory peak in the last 7 days: started \S+ in {re.escape(str(sc))}, "
+                          r"exit 143; line 1 of \S+|the seeded default for a run, gate-budget.toml \[memory_need\] run; no gate "
+                          r"run with a memory peak in \S+)\)$", c.out, re.MULTILINE)
             and c.out.endswith("enough: the free space covers the need\n"))
+    # An agent role's memory need (#1611): its class's seeded default, then a recorded agent line's peak.
+    peaks = sc / "state" / "octo-feather" / "scratch-peaks.jsonl"
+    f.run("need-role", "octo-feather-scratch", "need", "--role", "implementer")
+    f.check("need-role", lambda c: c.code == 0 and re.fullmatch(
+        r"memory: [0-9.]+ [KMG]?B for role implementer \(the seeded default of its class worker, gate-budget.toml "
+        rf"\[memory_need\] worker; no implementer agent's peak in {re.escape(str(peaks))}\)\n", c.out))
+    output([f.s.kit, "octo-feather-scratch", "agent-peak", "--role=implementer", "--class=worker", "--pane=w1:p2",
+            "--session=s-2", "--scope=octo-feather-agent-w1:p2-0123abcd.scope", "--memory-peak=314572800",
+            "--ended=close"], env=env)
+    line = len(peaks.read_text().splitlines())
+    f.run("need-role-peak", "octo-feather-scratch", "need", "--role", "implementer")
+    f.check("need-role-peak", lambda c: c.code == 0 and re.fullmatch(
+        r"memory: 375\.0 MB for role implementer \(memory peak 300\.0 MB \+ 25% margin; the largest of 1 implementer "
+        r"agent in the last 7 days: pane w1:p2, session s-2, ended close at \S+Z; "
+        rf"line {line} of {re.escape(str(peaks))}\)\n", c.out))
     huge = {"kind": "gate", "start": "2026-12-06T00:00:00Z", "end": time.time(), "cwd": "/elsewhere", "pid": 1,
             "exit": 0, "peak": 1 << 60, "samples": 1, "parent": None}
     with (sc / "state" / "octo-feather" / "scratch-peaks.jsonl").open("a") as out:
