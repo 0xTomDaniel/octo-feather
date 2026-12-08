@@ -2799,12 +2799,7 @@ def _teardown(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's
 
 
 def _spec_teardown(pm: PostMerge, rec: SpecPr) -> str:
-    """Step 8 for a spec PR's merge (#1614): its record archived, merged (lane_cli.SpecPrs
-    archive); no lane worktree, lane branch or lane space
-    is its own (spec/<slug> and its worktree are the director's). Its supervisor's space, when
-    one is named (octo-feather-start --spec-pr; #1616), closed with herdr-close, never from inside
-    it: a run in that space (HERDR_PANE_ID's) outside the teardown unit is pending, the unit
-    (spec_unit, merge's last act) closing it."""
+    """Step 8 for a spec PR's merge (#1614, #1616): what it does, HELP's step 8 teardown."""
     where, moved = SpecPrs(pm.lanes.parent, Refused).archive(rec, "merged")
     sup = "no supervisor named in it"
     if rec.supervisor:
@@ -4082,8 +4077,8 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
            record, a spec PR (#1614; issue-lifecycle #gates-merge): the open spec PR record whose `pr` is PR
            (octo-feather-spec-pr writes it; where it lies and its form: lane_cli.SpecPrs), its name spec-<slug>
            (no lane key takes it) in every step below, its `repository` the lane record's; none refuses (`no open
-           lane record ... nor any spec PR record ...`), two or more refuse, a record unreadable or of another
-           form refuses naming it. With no open one, PR's archived record (#1615) refuses naming why it ended:
+           lane record ... nor any spec PR record ...`); its other refusals: lane_cli.SpecPrs of.
+           With no open one, PR's archived record (#1615) refuses naming why it ended:
            `PR #<n> (spec PR <slug>) is superseded by spec PR #<m>: its record archived at <path> (superseded by
            PR #<m>); ...; relay or merge PR #<m> ...` (octo-feather-spec-pr archived it, publishing #<m>),
            `... was closed unmerged ...` (allowed, below) or `... is merged ...`
@@ -4384,8 +4379,8 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    writes no prod line; the step goes on to the other supervisors, then stops. Its line:
                    `NOT told: ...; told: ...; already told: ...; not woken: ...; gone: director to resume or
                    archive: ...`
-  step 8 teardown  a spec PR's merge (its name spec-<slug> and its spec PR record, open or archived, of PR): its
-                   record archived, reason merged (lane_cli.SpecPrs; `already archived`
+  step 8 teardown  a spec PR's merge (its name spec-<slug>, its record as lane_cli.SpecPrs named finds it): its
+                   record archived, reason merged (lane_cli.SpecPrs archive; `already archived`
                    on a rerun); no lane worktree, branch or space is its own
                    (spec/<slug> and its worktree are the director's); `spec PR <slug>: record archived to
                    <path>; ...`. Its supervisor, when the record names one (octo-feather-start --spec-pr;

@@ -18,16 +18,16 @@ the merge as the supervisor in its own pane.
            fields as they were; the pane got one prompt, the pointer: the record's path, PR #91,
            its head, merge-ask and `octo-feather-lane merge 91 <head>`; `octo-feather-handoff
            parent` as that supervisor (its session from the spawn line in the director log) names
-           the director's pane. Run again: exit 73 naming the live supervisor, nothing started (no
+           the director's pane. Run again: refused, its exit and line scripts/start_spec_pr.py's
+           (check), naming the live supervisor, nothing started (no
            workspace create, tab create or agent start, no prompt), the record as it was. Its tab
            closed (Herdr no longer finds it): a third start exits 0, a new supervisor in a new
            workspace spec-gh1614-merge, the record naming the new pane. That one gone too while
            its workspace still stands (another agent left in it): a fourth start lands a new
            supervisor in that same workspace, no third workspace create.
-  refused  no open record of PR 99: exit 66 naming the spec-prs dir, PR 99 and the fix
-           (octo-feather-spec-pr); an archived record of PR 92 (closed): exit 66 naming its
-           reason; an open record whose supervisor is no Herdr pane id: exit 65 naming the
-           record and the value; each starting nothing (no Herdr call that makes a workspace, tab
+  refused  each exit and line as scripts/start_spec_pr.py states them: no open record of PR 99,
+           an archived record of PR 92 (closed), an open record whose supervisor is no Herdr pane
+           id; each starting nothing (no Herdr call that makes a workspace, tab
            or agent).
   torn_down  spec PR #91 of spec_pr_merge.py's tier_one_digest (its realcase recordings: publish,
            the section, relay, merge), its supervisor named by the start; the supervisor's

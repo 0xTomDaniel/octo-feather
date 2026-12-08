@@ -81,10 +81,10 @@ nothing and exits 0. The steps, in order:
             Then the spec PR's own record (#1614; issue-lifecycle #gates-merge), apart from the
             lanes (where it lies and its form: lane_cli.SpecPrs; repository gh repo view's
             OWNER/NAME), which octo-feather-lane relay, merge, post-merge and digest read
-            (octo-feather-lane --help, merge). A rerun for the same PR rewrites head and keeps the
-            rest. A newer PR of the slug (the older closed or merged, so gh opened another,
-            #1615) supersedes the older's open record: archived first with reason `superseded by PR
-            #<n>`, so relay and merge of the older refuse naming #<n>, printing `pr: ok archived PR
+            (octo-feather-lane --help, merge). A rerun for the same PR updates it (lane_cli.SpecPrs
+            put). A newer PR of the slug (the older closed or merged, so gh opened another,
+            #1615) supersedes the older's open record (its archive and end state: lane_cli.SpecPrs),
+            printing `pr: ok archived PR
             #<m>'s record to <path> (superseded by PR #<n>)`. Prints `pr: ok record <path> (#<n> at
             <sha12> in <O/R>, written|head rewritten|unchanged)`; a record there it cannot read
             refuses, naming it.
