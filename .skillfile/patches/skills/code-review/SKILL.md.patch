@@ -1,4 +1,4 @@
-; issue #1259 the Owner decision and Opt-out cleared lines, #1490 the Prior affected line, #1588 the Finding lines (Verdict step, Report fields, Findings, reader scope, Owner decisions, Opt-outs, Prior affected)
+; issue #1259 the Owner decision and Opt-out cleared lines, #1490 the Prior affected line, #1588 the Finding lines, #1593 the finding kinds and the seen and planted fields (Verdict step, Report fields, Findings, reader scope, Owner decisions, Opt-outs, Prior affected)
 --- a/SKILL.md
 +++ b/SKILL.md
 @@ -1,37 +1,23 @@
@@ -44,7 +44,7 @@
  
  Search the repo for every file that documents how code should be written. When `CODING_STANDARDS.md` or `CONTRIBUTING.md` exists, it must be on the list.
  
-@@ -55,35 +41,87 @@
+@@ -55,35 +41,93 @@
  - **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
  - **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
  
@@ -82,11 +82,17 @@
 +
 +`Range: <from>..<to>` names the diff the review read, each end a commit sha: `<from>` the fixed point step 1 pinned, `<to>` the head reviewed. A review of the whole lane gives the commit of main it diffed from; a review of only what changed since an earlier posted round gives that round's head. `octo-feather-lane verdict` refuses a report without it (its `--help`, verdict). Failure example: PR #1216's round 3 read only `git diff ffba6ee7 2dc6f718`, said so in prose, and was posted as the whole lane's verdict, `Checks: none` (#1219).
 +
-+**Findings.** Each finding is one line holding only its fields, `Finding: block|note | class: <tag> | kind: rule|criterion|test|robustness | at: <path[:line] or public command>`, then its kind's fields; its explanation and consequence go on the lines below it, never on the `Finding:` line (failure example: the #1588 smoke reviewer ended both lines with its prose, so `breaks:` swallowed it and the other line was refused). Which kind a finding is, and which blocks the verdict comment labels as would-be notes: issue-lifecycle spec `#lanes-review-findings` in the kit. Each kind's fields:
++**Findings.** Each finding is one line holding only its fields, `Finding: block|note | class: <tag> | kind: rule|criterion|test|robustness | at: <path[:line] or public command>`, then its kind's fields; its explanation and consequence go on the lines below it, never on the `Finding:` line (failure example: the #1588 smoke reviewer ended both lines with its prose, so `breaks:` swallowed it and the other line was refused). Its kind is how you showed it:
++
++- `robustness`: you showed it by running something from a starting state (a reproduction), whatever rule or criterion it cites. Failure example: the #1593 eval reviewer killed a save mid-write, saw the next save fail, and wrote `kind: rule` citing the spec's save rule.
++- `rule` or `criterion`: the diff's text breaches it, shown by reading the diff alone.
++- `test`: a named test fails.
++
++Which blocks the verdict comment labels as would-be notes: issue-lifecycle spec `#lanes-review-findings` in the kit. Each kind's fields:
 +
 +- `rule` or `criterion`: `| breaks: <owner: path and section, spec#anchor, ADR>`, `at:` the line that breaches it.
 +- `test`: `| test: <test id>`.
-+- `robustness`: `| from: <the starting state> | planted: none|<what of that state you set by hand> | flow: <the public command that produces it> | fix: refuse|recover` (`flow` needed when `planted` is none, `seen` when `fix` is recover), and `| seen: <url of a real occurrence>`, `| severe: data-loss|security` when so.
++- `robustness`: `| from: <the starting state> | planted: none|<what of that state you set by hand: a hand edit, a signal, a delay, anything beyond the public command; none only when flow alone produces it> | flow: <the public command that produces it> | fix: refuse|recover` (`flow` needed when `planted` is none, `seen` when `fix` is recover), and `| seen: <the URL of an occurrence recorded before this review (an issue, an incident note), never your own reproduction>`, `| severe: data-loss|security` when so.
 +
 +Only a robustness line carries `from`, `planted`, `flow`, `fix` or `seen`. `octo-feather-lane verdict` refuses a line in another form, and `Verdict: blocking` with no `Finding: block` line (its `--help`, verdict). Example:
 +

@@ -356,11 +356,21 @@ def holds(line: Fact, item: Fact) -> bool:
     )
 
 
+def holding(line: Fact, item: Fact) -> bool:
+    """LINE holds each of ITEM's strings in its key's value (a list key: in one element)."""
+    return all(
+        any(v in x for x in line.get(k, ()))
+        if isinstance(line.get(k), list)
+        else v in (line.get(k) or "")
+        for k, v in item.items()
+    )
+
+
 def field_lines(f: str, text: str) -> tuple[list[Fact], Fact, str | None]:
     """(lines, record, None): the final message TEXT's field F lines, parsed by `octo-feather-lane
     fields` (one parser, verdict's; form and scope: .agents/skills/code-review/SKILL.md step 4,
-    Report fields), and for Check and Owner its record ({lines, none, errors}); else ([], {}, why
-    not well formed)."""
+    Report fields), and for Check, Owner and Finding its record ({lines, none, errors}; a Finding
+    line keeps only the fields it declares); else ([], {}, why not well formed)."""
     p = subprocess.run(
         [str(KIT / "scripts" / "octo-feather-lane"), "fields", "-"],
         input=text,
@@ -377,13 +387,23 @@ def field_lines(f: str, text: str) -> tuple[list[Fact], Fact, str | None]:
         return (
             (rec["lines"], rec, None) if not rec["errors"] else ([], {}, "; ".join(rec["errors"]))
         )
+    if f == "Finding":
+        rec = cast("Fact", got[f])
+        # Only the declared fields: the parser's would_be_note is its reading, not the reviewer's.
+        found: list[Fact] = [
+            {k: v for k, v in ln.items() if v is not None and k != "would_be_note"}
+            for ln in rec["lines"]
+        ]
+        if rec["errors"]:
+            return [], {}, "; ".join(rec["errors"])
+        return found, rec, None if found else "no `Finding:` line"
     lines: list[Fact] = [{"text": v} for v in got["fields"].get(f, []) if v]
     return lines, {}, None if lines else f"no column-0 `{f}:` line with a value outside code blocks"
 
 
 def lines_hold(fact: Fact, head: str, lines: list[Fact], rec: Fact) -> Status:
-    """A field_lines fact's none, includes and every over its well formed LINES (schema, Field
-    lines)."""
+    """A field_lines fact's none, includes, holding, excludes and every over its well formed
+    LINES (schema, Field lines)."""
     f = fact["field"]
 
     def show_(ls: list[Fact]) -> str:
@@ -394,11 +414,12 @@ def lines_hold(fact: Fact, head: str, lines: list[Fact], rec: Fact) -> Status:
             return "fail", f"{head}: {len(lines)} {f} line(s) {show_(lines)}, want `{f}s: none`"
         return "pass", f"{head}: `{f}s: none`"
     missing = [it for it in fact.get("includes", []) if not any(holds(ln, it) for ln in lines)]
-    if missing:
-        return (
-            "fail",
-            f"{head}: no line with {'; '.join(json.dumps(m) for m in missing)} in {show_(lines)}",
-        )
+    unheld = [it for it in fact.get("holding", []) if not any(holding(ln, it) for ln in lines)]
+    met = [it for it in fact.get("excludes", []) if any(holds(ln, it) for ln in lines)]
+    asks = (("no line with", missing), ("no line holding", unheld), ("a line with", met))
+    why = [f"{what} {'; '.join(json.dumps(m) for m in ms)}" for what, ms in asks if ms]
+    if why:
+        return "fail", f"{head}: {'; '.join(why)} in {show_(lines)}"
     every: Fact = fact.get("every", {})
     off = [
         ln
@@ -422,13 +443,23 @@ def lines_hold(fact: Fact, head: str, lines: list[Fact], rec: Fact) -> Status:
             if fact.get("includes")
             else ""
         )
+        + (
+            f"; holds {'; '.join(json.dumps(i) for i in fact['holding'])}"
+            if fact.get("holding")
+            else ""
+        )
+        + (
+            f"; none with {'; '.join(json.dumps(i) for i in fact['excludes'])}"
+            if fact.get("excludes")
+            else ""
+        )
         + (f"; every line in {json.dumps(every)}" if every else "")
     )
 
 
 def judge_fields(fact: Fact, seen: Seen, *, final: bool) -> Status:
     """The final message's field F (schema: .agents/skills/eval-cases/references/schema.md, Field
-    lines): present and well formed, then none, includes and every."""
+    lines): present and well formed, then none, includes, holding, excludes and every."""
     head = f"field_lines {fact['field']}"
     st, text = final_message(head, seen.last, final=final, unread="read once pi ends")
     if st:

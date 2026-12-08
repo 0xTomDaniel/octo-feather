@@ -14,7 +14,7 @@
 <header data-anchor="header">
 <h1 data-anchor="title">Comms, escalation and lane state</h1>
 <nav data-anchor="breadcrumbs">docs / <a href="./index.spec.html">specs</a> / comms.spec.html</nav>
-<p class="lede" data-anchor="context">How agents talk, how problems go up the chain, and the plain files that hold each lane's state. Agents hand off through Herdr messages; there is no workflow engine, inbox or daemon (ADR 0003).</p>
+<p class="lede" data-anchor="context">How agents talk, how problems go up the chain, and the plain files that hold each lane's state. Agents hand off through Herdr messages, with no inbox (ADR 0003, which also owns when a workflow engine may come).</p>
 </header>
 
 <section data-spec-section="user-stories" data-anchor="user-stories" id="user-stories">
@@ -198,7 +198,7 @@ Ordinary task instructions and worker results are not blindly replayed, cancelle
 Existing ADR 0023 runtime terminal stopped-notice retries are the one explicit exception; duplicating a terminal notice differs from replaying executable work or a worker result.
 Before replacement account for partial commits, uncommitted work and late results, establish a single writer, and verify current assignment and head.
 A late result is compared with current artifacts before unique findings are reused.
-No custom inbox, daemon, scheduler or new message protocol is added: a result file is the result itself, which nothing polls or drains.</p>
+No custom inbox or new message protocol is added: a result file is the result itself, which nothing polls or drains.</p>
 </section>
 <section data-anchor="lane-record" id="lane-record">
 <h2>Lane state</h2>
