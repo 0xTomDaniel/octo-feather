@@ -14,7 +14,7 @@ This is structure (ADR 0008 rung 1): no role prose asks an agent to check for er
 ## Considered options
 
 - Role prose telling supervisors to poll workers for errors. Rejected: prose last (ADR 0008), and a supervisor stopped by the same outage polls nothing.
-- A watcher process outside Pi reading Herdr pane state. Rejected: a daemon (AGENTS.md: no daemon), and it sees screen text, not `stopReason`.
+- A watcher process outside Pi reading Herdr pane state. Rejected: it sees screen text, not `stopReason`.
 - Wait inside `agent_before_settle` and return `continue: true` (the lane's first build). Rejected: Pi is busy and the abort is held for the whole delay (up to 120 s), see Headless.
 - A third-party extension, as ADR 0016 rejected pi-subagents. This one differs: it is kit code in this repo, reviewed and tested like `scripts/`, registers no tool, adds nothing to any role's context or prompt, and only reacts to lifecycle events; ADR 0016's objections (a second launcher, outside code in process, its own skills and prompts in every role) do not apply.
 
