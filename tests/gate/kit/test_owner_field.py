@@ -3,8 +3,10 @@ run as that file's command through `case` (tests/gate/kit/conftest.py)."""
 
 from collections.abc import Callable
 
+import pytest
 from owner_field import (
     accepted_history,
+    prototype_history,
     qc_status_commit,
     refuse_then_amend,
     reword_older,
@@ -32,3 +34,10 @@ def test_accepted_history(case: Case) -> None:
 
 def test_writer_refused(case: Case) -> None:
     case(writer_refused)
+
+
+@pytest.mark.criterion(
+    "prototyping#acceptance-spec-pr-artifacts", source="tests/gate/kit/owner_field.py"
+)
+def test_prototype_history(case: Case) -> None:
+    case(prototype_history)
