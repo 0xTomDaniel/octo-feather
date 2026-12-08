@@ -5,8 +5,10 @@ The rules it implements and every byte it prints or writes: scripts/octo-feather
 eval-cases skill's schema (.agents/skills/eval-cases/references/schema.md, "schema" below).
 
 Interface (__all__):
-  plan(suite, case, facts, repo, *, kit) -> Plan   a case run's facts resolved, its bounds and
-      setup; Plan.watch_env the QA_WATCH value `--watch -- CMD` reads, Plan.parse its reverse
+  plan(suite, case, facts, repo, *, kit) -> Plan   a case run's facts resolved (a skill fact's
+      SKILL.md: the copy the role's launch offers; CalledProcessError when pi-role refuses),
+      its bounds and setup; Plan.watch_env the QA_WATCH value `--watch -- CMD` reads,
+      Plan.parse its reverse
   watch(plan, cmd, *, where, out) -> int   the in-sandbox watcher and its stop rule: runs CMD in
       the case repo with the environment and private dir WHERE gives, Pi's events and its own
       (qa_fs, qa_branch, qa_anchors, qa_watch) written to OUT; never changes the process cwd or
@@ -637,10 +639,12 @@ def arg_matches(want: str, got: str, head: str | None) -> bool:
 # The programs a ran fact reads as their own parser does (rule: schema, Run record), each through
 # the option table it prints with --options, generated from the table its own argument loop is
 # driven by. herdr-say: .agents/skills/herdr-comms/assets/herdr-say; octo-feather-integrate:
-# scripts/octo-feather-integrate (#1476).
+# scripts/octo-feather-integrate (#1476); octo-feather-prototype, from its argparse parser
+# (scripts/option_table.py of_argparse; #1609).
 PARSED = {
     "herdr-say": KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say",
     "octo-feather-integrate": KIT / "scripts" / "octo-feather-integrate",
+    "octo-feather-prototype": KIT / "scripts" / "octo-feather-prototype",
 }
 THENS = frozenset({"next", "operands", "exit"})
 UNKNOWNS = frozenset({"operand", "refuse"})
@@ -1712,15 +1716,50 @@ def watch(plan: Plan, cmd: list[str], *, where: Where, out: IO[bytes]) -> int:
     return Watcher(plan, where, out).run(cmd)
 
 
-def skill_source(fact: Fact, kit: Path, repo: Path) -> Fact:
-    """FACT with the SKILL.md it grades (rule: schema, Facts): the kit's (_skill_md, read when
-    graded), else the case repo's as set up, before the agent runs (_skill_text: its text now, as
-    the agent first sees it)."""
-    p = kit / ".agents" / "skills" / str(fact.get("skill")) / "SKILL.md"
-    if p.is_file():
-        return dict(fact, _skill_md=str(p))
-    p = repo / ".agents" / "skills" / str(fact.get("skill")) / "SKILL.md"
-    return dict(fact, _skill_md=str(p), _skill_text=skill_text(str(p)))
+def link_skills(dirs: dict[str, str], repo: Path) -> None:
+    """A case's skills map DIRS installed in the case repo REPO (rule: schema, Suite): each name a
+    relative link .agents/skills/<name> to its dir, as an installer links a skill into a target,
+    kept out of git by REPO's .git/info/exclude, so the role's launch (pi-role, the target's
+    .agents/skills) finds it and the tree stays clean. Raises RuntimeError when the tree holds
+    .agents/skills/<name> already."""
+    ex = repo / ".git" / "info" / "exclude"
+    for n, d in dirs.items():
+        link = repo / ".agents" / "skills" / n
+        if link.exists() or link.is_symlink():
+            msg = f"skills map: {n}: the tree holds .agents/skills/{n} already"
+            raise RuntimeError(msg)
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(os.path.relpath(repo / d, link.parent))
+        ex.parent.mkdir(parents=True, exist_ok=True)
+        with ex.open("a") as f:
+            f.write(f"/.agents/skills/{n}\n")
+
+
+def offered_skills(role_file: Path, repo: Path) -> dict[str, Path]:
+    """Skill name to the folder the launch of ROLE_FILE in the case repo REPO offers it from
+    (pi-role --launch-set, run there: the one resolver; a mapped skill through its link,
+    link_skills). Raises CalledProcessError when pi-role refuses."""
+    cmd = [str(KIT / "scripts" / "pi-role"), "--launch-set", str(role_file)]
+    r = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, check=True)
+    files = cast("dict[str, object]", json.loads(r.stdout)["files"])
+    folders = [f[:-1] for f in files if f.endswith("/")]
+    return {Path(f).name: Path(f) for f in folders}
+
+
+def skill_source(fact: Fact, kit: Path, repo: Path, offered: dict[str, Path]) -> Fact:
+    """FACT with the SKILL.md it grades (rule: schema, Skill load): the copy the role's launch
+    offers (OFFERED), else the case repo's .agents/skills copy, else the kit's. A case repo copy as
+    set up, before the agent runs (_skill_text: its text now, as the agent first sees it); a kit
+    copy read when graded (_skill_md)."""
+    s = str(fact.get("skill"))
+    d = offered.get(s)
+    if d is None:
+        d = repo / ".agents" / "skills" / s
+        d = d if (d / "SKILL.md").is_file() else kit / ".agents" / "skills" / s
+    p = d / "SKILL.md"
+    if p.resolve().is_relative_to(repo.resolve()):
+        return dict(fact, _skill_md=str(p), _skill_text=skill_text(str(p)))
+    return dict(fact, _skill_md=str(p))
 
 
 def export(repo: Path, sha: str, dest: Path) -> str | None:
@@ -1787,8 +1826,12 @@ def plan(
     suite: Result, case: Result, facts: list[Fact], repo: tuple[Path, str], *, kit: Path
 ) -> Plan:
     """The plan of one run of CASE (of SUITE) graded on FACTS, in the case repo REPO (its dir and
-    HEAD, as set up), on the kit KIT."""
-    facts = [skill_source(f, kit, repo[0]) if "skill" in f else f for f in facts]
+    HEAD, as set up), on the kit KIT. The case's skills map is linked into the case repo first
+    (link_skills), so the launch the role gets, and the one graded here, takes it there."""
+    link_skills(check_evals().skill_dirs(suite, case), repo[0])
+    if any("skill" in f for f in facts):
+        offered = offered_skills(kit / "agents" / f"{case['role']}.md", repo[0])
+        facts = [skill_source(f, kit, repo[0], offered) if "skill" in f else f for f in facts]
     facts, shims = ran_setup(facts, repo[1])
     if case.get("review"):  # it keeps what it sent through its stand-ins (--help, Review)
         stands = cast("Result", case.get("stand_ins") or {})
@@ -2116,6 +2159,12 @@ def review(
     return lines
 
 
+def at_fixture(res: Result) -> str:
+    """A result line's fixture commit tag, ` [fixture <sha>]`, for a run of --fixture-baseline (its
+    config's fixture_commit); else nothing."""
+    return f" [fixture {res['fixture_commit']}]" if res.get("fixture_commit") else ""
+
+
 def result_line(res: Result, *, watched: bool) -> str:
     """One run's result line, as printed: with its stop record when the watcher ran (WATCHED)."""
     secs = res["seconds"]
@@ -2123,7 +2172,7 @@ def result_line(res: Result, *, watched: bool) -> str:
         f" [stop: {res['stop']}, {res['tool_calls']} tool calls, {secs} s]"
         if watched
         else f" [{secs} s]"
-    ) + f" [kit {res['kit_sha']}]"
+    ) + f" [kit {res['kit_sha']}]{at_fixture(res)}"
     return (
         f"{res['verdict']} {res['suite']}/{res['id']}: "
         f"{'; '.join(cast('list[str]', res['deciding']))}{stop}"
@@ -2190,12 +2239,13 @@ def combine(
     done: dict[str, list[tuple[str, Result]]],
     *,
     runs: int,
-    baseline: tuple[str | None, str | None] | None,
+    baseline: Result | None,
 ) -> tuple[Result, list[str]]:
-    """A case over its runs on each config (--runs, --baseline and the result fields: --help), from
-    its stored runs: DONE {config: [(run dir under CASE_DIR, its result)]} in config order, the
-    current kit's last; BASELINE the baseline kit's (ref, sha) when compared. Writes the case's
-    result.json; returns (its result, the lines to print)."""
+    """A case over its runs on each config (--runs, --baseline, --fixture-baseline and the result
+    fields: --help), from its stored runs: DONE {config: [(run dir under CASE_DIR, its result)]} in
+    config order, the current's last; BASELINE the baseline config's identity when compared:
+    {kit_ref, kit_sha}, with --fixture-baseline also fixture_commit. Writes the
+    case's result.json; returns (its result, the lines to print)."""
     ags = {name: aggregate(done[name], case_dir, runs) for name in done}
     res = ags[list(done)[-1]]
     if baseline is not None:
@@ -2203,8 +2253,7 @@ def combine(
         res = {
             **res,
             "baseline": {
-                "kit_ref": baseline[0],
-                "kit_sha": baseline[1],
+                **baseline,
                 **{k: base[k] for k in BASE_KEYS},
             },
             "delta": {k: diff(res, base, k) for k in ("pass_rate", "time", "tokens", "cost_usd")},
@@ -2223,7 +2272,7 @@ def case_lines(res: Result) -> list[str]:
     def line(at: str, r: Result) -> str:
         return (
             f"{at}{r['verdict']} {name}: {'; '.join(cast('list[str]', r['deciding']))} "
-            f"[{r['seconds']} s] [kit {r['kit_sha']}]"
+            f"[{r['seconds']} s] [kit {r['kit_sha']}]{at_fixture(r)}"
         )
 
     b = res.get("baseline")
@@ -2336,11 +2385,17 @@ def compare(cur: Result) -> list[str]:
     ]
     delta = cast("Result", cur["delta"])
     base = cast("Result", cur["baseline"])
+    sides = (
+        f"baseline fixture {str(base['fixture_commit'])[:12]} beside current fixture "
+        f"{str(cur.get('fixture_commit'))[:12]} (kit {str(cur['kit_sha'])[:12]})"
+        if base.get("fixture_commit")
+        else (
+            f"baseline kit {str(base['kit_sha'])[:12]} beside current kit "
+            f"{str(cur['kit_sha'])[:12]}"
+        )
+    )
     out = [
-        (
-            f"  compare {cur['suite']}/{cur['id']}: baseline kit {str(base['kit_sha'])[:12]} "
-            f"beside current kit {str(cur['kit_sha'])[:12]}"
-        ),
+        f"  compare {cur['suite']}/{cur['id']}: {sides}",
         f"    {'':<10} {'baseline':<20} {'current':<20} difference",
     ]
 
@@ -2490,7 +2545,8 @@ def summarize(
     run_dir: Path, head: Result, cases: list[Result], benches: list[Result]
 ) -> tuple[Result, list[str]]:
     """An evaluation's end: RUN_DIR/summary.json written (the result fields: --help) from HEAD
-    {run_id, kit_ref, kit_sha, runs, seconds, baseline {kit_ref, kit_sha} when compared, and
+    {run_id, kit_ref, kit_sha, runs, seconds, baseline {kit_ref, kit_sha, and with
+    --fixture-baseline fixture_ref and fixture_commit} when compared, and
     capture_filter when given (--help, --capture-filter: the file written under it)}, its
     fact CASES (each combine's result) and judgment BENCHES; returns (the summary, the lines to
     print: the analysis with --runs or --baseline, the score lines, the totals)."""
@@ -2652,7 +2708,12 @@ def evidence_block(run_dir: Path, sm: Result) -> str:
         "",
         f"- run: {rid}, {sm.get('runs', 1)} run(s) per case",
         f"- current kit: {sm.get('kit_sha')} (kit ref {sm.get('kit_ref', 'HEAD')})",
-        f"- baseline kit: {base.get('kit_sha')} (--baseline {base.get('kit_ref')})"
+        (
+            f"- baseline: fixture commit {base.get('fixture_commit')} (--fixture-baseline "
+            f"{base.get('fixture_ref')}), on the current kit"
+            if base.get("fixture_commit")
+            else f"- baseline kit: {base.get('kit_sha')} (--baseline {base.get('kit_ref')})"
+        )
         if base
         else "- baseline kit: none",
         f"- cases passed: {sm.get('passed')}/{sm.get('total')}",
@@ -2745,6 +2806,7 @@ RUN_INPUT_KEYS = (
     "timeout_s",
     "kit_ref",
     "kit_sha",
+    "fixture_commit",
     "run",
     "of",
     "config",
@@ -2753,13 +2815,20 @@ PIN = re.compile(r"[^-/][^/]*/[^/]+/[^/]+")  # RUN_ID/SUITE/CASE, never an optio
 
 
 def fixture_names(x: object) -> list[str]:
-    """Every fixture dir case X names, at any depth: each string value of a `fixture` key."""
+    """Every fixture dir case X names, at any depth: each string value of a `fixture` key, and each
+    fixture dir a history fixture's `overlay` maps (schema.md, Case)."""
     if isinstance(x, dict):
         d = cast("Result", x)
         return [
             n
             for k, v in d.items()
-            for n in ([v] if k == "fixture" and isinstance(v, str) else fixture_names(v))
+            for n in (
+                [v]
+                if k == "fixture" and isinstance(v, str)
+                else [x for x in cast("Result", v).values() if isinstance(x, str)]
+                if k == "overlay" and isinstance(v, dict)
+                else fixture_names(v)
+            )
         ]
     return (
         [n for v in cast("list[object]", x) for n in fixture_names(v)]
