@@ -28,7 +28,10 @@ command makes here, with the demo's identity and dates, are the demo's to the by
 recorded request matches. The still-skipped refusal has no recording: the scope job leaves its
 output empty on a reopened run, so the check job always runs then. The prototype demo (#1461;
 `prototype`, its docstring) has its own bundle, testkit/recordings/prototype-realcase.bundle, and
-tape, spec-pr-prototype.json.
+tape, spec-pr-prototype.json. The live-loop fixture's spec PR (#1613; publish, its docstring) has
+its tape, spec-pr-live-loop.json: the command run for real on that repository, PR #90 on its
+live-loop-base, recorded by evidence/gh1612-pages/record-live-loop-pr; its git side the fixture
+itself (tests/fixtures/spec-pr/build_live_loop.py, fixed identity and dates).
 """
 
 from __future__ import annotations
@@ -665,71 +668,114 @@ def live_loop(t: Target) -> tuple[str, str, str, str]:
     return a, a1, t.git("rev-parse", "HEAD~1"), t.git("rev-parse", "HEAD")
 
 
+LIVE_TAPE = RECORDINGS / "spec-pr-live-loop.json"
+LIVE_NOTES = "Build notes (the shaper's, not spec text): the live-loop fixture of #1613.\n"
+LIVE_PR = "https://github.com/0xTomDaniel/octo-feather-realcase/pull/90"
+
+
+def publish(t: Target, extra: tuple[str, ...] = ()) -> tuple[Ran, list[str]]:
+    """The live-loop branch in T published as recorded (evidence/gh1612-pages/record-live-loop-pr:
+    the command run for real on 0xTomDaniel/octo-feather-realcase, PR #90 based on its
+    live-loop-base): `octo-feather-spec-pr --notes notes.md`, gh replaying that tape, its ci step
+    answered by the no-workflows recording as no_ci's (the fixture has no workflow: the recorded
+    run found none and refused after its wait), each of EXTRA's requests answered once first by
+    the tape's own recording (an earlier run's read). The run and the body gh pr create sent."""
+    tape = json.loads(LIVE_TAPE.read_text())
+    first = [next(r for r in tape if r["request"] == x) for x in extra]
+    kept = [r for r in tape if not str(r["request"]).startswith((WORKFLOWS, "run "))]
+    t.s.gh.store("tape.json", first + kept + json.loads(NO_CI.read_text()))
+    # the recording's identity and dates: the status commit the command makes is the recorded head
+    date = "1796700000 +0000"
+    t.identity(AUTHOR=f"t\nt@example.com\n{date}", COMMITTER=f"t\nt@example.com\n{date}")
+    (t.s.root / "live-notes.md").write_text(LIVE_NOTES)
+    r = t.run(0, "--notes", str(t.s.root / "live-notes.md"))
+    oks(r.out, STEPS)
+    made = [x for x in t.s.gh.log() if x.startswith("pr create ")]
+    assert len(made) == 1, t.s.gh.log()
+    assert made[0].startswith("pr create --base live-loop-base --head spec/live-loop "), made
+    sent = json.loads(made[0].split(" --body-file ", 1)[1])
+    return r, sent.splitlines()
+
+
 def pages_accepted(s: Scratch) -> None:
     """issue-lifecycle#acceptance-spec-pr-page-accepted on Spec Chat #25's shape (live_loop): 19
-    pages accepted at A, mockups at A+1, each on its own row at its real base. `--dry-run`: exit
-    0, every step ok in order; each page at HEAD as at its own accepted commit; each status file's
+    pages accepted at A, mockups at A+1, each on its own row at its real base, published (publish:
+    the recorded realcase PR #90). Exit 0, every step ok in order; the pr line names #90, opened,
+    open, ready, at HEAD, body as written; origin's spec/live-loop reads HEAD, the head the
+    recording's PR read; each page at HEAD as at its own accepted commit; each status file's
     accepted_commit its spec's own (A for the 19, A+1 for mockups); one commit after the last,
-    the status files alone, its subject naming both commits; the body cites each acceptance with
-    its commit, 19 at A and one at A+1. The registry is byte-for-byte as the fixture wrote it: no
-    row registered again."""
+    the status files alone, its subject naming both commits; the body gh pr create sent cites each
+    acceptance with its commit, 19 at A and one at A+1; the only gh writes that pr create. The
+    registry is byte-for-byte as the fixture wrote it: no row registered again."""
     t = Target(s, "spec/live-loop")
     a, a1, _, hold = live_loop(t)
     registry = t.state / "spec-chat" / "hosting" / "default" / "registry.toml"
     rows = registry.read_bytes()
-    overlaps(s)
-    r = t.run(0, "--dry-run")
-    oks(r.out, DRY)
+    r, body = publish(t)
+    head = t.git("rev-parse", "HEAD")
+    pr = f"pr: ok #90 {LIVE_PR} (opened; open, ready, head {head[:12]}, body as written)"
+    assert pr in r.out.splitlines(), r.out
+    assert f"refs/heads/spec/live-loop {head}" in t.on_origin(), t.on_origin()
+    viewed = [x for x in json.loads(LIVE_TAPE.read_text()) if x["request"].startswith("pr view ")]
+    assert json.loads(viewed[-1]["out"])["headRefOid"] == head, viewed[-1]["out"]
     pages = {**dict.fromkeys(LIVE_PAGES, a), MOCKUPS: a1}
     for p, c in pages.items():
         assert t.git("diff", c, "HEAD", "--", p) == "", p
         status = json.loads((t.w / p.replace(".spec.html", ".status.json")).read_text())
         assert status["accepted_commit"] == c, (p, status)
-    assert t.first_parents(hold) == [t.git("rev-parse", "HEAD")]
+    assert t.first_parents(hold) == [head]
     files = t.git("show", "--name-only", "--format=", "HEAD").split()
     assert files == sorted(p.replace(".spec.html", ".status.json") for p in pages), files
     want = f"spec status: live-loop accepted at {a[:8]}, {a1[:8]}, 21 new criteria planned"
     assert t.git("log", "-1", "--format=%s") == want
-    body = r.out.split("the PR body:\n")[1].splitlines()
     cited = [x for x in body if x.startswith("Spec acceptance: ")]
     assert len(cited) == len(pages), body
     for p, c in pages.items():
         assert any(f"id spec:live-loop:p::{p}, commit {c}." in x for x in cited), (p, body)
+    writes = [x for x in s.gh.log() if x.startswith(WRITES)]
+    assert [x.split(" --")[0] for x in writes] == ["pr create"], writes
     assert registry.read_bytes() == rows, "a review row was registered again"
 
 
 def other_commit(s: Scratch) -> None:
     """issue-lifecycle#acceptance-spec-pr-other-commit on Spec Chat #25's shape (live_loop), whose
-    test fix and skill hold follow both acceptances. Before the run, a commit changing mockups away
-    from its accepted text: exit 1, `spec: refused: docs/specs/mockups.spec.html in HEAD differs
-    from its accepted commit <A+1>`, its fix restoring the accepted text (git checkout <A+1>),
-    nothing committed. That fix followed (a commit restoring it): `--dry-run` exits 0, every page
-    as accepted, and the body names each commit after an acceptance that is no page's own with
-    the files it changes: the test fix (tests/test_directions.sh), the skill hold
-    (skills/live-loop/SKILL.md), the edit and its restore (the mockups page), oldest first."""
+    test fix and skill hold follow both acceptances. First a commit changing mockups away from its
+    accepted text: exit 1, `spec: refused: docs/specs/mockups.spec.html in HEAD differs from its
+    accepted commit <A+1>`, its fix restoring the accepted text (git checkout <A+1>), nothing
+    committed, nothing pushed; that fix's checkout gives mockups its accepted bytes again. Then the
+    branch without that edit, published (publish: the recorded realcase PR #90): exit 0, origin's
+    spec/live-loop at HEAD, every page as accepted, and the body gh pr create sent names each
+    commit after an acceptance that is no page's own with the files it changes, oldest first: the
+    test fix (tests/test_directions.sh) and the skill hold (skills/live-loop/SKILL.md), then the
+    notes."""
     t = Target(s, "spec/live-loop")
     a, a1, fix, hold = live_loop(t)
     edited = t.commit("mockups edited after its Accept", {MOCKUPS: page("acceptance-x|Then x.")})
-    overlaps(s)
-    r = t.run(1, "--dry-run")
+    s.gh.store(
+        "tape.json", [r for r in json.loads(LIVE_TAPE.read_text()) if r["request"] == OVERLAP]
+    )
+    r = t.run(1, "--notes", str(t.notes))
     last = r.out.splitlines()[-1]
     want = f"spec: refused: {MOCKUPS} in HEAD differs from its accepted commit {a1[:12]}"
     assert last.startswith(want), r.out
     assert f"git checkout {a1[:12]} -- {MOCKUPS}" in last.split("; fix: ", 1)[1], r.out
     assert t.git("rev-parse", "HEAD") == edited
+    assert "refs/heads/spec/live-loop" not in t.on_origin(), t.on_origin()
     t.git("checkout", a1[:12], "--", MOCKUPS)
-    t.git("commit", "-q", "-m", "mockups: restore the accepted text", "-m", "Owners: none")
-    restore = t.git("rev-parse", "HEAD")
-    r = t.run(0, "--dry-run")
-    oks(r.out, DRY)
+    assert t.git("diff", a1, "--", MOCKUPS) == "", "the fix lost the accepted mockups"
+    t.git("reset", "-q", "--hard", hold)
+    r, body = publish(t, (OVERLAP,))
+    head = t.git("rev-parse", "HEAD")
+    assert f"refs/heads/spec/live-loop {head}" in t.on_origin(), t.on_origin()
     for p, c in {**dict.fromkeys(LIVE_PAGES, a), MOCKUPS: a1}.items():
         assert t.git("diff", c, "HEAD", "--", p) == "", p
-    body = r.out.split("the PR body:\n")[1].splitlines()
     named = [x for x in body if x.startswith("Commit ")]
-    assert [x.split(" ")[1] for x in named] == [fix, hold, edited, restore], body
-    assert named[0].endswith(f"changes {TEST_FIX}; every page stays as accepted."), named
-    assert named[1].endswith(f"changes {SKILL}; every page stays as accepted."), named
-    assert named[2].endswith(f"changes {MOCKUPS}; every page stays as accepted."), named
+    tail = "; every page stays as accepted."
+    assert named == [
+        f"Commit {fix} after the acceptance at {a1}, no page's own, changes {TEST_FIX}{tail}",
+        f"Commit {hold} after the acceptance at {a1}, no page's own, changes {SKILL}{tail}",
+    ], body
+    assert body[-1] == LIVE_NOTES.rstrip("\n"), body
 
 
 class Realcase(Target):

@@ -53,3 +53,16 @@ is a local bare repo. Output (exit 0): `demo.txt`: every step ok through commit;
 subject `accepted at e26dc396, dff7a274`; the body cites 19 acceptances at A e26dc396 and
 mockups at A+1 dff7a274, then names the test fix b169e60f (tests/test_directions.sh) and the
 skill hold fd9719a6 (skills/live-loop/SKILL.md).
+
+## The published spec PR (`record-live-loop-pr`, review rework)
+
+`evidence/gh1612-pages/record-live-loop-pr DIR` ran `octo-feather-spec-pr --notes notes.md` for
+real on the live-loop fixture against 0xTomDaniel/octo-feather-realcase (the fixture's base pushed
+there as `live-loop-base`), logging every gh call: the command pushed `spec/live-loop` at
+24ebf9cfa474 and opened PR #90
+(https://github.com/0xTomDaniel/octo-feather-realcase/pull/90), ready, body as written; its ci
+step found no run (the fixture has no workflow) and refused after 180 s. The tape,
+`tests/gate/kit/testkit/recordings/spec-pr-live-loop.json` (24 calls), is what
+`tests/gate/kit/spec_pr.py` `publish` and the verify drive's `pages-accepted` and `other-commit`
+replay, the ci step answered by `spec-pr-no-workflows.json` as `no_ci` does. PR #90 is left open
+on the realcase repository, as its earlier demo PRs are.
