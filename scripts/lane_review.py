@@ -306,8 +306,11 @@ def cmd_verdict(args: list[str]) -> int:
     if res:   # the review of a main merge's resolution alone (issue-lifecycle #lanes-one-head)
         _, files = merge_resolution(judged)
         marker = RESOLUTION_MARKER.format(judged.lower())
+        was = next((c.get("body") or "" for c in cast("list[dict[str, str]]", d["comments"] or [])
+                    if (c.get("body") or "").lstrip().startswith(marker)), "")
+        severe = kept_severe(posted_severe(was.split("\n### Findings", 1)[0]), severe_lines(findings))   # as verdict's
         body = (f"{marker}\n## Code review verdict: resolution of a main merge\n\nMerge: {judged}\nFiles: {', '.join(files)}\n"
-                f"PR head: {head}\nVerdict: {verdict}\n" + "".join(f"{c}\n" for c in [*cls, *severe_lines(findings)]) + shadow
+                f"PR head: {head}\nVerdict: {verdict}\n" + "".join(f"{c}\n" for c in [*cls, *severe]) + shadow
                 + f"\n### Findings\n\n{report.strip()}\n")
         out, said = post_comment(pr, repo, cast("list[dict[str, object]]", d["comments"]), marker, body, f"resolution verdict for {judged[:12]}")
         print(f"verdict: {said} ({verdict}, resolution of merge {judged[:12]})", file=sys.stderr)
@@ -441,53 +444,66 @@ def rewritten(body: str, lines: dict[str, str]) -> str:
 
 @no_traceback
 def cmd_follow_up(args: list[str]) -> int:
-    """`follow-up PR [--repo O/R]` (--help, follow-up): one issue per open severe unreachable block of PR's verdict
-    comment, filed through the target's tracker skill, the comment then naming it as closing that block."""
-    from tracker_calls import tracker
+    """`follow-up PR [--repo O/R]` (--help, follow-up): one issue per open severe unreachable block of PR's review
+    comments (its verdict comment and each resolution verdict), filed through the target's tracker skill, that comment
+    then naming it as closing that block."""
     args, repo = take_repo(args)
     if len(args) != 1:
         raise Refuse(f"usage: octo-feather-lane follow-up PR [--repo O/R] (got {' '.join(args) or 'nothing'})")
     pr = pr_number(args[0])
     d = verdict_comments(pr, repo)
     mine = [c for c in d["comments"] if c["body"].lstrip().startswith(MARKER)]
-    if len(mine) != 1:
-        raise Refuse(f"PR #{pr} has {len(mine)} review verdict comments, not one: post the verdict with "
-                     f"`octo-feather-lane verdict {pr} <head> <report>`" + (", or delete all but one" if mine else "")
-                     + "; nothing filed")
-    body = mine[0]["body"]
+    resolved = [c for c in d["comments"] if merge_ask.RESOLUTION_HEAD.match(c["body"].lstrip())]
+    if len(mine) > 1 or not [*mine, *resolved]:
+        raise Refuse(f"PR #{pr} has {len(mine)} review verdict comments and {len(resolved)} resolution verdicts: "
+                     f"post the verdict with `octo-feather-lane verdict {pr} <head> <report>`"
+                     + (", or delete all but one verdict comment" if mine else "") + "; nothing filed")
+    filed: list[str] = []
+    for c in [*mine, *resolved]:
+        filed += follow_up_comment(pr, repo, d, c)
+    if not filed:
+        print(f"follow-up: nothing to file: PR #{pr}'s review comments have no open severe unreachable block",
+              file=sys.stderr)
+    print("\n".join(filed))
+    return 0
+
+
+def follow_up_comment(pr: int, repo: str | None, d: VerdictComments, c: Comment) -> list[str]:
+    """Review comment C of PR (D its view): one issue filed per open severe unreachable block, then C rewritten to
+    name it, before the next (a rerun files nothing twice); the lines rewritten."""
+    from tracker_calls import tracker
+    marker = c["body"].lstrip().split("\n", 1)[0]   # the comment's own marker line, which post_comment finds it by
+    what = "verdict" if marker == MARKER else "resolution verdict"
+    body, url = c["body"], c["url"]
     header, _, report = body.partition("\n### Findings\n")
-    top = header.split(f"\n{merge_ask.ROUNDS}", 1)[0]
-    lines = posted_severe(top)
+    lines = posted_severe(header.split(f"\n{merge_ask.ROUNDS}", 1)[0])
     current = {severe_key(x): f for f in finding_lines(report)[0] for x in severe_lines([f])}
     todo = [x for x in lines if x.endswith(CLOSES + BY_REFUSAL) and severe_key(x) in current]
-    if not todo:
-        named = [x for x in lines if x.split(CLOSES, 1)[-1].startswith(FOLLOW_UP)]
-        print(f"follow-up: nothing to file: PR #{pr}'s verdict comment has no open severe unreachable block"
-              + (f" ({len(named)} closed by a follow-up issue already)" if named else ""), file=sys.stderr)
-        return 0
+    named = [x for x in lines if x.split(CLOSES, 1)[-1].startswith(FOLLOW_UP)]
+    if named and not todo:
+        print(f"follow-up: {what} {url}: {len(named)} block(s) closed by a follow-up issue already", file=sys.stderr)
     env = {"GH_REPO": repo} if repo else None
-    url = mine[0]["url"]
-    comments: list[Comment] = mine
+    comments: list[Comment] = [c]
     filed: dict[str, str] = {}
-    for x in todo:   # each filed, then the comment names it, before the next: a rerun files nothing twice
+    for x in todo:
         f = current[severe_key(x)]
         line = " | ".join([f"Finding: {f['mark']}", *(f"{k}: {f[k]}" for k in FINDING_KEYS if f[k])])
         text = (f"Follow-up of a severe unreachable review block of PR #{pr} (issue-lifecycle #lanes-review-findings): "
                 f"a refusal of its starting state cannot close it in the lane, so this issue holds its reproduction; "
-                f"the owner is told, not asked. Verdict comment: {url} (PR head {d['headRefOid']} onto {d['baseRefName']})\n\n{line}\n\n## The review report\n\n{report.strip()}\n")
+                f"the owner is told, not asked. Review comment: {url} (PR head {d['headRefOid']} onto "
+                f"{d['baseRefName']})\n\n{line}\n\n## The review report\n\n{report.strip()}\n")
         title = f"Severe unreachable: {f['class']} at {f['at']} (PR #{pr})"
         key = tracker("issue-create", "--title", title, "--body-file", "-", err=Refuse, env=env, stdin=text).strip()
         if not key or len(key.split()) != 1:
-            raise Refuse(f"issue-create printed {key[:200]!r}, no issue key: check the tracker; the verdict comment "
-                         f"names {len(filed)} follow-up(s) filed before it, rerun to file the rest")
+            raise Refuse(f"issue-create printed {key[:200]!r}, no issue key: check the tracker; the review comments "
+                         "name each follow-up filed before it, rerun to file the rest")
         filed[x] = f"{severe_key(x)}{CLOSES}{FOLLOW_UP}{key}"
         body = rewritten(body, filed)
-        post_comment(pr, repo, comments, MARKER, body, "verdict")
+        post_comment(pr, repo, comments, marker, body, what)
         comments = [Comment(body=body, url=url)]
-        print(f"follow-up: filed issue {key} for {severe_key(x)}; the verdict comment names it as closing that block",
+        print(f"follow-up: filed issue {key} for {severe_key(x)}; the {what} names it as closing that block",
               file=sys.stderr)
-    print("\n".join(filed.values()))
-    return 0
+    return list(filed.values())
 
 
 RANGE_LINE = re.compile(r"^Range:[ \t]*(.*?)\s*$")
@@ -769,7 +785,8 @@ stderr. Severe (owner's rule, #1586: told, not asked): a block with `severe:` is
 shown reachable (planted not none, or no flow) must ask `fix: refuse`, else refused (only a refusal of its state,
 with its test, closes it in that round), and the header carries one `Severe unreachable: <class> | at: <at> |
 from: <from> | severe: <kind> | closes: refusal of its starting state, with its test` line each, kept by later
-rounds (a later round only adds; a line `follow-up` rewrote keeps its issue); merge-ask and digest show them.
+rounds (a later round only adds; a line `follow-up` rewrote keeps its issue), a --resolution comment's by a
+later post for the same merge; merge-ask and digest show them.
 Precondition first (#1590): a robustness block asking `fix: recover` with no `seen: <url>` (an http(s) link to
 where its starting state was met for real) is refused, naming the finding and `fix: refuse` (the command refusing
 that state, naming what is in the way) as the fix to ask for. Each round of a blocking report keeps its robustness
@@ -817,18 +834,19 @@ The factory evals' field_lines fact runs it (scripts/octo-feather-qa).
 
 `follow-up` (issue-lifecycle #lanes-review-findings; the owner's rule on #1586: told, not asked) is run by the
 supervisor where a refusal of a severe unreachable block's starting state cannot close it in the lane. It reads
-the PR's one verdict comment (`gh pr view PR --json headRefOid,baseRefName,comments`, validated against
-schemas/gh-pr-verdict-comments.schema.json before it is read; none or several: refused, nothing filed). An open
-block: a header `Severe unreachable:` line (verdict, above) still closed by a refusal whose block is in the
+the PR's review comments (`gh pr view PR --json headRefOid,baseRefName,comments`, validated against
+schemas/gh-pr-verdict-comments.schema.json before it is read): its verdict comment and each --resolution
+verdict (several verdict comments, or no review comment at all: refused, nothing filed), each in turn. An open
+block: a header `Severe unreachable:` line (verdict, above) still closed by a refusal whose block is in that
 comment's report (its Finding line, as `fields` reads it; a block a later round dropped was closed by its
 refusal). For each, in order, it files one issue through the target's tracker skill's issue-create (never `gh
 issue create`; --repo given, in that repo through GH_REPO), titled `Severe unreachable: <class> at <at> (PR
-#<n>)`, its body the block's Finding line, then the report quoted under it (the reproduction), then edits the
+#<n>)`, its body the block's Finding line, then the report quoted under it (the reproduction), then edits that
 comment (gh api PATCH) so that line ends `| closes: follow-up issue <key>`, the report untouched; prints each
 rewritten line. merge-ask and digest show the line as it stands. Rerun: a line naming an issue is never filed
-again; none open prints `nothing to file` on stderr, exit 0. Exit 1 refused (gh's answer outside its schema, no or
-several verdict comments, issue-create failing or printing no key, gh failing), naming the fix; issues filed
-before a failure are named in the comment already.
+again; none open prints `nothing to file` on stderr, exit 0. Exit 1 refused (gh's answer outside its schema, several
+verdict comments or no review comment, issue-create failing or printing no key, gh failing), naming the fix;
+issues filed before a failure are named in their comments already.
 
 """,
 }
