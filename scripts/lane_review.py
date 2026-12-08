@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any, TypedDict, cast
 import lane_cli
 import merge_ask
 from eval_grading import DEFAULT_TIMEOUT
-from handoff_log import MalformedLineError, encode, lane_log, read_log
+from handoff_log import MalformedLineError, encode, lane_log, lane_logs, read_log
 from kit_env import kit_python
 from lane_cli import KIT, Refuse, gh, pr_number, pr_view, take_repo
 from merge_ask import (
@@ -33,7 +33,7 @@ from merge_ask import (
     outside,
     verdicts,
 )
-from tracker_calls import SHA, head_matches
+from tracker_calls import SHA, head_matches, utc
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -211,6 +211,192 @@ def log_shadow(pr: int, head: str, findings: list[dict[str, str | None]]) -> Non
     print(f"verdict: {len(notes)} shadow line(s) logged in {log}", file=sys.stderr)
 
 
+# --- escapes: a would-be note later met for real (issue-lifecycle #lanes-review-findings; comms #handoff-kind-escape;
+# the director's condition 1 on #1586: keyed by class and where, never class alone; #1591) ---
+
+Key = tuple[str, str]   # (class, where)
+
+
+def where_key(at: str) -> str:
+    """A finding's `at:` (or a log line's where) as an escape keys it: the path without `:<line>`, or the command."""
+    return AT_LINE.sub("", at.strip().strip("`"))
+
+
+@dataclasses.dataclass(frozen=True)
+class Logged:
+    """One hand-off log line of kind escape or shadow, with the lane log holding it."""
+
+    log: Path
+    line: dict[str, object]
+
+    @property
+    def key(self) -> Key:
+        return str(self.line["class"]), where_key(str(self.line["where"]))
+
+    @property
+    def when(self) -> dt.datetime:
+        return utc(self.line.get("at")) or dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+
+
+def logged(state: Path, kind: str) -> list[Logged]:
+    """Every KIND line (escape or shadow) with a string class and where, across every lane log of session STATE
+    (handoff_log.lane_logs); OSError or MalformedLineError on a log that cannot be read."""
+    return [Logged(log, x) for log in lane_logs(state) for x in read_log(log)[0]
+            if x.get("kind") == kind and isinstance(x.get("class"), str) and isinstance(x.get("where"), str)]
+
+
+def open_escapes(escapes: list[Logged]) -> dict[Key, list[Logged]]:
+    """Each escape key still open, its sightings (escape lines with no commit) logged after the key's last clear
+    (an escape line with a commit), oldest first: one cleared at the same instant stays cleared."""
+    cleared: dict[Key, dt.datetime] = {}
+    for e in escapes:
+        if "commit" in e.line:
+            cleared[e.key] = max(e.when, cleared.get(e.key, e.when))
+    out: dict[Key, list[Logged]] = {}
+    for e in sorted(escapes, key=lambda x: x.when):
+        if "commit" not in e.line and (e.key not in cleared or e.when > cleared[e.key]):
+            out.setdefault(e.key, []).append(e)
+    return out
+
+
+def read_book(state: Path, what: str) -> tuple[list[Logged], list[Logged]]:
+    """(escape lines, shadow lines) of every lane log of STATE; Refuse naming the log and WHAT was not done."""
+    try:
+        return logged(state, "escape"), logged(state, "shadow")
+    except (OSError, UnicodeDecodeError, MalformedLineError) as e:
+        raise Refuse(f"a lane log is unreadable ({e}), so the escapes cannot be read: fix that line, then rerun; {what}")
+
+
+def tripwire(pr: int, head: str, findings: list[dict[str, str | None]]) -> tuple[list[dict[str, str | None]], list[dict[str, str]]]:
+    """(FINDINGS with no block labelled a would-be note at an open escape's class and where, the escapes this review
+    meets for real: each block with `seen: <url>` whose class and where an earlier would-be note had, a shadow line of
+    any lane but this review's own (PR and HEAD), unless an open escape there has that evidence already). Read from
+    every lane log of the caller's session state."""
+    escapes, shadows = read_book(lane_cli.state_dir(), "nothing posted")
+    noted = {s.key for s in shadows if (s.line.get("pr"), s.line.get("head")) != (pr, head)}
+    seen = open_escapes(escapes)
+    met: list[dict[str, str]] = []
+    for f in findings:
+        if f["mark"] != "block" or not f["seen"] or not SEEN.fullmatch(f["seen"]):
+            continue
+        key = (cast("str", f["class"]), where_key(cast("str", f["at"])))
+        if key in noted and f["seen"] not in {str(e.line.get("evidence")) for e in seen.get(key, [])}:
+            met.append({"class": key[0], "where": key[1], "evidence": f["seen"]})
+    shut = {*seen, *((m["class"], m["where"]) for m in met)}
+    out = [{**f, "would_be_note": None} if (f["class"], where_key(cast("str", f["at"]))) in shut else f for f in findings]
+    return out, list({json.dumps(m, sort_keys=True): m for m in met}.values())
+
+
+def log_escapes(met: list[dict[str, str]]) -> None:
+    """Append one `escape` line per escape MET to the lane log HERDR_PANE_ID supervises (comms #handoff-kind-escape),
+    or say on stderr why none was written."""
+    if not met:
+        return
+    pane = os.environ.get("HERDR_PANE_ID", "")
+    log = lane_log(lane_cli.state_dir(), pane) if pane else None
+    if log is None:
+        print(f"verdict: {len(met)} escape line(s) not logged ({', '.join(m['class'] + ' at ' + m['where'] for m in met)}): "
+              f"this pane ({pane or 'no HERDR_PANE_ID'}) supervises no lane record in $(octo-feather-state)/lanes; record "
+              "each with `octo-feather-lane escape <lane> <class> <where> <evidence url>`", file=sys.stderr)
+        return
+    append(log, [{"kind": "escape", **m} for m in met])
+    for m in met:
+        print(f"verdict: escape of class {m['class']} at {m['where']} (seen {m['evidence']}) logged in {log}", file=sys.stderr)
+
+
+def append(log: Path, lines: list[dict[str, object]]) -> None:
+    """LINES, each stamped `at` now, appended to LOG in one write (handoff_log.encode)."""
+    at = f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    with log.open("a", encoding="utf-8") as out:
+        out.write("".join(encode({"at": at, **x}) + "\n" for x in lines))
+
+
+def default_branch() -> str:
+    """origin's default branch here, as a ref: origin/HEAD's target, else origin/main."""
+    rc, ref = git("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD", ok=(0, 1, 128))
+    return ref.strip() if not rc and ref.strip() else "origin/main"
+
+
+def touched(sha: str) -> list[str]:
+    """The files commit SHA changes against its first parent (a root commit: every file it holds)."""
+    parents = git("rev-list", "--parents", "-n", "1", sha)[1].split()[1:]
+    args = ("diff", "--name-only", "--no-renames", parents[0], sha) if parents else ("ls-tree", "-r", "--name-only", sha)
+    return [x for x in git(*args)[1].splitlines() if x]
+
+
+@no_traceback
+def cmd_escape(args: list[str]) -> int:
+    """`escape LANE CLASS WHERE EVIDENCE` records one by hand; `escape --clear CLASS WHERE COMMIT [--file PATH]` clears
+    an open one (--help, escape)."""
+    if args[:1] == ["--clear"]:
+        return clear_escape(args[1:])
+    if len(args) != 4:
+        raise Refuse("usage: octo-feather-lane escape LANE CLASS WHERE EVIDENCE | escape --clear CLASS WHERE COMMIT "
+                     f"[--file PATH] (got {' '.join(args) or 'nothing'})")
+    lane, cls, at, evidence = (a.strip() for a in args)
+    if not lane_cli.NAME.fullmatch(lane) or lane.endswith((".toml", ".jsonl")):
+        raise Refuse(f"LANE must be the lane record's name without .toml, e.g. gh12 (got {lane!r}); nothing recorded")
+    where = where_key(at)
+    if not cls or not where or "|" in cls + where:
+        raise Refuse(f"CLASS and WHERE must be the block's class tag and its `at:` (got {cls!r}, {at!r}); nothing recorded")
+    if not SEEN.fullmatch(evidence):
+        raise Refuse(f"EVIDENCE must be an http(s) link to where it was met for real (got {evidence!r}); nothing recorded")
+    state = lane_cli.state_dir()
+    record = state / "lanes" / f"{lane}.toml"
+    if not record.is_file():
+        raise Refuse(f"no open lane {lane}: {record} does not exist; name an open lane's record; nothing recorded")
+    escapes = read_book(state, "nothing recorded")[0]
+    if evidence in {str(e.line.get("evidence")) for e in open_escapes(escapes).get((cls, where), [])}:
+        print(f"escape: class {cls} at {where} is open with that evidence already; nothing recorded", file=sys.stderr)
+        return 0
+    log = record.with_suffix(".handoffs.jsonl")
+    append(log, [{"kind": "escape", "class": cls, "where": where, "evidence": evidence}])
+    print(f"escape: class {cls} at {where} (seen {evidence}) logged in {log}", file=sys.stderr)
+    return 0
+
+
+def clear_escape(args: list[str]) -> int:
+    file = None
+    if "--file" in args and args.index("--file") + 1 < len(args):
+        i = args.index("--file"); file = args[i + 1].strip().strip("/"); args = args[:i] + args[i + 2:]
+    if len(args) != 3 or not SHA.fullmatch(args[2]) or file == "":
+        raise Refuse(f"usage: octo-feather-lane escape --clear CLASS WHERE COMMIT [--file PATH], COMMIT a commit sha (got "
+                     f"{' '.join(args) or 'nothing'})")
+    cls, where, want = args[0].strip(), where_key(args[1]), args[2]
+    state = lane_cli.state_dir()
+    escapes = read_book(state, "nothing recorded")[0]
+    sightings = open_escapes(escapes).get((cls, where))
+    if not sightings:
+        keys = ", ".join(f"{c} at {w}" for c, w in open_escapes(escapes)) or "none"
+        raise Refuse(f"no open escape of class {cls} at {where} in {state / 'lanes'} (open: {keys}); nothing recorded")
+    if git("cat-file", "-e", f"{want}^{{commit}}", ok=(0, 1, 128))[0]:
+        raise Refuse(f"commit {want} is not in this repo: run it in the repo's checkout after git fetch origin; nothing recorded")
+    sha = git("rev-parse", f"{want}^{{commit}}")[1].strip()
+    main = default_branch()
+    if git("rev-parse", "--verify", "-q", f"{main}^{{commit}}", ok=(0, 1, 128))[0]:
+        raise Refuse(f"no {main} here, the default branch: git fetch origin, then rerun; nothing recorded")
+    if git("merge-base", "--is-ancestor", sha, main, ok=(0, 1))[0]:
+        raise Refuse(f"commit {sha[:12]} is not on {main}, the default branch: an escape clears when its refusal reaches "
+                     "main; name the commit on main adding the refusal and its test (git fetch origin first); nothing recorded")
+    is_path = not git("cat-file", "-e", f"{sha}:{where}", ok=(0, 1, 128))[0]
+    if is_path and file:
+        raise Refuse(f"{where} is a path in {sha[:12]}'s tree: --file names the file holding a public command's "
+                     "decision; drop it; nothing recorded")
+    if not is_path and not file:
+        raise Refuse(f"{where} is no path in {sha[:12]}'s tree, so a public command: name the file holding its decision "
+                     "with --file PATH; nothing recorded")
+    path = cast("str", file) if file else where
+    files = touched(sha)
+    if not any(x == path or x.startswith(path.rstrip("/") + "/") for x in files):
+        raise Refuse(f"commit {sha[:12]} does not touch {path} (it changes {', '.join(files[:8]) or 'nothing'}"
+                     f"{', ...' if len(files) > 8 else ''}): name the commit on {main} adding the refusal at {path} "
+                     "and its test; nothing recorded")
+    last = sightings[-1]
+    append(last.log, [{"kind": "escape", "class": cls, "where": where, "evidence": last.line.get("evidence"), "commit": sha}])
+    print(f"escape: class {cls} at {where} cleared by {sha[:12]} on {main}; logged in {last.log}", file=sys.stderr)
+    return 0
+
+
 def cmd_fields(args: list[str]) -> int:
     if len(args) != 1:
         raise Refuse(f"usage: octo-feather-lane fields REPORT|- (got {' '.join(args) or 'nothing'})")
@@ -280,7 +466,6 @@ def cmd_verdict(args: list[str]) -> int:
             "(issue-lifecycle #lanes-review-findings); write `fix: refuse` (where a refusal cannot close it, the "
             "supervisor files its follow-up with `octo-feather-lane follow-up PR` after the verdict is posted)"
             for f in findings if f["severe"] and unreachable(f) and f["fix"] != "refuse"]
-    shadow = "".join(f"{s}\n" for s in shadow_lines(findings))
     if why:
         raise Refuse("; ".join(why) + "; fix the report, then rerun")
     proxy = [c for c in cls if c.endswith("| class: proxy")]
@@ -303,6 +488,8 @@ def cmd_verdict(args: list[str]) -> int:
         raise Refuse(f"HEAD {want} is {'ambiguous among the commits' if at else 'not a commit'} of PR #{pr} (head {head[:12]}): "
                      f"push the reviewed head, or name the head the review judged in full")
     judged = at[0]
+    findings, met = tripwire(pr, judged, findings)
+    shadow = "".join(f"{s}\n" for s in shadow_lines(findings))
     if res:   # the review of a main merge's resolution alone (issue-lifecycle #lanes-one-head)
         _, files = merge_resolution(judged)
         marker = RESOLUTION_MARKER.format(judged.lower())
@@ -316,6 +503,7 @@ def cmd_verdict(args: list[str]) -> int:
         print(f"verdict: {said} ({verdict}, resolution of merge {judged[:12]})", file=sys.stderr)
         if said != "unchanged":   # a rerun posting the same comment logs nothing again
             log_shadow(pr, judged, findings)
+        log_escapes(met)   # a rerun too: met holds none already logged
         print(out)
         return 0
     mine = [c for c in cast("list[dict[str, str]]", d["comments"] or []) if (c.get("body") or "").lstrip().startswith(MARKER)]
@@ -339,6 +527,7 @@ def cmd_verdict(args: list[str]) -> int:
     print(f"verdict: {said} ({verdict}, head {judged[:12]})", file=sys.stderr)
     if said != "unchanged":
         log_shadow(pr, judged, findings)
+    log_escapes(met)   # a rerun too: met holds none already logged
     tell_precondition(pr, judged, rounds)   # a rerun too: the lane log says what was told
     print(out)
     return 0
@@ -797,6 +986,13 @@ blocked on it) through the kit's `herdr-say --timeout 20 --parent`, then appends
 class, rounds, head: comms #handoff-kind-precondition) to the lane log found as for `shadow`; a class that log
 holds for the PR and this round's head is not sent again (a rerun sends and logs nothing more). No lane log:
 nothing sent, said on stderr; a send that fails: exit 1 naming it, nothing logged, the same verdict's rerun sends it.
+Escapes (#1591; `escape`, below): verdict reads every lane log of the session (lanes/*.handoffs.jsonl, then
+lanes/archive/*.handoffs.jsonl; one unreadable: exit 1, nothing posted). A block of a class at a where (its `at:`,
+`:<line>` dropped) with an open escape of that class there is labelled no would-be note, in any lane; the same class
+elsewhere still is. A block with `seen: <url>` whose class and where a `shadow` line of another review (any lane;
+not this PR and head) already has records one `escape` line (class, where, evidence: the url; comms
+#handoff-kind-escape) in the lane log found as for `shadow`, that block then labelled no would-be note either; one
+open there with that url already: none (a rerun logs nothing more). No lane log: nothing written, said on stderr.
 HEAD is the head the review judged, H, a commit
 of the PR (7+ hex prefix); the comment names it (`Head:`) and the PR's head when posted (`PR head:`).
 Review rounds (rule: issue-lifecycle #lanes-one-head, #acceptance-verdict-covers-lane): the report's one `Range:`
@@ -825,6 +1021,26 @@ for a block that stays one and for a note; shadow and severe: the Would be note,
 refusals of their form, the blocking report with no block aside); "fields" {Name: [value...]} for every
 other `Name: value` line in scope (Name: a capital, then letters or -, in words one space apart: `Prior art`). Exit 0; 1 on an unreadable report.
 The factory evals' field_lines fact runs it (scripts/octo-feather-qa).
+
+""",
+    "escape": """\
+  octo-feather-lane escape LANE CLASS WHERE EVIDENCE
+                                   record by hand one escape: a would-be note of CLASS at WHERE met for real
+  octo-feather-lane escape --clear CLASS WHERE COMMIT [--file PATH]
+                                   clear the open escape of CLASS at WHERE: its refusal reached main in COMMIT
+
+`escape` (issue-lifecycle #lanes-review-findings; the line: comms #handoff-kind-escape) keeps the escapes `verdict`
+reads (verdict, Escapes, above), keyed by class and where, never class alone. WHERE is a path (`:<line>` dropped) or
+a public command, as a Finding line's `at:`. Recording appends one `escape` line (class, where, evidence) to lanes/
+LANE.handoffs.jsonl; refused: no record lanes/LANE.toml, EVIDENCE no http(s) link; one open there with that
+evidence: nothing recorded, exit 0. An escape is open while a sighting (a line with no commit) is logged after the
+last clear of its class and where, across every lane log. --clear, run in the target's checkout, appends one
+`escape` line with commit (the full sha) and the evidence it clears to the log of the newest open sighting. Refused,
+nothing recorded, naming why: no open escape of CLASS at WHERE; COMMIT not a commit here; COMMIT not on origin's
+default branch (origin/HEAD's target, else origin/main; git fetch origin first); COMMIT not touching WHERE (a file
+it changes against its first parent is WHERE or under it); WHERE no path in COMMIT's tree with no --file (a public
+command: --file names the file holding its decision, which COMMIT must touch); --file with WHERE a path. The
+report counts and lists them (report). Exit 0 recorded, 1 refused.
 
 """,
     "follow-up": """\

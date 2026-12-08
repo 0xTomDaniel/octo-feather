@@ -36,6 +36,14 @@ def lane_log(state: Path, pane: str) -> Path | None:
     return lane.with_suffix(".handoffs.jsonl") if lane is not None else None
 
 
+def lane_logs(state: Path) -> list[Path]:
+    """Every lane's hand-off log in session STATE: the open lanes' (lanes/*.handoffs.jsonl),
+    then the archived ones' (lanes/archive/*.handoffs.jsonl), each by name."""
+    lanes = state / "lanes"
+    archived = sorted((lanes / "archive").glob("*.handoffs.jsonl"))
+    return [*sorted(lanes.glob("*.handoffs.jsonl")), *archived]
+
+
 def supervisor(record: Path) -> object:
     """The lane RECORD's `supervisor`, or None when it is unreadable."""
     try:

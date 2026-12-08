@@ -11,7 +11,8 @@ cost), #acceptance-report-gate-time (lane-a: its PR's last gate run beside its r
 a failed full run and a subset run on an earlier PR commit kept out; lane-b: a subset run on its PR
 head never stands in for a gate run, and its repo's main line with no tier, written before runners
 recorded one, counts), #acceptance-report-reflection, #acceptance-report-owner-caught-headline,
-#acceptance-report-gate-budget, #acceptance-report-skill-reach, as the expected reports
+#acceptance-report-gate-budget, #acceptance-report-skill-reach, #acceptance-report-review-notes
+(review_notes, below; #1591), as the expected reports
 (tests/fixtures/lane-report/expected*.txt) and each scenario below state them; the report never
 changes the state dir or the session files, and exits 0 whatever it cannot read.
 
@@ -348,5 +349,63 @@ def skill_reach(s: Scratch) -> None:
     assert "unread: Pi session --w-b--/review-1.jsonl" in ls, f"unreadable session: {ls}"
 
 
+# review_notes's lines (comms #report-review-notes): lane-a and lane-c's logs, two classes each.
+URL_A = "https://github.com/0xTomDaniel/octo-feather/issues/1462"
+URL_C = "https://github.com/0xTomDaniel/octo-feather/issues/1463"
+CLEARED = "0123456789abcdef0123456789abcdef01234567"
+NOTES_A = [
+    {"kind": "finding", "source": "code-review", "class": "stale-doc", "blocking": False},
+    {"kind": "finding", "source": "code-review", "class": "stale-doc", "blocking": False},
+    {"kind": "finding", "source": "code-review", "class": "stale-doc", "blocking": True},
+    {
+        "kind": "shadow",
+        "pr": 943,
+        "head": "6f48fa1",
+        "class": "partial-promotion",
+        "where": "app.py",
+    },
+    {"kind": "escape", "class": "partial-promotion", "where": "app.py", "evidence": URL_A},
+]
+NOTES_C = [
+    {"kind": "finding", "source": "code-review", "class": "partial-promotion", "blocking": False},
+    {"kind": "finding", "source": "qc", "class": "lost-edit", "blocking": False},
+    {"kind": "shadow", "pr": 946, "head": "30466b8", "class": "lost-edit", "where": "app.py:4"},
+    {"kind": "escape", "class": "lost-edit", "where": "app.py", "evidence": URL_C},
+    {
+        "kind": "escape",
+        "class": "lost-edit",
+        "where": "app.py",
+        "evidence": URL_C,
+        "commit": CLEARED,
+    },
+]
+REVIEW_NOTES = f"""\
+review notes (per open lane and class: notes, would-be notes, escapes; hand-off logs):
+  lane lane-a class partial-promotion: notes 0, would-be notes 1, escapes 1
+  lane lane-a class stale-doc: notes 2, would-be notes 0, escapes 0
+  lane lane-c class lost-edit: notes 0, would-be notes 1, escapes 1
+  lane lane-c class partial-promotion: notes 1, would-be notes 0, escapes 0
+escapes (lanes/*.handoffs.jsonl, lanes/archive/*.handoffs.jsonl):
+  open: class partial-promotion at app.py, seen {URL_A} (lane lane-a, 2026-10-23T09:04:00Z (AGE ago))
+  cleared: class lost-edit at app.py by {CLEARED[:12]} (lane lane-c, 2026-10-23T09:04:00Z (AGE ago))"""  # noqa: E501
+
+
+def review_notes(s: Scratch) -> None:
+    """comms#acceptance-report-review-notes: two open lanes' logs (lane-a, lane-c) holding code
+    review notes, would-be notes (shadow lines) and escapes of two classes each, lane-c's escape
+    cleared; a qc note and a blocking finding not counted: the report's block counts each per lane
+    and class and lists the open escape with its class and where, then the cleared one."""
+    r = Report(s)
+    for name, lines in (("lane-a", NOTES_A), ("lane-c", NOTES_C)):
+        with (r.state / "lanes" / f"{name}.handoffs.jsonl").open("a") as f:
+            for n, d in enumerate(lines):
+                f.write(json.dumps({"at": f"2026-10-23T09:0{n}:00Z"} | d) + "\n")
+    r.remade()
+    ls = r.report().split("\n")
+    i = ls.index(next(x for x in ls if x.startswith("review notes")))
+    got = "\n".join(AGE.sub("(AGE ago)", x) for x in ls[i : i + 8])
+    assert got == REVIEW_NOTES, f"review notes: want\n{REVIEW_NOTES}\ngot\n{got}"
+
+
 if __name__ == "__main__":
-    main(expected, gate_budget, headline, skill_reach)
+    main(expected, gate_budget, headline, skill_reach, review_notes)
