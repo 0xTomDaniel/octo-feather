@@ -23,7 +23,17 @@ spawn_preferred (the demo) reads each spawned role's scope members' oom_score_ad
 class's value from the director's ruling on #1557, above the user manager's; oom_one_child sets a
 64 MiB MemoryMax (no swap) on one live agent scope, and a child of its pane allocating past it is
 killed by the kernel there, alone, while that agent's shell, its scope, a sibling scope and the
-user manager live on."""
+user manager live on.
+
+An agent's memory peak at its close and park (#1605; the record and its file: herdr_scope.py
+close, octo-feather-scratch --help, Space): close_peak (the demo) closes a spawned implementer
+whose Pi stand-in holds 64 MiB; close_space_peaks closes a space of an implementer and a
+supervisor, each recorded, and `octo-feather-scratch need worker` the same after as before
+(a worker run measured, worker the implementer's class); park_owned's park records ended park;
+close_unreadable puts the pane's own scope in a slice without the memory controller
+(MemoryAccounting=no: no memory.peak, as a kernel before 5.19; exit 77, skipped, where the user
+manager gives it the controller anyway), and close_owned's pane has no
+Pi (no role): each named, nothing recorded; close_unowned records nothing."""
 
 from __future__ import annotations
 
@@ -43,6 +53,33 @@ if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
 ASSETS = ROOT / ".agents" / "skills" / "herdr-comms" / "assets"
+SCRATCH = str(ROOT / "scripts" / "octo-feather-scratch")
+MIB = 1 << 20
+# A Pi stand-in holding 64 MiB, its pid written to READY once it holds it.
+HOLD = "import os, time; b = b'\\1' * (64 << 20); open(os.environ['READY'], 'w').write(str(os.getpid())); time.sleep(300)"  # noqa: E501
+
+
+def peak_lines(s: Scratch) -> list[dict[str, object]]:
+    """The scratch peaks file's lines (octo-feather-scratch --help, Space: the state dir, under
+    the scenario's HOME); [] with none."""
+    f = s.home / ".local" / "state" / "octo-feather" / "scratch-peaks.jsonl"
+    lines = f.read_text().splitlines() if f.is_file() else []
+    return [cast("dict[str, object]", json.loads(x)) for x in lines]
+
+
+def pi_in(s: Scratch, d: Path, pane: str) -> None:
+    """A Pi stand-in (HOLD) typed into spawned PANE of world D, so its shell's child in its scope,
+    with the role and session herdr-spawn gave the tab, and named as PANE's Pi to Herdr."""
+    env = cast("dict[str, str]", json.loads((d / "agents.json").read_text())[pane]["env"])
+    session = env["OCTO_FEATHER_SESSION_ID"]
+    ready = s.root / f"pi-{pane}"
+    tagged = f"OCTO_FEATHER_ROLE={env['OCTO_FEATHER_ROLE']} OCTO_FEATHER_SESSION_ID={session}"
+    run = f'exec env READY="{ready}" {tagged} "{sys.executable}" -c "{HOLD}" --session-id {session}'
+    (d / f"run-{pane}").write_text(run + "\n")
+    pi = read_pid(ready)
+    agents = json.loads((d / "agents.json").read_text())
+    agents[pane]["pi_pid"] = pi
+    (d / "agents.json").write_text(json.dumps(agents))
 
 
 def world(s: Scratch, agents: Mapping[str, Mapping[str, object]]) -> Path:
@@ -305,12 +342,17 @@ def close_owned(s: Scratch) -> None:
         assert scope_of(job) == cg, (scope_of(job), cg)
         pane = {"name": "", "pane_id": "w1:p1", "workspace_id": "w1", "tab_id": "w1:t1"}
         world(s, {"w1:p1": pane | {"agent_status": "none", "shell_pid": shell.pid}})
-        out = s.run([str(ASSETS / "herdr-close"), "w1:t1"]).out
-        show(f"herdr-close w1:t1: {out}")
+        ran = s.run([str(ASSETS / "herdr-close"), "w1:t1"])
+        out = ran.out
+        show(f"herdr-close w1:t1: {out}; {ran.err}")
         head, killed = out.rsplit(" killed=", 1)
+        killed, peak = killed.split(" memory_peak=w1:p1=")
         assert head == "tab=w1:t1 tab_close_rc=0", out
         assert killed.isdigit(), out
         assert int(killed) >= 1, out
+        assert int(peak) > 0, out
+        assert "herdr-close: w1:p1's memory peak not recorded: " in ran.err, ran.err
+        assert not peak_lines(s), peak_lines(s)
         assert gone(job), f"the agent's detached job {job} still runs"
         assert alive(foreign.pid), "the foreign tagged process was ended"
     finally:
@@ -328,6 +370,7 @@ def close_unowned(s: Scratch) -> None:
         out = s.run([str(ASSETS / "herdr-close"), "w1:t1"]).out
         assert out == "tab=w1:t1 tab_close_rc=0 killed=0 unowned=w1:p1", out
         assert "tab close w1:t1" in (d / "log").read_text().splitlines()
+        assert not peak_lines(s), peak_lines(s)
         assert active(unit), f"{unit} was stopped"
         assert alive(job), "close swept a job beside an unowned pane"
         show(f"herdr-close w1:t1 over an unowned pane: {out}")
@@ -431,6 +474,7 @@ def park_owned(s: Scratch) -> None:
         line = parked_ok(out, wt)
         assert "tab close w1:t1" in (d / "log").read_text().splitlines()
         assert err.startswith("tab=w1:t1 tab_close_rc=0 killed="), err
+        parked_peak(s, err, unit)
         assert gone(pi), "Pi still runs"
         assert gone(shell.pid), "its scope still runs"
         assert alive(other.pid), "the foreign tagged process was ended"
@@ -442,6 +486,16 @@ def park_owned(s: Scratch) -> None:
         if resumed:
             g = json.loads((s.root / "herdr" / "agents.json").read_text())[resumed]
             stop(scope_of(int(g["shell_pid"])))
+
+
+def parked_peak(s: Scratch, err: str, unit: str) -> None:
+    """Park's report ERR names w1:p1's memory peak, and the peaks file's last line records it,
+    its scope UNIT, ended park."""
+    peak = int(err.split(" memory_peak=w1:p1=", 1)[1].split(maxsplit=1)[0])
+    want = {"role": "implementer", "class": "worker", "pane": "w1:p1", "session": "S1"}
+    want |= {"scope": unit, "memory_peak": peak, "ended": "park"}
+    last = peak_lines(s)[-1]
+    assert {k: last.get(k) for k in want} == want, last
 
 
 def resume(s: Scratch, d: Path, line: dict[str, str]) -> str:
@@ -556,6 +610,108 @@ def park_malformed(s: Scratch) -> None:
         pi.kill()
 
 
+def close_peak(s: Scratch) -> None:
+    """The demo: `herdr-close TAB` of a spawned implementer, its Pi holding 64 MiB."""
+    d = world(s, {})
+    s.identity()
+    pane, _, cg = spawn(s, d, "implementer", "implementer-gh1")
+    try:
+        pi_in(s, d, pane)
+        g = json.loads((d / "agents.json").read_text())[pane]
+        out = s.run([str(ASSETS / "herdr-close"), g["tab_id"]]).out
+        show(f"herdr-close {g['tab_id']}: {out}")
+        fields = dict(x.split("=", 1) for x in out.split())
+        assert fields["tab_close_rc"] == "0", out
+        shown, peak = fields["memory_peak"].rsplit("=", 1)
+        assert shown == pane, out
+        assert int(peak) >= 64 * MIB, out
+        last = peak_lines(s)[-1]
+        show(f"peaks file's last line: {json.dumps(last)}")
+        want = {"role": "implementer", "class": "worker", "pane": pane}
+        want |= {"session": g["env"]["OCTO_FEATHER_SESSION_ID"], "scope": cg.rsplit("/", 1)[1]}
+        want |= {"memory_peak": int(peak), "ended": "close"}
+        assert {k: last.get(k) for k in want} == want, last
+        assert isinstance(last["at"], str), last
+    finally:
+        stop(cg)
+
+
+def need_line(s: Scratch, kind: str) -> str:
+    """`octo-feather-scratch need KIND`'s need line."""
+    out = s.run([SCRATCH, "need", kind]).out
+    return next(x for x in out.splitlines() if x.startswith("need: "))
+
+
+def close_space_peaks(s: Scratch) -> None:
+    """`herdr-close w1` over a spawned implementer and supervisor records each; a worker run's
+    need is unchanged by their lines."""
+    d = world(s, {})
+    s.identity()
+    made: list[str] = []
+    try:
+        panes: dict[str, str] = {}
+        for role in ("implementer", "supervisor"):
+            pane, _, cg = spawn(s, d, role, f"{role}-gh1")
+            made.append(cg)
+            panes[pane] = role
+            pi_in(s, d, pane)
+        write = ["sh", "-c", 'head -c 3000000 /dev/zero > "$TMPDIR/f"']
+        s.run([SCRATCH, "run", "worker", "--", *write])
+        before = need_line(s, "worker")
+        out = s.run([str(ASSETS / "herdr-close"), "w1"]).out
+        show(f"herdr-close w1: {out}")
+        shown = dict(x.rsplit("=", 1) for x in out.split(" memory_peak=", 1)[1].split(","))
+        lines = peak_lines(s)[-2:]
+        show("".join(f"peaks line: {json.dumps(x)}\n" for x in lines).rstrip())
+        got = {str(x["pane"]): (x["role"], x["class"], x["ended"], x["memory_peak"]) for x in lines}
+        classes = {"implementer": "worker", "supervisor": "supervisor"}
+        want = {p: (r, classes[r], "close", int(shown[p])) for p, r in panes.items()}
+        assert got == want, (got, want)
+        assert all(int(v) >= 64 * MIB for v in shown.values()), out
+        after = need_line(s, "worker")
+        show(f"need worker, before and after: {before}")
+        assert after == before, (before, after)
+    finally:
+        stop(*made)
+
+
+def close_unreadable(s: Scratch) -> None:
+    """`herdr-close w1:t1` over an owned pane, its Pi a herdr-spawn session, whose scope has no
+    memory.peak: closed, named, nothing recorded."""
+    tag = secrets.token_hex(4)
+    unit, part = f"octo-feather-agent-w1:p1-{tag}.scope", f"octofeathertest{tag}.slice"
+    # The slice's name holds no dash: each would nest it in a parent slice its stop leaves behind.
+    pi_file = s.root / "pi"
+    run = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit", unit]
+    run += ["--slice", part, "-p", "MemoryAccounting=no"]
+    script = '"$@" & echo $! >"$0"; exec sleep 300'
+    world(s, {})
+    env = s.env | TAB_ENV | {"OCTO_FEATHER_SESSION_ID": "S1"}
+    shell = subprocess.Popen(
+        [*run, "sh", "-c", script, str(pi_file), *PI, "--session-id", "S1"], env=env
+    )
+    try:
+        pi = read_pid(pi_file)
+        cg = scope_of(shell.pid)
+        assert cg.endswith(f"/{unit}"), cg
+        if Path(f"/sys/fs/cgroup{cg}/memory.peak").exists():  # the premise unmet: skipped (77)
+            show(f"skipped: this user manager gives {cg} the memory controller anyway")
+            sys.exit(77)
+        world(s, {"w1:p1": PANE | {"agent_status": "idle", "shell_pid": shell.pid, "pi_pid": pi}})
+        ran = s.run([str(ASSETS / "herdr-close"), "w1:t1"])
+        show(f"herdr-close w1:t1, no memory.peak: {ran.out}; {ran.err}")
+        assert ran.out.startswith("tab=w1:t1 tab_close_rc=0 killed="), ran.out
+        assert ran.out.endswith(" memory_peak=w1:p1=unreadable"), ran.out
+        assert "herdr-close: w1:p1's memory peak not recorded: " in ran.err, ran.err
+        assert "memory.peak unreadable" in ran.err, ran.err
+        assert not peak_lines(s), peak_lines(s)
+    finally:
+        shell.kill()
+        stop(f"/{unit}")
+        subprocess.run(["systemctl", "--user", "stop", part], check=False, capture_output=True)  # noqa: S607
+
+
+PEAK = (close_peak, close_space_peaks, close_unreadable)
 PARK = (park_owned, park_unowned, park_foreign, park_refused, park_malformed)
 
 if __name__ == "__main__":
@@ -568,5 +724,6 @@ if __name__ == "__main__":
         close_owned,
         close_unowned,
         close_foreign,
+        *PEAK,
         *PARK,
     )

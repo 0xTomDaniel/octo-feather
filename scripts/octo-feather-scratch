@@ -36,6 +36,10 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       Prints the root of KIND kept for checkout DIR (a worktree), made when it has none: state
       that outlives each run in DIR, as a verify skill's run state and evidence do, one root per
       KIND and DIR. It stays while DIR exists; once DIR is gone the sweep removes it, naming it.
+  octo-feather-scratch agent-peak --role R --class C --pane P --session S --scope UNIT
+                                  --memory-peak BYTES --ended close|park
+      Appends one agent line to PEAKS (Space, An agent's line): herdr-close's, as it closes or
+      parks an agent (herdr-comms herdr_scope.py, close). Exit 0, or 74 the file unwritten, named.
 
 Agent roots (#1514): a factory agent's TMPDIR for its life, kind agent, keyed by its Pi session
 (SESSION: one path component), its pane in the marker; herdr-spawn, herdr-close and park drive it
@@ -115,6 +119,9 @@ root. Neither the need nor the check reserves space for runs already going besid
 holds too memory_peak, beside its disk peak: the run scope's cgroup v2 memory.peak as CMD ends
 (Run scope), the most memory CMD and all it started held at once, in bytes; null when the run had
 no scope of its own or the file was unreadable (Run scope, the bounds).
+An agent's line (#1605): at (UTC), role, class (its [oom_score_adj] class), pane, session, scope
+(its agent scope's unit), memory_peak (that scope's cgroup v2 memory.peak in bytes, read before it
+stopped), ended (close or park); it holds no kind, so no KIND's need counts it.
 
 Run scope (#1597; owner ruling 2026-12-07 #1541: an out-of-memory kill inside a run takes the run,
 never its agent's Pi, a sibling agent or the user manager). A run's CMD runs in its own transient
@@ -162,7 +169,10 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 ENV = "OCTO_FEATHER_SCRATCH"
 MARKER = ".octo-feather-scratch.json"
@@ -570,7 +580,7 @@ def peaks() -> list[Peak]:
             v = cast("object", json.loads(ln))
         except ValueError:
             continue
-        if not isinstance(v, dict):
+        if not isinstance(v, dict) or "role" in v:  # an agent's line: no run kind's (Space)
             continue
         m = cast("dict[str, object]", v)
         k, start, end, cwd, rc, peak, parent = (
@@ -883,13 +893,41 @@ def record(kind: str, start: float, rc: int, s: Sampler, memory: int | None = No
         "samples": s.samples,
         "parent": os.environ.get(f"{ENV}_ROOT"),
     }
+    if why := append(line):
+        say(f"peak not recorded in {PEAKS} ({why}); the run's status stands")
+
+
+def append(line: Mapping[str, object]) -> str:
+    """LINE appended to PEAKS (Space), the one writer of runs' and agents' lines: '' or why not."""
     try:
         d = state_dir()
         d.mkdir(parents=True, exist_ok=True)
         with (d / PEAKS).open("a") as out:
             out.write(json.dumps(line, separators=(",", ":")) + "\n")
     except OSError as e:
-        say(f"peak not recorded in {PEAKS} ({e}); the run's status stands")
+        return str(e)
+    return ""
+
+
+AGENT_UNIT = re.compile(r"octo-feather-agent-[^/]+-[0-9a-f]{8}\.scope")
+
+
+def agent_peak(a: argparse.Namespace) -> int:
+    """An agent's line appended to PEAKS (docstring, agent-peak)."""
+    role, cls, pane, session, scope = (
+        cast("str", getattr(a, k)) for k in ("role", "class_", "pane", "session", "scope")
+    )
+    peak = cast("int", a.memory_peak)
+    if not (role and cls and pane and SESSION.fullmatch(session) and AGENT_UNIT.fullmatch(scope)):
+        sys.exit(f"{ME} agent-peak: a role, class and pane, a session and an agent scope's unit")
+    if peak < 0:
+        sys.exit(f"{ME} agent-peak: --memory-peak {peak}: not a byte count")
+    line: dict[str, object] = {"at": utc(time.time()), "role": role, "class": cls, "pane": pane}
+    line |= {"session": session, "scope": scope, "memory_peak": peak, "ended": a.ended}
+    if why := append(line):
+        say(f"agent-peak: not recorded in {state_dir() / PEAKS} ({why})")
+        return 74  # EX_IOERR
+    return 0
 
 
 class Relay:
@@ -1071,6 +1109,12 @@ def main() -> int:
     c = sub.add_parser("checkout")
     c.add_argument("kind")
     c.add_argument("dir", type=Path)
+    p = sub.add_parser("agent-peak")
+    for flag in ("role", "pane", "session", "scope"):
+        p.add_argument(f"--{flag}", required=True)
+    p.add_argument("--class", dest="class_", required=True)
+    p.add_argument("--memory-peak", type=int, required=True)
+    p.add_argument("--ended", choices=("close", "park"), required=True)
     a = ap.parse_args()
     f = factory()
     agents = {
@@ -1078,6 +1122,7 @@ def main() -> int:
         "park": lambda: park(f, cast("list[str]", a.sessions)),
         "close": lambda: close(f, cast("list[str]", a.sessions)),
         "checkout": lambda: checkout(f, cast("str", a.kind), cast("Path", a.dir)),
+        "agent-peak": lambda: agent_peak(a),
     }
     if a.cmd in agents:
         return agents[a.cmd]()

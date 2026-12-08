@@ -14,16 +14,26 @@ refusal, busctl's own error or the preference not set, and the need on stderr; 7
 malformed; Herdr's own exit when it fails. Closing the tab is the caller's.
 
 close TAB|SPACE (herdr-close's plain close): prints `tab=|space=ID ..._close_rc=RC killed=N
-[unowned=PANE,...]` and exits RC, Herdr's close status; closed, each herdr-spawn agent's Herdr
-extension dir goes (herdr-pi/SESSION in the state dir), and its scratch root, its TMPDIR
+[memory_peak=PANE=BYTES|unreadable,...] [unowned=PANE,...]` and exits RC, Herdr's close status;
+closed, each herdr-spawn agent's Herdr extension dir goes (herdr-pi/SESSION in the state dir), and
+its scratch root, its TMPDIR
 (`octo-feather-scratch close SESSION`; park keeps it: `octo-feather-scratch park SESSION`). A Herdr
 answer that fails or breaks the shape below stops it before anything is closed: Herdr's exit, or 76
 for a malformed one. Before the close it reads each closed pane's agent (its name from `herdr agent
 get`, its role and session from its Pi process, as park reads them); once Herdr's close succeeded,
 it hands them to `octo-feather-handoff close --caller HERDR_PANE_ID`, and names on stderr a caller
 owning no log (the rule: herdr-comms SKILL.md, Close an agent or a lane space).
+memory_peak= (#1605): each owned pane's agent scope's cgroup v2 memory.peak, read before Herdr's
+close (a scope emptied by it is collected, its cgroup gone), the most memory the agent (Pi and its
+tools; its runs have scopes of their own) held at once. Each is appended to the scratch peaks file
+as one agent line, ended close or park (`octo-feather-scratch agent-peak`; the file and the line:
+its --help, Space), the agent's role and session as park reads them, its class the oom_score_adj
+table's (oom_adj). None is recorded, the pane and why named on stderr, for a memory.peak unreadable
+(a kernel before 5.19, no memory controller: `unreadable` in the line), a pane with no herdr-spawn
+Pi with a role, or a line the scratch command refused; nor for an unowned pane (unowned=).
 
-park PANE (herdr-close --park): close's report on stderr, nothing on stdout, and exits close's
+park PANE (herdr-close --park): close's report (its memory peaks recorded ended park) on stderr,
+nothing on stdout, and exits close's
 status; it hands the parked line to `octo-feather-handoff park --caller HERDR_PANE_ID` (when:
 comms spec #roles-park; which log takes it: its --help), and names on stderr, with the line, a
 park no log takes; what it reads and its refusals: herdr-comms SKILL.md, Park an idle agent.
@@ -321,27 +331,42 @@ def oom_adj(role: str, *, exact: bool = False) -> tuple[int, str]:
     why it has none. The whole table is checked on every read, so a bad value is refused at the
     next spawn of any role, not only its own; a table with no worker is refused, and, when EXACT
     (a class no role falls back from: run), one without ROLE."""
+    values, bad = oom_table()
+    if bad:
+        return 0, bad
+    if exact and role not in values:
+        return 0, f"gate-budget.toml [{OOM_TABLE}]: no {role}"
+    return values[role if role in values else "worker"], ""
+
+
+def role_class(role: str) -> tuple[str, str]:
+    """ROLE's class in the oom_score_adj table, the entry oom_adj takes its value from (its own,
+    else worker), and '', or '' and why the table is refused."""
+    values, bad = oom_table()
+    return ("", bad) if bad else (role if role in values else "worker", "")
+
+
+def oom_table() -> tuple[dict[str, int], str]:
+    """The kit's gate-budget.toml table (OOM_TABLE), and '', or {} and why it is refused."""
     import tomllib  # noqa: PLC0415 (Linux only: macOS's python3 may predate tomllib)
 
     where = f"gate-budget.toml [{OOM_TABLE}]"
     try:
         d = tomllib.loads((KIT / "gate-budget.toml").read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as e:
-        return 0, f"{where}: {e}"
+        return {}, f"{where}: {e}"
     # Checked by hand, not a schema library: the kit's scripts stay standard-library-only
     # (module docstring; AGENTS.md Rules), and this runs under an agent's own python3.
     table = d.get(OOM_TABLE)
     if not isinstance(table, dict):
-        return 0, f"{where}: no such table"
+        return {}, f"{where}: no such table"
     values = cast("dict[str, object]", table)
     for key, v in sorted(values.items()):
         if not isinstance(v, int) or isinstance(v, bool) or not OOM_FLOOR < v <= OOM_TOP:
-            return 0, f"{where} {key} = {v!r}: not an integer above {OOM_FLOOR}, at most {OOM_TOP}"
+            return {}, f"{where} {key} = {v!r}: not an integer above {OOM_FLOOR}, at most {OOM_TOP}"
     if "worker" not in values:
-        return 0, f"{where}: no worker (the value of every role it does not name)"
-    if exact and role not in values:
-        return 0, f"{where}: no {role}"
-    return cast("int", values[role if role in values else "worker"]), ""
+        return {}, f"{where}: no worker (the value of every role it does not name)"
+    return cast("dict[str, int]", values), ""
 
 
 def prefer(pids: list[int], adj: int) -> str:
@@ -451,17 +476,22 @@ def close(target: str, out: TextIO = sys.stdout, *, parked: bool = False) -> int
     scopes: list[str] = []
     unowned: list[str] = []
     sessions: list[str] = []
+    peaks: list[Peak] = []
     for p in shown:
         info = process_info(p.pane_id)
         pid = info.shell_pid
         got = pi_session(info)  # a herdr-spawn session, as park reads it
-        if got and environ(got[0].pid).get("OCTO_FEATHER_SESSION_ID") == got[1]:
-            sessions += [got[1]] if SESSION.fullmatch(got[1]) else []
+        env = environ(got[0].pid) if got else {}
+        agent = ("", "")  # its role and session
+        if got and env.get("OCTO_FEATHER_SESSION_ID") == got[1] and SESSION.fullmatch(got[1]):
+            sessions.append(got[1])
+            agent = (env.get("OCTO_FEATHER_ROLE", ""), got[1])
         cg = scope_of(pid, p.pane_id) if pid is not None else None
         if cg is None:
             unowned.append(p.pane_id)
         else:
             scopes.append(cg)
+            peaks.append(peak_of(p.pane_id, cg, *agent))
     verb = ["tab", "close"] if kind == "tab" else ["workspace", "close"]
     rc = subprocess.run(["herdr", *verb, target], capture_output=True, check=False).returncode  # noqa: S607
     killed = 0
@@ -483,9 +513,59 @@ def close(target: str, out: TextIO = sys.stdout, *, parked: bool = False) -> int
     if rc == 0 and sessions and not parked:
         scratch = [str(KIT / "scripts" / "octo-feather-scratch"), "close", *sessions]
         subprocess.run(scratch, stdout=subprocess.DEVNULL, check=False)
-    report = f"{kind}={target} {kind}_close_rc={rc} killed={killed}"
+    report = f"{kind}={target} {kind}_close_rc={rc} killed={killed}{peaks_field(peaks)}"
     out.write(report + (f" unowned={','.join(unowned)}" if unowned else "") + "\n")
+    out.flush()
+    record_peaks(peaks, "park" if parked else "close")
     return rc
+
+
+@dataclass(frozen=True)
+class Peak:
+    """An owned pane's agent scope and its memory.peak (module docstring, close)."""
+
+    pane: str
+    scope: str  # its unit
+    role: str  # its herdr-spawn Pi's, '' with none
+    session: str
+    peak: int | None  # bytes, None when unreadable
+    why: str  # why unreadable
+
+
+def peak_of(pane: str, cg: str, role: str, session: str) -> Peak:
+    """PANE's agent scope at cgroup CG with its memory.peak, read now."""
+    unit = cg.rsplit("/", 1)[-1]
+    try:
+        peak = int(Path(f"/sys/fs/cgroup{cg}/memory.peak").read_text())
+    except (OSError, ValueError) as e:
+        return Peak(pane, unit, role, session, None, str(e))
+    return Peak(pane, unit, role, session, peak, "")
+
+
+def peaks_field(peaks: list[Peak]) -> str:
+    """The close line's memory_peak= field for PEAKS, '' with none (module docstring, close)."""
+    shown = (f"{x.pane}={'unreadable' if x.peak is None else x.peak}" for x in peaks)
+    return f" memory_peak={','.join(shown)}" if peaks else ""
+
+
+def record_peaks(peaks: list[Peak], ended: str) -> None:
+    """Each of PEAKS appended to the scratch peaks file, ENDED close or park; each not recorded
+    named on stderr with why (module docstring, close)."""
+    for p in peaks:
+        cls, why = role_class(p.role) if p.role else ("", "no herdr-spawn Pi with a role in it")
+        if p.peak is None:
+            why = (
+                f"{p.scope} memory.peak unreadable ({p.why}; Linux 5.19 or later with the memory"
+                " controller has it)"
+            )
+        if not why:
+            call = [str(KIT / "scripts" / "octo-feather-scratch"), "agent-peak", f"--role={p.role}"]
+            call += [f"--class={cls}", f"--pane={p.pane}", f"--session={p.session}"]
+            call += [f"--scope={p.scope}", f"--memory-peak={p.peak}", f"--ended={ended}"]
+            if subprocess.run(call, check=False).returncode != 0:
+                why = "octo-feather-scratch agent-peak refused it (above)"
+        if why:
+            sys.stderr.write(f"herdr-close: {p.pane}'s memory peak not recorded: {why}\n")
 
 
 def found(answer: object, where: str, key: str, fields: set[str], need: str) -> str:
