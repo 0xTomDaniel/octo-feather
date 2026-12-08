@@ -1150,9 +1150,9 @@ def role_offers(role: str, tree: object, evals: Path) -> set[str] | None:
         line = re.search(rf"^{key}:(.*)$", m.group(1), re.M) if m else None
         return {x.strip() for x in (line.group(1).split(",") if line else []) if x.strip()}
 
-    decl = pr.REPO_SKILLS.search(tree_file(evals, tree, "AGENTS.md") or "")
+    decl = cast("re.Pattern[str]", pr.REPO_SKILLS).search(tree_file(evals, tree, "AGENTS.md") or "")
     declared = {x.strip() for x in (decl.group(1).split(",") if decl else []) if x.strip()}
-    names = listed("skills")
+    names: set[str] = listed("skills")
     if pr.TRACKER_SLOT in names:
         cfg = tree_file(evals, tree, ".octo-feather.toml")
         try:

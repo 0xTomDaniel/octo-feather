@@ -1043,9 +1043,10 @@ def setup(judge: list[str]) -> NoReturn:
     # masks cheaper to name whole than to walk; every other skill folder is found and masked by the pre-run sweep
     # (S), and the proof's sweep (7) fails on any it could not mask.
     emask: list[str] = []
+    need: list[str] = []  # the paths the run keeps (an eval run's)
     homes = [HM]
     if evalm:
-        need = [
+        need += [
             os.path.realpath(k)
             for k in (wtp, KUT, RS, UC, *back, *cpath, *cpre, *E.get("QC_KEEP", "").split("\n"))
             if k
@@ -1456,7 +1457,13 @@ def setup(judge: list[str]) -> NoReturn:
         cls = skill_class(
             found, KUT, wtp, {f for f in kfiles if os.path.basename(f) == "SKILL.md"}, [KUT]
         )
-        pm = [d for d in dict.fromkeys(os.path.dirname(f) for f in cls["out"]) if not kept_in(d)]
+        pm = [
+            d
+            for d in dict.fromkeys(os.path.dirname(f) for f in cls["out"])
+            if not any(
+                within(k, d) for k in need
+            )  # kept_in's rule: a folder holding a kept path stays
+        ]
         if not nopi:  # the spend writer's bind shows the live kit's untracked files too
             pm += [SKC + d[len(KUT) :] for d in pm if within(d, KUT)]
         deny += pm
