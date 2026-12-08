@@ -142,6 +142,18 @@ _Avoid_: Risk level, auto-merge
 The one daily list of what merged without the owner, which the owner may veto from.
 _Avoid_: Report, changelog
 
+**Ask**:
+One question the factory puts to the owner that only the owner can answer, with the answers it offers or room for the owner's own words. It is open until the owner answers it or the factory withdraws it.
+_Avoid_: Request, ping, task (the A2A protocol's word for it)
+
+**Notice**:
+Something the factory tells the owner that needs no answer.
+_Avoid_: Notification, FYI
+
+**Inbox**:
+The owner's one list of open asks and notices, across every factory that works for the owner. It keeps nothing of its own: each factory keeps its asks.
+_Avoid_: Human inbox, needs-you list
+
 **QC**:
 Quality control of the product a work item delivers: `just check`, `just qc` and code review. Owner: docs/specs/quality.spec.html#split.
 _Avoid_: QA, testing (alone)
