@@ -55,8 +55,8 @@
     "acceptance-promotion": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T043739Z-0831d247",
-      "commit": "5f51ec0319053732cf870e9b6556eb2354021fc0",
+      "record": "20261208T055046Z-1a5efee0",
+      "commit": "97947d1c2a8fdc77137e1aee012c4834cfe95d9a",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
@@ -64,8 +64,8 @@
     "acceptance-promotion-conflict": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T043739Z-f7bdf9f0",
-      "commit": "5f51ec0319053732cf870e9b6556eb2354021fc0",
+      "record": "20261208T055046Z-b0b6c256",
+      "commit": "97947d1c2a8fdc77137e1aee012c4834cfe95d9a",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
@@ -73,8 +73,8 @@
     "acceptance-promotion-stopped": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T043739Z-e008ec37",
-      "commit": "5f51ec0319053732cf870e9b6556eb2354021fc0",
+      "record": "20261208T055045Z-6d1af877",
+      "commit": "97947d1c2a8fdc77137e1aee012c4834cfe95d9a",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
@@ -132,8 +132,8 @@
     "acceptance-disposable-no-promotion": {
       "status": "built",
       "pr": 1475,
-      "record": "20261208T043740Z-ec06448a",
-      "commit": "5f51ec0319053732cf870e9b6556eb2354021fc0",
+      "record": "20261208T055047Z-b3935d3f",
+      "commit": "97947d1c2a8fdc77137e1aee012c4834cfe95d9a",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
