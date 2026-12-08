@@ -143,6 +143,10 @@
       "status": "prior",
       "pr": null
     },
+    "acceptance-report-memory": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-report-unreadable": {
       "status": "prior",
       "pr": null
