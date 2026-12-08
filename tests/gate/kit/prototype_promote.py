@@ -571,6 +571,54 @@ STOPS: dict[str, dict[str, str]] = {
 
 
 LANE_LOCK = "refs/heads/lane.lock"
+# The promotion of TRANSITIONS_PROTO on main (README moved to r2), written out by hand: each
+# worktree entry outside .git and .venv as (kind, exec bit, bytes or link target), and HEAD's tree
+# as git modes. del.txt, old/r.py, d2f/x and the file f2d are gone.
+PROMOTED_TRANSITIONS: dict[str, tuple[str, bool, bytes]] = {
+    ".gitattributes": ("file", False, b"* filter=slow\n"),
+    "README": ("file", False, b"r2\n"),
+    "docs/specs/p.spec.html": ("file", False, b"<p>p</p>\n"),  # the spec PR's, target()'s seed
+    "m.txt": ("file", False, b"m2\n"),
+    "add.txt": ("file", False, b"add\n"),
+    "new/r.py": ("file", False, b"r\n"),
+    "f2d/child": ("file", False, b"child\n"),
+    "d2f": ("file", False, b"file\n"),
+    "exe.sh": ("file", True, b"echo\n"),
+    "tolink": ("link", False, b"m.txt"),
+    "lnk": ("link", False, b"new/r.py"),
+}
+PROMOTED_MODES = {
+    x: "120000" if k == "link" else "100755" if ex else "100644"
+    for x, (k, ex, _) in PROMOTED_TRANSITIONS.items()
+}
+
+
+def promoted_transitions(s: Scratch, w: Path, at: str) -> None:
+    """W's HEAD tree and worktree the hand-written PROMOTED_TRANSITIONS: every path and git mode
+    of HEAD's tree, and every worktree entry outside .git and .venv by kind, bytes or link target
+    and permission bits (0777 or 0666 less the umask, as git writes an executable or plain file);
+    no other entry, no leftover directory (old/)."""
+    tree = s.git(w, "ls-tree", "-r", "--full-tree", "HEAD").splitlines()
+    modes = {x.split("\t", 1)[1]: x.split()[0] for x in tree}
+    assert modes == PROMOTED_MODES, (at, modes)
+    mask = os.umask(0)
+    os.umask(mask)
+    seen: dict[str, tuple[str, bool, bytes]] = {}
+    for root, subdirs, names in os.walk(w, followlinks=False):
+        here = Path(root)
+        subdirs[:] = [d for d in subdirs if not (here == w and d in (".git", ".venv"))]
+        assert names or subdirs or here == w, (at, f"empty directory {here.relative_to(w)}")
+        for x in names + [d for d in subdirs if (here / d).is_symlink()]:
+            f = here / x
+            rel = f.relative_to(w).as_posix()
+            if f.is_symlink():
+                seen[rel] = ("link", False, os.fsencode(f.readlink()))
+                continue
+            bits = stat.S_IMODE(f.lstat().st_mode)
+            ex = bits == 0o777 & ~mask
+            assert ex or bits == 0o666 & ~mask, (at, rel, oct(bits))
+            seen[rel] = ("file", ex, f.read_bytes())
+    assert seen == PROMOTED_TRANSITIONS, (at, seen)
 
 
 def transitions_shape(w: Path) -> None:
@@ -584,19 +632,18 @@ def promote_killed(s: Scratch) -> None:
     """prototyping#acceptance-promotion-stopped, a promotion stopped partway finished by its rerun
     (prototyping #to-main-promote-recovery), every kind of change (TRANSITIONS_PROTO,
     transitions_shape) and an ignored .venv outside the promotion's paths. A clean run promotes
-    it, its tree T. Then per kill point (STOPS), in a fresh lane: `octo-feather-lane promote p`
-    SIGKILLed with its git there, the state the kill point names asserted (HEAD, the pending ref,
-    the locks); the rerun exits 0 `(resumed: a run killed partway)`, HEAD's tree T on main's tip,
-    the checkout clean, no pending ref, the .venv byte for byte as written. Mid-checkout and
-    before the ref, first: unchanged_refusals()."""
+    it to the hand-written PROMOTED_TRANSITIONS (promoted_transitions()). Then per kill point
+    (STOPS), in a fresh lane: `octo-feather-lane promote p` SIGKILLed with its git there, the state
+    the kill point names asserted (HEAD, the pending ref, the locks); the rerun exits 0 `(resumed:
+    a run killed partway)`, HEAD and the worktree PROMOTED_TRANSITIONS on main's tip, the checkout
+    clean, no pending ref, the .venv byte for byte as written. Mid-checkout and before the ref,
+    first: unchanged_refusals()."""
     origin = target(s, TRANSITIONS_BASE, TRANSITIONS_PROTO, {"README": "r2\n"}, transitions_shape)
     st = Stops(s, origin)
     w = st.lane("clean")
     main_tip = s.git(w, "rev-parse", "HEAD")
     st.rerun(w)
-    tree = s.git(w, "rev-parse", "HEAD^{tree}")
-    kinds = s.git(w, "diff", "--name-status", "--no-renames", main_tip, "HEAD").splitlines()
-    assert {k.split("\t")[0] for k in kinds} >= {"A", "D", "M", "T"}, kinds
+    promoted_transitions(s, w, "clean")
     pending = "refs/octo-feather/promote/lane"
     for name, at in STOPS.items():
         w = st.lane(name.replace(" ", "-"))
@@ -614,7 +661,7 @@ def promote_killed(s: Scratch) -> None:
             unchanged_refusals(s, st, w, name)
         out = st.rerun(w)
         assert out.splitlines()[0].endswith("(resumed: a run killed partway)"), (name, out)
-        assert s.git(w, "rev-parse", "HEAD^{tree}") == tree, name
+        promoted_transitions(s, w, name)
         assert s.git(w, "rev-parse", "HEAD^") == main_tip, name
         assert s.git(w, "status", "--porcelain", "--untracked-files=all") == "", name
         assert s.git(w, "for-each-ref", "refs/octo-feather/promote/") == "", name
