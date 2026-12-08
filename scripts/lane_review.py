@@ -385,7 +385,7 @@ def clear_escape(args: list[str]) -> int:
     if not is_path and not file:
         raise Refuse(f"{where} is no path in {sha[:12]}'s tree, so a public command: name the file holding its decision "
                      "with --file PATH; nothing recorded")
-    path = cast("str", file) if file else where
+    path = file or where
     files = touched(sha)
     if not any(x == path or x.startswith(path.rstrip("/") + "/") for x in files):
         raise Refuse(f"commit {sha[:12]} does not touch {path} (it changes {', '.join(files[:8]) or 'nothing'}"

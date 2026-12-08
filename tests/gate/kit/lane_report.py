@@ -394,14 +394,25 @@ def review_notes(s: Scratch) -> None:
     """comms#acceptance-report-review-notes: two open lanes' logs (lane-a, lane-c) holding code
     review notes, would-be notes (shadow lines) and escapes of two classes each, lane-c's escape
     cleared; a qc note and a blocking finding not counted: the report's block counts each per lane
-    and class and lists the open escape with its class and where, then the cleared one."""
-    r = Report(s)
+    and class and lists the open escape with its class and where, then the cleared one. The
+    fixture state as Report's, its GitHub the real recordings' tape (no store: check-fake-gh)."""
+    s.env.pop("HERDR_SESSION", None)
+    state = s.root / "xdg" / "octo-feather"
+    shutil.copytree(FX / "state", state)
+    herdr = s.root / "herdr"
+    herdr.mkdir()
+    agents = json.loads((FX / "agents.json").read_text())
+    (herdr / "agents.json").write_text(json.dumps({a["pane_id"]: a for a in agents}))
+    pi = s.root / "pi"
+    pi.mkdir()
+    s.env |= {"XDG_STATE_HOME": str(s.root / "xdg"), "PI_CODING_AGENT_DIR": str(pi)}
+    s.env |= {"FAKE_HERDR": str(herdr)}
     for name, lines in (("lane-a", NOTES_A), ("lane-c", NOTES_C)):
-        with (r.state / "lanes" / f"{name}.handoffs.jsonl").open("a") as f:
+        with (state / "lanes" / f"{name}.handoffs.jsonl").open("a") as f:
             for n, d in enumerate(lines):
                 f.write(json.dumps({"at": f"2026-10-23T09:0{n}:00Z"} | d) + "\n")
-    r.remade()
-    ls = r.report().split("\n")
+    s.gh.store("tape.json", recordings())
+    ls = s.run([kit("octo-feather-lane"), "report"]).out.split("\n")
     i = ls.index(next(x for x in ls if x.startswith("review notes")))
     got = "\n".join(AGE.sub("(AGE ago)", x) for x in ls[i : i + 8])
     assert got == REVIEW_NOTES, f"review notes: want\n{REVIEW_NOTES}\ngot\n{got}"
