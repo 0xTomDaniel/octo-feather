@@ -12,10 +12,12 @@ Owners: the rule, [issue-lifecycle#lanes-review-findings](../../../../docs/specs
 
 ## Sub-features
 
-- **recover refused**: `verdict-recover`, the drive's robustness block asking recovery with no seen link: refused (exit 1), no comment posted.
-- **recover with a seen link posts**: `verdict-seen`, the same block with a seen link: one verdict comment, its round holding the block's class; nothing sent to the director, nothing logged.
-- **second round tells the director**: `round-2`, the next (delta) round blocking on the same class: the director's pane receives one message naming the class, 2 rounds and the PR; the lane log gains one precondition line.
-- **rerun tells nothing more**: `round-2-again`, the same round again: still one message, one line.
+Each case's expected output is what `octo-feather-lane --help` (verdict) gives for its input; the drive checks it from the fake gh's store, the testkit Herdr's prompts and the lane log.
+
+- **recover, no seen**: `verdict-recover`, the report in `report-recover`: verdict's exit and stderr, and the store's comments after it.
+- **recover, seen**: `verdict-seen`, the report in `report-seen`: the store's comments, what the director received and the lane log's precondition lines after it.
+- **next round, same class**: `round-2`, the report in `report-round-2`: the same three observations.
+- **rerun**: `round-2-again`, `report-round-2` again: the same three observations.
 
 ## How to get to it (user POV)
 
@@ -34,4 +36,4 @@ Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather d
 
 ## Gotchas
 
-- The message goes through the kit's own `herdr-say --parent` (whom it reaches: the herdr-comms skill); a world with no `director.toml` reaches no director and verdict exits 1 naming herdr-say's failure.
+- The director is reached through the kit's own `herdr-say --parent` (whom it reaches: the herdr-comms skill), so the drive's state holds a `director.toml`; without it the round-2 cases fail.
