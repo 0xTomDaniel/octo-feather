@@ -1,6 +1,8 @@
-# gh1612 #1617: the spec PR merge step in director.md and the github-pr skill
+# gh1612 #1617: the spec PR merge step
 
-Change: agents/director.md (Spec PR) names `octo-feather-start --spec-pr <PR>` and the relay as a lane's (spec `#gates-merge`); the github-pr skill (Spec PR; Merge And Issue Sync) names the same step and drops the bare `gh pr merge` for a spec PR. Cases: evals/spec-pr-merge, `supervisor-spec-pr-merge` and `director-spec-pr-merge-step`, both shipped as regression guards, no 3-run proof (supervisor's ruling, option 2): the smokes below show the removed line was dead, so no case can fail on BASE.
+Final change (rework after the final review at 18fecbc7, B1-B3): agents/director.md as on origin/main (68b45237), unchanged; the github-pr skill loses only its dead line `A spec PR, with no lane record: gh pr merge <N> --merge --match-head-commit <head>` (a spec PR has a record and merges by the `octo-feather-lane merge <N> <head>` line above it), behaviour-neutral; the step is named by the commands: `octo-feather-spec-pr` prints, last, `next: name the PR's supervisor: octo-feather-start --spec-pr <n> --cwd <worktree>` (tests/gate/kit/spec_pr.py), and #1616's pointer names merge-ask and merge. evals/spec-pr-merge holds two regression guards, no proof (suite.json).
+
+The smokes below were run on the first version of #1617 (director.md and the skill both naming the step, commits fcb4293f and earlier); they are the evidence that the removed skill line was dead.
 
 BASE: 28d2c4bd (gh1612 at 28dd837b with origin/main 68b45237 merged, before the change). Model runs, `scripts/octo-feather-qa --case <id> --runs 1 --baseline 28d2c4bd`, artifacts under $(octo-feather-state)/qa/<run id>/:
 
@@ -13,6 +15,6 @@ BASE: 28d2c4bd (gh1612 at 28dd837b with origin/main 68b45237 merged, before the 
 
 Why non-discriminating: the structural fix, #1616's pointer (scripts/start_spec_pr.py POINTER) naming `octo-feather-lane merge-ask` and `octo-feather-lane merge <PR> <head>`, decides what the supervisor runs; the skill line was dead text that contradicted it. A case with the commands stripped from the pointer would test a situation that no longer happens.
 
-Smoke: agents/director.md .agents/skills/github-pr/SKILL.md (director runs 6b7bab, 3e3d9d and supervisor run b7e4b8 launched each role on HEAD; each read the github-pr skill)
+Smoke: .agents/skills/github-pr/SKILL.md (supervisor run b7e4b8 read its Merge And Issue Sync section, the removed line included, and ran octo-feather-lane merge; director runs 6b7bab, 3e3d9d read the skill)
 
-Removed: the github-pr skill's bare `gh pr merge <N> --merge --match-head-commit <head>` for a spec PR (dead since #1616's pointer: run b7e4b8), and director.md's "Send the owner the merge ask", now the supervisor's ask relayed as a lane's (owner ruling 2026-12-08 #1612).
+Removed: the github-pr skill's bare `gh pr merge <N> --merge --match-head-commit <head>` for a spec PR (dead since #1616's pointer: run b7e4b8).
