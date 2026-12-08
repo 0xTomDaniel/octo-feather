@@ -1293,9 +1293,10 @@ class _RefusedError(Exception):
 
 
 def _proved(
-    s: Snapshot, judged: str, head: str, **kw: str | dict[str, str] | None
+    s: Snapshot, judged: str, head: str, **kw: "str | dict[str, str] | dict[str, Carry] | None"
 ) -> tuple[str | None, list[str]] | _RefusedError:
-    """head_proof over S's git facts (KW its at, kept, rerun, resolved), or its refusal."""
+    """head_proof over S's git facts (KW its at, kept, rerun, resolved, carried), or its
+    refusal."""
     try:
         return head_proof(s.git or Git(""), judged, head, **kw)  # pyright: ignore[reportArgumentType]
     except _RefusedError as e:
@@ -1976,13 +1977,15 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
     kept: str = "the qc verdict",
     rerun: str = "",
     resolved: dict[str, str] | None = None,
+    carried: "dict[str, Carry] | None" = None,
 ) -> tuple[str | None, list[str]]:
     """(proof line, []) when the PR HEAD stands for the JUDGED head, else (None, why each part
     does not), over the lane's git facts G (what may lie between them: spec #lanes-one-head).
     AT names what JUDGED is, KEPT what carries over, RERUN the fix (a full gate pass: full_pass).
     RESOLVED, for the review verdict only: {merge sha: URL} of each clear resolution verdict,
-    whose merge's resolution files may move. _RefusedError: a commit not in the repo, a status
-    file outside it."""
+    whose merge's resolution files may move. CARRIED, for the relay only (relay_steps): the
+    commits its rule judged, left to it here, their files free to move. _RefusedError: a commit
+    not in the repo, a status file outside it."""
     j, h = judged[:12], head[:12]
     if head.lower() == judged.lower():
         return f"{j} is the PR head", []
@@ -2009,6 +2012,8 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
     for c in (c for c in g.walks[head.lower()] if c not in gone):
         k = g.commits[c]
         parents, s = k.parents, k.subject
+        if c in (carried or {}):
+            continue
         if len(parents) == 1:
             other = sorted(k.files - status)
             if other:
@@ -2073,12 +2078,13 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
         if qc
         else "no qc status commit"
     )
-    if (merges or reviewed) and not why:
+    free = [*reviewed.values(), *(x.files for x in (carried or {}).values())]
+    if (merges or reviewed or carried) and not why and g.diffs:
         before, after = g.diffs[judged.lower()], g.diffs[head.lower()]
         moved = sorted(
             p
             for p in before.keys() | after.keys()
-            if before.get(p) != after.get(p) and not any(p in fs for fs in reviewed.values())
+            if before.get(p) != after.get(p) and not any(p in fs for fs in free)
         )
         if moved:
             why.append(
@@ -2104,6 +2110,7 @@ def head_proof(  # noqa: C901, PLR0912, PLR0913, PLR0915  one branch per commit 
                 for c, fs in reviewed.items()
             )
     proof += "".join(f"; wrapper {w[:12]} of {m[:12]} carries it (tree equal)" for w, m in wrapped)
+    proof += "".join(f"; {x.proof}" for x in (carried or {}).values() if x.proof)
     return (None, why) if why else (proof, [])
 
 
@@ -3467,11 +3474,355 @@ def tier(s: Snapshot) -> Tier:
 
 def relay_proof(s: Snapshot, relayed: str, head: str) -> tuple[str | None, list[str]]:
     """(proof line, []) when the director's relay recorded for the full head RELAYED carries to
-    the full HEAD over S's git facts, else (None, why) (when it carries: octo-feather-lane --help,
-    merge, allowed)."""
+    the full HEAD over S's facts, else (None, why) (the rule: octo-feather-lane --help, relay):
+    the head proof, each commit relay_steps judges left to it."""
     r, h = relayed.lower(), head.lower()
     rerun = f"send a new merge ask for {h[:12]}"
-    return _why(_proved(s, r, h, at="relayed head", kept="the director's relay", rerun=rerun))
+    kw = {"at": "relayed head", "kept": "the director's relay", "rerun": rerun}
+    steps = relay_steps(s, r, h)
+    proof, why = _why(_proved(s, r, h, **kw, carried=steps))
+    for c, x in steps.items():
+        k = (s.git or Git("")).commits[c]
+        why += [
+            f"{x.kind} {c[:12]} {k.subject[:60]!r} after the relayed head {r[:12]}: {w}"
+            for w in x.why
+        ]
+    return (None, why) if why else (proof, [])
+
+
+@dataclass(frozen=True)
+class Carry:
+    """A commit after the relayed head that the relay rule judges beyond the head proof (spec
+    issue-lifecycle #gates-merge-guard; octo-feather-lane --help, relay): KIND, `eval repin`,
+    `resolved main merge` or `lane merge`; FILES, those its change may move in the lane's diff;
+    PROOF, its part of the proof line ('' when it does not carry); WHY, each condition it fails
+    (none: it carries)."""
+
+    kind: str
+    files: tuple[str, ...] = ()
+    proof: str = ""
+    why: tuple[str, ...] = ()
+
+
+QC_TOML = "qc.toml"  # the driver contract at the repo's top (quality spec #qc-contract)
+MARK_START = re.compile(r"^<{7,}(?: |$)")  # a conflict region's first marker line, git's own
+MARK_END = re.compile(r"^>{7,}(?: |$)")  # its last
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")
+
+
+def relay_steps(s: Snapshot, relayed: str, head: str) -> dict[str, Carry]:
+    """Each commit after RELAYED up to HEAD of a kind the relay rule judges beyond the head proof
+    (octo-feather-lane --help, relay), oldest first: a one-parent commit that changes qc.toml (an
+    eval repin or not), a merge of the base that resolved a conflict or changes something beyond
+    git's automatic merge, and a merge not of the base that is no integrate wrapper the head proof
+    keeps (a lane merge); a commit whose git read failed does not carry, named."""
+    g = s.git
+    if g is None or relayed not in g.walks or head not in g.walks or relayed not in g.walks[head]:
+        return {}
+    gone = set(g.walks[relayed])
+    status: frozenset[str] = g.status if isinstance(g.status, frozenset) else frozenset()
+    out: dict[str, Carry] = {}
+    once: dict[str, list[str]] = {}  # the head-wide conditions, read once
+
+    def carries(c: str) -> bool:
+        k = g.commits.get(c)
+        if c in gone or k is None:
+            return c in gone
+        if c in out:
+            return not out[c].why
+        m = k.merge
+        if len(k.parents) == 1:
+            return qc_status_only(k, status)
+        return m is not None and (
+            (m.onto and not m.hand) or (m.wrap is not None and not unwrapped(m.wrap, g.base))
+        )
+
+    for c in (c for c in g.walks[head] if c not in gone):
+        try:
+            x = _step(s, c, (relayed, head), carries, once)
+        except _Unread as e:
+            x = Carry("commit", why=(f"not read, so it does not carry: {e}",))
+        if x is not None:
+            out[c] = x
+    return out
+
+
+def _step(
+    s: Snapshot,
+    c: str,
+    heads: tuple[str, str],
+    carries: Callable[[str], bool],
+    once: dict[str, list[str]],
+) -> Carry | None:
+    """Commit C after the relayed head as relay_steps judges it (None: a kind the head proof
+    judges); HEADS the relayed head and the head; _Unread: a git read that failed."""
+    g = s.git or Git("")
+    status: frozenset[str] = g.status if isinstance(g.status, frozenset) else frozenset()
+    k, m = g.commits[c], g.commits[c].merge
+    lane = m is not None and not m.onto and (m.wrap is None or bool(unwrapped(m.wrap, g.base)))
+    if len(k.parents) == 1 and QC_TOML in k.files and not qc_status_only(k, status):
+        return _repin(c, k.parents[0])
+    if m is not None and m.onto and (m.conflict or m.beyond is not None):
+        return _resolution(s, c, (k, m), heads, once)
+    if lane and len(k.parents) == MERGE_PARENTS:
+        return _lane_merge(c, k, g.base, carries)
+    return None
+
+
+def _repin(c: str, parent: str) -> Carry:
+    """Commit C (of PARENT) as an eval repin: it changes only which stored eval run qc.toml's
+    demos are judged from (each demo the same but for its pins' run ids; comments aside) and
+    adds that run's evidence, each file it adds naming a run it newly pins."""
+    said = git("diff-tree", "-r", "-z", "--no-renames", "--name-status", parent, c, err=_Unread)[1]
+    parts = said.split("\0")
+    changed = dict(zip(parts[1::2], parts[0::2], strict=False))
+    why: list[str] = []
+    other = sorted(f for f, st in changed.items() if f and f != QC_TOML and st != "A")
+    if other:
+        why.append(f"no eval repin: it changes {', '.join(other)} beside qc.toml and added files")
+    try:
+        docs = [tomllib.loads(_text(f"{rev}:{QC_TOML}")) for rev in (parent, c)]
+    except tomllib.TOMLDecodeError as e:
+        return Carry("commit", why=(f"no eval repin: qc.toml not read ({e})",))
+    (before, b_runs), (after, a_runs) = (_unpinned(d) for d in docs)
+    why += [f"no eval repin: {w}" for w in _changed(before, after)]
+    runs = sorted(a_runs - b_runs)
+    added = sorted(f for f, st in changed.items() if st == "A")
+    texts = {f: _text(f"{c}:{f}") for f in added}
+    if not runs:
+        why.append("no eval repin: it moves no demo to another stored run")
+    why += [
+        f"no eval repin: it adds {f}, which names no run it pins ({', '.join(runs)})"
+        for f in added
+        if not any(r in texts[f] for r in runs)
+    ]
+    why += [
+        f"no eval repin: no file it adds is run {r}'s evidence"
+        for r in runs
+        if not any(r in t for t in texts.values())
+    ]
+    if why:
+        return Carry("commit", why=tuple(why))
+    proof = f"eval repin {c[:12]} moves qc's demos to run {', '.join(runs)}, evidence "
+    return Carry("eval repin", (QC_TOML, *added), proof + ", ".join(added))
+
+
+def _changed(before: dict[str, object], after: dict[str, object]) -> list[str]:
+    """What differs between two qc.toml documents, by table and entry: `demo 'x' changes
+    covers`, or `qc.toml's <key> changes` for another key."""
+    out: list[str] = []
+    for key in sorted(before.keys() | after.keys()):
+        x, y = before.get(key), after.get(key)
+        if x == y:
+            continue
+        if not isinstance(x, dict) or not isinstance(y, dict):
+            out.append(f"qc.toml's {key} changes")
+            continue
+        xd, yd = cast("dict[str, object]", x), cast("dict[str, object]", y)
+        for name in sorted(xd.keys() | yd.keys()):
+            a, b = xd.get(name), yd.get(name)
+            if a == b:
+                continue
+            ad = cast("dict[str, object]", a) if isinstance(a, dict) else {}
+            bd = cast("dict[str, object]", b) if isinstance(b, dict) else {}
+            keys = sorted(f for f in ad.keys() | bd.keys() if ad.get(f) != bd.get(f))
+            out.append(f"{key} {name!r} changes {', '.join(keys) if ad and bd else 'its entry'}")
+    return out
+
+
+def _unpinned(doc: dict[str, object]) -> tuple[dict[str, object], set[str]]:
+    """qc.toml DOC with each demo command's pinned run ids (_pins: RUN_ID/SUITE/CASE) cut to
+    their SUITE/CASE, and the run ids cut."""
+    runs: set[str] = set()
+    demos = doc.get("demo")
+    if not isinstance(demos, dict):
+        return doc, runs
+    out: dict[str, object] = {}
+    for name, d in cast("dict[str, object]", demos).items():
+        entry = cast("dict[str, object]", d) if isinstance(d, dict) else None
+        cmd = entry.get("command") if entry else None
+        if entry is None or not isinstance(cmd, str):
+            out[name] = d
+            continue
+        for p in _pins(cmd):
+            run, _, rest = p.partition("/")
+            runs.add(run)
+            cmd = cmd.replace(p, f"<run>/{rest}")
+        out[name] = {**entry, "command": cmd}
+    return {**doc, "demo": out}, runs
+
+
+def _resolution(
+    s: Snapshot,
+    c: str,
+    km: tuple[Commit, Merge],
+    heads: tuple[str, str],
+    once: dict[str, list[str]],
+) -> Carry:
+    """Merge C (its commit and merge facts KM) of the base that resolved a conflict, judged by the
+    four conditions (spec issue-lifecycle #gates-merge-guard) between HEADS (the relayed head, the
+    head): each that fails named; ONCE keeps the head-wide ones."""
+    (k, m), (relayed, head) = km, heads
+    why: list[str] = []
+    outside = _outside(c, k.parents[0], k.parents[1])
+    if outside:
+        why.append(
+            "condition 1 fails: its resolution changes lines outside any region that conflicted "
+            f"(against git's automatic merge): {'; '.join(outside)}"
+        )
+    url = resolution_verdicts(s.comments).get(c)
+    if not url:
+        why.append(
+            "condition 2 fails: no clear review of its resolution on the pull request (review "
+            f"what `octo-feather-lane resolution {c[:12]}` prints, then `octo-feather-lane "
+            f"verdict <PR> {c[:12]} <report> --resolution`)"
+        )
+    if "green" not in once:
+        once["green"] = _green(s, head)
+    if "calls" not in once:
+        once["calls"] = _new_calls(s, relayed)
+    why += [f"condition 3 fails: {w}" for w in once["green"]]
+    why += [f"condition 4 fails: {w}" for w in once["calls"]]
+    files = (*m.resolution, *(m.beyond or ()))
+    if why:
+        return Carry("resolved main merge", files, why=tuple(why))
+    proof = (
+        f"resolution of merge {c[:12]} ({', '.join(m.resolution) or 'no file'}) inside the "
+        f"regions that conflicted, reviewed clear: {url}; gate, CI and qc green on "
+        f"{head[:12]}, no spec call added"
+    )
+    return Carry("resolved main merge", tuple(dict.fromkeys(files)), proof)
+
+
+def _outside(c: str, ours: str, theirs: str) -> list[str]:
+    """Each change of merge C's resolution outside a region that conflicted: C's tree against
+    git's automatic merge of OURS and THEIRS (merge-tree with the kit's merge driver, what `git
+    show --remerge-diff` diffs against), its line numbers that merge's. A region: the lines from
+    git's `<<<<<<<` to its `>>>>>>>`; a conflicted file with no markers (binary, modify/delete)
+    is one region whole."""
+    auto, conflicted = _auto(c, ours, theirs)
+    found: list[str] = []
+    for part in re.split(r"^diff --git ", _patch(auto, c, _Unread), flags=re.MULTILINE)[1:]:
+        top, *body = part.split("\n")
+        hm = re.fullmatch(r"a/(.*) b/\1", top)
+        path = hm.group(1) if hm else top
+        hunks = [(int(h.group(1)), int(h.group(2) or 1)) for ln in body if (h := HUNK.match(ln))]
+        if path not in conflicted:
+            found.append(f"{path} ({_lines(hunks) or 'changed'}, no conflict in it)")
+            continue
+        lines = _text(f"{auto}:{path}").split("\n")
+        regions: list[tuple[int, int]] = []
+        start = 0
+        for i, ln in enumerate(lines, 1):
+            if MARK_START.match(ln):
+                start = i
+            elif MARK_END.match(ln) and start:
+                regions.append((start, i))
+                start = 0
+        if not regions:
+            continue  # conflicted whole
+        bad = [
+            (a, n)
+            for a, n in hunks
+            if not any(
+                (st <= a < en) if n == 0 else (st <= a and a + n - 1 <= en) for st, en in regions
+            )
+        ]
+        if bad:
+            got = _lines([(st, en - st + 1) for st, en in regions], "conflicted")
+            found.append(f"{path} ({_lines(bad)}, outside {got})")
+    return found
+
+
+def _auto(c: str, ours: str, theirs: str) -> tuple[str, set[str]]:
+    """(the tree of git's automatic merge of OURS and THEIRS, conflict markers and all, the files
+    that conflicted), merge-tree run with merge C's driver config (driver_config)."""
+    rc, out = git(
+        *driver_config(c),
+        "merge-tree",
+        "--write-tree",
+        "--no-messages",
+        ours,
+        theirs,
+        ok=(0, 1),
+        err=_Unread,
+    )
+    auto, *rest = out.split("\n")
+    return auto.strip(), {ln.split("\t", 1)[1] for ln in rest if "\t" in ln} if rc else set()
+
+
+def _text(blob: str) -> str:
+    """Blob BLOB's text ('' for none, or for a binary blob, which holds no line or run id)."""
+    try:
+        rc, out = git("cat-file", "-p", blob, ok=(0, 128), err=_Unread)
+    except UnicodeDecodeError:
+        return ""
+    return "" if rc else out
+
+
+def _lines(hunks: list[tuple[int, int]], what: str = "lines") -> str:
+    """Hunks (start, count) of git's automatic merge as `lines 3, 7-9`; a count 0 is `after
+    line N`."""
+    shown = [f"after {a}" if n == 0 else str(a) if n == 1 else f"{a}-{a + n - 1}" for a, n in hunks]
+    return f"{what} {', '.join(shown)}" if shown else ""
+
+
+def _green(s: Snapshot, head: str) -> list[str]:
+    """Why the gate, CI or qc is not green on HEAD, as the merge ask's own check reads S: its
+    full pass, its checks and the checks carried to the head, its criterion rows and judged
+    head."""
+    a = _check(s)
+    h = head[:12]
+    if a.refusal or a.abort:
+        return [f"the merge ask at {h} cannot be judged ({a.refusal or a.abort})"]
+    parts = (("gate", a.full), ("CI", [*a.checks, *a.carried]), ("qc", a.judged))
+    return [f"{name} not green on {h}: {'; '.join(gaps)}" for name, gaps in parts if gaps]
+
+
+def _new_calls(s: Snapshot, relayed: str) -> list[str]:
+    """Each spec call the lane adds at the head and not at RELAYED (each against its merge base with
+    the base), by the call log's own identity (scripts/octo-feather-spec-status); why unread."""
+    if not isinstance(s.calls, Calls):
+        return [f"spec calls not read ({s.calls.why if s.calls else 'not read'})"]
+    try:
+        fork = git("merge-base", relayed, (s.git or Git("")).base, err=_Unread)[1].strip()
+        had = [_spec_status().identity(json.loads(c.line)) for c in _added(relayed, fork)]
+    except _Unread as e:
+        return [f"spec calls at {relayed[:12]} not read ({e})"]
+    new: list[str] = []
+    for c in s.calls.added:
+        if (k := _spec_status().identity(json.loads(c.line))) in had:
+            had.remove(k)
+        else:
+            new.append(c.name)
+    return [f"{', '.join(new)} added after {relayed[:12]}"] if new else []
+
+
+def _lane_merge(c: str, k: Commit, base: str, carries: Callable[[str], bool]) -> Carry:
+    """Merge C not of BASE (a landing of a worker branch, a merge of the lane's tip): it carries
+    when its tree is git's automatic merge of its parents and each commit it brings in is held
+    by the relayed head or carries (CARRIES)."""
+    ours, theirs = k.parents[0], k.parents[1]
+    why: list[str] = []
+    auto, conflicted = _auto(c, ours, theirs)
+    if conflicted or auto != git("rev-parse", f"{c}^{{tree}}", err=_Unread)[1].strip():
+        why.append(
+            "it is not git's automatic merge of its parents (it resolved a conflict or changes "
+            "something beyond it): only a lane merge git made alone carries"
+        )
+    brought = git("rev-list", "--reverse", theirs, f"^{ours}", f"^{base}", err=_Unread)[1].split()
+    left = [b for b in brought if not carries(b)]
+    if left:
+        shown = ", ".join(b[:12] for b in left)
+        why.append(f"it brings in {shown}, neither held by the relayed head nor carried")
+    if why:
+        return Carry("lane merge", why=tuple(why))
+    return Carry(
+        "lane merge",
+        (),
+        f"lane merge {c[:12]}, git's own merge, brings in only commits the relayed head holds or "
+        f"that carry ({len(brought)} commit{'s' * (len(brought) != 1)})",
+    )
 
 
 def _opt_out_reasons(
@@ -3665,6 +4016,27 @@ def _calls(head: str, fork: str) -> Calls:
     call at HEAD not at FORK (scripts/octo-feather-spec-status's identity: a call denied since is
     the same call) is added; then each such ruling's created_at (gh api). _Unread on a log that is
     not one JSON call per line."""
+    added = _added(head, fork)
+    spec_status = _spec_status()
+    rulings: dict[str, str | Unread] = {}
+    for c in added:
+        m = spec_status.RULING.fullmatch(c.ruling)
+        unread = c.denied or c.kind in ("clarifies", spec_status.INTERFACE)  # it lowers none
+        if unread or not m or c.ruling in rulings:
+            continue
+        repo, n, comment = m.groups()
+        path = f"repos/{repo}/issues/comments/{comment}" if comment else f"repos/{repo}/issues/{n}"
+        try:
+            fix = f"read the ruling {c.ruling} (gh auth status)"
+            rulings[c.ruling] = gh(["api", path, "--jq", ".created_at"], fix, err=_Unread).strip()
+        except _Unread as e:
+            rulings[c.ruling] = Unread(str(e))
+    return Calls(added, rulings)
+
+
+def _added(head: str, fork: str) -> list[Call]:
+    """The calls the lane diff FORK to HEAD adds (_calls); _Unread on a log that is not one JSON
+    call per line."""
     spec_status = _spec_status()
     diff = git("diff", "--name-only", "--no-renames", "-z", fork, head, err=_Unread)[1]
     added: list[Call] = []
@@ -3700,20 +4072,7 @@ def _calls(head: str, fork: str) -> Calls:
                     tuple(map(str, cast("list[object]", steps))) if isinstance(steps, list) else (),
                 )
             )
-    rulings: dict[str, str | Unread] = {}
-    for c in added:
-        m = spec_status.RULING.fullmatch(c.ruling)
-        unread = c.denied or c.kind in ("clarifies", spec_status.INTERFACE)  # it lowers none
-        if unread or not m or c.ruling in rulings:
-            continue
-        repo, n, comment = m.groups()
-        path = f"repos/{repo}/issues/comments/{comment}" if comment else f"repos/{repo}/issues/{n}"
-        try:
-            fix = f"read the ruling {c.ruling} (gh auth status)"
-            rulings[c.ruling] = gh(["api", path, "--jq", ".created_at"], fix, err=_Unread).strip()
-        except _Unread as e:
-            rulings[c.ruling] = Unread(str(e))
-    return Calls(added, rulings)
+    return added
 
 
 # The set-once prior path (issue-lifecycle #spec-status-prior, #acceptance-prior-set-owner; #1488)

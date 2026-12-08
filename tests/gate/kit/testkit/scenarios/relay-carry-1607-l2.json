@@ -1,0 +1,33 @@
+{
+ "tape": "relay-carry-1607.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "group": "l2",
+ "about": "scratch PR 82 (base gh1535-1607-base at B2, head gh1535-1607-lane) at head L2, L with the worker's own commit X: the reads `octo-feather-lane relay 82 <head> --approved J` makes there, its lane record naming the repository (tests/gate/kit/lane_relay_carry.py, #1607)",
+ "commands": [
+  [
+   "gh",
+   "pr",
+   "view",
+   "82",
+   "--json",
+   "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments",
+   "-R",
+   "0xTomDaniel/octo-feather-realcase"
+  ],
+  [
+   "gh",
+   "pr",
+   "list",
+   "--state",
+   "open",
+   "--base",
+   "gh1535-1607-base",
+   "--limit",
+   "200",
+   "--json",
+   "number,headRefName,headRefOid",
+   "-R",
+   "0xTomDaniel/octo-feather-realcase"
+  ]
+ ]
+}
