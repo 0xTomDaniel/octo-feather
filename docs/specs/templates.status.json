@@ -58,8 +58,8 @@
     "acceptance-starter-acceptance-test": {
       "status": "built",
       "pr": 546,
-      "record": "20261207T235440Z-036785da",
-      "commit": "d33276c8f94b2bdc4e152ab2d995a713f4720f48",
+      "record": "20261208T063905Z-06139de0",
+      "commit": "43d32f9fe7ce364ed610309a9e8336e5aec9fb1c",
       "tests": []
     },
     "acceptance-edge-rejects": {
