@@ -34,8 +34,14 @@
       ]
     },
     "acceptance-spec-pr-artifacts": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1475,
+      "record": "20261208T034935Z-589c6815",
+      "commit": "bfc5d3700b2d0341f9fbbe571b046d31db9e5a4a",
+      "tests": [
+        "tests/gate/kit/owner_field.py",
+        "tests/gate/kit/spec_pr.py"
+      ]
     },
     "acceptance-merge-mode": {
       "status": "built",
@@ -156,8 +162,13 @@
       "tests": []
     },
     "acceptance-build-context": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1475,
+      "record": "20261208T034935Z-013560c6",
+      "commit": "bfc5d3700b2d0341f9fbbe571b046d31db9e5a4a",
+      "tests": [
+        "tests/gate/kit/lane_start.py"
+      ]
     }
   }
 }
