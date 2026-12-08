@@ -313,8 +313,8 @@ def e2e_family(s: Scratch) -> None:
 
 def stopped(s: Scratch, name: str) -> None:
     """--background on a case whose old test sleeps, its group sent signal NAME (TERM or INT) once
-    the old run started: the lever removes its run record (the slots dir), its kit copy (the git
-    common dir's octo-feather/parity-kit-*) and its mise state dir (parity-mise-state-* in
+    the old run started: the lever removes its run record (the slots dir), its kit copy
+    (parity-kit-* beside the kit's clone) and its mise state dir (parity-mise-state-* in
     its root), then exits non-zero, saying so, its logs kept and named (--help, Scratch)."""
     k = _kit(s)
     slots = s.home / ".local" / "state" / "octo-feather" / "slots"
@@ -331,7 +331,7 @@ def stopped(s: Scratch, name: str) -> None:
         assert line, f"the lever ended before its run: {out}"
         out += line
     tmp = s.root / "factory"
-    kits = k / ".git" / "octo-feather"
+    kits = k.parent
     end = time.monotonic() + 60  # the old run under way: its sleep started
     while not any(
         b"sleep" in c.read_bytes() for c in Path("/proc").glob("[0-9]*/cmdline") if _ours(c, p.pid)
