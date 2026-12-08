@@ -203,7 +203,7 @@ covers = [".agents/skills/code-review/SKILL.md", ".skillfile/patches/skills/code
 # Proven by tests/gate/kit/test_lane_review_resolution.py's tagged item (the rule: issue-lifecycle #lanes-review-findings;
 # the lane log: comms #handoff-kind-shadow; #1588).
 [demo."issue-lifecycle#acceptance-finding-shadow"]
-covers = ["scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-state", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json"]
+covers = ["scripts/handoff_log.py", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/tracker_calls.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_ci_start.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/lane_verdict_escape.py", "tests/gate/kit/lane_verdict_severe.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json"]
 
 # Proven by tests/gate/kit/test_lane_verdict_severe.py's tagged item (the rule: issue-lifecycle #lanes-review-findings;
 # the owner's rule on #1586, told not asked; #1589).

@@ -5,7 +5,7 @@ prove their criteria, so carry their tags, their source that file (quality #qc-c
 from collections.abc import Callable
 
 import pytest
-from lane_verdict_escape import escape_clear, escape_scope, escape_seen
+from lane_verdict_escape import escape_clear, escape_scope, escape_seen, shadow_seen
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/lane_verdict_escape.py"
@@ -24,3 +24,8 @@ def test_escape_clear(case: Case) -> None:
 @pytest.mark.criterion("issue-lifecycle#acceptance-escape-seen", source=SOURCE)
 def test_escape_seen(case: Case) -> None:
     case(escape_seen)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-finding-shadow", source=SOURCE)
+def test_shadow_seen(case: Case) -> None:
+    case(shadow_seen)

@@ -33,6 +33,11 @@ it), its starting state set by hand, `at:` this world's files.
            cleared, app.py's with N2 cleared, again refused (none open); the report lists both
            cleared, none open; gh930's review blocking on that class at app.py is labelled a
            would-be note again.
+  shadow_seen    issue-lifecycle#acceptance-finding-shadow, a block linking a state seen for real
+           (#1588, the spec call of 477dafba): gh930's review blocking on two hand-set robustness
+           blocks, partial-promotion at notes.txt and lost-edit at app.py with `seen: <url>` (no
+           earlier note of its class): only the first is labelled a would-be note (`Shadow: 1 of
+           2`) and logs a shadow line; no escape is recorded.
 """
 
 from __future__ import annotations
@@ -211,5 +216,28 @@ def escape_clear(s: Scratch) -> None:
     w.taped()
 
 
+def shadow_seen(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-finding-shadow, a block linking a state seen for real (the module
+    docstring)."""
+    w = World(s)
+    seen = HAND.format(cls="lost-edit", at="app.py").replace(
+        "fix: refuse", f"fix: recover | seen: {URL2}"
+    )
+    report = w.report(
+        "seen-hand",
+        "Findings: an interrupted promotion is left half done.\n"
+        f"{HAND.format(cls=CLASS, at='notes.txt')}\n{seen}\n",
+    )
+    shadow = f"{NOTE}Shadow: 1 of 2 blocks would be notes\n"
+    w.tape.verdict(w.comment(report, shadow, f"{CLASS} | lost-edit"), None)
+    w.tape.play()
+    w.verdict(report)
+    w.taped()
+    reason = f"state set by hand: {PLANTED}"
+    want = {"kind": "shadow", "pr": PR, "head": w.h["j"], "class": CLASS, "where": "notes.txt"}
+    assert w.logged("gh930", "shadow") == [want | {"reason": reason}], w.logged("gh930", "shadow")
+    assert w.logged("gh930", "escape") == [], w.logged("gh930", "escape")
+
+
 if __name__ == "__main__":
-    main(escape_scope, escape_seen, escape_clear)
+    main(escape_scope, escape_seen, escape_clear, shadow_seen)

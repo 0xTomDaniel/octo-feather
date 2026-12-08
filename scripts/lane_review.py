@@ -94,8 +94,9 @@ SEEN = re.compile(r"https?://\S+")   # a `seen:` link to a real occurrence (prec
 
 def would_be_note(f: dict[str, str | None]) -> str | None:
     """Why block F would be a note (a robustness block whose starting state was set by hand or that no public
-    command produces, unless severe; issue-lifecycle #lanes-review-findings), else None."""
-    return None if f["severe"] else unreachable(f)
+    command produces, unless it links a state seen for real or is severe; issue-lifecycle #lanes-review-findings),
+    else None."""
+    return None if f["seen"] or f["severe"] else unreachable(f)
 
 
 def unreachable(f: dict[str, str | None]) -> str | None:
@@ -965,7 +966,8 @@ needed when planted is none), optionally `| seen: <url> | severe: data-loss|secu
 finding and the field: `Verdict: blocking` with no `Finding: block` line, a line missing a field its kind needs,
 an unknown, repeated or empty field, a value outside its choices, and a rule, criterion or test line carrying
 from, planted, flow, fix or seen (a block with a reproduction is robustness whatever it cites). Shadow (no
-verdict changes): a robustness block whose `planted:` is not none, or with no `flow:`, would be a note; the header
+verdict changes): a robustness block whose `planted:` is not none, or with no `flow:`, would be a note, unless it
+carries `seen:` (a state seen for real) or `severe:` (below); the header
 carries one `Would be note: <class> (<reason>)` line each, then `Shadow: <k> of <n> blocks would be notes` when
 any finding blocks, and a post that changes the comment appends one `shadow` line per such block (pr, head,
 class, where, reason: comms #handoff-kind-shadow) to the hand-off log of the lane whose record names the caller's
