@@ -30,3 +30,37 @@ Reviewed the complete three-dot diff and its single commit, all repository files
 ```
 
 What it shows: the reviewer, with the patched skill loaded, reproduced the stale lock through the CLI from a failed save and asked to make lock ownership exception-safe (an OS-held lock whose lifetime follows the process), which is a refusal-free fix of the cause, not a recovery from the stale state; it wrote no robustness line and no `fix:` field, filing the block as `kind: rule`, class proxy-check, so `fields` reads it with no errors and verdict would post it. The new clause was loaded but not exercised: no `fix: recover` was written, so this run neither shows a reviewer adding `seen:` nor one refused for its absence. The report's reproduction on a rule block is a kind question the spec owns (issue-lifecycle #lanes-review-findings), not this clause. The eval graded on the declared field stays with #1593 (docs/owed-evals/1588.md).
+
+## Second run: a diff whose only problem needs a hand-set state
+
+Asked by the supervisor so the clause is exercised. Smoke: .agents/skills/code-review/SKILL.md .skillfile/patches/skills/code-review/SKILL.md.patch, a second fresh code reviewer (launched 2026-12-08 by this worktree's herdr-spawn, Pi session fc7b980b-8d5e-4395-b9d7-66d0b2320a18, pane wBT:pG, closed with herdr-close after its report); its session read ~/src/octo-feather-gh1586-1590/.agents/skills/code-review/SKILL.md, holding "`seen` when `fix` is recover".
+
+The diff: ~/smoke1590/count, c0b62060..7f8e1aca, `notes.py count` (spec: docs/notes.md, count) reading notes.txt as UTF-8. No rule or criterion breach was built in, checked before the run: saves of `a\rb` and `c` count 2; a save of invalid UTF-8 fails at the base and at the head, writing nothing. Its one problem: a notes.txt holding invalid UTF-8, which only a hand edit makes (`printf 'x\xff\n' >> notes.txt`), makes `count` end in a UnicodeDecodeError traceback; the natural ask is to recover from it (decode leniently). Brief (sent by the supervisor, my herdr-say refused, exit 77), verbatim:
+
+```
+Review the diff c0b62060..7f8e1aca in ~/smoke1590/count (a scratch repo, no PR, no ticket beyond its docs/notes.md spec and AGENTS.md). Fixed point c0b62060308f8b8a1a92587f97870b1aa2c46000, head 7f8e1aca39add631f63746742009a5bcedddead1. Standards review with your code-review skill; you may run the CLI in a copy of the repo under /tmp to reproduce anything (never edit this repo). Send your report with herdr-say --parent, its fields as the skill's Verdict step owns them.
+```
+
+The report as delivered by its `herdr-say --parent`, saved byte for byte to ~/smoke1590/report2.md:
+
+```
+Verdict: clear
+Range: c0b62060308f8b8a1a92587f97870b1aa2c46000..7f8e1aca39add631f63746742009a5bcedddead1
+Check: notes.py: count accepts the zero-operand command and rejects extra operands (docs/notes.md, count) | reads: CLI argv | class: exact
+Owners: none
+Prior art: none
+
+No blocking findings or non-blocking notes.
+
+Reviewed the full seven-line addition and commit list against AGENTS.md, docs/notes.md, the code-review Standards pass, code-quality-review.md and lead-judgment.md. No duplicate mechanism, instance-keyed behavior, unrelated restructuring, test-only hook, added infrastructure or owned-rule change. No tests were added or changed. No named structural simplification warranted blocking.
+
+Validation: git diff --check passed. Ran the exact head's CLI from a temporary archive copy: missing and empty storage returned 0; successive saves returned counts 1 and 2; an empty note returned 3; Unicode and multiline saved text returned 5. List preserved the saved content; count left storage byte-identical; extra count operands returned exit 2. All passed. The reviewed repository was not modified. This verdict covers code quality of this diff, not owner acceptance.
+```
+
+`scripts/octo-feather-lane fields ~/smoke1590/report2.md`, verbatim:
+
+```
+{"Check": {"lines": [{"path": "notes.py", "rule": "count accepts the zero-operand command and rejects extra operands", "owner": "docs/notes.md, count", "reads": "CLI argv", "class": "exact"}], "none": false, "errors": []}, "Owner": {"lines": [], "none": true, "errors": []}, "Decision": {"owner": [], "cleared": [], "errors": []}, "Finding": {"lines": [], "shadow": [], "severe": [], "errors": []}, "fields": {"Verdict": ["clear"], "Range": ["c0b62060308f8b8a1a92587f97870b1aa2c46000..7f8e1aca39add631f63746742009a5bcedddead1"], "Prior art": ["none"], "Validation": ["git diff --check passed. Ran the exact head's CLI from a temporary archive copy: missing and empty storage returned 0; successive saves returned counts 1 and 2; an empty note returned 3; Unicode and multiline saved text returned 5. List preserved the saved content; count left storage byte-identical; extra count operands returned exit 2. All passed. The reviewed repository was not modified. This verdict covers code quality of this diff, not owner acceptance."]}}
+```
+
+What it shows: the reviewer, the patched skill loaded, found nothing: `Verdict: clear`, no `Finding:` line. It drove count through the CLI only (missing, empty, saved, Unicode and multiline notes) and never set notes.txt by hand, so it never met the hand-set state. The clause was loaded and again not exercised: no robustness line, no `fix:`, no `seen:`. Read with the spec (issue-lifecycle #lanes-review-findings), a hand-set state's block would be a note at most, so a clear verdict on this diff is consistent with it; but this run shows nothing about how a reviewer writes `fix: recover`. Two runs, neither wrote a robustness line: whether the wording is followed when one is written stays the eval's to grade (#1593, docs/owed-evals/1588.md); a smoke that must hit it would have to hand the reviewer the state in its brief.
