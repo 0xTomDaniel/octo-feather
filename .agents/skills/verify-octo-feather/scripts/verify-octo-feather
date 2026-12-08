@@ -74,9 +74,26 @@ def checkout_root() -> Path:
 
 
 def own_root() -> None:
-    """This run again under a scratch root of its own, kind verify (the module docstring), once."""
-    if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") != "verify":
-        os.execv(SCRATCH, [str(SCRATCH), "run", "verify", "--", sys.executable, *sys.orig_argv[1:]])  # noqa: S606  this run again, as its caller ran it, no shell between
+    """This run again under a scratch root of its own, kind verify (the module docstring), once. That run's memory
+    admission (octo-feather-scratch --help, Memory admission) reads a state dir of the drive's own, made here first, so
+    no caller has to: ADMISSION, holding no director.toml (a wait tells no director; its notice is logged there) and
+    the caller's peaks file linked (the needs, this run's and each live scope's, are the box's measured ones, and this
+    run's peak is recorded there). The helper itself then runs in its caller's environment, as typed."""
+    if os.environ.get("OCTO_FEATHER_SCRATCH_KIND") == "verify":
+        return
+    caller = Path(subprocess.run([REPO / "scripts" / "octo-feather-state"], capture_output=True, text=True,
+                                 check=True).stdout.strip())
+    own = ADMISSION / "octo-feather"
+    own.mkdir(parents=True, exist_ok=True)
+    (own / "director.toml").unlink(missing_ok=True)
+    (own / "scratch-peaks.jsonl").unlink(missing_ok=True)
+    (own / "scratch-peaks.jsonl").symlink_to(caller / "scratch-peaks.jsonl")
+    keys = ("XDG_STATE_HOME", "HERDR_SESSION")
+    back = [a for k in keys if k not in os.environ for a in ("-u", k)]
+    back += [f"{k}={os.environ[k]}" for k in keys if k in os.environ]
+    env = {k: v for k, v in os.environ.items() if k != "HERDR_SESSION"} | {"XDG_STATE_HOME": str(ADMISSION)}
+    cmd = [str(SCRATCH), "run", "verify", "--", "env", *back, sys.executable, *sys.orig_argv[1:]]
+    os.execve(SCRATCH, cmd, env)  # noqa: S606  this run again, as its caller ran it, no shell between
 
 
 _SET = (os.environ.get("VERIFY_OCTO_FEATHER_RUN_DIR"), os.environ.get("VERIFY_OCTO_FEATHER_EVIDENCE_DIR"))
@@ -84,6 +101,9 @@ BASE = checkout_root() if not all(_SET) else Path()
 RUN_DIR = Path(_SET[0] or BASE / "run")
 EVIDENCE_DIR = Path(_SET[1] or BASE / "evidence")
 STATE = RUN_DIR / "state"
+# The state dir a drive's own memory admission reads (own_root), kept with the evidence: cleanup leaves it, so the
+# run's peak line and any notice of its wait land there after the run dir is gone.
+ADMISSION = EVIDENCE_DIR / "admission-state"
 CREATED = RUN_DIR / "created"
 # The driving agent's own Herdr, session and state variables, never a drive's: with them a case would resolve the
 # driver's real parent, spawn line or result file and write there (#1193).

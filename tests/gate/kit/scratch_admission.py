@@ -1,26 +1,36 @@
-"""Memory admission (#1621; owner ruling 2026-12-07 #1541; the rule: scripts/octo-feather-scratch
---help, Memory admission), end to end through the command and herdr-spawn, each from a kit copy
-whose gate-budget.toml seeds small needs, a short wait and start window, with the scenario's own
-factory dir and state dir (its own peaks file; a director.toml only where a scenario writes one,
-its herdr-say a recording stand-in), so nothing here tells the real director or reckons by the
-box's own seeds. Each start under test runs in a plain scope of the box's real systemd user
-manager (octo-feather-test-<hex>.scope, stopped on leaving), so it is inside no run, the gate's own
-included. Over-need is reached through the need the command reads, a recorded memory peak no box
-holds, never by allocating; the available memory is the box's own MemAvailable.
+"""Memory admission (#1621; the rule: scripts/octo-feather-scratch --help, Memory admission), end
+to end through the command and herdr-spawn, each from a kit copy whose gate-budget.toml seeds small
+needs, a short wait and start window, with the scenario's own factory dir and state dir (its own
+peaks file; a director.toml only where a scenario writes one, its director a testkit Herdr agent),
+so nothing here tells the real director or reckons by the box's own seeds. Each start under test
+runs in a plain scope of the box's real systemd user manager (octo-feather-test-<hex>.scope,
+stopped on leaving), so it is inside no run, the gate's own included. Over-need is reached through
+the need the command reads, a recorded memory peak no box holds, never by allocating; the available
+memory is the box's own MemAvailable, but in reckoned, where the kernel is stood in.
+
+reckoned: the kernel stood in (a user and mount namespace, unshare -Urm, binding a MemAvailable of
+1200 MiB over /proc/meminfo and a cgroup tree over /sys/fs/cgroup: a hold run's scope at 100 MiB,
+an implementer's agent scope at 50 MiB with role, name and start time written, another cgroup at
+1 GiB), the hold run's and the implementer's recorded peaks 400 MiB (each need 500.0 MB):
+`need --role implementer` while the agent starts prints 1.2 GB - 850.0 MB reserved by 2 kit
+scopes (450.0 MB the agent's, 400.0 MB the run's) = 350.0 MB available, short 150.0 MB, exit 75,
+though MemAvailable alone covers the need; its start window past, 1.2 GB - 400.0 MB = 800.0 MB,
+admitted, exit 0.
 
 demo: with a hold run live (its recorded memory peak 400 MiB: need 500.0 MB), an implementer
 spawned by herdr-spawn into its own real scope (an implementer's 400 MiB peak recorded) and a scope
 with no role written (as adopted before #1621), `need --role implementer` prints the implementer's
-need, the available memory as MemAvailable minus the reservations: the hold run's for its life,
-the new agent's while starting, then, its 15 s start window past, the agent named past it and the
-unlabelled scope named with no role written, both reserving nothing; and a spawn would start now
-(exit 0). With an implementer's peak no box holds recorded, the same exits 75, short: a spawn would
-wait up to 2 s, then refuse, and the holders name the hold run.
+need, the reckoning (octo-feather-scratch --help, Memory admission) naming the hold run's
+reservation and the new agent's, then, its 15 s start window past, the agent named past it and
+the unlabelled scope named with no role written; and a spawn would start now (exit 0). With an
+implementer's peak no box holds recorded, the same exits 75, short: a spawn would wait up to 2 s,
+then refuse, and the holders name the hold run.
 refused: a run of a kind of its own whose recorded memory peak no box holds waits, then is refused
 after the 2 s bound, exit 75, its command never run, naming its need and its source line, the
 available memory and its reckoning, and the holders; the scenario's director (its director.toml
-`pane`) is told once through herdr-say, the notice logged once in its state dir's
-scratch-memory.log; a small run is admitted at once: no notice, no log line.
+`pane`, an idle agent of the testkit Herdr) receives one notice through the kit's own herdr-say,
+the notice logged once in its state dir's scratch-memory.log; a small run is admitted at once: no
+notice, no log line.
 nested: such a run (its own kind) inside an outer run starts, named, no admission of its own.
 spawn_refused: herdr-spawn of an implementer whose recorded peak no box holds, outside any run,
 waits 1 s, then is refused: herdr-spawn exits 75 naming the refusal, its tab closed, no agent
@@ -29,6 +39,8 @@ started, its scratch root gone.
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import secrets
 import shutil
@@ -42,12 +54,13 @@ from agent_scope import probe, scope_of, show, stop
 from lane_stale import Factory
 from run_scope import memory_line
 from run_scope import world as scratch_world
-from scratch_need import agent_line
-from testkit import Scratch, main
+from scratch_need import agent_line, memory_kit
+from scratch_need import world as need_world
+from testkit import ROOT, Scratch, main
 
 HUGE = 1 << 50  # bytes: a memory peak no box holds
-GB = 1 << 30
-UNITS = {"B": 1, "KB": 1 << 10, "MB": 1 << 20, "GB": GB}
+MIB = 1 << 20
+SAY = ROOT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say"
 HEAD = re.compile(
     r"available: (-?[0-9.]+) ([KMG]?B) = MemAvailable \(/proc/meminfo\) ([0-9.]+) ([KMG]?B) -"
     r" ([0-9.]+) ([KMG]?B) reserved by \d+ kit scopes? starting or running \(each max\(0, its need"
@@ -78,10 +91,6 @@ def over() -> str:
     """A run kind of this scenario's own, so its need no box holds is never another scenario's
     live run's (each scenario reckons every live run scope by its own state dir)."""
     return f"over-{secrets.token_hex(3)}"
-
-
-def size(n: str, unit: str) -> float:
-    return float(n) * UNITS[unit]
 
 
 def small(f: Factory, wait: int, window: int) -> str:
@@ -128,12 +137,7 @@ def demo(s: Scratch) -> None:
             assert lines[0].startswith("memory: 500.0 MB for role implementer (memory peak"), (
                 ran.out
             )
-            head = HEAD.fullmatch(lines[1])
-            assert head, ran.out
-            avail, kernel, held = (size(*head.group(i, i + 1)) for i in (1, 3, 5))
-            assert abs(kernel - held - avail) < 0.2 * GB, (
-                f"available is not MemAvailable - held:\n{ran.out}"
-            )
+            assert HEAD.fullmatch(lines[1]), ran.out
             assert re.search(
                 r"^ +4\d\d\.\d MB  run hold: need 500\.0 MB, memory\.current [0-9.]+ [KM]?B; run:"
                 rf" reserves for its life; {re.escape(run_unit)}$",
@@ -192,9 +196,18 @@ def demo(s: Scratch) -> None:
 def refused(s: Scratch) -> None:
     cmd = scratch_world(s)
     (state(s) / "director.toml").write_text('pane = "w1:p9"\n')
-    said = s.root / "said"
-    (s.bin / "herdr-say").write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{said}"\n')
-    (s.bin / "herdr-say").chmod(0o755)
+    director = {"name": "director", "pane_id": "w1:p9", "workspace_id": "w1", "tab_id": "w1:t9"}
+    herdr = Path(s.env["FAKE_HERDR"])
+    (herdr / "agents.json").write_text(json.dumps({"w1:p9": director | {"agent_status": "idle"}}))
+    (s.bin / "herdr-say").unlink(missing_ok=True)
+    (s.bin / "herdr-say").symlink_to(SAY)  # the kit's own, before any herdr-say the box installed
+
+    def told() -> list[str]:
+        """What the director's pane received (the testkit Herdr's prompts, PANE<TAB>TEXT)."""
+        got = herdr / "prompts"
+        lines = got.read_text().splitlines() if got.exists() else []
+        return [x.split("\t", 1)[1] for x in lines if x.startswith("w1:p9\t")]
+
     kind = over()
     memory_line(s, kind, HUGE)
     unit = test_unit()
@@ -219,10 +232,10 @@ def refused(s: Scratch) -> None:
     assert any(HEAD.fullmatch(x) for x in err.splitlines()), err
     assert re.search(r"^short: [0-9.]+ GB more available memory needed$", err, re.MULTILINE), err
     assert "the largest other cgroups by memory.current (of /sys/fs/cgroup):" in err, err
-    calls = said.read_text().splitlines()
+    calls = told()
     assert len(calls) == 1, calls
     assert re.match(
-        rf"--timeout 60 w1:p9 octo-feather-scratch: a {kind} run in \S+ \(pid \d+\) waits for"
+        rf"octo-feather-scratch: a {kind} run in \S+ \(pid \d+\) waits for"
         r" memory, up to 2 s, then is refused: need [0-9.]+ GB \(memory peak .*\); available",
         calls[0],
     ), calls
@@ -239,9 +252,73 @@ def refused(s: Scratch) -> None:
         stop(f"/{unit}")
     assert (s.root / "ok").exists(), "a small run, admitted at once, never ran"
     assert "waits for memory" not in ok.err, ok.err
-    assert len(said.read_text().splitlines()) == 1, "the director told of a start admitted at once"
+    assert len(told()) == 1, "the director told of a start admitted at once"
     assert len((state(s) / "scratch-memory.log").read_text().splitlines()) == 1
-    show(f"director told: {calls[0]}\nlogged: {log[0]}")
+    show(f"director w1:p9 received: {calls[0]}\nlogged: {log[0]}")
+
+
+def reckoned(s: Scratch) -> None:
+    need_world(s)
+    cmd = memory_kit(s)
+    memory_line(s, "hold", 400 * MIB)
+    agent_line(s, cmd, "implementer", "w1:p8", 400 * MIB)
+    k = s.root / "kernel"
+    k.mkdir()
+    (k / "meminfo").write_text(f"MemAvailable:   {1200 * 1024} kB\n")
+    run = k / "cgroup" / "user.slice" / "octo-feather-run-hold-0123abcd.scope"
+    agent = k / "cgroup" / "user.slice" / "octo-feather-agent-w1:p7-89abcdef.scope"
+    other = k / "cgroup" / "user.slice" / "session-1.scope"
+    for d, current in ((run, 100 * MIB), (agent, 50 * MIB), (other, 1024 * MIB)):
+        d.mkdir(parents=True)
+        (d / "memory.current").write_text(f"{current}\n")
+    for attr, v in (("role", "implementer"), ("name", "implementer-a")):
+        os.setxattr(agent, f"user.octo-feather.{attr}", v.encode())
+    bind = (
+        'mount --bind "$1/meminfo" /proc/meminfo && mount --bind "$1/cgroup" /sys/fs/cgroup'
+        ' && shift && exec "$@"'
+    )
+    unshare = shutil.which("unshare", path="/usr/bin:/bin") or "unshare"
+    need = [unshare, "-Urm", "sh", "-c", bind, "sh", str(k), cmd, "need", "--role", "implementer"]
+    reckoning = (
+        "available: {} = MemAvailable (/proc/meminfo) 1.2 GB - {} reserved by {} starting or"
+        " running (each max(0, its need - its memory.current)):"
+    )
+    run_line = (
+        "   400.0 MB  run hold: need 500.0 MB, memory.current 100.0 MB; run: reserves for its life;"
+        " octo-feather-run-hold-0123abcd.scope"
+    )
+
+    os.setxattr(agent, "user.octo-feather.started", str(int(time.time())).encode())
+    short = s.run(need, want=75).out
+    show(f"$ octo-feather-scratch need --role implementer (agent starting)\n{short}")
+    lines = short.splitlines()
+    assert lines[0].startswith("memory: 500.0 MB for role implementer (memory peak 400.0 MB"), short
+    assert lines[1] == reckoning.format("350.0 MB", "850.0 MB", "2 kit scopes"), short
+    assert re.fullmatch(
+        r"   450\.0 MB  agent w1:p7 implementer-a \(implementer\): need 500\.0 MB, memory\.current"
+        r" 50\.0 MB; starting: [0-9] s of its 30 s start window;"
+        r" octo-feather-agent-w1:p7-89abcdef\.scope",
+        lines[2],
+    ), short
+    assert lines[3] == run_line, short
+    assert lines[4] == (
+        "short: 150.0 MB more available memory needed; a spawn of role implementer would wait up"
+        " to 2 s (gate-budget.toml memory_wait_seconds), then refuse"
+    ), short
+    assert lines[-1] == "     1.0 GB  /user.slice/session-1.scope", short
+
+    os.setxattr(agent, "user.octo-feather.started", str(int(time.time()) - 3600).encode())
+    ok = s.run(need).out
+    show(f"$ octo-feather-scratch need --role implementer (its start window past)\n{ok}")
+    assert ok.splitlines()[1:] == [
+        reckoning.format("800.0 MB", "400.0 MB", "1 kit scope"),
+        run_line,
+        "  reserve nothing, past its 30 s start window: agent w1:p7 implementer-a",
+        (
+            "admitted: the available memory covers the need; a spawn of role implementer would"
+            " start now"
+        ),
+    ], ok
 
 
 def nested(s: Scratch) -> None:
@@ -296,4 +373,4 @@ def spawn_refused(s: Scratch) -> None:
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
-    main(demo, refused, nested, spawn_refused)
+    main(demo, reckoned, refused, nested, spawn_refused)

@@ -54,4 +54,4 @@ The drive's factory dir and state dir are scratch (`OCTO_FEATHER_SCRATCH` under 
 ## Gotchas
 
 - Never drive it without `OCTO_FEATHER_SCRATCH` and a scratch `XDG_STATE_HOME`: the box's peaks set every real run's need, and the default factory dir is the box's, where real gate runs keep their roots.
-- The helper runs itself under `octo-feather-scratch run verify`, which takes the memory admission against the box and, short, tells the director of the caller's state dir (#1621). Outside a deliberate demo, start the drive with a scratch `XDG_STATE_HOME` holding no director.toml, so a wait tells no one, and in its `octo-feather/scratch-peaks.jsonl` the box's latest verify line with a memory peak, so its need is the measured one, not the seeded run default; never inside an outer run without a scope of its own (an older kit's): its cases' `run gate` would then be inside no run and wait against the box.
+- The helper runs itself under `octo-feather-scratch run verify`, whose memory admission (#1621) reads a state dir of the drive's own that the helper makes first, nothing asked of the driver (what it holds and why: the helper's `own_root`).

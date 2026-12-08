@@ -62,8 +62,8 @@ map_full_wall_seconds = 6000
 # 2026-12-08, the last 73 kit full gates over 60 s) took 832 s in the median, 997 s at p90; and below
 # slot_bound_seconds, so a wait under a held heavy slot ends, refused and named, within the slot queue's bound.
 memory_wait_seconds = 1000
-# agent_start_seconds: how long a new agent scope reserves its role's memory need, from its adoption (#1621; what
-# reads it: octo-feather-scratch --help, Memory admission); after it, MemAvailable holds what the agent grew to.
+# agent_start_seconds: a new agent scope's start window (#1621; what it does: octo-feather-scratch --help, Memory
+# admission).
 # Measured 2026-12-08 (evidence/2026-12-08-gh1621-agent-start.md): a spawned Pi's scope reached 90% of what it held in
 # its first minutes 3 s after it started on a quiet start, 41 s and 108 s for working spawns on the loaded box; the
 # window is herdr-spawn's own readiness bound (HERDR_SPAWN_READY_TIMEOUT, 120 s), above each, and past it a spawn not

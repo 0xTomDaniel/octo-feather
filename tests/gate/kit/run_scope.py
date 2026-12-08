@@ -56,8 +56,8 @@ MIB = 1 << 20
 def world(s: Scratch) -> str:
     """S's world: the box's real busctl and systemctl, its own factory dir and peaks file, and a
     kit copy of the command whose gate-budget.toml seeds small memory needs and a 2 s wait
-    (scratch_need.py memory_kit), so a start here is admitted at once and never reckons by the
-    box's own seeds (octo-feather-scratch --help, Memory admission); the copy's command."""
+    (scratch_need.py memory_kit), so a start here is admitted at once (octo-feather-scratch
+    --help, Memory admission); the copy's command."""
     herdr_world(s, {})
     scratch_world(s)
     return memory_kit(s)
