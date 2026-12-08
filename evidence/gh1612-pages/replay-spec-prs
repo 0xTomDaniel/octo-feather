@@ -24,7 +24,9 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from dataclasses import dataclass
 from pathlib import Path
+from typing import NoReturn, cast
 
 HERE = Path(__file__).resolve().parent
 KIT = HERE.parents[1]
@@ -38,11 +40,13 @@ CASES = {
     # its start merged main, which had moved issue-lifecycle: the same PR from its last Accept
     "octo-feather-1405-at-accept": ("0xTomDaniel/octo-feather", 1405, "prototyping",
                                     SRC / "octo-feather", "a5f7afbd4bb5"),
-    "octo-feather-1282": ("0xTomDaniel/octo-feather", 1282, "retire-fallback", SRC / "octo-feather"),
+    "octo-feather-1282": ("0xTomDaniel/octo-feather", 1282, "retire-fallback",
+                          SRC / "octo-feather"),
     "octo-feather-1270": ("0xTomDaniel/octo-feather", 1270, "proven-built", SRC / "octo-feather"),
     "octo-feather-1264": ("0xTomDaniel/octo-feather", 1264, "merge-guard", SRC / "octo-feather"),
     "octo-feather-1248": ("0xTomDaniel/octo-feather", 1248, "merge-tiers", SRC / "octo-feather"),
-    "octo-feather-827": ("0xTomDaniel/octo-feather", 827, "reporting-autonomy", SRC / "octo-feather"),
+    "octo-feather-827": ("0xTomDaniel/octo-feather", 827, "reporting-autonomy",
+                         SRC / "octo-feather"),
 }
 WHO = {f"GIT_{r}_{f}": v for r in ("AUTHOR", "COMMITTER")
        for f, v in (("NAME", "replay"), ("EMAIL", "replay@example.com"))}
@@ -55,22 +59,126 @@ def sh(*cmd: str, cwd: Path | None = None, env: dict[str, str] | None = None) ->
     return p.stdout.strip()
 
 
+# The edges (quality #acceptance-edge-validated, #edge-validation-kit): gh's --json answers and
+# Spec Chat's registry, each parsed by the standard library (json, tomllib) and checked once into a
+# typed record before any scratch is written, a refusal naming the field. Hand-written checks:
+# this kit script stays standard-library-only, as the kit's scripts do (AGENTS.md Rules).
+
+
+@dataclass(frozen=True)
+class Commit:
+    oid: str
+    headline: str
+
+
+@dataclass(frozen=True)
+class View:
+    """gh pr view --json commits,headRefOid,mergeCommit: exactly those fields."""
+
+    head: str
+    merged: str
+    commits: list[Commit]
+
+
+@dataclass(frozen=True)
+class Row:
+    """A Spec Chat registry row, the fields this replay reads."""
+
+    id: str
+    slug: str
+    root: str
+    spec: str
+    base: str
+
+
+def bad(what: str, why: str) -> NoReturn:
+    sys.exit(f"replay-spec-prs: {what}: {why}")
+
+
+def fields(what: str, v: object, want: dict[str, type], *,
+           extra: bool = False) -> dict[str, object]:
+    """V, a JSON or TOML table holding WANT's fields, each of its type, and no other field unless
+    EXTRA; else a refusal naming WHAT and the field."""
+    if not isinstance(v, dict):
+        bad(what, "not an object")
+    d = cast("dict[str, object]", v)
+    for k, typ in want.items():
+        if not isinstance(d.get(k), typ) or isinstance(d.get(k), bool):
+            bad(what, f"field {k} is {type(d.get(k)).__name__}, not {typ.__name__}")
+    if not extra and (unknown := sorted(set(d) - set(want))):
+        bad(what, f"unexpected fields {', '.join(unknown)}")
+    return d
+
+
+def items(what: str, v: object) -> list[object]:
+    if not isinstance(v, list):
+        bad(what, "not a list")
+    return cast("list[object]", v)
+
+
+def parsed(what: str, text: str) -> object:
+    try:
+        return cast("object", json.loads(text))
+    except json.JSONDecodeError as e:
+        bad(what, f"not JSON ({e})")
+
+
+def pr_view(repo: str, pr: int) -> View:
+    what = f"gh pr view {pr} -R {repo} --json commits,headRefOid,mergeCommit"
+    d = fields(what, parsed(what, sh("gh", "pr", "view", str(pr), "-R", repo, "--json",
+                                     "commits,headRefOid,mergeCommit")),
+               {"commits": list, "headRefOid": str, "mergeCommit": dict})
+    merged = fields(f"{what} mergeCommit", d["mergeCommit"], {"oid": str})
+    # a commit's other fields (authors, dates, messageBody) are gh's, not read
+    commits = [fields(f"{what} commit", c, {"oid": str, "messageHeadline": str}, extra=True)
+               for c in items(f"{what} commits", d["commits"])]
+    return View(head=cast("str", d["headRefOid"]), merged=cast("str", merged["oid"]),
+                commits=[Commit(cast("str", c["oid"]), cast("str", c["messageHeadline"]))
+                         for c in commits])
+
+
+def open_prs(repo: str) -> list[int]:
+    what = f"gh pr list -R {repo} --state open --json number"
+    said = parsed(what, sh("gh", "pr", "list", "-R", repo, "--state", "open", "--limit", "1000",
+                           "--json", "number"))
+    return [cast("int", fields(f"{what} PR", o, {"number": int})["number"])
+            for o in items(what, said)]
+
+
+def registry_rows(slug: str) -> list[Row]:
+    """The registry's rows of SLUG, test rows aside. Spec Chat owns the registry's other keys and
+    rows (updated_at, other slugs' rows): not read, so not refused."""
+    try:
+        data = tomllib.loads(REGISTRY.read_text())
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        bad(str(REGISTRY), f"unreadable ({e})")
+    rows: list[Row] = []
+    for r in items(f"{REGISTRY} resource", fields(str(REGISTRY), data, {"resource": list},
+                                                  extra=True)["resource"]):
+        row = fields(f"{REGISTRY} row", r, {"slug": str}, extra=True)
+        if row["slug"] != slug or row.get("test"):
+            continue
+        row = fields(f"{REGISTRY} row of {slug}", r,
+                     {"id": str, "slug": str, "root": str, "spec": str, "base": str}, extra=True)
+        rows.append(Row(*(cast("str", row[k]) for k in ("id", "slug", "root", "spec", "base"))))
+    return rows
+
+
 def replay(out: Path, name: str) -> str:
     repo, pr, slug, local, *at = CASES[name]
+    view, opened, rows = pr_view(repo, pr), open_prs(repo), registry_rows(slug)
     d = out / name
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
-    view = json.loads(sh("gh", "pr", "view", str(pr), "-R", repo, "--json",
-                         "commits,headRefOid,mergeCommit"))
     origin, w, xdg = d / "origin.git", d / "w", d / "xdg"
     url = f"https://github.com/{repo}"
     sh("git", "clone", "-q", "--bare", "--shared", str(local), str(origin))
-    merged = view["mergeCommit"]["oid"]
+    merged = view.merged
     sh("git", "-C", str(origin), "fetch", "-q", url, f"pull/{pr}/head", merged)
-    head = view["headRefOid"]
+    head = view.head
     first_line = sh("git", "-C", str(origin), "rev-list", "--first-parent", head).split()
-    status = [c["oid"] for c in view["commits"]
-              if c["messageHeadline"].startswith("spec status:") and c["oid"] in first_line]
+    status = [c.oid for c in view.commits
+              if c.headline.startswith("spec status:") and c.oid in first_line]
     start = sh("git", "-C", str(origin), "rev-parse", f"{status[-1]}^") if status else head
     start = sh("git", "-C", str(origin), "rev-parse", at[0]) if at else start
     why = ("the commit the case names" if at else
@@ -79,24 +187,21 @@ def replay(out: Path, name: str) -> str:
     main = sh("git", "-C", str(origin), "merge-base", start, f"{merged}^1")
     sh("git", "-C", str(origin), "update-ref", "refs/heads/main", main)
     sh("git", "-C", str(origin), "symbolic-ref", "HEAD", "refs/heads/main")
-    opened = json.loads(sh("gh", "pr", "list", "-R", repo, "--state", "open", "--limit", "1000",
-                           "--json", "number"))
-    for o in opened:
-        n = o["number"]
+    for n in opened:
         sh("git", "-C", str(origin), "fetch", "-q", url, f"+pull/{n}/head:refs/pull/{n}/head")
     sh("git", "clone", "-q", str(origin), str(w))
     sh("git", "-C", str(w), "checkout", "-q", "-B", f"spec/{slug}", start)
     sh("git", "-C", str(w), "remote", "set-head", "origin", "main")
-    rows = [r for r in tomllib.loads(REGISTRY.read_text())["resource"]
-            if r.get("slug") == slug and r.get("spec") and not r.get("test")]
     reg = xdg / "spec-chat" / "hosting" / "default"
     reg.mkdir(parents=True)
-    lines = []
+    lines: list[str] = []
     for r in rows:
-        spool = Path(r["root"]) / f"{r['spec']}.review" / SIDE
-        shutil.copytree(spool, w / f"{r['spec']}.review" / SIDE)
-        lines.append(f'[[resource]]\nid = "{r["id"]}"\nslug = "{slug}"\nroot = "{w}"\n'
-                     f'spec = "{r["spec"]}"\nbase = "{r["base"]}"\n')
+        spool = Path(r.root) / f"{r.spec}.review" / SIDE
+        shutil.copytree(spool, w / f"{r.spec}.review" / SIDE)
+        # written from the typed row; json.dumps gives a valid TOML basic string
+        lines.append(f"[[resource]]\nid = {json.dumps(r.id)}\nslug = {json.dumps(slug)}\n"
+                     f"root = {json.dumps(str(w))}\nspec = {json.dumps(r.spec)}\n"
+                     f"base = {json.dumps(r.base)}\n")
     (reg / "registry.toml").write_text("".join(lines))
     old = d / "kit-before"
     old.mkdir()
@@ -106,8 +211,9 @@ def replay(out: Path, name: str) -> str:
         f"# {name}: {url}/pull/{pr} (spec/{slug})",
         f"start {start} ({why})",
         f"main  {main} (the merge base of the start and the main the PR merged into)",
-        "rows  " + "; ".join(f"{r['spec']} at {r['base'][:12]}" for r in rows),
-        f"after the start on the PR: {', '.join(c[:12] for c in reversed(first_line[:first_line.index(start)])) or 'none'}",
+        "rows  " + "; ".join(f"{r.spec} at {r.base[:12]}" for r in rows),
+        "after the start on the PR: "
+        + (", ".join(c[:12] for c in reversed(first_line[: first_line.index(start)])) or "none"),
     ]
     for label, script in (("before", old / "scripts"), ("after", KIT / "scripts")):
         sh("git", "-C", str(w), "reset", "-q", "--hard", start)

@@ -21,3 +21,12 @@ fixture's rename to build_live_loop.py, committed after): PASS, 14 cases, the 11
   it)...`, HEAD unmoved.
 - `other-commit`: that fix followed; exit 0, mockups as at A+1, the body naming the test fix (tests/test_directions.sh),
   the skill hold (skills/live-loop/SKILL.md), the edit and the restore (the mockups page), oldest first.
+
+## Rework: the cases publish (review of fcc31ee8, acceptance-test-gap)
+
+The three cases now run the command without `--dry-run`: `pages-accepted` and `other-commit` publish the live-loop
+branch against the recorded realcase PR #90 (`tests/gate/kit/testkit/recordings/spec-pr-live-loop.json`, recorded by
+`evidence/gh1612-pages/record-live-loop-pr`; the ci step answered by `spec-pr-no-workflows.json`) and check the pr line,
+origin's `spec/live-loop` at the recorded head, the one gh write `pr create --base live-loop-base --head
+spec/live-loop` and the body it sent; `other-commit-refused` refuses before any push. Drive on gh1612-1613 before the
+rework commit: PASS, 14 cases.

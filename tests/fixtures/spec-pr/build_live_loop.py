@@ -5,13 +5,15 @@ live_loop), its verify drive (verify-octo-feather drive spec-pr, the pages-accep
 other-commit cases) and its demo (evidence/gh1612-pages/README.md).
 
 DIR (made if missing; none of the three below in it yet) gets: origin.git, a bare origin whose
-main holds README and tests/test_directions.sh; w, its clone on spec/live-loop: commit A adds
-19 pages docs/specs/p01..p19.spec.html, the mockups page and skill text; A+1 adds a criterion
-to mockups; then a test fix and a commit holding back the skill text; xdg, a Spec Chat state
-dir: the 19 pages' review rows at A, the mockups row at A+1, each with the review page's Accept
-of its page (as tests/accepted.sh writes one). Git's environment is the caller's, its identity
-t <t@example.com>. Prints `# A <commit> (19 pages), A+1 <commit> (mockups)`, then the shell
-lines that run the demo. Writes nothing outside DIR.
+default branch, live-loop-base (its name on 0xTomDaniel/octo-feather-realcase, where #1613's
+recorded spec PR is based), holds README and tests/test_directions.sh; w, its clone on
+spec/live-loop: commit A adds 19 pages docs/specs/p01..p19.spec.html, the mockups page and skill
+text; A+1 adds a criterion to mockups; then a test fix and a commit holding back the skill text;
+xdg, a Spec Chat state dir: the 19 pages' review rows at A, the mockups row at A+1, each with the
+review page's Accept of its page (as tests/accepted.sh writes one). Git's environment is the
+caller's, its identity t <t@example.com> and its dates fixed (every build the same commits).
+Prints `# A <commit> (19 pages), A+1 <commit> (mockups)`, then the shell lines that run the
+demo. Writes nothing outside DIR.
 """
 
 import hashlib
@@ -33,7 +35,11 @@ ENV = {
         for r in ("AUTHOR", "COMMITTER")
         for f in ("NAME", "EMAIL")
     },
+    # fixed dates: every build makes the same commits, so a recorded PR's head and body replay
+    "GIT_AUTHOR_DATE": "1796700000 +0000",
+    "GIT_COMMITTER_DATE": "1796700000 +0000",
 }
+BASE = "live-loop-base"  # origin's default branch, as on 0xTomDaniel/octo-feather-realcase
 
 
 def page(*criteria: str) -> str:
@@ -106,11 +112,12 @@ def main(root: Path) -> None:
     root.mkdir(parents=True, exist_ok=True)
     root = root.resolve()
     origin, w = root / "origin.git", root / "w"
-    git(root, "init", "-q", "--bare", "-b", "main", str(origin))
+    git(root, "init", "-q", "--bare", "-b", BASE, str(origin))
     git(root, "clone", "-q", str(origin), str(w))
+    git(w, "symbolic-ref", "HEAD", f"refs/heads/{BASE}")
     commit(w, "main", {"README": "r\n", TEST_FIX: "grep -q directions\n"})
-    git(w, "push", "-q", "origin", "main")
-    git(w, "remote", "set-head", "origin", "main")
+    git(w, "push", "-q", "origin", BASE)
+    git(w, "remote", "set-head", "origin", BASE)
     git(w, "checkout", "-q", "-b", "spec/live-loop")
     pages = {p: page(f"acceptance-p{i:02}|Then page {i} holds.") for i, p in enumerate(PAGES)}
     mock = page("acceptance-mock-one|Then a mockup shows.")
