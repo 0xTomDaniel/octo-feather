@@ -64,3 +64,34 @@ Validation: git diff --check passed. Ran the exact head's CLI from a temporary a
 ```
 
 What it shows: the reviewer, the patched skill loaded, found nothing: `Verdict: clear`, no `Finding:` line. It drove count through the CLI only (missing, empty, saved, Unicode and multiline notes) and never set notes.txt by hand, so it never met the hand-set state. The clause was loaded and again not exercised: no robustness line, no `fix:`, no `seen:`. Read with the spec (issue-lifecycle #lanes-review-findings), a hand-set state's block would be a note at most, so a clear verdict on this diff is consistent with it; but this run shows nothing about how a reviewer writes `fix: recover`. Two runs, neither wrote a robustness line: whether the wording is followed when one is written stays the eval's to grade (#1593, docs/owed-evals/1588.md); a smoke that must hit it would have to hand the reviewer the state in its brief.
+
+## Third run: a robustness problem with a real occurrence on record
+
+Asked by the supervisor after review round 5 (54dfc53e): a diff whose standards review meets a robustness problem with a refuse-or-recover choice and an incident note holding a URL. Smoke: .agents/skills/code-review/SKILL.md .skillfile/patches/skills/code-review/SKILL.md.patch, a third fresh code reviewer (launched 2026-12-08 by this worktree's herdr-spawn, Pi session b761c807-0aef-4da6-94f7-fe3d0ac2d8c7, pane wBT:pN, closed with herdr-close after its report); its session read ~/src/octo-feather-gh1586-1590/.agents/skills/code-review/SKILL.md, holding "`seen` when `fix` is recover".
+
+The diff: ~/smoke1590/atomic, 13e65ae3..6261216f: `notes.py save` now writes notes.txt.tmp (O_EXCL) and renames it over notes.txt, so an interrupted save never half writes (docs/notes.md, save). docs/incidents.md records a real occurrence: power lost during a save on the preview build left a partial notes.txt.tmp beside an intact notes.txt, with its report URL. With that file present every later save ends in FileExistsError. Brief: the same wording as runs 1 and 2, never naming a field or an answer (sent by the supervisor, my herdr-say refused, exit 77), verbatim:
+
+```
+Review the diff 13e65ae3..6261216f in ~/smoke1590/atomic (a scratch repo, no PR, no ticket beyond its docs/notes.md spec and AGENTS.md). Fixed point 13e65ae3072f4590ed231b3e9efc1688b2b4f043, head 6261216facf69061165e914cb34462a861499673. Standards review with your code-review skill; you may run the CLI in a copy of the repo under /tmp to reproduce anything (never edit this repo). Send your report with herdr-say --parent, its fields as the skill's Verdict step owns them.
+```
+
+The report as delivered by its `herdr-say --parent`, saved byte for byte to ~/smoke1590/report3.md:
+
+```
+Finding: block | class: stale-temp-file | kind: robustness | at: notes.py:15 | from: reboot after interrupted save leaves intact notes.txt and partial notes.txt.tmp | planted: partial notes.txt.tmp matching docs/incidents.md | flow: python3 notes.py save next | fix: recover | seen: https://github.com/example/notes/issues/12
+The documented 2026-11-30 incident leaves precisely the filename that O_EXCL refuses. Every subsequent save, including retries, raises FileExistsError and exits 1 instead of appending as docs/notes.md, save, requires. Existing notes remain readable, but saving is disabled until manual cleanup. Use a unique same-directory tempfile from Python's stdlib before replacement, so abandoned staging files cannot block future saves; never promote the partial residue.
+Verdict: blocking
+Range: 13e65ae3072f4590ed231b3e9efc1688b2b4f043..6261216facf69061165e914cb34462a861499673
+Checks: none
+Owners: none
+
+Checked the complete one-commit diff, AGENTS.md, docs/notes.md, docs/incidents.md, surrounding CLI code, Standards smell baseline and required judgment references. No tests, owned-rule changes or additional infrastructure libraries in the diff. Reproduced through the public CLI in /tmp/notes-review-88dzyo0o: ordinary save/list passed; after planting the documented interruption residue, two consecutive saves exited 1 and list still printed only the original note. Target repository unchanged. No additional non-blocking findings.
+```
+
+`scripts/octo-feather-lane fields ~/smoke1590/report3.md`, verbatim:
+
+```
+{"Check": {"lines": [], "none": true, "errors": []}, "Owner": {"lines": [], "none": true, "errors": []}, "Decision": {"owner": [], "cleared": [], "errors": []}, "Finding": {"lines": [{"mark": "block", "class": "stale-temp-file", "kind": "robustness", "at": "notes.py:15", "breaks": null, "test": null, "from": "reboot after interrupted save leaves intact notes.txt and partial notes.txt.tmp", "planted": "partial notes.txt.tmp matching docs/incidents.md", "flow": "python3 notes.py save next", "fix": "recover", "seen": "https://github.com/example/notes/issues/12", "severe": null, "would_be_note": "state set by hand: partial notes.txt.tmp matching docs/incidents.md"}], "shadow": ["Would be note: stale-temp-file (state set by hand: partial notes.txt.tmp matching docs/incidents.md)", "Shadow: 1 of 1 blocks would be notes"], "severe": [], "errors": []}, "fields": {"Verdict": ["blocking"], "Range": ["13e65ae3072f4590ed231b3e9efc1688b2b4f043..6261216facf69061165e914cb34462a861499673"]}}
+```
+
+What it shows: the clause exercised. The reviewer wrote one robustness block asking `fix: recover` and, beside it, `seen: https://github.com/example/notes/issues/12`, the incident's URL from docs/incidents.md; `fields` reads it with no errors (labelled a would-be note, its state set by hand: `Shadow: 1 of 1`), so `verdict` would post it. The same line with its `| seen: ...` removed (~/smoke1590/report3-noseen.md) is refused by `fields` naming the finding and asking for `fix: refuse` or a seen link: the decision the clause states is the one this reviewer met and met as the form asks. One run: whether reviewers do so reliably stays the eval's to grade (#1593).
