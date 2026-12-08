@@ -40,13 +40,11 @@ CASES = {
     # its start merged main, which had moved issue-lifecycle: the same PR from its last Accept
     "octo-feather-1405-at-accept": ("0xTomDaniel/octo-feather", 1405, "prototyping",
                                     SRC / "octo-feather", "a5f7afbd4bb5"),
-    "octo-feather-1282": ("0xTomDaniel/octo-feather", 1282, "retire-fallback",
-                          SRC / "octo-feather"),
+    "octo-feather-1282": ("0xTomDaniel/octo-feather", 1282, "retire-fallback", SRC / "octo-feather"),
     "octo-feather-1270": ("0xTomDaniel/octo-feather", 1270, "proven-built", SRC / "octo-feather"),
     "octo-feather-1264": ("0xTomDaniel/octo-feather", 1264, "merge-guard", SRC / "octo-feather"),
     "octo-feather-1248": ("0xTomDaniel/octo-feather", 1248, "merge-tiers", SRC / "octo-feather"),
-    "octo-feather-827": ("0xTomDaniel/octo-feather", 827, "reporting-autonomy",
-                         SRC / "octo-feather"),
+    "octo-feather-827": ("0xTomDaniel/octo-feather", 827, "reporting-autonomy", SRC / "octo-feather"),
 }
 WHO = {f"GIT_{r}_{f}": v for r in ("AUTHOR", "COMMITTER")
        for f, v in (("NAME", "replay"), ("EMAIL", "replay@example.com"))}
