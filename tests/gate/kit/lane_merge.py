@@ -263,6 +263,48 @@ def resume(s: Scratch) -> None:
     assert outcomes(w.shown()) == [*ok, "8 teardown pending"], w.shown()
 
 
+def wait_ended(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-merge-wait-ended on the gh1255 remerge's real case (RealCase,
+    testkit.realcase REMERGE, the merge tape; the ticket's demo, its commands and output printed):
+    lane B's record waits on lane A's issue, lane gh90's on nothing and gh91's on another issue,
+    gh5, each supervisor live. Supervisor A's `merge N <head> --repo REALCASE` runs the routine:
+    B's supervisor is told main moved and that the merge of lane A it waited on landed, gh90's and
+    gh91's only that main moved; B's prod line alone names the ended wait. `post-merge --lane A`
+    then shows step 7's line naming B's ended wait, and no other."""
+    w = RealCase(s, TAPE, case=CASE)
+    panes = {B: "zt2:p1", "gh90": "zt3:p1", "gh91": "zt4:p1"}
+    world = json.loads((w.herdr / "agents.json").read_text())
+    for name, waits in ((B, A), ("gh90", ""), ("gh91", "gh5")):
+        (w.lanes / f"{name}.toml").write_text(
+            f'supervisor = "{panes[name]}"\nrepository = "{REALCASE}"\nissue = "{name}"\n'
+            f'goal = "g"\nstarted_at = "2026-11-24T21:37:22Z"\nwaiting_on = "{waits}"\n'
+        )
+        world[panes[name]] = agent(panes[name], name, "idle")
+    (w.herdr / "agents.json").write_text(json.dumps(world))
+    head = json.loads(recorded(TAPE, f"pr view {N} --json state,headRefOid -R {REALCASE}"))
+    title = json.loads(recorded(TAPE, f"pr view {N} --json title,url -R {REALCASE}"))["title"]
+    w.lane("merge", str(N), head["headRefOid"][:12], "--repo", REALCASE)
+    m, sender = w.merge, f"(from the post-merge routine of lane {A})"
+    moved = f"main moved to {m[:12]} (#{N} {title}); rule files changed: none; re-read the "
+    moved += "changed ones before your next step."
+    landed = (
+        f"The merge you waited on landed: lane {A} (#{N} {title}), your record's waiting_on {A}."
+    )
+    told = sorted(w.told())
+    assert told == [
+        f"zt2:p1\t{moved} {landed} {sender}",
+        f"zt3:p1\t{moved} {sender}",
+        f"zt4:p1\t{moved} {sender}",
+    ], told
+    ended = [
+        x["issue"] for x in w.prods() if f"the merge it waited on, lane {A}, landed" in x["note"]
+    ]
+    assert ended == [B], w.prods()
+    step7 = next(x for x in w.lane("post-merge", "--lane", A).out.split("\n") if "step 7 " in x)
+    assert f"{B} zt2:p1 (its wait on {A} ended)" in step7, step7
+    assert step7.count("(its wait on ") == 1, step7
+
+
 def refused(s: Scratch) -> None:
     """Refused before any merge, exit 1, nothing merged (no `pr merge` call, PR #7 as it was)
     and nothing recorded (no post-merge dir): PR #7 at another head; PR #7 closed; no open lane
@@ -294,4 +336,4 @@ def refused(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(merge_starts_routine, resume, refused)
+    main(merge_starts_routine, resume, wait_ended, refused)
