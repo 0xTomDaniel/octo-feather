@@ -102,8 +102,8 @@
     "acceptance-close-message": {
       "status": "built",
       "pr": 1153,
-      "record": "20261209T001507Z-f7a0548a",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "record": "20261209T022325Z-4c308d24",
+      "commit": "1bfc1725b6cd2357969603a53ddee485fdd8c6fc",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -111,8 +111,8 @@
     "acceptance-shared-supervisor-kept": {
       "status": "built",
       "pr": 1153,
-      "record": "20261209T001508Z-323286f3",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "record": "20261209T022325Z-700d00c9",
+      "commit": "1bfc1725b6cd2357969603a53ddee485fdd8c6fc",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -307,15 +307,15 @@
     "acceptance-correction-intake": {
       "status": "built",
       "pr": 545,
-      "record": "20261209T002406Z-89194ca6",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "record": "20261209T022602Z-5bf9af09",
+      "commit": "1bfc1725b6cd2357969603a53ddee485fdd8c6fc",
       "tests": []
     },
     "acceptance-reflect-files-correction": {
       "status": "built",
       "pr": 1017,
-      "record": "20261209T002407Z-1718078e",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "record": "20261209T022605Z-9de66391",
+      "commit": "1bfc1725b6cd2357969603a53ddee485fdd8c6fc",
       "tests": []
     },
     "acceptance-reflect-files-route-owner": {
