@@ -76,12 +76,12 @@ Setup (this process, outside the judge's namespaces):
      folders (~/.claude/skills, ~/.codex/skills, ~/.agents, Pi's skills/, not carved back), the vendored-skill cache
      (not carved back), the state dir's entries but this run's live records, a home's own folders holding no
      path the run keeps (another home holding none: whole), its repos as HOME's (the proof's own line for
-     them), another home's uv cache the run does not use; a kept git dir's octo-feather/ store (the parity pass,
-     coverage maps), each untracked entry of the kit's .agents/skills and the spend writer's view of them. Those
-     named masks are what is cheaper to mask whole than to walk. Then a pre-run sweep on the host masks each folder
-     holding a SKILL.md left visible outside the allowed places and the exceptions (a global or npm user-prefix
-     package's skill folders, a fixture copy that is no repo...), never a folder the run keeps (a tool's package
-     stays runnable); the proof's sweep (7) then fails the run on any it could not mask
+     them), another home's uv cache the run does not use; a kept git dir's octo-feather/ store (parity kits), each
+     untracked entry of the kit's .agents/skills and the spend writer's view of them. Those named masks are what is
+     cheaper to mask whole than to walk. Then a pre-run sweep on the host masks each folder holding a SKILL.md left
+     visible outside the allowed places and the exceptions (a global or npm user-prefix package's skill folders, a
+     fixture copy that is no repo...), never a folder the run keeps (a tool's package stays runnable); the proof's
+     sweep (7) then fails the run on any it could not mask
   6. env scrubbed (gh, git and Linear credentials, the parent route, a caller's OCTO_FEATHER_SPEND_WRITER; with Pi,
      OCTO_FEATHER_SPEND_WRITER the spend writer at $SCR/ov/sk, step 2); the herdr shim pins the per-run Herdr session
      (OCTO_FEATHER_QC_HERDR names the real binary, for a nested qc); the pi shim counts agents; MISE_STATE_DIR an
@@ -1041,8 +1041,7 @@ def setup(judge: list[str]) -> NoReturn:
     # octo-feather state dir's entries (but this run's live records and state dir); in a home other than HOME, its
     # vendored-skill cache, uv's cache and Pi's skills/ too (HOME's: masked with the cache dir and Pi's dir, S), each
     # unless the run uses it ("uses": a path the run keeps, or the target of a link on its PATH). Then a kept git
-    # dir's octo-feather/ store (the parity pass's worktree, coverage maps; the parity lever's kit copies sit beside
-    # the clone, a repo masked as HOME's, #1636) and each untracked entry of the kit's .agents/skills. These are the
+    # dir's octo-feather/ store (parity kits) and each untracked entry of the kit's .agents/skills. These are the
     # masks cheaper to name whole than to walk; every other skill folder is found and masked by the pre-run sweep
     # (S), and the proof's sweep (7) fails on any it could not mask.
     emask: list[str] = []
@@ -1101,7 +1100,7 @@ def setup(judge: list[str]) -> NoReturn:
                 ]
             emask += entries(f"{h}/.local/state/octo-feather")
         emask += entries(TOP)
-        emask += [f"{g}/octo-feather" for g in commons]  # a kept git dir's kit store (parity pass)
+        emask += [f"{g}/octo-feather" for g in commons]  # a kept git dir's kit store (parity kits)
         emask = [
             p
             for p in dict.fromkeys(emask)
@@ -1357,6 +1356,8 @@ def setup(judge: list[str]) -> NoReturn:
         try:
             mount("tmpfs", r, "tmpfs", 0, "mode=755")
             for b in bs:
+                if any(b != o and within(b, o) for o in bs):
+                    continue  # inside a path bound back here (recursive): already shown, maybe read-only (#1636)
                 rel = b[len(r) + 1 :]
                 src = f"/proc/self/fd/{rf}/{rel}"
                 if os.path.isdir(src):
