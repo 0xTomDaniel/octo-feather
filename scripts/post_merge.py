@@ -584,11 +584,16 @@ def _ci(pm: PostMerge) -> str:
                 f"no CI: no workflow file under .github/workflows at merge commit {m} ({src}), "
                 "so no push run can appear; nothing to wait for"
             )
+    spent = _missed(pm) if not runs else ""
     while not runs:
         left = deadline - time.monotonic()
-        if left <= 0:
-            msg = (
-                f"no push run on merge commit {m} within {pm.wait}s, its workflows "
+        if left <= 0 or spent:
+            # no run is a stop until every workflow among the later push runs on the base
+            # containing the merge has a green one (--help, step 2); a rerun waits no more
+            if greens := _greens(pm):
+                return f"{NO_RUN}{m}: " + "; ".join(greens)
+            msg = spent or (
+                f"{NO_RUN}{m} within {pm.wait}s, its workflows "
                 f"{', '.join(wf)}: check the ones that run on push to {pm.base} (gh run list "
                 f"--commit {pm.merge}), then rerun"
             )
@@ -640,6 +645,39 @@ def _ci(pm: PostMerge) -> str:
     return f"main CI red on {m}: " + "; ".join(greens) + (f"; {ok}" if shown else "")
 
 
+NO_RUN = "no push run on merge commit "  # step 2's no-run line starts so (_ci, _missed)
+
+
+def _missed(pm: PostMerge) -> str:
+    """The recorded step 2 stop for no run on PM's merge commit, its line: the routine's wait
+    spent, a rerun waits no more and stops with that line (--help, step 2); "" with none."""
+    rec = read(records(pm.lanes), pm.lane)
+    s = rec.steps[1] if rec and rec.merge == pm.merge and len(rec.steps) > 1 else None
+    hit = s and s.outcome == "stopped" and s.line.startswith(NO_RUN + pm.merge[:12])
+    return s.line if s and hit else ""
+
+
+def _greens(pm: PostMerge) -> list[str]:
+    """With no run on the merge commit: each workflow's first green push run on the base
+    containing it, a line each, when every workflow among those runs has one; else none (rule:
+    --help, step 2)."""
+    m, seen = pm.merge[:12], dict[str, bool]()
+    runs = sorted(
+        (r for r in _later(pm, None) if _contains(pm, r["headSha"], seen)),
+        key=lambda r: r["databaseId"],
+    )
+    first = dict[str, ci_wait.Run]()
+    for r in runs:
+        if r["conclusion"] == "success":
+            first.setdefault(r["workflowName"], r)
+    if not runs or {r["workflowName"] for r in runs} != set(first):
+        return []
+    return [
+        f"{wf} green since in {r['url']} on {r['headSha'][:12]} (contains {m})"
+        for wf, r in first.items()
+    ]
+
+
 def _contains(pm: PostMerge, sha: str, seen: dict[str, bool]) -> bool:
     """Whether commit SHA has the merge commit as ancestor: `gh api
     repos/<repo>/compare/<merge>...<sha>` ahead or identical."""
@@ -657,9 +695,10 @@ def _contains(pm: PostMerge, sha: str, seen: dict[str, bool]) -> bool:
     return seen[sha]
 
 
-def _later(pm: PostMerge, run: ci_wait.Run) -> list[ci_wait.Run]:
-    """The push runs of RUN's workflow on the base after it (a higher run id), on another head
-    (rule: --help, step 2)."""
+def _later(pm: PostMerge, run: ci_wait.Run | None) -> list[ci_wait.Run]:
+    """The push runs of RUN's workflow on the base after it (a higher run id), on another head;
+    with no RUN (none on the merge commit) every push run on the base (rule: --help, step 2)."""
+    wf = ["--workflow", run["workflowName"]] if run else []
     out = _ci_gh(
         [
             "run",
@@ -668,8 +707,7 @@ def _later(pm: PostMerge, run: ci_wait.Run) -> list[ci_wait.Run]:
             pm.base,
             "--event",
             "push",
-            "--workflow",
-            run["workflowName"],
+            *wf,
             "--limit",
             "20",
             "--json",
@@ -681,8 +719,10 @@ def _later(pm: PostMerge, run: ci_wait.Run) -> list[ci_wait.Run]:
     return [
         r
         for r in ci_wait.rows(out, err=Refused)
-        if r["workflowName"] == run["workflowName"]
-        and r["databaseId"] > run["databaseId"]
+        if (
+            run is None
+            or (r["workflowName"] == run["workflowName"] and r["databaseId"] > run["databaseId"])
+        )
         and r["headSha"] != pm.merge
     ]
 
@@ -3580,11 +3620,11 @@ def relay_carry(
 
 
 def relay_left(s: "Snapshot", approved: str, head: str) -> list[str]:
-    """A line per commit after APPROVED up to HEAD that does not carry a relay (--help, relay), over S's git
-    facts as merge_ask read them: a non-merge commit that is no qc status-only commit (merge_ask.qc_status_only),
-    with its files; a resolved main merge with its resolution files and the clear `verdict
-    --resolution` comment naming it (merge_ask.resolution_verdicts); a merge not of main; a wrapper that is not
-    tree-equal. A clean main merge, a qc status-only commit and a tree-equal wrapper are not listed."""  # noqa: E501
+    """A line per commit after APPROVED up to HEAD that does not carry a relay (--help, relay), over S's facts as
+    merge_ask read them, by its carry rule (merge_ask.relay_steps, merge_ask.qc_status_only, merge_ask.unwrapped): a
+    one-parent commit that is no qc status-only commit and no eval repin, with its files; a resolved main merge with
+    its resolution files, the clear `verdict --resolution` comment naming it (merge_ask.resolution_verdicts) and each
+    condition it fails; a lane merge with why. A commit that carries is not listed."""  # noqa: E501
     import merge_ask  # noqa: PLC0415
 
     g = s.git
@@ -3593,22 +3633,25 @@ def relay_left(s: "Snapshot", approved: str, head: str) -> list[str]:
     gone, out = set(g.walks[approved]), list[str]()
     status: frozenset[str] = g.status if isinstance(g.status, frozenset) else frozenset()
     verdicts = merge_ask.resolution_verdicts(s.comments)
+    steps = merge_ask.relay_steps(s, approved, head)
     for c in (c for c in g.walks[head] if c not in gone):
-        k, m = g.commits[c], g.commits[c].merge
+        k, m, x = g.commits[c], g.commits[c].merge, steps.get(c)
         files = ", ".join(sorted(k.files)) or "no file"
+        if x is not None and not x.why:
+            continue
+        failed = "".join(f"; {w}" for w in (x.why if x else ()))
         if len(k.parents) == 1:
             if not merge_ask.qc_status_only(k, status):
-                out.append(f"  {c[:12]} commit {k.subject!r}: {files}")
+                out.append(f"  {c[:12]} commit {k.subject!r}: {files}{failed}")
         elif m is not None and m.onto and (m.conflict or m.beyond is not None):
             said = verdicts.get(c, "none on the PR")
             out.append(
                 f"  {c[:12]} resolved main merge {k.subject!r}: {', '.join(m.resolution) or 'no file'}; "  # noqa: E501
-                f"resolution verdict: {said}"
+                f"resolution verdict: {said}{failed}"
             )
-        elif m is not None and m.wrap is not None:
-            if left := merge_ask.unwrapped(m.wrap, g.base):  # merge-ask's own wrapper rule
-                out.append(f"  {c[:12]} wrapper merge {k.subject!r}: {'; '.join(left)}")
-        elif m is None or not m.onto:
+        elif x is not None:
+            out.append(f"  {c[:12]} lane merge {k.subject!r}{failed}")
+        elif m is None:
             out.append(
                 f"  {c[:12]} merge not of main {k.subject!r}: brings in {' '.join(p[:12] for p in k.parents[1:])}"  # noqa: E501
             )
@@ -3957,9 +4000,8 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
            Failed list it cannot read, or one merge-ask refuses outright, refuses (no tier to sort). An ask of tier
            1 or 2 waiting for nobody goes, `allowed: PR #<n> at <sha12>, its merge ask (<the tier block>)` on stderr
            (`on the director's relay ...` when a relay let it). Any other goes only on the director's relay of lane NAME's merge on
-           record (relay, below) naming HEAD, or naming an earlier head when the commits between are only merges
-           of main the one-head check proves clean and qc's status-only commits (#lanes-one-head,
-           #gates-merge-guard; printed `relay carried: ...`, naming each). No relay
+           record (relay, below) naming HEAD, or naming an earlier head when every commit between carries by the
+           relay's carry rule (relay, below: the one rule; printed `relay carried: ...`, naming each). No relay
            refuses, `its merge waits for <whom>` (the owner; the director's order, naming each set-back PR) with
            the tier block (its form: merge-ask) and `PR #<n> stays open`; a relay naming another head refuses
            naming the head it allows, the head given and why it does not carry
@@ -3992,20 +4034,21 @@ The approved head (issue 1416), printed `approved head: <sha12> (<source>)`: --a
 the last relay of PR on record (director.handoffs.jsonl, above); else HEAD itself. (The post-merge record's ask,
 post_merge asked(), is written only once the PR merged: never a relay's source.) An approved head other than
 HEAD must carry to it, proved by merge-ask's own relay proof (merge_ask.relay_proof, the one merge's `relay
-carried` runs; spec issue-lifecycle #lanes-one-head, #gates-merge-guard) over the PR read as merge reads it
-(--repo, else the lane record's `repository`), run in a checkout holding both heads: only clean merges of main
-between them (or integrate's wrapper of one, tree-equal), the lane's hunks identical, and qc's status-only
-commits (what one is: merge_ask.qc_status_only), the proof naming each merge and each qc commit. A merge that
-resolved a conflict or changed anything beyond git's automatic merge does not carry (a new merge ask,
-#gates-merge), nor does any other commit that is no merge: a status-file-only commit under another message, or
-qc's message on a commit changing another path. Carried: `, carried: <proof>` on that line,
+carried` runs) over the PR read as merge reads it (--repo, else the lane record's `repository`), run in a
+checkout holding both heads. Which commits carry: spec issue-lifecycle #gates-merge-guard (#lanes-one-head for the
+clean merge). What it reads for them: git (rev-list, diff-tree, merge-tree with the kit's merge driver config
+(merge-ask, Status files), the call logs at both heads), the PR's comments for `verdict --resolution`, the merge
+ask's own check at HEAD (its full pass, checks and criterion rows), and, for a qc.toml change, the eval store
+($OCTO_FEATHER_QA_DIR, else $(octo-feather-state)/qa) and `octo-feather-qa --analyze <run> --evidence`, whose printed
+block an added file must hold line for line but its `Smoke:` and `Removed:` lines (code: merge_ask.relay_steps).
+Carried: `, carried: <proof>` on that line,
 and the line records "approved", "from" (--approved or relay) and "proof". Not carried: refused, nothing
 recorded, naming why, then `commits after <sha12> that do not carry, for the owner:` (what the director takes
-to the owner), one line each, git's order: `  <sha12> commit '<subject>': <files>`, `  <sha12> resolved main merge
-'<subject>': <resolution files>; resolution verdict: <URL>|none on the PR` (the clear `verdict --resolution`
-comment naming it, read as merge-ask reads them), `  <sha12> merge not of main ...`, `  <sha12> wrapper merge
-...: <each wrapper condition it fails>`; a clean main merge, a qc status-only commit and a tree-equal wrapper
-are not listed. Then the rerun once the owner approves them.
+to the owner), one line each, git's order: `  <sha12> commit '<subject>': <files>[; no eval repin: <why>]`,
+`  <sha12> resolved main merge '<subject>': <resolution files>; resolution verdict: <URL>|none on the PR[;
+condition <n> fails: <why>]...` (the clear `verdict --resolution` comment naming it, read as merge-ask reads
+them), `  <sha12> lane merge '<subject>'; <why>...`; a commit that carries is not listed. The refusal's why
+lines name each such commit and each condition it fails. Then the rerun once the owner approves them.
 --owner-approved LINK (an http(s) link to the owner's word, required: none or another value refuses) records it
 anyway, `not carried; the owner approved the commits after it: <LINK>` and those commits printed, the line
 holding "owner": LINK. HEAD not the PR's head refuses.
@@ -4059,7 +4102,16 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    same line (the director told once), until a later push run of its workflow on the base (that
                    list, read once, never waited for) containing the merge commit concluded success: the first
                    such makes it ok, `main CI red on <m>: <wf> <url>, green since in <url> on <sha12> (contains
-                   <m>)`, then the other runs' line; the archive reruns it (#gates-main-moved). The no-CI
+                   <m>)`, then the other runs' line; the archive reruns it (#gates-main-moved). No run
+                   within --wait stops, `no push run on merge commit <m> within <s>s, its workflows <files>: ...`
+                   (the forge may drop a push event, #1629); that wait is spent then: a rerun for the same merge
+                   commit (the archive's) waits no more and stops with that recorded line (the director told
+                   once), until every workflow among the push runs on the base containing the merge commit (`gh
+                   run list --branch <base> --event push`, any workflow, as no run on the merge commit names one;
+                   the compare above) has one that concluded success: the first of each makes it ok, `no push run
+                   on merge commit <m>: <wf> green since in <url> on <sha12> (contains <m>)`. That proves main at
+                   a later commit containing the merge passed its CI on push, not that the merge commit itself ran
+                   or passed; with no later push to the base the step stays stopped. The no-CI
                    fact: while gh lists no run, `gh api repos/<repo>/git/trees/<merge commit>` (then .github,
                    then workflows) finds no
                    .github/workflows/*.yml or *.yaml file; then step 2 is ok at once, `no CI: no workflow file
