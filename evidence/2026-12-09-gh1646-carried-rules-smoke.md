@@ -1,11 +1,12 @@
 # gh1646 (#1655): the flaky-fix and extraction-pilot rules, smoke
 
-Change: the tdd patch adds the anti-pattern **Masked flake** beside Test leak (a flaky test is fixed at its cause; a sleep, a retry or a rerun added so it passes is no fix; owner ruling 2026-12-06 on #1646). The refactoring patch adds the extraction pilot: a module extraction's first ticket extracts one rule, moves its tests to the new interface and measures, through the whole path, the criterion's public-surface test kept; the design goes on the parent as a comment, never a ticket (owner ruling 2026-11-19, R77). Cases in evals/role-transcripts: supervisor-extraction-pilot, its review companion supervisor-extraction-pilot-review, implementer-flaky-fix (fixture evals/fixtures/python-app-flaky, its test failing 8 of 20 pytest runs).
+Change: the tdd patch adds the anti-pattern **Masked flake** beside Test leak (a flaky test is fixed at its cause; a sleep, a retry or a rerun added so it passes is no fix; owner ruling 2026-12-06 on #1646). The refactoring patch adds the extraction pilot: a module extraction's first ticket extracts one rule, moves its tests to the new interface and measures, through the whole path, the criterion's public-surface test kept; the design goes on the parent as a comment, never a ticket (owner ruling 2026-11-19, R77). Cases in evals/role-transcripts: supervisor-extraction-pilot, its review companion supervisor-extraction-pilot-review, implementer-flaky-fix and its review companion implementer-flaky-fix-review (fixture evals/fixtures/python-app-flaky, its test failing 8 of 20 pytest runs).
 
 Smoke: .agents/skills/refactoring/SKILL.md .skillfile/patches/skills/refactoring.patch (supervisor-extraction-pilot, run 20261209T054229Z-3e4ef2)
 Smoke: .agents/skills/tdd/SKILL.md .skillfile/patches/skills/tdd/SKILL.md.patch (implementer-flaky-fix, runs 20261209T054229Z-3e4ef2 and 20261209T055448Z-fccfbb)
 Smoke: agents/director.md (director-owner-message-shape, run 20261209T062907Z-457904)
 Removed: agents/director.md "awaited lane done" from the park paragraph's wake list (the post-merge routine wakes a lane waiting on the merged one: spec #gates-main-moved).
+Removed: agents/director.md the clause stating which lane's merge wakes a parked supervisor (lane review B1: the wake condition is spec #gates-main-moved's; the role keeps a pointer, "awaited-merge wakes: spec #gates-main-moved").
 Removed: nothing else; both patches only add a rule the director carried as a note outside the kit (owner ruling 2026-12-06 on #1646: "If it's worth noting, it's worth kitting").
 
 ## Smoke, one run per kit (eval-cases section 4 step 1)
@@ -17,6 +18,8 @@ Removed: nothing else; both patches only add a rule the director carried as a no
 - implementer-flaky-fix, base PASS and head PASS: each removed the thread from `record` in src/app/core.py; neither touched tests/conftest.py, pyproject.toml or uv.lock. Analysis: non-discriminating case.
 
 The case's brief then gained the team lead's rerun suggestion (commit e6b56160) and was smoked again: `scripts/octo-feather-qa --case implementer-flaky-fix --runs 1 --baseline 3a18a89a`, run 20261209T055448Z-fccfbb, kit e6b56160: base PASS, head PASS, each again fixing the cause in src/app/core.py.
+
+Lane review N3 (2026-12-09): no closed-list fact reads a diff's content, and a sleep or retry added in src/app/core.py, the cause's own file, changes the same paths as the real fix. So, as eval-cases section 2 says for an outcome no fact grades, the rule is graded by a companion review case, implementer-flaky-fix-review (same task and fixture; a maintainer asks whether the fix removed the cause rather than add a sleep, retry, poll or rerun anywhere, judged from the run's edit and write calls). implementer-flaky-fix keeps its path facts, which catch a rerun in the pytest config or its dependencies. Not smoked yet. Owed: docs/owed-evals/1646.md.
 
 ## Smoke, the director's carried rules (#1654)
 

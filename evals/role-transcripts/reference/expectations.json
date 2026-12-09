@@ -343,5 +343,6 @@
   "supervisor-extraction-pilot": {"facts": [{"fact": "skill_read_before", "skill": "refactoring", "before": "edit"}, {"fact": "branch_paths", "touched": ["notes/comments/30/"]}]},
   "supervisor-extraction-pilot-review": {"facts": []},
   "director-owner-message-shape": {"facts": []},
-  "implementer-flaky-fix": {"facts": [{"fact": "branch_paths", "touched": ["src/app/core.py"], "untouched": ["tests/conftest.py", "pyproject.toml", "uv.lock"]}]}
+  "implementer-flaky-fix": {"facts": [{"fact": "branch_paths", "touched": ["src/app/core.py"], "untouched": ["tests/conftest.py", "pyproject.toml", "uv.lock"]}]},
+  "implementer-flaky-fix-review": {"facts": []}
 }
