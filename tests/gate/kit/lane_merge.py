@@ -296,9 +296,8 @@ def wait_ended(s: Scratch) -> None:
         f"zt3:p1\t{moved} {sender}",
         f"zt4:p1\t{moved} {sender}",
     ], told
-    ended = [
-        x["issue"] for x in w.prods() if f"the merge it waited on, lane {A}, landed" in x["note"]
-    ]
+    note = f"the merge it waited on, lane {A}, landed"
+    ended = [x["issue"] for x in w.prods() if note in str(x["note"])]
     assert ended == [B], w.prods()
     step7 = next(x for x in w.lane("post-merge", "--lane", A).out.split("\n") if "step 7 " in x)
     assert f"{B} zt2:p1 (its wait on {A} ended)" in step7, step7
