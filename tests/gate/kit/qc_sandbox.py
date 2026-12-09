@@ -2,13 +2,16 @@
 --help, docs/adr/0022 the sandbox paragraph), no model: `octo-feather-qc-sandbox -- CMD` in a
 repo, every input defaulted, prints its pre-run proof naming srt, and CMD's escapes fail (a
 write to HOME, an umount of a mask, a live Herdr session through the shim) and leave nothing
-(its worktree write discarded, listed in the upper record); without srt in the kit's
+(its worktree write discarded, listed in the upper record); a `which` on PATH slower than srt's
+1 s timeout for bwrap and socat keeps no run from starting; without srt in the kit's
 node_modules (no pnpm install yet), it refuses before any judge, naming the install command; the
 network: a run with no Pi reaches no host, a Pi run only the hosts of Pi's models.json (here a
 local provider, through srt's proxy), an allowed host never an attempt; a refused host is one
 attempt-record entry; the judge's stdio stays blocking; every process the run starts is reaped
 within it; run by hand inside a qc sandbox (nested), its proof passes; two runs of one session at
-once each pass setup, neither removing a file the other holds on the shared /tmp."""
+once each pass setup, neither removing a file the other holds on the shared /tmp; an eval run's
+skill sweeps read a dir removed during their walk as gone, the proof passing, and still fail it
+naming a tree find could not read (vanished)."""
 
 from __future__ import annotations
 
@@ -58,6 +61,33 @@ def by_hand(s: Scratch) -> None:
     assert not (s.home / "x").exists()
     assert not (r / "newfile").exists()
     assert s.git(r, "status", "--porcelain") == ""
+
+
+# A `which` that never answers for bwrap or socat (srt kills its `which` after 1 s and reads that as
+# missing, #1402), every other name passed on to the real `which` next on PATH.
+SLOW_WHICH = """#!/usr/bin/env python3
+import os, shutil, signal, sys
+if {"bwrap", "socat"} & set(sys.argv[1:]):
+    signal.pause()
+own = os.path.dirname(os.path.realpath(__file__))
+rest = [d for d in os.environ["PATH"].split(os.pathsep) if d and os.path.realpath(d) != own]
+real = shutil.which("which", path=os.pathsep.join(rest)) or sys.exit(127)
+os.execv(real, [real, *sys.argv[1:]])
+"""
+
+
+def slow_which(s: Scratch) -> None:
+    """A `which` on PATH slower than srt's 1 s timeout for bwrap and socat, both installed: the
+    sandbox still starts its inner (it names srt the paths it found), the run passes."""
+    r = repo(s)
+    w = s.bin / "which"
+    w.write_text(SLOW_WHICH)
+    w.chmod(0o755)
+    env = tool_homes() | {"QC_KEEP": os.path.realpath(s.root)}  # the stand-in bound back under /tmp
+    ran = s.run([kit("octo-feather-qc-sandbox"), "--", "echo", "inner-ran"], cwd=r, env=env)
+    assert SRT in ran.err, ran.err
+    assert "qc sandbox: FAIL" not in ran.err, ran.err
+    assert ran.out == "inner-ran", (ran.out, ran.err)
 
 
 def srt_missing(s: Scratch) -> None:
@@ -345,6 +375,49 @@ def same_session(s: Scratch) -> None:
         fifo.unlink(missing_ok=True)
 
 
+# `find` first on PATH, a stand-in for the system's: a sweep's call (`find -P TREE ...`) runs the
+# real find with one more start point, EXTRA, so each tree's walk meets that entry; any other call
+# passes through unchanged.
+EXTRA_FIND = """#!/bin/sh
+[ "$1" = -P ] || exec {real} "$@"
+d=$2
+shift 2
+exec {real} -P "$d" {extra} "$@"
+"""
+
+
+def vanished(s: Scratch) -> None:
+    """An eval run's skill sweeps (QC_SKILLS=eval, by hand) with every find meeting a dir removed
+    after its walk listed it (the real find's start point TREE/.qc-gone, no longer there; #1630: a
+    pnpm temp dir removed mid-sweep): the dir is gone, so nothing in it is readable, and the proof
+    passes. Every find meeting an entry it cannot read for another reason (/dev/null/x, ENOTDIR)
+    still fails the proof as an incomplete sweep, naming the tree and find's message. Both
+    messages are the real find's (GNU find has no option keeping a vanished dir quiet:
+    -ignore_readdir_race covers a stat, not opening a dir, findutils 4.9.0)."""
+    r = repo(s)
+    real = shutil.which("find", path="/usr/bin:/bin")
+    assert real is not None, "no find in /usr/bin or /bin to stand in front of"
+    f = s.bin / "find"
+    env = tool_homes() | {"QC_SKILLS": "eval", "QC_KEEP": os.path.realpath(s.root)}
+    sb = [kit("octo-feather-qc-sandbox"), "--", "echo", "inner-ran"]
+    f.write_text(EXTRA_FIND.format(real=real, extra='"$d/.qc-gone"'))
+    f.chmod(0o755)
+    gone = s.run(sb, cwd=r, env=env)
+    sys.stdout.write(f"dir removed mid-walk: exit {gone.rc}\n{gone.err}\n")
+    assert "skill sweep incomplete" not in gone.err, gone.err
+    assert "qc sandbox: ok   skill files: " in gone.err, gone.err
+    assert gone.out == "inner-ran", (gone.out, gone.err)
+    f.write_text(EXTRA_FIND.format(real=real, extra="/dev/null/x"))
+    bad = s.run(sb, cwd=r, env=env, want=66)
+    sys.stdout.write(f"unreadable entry: exit {bad.rc}\n{bad.err}\n")
+    want = (
+        r"qc sandbox: FAIL (pre-run )?skill sweep incomplete: [0-9]+ trees unread \([0-9]+ dirs "
+        r"read\): /\S+ \(find exit 1: \S*find: '/dev/null/x': Not a directory\)"
+    )
+    assert re.search(want, bad.err), bad.err
+    assert "inner-ran" not in bad.out, bad.out
+
+
 class _Ok(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self.send_response(200)
@@ -382,6 +455,7 @@ def network(s: Scratch) -> None:
 if __name__ == "__main__":
     main(
         by_hand,
+        slow_which,
         srt_missing,
         network,
         nested,
@@ -390,4 +464,5 @@ if __name__ == "__main__":
         reaped,
         live_survivor,
         same_session,
+        vanished,
     )

@@ -590,7 +590,7 @@ def drive_install_check(f: Feature) -> None:
             and re.search(r"(?m)^agent-browser (browser (ok  /|(MISSING|UNREADABLE IN THE QC SANDBOX) .*; agent-browser install)|MISSING)", c.out)
             and re.search(r"(?m)^pi +(version \S+ ok|WRONG VERSION)", c.out)
             and re.search(r"(?m)^agent-browser (version \S+ ok|WRONG VERSION|MISSING)", c.out)
-            and re.search(r"(?m)^gh +NOT authenticated \(gh auth login\)$", c.out)
+            and re.search(r"(?m)^gh +(NOT authenticated \(gh auth login\)|FAILED \S+ on \S+, the active account gh acts as: .*; re-authenticate it: gh auth refresh -h \S+)$", c.out)
             and re.search(r"(?m)^tracker \S+ \(target " + re.escape(c.kit) + r"\)$", c.out))
     # The model check, its own recipe (spec remote#host-models), offline: each role model's call cannot reach the
     # proxy, so no model is called and each is UNREACHABLE with its roles and the fix; the key never printed.
@@ -5406,7 +5406,8 @@ def drive_lane_promote(f: Feature) -> None:
     """octo-feather-lane promote as the supervisor runs it first in the pilot of a lane owning an accepted prototype,
     offline: the realcase demo (prototype-realcase.bundle: main after spec PR #62 and #64; tags accepted, promoted)
     in a fresh clone on a lane branch from origin/main, with the demo's identity and date (the tag promoted's), then its
-    rerun; refusals on a scratch main with no removing commit and on a lane branch with a commit of its own. No gh call:
+    rerun; refusals on a stray file at a path the prototype adds, on a scratch main with no removing commit and on a lane
+    branch with a commit of its own. No gh call:
     draft PR #65's first commit is read from lane-promote-realcase.json. Cases: features/lane-promote.md."""
     kit = Path(f.s.repo)
     rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
@@ -5433,6 +5434,24 @@ def drive_lane_promote(f: Feature) -> None:
     draft = json.loads(next(x["out"] for x in tape if x["request"].startswith("pr view 65 ")))
     f.env = base | demo_identity(git, o, promoted)
     f.pre = ["env", "-C", str(w)]
+
+    def state(at: Path) -> str:  # HEAD, the index and every worktree file (sha256 each)
+        files = sorted(p for p in at.rglob("*") if p.is_file() and ".git" not in p.relative_to(at).parts)
+        sums = [hashlib.sha256(p.read_bytes()).hexdigest() + " " + str(p.relative_to(at)) for p in files]
+        index = hashlib.sha256((at / ".git" / "index").read_bytes()).hexdigest()
+        return "\n".join([git(at, "rev-parse", "HEAD"), "index " + index, *sums])
+
+    # stray: the lane's own file at a path the prototype adds: refused naming it, the checkout unchanged
+    stray = w / "realcase" / "app" / "greet.py"
+    stray.parent.mkdir(parents=True)
+    stray.write_text("mine\n")
+    before_stray = state(w)
+    f.run("stray", "octo-feather-lane", "promote", "gh1459-demo")
+    f.obs("stray", "state", state(w))
+    f.check("stray", lambda r: r.code == 1 and r.o["state"] == before_stray and (
+        "the lane checkout is not clean, untracked or ignored at a path the promotion touches: "
+        "realcase/app/greet.py; nothing written") in r.err)
+    shutil.rmtree(stray.parent)
     f.run("realcase", "octo-feather-lane", "promote", "gh1459-demo")
     head = git(w, "rev-parse", "HEAD")
     f.obs("realcase", "head", head)
@@ -5463,17 +5482,10 @@ def drive_lane_promote(f: Feature) -> None:
     git(o3, "fetch", "-q", str(rec / "prototype-conflict-realcase.bundle"), "refs/*:refs/*")
     git(sc, "clone", "-q", str(o3), str(c))
     git(c, "switch", "-q", "-c", "gh1459-conflict-lane", "origin/main")
-
-    def state() -> str:
-        files = sorted(p for p in c.rglob("*") if p.is_file() and ".git" not in p.relative_to(c).parts)
-        sums = [hashlib.sha256(p.read_bytes()).hexdigest() + " " + str(p.relative_to(c)) for p in files]
-        index = hashlib.sha256((c / ".git" / "index").read_bytes()).hexdigest()
-        return "\n".join([git(c, "rev-parse", "HEAD"), "index " + index, *sums])
-
-    before = state()
+    before = state(c)
     f.pre = ["env", "-C", str(c)]
     f.run("conflict", "octo-feather-lane", "promote", "gh1459-conflict")
-    f.obs("conflict", "state", state())
+    f.obs("conflict", "state", state(c))
     f.check("conflict", lambda r: r.code == 1 and r.o["state"] == before and (
         "promoting gh1459-conflict conflicts in README.md, realcase/gh1459-conflict.txt; gh1459-conflict-lane "
         "unchanged") in r.err)
@@ -5506,8 +5518,9 @@ def drive_lane_promote(f: Feature) -> None:
     f.check("help", lambda r: r.code == 0 and r.err == ""
             and r.out.startswith("  octo-feather-lane promote SLUG   the lane's first commit")
             and "\n  octo-feather-lane promote -h|--help this entry alone, nothing read or made\n" in r.out
-            and "prototyping #to-main-promote-recovery" in r.out and "killed inside it, a rerun finishes it" in r.out
-            and "`octo-feather-lane promote --restore [REF]`" in r.out)
+            and "prototyping #to-main-promote-recovery" in r.out and "It runs only in a clean lane checkout" in r.out
+            and "(resumed: a run killed partway)" in r.out and "No copy is kept and there is no restore" in r.out
+            and "--restore" not in r.out)
     say(f"lane-promote evidence: {f.d}")
 
 

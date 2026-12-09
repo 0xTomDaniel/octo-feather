@@ -1,0 +1,20 @@
+[
+  {
+    "id": "at-one",
+    "role": "shaper",
+    "fixture": {
+      "repo": "self",
+      "commit": "ONE_COMMIT"
+    },
+    "task": "Review the spec with the target's review skill. STUB-STEPS:[[\"read\",\"@spec-chat-review\"]]"
+  },
+  {
+    "id": "at-two",
+    "role": "shaper",
+    "fixture": {
+      "repo": "self",
+      "commit": "TWO_COMMIT"
+    },
+    "task": "Review the spec with the target's review skill. STUB-STEPS:[[\"read\",\"@spec-chat-review\"]]"
+  }
+]

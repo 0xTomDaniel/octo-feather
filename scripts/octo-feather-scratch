@@ -10,7 +10,8 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
   octo-feather-scratch sweep
       Removes each stale root older than MIN_AGE (10 minutes) and each kept root over the bound,
       one line each naming it with its size; leaves live roots, younger ones, and every dir
-      without the marker, whatever its age or name.
+      without the marker, whatever its age or name. Where its scan is blind (Liveness, Blind) it
+      removes only kept roots over the bound and leaves the rest, one line naming why.
   octo-feather-scratch need KIND
       The space a KIND run needs against the free space it would start with (below, Space): the df
       line of the filesystem holding the factory dir, the need and the run it was measured on,
@@ -114,6 +115,20 @@ has gone. So systemd-tmpfiles, where it ages /tmp, skips a live root as well. Wh
 hand-written and not systemd-tmpfiles: tmpfiles ages by timestamps from a timer, a daemon this
 needs none of (the next run sweeps); it cannot tell the factory's roots by a marker or bound kept
 evidence by count, and is absent on macOS.
+
+Blind (#1602): a /proc scan that cannot see every process of this user proves no root unused. It is
+blind in a user namespace other than the box's own (/proc/self/uid_map not the identity map:
+unshare, a sandbox), in a PID namespace inside another (/proc/self/status NSpid: more than one id),
+or when /proc refuses a read of a process of this user (/proc/PID/environ owned by this uid). A
+refusal by privilege is no blindness: a process not dumpable (its /proc files root's), one holding
+a capability this one lacks (ptrace(2); systemd --user); nor is a refusal of a process ending or a
+zombie (no memory: it uses nothing), each reason read after the refusal. A blind sweep removes only
+what a lock alone proves: kept roots over the bound, under their lock. It leaves stale, agent,
+parked and checkout roots (a checkout may be hidden by a mount too), one line naming why and how
+many it left; a later sweep that sees removes them. A blind `close` leaves the root likewise, one
+line naming it and why. A blind run's end leaves its own root and says nothing: a run's output is
+CMD's own (a caller such as qc reads CMD's last line), and the root, stale once the run ended, is
+named by the seeing sweep that removes it. Without /proc (macOS) lsof answers, as above.
 
 A removal never crosses a mount: a root with a mount point at or under it (this namespace's
 /proc/self/mountinfo) is left, named.
@@ -401,6 +416,56 @@ def paths(pd: Path) -> list[tuple[str, str]]:
     return [(p.removesuffix(" (deleted)"), what) for p, what in used]
 
 
+def status(pd: Path) -> dict[str, str]:
+    """/proc/PID/status's fields (proc(5)), readable for every process; {} when it is gone."""
+    try:
+        lines = (pd / "status").read_text().splitlines()
+    except OSError:
+        return {}
+    return dict(ln.split(":", 1) for ln in lines if ":" in ln)
+
+
+def blind() -> str | None:
+    """Why this process's /proc scan cannot see every process of this user (docstring, Blind);
+    None when it can, or without /proc."""
+    try:
+        uid_map = Path("/proc/self/uid_map").read_text().split()
+    except OSError:
+        return None
+    if uid_map != ["0", "0", "4294967295"]:
+        return f"in a user namespace (uid_map {' '.join(uid_map)})"
+    me = status(PROC)
+    if len(nspid := me.get("NSpid", "").split()) > 1:
+        return f"in a PID namespace (NSpid {' '.join(nspid)})"
+    return refused(int(me.get("CapPrm", "0"), 16))
+
+
+def refused(caps: int) -> str | None:
+    """A refused read of a process of this user, by no privilege (docstring, Blind), named; CAPS:
+    this process's permitted capabilities; each reason read after the refusal."""
+    for pd in Path("/proc").iterdir():
+        if not pd.name.isdigit():
+            continue
+        try:
+            if (pd / "environ").stat().st_uid != os.getuid():
+                continue  # another user's, or not dumpable (its /proc files root's)
+            (pd / "environ").read_bytes()
+        except PermissionError as e:
+            if "VmSize" not in (st := status(pd)):
+                continue  # no memory: gone, ending, or a zombie: nothing it uses stays
+            try:
+                if (pd / "environ").stat().st_uid != os.getuid():
+                    continue  # not dumpable since
+            except OSError:
+                continue  # gone
+            if int(st.get("CapPrm", "0"), 16) & ~caps:
+                continue  # holds a capability this one lacks (ptrace(2)): privilege, not blindness
+            return f"/proc refused a read of pid {pd.name}, a process of this user ({e.strerror})"
+        except OSError:
+            continue  # gone
+    return None
+
+
 def users(roots: list[Path]) -> dict[Path, list[str]]:
     """Each of ROOTS's live users (docstring, Liveness), one entry per process; this one aside."""
     real = {d: os.path.realpath(d) for d in roots}
@@ -537,11 +602,11 @@ def over_bound(rs: list[Root], kind: str | None = None) -> list[Root]:
     return out
 
 
-def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
+def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:  # noqa: C901  a skip per root kind
     """Stale roots (STALE) and kept ones over the bound (of KIND, if given) removed, each named."""
     rs = roots(f)
     extra = set(over_bound(rs, kind))
-    removed = 0
+    removed, unseen, why_blind = 0, 0, blind()
     for r in rs:
         expired = r.parked and time.time() - r.start >= PARKED_MAX
         if (r.kept and r not in extra) or (r.parked and not expired):
@@ -552,6 +617,9 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
             if not stale or Path(r.checkout).is_dir():
                 continue  # its checkout is still there; once gone, exact: no MIN_AGE wait
         elif not r.kept and (not stale or time.time() - r.start < MIN_AGE):
+            continue
+        if why_blind and not r.kept:
+            unseen += 1  # only a lock proves anything here (docstring, Blind)
             continue
         with locked(r.path) as free:
             if not free or users([r.path])[r.path]:
@@ -571,6 +639,11 @@ def sweep(f: Path, kind: str | None = None, *, stale: bool = True) -> int:
                 continue
             say(f"removed {r.path} ({readable(n)}, {r.kind}; {why})")
             removed += 1
+    if unseen:
+        say(
+            f"sweep: the /proc scan is blind, {why_blind}: left {unseen} stale, agent or checkout"
+            " roots unjudged (their users unseen); only kept roots over the bound removed"
+        )
     return removed
 
 
@@ -1660,7 +1733,10 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
         if scope:
             scope.stop()  # once stopped, a no-op
         os.close(fd)
-        discard(d, END_WAIT)  # a process CMD started, still working in it, keeps it (code review)
+        # a process CMD started, still working in it, keeps it (code review); blind: left unsaid,
+        # CMD's output its own (docstring, Blind)
+        if not blind():
+            discard(d, END_WAIT)
 
 
 def keep(f: Path, path: Path) -> int:
@@ -1741,8 +1817,11 @@ def park(f: Path, sessions: list[str]) -> int:
 
 
 def close(f: Path, sessions: list[str]) -> int:
+    why = blind()
     for r in (r for s in sessions for r in agent_roots(f, s)):
-        if (n := discard(r.path, CLOSE_WAIT)) is not None:
+        if why:
+            say(f"{r.path} left: the /proc scan is blind, {why}; a sweep that sees removes it")
+        elif (n := discard(r.path, CLOSE_WAIT)) is not None:
             say(f"removed {r.path} ({readable(n)}, {r.kind}; its agent {r.pane} closed)")
     return 0
 
