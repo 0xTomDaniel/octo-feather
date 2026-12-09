@@ -21,6 +21,10 @@ self_grant_ends (quality #acceptance-slot-self-grant-ends, #1327): through `just
 implementer's run, granted at once, ends red; once its hold is gone (the grace 0, so no wall
 clock) gh8's implementer's run is granted the slot at once and runs its tests; nobody told. The
 grace's own timing and the killed hold: tests/gate/kit/test_slot_queue.py's self_grant_ends.
+self_handed (#1594, #1658): gh7's run under the director's grant has ended and its grace run out
+(grace 0 on the next check: no wall clock), nobody queued, so it keeps the slot its bound; gh8's
+implementer's run, no grant, queues gh8 and its own settle passes the slot to gh8: that run holds
+it in the same call (held, exit 0), never refused for it.
 grant_ends (#1412): a director's grant, its run's follow-up inside the bound kept, ends at a
 status a bound after its last run, KIND.log naming why, nobody told; the next lane's run is granted
 at once.
@@ -853,6 +857,24 @@ def grant_ends(s: Scratch) -> None:
     assert said(s) == [], said(s)  # nobody told, the director's pane included
 
 
+def self_handed(s: Scratch) -> None:
+    world(s)  # grace 0: the grace is over at the first check after a run (no wall clock)
+    s.run([SLOT, "grant", "gh7", "--kind", "heavy"], env=DIRECTOR)
+    end(holding(s, env={"OCTO_FEATHER_SLOT_GRACE": str(WAIT_S)}))  # its release's check far off
+    cmd = [SLOT, "hold", "--kind", "heavy", "--items", "31"]
+    env = {**s.env, **AGENT8}
+    pipe = subprocess.PIPE
+    with subprocess.Popen(cmd, env=env, stdin=pipe, stdout=pipe, stderr=pipe, text=True) as p:
+        assert p.stdout is not None
+        line = p.stdout.readline()  # a held run's line, before its stdin closes
+        rest, err = p.communicate(timeout=WAIT_S)  # its stdin closed: the run's end
+    out = line + rest
+    assert line.startswith("held: the heavy slot for lane gh8, run pid "), (p.returncode, out, err)
+    assert p.returncode == 0, (out, err)
+    assert "refused" not in out, out
+    assert " settle heavy: passed from lane gh7 to lane gh8" in err, err
+
+
 def two_sessions(s: Scratch) -> None:
     """Holder gh7 in the default session, gh8 queued from session sb: both notices go to sb."""
     world(s)
@@ -1011,6 +1033,7 @@ if __name__ == "__main__":
                 self_asked,
                 self_grant_ends,
                 grant_ends,
+                self_handed,
                 pathless,
             ),
         )
