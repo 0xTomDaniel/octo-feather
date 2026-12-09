@@ -821,6 +821,10 @@
         "tests/gate/kit/lane_merge.py"
       ]
     },
+    "acceptance-merge-wait-ended": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-red-main-stops": {
       "status": "built",
       "pr": 1153,
