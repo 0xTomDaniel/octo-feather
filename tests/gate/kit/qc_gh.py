@@ -4,8 +4,8 @@ remote: a target on GitHub with a declared demo calls gh never (refused_args, st
 status_commit_owner); PR 0 is refused before anything runs; a failed status commit leaves the
 status file unmodified; the status commit's Owner field; a copy of the kit judges itself. The
 snapshot a merge ask's replay takes (octo-feather-qc-ghsnap) and the offline gh that serves it,
-no sandbox: snapshot_misses, diff_too_large, notes_query, on the testkit's fake gh's store. One
-judged run is prepared once per gate run (build_run), the scenarios reading it."""
+no sandbox: snapshot_misses, no_pr_list, diff_too_large, notes_query, on the testkit's fake gh's
+store. One judged run is prepared once per gate run (build_run), the scenarios reading it."""
 
 from __future__ import annotations
 
@@ -259,6 +259,21 @@ def snapshot_misses(s: Scratch) -> None:
     assert len(miss.read_text().splitlines()) == len(calls), "a stored field was logged as a miss"
 
 
+def no_pr_list(s: Scratch) -> None:
+    """The offline gh's `pr list` over a snapshot holding no pr-list.json (as the verify drive
+    merge-ask-proof writes one, #1581): no PRs, `[]`, exit 0, never a crash; merge-ask's own
+    call."""
+    s.prepare("qc-gh", build)
+    sn = s.root / "snap"
+    s.run([kit("octo-feather-qc-ghsnap"), "o/r", str(sn)])
+    (sn / "pr-list.json").unlink()
+    miss = s.root / "miss.log"
+    env = {"OCTO_FEATHER_GHSNAP": str(sn), "OCTO_FEATHER_GHSNAP_MISS": str(miss)}
+    a = "pr list --state open --base main --limit 200 --json number,headRefName,headRefOid"
+    r = s.run([str(OFFLINE_GH), *a.split()], want=0, env=env)
+    assert (r.out, r.err) == ("[]", ""), (r.out, r.err)
+
+
 def diff_too_large(s: Scratch) -> None:
     """The over-limit PR diff rule of docs/adr/0022, PR 4's `pr diff` answering GitHub's real
     406 too_large; then real `pr diff` failures of other kinds (not found, bad credentials), each
@@ -445,6 +460,7 @@ if __name__ == "__main__":
         status_commit_fails,
         status_commit_owner,
         snapshot_misses,
+        no_pr_list,
         diff_too_large,
         kit_on_kit,
         notes_query,

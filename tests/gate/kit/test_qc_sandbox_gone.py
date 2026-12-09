@@ -5,7 +5,7 @@ import sys
 from collections.abc import Callable
 
 import pytest
-from qc_sandbox_gone import repo_gone, repo_recreated, worktrees_gone
+from qc_sandbox_gone import repo_gone, repo_gone_at_start, repo_recreated, worktrees_gone
 
 Case = Callable[..., None]
 pytestmark = pytest.mark.skipif(sys.platform == "darwin", reason="the qc sandbox needs Linux")
@@ -21,6 +21,12 @@ def test_repo_gone(case: Case) -> None:
 @pytest.mark.criterion("quality#acceptance-qc-sandbox-maintained")
 def test_worktrees_gone(case: Case) -> None:
     case(worktrees_gone)
+
+
+@pytest.mark.e2e  # real srt and namespaces (quality spec #test-kinds)
+@pytest.mark.criterion("quality#acceptance-qc-sandbox-maintained")
+def test_repo_gone_at_start(case: Case) -> None:
+    case(repo_gone_at_start)
 
 
 @pytest.mark.e2e  # real srt and namespaces (quality spec #test-kinds)
