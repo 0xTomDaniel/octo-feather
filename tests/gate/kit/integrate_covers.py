@@ -11,7 +11,10 @@ was already without one, and runs the gate. replay: `octo-feather-qc --covers FR
 commits alone, from main's worktree: w1's tip refused naming the class, w2's passing, exit 1 and 0;
 with no FROM, main's own s#acceptance-old is named too. rejected: a commit whose qc.toml
 octo-feather-contract refuses (format = 999) and whose setup would touch a sentinel: `--covers
-HEAD HEAD` exits 64 naming the contract, and the sentinel is absent (review of #1526)."""
+HEAD HEAD` exits 64 naming the contract, and the sentinel is absent (review of #1526). rooted: a
+direct `--covers HEAD~1 HEAD`, no root of its caller's, on a commit whose setup records its cwd and
+`octo-feather-scratch list`: the clone is inside a live qc root that list shows, and the run leaves
+the factory dir and its caller's TMPDIR empty (#1560)."""
 
 from __future__ import annotations
 
@@ -127,5 +130,24 @@ def rejected(s: Scratch) -> None:
     assert not sentinel.exists(), f"setup ran from a rejected contract: {sentinel} exists"
 
 
+def rooted(s: Scratch) -> None:
+    repo, _ = world(s)
+    probe, tmp, factory = s.root / "probe", s.root / "tmp", s.root / "factory"
+    probe.mkdir()
+    for k in ("OCTO_FEATHER_SCRATCH_ROOT", "OCTO_FEATHER_SCRATCH_KIND"):
+        s.env.pop(k, None)
+    setup = f"pwd > {probe}/cwd; {kit('octo-feather-scratch')} list > {probe}/list"
+    (repo / "qc.toml").write_text(CONTRACT.replace("format = 2", f"format = 2\nsetup = '{setup}'"))
+    s.git(repo, "commit", "-qam", "setup records where it runs")
+    ran = s.run([kit("octo-feather-qc"), "--covers", "HEAD~1", "HEAD"], cwd=repo)
+    cwd, listed = (probe / "cwd").read_text().strip(), (probe / "list").read_text()
+    rows = [r.split() for r in listed.splitlines()[1:]]
+    assert any(r[0] == "qc" and "live" in r and cwd.startswith(r[-1] + "/") for r in rows), (
+        f"clone {cwd} in no live qc root listed:\n{listed}\n{ran.out}{ran.err}"
+    )
+    left = sorted(p.name for d in (tmp, factory) if d.exists() for p in d.iterdir())
+    assert left == [], f"left after the run: {left}"
+
+
 if __name__ == "__main__":
-    main(uncovered, covered, replay, rejected)
+    main(uncovered, covered, replay, rejected, rooted)
