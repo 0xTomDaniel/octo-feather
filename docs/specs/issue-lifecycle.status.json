@@ -842,8 +842,8 @@
     "acceptance-refresh-waits-run": {
       "status": "built",
       "pr": 1153,
-      "record": "20261209T001532Z-42761f05",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "record": "20261209T093537Z-46cb1039",
+      "commit": "1e235f0230c14bf088a8a924ecf730a29c59bad1",
       "tests": [
         "tests/gate/kit/lane_live_run.py"
       ]
