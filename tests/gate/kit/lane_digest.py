@@ -47,6 +47,17 @@ again replays the digest's recordings again, as GitHub answers the same reads th
            (due_from_merge's same merge, nothing sent, tells it).
   due_until_sent, sent_recorded and sent_merge_quiet were one scenario, split so each item keeps
   to the CPU budget (issue 1523, quality #acceptance-test-cpu-budget): each pays lane gh49's merge.
+
+The merge search missed (#1641, seen in #1629): the kit's own PR #1620 merged 2026-12-08T19:36:48Z
+through `merge`, and GitHub's search index never got it. Its tape, lane-digest-search-missed-1641
+(testkit/scenarios/ its scenario, captured read-only from 0xTomDaniel/octo-feather on 2026-12-09):
+the day's search answer, which omits #1620, the read of #1620 by number, the prior reads. Its
+post-merge record (tests/fixtures/post-merge/gh1585.json, the kit's real record, unmodified: step
+1 ok on 2026-12-08, no ask, as gh errored on that merge) is the scratch state.
+
+  search_missed  `digest 2026-12-08 --repo 0xTomDaniel/octo-feather` asks gh exactly the tape's
+           calls, #1620 read by number after the search, and prints the day's four merges in
+           merge order, #1620 among them with `tier not recorded: its merge record holds no ask`.
 """
 
 from __future__ import annotations
@@ -54,9 +65,9 @@ from __future__ import annotations
 import json
 import shutil
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
-from testkit import FIXTURES, Scratch, clock, fixture, kit, kit_locked, main
+from testkit import FIXTURES, Scratch, clock, fixture, kit, kit_locked, main, reflector
 from testkit.realcase import REALCASE, Case, RealCase, merged_view, recorded, recordings
 
 if TYPE_CHECKING:
@@ -308,6 +319,41 @@ def digest_lists_the_day(s: Scratch) -> None:
     assert r.out == f"{text}\n\nsha256 3039b39f56ea", r.out
 
 
+KIT_REPO, TAPE_MISSED, MISSED = "0xTomDaniel/octo-feather", "lane-digest-search-missed-1641", 1620
+
+
+def search_missed(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-merge-digest, a merge the search missed (the module docstring)."""
+    top = reflector(s)
+    (top / "post-merge").mkdir()
+    shutil.copy(FIXTURES / "post-merge" / "gh1585.json", top / "post-merge")
+    tape = recordings(TAPE_MISSED)
+    s.gh.store("tape.json", tape)
+    s.env.pop("GH_REPO", None)
+    args = ["digest", "2026-12-08", "--repo", KIT_REPO]
+    r = shown(s.run([kit("octo-feather-lane"), *args]), args)
+    assert s.gh.log() == [str(x["request"]) for x in tape], s.gh.log()
+    listed = json.loads(str(tape[1]["out"]))
+    assert MISSED not in [p["number"] for p in listed], "the search answer lists #1620"
+    one = json.loads(str(tape[2]["out"]))
+    day = [p for p in [*listed, one] if p["mergedAt"].startswith("2026-12-08")]
+    day.sort(key=lambda p: p["mergedAt"])
+    assert [p["number"] for p in day] == [1475, 1606, 1575, MISSED], day
+
+    def line(p: dict[str, object]) -> str:
+        why = "its merge record holds no ask" if p["number"] == MISSED else "no merge record"
+        merge = cast("dict[str, str]", p["mergeCommit"])["oid"]
+        return f"#{p['number']} {p['title']} (tier not recorded: {why}) {p['url']}, merge {merge}"
+
+    span = "merged in [2026-12-08 00:00Z, 2026-12-09 00:00Z)"
+    want = [f"Merge digest 2026-12-08 ({KIT_REPO}, {span}): 4 merged"]
+    for p in day:
+        want += ["", line(p)]
+    got = r.out.split("\n")
+    assert got[: len(want)] == want, r.out
+    assert got[len(want) + 1].startswith("Prior criteria on the default branch"), r.out
+
+
 def shown(r: Ran, args: list[str]) -> Ran:
     """R printed as RealCase.lane prints its command (the demo's)."""
     sys.stdout.write(
@@ -317,4 +363,11 @@ def shown(r: Ran, args: list[str]) -> Ran:
 
 
 if __name__ == "__main__":
-    main(digest_lists_the_day, due_from_merge, due_until_sent, sent_recorded, sent_merge_quiet)
+    main(
+        digest_lists_the_day,
+        due_from_merge,
+        due_until_sent,
+        sent_recorded,
+        sent_merge_quiet,
+        search_missed,
+    )
