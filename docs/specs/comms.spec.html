@@ -114,7 +114,7 @@
 </svg>
 <figcaption data-anchor="escalation-caption">Every escalation names what is blocked, what was tried, and the options or what is needed.
 Product workers escalate through their supervisor; general workers report to the director or supervisor that owns their finite assignment (<a href="./roles.spec.html#general-purpose-workers">general-purpose workers</a>, ADR 0029).
-Neither skips a reachable parent, and only the director brings anything to the owner (ADR 0015). The shaper, outside the factory, talks with the owner directly while shaping (<a href="./roles.spec.html#roles-shaper">roles</a>).</figcaption>
+Neither skips a reachable parent, and what only the owner can answer reaches the owner as an ask in the inbox, raised by a kit command or by the director (<a href="./inbox.spec.html#who-raises">inbox</a>, ADR 0036). The shaper, outside the factory, talks with the owner directly while shaping (<a href="./roles.spec.html#roles-shaper">roles</a>).</figcaption>
 </figure>
 </section>
 <section data-anchor="messages" id="messages">
@@ -245,7 +245,7 @@ waiting_on = ""                        # "", "blocked", "director", or another l
 <tr data-anchor="handoff-kind-finding"><td>finding</td><td>A code-review, product-judge, reflection or skill-load finding is consumed, one line per finding</td><td>source (code-review, qc, reflection or skills), class, blocking, summary; a reflection finding adds question and route; a skills finding adds ticket and, for a skill the ticket named that its worker never loaded, skill; a comparison that could not run is a skills finding too, never blocking</td></tr>
 <tr data-anchor="handoff-kind-reflection"><td>reflection</td><td>A lane reflection ran</td><td>findings (its count), questions (the ids it answered)</td></tr>
 <tr data-anchor="handoff-kind-integration"><td>integration</td><td>The lane branch moves</td><td>commit</td></tr>
-<tr data-anchor="handoff-kind-gate"><td>gate</td><td>An owner gate is asked or answered</td><td>gate, event, answer</td></tr>
+<tr data-anchor="handoff-kind-gate"><td>gate</td><td>An ask to the owner is raised, replied to, answered or withdrawn (<a href="./inbox.spec.html#ask-life">inbox</a>)</td><td>gate, event, answer, and the ask's fields (<a href="./inbox.spec.html#ask-fields">inbox</a>)</td></tr>
 <tr data-anchor="handoff-kind-blocked"><td>blocked</td><td>The lane becomes blocked</td><td>reason</td></tr>
 <tr data-anchor="handoff-kind-parked"><td>parked</td><td>A waiting lane agent is parked for the same unfinished assignment</td><td>pane, name, role, cwd, session, label, parent</td></tr>
 <tr data-anchor="handoff-kind-close"><td>close</td><td>An agent the lane's supervisor closed is closed, one line per closed agent</td><td>pane, name, role, session, by (the closer's pane)</td></tr>
@@ -294,7 +294,7 @@ waiting_on = ""                        # "", "blocked", "director", or another l
 </tbody>
 </table>
 </div>
-<p data-anchor="report-owner-queue">An owner gate is pending when its latest gate line in the hand-off log is <code>asked</code> with no later <code>answered</code> line for the same gate. The owner queue lists every pending owner gate across lanes, oldest first, with its lane, gate and age.</p>
+<p data-anchor="report-owner-queue">An owner gate is pending while its ask is open: raised, and neither answered nor withdrawn (<a href="./inbox.spec.html#ask-life">inbox</a>). The owner queue lists every pending owner gate across lanes, and each question the director raised, oldest first, with its lane, gate and age.</p>
 <p data-anchor="report-owner-caught">The report counts the director log's finding lines whose class starts <code>owner-caught-</code> by class, each with its count and the time it was last seen, so the owner sees whether what the factory missed declines over time. It is the factory's headline quality measure: the report opens with the owner-caught count for the last seven days beside the seven days before.</p>
 <p data-anchor="report-skill-reach">The report shows skill reach, so the owner sees whether the skills each role lists are used in real work: for each skill and each role, over the last seven days, how many of the role's sessions were offered the skill and how many read it. A session is offered a skill its system prompt lists; it reads one when any of its tool calls, a batched one included, reads that skill's <code>SKILL.md</code>. A session that read a skill it was not offered is counted apart, beside the role.</p>
 <p data-anchor="report-prior">The report shows, for each open lane's repository, each spec's count of prior criteria on its default branch (issue-lifecycle <a href="./issue-lifecycle.spec.html#spec-status-prior">#spec-status-prior</a>), so the director sees where unproven behaviour sits (<code>#acceptance-report-prior-count</code>).</p>

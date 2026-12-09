@@ -115,7 +115,7 @@ The owner telling the director to build one or more accepted specs. The director
 _Avoid_: Launch, go
 
 **Escalation**:
-A problem passed to the next authority in the sender's actual parent chain after the sender tried to solve it within its own authority, naming what is blocked, what was tried, and the options or what is needed. A lane's chain is worker, supervisor, director, owner; a director-owned general-purpose worker's parent is the director. Escalations never skip up past a reachable level, and only the director brings anything to the owner.
+A problem passed to the next authority in the sender's actual parent chain after the sender tried to solve it within its own authority, naming what is blocked, what was tried, and the options or what is needed. A lane's chain is worker, supervisor, director, owner; a director-owned general-purpose worker's parent is the director. Escalations never skip up past a reachable level; what only the owner can answer reaches the owner as an ask.
 _Avoid_: Ping, flag, bubbling up
 
 **Test**:
