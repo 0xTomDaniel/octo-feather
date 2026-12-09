@@ -169,9 +169,10 @@ def merge_starts_routine(s: Scratch) -> None:
     output printed): supervisor A's `merge N <head> --repo REALCASE` asks gh exactly the recorded
     run's calls, in its order, each answered by its recording: the PR read, the merge ask
     check's reads (octo-feather-lane --help, merge, allowed), the merge pinned to the PR's
-    recorded head, done on parent P, the tracker key of the record's lane key A (its sub-issue
-    closed, then P, each read back), then the routine's. It prints the merge, the
-    recorded parent's sub-issues then the parent done, steps 1-7 ok and step 8 pending, exit 0;
+    recorded head, done on parent P, the tracker key of the record's lane key A (P closed and read
+    back; its sub-issue, whose worker branch the head never integrated, neither closed nor read:
+    #1564), then the routine's. It prints the merge, the parent done and its sub-issue not shipped,
+    steps 1-7 ok and step 8 pending, exit 0;
     leaves the kit install (another repo's, as the recorded repo views name) unfetched and the
     director's checkout on the PR's base at the recorded merge commit; tells lane B's supervisor
     main moved (not A's own) through the guard of A's environment, naming the recorded PR title,
@@ -180,12 +181,17 @@ def merge_starts_routine(s: Scratch) -> None:
     1-7 ok and step 8 pending, no gh call. The guard still holds for the supervisor's own send:
     its `herdr-say zt2:p1 ...` exits 77, nothing delivered."""
     w = RealCase(s, TAPE, case=CASE)
-    calls = [str(x["request"]) for x in recordings(TAPE)]
     head = json.loads(recorded(TAPE, f"pr view {N} --json state,headRefOid -R {REALCASE}"))
     h, m = head["headRefOid"], w.merge
     view = f"issue view {P} --json number,title,body,state,url,parent,subIssues,blockedBy"
     parent = json.loads(recorded(TAPE, view))  # done's first read of parent P, before its closes
     p, kids = parent["number"], [x["number"] for x in parent["subIssues"]["nodes"]]
+    unshipped = {f"issue {v} {k}" for k in kids for v in ("close", "view")}
+    calls = [  # the recorded run's, but the sub-issues' close and read: the head shipped none
+        c
+        for x in recordings(TAPE)
+        if " ".join((c := str(x["request"])).split()[:3]) not in unshipped
+    ]
     title = json.loads(recorded(TAPE, f"pr view {N} --json title,url -R {REALCASE}"))["title"]
     pr_repo, kit_repo = (
         json.loads(recorded(TAPE, f"repo view {x} --json nameWithOwner"))["nameWithOwner"]
@@ -194,7 +200,8 @@ def merge_starts_routine(s: Scratch) -> None:
     r = w.lane("merge", str(N), h[:12], "--repo", REALCASE)
     assert s.gh.log() == calls, f"gh calls, want the recorded run's: {s.gh.log()}"
     out = r.out.split("\n")
-    done = [f"{k}: done" for k in [*kids, p]] + [f"{p}: parent and {len(kids)} tickets done"]
+    left = f"{len(kids)} not shipped (no worker branch of it integrated), left as they are"
+    done = [f"{p}: done", f"{p}: parent and 0 tickets done; {left}: {', '.join(map(str, kids))}"]
     assert out[: 1 + len(done)] == [f"merged: PR #{N} at head {h[:12]} (lane {A})", *done], r.out
     for n, name in enumerate(STEPS[:7], 1):
         word = "skipped" if n == 5 else "ok"  # step 5's word is the map's: no fast-map recipe

@@ -3728,8 +3728,8 @@ def cmd_merge(args: list[str]) -> int:
     parent = str(rec["issue"])
     try:
         cmd_done(
-            [tracker_calls.parent_key(parent, err=Refuse)]
-        )  # the record's lane key, as a tracker key
+            [tracker_calls.parent_key(parent, err=Refuse), "--head", oid]
+        )  # the record's lane key, as a tracker key; the merged head: its merges name what shipped
     except Refuse as e:
         print(f"octo-feather-lane merge: done {parent}: {e}", file=sys.stderr, flush=True)  # noqa: T201
         rc = 1

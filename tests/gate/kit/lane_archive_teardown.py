@@ -190,8 +190,9 @@ def torn_down(lane: Lane, how: str) -> None:
     the supervisor's `archive gh7` from its worktree: the unit closed the lane's own space (zt1,
     never zt2 or the director's), removed the worktree and branch gh70 (local and origin),
     retargeted PR #9; then the director got one message, after the space closed and the worktree
-    is gone, carrying every close-report item: the routine's summary, the tickets done, what is
-    left open and where (PR #9), the reflections' finding counts, the correction lanes, what is
+    is gone, carrying every close-report item: the routine's summary, the tickets done (parent 70
+    alone: PR #7's head integrated no worker branch), what is left open and where (sub-issue 71,
+    not shipped, and PR #9), the reflections' finding counts, the correction lanes, what is
     left on disk on purpose (nothing), the teardown line. `post-merge --lane gh7` shows step 8 ok,
     the unit's success (started HOW) and the end told."""
     t = lane
@@ -226,8 +227,11 @@ def torn_down(lane: Lane, how: str) -> None:
     )
     items = (
         f"lane gh7 closed: PR #7 merged as {t.w.lane.m[:12]}; post-merge {ok}",
-        "tickets done: 71, 70",
-        "left open: PR #9 based on gh70 at the archive (https://github.com/o/r/pull/9)",
+        "tickets done: 70",  # PR #7's head integrated no worker branch: 71 not shipped (#1564)
+        (
+            "left open: sub-issue 71 open (https://github.com/o/r/issues/71); "
+            "PR #9 based on gh70 at the archive (https://github.com/o/r/pull/9)"
+        ),
         "reflection findings: lane gh7: 0 findings; director: 0 findings",
         "correction lanes: none filed or commented",
         "left on disk on purpose: nothing",
