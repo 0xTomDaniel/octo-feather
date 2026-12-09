@@ -479,6 +479,64 @@ def red_main(s: Scratch) -> None:
     assert said[1].startswith("lane gh7 closed: PR #7 "), said
 
 
+def no_main_ci(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-no-main-ci-run (the ticket's demo, #1638): gh lists no push run
+    on the merge commit (its workflows check.yml): `merge --wait 0` stops at step 2 naming the
+    missing run, the director told once, the kit install unmoved. `archive` (its routine's wait
+    300 s, spent: no wait) reruns step 2: refused, `archive waits: step 2 main CI stopped: ...`
+    with that same line, every lane file in place, no unit, the director not told again; the same
+    while gh lists only an older green push run on main not containing the merge, then also a
+    later red one containing it. Once gh lists a later green push run containing the merge,
+    `archive` passes step 2 naming it, then steps 3-7, archives and starts the teardown; the
+    director's next message is the end."""
+    t = Lane(s)
+    m = t.w.lane.m
+    m12 = m[:12]
+    (s.gh.dir / "run" / "11.json").unlink()  # the forge started no push run on the merge
+    t.run(1, "merge", "7", t.w.h, "--repo", "o/r", "--wait", "0", cwd="t")
+    stop = f"no push run on merge commit {m12} within 0s, its workflows .github/workflows/check.yml"
+    said = t.said()
+    assert len(said) == 1, said
+    assert f"step 2 main CI stopped: {stop}" in said[0], said
+    assert t.w.lane.head() == t.w.lane.b, "kit install moved"
+    before = t.tree()
+    sa, sb = "a" * 40, "b" * 40
+    cmp = ((t.w.lane.b, "behind"), (sa, "ahead"), (sb, "ahead"))
+    for sha, status in cmp:
+        s.gh.store(f"api/repos/o/r/compare/{m}...{sha}.json", {"status": status})
+    older = run1("check", "completed", "success", 10, t.w.lane.b)
+    for x in (older, run1("check", "completed", "failure", 12, sa)):
+        s.gh.store(f"run/{x['databaseId']}.json", x)
+        t0 = time.monotonic()
+        r = t.run(1, "archive", "gh7")
+        assert time.monotonic() - t0 < 60, "archive waited for a run again"
+        assert f"archive waits: step 2 main CI stopped: {stop}" in r.err, r.err
+        assert "nothing archived" in r.err, r.err
+        assert "director already told" in r.out, r.out
+        assert t.tree() == before, "a lane file moved"
+        assert len(t.said()) == 1, t.said()
+        assert t.w.lane.head() == t.w.lane.b, "kit install moved"
+        assert "systemd-run" not in t.text(t.syslog), "unit started"
+    s.gh.store("run/13.json", run1("check", "completed", "success", 13, sb))
+    r = t.run(0, "archive", "gh7")
+    green = (
+        f"step 2 main CI: ok: no push run on merge commit {m12}: check green since in "
+        f"https://github.com/o/r/actions/runs/13 on {sb[:12]} (contains {m12})"
+    )
+    assert green in r.out.split("\n"), r.out
+    steps = ("kit refresh", "checkout", "coverage map", "stale agents", "tell supervisors")
+    for n, name in enumerate(steps, 3):
+        word = "skipped" if n == 5 else "ok"  # step 5's word is the map's
+        assert any(x.startswith(f"step {n} {name}: {word}: ") for x in r.out.split("\n")), r.out
+    assert f"archived: {t.w.lanes}/archive/gh7.toml sha256=" in r.out, r.out
+    assert r.out.split("\n")[-1].startswith(f"teardown: started unit {UNIT} "), r.out
+    assert t.w.lane.head() == m, "install not refreshed"
+    t.ended()
+    said = t.said()
+    assert len(said) == 2, said
+    assert said[1].startswith("lane gh7 closed: PR #7 "), said
+
+
 def director_unread(s: Scratch) -> None:
     """issue-lifecycle#acceptance-red-main-stops (#1172): a red main CI with director.toml
     unreadable: `merge` stops at step 2, exit 1; its NOT-told line names director.toml unread and
@@ -581,6 +639,7 @@ if __name__ == "__main__":
         no_manager,
         archive_waits,
         red_main,
+        no_main_ci,
         director_unread,
         watch_gh_gone,
         unit_fails,
