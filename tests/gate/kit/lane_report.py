@@ -11,7 +11,8 @@ cost), #acceptance-report-gate-time (lane-a: its PR's last gate run beside its r
 a failed full run and a subset run on an earlier PR commit kept out; lane-b: a subset run on its PR
 head never stands in for a gate run, and its repo's main line with no tier, written before runners
 recorded one, counts), #acceptance-report-reflection, #acceptance-report-owner-caught-headline,
-#acceptance-report-gate-budget, #acceptance-report-skill-reach, as the expected reports
+#acceptance-report-gate-budget, #acceptance-report-skill-reach, #acceptance-report-shapers (its
+scenario, a scratch git checkout on spec/inbox), as the expected reports
 (tests/fixtures/lane-report/expected*.txt) and each scenario below state them; the report never
 changes the state dir or the session files, and exits 0 whatever it cannot read.
 
@@ -158,7 +159,7 @@ class Report:
         """The report (exit 0) over TAPE (every real recording), each request answered afresh;
         the state dir and the session files unchanged by it."""
         self.s.gh.store("tape.json", recordings() if tape is None else tape)
-        self.s.gh.store("log", "")
+        (self.s.gh.dir / "log").write_text("")
         out = self.s.run([kit("octo-feather-lane"), "report"], env=env).out
         assert self.snap() == self.before, "the report changed the state dir or a session file"
         return out
@@ -348,5 +349,49 @@ def skill_reach(s: Scratch) -> None:
     assert "unread: Pi session --w-b--/review-1.jsonl" in ls, f"unreadable session: {ls}"
 
 
+def shapers(s: Scratch) -> None:
+    """comms#acceptance-report-shapers: the director log's spawn lines (herdr-spawn --caller's), one
+    shaper live in Herdr's agent list (the live box's shaper-factory-runtime, wBH:p6) whose checkout
+    is on spec/inbox, one whose checkout is gone, one closed and a live supervisor: the report lists
+    the two live shapers with pane, name and branch (the gone checkout's reason, named under
+    unread:), and with that block left out it is expected.txt: the lanes print as before."""
+    r = Report(s)
+    shape = s.root / "octo-feather-shape-runtime"
+    shape.mkdir()
+    s.git(shape, "init", "-q", "-b", "spec/inbox")
+    s.git(shape, "commit", "-q", "--allow-empty", "-m", "spec")
+    gone = s.root / "gone-checkout"
+    world = json.loads((r.herdr / "agents.json").read_text())
+    for pane, name, cwd in (
+        ("wBH:p6", "shaper-factory-runtime", shape),
+        ("wBH:p7", "shaper-kit-ready-target", gone),
+    ):
+        world[pane] = {"name": name, "pane_id": pane, "workspace_id": "wBH"}
+        world[pane] |= {"agent_status": "idle", "cwd": str(cwd)}
+    (r.herdr / "agents.json").write_text(json.dumps(world))
+    spawn = '{{"at": "2026-10-23T0{}:00:00Z", "kind": "{}", "name": "{}", "role": "{}", '
+    spawn += '"pane": "{}"}}\n'
+    with (r.state / "director.handoffs.jsonl").open("a") as f:
+        f.write(
+            spawn.format(1, "spawn", "shaper-old", "shaper", "w2:p2D")
+            + spawn.format(2, "close", "shaper-old", "shaper", "w2:p2D")
+            + spawn.format(3, "spawn", "shaper-factory-runtime", "shaper", "wBH:p6")
+            + spawn.format(4, "spawn", "shaper-kit-ready-target", "shaper", "wBH:p7")
+            + spawn.format(5, "spawn", "lane-a", "supervisor", "w5:p1")
+        )
+    r.remade()
+    out = r.report()
+    ls = out.rstrip("\n").split("\n")
+    i = ls.index("shapers:")
+    assert ls[i + 1] == "  wBH:p6 shaper-factory-runtime branch spec/inbox", f"shapers: {ls[i:]}"
+    assert re.fullmatch(
+        rf"  wBH:p7 shaper-kit-ready-target branch unread: {re.escape(str(gone))}: .+", ls[i + 2]
+    ), f"shapers: {ls[i:]}"
+    assert ls[i + 3].startswith("gate budget "), f"shapers: {ls[i:]}"
+    assert ls[-1] == "unread: branch (shaper-kit-ready-target)", f"shapers: {ls[-1]}"
+    got = r.normal("\n".join([*ls[:i], "shapers: none", *ls[i + 3 : -1], "unread: none"]))
+    assert got == (FX / "expected.txt").read_text(), f"lanes changed:\n{got}"
+
+
 if __name__ == "__main__":
-    main(expected, gate_budget, headline, skill_reach)
+    main(expected, gate_budget, headline, skill_reach, shapers)

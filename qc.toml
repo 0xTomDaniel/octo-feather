@@ -359,6 +359,10 @@ covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "scr
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run factory-report"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-lane", "scripts/octo-feather-reflect", "scripts/pi_sessions.py", "scripts/tracker_calls.py", "tests/fixtures/lane-report/gh"]
 
+# Proven by its tagged test, tests/gate/kit/test_lane_report.py (shapers: the testkit's herdr, a scratch git checkout on spec/inbox).
+[demo."comms#acceptance-report-shapers"]
+covers = ["scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane", "tests/fixtures/lane-report", "tests/gate/kit/lane_report.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py"]
+
 [demo."skills#acceptance-launch-refuses-unloaded"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run skill-loading"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "extensions/skills-loaded.ts", "scripts/check-skills", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/pi-role"]
