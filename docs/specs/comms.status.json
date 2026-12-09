@@ -99,78 +99,6 @@
       "status": "prior",
       "pr": null
     },
-    "acceptance-close-message": {
-      "status": "built",
-      "pr": 1153,
-      "record": "20261209T001507Z-f7a0548a",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
-      "tests": [
-        "tests/gate/kit/lane_archive_teardown.py"
-      ]
-    },
-    "acceptance-shared-supervisor-kept": {
-      "status": "built",
-      "pr": 1153,
-      "record": "20261209T001508Z-323286f3",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
-      "tests": [
-        "tests/gate/kit/lane_archive_teardown.py"
-      ]
-    },
-    "acceptance-director-relaunch": {
-      "status": "built",
-      "pr": 1313,
-      "record": "20261209T001508Z-a583dd37",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
-      "tests": [
-        "tests/gate/kit/test_start_relaunch.py"
-      ]
-    },
-    "acceptance-director-replace": {
-      "status": "built",
-      "pr": 1313,
-      "record": "20261209T001509Z-6be7786c",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
-      "tests": [
-        "tests/gate/kit/test_start_relaunch.py"
-      ]
-    },
-    "acceptance-director-replace-outgoing": {
-      "status": "built",
-      "pr": 1313,
-      "record": "20261209T001509Z-6fe83c9f",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
-      "tests": [
-        "tests/gate/kit/test_start_relaunch.py"
-      ]
-    },
-    "acceptance-director-relaunch-busy": {
-      "status": "built",
-      "pr": 1313,
-      "record": "20261208T211156Z-056cc960",
-      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
-      "tests": [
-        "tests/gate/kit/test_start_relaunch.py"
-      ]
-    },
-    "acceptance-director-relaunch-own-scope": {
-      "status": "built",
-      "pr": 1313,
-      "record": "20261208T211156Z-6f465f11",
-      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
-      "tests": [
-        "tests/gate/kit/test_start_relaunch.py"
-      ]
-    },
-    "acceptance-director-relaunch-same-session": {
-      "status": "built",
-      "pr": 1313,
-      "record": "20261208T211157Z-145dea97",
-      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
-      "tests": [
-        "tests/gate/kit/test_start_relaunch.py"
-      ]
-    },
     "acceptance-escalation-content": {
       "status": "prior",
       "pr": null
@@ -245,15 +173,6 @@
       "status": "prior",
       "pr": null
     },
-    "acceptance-report-prior-count": {
-      "status": "built",
-      "pr": 1506,
-      "record": "20261209T001510Z-d4412619",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
-      "tests": [
-        "tests/gate/kit/lane_prior.py"
-      ]
-    },
     "acceptance-report-unreadable": {
       "status": "prior",
       "pr": null
@@ -307,15 +226,15 @@
     "acceptance-correction-intake": {
       "status": "built",
       "pr": 545,
-      "record": "20261209T002406Z-89194ca6",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "record": "20261209T022602Z-5bf9af09",
+      "commit": "1bfc1725b6cd2357969603a53ddee485fdd8c6fc",
       "tests": []
     },
     "acceptance-reflect-files-correction": {
       "status": "built",
       "pr": 1017,
-      "record": "20261209T002407Z-1718078e",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "record": "20261209T022605Z-9de66391",
+      "commit": "1bfc1725b6cd2357969603a53ddee485fdd8c6fc",
       "tests": []
     },
     "acceptance-reflect-files-route-owner": {
@@ -339,6 +258,87 @@
     "acceptance-report-reflection": {
       "status": "prior",
       "pr": null
+    },
+    "acceptance-close-message": {
+      "status": "built",
+      "pr": 1153,
+      "record": "20261209T022325Z-4c308d24",
+      "commit": "1bfc1725b6cd2357969603a53ddee485fdd8c6fc",
+      "tests": [
+        "tests/gate/kit/lane_archive_teardown.py"
+      ]
+    },
+    "acceptance-shared-supervisor-kept": {
+      "status": "built",
+      "pr": 1153,
+      "record": "20261209T022325Z-700d00c9",
+      "commit": "1bfc1725b6cd2357969603a53ddee485fdd8c6fc",
+      "tests": [
+        "tests/gate/kit/lane_archive_teardown.py"
+      ]
+    },
+    "acceptance-director-relaunch": {
+      "status": "built",
+      "pr": 1313,
+      "record": "20261209T001508Z-a583dd37",
+      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
+    },
+    "acceptance-director-replace": {
+      "status": "built",
+      "pr": 1313,
+      "record": "20261209T001509Z-6be7786c",
+      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
+    },
+    "acceptance-director-replace-outgoing": {
+      "status": "built",
+      "pr": 1313,
+      "record": "20261209T001509Z-6fe83c9f",
+      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
+    },
+    "acceptance-director-relaunch-busy": {
+      "status": "built",
+      "pr": 1313,
+      "record": "20261208T211156Z-056cc960",
+      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
+    },
+    "acceptance-director-relaunch-own-scope": {
+      "status": "built",
+      "pr": 1313,
+      "record": "20261208T211156Z-6f465f11",
+      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
+    },
+    "acceptance-director-relaunch-same-session": {
+      "status": "built",
+      "pr": 1313,
+      "record": "20261208T211157Z-145dea97",
+      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
+    },
+    "acceptance-report-prior-count": {
+      "status": "built",
+      "pr": 1506,
+      "record": "20261209T001510Z-d4412619",
+      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "tests": [
+        "tests/gate/kit/lane_prior.py"
+      ]
     }
   },
   "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0"
