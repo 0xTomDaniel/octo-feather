@@ -20,7 +20,8 @@ given, and with heavy the run it sees holding the heavy slot, read under the slo
 the lever reads it, "" for none) to LEVER_LOG, then does what LEVER_PLAN's entry for the case says
 (heavy: as the lever on an e2e case of no proved family, it says it waits while a run holds the
 heavy slot, and waits; burn: CPU seconds; sleep: seconds; exit: 0 parity holds, 1 parity fails, 2
-refused), printing a line as the lever does. Gate: a full gate's run holding the heavy slot. M1
+refused, 3 not run: the old side's qc sandbox did not start, #1402), printing a line as the lever
+does. Gate: a full gate's run holding the heavy slot. M1
 changes scripts/x, M2 tests/fixtures/c/f and the wall cap, M3 the README. The real lever's run is
 proven at its own seam (tests/gate/kit/parity_lever.py); network_free runs it through the pass, in a
 target holding it.
@@ -43,13 +44,14 @@ waits for the slot and the test moves the clock to the cap.
 capped: no pass ever; a and b burn 0.6 s of CPU each, d sleeps past the wall cap. PR 7's pass stops
 at the CPU cap after a and b, c, d and e owed; a pass 8 days later (PR 8) runs c and d first, d
 stopped at the wall cap, so d, e, a and b stay owed.
-told: the last pass, 8 days before, proved a to d at B; at M3 (PR 9) b fails and c is refused: the
-director gets one message naming each with its lever line and its suspect merges (M1 for b's patch
-target, M2 for c's needs), neither naming M3, then e as owed and, owed by the two passes before and
-held back by a gate run holding the heavy slot the whole pass, owed more than 2 passes in a row; a
-and d are not named. Its wall cap is reached as heavy's PR 8 pass reaches it: once a to d ran and
-the pass waits for the slot, the test moves the clock to the cap (testkit.Monotonic), so a to d
-all run however busy the box is.
+told: the last pass, 8 days before, proved a to d at B; at M3 (PR 9) b fails, c is refused and d
+is not run (its qc sandbox did not start, the seen failure of #1402): the director gets one message
+naming b and c with its lever line and its suspect merges (M1 for b's patch target, M2 for c's
+needs), neither naming M3, then d and e as owed and, e owed by the two passes before and held back
+by a gate run holding the heavy slot the whole pass, owed more than 2 passes in a row; a is not
+named, nor d as dead: its record stays its pass at B. Its wall cap is reached as heavy's PR 8
+pass reaches it: once a to d ran and the pass waits for the slot, the test moves the clock to the
+cap (testkit.Monotonic), so a to d all run however busy the box is.
 unit_limit: the unit's own end under a lever still running, the fallback unit's (no systemd
 manager): the record holds the pass running at M1 (as step 5 writes it), a sleeping 120 s; the
 unit's command, `scripts/post_merge.py --pass-job LANES --unit-run 2`, run with a 2 s limit on the
@@ -134,6 +136,11 @@ if rc == 2:
     sys.stderr.write("lever: refused: (a) on the clean tree the old test did not run scripts/x")
     sys.stderr.write(" (exit 1)\\n")
     sys.exit(2)
+if rc == 3:
+    print("defect: none  old: NOT RUN (the qc sandbox did not start; exit 1)  new: pass (exit 0)")
+    print("parity not run: 1 side did not run, the qc sandbox not starting, so nothing is ", end="")
+    print("proved either way (--help, Not run); logs: " + logs)
+    sys.exit(3)
 old = ("pass" if rc == 0 else "FAIL") + " (exit " + str(rc) + ")"
 print("defect: none  old: " + old + "  new: pass (exit 0)")
 print("parity " + ("holds" if rc == 0 else "FAILS") + ": want both pass with no defect, ", end="")
@@ -519,7 +526,7 @@ def _held_back(w: World, m1: str) -> None:
 
 
 def told(s: Scratch) -> None:
-    w = World(s, {"b": {"exit": 1}, "c": {"exit": 2}})
+    w = World(s, {"b": {"exit": 1}, "c": {"exit": 2}, "d": {"exit": 3}})
     m1, m2, m3 = w.m
     w.seed(8, dict.fromkeys("abcd", 8))
     rec = w.record()
@@ -556,10 +563,13 @@ def told(s: Scratch) -> None:
     ), c
     assert re.search(rf": {m1[:7]}[0-9a-f]* c1$", b), f"want M1 alone, b's patch target: {b}"
     assert re.search(rf": {m2[:7]}[0-9a-f]* c2$", c), f"want M2 alone, c's needs: {c}"
-    owed = ["owed to the next pass: e", "owed more than 2 passes in a row: e (3 passes)"]
+    owed = ["owed to the next pass: e d", "owed more than 2 passes in a row: e (3 passes)"]
     assert parts[3:] == owed, said
     rec = w.record()
     assert [rec["cases"][x]["result"] for x in "abcd"] == ["pass", "fails", "refused", "pass"]
+    assert rec["cases"]["d"]["merge"] == w.b, rec  # d not run: its record its pass at B
+    text = (w.d / "pass.log").read_text()
+    assert "parity pass: d: not run (exit 3): parity not run: 1 side did not run, " in text, text
 
 
 def unit_limit(s: Scratch) -> None:

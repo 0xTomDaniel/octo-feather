@@ -19,6 +19,14 @@ file; -x: the first failure decides; -rA: every item's output in its log), and p
 per run: the defect, the old result, the new. Exit 0 only when both pass with no defect and
 both fail on every defect.
 
+Not run (#1402): a side whose run failed while its log holds the qc sandbox's own line for srt not
+starting the inner (`qc sandbox: FAIL srt sandbox did not start the inner`,
+scripts/octo-feather-qc-sandbox) did not run its test, so it proved nothing either way: its result
+is `NOT RUN (the qc sandbox did not start; exit N)`, never a pass or a failure, and the clean old
+run's `ran` facts are not judged. With every other side as wanted and one or more not run, the
+lever says `parity not run: ...` and exits 3, apart from a parity failure (exit 1); a side not as
+wanted still fails parity. So a defect that keeps the sandbox from starting proves nothing here.
+
 The old side must have run what it covers, each an exact fact; the lever refuses the case
 (exit 2), naming which does not hold:
   (a) on the clean tree the old run ran every file a defect patches, by its `ran` fact:
@@ -185,6 +193,10 @@ SOURCED = re.compile(
 KIT_PATH = re.compile(r'\$\{?kit\}?"?/(tests/[A-Za-z0-9_./-]+)')
 # --background (--help, Background): the switch, the memory floor (GiB) and how often a wait reads.
 BACKGROUND = "--background"
+# The qc sandbox's own line when srt did not start the inner (scripts/octo-feather-qc-sandbox), and
+# the lever's exit when a side failed only for it (--help, Not run).
+NOT_STARTED = "qc sandbox: FAIL srt sandbox did not start the inner"
+NOT_RUN = 3
 FLOOR_GIB = 3
 POLL_SECONDS = 5
 
@@ -525,6 +537,12 @@ def reset(k: Path) -> None:
     subprocess.run(["git", "clean", "-qfd"], cwd=k, check=True)  # noqa: S607
 
 
+def not_started(rc: int, log: Path) -> bool:
+    """Whether a side that exited RC, its output in LOG, failed only because the qc sandbox did
+    not start (--help, Not run)."""
+    return rc != 0 and NOT_STARTED in log.read_text(encoding="utf-8", errors="replace")
+
+
 def gate_id(old: str) -> str:
     """The old test as `just test` runs it: a pytest item id itself, a tests/*.sh its gate item."""
     return old if "::" in old else f"tests/gate/test_gate.py::test_script[{old}]"
@@ -601,6 +619,8 @@ class Lever:
                 Trace(tr) if traced else None,
                 covered(k, cov, cov / "junit.xml", old) if measured else set(),
             )
+        if not_started(rc, log):  # it ran nothing to judge: no fact, no refusal
+            return rc
         if missing:
             shells = sorted(p for p in files if p != old and p.endswith(".sh"))
             note = (
@@ -636,9 +656,10 @@ class Lever:
             reset(k)
         return out
 
-    def run(self, patch: Path | None, how: dict[str, str] | None) -> tuple[int, int]:
+    def run(self, patch: Path | None, how: dict[str, str] | None) -> tuple[int | None, int | None]:
         """One defect (PATCH; None: no defect, the run HOW checks): the old test, then the new
-        on the kit's own files; its line printed; the old and new exit statuses."""
+        on the kit's own files; its line printed; the old and new exit statuses, None for a side
+        that did not run (--help, Not run)."""
         k, logs, case = self.k, self.logs, self.case
         name = patch.stem if patch else "none"
         apply(k, patch)
@@ -650,15 +671,22 @@ class Lever:
         new_rc = sh(new, k, logs / f"{name}.new.log")
         reset(k)
         said = {0: "pass"}
-        line = (
-            f"defect: {name}  old: {said.get(old_rc, 'FAIL')} (exit {old_rc})  "
-            f"new: {said.get(new_rc, 'FAIL')} (exit {new_rc})"
-        )
+        got = [
+            None if not_started(rc, logs / f"{name}.{side}.log") else rc
+            for side, rc in (("old", old_rc), ("new", new_rc))
+        ]
+        shown = [
+            f"NOT RUN (the qc sandbox did not start; exit {rc})"
+            if g is None
+            else f"{said.get(rc, 'FAIL')} (exit {rc})"
+            for g, rc in zip(got, (old_rc, new_rc), strict=True)
+        ]
+        line = f"defect: {name}  old: {shown[0]}  new: {shown[1]}"
         if patch:
             line += f"  ({patch.read_text().splitlines()[0]})"
         sys.stdout.write(line + "\n")
         sys.stdout.flush()
-        return old_rc, new_rc
+        return got[0], got[1]
 
 
 def scratch() -> str | None:
@@ -754,11 +782,24 @@ def main() -> int:
         finally:
             if record is not None:
                 record.unlink(missing_ok=True)
-    want = [0] + [1] * len(defects)
+    return verdict(results, [0] + [1] * len(defects))
+
+
+def verdict(results: list[tuple[int | None, int | None]], want: list[int]) -> int:
+    """The case's last line and exit from each run's RESULTS (old, new; None: not run) and the exit
+    WANT of each: parity holds (0), FAILS (1), or not run (NOT_RUN; --help, Not run)."""
     good = all(
-        (o == 0) == (w == 0) and (n == 0) == (w == 0)
-        for (o, n), w in zip(results, want, strict=True)
+        (r == 0) == (w == 0)
+        for run, w in zip(results, want, strict=True)
+        for r in run
+        if r is not None
     )
+    if good and (unrun := sum(r is None for run in results for r in run)):
+        sys.stdout.write(
+            f"parity not run: {unrun} side{'s' * (unrun != 1)} did not run, the qc sandbox not "
+            f"starting, so nothing is proved either way (--help, Not run); logs: {kept()}\n"
+        )
+        return NOT_RUN
     sys.stdout.write(
         f"parity {'holds' if good else 'FAILS'}: want both pass with no defect, both fail on "
         f"each; logs: {kept()}\n"
