@@ -12,6 +12,7 @@ from slot import (
     new_reads_old,
     old_reads_new,
     passed_over,
+    pathless,
     queue_free,
     queued,
     queued_late,
@@ -113,6 +114,10 @@ def test_self_grant_ends(case: Case) -> None:
 @pytest.mark.e2e  # waits out a real 1 s bound (quality spec #test-kinds)
 def test_grant_ends(case: Case) -> None:
     case(grant_ends)
+
+
+def test_pathless(case: Case) -> None:
+    case(pathless)
 
 
 @pytest.mark.skipif(sys.platform == "darwin", reason="steps by /proc/locks, Linux only")

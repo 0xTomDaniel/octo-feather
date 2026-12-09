@@ -870,6 +870,32 @@ def two_sessions(s: Scratch) -> None:
     assert said(s) == [["--timeout", "60", "w8:p1", TOLD.format(until=until(st))]], said(s)
 
 
+def pathless(s: Scratch) -> None:
+    """#1653: the slot passed by a release from a process whose PATH holds no herdr-say (a target's
+    gate run, the kit's scripts not on it) still tells the head: the kit sends through its own
+    herdr-say, Herdr's stand-in `herdr` recording each call, as SAY does."""
+    world(s)  # grace 0: the release's own check hands over
+    (s.bin / "herdr").unlink()
+    (s.bin / "herdr").write_text(SAY.replace("herdr-say", "herdr"))
+    (s.bin / "herdr").chmod(0o755)
+    s.without("herdr-say")
+    s.run([SLOT, "grant", "gh7", "--kind", "heavy"], env=DIRECTOR)
+    s.run([SLOT, "queue", "gh8", "--kind", "heavy"], env=DIRECTOR)
+    end(holding(s))
+    log = s.root / "state" / "octo-feather" / "slots" / "heavy.settle.log"  # the release's check
+    stop = time.time() + WAIT_S
+    while "told w8:p1" not in (out := log.read_text()):  # told or not told
+        assert time.time() < stop, f"the release's check never passed the slot: {out}"
+        time.sleep(0.2)
+    assert " settle heavy: passed from lane gh7 to lane gh8" in out, out
+    assert "told w8:p1" in out.splitlines(), out
+    st = holder(s)
+    why = "lane gh7's run ended, no run within the 0 s grace"
+    told = granted_to("gh8", "heavy", until(st), why)
+    wait = ["--wait", "--until", "working", "--until", "idle", "--timeout", "60000"]
+    assert said(s) == [["agent", "prompt", "w8:p1", told, *wait]], said(s)
+
+
 def waits_on(lock: Path) -> bool:
     """Whether a process waits for LOCK's flock now: a blocked request, `->`, in /proc/locks
     (proc(5): id, `->`, FLOCK, mode, access, pid, MAJOR:MINOR:INODE in hex, hex, decimal)."""
@@ -985,6 +1011,7 @@ if __name__ == "__main__":
                 self_asked,
                 self_grant_ends,
                 grant_ends,
+                pathless,
             ),
         )
     )
