@@ -80,9 +80,6 @@ tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_s
 tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_shared_supervisor
 tests/gate/kit/test_lane_post_merge_teardown.py::test_lane_post_merge_teardown_worktree_in_use
 tests/gate/kit/test_lane_report.py::test_lane_report_expected
-tests/gate/kit/test_lane_report.py::test_lane_report_gate_budget
-tests/gate/kit/test_lane_report.py::test_lane_report_headline
-tests/gate/kit/test_lane_report.py::test_lane_report_skill_reach
 tests/gate/kit/test_lane_seam.py::test_lane_seam_github
 tests/gate/kit/test_lane_seam.py::test_lane_seam_linear
 tests/gate/kit/test_lane_seam.py::test_lane_seam_rule

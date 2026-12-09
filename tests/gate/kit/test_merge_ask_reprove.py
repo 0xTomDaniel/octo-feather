@@ -5,7 +5,7 @@ item proving a criterion carries its tag, its source that file (quality #qc-capt
 from collections.abc import Callable
 
 import pytest
-from merge_ask_reprove import proved_again, stale_no_result
+from merge_ask_reprove import deleted_test, proved_again, stale_no_result
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/merge_ask_reprove.py"
@@ -18,3 +18,8 @@ def test_merge_ask_reprove_missing(case: Case) -> None:
 
 def test_merge_ask_proved_again(case: Case) -> None:
     case(proved_again)
+
+
+@pytest.mark.criterion("quality#acceptance-reprove-test-gone", source=SOURCE)
+def test_merge_ask_reprove_test_gone(case: Case) -> None:
+    case(deleted_test)

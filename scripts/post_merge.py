@@ -2382,10 +2382,12 @@ def _kit_repo() -> str | None:
 
 def _tell(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's one pass, each lane in turn)
     """Step 7: tell each live supervisor of the PR's repo (every lane on a kit PR), but --lane's,
-    that main moved and which rule files changed; one prod line per lane told in the director
-    log, which a rerun reads to skip it. A pane Herdr does not find is listed, never sent to (why:
-    herdr-comms SKILL.md, herdr-say); nor is the merging lane's own supervisor pane, which runs
-    this routine."""
+    that main moved and which rule files changed, and a lane whose record's waiting_on is the
+    merging lane's issue that the merge it waited on landed; one prod line per lane told in the
+    director log, which a rerun reads to skip it. A pane Herdr does not find is listed, never sent
+    to (why: herdr-comms SKILL.md, herdr-say), unless it is a waiting lane's parked supervisor,
+    which herdr-say resumes; nor is the merging lane's own supervisor pane, which runs this
+    routine."""
     lanes = pm.lanes
     recs = [p for p in sorted(lanes.glob("*.toml")) if p.stem != pm.lane]
     if not recs:
@@ -2408,17 +2410,20 @@ def _tell(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's one
     mark = f"post-merge {pm.merge} #{pm.pr}: "
     # The merging lane's supervisor runs this routine (merge, archive): never sent to, as a send to
     # its own busy pane would time out; its record open, or archived by now.
+    # Its issue is what a lane parked on it waits on (comms #octo-lane-record-key-waiting).
     merging: object = None
+    merged_issue: object = None
     for p in (lanes / f"{pm.lane}.toml", lanes / "archive" / f"{pm.lane}.toml"):
         with contextlib.suppress(OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
-            merging = tomllib.loads(p.read_text(encoding="utf-8")).get("supervisor")
+            mrec = tomllib.loads(p.read_text(encoding="utf-8"))
+            merging, merged_issue = mrec.get("supervisor"), mrec.get("issue")
             break
     told: list[str] = []
     already: list[str] = []
     parked: list[str] = []
     gone: list[str] = []
     failed: list[str] = []
-    due: list[tuple[str, str, object]] = []
+    due: list[tuple[str, str, object, bool]] = []
     for rec_path in recs:
         name = rec_path.stem
         try:
@@ -2441,22 +2446,28 @@ def _tell(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's one
         if not isinstance(sup, str) or ":" not in sup:
             failed.append(f"{name}: the record's supervisor {sup!r} is no pane id")
             continue
-        due.append((name, sup, issue))
+        waits = isinstance(merged_issue, str) and merged_issue != ""
+        due.append((name, sup, issue, waits and rec.get("waiting_on") == merged_issue))
     files = _rule_files(pm) if due else []
     listed = ", ".join(files) or "none"
     sender = f"from the post-merge routine of lane {pm.lane}"
-    msg = (
+    moved = (
         f"main moved to {pm.merge[:12]} (#{pm.pr} {d['title']}); rule files changed: {listed}; "
-        f"re-read the changed ones before your next step. ({sender})"
+        "re-read the changed ones before your next step."
+    )
+    landed = (
+        f" The merge you waited on landed: lane {pm.lane} (#{pm.pr} {d['title']}), your record's "
+        f"waiting_on {merged_issue}."
     )
 
-    def prod(name: str, sup: str, issue: object) -> bool:
+    def prod(name: str, sup: str, issue: object, waits: bool) -> bool:  # noqa: FBT001 (due's flag)
         """The lane's prod line in the director log, which a rerun reads to skip it."""
+        ended = f" and that the merge it waited on, lane {pm.lane}, landed" if waits else ""
         line: dict[str, object] = {
             "at": dt.datetime.now(dt.timezone.utc).isoformat(),
             "kind": "prod",
             "issue": issue,
-            "note": f"{mark}main moved, told {name} to re-read {listed} ({sender})",
+            "note": f"{mark}main moved, told {name} to re-read {listed}{ended} ({sender})",
         }
         try:
             with dlog.open("a", encoding="utf-8") as f:
@@ -2466,9 +2477,10 @@ def _tell(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's one
             return False
         return True
 
-    for name, sup, issue in due:
+    for name, sup, issue, waits in due:
+        msg = f"{moved}{landed if waits else ''} ({sender})"
         if sup == merging:
-            if prod(name, sup, issue):
+            if prod(name, sup, issue, waits):
                 told.append(f"{name} {sup} (the merging supervisor)")
             continue
         try:
@@ -2491,8 +2503,11 @@ def _tell(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's one
                 failed.append(f"{name} {sup}: hand-off log {log} unread ({e})")
                 continue
             marks.sort(key=lambda x: str(x.get("at") or ""))
-            (parked if marks and marks[-1].get("pane") == sup else gone).append(f"{name} {sup}")
-            continue
+            is_parked = bool(marks) and marks[-1].get("pane") == sup
+            # A lane parked on the merged one is sent to: herdr-say resumes it on the message.
+            if not (waits and is_parked):
+                (parked if is_parked else gone).append(f"{name} {sup}")
+                continue
         # A failed send is loud (director rule #619): NOT told, named with the command that
         # re-sends it by hand.
         again = f"re-send by hand: herdr-say {shlex.quote(sup)} {shlex.quote(msg)}"
@@ -2524,8 +2539,8 @@ def _tell(pm: PostMerge) -> str:  # noqa: C901, PLR0912, PLR0915 (the step's one
                 + f"; {again}"
             )
             continue
-        if prod(name, sup, issue):
-            told.append(f"{name} {sup}")
+        if prod(name, sup, issue, waits):
+            told.append(f"{name} {sup}" + (f" (its wait on {merged_issue} ended)" if waits else ""))
     who = (
         f"merge {pm.merge[:12]} of {repo}, rule files: {listed}; NOT told: "
         f"{', '.join(pm.not_told) or 'none'}; told: {', '.join(told) or 'none'}; already told: "
@@ -4217,7 +4232,12 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    install's origin repo: every lane runs kit roles), whose supervisor pane `herdr agent get` finds
                    gets one herdr-say: "main moved to <merge sha12> (#PR <title>); rule files changed: <list or
                    none>; re-read the changed ones before your next step. (from the post-merge routine of lane
-                   <lane>)", <lane> the merging lane, its sender. Rule files: what the merge commit
+                   <lane>)", <lane> the merging lane, its sender; a lane whose record's waiting_on is the merging
+                   lane's record's issue gets, before the sender, " The merge you waited on landed: lane <lane> (#PR
+                   <title>), your record's waiting_on <issue>.", is sent to even when parked (herdr-say resumes it),
+                   listed `told: <lane> <pane> (its wait on <issue> ended)`, its prod line's note adding " and that
+                   the merge it waited on, lane <merging lane>, landed" (issue-lifecycle
+                   #acceptance-merge-wait-ended). Rule files: what the merge commit
                    changed against its first parent (git in the current repo, fetched from origin when missing)
                    under agents/*.md, .agents/skills/, .skillfile/patches/, AGENTS.md, docs/adr/, docs/specs/.
                    A pane Herdr does not find (agent_not_found, read from stderr or stdout) is never sent to (why:

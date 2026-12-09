@@ -238,6 +238,11 @@ covers = ["justfile", "scripts/check-gate-free", "scripts/eval_grading.py", "scr
 [demo."quality#acceptance-reprove-missing"]
 covers = ["evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-contract", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/merge_ask_reprove.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/merge-ask-reprove-1372.json"]
 
+# Proven by tests/gate/kit/test_merge_ask_reprove.py's tagged item test_merge_ask_reprove_test_gone (the rule: quality
+# #qc-reprove; #1651). Covers: as acceptance-reprove-missing's (the same merge-ask replay), with PR #967's gh tape.
+[demo."quality#acceptance-reprove-test-gone"]
+covers = ["evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-contract", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/merge_ask_reprove.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/merge-ask-reprove-967.json"]
+
 # Proven by tests/gate/kit/test_merge_ask_prior_affected.py's tagged items (the rule: quality #qc-prior; #1490): merge-ask run as
 # a command on realcase PR #79's recorded answers. Covers: the paths those items run plus the gh tape each replays.
 [demo."quality#acceptance-prior-affected"]
@@ -353,6 +358,10 @@ covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "scr
 [demo."comms#acceptance-report-skill-reach"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run factory-report"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-lane", "scripts/octo-feather-reflect", "scripts/pi_sessions.py", "scripts/tracker_calls.py", "tests/fixtures/lane-report/gh"]
+
+# Proven by its tagged test, tests/gate/kit/test_lane_report.py (shapers: the testkit's herdr, a scratch git checkout on spec/inbox).
+[demo."comms#acceptance-report-shapers"]
+covers = ["scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane", "tests/fixtures/lane-report", "tests/gate/kit/lane_report.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py"]
 
 [demo."skills#acceptance-launch-refuses-unloaded"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run skill-loading"
@@ -937,6 +946,9 @@ covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "evals/fixtures/qu
 
 # flip.py covers (#1423): tests tests/gate/kit/test_lane_merge.py::test_lane_merge_resume tests/gate/kit/test_lane_merge.py::test_lane_merge_starts_routine
 [demo."issue-lifecycle#acceptance-merge-starts-routine"]
+covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/lane_ticketing.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_merge.py", "tests/gate/kit/lane_post_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/realcase.py"]
+
+[demo."issue-lifecycle#acceptance-merge-wait-ended"]
 covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/lane_ticketing.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/lane_merge.py", "tests/gate/kit/lane_post_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/realcase.py"]
 
 # flip.py covers (#1423): tests tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_director_unread tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_red_main tests/gate/kit/test_lane_archive_teardown.py::test_lane_archive_watch_gh_gone

@@ -76,20 +76,20 @@ from lane_correction_filer import (
     reflection_missed,
     route_owner,
 )
-from testkit import Scratch
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
+
+    from testkit import Scratch
 
     Case = Callable[..., None]
 
 
 @pytest.fixture
-def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+def world(scratch: Scratch, monkeypatch: pytest.MonkeyPatch) -> World:
     """A World whose scratch environment (the testkit's gh first on PATH, its store) and
     directory are this process's while the test runs."""
-    s = Scratch(tmp_path)
+    s = scratch
     for k in [k for k in os.environ if k not in s.env]:
         monkeypatch.delenv(k)
     for k, v in s.env.items():

@@ -17,7 +17,7 @@ which status files and ids one run names: issue-lifecycle spec #qc-interim. Each
 the STATUS holding it. Beside the IDs, qc judges each built criterion this lane's own commits make stale (quality spec
 #qc-reprove; code: made_stale below), with no ID named too: a row built on the default branch (octo-feather-gate base
 names it) whose qc.toml entry there covers a path (a file, or a folder and all under it) a one-parent commit of HEAD
-not on that branch changes (scripts/lane_commits.py, stale), so a merge of main, the main commits it brings and its
+not on that branch changes, or whose row there names a test such a commit deleted (scripts/lane_commits.py, stale), so a merge of main, the main commits it brings and its
 resolution make none stale, and one a lane's qc set planned stays in the set until it passes. Beside them too, qc judges
 each prior row (issue-lifecycle #spec-status-prior) of each STATUS that has a tagged test (tagged_cases) or a declared
 demo command (quality spec #qc-prior; code: priors, provable below), its tagged test captured by the gate as the made
@@ -98,7 +98,7 @@ Report: $(octo-feather-state)/qc/<head>-<UTC stamp>-<runid>.json, new per run an
 (each demo's capture;
 `spec`, the status file's spec slug; `pr`, the PR; `results`, one per criterion: verdict (pass, fail or insufficient evidence), evidence
 state (incomplete: `missing` names what), decision source, evidence record id, judged head, `carried` true on a carried one,
-`reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers), `compare` on one a
+`reprove` {"paths": [...]} on one made stale by this lane (the changed paths its entry covers and the named tests deleted), `compare` on one a
 prototype step illustrates ({record, steps: each step and width's figures, over, missing}; on a fail by it, `proof`
 there, the record its own proof gave), `prior` true on a prior
 row judged beside the claims with `proof`, its proof's kind (tagged test or demo), `run` on a demo's, the session of

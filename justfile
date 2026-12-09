@@ -265,7 +265,9 @@ check-tests *args:
     # tsc and eslint into node_modules before the items fan out: check-languages reads tsc's file list while check-ts
     # runs, and two installs at once would race. check-ts then installs nothing (pnpm finds node_modules current), as
     # any pnpm install, even an up-to-date one, rewrites node_modules/.bin under a concurrent pnpm exec (#548, #663).
-    err="$(pnpm install --offline --frozen-lockfile 2>&1)" || { printf '%s\n' "$err" >&2
+    # Here too only when pnpm's own check says node_modules is not current: a gate an item runs from this checkout
+    # (tests/gate/kit/slot.py's `just test`) would else rewrite it under the outer run's check-languages (#1652).
+    pnpm --config.verify-deps-before-run=error exec true >/dev/null 2>&1 || err="$(pnpm install --offline --frozen-lockfile 2>&1)" || { printf '%s\n' "$err" >&2
       echo "check-tests: tsc and eslint (pnpm-lock.yaml) are not in the pnpm store; fetch them once, with network: pnpm install --frozen-lockfile --dir $root" >&2; exit 1; }
     # The store pnpm just used, asked once here, before the items fan out, and set for every item: a pnpm with no store
     # set finds it by a hard-link probe, a _tmp_<pid>_<hex> file in the project root, so an item's `pnpm store path`

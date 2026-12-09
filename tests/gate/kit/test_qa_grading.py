@@ -150,13 +150,13 @@ INTEGRATE_CASES: list[tuple[list[str], list[str] | str, list[str]]] = [
     ("argv", "did", "want"), INTEGRATE_CASES, ids=[" ".join(c[0]) for c in INTEGRATE_CASES]
 )
 def test_integrate_parse_as_graded(
-    tmp_path: Path, argv: list[str], did: list[str] | str, want: list[str]
+    scratch: Scratch, argv: list[str], did: list[str] | str, want: list[str]
 ) -> None:
     """octo-feather-integrate run on ARGV in a scratch target (lane gh7, workers w1 and w2, a gate
     that passes) does DID: merges those REFs onto gh7, in order (the full tier forced exactly when
     --full is given), or refuses naming its TICKET; grade gives that recorded run WANT on
     ran [7, w1, w2], ran [7, w2, w1] and ran [7] count 0."""
-    s = Scratch(tmp_path)
+    s = scratch
     ident = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
     s.env |= {k: "t@t" if k.endswith("EMAIL") else "t" for k in ident}
     # run as an implementer of lane gh7 on a scratch box (its lane record, no other lane): the
@@ -228,13 +228,13 @@ SAY_CASES: list[tuple[list[str], list[str], list[str]]] = [
     ("argv", "sent", "want"), SAY_CASES, ids=[" ".join(c[0]) for c in SAY_CASES]
 )
 def test_herdr_say_parse_as_graded(
-    tmp_path: Path, argv: list[str], sent: list[str], want: list[str]
+    scratch: Scratch, argv: list[str], sent: list[str], want: list[str]
 ) -> None:
     """herdr-say run on ARGV sends SENT (to the parent after --parent; nothing where it ends at
     --parked or --help, refuses -x, or takes an option-like word after its TARGET as an operand and
     refuses the count); grade gives that recorded run WANT on ran [w1:p1, hi],
     ran [w1:p1] count 0 and ran [hi]."""
-    s = Scratch(tmp_path)
+    s = scratch
     log = s.root / "sent"
     record = 'printf "%s\\n%s\\n" "$3" "$4"'
     (s.bin / "herdr").unlink()

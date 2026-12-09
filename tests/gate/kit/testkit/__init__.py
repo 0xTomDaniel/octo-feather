@@ -27,7 +27,7 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple, TypeVar, cast
+from typing import TYPE_CHECKING, NamedTuple, Self, TypeVar, cast
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -201,7 +201,9 @@ class Scratch:
     """One scenario's world under a fresh temp dir: HOME, TMPDIR, the factory's scratch dir
     (OCTO_FEATHER_SCRATCH: scripts/octo-feather-scratch --help, so no sweep a command runs reaches
     the box's roots), the fakes first on PATH, CLEARED unset, QUIET_GIT set, and a fake GitHub
-    store. Removed when the scenario ends."""
+    store. Removed when the scenario ends: main's end, or a `with` block's (the `scratch` fixture,
+    tests/gate/kit/conftest.py, for an in-process test), which ends each stand-in pane shell the
+    world started (herdr.py process_info)."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -225,6 +227,12 @@ class Scratch:
             env |= {f"GIT_CONFIG_KEY_{i}": k, f"GIT_CONFIG_VALUE_{i}": v}
         env["GIT_CONFIG_COUNT"] = str(n + len(QUIET_GIT))
         self.env = env
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        shutil.rmtree(self.root, ignore_errors=True)
 
     def link_fakes(self, kit_dir: Path) -> None:
         """The fakes on PATH from the kit at KIT_DIR: a copy of the kit under test must hold its
@@ -515,6 +523,7 @@ QUESTIONS = {
         "writer-route",
         "director-mechanical-step",
         "director-reflection-missed",
+        "carried-outside-kit",
     ],
 }
 DIRECTOR = {"type": "session", "id": "synthetic-director", "cwd": "/synthetic/director"}

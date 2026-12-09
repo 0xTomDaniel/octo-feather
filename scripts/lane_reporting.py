@@ -341,6 +341,47 @@ def director_reflection(state: Path, now: object, unread: list[str]) -> str:
     return f"director reflection: never ran ({log.name})" if at is None else f"director reflection: last ran {stamp(at, now)}"
 
 
+def shapers(state: Path, agents: list[dict[str, object]] | None, herdr_why: str | None, unread: list[str]) -> list[str]:
+    """The shapers block (spec comms #report-what; which pane is a live shaper, its lines: --help, report)."""
+    log = state / DIRECTOR_LOG
+    if agents is None:
+        return [f"shapers: unread: Herdr: {herdr_why}"]
+    if not log.exists():
+        return [f"shapers: none ({log.name}: none)"]
+    try:
+        lines = read_log(log)[0]
+    except (OSError, UnicodeDecodeError) as e:
+        if f"log {log.name}" not in unread:
+            unread.append(f"log {log.name}")
+        return [f"shapers: unread: log {log.name}: {e}"]
+    last: dict[str, dict[str, object]] = {}
+    for d in lines:
+        if d.get("kind") in ("spawn", "close") and isinstance(pane := d.get("pane"), str):
+            last[pane] = d
+    live: dict[object, dict[str, object]] = {a.get("pane_id"): a for a in agents}
+    out: list[str] = []
+    for pane, d in sorted(last.items()):
+        if d["kind"] != "spawn" or d.get("role") != "shaper" or pane not in live:
+            continue
+        a = live[pane]
+        name = a.get("name") or d.get("name") or "(no name)"
+        cwd = a.get("cwd") or d.get("cwd")
+        try:
+            if not isinstance(cwd, str):
+                raise OSError("no checkout: Herdr and the spawn line name no cwd")
+            p = subprocess.run(["git", "-C", cwd, "branch", "--show-current"], capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL)
+            if p.returncode:
+                raise OSError(f"{cwd}: {(p.stderr.strip().splitlines() or [f'git exit {p.returncode}'])[-1]}")
+            branch = p.stdout.strip() or f"unread: {cwd}: detached HEAD"
+        except OSError as e:
+            branch = f"unread: {e}"
+        if branch.startswith("unread: "):
+            unread.append(f"branch ({name})")
+        out.append(f"  {pane} {name} branch {branch}")
+    return ["shapers:", *out] if out else ["shapers: none"]
+
+
 @dataclasses.dataclass
 class RoleReach:
     """One role's sessions in the window, per offered skill [read, offered] sessions, per skill not offered its reads."""
@@ -629,6 +670,7 @@ def cmd_report(args: list[str]) -> int:
     src = ReportSources(lanes.parent, unread)
     for r in records:
         print("\n".join(report_lane(r, agents, herdr_why, now, unread, queue, src)))
+    print("\n".join(shapers(lanes.parent, cast("list[dict[str, object]] | None", agents), herdr_why, unread)))
     for line in src.budgets(now):
         print(line)
     for line in prior_blocks(sorted(src.repo_heads), unread):
@@ -720,6 +762,15 @@ then per lane:
 
 After the lanes:
 
+  shapers:                                       (`shapers: none` with none live)
+    <pane> <name> branch <branch>                each live shaper, by pane (spec comms #report-what): a pane
+                                                 whose latest director.handoffs.jsonl spawn or close line
+                                                 (herdr-spawn --caller's) is a spawn with role shaper, and
+                                                 that Herdr's agent list holds; its name Herdr's, its branch
+                                                 `git -C <cwd> branch --show-current` in Herdr's cwd (else the
+                                                 spawn line's); `branch unread: <why>` (named under unread:)
+                                                 when git cannot say or the HEAD is detached;
+                                                 `shapers: unread: Herdr: <why>` when Herdr cannot say
   gate budget <owner/name>: the latest passed full gate run against gate-budget.toml on <owner/name>'s default branch
     full gate: <s>s, head <12 hex>, started <start>: OVER BUDGET by <s>s (budget <s>s)
                                                  or `within budget, <s>s to spare (budget <s>s)`, `no budget (<why>)`

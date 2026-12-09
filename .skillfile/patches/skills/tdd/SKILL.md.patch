@@ -1,4 +1,4 @@
-# reason: ADR 0002: seams are deep modules with stable interfaces, written down from the ticket before any test, deepened first when none exists, one or two tests each; no test leak into production code; issue #107 Pi has no Skill tool: a skill loads by reading its SKILL.md by path; issue #107 description triggers on writing, changing or reviewing tests, not on a user asking; issue #558 description double-quoted: a plain YAML value holding ": " makes Pi drop the skill; issue #1084 which kind a test is: one definition, quality spec #test-kinds
+# reason: ADR 0002: seams are deep modules with stable interfaces, written down from the ticket before any test, deepened first when none exists, one or two tests each; no test leak into production code; issue #107 Pi has no Skill tool: a skill loads by reading its SKILL.md by path; issue #107 description triggers on writing, changing or reviewing tests, not on a user asking; issue #558 description double-quoted: a plain YAML value holding ": " makes Pi drop the skill; issue #1084 which kind a test is: one definition, quality spec #test-kinds; issue #1655 a flaky test is fixed at its cause, never by a sleep, retry or rerun (owner ruling 2026-12-06 #1646)
 --- a/SKILL.md
 +++ b/SKILL.md
 @@ -1,6 +1,6 @@
@@ -9,7 +9,7 @@
  ---
  
  # Test-Driven Development
-@@ -19,20 +19,30 @@
+@@ -19,20 +19,31 @@
  
  A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
  
@@ -35,6 +35,7 @@
  - **Implementation-coupled**: mocks internal collaborators, tests private methods, or verifies through a side channel (querying the database instead of using the interface). The tell: the test breaks when you refactor but behavior hasn't changed.
  - **Tautological**: the assertion recomputes the expected value the way the code does (`expect(add(a, b)).toBe(a + b)`, a snapshot derived by hand the same way, a constant asserted equal to itself), so it passes by construction and can never disagree with the code. Expected values must come from an independent source of truth: a known-good literal, a worked example, the spec.
 +- **Test leak**: production code carries something only a test uses: a test-only flag, env var, hook, parameter or branch. Reach the state from the test instead, mocking at the boundary (see [mocking.md](mocking.md)). Product code changed to give a real deep interface is no test leak.
++- **Masked flake**: a test that fails only sometimes (a race, an order, a clock, shared state) is fixed at its cause, in the code or the test that holds it. A sleep, a retry or a rerun added so it passes is no fix: the cause stays, and the test fails again on a slower or busier machine.
  - **Horizontal slicing**: writing all tests first, then all implementation. Bulk tests verify _imagined_ behavior: you test the _shape_ of things rather than user-facing behavior, the tests go insensitive to real changes, and you commit to test structure before understanding the implementation. Work in **vertical slices** instead: one test → one implementation → repeat, each test a **tracer bullet** that responds to what the last cycle taught you.
  
  ## Rules of the loop

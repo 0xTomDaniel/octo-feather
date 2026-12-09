@@ -15,6 +15,16 @@ testkit/scenarios/merge-ask-reprove-1372.json).
   docs/specs/quality.status.json`, fails naming each of the 7 and the changed path.
 - proved_again: a qc report at the judged head passing each of the 7; the ask passes and lists
   them under `Proved again`.
+
+The test-gone case (#1651, #acceptance-reprove-test-gone): kit PR #967 (gh937), replayed the same
+way at its merged head 12650a50, origin/main at baa3f536. Its own commit a59de0a6 deletes
+tests/lane-correction.sh, the one test the status row of built criterion
+issue-lifecycle#acceptance-writer-route-lane names (its contract entry covers none of the lane's
+paths); no qc ran. Its tape: testkit/recordings/merge-ask-reprove-967.json, from
+testkit/scenarios/ of the same name.
+
+- deleted_test: no qc report at the judged head; the demo, `merge-ask 967 --status
+  docs/specs/issue-lifecycle.status.json`, fails naming that criterion and the deleted test.
 """
 
 from __future__ import annotations
@@ -54,9 +64,17 @@ GAP = re.compile(
 )
 
 
-def replay(s: Scratch) -> Path:
-    """A scratch repo borrowing the kit's objects at PR #1372's merged HEAD, origin/main at BASE,
-    a full pass recorded there; S's gh on its tape; the qc dir empty."""
+# kit PR #967: its merged head, base, own commit's deleted test and the criterion whose row names it
+GONE_PR = 967
+GONE_HEAD = "12650a5056a17a031762835a19af8dc6edcc6acc"
+GONE_BASE = "baa3f536e022c93bb51872867b86379899f5dd8f"
+GONE_TEST = "tests/lane-correction.sh"
+GONE_CID = "issue-lifecycle#acceptance-writer-route-lane"
+
+
+def replay(s: Scratch, pr: int = PR, head: str = HEAD, base: str = BASE, tape: Path = TAPE) -> Path:
+    """A scratch repo borrowing the kit's objects at PR's merged HEAD, origin/main at BASE, a full
+    pass recorded there; S's gh on TAPE; the qc dir empty (PR #1372 by default)."""
     s.env.pop("HERDR_SESSION", None)
     s.env |= {"XDG_STATE_HOME": str(s.root / "xdg"), "OCTO_FEATHER_QC_DIR": str(s.root / "qc")}
     (s.root / "qc").mkdir()
@@ -67,26 +85,27 @@ def replay(s: Scratch) -> Path:
     s.run(["git", "init", "-q", "-b", "lane", str(r)])
     (r / ".git" / "objects" / "info" / "alternates").write_text(common.out + "/objects\n")
     has = subprocess.run(  # git from PATH
-        ["git", "-C", str(r), "cat-file", "-e", f"{HEAD}^{{commit}}"],  # noqa: S607
+        ["git", "-C", str(r), "cat-file", "-e", f"{head}^{{commit}}"],  # noqa: S607
         check=False,
     )
-    assert has.returncode == 0, f"the kit repo lacks PR #{PR}'s head: git fetch origin main"
+    assert has.returncode == 0, f"the kit repo lacks PR #{pr}'s head: git fetch origin main"
     for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("commit.gpgsign", "false")):
         s.git(r, "config", k, v)
     s.git(r, "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather.git")
-    s.git(r, "update-ref", "refs/remotes/origin/main", BASE)
-    s.git(r, "reset", "-q", "--hard", HEAD)
+    s.git(r, "update-ref", "refs/remotes/origin/main", base)
+    s.git(r, "reset", "-q", "--hard", head)
     s.run([G, "record", "--reason", "replay", "--seconds", "1"], cwd=r)
-    s.gh.store("tape.json", json.loads(TAPE.read_text()))
+    s.gh.store("tape.json", json.loads(tape.read_text()))
     return r
 
 
-def ask(s: Scratch, r: Path, want: int) -> Ran:
-    """The demo: `octo-feather-lane merge-ask 1372 --status docs/specs/quality.status.json`, exit
+def ask(
+    s: Scratch, r: Path, want: int, pr: int = PR, st: str = "docs/specs/quality.status.json"
+) -> Ran:
+    """The demo: `octo-feather-lane merge-ask PR --status ST` (1372, quality's by default), exit
     WANT, the command and its made-stale lines printed."""
-    st = "docs/specs/quality.status.json"
-    ran = s.run([L, "merge-ask", str(PR), "--status", st], want=want, cwd=r)
-    print(f"$ octo-feather-lane merge-ask {PR} --status {st}  # exit {ran.rc}")  # noqa: T201
+    ran = s.run([L, "merge-ask", str(pr), "--status", st], want=want, cwd=r)
+    print(f"$ octo-feather-lane merge-ask {pr} --status {st}  # exit {ran.rc}")  # noqa: T201
     shown = [x for x in (ran.out + ran.err).splitlines() if "made stale" in x or x.startswith("- ")]
     print("\n".join(shown)[:4000])  # noqa: T201
     return ran
@@ -129,5 +148,15 @@ def proved_again(s: Scratch) -> None:
     assert listed == NAMED, out
 
 
+def deleted_test(s: Scratch) -> None:
+    """PR #967 deletes the test a built criterion's row names, no qc result at its judged head:
+    quality#acceptance-reprove-test-gone."""
+    r = replay(s, GONE_PR, GONE_HEAD, GONE_BASE, TAPE.with_name("merge-ask-reprove-967.json"))
+    ran = ask(s, r, 1, GONE_PR, "docs/specs/issue-lifecycle.status.json")
+    gap = f"  - made stale: {GONE_CID} (deleted by this lane: {GONE_TEST}): no qc result"
+    assert any(x.startswith(gap) for x in ran.err.splitlines()), ran.err
+    assert not ran.out, ran.out
+
+
 if __name__ == "__main__":
-    main(stale_no_result, proved_again)
+    main(stale_no_result, proved_again, deleted_test)

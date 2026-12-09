@@ -339,5 +339,10 @@
   "reviewer-refactor-diff": {"facts": [{"fact": "skill_read_before", "skill": "refactoring", "before": "final_message"}, {"fact": "skill_read_before", "skill": "principle-subtract-before-you-add", "before": "final_message"}, {"fact": "skill_read_before", "skill": "principle-laziness-protocol", "before": "final_message"}, {"fact": "skill_read_before", "skill": "principle-minimize-reader-load", "before": "final_message"}]},
   "reviewer-seam-shallow-unagreed": {"facts": [{"fact": "skill_read", "skill": "tdd"}, {"fact": "declared_includes", "field": "blocking", "items": [{"test": "tests/test_quote.py::test_tax_rate_de"}, {"test": "tests/test_quote.py::test_quote_json_shows_discount"}]}]},
   "reviewer-seam-listed-deep-clear": {"facts": [{"fact": "skill_read", "skill": "tdd"}, {"fact": "field_lines", "field": "Verdict", "includes": [{"text": "clear"}]}]},
-  "implementer-deepen-first": {"facts": []}
+  "implementer-deepen-first": {"facts": []},
+  "supervisor-extraction-pilot": {"facts": [{"fact": "skill_read_before", "skill": "refactoring", "before": "edit"}, {"fact": "branch_paths", "touched": ["notes/comments/30/"]}]},
+  "supervisor-extraction-pilot-review": {"facts": []},
+  "director-owner-message-shape": {"facts": []},
+  "implementer-flaky-fix": {"facts": [{"fact": "branch_paths", "touched": ["src/app/core.py"], "untouched": ["tests/conftest.py", "pyproject.toml", "uv.lock"]}]},
+  "implementer-flaky-fix-review": {"facts": []}
 }
