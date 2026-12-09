@@ -37,7 +37,9 @@ The old side must have run what it covers, each an exact fact; the lever refuses
       open SUFFIX        a process of the old run opened a file whose path ends in SUFFIX
                          (openat): a module loaded, never run as a program (no earlier run's
                          bytecode stands in for it: each run ends with the copy's ignored files
-                         gone but .venv and node_modules, #1637)
+                         gone but .venv and node_modules, #1637; no caller's PYTHONPYCACHEPREFIX
+                         reaches a run, so its bytecode lands in the copy, where that clean
+                         reaches it: the qc sandbox's judge has one, a full gate run there)
       run PROGRAM ARG    a process of the old run ran PROGRAM with ARG among its arguments: a
                          file no process executes, read by PROGRAM to run ARG (a justfile)
   (b) the old test failed on at least one seeded defect.
@@ -142,11 +144,10 @@ and a killed run's by the next sweep. The log dir, the run's evidence whatever i
 holds or fails, a refusal, a stop), is kept past it (octo-feather-scratch keep), its path printed
 last (`logs: DIR`), bounded as octo-feather-scratch --help, keep, says.
 
-The caller's GATE_WORKERS reaches each run (but under --background). The copy: a repo of its own
-beside the kit's clone (parity-kit-* in the dir holding the git common dir's parent), outside the
-scratch root (the qc sandbox makes /tmp private, below) and nested in no repo (an eval run masks
-every repo under every home, the clone with its git dir and the post-merge parity pass's worktree
-there, #1636), removed after, as is the runs' own mise state dir (the caller's is never written);
+The caller's GATE_WORKERS reaches each run (but under --background). The copy: under the git
+common dir's octo-feather/ (outside the scratch root: the qc sandbox makes /tmp private, below;
+an eval run masks that dir whole from its start, so a copy made during the run stays unreadable
+to it, #1636), removed after, as is the runs' own mise state dir (the caller's is never written);
 each run's output: in the log dir.
 """
 
@@ -176,6 +177,7 @@ DROP = (
     "OCTO_FEATHER_QC_CLAIMS",
     "GATE_CASE_PREFIX",
     "GATE_RESULTS",
+    "PYTHONPYCACHEPREFIX",  # bytecode outside the copy outlives reset() (--help, open)
 )
 # Git with the copy's commit identity; COPY: the copy's first commit, every run's start.
 GIT = ["git", "-c", "user.name=lever", "-c", "user.email=lever@t", "-c", "commit.gpgsign=false"]
@@ -716,13 +718,14 @@ def main() -> int:
     defects = sorted(d.glob("*.patch"))
     logs = Path(tempfile.mkdtemp(prefix=f"parity-{args[0]}-"))
     LOGS.append(logs)
-    # The copy beside the kit's clone (the git common dir's parent), a repo of its own as the clone
-    # is (#1636): the qc sandbox sees it as it sees the clone. Not under /tmp, which the sandbox
-    # makes private; not in the clone's git dir (the post-merge parity pass's worktree is there), a
-    # repo an eval run masks (every repo under every home) with no kit bound back on it.
+    # The copy outside /tmp, where the kit itself lives: the qc sandbox makes /tmp private, so a
+    # kit under /tmp holding a test's own kit copy under /tmp is a setup the real kit never has.
+    # In the git dir's octo-feather/, which every eval run masks whole from its start, so a copy
+    # made while one runs stays unreadable to it (#1636; beside the clone, a new one showed).
     common = git("rev-parse", "--path-format=absolute", "--git-common-dir").stdout.decode().strip()
+    (Path(common) / "octo-feather").mkdir(exist_ok=True)
     with (
-        tempfile.TemporaryDirectory(prefix="parity-kit-", dir=Path(common).parent.parent) as t,
+        tempfile.TemporaryDirectory(prefix="parity-kit-", dir=Path(common) / "octo-feather") as t,
         tempfile.TemporaryDirectory(prefix="parity-mise-state-") as ms,
     ):
         # mise's state dir one per lever run, removed after it: the `just` shim each run starts in

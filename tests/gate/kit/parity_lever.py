@@ -341,13 +341,17 @@ def e2e_family(s: Scratch) -> None:
 def opened_past_collection(s: Scratch) -> None:
     """--background on `open`: the lever's e2e collection imports scripts/mod.py first, and the
     clean old run still opens it, as the bytecode that import leaves (gitignored) is gone before
-    any run: the open fact holds, the old and new tests fail on the defect, and parity holds."""
+    any run: the open fact holds, the old and new tests fail on the defect, and parity holds. The
+    lever started with a PYTHONPYCACHEPREFIX, as inside the qc sandbox's judge (a full gate run
+    there): bytecode written there would outlive the copy's reset, so no lever run gets it."""
     k = _kit(s)
     mem = s.root / "meminfo"
     _meminfo(mem, 8)
     bind = ["bwrap", "--dev-bind", "/", "/", "--bind", str(mem), "/proc/meminfo", "--"]
     lever = [*bind, "python3", str(k / "tests" / "parity" / "lever.py"), "--background", "open"]
-    ran = s.run(lever, cwd=k)
+    prefix = s.root / "pyc"
+    prefix.mkdir()
+    ran = s.run(lever, cwd=k, env={"PYTHONPYCACHEPREFIX": str(prefix)})
     assert "old ran (clean tree): scripts/mod.py (open scripts/mod.py)" in ran.out, ran
     assert "defect: none  old: pass (exit 0)  new: pass (exit 0)" in ran.out, ran
     assert "defect: no  old: FAIL (exit 1)  new: FAIL (exit 1)" in ran.out, ran
@@ -356,8 +360,8 @@ def opened_past_collection(s: Scratch) -> None:
 
 def stopped(s: Scratch, name: str) -> None:
     """--background on a case whose old test sleeps, its group sent signal NAME (TERM or INT) once
-    the old run started: the lever removes its run record (the slots dir), its kit copy
-    (parity-kit-* beside the kit's clone) and its mise state dir (parity-mise-state-* in
+    the old run started: the lever removes its run record (the slots dir), its kit copy (the git
+    common dir's octo-feather/parity-kit-*) and its mise state dir (parity-mise-state-* in
     its root), then exits non-zero, saying so, its logs kept and named (--help, Scratch)."""
     k = _kit(s)
     slots = s.home / ".local" / "state" / "octo-feather" / "slots"
@@ -374,7 +378,7 @@ def stopped(s: Scratch, name: str) -> None:
         assert line, f"the lever ended before its run: {out}"
         out += line
     tmp = s.root / "factory"
-    kits = k.parent
+    kits = k / ".git" / "octo-feather"
     end = time.monotonic() + 60  # the old run under way: its sleep started
     while not any(
         b"sleep" in c.read_bytes() for c in Path("/proc").glob("[0-9]*/cmdline") if _ours(c, p.pid)
