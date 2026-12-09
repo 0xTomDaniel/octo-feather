@@ -627,6 +627,10 @@
         "tests/gate/kit/merge_ask_reprove.py"
       ]
     },
+    "acceptance-reprove-test-gone": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-reprove-main": {
       "status": "built",
       "pr": 1432,
