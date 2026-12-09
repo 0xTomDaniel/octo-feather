@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from testkit import FIXTURES, HERE, ROOT, Scratch, asked, main
-from testkit.install_check import PI_STUB, Box, Out, argv, field
+from testkit.install_check import GH_TAPE, PI_STUB, Box, Out, argv, field
 
 LINEAR = str(HERE / "linear")  # the testkit's Linear stand-in, over a tape
 KIT = re.escape(str(ROOT))
@@ -135,6 +135,7 @@ def box(s: Scratch) -> None:
     """tests/install-check-box.sh: the box facts (#461) and the missing official tools."""
     b, t, home = Box(s), s.root, s.home
     gh = b.gh_target
+    gh_accounts(b)
     # Every probe at a good value, each line ok and the manual sharing step printed, exit 0.
     out = b.check(0, gh)
     for x in (
@@ -202,6 +203,68 @@ def box(s: Scratch) -> None:
         "ffmpeg each ok and each gap named with its fix, the sharing step printed; herdr, gh, jq, "
         "git MISSING with their install; no model call)"
     )
+
+
+def gh_accounts(b: Box) -> None:
+    """gh judged by the account it acts as (#1521), over tapes of real gh with two saved
+    github.com accounts: the active one working and the other dead, ok naming the active one
+    and a WARNING naming the dead one and its removal, exit 0; the active one dead, FAILED
+    naming it and its fix, exit 1; GH_TOKEN set to a token GitHub refuses (no login, gh's
+    answer), FAILED naming the token source and its fix, exit 1."""
+    rec = GH_TAPE.parent
+    bad = "HTTP 401: Bad credentials (https://api.github.com/)"
+    b.tape(rec / "install-check-inactive-dead.json")
+    out = b.check(0, b.gh_target)
+    why = f"active account working, an inactive one dead: {out.text}"
+    assert out.has(
+        "gh     ok  0xTomDaniel on github.com (the active account, the one gh acts as)"
+    ), why
+    assert out.has(
+        f"gh     WARNING octo-dead on github.com fails: {bad}; a saved account gh does not use, "
+        "the check still passes; to remove it: gh auth logout -h github.com -u octo-dead"
+    ), why
+    b.tape(rec / "install-check-active-dead.json")
+    out = b.check(1, b.gh_target)
+    assert out.has(
+        f"gh     FAILED octo-dead on github.com, the active account gh acts as: {bad}; "
+        "re-authenticate it: gh auth refresh -h github.com"
+    ), f"active account dead: no FAILED line naming it and its fix: {out.text}"
+    b.tape(rec / "install-check-env-token-dead.json")
+    out = b.check(1, b.gh_target)
+    assert out.full(
+        r"gh     FAILED the token in GH_TOKEN on github\.com, the active account gh acts as: "
+        r"non-200 OK status code: 401 Unauthorized body: [^\n]*Bad credentials[^\n]*; set GH_TOKEN "
+        r"to a token GitHub accepts, or unset it so gh uses a saved account \(gh help "
+        r"environment: GH_TOKEN takes precedence over stored credentials\)"
+    ), f"GH_TOKEN refused: no FAILED line naming the token source and its fix: {out.text}"
+    gh_malformed(b, rec / "install-check-inactive-dead.json")
+    b.tape(GH_TAPE)
+
+
+def gh_malformed(b: Box, real: Path) -> None:
+    """REAL's --json hosts answer altered outside schemas/gh-auth-status.schema.json, two ways:
+    each UNREADABLE naming the field rejected and the fix, exit 1, no account judged."""
+    tape = json.loads(real.read_text())
+    ask = next(r for r in tape if r["request"] == "auth status --json hosts")
+    good = ask["out"]
+    fix = (
+        "no account judged; run gh auth status by hand, and when this gh's answer changed shape "
+        "(gh --version; the schema's is gh 2.102.0) update the schema to it"
+    )
+    for bad, field_rx in (
+        ('active":"true"', r"hosts\.github\.com\.0\.active: 'true' is not of type 'boolean'"),
+        ('active":true,"expiresAt":"2027-01-01"', r"hosts\.github\.com\.0: .*'expiresAt'.*"),
+    ):
+        ask["out"] = good.replace('active":true', bad, 1)
+        (b.s.gh.dir / "tape.json").write_text(json.dumps(tape))
+        out = b.check(1, b.gh_target)
+        rx = (
+            r"gh     UNREADABLE gh auth status --json hosts fails "
+            rf"schemas/gh-auth-status\.schema\.json \({field_rx}\); {re.escape(fix)}"
+        )
+        assert out.full(rx), f"gh answer {bad}: no UNREADABLE line naming the field: {out.text}"
+        judged = r"^gh     (ok  \S+ on |FAILED |WARNING )"
+        assert not out.find(judged), f"gh answer {bad}: an account judged: {out.text}"
 
 
 def kit_install(b: Box) -> None:

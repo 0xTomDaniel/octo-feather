@@ -1,0 +1,1 @@
+spool: a draft the checkout holds and git ignores

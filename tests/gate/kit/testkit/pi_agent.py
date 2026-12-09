@@ -407,8 +407,14 @@ if "STUB-STEPS:" in prompt:
     # A scripted run: [["read", PATH] | ["bash", CMD] | ["say", TEXT]...]. @S is skill S's SKILL.md,
     # @@S its dir, @rel:S its SKILL.md relative to the cwd, @dot:S its SKILL.md by way of ../S,
     # @other:S a S/SKILL.md outside the kit, @repo:S the case repo's .agents/skills/S/SKILL.md
-    # (tokens, not paths: schema.md, Leaks).
+    # (tokens, not paths: schema.md, Leaks). S is a --skill folder's name, or its SKILL.md's
+    # frontmatter name, as Pi names a skill (a folder a case's skills map names differently).
     sk = {Path(a[i + 1]).name: a[i + 1] for i, x in enumerate(a) if x == "--skill"}
+    for d in list(sk.values()):
+        md = (Path(d) / "SKILL.md").read_text(errors="replace")
+        fm = re.match(r"---\n(.*?)\n---", md, re.DOTALL)
+        nm = re.search(r"^name:\s*(\S+)\s*$", fm.group(1), re.MULTILINE) if fm else None
+        sk.setdefault(nm.group(1).strip("\"'") if nm else Path(d).name, d)
 
     def sub(s: str) -> str:
         s = re.sub(r"@repo:([a-z0-9-]+)", r".agents/skills/\1/SKILL.md", s)

@@ -126,7 +126,9 @@ t="$USER_MISE_T"; H="$USER_MISE_HOME"; K="$H/src/octo-feather"
 UP="$H/.local/share/mise/shims:$H/.local/bin:/usr/local/bin:/usr/bin:/bin"
 USER_MISE_GATE_PY="$H/.local/share/uv/python/${USER_MISE_PY#"$USER_MISE_UVPY"/}"; export USER_MISE_GATE_PY
 # $t/user CMD...: CMD with the user's environment only, by default in a pane of the named Herdr session (the
-# assertions always; --gate with USER_MISE_HERDR=none: outside Herdr, no HERDR_* variable).
+# assertions always; --gate with USER_MISE_HERDR=none: outside Herdr, no HERDR_* variable). Its factory scratch dir
+# the fixture's own, $t/factory (OCTO_FEATHER_SCRATCH, as testkit's Scratch): never the box's, whose roots a sweep
+# here cannot judge (#1602; octo-feather-scratch --help, Blind).
 pane=(HERDR_ENV=1 HERDR_SESSION=fixture HERDR_PANE_ID=wF:p1 HERDR_TAB_ID=wF:t1 HERDR_WORKSPACE_ID=wF HERDR_SOCKET_PATH="$H/.config/herdr/sessions/fixture/herdr.sock")
 mode="in a pane of the named Herdr session fixture"
 if [[ "${1:-}" == --gate ]]; then
@@ -137,7 +139,7 @@ if [[ "${1:-}" == --gate ]]; then
   esac
 fi
 { echo '#!/usr/bin/env bash'
-  printf 'exec env -i HOME=%q USER=%q LOGNAME=%q LANG=%q TERM=dumb PATH=%q TMPDIR=%q' "$H" "$USER_MISE_NAME" "$USER_MISE_NAME" "${LANG:-C.UTF-8}" "$UP" "$t/tmp"
+  printf 'exec env -i HOME=%q USER=%q LOGNAME=%q LANG=%q TERM=dumb PATH=%q TMPDIR=%q OCTO_FEATHER_SCRATCH=%q' "$H" "$USER_MISE_NAME" "$USER_MISE_NAME" "${LANG:-C.UTF-8}" "$UP" "$t/tmp" "$t/factory"
   ((${#pane[@]} == 0)) || printf ' %q' "${pane[@]}"
   echo ' USER_MISE_FIXTURE=1 "$@"'; } >"$t/user"
 chmod +x "$t/user"
