@@ -60,14 +60,16 @@ Setup (this process, outside the judge's namespaces):
      at its qa/ (why and when: docs/adr/0022, sandbox paragraph; none without QC_QA), and the box
         onboarding file (the commit identity a role launch applies) at its top
   S. srt's policy (one settings file on the private /tmp): denyRead /tmp (the judge's own empty /tmp), the Herdr and
-     gh config dirs, ~/.ssh, git credential files, live lanes/, sessions/, director.toml and director log, every
-     other repo (#182: each git repo up to 3 levels below HOME, dot-dirs aside, but the kit under test QC_KIT and
-     the worktree; what is bound back on each mask: docs/adr/0022), the cache dir and Pi's agent dir; allowRead
+     gh config dirs, ~/.ssh, git credential files, live lanes/, sessions/, director.toml and director log, the
+     cache dir and Pi's agent dir; every other repo (#182: each git repo up to 3 levels below HOME, dot-dirs aside,
+     but the kit under test QC_KIT and the worktree; what is bound back on each mask: docs/adr/0022) a tmpfs mask
+     the discard stage makes, never srt (a repo removed while srt starts stopped it, #1587); allowRead
      carve-outs under them, read-only (kept /tmp paths, the shims, the attempt record view, history, what a repo
      mask binds back, the vendored-skill cache, Pi's entries but sessions, Pi's empty sessions mask); allowWrite only the overlays and the Pi
      copies (their writes discarded by step D); srt's own convenience write dirs (~/.npm/_logs, ~/.claude/debug)
      read-denied, so they are masks, never the real dirs; allowAllUnixSockets (Herdr talks over a Unix socket; srt's
-     default seccomp filter refuses socket(AF_UNIX)); allowNestedUserNamespaces (a qc run inside the sandbox); the
+     default seccomp filter refuses socket(AF_UNIX)); allowNestedUserNamespaces (a qc run inside the sandbox); bwrapPath and
+     socatPath, each as found on PATH (srt's own `which` of them times out at 1 s on a loaded box, #1402); the
      network: no host at all for a run with no Pi, else the model hosts of Pi's models.json and auth.json and the
      kit's web-mcp.json. An eval run (QC_SKILLS=eval, octo-feather-qa) masks every host skill copy too, in every
      home (HOME and each dir under /home, whatever HOME and XDG_STATE_HOME the run got): the agent runtimes' skill
@@ -1338,8 +1340,17 @@ def setup(judge: list[str]) -> NoReturn:
     # A repo mask with paths bound back on it (a --kit-ref run's head-kit machinery): made here, a tmpfs with each path
     # bound back through an fd held on the repo, so srt's read-only root covers mask and binds alike. srt cannot: its
     # denyRead mask is a writable tmpfs mounted after the read-only root, and its denyWrite does not reach inside one.
+    # Every other repo's mask is made here too, never by srt: a repo removed (a peer lane's teardown) after srt stat'ed
+    # it and before bubblewrap mounted its mask stopped the sandbox (bwrap: Can't mkdir, #1587); one gone before its
+    # mask here has nothing left to hide, and the self-check counts it gone since setup.
     for r, bs, _ in rmask:
         if not bs:
+            try:
+                mount("tmpfs", r, "tmpfs", 0, "mode=755")
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                die(f"mask over {r} ({e})")
             continue
         rf, b = os.open(r, os.O_RDONLY | os.O_DIRECTORY), r
         try:
@@ -1394,9 +1405,7 @@ def setup(judge: list[str]) -> NoReturn:
     watch += [("credential", m, []) for m in cmask] + [
         ("lane_state", m, []) for m in masked if os.path.isdir(m)
     ]
-    for r, bs, names in rmask:
-        if not bs:
-            deny.append(r)  # one with paths bound back is masked above
+    for r, _, names in rmask:  # each masked above
         watch.append(("repo", r, names))
     # kept /tmp paths read-only, but the worktree (writable, below) and any inside a mask (a repo, a live record, a
     # credential dir; nested, the outer run's state dir is the caller's): the mask wins there
@@ -1483,6 +1492,14 @@ def setup(judge: list[str]) -> NoReturn:
             "denyWrite": [],
         },
         "allowNestedUserNamespaces": True,
+        # bwrap and socat as found here, named to srt (its settings schema's bwrapPath, socatPath): srt then checks the
+        # path, never its own `which`, which it kills after 1 s and reads as not installed (a loaded box, #1402). One
+        # not found is left to srt's probe, which refuses it, named. Its shell and rg probes have no such setting.
+        **{
+            k: p
+            for k, t in (("bwrapPath", "bwrap"), ("socatPath", "socat"))
+            if (p := shutil.which(t))
+        },
     }
     json.dump(settings, open(f"{SCR}/srt.json", "w"))
 
@@ -1963,10 +1980,14 @@ class SweepIncompleteError(Exception):
         self.pending, self.nd = pending, nd
 
 
-# The one error a sweep's find may report and still have read its tree whole: a dir it could not open (GNU find's
+# One of two errors a sweep's find may report and still have read its tree whole: a dir it could not open (GNU find's
 # message, in the C locale, for EACCES, prefixed with the argv[0] find was run as). A dir the judge cannot list holds
 # nothing it can read (sweep()).
 FIND_DENIED = re.compile(r"^(?:\S*/)?find: .*: Permission denied$")
+# The other: an entry removed after its walk listed it (ENOENT, GNU find's message in the C locale; #1630, a pnpm
+# temp dir removed mid-sweep). A dir gone holds nothing to read. GNU find has no option to keep it quiet:
+# -ignore_readdir_race covers a stat, not opening a dir (findutils 4.9.0, asked by a walk under churn).
+FIND_GONE = re.compile(r"^(?:\S*/)?find: .*: No such file or directory$")
 
 
 def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], int]:
@@ -1979,7 +2000,7 @@ def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], i
     Readable is access(2) (find -readable), so no file is opened: a FIFO named SKILL.md cannot block the walk.
     A find counts only when it ended whole: GNU find exits 0 when every file was processed, greater than 0 on any
     error (find(1), EXIT STATUS), so exit 0 is accepted, exit 1 only when each line on its stderr (LC_ALL=C) is a
-    permission-denied one (FIND_DENIED); a find killed by a signal, or any other exit or message, raises
+    permission-denied one (FIND_DENIED) or an entry gone during the walk (FIND_GONE); a find killed by a signal, or any other exit or message, raises
     SweepIncompleteError naming the tree and why, never a partial list taken as the inventory. Bounded by design:
     the clock starts at the call; past SWEEP_DEADLINE the walk stops, the finds still running are killed, and
     SweepIncompleteError names their trees, so a stuck mount fails the run by name. Stated limit: a scandir of the top
@@ -2053,7 +2074,11 @@ def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], i
             p.wait()
             return f"past {SWEEP_DEADLINE:.0f} s"
         rc = p.returncode
-        bad = [ln for ln in err.decode(errors="replace").splitlines() if not FIND_DENIED.match(ln)]
+        bad = [
+            ln
+            for ln in err.decode(errors="replace").splitlines()
+            if not (FIND_DENIED.match(ln) or FIND_GONE.match(ln))
+        ]
         if rc < 0:
             return f"find killed by signal {-rc}"
         if rc == 0 or (rc == 1 and not bad and err):
