@@ -11,7 +11,9 @@ attempt-record entry; the judge's stdio stays blocking; every process the run st
 within it; run by hand inside a qc sandbox (nested), its proof passes; two runs of one session at
 once each pass setup, neither removing a file the other holds on the shared /tmp; an eval run's
 skill sweeps read a dir removed during their walk as gone, the proof passing, and still fail it
-naming a tree find could not read (vanished)."""
+naming a tree find could not read (vanished); a merge remake holding the octo-status driver
+mid-run in the same worktree (git's `.merge_file_*` beside it) leaves the clean proof passing
+(merge_remake)."""
 
 from __future__ import annotations
 
@@ -418,6 +420,83 @@ def vanished(s: Scratch) -> None:
     assert "inner-ran" not in bad.out, bad.out
 
 
+# The octo-status merge driver held mid-run: it says so on READY, waits for a line on GO, then is
+# the real driver (octo-feather-spec-status merge).
+HELD_DRIVER = """#!/bin/sh
+echo held > {ready}
+read _ < {go}
+exec {real} merge "$@"
+"""
+
+
+def _status(x: str, y: str) -> str:
+    """A status file of two criteria, X's and Y's rows given (planned, or built in PR 1)."""
+    rows = {"planned": {"status": "planned", "pr": None}, "built": {"status": "built", "pr": 1}}
+    crit = {"x": rows[x], "y": rows[y]}
+    return json.dumps({"spec": "a.spec.html", "accepted_commit": "0" * 40, "criteria": crit}) + "\n"
+
+
+def merge_remake(s: Scratch) -> None:
+    """A read-only merge remake (`git merge-tree --write-tree`, as `octo-feather-lane resolution`
+    runs) in the worktree, its octo-status driver held mid-run so git's transient `.merge_file_*`
+    stand in the worktree top (#1582): a by-hand run's clean proof passes beside them, and the
+    driver, released, still settles the status file (both sides' built rows kept)."""
+    r = repo(s)
+    (r / ".gitattributes").write_text("*.status.json merge=octo-status\n")
+    st = r / "a.status.json"
+    st.write_text(_status("planned", "planned"))
+    s.git(r, "add", "-A")
+    s.git(r, "commit", "-qm", "status")
+    s.git(r, "checkout", "-qb", "side")
+    st.write_text(_status("built", "planned"))
+    s.git(r, "commit", "-qam", "x built")
+    s.git(r, "checkout", "-q", "main")
+    st.write_text(_status("planned", "built"))
+    s.git(r, "commit", "-qam", "y built")
+    ready, go = s.root / "ready", s.root / "go"
+    os.mkfifo(ready)
+    os.mkfifo(go)
+    drv = s.bin / "held-driver"
+    drv.write_text(HELD_DRIVER.format(ready=ready, go=go, real=kit("octo-feather-spec-status")))
+    drv.chmod(0o755)
+    driver = f"merge.octo-status.driver={drv} %O %A %B %P"
+    git = shutil.which("git", path=s.env["PATH"])
+    assert git is not None, "no git on PATH"
+    remake = subprocess.Popen(
+        [git, "-c", driver, "merge-tree", "--write-tree", "main", "side"],
+        cwd=r,
+        env=s.env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    rd = os.open(ready, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        held, _, _ = select.select([rd], [], [], 60)  # a bound, should git never run the driver
+        assert held, f"driver never held (merge-tree exit {remake.poll()})"
+        assert os.read(rd, 16) == b"held\n"
+        temps = sorted(p.name for p in r.glob(".merge_file_*"))
+        sys.stdout.write(f"driver held; worktree top holds {temps}\n")
+        assert temps, "git kept no .merge_file_* in the worktree top"
+        ran = s.run([kit("octo-feather-qc-sandbox"), "--", "true"], cwd=r, env=tool_homes())
+        sys.stdout.write(f"qc sandbox beside the held driver: exit {ran.rc}\n{ran.err}\n")
+        assert SRT in ran.err, ran.err
+        assert "qc sandbox: ok   worktree clean at " in ran.err, ran.err
+    finally:
+        os.close(rd)
+        try:
+            w = os.open(go, os.O_WRONLY | os.O_NONBLOCK)  # ENXIO: no driver waits on GO
+        except OSError:
+            pass
+        else:
+            os.write(w, b"\n")
+            os.close(w)
+        out, err = remake.communicate(timeout=60)
+    assert remake.returncode == 0, (remake.returncode, out, err)
+    merged = json.loads(s.git(r, "show", f"{out.decode().split()[0]}:a.status.json"))
+    built = {"status": "built", "pr": 1}
+    assert merged["criteria"] == {"x": built, "y": built}, merged
+
+
 class _Ok(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self.send_response(200)
@@ -465,4 +544,5 @@ if __name__ == "__main__":
         live_survivor,
         same_session,
         vanished,
+        merge_remake,
     )
