@@ -3,11 +3,15 @@
 (`octo-feather-qc-sandbox -- true`): one removed before the check (another lane's worktree
 teardown) counts hidden, the ok line naming it gone since setup; the replay of run
 20261118T203026Z-bd8a26, a repo's two linked worktrees `git worktree remove`d mid-run, the same;
-one removed and recreated at the same path (there, unmasked) fails the check, exit 66.
+one removed and recreated at the same path (there, unmasked) fails the check, exit 66; one
+removed while the sandbox starts, after srt planned its mounts and before bubblewrap made them
+(lane gh1566's gate, #1587: a peer lane's teardown), still starts it, the repo counted gone.
 
 Mid-run is fixed by event order, no timing: a `stat` first on the caller's PATH, which the
 self-check runs inside the sandbox, holds on a FIFO handshake once it sees the repo masked (its
-.git hidden: srt's masks are up); the test changes the repo outside, then lets it run on."""
+.git hidden: the masks are up); the test changes the repo outside, then lets it run on. At start,
+the same handshake held by a `bwrap` first on PATH (srt's bwrapPath) before it runs the real one:
+past every stat of setup and of srt's plan, before any mount."""
 
 from __future__ import annotations
 
@@ -25,18 +29,22 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-def midrun(s: Scratch, seen: Path, change: Callable[[], None], want: int) -> Ran:
+def midrun(
+    s: Scratch, seen: Path, change: Callable[[], None], want: int, prog: str = "stat"
+) -> Ran:
     """`octo-feather-qc-sandbox -- true` in a repo of S, CHANGE run once a `stat` inside the
-    sandbox sees SEEN masked; its exit asserted WANT."""
+    sandbox sees SEEN masked (PROG bwrap: once bwrap is started for the sandbox, before it runs);
+    its exit asserted WANT."""
     r = repo(s)
     at, go = s.bin / "qc-at-check", s.bin / "qc-go"
     os.mkfifo(at)
     os.mkfifo(go)
-    real = shutil.which("stat")
-    shim = s.bin / "stat"
+    real = shutil.which(prog)
+    shim = s.bin / prog
+    when = '[ "$1" != --version ]' if prog == "bwrap" else f'[ ! -e "{seen}/.git" ]'
     shim.write_text(
         "#!/bin/sh\n"
-        f'if [ -p "{at}" ] && [ ! -e "{seen}/.git" ]; then : > "{at}"; cat "{go}" > /dev/null; fi\n'
+        f'if [ -p "{at}" ] && {when}; then : > "{at}"; cat "{go}" > /dev/null; fi\n'
         f'exec {real} "$@"\n'
     )
     shim.chmod(0o755)
@@ -117,6 +125,18 @@ def worktrees_gone(s: Scratch) -> None:
     assert "2 gone since setup: src/proj-qc1, src/proj-qc2" in line, line
 
 
+def repo_gone_at_start(s: Scratch) -> None:
+    """A peer repo removed (outside, as a teardown) after srt planned its mounts, before bwrap made
+    them."""
+    gone, stays = peer(s, "src/gone"), peer(s, "src/stays")
+    ran = midrun(s, gone, lambda: shutil.rmtree(gone), 0, prog="bwrap")
+    assert "qc sandbox: FAIL" not in ran.err, ran.err
+    line = hidden_line(ran.err)
+    assert line.startswith("qc sandbox: ok   other repos hidden: 2 git repos"), line
+    assert "1 gone since setup: src/gone" in line, line
+    assert stays.exists()
+
+
 def repo_recreated(s: Scratch) -> None:
     back = peer(s, "src/back")
 
@@ -133,4 +153,4 @@ def repo_recreated(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(repo_gone, worktrees_gone, repo_recreated)
+    main(repo_gone, worktrees_gone, repo_gone_at_start, repo_recreated)
