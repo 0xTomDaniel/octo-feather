@@ -35,7 +35,9 @@ The old side must have run what it covers, each an exact fact; the lever refuses
                          (python, node) was given first: a file outside the kit venv, which
                          coverage.py does not see
       open SUFFIX        a process of the old run opened a file whose path ends in SUFFIX
-                         (openat): a module loaded, never run as a program
+                         (openat): a module loaded, never run as a program (no earlier run's
+                         bytecode stands in for it: each run ends with the copy's ignored files
+                         gone but .venv and node_modules, #1637)
       run PROGRAM ARG    a process of the old run ran PROGRAM with ARG among its arguments: a
                          file no process executes, read by PROGRAM to run ARG (a justfile)
   (b) the old test failed on at least one seeded defect.
@@ -522,9 +524,13 @@ def settle(k: Path) -> None:
 
 
 def reset(k: Path) -> None:
-    """The copy back at its commit: a patch and every restored file gone."""
+    """The copy back at its commit: a patch and every restored file gone, and every ignored file
+    a run left but the venv and node_modules its runs install (#1637): bytecode an earlier run's
+    import wrote (the e2e collection's) would let the next run load a module without opening it,
+    hiding an open fact."""
     subprocess.run(["git", "reset", "-q", "--hard", COPY], cwd=k, check=True)  # noqa: S607
-    subprocess.run(["git", "clean", "-qfd"], cwd=k, check=True)  # noqa: S607
+    keep = ["-e", ".venv", "-e", "node_modules"]
+    subprocess.run(["git", "clean", "-qfdx", *keep], cwd=k, check=True)  # noqa: S607
 
 
 def gate_id(old: str) -> str:
