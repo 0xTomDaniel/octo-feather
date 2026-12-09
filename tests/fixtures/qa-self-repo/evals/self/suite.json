@@ -1,0 +1,7 @@
+{
+  "suite": "self",
+  "kind": "role-transcript",
+  "description": "A case on the suites' own repository at one of its commits (tests/gate/kit/qa_sections.py self_repo): the role sees that commit's tree. Its fact only lets the run reach its end; the test reads what the role saw.",
+  "max_tool_calls": 20,
+  "timeout_s": 60
+}

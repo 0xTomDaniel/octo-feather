@@ -770,7 +770,7 @@ class Qa:
                 )
                 lines += said
                 done[cf.name].append((dn, res))
-            base = None if alone else (cfgs[0].ref, cfgs[0].sha)
+            base = None if alone else {"kit_ref": cfgs[0].ref, "kit_sha": cfgs[0].sha}
             res, said = combine(out, done, runs=runs, baseline=base)
             lines += said
             results.append(res)
