@@ -12,19 +12,18 @@ from typing import TYPE_CHECKING
 
 import pytest
 from qa_analyst import COMPARED, HEAD, analyze_usage, compared, comparison, no_baseline, variance
-from testkit import Scratch
 from testkit.qa_box import Q, Qa
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from testkit import Scratch
 
 Case = Callable[..., None]
 
 
 @pytest.fixture
-def q(tmp_path: Path) -> Qa:
+def q(scratch: Scratch) -> Qa:
     """One test's qa world (testkit/qa_box.py's Qa) in its own scratch."""
-    return Qa(Scratch(tmp_path))
+    return Qa(scratch)
 
 
 @pytest.mark.criterion("quality#acceptance-qa-analyst")
