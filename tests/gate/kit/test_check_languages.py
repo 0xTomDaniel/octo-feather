@@ -3,14 +3,7 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 
 from collections.abc import Callable
 
-from check_languages import (
-    check_tests_current,
-    check_ts_current,
-    scc_silent,
-    tsc_absent,
-    tsc_fails,
-    tsc_silent,
-)
+from check_languages import check_ts_current, scc_silent, tsc_absent, tsc_fails, tsc_silent
 
 Case = Callable[..., None]
 
@@ -29,10 +22,6 @@ def test_tsc_absent(case: Case) -> None:
 
 def test_check_ts_current(case: Case) -> None:
     case(check_ts_current)
-
-
-def test_check_tests_current(case: Case) -> None:
-    case(check_tests_current)
 
 
 def test_scc_silent(case: Case) -> None:

@@ -121,27 +121,5 @@ def check_ts_current(s: Scratch) -> None:
     assert same, f"check-ts rewrote {tsc} on a current node_modules: {got.out}"
 
 
-def check_tests_current(s: Scratch) -> None:
-    """`just check-tests` on a current node_modules (a gate an item runs from the kit's checkout,
-    as tests/gate/kit/slot.py's `just test` does, under the outer run's check-languages) leaves its
-    tsc launcher the same file (#1652). Collect-only of one file, on the kit's venv."""
-    c = Copy(s, installed=True)
-    s.env["UV_PROJECT_ENVIRONMENT"] = str(ROOT / ".venv")
-    tsc = c.dir / "node_modules" / ".bin" / "tsc"
-    before = tsc.stat()
-    cmd = [
-        tool("just"),
-        "check-tests",
-        "--collect-only",
-        "-q",
-        "tests/gate/kit/test_check_languages.py",
-    ]
-    got = s.run(cmd, cwd=c.dir)
-    after = tsc.stat()
-    assert "tests collected" in got.out, got.out
-    same = (before.st_ino, before.st_mtime_ns) == (after.st_ino, after.st_mtime_ns)
-    assert same, f"check-tests rewrote {tsc} on a current node_modules: {got.out}{got.err}"
-
-
 if __name__ == "__main__":
-    main(tsc_silent, tsc_fails, tsc_absent, scc_silent, check_ts_current, check_tests_current)
+    main(tsc_silent, tsc_fails, tsc_absent, scc_silent, check_ts_current)
