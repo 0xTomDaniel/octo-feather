@@ -49,7 +49,9 @@
       lane already queued is told its place, nothing changed) and the refusal ends with its
       place, read back from KIND.queue.json; a caller pane that is not the lane's supervisor
       (a worker's run) also tells the supervisor that place; then it settles KIND, as `queue`
-      does. The director is told nothing of either. No lane resolved, or the director's own
+      does. A settle that hands the slot to the caller's own lane (its holder's grace run out)
+      lets the run take it in the same call: `held: ...`, the refusal and the place unsaid
+      (#1594). The director is told nothing of either. No lane resolved, or the director's own
       run: refused, nothing queued. With --if-granted (the
       gate, before its static checks: quality #recipes-static-first, #1113) it takes the slot
       only for a lane already holding its grant: where it would refuse it prints `later: ...`
@@ -350,10 +352,15 @@ def hold(kind: str, items: int | None, *, if_granted: bool = False) -> int:
         return 0
     caller = Caller(caller_lane, os.environ.get("HERDR_PANE_ID", ""), lanes_dir, session_key())
     got = q.take(items, os.getppid(), ancestors(), caller, if_granted=if_granted)
+    if isinstance(got, Outcome) and got.settle:  # queued: a hand-over already due happens at once
+        passed = q.settle(quiet=True)
+        # the slot that settle handed to this lane is taken now, never refused for it (#1594)
+        again = q.take(items, os.getppid(), ancestors(), caller, if_granted=True)
+        apply(kind, passed, sys.stderr)
+        if isinstance(again, Taken):
+            return keep(q, again)
     if isinstance(got, Outcome):
         apply(kind, got)
-        if got.settle:  # queued: a hand-over already due happens at once
-            settle_now(kind, sys.stderr, quiet=True)
         return got.code
     return keep(q, got)
 
