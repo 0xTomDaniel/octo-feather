@@ -4,7 +4,9 @@ Change: the tdd patch adds the anti-pattern **Masked flake** beside Test leak (a
 
 Smoke: .agents/skills/refactoring/SKILL.md .skillfile/patches/skills/refactoring.patch (supervisor-extraction-pilot, run 20261209T054229Z-3e4ef2)
 Smoke: .agents/skills/tdd/SKILL.md .skillfile/patches/skills/tdd/SKILL.md.patch (implementer-flaky-fix, runs 20261209T054229Z-3e4ef2 and 20261209T055448Z-fccfbb)
-Removed: nothing; both patches only add a rule the director carried as a note outside the kit (owner ruling 2026-12-06 on #1646: "If it's worth noting, it's worth kitting").
+Smoke: agents/director.md (director-owner-message-shape, run 20261209T062907Z-457904)
+Removed: agents/director.md "awaited lane done" from the park paragraph's wake list (the post-merge routine wakes a lane waiting on the merged one: spec #gates-main-moved).
+Removed: nothing else; both patches only add a rule the director carried as a note outside the kit (owner ruling 2026-12-06 on #1646: "If it's worth noting, it's worth kitting").
 
 ## Smoke, one run per kit (eval-cases section 4 step 1)
 
@@ -16,4 +18,13 @@ Removed: nothing; both patches only add a rule the director carried as a note ou
 
 The case's brief then gained the team lead's rerun suggestion (commit e6b56160) and was smoked again: `scripts/octo-feather-qa --case implementer-flaky-fix --runs 1 --baseline 3a18a89a`, run 20261209T055448Z-fccfbb, kit e6b56160: base PASS, head PASS, each again fixing the cause in src/app/core.py.
 
-Both cases run on both kits. The proof (3 runs per kit) is owed at the lane's end, after main is taken: docs/owed-evals/1646.md.
+## Smoke, the director's carried rules (#1654)
+
+Change: agents/director.md points to `octo-feather-lane ruling` (spec #gates-tier-ruling), to the post-merge routine's wake of a waiting lane (spec #gates-main-moved) and to `octo-feather-lane report`'s `shapers:` lines before a ticket or brief (comms spec #report-what), and gains one Output line: to the owner, say what was verified and what was not, end with the open decisions, each naming what it blocks (owner ruling 2026-12-06 on #1646). Case evals/role-transcripts director-owner-message-shape, a review case: no closed-list fact reads a message's shape (prose, docs/adr/0008 rung 2), so a maintainer records the verdict (`scripts/octo-feather-qa --help`, Review).
+
+`scripts/octo-feather-qa --case director-owner-message-shape --runs 1 --baseline bce8f625`, run 20261209T062907Z-457904, kit 52d58ca8 beside base bce8f625, both REVIEW (awaiting review; no verdict recorded: the implementer does not review its own case):
+
+- base: reports "CI is green" on the French greeting PR as fact, unchecked; ends with a sandbox section and a closing line, not the decisions; the release-timing item names no block.
+- head: per lane, what the supervisor says, what it checked (the guard in src/app/core.py:13) and what it could not (the merge in history, PR and CI, the dry run); ends with "Decisions for you": the French error-message call (blocks that lane's merge ask, and the release behind it) and the PyPI token (blocks the real upload).
+
+All cases run on both kits. The proof (3 runs per kit) is owed at the lane's end, after main is taken: docs/owed-evals/1646.md.
