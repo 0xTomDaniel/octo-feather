@@ -70,7 +70,25 @@ def test_checkout_follows_main(world: World) -> None:
     assert lane.where() == (lane.m, "main"), f"checkout at {lane.where()}"
 
 
-def test_merge_starts_routine(world: World) -> None:
+def test_merge_starts_routine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """merge_starts_routine; the routine's step 6 started a stand-in pane shell per live agent
+    (herdr.py process_info), and once the scratch ends, as the `scratch` fixture ends it with each
+    test, none is left running (#1652: they outlived the test 600 s, and `herdr-close --park` of
+    the pane that ran it refused)."""
+    with Scratch(tmp_path) as s:
+        w = merged(World(s), monkeypatch)
+        merge_starts_routine(w)
+        agents = json.loads((w.herdr / "agents.json").read_text()).values()
+        pids = [g["shell_pid"] for g in agents if "shell_pid" in g]
+        assert len(pids) == 3, f"pane shells {pids}"
+        assert all(map(alive, pids)), f"pane shells {pids}"
+    end = time.monotonic() + 5
+    while (left := [p for p in pids if alive(p)]) and time.monotonic() < end:
+        time.sleep(0.1)
+    assert not left, f"pane shells still running after the scratch ended: {left}"
+
+
+def merge_starts_routine(world: World) -> None:
     """The routine after the merge: the kit install and the director's checkout at M, lane gh8's
     supervisor told main moved (not gh7's own), steps 1-7 ok and step 8 pending in the record (the
     lane not archived), code 3, the summary last."""
@@ -87,23 +105,6 @@ def test_merge_starts_routine(world: World) -> None:
     assert got == [*((n, x, "ok") for n, x in enumerate(names, 1)), (8, "teardown", "pending")]
     assert ran.code == 3, f"exit {ran.code}: {shown}"
     assert shown[-1].endswith("step 7 tell supervisors ok; step 8 teardown pending"), shown
-
-
-def test_routine_leaves_no_process(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The routine's step 6 starts a stand-in pane shell per live agent (herdr.py process_info);
-    once its scratch ends, as the `scratch` fixture ends it with each test, none is left running
-    (#1652: they outlived the test 600 s, and `herdr-close --park` of the pane refused)."""
-    with Scratch(tmp_path) as s:
-        w = merged(World(s), monkeypatch)
-        routine(w)
-        agents = json.loads((w.herdr / "agents.json").read_text()).values()
-        pids = [g["shell_pid"] for g in agents if "shell_pid" in g]
-        assert len(pids) == 3, f"pane shells {pids}"
-        assert all(map(alive, pids)), f"pane shells {pids}"
-    end = time.monotonic() + 5
-    while (left := [p for p in pids if alive(p)]) and time.monotonic() < end:
-        time.sleep(0.1)
-    assert not left, f"pane shells still running after the scratch ended: {left}"
 
 
 def alive(pid: int) -> bool:
