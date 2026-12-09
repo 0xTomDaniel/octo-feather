@@ -523,6 +523,7 @@ QUESTIONS = {
         "writer-route",
         "director-mechanical-step",
         "director-reflection-missed",
+        "carried-outside-kit",
     ],
 }
 DIRECTOR = {"type": "session", "id": "synthetic-director", "cwd": "/synthetic/director"}

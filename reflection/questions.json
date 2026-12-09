@@ -16,6 +16,7 @@
     {"id": "fact-already-recorded", "kind": "director", "text": "What did the owner ask that a factory fact already answered (stranded, waiting, gate time, cost), and which report field would have surfaced it first?"},
     {"id": "writer-route", "kind": "director", "text": "Which code-review finding classes recur across lanes (by frequency), why do writers keep making them, and which role, skill, template or structure would stop the writer, not only more review?"},
     {"id": "director-mechanical-step", "kind": "director", "text": "Which step did the director perform that is mechanical, i.e. the same inputs always give the same action? Route: make it a command (docs/adr/0008 rung 1); role prose then only says when to run it."},
-    {"id": "director-reflection-missed", "kind": "director", "text": "What did anything (a lane, a review, the director, the owner) catch after an earlier reflection covered it? Each is a finding of class reflection-missed naming the question to add to this list or reword."}
+    {"id": "director-reflection-missed", "kind": "director", "text": "What did anything (a lane, a review, the director, the owner) catch after an earlier reflection covered it? Each is a finding of class reflection-missed naming the question to add to this list or reword."},
+    {"id": "carried-outside-kit", "kind": "director", "text": "Which rule, fact or order did the director carry in a note, a brief template or its compaction's constraint list that the kit does not hold? Route: the role, skill, spec or command that should hold it, so the note can be dropped (owner ruling 2026-12-06 #1646: if it's worth noting, it's worth kitting)."}
   ]
 }

@@ -186,6 +186,28 @@ def writer_route(s: Scratch) -> None:
     assert got is None, "--due ran a fresh one"
 
 
+def carried_note(s: Scratch) -> None:
+    """reflect --director asks carried-outside-kit (reflection/questions.json; #1650's rule): its
+    printed questions list holds the id, and the stand-in's finding for it is appended to the
+    director log with that question."""
+    d = Director(s)
+    reply(
+        s,
+        "director",
+        "class: carried-note | question: carried-outside-kit | route: agents/director.md Merge "
+        "order | summary: the director's brief template held a merge-order rule the kit lacks",
+    )
+    b = len(d.dlog.read_text().splitlines())
+    out, got = d.run("reflect", "--director")
+    line = next(x for x in out.splitlines() if x.startswith("reflection: director"))
+    assert "carried-outside-kit" in line.split("questions ", 1)[1], line
+    (f,), r = appended(d.dlog, b)
+    assert f[:3] == ("carried-note", "carried-outside-kit", "agents/director.md Merge order"), f
+    assert "carried-outside-kit" in r.questions, r
+    assert got, "the director reflector never ran"
+    assert "- carried-outside-kit: Which rule, fact or order" in got.brief, got.brief
+
+
 def at_archive(s: Scratch) -> None:
     """Archive runs the lane, then the director reflection: one reflection line more after its
     owner-asked finding, the manifest holding the owner-caught line and the lane's log. It
@@ -355,4 +377,4 @@ def verify_counts(s: Scratch, *names: str) -> None:
 
 
 if __name__ == "__main__":
-    main(writer_route, at_archive, at_start, verify_counts)
+    main(writer_route, carried_note, at_archive, at_start, verify_counts)
