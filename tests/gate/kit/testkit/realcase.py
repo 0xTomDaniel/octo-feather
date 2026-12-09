@@ -43,13 +43,15 @@ REALCASE = "0xTomDaniel/octo-feather-realcase"
 class Case(NamedTuple):
     """One recorded real case: its BUNDLE (recordings/<name>.bundle, its SHAs the tapes'), its
     merge TAPE (step 1's read of the merged PR in it), the PR, lane A's key LANE (its parent
-    issue's lane key; its branch), lane B's key OTHER (open beside it, of the same repo)."""
+    issue's lane key; its branch), lane B's key OTHER (open beside it, of the same repo); ONTO, when
+    set, the complete bundle (recordings/<onto>.bundle) the case's bundle is incremental on."""
 
     bundle: str
     tape: str
     pr: int
     lane: str
     other: str
+    onto: str = ""
 
 
 GH1249 = Case("realcase-gh1249", "lane-merge-realcase", 14, "gh10", "gh12")
@@ -58,6 +60,18 @@ GH1249 = Case("realcase-gh1249", "lane-merge-realcase", 14, "gh10", "gh12")
 # (gh12) open; every gh call recorded, unmodified.
 REMERGE = Case("realcase-remerge", "lane-merge-remerge", 47, "gh45", "gh12")
 REMERGE_TAPES = ("lane-merge-remerge", "lane-archive-remerge")  # in the run's call order
+# #1638's real case: supervisor A of lane gh95 (parent issue 95, sub-issue 96) whose PR #97 (head
+# gh1638-lane, base gh1638-base) merged as 081aa5d7 with no push run started on it (check.yml there
+# ignores the PR's one file on push); then a red push and a green push to gh1638-base. Its tapes, in
+# the run's call order: post-merge's (no run, stopped), the archive's with no later push run, with a
+# red one, with a green one (evidence/2026-12-09-gh1638-no-main-ci-run.md).
+NO_CI = Case("realcase-1638", "post-merge-no-ci-1638", 97, "gh95", "gh12", "spec-pr-realcase")
+NO_CI_TAPES = (
+    "post-merge-no-ci-1638",
+    "lane-archive-no-ci-1638-none",
+    "lane-archive-no-ci-1638-red",
+    "lane-archive-no-ci-1638-green",
+)
 
 
 def merged_view(pr: int) -> str:
@@ -83,7 +97,8 @@ class RealCase:
     """S as CASE (default GH1249) stood at lane A's merge: gh answers only from the recordings of
     TAPES, one tape.json in the run's call order (testkit/gh.py's header, tape mode); origin.git
     the realcase repo from the case's bundle (recordings/<bundle>.bundle, unmodified, its SHAs
-    the tapes'); the director's checkout `director`, a clone of it on the PR's base at the merge
+    the tapes'; with the case's ONTO, that bundle's history first); the director's checkout
+    `director`, a clone of it on the PR's base at the merge
     commit's first parent (the run's step 4 fast-forwarded it); the kit install `kit`, a repo
     whose origin is the kit's GitHub URL (the one step 3 asked gh about), never fetched as the
     PR is not the kit's; testkit.reflector's state dir and Herdr world (the director w9:p99),
@@ -101,7 +116,10 @@ class RealCase:
             s.root / n for n in ("origin.git", "director", "kit")
         )
         bundle = RECORDINGS / f"{case.bundle}.bundle"
-        s.run(["git", "clone", "-q", "--bare", str(bundle), str(self.origin)])
+        first = RECORDINGS / f"{case.onto}.bundle" if case.onto else bundle
+        s.run(["git", "clone", "-q", "--bare", str(first), str(self.origin)])
+        if case.onto:
+            s.git(self.origin, "fetch", "-q", str(bundle), "+refs/heads/*:refs/heads/*")
         s.run(["git", "clone", "-q", str(self.origin), str(self.checkout)])
         merged = json.loads(recorded(case.tape, merged_view(case.pr)))
         self.merge, self.base = merged["mergeCommit"]["oid"], merged["baseRefName"]
