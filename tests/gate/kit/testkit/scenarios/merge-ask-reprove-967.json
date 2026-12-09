@@ -1,0 +1,10 @@
+{
+ "tape": "merge-ask-reprove-967.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "the gh calls `octo-feather-lane merge-ask 967 --status docs/specs/issue-lifecycle.status.json` makes at its merged head 12650a50, base its merge commit's first parent baa3f536: a lane whose own commit a59de0a6 deletes tests/lane-correction.sh, the test built criterion issue-lifecycle#acceptance-writer-route-lane's status row names, no qc run (#1651, quality#acceptance-reprove-test-gone)",
+ "commands": [
+  ["gh", "pr", "view", "967", "--json", "body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments"],
+  ["gh", "pr", "list", "--state", "open", "--base", "main", "--limit", "200", "--json", "number,headRefName,headRefOid"],
+  ["gh", "issue", "view", "937", "--json", "number,title,body,state,url,parent,subIssues,blockedBy"]
+ ]
+}

@@ -56,18 +56,22 @@ def own_paths(lane: Iterable[LaneCommit]) -> dict[str, list[str]]:
 
 class Stale(NamedTuple):
     """A built criterion the lane's own commits make stale: its STATUS file (under the repo root),
-    its ANCHOR, its id CID (<spec>#<anchor>) and the changed PATHS its contract entry covers."""
+    its ANCHOR, its id CID (<spec>#<anchor>), the changed PATHS its contract entry covers or its
+    row names, and of those, GONE, each test its row names that the lane deleted."""
 
     status: Path
     anchor: str
     cid: str
     paths: list[str]
+    gone: tuple[str, ...] = ()
 
 
 def stale(root: Path | str, head: str, base: str) -> list[Stale]:
     """Each criterion built at BASE (the default branch) whose contract entry there (qc.toml's
     [demo."<spec>#<anchor>"] covers, a file, or a folder and all under it) covers a path one of
-    the lane's own commits (commits, own_paths: HEAD over BASE) changes, and that HEAD's status
+    the lane's own commits (commits, own_paths: HEAD over BASE) changes, or whose status row there
+    names a test (its file, of a `path::name` selector) one of them changes and HEAD lacks: the
+    lane deleted it, as octo-feather-spec-status reads a named test gone; and that HEAD's status
     file still holds (quality spec #qc-reprove). Read at BASE, not HEAD: a lane's qc commit that
     sets a failed one planned leaves it in the set until it passes. Git runs in ROOT; a read git
     refuses raises subprocess.CalledProcessError."""
@@ -92,6 +96,8 @@ def stale(root: Path | str, head: str, base: str) -> list[Stale]:
         if "qc.toml" in names
         else {}
     )
+    at_head = set(git("ls-tree", "-r", "--name-only", "-z", head).split("\0"))
+    deleted = {f for f in own if f not in at_head}
     out: list[Stale] = []
     for name in sorted(
         n for n in names if n.startswith("docs/specs/") and n.endswith(".status.json")
@@ -106,7 +112,8 @@ def stale(root: Path | str, head: str, base: str) -> list[Stale]:
             cid = f"{spec}#{anchor}"
             entry = cast("dict[str, Any]", contract.get(cid, {}))
             covers = [str(c).rstrip("/") for c in entry.get("covers", [])]
-            paths = sorted(f for f in own if any(f == c or f.startswith(f"{c}/") for c in covers))
-            if row.get("status") == "built" and paths and anchor in held:
-                out.append(Stale(now, anchor, cid, paths))
+            paths = {f for f in own if any(f == c or f.startswith(f"{c}/") for c in covers)}
+            gone = {str(t).split("::", 1)[0] for t in row.get("tests", [])} & deleted
+            if row.get("status") == "built" and paths | gone and anchor in held:
+                out.append(Stale(now, anchor, cid, sorted(paths | gone), tuple(sorted(gone))))
     return out

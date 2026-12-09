@@ -458,9 +458,10 @@ class Snapshot:
     calls: "Calls | Unread | None" = None
     # made stale by this lane (quality spec #qc-reprove, #1422): STALE, each built criterion
     # (<spec>#<id>) the lane's own commits make stale at the judged head (the PR head while none
-    # is known), with the changed paths its qc.toml entry covers, as qc finds them
-    # (lane_commits.stale); Unread naming why not; None when not read
-    stale: "dict[str, tuple[str, ...]] | Unread | None" = None
+    # is known), with what of this lane made it so (_by_lane: the changed paths its qc.toml entry
+    # covers, the named tests deleted), as qc finds them (lane_commits.stale); Unread naming why
+    # not; None when not read
+    stale: "dict[str, str] | Unread | None" = None
     # the prior rows (quality spec #qc-prior, #1490): PRIOR_ROWS, each <spec>#<id> whose row in
     # a --status file reads prior at the merge base or at the judged head (the PR head while none
     # is known); Unread naming why not; None when not read
@@ -759,16 +760,29 @@ def _git_facts(head: str, base: str, files: list[str], err: type[Exception]) -> 
     return Git(base, here, topo, commits, walks, diffs, status)
 
 
-def _stale_set(at: str, base: str) -> dict[str, tuple[str, ...]] | Unread:
-    """Each built criterion the lane's own commits over BASE make stale at AT, with the changed
-    paths its qc.toml entry covers: qc's own set (lane_commits.stale, quality spec #qc-reprove),
+def _stale_set(at: str, base: str) -> dict[str, str] | Unread:
+    """Each built criterion the lane's own commits over BASE make stale at AT, with what of the
+    lane made it so (_by_lane): qc's own set (lane_commits.stale, quality spec #qc-reprove),
     read in this repo; Unread naming why not."""
     try:
         top = git("rev-parse", "--show-toplevel", err=_Unread)[1].strip()
         found = lane_commits.stale(top, at, base)
     except (_Unread, OSError, ValueError, subprocess.SubprocessError) as e:
         return Unread(f"{type(e).__name__}: {e}")
-    return {cid: tuple(paths) for _status, _anchor, cid, paths in found}
+    return {x.cid: _by_lane(x) for x in found}
+
+
+def _by_lane(x: lane_commits.Stale) -> str:
+    """What of the lane made X stale: `changed by this lane: <paths>` (those its qc.toml entry
+    covers), `deleted by this lane: <tests>` (those its row names, #acceptance-reprove-test-gone),
+    each it has, joined by `; `."""
+    changed = [p for p in x.paths if p not in x.gone]
+    parts = [
+        f"{w} by this lane: {', '.join(ps)}"
+        for w, ps in (("changed", changed), ("deleted", x.gone))
+        if ps
+    ]
+    return "; ".join(parts)
 
 
 def _prior_rows(files: list[str], *revs: str) -> frozenset[str] | Unread:
@@ -1634,7 +1648,8 @@ def made_stale(
 ) -> tuple[list[str], dict[str, str]]:
     """(the gaps, {criterion: its shown line} of those passed again) of each built criterion the
     lane's own commits made stale (S.stale), by its latest qc result at the JUDGED head (quality
-    spec #qc-reprove, #acceptance-reprove-missing): none fails naming it and the changed paths;
+    spec #qc-reprove, #acceptance-reprove-missing, #acceptance-reprove-test-gone): none fails
+    naming it and what of the lane made it stale (the changed paths, the deleted named tests);
     insufficient evidence fails as a claimed one does (qc_insufficient names those of a --status
     spec); a fail needs its triage under Failed; a pass is proved again."""
     if s.stale is None or not judged:
@@ -1648,11 +1663,10 @@ def made_stale(
     latest, fails = s.qc.get(judged, {}), failed(s, lines)[1]
     miss: list[str] = []
     passed: dict[str, str] = {}
-    for cid, paths in sorted(s.stale.items()):
-        changed = ", ".join(paths)
+    for cid, changed in sorted(s.stale.items()):
         if cid not in latest:
             miss.append(
-                f"made stale: {cid} (changed by this lane: {changed}): no qc result at the "
+                f"made stale: {cid} ({changed}): no qc result at the "
                 f"judged head {judged[:12]}; run just qc on that head, which judges it again "
                 "(quality spec #qc-reprove)"
             )
@@ -1660,16 +1674,16 @@ def made_stale(
         r, name = latest[cid]
         v = str(r.get("verdict"))
         if v == "pass":
-            passed[cid] = f"- {cid}: pass (changed by this lane: {changed}; qc report {name})"
+            passed[cid] = f"- {cid}: pass ({changed}; qc report {name})"
         elif v == "fail" and cid not in fails:
             miss.append(
-                f"made stale: {cid} (changed by this lane: {changed}) failed at the judged head "
+                f"made stale: {cid} ({changed}) failed at the judged head "
                 f"{judged[:12]} (qc report {name}): repair it, or list it under Failed with its "
                 f"triage, `- {cid}: <triage>`, naming its --status (spec #delivery-qa-triage)"
             )
         elif v not in ("pass", "fail") and cid.split("#", 1)[0] not in s.specs:
             miss.append(
-                f"made stale: {cid} (changed by this lane: {changed}): {v} at the judged head "
+                f"made stale: {cid} ({changed}): {v} at the judged head "
                 f"{judged[:12]} (qc report {name}): never triaged; rerun just qc on it until it "
                 "gives pass or fail"
             )
@@ -5148,12 +5162,13 @@ says it, or whose latest result in the qc reports at the judged head says it (oc
 OCTO_FEATHER_QC_DIR as there), with what is missing, until a rerun of just qc gives it pass or fail.
 Made stale by this lane (quality spec #qc-reprove): each built criterion the lane's own commits (merges of BASE
 aside) make stale at the judged head, as qc finds them (scripts/lane_commits.py stale: a built row of any
-docs/specs/*.status.json, named or not, whose qc.toml entry covers a changed path), is judged by its latest result
-in the qc reports at the judged head: none fails naming it and the changed paths (`made stale: <spec>#<id>
-(changed by this lane: <paths>): no qc result ...`), insufficient evidence fails as above, a fail needs its
+docs/specs/*.status.json, named or not, whose qc.toml entry covers a changed path, or whose row names a test the
+lane deleted), is judged by its latest result in the qc reports at the judged head: none fails naming it and what
+of the lane made it stale (`made stale: <spec>#<id> (changed by this lane: <paths>; deleted by this lane: <tests>):
+no qc result ...`, each part it has), insufficient evidence fails as above, a fail needs its
 `- <id>: <triage>` line under Failed (its --status named), and a pass is proved again: its row keeps the PR that
 built it, a pass row of it needs no Built entry, and a pass prints `Proved again`, one `- <spec>#<id>: pass
-(changed by this lane: <paths>; qc report <name>)` line each, after `Decision sources`, shown only. The set not
+(changed by this lane: <paths>; qc report <name>)` line each (the same parts), after `Decision sources`, shown only. The set not
 read fails naming why.
 Prior criteria (quality spec #qc-prior): each latest result at the judged head that qc marks `prior` (a prior row it
 judged beside the lane's claims) is never a gap and needs no row or Failed triage (but one the review verdict names, Prior affected below); after `Proved again`, shown only:
