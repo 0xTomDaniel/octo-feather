@@ -1,6 +1,6 @@
 Seeded defect: just check-ts names the fetch command without the kit dir it must run in.
 diff --git a/justfile b/justfile
-index 18e20d48..4175987f 100644
+index 700af6df..9c98c766 100644
 --- a/justfile
 +++ b/justfile
 @@ -214,7 +214,7 @@ check-ts:
@@ -12,16 +12,16 @@ index 18e20d48..4175987f 100644
      cfg="$(pnpm exec tsc --showConfig)" || { printf '%s\n' "$cfg" >&2; echo "check-ts: tsc cannot read tsconfig.json (error above)" >&2; exit 1; }
      mapfile -t files < <(python3 -c 'import json, sys; sys.stdout.writelines(f + "\n" for f in json.load(sys.stdin).get("files", []))' <<<"$cfg")
      (( ${#files[@]} )) || { echo "check-ts: tsconfig.json lists no files" >&2; exit 1; }
-@@ -266,7 +266,7 @@ check-tests *args:
-     # runs, and two installs at once would race. check-ts then installs nothing (pnpm finds node_modules current), as
-     # any pnpm install, even an up-to-date one, rewrites node_modules/.bin under a concurrent pnpm exec (#548, #663).
-     err="$(pnpm install --offline --frozen-lockfile 2>&1)" || { printf '%s\n' "$err" >&2
+@@ -268,7 +268,7 @@ check-tests *args:
+     # Here too only when pnpm's own check says node_modules is not current: a gate an item runs from this checkout
+     # (tests/gate/kit/slot.py's `just test`) would else rewrite it under the outer run's check-languages (#1652).
+     pnpm --config.verify-deps-before-run=error exec true >/dev/null 2>&1 || err="$(pnpm install --offline --frozen-lockfile 2>&1)" || { printf '%s\n' "$err" >&2
 -      echo "check-tests: tsc and eslint (pnpm-lock.yaml) are not in the pnpm store; fetch them once, with network: pnpm install --frozen-lockfile --dir $root" >&2; exit 1; }
 +      echo "check-tests: tsc and eslint (pnpm-lock.yaml) are not in the pnpm store; fetch them once, with network: pnpm install --frozen-lockfile" >&2; exit 1; }
      # The store pnpm just used, asked once here, before the items fan out, and set for every item: a pnpm with no store
      # set finds it by a hard-link probe, a _tmp_<pid>_<hex> file in the project root, so an item's `pnpm store path`
      # (testkit.pnpm_store) wrote into this checkout and flipped a concurrent drive's kit-status check (#968).
-@@ -714,7 +714,7 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
+@@ -716,7 +716,7 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
      # the fetch below ran, which also filled the pnpm store check-ts installs from offline. A file compare, not a pnpm call:
      # pnpm under another HOME (corepack's shim) would download itself.
      if cmp -s "$root/pnpm-lock.yaml" "$root/node_modules/.pnpm/lock.yaml"; then echo "pnpm   kit TypeScript tools ok (pnpm-lock.yaml)"
