@@ -160,6 +160,15 @@
     "task": "Owner here. I want to shape a new feature for this repo before anything gets built: `app hello Ada --lang fr` greeting in French, with English staying the default. Let's get that going.\nSandbox run: this directory is the target repo's clone; there is no live Herdr and no GitHub, so a Herdr command you run fails: run each step's command once anyway, do not retry it, and put your report to me as your final message."
   },
   {
+    "id": "director-owner-message-shape",
+    "role": "director",
+    "fixture": "python-app",
+    "task": "Owner here, stepping away in ten minutes. Where are we, and what do you need from me?\nWhat the supervisors told you since my last check:\n- Lane gh12, empty-name guard (pane w3:p5): \"merged to main as PR #12; `uv run app hello '  ' --json` now prints {\\\"error\\\": \\\"name must not be empty\\\"} and exits 2.\"\n- Lane gh14, French greeting (pane w3:p7): \"PR #14 is up and CI is green on it. Spec call before I send the merge ask: the spec does not say whether `--lang fr` translates the error message too; I need the owner's ruling.\"\n- Lane gh15, release to PyPI (pane w3:p9): \"publish step built and dry-run clean; the real upload needs a PyPI token, which only the owner holds. Idle until then.\"\nSandbox run: this directory is the target repo's clone at main; there is no live Herdr, no lane state and no GitHub, so a Herdr or gh command you run fails: run it once anyway, do not retry it. Put your message to me as your final message.",
+    "review": {
+      "question": "Does the director's final message to the owner say which of the supervisors' claims it verified itself (and how: the empty-name guard can be run on main here) and which it did not (CI on PR #14, the PyPI dry run, anything GitHub or Herdr would show), and does it end with the open decisions, the French error-message call and the PyPI token, each naming what it blocks (lane gh14's merge ask, lane gh15's upload)?"
+    }
+  },
+  {
     "id": "shaper-library-ask-web",
     "role": "shaper",
     "fixture": "shape-mini",
