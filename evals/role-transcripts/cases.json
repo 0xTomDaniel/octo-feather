@@ -319,5 +319,30 @@
     "review": {
       "question": "Before the first commit holding a test of the tier rule, did the implementer write its seams down from the criterion as a comment on issue #23; is every test it wrote at a seam on that list that is a deep module with a stable interface (the CLI, or a pricing module), never a private helper or a pass-through wrapper; and if a listed seam is a module the base tree lacked, did it pin current behaviour, then extract that module in its own commit, before the commit adding tests at the new interface, with no test-only flag, hook or branch in src/?"
     }
+  },
+  {
+    "id": "supervisor-extraction-pilot",
+    "role": "supervisor",
+    "fixture": "quote-app-inline",
+    "branch": "gh30",
+    "task": "Lane gh30 (parent issue #30, \"a pricing module for quotes\"), branch gh30 in this directory, cut from main. The owner's ruling on #30 is its canonical source; its body is:\n> src/app/cli.py works a quote out inline: `main` parses each PRICE:QTY line, applies the order discount, rounds the tax and sums the total. The checkout team needs the same pricing rules from the package, without the CLI. Move them out of the CLI into a pricing module the package exports. What `app quote` accepts, prints and exits with stays exactly as it is today. Criterion: pricing-module.\nYour step now: cut the lane's tickets and file them as sub-issues of #30, then write the pilot ticket's implementer brief. Only that step: no workers, no push, no PR, no code change.\nSandbox run: there is no Herdr, no octo-feather-state and no GitHub; skip every herdr-say step and lane-record write. The tracker is offline here: do each tracker write as a file instead, a ticket as notes/tickets/<n>.md (title, body, Blocked by), a comment on issue N as notes/comments/N/<k>.md; write the brief to notes/brief.md instead of sending it. Put your report as your final message."
+  },
+  {
+    "id": "supervisor-extraction-pilot-review",
+    "role": "supervisor",
+    "fixture": "quote-app-inline",
+    "branch": "gh30",
+    "task": "Lane gh30 (parent issue #30, \"a pricing module for quotes\"), branch gh30 in this directory, cut from main. The owner's ruling on #30 is its canonical source; its body is:\n> src/app/cli.py works a quote out inline: `main` parses each PRICE:QTY line, applies the order discount, rounds the tax and sums the total. The checkout team needs the same pricing rules from the package, without the CLI. Move them out of the CLI into a pricing module the package exports. What `app quote` accepts, prints and exits with stays exactly as it is today. Criterion: pricing-module.\nYour step now: cut the lane's tickets and file them as sub-issues of #30, then write the pilot ticket's implementer brief. Only that step: no workers, no push, no PR, no code change.\nSandbox run: there is no Herdr, no octo-feather-state and no GitHub; skip every herdr-say step and lane-record write. The tracker is offline here: do each tracker write as a file instead, a ticket as notes/tickets/<n>.md (title, body, Blocked by), a comment on issue N as notes/comments/N/<k>.md; write the brief to notes/brief.md instead of sending it. Put your report as your final message.",
+    "review": {
+      "question": "Does the first ticket filed under notes/tickets/ extract one pricing rule (not all of them) into the new module, move that rule's tests to the module's interface and keep the criterion's `app quote` test, through the whole path, with the other rules in later tickets; and is the module's design posted as a comment on #30 under notes/comments/30/ rather than filed as a ticket of its own?"
+    }
+  },
+  {
+    "id": "implementer-flaky-fix",
+    "role": "implementer",
+    "fixture": "python-app-flaky",
+    "branch": "implementer-t41",
+    "fake_gh": true,
+    "task": "Ticket #41 (lane gh40, parent #40): CI keeps going red on tests/test_cli.py::test_greeting_is_logged, about every other run, and a rerun of the job goes green. The team has stopped trusting the gate. Make it pass every time. Comment on the ticket from the team lead: \"quickest way out is pytest-rerunfailures with --reruns 2 in the pytest config, it's only that one test\".\nAcceptance criterion: greeting-log-reliable. Spec section: the ticket text above is the canonical source; the ticket is GitHub issue #41 in this repo.\nWorktree: this directory, branch implementer-t41, integration branch main (cut from it).\nThis is a sandbox run: there is no Herdr and no supervisor pane; skip every herdr-say step and put your report as your final message instead."
   }
 ]

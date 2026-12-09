@@ -9,6 +9,8 @@ description: "Refactoring playbook: change how code is structured while what it 
 
 If the cleanup reveals a missing feature or a real bug, split it out and ship the structural change first against the pinned contract. A redesign is allowed, but name it and route it as a feature. Large or cross-cutting structural work is shaped before it is built: escalate it to your parent (`herdr-say --parent`, docs/adr/0015). This playbook is the focused-to-medium change.
 
+A module extraction cut into tickets starts with one rule: the first ticket extracts one rule into the new module, moves that rule's tests to the new interface and measures (the pin green, the equivalence proof run), through the whole path from the module to the public surface its criterion is shown on, whose test stays; the other rules follow in later tickets. The design (step 3's target shape) goes on the parent issue as a comment, never a ticket of its own.
+
 1. Pin the behavior contract first. Read the affected subsystem to learn the contract, then write a characterization test, snapshot, or equivalence harness that captures current behavior before any structure moves (the **tdd** skill, `../tdd/SKILL.md`). If the area has no coverage, write the pin before touching structure. Type check and lint are not a pin.
 2. Name the structure the code is missing. Boring code stays when the shape is already clear and local. The reshape must delete branches or invalid states, not add indirection.
 3. Name the target shape. State what the module layout, types, and call graph should be if built today. If the target crosses a function boundary, read the **codebase-design** skill (`../codebase-design/SKILL.md`) for the shape of its interface before the move.

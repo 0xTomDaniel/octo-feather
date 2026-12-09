@@ -1,7 +1,7 @@
-# reason: ADR 0001 Pi only: frontmatter added, each pstack skill the kit does not vendor dropped or pointed at the kit skill doing that job; ADR 0012 model-invoked: its description triggers on restructuring code without changing its behaviour
+# reason: ADR 0001 Pi only: frontmatter added, each pstack skill the kit does not vendor dropped or pointed at the kit skill doing that job; ADR 0012 model-invoked: its description triggers on restructuring code without changing its behaviour; issue #1655 a module extraction's first ticket extracts one rule through the whole path, its design a parent comment (owner ruling 2026-11-19 #1646)
 --- a/refactoring.md
 +++ b/refactoring.md
-@@ -1,16 +1,21 @@
+@@ -1,16 +1,23 @@
 +---
 +name: refactoring
 +description: "Refactoring playbook: change how code is structured while what it does stays the same. For a task that restructures code with behaviour unchanged: a cleanup, reshape, extraction, split, merge, move, rename or deduplication. Not for a feature, which adds behaviour, nor a bug fix, which corrects it."
@@ -11,9 +11,11 @@
  
 -**You own the contract. The structure changes. The behavior does not.** Distinct from Feature, which adds behavior, and Bug fix, which corrects it.
 +**You own the contract. The structure changes. The behavior does not.** Distinct from a feature, which adds behavior, and a bug fix, which corrects it.
++
++If the cleanup reveals a missing feature or a real bug, split it out and ship the structural change first against the pinned contract. A redesign is allowed, but name it and route it as a feature. Large or cross-cutting structural work is shaped before it is built: escalate it to your parent (`herdr-say --parent`, docs/adr/0015). This playbook is the focused-to-medium change.
  
 -If the cleanup reveals a missing feature or a real bug, split it out and ship the structural change first against the pinned contract. A redesign is allowed, but name it and route to Feature. Large or cross-cutting structural work belongs to the **figure-it-out** skill. This playbook is the focused-to-medium change.
-+If the cleanup reveals a missing feature or a real bug, split it out and ship the structural change first against the pinned contract. A redesign is allowed, but name it and route it as a feature. Large or cross-cutting structural work is shaped before it is built: escalate it to your parent (`herdr-say --parent`, docs/adr/0015). This playbook is the focused-to-medium change.
++A module extraction cut into tickets starts with one rule: the first ticket extracts one rule into the new module, moves that rule's tests to the new interface and measures (the pin green, the equivalence proof run), through the whole path from the module to the public surface its criterion is shown on, whose test stays; the other rules follow in later tickets. The design (step 3's target shape) goes on the parent issue as a comment, never a ticket of its own.
  
 -1. Pin the behavior contract first. Run the **how** skill over the affected subsystem to learn the contract, then write a characterization test, snapshot, or equivalence harness that captures current behavior before any structure moves. If the area has no coverage, write the pin before touching structure. Type check and lint are not a pin.
 -2. Name the structure the code is missing per **principle-model-the-domain**. Boring code stays when the shape is already clear and local. The reshape must delete branches or invalid states, not add indirection.
