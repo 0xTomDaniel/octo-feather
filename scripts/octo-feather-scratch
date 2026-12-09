@@ -1679,6 +1679,18 @@ def run_admit(f: Path, kind: str, relay: Relay) -> int:
     return admit(what, memory_need(kind), lambda: relay.got[0] if relay.got else 0)
 
 
+def run_end(scope: RunScope | None, fd: int, d: Path) -> None:
+    """A run's end, whatever its exit: its scope stopped, its root's lock released, the root
+    discarded."""
+    if scope:
+        scope.stop()  # once stopped, a no-op
+    os.close(fd)
+    # a process CMD started, still working in it, keeps it (code review); blind: left unsaid,
+    # CMD's output its own (docstring, Blind)
+    if not blind():
+        discard(d, END_WAIT)
+
+
 def run(f: Path, kind: str, cmd: list[str]) -> int:
     if not KIND.fullmatch(kind):
         sys.exit(f"{ME} run: KIND {kind!r}: lowercase letters, digits and dashes")
@@ -1730,13 +1742,7 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
         record(kind, start, rc, sampler, memory)
         return rc
     finally:
-        if scope:
-            scope.stop()  # once stopped, a no-op
-        os.close(fd)
-        # a process CMD started, still working in it, keeps it (code review); blind: left unsaid,
-        # CMD's output its own (docstring, Blind)
-        if not blind():
-            discard(d, END_WAIT)
+        run_end(scope, fd, d)
 
 
 def keep(f: Path, path: Path) -> int:
