@@ -46,9 +46,11 @@ def aged(root: str, seconds: float = HOUR) -> None:
 
 
 def world(s: Scratch) -> Path:
+    """S's factory dir, its runs inside the gate's own run (OCTO_FEATHER_SCRATCH_ROOT kept), as in
+    a gate with a run scope: one admission per run tree, so none here admits or refuses on the box's
+    memory (octo-feather-scratch --help, Memory admission; #1671)."""
     f = s.root / "factory"
     s.env["OCTO_FEATHER_SCRATCH"] = str(f)
-    s.env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
     return f
 
 
@@ -333,7 +335,7 @@ ROOT_MAX = 24  # bytes: a root's path at most (octo-feather-scratch --help, Leng
 
 
 def short(s: Scratch) -> None:
-    for k in ("OCTO_FEATHER_SCRATCH", "OCTO_FEATHER_SCRATCH_ROOT", "OCTO_FEATHER_SCRATCH_KIND"):
+    for k in ("OCTO_FEATHER_SCRATCH", "OCTO_FEATHER_SCRATCH_KIND"):  # the gate's run kept (world)
         s.env.pop(k, None)
     asked = subprocess.run([CMD, "need", "gate"], env=s.env, capture_output=True, check=False)
     default = f"/tmp/of-{os.getuid()}"  # noqa: S108  the default factory dir (--help, Files)

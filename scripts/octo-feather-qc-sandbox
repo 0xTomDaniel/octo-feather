@@ -2658,7 +2658,13 @@ def inner(cfgp: str) -> NoReturn:
         go == "live",
         f"attempt record live from here (recorder answered: {go or 'nothing'}); the judge's view of it read-only: {SCR}/rec",
     )
-    gs = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True)
+    # git's own temp files of a merge driver run (ll-merge's `.merge_file_XXXXXX`, %O %A %B, in the worktree top for
+    # the driver's life: a merge remake beside the run, #1582) are no dirt: skipped by pathspec, any target repo alike.
+    gs = subprocess.run(
+        ["git", "status", "--porcelain", "--", ":(top,exclude,glob).merge_file_??????"],
+        capture_output=True,
+        text=True,
+    )
     hd = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True)
     dirty = (gs.stdout + gs.stderr + hd.stdout + hd.stderr).rstrip("\n")
     check(dirty.count("\n") == 0, f"worktree clean at {dirty}")
