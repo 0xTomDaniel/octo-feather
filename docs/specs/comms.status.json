@@ -1,6 +1,6 @@
 {
   "spec": "comms.spec.html",
-  "accepted_commit": "2f2a4d696acc0fa2ffeb4a69ce4d556b6a86294c",
+  "accepted_commit": "3c504a590d92338746336ee07ad2d2f778c6c567",
   "criteria": {
     "acceptance-guard-other-lane": {
       "status": "prior",
