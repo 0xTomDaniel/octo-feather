@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, TypeVar, cast
@@ -464,11 +465,47 @@ def main(*scenarios: Callable[..., None]) -> None:
         sys.exit(f"usage: {sys.argv[0]} SCENARIO [ARG...], SCENARIO one of {', '.join(by)}")
     base = Path(tempfile.gettempdir()).resolve()
     t = Path(tempfile.mkdtemp(prefix=f"{name}-", dir=base))
+    s = Scratch(t)
     try:
-        by[name](Scratch(t), *args)
+        by[name](s, *args)
     finally:
+        end_left(s)
         shutil.rmtree(t, ignore_errors=True)
     sys.stdout.write(f"{name}: ok\n")
+
+
+def end_left(s: Scratch) -> None:
+    """Every process S's scenario left running ended and gone before its command ends: each still
+    holding S's HOME or TMPDIR in its environment (all a scenario starts inherits them: a Herdr
+    stand-in's pane shell, ending only some time after its world's dir is removed; the director
+    reflection octo-feather-start runs in the background), killed, then waited for (5 s at most).
+    A case's command must leave nothing running: the qc sandbox kills and names what it left
+    (#1667)."""
+    marks = {f"HOME={s.home}".encode(), f"TMPDIR={s.root / 'tmp'}".encode()}
+    left: list[int] = []
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit() or int(d.name) == os.getpid():
+            continue
+        try:
+            env = (d / "environ").read_bytes().split(b"\0")
+        except OSError:  # gone, or another user's
+            continue
+        if marks & set(env):
+            left.append(int(d.name))
+            with contextlib.suppress(OSError):
+                os.kill(int(d.name), 9)  # SIGKILL
+    end = time.monotonic() + 5
+    while time.monotonic() < end and any(running(p) for p in left):
+        time.sleep(0.01)
+
+
+def running(pid: int) -> bool:
+    """Whether PID is a process still running: in /proc and no zombie (a zombie runs nothing)."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return False
+    return stat.rsplit(")", 1)[1].split()[0] != "Z"
 
 
 # The reflection's world and readers (the lane and director reflection tests): what
