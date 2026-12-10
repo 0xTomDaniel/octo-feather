@@ -35,8 +35,9 @@ slot_grace_seconds = 60
 slot_bound_seconds = 1200
 # usage_reserve: the share of the Claude account's weekly limit the lane start keeps back; lane_limit: the box's open
 # lanes at most. What reads them and what each means: octo-feather-lane --help (start); issue-lifecycle #lanes-start.
+# lane_limit 10: the owner's stopgap (#1664, 2026-12-10), raised from 7 while parked lanes still take a place.
 usage_reserve = 0.1
-lane_limit = 7
+lane_limit = 10
 # usage_brake_off_until: the owner's dated switch-off of the lane start's usage refusal; what it means and what reads
 # it: octo-feather-lane --help (start); issue-lifecycle #lanes-start. Owner ruling 2026-12-04 (#1450, #1456): the
 # account's weekly reset.
