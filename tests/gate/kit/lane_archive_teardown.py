@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING
 from herdr_messaging import ASSETS, agent, lines
 from lane_merge import DIRECTOR, STEPS, SUPERVISOR, World
 from lane_post_merge import run1
-from testkit import HERE, Scratch, kit, main, reflector
+from testkit import HERE, Scratch, main, reflector
 from testkit.realcase import REALCASE, REMERGE, REMERGE_TAPES, RealCase, recorded, recordings
 
 if TYPE_CHECKING:
@@ -115,7 +115,7 @@ class Lane:
     def run(self, want: int, *args: str, cwd: str = "", **env: str) -> Ran:
         """octo-feather-lane ARGS from the worktree (or the director's checkout, CWD "t")."""
         r = self.s.run(
-            [kit("octo-feather-lane"), *args],
+            [self.w.lane_cmd, *args],
             want=want,
             cwd=self.t if cwd == "t" else self.wt,
             env={"PATH": self.w.path, **env},
@@ -129,7 +129,7 @@ class Lane:
 
     def unit(self) -> str:
         """The unit's line `post-merge --lane gh7` shows, its end after `ended `; "" with none."""
-        cmd = [kit("octo-feather-lane"), "post-merge", "--lane", "gh7"]
+        cmd = [self.w.lane_cmd, "post-merge", "--lane", "gh7"]
         out = self.s.run(cmd, cwd=self.t, env={"PATH": self.w.path}).out
         head = f"teardown unit {UNIT} "
         return next((x for x in out.split("\n") if x.startswith(head)), "")

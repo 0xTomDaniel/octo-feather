@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING
 
 from herdr_messaging import ASSETS, agent, lines
 from lane_post_merge import Lane, run1
-from testkit import Scratch, kit, main, unroute
+from testkit import Scratch, main, small_kit, unroute
 from testkit.realcase import REALCASE, REMERGE, RealCase, recorded, recordings
 
 if TYPE_CHECKING:
@@ -88,6 +88,8 @@ class World:
                 },
             )
         self.st = lane.state / "octo-feather"
+        # its runs reckoned by a kit of its own (testkit small_kit; #1671)
+        self.lane_cmd = str(small_kit(s) / "scripts" / "octo-feather-lane")
         self.lanes = self.st / "lanes"
         self.lanes.mkdir(parents=True)
         self.record("gh7", "zt1:p1", "gh70", 7)
@@ -135,7 +137,7 @@ class World:
 
     def run(self, want: int, *args: str) -> Ran:
         r = self.s.run(
-            [kit("octo-feather-lane"), *args],
+            [self.lane_cmd, *args],
             want=want,
             cwd=self.lane.target,
             env={"PATH": self.path},

@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from scratch_need import memory_kit
 from testkit import ROOT, Scratch, kit, main, unroute
 
 PI = ["python3", "-c", "import time; time.sleep(300)", "--session-id", "D1"]  # a stand-in Pi
@@ -289,14 +290,18 @@ def relaunch_own_scope_in_run(s: Scratch) -> None:
     unit = f"octo-feather-agent-{pane}-{secrets.token_hex(4)}.scope"  # as adopt names it
     for name in ("busctl", "systemctl"):  # the box's real manager makes the run scope
         (s.bin / name).unlink(missing_ok=True)
-    s.env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
+    if reachable:  # a top-level run, its own scope; else nested in the caller's run (#1671)
+        s.env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
     s.env |= {"XDG_STATE_HOME": str(s.root / "state"), "HERDR_SESSION": ""}
     made = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit", unit]
     agent = made if reachable else []
     off = ["env", "-u", "DBUS_SESSION_BUS_ADDRESS", f"XDG_RUNTIME_DIR={s.root}/none"]
     me = [sys.executable, __file__, "relaunch_own_scope"]
+    # a top-level run (its own scope), admitted at a kit copy's small seeded needs, never the box's
+    # (scratch_need.py memory_kit; #1671)
+    scratch = memory_kit(s)
     try:
-        ran = s.run([*agent, kit("octo-feather-scratch"), "run", "probe", "--", *off, *me])
+        ran = s.run([*agent, scratch, "run", "probe", "--", *off, *me])
     finally:
         if reachable:
             stop = ["systemctl", "--user", "stop", unit]
