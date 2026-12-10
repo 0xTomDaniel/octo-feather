@@ -1,0 +1,63 @@
+## gate: 1 runs
+line 1609: 4658491392 B (4443 MiB), start 2026-12-07T19:54:24Z, octo-feather-gh1596-1597, exit 0; items 764, recipe items 21, trend start 2026-12-07T19:54:27Z, tier full
+## gate-fast: 20 runs
+line 3674: 4698222592 B (4481 MiB), start 2026-12-08T03:04:25Z, octo-feather-gh1596-1611, exit 1; items 628, recipe items 21, trend start 2026-12-08T03:04:27Z, tier subset
+line 5925: 4661219328 B (4445 MiB), start 2026-12-08T10:36:57Z, octo-feather-gh1596-1623, exit 0; items 630, recipe items 21, trend start 2026-12-08T10:36:59Z, tier subset
+line 5838: 4653629440 B (4438 MiB), start 2026-12-08T10:20:34Z, octo-feather-gh1596-1623, exit 0; items 630, recipe items 21, trend start 2026-12-08T10:20:35Z, tier subset
+line 4086: 4626169856 B (4412 MiB), start 2026-12-08T04:42:18Z, octo-feather-gh1596-1611, exit 0; items 628, recipe items 21, trend start 2026-12-08T04:42:20Z, tier subset
+line 1884: 4618756096 B (4405 MiB), start 2026-12-07T21:11:19Z, octo-feather-gh1596-1597r, exit 1; items 21, recipe items 21, trend start 2026-12-07T21:11:42Z, tier subset
+line 3322: 4584050688 B (4372 MiB), start 2026-12-08T01:50:53Z, octo-feather-gh1596-1605, exit 0; items 627, recipe items 21, trend start 2026-12-08T01:50:55Z, tier subset
+line 3979: 4581711872 B (4369 MiB), start 2026-12-08T04:34:22Z, octo-feather-gh1596-1611, exit 1; items 21, recipe items 21, trend start 2026-12-08T04:34:25Z, tier subset
+line 5759: 4562407424 B (4351 MiB), start 2026-12-08T10:16:37Z, octo-feather-gh1596-1623, exit 1; items 21, recipe items 21, trend start 2026-12-08T10:16:39Z, tier subset
+line 3125: 4549709824 B (4339 MiB), start 2026-12-08T01:19:41Z, octo-feather-gh1596-1605, exit 1; items 21, recipe items 21, trend start 2026-12-08T01:19:42Z, tier subset
+line 4689: 4534956032 B (4325 MiB), start 2026-12-08T06:18:01Z, octo-feather-gh1596-1611, exit 0; items 628, recipe items 21, trend start 2026-12-08T06:18:03Z, tier subset
+line 5039: 4525703168 B (4316 MiB), start 2026-12-08T07:42:01Z, octo-feather-gh1596-1621, exit 0; items 628, recipe items 21, trend start 2026-12-08T07:42:05Z, tier subset
+line 2956: 4518227968 B (4309 MiB), start 2026-12-08T00:55:01Z, octo-feather-gh1596-1605, exit 0; items 602, recipe items 21, trend start 2026-12-08T00:55:04Z, tier subset
+line 2751: 4487790592 B (4280 MiB), start 2026-12-08T00:07:46Z, octo-feather-gh1596-1597r, exit 0; items 82, recipe items 21, trend start 2026-12-08T00:07:49Z, tier subset
+line 1749: 4459683840 B (4253 MiB), start 2026-12-07T20:29:40Z, octo-feather-gh1596-1597, exit 1; items 21, recipe items 21, trend start 2026-12-07T20:29:42Z, tier subset
+line 5579: 4446150656 B (4240 MiB), start 2026-12-08T08:57:27Z, octo-feather-gh1596-1621, exit 0; items 628, recipe items 21, trend start 2026-12-08T08:57:31Z, tier subset
+line 1389: 4419694592 B (4215 MiB), start 2026-12-07T18:38:22Z, octo-feather-gh1596-1597, exit 1; items 587, recipe items 21, trend start 2026-12-07T18:38:25Z, tier subset
+line 2505: 4416270336 B (4212 MiB), start 2026-12-07T23:22:54Z, octo-feather-gh1596-1597r, exit 1; items 21, recipe items 21, trend start 2026-12-07T23:23:01Z, tier subset
+line 2162: 4358488064 B (4157 MiB), start 2026-12-07T21:57:41Z, octo-feather-gh1596-1597r, exit 1; items 21, recipe items 21, trend start 2026-12-07T21:58:10Z, tier subset
+line 2063: 4336984064 B (4136 MiB), start 2026-12-07T21:16:41Z, octo-feather-gh1596-1597r, exit 1; items 595, recipe items 21, trend start 2026-12-07T21:16:58Z, tier subset
+line 1751: 223031296 B (213 MiB), start 2026-12-07T20:44:02Z, octo-feather-gh1596-1597, exit 0; items 1, recipe items 1, trend start 2026-12-07T20:44:05Z, tier subset
+## gate-select: 32 runs
+line 1232: 1182625792 B (1128 MiB), start 2026-12-07T18:30:17Z, octo-feather-gh1596-1597, exit 0; items 19, recipe items 0, trend start 2026-12-07T18:30:19Z, tier subset
+line 2957: 703066112 B (670 MiB), start 2026-12-08T01:14:03Z, octo-feather-gh1596-1605, exit 0; items 37, recipe items 0, trend start 2026-12-08T01:14:06Z, tier subset
+line 5158: 642953216 B (613 MiB), start 2026-12-08T08:24:30Z, octo-feather-gh1596-1621, exit 0; items 29, recipe items 0, trend start 2026-12-08T08:24:33Z, tier subset
+line 3331: 620752896 B (592 MiB), start 2026-12-08T02:30:06Z, octo-feather-gh1596-1605, exit 0; items 30, recipe items 0, trend start 2026-12-08T02:30:10Z, tier subset
+line 1689: 615964672 B (587 MiB), start 2026-12-07T20:27:40Z, octo-feather-gh1596-1597, exit 0; items 19, recipe items 0, trend start 2026-12-07T20:27:43Z, tier subset
+line 6010: 602591232 B (575 MiB), start 2026-12-08T11:09:43Z, octo-feather-gh1596-1624, exit 1; items 6, recipe items 0, trend start 2026-12-08T11:09:45Z, tier subset
+line 5073: 477970432 B (456 MiB), start 2026-12-08T08:03:52Z, octo-feather-gh1596-1621, exit 0; items 24, recipe items 0, trend start 2026-12-08T08:03:54Z, tier subset
+line 5978: 475267072 B (453 MiB), start 2026-12-08T11:05:52Z, octo-feather-gh1596-1624, exit 0; items 6, recipe items 0, trend start 2026-12-08T11:05:54Z, tier subset
+line 5847: 462020608 B (441 MiB), start 2026-12-08T10:34:48Z, octo-feather-gh1596-1623, exit 0; items 11, recipe items 0, trend start 2026-12-08T10:34:50Z, tier subset
+line 3675: 454922240 B (434 MiB), start 2026-12-08T03:37:59Z, octo-feather-gh1596-1611, exit 0; items 5, recipe items 0, trend start 2026-12-08T03:38:01Z, tier subset
+line 1690: 442646528 B (422 MiB), start 2026-12-07T20:28:49Z, octo-feather-gh1596-1597, exit 0; items 13, recipe items 0, trend start 2026-12-07T20:28:51Z, tier subset
+line 5762: 440926208 B (420 MiB), start 2026-12-08T10:19:54Z, octo-feather-gh1596-1623, exit 0; items 11, recipe items 0, trend start 2026-12-08T10:19:56Z, tier subset
+line 1853: 436023296 B (416 MiB), start 2026-12-07T21:08:24Z, octo-feather-gh1596-1597r, exit 0; items 14, recipe items 0, trend start 2026-12-07T21:08:29Z, tier subset
+line 1277: 433221632 B (413 MiB), start 2026-12-07T18:36:04Z, octo-feather-gh1596-1597, exit 0; items 26, recipe items 0, trend start 2026-12-07T18:36:07Z, tier subset
+line 1233: 431239168 B (411 MiB), start 2026-12-07T18:30:44Z, octo-feather-gh1596-1597, exit 0; items 22, recipe items 0, trend start 2026-12-07T18:30:47Z, tier subset
+line 5043: 418267136 B (399 MiB), start 2026-12-08T08:02:08Z, octo-feather-gh1596-1621, exit 1; items 24, recipe items 0, trend start 2026-12-08T08:02:10Z, tier subset
+line 5689: 405385216 B (387 MiB), start 2026-12-08T10:07:39Z, octo-feather-gh1596-1623, exit 1; items 5, recipe items 0, trend start 2026-12-08T10:07:42Z, tier subset
+line 2067: 398409728 B (380 MiB), start 2026-12-07T21:56:27Z, octo-feather-gh1596-1597r, exit 0; items 14, recipe items 0, trend start 2026-12-07T21:56:32Z, tier subset
+line 5690: 397475840 B (379 MiB), start 2026-12-08T10:08:10Z, octo-feather-gh1596-1623, exit 0; items 5, recipe items 0, trend start 2026-12-08T10:08:14Z, tier subset
+line 1391: 376041472 B (359 MiB), start 2026-12-07T19:19:48Z, octo-feather-gh1596-1597, exit 1; items 7, recipe items 0, trend start 2026-12-07T19:19:51Z, tier subset
+line 5694: 304791552 B (291 MiB), start 2026-12-08T10:10:20Z, octo-feather-gh1596-1623, exit 0; items 5, recipe items 0, trend start 2026-12-08T10:10:23Z, tier subset
+line 1394: 288272384 B (275 MiB), start 2026-12-07T19:20:31Z, octo-feather-gh1596-1597, exit 1; items 6, recipe items 0, trend start 2026-12-07T19:20:34Z, tier subset
+line 1395: 279011328 B (266 MiB), start 2026-12-07T19:20:50Z, octo-feather-gh1596-1597, exit 0; items 5, recipe items 0, trend start 2026-12-07T19:20:55Z, tier subset
+line 2065: 272965632 B (260 MiB), start 2026-12-07T21:56:12Z, octo-feather-gh1596-1597r, exit 0; items 1, recipe items 0, trend start 2026-12-07T21:56:16Z, tier subset
+line 1873: 265551872 B (253 MiB), start 2026-12-07T21:10:47Z, octo-feather-gh1596-1597r, exit 0; items 2, recipe items 0, trend start 2026-12-07T21:10:50Z, tier subset
+line 5692: 264732672 B (252 MiB), start 2026-12-08T10:09:36Z, octo-feather-gh1596-1623, exit 1; items 1, recipe items 0, trend start 2026-12-08T10:09:40Z, tier subset
+line 1393: 263434240 B (251 MiB), start 2026-12-07T19:20:15Z, octo-feather-gh1596-1597, exit 0; items 1, recipe items 0, trend start 2026-12-07T19:20:22Z, tier subset
+line 1392: 263307264 B (251 MiB), start 2026-12-07T19:20:03Z, octo-feather-gh1596-1597, exit 0; items 1, recipe items 0, trend start 2026-12-07T19:20:07Z, tier subset
+line 2508: 247349248 B (236 MiB), start 2026-12-07T23:37:48Z, octo-feather-gh1596-1597r, exit 0; items 2, recipe items 0, trend start 2026-12-07T23:37:51Z, tier subset
+line 2441: 247205888 B (236 MiB), start 2026-12-07T23:21:31Z, octo-feather-gh1596-1597r, exit 0; items 2, recipe items 0, trend start 2026-12-07T23:21:37Z, tier subset
+line 6009: 239149056 B (228 MiB), start 2026-12-08T11:08:41Z, octo-feather-gh1596-1624, exit 1; items 1, recipe items 0, trend start 2026-12-08T11:08:43Z, tier subset
+line 2754: 224444416 B (214 MiB), start 2026-12-08T00:24:33Z, octo-feather-gh1596-1597r, exit 1; items 1, recipe items 0, trend start 2026-12-08T00:24:35Z, tier subset
+## no trend line: 6 runs
+line 1466: 4646113280 B (4431 MiB), start 2026-12-07T19:25:56Z, octo-feather-gh1596-1597, exit 75; no trend line
+line 1230: 245334016 B (234 MiB), start 2026-12-07T18:30:03Z, octo-feather-gh1596-1597, exit 75; no trend line
+line 1687: 243146752 B (232 MiB), start 2026-12-07T20:27:26Z, octo-feather-gh1596-1597, exit 75; no trend line
+line 5156: 209825792 B (200 MiB), start 2026-12-08T08:24:16Z, octo-feather-gh1596-1621, exit 5; no trend line
+line 2695: 120807424 B (115 MiB), start 2026-12-07T23:39:16Z, octo-feather-gh1596-1597r, exit 143; no trend line
+line 5726: 73601024 B (70 MiB), start 2026-12-08T10:16:12Z, octo-feather-gh1596-1623, exit 0; no trend line

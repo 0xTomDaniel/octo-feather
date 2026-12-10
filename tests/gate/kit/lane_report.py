@@ -12,8 +12,10 @@ a failed full run and a subset run on an earlier PR commit kept out; lane-b: a s
 head never stands in for a gate run, and its repo's main line with no tier, written before runners
 recorded one, counts), #acceptance-report-reflection, #acceptance-report-owner-caught-headline,
 #acceptance-report-gate-budget, #acceptance-report-skill-reach, as the expected reports
-(tests/fixtures/lane-report/expected*.txt) and each scenario below state them; the report never
-changes the state dir or the session files, and exits 0 whatever it cannot read.
+(tests/fixtures/lane-report/expected*.txt) and each scenario below state them;
+#acceptance-report-memory over a stood-in kernel (memory; the expected reports leave the memory
+admission block out: it is the box's own memory); the report never changes the state dir or the
+session files, and exits 0 whatever it cannot read.
 
 Deviations from tests/lane-report.sh (director rulings 2026-11-17), each because real gh answers
 replace the old invented o/a and o/b:
@@ -56,8 +58,12 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
+import time
 from pathlib import Path
 
+from run_scope import memory_line
+from scratch_need import agent_line
 from testkit import FIXTURES, Scratch, kit, main
 
 FX = FIXTURES / "lane-report"
@@ -165,8 +171,13 @@ class Report:
 
     def normal(self, out: str) -> str:
         """OUT with now, the state dir, ages and the headline's counts (they move with the date)
-        normalized."""
+        normalized, and the memory admission block, the box's own memory (memory proves it), left
+        out."""
         ls = out.split("\n")
+        if MEMORY_HEAD in ls:
+            i = ls.index(MEMORY_HEAD)
+            j = next(k for k in range(i + 1, len(ls)) if not ls[k].startswith("  "))
+            del ls[i:j]
         ls[0] = re.sub(r"^report at [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z", "report at NOW", ls[0])
         ls[1] = re.sub(
             r": [0-9]+ in the last 7 days, [0-9]+ in the 7 days before$", ": COUNTS", ls[1]
@@ -177,6 +188,130 @@ class Report:
 
     def remade(self) -> None:
         self.before = self.snap()
+
+
+MEMORY_HEAD = "memory admission (octo-feather-scratch memory):"
+MIB = 1 << 20
+HUGE = 1 << 50  # bytes: a memory peak no box holds
+# The kernel stood in (as scratch_admission.py reckoned does): MemAvailable over /proc/meminfo and
+# a cgroup tree over /sys/fs/cgroup, in a user, mount and cgroup namespace of the command's own.
+BIND = (
+    'mount --bind "$1/meminfo" /proc/meminfo && mount --bind "$1/cgroup" /sys/fs/cgroup'
+    ' && shift && exec "$@"'
+)
+
+
+def kernel(s: Scratch, *cmd: str) -> list[str]:
+    """CMD run over the scenario's stood-in kernel (S's root/kernel), inside no run: its own cgroup
+    namespace shows it at the root."""
+    unshare = shutil.which("unshare", path="/usr/bin:/bin") or "unshare"
+    return [unshare, "-UrmC", "sh", "-c", BIND, "sh", str(s.root / "kernel"), *cmd]
+
+
+def stat_of(d: Path) -> list[tuple[str, int, int, int]]:
+    """Every entry under D: path, mode, size, mtime (a report writes nothing)."""
+    out: list[tuple[str, int, int, int]] = []
+    for p in sorted(d.rglob("*")):
+        st = p.lstat()
+        out.append((str(p), st.st_mode, st.st_size, st.st_mtime_ns))
+    return out
+
+
+def memory_world(s: Scratch) -> Path:
+    """S's own state dir (its path), no lane record, so no GitHub call; the testkit's Herdr with no
+    agent; no Pi session; its own factory dir; inside no run."""
+    state = s.root / "xdg" / "octo-feather"
+    (state / "lanes").mkdir(parents=True)
+    herdr = s.root / "herdr"
+    herdr.mkdir()
+    (herdr / "agents.json").write_text("{}")
+    s.env.pop("HERDR_SESSION", None)
+    s.env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
+    s.env |= {
+        "XDG_STATE_HOME": str(s.root / "xdg"),
+        "PI_CODING_AGENT_DIR": str(s.root / "pi"),
+        "FAKE_HERDR": str(herdr),
+        "OCTO_FEATHER_SCRATCH": str(s.root / "factory"),
+    }
+    return state
+
+
+def memory(s: Scratch) -> None:
+    """comms#acceptance-report-memory: over a stood-in kernel (MemAvailable 1200 MiB; one lane's
+    full gate just started, its run scope octo-feather-run-gate-0123abcd.scope at 100 MiB, a gate
+    run's recorded memory peak 400 MiB: need 500.0 MB; another cgroup at 1 GiB), another lane's
+    spawn of an implementer, whose recorded peak no box holds, started through the kit's own
+    octo-feather-scratch over the same kernel and waiting for memory in the scenario's own state
+    dir (no director pane there: nobody told) and factory dir: the report shows the available
+    memory, 1.2 GB - 400.0 MB reserved for the starting gate = 800.0 MB, and the waiting spawn
+    with its need, 1310720.0 GB, and how long it has waited (memory_world)."""
+    state = memory_world(s)
+    scratch = kit("octo-feather-scratch")
+    memory_line(s, "gate", 400 * MIB, state)
+    agent_line(s, scratch, "implementer", "w1:p8", HUGE)
+    k = s.root / "kernel"
+    k.mkdir()
+    (k / "meminfo").write_text(f"MemAvailable:   {1200 * 1024} kB\n")
+    gate = k / "cgroup" / "user.slice" / "octo-feather-run-gate-0123abcd.scope"
+    other = k / "cgroup" / "user.slice" / "session-1.scope"
+    for d, current in ((gate, 100 * MIB), (other, 1024 * MIB)):
+        d.mkdir(parents=True)
+        (d / "memory.current").write_text(f"{current}\n")
+    log = state / "scratch-memory.log"
+    spawn = kernel(s, scratch, "agent", "s-5", "--pane", "w2:p5", "--role", "implementer")
+    waiting = subprocess.Popen(spawn, env=s.env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        for _ in range(600):
+            if log.exists() and " waits for memory, " in log.read_text():
+                break
+            assert waiting.poll() is None, f"the spawn ended, not waiting: {waiting.communicate()}"
+            time.sleep(0.05)
+        time.sleep(1)  # a wait of at least a second
+        before = stat_of(state)
+        out = s.run(kernel(s, kit("octo-feather-lane"), "report")).out
+        assert stat_of(state) == before, "the report changed the state dir"
+    finally:
+        waiting.kill()
+        waiting.communicate()
+    ls = out.split("\n")
+    i = ls.index(MEMORY_HEAD)
+    assert ls[i + 1 : i + 4] == [
+        (
+            "  available: 800.0 MB = MemAvailable (/proc/meminfo) 1.2 GB - 400.0 MB reserved by 1"
+            " kit scope starting or running (each max(0, its need - its memory.current)):"
+        ),
+        (
+            "     400.0 MB  run gate: need 500.0 MB, memory.current 100.0 MB; run: reserves for its"
+            " life; octo-feather-run-gate-0123abcd.scope"
+        ),
+        f"  waiting for memory ({log}: each wait begun, not ended, its process alive):",
+    ], "\n".join(ls[i:])
+    assert re.fullmatch(
+        rf"    a spawn of role implementer \(session s-5, pane w2:p5, pid {waiting.pid}\): need"
+        r" 1310720\.0 GB, waiting since \S+Z \([1-9][0-9]?s\)",
+        ls[i + 4],
+    ), "\n".join(ls[i:])
+    assert not ls[i + 5].startswith("  "), "\n".join(ls[i:])
+    assert ls[-1] == "unread: none", out
+
+
+def memory_unread(s: Scratch) -> None:
+    """comms #report-facts for the memory admission state: the admission's log of waits
+    unreadable, the report names it with the reason, `memory admission` under unread:, and every
+    other part still prints (memory_world; the available memory the box's own, read only)."""
+    state = memory_world(s)
+    log = state / "scratch-memory.log"
+    log.write_text("")
+    log.chmod(0)
+    before = stat_of(state)
+    ls = s.run([kit("octo-feather-lane"), "report"]).out.split("\n")
+    assert stat_of(state) == before, "the report changed the state dir"
+    i = ls.index(MEMORY_HEAD)
+    assert re.fullmatch(r"  available: .+", ls[i + 1]), ls[i:]
+    unread = rf"  waiting for memory: unread: {re.escape(str(log))}: .*Permission denied.*"
+    assert any(re.fullmatch(unread, x) for x in ls[i:]), ls[i:]
+    assert ls[-1] == "unread: memory admission", ls[-3:]
+    assert any(x.startswith("skill reach") for x in ls), "the rest of the report not printed"
 
 
 def expected(s: Scratch) -> None:
@@ -349,4 +484,4 @@ def skill_reach(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(expected, gate_budget, headline, skill_reach)
+    main(expected, gate_budget, headline, skill_reach, memory, memory_unread)

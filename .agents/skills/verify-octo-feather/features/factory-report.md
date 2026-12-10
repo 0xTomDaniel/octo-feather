@@ -6,11 +6,13 @@ Criteria:
 - [comms#acceptance-report-gate-budget](../../../../docs/specs/comms.spec.html#acceptance-report-gate-budget)
 - [comms#acceptance-report-owner-caught-headline](../../../../docs/specs/comms.spec.html#acceptance-report-owner-caught-headline)
 - [comms#acceptance-report-skill-reach](../../../../docs/specs/comms.spec.html#acceptance-report-skill-reach)
+- [comms#acceptance-report-memory](../../../../docs/specs/comms.spec.html#acceptance-report-memory)
 
 Drive criterion: `comms#acceptance-report-reflection`
 Drive criterion: `comms#acceptance-report-gate-budget`
 Drive criterion: `comms#acceptance-report-owner-caught-headline`
 Drive criterion: `comms#acceptance-report-skill-reach`
+Drive criterion: `comms#acceptance-report-memory`
 
 ## Sub-features
 
@@ -19,6 +21,7 @@ Drive criterion: `comms#acceptance-report-skill-reach`
 - `gate-budget-over` the report with one open lane on o/r whose latest passed full gate run is over o/r's gate-time budget and grown past its share: shows that repository's block flagged `OVER BUDGET` and `GROWN`, with the trend and slowest items, the trend file unchanged.
 - `owner-caught-headline` the report over a director log with owner-caught findings two days and nine days ago: its line after the first, before any lane, counts each week.
 - `skill-reach` the report over scratch Pi session files: per role, each skill's sessions read/offered (a codemode batch's read counted from the nestedCalls Pi recorded; a session started nine days ago with a read today counted, its read nine days ago not; a sed script or grep naming a SKILL.md, and a batch whose source names tracker/SKILL.md aborted before reading it, no read), a read of a skill the role was not offered counted apart, a session wholly nine days old left out, the session files unchanged.
+- `memory-admission` the report over a stood-in kernel with a gate run just started and an implementer spawn waiting for memory: its memory admission block shows the available memory, the gate's reservation, and the waiting spawn with its need and how long it has waited.
 
 ## How to get to it (user POV)
 
@@ -41,8 +44,11 @@ The drive seeds a scratch state (`XDG_STATE_HOME` under `$VERIFY_OCTO_FEATHER_RU
 - **Headline** (`owner-caught-headline`). Append owner-caught findings: two two days ago, one nine days ago. Run `octo-feather-lane report`. Observe exit 0 and the report's second line `owner-caught (headline, director.handoffs.jsonl): 2 in the last 7 days, 1 in the 7 days before`.
 - **Skill reach** (`skill-reach`). Write scratch Pi session files, every line timestamped, each tool call followed by its result (a codemode batch's carrying `nestedCalls`, as Pi records them): implementers offered commit and tdd, one whose batch's nested calls read tdd, one reading commit, one started nine days ago reading commit then and tdd today, one reading none (a sed script naming `a/SKILL.md`, a batch grepping tdd's, a batch whose source names `tracker/SKILL.md` but whose nested calls stop at a failed read before it), and one wholly nine days old reading tdd; a code reviewer offered code-review reading tdd. Run `octo-feather-lane report`. Observe exit 0, the block `skill reach (...)`, `  code reviewer (1 session): code-review 0/1; read, not offered: tdd 1`, `  implementer (4 sessions): commit 1/4, tdd 2/4` (no skill `a`, no tracker), and the session files' hashes unchanged.
 
+- **Memory admission** (`memory-admission`). The kernel stood in under the drive's scratch: a `meminfo` of MemAvailable 1200 MiB and a cgroup tree holding `user.slice/octo-feather-run-gate-0123abcd.scope` at 100 MiB and `session-1.scope` at 1 GiB, each bound over `/proc/meminfo` and `/sys/fs/cgroup` in a user, mount and cgroup namespace of the command's own (`unshare -UrmC`), so the command reads no box memory and sits inside no run. The drive's peaks file gets a gate run's line with a memory peak of 400 MiB and an implementer agent line with one of 2^50 bytes; `OCTO_FEATHER_SCRATCH` is a scratch factory dir. The kit's `octo-feather-scratch agent s-5 --pane w2:p5 --role implementer`, started over that kernel, waits for memory (its wait logged in the drive's `scratch-memory.log`, nobody told: no director pane there); while it waits, run `octo-feather-lane report` over the same kernel, then the spawn is killed. Observe exit 0 and the block `memory admission (octo-feather-scratch memory):`, `  available: 800.0 MB = MemAvailable (/proc/meminfo) 1.2 GB - 400.0 MB reserved by 1 kit scope ...`, the line `     400.0 MB  run gate: need 500.0 MB, memory.current 100.0 MB; run: reserves for its life; octo-feather-run-gate-0123abcd.scope`, `  waiting for memory (<log>: ...)` and `    a spawn of role implementer (session s-5, pane w2:p5, pid <its pid>): need 1310720.0 GB, waiting since <at> (<n>s)`.
+
 ## Gotchas
 
 - Herdr unreachable prints `unread: Herdr` as the report's last line: expected, the drive reaches no Herdr.
 - The lane fields, owner queue and the owner-caught block by class are proven by `tests/lane-report.sh` with a fake gh and herdr; this drive covers the reflection line, the gate budget block, the owner-caught headline and the skill reach block. What counts as offered and as a read: `octo-feather-lane --help` (report).
 - Which trend lines count toward the gate budget, and the budget file's form: `octo-feather-lane --help` (report).
+- The other cases' memory admission block reads the box's own memory, read only; only `memory-admission` asserts on it. How the reckoning is made and which starts count as waiting: `octo-feather-scratch --help` (memory, Memory admission).
