@@ -773,12 +773,17 @@ another brief (its kept `specs`).
 The brake (spec issue-lifecycle #lanes-start, #boundary-lane-start-brake) runs once the kit, the director pane and
 the repository are read, before the ticket is read or filed, on every start but the rerun of a stopped one (its
 lanes/<key>.start.json there). First the room, before any read: the open lanes, each lane record not archived
-(lanes/*.toml in ${XDG_STATE_HOME:-~/.local/state}/octo-feather and in each of its sessions/*/lanes/), against
-lane_limit in the kit install's gate-budget.toml (7 when unset); at or over it the start is refused, exit 1, in one
-line, `refused (room): <n> of <limit> lanes open (lane_limit <limit>, <install>/gate-budget.toml): <each open lane's
-key, a session's named>; nothing made: archive a lane (octo-feather-lane archive NAME) or raise lane_limit in
+(lanes/*.toml in ${XDG_STATE_HOME:-~/.local/state}/octo-feather and in each of its sessions/*/lanes/), each working or
+parked. Parked: the latest parked line for its supervisor in its hand-off log beside it (<key>.handoffs.jsonl; a line
+of role supervisor, or with no name or the key as its name, as octo-feather-handoff parked reads it) names the pane the
+record holds as `supervisor`; octo-feather-start --resume repoints the record, so a resumed lane is working. Every
+other open lane is working, one whose supervisor ended unparked (or whose record or log cannot be read) included; no
+Herdr call. The working lanes are set against lane_limit in the kit install's gate-budget.toml (7 when unset), parked
+ones taking no place; at or over it the start is refused, exit 1, in one line, `refused (room): <n> of <limit> lanes
+working (lane_limit <limit>, <install>/gate-budget.toml): <each working lane's key, a session's named>; <p> parked,
+not counted; nothing made: archive a lane (octo-feather-lane archive NAME) or raise lane_limit in
 <install>/gate-budget.toml, then rerun`. Else
-it prints `room: <n> of <limit> lanes open`, then reads the Claude account's weekly use from the box's model route:
+it prints `room: <n> of <limit> lanes working, <p> parked`, then reads the Claude account's weekly use from the box's model route:
 Pi's config ($PI_CODING_AGENT_DIR, else ~/.pi/agent), models.json providers.anthropic baseUrl and apiKey, the key resolved as Pi
 resolves it (a leading `!` runs the rest in the shell, its stdout trimmed; else a literal with $NAME and ${NAME} from
 the environment), never printed, logged or stored; then GET <baseUrl>/v1/models and one POST <baseUrl>/v1/messages,
