@@ -353,10 +353,11 @@ def _bill(line: str, cpu: float) -> None:
 
 def small_kit(s: Scratch) -> Path:
     """A kit of S's own whose gate-budget.toml seeds each [memory_need] at 2 MiB, the kit's
-    otherwise: its scripts hard-linked (a command finds its kit by its own path), all else
-    symlinked. Its runs reckon every live run scope with no recorded peak at 2 MiB, so a run it
-    starts top-level (a post-merge unit's, as on the box) is admitted whatever the box's memory and
-    its other runs (octo-feather-scratch --help, Memory admission; #1671)."""
+    otherwise: its scripts' files hard-linked, or copied across filesystems (a qc capture's
+    private /tmp), as a command finds its kit by its own path; all else symlinked. Its runs
+    reckon every live run scope with no recorded peak at 2 MiB, so a run it starts top-level (a
+    post-merge unit's, as on the box) is admitted whatever the box's memory and its other runs
+    (octo-feather-scratch --help, Memory admission; #1671)."""
     k = s.root / "small-kit"
     (k / "scripts").mkdir(parents=True)
     for e in ROOT.iterdir():
@@ -364,7 +365,12 @@ def small_kit(s: Scratch) -> Path:
             (k / e.name).symlink_to(e)
     for f in (ROOT / "scripts").iterdir():
         if f.is_file():
-            os.link(f, k / "scripts" / f.name)
+            try:
+                os.link(f, k / "scripts" / f.name)
+            except OSError:  # another filesystem
+                shutil.copy2(f, k / "scripts" / f.name)
+        elif f.name != "__pycache__":
+            (k / "scripts" / f.name).symlink_to(f)
     head, table, rest = (ROOT / "gate-budget.toml").read_text().partition("\n[memory_need]\n")
     body, nxt, tail = rest.partition("\n[")
     body = re.sub(r"^([\w-]+) = \d+$", r"\1 = 2097152", body, flags=re.MULTILINE)
