@@ -1,6 +1,6 @@
 {
   "spec": "roles.spec.html",
-  "accepted_commit": "bfef2f428571fb62c71a5df0454adaec0f9d3916",
+  "accepted_commit": "3c504a590d92338746336ee07ad2d2f778c6c567",
   "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-tab-headless-same": {
@@ -34,8 +34,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261208T211248Z-eb055ec5",
-      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
+      "record": "20261209T024114Z-20af0ed4",
+      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -47,8 +47,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261208T211248Z-b897e095",
-      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
+      "record": "20261209T024114Z-d3a1fde1",
+      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
       "tests": [
         "tests/shape.sh"
       ]
@@ -76,8 +76,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261209T045118Z-ea02e21b",
-      "commit": "3bf9f328d123bf31521ca0add417206261452dc7",
+      "record": "20261209T024115Z-101afa3c",
+      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]

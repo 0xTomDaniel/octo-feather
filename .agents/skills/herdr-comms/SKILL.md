@@ -110,10 +110,18 @@ score, at one `oom_score_adj` the largest. No memory limit is set by default
 set-property --runtime UNIT MemoryMax=... MemorySwapMax=0`, swap else absorbs
 the excess) has the kernel kill inside that scope only. A table missing, any
 value in it at 200 or under, no `worker`, or the value not written: exit 69,
-tab closed, named.
+tab closed, named. A heavy run the agent starts (`octo-feather-scratch run
+KIND`: the gate, qc, evals): `octo-feather-scratch --help`, Run scope.
 macOS has no systemd: agents launch unscoped there, with no
 `oom_score_adj`, OOM policy or memory limit, and `herdr-close` sweeps
 nothing of theirs (the stated limit).
+
+Memory admission (#1621): once the tab exists, before the scope and Pi, the
+spawn passes the role to `octo-feather-scratch agent SESSION --pane PANE --role
+ROLE`, which may wait for the role's memory need and refuse; a refusal closes
+the tab and exits with its code, named. The rule, the reckoning, the director's
+notice and macOS (`vm_stat`, default needs): `octo-feather-scratch --help`,
+Memory admission. The scope carries the role and name it reads.
 
 It wraps `herdr tab create` and `herdr agent start`, and handles three things
 those leave to the caller:
@@ -198,7 +206,9 @@ what it closes: the spawner closes a tab; a lane's teardown: comms spec
 `#transport-close-space`.
 Prints `tab= tab_close_rc= killed=` or `space= space_close_rc= killed=`
 (`killed=` the scopes' members when stopped), plus `unowned=PANE[,PANE...]`
-when any, and exits with the close status.
+when any, and exits with the close status. Each closed agent's memory peak
+(`memory_peak=`) and the record it appends: `assets/herdr_scope.py`, close; the
+file: `octo-feather-scratch --help`, Space.
 
 Its close line: comms spec `#roles-park`, `#handoff-fields` (close),
 `#acceptance-close-no-log`; `octo-feather-handoff --help`, close.
@@ -228,7 +238,7 @@ end it, then park. With none, and for an unowned pane (no scope: spawned before
 scopes, the hand-started director), park closes PANE's tab, or its whole space
 when that tab is the space's only one (a supervisor in its own space), as
 `herdr-close` does (owned: its scope stopped; unowned: nothing swept, named
-`unowned=PANE`), its scratch root kept, parked, for the resume (Spawn an agent). Its output: `assets/herdr_scope.py`, park. Its parked line: comms spec
+`unowned=PANE`), its scratch root kept, parked, for the resume (Spawn an agent). Its output: `assets/herdr_scope.py`, park. Its memory peak record, ended park: as Close an agent. Its parked line: comms spec
 `#roles-park`, `#handoff-fields` (parked); `octo-feather-handoff --help`, park.
 Refused, nothing closed: not idle or done, 75; no Pi
 process with a `herdr-spawn` session (a `--session-id` and the matching
