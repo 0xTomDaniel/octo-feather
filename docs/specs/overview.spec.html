@@ -27,7 +27,7 @@
 
 <section data-spec-section="acceptance" data-anchor="acceptance" id="acceptance">
 <h2>Acceptance criteria</h2>
-<p data-acceptance-criterion data-anchor="acceptance-owner-pr" data-story="story-owner-gates"><span data-acceptance-scenario>Given the owner with an accepted spec, When the owner tells the director to build it, then the director relays a lane's merge ask,</span> <span data-acceptance-observable>Then the owner sees that lane's one pull request holding every ticket's work, a code-review verdict and passing required checks, and the owner has edited no file.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-owner-pr" data-story="story-owner-gates"><span data-acceptance-scenario>Given the owner with an accepted spec, When the owner tells the director to build it, then opens a lane's merge ask from the inbox, then follows its pull request link,</span> <span data-acceptance-observable>Then the owner sees that lane's one pull request holding every ticket's work, a code-review verdict and passing required checks, and the owner has edited no file.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-retired-words" data-story="story-one-vocabulary" data-project-rule="Retired role words"><span data-acceptance-scenario>Given a maintainer, When any change adds kit text outside GLOSSARY.md and vendored skills that uses the retired word operator or human,</span> <span data-acceptance-observable>Then the gate fails and its message says to use director for the top agent and owner for the person.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-pi-only" data-story="story-pi-only" data-project-rule="Pi only"><span data-acceptance-scenario>Given a maintainer, When any change adds a Claude or Codex instruction file or projection to the kit,</span> <span data-acceptance-observable>Then the gate fails naming Pi as the only runtime.</span></p>
 <p data-acceptance-criterion data-anchor="acceptance-portable" data-story="story-portable"><span data-acceptance-scenario>Given a builder replacing the Pi and Herdr launch wiring with another runtime's launcher, When every role is started through the new launcher,</span> <span data-acceptance-observable>Then each role runs its file's model, tools, skills and contract, the only role-file edits are to the transport commands they name, and no brief, log format, spec or ADR was edited for the port.</span></p>
@@ -77,11 +77,11 @@
 <line x1="75" y1="258" x2="180" y2="216" stroke="#333" marker-end="url(#oc-arrow)"/>
 <line x1="210" y1="258" x2="210" y2="216" stroke="#333" marker-end="url(#oc-arrow)"/>
 <line x1="345" y1="258" x2="240" y2="216" stroke="#333" marker-end="url(#oc-arrow)"/>
-<text x="392" y="78" font-size="11">escalates, relays gates</text>
+<text x="392" y="78" font-size="11">escalates</text>
 <text x="470" y="250" font-size="11">arrows point up the chain: who reports to whom</text>
 </g>
 </svg>
-<figcaption data-anchor="org-chart-caption">Every arrow is a report or escalation path, one level up. Only the director talks to the owner; the shaper, a utility outside the factory, talks with the owner while shaping (ADR 0021). Integration is a deterministic script the supervisor runs, so it has no box in the chain.</figcaption>
+<figcaption data-anchor="org-chart-caption">Every arrow is a report or escalation path, one level up. Only the director talks to the owner, and what only the owner can answer reaches the owner as an ask in the inbox (<a href="./inbox.spec.html">inbox</a>); the shaper, a utility outside the factory, talks with the owner while shaping (ADR 0021). Integration is a deterministic script the supervisor runs, so it has no box in the chain.</figcaption>
 </figure>
 <p data-anchor="factory-rule-director">The director edits no code or spec and never shapes; its only repo write is the spec pull request's generated status file (ADR 0007). It takes an accepted spec at kickoff, opens its spec pull request, cuts lanes once the spec is on main, files each lane's parent issue, starts one supervisor per lane, starts correction lanes on repeats, removes blockers and brings the owner only gate decisions.</p>
 <p data-anchor="factory-rule-shaping">Shaping and spec acceptance happen outside the factory, in the owner's own chat; the accepted spec, at an exact commit, is the only thing handed in (ADR 0021).</p>
