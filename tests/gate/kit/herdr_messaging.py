@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import tomllib
-from testkit import HERE, ROOT, Scratch, kit, main, unroute
+from testkit import HERE, ROOT, Scratch, kit, main, small_kit, unroute
 from testkit.realcase import REALCASE, RealCase, recorded, recordings
 
 if TYPE_CHECKING:
@@ -1239,7 +1239,9 @@ def post_merge_busy(s: Scratch) -> None:
         "PATH": f"{gh}{os.pathsep}{ASSETS}{os.pathsep}{s.env['PATH']}",
         "OCTO_FEATHER_KIT_INSTALL": str(kit_clone),
     }
-    cmd = [kit("octo-feather-lane"), "post-merge", "7", head, "--lane", "gh7", "--repo", "o/r"]
+    # its runs reckoned by a kit of its own (testkit small_kit; #1671)
+    lane = str(small_kit(s) / "scripts" / "octo-feather-lane")
+    cmd = [lane, "post-merge", "7", head, "--lane", "gh7", "--repo", "o/r"]
     t0 = time.monotonic()
     p = subprocess.run(
         [*cmd, "--wait", "0"],
@@ -1314,6 +1316,8 @@ class Tell:
     def __init__(self, s: Scratch) -> None:
         s.prepare("lane-post-merge-tell", build_tell)
         self.s, self.r = s, s.root / "repo"
+        # its runs reckoned by a kit of its own (testkit small_kit; #1671)
+        self.lane_cmd = str(small_kit(s) / "scripts" / "octo-feather-lane")
         self.d = herdr_world(s)
         s.env.pop("GH_REPO", None)
         st = s.root / "state" / "octo-feather"
@@ -1385,7 +1389,7 @@ class Tell:
         resume: tests/gate/kit/lane_merge.py)."""
         shutil.rmtree(self.lanes.parent / "post-merge", ignore_errors=True)
         head = self.h if pr == 7 else self.h2
-        cmd = [kit("octo-feather-lane"), "post-merge", str(pr), head, *args, "--wait", "0"]
+        cmd = [self.lane_cmd, "post-merge", str(pr), head, *args, "--wait", "0"]
         ran = self.s.run(cmd, want=want, cwd=self.r)
         tell = [x for x in ran.out.splitlines() if re.match(r"step [0-9]+ tell supervisors: ", x)]
         assert tell, f"no tell supervisors line: {ran.out}"

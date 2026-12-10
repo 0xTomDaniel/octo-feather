@@ -20,6 +20,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import re
 import resource
 import shutil
 import subprocess
@@ -348,6 +349,27 @@ def _bill(line: str, cpu: float) -> None:
     if path := os.environ.get("GATE_SHARED_CPU"):
         with contextlib.suppress(OSError), Path(path).open("a") as f:
             f.write(json.dumps({"line": line, "cpu_s": round(cpu, 3)}) + "\n")
+
+
+def small_kit(s: Scratch) -> Path:
+    """A kit of S's own whose gate-budget.toml seeds each [memory_need] at 2 MiB, the kit's
+    otherwise: its scripts hard-linked (a command finds its kit by its own path), all else
+    symlinked. Its runs reckon every live run scope with no recorded peak at 2 MiB, so a run it
+    starts top-level (a post-merge unit's, as on the box) is admitted whatever the box's memory and
+    its other runs (octo-feather-scratch --help, Memory admission; #1671)."""
+    k = s.root / "small-kit"
+    (k / "scripts").mkdir(parents=True)
+    for e in ROOT.iterdir():
+        if e.name not in ("scripts", "gate-budget.toml"):
+            (k / e.name).symlink_to(e)
+    for f in (ROOT / "scripts").iterdir():
+        if f.is_file():
+            os.link(f, k / "scripts" / f.name)
+    head, table, rest = (ROOT / "gate-budget.toml").read_text().partition("\n[memory_need]\n")
+    body, nxt, tail = rest.partition("\n[")
+    body = re.sub(r"^([\w-]+) = \d+$", r"\1 = 2097152", body, flags=re.MULTILINE)
+    (k / "gate-budget.toml").write_text(head + table + body + nxt + tail)
+    return k
 
 
 def kit_deps(k: Path) -> None:

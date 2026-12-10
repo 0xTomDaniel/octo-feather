@@ -81,7 +81,7 @@ from typing import Any, ClassVar
 from herdr_messaging import ASSETS, agent, herdr_world, lines
 from lane_post_merge_map import DIRECTOR, GREEN, H, Turns
 from parity_lever import CONFTEST, JUSTFILE
-from testkit import CLOCK, HERE, ROOT, Monotonic, Ran, Scratch, kit, main, unit_ended
+from testkit import CLOCK, HERE, ROOT, Monotonic, Ran, Scratch, main, small_kit, unit_ended
 
 BUDGET = (
     "parity_pass_period_days = 7\n"
@@ -233,6 +233,9 @@ class World:
         self.mark = 0  # the pass's lines before the last routine's: its pass's start
         self.herdr = herdr_world(s, {DIRECTOR: agent(DIRECTOR, "director", "idle")})
         self.state = s.root / "state"
+        # its runs reckoned by a kit of its own, its lever's too (on PATH): testkit small_kit; #1671
+        small = small_kit(s) / "scripts"
+        self.lane_cmd = str(small / "octo-feather-lane")
         (self.state / "octo-feather" / "slots").mkdir(parents=True)
         (self.state / "octo-feather" / "director.toml").write_text(f'pane = "{DIRECTOR}"\n')
         (s.bin / "systemd-run").symlink_to(HERE / "systemd.py")
@@ -246,7 +249,7 @@ class World:
             "FAKE_SYSTEMD_LOG": str(self.syslog),
             "LEVER_LOG": str(self.log),
             "LEVER_PLAN": str(s.root / "plan.json"),
-            "PATH": f"{ASSETS}{os.pathsep}{s.env['PATH']}",
+            "PATH": f"{small}{os.pathsep}{ASSETS}{os.pathsep}{s.env['PATH']}",
         }
 
     def seed(self, began_days: float, cases: dict[str, float]) -> None:
@@ -288,7 +291,7 @@ class World:
         log = self.d / "pass.log"
         self.mark = len(log.read_text()) if log.exists() else 0
         r = self.s.run(
-            [kit("octo-feather-lane"), "post-merge", str(n), H, "--lane", f"gh{n}"],
+            [self.lane_cmd, "post-merge", str(n), H, "--lane", f"gh{n}"],
             want=3,
             cwd=self.t,
             env=env,

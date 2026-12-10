@@ -290,7 +290,8 @@ def relaunch_own_scope_in_run(s: Scratch) -> None:
     unit = f"octo-feather-agent-{pane}-{secrets.token_hex(4)}.scope"  # as adopt names it
     for name in ("busctl", "systemctl"):  # the box's real manager makes the run scope
         (s.bin / name).unlink(missing_ok=True)
-    s.env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
+    if reachable:  # a top-level run, its own scope; else nested in the caller's run (#1671)
+        s.env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
     s.env |= {"XDG_STATE_HOME": str(s.root / "state"), "HERDR_SESSION": ""}
     made = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit", unit]
     agent = made if reachable else []
