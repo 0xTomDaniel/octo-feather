@@ -56,10 +56,23 @@ parity_pass_cpu_seconds = 7200
 # wall beside back-to-back full gates (3559 s beside lanes' fast runs, 1343 s on a quiet box, about 3000 s CPU each
 # time); about 1.2x the worst.
 map_full_wall_seconds = 6000
+# memory_wait_seconds: how long an agent spawn or a heavy run waits for the memory it needs before it is refused (#1621;
+# what reads it and the order with the heavy slot: octo-feather-scratch --help, Memory admission). Long enough for a
+# kit full gate running beside it to end and free its memory: the box's full gates (state dir check-runs.jsonl,
+# 2026-12-08, the last 73 kit full gates over 60 s) took 832 s in the median, 997 s at p90; and below
+# slot_bound_seconds, so a wait under a held heavy slot ends, refused and named, within the slot queue's bound.
+memory_wait_seconds = 1000
+# agent_start_seconds: a new agent scope's start window (#1621; what it does: octo-feather-scratch --help, Memory
+# admission).
+# Measured 2026-12-08 (evidence/2026-12-08-gh1621-agent-start.md): a spawned Pi's scope reached 90% of what it held in
+# its first minutes 3 s after it started on a quiet start, 41 s and 108 s for working spawns on the loaded box; the
+# window is herdr-spawn's own readiness bound (HERDR_SPAWN_READY_TIMEOUT, 120 s), above each, and past it a spawn not
+# ready is refused by herdr-spawn anyway.
+agent_start_seconds = 120
 # [oom_score_adj]: the kernel's out-of-memory preference by what a loss costs, higher killed first (#1557; director's
 # ruling on #1557, issuecomment-7470792488); how herdr-spawn reads it and the floor every value keeps: herdr-comms
-# SKILL.md, Spawn an agent. run: a run's scope (gate, qc, evals, browser), cheapest to redo, first; read once run
-# scopes exist (a later #1541 ticket). worker: a worker (implementer, corrector, code-reviewer, general and other task
+# SKILL.md, Spawn an agent. run: a run's scope (gate, qc, evals, browser), cheapest to redo, first; read by
+# octo-feather-scratch run (its --help, Run scope; #1597). worker: a worker (implementer, corrector, code-reviewer, general and other task
 # roles), its work in commits. supervisor: a lane's supervisor, holding the lane's state. director, shaper: the
 # owner's dialogue, last.
 [oom_score_adj]
@@ -68,3 +81,18 @@ worker = 700
 supervisor = 500
 director = 300
 shaper = 300
+# [memory_need]: the seeded memory need, in bytes, of a run of a kind with no recorded memory peak (run) and of an
+# agent whose role has no recorded agent peak, by its [oom_score_adj] class (worker, supervisor, director, shaper);
+# what reads it and when a recorded peak wins (a role's never below its class's value): octo-feather-scratch --help
+# (need, Memory need). Each the largest peak measured on the factory's 8-vCPU, 16 GB box plus the 25% margin, never a
+# round guess: evidence/2026-12-08-gh1611-role-memory.md. gate-fast and gate-select (#1624; which gate run is
+# which: octo-feather-gate --help, kind): the same rule over this box's kit gate runs of each, the fast tier's and the
+# item selections' that run no static recipe: evidence/2026-12-08-gh1624-gate-select-memory.md.
+[memory_need]
+run = 6288829440
+gate-fast = 5872778240
+gate-select = 1478282240
+worker = 637224960
+supervisor = 1862164480
+director = 725411840
+shaper = 353029120

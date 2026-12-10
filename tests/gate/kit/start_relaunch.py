@@ -25,6 +25,7 @@ step: comms #director-relaunch)."""
 
 from __future__ import annotations
 
+import configparser
 import json
 import os
 import re
@@ -32,6 +33,7 @@ import secrets
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
@@ -134,6 +136,58 @@ def relaunch_short_wait(s: Scratch) -> None:
 AGENT_SCOPE = re.compile(
     r"/user@\d+\.service/(?:.*/)?octo-feather-agent-(w[^/]*:p[^/]*)-[0-9a-f]{8}\.scope$"
 )
+AGENT_UNIT = re.compile(r"octo-feather-agent-(w[^/]*:p[^/]*)-[0-9a-f]{8}\.scope")
+UNIT_NAME = re.compile(r"[A-Za-z0-9:_.\\@-]+\.[a-z]+")  # a unit name: systemd.unit(5)
+
+
+class _Repeated(dict[str, object]):
+    """configparser's dict_type that keeps each assignment of a repeated key (a unit file may
+    repeat one: systemd.syntax(7)), so its value reads back one assignment per line."""
+
+    def __setitem__(self, key: str, value: object) -> None:
+        old = self.get(key)
+        if isinstance(old, list) and isinstance(value, list):
+            cast("list[object]", old).extend(cast("list[object]", value))
+        else:
+            super().__setitem__(key, value)
+
+
+@dataclass(frozen=True)
+class RunUnit:
+    """A transient unit file's [Unit] section as this test uses it: the units BindsTo= names."""
+
+    binds_to: tuple[str, ...]
+
+
+def run_unit(unit: Path) -> RunUnit:
+    """UNIT, a transient unit file systemd wrote, parsed and validated once, here: an INI
+    (systemd.syntax(7)) read by stdlib configparser, with repeated keys kept, '=' its only
+    delimiter, keys case-sensitive and no interpolation; [Unit] BindsTo= each assignment a list
+    of unit names, an empty one resetting it, as systemd.unit(5) reads it. The kit's scripts stay
+    stdlib-only (AGENTS.md Rules; quality spec #edge-validation-kit): that is the reason this
+    check is hand-written. A file that does not parse, or a field that does not validate, fails
+    the scenario naming the file and the field."""
+    ini = configparser.RawConfigParser(
+        dict_type=_Repeated,  # pyright: ignore[reportArgumentType]
+        strict=False,
+        delimiters=("=",),
+        comment_prefixes=("#", ";"),
+        empty_lines_in_values=False,
+        interpolation=None,
+    )
+    ini.optionxform = str  # type: ignore[assignment,method-assign]
+    try:
+        ini.read_string(unit.read_text(), source=str(unit))
+    except configparser.Error as e:
+        msg = f"{unit}: not a unit file: {e}"
+        raise AssertionError(msg) from e
+    assert ini.has_section("Unit"), f"{unit}: no [Unit] section: {ini.sections()}"
+    names: list[str] = []
+    for line in ini.get("Unit", "BindsTo", fallback="").splitlines():
+        names = names + line.split() if line.strip() else []
+    bad = [n for n in names if not UNIT_NAME.fullmatch(n)]
+    assert not bad, f"{unit}: [Unit] BindsTo: not a unit name: {bad}"
+    return RunUnit(binds_to=tuple(names))
 
 
 def bus() -> bool:
@@ -143,11 +197,29 @@ def bus() -> bool:
 
 
 def own_agent_scope() -> str:
-    """The pane whose kit agent scope this process already runs in, from /proc/self/cgroup;
-    '' when none."""
-    cg = next(x[3:] for x in Path("/proc/self/cgroup").read_text().splitlines() if x[:3] == "0::")
-    m = AGENT_SCOPE.search(cg)
-    return m.group(1) if m else ""
+    """The pane of the kit agent scope this process runs under: its own scope (/proc/self/cgroup)
+    when that is one, else, in a run's scope, the agent scope systemd's own record of that unit
+    binds it to (BindsTo= in the user manager's transient unit file, readable with no manager, as
+    in a qc sandbox); '' when none."""
+    cg = Path("/proc/self/cgroup").read_text().strip()
+    if m := AGENT_SCOPE.search(cg):
+        return m.group(1)
+    unit = Path(f"/run/user/{os.getuid()}/systemd/transient") / cg.rsplit("/", 1)[-1]
+    binds = run_unit(unit).binds_to if "/user@" in cg and unit.is_file() else ()
+    panes = [m.group(1) for b in binds if (m := AGENT_UNIT.fullmatch(b))]
+    return panes[0] if panes else ""
+
+
+def scope_pane(reachable: bool) -> str:  # noqa: FBT001
+    """The director pane of the real agent scope a scenario runs in: w0:p1, a new scope made for
+    it, when REACHABLE (a user manager answers); else own_agent_scope's. Neither: fails, naming
+    why."""
+    pane = "w0:p1" if reachable else own_agent_scope()
+    if not pane:
+        msg = "no real agent scope: no user manager answers, and this process sits in no kit"
+        msg += f" agent scope ({Path('/proc/self/cgroup').read_text().strip()})"
+        raise AssertionError(msg)
+    return pane
 
 
 def relaunch_own_scope(s: Scratch) -> None:
@@ -156,15 +228,11 @@ def relaunch_own_scope(s: Scratch) -> None:
     then the relaunch from outside with HERDR_PANE_ID the director's pane. The scope is real, by
     the first path the box gives: (1) a reachable user manager: a new scope for director w0:p1,
     made by systemd-run as herdr-spawn's adopt names one; (2) else the kit agent scope this
-    process already runs in (the qc sandbox reaches no manager; a claimed run starts in its
-    caller's agent scope): its pane is the director's, the shell and the job inherit it. Neither:
-    the scenario fails, naming why."""
+    process already runs under, its own or, inside a run, its caller's (own_agent_scope; the qc
+    sandbox reaches no manager): its pane is the director's, the shell and the job inherit it.
+    Neither: the scenario fails, naming why."""
     reachable = bus()
-    pane = "w0:p1" if reachable else own_agent_scope()
-    if not pane:
-        msg = "no real agent scope: no user manager answers, and this process sits in no kit"
-        msg += f" agent scope ({Path('/proc/self/cgroup').read_text().strip()})"
-        raise AssertionError(msg)
+    pane = scope_pane(reachable)
     unit = f"octo-feather-agent-{pane}-{secrets.token_hex(4)}.scope"  # as adopt names it
     out, rc, go = s.root / "job.out", s.root / "job.rc", s.root / "go"
     d, procs = director(s, "idle", pane)
@@ -206,6 +274,36 @@ def relaunch_own_scope(s: Scratch) -> None:
         if reachable:
             stop = ["systemctl", "--user", "stop", unit]
             subprocess.run(stop, check=False, capture_output=True)
+
+
+def relaunch_own_scope_in_run(s: Scratch) -> None:
+    """comms #acceptance-director-relaunch-own-scope from inside a run (#1597): relaunch_own_scope
+    run as `octo-feather-scratch run probe` runs it in the director pane's agent scope (a real one,
+    octo-feather-agent-w0:p1-<hex>.scope), so in a run scope bound to that agent scope, with no user
+    manager reachable inside: its fallback finds pane w0:p1, the scope made here, as the run
+    scope's BindsTo (systemd's record), and the relaunch is refused there, exit 64. With no user
+    manager here either (a qc capture's sandbox), the agent scope is the one this process already
+    runs under (scope_pane, as relaunch_own_scope takes it), the run nested in the caller's."""
+    reachable = bus()
+    pane = scope_pane(reachable)
+    unit = f"octo-feather-agent-{pane}-{secrets.token_hex(4)}.scope"  # as adopt names it
+    for name in ("busctl", "systemctl"):  # the box's real manager makes the run scope
+        (s.bin / name).unlink(missing_ok=True)
+    s.env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
+    s.env |= {"XDG_STATE_HOME": str(s.root / "state"), "HERDR_SESSION": ""}
+    made = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit", unit]
+    agent = made if reachable else []
+    off = ["env", "-u", "DBUS_SESSION_BUS_ADDRESS", f"XDG_RUNTIME_DIR={s.root}/none"]
+    me = [sys.executable, __file__, "relaunch_own_scope"]
+    try:
+        ran = s.run([*agent, kit("octo-feather-scratch"), "run", "probe", "--", *off, *me])
+    finally:
+        if reachable:
+            stop = ["systemctl", "--user", "stop", unit]
+            subprocess.run(stop, check=False, capture_output=True)
+    assert f"--relaunch from a detached job in its own agent scope (pane {pane})" in ran.out, ran
+    how = unit if reachable else f"this process's agent scope (pane {pane})"
+    show(f"in a run scope bound to {how}: {ran.out}")
 
 
 def resume_same_session(s: Scratch) -> None:
@@ -381,6 +479,7 @@ if __name__ == "__main__":
         relaunch_busy,
         relaunch_short_wait,
         relaunch_own_scope,
+        relaunch_own_scope_in_run,
         resume_same_session,
         replace_outgoing,
         replace_none,
