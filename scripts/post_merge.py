@@ -1496,6 +1496,9 @@ LEVER = "tests/parity/lever.py"  # the repo's parity lever, run as `tests/parity
 # e2e case of no proved family only while no run holds the heavy slot (E2e families).
 LEVER_FLAGS = ("--background",)
 DEAD = {1: "fails", 2: "refused"}  # a lever exit as its case's result (another non-zero: fails)
+# The lever's exit when a side did not run, the qc sandbox not starting (lever.py --help, Not run):
+# the case proved nothing either way, so its record stays as it was and it stays owed, never dead.
+NOT_RUN = 3
 # The lever's line as it starts waiting for the heavy slot (an e2e case of no proved family:
 # lever.py --help, E2e families): the pass then stops it and holds the case back.
 HEAVY_WAIT = "lever: heavy slot: waiting from "
@@ -1911,6 +1914,9 @@ def pass_job(lanes: Path, show: Callable[[str], None]) -> int:  # noqa: C901, PL
                 _set(d, "held", held)
             said = [x for x in out.splitlines() if x.strip()]
             line = said[-1][:500] if said else f"exit {rc}, no output"
+            if rc == NOT_RUN:
+                show(f"parity pass: {case}: not run (exit {rc}): {line}; owed to the next pass")
+                continue
             # the lever's log dir: printed last (`logs: DIR`), or a refusal's run log in it
             kept = re.findall(r"logs: (\S+)$|, log (\S+)/[^/\s]+\)", out, re.MULTILINE)
             kept = [a or b for a, b in kept]
@@ -3768,8 +3774,8 @@ def cmd_merge(args: list[str]) -> int:
     parent = str(rec["issue"])
     try:
         cmd_done(
-            [tracker_calls.parent_key(parent, err=Refuse)]
-        )  # the record's lane key, as a tracker key
+            [tracker_calls.parent_key(parent, err=Refuse), "--head", oid]
+        )  # the record's lane key, as a tracker key; the merged head: its merges name what shipped
     except Refuse as e:
         print(f"octo-feather-lane merge: done {parent}: {e}", file=sys.stderr, flush=True)  # noqa: T201
         rc = 1
@@ -4241,8 +4247,11 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    waiting from <time>: held by <run>`, then `... wait ended <time> after <n> s: <why> (last held
                    by <run>)`); one still held back at a cap stays owed (last: held), so it runs first in the next
                    pass. Every lever run reaches no host by the lever's own isolation (lever.py
-                   --help, No network). Each case's result goes in the record as it ends (pass exit 0, fails exit 1
-                   or another, refused exit 2; its lever line, its last; the merge, when, the pass it ran in, its log
+                   --help, No network). A case whose lever says a side did not run, the qc sandbox not starting
+                   (exit 3, lever.py --help, Not run), proved nothing either way: its record unchanged, it is no
+                   dead case and stays owed (`parity pass: <case>: not run (exit 3): <lever line>; owed to the next
+                   pass`). Each case's result goes in the record as it ends (pass exit 0, fails exit 1
+                   or another but 3, refused exit 2; its lever line, its last; the merge, when, the pass it ran in, its log
                    and the lever's log dir). The wall cap counts from the pass's start, waiting included: a lever run
                    still going at it is stopped (SIGINT to its group, then SIGKILL to what is left of it once its
                    leader ends, after at most 30 s) and its case stays owed;
