@@ -107,5 +107,5 @@ The world, under `$VERIFY_OCTO_FEATHER_RUN_DIR/scratch/lane-start/`: the kit's t
 - The rerun cases depend on `prompt-down` being consumed by the goal's prompt: the start sends nothing before the goal.
 - Between `start` and `files` the route is the provider's port, closed: those starts say `usage: not read`, carrying the stored reading of this week forward (course 62%, under 90%, so they go on) while the box's clock is before its reset, 2026-12-03T03:00:00Z; after it, `no reading this week`. The `carried` case sets OCTO_FEATHER_NOW so it holds on any date.
 - The drive's director runs in Herdr session `verify` (HERDR_SESSION), so its state dir and lanes are `sessions/verify/` under the top state dir, and the room refusal names its lanes `(session verify)`.
-- A lane is parked only by its hand-off log beside its record; the drive's parked lanes have no Herdr agent, as a parked supervisor has none, and nothing reads Herdr for the room.
+- What counts as parked: `octo-feather-lane --help`, start. The drive's parked lanes are hand-off logs and records only, with no Herdr agent behind them, as a parked supervisor has none.
 - The world's `prompts` holds one line per prompt, `PANE<TAB>TEXT`, so a multi-line brief spans lines there.
