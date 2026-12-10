@@ -9,6 +9,7 @@ from qc_sandbox import (
     blocking_stdio,
     by_hand,
     live_survivor,
+    merge_remake,
     nested,
     network,
     reaped,
@@ -75,3 +76,8 @@ def test_same_session(case: Case) -> None:
 @pytest.mark.e2e  # real srt, namespaces and GNU find
 def test_vanished(case: Case) -> None:
     case(vanished)
+
+
+@pytest.mark.e2e  # real srt and namespaces, a real git merge remake beside the run
+def test_merge_remake(case: Case) -> None:
+    case(merge_remake)

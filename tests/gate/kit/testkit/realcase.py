@@ -12,7 +12,7 @@ import os
 import sys
 from typing import TYPE_CHECKING, NamedTuple
 
-from testkit import HERE, ROOT, MissingFixtureError, Ran, Scratch, kit, reflector
+from testkit import HERE, ROOT, MissingFixtureError, Ran, Scratch, reflector, small_kit
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -110,6 +110,8 @@ class RealCase:
         s.git(self.kit, "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather")
         self.top = reflector(s)
         self.lanes = self.top / "lanes"
+        # its runs reckoned by a kit of its own (testkit small_kit; #1671)
+        self.lane_cmd = str(small_kit(s) / "scripts" / "octo-feather-lane")
         self.lanes.mkdir()
         for name, pane in ((case.lane, "zt1:p1"), (case.other, "zt2:p1")):
             (self.lanes / f"{name}.toml").write_text(
@@ -135,7 +137,7 @@ class RealCase:
     def lane(self, *args: str, want: int = 0, cwd: Path | None = None) -> Ran:
         """`octo-feather-lane ARGS` from the director's checkout (or CWD), exit WANT; the command
         and its output printed (the demo's)."""
-        r = self.s.run([kit("octo-feather-lane"), *args], want=want, cwd=cwd or self.checkout)
+        r = self.s.run([self.lane_cmd, *args], want=want, cwd=cwd or self.checkout)
         said = f"$ octo-feather-lane {' '.join(args)}  # exit {r.rc}\n{r.out}\n{r.err}"
         sys.stdout.write(said.rstrip() + "\n")
         return r

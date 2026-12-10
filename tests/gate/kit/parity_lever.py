@@ -15,6 +15,9 @@ new file, run with --background while the box's one fast-run turn is held and Me
 under the floor (a file bound over /proc/meminfo by bwrap, the reading the box's kernel gives).
 `e2e` and `e2e-proved`: an old item marked e2e (#1369); the first names no e2e_family (it starts
 only while no run holds the heavy slot, #1399), the second one, each run with --background.
+`nostart`: the seen failure of #1402: an old test whose qc sandbox did not start (a stand-in of
+the sandbox saying what it says when srt does not start the inner, exit 66), the old test failing
+only for it.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -69,6 +73,14 @@ def pytest_collection_modifyitems(config, items):
 """
 PROVED = 'e2e_family = "scratch"\n'
 SLOW = "#!/bin/sh\nsleep 120\n"
+NOSTART = """#!/usr/bin/env bash
+sandbox() {  # the qc sandbox's stand-in, as it ends when srt does not start the inner (#1402)
+    echo "qc sandbox: FAIL srt sandbox did not start the inner (srt exit 1)" >&2
+    echo "qc sandbox: proof failed; judge not started (exit 66)" >&2
+    return 66
+}
+sandbox -- true || { echo "old: the judge did not run (exit $?)"; exit 1; }
+"""
 PROBE = """#!/usr/bin/env bash
 : 3<>"/dev/tcp/127.0.0.1/$PROBE_PORT" || exit 1
 echo "probe: reached 127.0.0.1:$PROBE_PORT"
@@ -95,6 +107,7 @@ def _kit(s: Scratch) -> Path:
     (k / "tests" / "fixtures" / "lever" / "link").symlink_to("stub")
     _write(k / "tests" / "probe.sh", PROBE, 0o755)
     _write(k / "tests" / "slow.sh", SLOW, 0o755)
+    _write(k / "tests" / "nostart.sh", NOSTART, 0o755)
     _write(k / "tests" / "test_old.py", TEST)
     _write(k / "tests" / "test_new.py", TEST)
     _write(k / "tests" / "test_e2e.py", E2E)
@@ -116,6 +129,7 @@ def _kit(s: Scratch) -> Path:
         ("e2e", "tests/test_e2e.py::test_ok", "[]", "tests/test_new.py", ""),
         ("e2e-proved", "tests/test_e2e.py::test_ok", "[]", "tests/test_new.py", PROVED),
         ("slow", "tests/slow.sh", "[]", "tests/slow.sh", ""),
+        ("nostart", "tests/nostart.sh", "[]", "tests/new.sh", ""),
     ):
         toml = f'old = "{old}"\nold_at = "{old_at}"\nneeds = {needs}\nnew = "{new}"\n{extra}'
         _write(k / "tests" / "parity" / name / "case.toml", toml)
@@ -190,6 +204,20 @@ def network_unreached(s: Scratch) -> None:
         log = _log(ran.out, f"none.{side}.log")
         assert "Connection refused" in log, log  # it tried, and found no listener
         assert "probe: reached" not in log, log
+
+
+def sandbox_not_started(s: Scratch) -> None:
+    """The seen failure (#1402): the old test fails only because the qc sandbox did not start
+    (srt did not start the inner). The lever says the old side did not run and exits 3, not run,
+    apart from a parity failure (exit 1): it proved nothing either way."""
+    k = _kit(s)
+    ran = s.run(["python3", str(k / "tests" / "parity" / "lever.py"), "nostart"], cwd=k, want=3)
+    sys.stdout.write(f"$ tests/parity/lever.py nostart  # exit {ran.rc}\n{ran.out}\n{ran.err}\n")
+    want = "defect: none  old: NOT RUN (the qc sandbox did not start; exit 1)  new: pass (exit 0)"
+    assert want in ran.out, ran
+    assert "parity FAILS" not in ran.out, ran
+    assert re.search(r"^parity not run: .*; logs: \S+$", ran.out, re.MULTILINE), ran
+    assert "srt sandbox did not start the inner" in _log(ran.out, "none.old.log"), ran
 
 
 def _meminfo(f: Path, gib: int) -> None:
@@ -367,4 +395,11 @@ def _ours(cmdline: Path, sid: int) -> bool:
 
 
 if __name__ == "__main__":
-    main(needs_as_git_holds, network_unreached, background_run, e2e_family, stopped)
+    main(
+        needs_as_git_holds,
+        network_unreached,
+        sandbox_not_started,
+        background_run,
+        e2e_family,
+        stopped,
+    )

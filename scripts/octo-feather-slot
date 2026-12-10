@@ -49,7 +49,9 @@
       lane already queued is told its place, nothing changed) and the refusal ends with its
       place, read back from KIND.queue.json; a caller pane that is not the lane's supervisor
       (a worker's run) also tells the supervisor that place; then it settles KIND, as `queue`
-      does. The director is told nothing of either. No lane resolved, or the director's own
+      does. A settle that hands the slot to the caller's own lane (its holder's grace run out)
+      lets the run take it in the same call: `held: ...`, the refusal and the place unsaid
+      (#1594). The director is told nothing of either. No lane resolved, or the director's own
       run: refused, nothing queued. With --if-granted (the
       gate, before its static checks: quality #recipes-static-first, #1113) it takes the slot
       only for a lane already holding its grant: where it would refuse it prints `later: ...`
@@ -141,7 +143,8 @@ releasing its lock records the run's end and starts one (S the grace); a grant m
 the queue while the queue is non-empty starts one (S the bound); `queue` behind a holder no run has
 started under starts one (due at that grant's since + the bound); a revoke freeing a slot, or a
 check first seeing one free, while the queue is non-empty starts one (S the grace). With the queue
-empty only the release's starts: it ends a self-grant. Each notice is sent through herdr-say in the
+empty only the release's starts: it ends a self-grant. Each notice is sent through herdr-say (the
+one on PATH, else the kit's own, so a caller whose PATH has none still tells: #1653) in the
 Herdr session the head was queued from (KIND.queue.json records it with the entry: HERDR_SESSION set
 to it, or unset for the default session), whoever's command made the check, and without the caller's
 OCTO_FEATHER_ROLE and OCTO_FEATHER_PARENT: the notice is the slot rule's, sent for the director, not
@@ -206,6 +209,9 @@ if TYPE_CHECKING:
 
 KIT = Path(__file__).resolve().parent.parent
 BUDGET = KIT / "gate-budget.toml"
+# The kit's own herdr-say, found from where the kit is installed: the releasing process's PATH
+# may hold none (a target's gate run, #1653).
+SAY = KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say"
 KINDS = ("heavy", "eval")
 AGENT_VARS = ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT")
 NOT_DIRECTOR, USAGE = 77, 64
@@ -305,10 +311,7 @@ def tell(pane: str, msg: str, session: str = "") -> None:
         env.pop("HERDR_SESSION", None)
         if session != "default":
             env["HERDR_SESSION"] = session
-    exe = shutil.which("herdr-say")
-    if exe is None:
-        say(f"not told {pane}: no herdr-say on PATH")
-        return
+    exe = shutil.which("herdr-say") or str(SAY)
     try:
         p = subprocess.run(
             [exe, "--timeout", "60", pane, msg],
@@ -349,10 +352,15 @@ def hold(kind: str, items: int | None, *, if_granted: bool = False) -> int:
         return 0
     caller = Caller(caller_lane, os.environ.get("HERDR_PANE_ID", ""), lanes_dir, session_key())
     got = q.take(items, os.getppid(), ancestors(), caller, if_granted=if_granted)
+    if isinstance(got, Outcome) and got.settle:  # queued: a hand-over already due happens at once
+        passed = q.settle(quiet=True)
+        # the slot that settle handed to this lane is taken now, never refused for it (#1594)
+        again = q.take(items, os.getppid(), ancestors(), caller, if_granted=True)
+        apply(kind, passed, sys.stderr)
+        if isinstance(again, Taken):
+            return keep(q, again)
     if isinstance(got, Outcome):
         apply(kind, got)
-        if got.settle:  # queued: a hand-over already due happens at once
-            settle_now(kind, sys.stderr, quiet=True)
         return got.code
     return keep(q, got)
 

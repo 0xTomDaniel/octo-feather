@@ -53,7 +53,8 @@ learned it at final qc): at AT (a commit; default the worktree here, as it is) e
 tagged cases, collected below) whose qc.toml declares no path it covers is named, one line each, `octo-feather-qc:
 class qc-contract-missing: <spec>#<anchor>: ...` with the fix, exit 1; with FROM (a commit), only those not already
 so at FROM, each one already so listed on one note line, never refused (a ratchet: an older gap is not this change's).
-A commit is read in a temporary checkout, removed after, its qc.toml `setup` run there first, once
+A commit is read in a temporary checkout (under qc's scratch root, as a judging run's dirs: own_root below), removed
+after, its qc.toml `setup` run there first, once
 octo-feather-contract accepts that qc.toml (refused: exit 64, nothing run). Exit 0 when none is named, 64 on usage or when the
 tagged tests or the contract cannot be read. octo-feather-integrate runs it with FROM the lane's head before its
 merges, as a hand-in refusal.
@@ -1293,6 +1294,8 @@ def modes(argv: list[str]) -> int | None:
     if argv[:1] in (["--capture-case-in"], ["--capture-store"]):
         return captured(argv)
     if argv[:1] == ["--covers"]:   # read only, no model
+        if argv[1:]:   # FROM or AT: a checkout and its setup, under qc's root as judging's (#1560)
+            own_root()
         return covers(argv[1:])
     if argv == ["--stale"]:   # read only, no model: it runs inside the gate (tests/gate/conftest.py)
         top = git("rev-parse", "--show-toplevel")

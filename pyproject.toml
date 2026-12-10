@@ -639,7 +639,6 @@ extraPaths = ["tests/gate", "scripts"]
     "PLR2004",
     "PLW1510",
     "PTH117",
-    "RUF005",
     "S607",
     "T201",
     "TRY003",
