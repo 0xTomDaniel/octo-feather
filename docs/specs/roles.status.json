@@ -76,8 +76,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261209T024115Z-101afa3c",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261210T230638Z-4f9127cc",
+      "commit": "8adba938c91cf963d5bba8893527727c28161a53",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -93,8 +93,8 @@
     "acceptance-task-worker-route": {
       "status": "built",
       "pr": 833,
-      "record": "20261209T045118Z-c527028b",
-      "commit": "3bf9f328d123bf31521ca0add417206261452dc7",
+      "record": "20261210T230638Z-e0f70774",
+      "commit": "8adba938c91cf963d5bba8893527727c28161a53",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
