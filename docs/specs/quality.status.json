@@ -422,8 +422,13 @@
       "pr": null
     },
     "acceptance-evidence-read": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1696,
+      "record": "20261211T175902Z-bd3b6327",
+      "commit": "b8bd2c75a47b3994db64e637b56ad2ff3edcca9f",
+      "tests": [
+        "tests/evidence.sh"
+      ]
     },
     "acceptance-verify-map-current": {
       "status": "prior",
