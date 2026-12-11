@@ -37,8 +37,9 @@ more lanes, then the older: id, kind, factory (the lane's repository), who waits
 how long it has waited, its title. A notice (what raises one: scripts/inbox.py, its docstring)
 names no one waiting and nothing blocked: `nothing to answer` in their place. An ask valid for a
 pull request at a head (a merge ask) is checked against the PR's head now (gh): one whose head
-cannot be read ends with `head not checked (<why>)`, one whose head moved with `head moved since
-the ask (now <sha>)`, never shown as current. With none: `inbox: nothing needs the owner`. Exit 0.
+cannot be read ends with `head not checked (<why>)`, never shown as current; one whose head moved
+is withdrawn and not shown (what withdraws an ask: scripts/inbox.py, its docstring). With none:
+`inbox: nothing needs the owner`. Exit 0.
 
 show ID: the ask's kind and state, title, factory and who waits, what it blocks, when raised,
 why it is the owner's, its evidence links, for a merge ask the pull request and head it was asked
@@ -81,8 +82,9 @@ recorded; question closed`, the comment's link, and `lane <lane>'s supervisor wo
 answer ID CHOICE: the owner's pick of one answer ask ID offers (CHOICE may be several words, send
 back, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for
 a notice (dismiss it), a choice the ask does not offer or this inbox does not take yet (more info,
-deny), when the PR's head cannot be read or moved since the ask, or when the comment on the lane's
-issue fails (the rules: scripts/inbox.py, answer_choice). One that passes, under the inbox lock:
+deny), when the PR's head cannot be read or moved since the ask (then `ask <id> is withdrawn (head
+moved)`), or when the comment on the lane's issue fails (the rules: scripts/inbox.py,
+answer_choice). One that passes, under the inbox lock:
 the comment quoting the answer with the PR, the head and the time; the answer recorded; the
 supervisor woken and the director told one fixed line naming the PR, the answer and the head.
 Prints `inbox: answer to <id> recorded: <choice>`, the comment's link, and `lane <lane>'s
@@ -118,19 +120,20 @@ def cmd_list() -> int:
     found, notes = inbox.asks()
     for n in notes:
         out(f"inbox: {n}", file=sys.stderr)
-    shown = inbox.waiting(found)
-    if not shown:
-        out("inbox: nothing needs the owner")
-    for a in shown:
+    rows: list[str] = []
+    for a in inbox.waiting(found):
         f = a.fields
         mark = inbox.head_moved(a)
+        if a.state != "open":  # withdrawn as its head moved, or closed meanwhile
+            continue
         waits = (
             f"waits: {who(a)}  blocks: {', '.join(f.blocks)}" if f.waits else "nothing to answer"
         )
-        out(
+        rows.append(
             f"{a.id}  {f.kind}  {f.factory}  {waits}  {age(f.raised_at)}  {f.title}"
             f"{'  ' + mark if mark else ''}"
         )
+    out("\n".join(rows) or "inbox: nothing needs the owner")
     return 0
 
 

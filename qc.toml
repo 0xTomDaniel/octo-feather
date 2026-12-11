@@ -1249,3 +1249,17 @@ covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skill
 # tests tests/gate/kit/test_inbox_review.py::test_review_link
 [demo."inbox#acceptance-review-link"]
 covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/inbox_review.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# Stale and replaced merge asks (#1675): each proved by its tagged test, no command; the verify skill's inbox-stale
+# drive shows the same as a user runs it.
+# tests tests/gate/kit/test_inbox_stale.py::test_answer_stale
+[demo."inbox#acceptance-answer-stale"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_stale.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-stale-99.json"]
+
+# tests tests/gate/kit/test_inbox_stale.py::test_stale_not_listed
+[demo."inbox#acceptance-stale-not-listed"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_stale.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-stale-99.json"]
+
+# tests tests/gate/kit/test_inbox_stale.py::test_ask_replaced
+[demo."inbox#acceptance-ask-replaced"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_stale.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-stale-99.json"]
