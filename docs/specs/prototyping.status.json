@@ -166,8 +166,8 @@
     "acceptance-build-context": {
       "status": "built",
       "pr": 1475,
-      "record": "20261211T125744Z-a81d44d1",
-      "commit": "5ea46c68946b8d07bdeab9d43c3f790fbb55492a",
+      "record": "20261211T145228Z-9d959855",
+      "commit": "2a7f79c3829e5e6363d512b39df0539c22c15d74",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
