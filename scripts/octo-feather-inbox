@@ -18,6 +18,9 @@ usage:
   octo-feather-inbox raise question LANE TITLE [--why TEXT]... [--evidence LINK]...
                                           the director's question to the owner, in the name of
                                           lane LANE's supervisor (who waits)
+  octo-feather-inbox raise review LANE LINK TITLE [--why TEXT]... [--evidence LINK]...
+                                          the review LINK lane LANE sends up, run by its
+                                          supervisor (who waits)
   octo-feather-inbox answer ID --words TEXT|-
                                           the owner's answer in words (- reads standard input)
 
@@ -32,8 +35,8 @@ more lanes, then the older: id, kind, factory (the lane's repository), who waits
 how long it has waited, its title. With none: `inbox: nothing needs the owner`. Exit 0.
 
 show ID: the ask's kind and state, title, factory and who waits, what it blocks, when raised,
-why it is the owner's, its evidence links, then its answer on record, or how to answer it. Exit 0,
-1 for an unknown ID.
+why it is the owner's, its evidence links, then its answer on record, or how to answer it (in
+words, or on the page a review link opens) and more info. Exit 0, 1 for an unknown ID.
 
 raise question: only in the director's pane (HERDR_PANE_ID is director.toml's `pane`), else
 refused, `only the director raises a question to the owner`, nothing raised. LANE must have an open
@@ -43,6 +46,13 @@ checkout's .octo-feather.toml), the lane's issue key and repository are recorded
 answer reads nothing from where the owner runs it. Prints `inbox: question <id> is in the owner's
 inbox; who waits: lane <lane>'s supervisor (<pane>)`; the same question still open is one ask:
 `... is already in the owner's inbox ...`. Exit 0; 1 refused.
+
+raise review: the review page's LINK (an http(s) link) a lane sends up, an approval the owner
+answers on that page; it replaces a herdr-say of the link. Run by lane LANE's supervisor, else
+refused, `only lane LANE's supervisor raises its review link`, nothing raised (who counts, what
+that proves, and when a raise is the same ask: scripts/inbox.py, raise_review and _raise). TITLE,
+--why, --evidence, the record and the output as raise question's, `review` for `question`. Exit
+0; 1 refused.
 
 answer ID --words TEXT|-: the owner's words answering an open question. Refused, nothing recorded,
 exit 1: from an agent's pane (OCTO_FEATHER_ROLE or PI_CODING_AGENT set), `only the owner answers
@@ -110,7 +120,12 @@ def cmd_show(aid: str) -> int:
         *(f"evidence: {e}" for e in f.evidence),
     ]
     if a.state == "open":
-        lines.append(f"answer: in your words, octo-feather-inbox answer {a.id} --words TEXT|-")
+        link = f.expected.get("link")
+        if isinstance(link, str):
+            lines.append(f"answer: on the page the link opens, {link}")
+        else:
+            lines.append(f"answer: in your words, octo-feather-inbox answer {a.id} --words TEXT|-")
+        lines.append(f"or: more info, octo-feather-inbox answer {a.id} more-info")
     else:
         d = a.answer
         lines.append(f"{a.state}: {d.get('at')} by {d.get('by')} ({d.get('via') or 'kit'})")
@@ -141,14 +156,19 @@ def opts(args: list[str], flag: str) -> tuple[list[str], list[str]]:
 def cmd_raise(args: list[str]) -> int:
     args, why = opts(args, "--why")
     args, evidence = opts(args, "--evidence")
-    if len(args) != 3 or args[0] != "question" or not args[2].strip():  # noqa: PLR2004
+    if args[:1] == ["review"] and len(args) == 4 and args[3].strip():  # noqa: PLR2004
+        r = inbox.raise_review(args[1], args[2], args[3], why, evidence)
+    elif args[:1] == ["question"] and len(args) == 3 and args[2].strip():  # noqa: PLR2004
+        r = inbox.raise_question(args[1], args[2], why, evidence)
+    else:
         msg = (
-            "usage: octo-feather-inbox raise question LANE TITLE [--why TEXT]... [--evidence L]..."
+            "usage: octo-feather-inbox raise question LANE TITLE | review LANE LINK TITLE "
+            "[--why TEXT]... [--evidence L]..."
         )
         raise Refuse(msg)
-    r = inbox.raise_question(args[1], args[2], why, evidence)
     where = "is in" if r.new else "is already in"
-    out(f"inbox: question {r.ask.id} {where} the owner's inbox; who waits: {who(r.ask)} ({r.pane})")
+    a = r.ask
+    out(f"inbox: {a.gate} {a.id} {where} the owner's inbox; who waits: {who(a)} ({r.pane})")
     return 0
 
 

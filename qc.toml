@@ -1198,3 +1198,9 @@ covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/
 # tests tests/gate/kit/test_inbox_question.py::test_agent_refused
 [demo."inbox#acceptance-agent-refused"]
 covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# A review link a lane sends up, an ask in the owner's inbox (#1679): proved by its tagged test, no command; the verify
+# skill's inbox-review drive shows the same as a user runs it.
+# tests tests/gate/kit/test_inbox_review.py::test_review_link
+[demo."inbox#acceptance-review-link"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/inbox_review.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]

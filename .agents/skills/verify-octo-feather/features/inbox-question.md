@@ -37,7 +37,7 @@ The world, under `scratch/inbox-question/`: a scratch state whose lane gh98 name
 - **Raise refused** (`raise-refused`). From the supervisor's pane: exit 1, `only the director raises a question to the owner`, `no question raised`, no log written.
 - **Raise** (`raise`). From the director's pane, with a `--why`: exit 0, `inbox: question gh98-1 is in the owner's inbox; who waits: lane gh98's supervisor (zs1:p1)`.
 - **List** (`list`). One line: `gh98-1  question  <realcase>  waits: lane gh98's supervisor  blocks: gh98  <age>  <title>`.
-- **Show** (`show`). The ask open, its title and why, ending with how to answer it in words.
+- **Show** (`show`). The ask open, its title and why, ending with how to answer it in words, then more info.
 - **Agent refused** (`agent-refused`). `answer` with `OCTO_FEATHER_ROLE=supervisor`: exit 1, `only the owner answers an ask`, `ask gh98-1 is still open`; nothing sent to any pane, no gh call.
 - **Answer** (`answer`). As the owner (the case's command unsets `PI_CODING_AGENT` and `OCTO_FEATHER_ROLE`): exit 0, `recorded; question closed`, the comment's link, `lane gh98's supervisor woken (zs1:p1)`; one prompt to `zs1:p1` quoting the words, then one to `zd1:p1` naming the ask; gh asked once, the issue comment on #98.
 - **Show answered** (`show-answered`). The ask answered, the owner's words quoted, the comment's link.

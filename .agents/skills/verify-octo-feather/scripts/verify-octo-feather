@@ -47,7 +47,7 @@ ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
             "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
-            "prototype-compare", "prototype-call", "scratch-roots", "inbox-question")
+            "prototype-compare", "prototype-call", "scratch-roots", "inbox-question", "inbox-review")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -4954,7 +4954,8 @@ def drive_inbox_question(f: Feature) -> None:
     f.run("show", "octo-feather-inbox", "show", "gh98-1")
     f.check("show", lambda c: c.code == 0 and c.out.startswith(f"ask gh98-1: question, open\ntitle: {q}\n")
             and "why: a product call no spec answers\n" in c.out
-            and c.out.endswith("answer: in your words, octo-feather-inbox answer gh98-1 --words TEXT|-\n"))
+            and c.out.endswith("answer: in your words, octo-feather-inbox answer gh98-1 --words TEXT|-\n"
+                               "or: more info, octo-feather-inbox answer gh98-1 more-info\n"))
     f.env = base | {"OCTO_FEATHER_ROLE": "supervisor"}
     f.run("agent-refused", "octo-feather-inbox", "answer", "gh98-1", "--words", words)
     f.obs("agent-refused", "prompts", prompts())
@@ -4983,6 +4984,58 @@ def drive_inbox_question(f: Feature) -> None:
     f.check("empty-after", lambda c: c.code == 0 and c.out == empty)
     f.env = {}
     say(f"inbox-question evidence: {f.d}")
+
+
+def drive_inbox_review(f: Feature) -> None:
+    """A review link a lane sends up, in the owner's inbox (inbox#acceptance-review-link; issue 1679):
+    `octo-feather-inbox raise review` from a pane not the lane's supervisor's, then from it, then `list` and `show`
+    as the owner, over a scratch factory whose lane gh98's record names supervisor zs1:p1, issue gh98 and the
+    realcase, the director at zd1:p1; the testkit's gh first on PATH with no recording, so any forge call fails
+    and is logged; the testkit's clock at a fixed minute. Cases: features/inbox-review.md."""
+    kit = Path(f.s.repo)
+    testkit = kit / "tests" / "gate" / "kit" / "testkit"
+    sc = RUN_DIR / "scratch" / "inbox-review"
+    shutil.rmtree(sc, ignore_errors=True)
+    (sc / "bin").mkdir(parents=True)
+    (sc / "bin" / "gh").symlink_to(testkit / "gh.py")
+    lanes = sc / "state" / "octo-feather" / "lanes"
+    lanes.mkdir(parents=True)
+    (lanes / "gh98.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{REALCASE}"\nissue = "gh98"\ngoal = "g"\n'
+                                     'started_at = "2026-12-10T00:00:00Z"\n')
+    (lanes.parent / "director.toml").write_text('pane = "zd1:p1"\n')
+    store = sc / "gh"
+    store.mkdir()
+    (store / "tape.json").write_text("[]")
+    (store / "log").write_text("")
+    base = {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": "",
+            "FAKE_GH": str(store), "GH_TOKEN": "verify-token", "PYTHONPATH": str(testkit / "clock"),
+            "TESTKIT_NOW": "2026-12-11T00:10:30Z"}
+    link = "https://review.example.test/r/inbox-spec"
+    title = "Review the inbox spec"
+    raise_ = ("octo-feather-inbox", "raise", "review", "gh98", link, title, "--why", "only the owner signs off a spec")
+    said = "inbox: review gh98-1 {} the owner's inbox; who waits: lane gh98's supervisor (zs1:p1)\n"
+    f.env = base | {"HERDR_PANE_ID": "zd1:p1"}
+    f.run("raise-refused", *raise_)
+    f.check("raise-refused", lambda c: c.code == 1 and "only lane gh98's supervisor raises its review link" in c.err
+            and "no review raised" in c.err and not (lanes / "gh98.handoffs.jsonl").exists())
+    f.env = base | {"HERDR_PANE_ID": "zs1:p1"}
+    f.run("raise", *raise_)
+    f.check("raise", lambda c: c.code == 0 and c.out == said.format("is in"))
+    f.run("raise-again", *raise_)
+    f.check("raise-again", lambda c: c.code == 0 and c.out == said.format("is already in"))
+    f.env = base
+    f.run("list", "octo-feather-inbox", "list")
+    f.check("list", lambda c: c.code == 0 and len(c.out.splitlines()) == 1 and c.out.startswith(
+            f"gh98-1  approval  {REALCASE}  waits: lane gh98's supervisor  blocks: gh98  ") and c.out.endswith(f"  {title}\n"))
+    f.run("show", "octo-feather-inbox", "show", "gh98-1")
+    f.obs("show", "gh", (store / "log").read_text())
+    f.check("show", lambda c: c.code == 0 and c.out.startswith(f"ask gh98-1: approval, open\ntitle: {title}\n")
+            and "why: only the owner signs off a spec\n" in c.out
+            and c.out.endswith(f"answer: on the page the link opens, {link}\n"
+                               "or: more info, octo-feather-inbox answer gh98-1 more-info\n")
+            and "accept" not in c.out.lower() and c.o["gh"] == "")
+    f.env = {}
+    say(f"inbox-review evidence: {f.d}")
 
 
 def drive_spec_revision_init(f: Feature) -> None:
@@ -7428,6 +7481,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "result-file": drive_result_file,
     "result-missing": drive_result_missing,
     "inbox-question": drive_inbox_question,
+    "inbox-review": drive_inbox_review,
     "lane-start": drive_lane_start,
     "director-relaunch": drive_director_relaunch,
     "spec-pr": drive_spec_pr,

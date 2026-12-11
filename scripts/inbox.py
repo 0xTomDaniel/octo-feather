@@ -14,8 +14,10 @@ archived takes its log, and its asks, out of lanes/. Every read-check-append hol
 `$(octo-feather-state)/inbox.lock`: the first answer that passes wins.
 
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
-`find(asks, id)`, `raise_question(...)`, `answer_words(...)`, `now()` (the clock ages are read
-against). Standard library
+`find(asks, id)`, `raise_question(...)`, `raise_review(...)`, `answer_words(...)`, `now()` (the
+clock ages are read against). An ask's `expected` answer is one flat form (ADR 0037): `{"words":
+true}` (the owner's words) or `{"link": URL}` (taken on the page URL opens, as a spec review's
+Accept, ADR 0021); every open ask offers more info besides (inbox #answering). Standard library
 only (AGENTS.md Rules, kit scripts); how a command finds this module: scripts/correction_lanes.py.
 """
 
@@ -245,12 +247,62 @@ def raise_question(lane: str, title: str, why: list[str], evidence: list[str]) -
     nothing = "no question raised"
     director_only("raises a question to the owner", nothing)
     rec = _lane_record(lane, nothing)
+    expected: dict[str, object] = {"words": True}
+    return _raise(
+        lane, rec, Raise("question", "question", "director", expected, title, why, evidence)
+    )
+
+
+def raise_review(lane: str, link: str, title: str, why: list[str], evidence: list[str]) -> Raised:
+    """The review LINK lane LANE sends up, an approval answered on the page LINK opens (inbox
+    #kinds; Accept spec stays that page's button, ADR 0021), titled TITLE, raised, or the same one
+    already open. Only LANE's supervisor raises it (inbox #who-raises): refused, nothing raised,
+    unless HERDR_PANE_ID is the lane record's `supervisor`. That is a check on a declaration, a
+    stopgap (docs/adr/0008), as director_only's: it guards an agent's mistake, a process setting
+    the variable passes it."""
+    nothing = "no review raised"
+    if not re.fullmatch(r"https?://\S+", link):
+        msg = f"the review link must be one http(s) link, not {link!r}; {nothing}"
+        raise Refuse(msg)
+    rec = _lane_record(lane, nothing)
+    me, sup = os.environ.get("HERDR_PANE_ID", ""), rec.get("supervisor")
+    if not me or me != sup:
+        msg = (
+            f"only lane {lane}'s supervisor raises its review link: this pane is "
+            f"{me or 'unset (no HERDR_PANE_ID)'}, the lane record's supervisor is "
+            f"{sup or 'unset'}; nothing recorded, {nothing}"
+        )
+        raise Refuse(msg)
+    expected: dict[str, object] = {"link": link}
+    return _raise(
+        lane, rec, Raise("review", "approval", "supervisor", expected, title, why, evidence)
+    )
+
+
+@dataclass(frozen=True)
+class Raise:
+    """What a raise records: the gate, the ask's kind, who raised it, the answer expected (ADR
+    0037), its title (one line: whitespace runs made one space), why and evidence."""
+
+    gate: str
+    kind: str
+    by: str
+    expected: dict[str, object]
+    title: str
+    why: list[str]
+    evidence: list[str]
+
+
+def _raise(lane: str, rec: dict[str, object], r: Raise) -> Raised:
+    """R's ask for LANE (its open record REC) in the name of its supervisor, raised under the
+    lock, or the same ask (gate, title and expected answer) already open."""
+    nothing = f"no {r.gate} raised"
     got = {k: rec.get(k) for k in ("supervisor", "issue", "repository")}
     miss = [k for k, v in got.items() if not isinstance(v, str) or not v]
     if miss:
         msg = f"lane record {lane}.toml has no {', '.join(miss)} (comms #lane-record); {nothing}"
         raise Refuse(msg)
-    title, pane = _one_line(title), str(got["supervisor"])
+    title, pane = _one_line(r.title), str(got["supervisor"])
     effects = Effects(
         tracker_calls.tracker_skill(Refuse),
         tracker_calls.parent_key(str(got["issue"]), err=Refuse),
@@ -260,19 +312,20 @@ def raise_question(lane: str, title: str, why: list[str], evidence: list[str]) -
         found, _ = asks()
         mine = [a for a in found if a.lane == lane]
         for a in mine:
-            if a.state == "open" and a.gate == "question" and a.fields.title == title:
+            same = a.gate == r.gate and a.fields.title == title and a.fields.expected == r.expected
+            if a.state == "open" and same:
                 # the same ask raised twice is one ask (inbox #ask-life)
                 return Raised(a, new=False, pane=pane)
         at = _stamp(now())
         fields = Fields(
-            "question", effects.repo, lane, [lane], title, why, evidence, {"words": True}, at
+            r.kind, effects.repo, lane, [lane], title, r.why, r.evidence, r.expected, at
         )
         aid = f"{lane}-{_taken(lane, nothing) + 1}"
-        line: dict[str, object] = {"at": at, "kind": "gate", "gate": "question", "ask": aid}
-        line |= {"event": "raised", "answer": "", "by": "director", "fields": fields.json()}
+        line: dict[str, object] = {"at": at, "kind": "gate", "gate": r.gate, "ask": aid}
+        line |= {"event": "raised", "answer": "", "by": r.by, "fields": fields.json()}
         line["effects"] = {"tracker": effects.tracker, "issue": effects.issue, "repo": effects.repo}
         _append(lane, line)
-        return Raised(Ask(aid, lane, "question", fields, effects), new=True, pane=pane)
+        return Raised(Ask(aid, lane, r.gate, fields, effects), new=True, pane=pane)
 
 
 def _taken(lane: str, nothing: str) -> int:
