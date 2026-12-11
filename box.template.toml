@@ -1,0 +1,24 @@
+# The box's settings file for octo-feather's lane start (issue-lifecycle spec #lanes-start): one file per box,
+# outside the kit's tracked source, read by every `octo-feather-lane start` over the kit's defaults (the kit
+# install's gate-budget.toml), so an edit here takes effect on the next start, with no commit, merge or kit refresh.
+#
+# Put it in place (from the kit install's root):
+#   mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/octo-feather"
+#   cp box.template.toml "${XDG_CONFIG_HOME:-$HOME/.config}/octo-feather/box.toml"
+#
+# Each setting below is commented out at the kit's default, so a copy changes nothing until a line is uncommented.
+# Uncomment and edit only a setting that differs. A setting not listed here, a value of the wrong kind or range, or a
+# file that is no TOML refuses the start, naming the file, the setting and the fix. What reads each and what the start
+# says of it (its value and whether it came from this file or the kit's default): octo-feather-lane start --help.
+
+# usage_reserve: the share of the Claude account's weekly limit the lane start keeps back; a start whose course
+# passes 1 less it before the weekly reset is refused (a number from 0 to below 1).
+# usage_reserve = 0.1
+
+# lane_limit: the box's working lanes at most; at it a new lane start is refused, a parked lane taking no place (a
+# whole number, 0 or more).
+# lane_limit = 10
+
+# usage_brake_off_until: the usage refusal switched off until this time (an ISO 8601 time or a TOML date-time, UTC
+# unless it says so); from it on, the refusal applies again with no edit.
+# usage_brake_off_until = "2026-12-13T12:00:00Z"
