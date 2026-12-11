@@ -10,7 +10,7 @@ import sys
 from collections.abc import Callable
 
 import pytest
-from scratch_admission import demo, nested, reckoned, refused, spawn_refused
+from scratch_admission import covered, demo, elsewhere, nested, reckoned, refused, spawn_refused
 
 Case = Callable[..., None]
 PROBE = [
@@ -64,3 +64,15 @@ def test_nested(case: Case) -> None:
 @scoped_box
 def test_spawn_refused(case: Case) -> None:
     case(spawn_refused)
+
+
+@pytest.mark.e2e
+@scoped_box
+def test_covered(case: Case) -> None:
+    case(covered)
+
+
+@pytest.mark.e2e
+@scoped_box
+def test_elsewhere(case: Case) -> None:
+    case(elsewhere)
