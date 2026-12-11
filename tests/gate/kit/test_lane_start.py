@@ -29,6 +29,7 @@ Case = Callable[..., None]
     "issue-lifecycle#acceptance-lane-start",
     "issue-lifecycle#acceptance-lane-start-clear",
     "issue-lifecycle#acceptance-lane-start-parked",
+    "roles#acceptance-supervise-layout",
     source="tests/gate/kit/lane_start.py",
 )
 def test_lane_start_started(case: Case) -> None:
