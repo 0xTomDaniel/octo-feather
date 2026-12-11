@@ -24,7 +24,9 @@ spawned by herdr-spawn into its own real scope (an implementer's 400 MiB peak re
 with no role written (as adopted before #1621), `need --role implementer` prints the implementer's
 need, the reckoning (octo-feather-scratch --help, Memory admission) naming the hold run's
 reservation and the new agent's, then, its 15 s start window past, the agent named past it and
-the unlabelled scope named with no role written; and a spawn would start now (exit 0). With an
+the unlabelled scope named with no role written; and a spawn would start now (exit 0); the box's
+`memory` (its own factory dir, the default) names none of those scopes, each this world's (#1707).
+With an
 implementer's peak no box holds recorded, the same exits 75, short: a spawn would wait up to 2 s,
 then refuse, and the holders name the hold run.
 refused: a run of a kind of its own whose recorded memory peak no box holds waits, then is refused
@@ -108,6 +110,19 @@ def small(f: Factory, wait: int, window: int) -> str:
     return str(f.kit / "scripts" / "octo-feather-scratch")
 
 
+def unseen(s: Scratch, cmd: str, *ours: str) -> None:
+    """The box's reckoning (`memory` in its own factory dir, the default: no OCTO_FEATHER_SCRATCH)
+    names none of OURS, this world's scopes: a test's hold run and stand-ins reserve nothing there,
+    whatever its own reckoning says (#1707)."""
+    box_env = {k: v for k, v in s.env.items() if k != "OCTO_FEATHER_SCRATCH"}
+    box = subprocess.run(
+        [cmd, "memory"], env=box_env, capture_output=True, text=True, check=False
+    ).stdout
+    show(f"$ octo-feather-scratch memory (the box's factory dir)\n{box}")
+    assert box.startswith("available: "), box
+    assert not [x for x in ours if x in box], f"this world's scopes in the box's:\n{box}"
+
+
 def demo(s: Scratch) -> None:
     f = Factory(s)
     cmd = small(f, 2, WINDOW)
@@ -173,6 +188,7 @@ def demo(s: Scratch) -> None:
                 later,
                 re.MULTILINE,
             ), later
+            unseen(s, cmd, run_unit, agent_cg.rsplit("/", 1)[-1], old, "run hold", f"agent {pane} ")
         agent_line(s, cmd, "implementer", "w1:p9", HUGE)
         short = s.run([cmd, "need", "--role", "implementer"], want=75).out
         show(f"$ octo-feather-scratch need --role implementer (a peak no box holds)\n{short}")

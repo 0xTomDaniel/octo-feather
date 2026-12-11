@@ -14,7 +14,9 @@ when it ends, pass or fail, from the moment it exists. close_foreign and park_fo
 pane's shell in a probe scope octo-feather-agent-probe-<hex>.scope (a name no agent has; whose
 scope is a pane's own: herdr-comms SKILL.md, Close an agent or a lane space; #1070); the unowned
 scenarios in a scope named for no agent, octo-feather-test-<hex>.scope, never the runner's own
-(a runner adopted for pane w1:p1 would otherwise be that pane's scope).
+(a runner adopted for pane w1:p1 would otherwise be that pane's scope). Each agent scope a scenario
+makes by hand carries its factory dir, as herdr-spawn's do (ours), so the box's memory admission
+never reckons or names it (#1707).
 
 `herdr-close --park w1:p1` (#1001), the rule herdr-comms SKILL.md, Park an idle agent, states:
 park_owned (the demo), park_unowned, park_rewritten, park_refused and park_malformed drive it.
@@ -113,6 +115,14 @@ def scope_of(pid: int) -> str:
         return ""
 
 
+def ours(s: Scratch, cg: str) -> None:
+    """The scope at cgroup CG labelled with S's factory dir, as herdr-spawn labels the scopes it
+    makes (octo-feather-scratch --help, Memory admission): only this world's reckoning counts it,
+    never the box's (#1707)."""
+    mine = os.path.realpath(s.env["OCTO_FEATHER_SCRATCH"]).encode()
+    os.setxattr(f"/sys/fs/cgroup{cg}", "user.octo-feather.factory", mine)
+
+
 def stop(*cgroups: str) -> None:
     """The scopes at CGROUPS stopped, any still there."""
     for cg in cgroups:
@@ -163,6 +173,7 @@ def probe(
         job = read_pid(job_file)
         assert scope_of(job) == scope_of(shell.pid), (scope_of(job), scope_of(shell.pid))
         assert scope_of(job).endswith(f"/{unit}"), scope_of(job)
+        ours(s, scope_of(job))
         yield unit, shell.pid, job
     finally:
         shell.kill()
@@ -344,6 +355,7 @@ def close_owned(s: Scratch) -> None:
         job = int(job_file.read_text())
         cg = scope_of(shell.pid)
         assert cg.endswith(f"/{unit}"), cg
+        ours(s, cg)
         assert scope_of(job) == cg, (scope_of(job), cg)
         pane = {"name": "", "pane_id": "w1:p1", "workspace_id": "w1", "tab_id": "w1:t1"}
         world(s, {"w1:p1": pane | {"agent_status": "none", "shell_pid": shell.pid}})
@@ -462,6 +474,7 @@ def park_owned(s: Scratch) -> None:
         pi, job = read_pid(pi_file), read_pid(job_file)
         cg = scope_of(shell.pid)
         assert cg.endswith(f"/{unit}"), cg
+        ours(s, cg)
         assert scope_of(job) == cg, (scope_of(job), cg)
         agents = {"w1:p1": PANE | {"agent_status": "idle", "shell_pid": shell.pid, "pi_pid": pi}}
         d = world(s, agents | {"w1:p9": PEER | {"agent_status": "idle"}})
@@ -761,6 +774,7 @@ def close_unreadable(s: Scratch) -> None:
         pi = read_pid(pi_file)
         cg = scope_of(shell.pid)
         assert cg.endswith(f"/{unit}"), cg
+        ours(s, cg)
         if Path(f"/sys/fs/cgroup{cg}/memory.peak").exists():  # the premise unmet: skipped (77)
             show(f"skipped: this user manager gives {cg} the memory controller anyway")
             sys.exit(77)
