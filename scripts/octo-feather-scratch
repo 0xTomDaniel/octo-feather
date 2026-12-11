@@ -158,7 +158,9 @@ Memory need (#1611): a KIND run's, the largest memory_peak among KIND's lines th
 ended in the last RECENT days, else the latest such line, plus MARGIN, named with its line's
 number in PEAKS; with no such line, the seeded default of gate-budget.toml's [memory_need] table:
 its KIND key when it has one and [oom_score_adj] has none (#1624: gate-select, gate-fast), else
-run. A ROLE agent's, the same over ROLE's agent lines (by at), never below the seeded default of
+run. A ROLE agent's, the same over ROLE's agent lines (by at) but their median (of an even count,
+the upper middle line), not the largest (#1683: a scope's peak counts what ran in it, and a few
+agents whose scopes held gate runs set no role's need), never below the seeded default of
 ROLE's class in [oom_score_adj] (as herdr-spawn reads it: herdr_scope.py role_class), which it is
 with no line (#1621: a short-lived spawn records about 194 MiB, a working implementer peaked at
 486 MiB). Where the seeded defaults come from: that table's comment.
@@ -821,6 +823,14 @@ def largest(ps: list[T], of: Callable[[T], int]) -> tuple[T, int]:
     return (max(recent, key=of), len(recent)) if recent else (ps[-1], 0)
 
 
+def median(ps: list[T], of: Callable[[T], int]) -> tuple[T, int]:
+    """The median by OF of PS that ended in the last RECENT seconds (of an even count, the upper
+    of the two middle ones: a line's own peak), and how many did; when none did, the latest of PS,
+    and 0."""
+    recent = sorted((p for p in ps if p.end >= time.time() - RECENT), key=of)
+    return (recent[len(recent) // 2], len(recent)) if recent else (ps[-1], 0)
+
+
 def budget(key: str, table: str | None = None) -> tuple[int, str]:
     """KEY's whole number above 0 in the kit's gate-budget.toml (in TABLE, when given), and '',
     or 0 and why it has none."""
@@ -895,9 +905,9 @@ def role_need(role: str) -> tuple[int, str]:
     ps = [p for p in agent_peaks() if p.role == role]
     if not ps:
         return floor, f"{default}; no {role} agent's peak in {where}"
-    top, count = largest(ps, lambda p: p.memory)
+    top, count = median(ps, lambda p: p.memory)
     within = (
-        f"the largest of {count} {role} agent{'s' * (count > 1)} in the last 7 days"
+        f"the median of {count} {role} agent{'s' * (count > 1)} in the last 7 days"
         if count
         else f"the latest {role} agent (none in the last 7 days)"
     )
