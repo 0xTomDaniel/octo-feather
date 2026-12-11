@@ -9,12 +9,16 @@ import pytest
 from agent_scope import (
     close_foreign,
     close_owned,
+    close_peak,
+    close_space_peaks,
     close_unowned,
+    close_unreadable,
     oom_one_child,
     park_foreign,
     park_malformed,
     park_owned,
     park_refused,
+    park_rewritten,
     park_unowned,
     spawn_no_manager,
     spawn_preferred,
@@ -87,6 +91,12 @@ def test_park_unowned(case: Case) -> None:
 
 @pytest.mark.e2e
 @linux
+def test_park_rewritten(case: Case) -> None:
+    case(park_rewritten)
+
+
+@pytest.mark.e2e
+@linux
 def test_park_refused(case: Case) -> None:
     case(park_refused)
 
@@ -95,3 +105,21 @@ def test_park_refused(case: Case) -> None:
 @linux
 def test_park_malformed(case: Case) -> None:
     case(park_malformed)
+
+
+@pytest.mark.e2e
+@linux
+def test_close_peak(case: Case) -> None:
+    case(close_peak)
+
+
+@pytest.mark.e2e
+@linux
+def test_close_space_peaks(case: Case) -> None:
+    case(close_space_peaks)
+
+
+@pytest.mark.e2e
+@linux
+def test_close_unreadable(case: Case) -> None:
+    case(close_unreadable)

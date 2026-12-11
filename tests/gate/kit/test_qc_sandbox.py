@@ -9,12 +9,15 @@ from qc_sandbox import (
     blocking_stdio,
     by_hand,
     live_survivor,
+    merge_remake,
     nested,
     network,
     reaped,
     refused_host,
     same_session,
+    slow_which,
     srt_missing,
+    vanished,
 )
 
 Case = Callable[..., None]
@@ -24,6 +27,11 @@ pytestmark = pytest.mark.skipif(sys.platform == "darwin", reason="the qc sandbox
 @pytest.mark.e2e  # real srt and namespaces (quality spec #test-kinds)
 def test_by_hand(case: Case) -> None:
     case(by_hand)
+
+
+@pytest.mark.e2e  # real srt and namespaces (quality spec #test-kinds)
+def test_slow_which(case: Case) -> None:
+    case(slow_which)
 
 
 def test_srt_missing(case: Case) -> None:
@@ -63,3 +71,13 @@ def test_live_survivor(case: Case) -> None:
 @pytest.mark.e2e  # real srt and namespaces, two runs of one session at once
 def test_same_session(case: Case) -> None:
     case(same_session)
+
+
+@pytest.mark.e2e  # real srt, namespaces and GNU find
+def test_vanished(case: Case) -> None:
+    case(vanished)
+
+
+@pytest.mark.e2e  # real srt and namespaces, a real git merge remake beside the run
+def test_merge_remake(case: Case) -> None:
+    case(merge_remake)

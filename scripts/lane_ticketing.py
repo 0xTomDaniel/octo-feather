@@ -597,12 +597,42 @@ def cmd_tickets(args: list[str]) -> int:
     return 1 if bad else 0
 
 
+# An integration merge's subject, as `git merge --no-ff --no-edit` (octo-feather-integrate) writes it: the worker branch, the lane branch.
+INTEGRATION = re.compile(r"Merge (?:remote-tracking )?branch '([^']+)' into (\S+)")
+
+
+def shipped(lane: str, head: str) -> set[str]:
+    """The number in each worker branch's own key that lane LANE integrated in HEAD's history (issue-lifecycle
+    #gates-pr-line): each merge into the lane branch (LANE, or <prefix>/LANE) of a branch <LANE>-<own key> (gh1528-1536,
+    gh1527-t1625, eng-123-eng-124), its own key's first digits (1536, 1625, 124)."""
+    p = subprocess.run(["git", "log", "--merges", "--format=%s", f"{head}^{{commit}}", "--"], capture_output=True,
+                       text=True, stdin=subprocess.DEVNULL, check=False)
+    if p.returncode:
+        raise Refuse(f"{head} is not a commit here ({(p.stderr.strip().splitlines() or ['git log failed'])[-1]}): run in the "
+                     "lane worktree, or pass --head the merged PR's head, fetched")
+    nums: set[str] = set()
+    for subject in p.stdout.splitlines():
+        m = INTEGRATION.fullmatch(subject)
+        if m and m.group(2).rsplit("/", 1)[-1] == lane and m.group(1).rsplit("/", 1)[-1].startswith(lane + "-"):
+            n = re.search(r"\d+", m.group(1).rsplit("/", 1)[-1][len(lane) + 1:])
+            nums |= {n.group().lstrip("0")} if n else set()
+    return nums
+
+
 def cmd_done(args: list[str]) -> int:
+    head = "HEAD"
+    if "--head" in args and args.index("--head") + 1 < len(args):
+        i = args.index("--head")
+        args, head = args[:i] + args[i + 2:], args[i + 1]
     if len(args) != 1 or not args[0].strip():
-        raise Refuse(f"usage: octo-feather-lane done PARENT (the lane's parent ticket key, e.g. 40 or ENG-123; got {' '.join(args) or 'nothing'})")
+        raise Refuse(f"usage: octo-feather-lane done PARENT [--head REV] (the lane's parent ticket key, e.g. 40 or ENG-123; got {' '.join(args) or 'nothing'})")
     d = issue_view(args[0], err=Refuse)
     parent = d["key"]
-    keys = sorted(set(d["children"]), key=key_order) + [parent]   # the parent last: it is done when its tickets are
+    nums = shipped(tracker("lane-key", parent, err=Refuse).strip(), head)
+    kids = sorted(set(d["children"]), key=key_order)
+    num = {k: (re.findall(r"\d+", k) or [""])[-1].lstrip("0") for k in kids}
+    unshipped = [k for k in kids if num[k] not in nums]
+    keys = [k for k in kids if num[k] in nums] + [parent]   # the parent last: it is done when its tickets are
     failed = []
     for k in keys:
         try:
@@ -614,8 +644,9 @@ def cmd_done(args: list[str]) -> int:
         except Refuse as e:
             failed.append(f"  - {k}: {e}")
     if failed:
-        raise Refuse(f"{parent}: {len(failed)} of {len(keys)} not done:\n" + "\n".join(failed) + "\nrerun `octo-feather-lane done " + parent + "` after the fix (issue-done leaves a done ticket as it is)")
-    print(f"{parent}: parent and {len(keys) - 1} tickets done")
+        raise Refuse(f"{parent}: {len(failed)} of {len(keys)} not done:\n" + "\n".join(failed) + "\nrerun `octo-feather-lane done " + parent + (f" --head {head}" if head != "HEAD" else "") + "` after the fix (issue-done leaves a done ticket as it is)")
+    left = f"; {len(unshipped)} not shipped (no worker branch of it integrated), left as they are: {', '.join(unshipped)}" if unshipped else ""
+    print(f"{parent}: parent and {len(keys) - 1} tickets done{left}")
     return 0
 
 
@@ -1019,13 +1050,22 @@ error records nothing.
 The limit: it proves a load, never that the skill was applied, nor that the line named the right skills; review
 judges those.
 
-  octo-feather-lane done PARENT    the lane's close (spec issue-lifecycle #gates-pr-line): move
-                                   every ticket of PARENT, then PARENT, to done
+  octo-feather-lane done PARENT [--head REV]
+                                   the lane's close (spec issue-lifecycle #gates-pr-line): move
+                                   every ticket of PARENT the lane shipped, then PARENT, to done
 
-`done` runs the tracker skill's `issue-done` on each sub-issue `issue-view PARENT` lists, then
-on PARENT, whether or not the tracker already did (one already done stays as it is), reads each
-back with `issue-view` and prints `<key>: done`. A ticket that fails or does not read done is
-named with its reason on stderr, after the others were tried; exit 1, rerun after the fix.
+`done` runs the tracker skill's `issue-done` on each sub-issue `issue-view PARENT` lists that the
+lane shipped, then on PARENT, whether or not the tracker already did (one already done stays as
+it is), reads each back with `issue-view` and prints `<key>: done`. A sub-issue the lane shipped
+is one whose worker branch the lane integrated: a merge in REV's history (default HEAD; `merge`
+passes the merged head) titled `Merge branch '<lane key>-<own key>' into <lane key>` (or
+<prefix>/<lane key>), as `just integrate` merges a branch, its own key's first digits those of the
+sub-issue's key (gh1528-1536: 1536; gh1527-t1625: 1625; eng-123-eng-124: ENG-124). A worker
+commit integrated by its SHA (cherry-picked) names no branch: its sub-issue reads not shipped.
+Every other sub-issue is left as it is and named in the last line, `not shipped ... left as they
+are: <keys>`; the close message lists each still open as left open. REV not a commit here refuses
+before any move. A ticket that fails or does not read done is named with its reason on stderr,
+after the others were tried; exit 1, rerun after the fix.
 
 """,
 }

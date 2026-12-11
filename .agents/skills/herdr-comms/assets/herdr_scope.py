@@ -1,29 +1,42 @@
 #!/usr/bin/env python3
-"""herdr_scope.py adopt PANE ROLE | close TAB|SPACE | park PANE: an agent's own systemd user scope
-(#1000), and parking it (#1001).
+"""herdr_scope.py adopt PANE ROLE NAME | close TAB|SPACE | park PANE: an agent's own systemd user
+scope (#1000), and parking it (#1001).
 
 The rule (the scoped launch, owned teardown, unowned panes, the no-manager refusal and the
 macOS limit; park's metadata and refusals): herdr-comms SKILL.md, Spawn an agent, Close an agent
 or a lane space, and Park an idle agent.
 
-adopt PANE ROLE (herdr-spawn's step, before agent start): PANE's shell adopted into a new scope
+adopt PANE ROLE NAME (herdr-spawn's step, before agent start): PANE's shell adopted into a new scope
 octo-feather-agent-PANE-<hex>.scope, waited until active, with ROLE's out-of-memory preference
 (#1557: its oom_score_adj on every member, the scope's OOMPolicy=continue; what each means:
-herdr-comms SKILL.md, Spawn an agent). Exit 0 scoped, or unscoped on macOS; 69 the Linux
-refusal, busctl's own error or the preference not set, and the need on stderr; 76 Herdr's answer
-malformed; Herdr's own exit when it fails. Closing the tab is the caller's.
+herdr-comms SKILL.md, Spawn an agent), and ROLE, the agent's NAME and its start time written on its
+cgroup (ROLE_ATTR, NAME_ATTR, STARTED_ATTR), where octo-feather-scratch reads them for its memory
+reservations and holders (its --help, Memory admission; #1621). Exit 0 scoped, or unscoped on macOS;
+69 the Linux refusal, busctl's own error, the preference or the labels not set, and the need on
+stderr; 76 Herdr's answer malformed; Herdr's own exit when it fails. Closing the tab is the
+caller's.
 
 close TAB|SPACE (herdr-close's plain close): prints `tab=|space=ID ..._close_rc=RC killed=N
-[unowned=PANE,...]` and exits RC, Herdr's close status; closed, each herdr-spawn agent's Herdr
-extension dir goes (herdr-pi/SESSION in the state dir), and its scratch root, its TMPDIR
+[memory_peak=PANE=BYTES|unreadable,...] [unowned=PANE,...]` and exits RC, Herdr's close status;
+closed, each herdr-spawn agent's Herdr extension dir goes (herdr-pi/SESSION in the state dir), and
+its scratch root, its TMPDIR
 (`octo-feather-scratch close SESSION`; park keeps it: `octo-feather-scratch park SESSION`). A Herdr
 answer that fails or breaks the shape below stops it before anything is closed: Herdr's exit, or 76
 for a malformed one. Before the close it reads each closed pane's agent (its name from `herdr agent
 get`, its role and session from its Pi process, as park reads them); once Herdr's close succeeded,
 it hands them to `octo-feather-handoff close --caller HERDR_PANE_ID`, and names on stderr a caller
 owning no log (the rule: herdr-comms SKILL.md, Close an agent or a lane space).
+memory_peak= (#1605): each owned pane's agent scope's cgroup v2 memory.peak, read before Herdr's
+close (a scope emptied by it is collected, its cgroup gone), the most memory the agent (Pi and its
+tools; its runs have scopes of their own) held at once. Each is appended to the scratch peaks file
+as one agent line, ended close or park (`octo-feather-scratch agent-peak`; the file and the line:
+its --help, Space), the agent's role and session as park reads them, its class the oom_score_adj
+table's (oom_adj). None is recorded, the pane and why named on stderr, for a memory.peak unreadable
+(a kernel before 5.19, no memory controller: `unreadable` in the line), a pane with no herdr-spawn
+Pi with a role, or a line the scratch command refused; nor for an unowned pane (unowned=).
 
-park PANE (herdr-close --park): close's report on stderr, nothing on stdout, and exits close's
+park PANE (herdr-close --park): close's report (its memory peaks recorded ended park) on stderr,
+nothing on stdout, and exits close's
 status; it hands the parked line to `octo-feather-handoff park --caller HERDR_PANE_ID` (when:
 comms spec #roles-park; which log takes it: its --help), and names on stderr, with the line, a
 park no log takes; what it reads and its refusals: herdr-comms SKILL.md, Park an idle agent.
@@ -54,6 +67,14 @@ from typing import TextIO, cast
 BAD_ANSWER = 76  # EX_PROTOCOL
 REFUSED = 69  # EX_UNAVAILABLE
 PREFIX = "octo-feather-agent-"
+# A run's own scope (octo-feather-scratch --help, Run scope), and the extended attribute on its
+# cgroup naming the agent scope it is bound to (that scope's cgroup path), written as it starts.
+RUN_SCOPE = re.compile(r"octo-feather-run-[a-z][a-z0-9-]*-[0-9a-f]{8}\.scope")
+BOUND = "user.octo-feather.agent"
+# The extended attributes on an agent scope's cgroup naming its role, its Herdr name and when it
+# started (seconds since the epoch), written by adopt.
+ROLE_ATTR, NAME_ATTR = "user.octo-feather.role", "user.octo-feather.name"
+STARTED_ATTR = "user.octo-feather.started"
 ENVELOPE = {"id", "result"}
 # Herdr 0.9.5 PaneInfo: its fields, and the required ones.
 PANE_FIELDS = {
@@ -278,40 +299,81 @@ def scope_of(pid: int, pane: str) -> str | None:
     """The scope PID runs in (its cgroup v2 path) when it is PANE's own, the unit adopt names for
     PANE under this user's own manager (the rule: herdr-comms SKILL.md, Close an agent or a lane
     space), else None: an unowned process, one gone, or no /proc (macOS)."""
+    return agent_scope(pid, re.escape(pane))
+
+
+def agent_scope(pid: int, pane: str = r"[^/]+") -> str | None:
+    """The agent scope PID runs in (its cgroup v2 path): adopt's unit for a pane PANE matches (a
+    regex; any pane by default) under this user's own manager, else None (as scope_of). A PID in
+    a run scope (RUN_SCOPE) runs in the agent scope that run is bound to: its BOUND attribute,
+    read from the cgroup itself, so no user manager is asked (a qc sandbox reaches none)."""
     try:
         lines = Path(f"/proc/{pid}/cgroup").read_text().splitlines()
     except OSError:
         return None
     path = next((x[3:] for x in lines if x.startswith("0::")), "")
+    mine = f"/user@{os.getuid()}.service/"
+    if mine in path and RUN_SCOPE.fullmatch(path.rsplit("/", 1)[-1]):
+        try:
+            path = os.getxattr(f"/sys/fs/cgroup{path}", BOUND).decode()
+        except OSError:
+            return None  # a run bound to no agent scope
     name = path.rsplit("/", 1)[-1]
-    mine = f"/user@{os.getuid()}.service/" in path
-    own = re.fullmatch(re.escape(f"{PREFIX}{pane}-") + r"[0-9a-f]{8}\.scope", name)
-    return path if mine and own else None
+    own = re.fullmatch(re.escape(PREFIX) + pane + r"-[0-9a-f]{8}\.scope", name)
+    return path if mine in path and own else None
 
 
-def oom_adj(role: str) -> tuple[int, str]:
+def bind(run: str, agent: str) -> str:
+    """The run scope at cgroup RUN recorded as bound to the agent scope at cgroup AGENT, where
+    agent_scope reads it with no manager (BOUND): '' or why not."""
+    try:
+        os.setxattr(f"/sys/fs/cgroup{run}", BOUND, agent.encode())
+    except OSError as e:
+        return f"{BOUND} on {run.rsplit('/', 1)[-1]}: {e}"
+    return ""
+
+
+def oom_adj(role: str, *, exact: bool = False) -> tuple[int, str]:
     """ROLE's oom_score_adj from the kit's gate-budget.toml table (OOM_TABLE), and '', or 0 and
     why it has none. The whole table is checked on every read, so a bad value is refused at the
-    next spawn of any role, not only its own; a table with no worker is refused."""
+    next spawn of any role, not only its own; a table with no worker is refused, and, when EXACT
+    (a class no role falls back from: run), one without ROLE."""
+    values, bad = oom_table()
+    if bad:
+        return 0, bad
+    if exact and role not in values:
+        return 0, f"gate-budget.toml [{OOM_TABLE}]: no {role}"
+    return values[role if role in values else "worker"], ""
+
+
+def role_class(role: str) -> tuple[str, str]:
+    """ROLE's class in the oom_score_adj table, the entry oom_adj takes its value from (its own,
+    else worker), and '', or '' and why the table is refused."""
+    values, bad = oom_table()
+    return ("", bad) if bad else (role if role in values else "worker", "")
+
+
+def oom_table() -> tuple[dict[str, int], str]:
+    """The kit's gate-budget.toml table (OOM_TABLE), and '', or {} and why it is refused."""
     import tomllib  # noqa: PLC0415 (Linux only: macOS's python3 may predate tomllib)
 
     where = f"gate-budget.toml [{OOM_TABLE}]"
     try:
         d = tomllib.loads((KIT / "gate-budget.toml").read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as e:
-        return 0, f"{where}: {e}"
+        return {}, f"{where}: {e}"
     # Checked by hand, not a schema library: the kit's scripts stay standard-library-only
     # (module docstring; AGENTS.md Rules), and this runs under an agent's own python3.
     table = d.get(OOM_TABLE)
     if not isinstance(table, dict):
-        return 0, f"{where}: no such table"
+        return {}, f"{where}: no such table"
     values = cast("dict[str, object]", table)
     for key, v in sorted(values.items()):
         if not isinstance(v, int) or isinstance(v, bool) or not OOM_FLOOR < v <= OOM_TOP:
-            return 0, f"{where} {key} = {v!r}: not an integer above {OOM_FLOOR}, at most {OOM_TOP}"
+            return {}, f"{where} {key} = {v!r}: not an integer above {OOM_FLOOR}, at most {OOM_TOP}"
     if "worker" not in values:
-        return 0, f"{where}: no worker (the value of every role it does not name)"
-    return cast("int", values[role if role in values else "worker"]), ""
+        return {}, f"{where}: no worker (the value of every role it does not name)"
+    return cast("dict[str, int]", values), ""
 
 
 def prefer(pids: list[int], adj: int) -> str:
@@ -327,11 +389,11 @@ def prefer(pids: list[int], adj: int) -> str:
     return ""
 
 
-def adopt(pane: str, role: str) -> int:
-    """PANE's shell into a new agent scope with ROLE's out-of-memory preference (module
-    docstring). The one place an agent's launch is decided: macOS unscoped; on Linux a failed
-    adoption refuses, the one branch that could become an unscoped launch (owner question open,
-    #1000)."""
+def adopt(pane: str, role: str, name: str) -> int:
+    """PANE's shell into a new agent scope with ROLE's out-of-memory preference, labelled with
+    ROLE and NAME (module docstring). The one place an agent's launch is decided: macOS unscoped;
+    on Linux a failed adoption refuses, the one branch that could become an unscoped launch (owner
+    question open, #1000)."""
     if platform.system() == "Darwin":
         return 0
     pid = shell_pid(pane)
@@ -343,30 +405,10 @@ def adopt(pane: str, role: str) -> int:
     if bad:
         return unpreferred(bad)
     if pid is not None:
-        # systemd-run cannot adopt a running pid, and agent start types `pi ARGS` itself: so
-        # systemd's own D-Bus StartTransientUnit with PIDs. It only queues the job: wait until
-        # the shell is a member, or what it starts next escapes.
-        call = ["busctl", "--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1"]
-        call += ["org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))"]
-        call += [unit, "fail", "4", "PIDs", "au", "1", str(pid), "CollectMode", "s"]
-        call += ["inactive-or-failed", "TimeoutStopUSec", "t", "10000000"]
-        # A member the kernel kills for memory ends alone; Pi and the scope live on (systemd's
-        # DefaultOOMPolicy=stop would stop the whole scope): director's ruling on #1557.
-        call += ["OOMPolicy", "s", "continue", "0"]
-        try:
-            p = subprocess.run(call, capture_output=True, text=True, check=False)
-            why = (
-                "" if p.returncode == 0 else f"busctl: {(p.stderr or p.stdout).strip() or 'failed'}"
-            )
-        except OSError as e:
-            why = f"busctl: {e}"
+        # systemd-run cannot adopt a running pid, and agent start types `pi ARGS` itself.
+        why = start_scope(unit, [pid])
         if not why:
-            for _ in range(50):
-                active = ["systemctl", "--user", "is-active", "-q", unit]
-                if subprocess.run(active, check=False).returncode == 0:
-                    return sweep(pid, pane, unit, adj)
-                time.sleep(0.1)
-            why = f"{unit} never became active"
+            return sweep(pid, pane, unit, adj, (role, name, str(int(time.time()))))
     uid = os.getuid()
     sys.stderr.write(
         f"herdr-spawn: could not start the agent in its own systemd user scope ({why}); it needs a"
@@ -376,18 +418,58 @@ def adopt(pane: str, role: str) -> int:
     return REFUSED
 
 
-def sweep(pid: int, pane: str, unit: str, adj: int) -> int:
-    """ADJ on every member of UNIT, PID's new scope (any forked before PID had it); 0, or the
-    refusal."""
+def start_scope(unit: str, pids: list[int], extra: tuple[tuple[str, ...], ...] = ()) -> str:
+    """UNIT started as a transient scope holding PIDS, through systemd's own D-Bus
+    StartTransientUnit (the PIDs adopt and a run start already running), with EXTRA properties
+    beside its own (each: name, D-Bus signature, its values as busctl takes them), and waited
+    until active: '' or why not (busctl's own error, or never active)."""
+    props = [("PIDs", "au", str(len(pids)), *map(str, pids))]
+    props += [("CollectMode", "s", "inactive-or-failed"), ("TimeoutStopUSec", "t", "10000000")]
+    # A member the kernel kills for memory ends alone; Pi and the scope live on (systemd's
+    # DefaultOOMPolicy=stop would stop the whole scope): director's ruling on #1557.
+    props += [("OOMPolicy", "s", "continue"), *extra]
+    call = ["busctl", "--user", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1"]
+    call += ["org.freedesktop.systemd1.Manager", "StartTransientUnit", "ssa(sv)a(sa(sv))"]
+    call += [unit, "fail", str(len(props)), *(x for p in props for x in p), "0"]
+    try:
+        p = subprocess.run(call, capture_output=True, text=True, check=False)
+    except OSError as e:
+        return f"busctl: {e}"
+    if p.returncode != 0:
+        return f"busctl: {(p.stderr or p.stdout).strip() or 'failed'}"
+    # It only queues the job: wait until the PIDs are members, or what they start next escapes.
+    for _ in range(50):
+        active = ["systemctl", "--user", "is-active", "-q", unit]
+        if subprocess.run(active, check=False).returncode == 0:
+            return ""
+        time.sleep(0.1)
+    return f"{unit} never became active"
+
+
+def sweep(pid: int, pane: str, unit: str, adj: int, labels: tuple[str, str, str]) -> int:
+    """ADJ on every member of UNIT, PID's new scope (any forked before PID had it), and LABELS,
+    its role, name and start time, on its cgroup; 0, or the refusal."""
     cg = scope_of(pid, pane) or ""
     try:
         pids = Path(f"/sys/fs/cgroup{cg}/cgroup.procs").read_text().split() if cg else []
     except OSError:
         pids = []
     bad = prefer([int(x) for x in pids], adj) if cg.endswith(f"/{unit}") else ""
-    if not bad:
+    if bad:
+        return unpreferred(bad)
+    if not cg.endswith(f"/{unit}"):
         return 0
-    return unpreferred(bad)
+    try:
+        for attr, v in zip((ROLE_ATTR, NAME_ATTR, STARTED_ATTR), labels, strict=True):
+            os.setxattr(f"/sys/fs/cgroup{cg}", attr, v.encode())
+    except OSError as e:
+        sys.stderr.write(
+            f"herdr-spawn: could not write {ROLE_ATTR}, {NAME_ATTR}, {STARTED_ATTR} on {unit}"
+            f" ({e}); not started unlabelled, or octo-feather-scratch's memory admission could not"
+            " reckon it\n"
+        )
+        return REFUSED
+    return 0
 
 
 def unpreferred(bad: str) -> int:
@@ -413,17 +495,22 @@ def close(target: str, out: TextIO = sys.stdout, *, parked: bool = False) -> int
     scopes: list[str] = []
     unowned: list[str] = []
     sessions: list[str] = []
+    peaks: list[Peak] = []
     for p in shown:
         info = process_info(p.pane_id)
         pid = info.shell_pid
         got = pi_session(info)  # a herdr-spawn session, as park reads it
-        if got and environ(got[0].pid).get("OCTO_FEATHER_SESSION_ID") == got[1]:
-            sessions += [got[1]] if SESSION.fullmatch(got[1]) else []
+        env = environ(got[0].pid) if got else {}
+        agent = ("", "")  # its role and session
+        if got and env.get("OCTO_FEATHER_SESSION_ID") == got[1] and SESSION.fullmatch(got[1]):
+            sessions.append(got[1])
+            agent = (env.get("OCTO_FEATHER_ROLE", ""), got[1])
         cg = scope_of(pid, p.pane_id) if pid is not None else None
         if cg is None:
             unowned.append(p.pane_id)
         else:
             scopes.append(cg)
+            peaks.append(peak_of(p.pane_id, cg, *agent))
     verb = ["tab", "close"] if kind == "tab" else ["workspace", "close"]
     rc = subprocess.run(["herdr", *verb, target], capture_output=True, check=False).returncode  # noqa: S607
     killed = 0
@@ -445,9 +532,59 @@ def close(target: str, out: TextIO = sys.stdout, *, parked: bool = False) -> int
     if rc == 0 and sessions and not parked:
         scratch = [str(KIT / "scripts" / "octo-feather-scratch"), "close", *sessions]
         subprocess.run(scratch, stdout=subprocess.DEVNULL, check=False)
-    report = f"{kind}={target} {kind}_close_rc={rc} killed={killed}"
+    report = f"{kind}={target} {kind}_close_rc={rc} killed={killed}{peaks_field(peaks)}"
     out.write(report + (f" unowned={','.join(unowned)}" if unowned else "") + "\n")
+    out.flush()
+    record_peaks(peaks, "park" if parked else "close")
     return rc
+
+
+@dataclass(frozen=True)
+class Peak:
+    """An owned pane's agent scope and its memory.peak (module docstring, close)."""
+
+    pane: str
+    scope: str  # its unit
+    role: str  # its herdr-spawn Pi's, '' with none
+    session: str
+    peak: int | None  # bytes, None when unreadable
+    why: str  # why unreadable
+
+
+def peak_of(pane: str, cg: str, role: str, session: str) -> Peak:
+    """PANE's agent scope at cgroup CG with its memory.peak, read now."""
+    unit = cg.rsplit("/", 1)[-1]
+    try:
+        peak = int(Path(f"/sys/fs/cgroup{cg}/memory.peak").read_text())
+    except (OSError, ValueError) as e:
+        return Peak(pane, unit, role, session, None, str(e))
+    return Peak(pane, unit, role, session, peak, "")
+
+
+def peaks_field(peaks: list[Peak]) -> str:
+    """The close line's memory_peak= field for PEAKS, '' with none (module docstring, close)."""
+    shown = (f"{x.pane}={'unreadable' if x.peak is None else x.peak}" for x in peaks)
+    return f" memory_peak={','.join(shown)}" if peaks else ""
+
+
+def record_peaks(peaks: list[Peak], ended: str) -> None:
+    """Each of PEAKS appended to the scratch peaks file, ENDED close or park; each not recorded
+    named on stderr with why (module docstring, close)."""
+    for p in peaks:
+        cls, why = role_class(p.role) if p.role else ("", "no herdr-spawn Pi with a role in it")
+        if p.peak is None:
+            why = (
+                f"{p.scope} memory.peak unreadable ({p.why}; Linux 5.19 or later with the memory"
+                " controller has it)"
+            )
+        if not why:
+            call = [str(KIT / "scripts" / "octo-feather-scratch"), "agent-peak", f"--role={p.role}"]
+            call += [f"--class={cls}", f"--pane={p.pane}", f"--session={p.session}"]
+            call += [f"--scope={p.scope}", f"--memory-peak={p.peak}", f"--ended={ended}"]
+            if subprocess.run(call, check=False).returncode != 0:
+                why = "octo-feather-scratch agent-peak refused it (above)"
+        if why:
+            sys.stderr.write(f"herdr-close: {p.pane}'s memory peak not recorded: {why}\n")
 
 
 def found(answer: object, where: str, key: str, fields: set[str], need: str) -> str:
@@ -496,11 +633,14 @@ def live_members(cg: str, own: set[int]) -> list[str]:
 
 
 def pi_session(info: ProcessInfo) -> tuple[Process, str] | None:
-    """The foreground process launched with `--session-id S`, and S."""
+    """The foreground process launched with `--session-id S`, and S; or, its argv rewritten to
+    `pi` (Pi's own title, #1543), the one whose own environ names S (OCTO_FEATHER_SESSION_ID)."""
     for p in info.foreground:
         argv = list(p.argv)
         if "--session-id" in argv[:-1]:
             return p, argv[argv.index("--session-id") + 1]
+        if argv == ["pi"] and environ(p.pid).get("OCTO_FEATHER_SESSION_ID"):
+            return p, environ(p.pid)["OCTO_FEATHER_SESSION_ID"]
     return None
 
 
@@ -518,7 +658,18 @@ def park(pane: str) -> int:
     got = pi_session(info)
     env = environ(got[0].pid) if got else {}
     if got is None or env.get("OCTO_FEATHER_SESSION_ID") != got[1]:
-        sys.stderr.write(f"herdr-close: no herdr-spawn Pi session in {pane}; not parked\n")
+        seen = "; ".join(
+            f"pid {p.pid} argv: {' '.join(p.argv)} (OCTO_FEATHER_SESSION_ID"
+            f" {environ(p.pid).get('OCTO_FEATHER_SESSION_ID') or 'unset'})"
+            for p in info.foreground
+        )
+        sys.stderr.write(
+            f"herdr-close: no herdr-spawn Pi session in {pane}; not parked: looked for its own Pi"
+            " process (argv `--session-id S`, or argv `pi` as Pi rewrites it) with"
+            " OCTO_FEATHER_SESSION_ID=S in that process's own environment; found"
+            f" {seen or 'no foreground process'}. Fix: start the agent with herdr-spawn, or leave"
+            " it running or close it with herdr-close\n"
+        )
         return NOT_SPAWNED
     pi, session = got
     workspace = pane.split(":", 1)[0]
@@ -633,7 +784,7 @@ def close_recorded(target: str) -> int:
 
 
 def main() -> int:
-    want = 4 if sys.argv[1:2] == ["adopt"] else 3
+    want = 5 if sys.argv[1:2] == ["adopt"] else 3
     if len(sys.argv) != want or sys.argv[1] not in ("adopt", "close", "park"):
         sys.stderr.write(__doc__ or "")
         return 64
@@ -643,7 +794,7 @@ def main() -> int:
     )
     try:
         if verb == "adopt":
-            return adopt(arg, sys.argv[3])
+            return adopt(arg, sys.argv[3], sys.argv[4])
         return {"close": close_recorded, "park": park}[verb](arg)
     except HerdrFailedError as e:
         sys.stderr.write(f"{who}: {e}; {after}\n")

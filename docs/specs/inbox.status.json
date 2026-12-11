@@ -1,0 +1,131 @@
+{
+  "spec": "inbox.spec.html",
+  "accepted_commit": "3c504a590d92338746336ee07ad2d2f778c6c567",
+  "prior_at": "1fcbfc58103d743bf6d2476f40c035834b9011e3",
+  "criteria": {
+    "acceptance-inbox-lists": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-inbox-empty": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-ask-shown": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-answer-choice": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-answer-comment": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-answer-unreached": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-answer-stale": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-stale-not-listed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-answer-twice": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-ask-replaced": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-more-info": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-more-info-explained": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-words-read": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-words-chat": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-words-question": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-question-answered": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-agent-refused": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-review-link": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-director-question": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-director-told": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-notice-listed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-notice-dismissed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-telegram-push": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-telegram-answer": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-telegram-stale": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-telegram-stranger": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-telegram-once": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-endpoint-lists": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-endpoint-refuses": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-endpoint-card": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-endpoint-words": {
+      "status": "planned",
+      "pr": null
+    }
+  }
+}

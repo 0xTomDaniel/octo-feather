@@ -363,8 +363,9 @@ def left_relay(s: Scratch, lane: Lane, view: int, head: str) -> Ran:
 
 def left(s: Scratch) -> None:
     """Each commit after the approved head J that does not carry, named as what it is: the fix F
-    with its files, the resolved main merge M with its resolution files and its clear resolution
-    verdict's URL, then (at H2, before that verdict) none on the PR. The clean main merge kind
+    with its files, the resolved main merge M with its resolution files, its clear resolution
+    verdict's URL and the condition it fails (the gate's full pass at M does not reach F2), then
+    (at H2, before that verdict) none on the PR. The clean main merge kind
     (carried, above) and qc's status-only commits H, H2 and F2 (they carry:
     lane_relay_qc_status.py) are not listed."""
     lane = Lane(s)
@@ -381,13 +382,14 @@ def left(s: Scratch) -> None:
     merge = f"{h['m'][:12]} resolved main merge 'Merge main, conflict resolved': app.py"
     r = left_relay(s, lane, 12, f2)
     got = r.err.split("for the owner:\n", 1)[1].splitlines()[:3]
-    assert got[:2] == [
-        f"  {merge}; resolution verdict: {RURL}",
-        f"  {f[:12]} commit 'fix: after merge': app.py",
-    ], r.err
+    assert got[0].startswith(f"  {merge}; resolution verdict: {RURL}; condition 3 fails: gate "), (
+        r.err
+    )
+    assert got[1] == f"  {f[:12]} commit 'fix: after merge': app.py", r.err
     assert got[2].startswith("once the owner approves them: "), r.err
     r = left_relay(s, lane, 2, h["h2"])
-    assert f"  {merge}; resolution verdict: none on the PR" in r.err.splitlines(), r.err
+    said = f"  {merge}; resolution verdict: none on the PR; condition 2 fails: "
+    assert any(ln.startswith(said) for ln in r.err.splitlines()), r.err
 
 
 if __name__ == "__main__":

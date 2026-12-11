@@ -8,6 +8,7 @@ from lane_archive_teardown import (
     archive_tears_down,
     archive_waits,
     director_unread,
+    no_main_ci,
     no_manager,
     red_main,
     shared_supervisor_kept,
@@ -43,6 +44,11 @@ def test_lane_archive_waits(case: Case) -> None:
 @pytest.mark.criterion("issue-lifecycle#acceptance-red-main-stops", source=SOURCE)
 def test_lane_archive_red_main(case: Case) -> None:
     case(red_main)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-no-main-ci-run", source=SOURCE)
+def test_lane_archive_no_main_ci(case: Case) -> None:
+    case(no_main_ci)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-red-main-stops", source=SOURCE)

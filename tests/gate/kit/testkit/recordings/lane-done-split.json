@@ -1,0 +1,62 @@
+[
+  {
+    "request": "issue view 1528 --json number,title,body,state,url,parent,subIssues,blockedBy",
+    "out": "{\"blockedBy\":{\"nodes\":[],\"totalCount\":0},\"body\":\"Four small seen defects in the kit's tests and slot, fixed in one lane (triage 2026-12-06):\\n\\n- #1403: `test_qa_rt` fails when the kit checkout path is over about 75 characters.\\n- #1518: `test_herdr_messaging::test_queued_completion` races a 2 s wall-clock in the stand-in under load (a sibling, result_compacting, has the same 4 s flaw).\\n- #1401: slot lock readers probe outside the files lock, so a gate's take can be refused.\\n- #1402, part A only: the sandbox dependency probe reports socat not installed under load (a 1 s timeout in the probe's `which`).\\n\\nWanted: each defect gone, proved by a test that fails before and passes after, with no sleeps, retries or wall-clock caps as the fix. #1402 part B (the parity lever treating the probe result as a dead case) is not in this lane: it waits for PR #1516.\\n\",\"number\":1528,\"parent\":null,\"state\":\"CLOSED\",\"subIssues\":{\"nodes\":[{\"id\":\"I_kwDOVOndwM8AAAABlxPZyQ\",\"number\":1529,\"state\":\"CLOSED\",\"title\":\"test_qa_rt holds at any kit checkout path length (#1403)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1529\"},{\"id\":\"I_kwDOVOndwM8AAAABlxPbGw\",\"number\":1530,\"state\":\"CLOSED\",\"title\":\"Herdr stand-in compaction ends on an event, not a wall clock (#1518)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1530\"},{\"id\":\"I_kwDOVOndwM8AAAABlxPcrQ\",\"number\":1531,\"state\":\"CLOSED\",\"title\":\"Slot lock readers probe under the files lock (#1401)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1531\"},{\"id\":\"I_kwDOVOndwM8AAAABlxPd4Q\",\"number\":1532,\"state\":\"CLOSED\",\"title\":\"qc sandbox names srt its tool paths, no slow which (#1402 part A)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1532\"},{\"id\":\"I_kwDOVOndwM8AAAABlxsM6A\",\"number\":1536,\"state\":\"CLOSED\",\"title\":\"Kit CI waits stay inside GitHub's API limits; rate limit waited out (#1533)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1536\"},{\"id\":\"I_kwDOVOndwM8AAAABl0B-8A\",\"number\":1548,\"state\":\"CLOSED\",\"title\":\"herdr-close --park finds a supervisor's session when Pi rewrote its argv (#1543)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1548\"},{\"id\":\"I_kwDOVOndwM8AAAABl0CARg\",\"number\":1549,\"state\":\"CLOSED\",\"title\":\"install-check judges gh by the active account, a dead inactive one a warning (#1521)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1549\"}],\"totalCount\":7},\"title\":\"Small-fix batch 3: long-path test, compaction race, slot lock readers, sandbox probe\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1528\"}\n",
+    "err": "",
+    "exit": 0,
+    "source": {
+      "gh": "2.102.0",
+      "repo": "0xTomDaniel/octo-feather",
+      "command": "gh issue view 1528 --json number,title,body,state,url,parent,subIssues,blockedBy",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "request": "issue close 1536",
+    "out": "",
+    "err": "! Issue 0xTomDaniel/octo-feather#1536 (Kit CI waits stay inside GitHub's API limits; rate limit waited out (#1533)) is already closed\n",
+    "exit": 0,
+    "source": {
+      "gh": "2.102.0",
+      "repo": "0xTomDaniel/octo-feather",
+      "command": "gh issue close 1536",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "request": "issue view 1536 --json number,title,body,state,url,parent,subIssues,blockedBy",
+    "out": "{\"blockedBy\":{\"nodes\":[],\"totalCount\":0},\"body\":\"## Parent\\n\\n#1528\\n\\n## What to build\\n\\nOriginal issue: #1533 (read its body and the director's comment), closed by this lane when the fix is on main. On 2026-12-06 ~16:35Z the account's GitHub core API limit (5,000/h) hit 0 under seven lanes until 17:11:04Z; every lane's gh call failed. Seen cause (read, not measured per caller): `gh run watch` polls every 3 s, several REST calls per poll; the post-merge routine watches main CI that way and supervisors watch their PR's CI the same way. GraphQL (gh pr view, pr checks, repo view) is a separate 5,000/h budget that still had 4,000+ left.\\n\\nIn order: (1) measure, after the reset, with GH_DEBUG=api one `gh run watch` of a live run for 60 s (REST calls per poll, which endpoints), and count the kit's CI waiters (post-merge's run watch step; how supervisors are told to wait for PR CI: the github-pr skill, herdr-comms' Send a message, role files); (2) the kit's CI waits poll at an interval and by a route that keeps seven lanes far inside both hourly limits (candidates: `--interval`; one GraphQL statusCheckRollup query per poll instead of a REST watch; an event-driven route, GitHub notifying the box rather than the box polling; pick on merit by the measurement and say why), with one owner for how the kit waits for CI that post-merge and supervisors both use; a long-running process, timer or receiver is allowed where it is the right design, judged on docs/adr/0008's ladder, built for any target repo, without making the kit heavy (owner ruling 2026-12-06); infrastructure from the real tool (ask gh itself: `gh run watch --help`, `gh api --help`); (3) a gh call refused for the rate limit names the reset time, and a routine already waiting for CI waits the reset out instead of stopping.\\n\\n## Acceptance criteria\\n\\n- [ ] rule: the measurement (calls per poll by endpoint for one 60 s watch, the kit's CI waiters counted) is in the report and on #1533 before the fix is chosen, and the chosen route (and interval, if it polls) keeps seven concurrent waiters for an hour under a stated fraction of each hourly limit, arithmetic shown (owner ruling 2026-12-06 #1533)\\n- [ ] rule: post-merge and supervisors wait for CI through the one owner; the github-pr skill's and role files' wait wording point to it (owner ruling 2026-12-06 #1533)\\n- [ ] rule: a rate-limited gh answer during post-merge's CI wait is told with the reset time and waited out, the wait then going on; shown failing on main (red), passing after (green), with the gh stand-in answering a rate-limit refusal, no real sleep in the test (docs/adr/0024)\\n- [ ] rule: tests keep their kind, no sleep or retry as a fix, wall-clock use only as quality spec #test-kinds allows (a safety cap that never fires) (docs/adr/0002)\\n- [ ] demo: `just test tests/gate/kit/test_lane_post_merge.py` passes\\n\\n## Seams\\n\\nSeam: rule: `octo-feather-lane post-merge`\\n\\n## Skills\\n\\nSkills: tdd, python\\n\",\"number\":1536,\"parent\":{\"id\":\"I_kwDOVOndwM8AAAABlxNvIg\",\"number\":1528,\"state\":\"CLOSED\",\"title\":\"Small-fix batch 3: long-path test, compaction race, slot lock readers, sandbox probe\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1528\"},\"state\":\"CLOSED\",\"subIssues\":{\"nodes\":[],\"totalCount\":0},\"title\":\"Kit CI waits stay inside GitHub's API limits; rate limit waited out (#1533)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1536\"}\n",
+    "err": "",
+    "exit": 0,
+    "source": {
+      "gh": "2.102.0",
+      "repo": "0xTomDaniel/octo-feather",
+      "command": "gh issue view 1536 --json number,title,body,state,url,parent,subIssues,blockedBy",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "request": "issue close 1528",
+    "out": "",
+    "err": "! Issue 0xTomDaniel/octo-feather#1528 (Small-fix batch 3: long-path test, compaction race, slot lock readers, sandbox probe) is already closed\n",
+    "exit": 0,
+    "source": {
+      "gh": "2.102.0",
+      "repo": "0xTomDaniel/octo-feather",
+      "command": "gh issue close 1528",
+      "date": "2026-12-09"
+    }
+  },
+  {
+    "request": "issue view 1528 --json number,title,body,state,url,parent,subIssues,blockedBy",
+    "out": "{\"blockedBy\":{\"nodes\":[],\"totalCount\":0},\"body\":\"Four small seen defects in the kit's tests and slot, fixed in one lane (triage 2026-12-06):\\n\\n- #1403: `test_qa_rt` fails when the kit checkout path is over about 75 characters.\\n- #1518: `test_herdr_messaging::test_queued_completion` races a 2 s wall-clock in the stand-in under load (a sibling, result_compacting, has the same 4 s flaw).\\n- #1401: slot lock readers probe outside the files lock, so a gate's take can be refused.\\n- #1402, part A only: the sandbox dependency probe reports socat not installed under load (a 1 s timeout in the probe's `which`).\\n\\nWanted: each defect gone, proved by a test that fails before and passes after, with no sleeps, retries or wall-clock caps as the fix. #1402 part B (the parity lever treating the probe result as a dead case) is not in this lane: it waits for PR #1516.\\n\",\"number\":1528,\"parent\":null,\"state\":\"CLOSED\",\"subIssues\":{\"nodes\":[{\"id\":\"I_kwDOVOndwM8AAAABlxPZyQ\",\"number\":1529,\"state\":\"CLOSED\",\"title\":\"test_qa_rt holds at any kit checkout path length (#1403)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1529\"},{\"id\":\"I_kwDOVOndwM8AAAABlxPbGw\",\"number\":1530,\"state\":\"CLOSED\",\"title\":\"Herdr stand-in compaction ends on an event, not a wall clock (#1518)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1530\"},{\"id\":\"I_kwDOVOndwM8AAAABlxPcrQ\",\"number\":1531,\"state\":\"CLOSED\",\"title\":\"Slot lock readers probe under the files lock (#1401)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1531\"},{\"id\":\"I_kwDOVOndwM8AAAABlxPd4Q\",\"number\":1532,\"state\":\"CLOSED\",\"title\":\"qc sandbox names srt its tool paths, no slow which (#1402 part A)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1532\"},{\"id\":\"I_kwDOVOndwM8AAAABlxsM6A\",\"number\":1536,\"state\":\"CLOSED\",\"title\":\"Kit CI waits stay inside GitHub's API limits; rate limit waited out (#1533)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1536\"},{\"id\":\"I_kwDOVOndwM8AAAABl0B-8A\",\"number\":1548,\"state\":\"CLOSED\",\"title\":\"herdr-close --park finds a supervisor's session when Pi rewrote its argv (#1543)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1548\"},{\"id\":\"I_kwDOVOndwM8AAAABl0CARg\",\"number\":1549,\"state\":\"CLOSED\",\"title\":\"install-check judges gh by the active account, a dead inactive one a warning (#1521)\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1549\"}],\"totalCount\":7},\"title\":\"Small-fix batch 3: long-path test, compaction race, slot lock readers, sandbox probe\",\"url\":\"https://github.com/0xTomDaniel/octo-feather/issues/1528\"}\n",
+    "err": "",
+    "exit": 0,
+    "source": {
+      "gh": "2.102.0",
+      "repo": "0xTomDaniel/octo-feather",
+      "command": "gh issue view 1528 --json number,title,body,state,url,parent,subIssues,blockedBy",
+      "date": "2026-12-09"
+    }
+  }
+]

@@ -33,14 +33,16 @@ eval_slots = 1
 slot_grace_seconds = 60
 # slot_bound_seconds: the slot queue's bound for a holder's first run (#977), what it means: octo-feather-slot --help.
 slot_bound_seconds = 1200
-# usage_reserve: the share of the Claude account's weekly limit the lane start keeps back; lane_limit: the box's open
-# lanes at most. What reads them and what each means: octo-feather-lane --help (start); issue-lifecycle #lanes-start.
+# usage_reserve: the share of the Claude account's weekly limit the lane start keeps back; lane_limit: the box's
+# working lanes at most, a lane whose supervisor is parked taking no place (#1667). What reads them and what each
+# means (working and parked): octo-feather-lane --help (start); issue-lifecycle #lanes-start.
+# lane_limit 10: the owner's stopgap (#1664, 2026-12-10), raised from 7 while parked lanes still took a place.
 usage_reserve = 0.1
-lane_limit = 7
+lane_limit = 10
 # usage_brake_off_until: the owner's dated switch-off of the lane start's usage refusal; what it means and what reads
 # it: octo-feather-lane --help (start); issue-lifecycle #lanes-start. Owner ruling 2026-12-04 (#1450, #1456): the
 # account's weekly reset.
-usage_brake_off_until = "2026-12-10T03:00:00Z"
+usage_brake_off_until = "2026-12-13T12:00:00Z"
 # parity_pass_period_days, parity_pass_wall_seconds, parity_pass_cpu_seconds: the post-merge parity pass (#1363;
 # quality #acceptance-parity-pass-due, #acceptance-parity-pass-capped; what each means: octo-feather-lane --help,
 # post-merge step 5), read at the merge commit. The period: the first merge more than this many days after the last
@@ -56,10 +58,23 @@ parity_pass_cpu_seconds = 7200
 # wall beside back-to-back full gates (3559 s beside lanes' fast runs, 1343 s on a quiet box, about 3000 s CPU each
 # time); about 1.2x the worst.
 map_full_wall_seconds = 6000
+# memory_wait_seconds: how long an agent spawn or a heavy run waits for the memory it needs before it is refused (#1621;
+# what reads it and the order with the heavy slot: octo-feather-scratch --help, Memory admission). Long enough for a
+# kit full gate running beside it to end and free its memory: the box's full gates (state dir check-runs.jsonl,
+# 2026-12-08, the last 73 kit full gates over 60 s) took 832 s in the median, 997 s at p90; and below
+# slot_bound_seconds, so a wait under a held heavy slot ends, refused and named, within the slot queue's bound.
+memory_wait_seconds = 1000
+# agent_start_seconds: a new agent scope's start window (#1621; what it does: octo-feather-scratch --help, Memory
+# admission).
+# Measured 2026-12-08 (evidence/2026-12-08-gh1621-agent-start.md): a spawned Pi's scope reached 90% of what it held in
+# its first minutes 3 s after it started on a quiet start, 41 s and 108 s for working spawns on the loaded box; the
+# window is herdr-spawn's own readiness bound (HERDR_SPAWN_READY_TIMEOUT, 120 s), above each, and past it a spawn not
+# ready is refused by herdr-spawn anyway.
+agent_start_seconds = 120
 # [oom_score_adj]: the kernel's out-of-memory preference by what a loss costs, higher killed first (#1557; director's
 # ruling on #1557, issuecomment-7470792488); how herdr-spawn reads it and the floor every value keeps: herdr-comms
-# SKILL.md, Spawn an agent. run: a run's scope (gate, qc, evals, browser), cheapest to redo, first; read once run
-# scopes exist (a later #1541 ticket). worker: a worker (implementer, corrector, code-reviewer, general and other task
+# SKILL.md, Spawn an agent. run: a run's scope (gate, qc, evals, browser), cheapest to redo, first; read by
+# octo-feather-scratch run (its --help, Run scope; #1597). worker: a worker (implementer, corrector, code-reviewer, general and other task
 # roles), its work in commits. supervisor: a lane's supervisor, holding the lane's state. director, shaper: the
 # owner's dialogue, last.
 [oom_score_adj]
@@ -68,3 +83,18 @@ worker = 700
 supervisor = 500
 director = 300
 shaper = 300
+# [memory_need]: the seeded memory need, in bytes, of a run of a kind with no recorded memory peak (run) and of an
+# agent whose role has no recorded agent peak, by its [oom_score_adj] class (worker, supervisor, director, shaper);
+# what reads it and when a recorded peak wins (a role's never below its class's value): octo-feather-scratch --help
+# (need, Memory need). Each the largest peak measured on the factory's 8-vCPU, 16 GB box plus the 25% margin, never a
+# round guess: evidence/2026-12-08-gh1611-role-memory.md. gate-fast and gate-select (#1624; which gate run is
+# which: octo-feather-gate --help, kind): the same rule over this box's kit gate runs of each, the fast tier's and the
+# item selections' that run no static recipe: evidence/2026-12-08-gh1624-gate-select-memory.md.
+[memory_need]
+run = 6288829440
+gate-fast = 5872778240
+gate-select = 1478282240
+worker = 637224960
+supervisor = 1862164480
+director = 725411840
+shaper = 353029120
