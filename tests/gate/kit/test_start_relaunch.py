@@ -11,6 +11,7 @@ import pytest
 from start_relaunch import (
     relaunch_busy,
     relaunch_own_scope,
+    relaunch_own_scope_in_run,
     relaunch_report,
     relaunch_short_wait,
     replace_none,
@@ -38,6 +39,13 @@ def test_relaunch_short_wait(case: Case) -> None:
 @pytest.mark.skipif(sys.platform == "darwin", reason="systemd user scopes are Linux only")
 def test_relaunch_own_scope(case: Case) -> None:
     case(relaunch_own_scope)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion("comms#acceptance-director-relaunch-own-scope")
+@pytest.mark.skipif(sys.platform == "darwin", reason="systemd user scopes are Linux only")
+def test_relaunch_own_scope_in_run(case: Case) -> None:
+    case(relaunch_own_scope_in_run)
 
 
 @pytest.mark.criterion("comms#acceptance-director-relaunch-same-session")

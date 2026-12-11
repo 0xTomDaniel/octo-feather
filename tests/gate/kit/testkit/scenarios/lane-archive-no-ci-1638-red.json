@@ -1,0 +1,75 @@
+{
+ "tape": "lane-archive-no-ci-1638-red.json",
+ "repo": "0xTomDaniel/octo-feather-realcase",
+ "about": "realcase PR #97 (lane A gh95: parent issue #95, sub-issue #96; head gh1638-lane c7b00df3, base gh1638-base) merged as 081aa5d7, its check.yml on gh1638-base ignoring realcase/gh1638-lane.txt on push, so GitHub started no push run on the merge commit (octo-feather #1638, tests/gate/kit/lane_archive_teardown.py no_main_ci): the reads of `octo-feather-lane archive gh95` rerunning step 2 to its stop, after a later push to gh1638-base, 5b43d5e5, whose push run failed (its message holds gh1638-red)",
+ "commands": [
+  [
+   "gh",
+   "run",
+   "list",
+   "--limit",
+   "100",
+   "--json",
+   "databaseId,status,conclusion,workflowName,url,headSha,event",
+   "-R",
+   "0xTomDaniel/octo-feather-realcase"
+  ],
+  [
+   "gh",
+   "run",
+   "list",
+   "--commit",
+   "081aa5d7dd17bb517b1d4807d1c7780c1922a825",
+   "--event",
+   "push",
+   "--json",
+   "databaseId,status,conclusion,workflowName,url,headSha,event",
+   "-R",
+   "0xTomDaniel/octo-feather-realcase"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/git/trees/081aa5d7dd17bb517b1d4807d1c7780c1922a825"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/git/trees/fd8b970a80a01089147ecbb9b00da7b3ef92dc4d"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/git/trees/ad6d7da17e0a557023009458af6386c9bdeeb580"
+  ],
+  [
+   "gh",
+   "run",
+   "list",
+   "--branch",
+   "gh1638-base",
+   "--event",
+   "push",
+   "--limit",
+   "20",
+   "--json",
+   "databaseId,status,conclusion,workflowName,url,headSha,event",
+   "-R",
+   "0xTomDaniel/octo-feather-realcase"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/compare/081aa5d7dd17bb517b1d4807d1c7780c1922a825...5b43d5e582c1f89812f0943e370ae4a24669af40",
+   "--jq",
+   ".status"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather-realcase/compare/081aa5d7dd17bb517b1d4807d1c7780c1922a825...55633f32c04724e87ef30b31b61f36921c65e1c8",
+   "--jq",
+   ".status"
+  ]
+ ]
+}

@@ -9,13 +9,14 @@ herdr-spawn behind it. The target is a scratch clone of a local origin whose mai
 clone, so the lane branch must come from origin's main as fetched, not the checkout's stale main.
 
   started  run from the director's pane w0:p1 in the checkout: the lane workspace labelled gh905
-           holds the supervisor gh905 (tab supervisor); the worktree <checkout>-gh905 is on branch
-           gh905 at origin's main; lanes/gh905.toml holds exactly comms #lane-record's keys at
-           launch; the supervisor received the goal, then the brief (its generated header, then
-           the file's text) and nothing else; the director log holds one prod line for the lane
-           (beside the spawn line herdr-spawn writes for the director's spawn); it printed
-           `key=gh905 pane=<pane> issue=905`; Herdr names the supervisor's working directory
-           that worktree. Each observation printed, for the qc demo.
+           holds one tab, the supervisor gh905 (tab supervisor), and the director's workspace w0
+           reads as before (`herdr workspace list` entry, `pane list`); the worktree
+           <checkout>-gh905 is on branch gh905 at origin's main; lanes/gh905.toml holds exactly
+           comms #lane-record's keys at launch; the supervisor received the goal, then the brief
+           (its generated header, then the file's text) and nothing else; the director log holds one
+           prod line for the lane (beside the spawn line herdr-spawn writes for the director's
+           spawn); it printed `key=gh905 pane=<pane> issue=905`; Herdr names the supervisor's
+           working directory that worktree. Each observation printed, for the qc demo.
   unicode_title  options before the ticket and in `--opt=value` form (argparse's grammar), a title
            with an emoji, a quote and a backslash: the record parses (tomllib) and its goal is the
            title exactly.
@@ -136,6 +137,20 @@ gate-budget.toml, none there (usage_carried's usage_reserve alone), so 7.
            nothing more stored, no gh call but the repository's (no ticket read, the stored
            issue still the malformed one), no Herdr call, nothing made.
 
+Seams (ticket #1667, recorded before any test): issue-lifecycle#acceptance-lane-start-room and
+#acceptance-lane-start-parked, `octo-feather-lane start`, the same stand-ins. The room counts
+working lanes only (the room line `room: <n> of 7 lanes working, <p> parked`); which lane is parked:
+`octo-feather-lane --help`, start. lanes() makes gh10 a resumed lane, its log's supervisor parked
+line naming an older pane than its record's, so working; parked() makes parked lanes, each its
+record's pane in its log's parked line (a top dir one named for its lane, a session's with no
+name), beside a worker's parked line.
+
+  started  besides its six working lanes, seven parked (the limit's worth): `room: 6 of 7 lanes
+           working, 7 parked` printed first, and the lane starts.
+  refused  besides its seven working lanes (gh10 the resumed one among them), two parked: the
+           refusal names 7 of 7 working and the working lanes' keys only, then `2 parked, not
+           counted`; nothing made, as before.
+
 Seam (ticket #1465, recorded before any test): prototyping#acceptance-build-context,
 `octo-feather-lane start`, the same Herdr stand-in; GitHub a tape, never the store: the start's
 reads (its repository, then open top-level issue 54 by issue-view) as realcase's gh answered
@@ -196,10 +211,11 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple, TypeVar, cast
 
 import tomllib
 from testkit import HERE, ROOT, Ran, Scratch, kit, kit_locked, main, unroute
+from testkit.jsonwalk import at, seq
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -402,7 +418,7 @@ def keyless(s: Scratch, *outs: str) -> None:
     show(f"the key in no output and none of {len(paths)} state and Herdr files")
 
 
-ROOM = "room: {n} of 7 lanes open"
+ROOM = "room: {n} of 7 lanes working, 0 parked"
 
 
 def lanes(s: Scratch, n: int) -> list[str]:
@@ -418,16 +434,37 @@ def lanes(s: Scratch, n: int) -> list[str]:
     keys = [f"gh{10 + i}" for i in range(n - 2)]
     for k in keys:
         (top / f"{k}.toml").write_text('supervisor = "w9:p2"\n')
+    # gh10 resumed: parked at w9:p1, its record repointed since (octo-feather-start --resume)
+    old = {"at": "2026-12-01T00:00:00Z", "kind": "parked", "pane": "w9:p1", "name": "gh10"}
+    (top / "gh10.handoffs.jsonl").write_text(json.dumps(old | {"role": "supervisor"}) + "\n")
     for k in ("gh50", "gh51"):
         (session / f"{k}.toml").write_text('supervisor = "w9:p3"\n')
     return [*keys, "gh50 (session s2)", "gh51 (session s2)"]
 
 
+def parked(s: Scratch, n: int) -> None:
+    """N parked lanes in S's state (all but one in the top dir's lanes/, the last in session s2's),
+    each its supervisor's latest parked line naming its record's pane (the module's docstring, the
+    #1667 seams)."""
+    state = s.home / ".local" / "state" / "octo-feather"
+    for i in range(n):
+        top, k, pane = i < n - 1, f"gh{60 + i}", f"w8:p{i}"
+        d = state / "lanes" if top else state / "sessions" / "s2" / "lanes"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{k}.toml").write_text(f'supervisor = "{pane}"\n')
+        line = {"at": "2026-12-09T00:00:00Z", "kind": "parked", "pane": pane, "role": "supervisor"}
+        worker = {"at": "2026-12-09T01:00:00Z", "kind": "parked", "pane": "w8:p99"}
+        worker |= {"name": "implementer-1", "role": "implementer"}
+        lines = [line | {"name": k} if top else line, worker]
+        (d / f"{k}.handoffs.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
+
+
 def clear(s: Scratch, r: Ran, host: str) -> str:
-    """R, a start on the replayed recording at HOST, six lanes open, printed the room line, then
-    the usage line (CLEAR), and stored that one reading, the key nowhere; its other line."""
+    """R, a start on the replayed recording at HOST, six lanes working and seven parked, printed the
+    room line, then the usage line (CLEAR), and stored that one reading, the key nowhere; its other
+    line."""
     room, usage, out = r.out.split("\n")
-    assert room == ROOM.format(n=6), room
+    assert room == "room: 6 of 7 lanes working, 7 parked", room
     show(f"printed first: {room}")
     assert usage == CLEAR.format(host=host), usage
     show(f"then: {usage}")
@@ -439,12 +476,14 @@ def clear(s: Scratch, r: Ran, host: str) -> str:
     return out
 
 
-def started(s: Scratch) -> None:
+def started(s: Scratch) -> None:  # noqa: PLR0915 (one start, each observation shown in order)
     d, checkout, main_ = world(s)
     lanes(s, 6)
+    parked(s, 7)
     brief = s.root / "brief.md"
     brief.write_text(BRIEF)
     cmd = [kit("octo-feather-lane"), "start", "905", "--goal", TITLE, "--outcome", OUTCOME]
+    director_before = workspace_view(s, "w0")
     with replaying(s, RECORDED) as host:
         r = s.run([*cmd, "--brief-file", str(brief)], cwd=checkout, env=DIRECTOR)
     out = clear(s, r, host)
@@ -467,9 +506,14 @@ def started(s: Scratch) -> None:
     assert (sup["name"], sup["label"]) == ("gh905", "supervisor"), sup
     assert sup["env"]["OCTO_FEATHER_ROLE"] == "supervisor", sup
     assert [p for p, g in agents.items() if g["workspace_id"] == sup["workspace_id"]] == [pane]
+    lane_ws = workspace_view(s, sup["workspace_id"])[0]
+    assert [(w.label, w.tab_count) for w in lane_ws] == [("gh905", 1)], lane_ws
     show(
         f"workspace gh905 ({sup['workspace_id']}) holds supervisor gh905 at {pane}, tab supervisor"
     )
+    director_after = workspace_view(s, "w0")
+    assert director_after == director_before, (director_before, director_after)
+    show(f"director's workspace w0 unchanged: {director_after}")
 
     assert s.git(wt, "rev-parse", "--abbrev-ref", "HEAD") == "gh905"
     assert s.git(wt, "rev-parse", "HEAD") == main_, "the branch is not at origin's main"
@@ -505,6 +549,66 @@ def started(s: Scratch) -> None:
     assert set(prods[0]) == {"at", "kind", "issue", "note"}, prods
     assert pane in prods[0]["note"], prods
     show(f"director log: one prod line {prods[0]}")
+
+
+class Space(NamedTuple):
+    """One `herdr workspace list` entry."""
+
+    workspace_id: str
+    label: str
+    tab_count: int
+
+
+class Pane(NamedTuple):
+    """One `herdr pane list` pane: PaneInfo's required fields."""
+
+    pane_id: str
+    tab_id: str
+    workspace_id: str
+    agent_status: str
+    terminal_id: str
+    focused: bool
+    revision: int
+
+
+X = TypeVar("X", str, int, bool)
+
+
+def typed(v: object, t: type[X], where: str) -> X:
+    """V, a JSON value of type T exactly (a bool is no int); else fails naming WHERE."""
+    assert type(v) is t, f"{where}: not a JSON {t.__name__}: {v!r}"
+    return cast("X", v)
+
+
+def workspace_view(s: Scratch, w: str) -> tuple[list[Space], list[Pane]]:
+    """Herdr's view of workspace W, through `herdr`, each answer walked and typed
+    (testkit.jsonwalk): its `workspace list` entry and its panes."""
+    where = "herdr workspace list"
+    out = json.loads(s.run(["herdr", "workspace", "list"]).out)
+    spaces = [
+        Space(
+            typed(at(x, "workspace_id", where=where), str, where),
+            typed(at(x, "label", where=where), str, where),
+            typed(at(x, "tab_count", where=where), int, where),
+        )
+        for x in seq(at(out, "result", "workspaces", where=where))
+    ]
+    where = f"herdr pane list --workspace {w}"
+    out = json.loads(s.run(["herdr", "pane", "list", "--workspace", w]).out)
+    panes = [
+        Pane(
+            typed(at(x, "pane_id", where=where), str, where),
+            typed(at(x, "tab_id", where=where), str, where),
+            typed(at(x, "workspace_id", where=where), str, where),
+            typed(at(x, "agent_status", where=where), str, where),
+            typed(at(x, "terminal_id", where=where), str, where),
+            typed(at(x, "focused", where=where), bool, where),
+            typed(at(x, "revision", where=where), int, where),
+        )
+        for x in seq(at(out, "result", "panes", where=where))
+    ]
+    assert all(p.workspace_id == w for p in panes), panes
+    return [x for x in spaces if x.workspace_id == w], panes
 
 
 def unicode_title(s: Scratch) -> None:
@@ -694,21 +798,22 @@ def sub_issue(s: Scratch) -> None:
 
 
 def full(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
-    """CMD, a start of 905 in CHECKOUT (Herdr world D), refused at seven open lanes (the module's
-    docstring, refused)."""
+    """CMD, a start of 905 in CHECKOUT (Herdr world D), refused at seven working lanes and two
+    parked besides (the module's docstring, refused)."""
     keys, budget = lanes(s, 7), s.root / "kit-install" / "gate-budget.toml"
+    parked(s, 2)
     asked, calls, before = s.root / "provider.log", len(s.gh.log()), readings(s).read_text()
     with replaying(s, RECORDED, "--log", str(asked)):
         r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
     want = (
-        f"refused (room): 7 of 7 lanes open (lane_limit 7, {budget}): {', '.join(keys)}; nothing"
-        " made: archive a lane (octo-feather-lane archive NAME) or raise lane_limit in"
-        f" {budget}, then rerun"
+        f"refused (room): 7 of 7 lanes working (lane_limit 7, {budget}): {', '.join(keys)}; 2"
+        " parked, not counted; nothing made: archive a lane (octo-feather-lane archive NAME) or"
+        f" raise lane_limit in {budget}, then rerun"
     )
     assert want in r.err, r.err
     assert "\n" not in r.err.strip(), r.err
     assert r.out == "", r.out
-    show(f"seven lanes open: exit 1, {r.err.strip()}")
+    show(f"seven lanes working, two parked: exit 1, {r.err.strip()}")
     assert not asked.exists(), asked.read_text()
     assert readings(s).read_text() == before
     show("the provider received no request; nothing more stored")
@@ -1101,7 +1206,8 @@ def help_(s: Scratch) -> None:
         "OCTO_FEATHER_NOW (an ISO time",
         "the override is ignored",
         "lane_limit in the kit install's gate-budget.toml (7 when unset)",
-        "`room: <n> of <limit> lanes open`",
+        "`room: <n> of <limit> lanes working, <p> parked`",
+        "the latest parked line for its supervisor",
         "`refused (room): ",
         "[--spec SPEC]...",
         "  Spec: <path>\n  Accepted commit: <sha> (<status file> on main)\n",

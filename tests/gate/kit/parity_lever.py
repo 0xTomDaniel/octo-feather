@@ -15,6 +15,11 @@ new file, run with --background while the box's one fast-run turn is held and Me
 under the floor (a file bound over /proc/meminfo by bwrap, the reading the box's kernel gives).
 `e2e` and `e2e-proved`: an old item marked e2e (#1369); the first names no e2e_family (it starts
 only while no run holds the heavy slot, #1399), the second one, each run with --background.
+`open`: a pytest old item importing scripts/mod.py, its `ran` an open fact on it, one defect
+patching it, under a .gitignore naming __pycache__/ as the kit's does (#1637).
+`nostart`: the seen failure of #1402: an old test whose qc sandbox did not start (a stand-in of
+the sandbox saying what it says when srt does not start the inner, exit 66), the old test failing
+only for it.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -69,6 +75,34 @@ def pytest_collection_modifyitems(config, items):
 """
 PROVED = 'e2e_family = "scratch"\n'
 SLOW = "#!/bin/sh\nsleep 120\n"
+MOD = "def ok() -> bool:\n    return True\n"
+TEST_MOD = """import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+import mod
+
+
+def test_ok() -> None:
+    assert mod.ok()
+"""
+MOD_DEFECT = """mod.ok says no
+--- a/scripts/mod.py
++++ b/scripts/mod.py
+@@ -1,2 +1,2 @@
+ def ok() -> bool:
+-    return True
++    return False
+"""
+OPENED = '[ran]\n"scripts/mod.py" = "open scripts/mod.py"\n'
+NOSTART = """#!/usr/bin/env bash
+sandbox() {  # the qc sandbox's stand-in, as it ends when srt does not start the inner (#1402)
+    echo "qc sandbox: FAIL srt sandbox did not start the inner (srt exit 1)" >&2
+    echo "qc sandbox: proof failed; judge not started (exit 66)" >&2
+    return 66
+}
+sandbox -- true || { echo "old: the judge did not run (exit $?)"; exit 1; }
+"""
 PROBE = """#!/usr/bin/env bash
 : 3<>"/dev/tcp/127.0.0.1/$PROBE_PORT" || exit 1
 echo "probe: reached 127.0.0.1:$PROBE_PORT"
@@ -95,10 +129,14 @@ def _kit(s: Scratch) -> Path:
     (k / "tests" / "fixtures" / "lever" / "link").symlink_to("stub")
     _write(k / "tests" / "probe.sh", PROBE, 0o755)
     _write(k / "tests" / "slow.sh", SLOW, 0o755)
+    _write(k / "tests" / "nostart.sh", NOSTART, 0o755)
     _write(k / "tests" / "test_old.py", TEST)
     _write(k / "tests" / "test_new.py", TEST)
     _write(k / "tests" / "test_e2e.py", E2E)
     _write(k / "tests" / "conftest.py", CONFTEST)
+    _write(k / "scripts" / "mod.py", MOD)
+    _write(k / "tests" / "test_mod.py", TEST_MOD)
+    _write(k / ".gitignore", "__pycache__/\n")
     _write(k / "gate-budget.toml", BUDGET)
     _write(k / "tests" / "gate" / "heavy_slot.py", (ROOT / "tests/gate/heavy_slot.py").read_text())
     for f in ("octo-feather-slot", "slot_queue.py"):  # the slot an e2e run asks (heavy_slot.py)
@@ -116,9 +154,12 @@ def _kit(s: Scratch) -> Path:
         ("e2e", "tests/test_e2e.py::test_ok", "[]", "tests/test_new.py", ""),
         ("e2e-proved", "tests/test_e2e.py::test_ok", "[]", "tests/test_new.py", PROVED),
         ("slow", "tests/slow.sh", "[]", "tests/slow.sh", ""),
+        ("open", "tests/test_mod.py::test_ok", "[]", "tests/test_mod.py", OPENED),
+        ("nostart", "tests/nostart.sh", "[]", "tests/new.sh", ""),
     ):
         toml = f'old = "{old}"\nold_at = "{old_at}"\nneeds = {needs}\nnew = "{new}"\n{extra}'
         _write(k / "tests" / "parity" / name / "case.toml", toml)
+    _write(k / "tests" / "parity" / "open" / "no.patch", MOD_DEFECT)
     s.git(k, "add", "-A")
     s.git(k, "commit", "-qm", "cases")
     return k
@@ -190,6 +231,20 @@ def network_unreached(s: Scratch) -> None:
         log = _log(ran.out, f"none.{side}.log")
         assert "Connection refused" in log, log  # it tried, and found no listener
         assert "probe: reached" not in log, log
+
+
+def sandbox_not_started(s: Scratch) -> None:
+    """The seen failure (#1402): the old test fails only because the qc sandbox did not start
+    (srt did not start the inner). The lever says the old side did not run and exits 3, not run,
+    apart from a parity failure (exit 1): it proved nothing either way."""
+    k = _kit(s)
+    ran = s.run(["python3", str(k / "tests" / "parity" / "lever.py"), "nostart"], cwd=k, want=3)
+    sys.stdout.write(f"$ tests/parity/lever.py nostart  # exit {ran.rc}\n{ran.out}\n{ran.err}\n")
+    want = "defect: none  old: NOT RUN (the qc sandbox did not start; exit 1)  new: pass (exit 0)"
+    assert want in ran.out, ran
+    assert "parity FAILS" not in ran.out, ran
+    assert re.search(r"^parity not run: .*; logs: \S+$", ran.out, re.MULTILINE), ran
+    assert "srt sandbox did not start the inner" in _log(ran.out, "none.old.log"), ran
 
 
 def _meminfo(f: Path, gib: int) -> None:
@@ -311,6 +366,26 @@ def e2e_family(s: Scratch) -> None:
     assert "heavy slot: free:" in _log(yes.out, "none.old.log"), yes  # an e2e run, as ever
 
 
+def opened_past_collection(s: Scratch) -> None:
+    """--background on `open`: the lever's e2e collection imports scripts/mod.py first, and the
+    clean old run still opens it, as the bytecode that import leaves (gitignored) is gone before
+    any run: the open fact holds, the old and new tests fail on the defect, and parity holds. The
+    lever started with a PYTHONPYCACHEPREFIX, as inside the qc sandbox's judge (a full gate run
+    there): bytecode written there would outlive the copy's reset, so no lever run gets it."""
+    k = _kit(s)
+    mem = s.root / "meminfo"
+    _meminfo(mem, 8)
+    bind = ["bwrap", "--dev-bind", "/", "/", "--bind", str(mem), "/proc/meminfo", "--"]
+    lever = [*bind, "python3", str(k / "tests" / "parity" / "lever.py"), "--background", "open"]
+    prefix = s.root / "pyc"
+    prefix.mkdir()
+    ran = s.run(lever, cwd=k, env={"PYTHONPYCACHEPREFIX": str(prefix)})
+    assert "old ran (clean tree): scripts/mod.py (open scripts/mod.py)" in ran.out, ran
+    assert "defect: none  old: pass (exit 0)  new: pass (exit 0)" in ran.out, ran
+    assert "defect: no  old: FAIL (exit 1)  new: FAIL (exit 1)" in ran.out, ran
+    assert "parity holds" in ran.out, ran
+
+
 def stopped(s: Scratch, name: str) -> None:
     """--background on a case whose old test sleeps, its group sent signal NAME (TERM or INT) once
     the old run started: the lever removes its run record (the slots dir), its kit copy (the git
@@ -367,4 +442,12 @@ def _ours(cmdline: Path, sid: int) -> bool:
 
 
 if __name__ == "__main__":
-    main(needs_as_git_holds, network_unreached, background_run, e2e_family, stopped)
+    main(
+        needs_as_git_holds,
+        network_unreached,
+        sandbox_not_started,
+        background_run,
+        e2e_family,
+        opened_past_collection,
+        stopped,
+    )

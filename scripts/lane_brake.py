@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import tomllib
+from handoff_log import read_log
 from post_merge import kit_install
 
 if TYPE_CHECKING:
@@ -575,31 +576,59 @@ def lane_limit(budget: Path) -> int:
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else LIMIT
 
 
-def open_lanes(env: Mapping[str, str]) -> list[str]:
-    """The box's open lanes (which: `octo-feather-lane --help`, start), each its record's key, a
-    session's named; the top state dir is store_path's."""
+def parked(record: Path) -> bool:
+    """Whether the lane of RECORD (lanes/<key>.toml) is parked (`octo-feather-lane --help`, start):
+    the latest parked line for its supervisor in its hand-off log beside it (role supervisor, or no
+    name or the key as its name, as `octo-feather-handoff parked` reads it) names the pane the
+    record holds as `supervisor`; a resume repoints the record, so a resumed lane is not. A record
+    or log that cannot be read is not parked: the lane counts working."""
+    key, log = record.stem, record.with_name(f"{record.stem}.handoffs.jsonl")
+    try:
+        pane = tomllib.loads(record.read_text(encoding="utf-8")).get("supervisor")
+        lines = read_log(log)[0] if log.is_file() else []
+    except (OSError, ValueError):  # unreadable, no TOML, a malformed log line
+        return False
+    marks = [
+        x
+        for x in lines
+        if x.get("kind") == "parked"
+        and (x.get("role") == "supervisor" or x.get("name") in (None, key))
+    ]
+    marks.sort(key=lambda x: str(x.get("at") or ""))  # stable: the last of a tie, as `parked`
+    return bool(marks) and isinstance(pane, str) and marks[-1].get("pane") == pane
+
+
+def open_lanes(env: Mapping[str, str]) -> tuple[list[str], list[str]]:
+    """The box's open lanes (which: `octo-feather-lane --help`, start), working and parked (parked),
+    each its record's key, a session's named; the top state dir is store_path's."""
     top = store_path(env).parent
-    keys = [p.stem for p in sorted((top / "lanes").glob("*.toml"))]
-    for d in sorted(top.glob("sessions/*/lanes")):
-        keys += [f"{p.stem} (session {d.parent.name})" for p in sorted(d.glob("*.toml"))]
-    return keys
+    working: list[str] = []
+    resting: list[str] = []
+    dirs = [(top / "lanes", "")]
+    dirs += [(d, f" (session {d.parent.name})") for d in sorted(top.glob("sessions/*/lanes"))]
+    for d, named in dirs:
+        for p in sorted(d.glob("*.toml")):
+            (resting if parked(p) else working).append(f"{p.stem}{named}")
+    return working, resting
 
 
 def brake(env: Mapping[str, str]) -> Verdict:
-    """The lane start's brake on ENV: Refused when the box holds its lane limit, before any read;
-    else the usage (usage), the room line before a start's line that goes on."""
+    """The lane start's brake on ENV: Refused when the box's working lanes reach its lane limit,
+    before any read; else the usage (usage), the room line before a start's line that goes on."""
     budget = kit_install() / BUDGET
-    keys, limit = open_lanes(env), lane_limit(budget)
+    (keys, resting), limit = open_lanes(env), lane_limit(budget)
     if len(keys) >= limit:
         return Refused(
-            f"refused (room): {len(keys)} of {limit} lanes open (lane_limit {limit}, {budget}):"
-            f" {', '.join(keys) or 'none'}; nothing made: archive a lane (octo-feather-lane"
-            f" archive NAME) or raise lane_limit in {budget}, then rerun"
+            f"refused (room): {len(keys)} of {limit} lanes working (lane_limit {limit}, {budget}):"
+            f" {', '.join(keys) or 'none'}; {len(resting)} parked, not counted; nothing made:"
+            f" archive a lane (octo-feather-lane archive NAME) or raise lane_limit in {budget},"
+            " then rerun"
         )
     verdict = usage(env, budget)
     if isinstance(verdict, Refused):
         return verdict
-    return replace(verdict, line=f"room: {len(keys)} of {limit} lanes open\n{verdict.line}")
+    room = f"room: {len(keys)} of {limit} lanes working, {len(resting)} parked"
+    return replace(verdict, line=f"{room}\n{verdict.line}")
 
 
 def fetched(env: Mapping[str, str]) -> tuple[Reading | NotRead, str]:

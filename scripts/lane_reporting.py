@@ -13,7 +13,7 @@ from typing import cast
 import merge_ask
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import read_log
-from lane_cli import NAME, Refuse, dtm, gh, lanes_dir, pr_view, reflect_module, state_dir
+from lane_cli import KIT, NAME, Refuse, dtm, gh, lanes_dir, pr_view, reflect_module, state_dir
 from merge_ask import BUDGET, budget_lines, budget_parse, numbered_jsonl, passed_full, stamp
 from tracker_calls import utc
 
@@ -341,6 +341,25 @@ def director_reflection(state: Path, now: object, unread: list[str]) -> str:
     return f"director reflection: never ran ({log.name})" if at is None else f"director reflection: last ran {stamp(at, now)}"
 
 
+def memory_admission(unread: list[str]) -> list[str]:
+    """The box's memory admission state (spec comms #report-memory) as the one admission point, octo-feather-scratch
+    memory, reads it: its lines as it prints them, under one head."""
+    cmd = [str(KIT / "scripts" / "octo-feather-scratch"), "memory"]
+    head = "memory admission (octo-feather-scratch memory):"
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        unread.append("memory admission")
+        return [f"memory admission: unread: octo-feather-scratch memory: {e}"]
+    out = [f"  {x}" for x in p.stdout.splitlines()]
+    if p.returncode:
+        unread.append("memory admission")
+        if not out:
+            err = p.stderr.strip().splitlines()
+            return [f"memory admission: unread: octo-feather-scratch memory: {err[-1] if err else f'exit {p.returncode}'}"]
+    return [head, *out]
+
+
 @dataclasses.dataclass
 class RoleReach:
     """One role's sessions in the window, per offered skill [read, offered] sessions, per skill not offered its reads."""
@@ -639,6 +658,7 @@ def cmd_report(args: list[str]) -> int:
         print(f"  lane {name} gate {g} asked {stamp(at, now)}")
     print("\n".join(caught))
     print(director_reflection(lanes.parent, now, unread))
+    print("\n".join(memory_admission(unread)))
     print("\n".join(skill_reach(now, unread)))
     for n in src.notes():
         print(n)
@@ -751,6 +771,18 @@ After the lanes:
     class <class>: count <N>, last seen <at>     by class name
   director reflection: last ran <at>             the director log's latest reflection line (`never ran (<log>)`
                                                  with none; `never ran (<log>: none)` with no log)
+  memory admission (octo-feather-scratch memory):
+    available: <memory> = MemAvailable (/proc/meminfo) <memory> - <memory> reserved by <N> kit scopes ...
+      <reserved>  <run KIND | agent PANE NAME (ROLE)>: need <memory>, memory.current <memory>; <state>; <unit>
+    waiting for memory (<state dir>/scratch-memory.log: <which waits are open: octo-feather-scratch --help, memory>):
+      <what, its pid>: need <memory>, waiting since <at> (<age>)
+                                                 spec comms #report-memory: `octo-feather-scratch memory`'s
+                                                 lines as it prints them, read now (what each says, how the
+                                                 reckoning is made and which starts count as waiting: that
+                                                 command's --help, memory, Memory admission); a part it
+                                                 cannot read is named there and `memory admission` under
+                                                 unread:, the rest printed; with no output, `memory
+                                                 admission: unread: octo-feather-scratch memory: <why>`
   skill reach (Pi sessions active in the last 7 days; per role: skill read/offered, sessions):
     <role> (<N> sessions): <skill> <read>/<offered>, ...; read, not offered: <skill> <sessions>, ...
                                                  spec comms #report-skill-reach, one line per role, by name:
