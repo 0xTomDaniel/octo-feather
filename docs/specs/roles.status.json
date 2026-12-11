@@ -30,8 +30,8 @@
     "acceptance-director-tools": {
       "status": "built",
       "pr": 1697,
-      "record": "20261211T154540Z-d3409a1a",
-      "commit": "18eace8907695bec7889dc8f7159dc88aaf82106",
+      "record": "20261211T185952Z-9d14ff86",
+      "commit": "f890377cabe95cb9e95ec6d615e596125f1f19ff",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -39,8 +39,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261211T075304Z-567bfdac",
-      "commit": "fda8b4089fc76c6a8c2aa96962aed0f28e420fac",
+      "record": "20261211T185953Z-560de7a1",
+      "commit": "f890377cabe95cb9e95ec6d615e596125f1f19ff",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -69,8 +69,8 @@
     "acceptance-web-no-other-mcp": {
       "status": "built",
       "pr": 1697,
-      "record": "20261211T154541Z-7ebb5f56",
-      "commit": "18eace8907695bec7889dc8f7159dc88aaf82106",
+      "record": "20261211T185953Z-7f96c02d",
+      "commit": "f890377cabe95cb9e95ec6d615e596125f1f19ff",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -78,8 +78,8 @@
     "acceptance-web-list-once": {
       "status": "built",
       "pr": 1697,
-      "record": "20261211T154542Z-5906df06",
-      "commit": "18eace8907695bec7889dc8f7159dc88aaf82106",
+      "record": "20261211T185954Z-d159ef2c",
+      "commit": "f890377cabe95cb9e95ec6d615e596125f1f19ff",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -91,8 +91,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261211T075305Z-6e0ea768",
-      "commit": "fda8b4089fc76c6a8c2aa96962aed0f28e420fac",
+      "record": "20261211T185954Z-dcadabad",
+      "commit": "f890377cabe95cb9e95ec6d615e596125f1f19ff",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -137,8 +137,8 @@
     "acceptance-general-worker-no-implementation": {
       "status": "built",
       "pr": 1021,
-      "record": "20261211T080112Z-56e0c07a",
-      "commit": "fda8b4089fc76c6a8c2aa96962aed0f28e420fac",
+      "record": "20261211T190943Z-f62fe625",
+      "commit": "f890377cabe95cb9e95ec6d615e596125f1f19ff",
       "tests": []
     },
     "acceptance-supervisor-delegates-execution": {
