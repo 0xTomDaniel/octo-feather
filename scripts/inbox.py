@@ -295,12 +295,11 @@ def _agent_declared() -> str:
 
 @dataclass(frozen=True)
 class Answered:
-    """What an answer that passed did (inbox #answering): its comment's link or why none, whether
+    """What an answer that passed did (inbox #answering): its comment's link, whether
     the supervisor was woken (pane) or why not, and whether the director was told or why not."""
 
     ask: Ask
     comment: str
-    comment_error: str
     woken: str
     not_reached: str
     director: str
@@ -387,8 +386,9 @@ def _director() -> tuple[str, str]:
 
 def answer_words(aid: str, words: str) -> Answered:
     """The owner's WORDS as the answer to question AID (inbox #answering): refused from an agent's
-    pane, or once AID is not open, nothing recorded. Else, under the lock, the comment posted and
-    the answer recorded; then the supervisor woken and the director told, one fixed line each."""
+    pane, once AID is not open, or when the comment fails, nothing recorded. Else, under the lock,
+    the comment posted and the answer recorded; then the supervisor woken and the director told,
+    one fixed line each."""
     found, _ = asks()
     a = find(found, aid)
     who = _agent_declared()
@@ -409,9 +409,15 @@ def answer_words(aid: str, words: str) -> Answered:
             raise Refuse(msg)
         at = now()
         link, why = _comment(a, _comment_text(a, words, at))
+        if why:  # the answer's one fixed thing (inbox #answering) holds the comment, or nothing
+            msg = (
+                f"the comment on issue {a.effects.issue} failed ({why}); ask {aid} is still open, "
+                "nothing recorded"
+            )
+            raise Refuse(msg)
         line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
         line |= {"event": "answered", "answer": words, "by": "owner", "via": "terminal"}
-        line |= {"how": "words", "comment": link, "comment_error": why}
+        line |= {"how": "words", "comment": link}
         _append(a.lane, line)
         a.state, a.answer = "answered", line
     pane, not_reached = _supervisor(a.lane)
@@ -427,4 +433,4 @@ def answer_words(aid: str, words: str) -> Answered:
         f"inbox: the owner answered ask {aid}, the question for lane {a.lane}; supervisor {woke}"
     )
     told = told or _send(director, line_d)
-    return Answered(a, link, why, "" if not_reached else pane, not_reached, told)
+    return Answered(a, link, "" if not_reached else pane, not_reached, told)

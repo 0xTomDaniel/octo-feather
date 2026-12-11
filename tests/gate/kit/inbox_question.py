@@ -12,6 +12,8 @@ testkit/gh.py's log line), these ran on 2026-12-11 00:10 UTC (AT), in a dir outs
   answered  `raise question gh98 "Ship the inbox on Fridays?"` in the director's pane, then
             `answer gh98-1 --words "Yes, Fridays are fine."` with no agent variable set:
             recorded, comment 7604965172 on #98
+  comment_refused  the same at 02:04 UTC (REFUSED_AT), the lane record's issue gh99999, no issue
+            on the repo: gh's issue comment fails (GraphQL: Could not resolve ...)
 Each scenario rebuilds that state; the clock stands at the minute recorded.
 """
 
@@ -31,6 +33,7 @@ TAPES = Path(__file__).parent / "testkit" / "recordings" / "inbox-question-98.js
 REPO = "0xTomDaniel/octo-feather-realcase"
 DIRECTOR, SUPERVISOR = "zd1:p1", "zs1:p1"
 AT = "2026-12-11T00:10:30Z"
+REFUSED_AT = "2026-12-11T02:04:17Z"
 COMMENT_ID = "7604965172"
 QUESTION = "Ship the inbox on Fridays?"
 WORDS = "Yes, Fridays are fine."
@@ -42,7 +45,7 @@ AGENT = ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT", "PI_CODING_AGENT", "HERDR_P
 class World:
     """S's factory: lane gh98's record and log, director.toml, Herdr's director and supervisor."""
 
-    def __init__(self, s: Scratch) -> None:
+    def __init__(self, s: Scratch, issue: str = "gh98", at: str = AT) -> None:
         self.s = s
         for k in (*AGENT, "HERDR_SESSION"):
             s.env.pop(k, None)
@@ -51,7 +54,7 @@ class World:
         self.lanes = st / "lanes"
         self.lanes.mkdir(parents=True)
         (self.lanes / "gh98.toml").write_text(
-            f'supervisor = "{SUPERVISOR}"\nrepository = "{REPO}"\nissue = "gh98"\n'
+            f'supervisor = "{SUPERVISOR}"\nrepository = "{REPO}"\nissue = "{issue}"\n'
             'goal = "g"\nstarted_at = "2026-12-10T00:00:00Z"\n'
         )
         (st / "director.toml").write_text(f'pane = "{DIRECTOR}"\n')
@@ -66,7 +69,7 @@ class World:
         s.env |= {"FAKE_HERDR": str(self.herdr), "PATH": f"{ASSETS}{os.pathsep}{s.env['PATH']}"}
         self.cwd = s.root / "cwd"  # outside any git repo: the default tracker
         self.cwd.mkdir()
-        clock(s, AT)
+        clock(s, at)
 
     def inbox(self, *args: str, want: int = 0, env: dict[str, str] | None = None) -> Ran:
         r = self.s.run([INBOX, *args], want=want, cwd=self.cwd, env=env)
@@ -87,10 +90,8 @@ class World:
         p = self.herdr / "prompts"
         return p.read_text().splitlines() if p.exists() else []
 
-    def gate_lines(self) -> list[dict[str, object]]:
-        p = self.lanes / "gh98.handoffs.jsonl"
-        got = [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
-        return [d for d in cast("list[dict[str, object]]", got) if d.get("kind") == "gate"]
+    def show(self) -> str:
+        return self.inbox("show", "gh98-1").out
 
 
 def inbox_empty(s: Scratch) -> None:
@@ -112,7 +113,7 @@ def director_question(s: Scratch) -> None:
     r = w.inbox("raise", "question", "gh98", QUESTION, want=1, env={"HERDR_PANE_ID": SUPERVISOR})
     assert "only the director raises a question to the owner" in r.err, r.err
     assert "no question raised" in r.err, r.err
-    assert w.gate_lines() == [], w.gate_lines()
+    assert w.inbox("list").out == EMPTY
     r = w.raised()
     want = "inbox: question gh98-1 is in the owner's inbox; who waits: lane gh98's supervisor"
     want += f" ({SUPERVISOR})"
@@ -129,7 +130,7 @@ def director_question(s: Scratch) -> None:
         QUESTION,
     ):
         assert part in line, f"{part!r} not in {line!r}"
-    assert len(w.gate_lines()) == 1, w.gate_lines()
+    assert w.show().startswith(f"ask gh98-1: question, open\ntitle: {QUESTION}\n"), w.show()
     assert s.gh.log() == [], s.gh.log()
 
 
@@ -171,6 +172,26 @@ def question_answered(s: Scratch) -> None:
     assert len(w.prompts()) == 2, w.prompts()
 
 
+def comment_refused(s: Scratch) -> None:
+    """inbox#acceptance-question-answered, its one fixed effect (inbox #answering): the comment on
+    the lane's issue failing, the answer is refused naming why, nothing recorded: nobody woken, the
+    question still open, listed and shown so."""
+    w = World(s, issue="gh99999", at=REFUSED_AT)
+    w.raised()
+    w.tape("comment_refused")
+    r = w.inbox("answer", "gh98-1", "--words", WORDS, want=1)
+    assert "the comment on issue 99999 failed" in r.err, r.err
+    assert "Could not resolve to an issue or pull request with the number of 99999" in r.err, r.err
+    assert "ask gh98-1 is still open, nothing recorded" in r.err, r.err
+    assert r.out == "", r.out
+    assert w.prompts() == [], w.prompts()
+    (line,) = w.inbox("list").out.splitlines()
+    assert line.startswith("gh98-1  question"), line
+    assert w.show().endswith(
+        "answer: in your words, octo-feather-inbox answer gh98-1 --words TEXT|-"
+    )
+
+
 def agent_refused(s: Scratch) -> None:
     """inbox#acceptance-agent-refused: `answer` from a pane declaring an agent (OCTO_FEATHER_ROLE,
     or Pi's PI_CODING_AGENT) is refused, only the owner answers an ask, the ask named still open;
@@ -188,4 +209,4 @@ def agent_refused(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(inbox_empty, director_question, question_answered, agent_refused)
+    main(inbox_empty, director_question, question_answered, comment_refused, agent_refused)
