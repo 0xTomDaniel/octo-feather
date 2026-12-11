@@ -25,7 +25,7 @@ Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather d
 
 The world, under `scratch/inbox-review/`: a scratch state whose lane gh98 names supervisor `zs1:p1`, issue `gh98` and the realcase, the director at `zd1:p1`; the testkit's gh (`tests/gate/kit/testkit/gh.py`) first on PATH with no recording, so a forge call would fail and is logged; the testkit's clock at a fixed minute.
 
-- **Raise refused** (`raise-refused`). From the director's pane: exit 1, `only lane gh98's supervisor raises its review link`, `no review raised`, no log written.
+- **Raise refused** (`raise-refused`). From the director's pane: exit 1, `only lane gh98's supervisor raises its review link`, `no review raised`; then **Refused list** (`refused-list`): `list` says `inbox: nothing needs the owner`.
 - **Raise** (`raise`). From the supervisor's pane, with a `--why`: exit 0, `inbox: review gh98-1 is in the owner's inbox; who waits: lane gh98's supervisor (zs1:p1)`.
 - **Raise again** (`raise-again`). The same link and title: `... is already in the owner's inbox ...`, one ask.
 - **List** (`list`). One line: `gh98-1  approval  <realcase>  waits: lane gh98's supervisor  blocks: gh98  <age>  <title>`.

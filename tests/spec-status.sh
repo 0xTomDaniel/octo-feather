@@ -145,13 +145,15 @@ line() { grep -nF -- "$1" <<<"$out" | head -1 | cut -d: -f1; }
   lcall weakens what-weak gh63 ', "denied": {"at": "2026-10-22T10:00:00Z", "note": "keep it"}'; } >"$CL.new"; mv "$CL.new" "$CL"
 list --since "$base" docs/specs; want 0 "calls listing" "3 calls (1 weakens, 1 adds, 1 clarifies; 1 denied)." \
   "weakens DENIED (2026-10-22T10:00:00Z: keep it): docs/specs/demo.spec.html, lane gh63, role supervisor" \
-  "   why: why-what-weak" "   evidence: ev-what-add" "   anchors: acceptance-a" "   criteria: acceptance-a"
+  "   why: why-what-weak" "   evidence: ev-what-add" "   anchors: acceptance-a" "   criteria: acceptance-a" \
+  "Weakens or removes a criterion (flagged; a notice in the owner's inbox at once): 1"
 grep -qF old-call <<<"$out" && fail "a call at the base was listed: $out"
 grep -qF "more than three" <<<"$out" && fail "three calls printed the more-than-three line: $out"
 prev=0; for w in "Weakens or removes" what-weak "Adds scope" what-add "Clarifies or adds detail" what-clar; do
   n="$(line "$w")"; [[ -n "$n" && "$n" -gt "$prev" ]] || fail "calls not grouped weakens, adds, clarifies at '$w': $out"; prev="$n"; done
 lcall clarifies what-four gh63 >>"$CL"
-list --since "$base"; want 0 "fourth call" "4 calls" "Lane gh63 made 4 calls, more than three: the director tells the owner"
+list --since "$base"; want 0 "fourth call" "4 calls" \
+  "Lane gh63 made 4 calls, more than three: a notice in the owner's inbox (issue-lifecycle #gates-call-loudness)."
 # Default base: the merge base with origin/main; none is an error naming the fix.
 list; want 1 "no origin/main" "no merge base with origin/main" "--since REF"
 git -C "$c" update-ref refs/remotes/origin/main "$base"

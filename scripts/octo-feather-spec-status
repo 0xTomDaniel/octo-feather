@@ -626,7 +626,7 @@ def settled_calls(log: Path, commit: str) -> Counter[str]:
 LOUDNESS = (  # (kind, heading): the order and wording of #gates-call-loudness
     ("interface", "Changes a screen of an accepted evolutionary prototype (flagged with the screen "
                   "before and after; the merge always waits for the owner)"),
-    ("weakens", "Weakens or removes a criterion (flagged; the director told the owner at once)"),
+    ("weakens", "Weakens or removes a criterion (flagged; a notice in the owner's inbox at once)"),
     ("adds", "Adds scope or a criterion (flagged: added scope)"),
     ("clarifies", "Clarifies or adds detail, criteria unchanged (listed)"),
 )
@@ -742,7 +742,7 @@ def list_calls(found: list[tuple[Path, dict]], base_desc: str) -> str:
         lanes[_field(c.get("lane"))] = lanes.get(_field(c.get("lane")), 0) + 1
     for lane, k in sorted(lanes.items()):
         if k > 3:
-            lines.append(f"Lane {lane} made {k} calls, more than three: the director tells the owner "
+            lines.append(f"Lane {lane} made {k} calls, more than three: a notice in the owner's inbox "
                          f"(issue-lifecycle #gates-call-loudness).")
     return "\n".join(lines)
 

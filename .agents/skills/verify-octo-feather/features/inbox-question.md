@@ -34,7 +34,7 @@ Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather d
 The world, under `scratch/inbox-question/`: a scratch state whose lane gh98 names supervisor `zs1:p1`, issue `gh98` and the realcase, the director at `zd1:p1`; both panes in the testkit's Herdr (`tests/gate/kit/testkit/herdr.py`, its `prompts` the lines delivered); the testkit's gh (`testkit/gh.py`) answering only the real comment recorded on realcase #98 (`testkit/recordings/inbox-question-98.json`); the testkit's clock at the recorded minute.
 
 - **Empty** (`empty`). `list`: exit 0, stdout exactly `inbox: nothing needs the owner`.
-- **Raise refused** (`raise-refused`). From the supervisor's pane: exit 1, `only the director raises a question to the owner`, `no question raised`, no log written.
+- **Raise refused** (`raise-refused`). From the supervisor's pane: exit 1, `only the director raises a question to the owner`, `no question raised`; then **Refused list** (`refused-list`): `list` says `inbox: nothing needs the owner`.
 - **Raise** (`raise`). From the director's pane, with a `--why`: exit 0, `inbox: question gh98-1 is in the owner's inbox; who waits: lane gh98's supervisor (zs1:p1)`.
 - **List** (`list`). One line: `gh98-1  question  <realcase>  waits: lane gh98's supervisor  blocks: gh98  <age>  <title>`.
 - **Show** (`show`). The ask open, its title and why, ending with how to answer it in words, then more info.
