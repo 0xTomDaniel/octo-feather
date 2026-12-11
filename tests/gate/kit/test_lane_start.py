@@ -28,6 +28,7 @@ Case = Callable[..., None]
 @pytest.mark.criterion(
     "issue-lifecycle#acceptance-lane-start",
     "issue-lifecycle#acceptance-lane-start-clear",
+    "issue-lifecycle#acceptance-lane-start-parked",
     source="tests/gate/kit/lane_start.py",
 )
 def test_lane_start_started(case: Case) -> None:
