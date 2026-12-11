@@ -35,17 +35,21 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import tomllib
-from handoff_log import read_log
+from correction_lanes import DIRECTOR_LOG
+from handoff_log import MalformedLineError, encode, read_log
 from post_merge import kit_install
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
 # The interface: brake and its Verdict (the lane start's one call); `record` its command. All else
 # is the brake's own, free to change behind it (#1347 and #1348 add results, not calls).
 __all__ = ["Read", "Refused", "Unread", "Verdict", "brake", "main"]
 
-BUDGET = "gate-budget.toml"  # the box's settings, in the kit install (post_merge.kit_install)
+BUDGET = "gate-budget.toml"  # the kit's defaults, in the kit install (post_merge.kit_install)
+# The box's settings file over them (#lanes-start), and its template at the kit install's root.
+BOX = Path("octo-feather") / "box.toml"  # under ${XDG_CONFIG_HOME:-~/.config}
+TEMPLATE = "box.template.toml"
 RESERVE = 0.1  # the spec's default share kept back (#lanes-start)
 LIMIT = 7  # the spec's default lane limit (#lanes-start)
 WEEK = dt.timedelta(days=7)
@@ -389,65 +393,219 @@ def store(path: Path, r: Reading, clock: str) -> str | None:
     return None
 
 
-def reserve(budget: Path) -> float:
-    """usage_reserve from the box's settings (BUDGET), RESERVE when it has none; a value that is no
-    share below 1 is taken as none, the line saying so (projection)."""
-    try:
-        v = tomllib.loads(budget.read_text(encoding="utf-8")).get("usage_reserve", RESERVE)
-    except (OSError, ValueError):
-        return RESERVE
-    ok = isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1
-    return float(v) if ok else RESERVE
-
-
 OFF = "usage_brake_off_until"  # the owner's dated switch-off of the usage refusal (#lanes-start)
+LIMIT_KEY, RESERVE_KEY = "lane_limit", "usage_reserve"
+KEYS = (RESERVE_KEY, LIMIT_KEY, OFF)  # the box's settings, the template's order (TEMPLATE)
+SPEC = {RESERVE_KEY: RESERVE, LIMIT_KEY: LIMIT}  # the spec's defaults (#lanes-start)
 
 
-def off_until(budget: Path) -> tuple[dt.datetime | None, str]:
-    """OFF from the box's settings (BUDGET): its time (ISO 8601, a TOML date-time too, UTC unless it
-    says so) and '', or None and why it does not apply ('' when unset), naming OFF."""
-    try:
-        v = tomllib.loads(budget.read_text(encoding="utf-8")).get(OFF)
-    except FileNotFoundError:
-        return None, ""
-    except (OSError, ValueError) as e:
-        why = " ".join(str(e).split())[:200]
-        return (
-            None,
-            f"{budget} unreadable ({type(e).__name__}: {why}): {OFF} not read, the brake applies",
-        )
-    if v is None:
-        return None, ""
+def shown(v: object) -> str:
+    """A setting's value as a line shows it: one line, 60 characters at most."""
+    return " ".join(str(v).split())[:60]
+
+
+def share(v: object) -> bool:
+    """Whether V is a usage_reserve: a share of the weekly limit from 0 to below 1."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1
+
+
+def count(v: object) -> bool:
+    """Whether V is a lane_limit: a whole number, 0 or more."""
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
+def instant(v: object) -> tuple[dt.datetime | None, str]:
+    """V as OFF's time (ISO 8601, a TOML date-time too, UTC unless it says so), in UTC, and ''; or
+    None and what V is not."""
     t = v if isinstance(v, dt.datetime) else None
     if isinstance(v, str):
         with contextlib.suppress(ValueError):
             t = dt.datetime.fromisoformat(v.strip())
-    shown = " ".join(str(v).split())[:60]
     if t is None:
-        return None, (
-            f"{OFF} {shown!r} in {budget} is no ISO 8601 time (as 2026-12-10T03:00:00Z): the brake"
-            " applies"
-        )
+        return None, "is no ISO 8601 time (as 2026-12-10T03:00:00Z)"
     try:  # one UTC time from here on: an offset that takes it past datetime's range is no time
         return (
             t.astimezone(dt.timezone.utc) if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
         ), ""
     except (OverflowError, ValueError):
-        return None, f"{OFF} {shown!r} in {budget} is no time in UTC's range: the brake applies"
+        return None, "is no time in UTC's range"
 
 
-def switch(budget: Path, now: dt.datetime) -> tuple[bool, str]:
-    """Whether the usage refusal is off at NOW by OFF in BUDGET, and what the start says of OFF
-    ('' when unset): off until its time, or why it does not apply."""
-    until, why = off_until(budget)
+# What the box file refuses of each setting (#lanes-start): what it must be, and the fix's example.
+CHECKS: dict[str, tuple[Callable[[object], bool], str, str]] = {
+    RESERVE_KEY: (share, "is no share (a number from 0 to below 1)", f"{RESERVE_KEY} = {RESERVE}"),
+    LIMIT_KEY: (count, "is no count (a whole number, 0 or more)", f"{LIMIT_KEY} = {LIMIT}"),
+    OFF: (
+        lambda v: instant(v)[0] is not None,
+        "is no time (an ISO 8601 string or a TOML date-time, in UTC's range)",
+        f'{OFF} = "2026-12-13T12:00:00Z"',
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Settings:
+    """The box's settings (#lanes-start): the box file's (GIVEN, each checked) over the kit's
+    defaults (DEFAULTS, the kit install's gate-budget.toml, KIT; UNREAD why it could not be read),
+    then the spec's. A kit default that is no such value is taken as none, the source saying so."""
+
+    box: Path
+    kit: Path
+    given: dict[str, object]
+    defaults: dict[str, object]
+    unread: str = ""
+
+    def pick(self, key: str) -> tuple[object, str]:
+        """KEY's value (RESERVE_KEY or LIMIT_KEY) and where it came from."""
+        if key in self.given:
+            return self.given[key], f"box file {self.box}"
+        v = self.defaults.get(key)
+        if v is not None and CHECKS[key][0](v):
+            return v, f"kit default {self.kit}"
+        if self.unread:
+            why = f"{self.kit} unreadable"
+        elif v is None:
+            why = f"none in {self.kit}"
+        else:
+            why = f"{key} {shown(v)!r} in {self.kit} {CHECKS[key][1]}"
+        return SPEC[key], f"kit default (#lanes-start; {why})"
+
+
+def box_path(env: Mapping[str, str]) -> Path:
+    """The box's settings file: ${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml."""
+    base = env.get("XDG_CONFIG_HOME") or str(Path(env.get("HOME", "~")) / ".config")
+    return Path(base).expanduser() / BOX
+
+
+def settings(env: Mapping[str, str]) -> Settings | Refused:
+    """The box's settings on ENV (Settings); Refused, naming the file, the setting and the fix, when
+    the box file is no TOML or cannot be read, or holds a setting it does not know or one of the
+    wrong kind or range (CHECKS). No box file is the defaults."""
+    install = kit_install()
+    kit, box = install / BUDGET, box_path(env)
+    defaults: dict[str, object] = {}
+    unread = ""
+    try:
+        defaults = tomllib.loads(kit.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError) as e:
+        unread = f"{type(e).__name__}: {' '.join(str(e).split())[:200]}"
+    keys = f"the settings, their defaults and meanings: {install / TEMPLATE}"
+    try:
+        given: dict[str, object] = tomllib.loads(box.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        given = {}
+    except (OSError, ValueError) as e:
+        why = f"{type(e).__name__}: {' '.join(str(e).split())[:200]}"
+        return Refused(
+            f"refused (settings): {box} is no TOML settings file ({why}); nothing made: fix it or"
+            f" remove it, then rerun ({keys})"
+        )
+    for k, v in given.items():
+        if k not in CHECKS:
+            return Refused(
+                f"refused (settings): {box}: unknown setting {k!r}; nothing made: remove it or"
+                f" correct its name ({', '.join(KEYS)}), then rerun ({keys})"
+            )
+        ok, what, example = CHECKS[k]
+        if not ok(v):
+            return Refused(
+                f"refused (settings): {box}: {k} {shown(v)!r} {what}; nothing made: set it as"
+                f" {example}, or remove it for the kit default, then rerun ({keys})"
+            )
+    return Settings(box, kit, given, defaults, unread)
+
+
+def reserve(s: Settings) -> tuple[float, str]:
+    """usage_reserve from the box's settings S, and where it came from."""
+    v, source = s.pick(RESERVE_KEY)
+    return float(cast("float", v)), source
+
+
+def off_until(s: Settings) -> tuple[dt.datetime | None, str, str]:
+    """OFF from the box's settings S: its time and where it came from, and ''; or None, '' and why
+    it does not apply ('' when unset), naming OFF."""
+    if OFF in s.given:  # checked (settings)
+        return instant(s.given[OFF])[0], f"box file {s.box}", ""
+    if s.unread:
+        return None, "", f"{s.kit} unreadable ({s.unread}): {OFF} not read, the brake applies"
+    v = s.defaults.get(OFF)
+    if v is None:
+        return None, "", ""
+    t, what = instant(v)
+    if t is None:
+        return None, "", f"{OFF} {shown(v)!r} in {s.kit} {what}: the brake applies"
+    return t, f"kit default {s.kit}", ""
+
+
+def switch(s: Settings, now: dt.datetime) -> tuple[bool, str]:
+    """Whether the usage refusal is off at NOW by OFF in the box's settings S, and what the start
+    says of OFF ('' when unset): off until its time, or why it does not apply."""
+    until, source, why = off_until(s)
     if until is None:
         return False, why
     if now < until:
-        return True, f"usage brake off until {stamp(until)} (gate-budget.toml {OFF})"
+        return True, f"usage brake off until {stamp(until)} ({OFF} from {source})"
     return (
         False,
-        f"usage brake off until {stamp(until)} passed ({OFF} in {budget}): the brake applies",
+        f"usage brake off until {stamp(until)} passed ({OFF} from {source}): the brake applies",
     )
+
+
+def plain(key: str, v: object) -> object:
+    """V, KEY's value, as the director log holds it: a time as its UTC stamp."""
+    if key == OFF:
+        t = instant(v)[0]
+        return stamp(t) if t else None
+    return v
+
+
+def logged(s: Settings, env: Mapping[str, str]) -> list[str]:
+    """Each setting of the box file S whose value differs from the last one the director log holds
+    for it (none there: the kit's default), one line appended to the director log (DIRECTOR_LOG in
+    the top state dir): {at, kind setting, key, value, previous, file}. What the start says of each,
+    or why none was logged."""
+    log = store_path(env).parent / DIRECTOR_LOG
+    try:
+        lines = read_log(log)[0] if log.is_file() else []
+    except (OSError, ValueError, MalformedLineError) as e:
+        return [f"settings: changes not logged: {log} unread ({type(e).__name__}: {e})"]
+    said: list[str] = []
+    for k in KEYS:
+        if k not in s.given:
+            continue
+        last = [x for x in lines if x.get("kind") == "setting" and x.get("key") == k]
+        was = last[-1].get("value") if last else default(s, k)
+        now = plain(k, s.given[k])
+        if now == was:
+            continue
+        at = stamp(dt.datetime.now(dt.timezone.utc))
+        line = {"at": at, "kind": "setting", "key": k, "value": now, "previous": was}
+        line["file"] = str(s.box)
+        change = f"{k} {unset(was)} -> {unset(now)} (box file {s.box})"
+        try:
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with log.open("a", encoding="utf-8") as f:
+                f.write(encode(line) + "\n")
+        except OSError as e:
+            said.append(f"setting changed: {change}, not logged in {log} ({e.strerror or e})")
+            continue
+        said.append(f"setting changed: {change}, logged in {log}")
+    return said
+
+
+def default(s: Settings, key: str) -> object:
+    """KEY's value without the box file (the kit's default), as the director log holds it."""
+    kit = replace(s, given={})
+    if key == OFF:
+        t = off_until(kit)[0]
+        return stamp(t) if t else None
+    return kit.pick(key)[0]
+
+
+def unset(v: object) -> str:
+    return "unset" if v is None else shown(v)
 
 
 def pct(x: float, places: int = 0) -> str:
@@ -480,49 +638,48 @@ def course(w: Window, at: dt.datetime, past: Past) -> tuple[float, str]:
 Said = list[tuple[float, Window, str]]  # each window's course, the window, its figures said
 
 
-def over(said: Said, keep: float, budget: Path) -> str | None:
-    """The refusal's end when a course in SAID passes 1 - KEEP: the line, and what to wait for (the
-    latest reset of the windows over it) or change (usage_reserve in BUDGET); else None."""
+def over(said: Said, s: Settings) -> str | None:
+    """The refusal's end when a course in SAID passes 1 - the reserve (S): the line, and what to
+    wait for (the latest reset of the windows over it) or change (usage_reserve in the box
+    file); else None."""
+    keep, source = reserve(s)
     line = 1 - keep
     resets = [w.reset for c, w, _ in said if c > line]
     if not resets:
         return None
     return (
-        f"over {pct(line)} (reserve {pct(keep)}, usage_reserve in {budget}); no lane started,"
+        f"over {pct(line)} (reserve {pct(keep)}, usage_reserve from {source}); no lane started,"
         f" nothing made: wait for the reset at {stamp(max(resets))}, or change usage_reserve in"
-        f" {budget}"
+        f" {s.box}"
     )
 
 
-def under(keep: float) -> str:
-    return f"under {pct(1 - keep)} (reserve {pct(keep)}, gate-budget.toml usage_reserve)"
-
-
-def beyond(keep: float) -> str:
-    """A course over the line said where the refusal is off (switch): no refusal's end."""
-    return f"over {pct(1 - keep)} (reserve {pct(keep)}, gate-budget.toml usage_reserve)"
+def side(s: Settings, *, beyond: bool) -> str:
+    """The course's side of the line, 1 - the reserve (S), where no refusal ends the line: under
+    it, or over it with the refusal off (switch)."""
+    keep, source = reserve(s)
+    where = "over" if beyond else "under"
+    return f"{where} {pct(1 - keep)} (reserve {pct(keep)}, usage_reserve from {source})"
 
 
 def tightest(said: Said) -> str:
     return max(said, key=lambda s: s[0])[2]
 
 
-def projection(r: Reading, past: Past, keep: float, budget: Path, *, off: bool) -> Read | Refused:
+def projection(r: Reading, past: Past, s: Settings, *, off: bool) -> Read | Refused:
     """R projected per window to its reset (course); the tightest window said, Refused when a
-    course passes 1 - KEEP (over), unless the refusal is OFF."""
+    course passes 1 - the reserve (S; over), unless the refusal is OFF."""
     said: Said = []
     for w in r.windows:
         c, figures = course(w, r.at, past)
         said.append((c, w, f"{w.name} {pct(w.used)} used at {stamp(r.at)} ({r.host}), {figures}"))
-    end = over(said, keep, budget)
+    end = over(said, s)
     if end and not off:
         return Refused(f"refused (usage): {tightest(said)}, {end}")
-    return Read(f"usage: {tightest(said)}, {beyond(keep) if end else under(keep)}")
+    return Read(f"usage: {tightest(said)}, {side(s, beyond=bool(end))}")
 
 
-def unread(  # noqa: PLR0913 (the reading's inputs and the switch, keyword-only)
-    why: str, past: Past, now: dt.datetime, keep: float, budget: Path, *, off: bool
-) -> Unread | Refused:
+def unread(why: str, past: Past, now: dt.datetime, s: Settings, *, off: bool) -> Unread | Refused:
     """WHY no reading, and PAST's windows of this week (reset after NOW) carried, each from its last
     reading (course over PAST before it): Refused, unless the refusal is OFF, or Unread
     (`octo-feather-lane --help`, start)."""
@@ -541,13 +698,12 @@ def unread(  # noqa: PLR0913 (the reading's inputs and the switch, keyword-only)
         c, figures = course(w, at, [p for p in past if p[0] < at])
         then = f"last reading {name} {pct(used)} at {stamp(at)}, carried at its burn then"
         said.append((c, w, f"{then}: {figures}"))
-    end = over(said, keep, budget)
+    end = over(said, s)
     if end and not off:
         why_now = f"usage not read now ({why})"
         return Refused(f"refused (usage, carried): {why_now}; {tightest(said)}, {end}")
     go = "the brake did not stop this start"
-    side = beyond(keep) if end else under(keep)
-    return Unread(f"usage: not read ({why}); {tightest(said)}, {side}: {go}")
+    return Unread(f"usage: not read ({why}); {tightest(said)}, {side(s, beyond=bool(end))}: {go}")
 
 
 NOW = "OCTO_FEATHER_NOW"  # its rule: `octo-feather-lane --help`, start
@@ -565,15 +721,6 @@ def clock(env: Mapping[str, str]) -> tuple[dt.datetime, str]:
     except ValueError:
         return box, f"{NOW}={shown} unreadable, the box's clock used"
     return (t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)), f"{NOW}={shown}"
-
-
-def lane_limit(budget: Path) -> int:
-    """lane_limit from the box's settings (BUDGET), LIMIT when it has none or no count there."""
-    try:
-        v = tomllib.loads(budget.read_text(encoding="utf-8")).get("lane_limit", LIMIT)
-    except (OSError, ValueError):
-        return LIMIT
-    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else LIMIT
 
 
 def parked(record: Path) -> bool:
@@ -613,22 +760,31 @@ def open_lanes(env: Mapping[str, str]) -> tuple[list[str], list[str]]:
 
 
 def brake(env: Mapping[str, str]) -> Verdict:
-    """The lane start's brake on ENV: Refused when the box's working lanes reach its lane limit,
-    before any read; else the usage (usage), the room line before a start's line that goes on."""
-    budget = kit_install() / BUDGET
-    (keys, resting), limit = open_lanes(env), lane_limit(budget)
+    """The lane start's brake on ENV: Refused when the box's settings file cannot be used
+    (settings), or when the box's working lanes reach its lane limit, before any read; else the
+    usage (usage). Each changed setting of the box file logged first (logged), said before the
+    room line of a start that goes on, or at the end of its refusal."""
+    s = settings(env)
+    if isinstance(s, Refused):
+        return s
+    changed = logged(s, env)
+    v, source = s.pick(LIMIT_KEY)
+    limit = cast("int", v)
+    keys, resting = open_lanes(env)
     if len(keys) >= limit:
-        return Refused(
-            f"refused (room): {len(keys)} of {limit} lanes working (lane_limit {limit}, {budget}):"
-            f" {', '.join(keys) or 'none'}; {len(resting)} parked, not counted; nothing made:"
-            f" archive a lane (octo-feather-lane archive NAME) or raise lane_limit in {budget},"
-            " then rerun"
+        verdict: Verdict = Refused(
+            f"refused (room): {len(keys)} of {limit} lanes working (lane_limit {limit} from"
+            f" {source}): {', '.join(keys) or 'none'}; {len(resting)} parked, not counted; nothing"
+            " made: archive a lane (octo-feather-lane archive NAME) or raise lane_limit in"
+            f" {s.box}, then rerun"
         )
-    verdict = usage(env, budget)
+    else:
+        verdict = usage(env, s)
     if isinstance(verdict, Refused):
-        return verdict
+        return replace(verdict, line="; ".join([verdict.line, *changed]))
     room = f"room: {len(keys)} of {limit} lanes working, {len(resting)} parked"
-    return replace(verdict, line=f"{room}\n{verdict.line}")
+    room += f" (lane_limit from {source})"
+    return replace(verdict, line="\n".join([*changed, room, verdict.line]))
 
 
 def fetched(env: Mapping[str, str]) -> tuple[Reading | NotRead, str]:
@@ -647,13 +803,13 @@ def fetched(env: Mapping[str, str]) -> tuple[Reading | NotRead, str]:
         return NotRead(f"the {step} failed: {type(e).__name__}"), key
 
 
-def usage(env: Mapping[str, str], budget: Path) -> Verdict:
-    """The usage verdict on ENV (judged), BUDGET the box's settings; what each says:
+def usage(env: Mapping[str, str], s: Settings) -> Verdict:
+    """The usage verdict on ENV (judged), S the box's settings; what each says:
     `octo-feather-lane --help`, start. Fails open by construction: anything raised past fetched's
     own handling (the stored readings, the projection) is Unread naming only its type, so no key
     reaches it."""
     try:
-        return judged(env, budget)
+        return judged(env, s)
     except Exception as e:  # noqa: BLE001 (a failed reading never stops a start: #lanes-start)
         return Unread(
             f"usage: not read (the brake failed: {type(e).__name__}); the brake did not stop this"
@@ -661,7 +817,7 @@ def usage(env: Mapping[str, str], budget: Path) -> Verdict:
         )
 
 
-def judged(env: Mapping[str, str], budget: Path) -> Verdict:
+def judged(env: Mapping[str, str], s: Settings) -> Verdict:
     """usage's verdict, its failures left to usage."""
     path = store_path(env)
     past = stored(path)
@@ -670,13 +826,13 @@ def judged(env: Mapping[str, str], budget: Path) -> Verdict:
     if isinstance(got, NotRead):
         why = got.why.replace(key, "[key]") if len(key) >= 8 else got.why  # noqa: PLR2004 (no real key is shorter)
         why = " ".join(why.split())[:300]  # one line, whatever the route said
-        off, said = switch(budget, now)
-        v = unread(why, past, now, reserve(budget), budget, off=off)
+        off, said = switch(s, now)
+        v = unread(why, past, now, s, off=off)
         v = replace(v, line=f"{v.line}; {said}") if said else v
         return replace(v, line=f"clock overridden: {override}; {v.line}") if override else v
     ignored = f"{override} ignored, the answer's Date is now" if override else ""
-    off, said = switch(budget, got.at)
-    verdict = projection(got, past, reserve(budget), budget, off=off)
+    off, said = switch(s, got.at)
+    verdict = projection(got, past, s, off=off)
     if said:
         verdict = replace(verdict, line=f"{verdict.line}; {said}")
     if ignored:
