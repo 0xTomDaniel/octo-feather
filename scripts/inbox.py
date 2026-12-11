@@ -13,10 +13,15 @@ Gate lines without an `ask` id (hand-written before this module) are not asks: i
 archived takes its log, and its asks, out of lanes/. Every read-check-append holds one flock,
 `$(octo-feather-state)/inbox.lock`: the first answer that passes wins.
 
+A merge ask (raise_merge) is `valid_for` its PR at a head: an answer to it is refused, nothing
+recorded, when the PR's head cannot be read or is no longer that head, and a list marks it `head
+not checked` when the forge cannot be read, never showing it as current (director, #1672).
+
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
-`find(asks, id)`, `raise_question(...)`, `answer_words(...)`, `now()` (the clock ages are read
-against). Standard library
-only (AGENTS.md Rules, kit scripts); how a command finds this module: scripts/correction_lanes.py.
+`find(asks, id)`, `choices(ask)`, `head_moved(ask)`, `raise_question(...)`, `raise_merge(...)`,
+`answer_words(...)`, `answer_choice(...)`, `now()` (the clock ages are read against). Standard
+library only (AGENTS.md Rules, kit scripts); how a command finds this module:
+scripts/correction_lanes.py.
 """
 
 from __future__ import annotations
@@ -62,13 +67,14 @@ class Fields:
     evidence: list[str]
     expected: dict[str, object]
     raised_at: str
+    valid_for: dict[str, object] = field(default_factory=dict)  # a merge ask's {pr, head, repo}
 
     def json(self) -> dict[str, object]:
         return {
             "kind": self.kind,
             "from": {"factory": self.factory, "waits": self.waits},
             "blocks": self.blocks,
-            "valid_for": {},
+            "valid_for": self.valid_for,
             "title": self.title,
             "why": self.why,
             "evidence": self.evidence,
@@ -114,8 +120,8 @@ def _raised(d: dict[str, object]) -> tuple[Fields, Effects] | None:
     if not isinstance(f, dict) or not isinstance(e, dict):
         return None
     f, e = cast("dict[str, object]", f), cast("dict[str, object]", e)
-    src, expected = f.get("from"), f.get("expected")
-    if not isinstance(src, dict) or not isinstance(expected, dict):
+    src, expected, valid = f.get("from"), f.get("expected"), f.get("valid_for", {})
+    if not isinstance(src, dict) or not isinstance(expected, dict) or not isinstance(valid, dict):
         return None
     src = cast("dict[str, object]", src)
     text = [*(f.get(k) for k in ("kind", "title", "raised_at")), src.get("factory")]
@@ -137,6 +143,7 @@ def _raised(d: dict[str, object]) -> tuple[Fields, Effects] | None:
         evidence,
         cast("dict[str, object]", expected),
         raised_at,
+        cast("dict[str, object]", valid),
     )
     return fields, Effects(tracker, issue, repo)
 
@@ -389,21 +396,9 @@ def answer_words(aid: str, words: str) -> Answered:
     """The owner's WORDS as the answer to question AID (inbox #answering): refused from an agent's
     pane, or once AID is not open, nothing recorded. Else, under the lock, the comment posted and
     the answer recorded; then the supervisor woken and the director told, one fixed line each."""
-    found, _ = asks()
-    a = find(found, aid)
-    who = _agent_declared()
-    if who:
-        msg = (
-            f"only the owner answers an ask: this pane declares an agent ({who}); ask {aid} is "
-            f"{'still open' if a.state == 'open' else a.state}, nothing recorded"
-        )
-        raise Refuse(msg)
+    _owner_only(aid)
     with _locked():
-        a = find(asks()[0], aid)
-        if a.state != "open":
-            said = _one_line(str(a.answer.get("answer") or a.answer.get("reason") or ""))
-            msg = f"ask {aid} is {a.state} already ({a.answer.get('at')}: {said}); nothing recorded"
-            raise Refuse(msg)
+        a = _still_open(aid)
         if a.gate != "question":
             msg = f"ask {aid} is a {a.gate} ask, answered by name, not in words; nothing recorded"
             raise Refuse(msg)
@@ -428,3 +423,186 @@ def answer_words(aid: str, words: str) -> Answered:
     )
     told = told or _send(director, line_d)
     return Answered(a, link, why, "" if not_reached else pane, not_reached, told)
+
+
+def _owner_only(aid: str) -> None:
+    """Refused when this pane declares an agent (AGENT_DECLARED), naming ask AID's state."""
+    a = find(asks()[0], aid)
+    who = _agent_declared()
+    if who:
+        msg = (
+            f"only the owner answers an ask: this pane declares an agent ({who}); ask {aid} is "
+            f"{'still open' if a.state == 'open' else a.state}, nothing recorded"
+        )
+        raise Refuse(msg)
+
+
+def _still_open(aid: str) -> Ask:
+    """Ask AID read again under the lock; refused, showing the answer on record, once not open."""
+    a = find(asks()[0], aid)
+    if a.state != "open":
+        said = _one_line(str(a.answer.get("answer") or a.answer.get("reason") or ""))
+        msg = f"ask {aid} is {a.state} already ({a.answer.get('at')}: {said}); nothing recorded"
+        raise Refuse(msg)
+    return a
+
+
+@dataclass(frozen=True)
+class Valid:
+    """What a merge ask is valid for: PR at HEAD (full sha) in REPO."""
+
+    pr: int
+    head: str
+    repo: str
+
+
+def _valid(a: Ask) -> Valid | None:
+    v = a.fields.valid_for
+    pr, head, repo = v.get("pr"), v.get("head"), v.get("repo")
+    if isinstance(pr, int) and isinstance(head, str) and isinstance(repo, str):
+        return Valid(pr, head, repo)
+    return None
+
+
+def head_moved(a: Ask) -> str:
+    """For an ask valid for a PR at a head: "" when the PR is still at that head, else what a client
+    marks instead of showing it as current: `head not checked (<why>)` with the forge unread, or
+    `head moved since the ask (now <sha12>)`. "" for an ask valid for no head."""
+    v = _valid(a)
+    if v is None:
+        return ""
+    try:
+        now_at = str(tracker_calls.pr_view(v.pr, "headRefOid", v.repo, err=Refuse)["headRefOid"])
+    except Refuse as e:
+        return f"head not checked ({_one_line(str(e))[:200]})"
+    if now_at.lower() != v.head.lower():
+        return f"head moved since the ask (now {now_at[:12]})"
+    return ""
+
+
+def raise_merge(pr: int, head: str, why: list[str], evidence: list[str], deny: list[str]) -> Raised:
+    """The merge ask of PR at HEAD (full sha), sorted to tier 3 for the reasons WHY, raised in the
+    name of the supervisor of the open lane whose record has `pr = PR` (inbox #kinds, #who-raises),
+    or the same ask (PR and head) already open. EVIDENCE: links, or paths in the PR's repo read at
+    HEAD (made links); the PR's own link goes first. DENY: each spec call the owner may deny.
+    Refused, nothing raised, with no such lane or one lacking supervisor, issue or repository."""
+    import post_merge  # noqa: PLC0415 (heavy: only a passing tier 3 merge ask raises)
+
+    nothing = "no ask raised"
+    lane, rec = post_merge.merge_lane(pr, nothing)
+    got = {k: rec.get(k) for k in ("supervisor", "issue", "repository")}
+    miss = [k for k, v in got.items() if not isinstance(v, str) or not v]
+    if miss:
+        msg = f"lane record {lane}.toml has no {', '.join(miss)} (comms #lane-record); {nothing}"
+        raise Refuse(msg)
+    repo, pane = str(got["repository"]), str(got["supervisor"])
+    effects = Effects(
+        tracker_calls.tracker_skill(Refuse),
+        tracker_calls.parent_key(str(got["issue"]), err=Refuse),
+        repo,
+    )
+    web = f"https://github.com/{repo}"
+    links = [f"{web}/pull/{pr}"]
+    links += [e if re.match(r"https?://", e) else f"{web}/blob/{head}/{e}" for e in evidence]
+    goal = rec.get("goal")
+    title = _one_line(f"merge PR #{pr}: {goal if isinstance(goal, str) and goal else lane}")
+    choices = ["merge", "send back", "more info", *(f"deny {d}" for d in deny)]
+    with _locked():
+        for a in asks()[0]:
+            v = _valid(a)
+            if a.lane == lane and a.state == "open" and v and (v.pr, v.head) == (pr, head):
+                return Raised(a, new=False, pane=pane)  # the same ask raised twice is one ask
+        at = _stamp(now())
+        fields = Fields(
+            "approval",
+            repo,
+            lane,
+            [lane],
+            title,
+            why,
+            links,
+            {"choices": choices},
+            at,
+            {"pr": pr, "head": head, "repo": repo},
+        )
+        aid = f"{lane}-{_taken(lane, nothing) + 1}"
+        line: dict[str, object] = {"at": at, "kind": "gate", "gate": "merge", "ask": aid}
+        line |= {"event": "raised", "answer": "", "by": "kit", "fields": fields.json()}
+        line["effects"] = {"tracker": effects.tracker, "issue": effects.issue, "repo": effects.repo}
+        _append(lane, line)
+        return Raised(Ask(aid, lane, "merge", fields, effects), new=True, pane=pane)
+
+
+def choices(a: Ask) -> list[str]:
+    """The answers A offers by name (its expected answer's choices); [] when answered in words."""
+    return _strs(a.fields.expected.get("choices")) or []
+
+
+# The offered answers this inbox takes by name; more info and deny come with their own effects.
+TAKEN = ("merge", "send back")
+
+
+def answer_choice(aid: str, choice: str) -> Answered:
+    """The owner's CHOICE, one of the answers ask AID offers (inbox #answering): refused, nothing
+    recorded, from an agent's pane, once AID is not open, for a choice it does not offer or this
+    inbox does not take (TAKEN), when its PR's head cannot be read or moved since the ask, or when
+    the comment fails. Else, under the lock, the comment posted on the lane's issue and the answer
+    recorded; then the supervisor woken and the director told, one fixed line each."""
+    _owner_only(aid)
+    with _locked():
+        a = _still_open(aid)
+        offered = choices(a)
+        if choice not in offered:
+            msg = f"ask {aid} offers {', '.join(offered) or 'no choice'}, not {choice!r}"
+            msg += "; nothing recorded"
+            raise Refuse(msg)
+        if choice not in TAKEN:
+            msg = f"{choice} is not taken by this inbox yet: answer {' or '.join(TAKEN)}"
+            msg += f"; ask {aid} is still open, nothing recorded"
+            raise Refuse(msg)
+        v = _valid(a)
+        if v is None:
+            msg = f"ask {aid} names no PR and head it is valid for; nothing recorded"
+            raise Refuse(msg)
+        moved = head_moved(a)
+        if moved:  # the answer checks the head itself (inbox #answering)
+            msg = f"PR #{v.pr}: {moved}, asked at {v.head[:12]}; ask {aid} is still open"
+            msg += ", nothing recorded"
+            raise Refuse(msg)
+        at = now()
+        link, why = _comment(a, _choice_text(a, v, choice, at))
+        if why:  # the answer's one fixed thing (inbox #answering) holds the comment, or nothing
+            msg = f"the comment on issue {a.effects.issue} failed ({why}); ask {aid} is still open"
+            msg += ", nothing recorded"
+            raise Refuse(msg)
+        line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
+        line |= {"event": "answered", "answer": choice, "by": "owner", "via": "terminal"}
+        line |= {"how": "picked", "pr": v.pr, "head": v.head, "comment": link}
+        _append(a.lane, line)
+        a.state, a.answer = "answered", line
+    pane, not_reached = _supervisor(a.lane)
+    wake = (
+        f"inbox: the owner answered ask {aid} ({a.fields.kind}: {a.fields.title}): {choice}, for "
+        f"PR #{v.pr} at head {v.head}; check the live state before acting on it (merge still asks "
+        f"before it merges); the whole ask: octo-feather-inbox show {aid}"
+    )
+    not_reached = not_reached or _send(pane, wake)
+    woke = "woken" if not not_reached else f"not reached ({not_reached})"
+    director, told = _director()
+    line_d = (
+        f"inbox: the owner answered {choice} on PR #{v.pr} at head {v.head[:12]} (ask {aid}, lane "
+        f"{a.lane}); supervisor {woke}"
+    )
+    told = told or _send(director, line_d)
+    return Answered(a, link, "", "" if not_reached else pane, not_reached, told)
+
+
+def _choice_text(a: Ask, v: Valid, choice: str, at: dt.datetime) -> str:
+    """The comment on a merge ask's issue, as a ruling is written (issue-lifecycle
+    #gates-tier-ruling): the time, the PR and the full head the answer holds for, the answer
+    quoted."""
+    return (
+        f"Owner answer ({at:%Y-%m-%d %H:%M} UTC, in the terminal), to ask {a.id}, the merge ask of "
+        f"lane {a.lane}, on PR #{v.pr} (https://github.com/{v.repo}/pull/{v.pr}) at head "
+        f"{v.head}:\n\n> {choice}\n\nRecorded with `octo-feather-inbox answer`.\n"
+    )
