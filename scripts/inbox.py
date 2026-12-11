@@ -22,12 +22,25 @@ A notice (gate `notice`, kind notice: inbox #kinds) is an ask nobody waits on: `
 does nothing more than close it (inbox #ask-life), so its effects hold only the repository.
 Raised by the command that logs what it is about, under the lock with that write (`notices`).
 
+Messages on an open ask (inbox #ask-life, #answering; issue 1676) are `replied` lines, each with
+`by` (owner or supervisor), `how` and `says` (the text). The owner's `more info` (words optional)
+leaves the ask waiting for its supervisor's explanation; the owner's `words` on an ask that is no
+question (words picking none of its answers) leave it waiting for the reading; the supervisor's
+`explanation` or `reply` ends that wait, and the ask offers its answers again (Ask.waiting_for).
+The owner's message wakes the supervisor; it is no answer, so no comment and no director line.
+The words read as an offered answer (`read`) are an `answered` line, `how` read, `by` supervisor,
+with the effects of the owner's pick (the head checked, the comment, the director's line) but the
+wake (the reader is who waits), and a notice quoting the words and naming the reading, raised
+under the same lock. Only the waiting lane's supervisor explains, reads or replies: HERDR_PANE_ID
+its lane record's `supervisor`, a check on a declaration as raise_review's.
+
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
 `find(asks, id)`, `choices(ask)`, `head_moved(ask)`, `raise_question(...)`, `raise_review(...)`,
 `raise_merge(...)`, `notices(lane, ...)`, `answer_words(...)`, `answer_choice(...)`, `dismiss(id)`,
-`now()` (the clock ages are read against). An ask's `expected` answer is one flat form (ADR
-0037): `{"words": true}` (the owner's words), `{"link": URL}` (taken on the page URL opens, as a
-spec review's Accept, ADR 0021), `{"choices": [...]}` (named answers, as a merge ask's) or a
+`more_info(id, words)`, `explain(id, text)`, `reply(id, text)`, `read(id, answer)`, `now()` (the
+clock ages are read against). An ask's `expected` answer is one flat form (ADR 0037):
+`{"words": true}` (the owner's words), `{"link": URL}` (taken on the page URL opens, as a spec
+review's Accept, ADR 0021), `{"choices": [...]}` (named answers, as a merge ask's) or a
 notice's `{"choices": ["dismiss"]}`; every open ask but a notice offers more info besides (inbox
 #answering). Standard library only (AGENTS.md Rules, kit scripts); how a command finds this
 module: scripts/correction_lanes.py.
@@ -112,6 +125,15 @@ class Ask:
     effects: Effects
     state: str = "open"  # open, answered or withdrawn
     answer: dict[str, object] = field(default_factory=dict)
+    replies: list[dict[str, object]] = field(default_factory=list)  # its `replied` lines, in order
+
+    def waiting_for(self) -> str:
+        """What this open ask waits for after its last message (inbox #ask-life): "explanation"
+        after the owner's more info, "reading" after the owner's words, else ""."""
+        last = self.replies[-1] if self.replies and self.state == "open" else {}
+        if last.get("by") != "owner":
+            return ""
+        return {"more info": "explanation", "words": "reading"}.get(str(last.get("how")), "")
 
 
 def _strs(v: object) -> list[str] | None:
@@ -169,6 +191,8 @@ def _fold(lane: str, lines: list[dict[str, object]]) -> tuple[list[Ask], int]:
             by[aid] = Ask(aid, lane, str(d.get("gate")), *got)
         elif aid in by and by[aid].state == "open" and event in ("answered", "withdrawn"):
             by[aid].state, by[aid].answer = str(event), d
+        elif aid in by and by[aid].state == "open" and event == "replied":
+            by[aid].replies.append(d)
         elif event not in ("raised", "replied", "answered", "withdrawn") or aid not in by:
             bad += 1
     return list(by.values()), bad
@@ -492,13 +516,13 @@ def answer_words(aid: str, words: str) -> Answered:
     """The owner's WORDS as the answer to question AID (inbox #answering): refused from an agent's
     pane, once AID is not open, or when the comment fails, nothing recorded. Else, under the lock,
     the comment posted and the answer recorded; then the supervisor woken and the director told,
-    one fixed line each."""
+    one fixed line each. On an ask that is no question the words pick none of its answers: a
+    message (_owner_says), the ask left open waiting for the reading."""
     _owner_only(aid)
+    if find(asks()[0], aid).gate != "question":
+        return _owner_says(aid, "words", words)
     with _locked():
         a = _still_open(aid)
-        if a.gate != "question":
-            msg = f"ask {aid} is a {a.gate} ask, answered by name, not in words; nothing recorded"
-            raise Refuse(msg)
         at = now()
         link, why = _comment(a, _comment_text(a, words, at))
         if why:  # the answer's one fixed thing (inbox #answering) holds the comment, or nothing
@@ -641,7 +665,8 @@ def choices(a: Ask) -> list[str]:
     return _strs(a.fields.expected.get("choices")) or []
 
 
-# The offered answers this inbox takes by name; more info and deny come with their own effects.
+# The offered answers this inbox takes by name; deny comes with its own effects, more info is
+# more_info's.
 TAKEN = ("merge", "send back")
 
 
@@ -650,7 +675,10 @@ def answer_choice(aid: str, choice: str) -> Answered:
     recorded, from an agent's pane, once AID is not open, for a choice it does not offer or this
     inbox does not take (TAKEN), when its PR's head cannot be read or moved since the ask, or when
     the comment fails. Else, under the lock, the comment posted on the lane's issue and the answer
-    recorded; then the supervisor woken and the director told, one fixed line each."""
+    recorded; then the supervisor woken and the director told, one fixed line each. More info,
+    which every open ask offers, is more_info's (no words)."""
+    if choice.replace("-", " ") == "more info":
+        return more_info(aid, "")
     _owner_only(aid)
     with _locked():
         a = _still_open(aid)
@@ -745,3 +773,188 @@ def dismiss(aid: str) -> Ask:
         _append(a.lane, line)
         a.state, a.answer = "answered", line
     return a
+
+
+def more_info(aid: str, words: str) -> Answered:
+    """The owner's more info on open ask AID, with WORDS or "" (inbox #answering): a message
+    (_owner_says), the ask left open waiting for its supervisor's explanation."""
+    return _owner_says(aid, "more info", words)
+
+
+def _owner_says(aid: str, how: str, words: str) -> Answered:
+    """The owner's message HOW ("more info", or "words" picking none of the answers) on open ask
+    AID, with WORDS (the docstring's messages): refused from an agent's pane, for a notice, or once
+    AID is not open, nothing recorded. Else recorded under the lock, then the supervisor woken with
+    one fixed line naming the ask, the message and what to run. No comment, no director line: it
+    is no answer."""
+    _owner_only(aid)
+    with _locked():
+        a = _still_open(aid)
+        if a.gate == "notice":
+            msg = f"{aid} is a notice: octo-feather-inbox dismiss {aid}; nothing recorded"
+            raise Refuse(msg)
+        line: dict[str, object] = {"at": _stamp(now()), "kind": "gate", "gate": a.gate, "ask": aid}
+        line |= {"event": "replied", "answer": "", "by": "owner", "via": "terminal", "how": how}
+        line["says"] = words
+        _append(a.lane, line)
+        a.replies.append(line)
+    said = f': "{_one_line(words)}"' if words.strip() else ""
+    about = f"ask {aid} ({a.fields.kind}: {_one_line(a.fields.title)})"
+    if how == "more info":
+        wake = (
+            f"inbox: the owner asks more info on {about}{said}; explain on the ask: "
+            f"octo-feather-inbox explain {aid} TEXT|-; the whole ask: octo-feather-inbox show {aid}"
+        )
+    else:
+        readable = [c for c in choices(a) if c in TAKEN]
+        read = (
+            f"read them as one ({', '.join(readable)}): octo-feather-inbox read {aid} ANSWER, or "
+        )
+        wake = (
+            f"inbox: the owner's words on {about} pick none of its answers{said}; "
+            f"{read if readable else ''}reply on the ask: octo-feather-inbox reply {aid} TEXT|-; "
+            "check the live state before acting on them; the whole ask: "
+            f"octo-feather-inbox show {aid}"
+        )
+    pane, not_reached = _supervisor(a.lane)
+    not_reached = not_reached or _send(pane, wake)
+    return Answered(a, "", "" if not_reached else pane, not_reached, "")
+
+
+def _waiter_only(a: Ask, does: str, nothing: str) -> None:
+    """Refused, saying NOTHING, unless this pane is the supervisor's of the lane ask A waits on:
+    HERDR_PANE_ID its lane record's `supervisor`, a check on a declaration as raise_review's."""
+    lane = a.fields.waits
+    if not lane:
+        msg = f"{a.id} is a notice, nobody waits on it; {nothing}"
+        raise Refuse(msg)
+    sup = _lane_record(lane, nothing).get("supervisor")
+    me = os.environ.get("HERDR_PANE_ID", "")
+    if not me or me != sup:
+        msg = (
+            f"only lane {lane}'s supervisor {does} ask {a.id}: this pane is "
+            f"{me or 'unset (no HERDR_PANE_ID)'}, the lane record's supervisor is "
+            f"{sup or 'unset'}; {nothing}"
+        )
+        raise Refuse(msg)
+
+
+def _waiting(aid: str, does: str, waits: str) -> Ask:
+    """Open ask AID read again under the lock, refused unless it waits for WAITS."""
+    a = _still_open(aid)
+    if a.waiting_for() != waits:
+        w = a.waiting_for()
+        now_waits = f"the {w}" if w else "no message (none of the owner's is open)"
+        msg = f"ask {aid} {does} only while it waits for the {waits}; it waits for {now_waits}"
+        msg += "; nothing recorded"
+        raise Refuse(msg)
+    return a
+
+
+def _supervisor_says(aid: str, how: str, text: str) -> Ask:
+    """The supervisor's message HOW ("explanation" while ask AID waits for one, "reply" while it
+    waits for the reading) with TEXT, recorded under the lock; the ask then offers its answers
+    again. Refused, nothing recorded, outside that supervisor's pane or not so waiting."""
+    nothing = "nothing recorded"
+    does, done, waits = {
+        "explanation": ("explains", "is explained", "explanation"),
+        "reply": ("replies on", "is replied on", "reading"),
+    }[how]
+    _waiter_only(find(asks()[0], aid), does, nothing)
+    with _locked():
+        a = _waiting(aid, done, waits)
+        line: dict[str, object] = {"at": _stamp(now()), "kind": "gate", "gate": a.gate, "ask": aid}
+        line |= {"event": "replied", "answer": "", "by": "supervisor", "via": "terminal"}
+        line |= {"how": how, "says": text}
+        _append(a.lane, line)
+        a.replies.append(line)
+    return a
+
+
+def explain(aid: str, text: str) -> Ask:
+    """The supervisor's explanation TEXT on ask AID, which waits for it (_supervisor_says)."""
+    return _supervisor_says(aid, "explanation", text)
+
+
+def reply(aid: str, text: str) -> Ask:
+    """The supervisor's reply TEXT on ask AID, its owner's words read as a question
+    (_supervisor_says)."""
+    return _supervisor_says(aid, "reply", text)
+
+
+@dataclass(frozen=True)
+class Read:
+    """What a reading that passed did: its comment's link, the notice of the reading raised, and
+    whether the director was told or why not."""
+
+    ask: Ask
+    comment: str
+    notice: Ask
+    director: str
+
+
+def read(aid: str, choice: str) -> Read:
+    """The owner's words on ask AID read as CHOICE, one of the answers it offers that this inbox
+    takes (TAKEN), by the supervisor of the lane it waits on (the docstring's messages). Refused,
+    nothing recorded, outside that pane, unless AID waits for the reading, for another choice, when
+    its PR's head cannot be read or moved since the ask, or when the comment fails. Else, under the
+    lock, the comment posted on the lane's issue, the answer recorded and the notice of the reading
+    raised; then the director told one fixed line."""
+    nothing = "nothing recorded"
+    a = find(asks()[0], aid)
+    _waiter_only(a, "reads the owner's words on", nothing)
+    with notices(a.lane, nothing) as raise_notice:
+        a = _waiting(aid, "is read", "reading")
+        offered = [c for c in choices(a) if c in TAKEN]
+        if choice not in offered and choice.replace("-", " ") in offered:
+            choice = choice.replace("-", " ")
+        if choice not in offered:
+            msg = f"ask {aid}'s words read as {', '.join(offered) or 'no answer'}, not {choice!r}"
+            msg += f" (or reply: octo-feather-inbox reply {aid} TEXT|-); {nothing}"
+            raise Refuse(msg)
+        v = _valid(a)
+        if v is None:
+            msg = f"ask {aid} names no PR and head it is valid for; {nothing}"
+            raise Refuse(msg)
+        moved = head_moved(a)
+        if moved:  # a reading is an answer: it checks the head itself (inbox #answering)
+            msg = f"PR #{v.pr}: {moved}, asked at {v.head[:12]}; ask {aid} is still open, {nothing}"
+            raise Refuse(msg)
+        words, at = str(a.replies[-1].get("says")), now()
+        link, why = _comment(a, _read_text(a, v, choice, words, at))
+        if why:
+            msg = f"the comment on issue {a.effects.issue} failed ({why}); ask {aid} is still open"
+            msg += f", {nothing}"
+            raise Refuse(msg)
+        line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
+        line |= {"event": "answered", "answer": choice, "by": "supervisor", "via": "terminal"}
+        line |= {"how": "read", "says": words, "pr": v.pr, "head": v.head, "comment": link}
+        _append(a.lane, line)
+        a.state, a.answer = "answered", line
+        notice = raise_notice(
+            f'the owner\'s words on ask {aid}, "{_one_line(words)}", read as {choice} by lane '
+            f"{a.lane}'s supervisor",
+            [f"ask {aid}: {a.fields.title}"],
+            [link],
+        ).ask
+    director, told = _director()
+    line_d = (
+        f"inbox: lane {a.lane}'s supervisor read the owner's words on PR #{v.pr} at head "
+        f"{v.head[:12]} as {choice} (ask {aid}); notice {notice.id} raised to the owner"
+    )
+    return Read(a, link, notice, told or _send(director, line_d))
+
+
+def _read_text(a: Ask, v: Valid, choice: str, words: str, at: dt.datetime) -> str:
+    """The comment on a merge ask's issue for a reading, as a ruling is written (issue-lifecycle
+    #gates-tier-ruling): the owner's words quoted with their time, the PR and full head, the
+    reading and its time."""
+    quoted = "\n".join(f"> {ln}".rstrip() for ln in words.splitlines())
+    said = str(a.replies[-1].get("at"))[:16].replace("T", " ")  # its minute, as the reading's
+    return (
+        f"Owner's words ({said} UTC, in the terminal) on ask {a.id}, the merge ask of lane "
+        f"{a.lane}, on PR #{v.pr} (https://github.com/{v.repo}/pull/{v.pr}) at head {v.head}:"
+        f"\n\n{quoted}\n\n"
+        f"Read as {choice} by lane {a.lane}'s supervisor ({at:%Y-%m-%d %H:%M} UTC). Recorded with "
+        "`octo-feather-inbox read`.\n"
+    )
