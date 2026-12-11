@@ -298,8 +298,8 @@
     "acceptance-verdict-covers-lane": {
       "status": "built",
       "pr": 1223,
-      "record": "20261211T095853Z-6b878f54",
-      "commit": "468e65b8e2fd165a5df93753fdac92c7fc97961b",
+      "record": "20261211T102946Z-557b643f",
+      "commit": "294fdabfd59a39c086addb0b1675bea9fb766a8b",
       "tests": [
         "tests/gate/kit/lane_verdict_rounds.py"
       ]
@@ -307,8 +307,8 @@
     "acceptance-declaration-check-shown": {
       "status": "built",
       "pr": 1223,
-      "record": "20261211T095854Z-5dd9f8ac",
-      "commit": "468e65b8e2fd165a5df93753fdac92c7fc97961b",
+      "record": "20261211T102947Z-2718f419",
+      "commit": "294fdabfd59a39c086addb0b1675bea9fb766a8b",
       "tests": [
         "tests/gate/kit/lane_verdict_rounds.py"
       ]
@@ -1017,8 +1017,8 @@
     "acceptance-finding-fields": {
       "status": "built",
       "pr": 1604,
-      "record": "20261211T095839Z-05eda739",
-      "commit": "468e65b8e2fd165a5df93753fdac92c7fc97961b",
+      "record": "20261211T102934Z-71893841",
+      "commit": "294fdabfd59a39c086addb0b1675bea9fb766a8b",
       "tests": [
         "tests/gate/kit/lane_verdict_findings.py"
       ]
@@ -1026,8 +1026,8 @@
     "acceptance-finding-kind-form": {
       "status": "built",
       "pr": 1604,
-      "record": "20261211T095840Z-a98ae0c7",
-      "commit": "468e65b8e2fd165a5df93753fdac92c7fc97961b",
+      "record": "20261211T102934Z-8481d955",
+      "commit": "294fdabfd59a39c086addb0b1675bea9fb766a8b",
       "tests": [
         "tests/gate/kit/lane_verdict_findings.py"
       ]
