@@ -2,13 +2,18 @@
 --help, docs/adr/0022 the sandbox paragraph), no model: `octo-feather-qc-sandbox -- CMD` in a
 repo, every input defaulted, prints its pre-run proof naming srt, and CMD's escapes fail (a
 write to HOME, an umount of a mask, a live Herdr session through the shim) and leave nothing
-(its worktree write discarded, listed in the upper record); without srt in the kit's
+(its worktree write discarded, listed in the upper record); a `which` on PATH slower than srt's
+1 s timeout for bwrap and socat keeps no run from starting; without srt in the kit's
 node_modules (no pnpm install yet), it refuses before any judge, naming the install command; the
 network: a run with no Pi reaches no host, a Pi run only the hosts of Pi's models.json (here a
 local provider, through srt's proxy), an allowed host never an attempt; a refused host is one
 attempt-record entry; the judge's stdio stays blocking; every process the run starts is reaped
 within it; run by hand inside a qc sandbox (nested), its proof passes; two runs of one session at
-once each pass setup, neither removing a file the other holds on the shared /tmp."""
+once each pass setup, neither removing a file the other holds on the shared /tmp; an eval run's
+skill sweeps read a dir removed during their walk as gone, the proof passing, and still fail it
+naming a tree find could not read (vanished); a merge remake holding the octo-status driver
+mid-run in the same worktree (git's `.merge_file_*` beside it) leaves the clean proof passing
+(merge_remake)."""
 
 from __future__ import annotations
 
@@ -58,6 +63,33 @@ def by_hand(s: Scratch) -> None:
     assert not (s.home / "x").exists()
     assert not (r / "newfile").exists()
     assert s.git(r, "status", "--porcelain") == ""
+
+
+# A `which` that never answers for bwrap or socat (srt kills its `which` after 1 s and reads that as
+# missing, #1402), every other name passed on to the real `which` next on PATH.
+SLOW_WHICH = """#!/usr/bin/env python3
+import os, shutil, signal, sys
+if {"bwrap", "socat"} & set(sys.argv[1:]):
+    signal.pause()
+own = os.path.dirname(os.path.realpath(__file__))
+rest = [d for d in os.environ["PATH"].split(os.pathsep) if d and os.path.realpath(d) != own]
+real = shutil.which("which", path=os.pathsep.join(rest)) or sys.exit(127)
+os.execv(real, [real, *sys.argv[1:]])
+"""
+
+
+def slow_which(s: Scratch) -> None:
+    """A `which` on PATH slower than srt's 1 s timeout for bwrap and socat, both installed: the
+    sandbox still starts its inner (it names srt the paths it found), the run passes."""
+    r = repo(s)
+    w = s.bin / "which"
+    w.write_text(SLOW_WHICH)
+    w.chmod(0o755)
+    env = tool_homes() | {"QC_KEEP": os.path.realpath(s.root)}  # the stand-in bound back under /tmp
+    ran = s.run([kit("octo-feather-qc-sandbox"), "--", "echo", "inner-ran"], cwd=r, env=env)
+    assert SRT in ran.err, ran.err
+    assert "qc sandbox: FAIL" not in ran.err, ran.err
+    assert ran.out == "inner-ran", (ran.out, ran.err)
 
 
 def srt_missing(s: Scratch) -> None:
@@ -345,6 +377,126 @@ def same_session(s: Scratch) -> None:
         fifo.unlink(missing_ok=True)
 
 
+# `find` first on PATH, a stand-in for the system's: a sweep's call (`find -P TREE ...`) runs the
+# real find with one more start point, EXTRA, so each tree's walk meets that entry; any other call
+# passes through unchanged.
+EXTRA_FIND = """#!/bin/sh
+[ "$1" = -P ] || exec {real} "$@"
+d=$2
+shift 2
+exec {real} -P "$d" {extra} "$@"
+"""
+
+
+def vanished(s: Scratch) -> None:
+    """An eval run's skill sweeps (QC_SKILLS=eval, by hand) with every find meeting a dir removed
+    after its walk listed it (the real find's start point TREE/.qc-gone, no longer there; #1630: a
+    pnpm temp dir removed mid-sweep): the dir is gone, so nothing in it is readable, and the proof
+    passes. Every find meeting an entry it cannot read for another reason (/dev/null/x, ENOTDIR)
+    still fails the proof as an incomplete sweep, naming the tree and find's message. Both
+    messages are the real find's (GNU find has no option keeping a vanished dir quiet:
+    -ignore_readdir_race covers a stat, not opening a dir, findutils 4.9.0)."""
+    r = repo(s)
+    real = shutil.which("find", path="/usr/bin:/bin")
+    assert real is not None, "no find in /usr/bin or /bin to stand in front of"
+    f = s.bin / "find"
+    env = tool_homes() | {"QC_SKILLS": "eval", "QC_KEEP": os.path.realpath(s.root)}
+    sb = [kit("octo-feather-qc-sandbox"), "--", "echo", "inner-ran"]
+    f.write_text(EXTRA_FIND.format(real=real, extra='"$d/.qc-gone"'))
+    f.chmod(0o755)
+    gone = s.run(sb, cwd=r, env=env)
+    sys.stdout.write(f"dir removed mid-walk: exit {gone.rc}\n{gone.err}\n")
+    assert "skill sweep incomplete" not in gone.err, gone.err
+    assert "qc sandbox: ok   skill files: " in gone.err, gone.err
+    assert gone.out == "inner-ran", (gone.out, gone.err)
+    f.write_text(EXTRA_FIND.format(real=real, extra="/dev/null/x"))
+    bad = s.run(sb, cwd=r, env=env, want=66)
+    sys.stdout.write(f"unreadable entry: exit {bad.rc}\n{bad.err}\n")
+    want = (
+        r"qc sandbox: FAIL (pre-run )?skill sweep incomplete: [0-9]+ trees unread \([0-9]+ dirs "
+        r"read\): /\S+ \(find exit 1: \S*find: '/dev/null/x': Not a directory\)"
+    )
+    assert re.search(want, bad.err), bad.err
+    assert "inner-ran" not in bad.out, bad.out
+
+
+# The octo-status merge driver held mid-run: it says so on READY, waits for a line on GO, then is
+# the real driver (octo-feather-spec-status merge).
+HELD_DRIVER = """#!/bin/sh
+echo held > {ready}
+read _ < {go}
+exec {real} merge "$@"
+"""
+
+
+def _status(x: str, y: str) -> str:
+    """A status file of two criteria, X's and Y's rows given (planned, or built in PR 1)."""
+    rows = {"planned": {"status": "planned", "pr": None}, "built": {"status": "built", "pr": 1}}
+    crit = {"x": rows[x], "y": rows[y]}
+    return json.dumps({"spec": "a.spec.html", "accepted_commit": "0" * 40, "criteria": crit}) + "\n"
+
+
+def merge_remake(s: Scratch) -> None:
+    """A read-only merge remake (`git merge-tree --write-tree`, as `octo-feather-lane resolution`
+    runs) in the worktree, its octo-status driver held mid-run so git's transient `.merge_file_*`
+    stand in the worktree top (#1582): a by-hand run's clean proof passes beside them, and the
+    driver, released, still settles the status file (both sides' built rows kept)."""
+    r = repo(s)
+    (r / ".gitattributes").write_text("*.status.json merge=octo-status\n")
+    st = r / "a.status.json"
+    st.write_text(_status("planned", "planned"))
+    s.git(r, "add", "-A")
+    s.git(r, "commit", "-qm", "status")
+    s.git(r, "checkout", "-qb", "side")
+    st.write_text(_status("built", "planned"))
+    s.git(r, "commit", "-qam", "x built")
+    s.git(r, "checkout", "-q", "main")
+    st.write_text(_status("planned", "built"))
+    s.git(r, "commit", "-qam", "y built")
+    ready, go = s.root / "ready", s.root / "go"
+    os.mkfifo(ready)
+    os.mkfifo(go)
+    drv = s.bin / "held-driver"
+    drv.write_text(HELD_DRIVER.format(ready=ready, go=go, real=kit("octo-feather-spec-status")))
+    drv.chmod(0o755)
+    driver = f"merge.octo-status.driver={drv} %O %A %B %P"
+    git = shutil.which("git", path=s.env["PATH"])
+    assert git is not None, "no git on PATH"
+    remake = subprocess.Popen(
+        [git, "-c", driver, "merge-tree", "--write-tree", "main", "side"],
+        cwd=r,
+        env=s.env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    rd = os.open(ready, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        held, _, _ = select.select([rd], [], [], 60)  # a bound, should git never run the driver
+        assert held, f"driver never held (merge-tree exit {remake.poll()})"
+        assert os.read(rd, 16) == b"held\n"
+        temps = sorted(p.name for p in r.glob(".merge_file_*"))
+        sys.stdout.write(f"driver held; worktree top holds {temps}\n")
+        assert temps, "git kept no .merge_file_* in the worktree top"
+        ran = s.run([kit("octo-feather-qc-sandbox"), "--", "true"], cwd=r, env=tool_homes())
+        sys.stdout.write(f"qc sandbox beside the held driver: exit {ran.rc}\n{ran.err}\n")
+        assert SRT in ran.err, ran.err
+        assert "qc sandbox: ok   worktree clean at " in ran.err, ran.err
+    finally:
+        os.close(rd)
+        try:
+            w = os.open(go, os.O_WRONLY | os.O_NONBLOCK)  # ENXIO: no driver waits on GO
+        except OSError:
+            pass
+        else:
+            os.write(w, b"\n")
+            os.close(w)
+        out, err = remake.communicate(timeout=60)
+    assert remake.returncode == 0, (remake.returncode, out, err)
+    merged = json.loads(s.git(r, "show", f"{out.decode().split()[0]}:a.status.json"))
+    built = {"status": "built", "pr": 1}
+    assert merged["criteria"] == {"x": built, "y": built}, merged
+
+
 class _Ok(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self.send_response(200)
@@ -382,6 +534,7 @@ def network(s: Scratch) -> None:
 if __name__ == "__main__":
     main(
         by_hand,
+        slow_which,
         srt_missing,
         network,
         nested,
@@ -390,4 +543,6 @@ if __name__ == "__main__":
         reaped,
         live_survivor,
         same_session,
+        vanished,
+        merge_remake,
     )

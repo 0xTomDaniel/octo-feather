@@ -1,0 +1,133 @@
+{
+ "tape": "lane-digest-search-missed-1641.json",
+ "repo": "0xTomDaniel/octo-feather",
+ "about": "the reads of `octo-feather-lane digest 2026-12-08 --repo 0xTomDaniel/octo-feather` (octo-feather #1641, tests/gate/kit/lane_digest.py search_missed): GitHub's search answer for the day omits PR #1620 (merged 2026-12-08T19:36:48Z, merge 4d108d10; its search index never got it, #1629), which the kit's post-merge record gh1585 holds, so the digest reads it by number; then the prior reads",
+ "commands": [
+  [
+   "gh",
+   "repo",
+   "view",
+   "0xTomDaniel/octo-feather",
+   "--json",
+   "defaultBranchRef"
+  ],
+  [
+   "gh",
+   "pr",
+   "list",
+   "--state",
+   "merged",
+   "--base",
+   "main",
+   "--search",
+   "merged:2026-12-07..2026-12-09",
+   "--limit",
+   "1000",
+   "--json",
+   "number,title,url,mergedAt,mergeCommit,headRefOid",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ],
+  [
+   "gh",
+   "pr",
+   "view",
+   "1620",
+   "--json",
+   "number,title,url,mergedAt,mergeCommit,headRefOid",
+   "-R",
+   "0xTomDaniel/octo-feather"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs",
+   "--jq",
+   ".[] | select(.type == \"file\" and (.name | endswith(\".status.json\"))) | .name"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/comms.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/index.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/issue-lifecycle.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/judgment.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/overview.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/prototyping.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/quality.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/remote.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/roles.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/skills.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/spend.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ],
+  [
+   "gh",
+   "api",
+   "repos/0xTomDaniel/octo-feather/contents/docs/specs/templates.status.json",
+   "-H",
+   "Accept: application/vnd.github.raw"
+  ]
+ ]
+}

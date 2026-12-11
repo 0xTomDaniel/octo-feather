@@ -144,11 +144,15 @@ pane="$(jq -r '.result.root_pane.pane_id // empty' <<<"$out")"
 [[ -n "$tab" && -n "$pane" ]] || { echo "herdr-spawn: tab create returned no tab or pane" >&2; drop_root; exit 1; }
 
 close_orphan_tab() { herdr tab close "$tab" >/dev/null 2>&1 || true; drop_root; }
-(cd "$cwd" && "$scratch" agent "$session" --pane "$pane" >/dev/null) || echo "herdr-spawn: pane $pane not recorded on its scratch root $tmp (reason above); the agent runs" >&2
+# The pane recorded on its root, and the role's memory admission, before its scope or Pi exists: it may
+# wait, then refuse (octo-feather-scratch --help, Memory admission); a refusal closes the tab.
+rc=0; (cd "$cwd" && "$scratch" agent "$session" --pane "$pane" --role "$role" >/dev/null) || rc=$?
+if ((rc)); then echo "herdr-spawn: not started: octo-feather-scratch agent refused it, exit $rc (reason above); closing tab $tab" >&2; close_orphan_tab; exit "$rc"; fi
 
-# The agent's own user scope, adopted before Pi starts, with its role's out-of-memory preference (rule:
-# herdr-comms SKILL.md, Spawn an agent; how: herdr_scope.py beside this script). Any failure closes the tab.
-rc=0; "$(dirname "$(readlink -f "$0")")/herdr_scope.py" adopt "$pane" "$role" || rc=$?
+# The agent's own user scope, adopted before Pi starts, with its role's out-of-memory preference and its role
+# and name on it (rule: herdr-comms SKILL.md, Spawn an agent; how: herdr_scope.py beside this script). Any
+# failure closes the tab.
+rc=0; "$(dirname "$(readlink -f "$0")")/herdr_scope.py" adopt "$pane" "$role" "$name" || rc=$?
 if ((rc)); then echo "herdr-spawn: closing tab $tab" >&2; close_orphan_tab; exit "$rc"; fi
 
 # A new root pane may not have reached its shell prompt yet; herdr reports that

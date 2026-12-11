@@ -4,7 +4,9 @@ justfile run in a target as `just -f KIT/justfile install-check [TARGET]` (#996)
 
 Stand-ins, only for systems the kit does not own: Herdr, the testkit's herdr (FAKES; the recipe
 only finds it on PATH); GitHub, the testkit's gh over a tape of real gh's `gh auth status`
-(testkit/recordings/install-check.json; each install-check run asks it once, so the log is
+(plain, --active and --json hosts: testkit/recordings/install-check.json, one saved account;
+install-check-inactive-dead.json and install-check-active-dead.json, two, #1521; each
+install-check run asks it once, so the log is
 cleared before each run); Pi, tests/fixtures/install-check/pi, at the pin unless PI_STUB_VERSION
 says another, each call logged (nomodel reads it), which also plays the model proxy for
 `just install-check-models` (the testkit's other Pi stand-ins, classify-stub/pi and pi_agent.py,
@@ -12,9 +14,10 @@ answer no version and no proxy keyed by Pi's models.json and auth.json); and the
 recipe reads, shell stubs in Box.bin: systemctl (`--user show` answers the file unit), agent-browser
 (`doctor` answers doctor.json, else its version), uname (-r answers kver, the rest the real one),
 unshare (refused while userns-off exists), ffmpeg, rg. Real: mise, uv, just, git, python3, their
-installs the caller's (MISE_DATA_DIR, UV_PYTHON_INSTALL_DIR kept while HOME is a fresh dir; nothing
-is installed). The state folder with its lanes/, the commit identity, and the live kit install (a
-clone of a bare origin, on main) are made fresh.
+installs the caller's (MISE_DATA_DIR, UV_PYTHON_INSTALL_DIR, UV_CACHE_DIR, the gh line's locked
+jsonschema, kept while HOME is a fresh dir; nothing is installed). The state folder with its
+lanes/, the commit identity, and the live kit install (a clone of a bare origin, on main) are made
+fresh.
 
 PATH (#422 item 10): `hide` drops only the named programs, each PATH dir holding one mirrored minus
 them (links to the rest), never dropped, so the tools sharing its dir stay. `clean` is the caller's
@@ -109,13 +112,14 @@ class Box:
             "MISE_DATA_DIR": os.environ.get("MISE_DATA_DIR")
             or str(Path.home() / ".local/share/mise"),
             "UV_PYTHON_INSTALL_DIR": asked("uv", "python", "dir"),
+            "UV_CACHE_DIR": asked("uv", "cache", "dir"),
         }
         s.env |= homes | {
             "XDG_STATE_HOME": str(t / "state"),
             "PI_STUB_LOG": str(self.calls),
             "PI_STUB_VERSION": self.pin,
         }
-        (s.gh.dir / "tape.json").write_text(GH_TAPE.read_text())
+        self.tape(GH_TAPE)
         self.stub("rg", "exit 0")
         self.stub("systemctl", f'[ "$1 $2" = "--user show" ] && exec cat "{t}/unit"\nexit 1')
         self.unit("active", "enabled")
@@ -171,6 +175,10 @@ class Box:
         p.write_text(f"#!/bin/sh\n{body}\n")
         p.chmod(0o755)
         return p
+
+    def tape(self, recordings: Path) -> None:
+        """The fake gh answering from RECORDINGS, a tape of real gh's (testkit/recordings)."""
+        (self.s.gh.dir / "tape.json").write_text(recordings.read_text())
 
     def unit(self, active: str, file: str) -> None:
         """The review service's state as `systemctl --user show` answers it."""

@@ -115,7 +115,7 @@ The owner telling the director to build one or more accepted specs. The director
 _Avoid_: Launch, go
 
 **Escalation**:
-A problem passed to the next authority in the sender's actual parent chain after the sender tried to solve it within its own authority, naming what is blocked, what was tried, and the options or what is needed. A lane's chain is worker, supervisor, director, owner; a director-owned general-purpose worker's parent is the director. Escalations never skip up past a reachable level, and only the director brings anything to the owner.
+A problem passed to the next authority in the sender's actual parent chain after the sender tried to solve it within its own authority, naming what is blocked, what was tried, and the options or what is needed. A lane's chain is worker, supervisor, director, owner; a director-owned general-purpose worker's parent is the director. Escalations never skip up past a reachable level; what only the owner can answer reaches the owner as an ask.
 _Avoid_: Ping, flag, bubbling up
 
 **Test**:
@@ -141,6 +141,18 @@ _Avoid_: Risk level, auto-merge
 **Merge digest**:
 The one daily list of what merged without the owner, which the owner may veto from.
 _Avoid_: Report, changelog
+
+**Ask**:
+One question the factory puts to the owner that only the owner can answer, with the answers it offers or room for the owner's own words. It is open until the owner answers it or the factory withdraws it.
+_Avoid_: Request, ping, task (the A2A protocol's word for it)
+
+**Notice**:
+Something the factory tells the owner that needs no answer.
+_Avoid_: Notification, FYI
+
+**Inbox**:
+The owner's one list of open asks and notices, across every factory that works for the owner. It keeps nothing of its own: each factory keeps its asks.
+_Avoid_: Human inbox, needs-you list
 
 **QC**:
 Quality control of the product a work item delivers: `just check`, `just qc` and code review. Owner: docs/specs/quality.spec.html#split.

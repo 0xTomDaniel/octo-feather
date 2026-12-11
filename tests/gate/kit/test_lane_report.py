@@ -1,9 +1,11 @@
 """The pytest items of tests/gate/kit/lane_report.py's scenarios (what they prove: its docstring),
 each run as that file's command through `case` (tests/gate/kit/conftest.py)."""
 
+import sys
 from collections.abc import Callable
 
-from lane_report import expected, gate_budget, headline, skill_reach
+import pytest
+from lane_report import expected, gate_budget, headline, memory, memory_unread, skill_reach
 
 Case = Callable[..., None]
 
@@ -22,3 +24,15 @@ def test_lane_report_headline(case: Case) -> None:
 
 def test_lane_report_skill_reach(case: Case) -> None:
     case(skill_reach)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion("comms#acceptance-report-memory", source="tests/gate/kit/lane_report.py")
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo and cgroup v2")
+def test_lane_report_memory(case: Case) -> None:
+    case(memory)
+
+
+@pytest.mark.criterion("comms#acceptance-report-memory", source="tests/gate/kit/lane_report.py")
+def test_lane_report_memory_unread(case: Case) -> None:
+    case(memory_unread)
