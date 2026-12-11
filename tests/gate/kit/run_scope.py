@@ -38,18 +38,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from agent_scope import (
-    active,
-    alive,
-    gone,
-    labelled,
-    manager_adj,
-    probe,
-    read_pid,
-    scope_of,
-    show,
-    stop,
-)
+from agent_scope import active, alive, gone, manager_adj, probe, read_pid, scope_of, show, stop
 from agent_scope import world as herdr_world
 from scratch_need import memory_kit
 from scratch_need import world as scratch_world
@@ -92,18 +81,8 @@ def lines(s: Scratch) -> list[dict[str, object]]:
 
 
 def in_agent(unit: str, *cmd: str) -> list[str]:
-    """CMD run as a scope UNIT holds it (systemd-run execs it there), as an agent's Pi runs it,
-    the scope labelled with this world's factory dir (agent_scope.labelled)."""
-    return [
-        "systemd-run",
-        "--user",
-        "--scope",
-        "--quiet",
-        "--collect",
-        "--unit",
-        unit,
-        *labelled(*cmd),
-    ]
+    """CMD run as a scope UNIT holds it (systemd-run execs it there), as an agent's Pi runs it."""
+    return ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit", unit, *cmd]
 
 
 def agent_unit() -> str:
