@@ -22,9 +22,14 @@ A notice (gate `notice`, kind notice: inbox #kinds) is an ask nobody waits on: `
 does nothing more than close it (inbox #ask-life), so its effects hold only the repository.
 Raised by the command that logs what it is about, under the lock with that write (`notices`).
 
+An answer read from the owner's words (the director's ruling, answer_ruling) is an `answered`
+line with `how` "read", `by` the reader, the `words` and the reading as `answer`, written under
+the lock with the notice of that reading (inbox #answering).
+
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
 `find(asks, id)`, `choices(ask)`, `head_moved(ask)`, `raise_question(...)`, `raise_review(...)`,
-`raise_merge(...)`, `notices(lane, ...)`, `answer_words(...)`, `answer_choice(...)`, `dismiss(id)`,
+`raise_merge(...)`, `notices(lane, ...)`, `answer_words(...)`, `answer_choice(...)`,
+`answer_ruling(...)` (the director's ruling read as merge), `dismiss(id)`,
 `now()` (the clock ages are read against). An ask's `expected` answer is one flat form (ADR
 0037): `{"words": true}` (the owner's words), `{"link": URL}` (taken on the page URL opens, as a
 spec review's Accept, ADR 0021), `{"choices": [...]}` (named answers, as a merge ask's) or a
@@ -703,6 +708,77 @@ def answer_choice(aid: str, choice: str) -> Answered:
     )
     told = told or _send(director, line_d)
     return Answered(a, link, "" if not_reached else pane, not_reached, told)
+
+
+@dataclass(frozen=True)
+class Ruled:
+    """What a ruling's record did to the inbox: the ask it answered and the notice of the reading,
+    or why no ask was answered (`none`); the supervisor woken (pane) or why not."""
+
+    ask: Ask | None
+    notice: Ask | None
+    none: str
+    woken: str = ""
+    not_reached: str = ""
+
+
+def answer_ruling(pr: int, head: str, pr_head: str, words: str, comment: str) -> Ruled:
+    """The owner's WORDS, said in the director's pane and posted by the director's ruling as
+    COMMENT, on PR at HEAD (full sha; PR_HEAD the PR's head as the ruling read it), read by the
+    director as merge (inbox #answering, #ask-life; issue-lifecycle #gates-tier-ruling). Only when
+    exactly one open merge ask matches PR and HEAD (tracker_calls.head_matches), and the PR is
+    still at its head: under the lock, that ask answered (merge, how `read`, by the director,
+    COMMENT its comment: no second one), a notice quoting the words and naming merge as the
+    director's reading raised, then its supervisor woken with one fixed line. Else nothing is
+    recorded and `none` says why: no guessing (the director, #1672). The caller (octo-feather-lane
+    ruling) has checked the director's pane and that HEAD is on PR; the director, who ran it, is
+    told by its output."""
+
+    def match(found: list[Ask]) -> tuple[Ask | None, str]:
+        hits = [
+            a
+            for a in found
+            if a.gate == "merge"
+            and a.state == "open"
+            and (v := _valid(a))
+            and v.pr == pr
+            and tracker_calls.head_matches(v.head, head)
+        ]
+        if len(hits) != 1:
+            some = f"{len(hits)} open merge asks ({', '.join(a.id for a in hits)})" if hits else ""
+            return None, f"{some or 'no open merge ask'} for PR #{pr} at head {head[:12]}"
+        if not tracker_calls.head_matches(head, pr_head):
+            return None, f"PR #{pr}'s head moved since ask {hits[0].id} (now {pr_head[:12]})"
+        return hits[0], ""
+
+    a, none = match(asks()[0])
+    if a is None:
+        return Ruled(None, None, none)
+    with notices(a.lane, "no ask answered") as raise_notice:
+        a, none = match(asks()[0])  # again under the lock: the first answer wins
+        if a is None:
+            return Ruled(None, None, none)
+        line: dict[str, object] = {"at": _stamp(now()), "kind": "gate", "gate": a.gate}
+        line |= {"ask": a.id, "event": "answered", "answer": "merge", "by": "director"}
+        line |= {"via": "director's pane", "how": "read", "words": words, "pr": pr}
+        line |= {"head": head, "comment": comment}
+        _append(a.lane, line)
+        a.state, a.answer = "answered", line
+        title = (
+            f"the owner's words \"{_one_line(words)}\", said in the director's pane, read by the "
+            f"director as merge (PR #{pr} at head {head[:12]}, ask {a.id})"
+        )
+        why = ["recorded by the director with octo-feather-lane ruling (issue-lifecycle ruling)"]
+        notice = raise_notice(title, why, [comment]).ask
+    pane, not_reached = _supervisor(a.lane)
+    wake = (
+        f"inbox: ask {a.id} ({a.fields.kind}: {a.fields.title}) answered by the owner's words in "
+        f'the director\'s pane, read by the director as merge: "{_one_line(words)}", for PR #{pr} '
+        f"at head {head}; check the live state before acting on it (merge still asks before it "
+        f"merges); the whole ask: octo-feather-inbox show {a.id}"
+    )
+    not_reached = not_reached or _send(pane, wake)
+    return Ruled(a, notice, "", "" if not_reached else pane, not_reached)
 
 
 def _choice_text(a: Ask, v: Valid, choice: str, at: dt.datetime) -> str:
