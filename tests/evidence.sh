@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# criterion: quality#acceptance-evidence-read
 # Integration test for the evidence store (quality spec #evidence-store, docs/adr/0025), through its
 # public surfaces: each template's verify-app helper and the kit's octo-feather-evidence command.
 # In a repo copied from each template, a verify-app drive at a commit adds one record naming that
@@ -6,7 +7,8 @@
 # fixture versions, and holding the drive's outputs; editing that text changes the next record's hash, a
 # drive whose criterion has no text in the repo's specs fails naming it; earlier records stay
 # byte-identical and the repo's git status does not change (#acceptance-evidence-record). With records at two commits, reading the criterion at one commit shows
-# only its records (#acceptance-evidence-read). Run by `just check`; the store lives under a throwaway
+# only its records (#acceptance-evidence-read), a fixture's version too: a repo whose qc.toml declares fixture seed,
+# its reset changed between two commits, reads at the first only that commit's record and its seed version. Run by `just check`; the store lives under a throwaway
 # XDG_STATE_HOME. Each repo's contract is the one-step fixture tests/fixtures/evidence/qc.toml: the drive's app a
 # one-process stand-in, as the record is the store's, not the app's (#1292).
 set -euo pipefail
@@ -102,6 +104,34 @@ EOF
   n="$(cd "$store" && find . -name record.json | wc -l)"
   [[ "$n" == 2 ]] || fail "$lang: a drive with no criterion text kept a record ($n records)"
 done
+# Fixture versions: a repo whose contract declares fixture seed, a record at two commits (the reset changed between
+# them), read at the first: only its record, its fixture version seed's (sha256 64 hex, not the second's), in JSON
+# and in the text read. No literal hash: the schema states the fixture hash in prose only.
+repo="$t/fixture-app"; mkdir -p "$repo" "$t/fx-out"; echo drove >"$t/fx-out/summary.txt"
+fx_toml() { printf 'format = 2\n[entry]\ncommand = "app"\n[services]\n[fixture.seed]\nreset = "%s"\n[values]\n' "$1" >"$repo/qc.toml"; }
+fx_append() { "$ev" append --repo "$repo" --criterion "$crit" --criterion-text t --outputs "$t/fx-out"; }
+git -C "$repo" init -q && fx_toml true && gitc add -A && gitc commit -qm seed
+f1="$(git -C "$repo" rev-parse HEAD)"; fid1="$(fx_append)"
+fx_toml 'true again' && gitc commit -qam reset
+f2="$(git -C "$repo" rev-parse HEAD)"; fid2="$(fx_append)"
+out="$("$ev" read --repo "$repo" --criterion "$crit" --commit "$f1" --json)"
+out2="$("$ev" read --repo "$repo" --criterion "$crit" --commit "$f2" --json)"
+fx="$(python3 - "$out" "$out2" "$fid1" "$fid2" "$f1" <<'EOF'
+import json, re, sys
+out, out2, rid1, rid2, c1 = sys.argv[1:]
+[r1], [r2] = (json.loads(o) for o in (out, out2))
+assert [r1["record"]["id"], r2["record"]["id"]] == [rid1, rid2], (out, out2)
+r = r1["record"]
+assert r["revision"] == c1, r
+f = r["fixture"]
+assert set(f) == {"sha256", "names"} and f["names"] == ["seed"] and re.fullmatch("[0-9a-f]{64}", f["sha256"]), f
+assert f["sha256"] != r2["record"]["fixture"]["sha256"], (f, r2["record"]["fixture"])
+print(f["sha256"])
+EOF
+)" || fail "fixture: read at the first commit: $out"
+text="$("$ev" read --repo "$repo" --criterion "$crit" --commit "$f1")"
+{ grep -qxF "  fixture sha256 $fx (seed)" <<<"$text" && grep -qF "record $fid1" <<<"$text" && ! grep -qF "record $fid2" <<<"$text"; } \
+  || fail "fixture: text read at the first commit does not show only its record and seed's version $fx: $text"
 # One store per target: the two repos' stores differ.
 [[ "$("$ev" where --repo "$t/python-app")" != "$("$ev" where --repo "$t/typescript-app")" ]] || fail "two targets share one store"
 set +e; out="$("$ev" read --repo "$t/python-app" --commit nope 2>&1)"; rc=$?; set -e
