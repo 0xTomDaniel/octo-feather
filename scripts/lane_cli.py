@@ -196,6 +196,7 @@ HELP_ORDER = (
     ("lane_reflection", "intake"),
     ("lane_reporting", "report"),
     ("post_merge", "merge"),
+    ("lane_ruling", "ruling"),
     ("post_merge", "kit-refresh"),
     ("start_lane", "start"),
     ("lane_promote", "promote"),

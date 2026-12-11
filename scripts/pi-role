@@ -400,7 +400,7 @@ def launch(path: str, *, to_file: bool = False):
             sys.exit(f"pi-role: skill {s} not found in {roots}")
     ext = repo_skill_roots()
     for s in fm.get("externalSkills", []):
-        hit = [os.path.join(d, s) for d in ext if os.path.isfile(os.path.join(d, s, "SKILL.md"))]
+        hit = [os.path.join(d, s) for d in cast("list[str]", ext) if os.path.isfile(os.path.join(d, s, "SKILL.md"))]
         if hit:
             args += ["--skill", hit[0]]
         else:

@@ -248,12 +248,14 @@ check-tests *args:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "$root"
-    # The run's scratch: this recipe run again under `octo-feather-scratch run gate` (what that gives: its --help; #1511),
+    # The run's scratch: this recipe run again under `octo-feather-scratch run KIND` (what that gives: its --help; #1511),
     # before anything here makes scratch (uv's locks too). A nested run (GATE_NESTED) inside a root keeps it; any other
     # run gets its own. GATE_ROOT_RUN tells the run again by its parent: the scratch command, at this shell's pid (exec
-    # keeps it); a gate inside an item inherits it, another parent.
+    # keeps it); a gate inside an item inherits it, another parent. Its run kind, so it is admitted at the
+    # need of runs like it (#1624): octo-feather-gate --help, kind.
     if [[ -z "${GATE_NESTED:-}" || -z "${OCTO_FEATHER_SCRATCH_ROOT:-}" ]] && [[ "${GATE_ROOT_RUN:-}" != "$PPID" ]]; then
-      exec python3 "$root/scripts/octo-feather-scratch" run gate -- env GATE_ROOT_RUN="$$" "$0" "$@"
+      kind="$(python3 "$root/scripts/octo-feather-gate" kind -- "$@")"
+      exec python3 "$root/scripts/octo-feather-scratch" run "$kind" -- env GATE_ROOT_RUN="$$" "$0" "$@"
     fi
     if [[ -n "${GATE_NESTED:-}" ]]; then set -- -n 0 -x "$@"; else set -- -n "${GATE_WORKERS:-8}" "$@"; fi
     # The gate's Python: .python-version's release, owned by uv (owner ruling #422, #261), found as uv sync finds it
@@ -715,7 +717,40 @@ install-check target=invocation_directory() $CALLER_PATH=env_var('PATH') $CALLER
     # pnpm under another HOME (corepack's shim) would download itself.
     if cmp -s "$root/pnpm-lock.yaml" "$root/node_modules/.pnpm/lock.yaml"; then echo "pnpm   kit TypeScript tools ok (pnpm-lock.yaml)"
     else echo "pnpm   kit TypeScript tools NOT FETCHED (pnpm-lock.yaml); fetch them once, with network: pnpm install --frozen-lockfile --dir $root"; bad=1; fi
-    gh auth status >/dev/null 2>&1 && echo "gh     authenticated" || { echo "gh     NOT authenticated (gh auth login)"; bad=1; }
+    # gh by the account it acts as (#1521): plain gh auth status exits 1 when any saved account fails, so its --json
+    # answer (exit 0 whatever their state; gh auth status --help) is judged: each host's active account must reach
+    # GitHub; another saved account that fails is a WARNING naming the removal gh itself prints for it. The answer is
+    # an edge (quality spec #acceptance-edge-validated): schemas/gh-auth-status.schema.json holds for it, through the
+    # kit's locked jsonschema (kit_env, merge_ask.VALIDATE, as merge_digest validates gh), before any account is read.
+    python3 -c 'import json, subprocess, sys
+    from typing import NamedTuple
+    sys.path.insert(0, sys.argv[1] + "/scripts")
+    from kit_env import kit_python
+    from merge_ask import VALIDATE
+    class Account(NamedTuple): host: str; login: str; active: bool; ok: bool; why: str; env: str
+    schema = sys.argv[1] + "/schemas/gh-auth-status.schema.json"
+    ask = "gh auth status --json hosts"
+    try: r = subprocess.run(ask.split(), capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError): r = None
+    if not r or r.returncode or not r.stdout.strip(): print("gh     NOT authenticated (gh auth login)"); sys.exit(1)
+    fix = "no account judged; run gh auth status by hand, and when this gh\x27s answer changed shape (gh --version; the schema\x27s is gh 2.102.0) update the schema to it"
+    try: v = kit_python("-c", VALIDATE, schema, stdin=r.stdout, capture=True)
+    except OSError as e: print(f"gh     UNREADABLE cannot run uv for the kit\x27s locked jsonschema ({e}); {fix}"); sys.exit(1)
+    if v.returncode:
+        said = "; ".join(v.stderr.strip().splitlines())[:300] or f"exit {v.returncode}"
+        print(f"gh     UNREADABLE {ask} fails schemas/gh-auth-status.schema.json ({said}); {fix}"); sys.exit(1)
+    # A token from the environment (gh: a tokenSource ending _TOKEN, authTokenWriteable) has no saved account to refresh
+    # or log out; when GitHub refuses it gh names no login, so the line names the variable.
+    env = lambda a: a["tokenSource"] if a["tokenSource"].endswith("_TOKEN") else ""
+    accounts = [Account(a["host"], a["login"] or "the token in " + a["tokenSource"], a["active"], a["state"] == "success", " ".join((a.get("error") or a["state"]).split()), env(a)) for rows in json.loads(r.stdout)["hosts"].values() for a in rows]
+    if not any(a.active for a in accounts): print("gh     NOT authenticated (gh auth login)"); sys.exit(1)
+    bad = 0
+    for a in accounts:
+        if a.ok and a.active: print(f"gh     ok  {a.login} on {a.host} (the active account, the one gh acts as)")
+        elif a.active and a.env: print(f"gh     FAILED {a.login} on {a.host}, the active account gh acts as: {a.why}; set {a.env} to a token GitHub accepts, or unset it so gh uses a saved account (gh help environment: {a.env} takes precedence over stored credentials)"); bad = 1
+        elif a.active: print(f"gh     FAILED {a.login} on {a.host}, the active account gh acts as: {a.why}; re-authenticate it: gh auth refresh -h {a.host}"); bad = 1
+        elif not a.ok: print(f"gh     WARNING {a.login} on {a.host} fails: {a.why}; a saved account gh does not use, the check still passes; to remove it: gh auth logout -h {a.host} -u {a.login}")
+    sys.exit(bad)' "$root" || bad=1
     # The target's tracker skill, resolved as pi-role resolves {tracker}; its optional scripts/install-check checks its CLI.
     skill="$(python3 -c 'import importlib.machinery as m, importlib.util as u, sys
     s = u.spec_from_loader("pi_role", m.SourceFileLoader("pi_role", sys.argv[1] + "/scripts/pi-role")); r = u.module_from_spec(s); s.loader.exec_module(r)

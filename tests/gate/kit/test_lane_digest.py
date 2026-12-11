@@ -8,6 +8,7 @@ from lane_digest import (
     digest_lists_the_day,
     due_from_merge,
     due_until_sent,
+    search_missed,
     sent_merge_quiet,
     sent_recorded,
 )
@@ -48,3 +49,10 @@ def test_lane_digest_sent_recorded(case: Case) -> None:
 )
 def test_lane_digest_sent_merge_quiet(case: Case) -> None:
     case(sent_merge_quiet)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-merge-digest", source="tests/gate/kit/lane_digest.py"
+)
+def test_lane_digest_search_missed(case: Case) -> None:
+    case(search_missed)

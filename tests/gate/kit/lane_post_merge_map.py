@@ -57,7 +57,7 @@ from pathlib import Path
 
 import tomllib
 from herdr_messaging import ASSETS, agent, herdr_world, lines
-from testkit import HERE, ROOT, Monotonic, Ran, Scratch, clock, kit, main
+from testkit import HERE, ROOT, Monotonic, Ran, Scratch, clock, main, small_kit
 
 H = "1234567890abcdef1234567890abcdef12345678"  # each PR's pinned head
 DIRECTOR = "w9:p99"
@@ -154,6 +154,8 @@ class World:
             s.gh.store(f"api/repos/o/r/git/trees/{m}.json", {"sha": m, "tree": tree})
         self.herdr = herdr_world(s, {DIRECTOR: agent(DIRECTOR, "director", "idle")})
         self.state = s.root / "state"
+        # its runs reckoned by a kit of its own (testkit small_kit; #1671)
+        self.lane_cmd = str(small_kit(s) / "scripts" / "octo-feather-lane")
         (self.state / "octo-feather" / "slots").mkdir(parents=True)
         (self.state / "octo-feather" / "director.toml").write_text(f'pane = "{DIRECTOR}"\n')
         (s.bin / "systemd-run").symlink_to(HERE / "systemd.py")
@@ -175,7 +177,7 @@ class World:
 
     def post_merge(self, n: int, want: int = 3, word: str = "started", **env: str) -> Ran:
         r = self.s.run(
-            [kit("octo-feather-lane"), "post-merge", str(n), H, "--lane", f"gh{n}"],
+            [self.lane_cmd, "post-merge", str(n), H, "--lane", f"gh{n}"],
             want=want,
             cwd=self.t,
             env=env,

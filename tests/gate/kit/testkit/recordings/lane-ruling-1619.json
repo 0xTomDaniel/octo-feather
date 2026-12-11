@@ -1,0 +1,140 @@
+{
+ "posted": [
+  {
+   "request": "pr view 89 --json headRefOid,url -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"e801fac0cb6d15f796d81317802267afef04eaae\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/89\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh pr view 89 --json headRefOid,url -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-08",
+    "caller": "lane gh1535-1619 ruling recording (#1619), scratch world: octo-feather-lane ruling 89 e801fac0cb6d --words merge 89, from the director's pane, 2026-12-08T06:18:09.739380+00:00"
+   }
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/compare/e801fac0cb6d...e801fac0cb6d15f796d81317802267afef04eaae --jq .status + \" \" + .base_commit.sha",
+   "out": "identical e801fac0cb6d15f796d81317802267afef04eaae\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh api repos/0xTomDaniel/octo-feather-realcase/compare/e801fac0cb6d...e801fac0cb6d15f796d81317802267afef04eaae --jq .status + \" \" + .base_commit.sha",
+    "date": "2026-12-08",
+    "caller": "lane gh1535-1619 ruling recording (#1619), scratch world: octo-feather-lane ruling 89 e801fac0cb6d --words merge 89, from the director's pane, 2026-12-08T06:18:10.300368+00:00"
+   }
+  },
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 88 --body-file \"Owner ruling (2026-12-08 06:18 UTC, to the director), on PR #89 (https://github.com/0xTomDaniel/octo-feather-realcase/pull/89) at head e801fac0cb6d15f796d81317802267afef04eaae (lane gh88):\\n\\n> merge 89\\n\\nRecorded by the director with `octo-feather-lane ruling`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/88#issuecomment-7508042633\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh issue comment 88 --body-file -",
+    "date": "2026-12-08",
+    "caller": "lane gh1535-1619 ruling recording (#1619), scratch world: octo-feather-lane ruling 89 e801fac0cb6d --words merge 89, from the director's pane, 2026-12-08T06:18:11.555063+00:00"
+   }
+  }
+ ],
+ "earlier": [
+  {
+   "request": "pr view 89 --json headRefOid,url -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"e801fac0cb6d15f796d81317802267afef04eaae\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/89\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh pr view 89 --json headRefOid,url -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-08",
+    "caller": "lane gh1535-1619 ruling recording (#1619), scratch world: octo-feather-lane ruling 89 509eb46346b1 --words -, from the director's pane, 2026-12-08T06:18:24.337278+00:00"
+   }
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/compare/509eb46346b1...e801fac0cb6d15f796d81317802267afef04eaae --jq .status + \" \" + .base_commit.sha",
+   "out": "ahead 509eb46346b12a1a8910575e5eb00d77b3316dbb\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh api repos/0xTomDaniel/octo-feather-realcase/compare/509eb46346b1...e801fac0cb6d15f796d81317802267afef04eaae --jq .status + \" \" + .base_commit.sha",
+    "date": "2026-12-08",
+    "caller": "lane gh1535-1619 ruling recording (#1619), scratch world: octo-feather-lane ruling 89 509eb46346b1 --words -, from the director's pane, 2026-12-08T06:18:25.027597+00:00"
+   }
+  },
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 88 --body-file \"Owner ruling (2026-12-08 06:18 UTC, to the director), on PR #89 (https://github.com/0xTomDaniel/octo-feather-realcase/pull/89) at head 509eb46346b12a1a8910575e5eb00d77b3316dbb (lane gh88):\\n\\n> ok 89 at its first change\\n>\\n> the second one can wait\\n\\nRecorded by the director with `octo-feather-lane ruling`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/88#issuecomment-7508047673\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh issue comment 88 --body-file -",
+    "date": "2026-12-08",
+    "caller": "lane gh1535-1619 ruling recording (#1619), scratch world: octo-feather-lane ruling 89 509eb46346b1 --words -, from the director's pane, 2026-12-08T06:18:26.197632+00:00"
+   }
+  }
+ ],
+ "foreign": [
+  {
+   "request": "pr view 89 --json headRefOid,url -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"e801fac0cb6d15f796d81317802267afef04eaae\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/89\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh pr view 89 --json headRefOid,url -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-08",
+    "caller": "lane gh1535-1619 ruling recording (#1619), scratch world: octo-feather-lane ruling 89 48ae40e49089 --words merge 89, from the director's pane, 2026-12-08T06:18:06.952070+00:00"
+   }
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/compare/48ae40e49089...e801fac0cb6d15f796d81317802267afef04eaae --jq .status + \" \" + .base_commit.sha",
+   "out": "diverged 48ae40e490893a5421671c92534618328da02140\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh api repos/0xTomDaniel/octo-feather-realcase/compare/48ae40e49089...e801fac0cb6d15f796d81317802267afef04eaae --jq .status + \" \" + .base_commit.sha",
+    "date": "2026-12-08",
+    "caller": "lane gh1535-1619 ruling recording (#1619), scratch world: octo-feather-lane ruling 89 48ae40e49089 --words merge 89, from the director's pane, 2026-12-08T06:18:07.696249+00:00"
+   }
+  }
+ ],
+ "unknown": [
+  {
+   "request": "pr view 89 --json headRefOid,url -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"e801fac0cb6d15f796d81317802267afef04eaae\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/89\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh pr view 89 --json headRefOid,url -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-08",
+    "caller": "lane gh1535-1619 ruling recording (#1619), scratch world: octo-feather-lane ruling 89 deadbeef0123 --words merge 89, from the director's pane, 2026-12-08T06:18:08.490734+00:00"
+   }
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/compare/deadbeef0123...e801fac0cb6d15f796d81317802267afef04eaae --jq .status + \" \" + .base_commit.sha",
+   "out": "{\"message\":\"Not Found\",\"documentation_url\":\"https://docs.github.com/rest/commits/commits#compare-two-commits\",\"status\":\"404\"}",
+   "err": "gh: Not Found (HTTP 404)\n",
+   "exit": 1,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh api repos/0xTomDaniel/octo-feather-realcase/compare/deadbeef0123...e801fac0cb6d15f796d81317802267afef04eaae --jq .status + \" \" + .base_commit.sha",
+    "date": "2026-12-08",
+    "caller": "lane gh1535-1619 ruling recording (#1619), scratch world: octo-feather-lane ruling 89 deadbeef0123 --words merge 89, from the director's pane, 2026-12-08T06:18:08.975433+00:00"
+   }
+  }
+ ]
+}

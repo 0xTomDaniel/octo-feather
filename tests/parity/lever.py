@@ -19,6 +19,14 @@ file; -x: the first failure decides; -rA: every item's output in its log), and p
 per run: the defect, the old result, the new. Exit 0 only when both pass with no defect and
 both fail on every defect.
 
+Not run (#1402): a side whose run failed while its log holds the qc sandbox's own line for srt not
+starting the inner (`qc sandbox: FAIL srt sandbox did not start the inner`,
+scripts/octo-feather-qc-sandbox) did not run its test, so it proved nothing either way: its result
+is `NOT RUN (the qc sandbox did not start; exit N)`, never a pass or a failure, and the clean old
+run's `ran` facts are not judged. With every other side as wanted and one or more not run, the
+lever says `parity not run: ...` and exits 3, apart from a parity failure (exit 1); a side not as
+wanted still fails parity. So a defect that keeps the sandbox from starting proves nothing here.
+
 The old side must have run what it covers, each an exact fact; the lever refuses the case
 (exit 2), naming which does not hold:
   (a) on the clean tree the old run ran every file a defect patches, by its `ran` fact:
@@ -35,7 +43,11 @@ The old side must have run what it covers, each an exact fact; the lever refuses
                          (python, node) was given first: a file outside the kit venv, which
                          coverage.py does not see
       open SUFFIX        a process of the old run opened a file whose path ends in SUFFIX
-                         (openat): a module loaded, never run as a program
+                         (openat): a module loaded, never run as a program (no earlier run's
+                         bytecode stands in for it: each run ends with the copy's ignored files
+                         gone but .venv and node_modules, #1637; no caller's PYTHONPYCACHEPREFIX
+                         reaches a run, so its bytecode lands in the copy, where that clean
+                         reaches it: the qc sandbox's judge has one, a full gate run there)
       run PROGRAM ARG    a process of the old run ran PROGRAM with ARG among its arguments: a
                          file no process executes, read by PROGRAM to run ARG (a justfile)
   (b) the old test failed on at least one seeded defect.
@@ -141,9 +153,10 @@ holds or fails, a refusal, a stop), is kept past it (octo-feather-scratch keep),
 last (`logs: DIR`), bounded as octo-feather-scratch --help, keep, says.
 
 The caller's GATE_WORKERS reaches each run (but under --background). The copy: under the git
-common dir's octo-feather/ (outside the scratch root: the qc sandbox makes /tmp private, below),
-removed after, as is the runs' own mise state dir (the caller's is never written); each run's
-output: in the log dir.
+common dir's octo-feather/ (outside the scratch root: the qc sandbox makes /tmp private, below;
+an eval run masks that dir whole from its start, so a copy made during the run stays unreadable
+to it, #1636), removed after, as is the runs' own mise state dir (the caller's is never written);
+each run's output: in the log dir.
 """
 
 import json
@@ -172,6 +185,7 @@ DROP = (
     "OCTO_FEATHER_QC_CLAIMS",
     "GATE_CASE_PREFIX",
     "GATE_RESULTS",
+    "PYTHONPYCACHEPREFIX",  # bytecode outside the copy outlives reset() (--help, open)
 )
 # Git with the copy's commit identity; COPY: the copy's first commit, every run's start.
 GIT = ["git", "-c", "user.name=lever", "-c", "user.email=lever@t", "-c", "commit.gpgsign=false"]
@@ -185,6 +199,10 @@ SOURCED = re.compile(
 KIT_PATH = re.compile(r'\$\{?kit\}?"?/(tests/[A-Za-z0-9_./-]+)')
 # --background (--help, Background): the switch, the memory floor (GiB) and how often a wait reads.
 BACKGROUND = "--background"
+# The qc sandbox's own line when srt did not start the inner (scripts/octo-feather-qc-sandbox), and
+# the lever's exit when a side failed only for it (--help, Not run).
+NOT_STARTED = "qc sandbox: FAIL srt sandbox did not start the inner"
+NOT_RUN = 3
 FLOOR_GIB = 3
 POLL_SECONDS = 5
 
@@ -520,9 +538,19 @@ def settle(k: Path) -> None:
 
 
 def reset(k: Path) -> None:
-    """The copy back at its commit: a patch and every restored file gone."""
+    """The copy back at its commit: a patch and every restored file gone, and every ignored file
+    a run left but the venv and node_modules its runs install (#1637): bytecode an earlier run's
+    import wrote (the e2e collection's) would let the next run load a module without opening it,
+    hiding an open fact."""
     subprocess.run(["git", "reset", "-q", "--hard", COPY], cwd=k, check=True)  # noqa: S607
-    subprocess.run(["git", "clean", "-qfd"], cwd=k, check=True)  # noqa: S607
+    keep = ["-e", ".venv", "-e", "node_modules"]
+    subprocess.run(["git", "clean", "-qfdx", *keep], cwd=k, check=True)  # noqa: S607
+
+
+def not_started(rc: int, log: Path) -> bool:
+    """Whether a side that exited RC, its output in LOG, failed only because the qc sandbox did
+    not start (--help, Not run)."""
+    return rc != 0 and NOT_STARTED in log.read_text(encoding="utf-8", errors="replace")
 
 
 def gate_id(old: str) -> str:
@@ -601,6 +629,8 @@ class Lever:
                 Trace(tr) if traced else None,
                 covered(k, cov, cov / "junit.xml", old) if measured else set(),
             )
+        if not_started(rc, log):  # it ran nothing to judge: no fact, no refusal
+            return rc
         if missing:
             shells = sorted(p for p in files if p != old and p.endswith(".sh"))
             note = (
@@ -636,9 +666,10 @@ class Lever:
             reset(k)
         return out
 
-    def run(self, patch: Path | None, how: dict[str, str] | None) -> tuple[int, int]:
+    def run(self, patch: Path | None, how: dict[str, str] | None) -> tuple[int | None, int | None]:
         """One defect (PATCH; None: no defect, the run HOW checks): the old test, then the new
-        on the kit's own files; its line printed; the old and new exit statuses."""
+        on the kit's own files; its line printed; the old and new exit statuses, None for a side
+        that did not run (--help, Not run)."""
         k, logs, case = self.k, self.logs, self.case
         name = patch.stem if patch else "none"
         apply(k, patch)
@@ -650,15 +681,22 @@ class Lever:
         new_rc = sh(new, k, logs / f"{name}.new.log")
         reset(k)
         said = {0: "pass"}
-        line = (
-            f"defect: {name}  old: {said.get(old_rc, 'FAIL')} (exit {old_rc})  "
-            f"new: {said.get(new_rc, 'FAIL')} (exit {new_rc})"
-        )
+        got = [
+            None if not_started(rc, logs / f"{name}.{side}.log") else rc
+            for side, rc in (("old", old_rc), ("new", new_rc))
+        ]
+        shown = [
+            f"NOT RUN (the qc sandbox did not start; exit {rc})"
+            if g is None
+            else f"{said.get(rc, 'FAIL')} (exit {rc})"
+            for g, rc in zip(got, (old_rc, new_rc), strict=True)
+        ]
+        line = f"defect: {name}  old: {shown[0]}  new: {shown[1]}"
         if patch:
             line += f"  ({patch.read_text().splitlines()[0]})"
         sys.stdout.write(line + "\n")
         sys.stdout.flush()
-        return old_rc, new_rc
+        return got[0], got[1]
 
 
 def scratch() -> str | None:
@@ -710,6 +748,8 @@ def main() -> int:
     LOGS.append(logs)
     # The copy outside /tmp, where the kit itself lives: the qc sandbox makes /tmp private, so a
     # kit under /tmp holding a test's own kit copy under /tmp is a setup the real kit never has.
+    # In the git dir's octo-feather/, which every eval run masks whole from its start, so a copy
+    # made while one runs stays unreadable to it (#1636; beside the clone, a new one showed).
     common = git("rev-parse", "--path-format=absolute", "--git-common-dir").stdout.decode().strip()
     (Path(common) / "octo-feather").mkdir(exist_ok=True)
     with (
@@ -754,11 +794,24 @@ def main() -> int:
         finally:
             if record is not None:
                 record.unlink(missing_ok=True)
-    want = [0] + [1] * len(defects)
+    return verdict(results, [0] + [1] * len(defects))
+
+
+def verdict(results: list[tuple[int | None, int | None]], want: list[int]) -> int:
+    """The case's last line and exit from each run's RESULTS (old, new; None: not run) and the exit
+    WANT of each: parity holds (0), FAILS (1), or not run (NOT_RUN; --help, Not run)."""
     good = all(
-        (o == 0) == (w == 0) and (n == 0) == (w == 0)
-        for (o, n), w in zip(results, want, strict=True)
+        (r == 0) == (w == 0)
+        for run, w in zip(results, want, strict=True)
+        for r in run
+        if r is not None
     )
+    if good and (unrun := sum(r is None for run in results for r in run)):
+        sys.stdout.write(
+            f"parity not run: {unrun} side{'s' * (unrun != 1)} did not run, the qc sandbox not "
+            f"starting, so nothing is proved either way (--help, Not run); logs: {kept()}\n"
+        )
+        return NOT_RUN
     sys.stdout.write(
         f"parity {'holds' if good else 'FAILS'}: want both pass with no defect, both fail on "
         f"each; logs: {kept()}\n"

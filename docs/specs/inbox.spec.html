@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inbox: asks, answers and notices - octo-feather spec</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./.style/spec.css">
+<script defer src="./.viz/runtime.js"></script>
+</head>
+<body>
+<article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">Inbox: asks, answers and notices</h1>
+<nav data-anchor="breadcrumbs">docs / <a href="./index.spec.html">specs</a> / inbox.spec.html</nav>
+<p class="lede" data-anchor="context">A factory puts each question only the owner can answer into the owner's inbox as an ask.
+The owner answers from the terminal or from a phone, and the answer goes straight to whoever waits, with nobody carrying it.
+The words ask, notice and inbox are the glossary's (<a href="../../GLOSSARY.md">GLOSSARY.md</a>); why the inbox is the last step to the owner is ADR 0036, and why an ask has this shape is ADR 0037.</p>
+</header>
+
+<section data-spec-section="user-stories" data-anchor="user-stories" id="user-stories">
+<h2>User stories</h2>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-inbox-list">As the owner, I see every open ask and notice of a factory in one list, each naming who waits, what it blocks and for how long, so I know what needs me without reading a pane.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-answer">As the owner, I answer an ask with one of the answers it offers, and my answer is on record and reaches whoever waits with nobody carrying it.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-stale">As the owner, I never approve work I did not see: an ask leaves my inbox once what it asked about has changed, and an answer I send in the moment before it leaves is refused, saying why.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-more-info">As the owner, I ask for more information on any ask I do not understand, and the explanation comes back on that same ask.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-words">As the owner, I answer in my own words, and I am told how my words were read, so I catch a wrong reading.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-owner-only">As the owner, only I answer an ask: no agent presses an answer for me.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-phone">As the owner, a new ask reaches my phone once, with its answers as buttons, so a lane does not sit waiting until I next open a terminal.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-notice">As the owner, what the factory tells me that needs no answer arrives as a notice in the same list, and stays until I dismiss it.</p>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-director-told">As the owner, the kit tells the director of each ask and each answer of mine, and the director carries neither by hand, so it keeps the picture it needs to order work and I never wait on it to pass a message.</p>
+<p data-user-story data-user-facing="false" data-guided-journey="no" data-anchor="story-raise">As a supervisor, when the kit's merge ask check sorts my lane's ask to tier 3, which holds something only the owner can decide, the ask reaches the owner as I send it, and I am woken with the owner's answer.</p>
+<p data-user-story data-user-facing="false" data-guided-journey="no" data-anchor="story-director-question">As the director, a question I cannot answer from the specs and the owner's rulings goes to the owner in the name of whoever waits on it, and the answer goes straight to them.</p>
+<p data-user-story data-user-facing="false" data-guided-journey="no" data-anchor="story-client">As the author of a client, I read a factory's open asks and send answers through one endpoint that speaks a published protocol, so a new client needs no knowledge of the factory's files.</p>
+</section>
+
+<section data-spec-section="acceptance" data-acceptance-scope="traceability" data-anchor="acceptance" id="acceptance">
+<h2>Acceptance criteria</h2>
+<p data-acceptance-criterion data-anchor="acceptance-inbox-lists" data-story="story-inbox-list story-raise"><span data-acceptance-scenario>Given the owner of a factory in which the director raised a question and, after it, a lane's supervisor sent a tier 3 merge ask, When the owner lists the inbox in the terminal,</span> <span data-acceptance-observable>Then the list shows the merge ask above the question, each with its factory, who waits, what it blocks and how long it has waited.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-inbox-empty" data-story="story-inbox-list"><span data-acceptance-scenario>Given the owner of a factory with no open ask and no notice, When the owner lists the inbox in the terminal,</span> <span data-acceptance-observable>Then the list says nothing needs the owner.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-ask-shown" data-story="story-inbox-list"><span data-acceptance-scenario>Given the owner with an open tier 3 merge ask, When the owner opens that ask in the terminal,</span> <span data-acceptance-observable>Then it shows the ask's title, why it is the owner's, its evidence links, the pull request and head it was asked about, and the answers it offers: merge, send back and more info.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-answer-choice" data-story="story-answer story-raise"><span data-acceptance-scenario>Given the owner with an open tier 3 merge ask whose pull request is still at the head the ask names, When the owner answers it merge in the terminal,</span> <span data-acceptance-observable>Then the terminal says the answer is recorded and the lane's supervisor is woken.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-answer-comment" data-story="story-answer"><span data-acceptance-scenario>Given the owner with an open tier 3 merge ask whose pull request is still at the head the ask names, When the owner answers it merge in the terminal, then opens the lane's issue,</span> <span data-acceptance-observable>Then the issue shows a comment quoting the owner's answer with the pull request, the head it approved and the time.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-answer-unreached" data-story="story-answer"><span data-acceptance-scenario>Given the owner with an open tier 3 merge ask whose supervisor cannot be woken, needs an induced failure: the supervisor's pane is gone, When the owner answers it merge in the terminal,</span> <span data-acceptance-observable>Then the terminal says the answer is recorded and the supervisor was not reached, with the reason.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-answer-stale" data-story="story-stale"><span data-acceptance-scenario>Given the owner with an open tier 3 merge ask whose pull request has a commit newer than the head the ask names, When the owner answers it merge in the terminal,</span> <span data-acceptance-observable>Then the terminal refuses the answer, saying the head moved since the ask and that the ask is withdrawn.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-stale-not-listed" data-story="story-stale"><span data-acceptance-scenario>Given the owner of a factory whose one open ask is a tier 3 merge ask, and whose pull request has a commit newer than the head the ask names, When the owner lists the inbox in the terminal,</span> <span data-acceptance-observable>Then the list says nothing needs the owner.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-answer-twice" data-story="story-stale"><span data-acceptance-scenario>Given the owner with a tier 3 merge ask already answered send back, When the owner answers it merge in the terminal,</span> <span data-acceptance-observable>Then the terminal refuses the answer, showing the answer already on record.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-ask-replaced" data-story="story-stale"><span data-acceptance-scenario>Given the owner of a factory whose lane sent a tier 3 merge ask and then a new one at a later head, When the owner lists the inbox in the terminal,</span> <span data-acceptance-observable>Then the list shows the later ask as the one open ask for that pull request.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-more-info" data-story="story-more-info"><span data-acceptance-scenario>Given the owner with an open tier 3 merge ask, When the owner answers it more info in the terminal, then lists the inbox,</span> <span data-acceptance-observable>Then the ask still shows as open, marked as waiting for its supervisor's explanation.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-more-info-explained" data-story="story-more-info"><span data-acceptance-scenario>Given the owner whose request for more info on a tier 3 merge ask the lane's supervisor has answered, When the owner opens that ask in the terminal,</span> <span data-acceptance-observable>Then it shows the supervisor's explanation under the ask and offers the ask's answers again.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-words-read" data-story="story-words"><span data-acceptance-scenario>Given the owner whose words on an open tier 3 merge ask the lane's supervisor has read as merge, When the owner lists the inbox in the terminal,</span> <span data-acceptance-observable>Then the list shows a notice quoting those words and naming merge as how they were read, and shows no open ask for that pull request.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-words-chat" data-story="story-words"><span data-acceptance-scenario>Given the owner who told the director in its pane to merge a lane whose tier 3 merge ask is open, and whose words the director has recorded for that pull request and head, When the owner lists the inbox in the terminal,</span> <span data-acceptance-observable>Then the list shows a notice quoting those words and naming merge as how the director read them, and shows no open ask for that pull request.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-words-question" data-story="story-words"><span data-acceptance-scenario>Given the owner whose words on an open tier 3 merge ask the lane's supervisor has read as a question and replied to, When the owner opens that ask in the terminal,</span> <span data-acceptance-observable>Then it shows the owner's words, the supervisor's reply, and the ask still open with its answers.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-question-answered" data-story="story-director-question story-words"><span data-acceptance-scenario>Given the owner with an open question that a lane's supervisor waits on, When the owner answers it in words in the terminal,</span> <span data-acceptance-observable>Then the terminal says the answer is recorded, the question closed and that supervisor woken.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-agent-refused" data-story="story-owner-only"><span data-acceptance-scenario>Given a supervisor whose lane has an open tier 3 merge ask, When the supervisor answers that ask merge with the kit's inbox command,</span> <span data-acceptance-observable>Then the command refuses, saying only the owner answers an ask, and names the ask as still open.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-review-link" data-story="story-answer"><span data-acceptance-scenario>Given the owner with a spec review ask in the inbox, When the owner opens it in the terminal,</span> <span data-acceptance-observable>Then it shows the review page's link as the place to answer, and offers more info and no Accept.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-director-question" data-story="story-director-question"><span data-acceptance-scenario>Given the director holding a supervisor's question that only the owner can answer, When the director raises it to the owner with the kit's inbox command, naming that supervisor,</span> <span data-acceptance-observable>Then the command says the question is in the owner's inbox, with that lane's supervisor as who waits.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-director-told" data-story="story-director-told"><span data-acceptance-scenario>Given the owner with an open tier 3 merge ask whose pull request is still at the head the ask names, When the owner answers it merge in the terminal, then opens the director's tab,</span> <span data-acceptance-observable>Then the tab shows one line naming the pull request, the owner's answer and the head it approved.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-notice-listed" data-story="story-notice"><span data-acceptance-scenario>Given the owner of a factory in which a lane logged a spec call that weakens a criterion, When the owner lists the inbox in the terminal,</span> <span data-acceptance-observable>Then the list shows a notice naming the lane, the call and the criterion, with nothing to answer.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-notice-dismissed" data-story="story-notice"><span data-acceptance-scenario>Given the owner with one notice and one open ask in the inbox, When the owner dismisses the notice in the terminal, then lists the inbox,</span> <span data-acceptance-observable>Then the list shows the open ask and no longer shows the notice.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-telegram-push" data-story="story-phone story-raise"><span data-acceptance-scenario>Given a supervisor in a factory whose owner has set up Telegram for it, When the supervisor sends a tier 3 merge ask with the kit's merge ask command,</span> <span data-acceptance-observable>Then the owner's Telegram chat gets one message for the ask, with its title, why it is the owner's, and a button for each answer it offers.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-telegram-answer" data-story="story-phone story-answer"><span data-acceptance-scenario>Given the owner with a tier 3 merge ask's message in Telegram whose pull request is still at the head the ask names, When the owner taps merge on that message,</span> <span data-acceptance-observable>Then the message shows the answer recorded and the lane's supervisor woken.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-telegram-stale" data-story="story-phone story-stale"><span data-acceptance-scenario>Given the owner with a tier 3 merge ask's message in Telegram whose pull request has a commit newer than the head the ask names, When the owner taps merge on that message,</span> <span data-acceptance-observable>Then the message shows the answer refused because the head moved since the ask, and the ask withdrawn.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-telegram-stranger" data-story="story-owner-only"><span data-acceptance-scenario>Given a person who is not the factory's owner, with the factory's Telegram bot open, When the person sends the bot a message,</span> <span data-acceptance-observable>Then the bot replies that it does not know them and shows no ask.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-telegram-once" data-story="story-phone"><span data-acceptance-scenario>Given the owner with a tier 3 merge ask raised a day ago and not answered, When the owner opens the factory's Telegram chat,</span> <span data-acceptance-observable>Then the chat shows the one message for that ask and no reminder of it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-endpoint-lists" data-story="story-client"><span data-acceptance-scenario>Given a client that holds the factory's token, When the client asks the factory's endpoint for the tasks waiting for input,</span> <span data-acceptance-observable>Then it gets each open ask with its kind, who waits, what it blocks, what it was asked about and its expected answer; no screen shows it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-endpoint-refuses" data-story="story-client story-owner-only"><span data-acceptance-scenario>Given a client that holds no token, When the client asks the factory's endpoint for the tasks waiting for input,</span> <span data-acceptance-observable>Then the endpoint refuses the request and returns no ask; no screen shows it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-endpoint-card" data-story="story-client"><span data-acceptance-scenario>Given a client that has only the factory's endpoint address, When the client reads the factory's Agent Card,</span> <span data-acceptance-observable>Then the card names bearer as how to authenticate and declares the ask extension; no screen shows it.</span></p>
+<p data-acceptance-criterion data-anchor="acceptance-endpoint-words" data-story="story-client story-words"><span data-acceptance-scenario>Given a client that holds the factory's token and knows nothing of the ask extension, When the client sends a text message to an open ask's task,</span> <span data-acceptance-observable>Then whoever waits on that ask is woken with the words to read, and the task still waits for input; no screen shows it.</span></p>
+</section>
+
+<section data-spec-section="modular-boundaries" data-anchor="modular-boundaries" id="modular-boundaries">
+<h2>Modular boundaries</h2>
+<p data-modular-boundary data-anchor="boundary-asks"><span data-boundary-responsibility>Asks owns every ask and notice of one factory: its record, its life from raised to answered or withdrawn, the checks an answer must pass, and what an accepted answer does.</span> <span data-boundary-seam>Caller-facing seam: four verbs, raise, withdraw, list the open ones, and answer, offered by the kit's inbox command; the kit commands that make an ask (<a href="#kinds">kinds</a>) call raise and withdraw, and every client calls list and answer.</span> <span data-boundary-dependency>Dependency direction: self-contained in the kit, over the factory's own records (<a href="./comms.spec.html#handoff-kind-gate">comms</a>); external-provider the Git host for the head an ask names, and the tracker for the comment an answer leaves, and Herdr to wake whoever waits.</span> <span data-boundary-scope>Observable scope: the command's lines, the record, the comment and the wake.</span></p>
+<p data-modular-boundary data-anchor="boundary-terminal"><span data-boundary-responsibility>The terminal client shows the inbox and takes the owner's answers on the factory's box.</span> <span data-boundary-seam>Caller-facing seam: the kit's inbox command, run by the owner.</span> <span data-boundary-dependency>Dependency direction: self-contained in the kit; it depends inward on Asks and on nothing that runs, so it works with no service up.</span> <span data-boundary-scope>Observable scope: what the terminal prints.</span></p>
+<p data-modular-boundary data-anchor="boundary-endpoint"><span data-boundary-responsibility>The endpoint offers one factory's asks to clients off the box as tasks of the A2A protocol, and checks each request's token.</span> <span data-boundary-seam>Caller-facing seam: one A2A endpoint per factory, its Agent Card, and the ask extension the card declares (<a href="#wire">on the wire</a>).</span> <span data-boundary-dependency>Dependency direction: depends inward on Asks; external-provider the A2A protocol's own Python library; a kit service, named in the kit and started and stopped by its commands; how the address is reached from outside the box is box setup's.</span> <span data-boundary-scope>Observable scope: the card, the tasks it lists and the replies to messages.</span></p>
+<p data-modular-boundary data-anchor="boundary-telegram"><span data-boundary-responsibility>The Telegram client, optional, shows each new ask to the owner in Telegram and sends back the owner's taps and words.</span> <span data-boundary-seam>Caller-facing seam: the owner's chat with the factory's bot.</span> <span data-boundary-dependency>Dependency direction: a client of the factory's A2A endpoint (<a href="#boundary-endpoint">endpoint</a>), holding its own token; external-provider Telegram, reached outbound only; a kit service; a factory without it loses nothing but the phone.</span> <span data-boundary-scope>Observable scope: the messages in the chat and the answers that reach the endpoint.</span></p>
+<p data-modular-boundary data-anchor="boundary-tell"><span data-boundary-responsibility>Telling the owner owns the one rule for what is pushed and how often (<a href="#tell">telling the owner</a>).</span> <span data-boundary-seam>Caller-facing seam: none of its own; every client that pushes applies it.</span> <span data-boundary-dependency>Dependency direction: self-contained in Asks, which marks what is new.</span> <span data-boundary-scope>Observable scope: one push per new item, none repeated.</span></p>
+</section>
+
+<section data-anchor="ask" id="ask">
+<h2>An ask</h2>
+<p data-anchor="ask-note">An ask has one constrained shape, whatever raised it and whatever shows it, so a client draws any ask without knowing what a merge or a spec call is.</p>
+<div class="table-scroll" data-anchor="ask-fields-wrap">
+<table data-anchor="ask-fields"><caption>The fields every ask carries</caption>
+<thead><tr><th>Field</th><th>Holds</th><th>For a tier 3 merge ask</th></tr></thead>
+<tbody>
+<tr data-anchor="field-kind"><td>kind</td><td>approval, question or notice</td><td>approval</td></tr>
+<tr data-anchor="field-from"><td>from</td><td>The factory, and whoever waits on the answer</td><td>The factory's repository; the lane's supervisor</td></tr>
+<tr data-anchor="field-blocks"><td>blocks</td><td>The work that waits on it</td><td>The lane, parked at its merge</td></tr>
+<tr data-anchor="field-valid-for"><td>valid for</td><td>What it was asked about; an answer is refused once this has changed</td><td>The pull request and its head</td></tr>
+<tr data-anchor="field-title"><td>title</td><td>One line</td><td>The pull request and the lane's goal</td></tr>
+<tr data-anchor="field-why"><td>why</td><td>Why it is the owner's</td><td>Each reason the merge ask check gave for tier 3</td></tr>
+<tr data-anchor="field-evidence"><td>evidence</td><td>Links to read first</td><td>The pull request, the review verdict, the spec calls</td></tr>
+<tr data-anchor="field-expected"><td>expected answer</td><td>Named choices, yes or no for a named item, the owner's words, or a link to the place that takes the answer</td><td>merge, send back, more info; deny for each spec call in it</td></tr>
+<tr data-anchor="field-raised"><td>raised at</td><td>When</td><td>When the merge ask was sent</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="ask-order">A client lists approvals above questions above notices, then the ask that blocks more work above one that blocks less, then the older above the newer.</p>
+<p data-anchor="ask-no-urgency">No field lets an agent say how urgent its ask is.</p>
+</section>
+
+<section data-anchor="kinds" id="kinds">
+<h2>What a factory puts in the inbox</h2>
+<div class="table-scroll" data-anchor="kind-list-wrap">
+<table data-anchor="kind-list"><caption>Each ask and notice, what raises it and what the owner can answer</caption>
+<thead><tr><th>What</th><th>Kind</th><th>Raised by</th><th>The owner answers</th></tr></thead>
+<tbody>
+<tr data-anchor="kind-merge"><td>A merge ask the check sorts to tier 3 (<a href="./issue-lifecycle.spec.html#gates-tiers">tiers</a>)</td><td>approval</td><td>The kit's merge ask command, when the supervisor sends the ask</td><td>merge, send back or more info; deny for each spec call in it, and merge approves every call not denied (<a href="./issue-lifecycle.spec.html#gates-call-decision">call decision</a>)</td></tr>
+<tr data-anchor="kind-review"><td>A review link a lane sends up</td><td>approval</td><td>The kit, when the lane sends the link</td><td>On the review page the link opens; Accept spec stays that page's button (ADR 0021); more info</td></tr>
+<tr data-anchor="kind-question"><td>A question the director cannot answer from the specs and the owner's rulings</td><td>question</td><td>The director, with the kit's inbox command, in the name of whoever waits</td><td>In the owner's words, or more info</td></tr>
+<tr data-anchor="kind-call-weakens"><td>A spec call that weakens or removes a criterion (<a href="./issue-lifecycle.spec.html#gates-call-loudness">loudness</a>)</td><td>notice</td><td>The kit, when the call is logged</td><td>Nothing; the owner may dismiss it</td></tr>
+<tr data-anchor="kind-call-fourth"><td>A lane's fourth spec call</td><td>notice</td><td>The kit, when the call is logged</td><td>Nothing; the owner may dismiss it</td></tr>
+<tr data-anchor="kind-digest"><td>The daily merge digest (<a href="./issue-lifecycle.spec.html#gates-digest">digest</a>)</td><td>notice</td><td>The kit's digest command</td><td>Nothing, or a veto in the owner's words, which reaches the director</td></tr>
+<tr data-anchor="kind-reading"><td>How the owner's words on an ask were read (<a href="#answer-words">words</a>)</td><td>notice</td><td>The kit, when whoever read the words records the reading: whoever waits, or the director for words said in its pane</td><td>Nothing; the owner may dismiss it</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="kinds-not">A merge ask of tier 1 or tier 2 raises no ask: it merges without the owner (<a href="./issue-lifecycle.spec.html#gates-tier-relay">who merges</a>).</p>
+</section>
+
+<section data-anchor="ask-life" id="ask-life">
+<h2>The life of an ask</h2>
+<div class="table-scroll" data-anchor="life-table-wrap">
+<table data-anchor="life-table"><caption>An ask is open from when it is raised until it is answered or withdrawn</caption>
+<thead><tr><th>It is</th><th>What happens</th><th>Who does it</th><th>It becomes</th></tr></thead>
+<tbody>
+<tr data-anchor="life-raised"><td>Not yet an ask</td><td>Raised; the same ask raised twice is one ask</td><td>A kit command</td><td>Open</td></tr>
+<tr data-anchor="life-picked"><td>Open</td><td>An offered answer picked, and the answer passes its checks</td><td>The owner</td><td>Answered</td></tr>
+<tr data-anchor="life-more-info"><td>Open</td><td>More info asked, with or without words</td><td>The owner</td><td>Open, waiting for the explanation</td></tr>
+<tr data-anchor="life-explained"><td>Open, waiting for the explanation</td><td>Explained on the ask</td><td>Whoever waits</td><td>Open</td></tr>
+<tr data-anchor="life-words"><td>Open</td><td>Answered in words, picking none of the offered answers</td><td>The owner</td><td>Open, waiting for the reading</td></tr>
+<tr data-anchor="life-read-answer"><td>Open, waiting for the reading</td><td>The words read as one of the offered answers</td><td>Whoever waits</td><td>Answered, and a notice of the reading is raised</td></tr>
+<tr data-anchor="life-read-question"><td>Open, waiting for the reading</td><td>The words read as a question, and replied to on the ask</td><td>Whoever waits</td><td>Open</td></tr>
+<tr data-anchor="life-chat"><td>Open</td><td>The owner's words, said in the director's pane, recorded as one of the offered answers</td><td>The director</td><td>Answered, and a notice of the reading is raised</td></tr>
+<tr data-anchor="life-question-words"><td>Open, a question that offers no choices</td><td>Answered in words</td><td>The owner</td><td>Answered</td></tr>
+<tr data-anchor="life-withdrawn"><td>Open</td><td>Withdrawn, with the reason: whoever waited no longer needs it, a new ask for the same thing replaced it, or what it was asked about has changed</td><td>A kit command</td><td>Withdrawn</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="life-stale">An ask whose subject has changed, as a pull request whose head moved, is withdrawn as soon as the kit finds the change, and at the latest when the owner lists the inbox or answers it: the owner is never shown an ask that no longer holds.</p>
+<p data-anchor="life-final">An answered or withdrawn ask never opens again: a later question on the same thing is a new ask.</p>
+<p data-anchor="life-no-default">No ask answers itself: none has a default after a wait, and none expires.</p>
+<p data-anchor="life-notice">A notice is open from when it is raised until the owner dismisses it.</p>
+</section>
+
+<section data-anchor="answering" id="answering">
+<h2>Answering</h2>
+<p data-anchor="answer-any-client">Any client takes the answer to any ask: where the answer comes from is recorded and decides nothing.</p>
+<p data-anchor="answer-checks">An answer is refused, saying why, when it does not come from the owner, when the ask is no longer open, or when what the ask was asked about has changed, as a pull request whose head moved.</p>
+<p data-anchor="answer-first">The first answer that passes is the ask's answer; a later one is refused, showing it.</p>
+<p data-anchor="answer-owner-only">Only the owner picks an answer.
+The kit's inbox command refuses an answer from an agent's pane, and a client off the box proves itself with a token (<a href="#wire-auth">authentication</a>).
+The refusal guards against an agent's mistake, as the up-chain guard does (ADR 0015); it is not a defence against a process on the box that means to get round it.</p>
+<p data-anchor="answer-fixed">An answer that passes does one fixed thing, built only from the ask's recorded fields: it is recorded on the ask, written as a comment on the issue the ask names, the lane's issue for a merge ask, quoting the owner's answer with what it was valid for and the time, as a ruling is written (<a href="./issue-lifecycle.spec.html#gates-tier-ruling">ruling</a>), and whoever waits is woken with one fixed message naming the ask and the answer.</p>
+<p data-anchor="answer-says">The client then says the answer is recorded and whether whoever waits was woken, or was not reached and why.</p>
+<p data-anchor="answer-verified">Whoever waits acts on the answer only after checking the live state itself: a supervisor's merge command still asks before it merges (<a href="./issue-lifecycle.spec.html#gates-merge-guard">merge guard</a>).</p>
+<p data-anchor="more-info">Every ask offers more info.
+Picking it sends whoever waits back to explain, with the owner's words when given; the explanation arrives on the same ask, which stays open and offers its answers again.</p>
+<p data-anchor="answer-words">The owner may answer in words and pick nothing.
+Whoever waits reads the words: read as one of the offered answers, it records that reading, the ask is answered, and the owner gets a notice quoting the words and naming how they were read; read as a question, it replies on the ask, which stays open.
+Accept spec is never read from words: it stays the review page's button (ADR 0021).</p>
+<p data-anchor="answer-chat">Words the owner says in the director's pane on something an open ask asks, as a merge approved at a head, the director records with the kit's ruling command (<a href="./issue-lifecycle.spec.html#gates-tier-ruling">ruling</a>).
+That record answers the open ask, as the owner's words read by the director, and the owner gets a notice quoting the words and naming how they were read.</p>
+<p data-anchor="answer-misread">A reading the owner finds wrong is undone as a merge the owner vetoes from the digest is (<a href="./issue-lifecycle.spec.html#gates-digest">digest</a>).</p>
+</section>
+
+<section data-anchor="who-raises" id="who-raises">
+<h2>Who raises, and who is told</h2>
+<p data-anchor="raise-last-step">The inbox is the last step of the escalation chain (<a href="./comms.spec.html#escalation-rules">comms</a>): a problem or a question still climbs from worker to supervisor to director, each answering what it can, and only what the owner alone can answer becomes an ask.</p>
+<p data-anchor="raise-known">What is known to be the owner's, a tier 3 merge ask or a review link, is raised by the kit command that sends it, and no agent carries it.
+The kit's merge ask check sorts an ask to tier 3 from the lane's records, never an agent (<a href="./issue-lifecycle.spec.html#gates-tiers">tiers</a>), and tier 3 means the ask holds something only the owner can decide, so the director could not answer it.</p>
+<p data-anchor="raise-question">A question that climbed to the director and that the director cannot answer is raised by the director, in the name of whoever waits on it.</p>
+<p data-anchor="raise-answer-direct">The owner's answer goes straight to whoever waits; the director relays no answer.</p>
+<p data-anchor="raise-director-told">The kit tells the director each ask raised and each answer given, in one fixed line, and the factory report's owner queue lists the open asks (<a href="./comms.spec.html#report-owner-queue">owner queue</a>).</p>
+<p data-anchor="raise-supervisor-explains">A supervisor writes to the owner only to explain an ask of its own lane the owner asked more about, or to reply to the owner's question on it.</p>
+</section>
+
+<section data-anchor="clients" id="clients">
+<h2>Clients</h2>
+<div class="table-scroll" data-anchor="client-list-wrap">
+<table data-anchor="client-list"><caption>Where the owner reads and answers</caption>
+<thead><tr><th>Client</th><th>Reaches the asks by</th><th>Needs running</th><th>Shows an ask as</th></tr></thead>
+<tbody>
+<tr data-anchor="client-terminal"><td>The terminal, on the factory's box</td><td>The kit's inbox command</td><td>Nothing</td><td>Its fields in lines, its answers by name</td></tr>
+<tr data-anchor="client-telegram"><td>Telegram, optional</td><td>The factory's A2A endpoint, as a client holding its own token</td><td>The endpoint and the Telegram client</td><td>One message with a button for each offered answer; a reply in words is the owner's words</td></tr>
+<tr data-anchor="client-other"><td>Any other client of the A2A protocol</td><td>The factory's A2A endpoint</td><td>The endpoint</td><td>As it chooses, from the ask's fields; one that does not know the ask extension shows the ask's text and sends words</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="client-many">One endpoint serves one factory.
+A client that follows several factories holds each one's address and token and shows their asks in one list, each marked with its factory.</p>
+<p data-anchor="client-telegram-owner">The Telegram client answers one Telegram account, the owner's, named when the owner sets it up; to anyone else it says it does not know them, and shows nothing.</p>
+<p data-anchor="client-no-third-party">The kit works with the terminal alone: Telegram is the one client that depends on a service the owner does not run.</p>
+</section>
+
+<section data-anchor="wire" id="wire">
+<h2>On the wire</h2>
+<p data-anchor="wire-note">The endpoint speaks version 1.0 of the A2A protocol, so the asks of an octo-feather factory and the waits of any other A2A agent read the same to one client.</p>
+<div class="table-scroll" data-anchor="wire-map-wrap">
+<table data-anchor="wire-map"><caption>Each verb as the A2A protocol carries it</caption>
+<thead><tr><th>Verb</th><th>In the A2A protocol</th></tr></thead>
+<tbody>
+<tr data-anchor="wire-raise"><td>Raise</td><td>A task enters the state that waits for input, its message carrying the ask</td></tr>
+<tr data-anchor="wire-list"><td>List the open asks</td><td>The tasks in that state</td></tr>
+<tr data-anchor="wire-answer"><td>Answer, more info, or words</td><td>A message sent to that task</td></tr>
+<tr data-anchor="wire-explain"><td>An explanation or a reply from whoever waits</td><td>A further message on the task, which waits for input again</td></tr>
+<tr data-anchor="wire-withdraw"><td>Withdraw</td><td>The task is canceled, with the reason</td></tr>
+<tr data-anchor="wire-notice"><td>A notice</td><td>A task waiting for input whose one answer is to dismiss it</td></tr>
+<tr data-anchor="wire-told"><td>Being told of a new ask</td><td>The task's updates, by subscription or by a push the client registers</td></tr>
+</tbody>
+</table>
+</div>
+<p data-anchor="wire-extension">The ask's fields (<a href="#ask-fields">fields</a>) travel in the task's message as the ask extension, which the factory's Agent Card declares.</p>
+<p data-anchor="wire-expected">The expected answer takes the flat form shape the Model Context Protocol gives a request for a person's input: named choices, yes or no, or text, and a link for an answer taken elsewhere.</p>
+<p data-anchor="wire-plain">The message also carries the ask as plain text, so a client that does not know the extension still shows it and answers in words.</p>
+<p data-anchor="wire-auth">The Agent Card names bearer as the way to authenticate.
+The kit issues each client its own token, the endpoint refuses a request without one, and a token can be withdrawn without touching the others.</p>
+<p data-anchor="wire-no-ui">The ask on the wire holds no interface description: each client draws it its own way.</p>
+</section>
+
+<section data-anchor="tell" id="tell">
+<h2>Telling the owner</h2>
+<p data-anchor="tell-rule">A client that can push tells the owner once of each new ask, each new notice, and each explanation or reply from whoever waits.</p>
+<p data-anchor="tell-no-repeat">Nothing is told twice and nothing reminds: an ask left unanswered shows its age in the list and is not pushed again.</p>
+<p data-anchor="tell-one-rule">The rule is applied once, where the ask is recorded, so two clients never disagree on what was told.</p>
+</section>
+
+<section data-anchor="later" id="later">
+<h2>Later slices</h2>
+<p data-anchor="later-urgent" data-spec-tbd="later">Later slice: one urgent mark on an ask, set only by a kit rule, as when the whole factory is stopped, and never by an agent.</p>
+<p data-anchor="later-watchdog" data-spec-tbd="later">Later slice: the notices the kit's watchdog raises, a usage threshold crossed and a lane nothing will wake among them.</p>
+<p data-anchor="later-presentation" data-spec-tbd="later">Later slice: a factory attaches a presentation to an ask, for a client that draws pages; every button in it carries one of the ask's offered answers, so the ask still decides what can be answered.</p>
+<p data-anchor="later-director-talk" data-spec-tbd="later">Later slice: the owner sends the director any message through the endpoint and gets its reply there.</p>
+</section>
+
+</article>
+</body>
+</html>

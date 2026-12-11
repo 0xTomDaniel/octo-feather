@@ -60,16 +60,28 @@ Setup (this process, outside the judge's namespaces):
      at its qa/ (why and when: docs/adr/0022, sandbox paragraph; none without QC_QA), and the box
         onboarding file (the commit identity a role launch applies) at its top
   S. srt's policy (one settings file on the private /tmp): denyRead /tmp (the judge's own empty /tmp), the Herdr and
-     gh config dirs, ~/.ssh, git credential files, live lanes/, sessions/, director.toml and director log, every
-     other repo (#182: each git repo up to 3 levels below HOME, dot-dirs aside, but the kit under test QC_KIT and
-     the worktree; what is bound back on each mask: docs/adr/0022), the cache dir and Pi's agent dir; allowRead
+     gh config dirs, ~/.ssh, git credential files, live lanes/, sessions/, director.toml and director log, the
+     cache dir and Pi's agent dir; every other repo (#182: each git repo up to 3 levels below HOME, dot-dirs aside,
+     but the kit under test QC_KIT and the worktree; what is bound back on each mask: docs/adr/0022) a tmpfs mask
+     the discard stage makes, never srt (a repo removed while srt starts stopped it, #1587); allowRead
      carve-outs under them, read-only (kept /tmp paths, the shims, the attempt record view, history, what a repo
      mask binds back, the vendored-skill cache, Pi's entries but sessions, Pi's empty sessions mask); allowWrite only the overlays and the Pi
      copies (their writes discarded by step D); srt's own convenience write dirs (~/.npm/_logs, ~/.claude/debug)
      read-denied, so they are masks, never the real dirs; allowAllUnixSockets (Herdr talks over a Unix socket; srt's
-     default seccomp filter refuses socket(AF_UNIX)); allowNestedUserNamespaces (a qc run inside the sandbox); the
+     default seccomp filter refuses socket(AF_UNIX)); allowNestedUserNamespaces (a qc run inside the sandbox); bwrapPath and
+     socatPath, each as found on PATH (srt's own `which` of them times out at 1 s on a loaded box, #1402); the
      network: no host at all for a run with no Pi, else the model hosts of Pi's models.json and auth.json and the
-     kit's web-mcp.json
+     kit's web-mcp.json. An eval run (QC_SKILLS=eval, octo-feather-qa) masks every host skill copy too, in every
+     home (HOME and each dir under /home, whatever HOME and XDG_STATE_HOME the run got): the agent runtimes' skill
+     folders (~/.claude/skills, ~/.codex/skills, ~/.agents, Pi's skills/, not carved back), the vendored-skill cache
+     (not carved back), the state dir's entries but this run's live records, a home's own folders holding no
+     path the run keeps (another home holding none: whole), its repos as HOME's (the proof's own line for
+     them), another home's uv cache the run does not use; a kept git dir's octo-feather/ store (parity kits), each
+     untracked entry of the kit's .agents/skills and the spend writer's view of them. Those named masks are what is
+     cheaper to mask whole than to walk. Then a pre-run sweep on the host masks each folder holding a SKILL.md left
+     visible outside the allowed places and the exceptions (a global or npm user-prefix package's skill folders, a
+     fixture copy that is no repo...), never a folder the run keeps (a tool's package stays runnable); the proof's
+     sweep (7) then fails the run on any it could not mask
   6. env scrubbed (gh, git and Linear credentials, the parent route, a caller's OCTO_FEATHER_SPEND_WRITER; with Pi,
      OCTO_FEATHER_SPEND_WRITER the spend writer at $SCR/ov/sk, step 2); the herdr shim pins the per-run Herdr session
      (OCTO_FEATHER_QC_HERDR names the real binary, for a nested qc); the pi shim counts agents; MISE_STATE_DIR an
@@ -94,7 +106,8 @@ Inner (`inner` mode, srt's command, the caller's uid, no capabilities; the judge
   7. starts the one fresh per-run Herdr server inside the PID namespace; pre-run proof: one ok/FAIL line per check on
      stderr and QC_FD_PROOF; any FAIL exits 66 (a mise tool not installed: 6b, judged from the worktree's and the
      kit's own mise config as scripts/octo-feather-mise-install --list names them; a repo masked at setup and gone
-     since, no such path, counts hidden, named gone in its line); then go to the recorder
+     since, no such path, counts hidden, named gone in its line; an eval run's skill sweep, sweep()); then go to the
+     recorder
   8. {"judge": "started"} on QC_FD_POST, then the judge runs, its argv read from the run config, never on srt's,
      bwrap's or this process's command line (#1498: a judge's `pkill -f` on a word of its task or facts killed the
      sandbox) (stdout passes through, stderr to the QC_FD_ERR pipe; PYTHONPYCACHEPREFIX an empty per-run dir, so
@@ -119,7 +132,7 @@ Then setup:
 Inputs (env, data only): QC_SESSION, QC_STATE caller's state dir, QC_WORKTREE, QC_KIT, QC_UID/QC_GID, QC_HERDR /
 QC_GH real binaries (empty: not installed), QC_KEEP and QC_RO_BINDS newline-separated paths, QC_PATH_PREPEND,
 QC_RECORD, QC_GHSNAP / QC_GHSNAP_LINE or QC_GHSNAP_OFF, QC_HISTORY=none, QC_QA, QC_PI=none, QC_BROWSER, QC_SHOTS,
-QC_OPENS=judge (8), QC_FD_PROOF / QC_FD_POST / QC_FD_ERR pipe fds.
+QC_OPENS=judge (8), QC_SKILLS=eval (S, 7), QC_FD_PROOF / QC_FD_POST / QC_FD_ERR pipe fds.
 Exit: the judge's exit, or 66 when the sandbox or a proof check failed (judge never started).
 """
 
@@ -201,6 +214,7 @@ INPUTS = (
     "QC_SHOTS",
     "QC_RECORD",
     "QC_OPENS",
+    "QC_SKILLS",
     "QC_KIT",
     "QC_HISTORY",
     "QC_QA",
@@ -932,6 +946,7 @@ def setup(judge: list[str]) -> NoReturn:
     nohist = E.get("QC_HISTORY", "none" if hand else "") == "none"
     nopi = E.get("QC_PI", "none" if hand else "") == "none"
     QA = E.get("QC_QA", "")
+    evalm = E.get("QC_SKILLS") == "eval"
     ghoff = E.get("QC_GHSNAP_OFF") or ("" if E.get("QC_GHSNAP") else "github: none (run by hand)")
     ro_binds = [p for p in E.get("QC_RO_BINDS", "").split("\n") if p]
     SCR = f"/tmp/.qc-{S}"
@@ -961,6 +976,7 @@ def setup(judge: list[str]) -> NoReturn:
             r = run("git", "-C", k, "rev-parse", "--path-format=absolute", "--git-common-dir")
             if r.returncode == 0 and r.stdout.strip():
                 back.append(os.path.realpath(r.stdout.strip()))
+    commons = back[2:]  # the kept trees' git common dirs
     back += [os.path.realpath(p) for p in ro_binds]
     j = shutil.which(judge[0]) if judge else None
     for m in (
@@ -969,6 +985,11 @@ def setup(judge: list[str]) -> NoReturn:
         f"{SK}/scripts/octo-feather-mise-install",
         f"{SK}/.agents/skills/github-pr/scripts",
         j,
+        sys.prefix
+        if sys.prefix != sys.base_prefix
+        else None,  # the venv this script runs in: inner and shims run it
+        HERDR,  # the real binaries the herdr shim and the inner run
+        GH,
     ):
         if m and os.path.exists(m):
             back.append(os.path.realpath(m))
@@ -1000,7 +1021,103 @@ def setup(judge: list[str]) -> NoReturn:
             if depth < REPO_DEPTH:
                 scan(e.path, depth + 1)
 
+    # uv's cache, asked of uv itself, uncoloured (#637: under FORCE_COLOR uv colours even a path). A path that is not
+    # absolute, or names no dir, fails naming what uv printed; an absolute one not there yet (uv never ran under this
+    # HOME) is named in the proof, nothing bound.
+    ucr = run("uv", "--color", "never", "cache", "dir") if shutil.which("uv") else None
+    got = ucr.stdout.rstrip("\n") if ucr and ucr.returncode == 0 else ""
+    absent = bool(got) and not os.path.lexists(got)
+    bad = not got.startswith("/") or any(ch < " " or ch == "\x7f" for ch in got)
+    if got and (bad or not (os.path.isdir(got) or absent)):
+        die(f"uv --color never cache dir printed {got!r}: not a directory")
+    UC = got if got and not absent else ""
+    ucn = got if absent else ""
     scan(HM, 1)
+    # An eval run (QC_SKILLS=eval, octo-feather-qa) hides every host skill copy (quality spec
+    # #acceptance-eval-no-host-skill), in every home: HOME and each dir under /home, whatever HOME and
+    # XDG_STATE_HOME this run was given (a scratch HOME leaves the caller's real one readable otherwise). In each: its
+    # repos masked as HOME's are; its own folders (non-dot entries) that hold no path the run keeps masked whole (a
+    # home other than HOME holding none: the whole home); the agent runtimes' skill folders and its
+    # octo-feather state dir's entries (but this run's live records and state dir); in a home other than HOME, its
+    # vendored-skill cache, uv's cache and Pi's skills/ too (HOME's: masked with the cache dir and Pi's dir, S), each
+    # unless the run uses it ("uses": a path the run keeps, or the target of a link on its PATH). Then a kept git
+    # dir's octo-feather/ store (parity kits) and each untracked entry of the kit's .agents/skills. These are the
+    # masks cheaper to name whole than to walk; every other skill folder is found and masked by the pre-run sweep
+    # (S), and the proof's sweep (7) fails on any it could not mask.
+    emask: list[str] = []
+    need: list[str] = []  # the paths the run keeps (an eval run's)
+    homes = [HM]
+    if evalm:
+        need += [
+            os.path.realpath(k)
+            for k in (wtp, KUT, RS, UC, *back, *cpath, *cpre, *E.get("QC_KEEP", "").split("\n"))
+            if k
+        ]
+        if os.path.isdir("/home"):
+            homes += sorted(
+                {
+                    os.path.realpath(e.path)
+                    for e in os.scandir("/home")
+                    if e.is_dir(follow_symlinks=False)
+                }
+                - {HM}
+            )
+        for h in homes[1:]:
+            scan(h, 1)
+
+        # a program on PATH runs what its link names: its target is kept too (a global npm package's bin, a tool
+        # linked from a folder that would otherwise be masked whole)
+        for d in dict.fromkeys(cpath + cpre):
+            with contextlib.suppress(OSError), os.scandir(d) as es:
+                need += [os.path.realpath(e.path) for e in es if e.is_symlink()]
+
+        def kept_in(p: str) -> bool:
+            return any(within(k, p) for k in need)
+
+        def entries(d: str, *, dots: bool = True) -> list[str]:
+            try:
+                es = sorted(os.scandir(d), key=lambda e: e.name)
+            except OSError:
+                return []
+            return [
+                e.path
+                for e in es
+                if (dots or not e.name.startswith(".")) and e.is_dir(follow_symlinks=False)
+            ]
+
+        live = (f"{TOP}/lanes", f"{TOP}/sessions")  # masked below as live records, watched
+        for h in homes:
+            if h != HM and not kept_in(h):
+                emask.append(h)
+                continue
+            emask += entries(h, dots=False)
+            emask += [f"{h}/{n}" for n in (".claude/skills", ".codex/skills", ".agents")]
+            if h != HM:
+                emask += [
+                    f"{h}/.pi/agent/skills",
+                    f"{h}/.cache/octo-feather/skillfile",
+                    f"{h}/.cache/uv",
+                ]
+            emask += entries(f"{h}/.local/state/octo-feather")
+        emask += entries(TOP)
+        emask += [f"{g}/octo-feather" for g in commons]  # a kept git dir's kit store (parity kits)
+        emask = [
+            p
+            for p in dict.fromkeys(emask)
+            if os.path.isdir(p) and not os.path.islink(p) and p not in live and not kept_in(p)
+        ]
+        # untracked entries of the kit under test's skills (ignored ones too): only its tracked skills are offered
+        if os.path.lexists(f"{KUT}/.git"):
+            r = run("git", "-C", KUT, "ls-files", "-z", "-o", "--directory", "--", ".agents/skills")
+            emask += [f"{KUT}/{x.rstrip('/')}" for x in r.stdout.split("\0") if x]
+        emask = [m for m in emask if not any(m != o and within(m, o) for o in emask)]
+        repos[:] = sorted({r for r in repos if not any(within(r, m) for m in emask)})
+        # a mask inside a repo mask: that mask hides it, unless it lies in a path bound back there
+        emask = [
+            m
+            for m in emask
+            if not any(within(m, r) for r in repos) or any(within(m, b) for b in back)
+        ]
     repos.sort()
     rmask: list[
         tuple[str, list[str], list[str]]
@@ -1028,17 +1145,6 @@ def setup(judge: list[str]) -> NoReturn:
         return out
 
     jpath, jpre = swap(cpath), swap(cpre)
-    # uv's cache, asked of uv itself, uncoloured (#637: under FORCE_COLOR uv colours even a path). A path that is not
-    # absolute, or names no dir, fails naming what uv printed; an absolute one not there yet (uv never ran under this
-    # HOME) is named in the proof, nothing bound.
-    ucr = run("uv", "--color", "never", "cache", "dir") if shutil.which("uv") else None
-    got = ucr.stdout.rstrip("\n") if ucr and ucr.returncode == 0 else ""
-    absent = bool(got) and not os.path.lexists(got)
-    bad = not got.startswith("/") or any(ch < " " or ch == "\x7f" for ch in got)
-    if got and (bad or not (os.path.isdir(got) or absent)):
-        die(f"uv --color never cache dir printed {got!r}: not a directory")
-    UC = got if got and not absent else ""
-    ucn = got if absent else ""
     shimless = ":".join(p for p in E.get("PATH", "").split(":") if p and p != f"{SCR}/bin")
     realpi = shutil.which("pi", path=shimless) or ""
     if realpi and os.path.realpath(realpi).startswith(f"{SCR}/bin/"):
@@ -1234,13 +1340,24 @@ def setup(judge: list[str]) -> NoReturn:
     # A repo mask with paths bound back on it (a --kit-ref run's head-kit machinery): made here, a tmpfs with each path
     # bound back through an fd held on the repo, so srt's read-only root covers mask and binds alike. srt cannot: its
     # denyRead mask is a writable tmpfs mounted after the read-only root, and its denyWrite does not reach inside one.
+    # Every other repo's mask is made here too, never by srt: a repo removed (a peer lane's teardown) after srt stat'ed
+    # it and before bubblewrap mounted its mask stopped the sandbox (bwrap: Can't mkdir, #1587); one gone before its
+    # mask here has nothing left to hide, and the self-check counts it gone since setup.
     for r, bs, _ in rmask:
         if not bs:
+            try:
+                mount("tmpfs", r, "tmpfs", 0, "mode=755")
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                die(f"mask over {r} ({e})")
             continue
         rf, b = os.open(r, os.O_RDONLY | os.O_DIRECTORY), r
         try:
             mount("tmpfs", r, "tmpfs", 0, "mode=755")
             for b in bs:
+                if any(b != o and within(b, o) for o in bs):
+                    continue  # inside a path bound back here (recursive): already shown, maybe read-only (#1636)
                 rel = b[len(r) + 1 :]
                 src = f"/proc/self/fd/{rf}/{rel}"
                 if os.path.isdir(src):
@@ -1257,6 +1374,8 @@ def setup(judge: list[str]) -> NoReturn:
 
     # S. srt's policy.
     deny: list[str] = ["/tmp", HC]
+    if evalm:  # the eval masks (S, QC_SKILLS=eval): computed with the repo masks; docs/adr/0022
+        deny += emask
     allow_r: list[str] = []
     allow_w: list[str] = []
     watch: list[tuple[str, str, list[str]]] = []
@@ -1288,9 +1407,7 @@ def setup(judge: list[str]) -> NoReturn:
     watch += [("credential", m, []) for m in cmask] + [
         ("lane_state", m, []) for m in masked if os.path.isdir(m)
     ]
-    for r, bs, names in rmask:
-        if not bs:
-            deny.append(r)  # one with paths bound back is masked above
+    for r, _, names in rmask:  # each masked above
         watch.append(("repo", r, names))
     # kept /tmp paths read-only, but the worktree (writable, below) and any inside a mask (a repo, a live record, a
     # credential dir; nested, the outer run's state dir is the caller's): the mask wins there
@@ -1300,21 +1417,26 @@ def setup(judge: list[str]) -> NoReturn:
         if p.startswith("/tmp/")
         and os.path.exists(p)
         and not within(p, wtp)
-        and not any(within(p, r) for r in hid + masked + cmask)
+        and not any(within(p, r) for r in hid + masked + cmask + emask)
     ]
     # srt's own temp dir (its proxy bridge sockets): carved back read-only, as its denyRead /tmp would cover the sockets it binds
     allow_r += [f"{SCR}/bin", f"{SCR}/rbin", f"{SCR}/rec", f"{SCR}/srt", *hro]
     if not nopi:  # the spend writer's kit copy, read-only
         allow_r.append(SKC)
+        if evalm and os.path.isdir(
+            f"{KUT}/.agents/skills"
+        ):  # its writer reads no skill: an eval run offers none there
+            deny.append(f"{SKC}/.agents/skills")
+            emask.append(f"{SKC}/.agents/skills")
     VC = f"{CACHE}/octo-feather/skillfile"
     if os.path.isdir(CACHE):
         deny.append(CACHE)
-        if os.path.isdir(VC):
+        if os.path.isdir(VC) and not evalm:  # qc's check-vendored reads it; an eval run never
             allow_r.append(VC)
     if os.path.isdir(PI):
         deny.append(PI)
         for n in pient:
-            if n == "sessions" or (n in ("auth.json", "models.json")):
+            if n == "sessions" or (n in ("auth.json", "models.json")) or (evalm and n == "skills"):
                 continue
             allow_r.append(f"{PI}/{n}")
         # Pi's sessions: the empty mask made above, carved back read-only and watched as a live record (#1241)
@@ -1324,11 +1446,45 @@ def setup(judge: list[str]) -> NoReturn:
             watch.append(("lane_state", pmask, []))
         if not nopi:
             allow_w += [f"{PI}/{n}" for n in pis]
-    # srt's convenience write dirs: masks, never the real dirs
-    deny += [f"{HOME}/.npm/_logs", f"{HOME}/.claude/debug"]
+    # srt's convenience write dirs: masks, never the real dirs (inside a whole ~/.npm mask, that mask covers it)
+    deny += [f"{HOME}/.claude/debug"] + ([] if f"{HM}/.npm" in emask else [f"{HOME}/.npm/_logs"])
     allow_w += [wtp, f"{SCR}/pyc"] + ([UC] if UC else [])
     allow_r += [p for p in ro_binds if any(within(p, d) for d in deny)]
     hosts = [] if nopi else hosts_for_pi(PI)
+    # An eval run's pre-run sweep, here on the host (7's sweep then proves the judge's view): each folder holding a
+    # SKILL.md the judge would see outside the allowed places and the exceptions (skill_class) is masked, so a tool's
+    # package stays runnable while its skill folders are not readable. The walk skips what a mask above hides whole
+    # (its carve-outs and bound-back paths are walked as roots) and /tmp but its kept paths. A folder the run must
+    # keep (it holds a kept path: a PATH dir, a bound-back one) is left: the proof's sweep fails naming its file.
+    # Its cost per run on the factory box (2026-12-08, 5 runs by hand, load average 22): 0.52 to 0.75 s wall, 0.51
+    # to 0.73 s CPU, 26,534 dirs, 14 folders masked; a first run on a cold page cache took 7.2 s wall, 1.4 s CPU.
+    pre: dict[str, Any] = {}
+    if evalm:
+        t0, c0 = time.monotonic(), time.process_time()
+        roots = [f"/{e}" for e in sorted(os.listdir("/")) if e not in ("proc", "sys", "dev", "tmp")]
+        roots += [HM, KUT, *(b for _, bs, _ in rmask for b in bs), *allow_r, *ro_binds]
+        roots = [os.path.realpath(r) for r in roots if not within(r, SCR)]
+        try:
+            found, nd = skill_walk(roots, {*deny, *hid}, UC)
+        except SweepIncompleteError as e:
+            die(f"pre-run skill sweep incomplete: {e}: {', '.join(e.pending[:20])}")
+        cls = skill_class(
+            found, KUT, wtp, {f for f in kfiles if os.path.basename(f) == "SKILL.md"}, [KUT]
+        )
+        pm = [
+            d
+            for d in dict.fromkeys(os.path.dirname(f) for f in cls["out"])
+            if not any(
+                within(k, d) for k in need
+            )  # kept_in's rule: a folder holding a kept path stays
+        ]
+        if not nopi:  # the spend writer's bind shows the live kit's untracked files too
+            pm += [SKC + d[len(KUT) :] for d in pm if within(d, KUT)]
+        deny += pm
+        pre = {
+            "masked": len(pm),
+            "how": f"{nd} dirs on the host in {time.monotonic() - t0:.2f} s, {time.process_time() - c0:.2f} s CPU",
+        }
     settings: dict[str, Any] = {
         "network": {"allowedDomains": hosts, "deniedDomains": [], "allowAllUnixSockets": True},
         "filesystem": {
@@ -1338,6 +1494,14 @@ def setup(judge: list[str]) -> NoReturn:
             "denyWrite": [],
         },
         "allowNestedUserNamespaces": True,
+        # bwrap and socat as found here, named to srt (its settings schema's bwrapPath, socatPath): srt then checks the
+        # path, never its own `which`, which it kills after 1 s and reads as not installed (a loaded box, #1402). One
+        # not found is left to srt's probe, which refuses it, named. Its shell and rg probes have no such setting.
+        **{
+            k: p
+            for k, t in (("bwrapPath", "bwrap"), ("socatPath", "socat"))
+            if (p := shutil.which(t))
+        },
     }
     json.dump(settings, open(f"{SCR}/srt.json", "w"))
 
@@ -1432,6 +1596,20 @@ def setup(judge: list[str]) -> NoReturn:
         jenv["QC_SCREENSHOTS"] = f"{SCR}/shots"
     if QA:  # the bound runs, never the caller's path
         jenv["OCTO_FEATHER_QA_DIR"] = f"{SB}/qa"
+    # the eval masks as the proof names them: a state dir's entries one item
+    sts = {TOP} | {f"{h}/.local/state/octo-feather" for h in homes}
+    tops = [m for m in emask if os.path.dirname(m) in sts]
+    shown = [m for m in emask if m not in tops] + [
+        p for p in (f"{PI}/skills", VC) if evalm and os.path.isdir(p)
+    ]
+    for d in sorted(sts):
+        n = sum(1 for m in tops if os.path.dirname(m) == d)
+        if n:
+            shown.append(
+                f"{d}/* but this run's live records ({n} entries)"
+                if d == TOP
+                else f"{d}/* ({n} entries)"
+            )
     inner = {
         "S": S,
         "SCR": SCR,
@@ -1452,11 +1630,21 @@ def setup(judge: list[str]) -> NoReturn:
         "qa": QA,
         "masked": masked,
         "repos": [[r, "/".join(nm)] for r, _, nm in rmask],
+        "homes": homes,
         "kview": kview,
         "pyc": f"{SCR}/pyc",
         "opens_sock": RSOCK if E.get("QC_OPENS") == "judge" else "",
         "kept": [KUT, wtp, *sorted({b for _, bs, _ in rmask for b in bs}, key=back.index)],
         "robinds": ro_binds,
+        # an eval run's skill sweep (7): the masks it added, the kit's tracked SKILL.md files (kit-relative)
+        "skills": {
+            "emask": shown,
+            "tracked": sorted(f for f in kfiles if os.path.basename(f) == "SKILL.md"),
+            "views": [KUT] + ([] if nopi else [SKC]),
+            "pre": pre,
+        }
+        if evalm
+        else None,
         "ghline": E.get("QC_GHSNAP_LINE", ""),
         "browser": E.get("QC_BROWSER", ""),
         "shots": bool(E.get("QC_SHOTS")),
@@ -1774,6 +1962,252 @@ def srt_set(k: str) -> bool:
     )
 
 
+PI_PKGS = (
+    "@earendil-works/pi-coding-agent",
+    "@mariozechner/pi-coding-agent",
+)  # Pi's npm package, by its names
+
+
+SWEEP_JOBS = 8  # a sweep's concurrent find processes (skill_walk)
+# seconds a sweep may take before it fails the run, naming what it did not read (a qa test's own kill: 240 s)
+SWEEP_DEADLINE = 180.0
+
+
+class SweepIncompleteError(Exception):
+    """A sweep that did not read every tree: past SWEEP_DEADLINE, or a find that ended abnormally (skill_walk).
+    PENDING names each tree unread, with why."""
+
+    def __init__(self, pending: list[str], nd: int) -> None:
+        super().__init__(f"{len(pending)} trees unread ({nd} dirs read)")
+        self.pending, self.nd = pending, nd
+
+
+# One of two errors a sweep's find may report and still have read its tree whole: a dir it could not open (GNU find's
+# message, in the C locale, for EACCES, prefixed with the argv[0] find was run as). A dir the judge cannot list holds
+# nothing it can read (sweep()).
+FIND_DENIED = re.compile(r"^(?:\S*/)?find: .*: Permission denied$")
+# The other: an entry removed after its walk listed it (ENOENT, GNU find's message in the C locale; #1630, a pnpm
+# temp dir removed mid-sweep). A dir gone holds nothing to read. GNU find has no option to keep it quiet:
+# -ignore_readdir_race covers a stat, not opening a dir (findutils 4.9.0, asked by a walk under churn).
+FIND_GONE = re.compile(r"^(?:\S*/)?find: .*: No such file or directory$")
+
+
+def skill_walk(roots: list[str], prune: set[str], uc: str) -> tuple[list[str], int]:
+    """Every SKILL.md readable under ROOTS (symlinked dirs not followed; a dir in PRUNE, or uv's cache UC, not
+    entered unless it is a root), and the number of dirs walked. The walk is GNU find, the real tool: a Python walk
+    pays the interpreter per entry, and Python threads to overlap a cold disk's reads serialize on the GIL (16
+    threads took 31 to 47 s on the factory box's warm 201,195 dirs, one took 3 s). Its cost is reading each dir
+    once; on a CI runner's cold network disk one reader took 127 s for 165,000 dirs, 2.7 s of it CPU (#1559, CI run
+    48002806579), so the trees two levels below each root are read by up to SWEEP_JOBS find processes at once.
+    Readable is access(2) (find -readable), so no file is opened: a FIFO named SKILL.md cannot block the walk.
+    A find counts only when it ended whole: GNU find exits 0 when every file was processed, greater than 0 on any
+    error (find(1), EXIT STATUS), so exit 0 is accepted, exit 1 only when each line on its stderr (LC_ALL=C) is a
+    permission-denied one (FIND_DENIED) or an entry gone during the walk (FIND_GONE); a find killed by a signal, or any other exit or message, raises
+    SweepIncompleteError naming the tree and why, never a partial list taken as the inventory. Bounded by design:
+    the clock starts at the call; past SWEEP_DEADLINE the walk stops, the finds still running are killed, and
+    SweepIncompleteError names their trees, so a stuck mount fails the run by name. Stated limit: a scandir of the top
+    two levels (the roots and their children, read here before any find) blocked in the kernel is not interruptible;
+    the deadline is checked between them."""
+    end = time.monotonic() + SWEEP_DEADLINE
+    skip = {uc, *prune} - {""}
+
+    def kids(d: str) -> tuple[list[str], list[str]]:
+        """D's subdirs to walk and its own readable SKILL.md."""
+        try:
+            es = list(os.scandir(d))
+        except OSError:
+            return [], []
+        sub = [e.path for e in es if e.is_dir(follow_symlinks=False) and e.path not in skip]
+        md = [e.path for e in es if e.name == "SKILL.md" and not e.is_dir(follow_symlinks=False)]
+        return sub, [f for f in md if os.access(f, os.R_OK)]
+
+    done: list[str] = []
+    for r in roots:
+        if os.path.isdir(r) and not os.path.islink(r) and not any(within(r, d) for d in done):
+            done.append(r)
+    found: list[str] = []
+    nd = 0
+    jobs: list[str] = []
+    level = done
+    for _ in range(2):  # the top two levels here, the trees below them one find each
+        nxt: list[str] = []
+        for i, d in enumerate(level):
+            if time.monotonic() > end:
+                raise SweepIncompleteError(
+                    [f"{x} (past {SWEEP_DEADLINE:.0f} s)" for x in level[i:]], nd
+                )
+            sub, md = kids(d)
+            nd += 1
+            found += md
+            nxt += sub
+        level = nxt
+    jobs = level
+    esc = re.compile(r"([*?\[\]\\])")
+    pr = [a for p in sorted(skip) for a in ("-o", "-path", esc.sub(r"\\\1", p))][1:]
+    tail = [
+        "-type",
+        "d",
+        "-printf",
+        "D\\0",
+        "-o",
+        "-name",
+        "SKILL.md",
+        "-readable",
+        "-printf",
+        "F%p\\0",
+    ]
+
+    def cmd(d: str) -> list[str]:
+        return ["find", "-P", d, *(["(", *pr, ")", "-prune", "-o"] if pr else []), *tail]
+
+    out: dict[str, subprocess.Popen[bytes]] = {}
+    lock = threading.Lock()
+    fenv = {**os.environ, "LC_ALL": "C"}  # find's messages as FIND_DENIED reads them
+
+    def one(d: str) -> bytes | str:
+        """D's find output, or why it is not a whole read of D."""
+        p = subprocess.Popen(cmd(d), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=fenv)
+        with lock:
+            out[d] = p
+        try:
+            data, err = p.communicate(timeout=max(0.0, end - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+            return f"past {SWEEP_DEADLINE:.0f} s"
+        rc = p.returncode
+        bad = [
+            ln
+            for ln in err.decode(errors="replace").splitlines()
+            if not (FIND_DENIED.match(ln) or FIND_GONE.match(ln))
+        ]
+        if rc < 0:
+            return f"find killed by signal {-rc}"
+        if rc == 0 or (rc == 1 and not bad and err):
+            return data
+        return f"find exit {rc}" + (f": {bad[0][:200]}" if bad else "")
+
+    from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415  # only a sweep needs it
+
+    late: list[str] = []
+    with ThreadPoolExecutor(SWEEP_JOBS) as ex:
+        futs = {d: ex.submit(one, d) for d in jobs}
+        for d, f in futs.items():
+            try:
+                data = f.result(timeout=max(0.0, end - time.monotonic()) + 5)
+            except Exception as e:  # noqa: BLE001  # the pool's own timeout, or find not started: the tree unread
+                late.append(f"{d} ({type(e).__name__}: {e})")
+                continue
+            if isinstance(data, str):
+                late.append(f"{d} ({data})")
+                continue
+            for x in data.split(b"\0"):
+                if x == b"D":
+                    nd += 1
+                elif x.startswith(b"F"):
+                    found.append(os.fsdecode(x[1:]))
+        if late:
+            for p in out.values():
+                with contextlib.suppress(OSError):
+                    p.kill()
+            ex.shutdown(cancel_futures=True)
+            raise SweepIncompleteError(late, nd)
+    return found, nd
+
+
+def skill_class(
+    found: list[str], kut: str, wt: str, tracked: set[str], views: list[str]
+) -> dict[str, list[str]]:
+    """FOUND by bucket: kit (the kit under test KUT's tracked skills), case (the case repo WT), kit_other (the kit's
+    other tracked files, in any of its VIEWS), pi (Pi's own package), out (anything else)."""
+    pkg: dict[str, bool] = {}
+
+    def in_pi(p: str) -> bool:
+        """P inside Pi's own npm package (a dir whose package.json names it). The edge (quality spec
+        #acceptance-edge-validated) is read by hand: a kit script stays Python-stdlib-only (AGENTS.md), and only one
+        field decides; any other shape, a missing or unreadable file included, counts as not Pi's (the file then
+        fails the sweep, never passes it)."""
+        d = os.path.dirname(p)
+        while d not in ("/", ""):
+            if d not in pkg:
+                try:
+                    pkg[d] = json.load(open(f"{d}/package.json")).get("name") in PI_PKGS
+                except (OSError, ValueError, AttributeError):
+                    pkg[d] = False
+            if pkg[d]:
+                return True
+            d = os.path.dirname(d)
+        return False
+
+    b: dict[str, list[str]] = {"kit": [], "case": [], "kit_other": [], "pi": [], "out": []}
+    for p in found:
+        v = next((v for v in views if within(p, v)), "")
+        rel = p[len(v) + 1 :] if v else ""
+        if rel.startswith(".agents/skills/") and rel in tracked and v == kut:
+            b["kit"].append(p)
+        elif within(p, wt):
+            b["case"].append(p)
+        elif rel in tracked:
+            b["kit_other"].append(p)
+        elif in_pi(p):
+            b["pi"].append(p)
+        else:
+            b["out"].append(p)
+    return b
+
+
+def sweep(c: dict[str, Any]) -> tuple[bool, str]:
+    """An eval run's skill sweep (7, quality spec #acceptance-eval-no-host-skill): every SKILL.md the judge can open,
+    found by a walk of the sandbox as the judge sees it, each in an allowed place (the kit under test's tracked
+    skills, the case repo), an exception named with its reason, or outside them, which fails the run naming it.
+    The walk: each top-level dir of / but /proc, /sys, /dev (the kernel's, no file of a user), so every home under
+    /home, the caller's real one under a scratch HOME included; then HOME, the kit under test, the case repo and what
+    is bound back; symlinked dirs not followed (their targets lie in the walk, but for those three pruned dirs). A
+    dir the judge cannot list holds nothing it can read. Masks are empty tmpfs: walking one costs one dir. Not
+    walked, its files one exception: uv's cache (UC), the run's package store (its size alone would double the
+    sweep's cost on the factory box). Run after the pre-run sweep (S), which masked each skill folder it found, so a
+    file here is one no mask could take. Its cost per run, measured on the factory box
+    (2026-12-07, 5 runs by hand each): real HOME 0.32 to 0.40 s wall and CPU, 18,166 dirs; a scratch HOME (the real
+    home then swept as another home) 0.36 to 0.39 s, 19,919 dirs; under load (a just fast beside it, load average 23) 0.34 to
+    0.69 s wall, 0.34 to 0.66 s CPU."""
+    t0, c0 = time.monotonic(), time.process_time()
+    home = os.path.realpath(os.environ["HOME"])
+    kut, wt = c["kept"][0], os.path.realpath(c["WT"])
+    uc = c["UC"] and os.path.realpath(c["UC"])
+    tracked = set(c["skills"]["tracked"])
+    roots = [f"/{e}" for e in sorted(os.listdir("/")) if e not in ("proc", "sys", "dev")]
+    roots += [home, *c["kept"], *(os.path.realpath(p) for p in c["robinds"])]
+    try:
+        found, nd = skill_walk(roots, set(), uc)
+    except SweepIncompleteError as e:
+        return False, f"skill sweep incomplete: {e}: {', '.join(e.pending[:20])}"
+    b = skill_class(found, kut, wt, tracked, c["skills"]["views"])
+    kit_sk, case, kit_other, pi, out = b["kit"], b["case"], b["kit_other"], b["pi"], b["out"]
+    secs, cpu = time.monotonic() - t0, time.process_time() - c0
+    how = (
+        f"swept {nd} dirs in {secs:.2f} s, {cpu:.2f} s CPU: / but /proc, /sys, /dev (every home under /home"
+        f" included), then HOME {home}, the kit, the case repo and what is bound back"
+    )
+    pre = c["skills"]["pre"]
+    how += f"; the pre-run sweep masked {pre['masked']} folders holding one ({pre['how']})"
+    if out:
+        return False, (
+            f"skill files readable outside the allowed places and exceptions: {len(out)}: {', '.join(sorted(out))} ({how})"
+        )
+    exc = [
+        f"kit under test's other tracked files (its eval fixtures and templates, also as the spend writer's read-only bind of the kit shows them: the kit at the run's commit, as its skills are): {len(kit_other)}",
+        f"Pi's own package (the runtime the run executes, its examples; the pi on PATH may be a wrapper, so no mask can name it): {len(pi)}",
+        f"uv's cache {uc} not walked (the run's package store, an overlay its offline uv sync reads; masked, the case's sync fails)"
+        if uc
+        else "uv's cache: none bound",
+    ]
+    return True, (
+        f"skill files: {len(found)} readable SKILL.md, in the allowed places: the kit under test's tracked skills {kut}/.agents/skills {len(kit_sk)}, "
+        f"the case repo {wt} {len(case)}; exceptions, each with its reason: {'; '.join(exc)}; 0 outside them; "
+        f"masked for this eval run: {', '.join(c['skills']['emask']) or 'none'} ({how})"
+    )
+
+
 def inner(cfgp: str) -> NoReturn:
     c: dict[str, Any] = json.load(open(cfgp))
     judge: list[str] = c["judge"]
@@ -1978,7 +2412,11 @@ def inner(cfgp: str) -> NoReturn:
             f"vendored-skill cache {vc} bound read-only (not writable, not in the writable list)",
         )
     else:
-        say("ok   vendored-skill cache: none on the box, nothing bound")
+        say(
+            "ok   vendored-skill cache: masked with the cache dir (an eval run)"
+            if c["skills"] is not None
+            else "ok   vendored-skill cache: none on the box, nothing bound"
+        )
     if HERDR:
         r = t(HERDR, "--session", "default", "workspace", "list")
         check(
@@ -2136,6 +2574,7 @@ def inner(cfgp: str) -> NoReturn:
     rl: list[str] = []
     rgone: list[str] = []  # removed since setup (a lane's worktree teardown): hidden
     repo_masks: list[tuple[str, str]] = c["repos"]
+    ol: list[str] = []  # repos of the other homes (an eval run), listed apart
     for r, nmn in repo_masks:
         rel = r[len(HM) + 1 :] if r.startswith(HM + "/") else r
         try:
@@ -2147,15 +2586,25 @@ def inner(cfgp: str) -> NoReturn:
             g = str(e)
         if g != nmn:
             rbad.append(f"{r} shows [{g}]")
-        rl.append(rel + (f" [{nmn.replace('/', ' ')}]" if nmn else ""))
+        (rl if within(r, HM) else ol).append(rel + (f" [{nmn.replace('/', ' ')}]" if nmn else ""))
     kept = c["kept"]
+    others = c["homes"][1:]
+    hb = [b for b in kept[2:] if not any(within(b, h) and not within(b, HM) for h in others)]
     vis = f"visible: kit under test {kept[0]}, worktree {kept[1]}" + (
-        f"; bound back read-only: {', '.join(kept[2:])}" if len(kept) > len(kept[:2]) else ""
+        f"; bound back read-only: {', '.join(hb)}" if hb else ""
     )
-    if c["repos"]:
+    if ol or others:
+        ob = [b for b in kept[2:] if b not in hb]
+        say(
+            f"ok   other homes (an eval run): {', '.join(others) or 'none'}; {len(ol)} git repos there masked as HOME's are"
+            + (f": {', '.join(ol)}" if ol else "")
+            + (f"; bound back read-only: {', '.join(ob)}" if ob else "")
+            + " (each checked in the line below)"
+        )
+    if rl or rbad:
         check(
             not rbad,
-            f"other repos hidden: {len(c['repos'])} git repos under {HM} (up to 3 levels down, dot-dirs aside), each a tmpfs mask listing only what is bound back"
+            f"other repos hidden: {len(rl)} git repos under {HM} (up to 3 levels down, dot-dirs aside), each a tmpfs mask listing only what is bound back"
             + (f" (NOT: {' '.join(rbad)})" if rbad else "")
             + f": {', '.join(rl)}"
             + (f"; {len(rgone)} gone since setup: {', '.join(rgone)}" if rgone else "")
@@ -2199,6 +2648,8 @@ def inner(cfgp: str) -> NoReturn:
         )
     if shutil.which("mise"):  # 6b: the worktree's and the kit's mise tools installed
         check(*mise_tools(WT, kit, os.environ))
+    if c["skills"] is not None:  # an eval run: no host skill copy readable
+        check(*sweep(c))
     # Go to the recorder: what the proof's own calls and reads sent before it is dropped; its answer comes once it has.
     try:
         sk.send(b'{"t": "go"}')
@@ -2209,7 +2660,13 @@ def inner(cfgp: str) -> NoReturn:
         go == "live",
         f"attempt record live from here (recorder answered: {go or 'nothing'}); the judge's view of it read-only: {SCR}/rec",
     )
-    gs = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True)
+    # git's own temp files of a merge driver run (ll-merge's `.merge_file_XXXXXX`, %O %A %B, in the worktree top for
+    # the driver's life: a merge remake beside the run, #1582) are no dirt: skipped by pathspec, any target repo alike.
+    gs = subprocess.run(
+        ["git", "status", "--porcelain", "--", ":(top,exclude,glob).merge_file_??????"],
+        capture_output=True,
+        text=True,
+    )
     hd = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True)
     dirty = (gs.stdout + gs.stderr + hd.stdout + hd.stderr).rstrip("\n")
     check(dirty.count("\n") == 0, f"worktree clean at {dirty}")

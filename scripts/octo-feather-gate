@@ -72,6 +72,14 @@ issue-lifecycle #lanes-checkpoints. What the fast tier runs: quality #recipe-fas
       newest map (the map nearest main's tip, main the default branch as `changed` finds it)
       holds main commits the map used lacks, one line names the map used and how many;
       selection goes on from it, never waiting or failing.
+  octo-feather-gate kind [-- ARG...]
+      In the kit: the run kind of `just check-tests ARG...` on stdout, the kind octo-feather-scratch
+      admits it as (its --help, Memory need; #1624): no ARG, the whole suite, gate; every ARG a kit
+      test (a path under tests/gate/kit/, a node id in it) or a tests/*.sh item (its test_gate.py
+      node id, tests/gate/test_gate.py::test_script[...]), so no static recipe runs, gate-select;
+      else gate-fast, as the fast tier's selection holds the static recipes, which set its peak: a
+      recipe item, a directory or a pytest option may run them. The justfile's check-tests names
+      this kind; nothing else states the rule.
   octo-feather-gate changed
       The test items the change adds or changes, one pytest argument per line: a tests/*.sh as its
       test_gate.py node id, any other changed file as its path (a pytest item's file); test_gate.py
@@ -344,6 +352,16 @@ def newest_map(head: str) -> dict[str, object] | None:
 
 def say(item: str, why: str) -> None:
     sys.stderr.write(f"fast: {item}: {why}\n")
+
+
+SELECT_ONLY = ("tests/gate/kit/", "tests/gate/test_gate.py::test_script[")
+
+
+def kind(args: list[str]) -> int:
+    """Prints the run kind of `just check-tests ARGS` (--help, kind)."""
+    k = "gate-select" if all(a.startswith(SELECT_ONLY) for a in args) else "gate-fast"
+    sys.stdout.write(f"{k if args else 'gate'}\n")
+    return 0
 
 
 def select() -> None:
@@ -1150,6 +1168,7 @@ def main() -> int:
     g = sub.add_parser("config")
     g.add_argument("rev", nargs="?", default="HEAD")
     sub.add_parser("select")
+    sub.add_parser("kind").add_argument("args", nargs="*")
     ch = sub.add_parser("changed")
     ch.add_argument("--since-map", action="store_true")
     sub.add_parser("base")
@@ -1163,8 +1182,12 @@ def main() -> int:
     u.add_argument("--mise-state", default="")
     u.add_argument("--run-tmp", default="")
     a = ap.parse_args()
-    if a.cmd in ("full", "untouched"):
-        return full() if a.cmd == "full" else untouched(a.action, a.file, a.mise_state, a.run_tmp)
+    if a.cmd in ("full", "untouched", "kind"):
+        return {
+            "full": full,
+            "kind": lambda: kind(a.args),
+            "untouched": lambda: untouched(a.action, a.file, a.mise_state, a.run_tmp),
+        }[a.cmd]()
     if a.cmd == "checkpoint":
         tier, why = checkpoint(a.start, full=a.full, fast=not a.no_fast)
         sys.stdout.write(f"{tier}\n{why}\n")
