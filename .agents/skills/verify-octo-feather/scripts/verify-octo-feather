@@ -5818,7 +5818,14 @@ def drive_lane_start(f: Feature) -> None:
     director = base | {"OCTO_FEATHER_ROLE": "director", "HERDR_PANE_ID": "w0:p1", "HERDR_WORKSPACE_ID": "w0",
                         "OCTO_FEATHER_KIT_INSTALL": str(kit), "PI_CODING_AGENT_DIR": str(w.sc / "pi-agent"),
                         "XDG_STATE_HOME": str(w.sc / "home" / ".local" / "state"),  # never the box's route or readings
-                        "XDG_CONFIG_HOME": str(w.sc / "config")}  # nor its settings file (lane_box)
+                        "XDG_CONFIG_HOME": str(w.sc / "config"),  # nor its settings file (lane_box)
+                        # mise's tools and uv's package cache and Pythons as the caller finds them, as on a box (testkit's
+                        # tool_homes): the start validates a box file with the kit's locked jsonschema (lane_brake.py
+                        # BOX_SCHEMA), which the scratch HOME lacks.
+                        "MISE_DATA_DIR": os.environ.get("MISE_DATA_DIR") or str(Path.home() / ".local" / "share" / "mise"),
+                        "MISE_CACHE_DIR": os.environ.get("MISE_CACHE_DIR") or str(Path.home() / ".cache" / "mise"),
+                        "UV_CACHE_DIR": subprocess.run(["uv", "cache", "dir"], capture_output=True, text=True, check=False).stdout.strip(),
+                        "UV_PYTHON_INSTALL_DIR": subprocess.run(["uv", "python", "dir"], capture_output=True, text=True, check=False).stdout.strip()}
     comms_env(f, director)
     f.run("current-kit", "sh", "-c", 'cd "$1" && exec octo-feather-lane start 905 --goal "$2" --outcome "$3" --brief-file "$4"',
           "sh", str(checkout), LANE_TITLE, "a scratch proof", str(brief))
