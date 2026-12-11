@@ -188,7 +188,8 @@ def comment_refused(s: Scratch) -> None:
     (line,) = w.inbox("list").out.splitlines()
     assert line.startswith("gh98-1  question"), line
     assert w.show().endswith(
-        "answer: in your words, octo-feather-inbox answer gh98-1 --words TEXT|-"
+        "answer: in your words, octo-feather-inbox answer gh98-1 --words TEXT|-\n"
+        "or: more info, octo-feather-inbox answer gh98-1 more-info"
     )
 
 
