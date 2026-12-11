@@ -1356,6 +1356,8 @@ def setup(judge: list[str]) -> NoReturn:
         try:
             mount("tmpfs", r, "tmpfs", 0, "mode=755")
             for b in bs:
+                if any(b != o and within(b, o) for o in bs):
+                    continue  # inside a path bound back here (recursive): already shown, maybe read-only (#1636)
                 rel = b[len(r) + 1 :]
                 src = f"/proc/self/fd/{rf}/{rel}"
                 if os.path.isdir(src):

@@ -15,6 +15,8 @@ new file, run with --background while the box's one fast-run turn is held and Me
 under the floor (a file bound over /proc/meminfo by bwrap, the reading the box's kernel gives).
 `e2e` and `e2e-proved`: an old item marked e2e (#1369); the first names no e2e_family (it starts
 only while no run holds the heavy slot, #1399), the second one, each run with --background.
+`open`: a pytest old item importing scripts/mod.py, its `ran` an open fact on it, one defect
+patching it, under a .gitignore naming __pycache__/ as the kit's does (#1637).
 `nostart`: the seen failure of #1402: an old test whose qc sandbox did not start (a stand-in of
 the sandbox saying what it says when srt does not start the inner, exit 66), the old test failing
 only for it.
@@ -73,6 +75,26 @@ def pytest_collection_modifyitems(config, items):
 """
 PROVED = 'e2e_family = "scratch"\n'
 SLOW = "#!/bin/sh\nsleep 120\n"
+MOD = "def ok() -> bool:\n    return True\n"
+TEST_MOD = """import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
+import mod
+
+
+def test_ok() -> None:
+    assert mod.ok()
+"""
+MOD_DEFECT = """mod.ok says no
+--- a/scripts/mod.py
++++ b/scripts/mod.py
+@@ -1,2 +1,2 @@
+ def ok() -> bool:
+-    return True
++    return False
+"""
+OPENED = '[ran]\n"scripts/mod.py" = "open scripts/mod.py"\n'
 NOSTART = """#!/usr/bin/env bash
 sandbox() {  # the qc sandbox's stand-in, as it ends when srt does not start the inner (#1402)
     echo "qc sandbox: FAIL srt sandbox did not start the inner (srt exit 1)" >&2
@@ -112,6 +134,9 @@ def _kit(s: Scratch) -> Path:
     _write(k / "tests" / "test_new.py", TEST)
     _write(k / "tests" / "test_e2e.py", E2E)
     _write(k / "tests" / "conftest.py", CONFTEST)
+    _write(k / "scripts" / "mod.py", MOD)
+    _write(k / "tests" / "test_mod.py", TEST_MOD)
+    _write(k / ".gitignore", "__pycache__/\n")
     _write(k / "gate-budget.toml", BUDGET)
     _write(k / "tests" / "gate" / "heavy_slot.py", (ROOT / "tests/gate/heavy_slot.py").read_text())
     for f in ("octo-feather-slot", "slot_queue.py"):  # the slot an e2e run asks (heavy_slot.py)
@@ -129,10 +154,12 @@ def _kit(s: Scratch) -> Path:
         ("e2e", "tests/test_e2e.py::test_ok", "[]", "tests/test_new.py", ""),
         ("e2e-proved", "tests/test_e2e.py::test_ok", "[]", "tests/test_new.py", PROVED),
         ("slow", "tests/slow.sh", "[]", "tests/slow.sh", ""),
+        ("open", "tests/test_mod.py::test_ok", "[]", "tests/test_mod.py", OPENED),
         ("nostart", "tests/nostart.sh", "[]", "tests/new.sh", ""),
     ):
         toml = f'old = "{old}"\nold_at = "{old_at}"\nneeds = {needs}\nnew = "{new}"\n{extra}'
         _write(k / "tests" / "parity" / name / "case.toml", toml)
+    _write(k / "tests" / "parity" / "open" / "no.patch", MOD_DEFECT)
     s.git(k, "add", "-A")
     s.git(k, "commit", "-qm", "cases")
     return k
@@ -339,6 +366,26 @@ def e2e_family(s: Scratch) -> None:
     assert "heavy slot: free:" in _log(yes.out, "none.old.log"), yes  # an e2e run, as ever
 
 
+def opened_past_collection(s: Scratch) -> None:
+    """--background on `open`: the lever's e2e collection imports scripts/mod.py first, and the
+    clean old run still opens it, as the bytecode that import leaves (gitignored) is gone before
+    any run: the open fact holds, the old and new tests fail on the defect, and parity holds. The
+    lever started with a PYTHONPYCACHEPREFIX, as inside the qc sandbox's judge (a full gate run
+    there): bytecode written there would outlive the copy's reset, so no lever run gets it."""
+    k = _kit(s)
+    mem = s.root / "meminfo"
+    _meminfo(mem, 8)
+    bind = ["bwrap", "--dev-bind", "/", "/", "--bind", str(mem), "/proc/meminfo", "--"]
+    lever = [*bind, "python3", str(k / "tests" / "parity" / "lever.py"), "--background", "open"]
+    prefix = s.root / "pyc"
+    prefix.mkdir()
+    ran = s.run(lever, cwd=k, env={"PYTHONPYCACHEPREFIX": str(prefix)})
+    assert "old ran (clean tree): scripts/mod.py (open scripts/mod.py)" in ran.out, ran
+    assert "defect: none  old: pass (exit 0)  new: pass (exit 0)" in ran.out, ran
+    assert "defect: no  old: FAIL (exit 1)  new: FAIL (exit 1)" in ran.out, ran
+    assert "parity holds" in ran.out, ran
+
+
 def stopped(s: Scratch, name: str) -> None:
     """--background on a case whose old test sleeps, its group sent signal NAME (TERM or INT) once
     the old run started: the lever removes its run record (the slots dir), its kit copy (the git
@@ -401,5 +448,6 @@ if __name__ == "__main__":
         sandbox_not_started,
         background_run,
         e2e_family,
+        opened_past_collection,
         stopped,
     )

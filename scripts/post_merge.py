@@ -584,11 +584,16 @@ def _ci(pm: PostMerge) -> str:
                 f"no CI: no workflow file under .github/workflows at merge commit {m} ({src}), "
                 "so no push run can appear; nothing to wait for"
             )
+    spent = _missed(pm) if not runs else ""
     while not runs:
         left = deadline - time.monotonic()
-        if left <= 0:
-            msg = (
-                f"no push run on merge commit {m} within {pm.wait}s, its workflows "
+        if left <= 0 or spent:
+            # no run is a stop until every workflow among the later push runs on the base
+            # containing the merge has a green one (--help, step 2); a rerun waits no more
+            if greens := _greens(pm):
+                return f"{NO_RUN}{m}: " + "; ".join(greens)
+            msg = spent or (
+                f"{NO_RUN}{m} within {pm.wait}s, its workflows "
                 f"{', '.join(wf)}: check the ones that run on push to {pm.base} (gh run list "
                 f"--commit {pm.merge}), then rerun"
             )
@@ -640,6 +645,39 @@ def _ci(pm: PostMerge) -> str:
     return f"main CI red on {m}: " + "; ".join(greens) + (f"; {ok}" if shown else "")
 
 
+NO_RUN = "no push run on merge commit "  # step 2's no-run line starts so (_ci, _missed)
+
+
+def _missed(pm: PostMerge) -> str:
+    """The recorded step 2 stop for no run on PM's merge commit, its line: the routine's wait
+    spent, a rerun waits no more and stops with that line (--help, step 2); "" with none."""
+    rec = read(records(pm.lanes), pm.lane)
+    s = rec.steps[1] if rec and rec.merge == pm.merge and len(rec.steps) > 1 else None
+    hit = s and s.outcome == "stopped" and s.line.startswith(NO_RUN + pm.merge[:12])
+    return s.line if s and hit else ""
+
+
+def _greens(pm: PostMerge) -> list[str]:
+    """With no run on the merge commit: each workflow's first green push run on the base
+    containing it, a line each, when every workflow among those runs has one; else none (rule:
+    --help, step 2)."""
+    m, seen = pm.merge[:12], dict[str, bool]()
+    runs = sorted(
+        (r for r in _later(pm, None) if _contains(pm, r["headSha"], seen)),
+        key=lambda r: r["databaseId"],
+    )
+    first = dict[str, ci_wait.Run]()
+    for r in runs:
+        if r["conclusion"] == "success":
+            first.setdefault(r["workflowName"], r)
+    if not runs or {r["workflowName"] for r in runs} != set(first):
+        return []
+    return [
+        f"{wf} green since in {r['url']} on {r['headSha'][:12]} (contains {m})"
+        for wf, r in first.items()
+    ]
+
+
 def _contains(pm: PostMerge, sha: str, seen: dict[str, bool]) -> bool:
     """Whether commit SHA has the merge commit as ancestor: `gh api
     repos/<repo>/compare/<merge>...<sha>` ahead or identical."""
@@ -657,9 +695,10 @@ def _contains(pm: PostMerge, sha: str, seen: dict[str, bool]) -> bool:
     return seen[sha]
 
 
-def _later(pm: PostMerge, run: ci_wait.Run) -> list[ci_wait.Run]:
-    """The push runs of RUN's workflow on the base after it (a higher run id), on another head
-    (rule: --help, step 2)."""
+def _later(pm: PostMerge, run: ci_wait.Run | None) -> list[ci_wait.Run]:
+    """The push runs of RUN's workflow on the base after it (a higher run id), on another head;
+    with no RUN (none on the merge commit) every push run on the base (rule: --help, step 2)."""
+    wf = ["--workflow", run["workflowName"]] if run else []
     out = _ci_gh(
         [
             "run",
@@ -668,8 +707,7 @@ def _later(pm: PostMerge, run: ci_wait.Run) -> list[ci_wait.Run]:
             pm.base,
             "--event",
             "push",
-            "--workflow",
-            run["workflowName"],
+            *wf,
             "--limit",
             "20",
             "--json",
@@ -681,8 +719,10 @@ def _later(pm: PostMerge, run: ci_wait.Run) -> list[ci_wait.Run]:
     return [
         r
         for r in ci_wait.rows(out, err=Refused)
-        if r["workflowName"] == run["workflowName"]
-        and r["databaseId"] > run["databaseId"]
+        if (
+            run is None
+            or (r["workflowName"] == run["workflowName"] and r["databaseId"] > run["databaseId"])
+        )
         and r["headSha"] != pm.merge
     ]
 
@@ -4068,7 +4108,16 @@ before its end) and `director told: <each>`; exit 0, 1 with no or an unreadable 
                    same line (the director told once), until a later push run of its workflow on the base (that
                    list, read once, never waited for) containing the merge commit concluded success: the first
                    such makes it ok, `main CI red on <m>: <wf> <url>, green since in <url> on <sha12> (contains
-                   <m>)`, then the other runs' line; the archive reruns it (#gates-main-moved). The no-CI
+                   <m>)`, then the other runs' line; the archive reruns it (#gates-main-moved). No run
+                   within --wait stops, `no push run on merge commit <m> within <s>s, its workflows <files>: ...`
+                   (the forge may drop a push event, #1629); that wait is spent then: a rerun for the same merge
+                   commit (the archive's) waits no more and stops with that recorded line (the director told
+                   once), until every workflow among the push runs on the base containing the merge commit (`gh
+                   run list --branch <base> --event push`, any workflow, as no run on the merge commit names one;
+                   the compare above) has one that concluded success: the first of each makes it ok, `no push run
+                   on merge commit <m>: <wf> green since in <url> on <sha12> (contains <m>)`. That proves main at
+                   a later commit containing the merge passed its CI on push, not that the merge commit itself ran
+                   or passed; with no later push to the base the step stays stopped. The no-CI
                    fact: while gh lists no run, `gh api repos/<repo>/git/trees/<merge commit>` (then .github,
                    then workflows) finds no
                    .github/workflows/*.yml or *.yaml file; then step 2 is ok at once, `no CI: no workflow file

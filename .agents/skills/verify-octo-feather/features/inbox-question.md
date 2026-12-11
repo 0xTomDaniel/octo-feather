@@ -18,12 +18,12 @@ Drive criterion: `inbox#acceptance-agent-refused`
 - `list` the owner's open asks, one line each, or `inbox: nothing needs the owner`.
 - `raise question LANE TITLE` the director's question in the name of lane LANE's supervisor, only in the director's pane.
 - `show ID` one ask: its fields, then how to answer it or the answer on record.
-- `answer ID --words TEXT|-` the owner's words: recorded, the lane's issue commented, the supervisor woken and the director told one line each; refused from an agent's pane (what it reads and what it proves: scripts/inbox.py, AGENT_DECLARED).
+- `answer ID --words TEXT|-` the owner's words: recorded, the lane's issue commented, the supervisor woken and the director told one line each; refused, nothing recorded, when the comment fails or from an agent's pane (what it reads and what it proves: scripts/inbox.py, AGENT_DECLARED).
 
 ## How to get to it (user POV)
 
 - The owner, in any terminal on the factory's box, nothing running: `octo-feather-inbox list`, `show ID`, `answer ID --words ...` (`octo-feather-inbox --help`). The director, in its pane: `octo-feather-inbox raise question LANE TITLE`.
-- The record: `gate` lines with an `ask` id in the lane's hand-off log, `$(octo-feather-state)/lanes/<lane>.handoffs.jsonl` (scripts/inbox.py, its docstring).
+- What it reads and writes: scripts/inbox.py, its record docstring.
 
 ## Driving it with verify-octo-feather
 
@@ -37,7 +37,7 @@ The world, under `scratch/inbox-question/`: a scratch state whose lane gh98 name
 - **Raise refused** (`raise-refused`). From the supervisor's pane: exit 1, `only the director raises a question to the owner`, `no question raised`, no log written.
 - **Raise** (`raise`). From the director's pane, with a `--why`: exit 0, `inbox: question gh98-1 is in the owner's inbox; who waits: lane gh98's supervisor (zs1:p1)`.
 - **List** (`list`). One line: `gh98-1  question  <realcase>  waits: lane gh98's supervisor  blocks: gh98  <age>  <title>`.
-- **Show** (`show`). The ask open, its title and why, ending with how to answer it in words.
+- **Show** (`show`). The ask open, its title and why, ending with how to answer it in words, then more info.
 - **Agent refused** (`agent-refused`). `answer` with `OCTO_FEATHER_ROLE=supervisor`: exit 1, `only the owner answers an ask`, `ask gh98-1 is still open`; nothing sent to any pane, no gh call.
 - **Answer** (`answer`). As the owner (the case's command unsets `PI_CODING_AGENT` and `OCTO_FEATHER_ROLE`): exit 0, `recorded; question closed`, the comment's link, `lane gh98's supervisor woken (zs1:p1)`; one prompt to `zs1:p1` quoting the words, then one to `zd1:p1` naming the ask; gh asked once, the issue comment on #98.
 - **Show answered** (`show-answered`). The ask answered, the owner's words quoted, the comment's link.
@@ -46,5 +46,5 @@ The world, under `scratch/inbox-question/`: a scratch state whose lane gh98 name
 
 ## Gotchas
 
-- The comment's body is its tape's request: a change to its wording, or a clock off the recorded minute, fails `answer` with `comment NOT posted: ... fake gh: no recording for call 1 ...`; re-recording posts a real comment on realcase #98 (tests/gate/kit/inbox_question.py's docstring names the world).
+- The comment's body is its tape's request: a change to its wording, or a clock off the recorded minute, fails `answer`, exit 1, `the comment on issue 98 failed (... fake gh: no recording for call 1 ...)`; re-recording posts a real comment on realcase #98 (tests/gate/kit/inbox_question.py's docstring names the world).
 - The driving agent carries `PI_CODING_AGENT`, which the drive's env keeps: a case that answers as the owner must unset it, as `answer` does, or it is refused like an agent.

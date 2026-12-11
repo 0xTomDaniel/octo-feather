@@ -17,11 +17,20 @@ A merge ask (raise_merge) is `valid_for` its PR at a head: an answer to it is re
 recorded, when the PR's head cannot be read or is no longer that head, and a list marks it `head
 not checked` when the forge cannot be read, never showing it as current (director, #1672).
 
+A notice (gate `notice`, kind notice: inbox #kinds) is an ask nobody waits on: `waits` empty,
+`blocks` empty, `expected` {"choices": ["dismiss"]}; its one answer is the owner's dismiss, which
+does nothing more than close it (inbox #ask-life), so its effects hold only the repository.
+Raised by the command that logs what it is about, under the lock with that write (`notices`).
+
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
-`find(asks, id)`, `choices(ask)`, `head_moved(ask)`, `raise_question(...)`, `raise_merge(...)`,
-`answer_words(...)`, `answer_choice(...)`, `now()` (the clock ages are read against). Standard
-library only (AGENTS.md Rules, kit scripts); how a command finds this module:
-scripts/correction_lanes.py.
+`find(asks, id)`, `choices(ask)`, `head_moved(ask)`, `raise_question(...)`, `raise_review(...)`,
+`raise_merge(...)`, `notices(lane, ...)`, `answer_words(...)`, `answer_choice(...)`, `dismiss(id)`,
+`now()` (the clock ages are read against). An ask's `expected` answer is one flat form (ADR
+0037): `{"words": true}` (the owner's words), `{"link": URL}` (taken on the page URL opens, as a
+spec review's Accept, ADR 0021), `{"choices": [...]}` (named answers, as a merge ask's) or a
+notice's `{"choices": ["dismiss"]}`; every open ask but a notice offers more info besides (inbox
+#answering). Standard library only (AGENTS.md Rules, kit scripts); how a command finds this
+module: scripts/correction_lanes.py.
 """
 
 from __future__ import annotations
@@ -40,7 +49,7 @@ from handoff_log import encode, read_log
 from lane_cli import KIT, NAME, Refuse, director_only, lanes_dir
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
 
 LOG = ".handoffs.jsonl"
 ASSETS = KIT / ".agents" / "skills" / "herdr-comms" / "assets"  # this kit's herdr-say
@@ -252,12 +261,62 @@ def raise_question(lane: str, title: str, why: list[str], evidence: list[str]) -
     nothing = "no question raised"
     director_only("raises a question to the owner", nothing)
     rec = _lane_record(lane, nothing)
+    expected: dict[str, object] = {"words": True}
+    return _raise(
+        lane, rec, Raise("question", "question", "director", expected, title, why, evidence)
+    )
+
+
+def raise_review(lane: str, link: str, title: str, why: list[str], evidence: list[str]) -> Raised:
+    """The review LINK lane LANE sends up, an approval answered on the page LINK opens (inbox
+    #kinds; Accept spec stays that page's button, ADR 0021), titled TITLE, raised, or the same one
+    already open. Only LANE's supervisor raises it (inbox #who-raises): refused, nothing raised,
+    unless HERDR_PANE_ID is the lane record's `supervisor`. That is a check on a declaration, a
+    stopgap (docs/adr/0008), as director_only's: it guards an agent's mistake, a process setting
+    the variable passes it."""
+    nothing = "no review raised"
+    if not re.fullmatch(r"https?://\S+", link):
+        msg = f"the review link must be one http(s) link, not {link!r}; {nothing}"
+        raise Refuse(msg)
+    rec = _lane_record(lane, nothing)
+    me, sup = os.environ.get("HERDR_PANE_ID", ""), rec.get("supervisor")
+    if not me or me != sup:
+        msg = (
+            f"only lane {lane}'s supervisor raises its review link: this pane is "
+            f"{me or 'unset (no HERDR_PANE_ID)'}, the lane record's supervisor is "
+            f"{sup or 'unset'}; nothing recorded, {nothing}"
+        )
+        raise Refuse(msg)
+    expected: dict[str, object] = {"link": link}
+    return _raise(
+        lane, rec, Raise("review", "approval", "supervisor", expected, title, why, evidence)
+    )
+
+
+@dataclass(frozen=True)
+class Raise:
+    """What a raise records: the gate, the ask's kind, who raised it, the answer expected (ADR
+    0037), its title (one line: whitespace runs made one space), why and evidence."""
+
+    gate: str
+    kind: str
+    by: str
+    expected: dict[str, object]
+    title: str
+    why: list[str]
+    evidence: list[str]
+
+
+def _raise(lane: str, rec: dict[str, object], r: Raise) -> Raised:
+    """R's ask for LANE (its open record REC) in the name of its supervisor, raised under the
+    lock, or the same ask (gate, title and expected answer) already open."""
+    nothing = f"no {r.gate} raised"
     got = {k: rec.get(k) for k in ("supervisor", "issue", "repository")}
     miss = [k for k, v in got.items() if not isinstance(v, str) or not v]
     if miss:
         msg = f"lane record {lane}.toml has no {', '.join(miss)} (comms #lane-record); {nothing}"
         raise Refuse(msg)
-    title, pane = _one_line(title), str(got["supervisor"])
+    title, pane = _one_line(r.title), str(got["supervisor"])
     effects = Effects(
         tracker_calls.tracker_skill(Refuse),
         tracker_calls.parent_key(str(got["issue"]), err=Refuse),
@@ -267,19 +326,57 @@ def raise_question(lane: str, title: str, why: list[str], evidence: list[str]) -
         found, _ = asks()
         mine = [a for a in found if a.lane == lane]
         for a in mine:
-            if a.state == "open" and a.gate == "question" and a.fields.title == title:
+            same = a.gate == r.gate and a.fields.title == title and a.fields.expected == r.expected
+            if a.state == "open" and same:
                 # the same ask raised twice is one ask (inbox #ask-life)
                 return Raised(a, new=False, pane=pane)
         at = _stamp(now())
         fields = Fields(
-            "question", effects.repo, lane, [lane], title, why, evidence, {"words": True}, at
+            r.kind, effects.repo, lane, [lane], title, r.why, r.evidence, r.expected, at
         )
         aid = f"{lane}-{_taken(lane, nothing) + 1}"
-        line: dict[str, object] = {"at": at, "kind": "gate", "gate": "question", "ask": aid}
-        line |= {"event": "raised", "answer": "", "by": "director", "fields": fields.json()}
+        line: dict[str, object] = {"at": at, "kind": "gate", "gate": r.gate, "ask": aid}
+        line |= {"event": "raised", "answer": "", "by": r.by, "fields": fields.json()}
         line["effects"] = {"tracker": effects.tracker, "issue": effects.issue, "repo": effects.repo}
         _append(lane, line)
-        return Raised(Ask(aid, lane, "question", fields, effects), new=True, pane=pane)
+        return Raised(Ask(aid, lane, r.gate, fields, effects), new=True, pane=pane)
+
+
+@contextlib.contextmanager
+def notices(lane: str, nothing: str) -> Generator[Callable[[str, list[str], list[str]], Raised]]:
+    """Notices about LANE's work (inbox #kinds): LANE's open record read first, refused saying
+    NOTHING when absent or naming no repository, so the caller writes nothing either; then, under
+    the inbox lock, the caller writes what the notices are about and raises each with the function
+    yielded, f(title, why, evidence) (title one line); the same notice still open is one."""
+    rec = _lane_record(lane, nothing)
+    repo = rec.get("repository")
+    if not isinstance(repo, str) or not repo:
+        msg = f"lane record {lane}.toml has no repository (comms #lane-record); {nothing}"
+        raise Refuse(msg)
+
+    def raise_one(title: str, why: list[str], evidence: list[str]) -> Raised:
+        title = _one_line(title)
+        found, _ = asks()
+        for a in found:
+            if (
+                a.lane == lane
+                and a.state == "open"
+                and a.gate == "notice"
+                and a.fields.title == title
+            ):
+                return Raised(a, new=False, pane="")
+        at = _stamp(now())
+        expected: dict[str, object] = {"choices": ["dismiss"]}
+        fields = Fields("notice", repo, "", [], title, why, evidence, expected, at)
+        aid = f"{lane}-{_taken(lane, nothing) + 1}"
+        line: dict[str, object] = {"at": at, "kind": "gate", "gate": "notice", "ask": aid}
+        line |= {"event": "raised", "answer": "", "by": "kit", "fields": fields.json()}
+        line["effects"] = {"tracker": "", "issue": "", "repo": repo}
+        _append(lane, line)
+        return Raised(Ask(aid, lane, "notice", fields, Effects("", "", repo)), new=True, pane="")
+
+    with _locked():
+        yield raise_one
 
 
 def _taken(lane: str, nothing: str) -> int:
@@ -302,12 +399,11 @@ def _agent_declared() -> str:
 
 @dataclass(frozen=True)
 class Answered:
-    """What an answer that passed did (inbox #answering): its comment's link or why none, whether
+    """What an answer that passed did (inbox #answering): its comment's link, whether
     the supervisor was woken (pane) or why not, and whether the director was told or why not."""
 
     ask: Ask
     comment: str
-    comment_error: str
     woken: str
     not_reached: str
     director: str
@@ -394,8 +490,9 @@ def _director() -> tuple[str, str]:
 
 def answer_words(aid: str, words: str) -> Answered:
     """The owner's WORDS as the answer to question AID (inbox #answering): refused from an agent's
-    pane, or once AID is not open, nothing recorded. Else, under the lock, the comment posted and
-    the answer recorded; then the supervisor woken and the director told, one fixed line each."""
+    pane, once AID is not open, or when the comment fails, nothing recorded. Else, under the lock,
+    the comment posted and the answer recorded; then the supervisor woken and the director told,
+    one fixed line each."""
     _owner_only(aid)
     with _locked():
         a = _still_open(aid)
@@ -404,9 +501,15 @@ def answer_words(aid: str, words: str) -> Answered:
             raise Refuse(msg)
         at = now()
         link, why = _comment(a, _comment_text(a, words, at))
+        if why:  # the answer's one fixed thing (inbox #answering) holds the comment, or nothing
+            msg = (
+                f"the comment on issue {a.effects.issue} failed ({why}); ask {aid} is still open, "
+                "nothing recorded"
+            )
+            raise Refuse(msg)
         line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
         line |= {"event": "answered", "answer": words, "by": "owner", "via": "terminal"}
-        line |= {"how": "words", "comment": link, "comment_error": why}
+        line |= {"how": "words", "comment": link}
         _append(a.lane, line)
         a.state, a.answer = "answered", line
     pane, not_reached = _supervisor(a.lane)
@@ -422,7 +525,7 @@ def answer_words(aid: str, words: str) -> Answered:
         f"inbox: the owner answered ask {aid}, the question for lane {a.lane}; supervisor {woke}"
     )
     told = told or _send(director, line_d)
-    return Answered(a, link, why, "" if not_reached else pane, not_reached, told)
+    return Answered(a, link, "" if not_reached else pane, not_reached, told)
 
 
 def _owner_only(aid: str) -> None:
@@ -551,7 +654,12 @@ def answer_choice(aid: str, choice: str) -> Answered:
     _owner_only(aid)
     with _locked():
         a = _still_open(aid)
+        if a.gate == "notice":
+            msg = f"{aid} is a notice: octo-feather-inbox dismiss {aid}; nothing recorded"
+            raise Refuse(msg)
         offered = choices(a)
+        if choice not in offered and choice.replace("-", " ") in offered:
+            choice = choice.replace("-", " ")  # send-back, more-info: one shell word
         if choice not in offered:
             msg = f"ask {aid} offers {', '.join(offered) or 'no choice'}, not {choice!r}"
             msg += "; nothing recorded"
@@ -594,7 +702,7 @@ def answer_choice(aid: str, choice: str) -> Answered:
         f"{a.lane}); supervisor {woke}"
     )
     told = told or _send(director, line_d)
-    return Answered(a, link, "", "" if not_reached else pane, not_reached, told)
+    return Answered(a, link, "" if not_reached else pane, not_reached, told)
 
 
 def _choice_text(a: Ask, v: Valid, choice: str, at: dt.datetime) -> str:
@@ -606,3 +714,34 @@ def _choice_text(a: Ask, v: Valid, choice: str, at: dt.datetime) -> str:
         f"lane {a.lane}, on PR #{v.pr} (https://github.com/{v.repo}/pull/{v.pr}) at head "
         f"{v.head}:\n\n> {choice}\n\nRecorded with `octo-feather-inbox answer`.\n"
     )
+
+
+def dismiss(aid: str) -> Ask:
+    """The owner's dismiss of notice AID, its one answer (inbox #ask-life): refused from an agent's
+    pane, for an ask that is no notice, or once AID is not open, nothing recorded. Else, under the
+    lock, recorded, and the notice leaves the list; nobody waits on it, so nothing else is done."""
+    a = find(asks()[0], aid)
+    who = _agent_declared()
+    if who:
+        msg = (
+            f"only the owner dismisses a notice: this pane declares an agent ({who}); {aid} is "
+            f"{'still open' if a.state == 'open' else a.state}, nothing recorded"
+        )
+        raise Refuse(msg)
+    with _locked():
+        a = find(asks()[0], aid)
+        if a.gate != "notice":
+            msg = (
+                f"ask {aid} is a {a.fields.kind}, not a notice: it is answered, not dismissed "
+                f"(octo-feather-inbox show {aid}); nothing recorded"
+            )
+            raise Refuse(msg)
+        if a.state != "open":
+            msg = f"notice {aid} is dismissed already ({a.answer.get('at')}); nothing recorded"
+            raise Refuse(msg)
+        line: dict[str, object] = {"at": _stamp(now()), "kind": "gate", "gate": a.gate, "ask": aid}
+        line |= {"event": "answered", "answer": "dismiss", "by": "owner", "via": "terminal"}
+        line["how"] = "dismissed"
+        _append(a.lane, line)
+        a.state, a.answer = "answered", line
+    return a
