@@ -4943,7 +4943,9 @@ def drive_inbox_question(f: Feature) -> None:
     f.env = base | {"HERDR_PANE_ID": "zs1:p1"}
     f.run("raise-refused", "octo-feather-inbox", "raise", "question", "gh98", q)
     f.check("raise-refused", lambda c: c.code == 1 and "only the director raises a question to the owner" in c.err
-            and "no question raised" in c.err and not (lanes / "gh98.handoffs.jsonl").exists())
+            and "no question raised" in c.err)
+    f.run("refused-list", "octo-feather-inbox", "list")
+    f.check("refused-list", lambda c: c.code == 0 and c.out == "inbox: nothing needs the owner\n")
     f.env = base | {"HERDR_PANE_ID": "zd1:p1"}
     f.run("raise", "octo-feather-inbox", "raise", "question", "gh98", q, "--why", "a product call no spec answers")
     f.check("raise", lambda c: c.code == 0 and c.out ==
@@ -5339,7 +5341,9 @@ def drive_inbox_review(f: Feature) -> None:
     f.env = base | {"HERDR_PANE_ID": "zd1:p1"}
     f.run("raise-refused", *raise_)
     f.check("raise-refused", lambda c: c.code == 1 and "only lane gh98's supervisor raises its review link" in c.err
-            and "no review raised" in c.err and not (lanes / "gh98.handoffs.jsonl").exists())
+            and "no review raised" in c.err)
+    f.run("refused-list", "octo-feather-inbox", "list")
+    f.check("refused-list", lambda c: c.code == 0 and c.out == "inbox: nothing needs the owner\n")
     f.env = base | {"HERDR_PANE_ID": "zs1:p1"}
     f.run("raise", *raise_)
     f.check("raise", lambda c: c.code == 0 and c.out == said.format("is in"))
