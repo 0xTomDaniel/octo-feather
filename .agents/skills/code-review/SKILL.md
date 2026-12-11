@@ -92,7 +92,7 @@ Finding: block | class: partial-promotion | kind: robustness | at: octo-feather-
 
 **Opt-outs.** For each behaviour-neutral opt-out in the lane (each `opt-out <sha>` line `check-behavior-smoke` prints for it), read that commit: when it changes no behaviour, report `Opt-out cleared: <sha>`, one line per commit; else give no line.
 
-**Prior affected.** One line, `Prior affected: <spec>#<anchor> ...` (space-separated; `<spec>` the spec's slug, `tally#acceptance-add` for docs/specs/tally.spec.html, a path read as its slug) or `Prior affected: none`: the prior criteria of the lane's specs whose behaviour the diff changes (quality spec `#qc-prior` in the kit). `octo-feather-spec-status show` prints each spec's prior rows. The merge ask needs a qc result at the judged head for each one named; a lane whose status files hold no prior row needs no line.
+**Prior affected.** One line, `Prior affected: <spec>#<anchor> ...` (space-separated; `<spec>` the spec's slug, `tally#acceptance-add` for docs/specs/tally.spec.html, a path read as its slug) or `Prior affected: none`: the prior criteria of the lane's specs whose behaviour the diff changes (quality spec `#qc-prior` in the kit). `octo-feather-spec-status show` prints each spec's prior rows. What the merge ask needs of each one named: quality spec `#qc-prior` in the kit; a lane whose status files hold no prior row needs no line.
 
 Then classify every check, and every other decision docs/adr/0008 "Who builds what" classifies, that the diff adds or changes (Check: GLOSSARY.md), one line each, or the one line `Checks: none`:
 
