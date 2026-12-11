@@ -160,8 +160,8 @@
     "acceptance-supervise-layout": {
       "status": "built",
       "pr": 1697,
-      "record": "20261211T154542Z-b9d17a07",
-      "commit": "18eace8907695bec7889dc8f7159dc88aaf82106",
+      "record": "20261211T183407Z-4ddc751c",
+      "commit": "9790b4eb1028eec48c84ec5a247fe320185b9677",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
