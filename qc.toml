@@ -89,6 +89,9 @@ covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "scr
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run qc-stale"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "scripts/check-gate-free", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-spec-status", "scripts/tracker_calls.py"]
 
+[demo."quality#acceptance-evidence-read"]
+covers = ["package.json", "schemas/evidence.v1.schema.json", "schemas/qc.v2.schema.json", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "templates/python", "templates/typescript", "tests/fixtures/evidence", "tests/lib/prepared.py"]
+
 [demo."issue-lifecycle#acceptance-revision-preserve"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run spec-revision-init"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-spec-status", "scripts/pi-role", "tests/fixtures/spec-status/revision"]
