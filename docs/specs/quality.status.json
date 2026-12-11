@@ -732,6 +732,10 @@
       "tests": [
         "tests/gate/kit/merge_ask_prior_affected.py"
       ]
+    },
+    "acceptance-prior-affected-built": {
+      "status": "planned",
+      "pr": null
     }
   },
   "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0"
