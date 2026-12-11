@@ -594,11 +594,20 @@ command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --
 covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/v1-messages.json", "tests/gate/kit/fixtures/lane-brake/v1-models.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
 # Proven by tests/gate/kit/test_lane_start.py's refused item; the demo is the lane-start drive's `room` case: seven
-# open lane records in the scratch state (the top dir, session s2's and the director's session's), `octo-feather-lane
-# start 910 ...` exits 1 on the room before the usage, naming the count, the limit (no lane_limit in the scratch kit
-# install's gate-budget.toml, so 7), each open lane's key and the fix; the replaying provider asked nothing, no ticket
-# read, nothing made.
+# working lane records in the scratch state (the top dir's, a resumed one, session s2's and the director's session's)
+# and seven parked lanes besides (each its supervisor's parked line naming its record's pane), `octo-feather-lane start
+# 910 ...` exits 1 on the room before the usage, naming the working count, the limit (no lane_limit in the scratch kit
+# install's gate-budget.toml, so 7), each working lane's key, `7 parked, not counted` and the fix; the replaying
+# provider asked nothing, no ticket read, nothing made.
 [demo."issue-lifecycle#acceptance-lane-start-room"]
+command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
+covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+
+# Proven by tests/gate/kit/test_lane_start.py's started item (six working lanes, seven parked); the demo is the
+# lane-start drive's `parked` case: after the room case, three working records removed, so four working and the seven
+# parked (the limit's worth), `octo-feather-lane start 912 ...` starts the lane, its room line `room: 4 of 7 lanes
+# working, 7 parked`, then the usage line and key=gh912 ....
+[demo."issue-lifecycle#acceptance-lane-start-parked"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
 covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 

@@ -5962,7 +5962,7 @@ def drive_lane_start(f: Feature) -> None:
     pane = next((x.removeprefix("pane=") for x in out.split() if x.startswith("pane=")), "")
     readings = w.sc / "home" / ".local" / "state" / "octo-feather" / "usage-readings.jsonl"
     f.obs("start", "readings", readings.read_text() if readings.exists() else "")
-    f.check("start", lambda c: c.code == 0 and c.out == f"room: 0 of 7 lanes open\n{LANE_CLEAR.format(host=host)}\nkey=gh905 pane={pane} issue=905\n"
+    f.check("start", lambda c: c.code == 0 and c.out == f"room: 0 of 7 lanes working, 0 parked\n{LANE_CLEAR.format(host=host)}\nkey=gh905 pane={pane} issue=905\n"
             and pane.startswith("w") and c.o["readings"] == LANE_STORED and LANE_KEY not in c.out + c.err)
     f.run("supervisor", "herdr", "agent", "get", "gh905")
     calls = (w.world / "log").read_text().splitlines()
@@ -6000,6 +6000,7 @@ def drive_lane_start(f: Feature) -> None:
     lane_start_unknown(f, w, store, str(checkout), str(brief))
     lane_start_usage(f, w, store, checkout, kit)
     lane_start_room(f, w, store, str(checkout), str(brief))
+    lane_start_parked(f, w, store, checkout, kit)
     lane_start_brake_off(f, w, store, checkout, kit)
     f.env, f.pre = {}, []
     say(f"lane-start evidence: {f.d}")
@@ -6036,7 +6037,7 @@ def lane_start_exists(f: Feature, w: CommsWorld, checkout: str, brief: str) -> N
     f.obs("exists", "unchanged", " ".join(k for k in was if was[k] == now[k]))
     made = [x for x in (world / "log").read_text().splitlines()[calls:] if x.startswith(("workspace create", "tab create", "agent start"))]
     f.obs("exists", "made", "\n".join(made))
-    f.check("exists", lambda c: c.code == 1 and c.out.startswith("room: 1 of 7 lanes open\nusage: ") and c.out.count("\n") == 2 and (
+    f.check("exists", lambda c: c.code == 1 and c.out.startswith("room: 1 of 7 lanes working, 0 parked\nusage: ") and c.out.count("\n") == 2 and (
         f"lane gh905 exists: lane record {record}, worktree {wt}, branch gh905, Herdr workspace gh905 (") in c.err
         and c.o["unchanged"] == "record prompts head agents" and c.o["made"] == "")
 
@@ -6113,17 +6114,22 @@ def lane_start_unknown(f: Feature, w: CommsWorld, store: Path, checkout: str, br
 
 
 def lane_start_room(f: Feature, w: CommsWorld, store: Path, checkout: str, brief: str) -> None:
-    """issue-lifecycle#acceptance-lane-start-room: lanes gh905, gh906, gh907 and gh909 open in the director's session
-    (verify), one record in the top state dir and two in session s2's make seven, the lane limit (lane_limit, none in
-    the kit install's gate-budget.toml after the usage case, so 7): a start of 910 is refused on the room, though the
-    usage would refuse too, naming the count, the limit, the file, each open lane and the fix; the route the replaying
-    provider logging each request: none; no ticket read, nothing made."""
+    """issue-lifecycle#acceptance-lane-start-room: lanes gh905, gh906, gh907 and gh909 working in the director's session
+    (verify), one record in the top state dir (gh920, resumed: its log's supervisor parked line names an older pane than
+    its record) and two in session s2's make seven working, the lane limit (lane_limit, none in the kit install's
+    gate-budget.toml after the usage case, so 7), seven parked lanes besides (lane_parked): a start of 910 is refused on
+    the room, though the usage would refuse too, naming the working count, the limit, the file, each working lane, the
+    parked count and the fix; the route the replaying provider logging each request: none; no ticket read, nothing
+    made."""
     top = w.sc / "home" / ".local" / "state" / "octo-feather"
     (top / "lanes").mkdir(exist_ok=True)
     (top / "lanes" / "gh920.toml").write_text('supervisor = "w9:p1"\n')
+    old = {"at": "2026-12-01T00:00:00Z", "kind": "parked", "pane": "w9:p0", "name": "gh920", "role": "supervisor"}
+    (top / "lanes" / "gh920.handoffs.jsonl").write_text(json.dumps(old) + "\n")
     (top / "sessions" / "s2" / "lanes").mkdir(parents=True)
     for k in ("gh921", "gh922"):
         (top / "sessions" / "s2" / "lanes" / f"{k}.toml").write_text('supervisor = "w9:p2"\n')
+    lane_parked(top)
     asked, budget = w.sc / "room-provider.log", w.sc / "kit-install" / "gate-budget.toml"
     calls, gh = (w.world / "log").read_text(), (store / "log").read_text()
     replay = subprocess.Popen([sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
@@ -6131,7 +6137,8 @@ def lane_start_room(f: Feature, w: CommsWorld, store: Path, checkout: str, brief
     try:
         host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
         lane_route(w.sc, host)
-        say(f"seven open lane records (verify's gh905 gh906 gh907 gh909, the top's gh920, s2's gh921 gh922); brake route {host}, logging requests")
+        say(f"seven working lanes (verify's gh905 gh906 gh907 gh909, the top's gh920 resumed, s2's gh921 gh922), seven parked"
+            f" (the top's gh930 to gh935, s2's gh936); brake route {host}, logging requests")
         f.run("room", "sh", "-c", LANE_START, "sh", checkout, "910", LANE_TITLE, "a scratch proof", brief)
     finally:
         replay.kill()
@@ -6146,8 +6153,51 @@ def lane_start_room(f: Feature, w: CommsWorld, store: Path, checkout: str, brief
     keys = ("gh920, gh921 (session s2), gh922 (session s2), gh905 (session verify), gh906 (session verify), gh907 (session verify),"
             " gh909 (session verify)")
     f.check("room", lambda c: c.code == 1 and c.out == "" and (
-        f"refused (room): 7 of 7 lanes open (lane_limit 7, {budget}): {keys}; nothing made: archive a lane"
+        f"refused (room): 7 of 7 lanes working (lane_limit 7, {budget}): {keys}; 7 parked, not counted; nothing made:"
+        " archive a lane"
         f" (octo-feather-lane archive NAME) or raise lane_limit in {budget}, then rerun") in c.err and c.o["made"] == "")
+
+
+def lane_parked(top: Path) -> None:
+    """Seven parked lanes under the state dir TOP (the limit's worth): gh930 to gh935 in its lanes/, each its supervisor's
+    parked line (role supervisor, named for the lane) naming its record's pane, and gh936 in session s2's, its line with no
+    name; each log a worker's parked line besides (`octo-feather-lane --help`, start)."""
+    for i in range(7):
+        k, pane, d = f"gh{930 + i}", f"w8:p{i}", top / "lanes" if i < 6 else top / "sessions" / "s2" / "lanes"
+        (d / f"{k}.toml").write_text(f'supervisor = "{pane}"\n')
+        line = {"at": "2026-12-09T00:00:00Z", "kind": "parked", "pane": pane, "role": "supervisor"}
+        worker = {"at": "2026-12-09T01:00:00Z", "kind": "parked", "pane": "w8:p99", "name": "implementer-1", "role": "implementer"}
+        lines = [line | {"name": k} if i < 6 else line, worker]
+        (d / f"{k}.handoffs.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
+
+
+def lane_start_parked(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit: Path) -> None:
+    """issue-lifecycle#acceptance-lane-start-parked: after the room case, its three top and s2 working records archived
+    away (gh920, gh921, gh922), so four working and the seven parked (the limit's worth); the kit install's
+    gate-budget.toml emptied (usage_reserve 0.1), the route replaying the recording: `start 912` starts, its room line
+    counting four working and seven parked, then the usage line (CLEAR, under 90%)."""
+    top = w.sc / "home" / ".local" / "state" / "octo-feather"
+    (top / "lanes" / "gh920.toml").unlink()
+    for k in ("gh921", "gh922"):
+        (top / "sessions" / "s2" / "lanes" / f"{k}.toml").unlink()
+    issue = json.loads((store / "issue" / "905.json").read_text()) | {"number": 912, "title": "Beside parked lanes",
+                                                                       "url": "https://github.com/o/r/issues/912"}
+    (store / "issue" / "912.json").write_text(json.dumps(issue))
+    (kit / "gate-budget.toml").write_text("")
+    replay = subprocess.Popen([sys.executable, str(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "provider.py"),
+                               "--replay", str(Path(f.s.repo) / LANE_RECORDED)], stdout=subprocess.PIPE, text=True)
+    try:
+        host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
+        lane_route(w.sc, host)
+        say(f"gh920, gh921, gh922 removed (four working, seven parked); {kit / 'gate-budget.toml'} empty; brake route {host}")
+        f.run("parked", "sh", "-c", LANE_START, "sh", str(checkout), "912", "Beside parked lanes", "a scratch proof",
+              str(w.sc / "brief.md"))
+    finally:
+        replay.kill()
+        replay.wait()
+    f.check("parked", lambda c: c.code == 0 and re.fullmatch(
+        re.escape(f"room: 4 of 7 lanes working, 7 parked\n{LANE_CLEAR.format(host=host)}\n") + r"key=gh912 pane=w\S+ issue=912\n",
+        c.out) is not None and LANE_KEY not in c.out + c.err)
 
 
 LANE_NEW = "Scratch lane"
@@ -6177,7 +6227,7 @@ def lane_start_files(f: Feature, sc: Path, store: Path, checkout: Path, clean: d
         lines = c.out.splitlines()
         v = json.loads(c.o["issue-view-907"] or "{}")
         why = f"GET {host}/v1/models: [Errno 111] Connection refused"
-        return (c.code == 0 and len(lines) == 4 and lines[2] == "filed=907" and lines[0] == "room: 2 of 7 lanes open"
+        return (c.code == 0 and len(lines) == 4 and lines[2] == "filed=907" and lines[0] == "room: 2 of 7 lanes working, 0 parked"
                 and lines[1] == f"usage: not read ({why}); no reading this week: the brake did not stop this start"
                 and not readings.exists() and LANE_KEY not in c.out + c.err
                 and re.fullmatch(r"key=gh907 pane=w\S+ issue=907", lines[3]) is not None
@@ -6205,7 +6255,7 @@ def lane_start_sub_issue(f: Feature, w: CommsWorld, store: Path, checkout: Path)
     made += [x for x in new_calls if x.startswith(("workspace create", "tab create"))]
     made += ["prompt"] if (w.world / "prompts").read_text() != prompts else []
     f.obs("sub-issue", "made", "\n".join(made))
-    f.check("sub-issue", lambda c: c.code == 1 and c.out.startswith("room: 3 of 7 lanes open\nusage: ") and c.out.count("\n") == 2
+    f.check("sub-issue", lambda c: c.code == 1 and c.out.startswith("room: 3 of 7 lanes working, 0 parked\nusage: ") and c.out.count("\n") == 2
             and "ticket 908 is a sub-issue of 905" in c.err
             and c.o["made"] == "")
 
@@ -6285,16 +6335,14 @@ LANE_MALFORMED = ("; usage_brake_off_until '2026-12-10 03:00 UTC' in {budget} is
 
 
 def lane_start_brake_off(f: Feature, w: CommsWorld, store: Path, checkout: Path, kit: Path) -> None:
-    """issue-lifecycle#acceptance-lane-start-usage-off, then #acceptance-lane-start-usage-off-ended: after the room case,
-    two of its records archived away (gh920, gh921), so five lanes open; usage_reserve 0.5 and usage_brake_off_until
+    """issue-lifecycle#acceptance-lane-start-usage-off, then #acceptance-lane-start-usage-off-ended: after the parked case
+    (gh912 started), five lanes working, seven parked; usage_reserve 0.5 and usage_brake_off_until
     in the kit install's gate-budget.toml, the route replaying the same recording (course 62%, over 50%). The key the
     owner's date: `start 910` starts, printing the reading over the line and that the brake is off until then by that
     key, the reading stored. The key past (OCTO_FEATHER_NOW after it, the route at a closed port): `start 911` refused
     carried as with no key, ending that the key passed. The key no ISO time: refused as with no key, naming the key and
     its value. Each refusal: nothing made."""
     top = w.sc / "home" / ".local" / "state" / "octo-feather"
-    (top / "lanes" / "gh920.toml").unlink()
-    (top / "sessions" / "s2" / "lanes" / "gh921.toml").unlink()
     issue = json.loads((store / "issue" / "905.json").read_text()) | {"number": 910, "title": "Over the line",
                                                                        "url": "https://github.com/o/r/issues/910"}
     (store / "issue" / "910.json").write_text(json.dumps(issue))
@@ -6314,7 +6362,7 @@ def lane_start_brake_off(f: Feature, w: CommsWorld, store: Path, checkout: Path,
     try:
         host = f"127.0.0.1:{replay.stdout.readline().strip() if replay.stdout else ''}"
         lane_route(w.sc, host)
-        say(f"gh920, gh921 removed (five lanes open); {budget}: usage_reserve 0.5, usage_brake_off_until "
+        say(f"five lanes working, seven parked; {budget}: usage_reserve 0.5, usage_brake_off_until "
             f"2026-12-10T03:00:00Z; brake route {host} replaying {LANE_RECORDED}")
         f.run("brake-off", "sh", "-c", LANE_START, "sh", str(checkout), "910", "Over the line", "a scratch proof", brief)
     finally:
@@ -6322,7 +6370,7 @@ def lane_start_brake_off(f: Feature, w: CommsWorld, store: Path, checkout: Path,
         replay.wait()
     f.obs("brake-off", "readings-added", readings.read_text()[len(stored):] if readings.exists() else "")
     f.check("brake-off", lambda c: c.code == 0 and re.fullmatch(
-        re.escape(f"room: 5 of 7 lanes open\n{LANE_OFF.format(host=host)}\n") + r"key=gh910 pane=w\S+ issue=910\n", c.out)
+        re.escape(f"room: 5 of 7 lanes working, 7 parked\n{LANE_OFF.format(host=host)}\n") + r"key=gh910 pane=w\S+ issue=910\n", c.out)
         is not None and c.o["readings-added"] == LANE_STORED and LANE_KEY not in c.out + c.err)
 
     budget.write_text('usage_reserve = 0.5\nusage_brake_off_until = "2026-11-28T07:00:00Z"\n')
