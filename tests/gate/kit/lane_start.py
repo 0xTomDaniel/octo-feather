@@ -222,11 +222,12 @@ course 62%) unless named, the box file in the scratch config dir:
            exactly one setting line: lane_limit, value 12, previous 7, the file.
   settings_template  the scratch install's gate-budget.toml the kit's own, box.template.toml
            copied into place unchanged (HOME's .config, XDG_CONFIG_HOME unset): the start goes
-           on, its room and usage lines the kit's lane_limit, usage_reserve and
-           usage_brake_off_until, each named `kit default <install>/gate-budget.toml`; nothing
-           logged. Then the template with every setting line uncommented: the start's lines name
-           the box file for each, at the same values, nothing logged: the template's keys are the
-           ones the start reads and its values gate-budget.toml's.
+           on, its room and usage lines today's committed defaults as worked literals (TEMPLATE_*:
+           `0 of 10`, under 90%, reserve 10%, off until 2026-12-13T12:00:00Z), each named `kit
+           default <install>/gate-budget.toml`; nothing logged. Then the template with every
+           setting line uncommented: exactly the same lines, but one lane more and each source the
+           box file; nothing logged: the template's keys are the ones the start reads and its
+           values gate-budget.toml's.
   settings_bad  a box file whose lane_limit is "ten" (no count), then -1, usage_reserve 1.5,
            usage_brake_off_until "Sunday", an unknown setting lane_limt and a file that is no
            TOML: each exit 1, one line naming the file, the setting and the fix (the template's
@@ -237,7 +238,6 @@ course 62%) unless named, the box file in the scratch config dir:
 from __future__ import annotations
 
 import contextlib
-import datetime as dt
 import json
 import re
 import shutil
@@ -1261,38 +1261,40 @@ def settings_logged(s: Scratch) -> None:
     show(f"after two starts the director log holds one setting line: {got}")
 
 
+# The kit's committed defaults today (gate-budget.toml: lane_limit 10, usage_reserve 0.1,
+# usage_brake_off_until 2026-12-13T12:00:00Z), worked by hand against the recording's 62% course:
+# the line 1 - 0.1 = 90%, the reserve 10%, the switch-off said as the same UTC time.
+TEMPLATE_ROOM = "room: 0 of 10 lanes working, 0 parked (lane_limit from {source})"
+TEMPLATE_OFF = "; usage brake off until 2026-12-13T12:00:00Z (usage_brake_off_until from {source})"
+
+
 def settings_template(s: Scratch) -> None:
     _, checkout = taped_world(s, reads=2)
     shutil.copy(ROOT / "gate-budget.toml", kit_budget(s))  # the kit's defaults, as committed
     f = box(s)
     f.parent.mkdir(parents=True)
     shutil.copy(ROOT / "box.template.toml", f)  # copied into place unchanged
-    kit_ = tomllib.loads((ROOT / "gate-budget.toml").read_text())
-    limit, keep, off = kit_["lane_limit"], kit_["usage_reserve"], kit_.get("usage_brake_off_until")
-    line, keep_ = f"{(1 - keep) * 100:.0f}%", f"{keep * 100:.0f}%"
-
-    def said(source: str) -> list[str]:
-        """The room and usage lines, each setting from SOURCE."""
-        usage = SETTINGS_USAGE.format(host="{host}", line=line, keep=keep_, source=source)
-        if off:
-            until = dt.datetime.fromisoformat(off).astimezone(dt.timezone.utc)
-            usage += f"; usage brake off until {until:%Y-%m-%dT%H:%M:%SZ}"
-            usage += f" (usage_brake_off_until from {source})"
-        room = f"room: 0 of {limit} lanes working, 0 parked (lane_limit from {source})"
-        return [room, usage]
-
+    kit_default = f"kit default {kit_budget(s)}"
     out = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE))
-    assert out[:2] == said(f"kit default {kit_budget(s)}"), out
+    usage = SETTINGS_USAGE.format(host="{host}", line="90%", keep="10%", source=kit_default)
+    assert out[:2] == [
+        TEMPLATE_ROOM.format(source=kit_default),
+        usage + TEMPLATE_OFF.format(source=kit_default),
+    ], out
     assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", out[2]), out
     assert settings_lines(s) == [], settings_lines(s)
-    show(f"the template copied unchanged: each setting from kit default {kit_budget(s)}")
+    show(f"the template copied unchanged: each setting from {kit_default}")
 
     # Every setting the template lists uncommented: the start reads each (none unknown) from the
-    # box file at the kit's default (the same values, none logged as changed).
+    # box file, and each value is the kit default's: the same lines as the copy's, but the room's
+    # count (one lane more) and each source the box file; none logged as changed.
     lines = (ROOT / "box.template.toml").read_text().splitlines()
     f.write_text("".join(re.sub(r"^# (\w+ = )", r"\1", x) + "\n" for x in lines))
-    out = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE), want=1)
-    assert out == [x.replace("room: 0 of", "room: 1 of") for x in said(f"box file {f}")], out
+    again = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE), want=1)
+    mine = f"box file {f}"
+    want = [x.replace(kit_default, mine) for x in out[:2]]
+    want[0] = want[0].replace("room: 0 of", "room: 1 of")
+    assert again == want, (again, want)
     assert settings_lines(s) == [], settings_lines(s)
     show("the template uncommented: each setting from the box file, at the kit's default value")
 

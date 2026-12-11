@@ -6383,18 +6383,15 @@ def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, 
 
     shutil.copy(Path(f.s.repo) / "gate-budget.toml", budget)
     shutil.copy(Path(f.s.repo) / "box.template.toml", box)
-    kit_ = tomllib.loads(budget.read_text())
-    keep, limit, off = kit_["usage_reserve"], kit_["lane_limit"], kit_.get("usage_brake_off_until")
+    # The kit's committed defaults today (lane_limit 10, usage_reserve 0.1, usage_brake_off_until 2026-12-13T12:00:00Z),
+    # worked by hand against the recording's 62% course: the line 1 - 0.1 = 90%, the reserve 10%.
+    off = "; usage brake off until 2026-12-13T12:00:00Z (usage_brake_off_until from {source})"
 
     def lines(n: int, host: str, source: str) -> str:
-        """The room and usage lines, N lanes working, each setting from SOURCE at the kit's values."""
+        """The room and usage lines, N lanes working, each of today's kit defaults from SOURCE."""
         usage = (f"usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h, last 6h none),"
-                 f" reset 2026-12-03T03:00:00Z, course 62% at reset, under {(1 - keep) * 100:.0f}% (reserve {keep * 100:.0f}%,"
-                 f" usage_reserve from {source})")
-        if off:
-            until = datetime.fromisoformat(off).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-            usage += f"; usage brake off until {until} (usage_brake_off_until from {source})"
-        return f"room: {n} of {limit} lanes working, 7 parked (lane_limit from {source})\n{usage}\n"
+                 f" reset 2026-12-03T03:00:00Z, course 62% at reset, under 90% (reserve 10%, usage_reserve from {source})")
+        return f"room: {n} of 10 lanes working, 7 parked (lane_limit from {source})\n{usage}{off.format(source=source)}\n"
 
     say(f"{budget} the kit's own; {box} the kit's box.template.toml, unchanged")
     host = start("settings-template", "913")
@@ -6408,12 +6405,11 @@ def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, 
     host = start("settings-file", "914")
     mine = f"box file {box}"
     room = f"room: 7 of 12 lanes working, 7 parked (lane_limit from {mine})"
-    until = (f"; usage brake off until {datetime.fromisoformat(off).astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}"
-             f" (usage_brake_off_until from kit default {budget})") if off else ""
+    until = off.format(source=f"kit default {budget}")
     usage = (f"usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h, last 6h none),"
              f" reset 2026-12-03T03:00:00Z, course 62% at reset, under 80% (reserve 20%, usage_reserve from {mine}){until}")
-    changed = (f"setting changed: usage_reserve {keep} -> 0.2 ({mine}), logged in {log}\n"
-               f"setting changed: lane_limit {limit} -> 12 ({mine}), logged in {log}\n")
+    changed = (f"setting changed: usage_reserve 0.1 -> 0.2 ({mine}), logged in {log}\n"
+               f"setting changed: lane_limit 10 -> 12 ({mine}), logged in {log}\n")
     f.check("settings-file", lambda c: c.code == 0 and re.fullmatch(
         re.escape(f"{changed}{room}\n{usage}\n") + r"key=gh914 pane=w\S+ issue=914\n", c.out) is not None
         and LANE_KEY not in c.out + c.err)
@@ -6421,8 +6417,8 @@ def lane_start_settings(f: Feature, w: CommsWorld, store: Path, checkout: Path, 
     host = start("settings-logged", "914")
     f.obs("settings-logged", "logged", settings())
     want = "\n".join(json.dumps(x) for x in (
-        {"kind": "setting", "key": "usage_reserve", "value": 0.2, "previous": keep, "file": str(box)},
-        {"kind": "setting", "key": "lane_limit", "value": 12, "previous": limit, "file": str(box)}))
+        {"kind": "setting", "key": "usage_reserve", "value": 0.2, "previous": 0.1, "file": str(box)},
+        {"kind": "setting", "key": "lane_limit", "value": 12, "previous": 10, "file": str(box)}))
     f.check("settings-logged", lambda c: c.code == 1 and c.out.startswith(room.replace("7 of 12", "8 of 12") + "\nusage: ")
             and "lane gh914 exists: " in c.err and c.o["logged"] == want)
 
