@@ -483,6 +483,10 @@ class Snapshot:
     # a --status file reads prior at the merge base or at the judged head (the PR head while none
     # is known); Unread naming why not; None when not read
     prior_rows: "frozenset[str] | Unread | None" = None
+    # main's built rows (quality spec #qc-prior, #1691): BASE_BUILT, each <spec>#<id> whose row in
+    # a --status file reads built at the merge base, with the PR that built it; Unread naming why
+    # not; None when not read
+    base_built: "dict[str, int] | Unread | None" = None
     # the set-once prior path (issue-lifecycle #spec-status-prior, #1488): PRIOR, each --status
     # file the lane gives its prior set (PriorSet); Unread naming why not; None when not read
     prior: "tuple[PriorSet, ...] | Unread | None" = None
@@ -624,6 +628,7 @@ def snapshot(  # noqa: PLR0913  each read's input, the command's reader among th
         calls=calls,
         stale=_stale_set(head, pr_base(base_branch, base)),
         prior_rows=_prior_rows(files, fork, head) if fork else Unread(why or "no merge base"),
+        base_built=_built_rows(files, fork) if fork else Unread(why or "no merge base"),
         prior=_prior_sets(head, fork, files, why) if files else None,
         review_log=_review_log(pr, repo, lanes),
     )
@@ -801,33 +806,56 @@ def _prior_rows(files: list[str], *revs: str) -> frozenset[str] | Unread:
     form); Unread naming why not."""
     out: set[str] = set()
     try:
-        top = Path(git("rev-parse", "--show-toplevel", err=_Unread)[1].strip())
         for rev in revs:
-            git("cat-file", "-e", f"{rev}^{{commit}}", err=_Unread)
-            for f in files:
-                rel = Path(f).resolve().relative_to(top.resolve()).as_posix()
-                rc, text = git("show", f"{rev}:{rel}", ok=(0, 128), err=_Unread)
-                try:
-                    d = cast("object", json.loads(text)) if rc == 0 else None
-                except ValueError:
-                    continue
-                # isinstance checks, no schema library: kit scripts stay stdlib-only (AGENTS.md
-                # Rules), as statuses() reads the same file
-                if not isinstance(d, dict):
-                    continue
-                d_ = cast("dict[str, object]", d)
-                spec, rows = d_.get("spec"), d_.get("criteria")
-                if not isinstance(spec, str) or not isinstance(rows, dict):
-                    continue
-                slug = re.sub(r"\.spec\.html$", "", Path(spec).name)
-                out |= {
-                    f"{slug}#{k}"
-                    for k, v in cast("dict[str, object]", rows).items()
-                    if isinstance(v, dict) and cast("dict[str, object]", v).get("status") == "prior"
-                }
+            out |= {c for c, row in _rows_at(files, rev).items() if row.get("status") == "prior"}
     except (_Unread, ValueError) as e:
         return Unread(f"the status files' prior rows not read ({e})")
     return frozenset(out)
+
+
+def _built_rows(files: list[str], rev: str) -> dict[str, int] | Unread:
+    """Each <spec>#<id> whose row in a status file of FILES reads built at REV, with the PR that
+    built it (git show, as _prior_rows reads them); Unread naming why not."""
+    try:
+        rows = _rows_at(files, rev)
+    except (_Unread, ValueError) as e:
+        return Unread(f"the status files' built rows not read ({e})")
+    return {
+        c: pr
+        for c, row in rows.items()
+        if row.get("status") == "built" and isinstance(pr := row.get("pr"), int)
+    }
+
+
+def _rows_at(files: list[str], rev: str) -> dict[str, dict[str, object]]:
+    """Each <spec>#<id> row of a status file of FILES at REV (git show; a file absent at REV, or
+    unreadable there, has none: octo-feather-spec-status check owns its form); _Unread or
+    ValueError naming why not."""
+    out: dict[str, dict[str, object]] = {}
+    top = Path(git("rev-parse", "--show-toplevel", err=_Unread)[1].strip())
+    git("cat-file", "-e", f"{rev}^{{commit}}", err=_Unread)
+    for f in files:
+        rel = Path(f).resolve().relative_to(top.resolve()).as_posix()
+        rc, text = git("show", f"{rev}:{rel}", ok=(0, 128), err=_Unread)
+        try:
+            d = cast("object", json.loads(text)) if rc == 0 else None
+        except ValueError:
+            continue
+        # isinstance checks, no schema library: kit scripts stay stdlib-only (AGENTS.md
+        # Rules), as statuses() reads the same file
+        if not isinstance(d, dict):
+            continue
+        d_ = cast("dict[str, object]", d)
+        spec, rows = d_.get("spec"), d_.get("criteria")
+        if not isinstance(spec, str) or not isinstance(rows, dict):
+            continue
+        slug = re.sub(r"\.spec\.html$", "", Path(spec).name)
+        out |= {
+            f"{slug}#{k}": cast("dict[str, object]", v)
+            for k, v in cast("dict[str, object]", rows).items()
+            if isinstance(v, dict)
+        }
+    return out
 
 
 def _patch(old: str, new: str, err: type[Exception]) -> str:
@@ -1374,12 +1402,14 @@ def _check(s: Snapshot) -> Ask:
         return Ask([], checks, no_ci, current, abort=str(e))
     # --- the review verdict and its check classes, Built, Failed, the rows against them ---
     rest, classes, rounds = review(s, lines, judged, resolved)
-    rest += prior_affected(s, lines, judged)
+    gaps, named_built = prior_affected(s, lines, judged)
+    rest += gaps
     gaps, built = built_ids(s, lines, no_crit=no_crit)
     rest += gaps
     gaps, fails = failed(s, lines)
     rest += gaps
     prior, prior_built = prior_blocks(s, judged)
+    prior += named_built
     if t is not None:  # a prior criterion proved counts in Built, with no row (quality #qc-prior)
         rest += rows_against(rows, built - prior_built, fails, set(proved) | prior_built)
     gaps, replayed = replay(s)
@@ -1701,20 +1731,22 @@ def made_stale(
     return miss, passed
 
 
-def prior_affected(s: Snapshot, lines: list[str], judged: str | None) -> list[str]:
-    """The gaps of the clear review verdict's `Prior affected:` line (quality spec #qc-prior,
-    #acceptance-prior-affected-line, #acceptance-prior-affected; a declaration check, ADR 0008):
-    where a --status file holds a prior row at the merge base or the JUDGED head (S.prior_rows),
-    none fails naming the line (where none holds one there is none to name); each criterion it
-    names: prior_named."""
+def prior_affected(
+    s: Snapshot, lines: list[str], judged: str | None
+) -> tuple[list[str], list[str]]:
+    """(the gaps, the shown lines) of the clear review verdict's `Prior affected:` line (quality
+    spec #qc-prior, #acceptance-prior-affected-line, #acceptance-prior-affected; a declaration
+    check, ADR 0008): where a --status file holds a prior row at the merge base or the JUDGED head
+    (S.prior_rows), none fails naming the line (where none holds one there is none to name); each
+    criterion it names: prior_named."""
     hdr = _verdict_header(s, lines)
     if set(verdicts(hdr)) != {"clear"}:
-        return []  # no clear verdict comment: review() names it
+        return [], []  # no clear verdict comment: review() names it
     ids, why = prior_lines(hdr)
     if why:
-        return [f"Review verdict: {w}; fix the review report, then post it again" for w in why]
+        return [f"Review verdict: {w}; fix the review report, then post it again" for w in why], []
     if isinstance(s.prior_rows, Unread) and (ids is None or ids):
-        return [f"Prior affected: {s.prior_rows.why}: run merge-ask in the lane worktree"]
+        return [f"Prior affected: {s.prior_rows.why}: run merge-ask in the lane worktree"], []
     if ids is None:  # due only where a prior row exists
         return (
             [
@@ -1726,23 +1758,38 @@ def prior_affected(s: Snapshot, lines: list[str], judged: str | None) -> list[st
             ]
             if s.prior_rows
             else []
-        )
+        ), []
     return prior_named(s, lines, ids, judged)
 
 
-def prior_named(s: Snapshot, lines: list[str], ids: list[str], judged: str | None) -> list[str]:
-    """The gaps of each criterion IDS the verdict names: a prior row of a --status file at the
-    merge base or the JUDGED head, judged by its latest qc result at the judged head as made_stale
-    judges one; insufficient evidence fails here (qc_insufficient leaves prior results to
-    prior_blocks)."""
+NAMED_BUILT = (
+    "Prior affected, built on main (named by the review verdict, built since by another pull "
+    "request: nothing more from this lane; quality spec #qc-prior):"
+)
+
+
+def prior_named(
+    s: Snapshot, lines: list[str], ids: list[str], judged: str | None
+) -> tuple[list[str], list[str]]:
+    """(the gaps, the shown lines) of each criterion IDS the verdict names: one whose row at the
+    merge base reads built by another PR (S.base_built, #acceptance-prior-affected-built) is
+    shown, never a gap; else a prior row of a --status file at the merge base or the JUDGED head,
+    judged by its latest qc result at the judged head as made_stale judges one; insufficient
+    evidence fails here (qc_insufficient leaves prior results to prior_blocks)."""
     latest, fails = s.qc.get(judged or "", {}), failed(s, lines)[1]
     miss: list[str] = []
+    shown: list[str] = []
     for cid in ids:
         slug = cid.split("#", 1)[0]
         if slug not in s.specs:
             miss.append(
                 f"Prior affected: {cid}: spec {slug} has no --status file (pass --status "
                 f"docs/specs/{slug}.status.json)"
+            )
+        elif isinstance(s.base_built, dict) and s.base_built.get(cid, s.pr) != s.pr:
+            shown.append(
+                f"- {cid}: named prior-affected by the review; built on main by PR "
+                f"#{s.base_built[cid]}"
             )
         elif isinstance(s.prior_rows, frozenset) and cid not in s.prior_rows:
             miss.append(
@@ -1770,7 +1817,7 @@ def prior_named(s: Snapshot, lines: list[str], ids: list[str], judged: str | Non
                 f"{latest[cid][0].get('verdict')} at the judged head {judged[:12]} (qc report "
                 f"{latest[cid][1]}): never triaged; rerun just qc on it until it gives pass or fail"
             )
-    return miss
+    return miss, ["", NAMED_BUILT, *shown] if shown else []
 
 
 PRIOR_BLOCKS = (
@@ -5309,6 +5356,9 @@ code-review skill, Verdict step, Report fields; a spec path, docs/specs/<slug>.s
 <slug>#<anchor>), else the check fails naming the line; with none there, the line is not needed. Each criterion it names must be such a prior row, else it fails naming it, and is judged by its latest result in the qc reports at the judged head as one made
 stale is (above): none fails naming it (`Prior affected: <spec>#<id> (named by the review verdict): no qc
 result ...`), a fail needs its row and its `- <id>: <triage>` line under Failed, and insufficient evidence fails.
+A named criterion whose row at the merge base reads built by another PR (main built it since) needs nothing more,
+whether or not it is such a prior row: shown only, after the Prior blocks, under `Prior affected, built on main`,
+`- <spec>#<id>: named prior-affected by the review; built on main by PR #<n>` (#acceptance-prior-affected-built).
 Status files (issue-lifecycle #spec-status-file): every read that remakes a merge of BASE (git merge-tree, git
 show --remerge-diff; `resolution` too) passes the status-file merge driver's config itself, the command pi-role
 sets (pi-role --help, Merge driver), with attributes from the merge's own tree (git --attr-source), so a status

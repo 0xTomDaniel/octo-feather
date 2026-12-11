@@ -5,7 +5,12 @@ item proving a criterion carries its tag, its source that file (quality #qc-capt
 from collections.abc import Callable
 
 import pytest
-from merge_ask_prior_affected import prior_line_missing, prior_line_not_needed, prior_no_result
+from merge_ask_prior_affected import (
+    prior_built_on_main,
+    prior_line_missing,
+    prior_line_not_needed,
+    prior_no_result,
+)
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/merge_ask_prior_affected.py"
@@ -23,3 +28,8 @@ def test_merge_ask_prior_line_not_needed(case: Case) -> None:
 @pytest.mark.criterion("quality#acceptance-prior-affected", source=SOURCE)
 def test_merge_ask_prior_no_result(case: Case) -> None:
     case(prior_no_result)
+
+
+@pytest.mark.criterion("quality#acceptance-prior-affected-built", source=SOURCE)
+def test_merge_ask_prior_built_on_main(case: Case) -> None:
+    case(prior_built_on_main)
