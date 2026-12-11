@@ -208,17 +208,16 @@ XDG_CONFIG_HOME).
 
 Seams (ticket #1690, recorded on it before any test): issue-lifecycle
 #acceptance-lane-start-settings-file, -template, -bad and -logged, `octo-feather-lane start`, the
-same stand-ins and scratch Pi config and state, the route replaying the recording (CLEAR's
-reading, course 62%), the box file in the scratch config dir:
+same Herdr stand-in and scratch Pi config and state, GitHub the real recording TAPE only (no gh
+store entry; each start of its issue, 1457), the route replaying the recording (CLEAR's reading,
+course 62%) unless named, the box file in the scratch config dir:
 
-  settings_file  XDG_CONFIG_HOME set, its box file usage_reserve 0.2: the start of 905 prints
-           first that usage_reserve changed 0.1 -> 0.2 (logged), then the room line (lane_limit
-           the kit default, unset), the usage line under 80% (reserve 20%) from the box file, and
-           starts. The owner adds lane_limit 12 to the file: the start of 908 prints that
-           lane_limit changed 7 -> 12, the room line `1 of 12` from the box file, the same usage
-           line, and starts.
+  settings_file  XDG_CONFIG_HOME set, its box file usage_reserve 0.2 and the owner's edit,
+           lane_limit 12: the start prints each change (0.1 -> 0.2, 7 -> 12, logged), then the
+           room line `0 of 12` and the usage line under 80% (reserve 20%), each from the box
+           file, and starts.
   settings_logged  the box file (HOME's .config) lane_limit 12, a count no earlier start saw, the
-           route at a closed port: the start of 905 says the change and starts; the same start
+           route at a closed port: the start says the change and starts; the same start
            again (refused as existing, after the brake) says none; the director log holds
            exactly one setting line: lane_limit, value 12, previous 7, the file.
   settings_template  the scratch install's gate-budget.toml the kit's own, box.template.toml
@@ -1205,51 +1204,56 @@ def lane_cmd(s: Scratch, issue: str) -> list[str]:
     return [*cmd, "--brief-file", str(brief)]
 
 
+def taped_world(s: Scratch, reads: int) -> tuple[Path, Path]:
+    """herdr_world(S), GitHub the real recording TAPE only (its answers to the start's two reads):
+    each start's `repo view` answered, READS ticket reads of TAPE_ISSUE. The Herdr world dir and
+    the checkout."""
+    d, checkout, _ = herdr_world(s)
+    taped = {str(r["request"]).split(" ")[0]: r for r in json.loads(TAPE.read_text())}
+    s.gh.store("tape.json", [taped["repo"]] * 8 + [taped["issue"]] * reads)
+    return d, checkout
+
+
 def settings_file(s: Scratch) -> None:
-    _, checkout, _ = world(s)
-    issue = json.loads((s.gh.dir / "issue" / "905.json").read_text())
-    issue |= {"number": 908, "url": "https://github.com/o/r/issues/908"}
-    s.gh.store("issue/908.json", issue)
+    _, checkout = taped_world(s, reads=1)
     s.env["XDG_CONFIG_HOME"] = str(s.root / "config")  # the box file under it, not HOME's
     f = box(s)
     f.parent.mkdir(parents=True)
-    f.write_text("usage_reserve = 0.2\n")
+    # The box's reserve 0.2, then the owner's edit: lane_limit 12.
+    f.write_text("usage_reserve = 0.2\nlane_limit = 12\n")
     log = s.home / ".local" / "state" / "octo-feather" / "director.handoffs.jsonl"
-    mine = f"usage_reserve from box file {f}"
-    out = settings_start(s, checkout, lane_cmd(s, "905"))
-    assert out[0] == f"setting changed: usage_reserve 0.1 -> 0.2 (box file {f}), logged in {log}"
-    assert out[1] == room_line(s, 0), out
-    usage = SETTINGS_USAGE.format(host="{host}", line="80%", keep="20%", source=f"box file {f}")
-    assert out[2] == usage, out
-    assert re.fullmatch(r"key=gh905 pane=\S+ issue=905", out[3]), out
-    show(f"box file reserve 0.2: the usage line under 80%, {mine}")
-
-    f.write_text("usage_reserve = 0.2\nlane_limit = 12\n")  # the owner edits the lane limit
-    out = settings_start(s, checkout, lane_cmd(s, "908"))
-    assert out[0] == f"setting changed: lane_limit 7 -> 12 (box file {f}), logged in {log}"
-    assert out[1] == f"room: 1 of 12 lanes working, 0 parked (lane_limit from box file {f})", out
-    assert out[2] == usage, out
-    assert re.fullmatch(r"key=gh908 pane=\S+ issue=908", out[3]), out
-    show(f"lane_limit edited to 12: the room line 1 of 12, lane_limit from box file {f}; {mine}")
+    out = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE))
+    mine = f"box file {f}"
+    assert out[:2] == [
+        f"setting changed: usage_reserve 0.1 -> 0.2 ({mine}), logged in {log}",
+        f"setting changed: lane_limit 7 -> 12 ({mine}), logged in {log}",
+    ], out
+    assert out[2] == f"room: 0 of 12 lanes working, 0 parked (lane_limit from {mine})", out
+    usage = SETTINGS_USAGE.format(host="{host}", line="80%", keep="20%", source=mine)
+    assert out[3] == usage, out
+    assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", out[4]), out
+    show(f"the room line 0 of 12 and the usage line under 80% (reserve 20%), each from {mine}")
 
 
 def settings_logged(s: Scratch) -> None:
-    _, checkout, _ = world(s)
+    _, checkout = taped_world(s, reads=2)
     f = box(s)
     f.parent.mkdir(parents=True)
     f.write_text("lane_limit = 12\n")  # a count no earlier start saw
     log = s.home / ".local" / "state" / "octo-feather" / "director.handoffs.jsonl"
     closed(s)
-    first = s.run(lane_cmd(s, "905"), cwd=checkout, env=DIRECTOR).out.split("\n")
+    first = s.run(lane_cmd(s, TAPE_ISSUE), cwd=checkout, env=DIRECTOR).out.split("\n")
     assert first[0] == f"setting changed: lane_limit 7 -> 12 (box file {f}), logged in {log}"
     assert first[1] == f"room: 0 of 12 lanes working, 0 parked (lane_limit from box file {f})"
-    assert re.fullmatch(r"key=gh905 pane=\S+ issue=905", first[-1]), first
+    assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", first[-1]), first
     show(f"first start: {first[0]}")
-    r = s.run(lane_cmd(s, "905"), cwd=checkout, env=DIRECTOR, want=1)  # after the brake: exists
+    r = s.run(
+        lane_cmd(s, TAPE_ISSUE), cwd=checkout, env=DIRECTOR, want=1
+    )  # after the brake: exists
     second = r.out.split("\n")
     assert second[0] == f"room: 1 of 12 lanes working, 0 parked (lane_limit from box file {f})"
     assert not [x for x in second if x.startswith("setting changed")], second
-    assert "lane gh905 exists: " in r.err, r.err
+    assert f"lane gh{TAPE_ISSUE} exists: " in r.err, r.err
     show(f"second start, the same file: no change said, then {r.err.strip()}")
     got = settings_lines(s)
     want = {"kind": "setting", "key": "lane_limit", "value": 12, "previous": 7, "file": str(f)}
@@ -1258,7 +1262,7 @@ def settings_logged(s: Scratch) -> None:
 
 
 def settings_template(s: Scratch) -> None:
-    _, checkout, _ = world(s)
+    _, checkout = taped_world(s, reads=2)
     shutil.copy(ROOT / "gate-budget.toml", kit_budget(s))  # the kit's defaults, as committed
     f = box(s)
     f.parent.mkdir(parents=True)
@@ -1277,9 +1281,9 @@ def settings_template(s: Scratch) -> None:
         room = f"room: 0 of {limit} lanes working, 0 parked (lane_limit from {source})"
         return [room, usage]
 
-    out = settings_start(s, checkout, lane_cmd(s, "905"))
+    out = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE))
     assert out[:2] == said(f"kit default {kit_budget(s)}"), out
-    assert re.fullmatch(r"key=gh905 pane=\S+ issue=905", out[2]), out
+    assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", out[2]), out
     assert settings_lines(s) == [], settings_lines(s)
     show(f"the template copied unchanged: each setting from kit default {kit_budget(s)}")
 
@@ -1287,14 +1291,14 @@ def settings_template(s: Scratch) -> None:
     # box file at the kit's default (the same values, none logged as changed).
     lines = (ROOT / "box.template.toml").read_text().splitlines()
     f.write_text("".join(re.sub(r"^# (\w+ = )", r"\1", x) + "\n" for x in lines))
-    out = settings_start(s, checkout, lane_cmd(s, "905"), want=1)
+    out = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE), want=1)
     assert out == [x.replace("room: 0 of", "room: 1 of") for x in said(f"box file {f}")], out
     assert settings_lines(s) == [], settings_lines(s)
     show("the template uncommented: each setting from the box file, at the kit's default value")
 
 
 def settings_bad(s: Scratch) -> None:
-    d, checkout, _ = world(s)
+    d, checkout = taped_world(s, reads=0)
     f = box(s)
     f.parent.mkdir(parents=True)
     template = s.root / "kit-install" / "box.template.toml"
@@ -1324,7 +1328,7 @@ def settings_bad(s: Scratch) -> None:
     for text, want in cases:
         f.write_text(text)
         with replaying(s, RECORDED, "--log", str(asked)):
-            r = s.run(lane_cmd(s, "905"), cwd=checkout, env=DIRECTOR, want=1)
+            r = s.run(lane_cmd(s, TAPE_ISSUE), cwd=checkout, env=DIRECTOR, want=1)
         assert want in r.err, r.err
         assert "\n" not in r.err.strip(), r.err
         assert r.out == "", r.out
@@ -1332,7 +1336,7 @@ def settings_bad(s: Scratch) -> None:
     assert not asked.exists(), asked.read_text()
     assert not readings(s).exists()
     assert not [c for c in s.gh.log()[calls:] if c.startswith("issue")], s.gh.log()
-    nothing_made(s, d, checkout)
+    nothing_made(s, d, checkout, f"gh{TAPE_ISSUE}")
     no_supervisor(d)
     assert settings_lines(s) == [], settings_lines(s)
     show("each: nothing made, no supervisor, no ticket read, the route asked nothing, none logged")
