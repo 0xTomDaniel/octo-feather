@@ -1,11 +1,12 @@
 """The scenarios of tests/gate/kit/test_inbox_merge_ask.py (its items), this file their command
 (testkit.main): a passing tier 3 `octo-feather-lane merge-ask` raises its ask in the owner's
-inbox, which `octo-feather-inbox list|show|answer` lists, opens and answers merge (what each does:
-`octo-feather-inbox --help`, `octo-feather-lane --help`, merge-ask; spec inbox #kinds, #ask,
-#answering, #tell; issue 1674). Offline: the testkit's gh answers only real gh's recorded answers,
-unmodified, the testkit's Herdr stands in for the panes (testkit/herdr.py, FAKE_HERDR: its
-`prompts` the lines delivered). Each scenario observes only through the commands and those two
-stand-ins' records.
+inbox, saying so and that it waits for the owner with its reasons (issue-lifecycle
+#acceptance-tier-three-waits, issue 1689), which `octo-feather-inbox list|show|answer` lists,
+opens and answers merge (what each does: `octo-feather-inbox --help`, `octo-feather-lane --help`,
+merge-ask; spec inbox #kinds, #ask, #answering, #tell; issue 1674). Offline: the testkit's gh
+answers only real gh's recorded answers, unmodified, the testkit's Herdr stands in for the panes
+(testkit/herdr.py, FAKE_HERDR: its `prompts` the lines delivered). Each scenario observes only
+through the commands and those two stand-ins' records.
 
 The merge ask is lane_merge_tier.py's tier_failed run (realcase PR #1 at H, `Failed:` listing
 demo#acceptance-c: tier 3; testkit/recordings/merge-tier-1257.json, tier_failed), in its RealCase
@@ -28,7 +29,7 @@ import sys
 from pathlib import Path
 from typing import cast
 
-from lane_merge_tier import FAILED, TAPES, H, RealCase
+from lane_merge_tier import FAILED, TAPES, H, RealCase, block
 from testkit import ROOT, Ran, Scratch, clock, kit, main
 
 INBOX = kit("octo-feather-inbox")
@@ -117,6 +118,18 @@ def raised(w: World, aid: str) -> None:
     r = w.merge_ask()
     assert "Tier: 3" in r.out, r.out
     assert RAISED.format(id=aid) in r.err.splitlines(), r.err
+
+
+def tier_three_waits(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-tier-three-waits: the supervisor's merge ask reading tier 3 says
+    the ask is in the owner's inbox (the stderr line naming it and who waits), waits for the
+    owner and names its reason (the tier block: `Tier: 3`, the failed criterion, `Waits for: the
+    owner`)."""
+    w = World(s)
+    w.tape()
+    r = w.merge_ask()
+    assert RAISED.format(id="gh98-1") in r.err.splitlines(), r.err
+    assert block(r.out) == ["Tier: 3", FAILED, "Waits for: the owner"], r.out
 
 
 def inbox_lists(s: Scratch) -> None:
@@ -242,6 +255,7 @@ def director_told(s: Scratch) -> None:
 
 if __name__ == "__main__":
     main(
+        tier_three_waits,
         inbox_lists,
         ask_shown,
         answer_choice,

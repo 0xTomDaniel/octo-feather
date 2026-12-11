@@ -13,10 +13,16 @@ from inbox_merge_ask import (
     ask_shown,
     director_told,
     inbox_lists,
+    tier_three_waits,
 )
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/inbox_merge_ask.py"
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-tier-three-waits", source=SOURCE)
+def test_tier_three_waits(case: Case) -> None:
+    case(tier_three_waits)
 
 
 @pytest.mark.criterion("inbox#acceptance-inbox-lists", source=SOURCE)
