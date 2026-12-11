@@ -1,0 +1,17 @@
+{
+ "answered": [
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner answer (2026-12-11 00:10 UTC, in the terminal), to ask gh98-1, the question raised for lane gh98: Ship the inbox on Fridays?\\n\\n> Yes, Fridays are fine.\\n\\nRecorded with `octo-feather-inbox answer`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7604965172\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh issue comment 98 --body-file -",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1673 inbox recording (#1673), scratch world: octo-feather-inbox answer gh98-1 --words, as the owner, 2026-12-11T00:10:31.885883+00:00"
+   }
+  }
+ ]
+}

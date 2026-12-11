@@ -47,7 +47,7 @@ ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
             "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
-            "prototype-compare", "prototype-call", "scratch-roots")
+            "prototype-compare", "prototype-call", "scratch-roots", "inbox-question")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -4893,6 +4893,98 @@ def drive_result_missing(f: Feature) -> None:
     say(f"result-missing evidence: {f.d}")
 
 
+def drive_inbox_question(f: Feature) -> None:
+    """The owner's inbox in the terminal (inbox#acceptance-inbox-empty, -director-question, -question-answered,
+    -agent-refused; issue 1673): `octo-feather-inbox` over a scratch factory, lane gh98's record naming supervisor
+    zs1:p1, issue gh98 and the realcase, the director at zd1:p1, both in the testkit's Herdr (FAKE_HERDR, its `prompts`
+    the lines delivered), the testkit's gh answering only the real comment recorded on realcase #98
+    (testkit/recordings/inbox-question-98.json), the testkit's clock at that recording's minute. Cases:
+    features/inbox-question.md."""
+    kit = Path(f.s.repo)
+    testkit = kit / "tests" / "gate" / "kit" / "testkit"
+    sc = RUN_DIR / "scratch" / "inbox-question"
+    shutil.rmtree(sc, ignore_errors=True)
+    (sc / "bin").mkdir(parents=True)
+    for name, src in (("gh", "gh.py"), ("herdr", "herdr.py")):
+        (sc / "bin" / name).symlink_to(testkit / src)
+    lanes = sc / "state" / "octo-feather" / "lanes"
+    lanes.mkdir(parents=True)
+    (lanes / "gh98.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{REALCASE}"\nissue = "gh98"\ngoal = "g"\n'
+                                     'started_at = "2026-12-10T00:00:00Z"\n')
+    (lanes.parent / "director.toml").write_text('pane = "zd1:p1"\n')
+    world, store = sc / "herdr", sc / "gh"
+    world.mkdir()
+    store.mkdir()
+    (world / "agents.json").write_text(json.dumps({p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0],
+                                                       "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
+                                                   for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
+    tape = json.loads((testkit / "recordings" / "inbox-question-98.json").read_text())["answered"]
+    (store / "tape.json").write_text(json.dumps(tape))
+    (store / "log").write_text("")
+    assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
+    base = {"PATH": f"{sc / 'bin'}:{assets}:{os.environ['PATH']}", "XDG_STATE_HOME": str(sc / "state"),
+            "HERDR_SESSION": "", "FAKE_HERDR": str(world), "FAKE_GH": str(store), "GH_TOKEN": "verify-token",
+            "PYTHONPATH": str(testkit / "clock"), "TESTKIT_NOW": "2026-12-11T00:10:30Z"}
+
+    def prompts() -> str:
+        p = world / "prompts"
+        return p.read_text() if p.is_file() else ""
+
+    def gh_log() -> str:
+        return (store / "log").read_text()
+
+    q = "Ship the inbox on Fridays?"
+    words = "Yes, Fridays are fine."
+    empty = "inbox: nothing needs the owner\n"
+    f.env = base
+    f.run("empty", "octo-feather-inbox", "list")
+    f.check("empty", lambda c: c.code == 0 and c.out == empty)
+    f.env = base | {"HERDR_PANE_ID": "zs1:p1"}
+    f.run("raise-refused", "octo-feather-inbox", "raise", "question", "gh98", q)
+    f.check("raise-refused", lambda c: c.code == 1 and "only the director raises a question to the owner" in c.err
+            and "no question raised" in c.err and not (lanes / "gh98.handoffs.jsonl").exists())
+    f.env = base | {"HERDR_PANE_ID": "zd1:p1"}
+    f.run("raise", "octo-feather-inbox", "raise", "question", "gh98", q, "--why", "a product call no spec answers")
+    f.check("raise", lambda c: c.code == 0 and c.out ==
+            "inbox: question gh98-1 is in the owner's inbox; who waits: lane gh98's supervisor (zs1:p1)\n")
+    f.env = base
+    f.run("list", "octo-feather-inbox", "list")
+    f.check("list", lambda c: c.code == 0 and len(c.out.splitlines()) == 1 and c.out.startswith(
+            f"gh98-1  question  {REALCASE}  waits: lane gh98's supervisor  blocks: gh98  ") and c.out.endswith(f"  {q}\n"))
+    f.run("show", "octo-feather-inbox", "show", "gh98-1")
+    f.check("show", lambda c: c.code == 0 and c.out.startswith(f"ask gh98-1: question, open\ntitle: {q}\n")
+            and "why: a product call no spec answers\n" in c.out
+            and c.out.endswith("answer: in your words, octo-feather-inbox answer gh98-1 --words TEXT|-\n"))
+    f.env = base | {"OCTO_FEATHER_ROLE": "supervisor"}
+    f.run("agent-refused", "octo-feather-inbox", "answer", "gh98-1", "--words", words)
+    f.obs("agent-refused", "prompts", prompts())
+    f.obs("agent-refused", "gh", gh_log())
+    f.check("agent-refused", lambda c: c.code == 1 and "only the owner answers an ask" in c.err
+            and "ask gh98-1 is still open" in c.err and c.o["prompts"] == "" and c.o["gh"] == "")
+    # The owner's terminal: no agent variable (Pi's PI_CODING_AGENT, which the driving agent carries, unset).
+    f.env, f.pre = base, ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
+    f.run("answer", "octo-feather-inbox", "answer", "gh98-1", "--words", words)
+    f.pre = []
+    f.obs("answer", "prompts", prompts())
+    f.obs("answer", "gh", gh_log())
+    say(f"answer: herdr prompts {prompts()!r}; gh calls {gh_log()!r}")
+    f.check("answer", lambda c: c.code == 0 and c.out == (
+        "inbox: answer to gh98-1 recorded; question closed\n"
+        f"comment: https://github.com/{REALCASE}/issues/98#issuecomment-7604965172\n"
+        "lane gh98's supervisor woken (zs1:p1)\n")
+        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zs1:p1", "zd1:p1"]
+        and f'"{words}"' in c.o["prompts"].splitlines()[0] and "gh98-1" in c.o["prompts"].splitlines()[1]
+        and c.o["gh"].startswith(f"GH_REPO={REALCASE} issue comment 98 --body-file "))
+    f.run("show-answered", "octo-feather-inbox", "show", "gh98-1")
+    f.check("show-answered", lambda c: c.code == 0 and c.out.startswith("ask gh98-1: question, answered\n")
+            and f"answered: 2026-12-11T00:10:30Z by owner (terminal)\n> {words}\n" in c.out
+            and "comment: https://github.com/" in c.out)
+    f.run("empty-after", "octo-feather-inbox", "list")
+    f.check("empty-after", lambda c: c.code == 0 and c.out == empty)
+    f.env = {}
+    say(f"inbox-question evidence: {f.d}")
+
+
 def drive_spec_revision_init(f: Feature) -> None:
     """`octo-feather-spec-status init` over an existing status file (issue-lifecycle #spec-status-file): a scratch spec
     accepted with criteria a, b, c and initialized; a built with an evidence link, b built without; a logged call names
@@ -7287,6 +7379,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "parent-resumed": drive_parent_resumed,
     "result-file": drive_result_file,
     "result-missing": drive_result_missing,
+    "inbox-question": drive_inbox_question,
     "lane-start": drive_lane_start,
     "director-relaunch": drive_director_relaunch,
     "spec-pr": drive_spec_pr,

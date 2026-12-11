@@ -1,0 +1,430 @@
+#!/usr/bin/env python3
+"""inbox: the Asks record, what the owner's inbox reads and writes (inbox spec #ask, #ask-life,
+#answering, #who-raises; docs/adr/0036, 0037; issues 1672, 1673). The terminal client is
+scripts/octo-feather-inbox (its --help); a later client (the A2A endpoint) calls the same seam.
+
+The record: an ask is the fold of its events, each one `gate` line in the hand-off log of the lane
+it belongs to, `$(octo-feather-state)/lanes/<lane>.handoffs.jsonl` (comms spec #handoff-kind-gate):
+{"at", "kind": "gate", "gate", "ask": "<lane>-<n>", "event": raised|replied|answered|withdrawn,
+"answer", "by", ...}. `raised` carries the ask's fields (ADR 0037) as `fields`, and as `effects`
+what its answer's effects need (the tracker skill, the issue key and the repository), read at the
+raise, so an answer is built from the record alone and reads nothing from the current directory.
+Gate lines without an `ask` id (hand-written before this module) are not asks: ignored. A lane
+archived takes its log, and its asks, out of lanes/. Every read-check-append holds one flock,
+`$(octo-feather-state)/inbox.lock`: the first answer that passes wins.
+
+Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
+`find(asks, id)`, `raise_question(...)`, `answer_words(...)`, `now()` (the clock ages are read
+against). Standard library
+only (AGENTS.md Rules, kit scripts); how a command finds this module: scripts/correction_lanes.py.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import fcntl
+import os
+import re
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, cast
+
+import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-party
+import tracker_calls
+from handoff_log import encode, read_log
+from lane_cli import KIT, NAME, Refuse, director_only, lanes_dir
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+LOG = ".handoffs.jsonl"
+ASSETS = KIT / ".agents" / "skills" / "herdr-comms" / "assets"  # this kit's herdr-say
+# A client lists approvals above questions above notices (inbox #ask).
+KIND_ORDER = {"approval": 0, "question": 1, "notice": 2}
+# Only the owner answers an ask (inbox #answering). This is a check on a declaration, a stopgap
+# (docs/adr/0008), never proof: an agent's pane declares itself (herdr-spawn sets OCTO_FEATHER_ROLE,
+# Pi sets PI_CODING_AGENT), and a process that unsets both passes. It guards an agent's mistake, as
+# the up-chain guard does (ADR 0015). What proves the owner is lane 3's per-client token (inbox
+# #wire-auth); nothing on the box proves it today.
+AGENT_DECLARED = ("OCTO_FEATHER_ROLE", "PI_CODING_AGENT")
+
+
+@dataclass(frozen=True)
+class Fields:
+    """An ask's fields (inbox #ask, ADR 0037), as its `raised` line holds them."""
+
+    kind: str
+    factory: str
+    waits: str  # the lane whose supervisor waits; its pane is read from the lane record at a wake
+    blocks: list[str]
+    title: str
+    why: list[str]
+    evidence: list[str]
+    expected: dict[str, object]
+    raised_at: str
+
+    def json(self) -> dict[str, object]:
+        return {
+            "kind": self.kind,
+            "from": {"factory": self.factory, "waits": self.waits},
+            "blocks": self.blocks,
+            "valid_for": {},
+            "title": self.title,
+            "why": self.why,
+            "evidence": self.evidence,
+            "expected": self.expected,
+            "raised_at": self.raised_at,
+        }
+
+
+@dataclass(frozen=True)
+class Effects:
+    """What an answer's effects need, read at the raise: tracker skill, issue key, repository."""
+
+    tracker: str
+    issue: str
+    repo: str
+
+
+@dataclass
+class Ask:
+    """One ask, folded from its events: open until answered or withdrawn (inbox #ask-life)."""
+
+    id: str
+    lane: str
+    gate: str
+    fields: Fields
+    effects: Effects
+    state: str = "open"  # open, answered or withdrawn
+    answer: dict[str, object] = field(default_factory=dict)
+
+
+def _strs(v: object) -> list[str] | None:
+    if not isinstance(v, list):
+        return None
+    items = cast("list[object]", v)
+    strs = [x for x in items if isinstance(x, str)]
+    return strs if len(strs) == len(items) else None
+
+
+def _raised(d: dict[str, object]) -> tuple[Fields, Effects] | None:
+    """A `raised` line's fields and effects; None when either is of another shape. A hand-written
+    check, as handoff_log's: kit scripts stay stdlib-only (AGENTS.md Rules), no schema library."""
+    f, e = d.get("fields"), d.get("effects")
+    if not isinstance(f, dict) or not isinstance(e, dict):
+        return None
+    f, e = cast("dict[str, object]", f), cast("dict[str, object]", e)
+    src, expected = f.get("from"), f.get("expected")
+    if not isinstance(src, dict) or not isinstance(expected, dict):
+        return None
+    src = cast("dict[str, object]", src)
+    text = [*(f.get(k) for k in ("kind", "title", "raised_at")), src.get("factory")]
+    text.append(src.get("waits"))
+    lists = [_strs(f.get(k)) for k in ("blocks", "why", "evidence")]
+    eff = [e.get(k) for k in ("tracker", "issue", "repo")]
+    strs = [x for x in (*text, *eff) if isinstance(x, str)]
+    if len(strs) != len(text) + len(eff) or any(x is None for x in lists):
+        return None
+    kind, title, raised_at, factory, waits, tracker, issue, repo = strs
+    blocks, why, evidence = cast("list[list[str]]", lists)
+    fields = Fields(
+        kind,
+        factory,
+        waits,
+        blocks,
+        title,
+        why,
+        evidence,
+        cast("dict[str, object]", expected),
+        raised_at,
+    )
+    return fields, Effects(tracker, issue, repo)
+
+
+def _fold(lane: str, lines: list[dict[str, object]]) -> tuple[list[Ask], int]:
+    """LANE's asks from its log LINES, in raise order, and the count of ask lines unread."""
+    by: dict[str, Ask] = {}
+    bad = 0
+    for d in lines:
+        aid, event = d.get("ask"), d.get("event")
+        if d.get("kind") != "gate" or not isinstance(aid, str):
+            continue  # not an ask line; a legacy gate line has no ask id
+        if event == "raised" and aid not in by and (got := _raised(d)):
+            by[aid] = Ask(aid, lane, str(d.get("gate")), *got)
+        elif aid in by and by[aid].state == "open" and event in ("answered", "withdrawn"):
+            by[aid].state, by[aid].answer = str(event), d
+        elif event not in ("raised", "replied", "answered", "withdrawn") or aid not in by:
+            bad += 1
+    return list(by.values()), bad
+
+
+def asks() -> tuple[list[Ask], list[str]]:
+    """Every ask in the open lanes' logs, and a note for each log holding ask lines not read."""
+    out: list[Ask] = []
+    notes: list[str] = []
+    for p in sorted(lanes_dir().glob(f"*{LOG}")):
+        lane = p.name.removesuffix(LOG)
+        try:
+            lines, _ = read_log(p)
+        except (OSError, ValueError) as e:
+            notes.append(f"{p} unread ({e}): its asks are not shown")
+            continue
+        got, bad = _fold(lane, lines)
+        out += got
+        if bad:
+            notes.append(f"{p}: {bad} ask line(s) of another shape, not read")
+    return out, notes
+
+
+def waiting(found: list[Ask]) -> list[Ask]:
+    """The open asks in list order: approvals, questions, notices; then the one blocking more
+    lanes; then the older (inbox #ask)."""
+    open_ = [a for a in found if a.state == "open"]
+    return sorted(
+        open_,
+        key=lambda a: (KIND_ORDER.get(a.fields.kind, 9), -len(a.fields.blocks), a.fields.raised_at),
+    )
+
+
+def find(found: list[Ask], aid: str) -> Ask:
+    for a in found:
+        if a.id == aid:
+            return a
+    msg = f"no ask {aid} on record (octo-feather-inbox list names the open ones)"
+    raise Refuse(msg)
+
+
+def now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def _stamp(t: dt.datetime) -> str:
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+@contextlib.contextmanager
+def _locked() -> Generator[None]:
+    """The inbox's one lock, held around a read-check-append."""
+    with (lanes_dir().parent / "inbox.lock").open("a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        yield
+
+
+def _append(lane: str, line: dict[str, object]) -> None:
+    with (lanes_dir() / f"{lane}{LOG}").open("a", encoding="utf-8") as log:
+        log.write(encode(line) + "\n")
+
+
+def _lane_record(lane: str, nothing: str) -> dict[str, object]:
+    """LANE's open record (lanes/LANE.toml); refused, saying NOTHING, when absent or unreadable."""
+    p = lanes_dir() / f"{lane}.toml"
+    if not NAME.fullmatch(lane) or not p.is_file():
+        msg = f"no open lane {lane}: {p} is not there (see octo-feather-lane report); {nothing}"
+        raise Refuse(msg)
+    try:
+        return tomllib.loads(p.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+        msg = f"cannot read lane record {p} ({e}): fix it, then rerun; {nothing}"
+        raise Refuse(msg) from e
+
+
+@dataclass(frozen=True)
+class Raised:
+    """A raise's outcome: the ask, whether it is new (else the same one already open), and the
+    pane of the supervisor who waits, as its lane record names it now."""
+
+    ask: Ask
+    new: bool
+    pane: str
+
+
+def raise_question(lane: str, title: str, why: list[str], evidence: list[str]) -> Raised:
+    """The director's question TITLE (one line: whitespace runs made one space) in the name of
+    LANE's supervisor (inbox #who-raises), raised, or the same question already open. Refused
+    outside the director's pane, or for a lane with no record, nothing raised."""
+    nothing = "no question raised"
+    director_only("raises a question to the owner", nothing)
+    rec = _lane_record(lane, nothing)
+    got = {k: rec.get(k) for k in ("supervisor", "issue", "repository")}
+    miss = [k for k, v in got.items() if not isinstance(v, str) or not v]
+    if miss:
+        msg = f"lane record {lane}.toml has no {', '.join(miss)} (comms #lane-record); {nothing}"
+        raise Refuse(msg)
+    title, pane = _one_line(title), str(got["supervisor"])
+    effects = Effects(
+        tracker_calls.tracker_skill(Refuse),
+        tracker_calls.parent_key(str(got["issue"]), err=Refuse),
+        str(got["repository"]),
+    )
+    with _locked():
+        found, _ = asks()
+        mine = [a for a in found if a.lane == lane]
+        for a in mine:
+            if a.state == "open" and a.gate == "question" and a.fields.title == title:
+                # the same ask raised twice is one ask (inbox #ask-life)
+                return Raised(a, new=False, pane=pane)
+        at = _stamp(now())
+        fields = Fields(
+            "question", effects.repo, lane, [lane], title, why, evidence, {"words": True}, at
+        )
+        aid = f"{lane}-{_taken(lane, nothing) + 1}"
+        line: dict[str, object] = {"at": at, "kind": "gate", "gate": "question", "ask": aid}
+        line |= {"event": "raised", "answer": "", "by": "director", "fields": fields.json()}
+        line["effects"] = {"tracker": effects.tracker, "issue": effects.issue, "repo": effects.repo}
+        _append(lane, line)
+        return Raised(Ask(aid, lane, "question", fields, effects), new=True, pane=pane)
+
+
+def _taken(lane: str, nothing: str) -> int:
+    """How many ask ids LANE's log holds, read or not (an id is never reused)."""
+    p = lanes_dir() / f"{lane}{LOG}"
+    try:
+        lines = read_log(p)[0] if p.is_file() else []
+    except (OSError, ValueError) as e:
+        msg = f"cannot read {p} ({e}): fix it, then rerun; {nothing}"
+        raise Refuse(msg) from e
+    return len(
+        {d["ask"] for d in lines if d.get("kind") == "gate" and isinstance(d.get("ask"), str)}
+    )
+
+
+def _agent_declared() -> str:
+    """The agent variable this process's environment sets (AGENT_DECLARED's check), else ""."""
+    return next((f"{k}={os.environ[k]}" for k in AGENT_DECLARED if os.environ.get(k)), "")
+
+
+@dataclass(frozen=True)
+class Answered:
+    """What an answer that passed did (inbox #answering): its comment's link or why none, whether
+    the supervisor was woken (pane) or why not, and whether the director was told or why not."""
+
+    ask: Ask
+    comment: str
+    comment_error: str
+    woken: str
+    not_reached: str
+    director: str
+
+
+def _one_line(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _comment_text(a: Ask, words: str, at: dt.datetime) -> str:
+    """The comment on the ask's issue, as a ruling is written (issue-lifecycle #gates-tier-ruling):
+    the time, what the ask was about, the owner's words quoted line by line."""
+    quoted = "\n".join(f"> {ln}".rstrip() for ln in words.splitlines())
+    return (
+        f"Owner answer ({at:%Y-%m-%d %H:%M} UTC, in the terminal), to ask {a.id}, the question "
+        f"raised for lane {a.lane}: {a.fields.title}\n\n{quoted}\n\n"
+        "Recorded with `octo-feather-inbox answer`.\n"
+    )
+
+
+def _comment(a: Ask, text: str) -> tuple[str, str]:
+    """TEXT posted on A's issue with the tracker skill recorded at the raise: (link, "") or ("",
+    why not)."""
+    try:
+        out = tracker_calls.tracker(
+            "issue-comment",
+            a.effects.issue,
+            "--body-file",
+            "-",
+            err=Refuse,
+            skill=a.effects.tracker,
+            env={"GH_REPO": a.effects.repo},
+            stdin=text,
+        )
+    except Refuse as e:
+        return "", str(e)
+    link = out.strip()
+    if not re.fullmatch(r"https?://\S+", link):
+        return "", f"issue-comment printed {out[:200]!r}, no link"
+    return link, ""
+
+
+def _send(pane: str, msg: str) -> str:
+    """MSG to PANE with this kit's herdr-say, bounded as the post-merge routine's sends
+    (post_merge._say); "" when delivered, else why not."""
+    import post_merge  # noqa: PLC0415 (heavy: only an answer that passed sends)
+
+    path = os.environ.get("PATH", "")
+    if not path.startswith(f"{ASSETS}{os.pathsep}"):
+        os.environ["PATH"] = f"{ASSETS}{os.pathsep}{path}"
+    try:
+        p = post_merge._say(pane, msg)  # noqa: SLF001  # pyright: ignore[reportPrivateUsage] (reused)
+    except FileNotFoundError:
+        return "herdr-say not found"
+    if p is None:
+        return f"herdr-say gave no answer within {post_merge.TELL_BOUND + post_merge.TELL_GRACE}s"
+    if p.returncode:
+        said = (p.stderr or p.stdout).strip().splitlines()
+        return said[-1][:300] if said else f"herdr-say exit {p.returncode}"
+    return ""
+
+
+def _supervisor(lane: str) -> tuple[str, str]:
+    """LANE's supervisor pane, read from its record now (it moves on a resume): (pane, "") or
+    ("", why none)."""
+    try:
+        pane = _lane_record(lane, "not woken").get("supervisor")
+    except Refuse as e:
+        return "", str(e)
+    if isinstance(pane, str) and pane:
+        return pane, ""
+    return "", f"lane {lane} names no supervisor"
+
+
+def _director() -> tuple[str, str]:
+    """The director's pane (director.toml): (pane, "") or ("", why none)."""
+    p = lanes_dir().parent / "director.toml"
+    try:
+        pane = tomllib.loads(p.read_text(encoding="utf-8")).get("pane")
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+        return "", f"{p} unread ({type(e).__name__})"
+    return (pane, "") if isinstance(pane, str) and pane else ("", f"{p} names no pane")
+
+
+def answer_words(aid: str, words: str) -> Answered:
+    """The owner's WORDS as the answer to question AID (inbox #answering): refused from an agent's
+    pane, or once AID is not open, nothing recorded. Else, under the lock, the comment posted and
+    the answer recorded; then the supervisor woken and the director told, one fixed line each."""
+    found, _ = asks()
+    a = find(found, aid)
+    who = _agent_declared()
+    if who:
+        msg = (
+            f"only the owner answers an ask: this pane declares an agent ({who}); ask {aid} is "
+            f"{'still open' if a.state == 'open' else a.state}, nothing recorded"
+        )
+        raise Refuse(msg)
+    with _locked():
+        a = find(asks()[0], aid)
+        if a.state != "open":
+            said = _one_line(str(a.answer.get("answer") or a.answer.get("reason") or ""))
+            msg = f"ask {aid} is {a.state} already ({a.answer.get('at')}: {said}); nothing recorded"
+            raise Refuse(msg)
+        if a.gate != "question":
+            msg = f"ask {aid} is a {a.gate} ask, answered by name, not in words; nothing recorded"
+            raise Refuse(msg)
+        at = now()
+        link, why = _comment(a, _comment_text(a, words, at))
+        line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
+        line |= {"event": "answered", "answer": words, "by": "owner", "via": "terminal"}
+        line |= {"how": "words", "comment": link, "comment_error": why}
+        _append(a.lane, line)
+        a.state, a.answer = "answered", line
+    pane, not_reached = _supervisor(a.lane)
+    wake = (
+        f"inbox: the owner answered ask {aid} ({a.fields.kind}: {_one_line(a.fields.title)}) in "
+        f'words: "{_one_line(words)}"; check the live state before acting on it; the whole ask: '
+        f"octo-feather-inbox show {aid}"
+    )
+    not_reached = not_reached or _send(pane, wake)
+    woke = "woken" if not not_reached else f"not reached ({not_reached})"
+    director, told = _director()
+    line_d = (
+        f"inbox: the owner answered ask {aid}, the question for lane {a.lane}; supervisor {woke}"
+    )
+    told = told or _send(director, line_d)
+    return Answered(a, link, why, "" if not_reached else pane, not_reached, told)
