@@ -777,8 +777,8 @@ gate-budget.toml (the kit's defaults), else the spec's (usage_reserve 0.1, lane_
 unset); no environment variable or flag sets them. The kit's template, <install>/box.template.toml, lists each with
 its default and meaning, commented out, so a copy changes nothing; its header says how to put it in place. Each line
 below names each value's source: `box file <path>`, `kit default <install>/gate-budget.toml`, or `kit default
-(#lanes-start; <why>)` when gate-budget.toml has none, is no TOML or holds no such value. A box file that cannot be
-read or is no TOML, or holds a setting not among those three or one of the wrong kind or range (usage_reserve a share
+(#lanes-start; <why>)` when gate-budget.toml has none, is no TOML or holds no such value. A box file (validated by the
+kit's locked jsonschema against schemas/box-settings.schema.json) that cannot be read or is no TOML, or holds a setting not among those three or one of the wrong kind or range (usage_reserve a share
 from 0 to below 1, lane_limit a whole number 0 or more, usage_brake_off_until an ISO 8601 string or a TOML date-time
 in UTC's range), refuses the start before the room, exit 1, nothing made, in one line: `refused (settings): <box
 file>: <setting> '<value>' is no <what>; nothing made: set it as <example>, or remove it for the kit default, then

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "box-settings.schema.json",
+  "title": "${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml: the box's settings over the kit's defaults (issue-lifecycle spec #lanes-start)",
+  "description": "Validated by scripts/lane_brake.py (box) after tomllib parses the file, a TOML date-time carried as its ISO string: a setting not listed, or one of the wrong kind or range, refuses the lane start. Each setting, its default and meaning: box.template.toml.",
+  "type": "object",
+  "propertyNames": {"enum": ["usage_reserve", "lane_limit", "usage_brake_off_until"]},
+  "properties": {
+    "usage_reserve": {"description": "The share of the weekly limit kept back", "type": "number", "minimum": 0, "exclusiveMaximum": 1},
+    "lane_limit": {"description": "The box's working lanes at most", "type": "integer", "minimum": 0},
+    "usage_brake_off_until": {"description": "The usage refusal off until this time: an ISO 8601 time, read by lane_brake.instant", "type": "string"}
+  }
+}

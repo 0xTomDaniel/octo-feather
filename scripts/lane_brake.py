@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING, cast
 import tomllib
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import MalformedLineError, encode, read_log
+from kit_env import KIT, kit_python
 from post_merge import kit_install
 
 if TYPE_CHECKING:
@@ -396,7 +397,30 @@ def store(path: Path, r: Reading, clock: str) -> str | None:
 OFF = "usage_brake_off_until"  # the owner's dated switch-off of the usage refusal (#lanes-start)
 LIMIT_KEY, RESERVE_KEY = "lane_limit", "usage_reserve"
 KEYS = (RESERVE_KEY, LIMIT_KEY, OFF)  # the box's settings, the template's order (TEMPLATE)
-SPEC = {RESERVE_KEY: RESERVE, LIMIT_KEY: LIMIT}  # the spec's defaults (#lanes-start)
+# The box file's schema (quality spec #acceptance-edge-validated), checked by the kit's locked
+# jsonschema in the kit's project environment (kit_env.kit_python), as merge_ask.py checks gh's
+# answers: this module stays standard library only (AGENTS.md). BOX_VALIDATE prints the first
+# error's setting as JSON, {key}, so the refusal names it; nothing when the file holds.
+BOX_SCHEMA = KIT / "schemas" / "box-settings.schema.json"
+BOX_VALIDATE = """import json, sys, jsonschema
+schema = json.load(open(sys.argv[1], encoding="utf-8"))
+v = jsonschema.validators.validator_for(schema)
+v.check_schema(schema)
+for e in v(schema).iter_errors(json.loads(sys.stdin.read())):
+    path = list(e.absolute_path)
+    key = path[0] if path else e.instance  # no path: propertyNames' error, its instance the name
+    print(json.dumps({"key": key}))
+    break
+"""
+# What each setting must be, and the fix's example, as a refusal says them.
+FIX = {
+    RESERVE_KEY: ("is no share (a number from 0 to below 1)", f"{RESERVE_KEY} = {RESERVE}"),
+    LIMIT_KEY: ("is no count (a whole number, 0 or more)", f"{LIMIT_KEY} = {LIMIT}"),
+    OFF: (
+        "is no time (an ISO 8601 string or a TOML date-time, in UTC's range)",
+        f'{OFF} = "2026-12-13T12:00:00Z"',
+    ),
+}
 
 
 def shown(v: object) -> str:
@@ -431,44 +455,61 @@ def instant(v: object) -> tuple[dt.datetime | None, str]:
         return None, "is no time in UTC's range"
 
 
-# What the box file refuses of each setting (#lanes-start): what it must be, and the fix's example.
-CHECKS: dict[str, tuple[Callable[[object], bool], str, str]] = {
-    RESERVE_KEY: (share, "is no share (a number from 0 to below 1)", f"{RESERVE_KEY} = {RESERVE}"),
-    LIMIT_KEY: (count, "is no count (a whole number, 0 or more)", f"{LIMIT_KEY} = {LIMIT}"),
-    OFF: (
-        lambda v: instant(v)[0] is not None,
-        "is no time (an ISO 8601 string or a TOML date-time, in UTC's range)",
-        f'{OFF} = "2026-12-13T12:00:00Z"',
-    ),
-}
+@dataclass(frozen=True)
+class Box:
+    """The box file at PATH, validated (box): each setting it sets, None where it sets none."""
+
+    path: Path
+    usage_reserve: float | None = None
+    lane_limit: int | None = None
+    off: dt.datetime | None = None
+
+    @property
+    def source(self) -> str:
+        return f"box file {self.path}"
+
+    def given(self) -> dict[str, object]:
+        """Each setting the file sets, as the director log holds it (a time as its UTC stamp)."""
+        off = stamp(self.off) if self.off else None
+        v = {RESERVE_KEY: self.usage_reserve, LIMIT_KEY: self.lane_limit, OFF: off}
+        return {k: x for k, x in v.items() if x is not None}
+
+
+@dataclass(frozen=True)
+class Kit:
+    """The kit's defaults: the kit install's gate-budget.toml (PATH), its VALUES as tomllib read
+    them, UNREAD why it could not be read. Read leniently, as before the box file: a value that
+    is no such value is taken as none, its source saying why, and never refuses a start (for
+    usage_brake_off_until the spec's rule, #acceptance-lane-start-usage-off-ended). The reason
+    for these hand-written checks (share, count, instant): the kit's own committed file, which
+    the gate holds, read by a stdlib-only module."""
+
+    path: Path
+    values: dict[str, object]
+    unread: str = ""
+
+    def default(self, key: str, usable: Callable[[object], bool]) -> tuple[object | None, str]:
+        """KEY's value here when USABLE, and its source; else None and the spec default's
+        source, saying why."""
+        v = self.values.get(key)
+        if v is not None and usable(v):
+            return v, f"kit default {self.path}"
+        if self.unread:
+            why = f"{self.path} unreadable"
+        elif v is None:
+            why = f"none in {self.path}"
+        else:
+            why = f"{key} {shown(v)!r} in {self.path} {FIX[key][0]}"
+        return None, f"kit default (#lanes-start; {why})"
 
 
 @dataclass(frozen=True)
 class Settings:
-    """The box's settings (#lanes-start): the box file's (GIVEN, each checked) over the kit's
-    defaults (DEFAULTS, the kit install's gate-budget.toml, KIT; UNREAD why it could not be read),
-    then the spec's. A kit default that is no such value is taken as none, the source saying so."""
+    """The box's settings (#lanes-start): the box file's (BOX) over the kit's defaults (KIT),
+    then the spec's."""
 
-    box: Path
-    kit: Path
-    given: dict[str, object]
-    defaults: dict[str, object]
-    unread: str = ""
-
-    def pick(self, key: str) -> tuple[object, str]:
-        """KEY's value (RESERVE_KEY or LIMIT_KEY) and where it came from."""
-        if key in self.given:
-            return self.given[key], f"box file {self.box}"
-        v = self.defaults.get(key)
-        if v is not None and CHECKS[key][0](v):
-            return v, f"kit default {self.kit}"
-        if self.unread:
-            why = f"{self.kit} unreadable"
-        elif v is None:
-            why = f"none in {self.kit}"
-        else:
-            why = f"{key} {shown(v)!r} in {self.kit} {CHECKS[key][1]}"
-        return SPEC[key], f"kit default (#lanes-start; {why})"
+    box: Box
+    kit: Kit
 
 
 def box_path(env: Mapping[str, str]) -> Path:
@@ -477,66 +518,131 @@ def box_path(env: Mapping[str, str]) -> Path:
     return Path(base).expanduser() / BOX
 
 
+def validated(given: dict[str, object]) -> tuple[str, bool] | None:
+    """GIVEN, the box file as tomllib parsed it, against BOX_SCHEMA: None when it holds; else the
+    setting at fault (one the schema does not list, or one of the wrong kind or range), False; or
+    why it could not be validated, True."""
+    # As JSON for the schema: a TOML date-time its ISO string, another TOML time (a local date
+    # or time) a string no time parses, a NaN or an infinity a string, so no number.
+    doc = {
+        k: repr(v) if isinstance(v, float) and not math.isfinite(v) else v for k, v in given.items()
+    }
+    text = json.dumps(
+        doc, default=lambda o: o.isoformat() if isinstance(o, dt.datetime) else f"TOML {o!r}"
+    )
+    try:
+        p = kit_python("-c", BOX_VALIDATE, str(BOX_SCHEMA), stdin=text, capture=True)
+    except OSError as e:
+        return f"cannot run uv ({e})", True
+    if p.returncode:
+        return "; ".join(p.stderr.strip().splitlines())[:300] or f"exit {p.returncode}", True
+    if not p.stdout.strip():
+        return None
+    e = cast("dict[str, object]", json.loads(p.stdout))  # BOX_VALIDATE's own line
+    return str(e["key"]), False
+
+
+def box(path: Path, keys: str) -> Box | Refused:
+    """The box file at PATH parsed (tomllib), validated once (BOX_SCHEMA) and typed (Box); no
+    file, Box with none set. Refused naming the file, the setting and the fix (KEYS: where the
+    settings are listed) on a file that is no TOML or cannot be read, a setting it does not know,
+    or one of the wrong kind or range."""
+    head = f"refused (settings): {path}"
+    try:
+        given: dict[str, object] = tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return Box(path)
+    except (OSError, ValueError) as e:
+        why = f"{type(e).__name__}: {' '.join(str(e).split())[:200]}"
+        return Refused(
+            f"{head} is no TOML settings file ({why}); nothing made: fix it or remove it, then"
+            f" rerun ({keys})"
+        )
+
+    def bad(k: str) -> Refused:
+        if k not in FIX:
+            return Refused(
+                f"{head}: unknown setting {k!r}; nothing made: remove it or correct its name"
+                f" ({', '.join(KEYS)}), then rerun ({keys})"
+            )
+        what, example = FIX[k]
+        return Refused(
+            f"{head}: {k} {shown(given[k])!r} {what}; nothing made: set it as {example}, or remove"
+            f" it for the kit default, then rerun ({keys})"
+        )
+
+    fault = validated(given)
+    if fault is not None and fault[1]:
+        return Refused(
+            f"{head} not validated against {BOX_SCHEMA} ({fault[0]}); nothing made: fix the cause"
+            f" or remove the file, then rerun ({keys})"
+        )
+    if fault is not None:
+        return bad(fault[0])
+    off = instant(given[OFF])[0] if OFF in given else None
+    if OFF in given and off is None:
+        return bad(OFF)
+    reserve_ = cast("float | None", given.get(RESERVE_KEY))  # valid above
+    limit = cast("float | None", given.get(LIMIT_KEY))  # an integer above, 12.0 as 12
+    return Box(
+        path,
+        None if reserve_ is None else float(reserve_),
+        None if limit is None else int(limit),
+        off,
+    )
+
+
 def settings(env: Mapping[str, str]) -> Settings | Refused:
-    """The box's settings on ENV (Settings); Refused, naming the file, the setting and the fix, when
-    the box file is no TOML or cannot be read, or holds a setting it does not know or one of the
-    wrong kind or range (CHECKS). No box file is the defaults."""
+    """The box's settings on ENV (Settings), or the box file's refusal (box)."""
     install = kit_install()
-    kit, box = install / BUDGET, box_path(env)
-    defaults: dict[str, object] = {}
+    kit = install / BUDGET
+    values: dict[str, object] = {}
     unread = ""
     try:
-        defaults = tomllib.loads(kit.read_text(encoding="utf-8"))
+        values = tomllib.loads(kit.read_text(encoding="utf-8"))
     except FileNotFoundError:
         pass
     except (OSError, ValueError) as e:
         unread = f"{type(e).__name__}: {' '.join(str(e).split())[:200]}"
     keys = f"the settings, their defaults and meanings: {install / TEMPLATE}"
-    try:
-        given: dict[str, object] = tomllib.loads(box.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        given = {}
-    except (OSError, ValueError) as e:
-        why = f"{type(e).__name__}: {' '.join(str(e).split())[:200]}"
-        return Refused(
-            f"refused (settings): {box} is no TOML settings file ({why}); nothing made: fix it or"
-            f" remove it, then rerun ({keys})"
-        )
-    for k, v in given.items():
-        if k not in CHECKS:
-            return Refused(
-                f"refused (settings): {box}: unknown setting {k!r}; nothing made: remove it or"
-                f" correct its name ({', '.join(KEYS)}), then rerun ({keys})"
-            )
-        ok, what, example = CHECKS[k]
-        if not ok(v):
-            return Refused(
-                f"refused (settings): {box}: {k} {shown(v)!r} {what}; nothing made: set it as"
-                f" {example}, or remove it for the kit default, then rerun ({keys})"
-            )
-    return Settings(box, kit, given, defaults, unread)
+    b = box(box_path(env), keys)
+    return b if isinstance(b, Refused) else Settings(b, Kit(kit, values, unread))
 
 
 def reserve(s: Settings) -> tuple[float, str]:
     """usage_reserve from the box's settings S, and where it came from."""
-    v, source = s.pick(RESERVE_KEY)
-    return float(cast("float", v)), source
+    if s.box.usage_reserve is not None:
+        return s.box.usage_reserve, s.box.source
+    v, source = s.kit.default(RESERVE_KEY, share)
+    return (RESERVE if v is None else float(cast("float", v))), source
+
+
+def lane_limit(s: Settings) -> tuple[int, str]:
+    """lane_limit from the box's settings S, and where it came from."""
+    if s.box.lane_limit is not None:
+        return s.box.lane_limit, s.box.source
+    v, source = s.kit.default(LIMIT_KEY, count)
+    return (LIMIT if v is None else cast("int", v)), source
 
 
 def off_until(s: Settings) -> tuple[dt.datetime | None, str, str]:
     """OFF from the box's settings S: its time and where it came from, and ''; or None, '' and why
     it does not apply ('' when unset), naming OFF."""
-    if OFF in s.given:  # checked (settings)
-        return instant(s.given[OFF])[0], f"box file {s.box}", ""
-    if s.unread:
-        return None, "", f"{s.kit} unreadable ({s.unread}): {OFF} not read, the brake applies"
-    v = s.defaults.get(OFF)
+    if s.box.off is not None:
+        return s.box.off, s.box.source, ""
+    if s.kit.unread:
+        return (
+            None,
+            "",
+            f"{s.kit.path} unreadable ({s.kit.unread}): {OFF} not read, the brake applies",
+        )
+    v = s.kit.values.get(OFF)
     if v is None:
         return None, "", ""
     t, what = instant(v)
     if t is None:
-        return None, "", f"{OFF} {shown(v)!r} in {s.kit} {what}: the brake applies"
-    return t, f"kit default {s.kit}", ""
+        return None, "", f"{OFF} {shown(v)!r} in {s.kit.path} {what}: the brake applies"
+    return t, f"kit default {s.kit.path}", ""
 
 
 def switch(s: Settings, now: dt.datetime) -> tuple[bool, str]:
@@ -553,14 +659,6 @@ def switch(s: Settings, now: dt.datetime) -> tuple[bool, str]:
     )
 
 
-def plain(key: str, v: object) -> object:
-    """V, KEY's value, as the director log holds it: a time as its UTC stamp."""
-    if key == OFF:
-        t = instant(v)[0]
-        return stamp(t) if t else None
-    return v
-
-
 def logged(s: Settings, env: Mapping[str, str]) -> list[str]:
     """Each setting of the box file S whose value differs from the last one the director log holds
     for it (none there: the kit's default), one line appended to the director log (DIRECTOR_LOG in
@@ -572,18 +670,15 @@ def logged(s: Settings, env: Mapping[str, str]) -> list[str]:
     except (OSError, ValueError, MalformedLineError) as e:
         return [f"settings: changes not logged: {log} unread ({type(e).__name__}: {e})"]
     said: list[str] = []
-    for k in KEYS:
-        if k not in s.given:
-            continue
+    for k, now in s.box.given().items():
         last = [x for x in lines if x.get("kind") == "setting" and x.get("key") == k]
         was = last[-1].get("value") if last else default(s, k)
-        now = plain(k, s.given[k])
         if now == was:
             continue
         at = stamp(dt.datetime.now(dt.timezone.utc))
         line = {"at": at, "kind": "setting", "key": k, "value": now, "previous": was}
-        line["file"] = str(s.box)
-        change = f"{k} {unset(was)} -> {unset(now)} (box file {s.box})"
+        line["file"] = str(s.box.path)
+        change = f"{k} {unset(was)} -> {unset(now)} ({s.box.source})"
         try:
             log.parent.mkdir(parents=True, exist_ok=True)
             with log.open("a", encoding="utf-8") as f:
@@ -597,11 +692,11 @@ def logged(s: Settings, env: Mapping[str, str]) -> list[str]:
 
 def default(s: Settings, key: str) -> object:
     """KEY's value without the box file (the kit's default), as the director log holds it."""
-    kit = replace(s, given={})
+    kit = replace(s, box=Box(s.box.path))
     if key == OFF:
         t = off_until(kit)[0]
         return stamp(t) if t else None
-    return kit.pick(key)[0]
+    return reserve(kit)[0] if key == RESERVE_KEY else lane_limit(kit)[0]
 
 
 def unset(v: object) -> str:
@@ -650,7 +745,7 @@ def over(said: Said, s: Settings) -> str | None:
     return (
         f"over {pct(line)} (reserve {pct(keep)}, usage_reserve from {source}); no lane started,"
         f" nothing made: wait for the reset at {stamp(max(resets))}, or change usage_reserve in"
-        f" {s.box}"
+        f" {s.box.path}"
     )
 
 
@@ -768,15 +863,14 @@ def brake(env: Mapping[str, str]) -> Verdict:
     if isinstance(s, Refused):
         return s
     changed = logged(s, env)
-    v, source = s.pick(LIMIT_KEY)
-    limit = cast("int", v)
+    limit, source = lane_limit(s)
     keys, resting = open_lanes(env)
     if len(keys) >= limit:
         verdict: Verdict = Refused(
             f"refused (room): {len(keys)} of {limit} lanes working (lane_limit {limit} from"
             f" {source}): {', '.join(keys) or 'none'}; {len(resting)} parked, not counted; nothing"
             " made: archive a lane (octo-feather-lane archive NAME) or raise lane_limit in"
-            f" {s.box}, then rerun"
+            f" {s.box.path}, then rerun"
         )
     else:
         verdict = usage(env, s)

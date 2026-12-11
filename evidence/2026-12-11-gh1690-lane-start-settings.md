@@ -36,3 +36,15 @@ config and target. `<scratch>` below is the run's scratch/lane-start.
   no change said; the director log's setting lines exactly `{"kind": "setting", "key": "usage_reserve", "value":
   0.2, "previous": 0.1, "file": "<box.toml>"}` and `{"kind": "setting", "key": "lane_limit", "value": 12,
   "previous": 10, "file": "<box.toml>"}`. PASS.
+
+## Rerun after review (box.toml validated by the kit's jsonschema; worked literals), head 5d235796 + drive env
+
+The same command: `drive lane-start PASS`, `run PASS`, exit 0. Evidence records: settings-file
+20261211T131309Z-cdb3be07, settings-template 20261211T131310Z-36fca3f3, settings-bad 20261211T131311Z-6a29a7e8,
+settings-logged 20261211T131311Z-ee06b5fb. The first rerun failed every settings case with `refused (settings): ...
+not validated against .../schemas/box-settings.schema.json (kit install ...'s environment is behind its lock ...)`:
+the drive's scratch HOME held no uv cache and no mise tools, so `uv` could not run offline; the drive's director now
+gets the caller's MISE_DATA_DIR, MISE_CACHE_DIR, UV_CACHE_DIR and UV_PYTHON_INSTALL_DIR, as a box's director has them
+and as testkit's tool_homes gives a scenario. The settings-template case now expects today's defaults as literals:
+`room: 6 of 10 lanes working, 7 parked (lane_limit from kit default ...)`, `under 90% (reserve 10%, usage_reserve
+from kit default ...); usage brake off until 2026-12-13T12:00:00Z (usage_brake_off_until from kit default ...)`.
