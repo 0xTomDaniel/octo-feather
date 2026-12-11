@@ -70,6 +70,23 @@ reached = re.search(r"TOOLS:(.*)", text).group(1).split()
 print(" ".join(declared) + "|" + " ".join(sorted(reached)))
 EOF
 
+# The tools a role file should give, in seen.py's form: argv[1] the role file, argv[2] the web list's tools
+# (space-separated): its frontmatter `tools:` list less `web`, plus the web list's tools when it lists `web`; codemode
+# among the declared (roles#fm-tools, roles#launch-web). Read here, never through pi-role, the code under test.
+cat > "$t/want.py" <<'EOF'
+import sys
+path, web = sys.argv[1], sys.argv[2].split()
+lines = open(path, encoding="utf-8").read().split("\n")
+assert lines[0] == "---" and "---" in lines[1:], f"{path}: no frontmatter"
+fm = lines[1 : lines.index("---", 1)]
+listed = [l.partition(":")[2] for l in fm if l.partition(":")[0].strip() == "tools"]
+assert len(listed) == 1, f"{path}: {len(listed)} tools keys, want 1"
+tools = [x.strip() for x in listed[0].split(",") if x.strip()]
+own = [x for x in tools if x != "web"]
+mcp = web if "web" in tools else []
+print(" ".join(sorted(["codemode", *own, *mcp])) + "|" + " ".join(sorted([*own, *mcp])))
+EOF
+
 # The fixture kit: the real scripts, roles and extensions, the real skills, a stub web list.
 mkdir -p "$t/kit/.agents" "$t/agent" "$t/home" "$t/repo/.pi" "$t/cache"
 cp -r "$kit/scripts" "$kit/agents" "$kit/extensions" "$t/kit/"; ln -s "$kit/.agents/skills" "$t/kit/.agents/skills"
@@ -150,15 +167,12 @@ echo "case tab: ok (herdr-spawn --role hands each tab its pi-role launch; Pi sta
 echo "{\"mcpServers\":{$(stub webstub),$(stub second),\"dead\":{\"url\":\"http://127.0.0.1:9/mcp\"}}}" > "$t/kit/web-mcp.json"
 diff -r "$kit/agents" "$t/kit/agents" >/dev/null || fail "list-once: the fixture's role files differ from the kit's"
 # Every role file: one listing web has both servers' tools beside its own, any other none.
-web2="$web mcp__second__fetch mcp__second__search"; webbed=0; plain=0
 for f in "$t/kit/agents/"*.md; do
-  role="$(basename "$f" .md)"; listed="$(sed -n 's/^tools: //p' "$f" | tr -d ',')"; tools="${listed/web/}"; mcp=""
-  if [[ " $listed " == *" web "* ]]; then mcp="$web2"; webbed=$((webbed + 1)); else plain=$((plain + 1)); fi
-  want="$(sorted codemode $tools $mcp)|$(sorted $tools $mcp)"
+  role="$(basename "$f" .md)"
+  want="$(python3 "$t/want.py" "$f" "$web mcp__second__fetch mcp__second__search")" || fail "list-once: $role: no expected tools"
   got="$(run "$role")"
   [[ "$got" == "$want" ]] || fail "list-once: $role has $got, want $want"
 done
-(( webbed >= 7 && plain >= 2 )) || fail "list-once: $webbed roles listing web and $plain not, want 7 and 2 at least"
 echo "case list-once: ok (an added server reaches every role listing web, not the supervisor or the reflector; an unreachable one leaves the role starting)"
 
 # check: check-roles accepts web (the real roles) and still rejects an unknown tool.

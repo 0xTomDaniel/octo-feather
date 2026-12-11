@@ -211,10 +211,11 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple, TypeVar, cast
 
 import tomllib
 from testkit import HERE, ROOT, Ran, Scratch, kit, kit_locked, main, unroute
+from testkit.jsonwalk import at, seq
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -506,7 +507,7 @@ def started(s: Scratch) -> None:  # noqa: PLR0915 (one start, each observation s
     assert sup["env"]["OCTO_FEATHER_ROLE"] == "supervisor", sup
     assert [p for p, g in agents.items() if g["workspace_id"] == sup["workspace_id"]] == [pane]
     lane_ws = workspace_view(s, sup["workspace_id"])[0]
-    assert [(w["label"], w["tab_count"]) for w in lane_ws] == [("gh905", 1)], lane_ws
+    assert [(w.label, w.tab_count) for w in lane_ws] == [("gh905", 1)], lane_ws
     show(
         f"workspace gh905 ({sup['workspace_id']}) holds supervisor gh905 at {pane}, tab supervisor"
     )
@@ -550,11 +551,64 @@ def started(s: Scratch) -> None:  # noqa: PLR0915 (one start, each observation s
     show(f"director log: one prod line {prods[0]}")
 
 
-def workspace_view(s: Scratch, w: str) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    """Herdr's view of workspace W, through `herdr`: its `workspace list` entry and its panes."""
-    spaces = json.loads(s.run(["herdr", "workspace", "list"]).out)["result"]["workspaces"]
-    panes = json.loads(s.run(["herdr", "pane", "list", "--workspace", w]).out)["result"]["panes"]
-    return [x for x in spaces if x["workspace_id"] == w], panes
+class Space(NamedTuple):
+    """One `herdr workspace list` entry."""
+
+    workspace_id: str
+    label: str
+    tab_count: int
+
+
+class Pane(NamedTuple):
+    """One `herdr pane list` pane: PaneInfo's required fields."""
+
+    pane_id: str
+    tab_id: str
+    workspace_id: str
+    agent_status: str
+    terminal_id: str
+    focused: bool
+    revision: int
+
+
+X = TypeVar("X", str, int, bool)
+
+
+def typed(v: object, t: type[X], where: str) -> X:
+    """V, a JSON value of type T exactly (a bool is no int); else fails naming WHERE."""
+    assert type(v) is t, f"{where}: not a JSON {t.__name__}: {v!r}"
+    return cast("X", v)
+
+
+def workspace_view(s: Scratch, w: str) -> tuple[list[Space], list[Pane]]:
+    """Herdr's view of workspace W, through `herdr`, each answer walked and typed
+    (testkit.jsonwalk): its `workspace list` entry and its panes."""
+    where = "herdr workspace list"
+    out = json.loads(s.run(["herdr", "workspace", "list"]).out)
+    spaces = [
+        Space(
+            typed(at(x, "workspace_id", where=where), str, where),
+            typed(at(x, "label", where=where), str, where),
+            typed(at(x, "tab_count", where=where), int, where),
+        )
+        for x in seq(at(out, "result", "workspaces", where=where))
+    ]
+    where = f"herdr pane list --workspace {w}"
+    out = json.loads(s.run(["herdr", "pane", "list", "--workspace", w]).out)
+    panes = [
+        Pane(
+            typed(at(x, "pane_id", where=where), str, where),
+            typed(at(x, "tab_id", where=where), str, where),
+            typed(at(x, "workspace_id", where=where), str, where),
+            typed(at(x, "agent_status", where=where), str, where),
+            typed(at(x, "terminal_id", where=where), str, where),
+            typed(at(x, "focused", where=where), bool, where),
+            typed(at(x, "revision", where=where), int, where),
+        )
+        for x in seq(at(out, "result", "panes", where=where))
+    ]
+    assert all(p.workspace_id == w for p in panes), panes
+    return [x for x in spaces if x.workspace_id == w], panes
 
 
 def unicode_title(s: Scratch) -> None:
