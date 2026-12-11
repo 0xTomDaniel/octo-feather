@@ -13,7 +13,9 @@ Gate lines without an `ask` id (hand-written before this module) are not asks: i
 archived takes its log, and its asks, out of lanes/. Every read-check-append holds one flock,
 `$(octo-feather-state)/inbox.lock`: the first answer that passes wins.
 
-Seam: `asks()` (every ask on record), `raise_question(...)`, `answer_words(...)`. Standard library
+Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
+`find(asks, id)`, `raise_question(...)`, `answer_words(...)`, `now()` (the clock ages are read
+against). Standard library
 only (AGENTS.md Rules, kit scripts); how a command finds this module: scripts/correction_lanes.py.
 """
 
@@ -196,12 +198,12 @@ def now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
-def stamp(t: dt.datetime) -> str:
+def _stamp(t: dt.datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @contextlib.contextmanager
-def locked() -> Generator[None]:
+def _locked() -> Generator[None]:
     """The inbox's one lock, held around a read-check-append."""
     with (lanes_dir().parent / "inbox.lock").open("a") as held:
         fcntl.flock(held, fcntl.LOCK_EX)
@@ -213,7 +215,7 @@ def _append(lane: str, line: dict[str, object]) -> None:
         log.write(encode(line) + "\n")
 
 
-def lane_record(lane: str, nothing: str) -> dict[str, object]:
+def _lane_record(lane: str, nothing: str) -> dict[str, object]:
     """LANE's open record (lanes/LANE.toml); refused, saying NOTHING, when absent or unreadable."""
     p = lanes_dir() / f"{lane}.toml"
     if not NAME.fullmatch(lane) or not p.is_file():
@@ -226,30 +228,42 @@ def lane_record(lane: str, nothing: str) -> dict[str, object]:
         raise Refuse(msg) from e
 
 
-def raise_question(lane: str, title: str, why: list[str], evidence: list[str]) -> tuple[Ask, bool]:
-    """The director's question in the name of LANE's supervisor (inbox #who-raises), raised: the
-    ask and True; the same question already open: that ask and False. Refused outside the
-    director's pane, or for a lane with no record, nothing raised."""
+@dataclass(frozen=True)
+class Raised:
+    """A raise's outcome: the ask, whether it is new (else the same one already open), and the
+    pane of the supervisor who waits, as its lane record names it now."""
+
+    ask: Ask
+    new: bool
+    pane: str
+
+
+def raise_question(lane: str, title: str, why: list[str], evidence: list[str]) -> Raised:
+    """The director's question TITLE (one line: whitespace runs made one space) in the name of
+    LANE's supervisor (inbox #who-raises), raised, or the same question already open. Refused
+    outside the director's pane, or for a lane with no record, nothing raised."""
     nothing = "no question raised"
     director_only("raises a question to the owner", nothing)
-    rec = lane_record(lane, nothing)
+    rec = _lane_record(lane, nothing)
     got = {k: rec.get(k) for k in ("supervisor", "issue", "repository")}
     miss = [k for k, v in got.items() if not isinstance(v, str) or not v]
     if miss:
         msg = f"lane record {lane}.toml has no {', '.join(miss)} (comms #lane-record); {nothing}"
         raise Refuse(msg)
+    title, pane = _one_line(title), str(got["supervisor"])
     effects = Effects(
         tracker_calls.tracker_skill(Refuse),
         tracker_calls.parent_key(str(got["issue"]), err=Refuse),
         str(got["repository"]),
     )
-    with locked():
+    with _locked():
         found, _ = asks()
         mine = [a for a in found if a.lane == lane]
         for a in mine:
             if a.state == "open" and a.gate == "question" and a.fields.title == title:
-                return a, False  # the same ask raised twice is one ask (inbox #ask-life)
-        at = stamp(now())
+                # the same ask raised twice is one ask (inbox #ask-life)
+                return Raised(a, new=False, pane=pane)
+        at = _stamp(now())
         fields = Fields(
             "question", effects.repo, lane, [lane], title, why, evidence, {"words": True}, at
         )
@@ -258,7 +272,7 @@ def raise_question(lane: str, title: str, why: list[str], evidence: list[str]) -
         line |= {"event": "raised", "answer": "", "by": "director", "fields": fields.json()}
         line["effects"] = {"tracker": effects.tracker, "issue": effects.issue, "repo": effects.repo}
         _append(lane, line)
-        return Ask(aid, lane, "question", fields, effects), True
+        return Raised(Ask(aid, lane, "question", fields, effects), new=True, pane=pane)
 
 
 def _taken(lane: str, nothing: str) -> int:
@@ -274,7 +288,7 @@ def _taken(lane: str, nothing: str) -> int:
     )
 
 
-def agent_declared() -> str:
+def _agent_declared() -> str:
     """The agent variable this process's environment sets (AGENT_DECLARED's check), else ""."""
     return next((f"{k}={os.environ[k]}" for k in AGENT_DECLARED if os.environ.get(k)), "")
 
@@ -292,11 +306,11 @@ class Answered:
     director: str
 
 
-def one_line(text: str) -> str:
+def _one_line(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def comment_text(a: Ask, words: str, at: dt.datetime) -> str:
+def _comment_text(a: Ask, words: str, at: dt.datetime) -> str:
     """The comment on the ask's issue, as a ruling is written (issue-lifecycle #gates-tier-ruling):
     the time, what the ask was about, the owner's words quoted line by line."""
     quoted = "\n".join(f"> {ln}".rstrip() for ln in words.splitlines())
@@ -329,7 +343,7 @@ def _comment(a: Ask, text: str) -> tuple[str, str]:
     return link, ""
 
 
-def say(pane: str, msg: str) -> str:
+def _send(pane: str, msg: str) -> str:
     """MSG to PANE with this kit's herdr-say, bounded as the post-merge routine's sends
     (post_merge._say); "" when delivered, else why not."""
     import post_merge  # noqa: PLC0415 (heavy: only an answer that passed sends)
@@ -353,7 +367,7 @@ def _supervisor(lane: str) -> tuple[str, str]:
     """LANE's supervisor pane, read from its record now (it moves on a resume): (pane, "") or
     ("", why none)."""
     try:
-        pane = lane_record(lane, "not woken").get("supervisor")
+        pane = _lane_record(lane, "not woken").get("supervisor")
     except Refuse as e:
         return "", str(e)
     if isinstance(pane, str) and pane:
@@ -377,40 +391,40 @@ def answer_words(aid: str, words: str) -> Answered:
     the answer recorded; then the supervisor woken and the director told, one fixed line each."""
     found, _ = asks()
     a = find(found, aid)
-    who = agent_declared()
+    who = _agent_declared()
     if who:
         msg = (
             f"only the owner answers an ask: this pane declares an agent ({who}); ask {aid} is "
             f"{'still open' if a.state == 'open' else a.state}, nothing recorded"
         )
         raise Refuse(msg)
-    with locked():
+    with _locked():
         a = find(asks()[0], aid)
         if a.state != "open":
-            said = one_line(str(a.answer.get("answer") or a.answer.get("reason") or ""))
+            said = _one_line(str(a.answer.get("answer") or a.answer.get("reason") or ""))
             msg = f"ask {aid} is {a.state} already ({a.answer.get('at')}: {said}); nothing recorded"
             raise Refuse(msg)
         if a.gate != "question":
             msg = f"ask {aid} is a {a.gate} ask, answered by name, not in words; nothing recorded"
             raise Refuse(msg)
         at = now()
-        link, why = _comment(a, comment_text(a, words, at))
-        line: dict[str, object] = {"at": stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
+        link, why = _comment(a, _comment_text(a, words, at))
+        line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
         line |= {"event": "answered", "answer": words, "by": "owner", "via": "terminal"}
         line |= {"how": "words", "comment": link, "comment_error": why}
         _append(a.lane, line)
         a.state, a.answer = "answered", line
     pane, not_reached = _supervisor(a.lane)
     wake = (
-        f"inbox: the owner answered ask {aid} ({a.fields.kind}: {one_line(a.fields.title)}) in "
-        f'words: "{one_line(words)}"; check the live state before acting on it; the whole ask: '
+        f"inbox: the owner answered ask {aid} ({a.fields.kind}: {_one_line(a.fields.title)}) in "
+        f'words: "{_one_line(words)}"; check the live state before acting on it; the whole ask: '
         f"octo-feather-inbox show {aid}"
     )
-    not_reached = not_reached or say(pane, wake)
+    not_reached = not_reached or _send(pane, wake)
     woke = "woken" if not not_reached else f"not reached ({not_reached})"
     director, told = _director()
     line_d = (
         f"inbox: the owner answered ask {aid}, the question for lane {a.lane}; supervisor {woke}"
     )
-    told = told or say(director, line_d)
+    told = told or _send(director, line_d)
     return Answered(a, link, why, "" if not_reached else pane, not_reached, told)

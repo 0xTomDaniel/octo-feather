@@ -146,10 +146,9 @@ def cmd_raise(args: list[str]) -> int:
             "usage: octo-feather-inbox raise question LANE TITLE [--why TEXT]... [--evidence L]..."
         )
         raise Refuse(msg)
-    a, new = inbox.raise_question(args[1], inbox.one_line(args[2]), why, evidence)
-    pane = inbox.lane_record(a.lane, "").get("supervisor")
-    where = "is in" if new else "is already in"
-    out(f"inbox: question {a.id} {where} the owner's inbox; who waits: {who(a)} ({pane})")
+    r = inbox.raise_question(args[1], args[2], why, evidence)
+    where = "is in" if r.new else "is already in"
+    out(f"inbox: question {r.ask.id} {where} the owner's inbox; who waits: {who(r.ask)} ({r.pane})")
     return 0
 
 
