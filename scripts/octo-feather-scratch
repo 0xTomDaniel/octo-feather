@@ -237,6 +237,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import contextlib
+import errno
 import fcntl
 import functools
 import importlib.machinery
@@ -1042,6 +1043,16 @@ def label(cg: str, attr: str) -> str:
         return ""
 
 
+def factory_of(cg: str) -> str | None:
+    """The factory dir on kit scope CG (herdr_scope.py FACTORY_ATTR), '' when none is written (a
+    kit before #1707, or no label readable); None once CG is gone, its scope ended since the walk
+    found it (Memory admission)."""
+    try:
+        return os.getxattr(f"{CGROUP}{cg}", herdr_scope().FACTORY_ATTR).decode(errors="replace")
+    except OSError as e:
+        return None if e.errno == errno.ENOENT else ""
+
+
 @dataclass(frozen=True)
 class Held:
     """A live kit scope: what it is (pane, agent name and role, or run kind), its need while it
@@ -1082,7 +1093,7 @@ def kit_scopes(cgs: list[Cgroup], window: int) -> list[Held]:
     for c in cgs:
         unit = c.path.rsplit("/", 1)[-1]
         kit = AGENT_UNIT.fullmatch(unit) or RUN_KIND.fullmatch(unit)
-        if kit and (label(c.path, hs.FACTORY_ATTR) or mine) != mine:  # another world's
+        if kit and factory_of(c.path) not in ("", mine):  # another world's, or gone
             continue
         if AGENT_UNIT.fullmatch(unit):
             role, started = label(c.path, hs.ROLE_ATTR), label(c.path, hs.STARTED_ATTR)
