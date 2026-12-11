@@ -136,6 +136,20 @@ gate-budget.toml, none there (usage_carried's usage_reserve alone), so 7.
            nothing more stored, no gh call but the repository's (no ticket read, the stored
            issue still the malformed one), no Herdr call, nothing made.
 
+Seams (ticket #1667, recorded before any test): issue-lifecycle#acceptance-lane-start-room and
+#acceptance-lane-start-parked, `octo-feather-lane start`, the same stand-ins. The room counts
+working lanes only (the room line `room: <n> of 7 lanes working, <p> parked`); which lane is parked:
+`octo-feather-lane --help`, start. lanes() makes gh10 a resumed lane, its log's supervisor parked
+line naming an older pane than its record's, so working; parked() makes parked lanes, each its
+record's pane in its log's parked line (a top dir one named for its lane, a session's with no
+name), beside a worker's parked line.
+
+  started  besides its six working lanes, seven parked (the limit's worth): `room: 6 of 7 lanes
+           working, 7 parked` printed first, and the lane starts.
+  refused  besides its seven working lanes (gh10 the resumed one among them), two parked: the
+           refusal names 7 of 7 working and the working lanes' keys only, then `2 parked, not
+           counted`; nothing made, as before.
+
 Seam (ticket #1465, recorded before any test): prototyping#acceptance-build-context,
 `octo-feather-lane start`, the same Herdr stand-in; GitHub a tape, never the store: the start's
 reads (its repository, then open top-level issue 54 by issue-view) as realcase's gh answered
@@ -402,7 +416,7 @@ def keyless(s: Scratch, *outs: str) -> None:
     show(f"the key in no output and none of {len(paths)} state and Herdr files")
 
 
-ROOM = "room: {n} of 7 lanes open"
+ROOM = "room: {n} of 7 lanes working, 0 parked"
 
 
 def lanes(s: Scratch, n: int) -> list[str]:
@@ -418,16 +432,37 @@ def lanes(s: Scratch, n: int) -> list[str]:
     keys = [f"gh{10 + i}" for i in range(n - 2)]
     for k in keys:
         (top / f"{k}.toml").write_text('supervisor = "w9:p2"\n')
+    # gh10 resumed: parked at w9:p1, its record repointed since (octo-feather-start --resume)
+    old = {"at": "2026-12-01T00:00:00Z", "kind": "parked", "pane": "w9:p1", "name": "gh10"}
+    (top / "gh10.handoffs.jsonl").write_text(json.dumps(old | {"role": "supervisor"}) + "\n")
     for k in ("gh50", "gh51"):
         (session / f"{k}.toml").write_text('supervisor = "w9:p3"\n')
     return [*keys, "gh50 (session s2)", "gh51 (session s2)"]
 
 
+def parked(s: Scratch, n: int) -> None:
+    """N parked lanes in S's state (all but one in the top dir's lanes/, the last in session s2's),
+    each its supervisor's latest parked line naming its record's pane (the module's docstring, the
+    #1667 seams)."""
+    state = s.home / ".local" / "state" / "octo-feather"
+    for i in range(n):
+        top, k, pane = i < n - 1, f"gh{60 + i}", f"w8:p{i}"
+        d = state / "lanes" if top else state / "sessions" / "s2" / "lanes"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{k}.toml").write_text(f'supervisor = "{pane}"\n')
+        line = {"at": "2026-12-09T00:00:00Z", "kind": "parked", "pane": pane, "role": "supervisor"}
+        worker = {"at": "2026-12-09T01:00:00Z", "kind": "parked", "pane": "w8:p99"}
+        worker |= {"name": "implementer-1", "role": "implementer"}
+        lines = [line | {"name": k} if top else line, worker]
+        (d / f"{k}.handoffs.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
+
+
 def clear(s: Scratch, r: Ran, host: str) -> str:
-    """R, a start on the replayed recording at HOST, six lanes open, printed the room line, then
-    the usage line (CLEAR), and stored that one reading, the key nowhere; its other line."""
+    """R, a start on the replayed recording at HOST, six lanes working and seven parked, printed the
+    room line, then the usage line (CLEAR), and stored that one reading, the key nowhere; its other
+    line."""
     room, usage, out = r.out.split("\n")
-    assert room == ROOM.format(n=6), room
+    assert room == "room: 6 of 7 lanes working, 7 parked", room
     show(f"printed first: {room}")
     assert usage == CLEAR.format(host=host), usage
     show(f"then: {usage}")
@@ -442,6 +477,7 @@ def clear(s: Scratch, r: Ran, host: str) -> str:
 def started(s: Scratch) -> None:
     d, checkout, main_ = world(s)
     lanes(s, 6)
+    parked(s, 7)
     brief = s.root / "brief.md"
     brief.write_text(BRIEF)
     cmd = [kit("octo-feather-lane"), "start", "905", "--goal", TITLE, "--outcome", OUTCOME]
@@ -694,21 +730,22 @@ def sub_issue(s: Scratch) -> None:
 
 
 def full(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
-    """CMD, a start of 905 in CHECKOUT (Herdr world D), refused at seven open lanes (the module's
-    docstring, refused)."""
+    """CMD, a start of 905 in CHECKOUT (Herdr world D), refused at seven working lanes and two
+    parked besides (the module's docstring, refused)."""
     keys, budget = lanes(s, 7), s.root / "kit-install" / "gate-budget.toml"
+    parked(s, 2)
     asked, calls, before = s.root / "provider.log", len(s.gh.log()), readings(s).read_text()
     with replaying(s, RECORDED, "--log", str(asked)):
         r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
     want = (
-        f"refused (room): 7 of 7 lanes open (lane_limit 7, {budget}): {', '.join(keys)}; nothing"
-        " made: archive a lane (octo-feather-lane archive NAME) or raise lane_limit in"
-        f" {budget}, then rerun"
+        f"refused (room): 7 of 7 lanes working (lane_limit 7, {budget}): {', '.join(keys)}; 2"
+        " parked, not counted; nothing made: archive a lane (octo-feather-lane archive NAME) or"
+        f" raise lane_limit in {budget}, then rerun"
     )
     assert want in r.err, r.err
     assert "\n" not in r.err.strip(), r.err
     assert r.out == "", r.out
-    show(f"seven lanes open: exit 1, {r.err.strip()}")
+    show(f"seven lanes working, two parked: exit 1, {r.err.strip()}")
     assert not asked.exists(), asked.read_text()
     assert readings(s).read_text() == before
     show("the provider received no request; nothing more stored")
@@ -1101,7 +1138,8 @@ def help_(s: Scratch) -> None:
         "OCTO_FEATHER_NOW (an ISO time",
         "the override is ignored",
         "lane_limit in the kit install's gate-budget.toml (7 when unset)",
-        "`room: <n> of <limit> lanes open`",
+        "`room: <n> of <limit> lanes working, <p> parked`",
+        "the latest parked line for its supervisor",
         "`refused (room): ",
         "[--spec SPEC]...",
         "  Spec: <path>\n  Accepted commit: <sha> (<status file> on main)\n",
