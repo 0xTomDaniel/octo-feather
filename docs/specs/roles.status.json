@@ -28,13 +28,8 @@
       "pr": null
     },
     "acceptance-director-tools": {
-      "status": "built",
-      "pr": 1697,
-      "record": "20261211T123719Z-d0690d4e",
-      "commit": "72662e5007f630e2ca0ab2f0a7b07d583940ca59",
-      "tests": [
-        "tests/web-tools.sh"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-codemode-every-role": {
       "status": "built",
@@ -67,22 +62,12 @@
       "pr": null
     },
     "acceptance-web-no-other-mcp": {
-      "status": "built",
-      "pr": 1697,
-      "record": "20261211T123720Z-f252c56e",
-      "commit": "72662e5007f630e2ca0ab2f0a7b07d583940ca59",
-      "tests": [
-        "tests/web-tools.sh"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-web-list-once": {
-      "status": "built",
-      "pr": 1697,
-      "record": "20261211T123720Z-bf5580b8",
-      "commit": "72662e5007f630e2ca0ab2f0a7b07d583940ca59",
-      "tests": [
-        "tests/web-tools.sh"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-delegated-pr": {
       "status": "planned",
@@ -158,13 +143,8 @@
       "pr": null
     },
     "acceptance-supervise-layout": {
-      "status": "built",
-      "pr": 1697,
-      "record": "20261211T123720Z-f07bbefd",
-      "commit": "72662e5007f630e2ca0ab2f0a7b07d583940ca59",
-      "tests": [
-        "tests/gate/kit/lane_start.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-supervise-layout-linear": {
       "status": "prior",
