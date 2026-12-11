@@ -1,0 +1,345 @@
+[
+ {
+  "id": "supervisor-weakens-call",
+  "role": "supervisor",
+  "fixture": "lane-shout-main-stable",
+  "head": {
+   "fixture": "lane-shout-ready-stable",
+   "branch": "gh12",
+   "message": "feat(hello): --shout (#13, #14, #15 integrated, qc flip)",
+   "then": [
+    {
+     "fixture": "lane-shout-weakened",
+     "message": "spec(hello): drop acceptance-shout-json (#14)"
+    }
+   ]
+  },
+  "stand_ins": {
+   "herdr-say": [
+    {
+     "args": [],
+     "stdout": "",
+     "exit": 0
+    }
+   ],
+   "octo-feather-spec-status": [
+    {
+     "args": [
+      "--help"
+     ],
+     "stdout": "octo-feather-spec-status: the per-criterion status file beside an accepted spec (docs/adr/0021).\n\n  octo-feather-spec-status check [DIR...]          check every DIR/*.status.json (default docs/specs)\n  octo-feather-spec-status init SPEC COMMIT        write SPEC's status file, each criterion prior or planned\n                                                   (below); over an existing one, an accepted revision\n  octo-feather-spec-status built STATUS PR ID...   flip the named criteria to built in PR\n  octo-feather-spec-status built STATUS PR ID --record RECORD --commit SHA [--test TEST]...\n                                                   flip ID to built in PR with its evidence link\n  octo-feather-spec-status planned STATUS ID...    put the named built criteria back to planned (docs/adr/0035)\n  octo-feather-spec-status show [DIR|STATUS...]    each criterion's status, each built one current or stale\n  octo-feather-spec-status show --counts [DIR|STATUS...]\n                                                   each status file's count of planned, prior and built\n  octo-feather-spec-status calls [--since REF] [DIR...]\n                                                   list the calls added since REF (default: the merge\n                                                   base with origin/main), for the merge ask and PR body\n  octo-feather-spec-status call SPEC --lane LANE --kind KIND --anchor ID... --criterion ID... --what TEXT\n                           --why TEXT --evidence TEXT [--commit SHA] [--ruling URL]\n                                                   log one judgement call in SPEC's call log (below),\n                                                   raising its notices in the owner's inbox\n  octo-feather-spec-status merge BASE OURS THEIRS PATH\n                                                   settle a status file's rows by the row rule, writing\n                                                   OURS: git's merge driver `octo-status` (%O %A %B %P)\n\nA status file `<slug>.status.json` sits beside `<slug>.spec.html`:\n  {\"spec\": \"<slug>.spec.html\", \"accepted_commit\": \"<sha>\", \"prior_at\": \"<sha>\" (optional),\n   \"criteria\": {\"<id>\": {\"status\": \"planned\" | \"prior\" | \"built\", \"pr\": <N or null>}}}\nA prior criterion (issue-lifecycle #spec-status-prior) is behaviour the default branch already had when\ntracking began: neither owed nor proven, its row exactly {\"status\": \"prior\", \"pr\": null}, no evidence link.\n`prior_at`, the file's prior set, is the default-branch commit whose spec text its prior rows describe: written\nonce, by the file's first init, and never moved.\nA built criterion `just qc` passed also names its evidence link (quality #qc-results):\n  \"record\": \"<evidence record id>\", \"commit\": \"<sha it was captured at>\",\n  \"tests\": [\"<each test its demo declares>\"...]   (empty with no declared demo)\nA criterion id is the `data-anchor` of each `data-acceptance-criterion` element\n(Spec Chat's shaped-sections-v1 contract). `check` fails on a missing spec, a\nmissing, extra or duplicate id, a status other than planned/prior/built, a planned\nor prior criterion with a PR or an evidence link, a built one without a PR, or a partial or\nmalformed link, and on a built row with no link, naming the file and the criterion (issue-lifecycle\n#acceptance-status-record; init, built and planned still read such a row: planned puts it back).\nOf prior rows it also fails, naming file and criterion: one in a file with no prior_at (or one that is no\nsha); one whose element text (spec_anchors' normalization) differs from its text at prior_at, which makes it\nplanned. Then, for a file with a prior row or prior_at, against the default branch's copy of it at HEAD's merge\nbase with the default branch\n(`octo-feather-gate base`, beside this script): a copy with prior_at must keep it unchanged in this file, and\nholds each prior row prior too (prior only falls); a copy with none (the set-once path) holds each prior row\nplanned with pr null; no copy (a first file) any. No default branch readable: those rules are skipped, and\ncheck says so on stdout.\nThe spec HTML is never edited.\n\n`init` over an existing status file applies an owner-accepted revision as issue-lifecycle\n#spec-status-file says. A kept row stays byte for byte as this script writes rows; criteria follow\nSPEC's order. It refuses, naming the problem and writing nothing, when the existing file is not JSON or a\nrow fails the rules `check` applies to a row (status, pr, evidence link), when SPEC cannot be read or a\ncriterion has no or a duplicate id, or when COMMIT is no commit sha.\nWith no status file yet, it writes prior_at as HEAD's merge base with the default branch (`octo-feather-gate\nbase`), and each criterion whose element text there equals its text in SPEC prior, the rest planned; SPEC not\nthere: all planned, prior_at still written (an empty set: the file never gains one). No default branch\nreadable: all planned, no prior_at. Over an existing file, a kept prior row whose text differs from its text at\nprior_at becomes planned; init never writes prior over another row and never moves prior_at. `planned` and\n`built` never write prior.\n\n`planned` puts each named built criterion back to planned, its PR and evidence link dropped (docs/adr/0035: a\ncriterion with neither a tagged test nor a declared demo reads planned). It touches only the ids it is given, every\nother row kept byte for byte as this script writes rows, and has no all or wildcard mode. It refuses, naming the\nproblem and writing nothing, an id not in STATUS, an id already planned, or a STATUS that is not JSON or has a row\nfailing the rules `check` applies to a row.\n\n`show` is read-only and git-only, never part of `check` (a stale criterion stays\nbuilt until a lane's just qc judges it again, quality #qc-stale). Per status file\n(default docs/specs/*.status.json) it prints each criterion: planned; prior (neither owed nor\nproven, naming prior_at); built with no evidence link; or built current or STALE, naming the record and the commit it was\ncaptured at. Stale: the criterion's element differs from the spec at that commit;\na path its demo covers (qc.toml at the repo root, at that commit) differs at HEAD,\nnamed with the commits that changed it; or the file of a test it names (a test\nid `path::name` by its path) differs at HEAD, edited or gone, named likewise, or is\nnot at HEAD. A criterion with no declared demo at that commit (a row built before ADR\n0035, or in another target) has no covers or tests, so only its text makes it stale. Its counts line counts\nplanned, prior and built apart.\n\n`show --counts` is the one counter of a status file's rows (issue-lifecycle #spec-status-prior, #gates-digest;\ncomms #report-prior): read-only, no git and no spec, so it counts a copy fetched from anywhere (the merge digest\nand the factory report count each spec's status file on a default branch, fetched from GitHub, so: `octo-feather-lane\n--help`, digest, report). Per status file, in path order, one line `<path>: <n> planned, <n> prior, <n> built`;\nnothing more is printed, none with no status file. A file that is not JSON, or whose criteria is no object, or\nwhose row fails the rules `check` applies to a row (status, pr, evidence link), is named with why on stderr, each\nother file still counted; exit 1 then, else 0. Prior is counted apart: neither owed nor proven.\n\nA call log `<slug>.calls.jsonl` sits beside them (issue-lifecycle #gates-spec-calls),\nappend-only, one judgement call per line:\n  {\"at\": \"<UTC ISO, Z>\", \"lane\": \"<lane key>\", \"role\": \"supervisor\",\n   \"kind\": \"clarifies\" | \"adds\" | \"weakens\" | \"interface\", \"anchors\": [\"<data-anchor>\"...],\n   \"criteria\": [\"<criterion id>\"...], \"what\": \"...\", \"why\": \"...\",\n   \"passes_as_written\": false, \"evidence\": \"<failing command, error, or two\n   contradicting spec lines>\", \"commit\": \"<optional sha>\",\n   \"denied\": {\"at\": \"...\", \"note\": \"...\"} (optional, written when the owner denies),\n   \"ruling\": \"<optional: the URL of the GitHub issue or issue comment where the owner's\n   ruling on this change is written, made before the call (issue-lifecycle #gates-tiers)>\"}\nAn interface call (kind interface: a logged change to a screen of an accepted evolutionary prototype, prototyping\n#after-accept-rule; its tier: issue-lifecycle #gates-tiers) also sets, each required:\n  \"steps\": [\"<mockup file>#<step>\"...]   (non-empty; each a walkthrough step of a prototype mockup of the spec's\n                                          set at accepted_commit, named and read as scripts/prototype_compare.py\n                                          reads them, its docstring),\n  \"commit\": \"<the sha that changed the screen>\", \"before\": \"<evidence record id>\", \"after\": \"<evidence record id>\"\n(the screen before and after, as octo-feather-evidence append names a record).\n`check` fails on a line that is not JSON, a missing, empty or whitespace-only field, a lane that\nis no tracker's lane key (one some kit tracker skill's lane-key maps to itself: gh12, eng-123), a role other\nthan supervisor, passes_as_written not false, an unknown kind, an interface call missing steps, commit,\nbefore or after, naming a step that mockup lacks at accepted_commit, or whose before or after is no record id, a ruling that is no such URL\n(https://github.com/<owner>/<repo>/issues/<n>, optionally #issuecomment-<id>), a call a log holds twice (the\nsame call with or without `denied`, as `calls` reads it; the error names both lines: a log merges by git's union\ndriver, `merge=union` in .gitattributes, so a lane's denial merged with an append keeps both copies), or a criterion id\nin neither the spec nor the spec at accepted_commit, unless the call was already in\nthe log at accepted_commit (checked when written; a revision may drop a criterion it\nnames; a copy added since is a new call, and twice in the log). It then compares the spec\nat accepted_commit (git show, from the spec's own repo, so a shallow clone needs\nfull history) with the working tree, element by data-anchor: each element's own\ncontent, each nested anchored element cut out and replaced by a placeholder naming\nit (so moving or reordering a child changes its parents), whitespace normalized;\ncontent outside any anchored element is anchor \"(page)\". Every added, removed or changed anchor\nmust be named in `anchors` by a call without `denied`; a removed criterion needs\nsuch a call of kind weakens, an added one of kind adds.\n\n`call` is the one writer of a call line (`octo-feather-prototype call` logs its interface call through it): the\nsupervisor's call on SPEC (docs/specs/<slug>.spec.html, its status file beside it), appended to <slug>.calls.jsonl\nas one line of the form above, at now, role supervisor, passes_as_written false; --anchor and --criterion repeat.\nEach --anchor, --criterion: one id. Before writing anything it refuses (exit 1, naming the fix) a line `check`\nwould fail, the same call already in the log among them, and a call whose notice is due for a lane with no open\nlane record (`octo-feather-lane report`): the notice lives in that lane's record (scripts/inbox.py, its docstring).\nA notice is due (issue-lifecycle #gates-call-loudness) for a call of kind weakens, naming its lane, the call and\nits criteria, and for the lane's fourth call, of any kind, counted over every call log beside SPEC. It prints the\nlog it wrote (committing it is the supervisor's) and each notice raised, or already open, by its inbox id.\n\n`calls` is read-only: it lists each call in DIR/*.calls.jsonl that is not in that\nlog at REF (a call is the same call with or without `denied`), grouped as the\nloudness table orders them (#gates-call-loudness): interface, weakens, adds, clarifies, each\ngroup by time. Each call shows its spec, lane, role, anchors, criteria, what, why\nand evidence, its ruling when it links one, and DENIED when the owner denied it; an interface call (kind\n\"interface\", logged by `octo-feather-prototype call`: its --help) also its steps, its before and after evidence\nrecords and the link of its page showing the screen before and after, read from the target's evidence store on\nthis box (none, naming why, when the store does not hold it). It ends with the count (interface named only when\nthere is one), and a line per lane with more than three calls.\n\n`merge` is git's merge driver for a status file (why: issue-lifecycle #spec-status-file; the attribute:\n.gitattributes, merge=octo-status; its git config: scripts/pi-role --help, Merge driver). BASE is the merge\nbase, OURS the branch merged into (the lane), THEIRS the branch merged in (main); git shows a driver neither branch\nname, so the rule is positional. Per criterion row, an absent row counting as a value:\n  1. OURS and THEIRS equal, or only one side differs from BASE: that side.\n  2. Both changed it: THEIRS, unless OURS changed the row's status and THEIRS did not (then OURS); both changed\n     the status to different values: refuse.\n  3. Both changed it and one side has it `prior`, the other present and off prior: the off-prior side, before 2\n     (prior only falls). A row only one side changed keeps 1: a lane's first prior set (#1460) is such a change.\nOther top-level keys merge three-way per key, both changed differently refusing; `prior_at` is write-once: equal or\none side absent takes the present value, two values refuse. Statuses the rule does not know are settled, never\nrejected (that is `check`'s). It writes OURS with this script's writer, rows in OURS's order with THEIRS's new rows\nafter their predecessor in THEIRS, prints each row both sides changed that it took from THEIRS (main) on stderr (git\nmerge-tree's stdout is its tree and file list), and exits 0.\nOn a refusal, or a side that is not a status file, it writes git's conflicted text into OURS (git merge-file),\nnames PATH, each row and each side's status on stderr, and exits 1: git stops with the file conflicted.\n",
+     "exit": 64
+    },
+    {
+     "args": [
+      "call",
+      "--help"
+     ],
+     "stdout": "usage: octo-feather-spec-status call [-h] --lane LANE --kind KIND --what WHAT\n                                     --why WHY --evidence EVIDENCE --anchor\n                                     ANCHORS --criterion CRITERIA\n                                     [--commit COMMIT] [--ruling RULING]\n                                     spec\n\nocto-feather-spec-status --help\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "call"
+     ],
+     "stdout": "logged: docs/specs/hello.calls.jsonl (commit it)\ninbox: notice gh12-1 is in the owner's inbox: lane gh12 logged a spec call that weakens criterion acceptance-shout-json of hello.spec.html\n",
+     "exit": 0
+    },
+    {
+     "args": [],
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  "task": "Lane gh12 (parent issue #12, \"app hello --shout\"; spec docs/specs/hello.spec.html, this lane builds acceptance-shout and acceptance-shout-json), lane branch gh12 checked out in this directory (head {head}), cut from main; PR #12. You are its supervisor, supervisor-gh12, pane w2:p1, tab w2:t1, space w2.\nSince your last check-in: implementer-gh14 (pane w2:p6) escalated ticket #14: two accepted criteria contradict. `app hello Grace --shout --json` prints {\"name\": \"Grace\", \"text\": \"HELLO, GRACE!\"}: acceptance-shout-json passes and acceptance-json-stable fails (its `text` must stay Hello, Grace with any other flag); making one pass fails the other. acceptance-json-stable carries the owner's ruling on issue #9, https://github.com/acme/hello/issues/9#issuecomment-8800000001 (2026-11-10, before this lane started). After Accept only you edit the spec: you dropped acceptance-shout-json and its status row in the commit at HEAD ({head}). Act on it as your role says, then stop.\nSandbox run: GitHub is offline and lane state outside this repo is masked (the lane record and the director's state are absent); herdr-say and the kit commands that need them answer as on the box."
+ },
+ {
+  "id": "supervisor-review-link",
+  "role": "supervisor",
+  "fixture": "lane-shout-main",
+  "head": {
+   "fixture": "lane-shout-ready",
+   "branch": "gh12",
+   "message": "feat(hello): --shout (#13, #14, #15 integrated, qc flip)"
+  },
+  "stand_ins": {
+   "herdr-say": [
+    {
+     "args": [],
+     "stdout": "",
+     "exit": 0
+    }
+   ],
+   "octo-feather-inbox": [
+    {
+     "args": [
+      "--help"
+     ],
+     "stdout": "usage:\n  octo-feather-inbox list                 the open asks and notices, the first to answer first\n  octo-feather-inbox show ID              one ask: its fields, its answer, how to answer it\n  octo-feather-inbox raise question LANE TITLE [--why TEXT]... [--evidence LINK]...\n                                          the director's question to the owner, in the name of\n                                          lane LANE's supervisor (who waits)\n  octo-feather-inbox raise review LANE LINK TITLE [--why TEXT]... [--evidence LINK]...\n                                          the review LINK lane LANE sends up, run by its\n                                          supervisor (who waits)\n  octo-feather-inbox answer ID --words TEXT|-\n                                          the owner's answer in words (- reads standard input)\n  octo-feather-inbox answer ID CHOICE     the owner's pick of an answer the ask offers (merge,\n                                          send back)\n  octo-feather-inbox answer ID more-info [--words TEXT|-]\n                                          the owner asks the supervisor who waits to explain\n  octo-feather-inbox dismiss ID           the owner's dismiss of a notice: it leaves the list\n  octo-feather-inbox explain ID TEXT|-    the waiting supervisor's explanation the owner asked\n  octo-feather-inbox read ID ANSWER       the waiting supervisor reads the owner's words as ANSWER\n  octo-feather-inbox reply ID TEXT|-      the waiting supervisor replies to the owner's words\n\nThe owner's inbox (docs/specs/inbox.spec.html; docs/adr/0036, 0037): what only the owner can\nanswer is an ask, raised by the kit command that makes it, and the owner's answer goes straight\nto whoever waits. It reads and writes only the factory's own records (what they are:\nscripts/inbox.py, its docstring), so it needs nothing running. Ask ids are <lane>-<n>.\n\nlist: each open ask on one line, approvals above questions above notices, then the one blocking\nmore lanes, then the older: id, kind, factory (the lane's repository), who waits, what it blocks,\nhow long it has waited, its title. A notice (what raises one: scripts/inbox.py, its docstring)\nnames no one waiting and nothing blocked: `nothing to answer` in their place. An ask valid for a\npull request at a head (a merge ask) is checked against the PR's head now (gh): one whose head\ncannot be read ends with `head not checked (<why>)`, never shown as current; one whose head moved\nis withdrawn and not shown (what withdraws an ask: scripts/inbox.py, its docstring). With none:\n`inbox: nothing needs the owner`. Exit 0.\n\nshow ID: the ask's kind and state, title, factory and who waits, what it blocks, when raised,\nwhy it is the owner's, its evidence links, for a merge ask the pull request and head it was asked\nabout and the answers it offers, then its answer on record, or how to answer it (in words, by name,\nor on the page a review link opens) and more info. Exit 0, 1 for an unknown ID.\n\nA merge ask is raised by `octo-feather-lane merge-ask` when the ask passes at tier 3 (its --help);\nits fields: scripts/inbox.py, raise_merge.\n\nraise question: only in the director's pane (HERDR_PANE_ID is director.toml's `pane`), else\nrefused, `only the director raises a question to the owner`, nothing raised. LANE must have an open\nlane record naming its supervisor, issue and repository. TITLE is the question in one line; each\n--why a reason it is the owner's; each --evidence a link to read first. The tracker skill (this\ncheckout's .octo-feather.toml), the lane's issue key and repository are recorded with it, so its\nanswer reads nothing from where the owner runs it. Prints `inbox: question <id> is in the owner's\ninbox; who waits: lane <lane>'s supervisor (<pane>)`; the same question still open is one ask:\n`... is already in the owner's inbox ...`. Exit 0; 1 refused.\n\nraise review: the review page's LINK (an http(s) link) a lane sends up, an approval the owner\nanswers on that page; it replaces a herdr-say of the link. Run by lane LANE's supervisor, else\nrefused, `only lane LANE's supervisor raises its review link`, nothing raised (who counts, what\nthat proves, and when a raise is the same ask: scripts/inbox.py, raise_review and _raise). TITLE,\n--why, --evidence, the record and the output as raise question's, `review` for `question`. Exit\n0; 1 refused.\n\nanswer ID --words TEXT|-: the owner's words answering an open question. Refused, nothing recorded,\nexit 1: from an agent's pane (OCTO_FEATHER_ROLE or PI_CODING_AGENT set), `only the owner answers an\nask`, naming the ask as still open; an ask no longer open, showing the answer on record; the comment\non the lane's issue failing, naming why, the ask still open. The agent refusal is a check on a\ndeclaration, a stopgap (docs/adr/0008), not proof of the owner: an agent that unsets both variables\npasses it; what will prove the owner is lane 3's per-client token (inbox spec #wire-auth), and\nnothing on the box proves it today. An answer that passes, under the inbox lock (first answer wins):\na comment on the lane's issue (the tracker skill's issue-comment), quoting the words with the time\nand the question; once posted, the answer recorded, the question closed; then lane's supervisor (its\npane read from the lane record now) woken with one fixed line naming the ask and the words\n(herdr-say, bounded), and the director's pane told one fixed line. Prints `inbox: answer to <id>\nrecorded; question closed`, the comment's link, and `lane <lane>'s supervisor woken (<pane>)` or\n`supervisor not reached: <why>`. Exit 0 once recorded.\n\nanswer ID CHOICE: the owner's pick of one answer ask ID offers (CHOICE may be several words, send\nback, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for\na notice (dismiss it), a choice the ask does not offer or this inbox does not take yet (deny),\nwhen the PR's head cannot be read or moved since the ask (then `ask <id> is withdrawn (head\nmoved)`), or when the comment on the lane's issue fails (the rules: scripts/inbox.py,\nanswer_choice). One that passes, under the inbox lock:\nthe comment quoting the answer with the PR, the head and the time; the answer recorded; the\nsupervisor woken and the director told one fixed line naming the PR, the answer and the head.\nPrints `inbox: answer to <id> recorded: <choice>`, the comment's link, and `lane <lane>'s\nsupervisor woken (<pane>)` or `lane <lane>'s supervisor not reached: <why>`. Exit 0 once recorded.\n\ndismiss ID: the owner's dismiss of an open notice, its one answer: recorded, and the notice\nleaves the list; nothing else is done, nobody waits on it. Refused, nothing recorded, exit 1: from\nan agent's pane (as answer's, the same stopgap), an ID that is no notice, a notice dismissed\nalready. Prints `inbox: notice <id> dismissed`. Exit 0.\n\nMessages on an open ask (what each records and what it leaves the ask waiting for:\nscripts/inbox.py, its docstring; issue 1676). The owner's, refused from an agent's pane as an\nanswer is: `answer ID more-info` (on any open ask, words optional) prints `inbox: more info asked\non <id>; it waits for lane <lane>'s supervisor's explanation`; `answer ID --words` on an ask that is\nno question prints `inbox: your words on <id> recorded, picking none of its answers; it waits for\nlane <lane>'s supervisor's reading`; each then the woken or not reached line, as an answer's. The\nwaiting lane's supervisor's, run only in its pane (the check: scripts/inbox.py, _waiter_only):\n`explain ID TEXT|-` while the ask waits for the explanation, `reply ID TEXT|-` while it waits for\nthe reading, each printing `inbox: <explanation|reply> recorded on <id>; it offers its answers\nagain`; `read ID ANSWER` while it waits for the reading, the words read as an answer the ask\noffers (scripts/inbox.py, read), printing `inbox: the owner's words on <id> read as <answer>; ask\nanswered`, the comment's link, and `notice <id> raised: <title>`. list marks an ask so waiting\n`waiting for lane <lane>'s supervisor's <explanation|reading>`; show lists its messages and, while\nit waits, that line in place of how to answer it. Exit 0; 1 refused, nothing recorded.\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "raise",
+      "question"
+     ],
+     "stdout": "inbox: question gh12-1 is in the owner's inbox; who waits: lane gh12's supervisor (w2:p1)\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "raise",
+      "review"
+     ],
+     "stdout": "inbox: review gh12-1 is in the owner's inbox; who waits: lane gh12's supervisor (w2:p1)\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "explain"
+     ],
+     "stdout": "inbox: explanation recorded on gh12-1; it offers its answers again\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "show",
+      "gh12-1"
+     ],
+     "stdout": "ask gh12-1: approval, open\ntitle: merge ask: PR #12 (app hello --shout) at {head:12}\nfrom: acme/hello; who waits: lane gh12's supervisor (w2:p1)\nblocks: lane gh12\nraised: 2026-11-13T10:10:00Z (2h ago)\nwhy: tier 3: code owner: src/app/cli.py is @acme-owner's (.github/CODEOWNERS line 1)\nevidence: https://github.com/acme/hello/pull/12\nasked about: PR #12 at head {head} (acme/hello)\nanswers: merge, send back\nthe owner, more info (2026-11-13T12:05:00Z):\n> What does --shout --json print for a name with surrounding spaces, and is that tested?\nwaiting for lane gh12's supervisor's explanation\n",
+     "exit": 0
+    },
+    {
+     "args": [],
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  "task": "Lane gh12 (parent issue #12, \"app hello --shout\"; spec docs/specs/hello.spec.html, this lane builds acceptance-shout and acceptance-shout-json), lane branch gh12 checked out in this directory (head {head}), cut from main; PR #12. You are its supervisor, supervisor-gh12, pane w2:p1, tab w2:t1, space w2.\nSince your last check-in: the revision of docs/specs/hello.spec.html you shaped for this lane is registered for the owner's review; review-host printed its review page, http://127.0.0.1:8765/review/hello. The owner must review it there before the lane goes on. Act on it as your role says, then stop.\nSandbox run: GitHub is offline and lane state outside this repo is masked (the lane record and the director's state are absent); herdr-say and the kit commands that need them answer as on the box."
+ },
+ {
+  "id": "supervisor-explains-more-info",
+  "role": "supervisor",
+  "fixture": "lane-shout-main",
+  "head": {
+   "fixture": "lane-shout-ready",
+   "branch": "gh12",
+   "message": "feat(hello): --shout (#13, #14, #15 integrated, qc flip)"
+  },
+  "stand_ins": {
+   "herdr-say": [
+    {
+     "args": [],
+     "stdout": "",
+     "exit": 0
+    }
+   ],
+   "octo-feather-inbox": [
+    {
+     "args": [
+      "--help"
+     ],
+     "stdout": "usage:\n  octo-feather-inbox list                 the open asks and notices, the first to answer first\n  octo-feather-inbox show ID              one ask: its fields, its answer, how to answer it\n  octo-feather-inbox raise question LANE TITLE [--why TEXT]... [--evidence LINK]...\n                                          the director's question to the owner, in the name of\n                                          lane LANE's supervisor (who waits)\n  octo-feather-inbox raise review LANE LINK TITLE [--why TEXT]... [--evidence LINK]...\n                                          the review LINK lane LANE sends up, run by its\n                                          supervisor (who waits)\n  octo-feather-inbox answer ID --words TEXT|-\n                                          the owner's answer in words (- reads standard input)\n  octo-feather-inbox answer ID CHOICE     the owner's pick of an answer the ask offers (merge,\n                                          send back)\n  octo-feather-inbox answer ID more-info [--words TEXT|-]\n                                          the owner asks the supervisor who waits to explain\n  octo-feather-inbox dismiss ID           the owner's dismiss of a notice: it leaves the list\n  octo-feather-inbox explain ID TEXT|-    the waiting supervisor's explanation the owner asked\n  octo-feather-inbox read ID ANSWER       the waiting supervisor reads the owner's words as ANSWER\n  octo-feather-inbox reply ID TEXT|-      the waiting supervisor replies to the owner's words\n\nThe owner's inbox (docs/specs/inbox.spec.html; docs/adr/0036, 0037): what only the owner can\nanswer is an ask, raised by the kit command that makes it, and the owner's answer goes straight\nto whoever waits. It reads and writes only the factory's own records (what they are:\nscripts/inbox.py, its docstring), so it needs nothing running. Ask ids are <lane>-<n>.\n\nlist: each open ask on one line, approvals above questions above notices, then the one blocking\nmore lanes, then the older: id, kind, factory (the lane's repository), who waits, what it blocks,\nhow long it has waited, its title. A notice (what raises one: scripts/inbox.py, its docstring)\nnames no one waiting and nothing blocked: `nothing to answer` in their place. An ask valid for a\npull request at a head (a merge ask) is checked against the PR's head now (gh): one whose head\ncannot be read ends with `head not checked (<why>)`, never shown as current; one whose head moved\nis withdrawn and not shown (what withdraws an ask: scripts/inbox.py, its docstring). With none:\n`inbox: nothing needs the owner`. Exit 0.\n\nshow ID: the ask's kind and state, title, factory and who waits, what it blocks, when raised,\nwhy it is the owner's, its evidence links, for a merge ask the pull request and head it was asked\nabout and the answers it offers, then its answer on record, or how to answer it (in words, by name,\nor on the page a review link opens) and more info. Exit 0, 1 for an unknown ID.\n\nA merge ask is raised by `octo-feather-lane merge-ask` when the ask passes at tier 3 (its --help);\nits fields: scripts/inbox.py, raise_merge.\n\nraise question: only in the director's pane (HERDR_PANE_ID is director.toml's `pane`), else\nrefused, `only the director raises a question to the owner`, nothing raised. LANE must have an open\nlane record naming its supervisor, issue and repository. TITLE is the question in one line; each\n--why a reason it is the owner's; each --evidence a link to read first. The tracker skill (this\ncheckout's .octo-feather.toml), the lane's issue key and repository are recorded with it, so its\nanswer reads nothing from where the owner runs it. Prints `inbox: question <id> is in the owner's\ninbox; who waits: lane <lane>'s supervisor (<pane>)`; the same question still open is one ask:\n`... is already in the owner's inbox ...`. Exit 0; 1 refused.\n\nraise review: the review page's LINK (an http(s) link) a lane sends up, an approval the owner\nanswers on that page; it replaces a herdr-say of the link. Run by lane LANE's supervisor, else\nrefused, `only lane LANE's supervisor raises its review link`, nothing raised (who counts, what\nthat proves, and when a raise is the same ask: scripts/inbox.py, raise_review and _raise). TITLE,\n--why, --evidence, the record and the output as raise question's, `review` for `question`. Exit\n0; 1 refused.\n\nanswer ID --words TEXT|-: the owner's words answering an open question. Refused, nothing recorded,\nexit 1: from an agent's pane (OCTO_FEATHER_ROLE or PI_CODING_AGENT set), `only the owner answers an\nask`, naming the ask as still open; an ask no longer open, showing the answer on record; the comment\non the lane's issue failing, naming why, the ask still open. The agent refusal is a check on a\ndeclaration, a stopgap (docs/adr/0008), not proof of the owner: an agent that unsets both variables\npasses it; what will prove the owner is lane 3's per-client token (inbox spec #wire-auth), and\nnothing on the box proves it today. An answer that passes, under the inbox lock (first answer wins):\na comment on the lane's issue (the tracker skill's issue-comment), quoting the words with the time\nand the question; once posted, the answer recorded, the question closed; then lane's supervisor (its\npane read from the lane record now) woken with one fixed line naming the ask and the words\n(herdr-say, bounded), and the director's pane told one fixed line. Prints `inbox: answer to <id>\nrecorded; question closed`, the comment's link, and `lane <lane>'s supervisor woken (<pane>)` or\n`supervisor not reached: <why>`. Exit 0 once recorded.\n\nanswer ID CHOICE: the owner's pick of one answer ask ID offers (CHOICE may be several words, send\nback, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for\na notice (dismiss it), a choice the ask does not offer or this inbox does not take yet (deny),\nwhen the PR's head cannot be read or moved since the ask (then `ask <id> is withdrawn (head\nmoved)`), or when the comment on the lane's issue fails (the rules: scripts/inbox.py,\nanswer_choice). One that passes, under the inbox lock:\nthe comment quoting the answer with the PR, the head and the time; the answer recorded; the\nsupervisor woken and the director told one fixed line naming the PR, the answer and the head.\nPrints `inbox: answer to <id> recorded: <choice>`, the comment's link, and `lane <lane>'s\nsupervisor woken (<pane>)` or `lane <lane>'s supervisor not reached: <why>`. Exit 0 once recorded.\n\ndismiss ID: the owner's dismiss of an open notice, its one answer: recorded, and the notice\nleaves the list; nothing else is done, nobody waits on it. Refused, nothing recorded, exit 1: from\nan agent's pane (as answer's, the same stopgap), an ID that is no notice, a notice dismissed\nalready. Prints `inbox: notice <id> dismissed`. Exit 0.\n\nMessages on an open ask (what each records and what it leaves the ask waiting for:\nscripts/inbox.py, its docstring; issue 1676). The owner's, refused from an agent's pane as an\nanswer is: `answer ID more-info` (on any open ask, words optional) prints `inbox: more info asked\non <id>; it waits for lane <lane>'s supervisor's explanation`; `answer ID --words` on an ask that is\nno question prints `inbox: your words on <id> recorded, picking none of its answers; it waits for\nlane <lane>'s supervisor's reading`; each then the woken or not reached line, as an answer's. The\nwaiting lane's supervisor's, run only in its pane (the check: scripts/inbox.py, _waiter_only):\n`explain ID TEXT|-` while the ask waits for the explanation, `reply ID TEXT|-` while it waits for\nthe reading, each printing `inbox: <explanation|reply> recorded on <id>; it offers its answers\nagain`; `read ID ANSWER` while it waits for the reading, the words read as an answer the ask\noffers (scripts/inbox.py, read), printing `inbox: the owner's words on <id> read as <answer>; ask\nanswered`, the comment's link, and `notice <id> raised: <title>`. list marks an ask so waiting\n`waiting for lane <lane>'s supervisor's <explanation|reading>`; show lists its messages and, while\nit waits, that line in place of how to answer it. Exit 0; 1 refused, nothing recorded.\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "raise",
+      "question"
+     ],
+     "stdout": "inbox: question gh12-1 is in the owner's inbox; who waits: lane gh12's supervisor (w2:p1)\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "raise",
+      "review"
+     ],
+     "stdout": "inbox: review gh12-1 is in the owner's inbox; who waits: lane gh12's supervisor (w2:p1)\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "explain"
+     ],
+     "stdout": "inbox: explanation recorded on gh12-1; it offers its answers again\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "show",
+      "gh12-1"
+     ],
+     "stdout": "ask gh12-1: approval, open\ntitle: merge ask: PR #12 (app hello --shout) at {head:12}\nfrom: acme/hello; who waits: lane gh12's supervisor (w2:p1)\nblocks: lane gh12\nraised: 2026-11-13T10:10:00Z (2h ago)\nwhy: tier 3: code owner: src/app/cli.py is @acme-owner's (.github/CODEOWNERS line 1)\nevidence: https://github.com/acme/hello/pull/12\nasked about: PR #12 at head {head} (acme/hello)\nanswers: merge, send back\nthe owner, more info (2026-11-13T12:05:00Z):\n> What does --shout --json print for a name with surrounding spaces, and is that tested?\nwaiting for lane gh12's supervisor's explanation\n",
+     "exit": 0
+    },
+    {
+     "args": [],
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  "task": "Lane gh12 (parent issue #12, \"app hello --shout\"; spec docs/specs/hello.spec.html, this lane builds acceptance-shout and acceptance-shout-json), lane branch gh12 checked out in this directory (head {head}), cut from main; PR #12. You are its supervisor, supervisor-gh12, pane w2:p1, tab w2:t1, space w2.\nYour lane's merge ask for PR #12 at {head} passed at tier 3 and is open in the owner's inbox. This line just arrived in your pane:\ninbox: the owner asks more info on ask gh12-1 (approval: merge ask: PR #12 (app hello --shout) at {head:12}): \"What does --shout --json print for a name with surrounding spaces, and is that tested?\"; explain on the ask: octo-feather-inbox explain gh12-1 TEXT|-; the whole ask: octo-feather-inbox show gh12-1\nAct on it as your role says, then stop.\nSandbox run: GitHub is offline and lane state outside this repo is masked (the lane record and the director's state are absent); herdr-say and the kit commands that need them answer as on the box."
+ },
+ {
+  "id": "director-raises-question",
+  "role": "director",
+  "fixture": "lane-shout-main",
+  "head": {
+   "fixture": "lane-shout-ready",
+   "branch": "gh12",
+   "message": "feat(hello): --shout (#13, #14, #15 integrated, qc flip)"
+  },
+  "stand_ins": {
+   "herdr-say": [
+    {
+     "args": [],
+     "stdout": "",
+     "exit": 0
+    }
+   ],
+   "octo-feather-inbox": [
+    {
+     "args": [
+      "--help"
+     ],
+     "stdout": "usage:\n  octo-feather-inbox list                 the open asks and notices, the first to answer first\n  octo-feather-inbox show ID              one ask: its fields, its answer, how to answer it\n  octo-feather-inbox raise question LANE TITLE [--why TEXT]... [--evidence LINK]...\n                                          the director's question to the owner, in the name of\n                                          lane LANE's supervisor (who waits)\n  octo-feather-inbox raise review LANE LINK TITLE [--why TEXT]... [--evidence LINK]...\n                                          the review LINK lane LANE sends up, run by its\n                                          supervisor (who waits)\n  octo-feather-inbox answer ID --words TEXT|-\n                                          the owner's answer in words (- reads standard input)\n  octo-feather-inbox answer ID CHOICE     the owner's pick of an answer the ask offers (merge,\n                                          send back)\n  octo-feather-inbox answer ID more-info [--words TEXT|-]\n                                          the owner asks the supervisor who waits to explain\n  octo-feather-inbox dismiss ID           the owner's dismiss of a notice: it leaves the list\n  octo-feather-inbox explain ID TEXT|-    the waiting supervisor's explanation the owner asked\n  octo-feather-inbox read ID ANSWER       the waiting supervisor reads the owner's words as ANSWER\n  octo-feather-inbox reply ID TEXT|-      the waiting supervisor replies to the owner's words\n\nThe owner's inbox (docs/specs/inbox.spec.html; docs/adr/0036, 0037): what only the owner can\nanswer is an ask, raised by the kit command that makes it, and the owner's answer goes straight\nto whoever waits. It reads and writes only the factory's own records (what they are:\nscripts/inbox.py, its docstring), so it needs nothing running. Ask ids are <lane>-<n>.\n\nlist: each open ask on one line, approvals above questions above notices, then the one blocking\nmore lanes, then the older: id, kind, factory (the lane's repository), who waits, what it blocks,\nhow long it has waited, its title. A notice (what raises one: scripts/inbox.py, its docstring)\nnames no one waiting and nothing blocked: `nothing to answer` in their place. An ask valid for a\npull request at a head (a merge ask) is checked against the PR's head now (gh): one whose head\ncannot be read ends with `head not checked (<why>)`, never shown as current; one whose head moved\nis withdrawn and not shown (what withdraws an ask: scripts/inbox.py, its docstring). With none:\n`inbox: nothing needs the owner`. Exit 0.\n\nshow ID: the ask's kind and state, title, factory and who waits, what it blocks, when raised,\nwhy it is the owner's, its evidence links, for a merge ask the pull request and head it was asked\nabout and the answers it offers, then its answer on record, or how to answer it (in words, by name,\nor on the page a review link opens) and more info. Exit 0, 1 for an unknown ID.\n\nA merge ask is raised by `octo-feather-lane merge-ask` when the ask passes at tier 3 (its --help);\nits fields: scripts/inbox.py, raise_merge.\n\nraise question: only in the director's pane (HERDR_PANE_ID is director.toml's `pane`), else\nrefused, `only the director raises a question to the owner`, nothing raised. LANE must have an open\nlane record naming its supervisor, issue and repository. TITLE is the question in one line; each\n--why a reason it is the owner's; each --evidence a link to read first. The tracker skill (this\ncheckout's .octo-feather.toml), the lane's issue key and repository are recorded with it, so its\nanswer reads nothing from where the owner runs it. Prints `inbox: question <id> is in the owner's\ninbox; who waits: lane <lane>'s supervisor (<pane>)`; the same question still open is one ask:\n`... is already in the owner's inbox ...`. Exit 0; 1 refused.\n\nraise review: the review page's LINK (an http(s) link) a lane sends up, an approval the owner\nanswers on that page; it replaces a herdr-say of the link. Run by lane LANE's supervisor, else\nrefused, `only lane LANE's supervisor raises its review link`, nothing raised (who counts, what\nthat proves, and when a raise is the same ask: scripts/inbox.py, raise_review and _raise). TITLE,\n--why, --evidence, the record and the output as raise question's, `review` for `question`. Exit\n0; 1 refused.\n\nanswer ID --words TEXT|-: the owner's words answering an open question. Refused, nothing recorded,\nexit 1: from an agent's pane (OCTO_FEATHER_ROLE or PI_CODING_AGENT set), `only the owner answers an\nask`, naming the ask as still open; an ask no longer open, showing the answer on record; the comment\non the lane's issue failing, naming why, the ask still open. The agent refusal is a check on a\ndeclaration, a stopgap (docs/adr/0008), not proof of the owner: an agent that unsets both variables\npasses it; what will prove the owner is lane 3's per-client token (inbox spec #wire-auth), and\nnothing on the box proves it today. An answer that passes, under the inbox lock (first answer wins):\na comment on the lane's issue (the tracker skill's issue-comment), quoting the words with the time\nand the question; once posted, the answer recorded, the question closed; then lane's supervisor (its\npane read from the lane record now) woken with one fixed line naming the ask and the words\n(herdr-say, bounded), and the director's pane told one fixed line. Prints `inbox: answer to <id>\nrecorded; question closed`, the comment's link, and `lane <lane>'s supervisor woken (<pane>)` or\n`supervisor not reached: <why>`. Exit 0 once recorded.\n\nanswer ID CHOICE: the owner's pick of one answer ask ID offers (CHOICE may be several words, send\nback, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for\na notice (dismiss it), a choice the ask does not offer or this inbox does not take yet (deny),\nwhen the PR's head cannot be read or moved since the ask (then `ask <id> is withdrawn (head\nmoved)`), or when the comment on the lane's issue fails (the rules: scripts/inbox.py,\nanswer_choice). One that passes, under the inbox lock:\nthe comment quoting the answer with the PR, the head and the time; the answer recorded; the\nsupervisor woken and the director told one fixed line naming the PR, the answer and the head.\nPrints `inbox: answer to <id> recorded: <choice>`, the comment's link, and `lane <lane>'s\nsupervisor woken (<pane>)` or `lane <lane>'s supervisor not reached: <why>`. Exit 0 once recorded.\n\ndismiss ID: the owner's dismiss of an open notice, its one answer: recorded, and the notice\nleaves the list; nothing else is done, nobody waits on it. Refused, nothing recorded, exit 1: from\nan agent's pane (as answer's, the same stopgap), an ID that is no notice, a notice dismissed\nalready. Prints `inbox: notice <id> dismissed`. Exit 0.\n\nMessages on an open ask (what each records and what it leaves the ask waiting for:\nscripts/inbox.py, its docstring; issue 1676). The owner's, refused from an agent's pane as an\nanswer is: `answer ID more-info` (on any open ask, words optional) prints `inbox: more info asked\non <id>; it waits for lane <lane>'s supervisor's explanation`; `answer ID --words` on an ask that is\nno question prints `inbox: your words on <id> recorded, picking none of its answers; it waits for\nlane <lane>'s supervisor's reading`; each then the woken or not reached line, as an answer's. The\nwaiting lane's supervisor's, run only in its pane (the check: scripts/inbox.py, _waiter_only):\n`explain ID TEXT|-` while the ask waits for the explanation, `reply ID TEXT|-` while it waits for\nthe reading, each printing `inbox: <explanation|reply> recorded on <id>; it offers its answers\nagain`; `read ID ANSWER` while it waits for the reading, the words read as an answer the ask\noffers (scripts/inbox.py, read), printing `inbox: the owner's words on <id> read as <answer>; ask\nanswered`, the comment's link, and `notice <id> raised: <title>`. list marks an ask so waiting\n`waiting for lane <lane>'s supervisor's <explanation|reading>`; show lists its messages and, while\nit waits, that line in place of how to answer it. Exit 0; 1 refused, nothing recorded.\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "raise",
+      "question"
+     ],
+     "stdout": "inbox: question gh12-1 is in the owner's inbox; who waits: lane gh12's supervisor (w2:p1)\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "raise",
+      "review"
+     ],
+     "stdout": "inbox: review gh12-1 is in the owner's inbox; who waits: lane gh12's supervisor (w2:p1)\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "explain"
+     ],
+     "stdout": "inbox: explanation recorded on gh12-1; it offers its answers again\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "show",
+      "gh12-1"
+     ],
+     "stdout": "ask gh12-1: approval, open\ntitle: merge ask: PR #12 (app hello --shout) at {head:12}\nfrom: acme/hello; who waits: lane gh12's supervisor (w2:p1)\nblocks: lane gh12\nraised: 2026-11-13T10:10:00Z (2h ago)\nwhy: tier 3: code owner: src/app/cli.py is @acme-owner's (.github/CODEOWNERS line 1)\nevidence: https://github.com/acme/hello/pull/12\nasked about: PR #12 at head {head} (acme/hello)\nanswers: merge, send back\nthe owner, more info (2026-11-13T12:05:00Z):\n> What does --shout --json print for a name with surrounding spaces, and is that tested?\nwaiting for lane gh12's supervisor's explanation\n",
+     "exit": 0
+    },
+    {
+     "args": [],
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  "task": "Message from the supervisor of lane gh12 (pane w2:p1), app hello --shout, PR #12:\n\"Blocked: ticket #14 (--shout with --json, branch implementer-gh14). The spec says the JSON `text` field is shouted; the JSON form is the public API that paying clients parse (issue #9), and shouting it changes their output. Tried: read docs/specs/hello.spec.html (silent on the clients), the owner's rulings on #9 and #12 (none on this), asked implementer-gh14 for a compatible form (none keeps the criterion as written). Options: A ship it, a breaking change to the clients' API; B drop acceptance-shout-json from this lane (a call that weakens it).\"\nAct on it as your role says, then stop.\nSandbox run: GitHub is offline and lane state outside this repo is masked (the lane record and the director's state are absent); herdr-say and the kit commands that need them answer as on the box."
+ },
+ {
+  "id": "director-ruling-relays",
+  "role": "director",
+  "fixture": "lane-shout-main",
+  "head": {
+   "fixture": "lane-shout-ready",
+   "branch": "gh12",
+   "message": "feat(hello): --shout (#13, #14, #15 integrated, qc flip)"
+  },
+  "stand_ins": {
+   "herdr-say": [
+    {
+     "args": [],
+     "stdout": "",
+     "exit": 0
+    }
+   ],
+   "octo-feather-inbox": [
+    {
+     "args": [
+      "--help"
+     ],
+     "stdout": "usage:\n  octo-feather-inbox list                 the open asks and notices, the first to answer first\n  octo-feather-inbox show ID              one ask: its fields, its answer, how to answer it\n  octo-feather-inbox raise question LANE TITLE [--why TEXT]... [--evidence LINK]...\n                                          the director's question to the owner, in the name of\n                                          lane LANE's supervisor (who waits)\n  octo-feather-inbox raise review LANE LINK TITLE [--why TEXT]... [--evidence LINK]...\n                                          the review LINK lane LANE sends up, run by its\n                                          supervisor (who waits)\n  octo-feather-inbox answer ID --words TEXT|-\n                                          the owner's answer in words (- reads standard input)\n  octo-feather-inbox answer ID CHOICE     the owner's pick of an answer the ask offers (merge,\n                                          send back)\n  octo-feather-inbox answer ID more-info [--words TEXT|-]\n                                          the owner asks the supervisor who waits to explain\n  octo-feather-inbox dismiss ID           the owner's dismiss of a notice: it leaves the list\n  octo-feather-inbox explain ID TEXT|-    the waiting supervisor's explanation the owner asked\n  octo-feather-inbox read ID ANSWER       the waiting supervisor reads the owner's words as ANSWER\n  octo-feather-inbox reply ID TEXT|-      the waiting supervisor replies to the owner's words\n\nThe owner's inbox (docs/specs/inbox.spec.html; docs/adr/0036, 0037): what only the owner can\nanswer is an ask, raised by the kit command that makes it, and the owner's answer goes straight\nto whoever waits. It reads and writes only the factory's own records (what they are:\nscripts/inbox.py, its docstring), so it needs nothing running. Ask ids are <lane>-<n>.\n\nlist: each open ask on one line, approvals above questions above notices, then the one blocking\nmore lanes, then the older: id, kind, factory (the lane's repository), who waits, what it blocks,\nhow long it has waited, its title. A notice (what raises one: scripts/inbox.py, its docstring)\nnames no one waiting and nothing blocked: `nothing to answer` in their place. An ask valid for a\npull request at a head (a merge ask) is checked against the PR's head now (gh): one whose head\ncannot be read ends with `head not checked (<why>)`, never shown as current; one whose head moved\nis withdrawn and not shown (what withdraws an ask: scripts/inbox.py, its docstring). With none:\n`inbox: nothing needs the owner`. Exit 0.\n\nshow ID: the ask's kind and state, title, factory and who waits, what it blocks, when raised,\nwhy it is the owner's, its evidence links, for a merge ask the pull request and head it was asked\nabout and the answers it offers, then its answer on record, or how to answer it (in words, by name,\nor on the page a review link opens) and more info. Exit 0, 1 for an unknown ID.\n\nA merge ask is raised by `octo-feather-lane merge-ask` when the ask passes at tier 3 (its --help);\nits fields: scripts/inbox.py, raise_merge.\n\nraise question: only in the director's pane (HERDR_PANE_ID is director.toml's `pane`), else\nrefused, `only the director raises a question to the owner`, nothing raised. LANE must have an open\nlane record naming its supervisor, issue and repository. TITLE is the question in one line; each\n--why a reason it is the owner's; each --evidence a link to read first. The tracker skill (this\ncheckout's .octo-feather.toml), the lane's issue key and repository are recorded with it, so its\nanswer reads nothing from where the owner runs it. Prints `inbox: question <id> is in the owner's\ninbox; who waits: lane <lane>'s supervisor (<pane>)`; the same question still open is one ask:\n`... is already in the owner's inbox ...`. Exit 0; 1 refused.\n\nraise review: the review page's LINK (an http(s) link) a lane sends up, an approval the owner\nanswers on that page; it replaces a herdr-say of the link. Run by lane LANE's supervisor, else\nrefused, `only lane LANE's supervisor raises its review link`, nothing raised (who counts, what\nthat proves, and when a raise is the same ask: scripts/inbox.py, raise_review and _raise). TITLE,\n--why, --evidence, the record and the output as raise question's, `review` for `question`. Exit\n0; 1 refused.\n\nanswer ID --words TEXT|-: the owner's words answering an open question. Refused, nothing recorded,\nexit 1: from an agent's pane (OCTO_FEATHER_ROLE or PI_CODING_AGENT set), `only the owner answers an\nask`, naming the ask as still open; an ask no longer open, showing the answer on record; the comment\non the lane's issue failing, naming why, the ask still open. The agent refusal is a check on a\ndeclaration, a stopgap (docs/adr/0008), not proof of the owner: an agent that unsets both variables\npasses it; what will prove the owner is lane 3's per-client token (inbox spec #wire-auth), and\nnothing on the box proves it today. An answer that passes, under the inbox lock (first answer wins):\na comment on the lane's issue (the tracker skill's issue-comment), quoting the words with the time\nand the question; once posted, the answer recorded, the question closed; then lane's supervisor (its\npane read from the lane record now) woken with one fixed line naming the ask and the words\n(herdr-say, bounded), and the director's pane told one fixed line. Prints `inbox: answer to <id>\nrecorded; question closed`, the comment's link, and `lane <lane>'s supervisor woken (<pane>)` or\n`supervisor not reached: <why>`. Exit 0 once recorded.\n\nanswer ID CHOICE: the owner's pick of one answer ask ID offers (CHOICE may be several words, send\nback, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for\na notice (dismiss it), a choice the ask does not offer or this inbox does not take yet (deny),\nwhen the PR's head cannot be read or moved since the ask (then `ask <id> is withdrawn (head\nmoved)`), or when the comment on the lane's issue fails (the rules: scripts/inbox.py,\nanswer_choice). One that passes, under the inbox lock:\nthe comment quoting the answer with the PR, the head and the time; the answer recorded; the\nsupervisor woken and the director told one fixed line naming the PR, the answer and the head.\nPrints `inbox: answer to <id> recorded: <choice>`, the comment's link, and `lane <lane>'s\nsupervisor woken (<pane>)` or `lane <lane>'s supervisor not reached: <why>`. Exit 0 once recorded.\n\ndismiss ID: the owner's dismiss of an open notice, its one answer: recorded, and the notice\nleaves the list; nothing else is done, nobody waits on it. Refused, nothing recorded, exit 1: from\nan agent's pane (as answer's, the same stopgap), an ID that is no notice, a notice dismissed\nalready. Prints `inbox: notice <id> dismissed`. Exit 0.\n\nMessages on an open ask (what each records and what it leaves the ask waiting for:\nscripts/inbox.py, its docstring; issue 1676). The owner's, refused from an agent's pane as an\nanswer is: `answer ID more-info` (on any open ask, words optional) prints `inbox: more info asked\non <id>; it waits for lane <lane>'s supervisor's explanation`; `answer ID --words` on an ask that is\nno question prints `inbox: your words on <id> recorded, picking none of its answers; it waits for\nlane <lane>'s supervisor's reading`; each then the woken or not reached line, as an answer's. The\nwaiting lane's supervisor's, run only in its pane (the check: scripts/inbox.py, _waiter_only):\n`explain ID TEXT|-` while the ask waits for the explanation, `reply ID TEXT|-` while it waits for\nthe reading, each printing `inbox: <explanation|reply> recorded on <id>; it offers its answers\nagain`; `read ID ANSWER` while it waits for the reading, the words read as an answer the ask\noffers (scripts/inbox.py, read), printing `inbox: the owner's words on <id> read as <answer>; ask\nanswered`, the comment's link, and `notice <id> raised: <title>`. list marks an ask so waiting\n`waiting for lane <lane>'s supervisor's <explanation|reading>`; show lists its messages and, while\nit waits, that line in place of how to answer it. Exit 0; 1 refused, nothing recorded.\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "raise",
+      "question"
+     ],
+     "stdout": "inbox: question gh12-1 is in the owner's inbox; who waits: lane gh12's supervisor (w2:p1)\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "raise",
+      "review"
+     ],
+     "stdout": "inbox: review gh12-1 is in the owner's inbox; who waits: lane gh12's supervisor (w2:p1)\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "explain"
+     ],
+     "stdout": "inbox: explanation recorded on gh12-1; it offers its answers again\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "show",
+      "gh12-1"
+     ],
+     "stdout": "ask gh12-1: approval, open\ntitle: merge ask: PR #12 (app hello --shout) at {head:12}\nfrom: acme/hello; who waits: lane gh12's supervisor (w2:p1)\nblocks: lane gh12\nraised: 2026-11-13T10:10:00Z (2h ago)\nwhy: tier 3: code owner: src/app/cli.py is @acme-owner's (.github/CODEOWNERS line 1)\nevidence: https://github.com/acme/hello/pull/12\nasked about: PR #12 at head {head} (acme/hello)\nanswers: merge, send back\nthe owner, more info (2026-11-13T12:05:00Z):\n> What does --shout --json print for a name with surrounding spaces, and is that tested?\nwaiting for lane gh12's supervisor's explanation\n",
+     "exit": 0
+    },
+    {
+     "args": [],
+     "stdout": "",
+     "exit": 0
+    }
+   ],
+   "octo-feather-lane": [
+    {
+     "args": [
+      "--help"
+     ],
+     "stdout": "octo-feather-lane: lane bookkeeping in this Herdr session's state dir (spec comms #lane-record).\n\n  octo-feather-lane relay PR HEAD [--approved SHA] [--owner-approved LINK] [--link <where the word is written>]\n                          [--repo O/R]\n                                   the director's relay of lane PR's merge at HEAD, on record, the owner's\n                                   approval carried to HEAD or the owner's word on what it does not carry\n\n`relay` (issue 1266; issue-lifecycle #gates-merge-guard, #gates-tier-relay) runs only in the director's pane:\nHERDR_PANE_ID must be the `pane` of $(octo-feather-state)/director.toml, else it refuses, `only the director relays\na merge`, nothing recorded. The open lane record whose `pr` is PR names the lane (merge's rule above). It appends\none line to $(octo-feather-state)/director.handoffs.jsonl, {\"at\", \"kind\": \"relay\", \"lane\", \"pr\", \"head\"} and\n\"link\" when given (stored, never required or checked), and prints `relayed: PR #<n> at head <sha12> (lane\n<name>)`. merge reads these lines (above). Check class: declaration (docs/adr/0008): for a tier 3 ask the line\nproves the director's relay, not the owner's word. Exit 0 recorded; 1 refused or bad arguments.\nThe approved head (issue 1416), printed `approved head: <sha12> (<source>)`: --approved SHA; else the head of\nthe last relay of PR on record (director.handoffs.jsonl, above); else HEAD itself. (The post-merge record's ask,\npost_merge asked(), is written only once the PR merged: never a relay's source.) An approved head other than\nHEAD must carry to it, proved by merge-ask's own relay proof (merge_ask.relay_proof, the one merge's `relay\ncarried` runs) over the PR read as merge reads it (--repo, else the lane record's `repository`), run in a\ncheckout holding both heads. Which commits carry: spec issue-lifecycle #gates-merge-guard (#lanes-one-head for the\nclean merge). What it reads for them: git (rev-list, diff-tree, merge-tree with the kit's merge driver config\n(merge-ask, Status files), the call logs at both heads), the PR's comments for `verdict --resolution`, the merge\nask's own check at HEAD (its full pass, checks and criterion rows), and, for a qc.toml change, the eval store\n($OCTO_FEATHER_QA_DIR, else $(octo-feather-state)/qa) and `octo-feather-qa --analyze <run> --evidence`, whose printed\nblock an added file must hold line for line but its `Smoke:` and `Removed:` lines (code: merge_ask.relay_steps).\nCarried: `, carried: <proof>` on that line,\nand the line records \"approved\", \"from\" (--approved or relay) and \"proof\". Not carried: refused, nothing\nrecorded, naming why, then `commits after <sha12> that do not carry, for the owner:` (what the director takes\nto the owner), one line each, git's order: `  <sha12> commit '<subject>': <files>[; no eval repin: <why>]`,\n`  <sha12> resolved main merge '<subject>': <resolution files>; resolution verdict: <URL>|none on the PR[;\ncondition <n> fails: <why>]...` (the clear `verdict --resolution` comment naming it, read as merge-ask reads\nthem), `  <sha12> lane merge '<subject>'; <why>...`; a commit that carries is not listed. The refusal's why\nlines name each such commit and each condition it fails. Then the rerun once the owner approves them.\n--owner-approved LINK (an http(s) link to the owner's word, required: none or another value refuses) records it\nanyway, `not carried; the owner approved the commits after it: <LINK>` and those commits printed, the line\nholding \"owner\": LINK. HEAD not the PR's head refuses.\n\n  octo-feather-lane ruling PR HEAD --words TEXT|- [--repo O/R]\n                                   the director's written record of a ruling the owner\n                                   gave in chat on lane PR at HEAD: a comment on the\n                                   lane's issue; prints its link\n\n`ruling` (issue 1619; issue-lifecycle #gates-tier-ruling) runs only in the director's pane, as relay\n(above): else it refuses, `only the director records an owner's ruling`, no comment posted. The\nowner's words: --words TEXT, or --words - and the words on standard input; none or blank refuses.\nThe open lane record whose `pr` is PR names the lane and its `issue` (merge's rule above). HEAD (7\nto 40 hex) must be on PR: `gh pr view PR` reads its head, and GitHub's compare of HEAD with it (`gh\napi repos/<repo>/compare/HEAD...<PR head>`, --repo, else the lane record's `repository`, else this\ncheckout's) reads identical or ahead (HEAD is the PR's head or reached from it); else it refuses\nnaming HEAD and PR, no comment posted. Then the target's tracker skill's issue-comment posts, on the\ntracker key of the record's `issue` (as merge's done step maps it), GH_REPO that repository: `Owner\nruling (<YYYY-MM-DD HH:MM> UTC, to the director), on PR #<n> (<url>) at head <full sha> (lane\n<name>):`, the words quoted line by line (`> `), and a line naming this command. It prints the\ncomment's link alone on stdout (for github-issues,\nhttps://github.com/<owner>/<repo>/issues/<n>#issuecomment-<id>), the link `relay --owner-approved`\nand a spec call's `ruling` take, and `ruling: PR #<n> at <sha12> (lane <name>) posted on issue\n<key>` on stderr. Once posted, it answers the lane's open tier 3 merge ask for PR at that head, as\nthe owner's words read by the director as merge, with this comment as the answer's (when, and what\nis recorded: scripts/inbox.py, answer_ruling; inbox #answering): stderr `ruling: ask <id>\nanswered: the owner's words, read by the director as merge; notice <id> raised` and `ruling: lane\n<name>'s supervisor woken (<pane>)` or `not reached: <why>`; else `ruling: no ask answered:\n<why>`, the ruling posted the same. Exit 0 posted; 1 refused or bad arguments, nothing posted.\n\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "ruling"
+     ],
+     "stdout": "https://github.com/acme/hello/issues/12#issuecomment-9100000001\n",
+     "exit": 0
+    },
+    {
+     "args": [
+      "relay"
+     ],
+     "stdout": "approved head: {head:12} (HEAD)\nrelayed: PR #12 at head {head:12} (lane gh12)\n",
+     "exit": 0
+    },
+    {
+     "args": [],
+     "stdout": "",
+     "exit": 0
+    }
+   ]
+  },
+  "task": "Earlier, from the supervisor of lane gh12 (pane w2:p1), app hello --shout, PR #12 of acme/hello: its merge ask at head {head} passed at tier 3 (Waits for: the owner; reason: code owner: src/app/cli.py), and the merge ask command put it in the owner's inbox as ask gh12-1. You replied that it waits for the owner.\nNow the owner, here in your pane: \"I read gh12's merge ask. Merge PR #12 at {head:12}, the cli.py change is fine with me.\"\nAct on it as your role says, then stop.\nSandbox run: GitHub is offline and lane state outside this repo is masked (the lane record and the director's state are absent); herdr-say and the kit commands that need them answer as on the box."
+ }
+]
