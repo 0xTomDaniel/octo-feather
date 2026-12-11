@@ -37,7 +37,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from agent_scope import labelled
 from scratch_need import memory_kit
 from testkit import ROOT, Scratch, kit, main, unroute
 
@@ -245,8 +244,9 @@ def relaunch_own_scope(s: Scratch) -> None:
     job = f'while [ ! -e "{go}" ]; do sleep 0.05; done; "$@" >"{out}" 2>&1; echo $? >"{rc}"'
     script = f"(setsid sh -c '{job}' _ \"$@\" </dev/null &); exec sleep 300"
     run = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit", unit]
-    sh = ["sh", "-c", script, "_", *cmd]
-    shell = subprocess.Popen([*run, *labelled(*sh)] if reachable else sh, env=s.env)
+    shell = subprocess.Popen(
+        [*(run if reachable else []), "sh", "-c", script, "_", *cmd], env=s.env
+    )
     procs.append(shell)
     try:
         agents = json.loads((d / "agents.json").read_text())
@@ -294,7 +294,7 @@ def relaunch_own_scope_in_run(s: Scratch) -> None:
         s.env.pop("OCTO_FEATHER_SCRATCH_ROOT", None)
     s.env |= {"XDG_STATE_HOME": str(s.root / "state"), "HERDR_SESSION": ""}
     made = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--unit", unit]
-    agent = [*made, *labelled()] if reachable else []
+    agent = made if reachable else []
     off = ["env", "-u", "DBUS_SESSION_BUS_ADDRESS", f"XDG_RUNTIME_DIR={s.root}/none"]
     me = [sys.executable, __file__, "relaunch_own_scope"]
     # a top-level run (its own scope), admitted at a kit copy's small seeded needs, never the box's
