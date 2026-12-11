@@ -161,8 +161,8 @@
     "acceptance-report-gate-budget": {
       "status": "built",
       "pr": 614,
-      "record": "20261210T015402Z-2bc4cfe8",
-      "commit": "2a764709719eb551e508cb73343ab32188ede306",
+      "record": "20261211T022006Z-cf8bdd2d",
+      "commit": "0c87c06d227d054a1336db3553ff0f1c83cedd58",
       "tests": []
     },
     "acceptance-report-owner-caught": {
@@ -339,8 +339,8 @@
     "acceptance-report-memory": {
       "status": "built",
       "pr": 1600,
-      "record": "20261210T234246Z-1f469c01",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261211T021610Z-a3fe2ff4",
+      "commit": "0c87c06d227d054a1336db3553ff0f1c83cedd58",
       "tests": [
         "tests/gate/kit/lane_report.py"
       ]
