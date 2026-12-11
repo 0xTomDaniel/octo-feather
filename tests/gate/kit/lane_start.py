@@ -216,9 +216,11 @@ reading, course 62%), the box file in the scratch config dir:
            the kit default, unset), the usage line under 80% (reserve 20%) from the box file, and
            starts. The owner adds lane_limit 12 to the file: the start of 908 prints that
            lane_limit changed 7 -> 12, the room line `1 of 12` from the box file, the same usage
-           line, and starts (settings-file). A third start, of 908 again (refused as existing,
-           after the brake): the room and usage lines as set, and the director log holds exactly
-           one setting line per change, key, value, previous and the file (settings-logged).
+           line, and starts.
+  settings_logged  the box file (HOME's .config) lane_limit 12, a count no earlier start saw, the
+           route at a closed port: the start of 905 says the change and starts; the same start
+           again (refused as existing, after the brake) says none; the director log holds
+           exactly one setting line: lane_limit, value 12, previous 7, the file.
   settings_template  the scratch install's gate-budget.toml the kit's own, box.template.toml
            copied into place unchanged (HOME's .config, XDG_CONFIG_HOME unset): the start goes
            on, its room and usage lines the kit's lane_limit, usage_reserve and
@@ -1230,16 +1232,29 @@ def settings_file(s: Scratch) -> None:
     assert re.fullmatch(r"key=gh908 pane=\S+ issue=908", out[3]), out
     show(f"lane_limit edited to 12: the room line 1 of 12, lane_limit from box file {f}; {mine}")
 
-    # The settings-logged criterion: another start, the same file.
-    out = settings_start(s, checkout, lane_cmd(s, "908"), want=1)
-    room = f"room: 2 of 12 lanes working, 0 parked (lane_limit from box file {f})"
-    assert out[:2] == [room, usage], out
+
+def settings_logged(s: Scratch) -> None:
+    _, checkout, _ = world(s)
+    f = box(s)
+    f.parent.mkdir(parents=True)
+    f.write_text("lane_limit = 12\n")  # a count no earlier start saw
+    log = s.home / ".local" / "state" / "octo-feather" / "director.handoffs.jsonl"
+    closed(s)
+    first = s.run(lane_cmd(s, "905"), cwd=checkout, env=DIRECTOR).out.split("\n")
+    assert first[0] == f"setting changed: lane_limit 7 -> 12 (box file {f}), logged in {log}"
+    assert first[1] == f"room: 0 of 12 lanes working, 0 parked (lane_limit from box file {f})"
+    assert re.fullmatch(r"key=gh905 pane=\S+ issue=905", first[-1]), first
+    show(f"first start: {first[0]}")
+    r = s.run(lane_cmd(s, "905"), cwd=checkout, env=DIRECTOR, want=1)  # after the brake: exists
+    second = r.out.split("\n")
+    assert second[0] == f"room: 1 of 12 lanes working, 0 parked (lane_limit from box file {f})"
+    assert not [x for x in second if x.startswith("setting changed")], second
+    assert "lane gh905 exists: " in r.err, r.err
+    show(f"second start, the same file: no change said, then {r.err.strip()}")
     got = settings_lines(s)
-    file = str(f)
-    reserve = {"kind": "setting", "key": "usage_reserve", "value": 0.2, "previous": 0.1}
-    limit = {"kind": "setting", "key": "lane_limit", "value": 12, "previous": 7}
-    assert got == [reserve | {"file": file}, limit | {"file": file}], got
-    show(f"after three starts the director log holds one line per change: {got}")
+    want = {"kind": "setting", "key": "lane_limit", "value": 12, "previous": 7, "file": str(f)}
+    assert got == [want], got
+    show(f"after two starts the director log holds one setting line: {got}")
 
 
 def settings_template(s: Scratch) -> None:
@@ -1506,6 +1521,7 @@ def build_context_none(s: Scratch) -> None:
 if __name__ == "__main__":
     main(
         settings_file,
+        settings_logged,
         settings_template,
         settings_bad,
         build_context,

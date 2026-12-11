@@ -17,6 +17,7 @@ from lane_start import (
     rerun,
     settings_bad,
     settings_file,
+    settings_logged,
     settings_template,
     started,
     started_off,
@@ -141,12 +142,17 @@ def test_lane_start_build_context_none(case: Case) -> None:
 
 
 @pytest.mark.criterion(
-    "issue-lifecycle#acceptance-lane-start-settings-file",
-    "issue-lifecycle#acceptance-lane-start-settings-logged",
-    source="tests/gate/kit/lane_start.py",
+    "issue-lifecycle#acceptance-lane-start-settings-file", source="tests/gate/kit/lane_start.py"
 )
 def test_lane_start_settings_file(case: Case) -> None:
     case(settings_file)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-lane-start-settings-logged", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_settings_logged(case: Case) -> None:
+    case(settings_logged)
 
 
 @pytest.mark.criterion(
