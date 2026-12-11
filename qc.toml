@@ -1229,3 +1229,36 @@ covers = [".agents/skills/github-issues/SKILL.md", ".agents/skills/github-issues
 # Tagged test tests/herdr-say-resume.sh (herdr-say, the fake herdr of tests/fixtures/herdr-say/).
 [demo."comms#acceptance-resume-live-space"]
 covers = [".agents/skills/agent-browser/SKILL.md", ".agents/skills/blast-radius/SKILL.md", ".agents/skills/codebase-design/DEEPENING.md", ".agents/skills/codebase-design/DESIGN-IT-TWICE.md", ".agents/skills/codebase-design/SKILL.md", ".agents/skills/codebase-design/agents/openai.yaml", ".agents/skills/commit/SKILL.md", ".agents/skills/create-verification-skill/SKILL.md", ".agents/skills/create-verification-skill/references/feature-map-example/README.md", ".agents/skills/create-verification-skill/references/feature-map-example/create-note.md", ".agents/skills/create-verification-skill/references/feature-map-example/search.md", ".agents/skills/eval-cases/SKILL.md", ".agents/skills/eval-cases/references/schema.md", ".agents/skills/github-issues/SKILL.md", ".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/issue-create", ".agents/skills/github-issues/scripts/issue-done", ".agents/skills/github-issues/scripts/issue-view", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/github-issues/scripts/notes.graphql", ".agents/skills/github-issues/scripts/pr-line", ".agents/skills/github-pr/SKILL.md", ".agents/skills/github-pr/scripts/gh", ".agents/skills/herdr-comms/SKILL.md", ".agents/skills/herdr-comms/assets/herdr-close", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr-wake", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", ".agents/skills/implement-spec/SKILL.md", ".agents/skills/implement-spec/agents/openai.yaml", ".agents/skills/implement/SKILL.md", ".agents/skills/implement/agents/openai.yaml", ".agents/skills/linear/SKILL.md", ".agents/skills/maintain-verification-skill/SKILL.md", ".agents/skills/nodejs/SKILL.md", ".agents/skills/pnpm/SKILL.md", ".agents/skills/principle-build-the-lever/SKILL.md", ".agents/skills/principle-encode-lessons-in-structure/SKILL.md", ".agents/skills/principle-laziness-protocol/SKILL.md", ".agents/skills/principle-minimize-reader-load/SKILL.md", ".agents/skills/principle-prove-it-works/SKILL.md", ".agents/skills/principle-subtract-before-you-add/SKILL.md", ".agents/skills/pull/SKILL.md", ".agents/skills/push/SKILL.md", ".agents/skills/python/SKILL.md", ".agents/skills/refactoring/SKILL.md", ".agents/skills/tdd/SKILL.md", ".agents/skills/tdd/agents/openai.yaml", ".agents/skills/tdd/mocking.md", ".agents/skills/tdd/tests.md", ".agents/skills/to-tickets/SKILL.md", ".agents/skills/to-tickets/agents/openai.yaml", ".agents/skills/typescript/SKILL.md", "agents/implementer.md", "agents/supervisor.md", "extensions/results-on-wake.ts", "extensions/resume-on-error.ts", "extensions/skills-loaded.ts", "extensions/spend-ledger.ts", "extensions/web-servers.ts", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reflection.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-handoff", "scripts/octo-feather-lane", "scripts/octo-feather-reflect", "scripts/octo-feather-scratch", "scripts/octo-feather-start", "scripts/octo-feather-state", "scripts/option_table.py", "scripts/pi-role", "scripts/tracker_calls.py", "tests/fixtures/herdr-say/herdr", "tests/gate/kit/testkit/systemd.py", "web-mcp.json"]
+
+# Proven by its tagged test tests/gate/kit/test_tracker.py::test_tracker_skills (`pi-role --json` and
+# `octo-feather-start --issue` in a scratch target per tracker config): no command, the gate's capture of that test is the
+# record (quality spec #qc-capture).
+[demo."skills#acceptance-tracker-linear"]
+covers = [".agents/skills/github-issues/SKILL.md", ".agents/skills/linear/SKILL.md", "agents/supervisor.md", "scripts/pi-role"]
+
+[demo."skills#acceptance-tracker-default"]
+covers = [".agents/skills/github-issues/SKILL.md", ".agents/skills/linear/SKILL.md", "agents/supervisor.md", "scripts/pi-role"]
+
+[demo."skills#acceptance-tracker-unknown"]
+covers = [".agents/skills/github-issues/SKILL.md", ".agents/skills/linear/SKILL.md", "agents/supervisor.md", "scripts/octo-feather-start", "scripts/pi-role"]
+
+# Proven by its tagged test tests/gate/kit/test_tracker.py::test_tracker_script_missing (scripts/check-skills, as the
+# gate's check-skills recipe runs it, on a kit copy): no command, the gate's capture of that test is the record.
+[demo."skills#acceptance-tracker-scripts"]
+covers = ["justfile", "scripts/check-skills", "scripts/pi-role"]
+
+# Proven by its tagged test tests/web-tools.sh (headless roles and herdr-spawn tab launches, real Pi, codemode): no
+# command, the gate's capture of that test is the record.
+[demo."roles#acceptance-director-tools"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", "agents/director.md", "extensions/web-servers.ts", "pi-version", "scripts/pi-role", "web-mcp.json"]
+
+[demo."roles#acceptance-web-no-other-mcp"]
+covers = ["agents/implementer.md", "agents/supervisor.md", "extensions/web-servers.ts", "pi-version", "scripts/pi-role", "web-mcp.json"]
+
+[demo."roles#acceptance-web-list-once"]
+covers = ["agents", "extensions/web-servers.ts", "pi-version", "scripts/pi-role", "web-mcp.json"]
+
+# Proven by its tagged test tests/gate/kit/test_lane_start.py::test_lane_start_started (`octo-feather-lane start`, the
+# testkit's herdr and gh stand-ins): no command, the gate's capture of that test is the record.
+[demo."roles#acceptance-supervise-layout"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/start_lane.py"]

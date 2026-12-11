@@ -9,13 +9,14 @@ herdr-spawn behind it. The target is a scratch clone of a local origin whose mai
 clone, so the lane branch must come from origin's main as fetched, not the checkout's stale main.
 
   started  run from the director's pane w0:p1 in the checkout: the lane workspace labelled gh905
-           holds the supervisor gh905 (tab supervisor); the worktree <checkout>-gh905 is on branch
-           gh905 at origin's main; lanes/gh905.toml holds exactly comms #lane-record's keys at
-           launch; the supervisor received the goal, then the brief (its generated header, then
-           the file's text) and nothing else; the director log holds one prod line for the lane
-           (beside the spawn line herdr-spawn writes for the director's spawn); it printed
-           `key=gh905 pane=<pane> issue=905`; Herdr names the supervisor's working directory
-           that worktree. Each observation printed, for the qc demo.
+           holds one tab, the supervisor gh905 (tab supervisor), and the director's workspace w0
+           reads as before (`herdr workspace list` entry, `pane list`); the worktree
+           <checkout>-gh905 is on branch gh905 at origin's main; lanes/gh905.toml holds exactly
+           comms #lane-record's keys at launch; the supervisor received the goal, then the brief
+           (its generated header, then the file's text) and nothing else; the director log holds one
+           prod line for the lane (beside the spawn line herdr-spawn writes for the director's
+           spawn); it printed `key=gh905 pane=<pane> issue=905`; Herdr names the supervisor's
+           working directory that worktree. Each observation printed, for the qc demo.
   unicode_title  options before the ticket and in `--opt=value` form (argparse's grammar), a title
            with an emoji, a quote and a backslash: the record parses (tomllib) and its goal is the
            title exactly.
@@ -210,10 +211,11 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple, TypeVar, cast
 
 import tomllib
 from testkit import HERE, ROOT, Ran, Scratch, kit, kit_locked, main, unroute
+from testkit.jsonwalk import at, seq
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -474,13 +476,14 @@ def clear(s: Scratch, r: Ran, host: str) -> str:
     return out
 
 
-def started(s: Scratch) -> None:
+def started(s: Scratch) -> None:  # noqa: PLR0915 (one start, each observation shown in order)
     d, checkout, main_ = world(s)
     lanes(s, 6)
     parked(s, 7)
     brief = s.root / "brief.md"
     brief.write_text(BRIEF)
     cmd = [kit("octo-feather-lane"), "start", "905", "--goal", TITLE, "--outcome", OUTCOME]
+    director_before = workspace_view(s, "w0")
     with replaying(s, RECORDED) as host:
         r = s.run([*cmd, "--brief-file", str(brief)], cwd=checkout, env=DIRECTOR)
     out = clear(s, r, host)
@@ -503,9 +506,14 @@ def started(s: Scratch) -> None:
     assert (sup["name"], sup["label"]) == ("gh905", "supervisor"), sup
     assert sup["env"]["OCTO_FEATHER_ROLE"] == "supervisor", sup
     assert [p for p, g in agents.items() if g["workspace_id"] == sup["workspace_id"]] == [pane]
+    lane_ws = workspace_view(s, sup["workspace_id"])[0]
+    assert [(w.label, w.tab_count) for w in lane_ws] == [("gh905", 1)], lane_ws
     show(
         f"workspace gh905 ({sup['workspace_id']}) holds supervisor gh905 at {pane}, tab supervisor"
     )
+    director_after = workspace_view(s, "w0")
+    assert director_after == director_before, (director_before, director_after)
+    show(f"director's workspace w0 unchanged: {director_after}")
 
     assert s.git(wt, "rev-parse", "--abbrev-ref", "HEAD") == "gh905"
     assert s.git(wt, "rev-parse", "HEAD") == main_, "the branch is not at origin's main"
@@ -541,6 +549,66 @@ def started(s: Scratch) -> None:
     assert set(prods[0]) == {"at", "kind", "issue", "note"}, prods
     assert pane in prods[0]["note"], prods
     show(f"director log: one prod line {prods[0]}")
+
+
+class Space(NamedTuple):
+    """One `herdr workspace list` entry."""
+
+    workspace_id: str
+    label: str
+    tab_count: int
+
+
+class Pane(NamedTuple):
+    """One `herdr pane list` pane: PaneInfo's required fields."""
+
+    pane_id: str
+    tab_id: str
+    workspace_id: str
+    agent_status: str
+    terminal_id: str
+    focused: bool
+    revision: int
+
+
+X = TypeVar("X", str, int, bool)
+
+
+def typed(v: object, t: type[X], where: str) -> X:
+    """V, a JSON value of type T exactly (a bool is no int); else fails naming WHERE."""
+    assert type(v) is t, f"{where}: not a JSON {t.__name__}: {v!r}"
+    return cast("X", v)
+
+
+def workspace_view(s: Scratch, w: str) -> tuple[list[Space], list[Pane]]:
+    """Herdr's view of workspace W, through `herdr`, each answer walked and typed
+    (testkit.jsonwalk): its `workspace list` entry and its panes."""
+    where = "herdr workspace list"
+    out = json.loads(s.run(["herdr", "workspace", "list"]).out)
+    spaces = [
+        Space(
+            typed(at(x, "workspace_id", where=where), str, where),
+            typed(at(x, "label", where=where), str, where),
+            typed(at(x, "tab_count", where=where), int, where),
+        )
+        for x in seq(at(out, "result", "workspaces", where=where))
+    ]
+    where = f"herdr pane list --workspace {w}"
+    out = json.loads(s.run(["herdr", "pane", "list", "--workspace", w]).out)
+    panes = [
+        Pane(
+            typed(at(x, "pane_id", where=where), str, where),
+            typed(at(x, "tab_id", where=where), str, where),
+            typed(at(x, "workspace_id", where=where), str, where),
+            typed(at(x, "agent_status", where=where), str, where),
+            typed(at(x, "terminal_id", where=where), str, where),
+            typed(at(x, "focused", where=where), bool, where),
+            typed(at(x, "revision", where=where), int, where),
+        )
+        for x in seq(at(out, "result", "panes", where=where))
+    ]
+    assert all(p.workspace_id == w for p in panes), panes
+    return [x for x in spaces if x.workspace_id == w], panes
 
 
 def unicode_title(s: Scratch) -> None:
