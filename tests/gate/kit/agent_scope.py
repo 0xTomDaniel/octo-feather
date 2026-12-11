@@ -115,12 +115,17 @@ def scope_of(pid: int) -> str:
         return ""
 
 
+# The label naming a kit scope's factory dir (herdr_scope.py FACTORY_ATTR): written as the product
+# writes it, by its name, never imported from the product.
+FACTORY = "user.octo-feather.factory"
+
+
 def ours(s: Scratch, cg: str) -> None:
     """The scope at cgroup CG labelled with S's factory dir, as herdr-spawn labels the scopes it
     makes (octo-feather-scratch --help, Memory admission): only this world's reckoning counts it,
     never the box's (#1707)."""
     mine = os.path.realpath(s.env["OCTO_FEATHER_SCRATCH"]).encode()
-    os.setxattr(f"/sys/fs/cgroup{cg}", "user.octo-feather.factory", mine)
+    os.setxattr(f"/sys/fs/cgroup{cg}", FACTORY, mine)
 
 
 # A command's own scope labelled as ours does, from inside it (its cgroup, /proc/self/cgroup), then
@@ -128,7 +133,7 @@ def ours(s: Scratch, cg: str) -> None:
 LABEL = (
     "import os, sys; cg = open('/proc/self/cgroup').read().split('0::', 1)[1].strip();"
     " f = os.path.realpath(os.environ['OCTO_FEATHER_SCRATCH']).encode();"
-    " os.setxattr(f'/sys/fs/cgroup{cg}', 'user.octo-feather.factory', f);"
+    f" os.setxattr(f'/sys/fs/cgroup{{cg}}', '{FACTORY}', f);"
     " os.execvp(sys.argv[1], sys.argv[1:])"
 )
 
