@@ -2,21 +2,26 @@
 """lane_review: octo-feather-lane's verdict, fields, resolution and judge. Moved from scripts/octo-feather-lane, the dispatcher (ticket #1333)."""
 
 import dataclasses
+import datetime as dt
 import functools
 import hashlib
 import importlib.machinery
 import importlib.util
 import json
+import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 import lane_cli
 import merge_ask
 from eval_grading import DEFAULT_TIMEOUT
+from handoff_log import MalformedLineError, encode, lane_log, lane_logs, read_log
+from kit_env import kit_python
 from lane_cli import KIT, Refuse, gh, pr_number, pr_view, take_repo
 from merge_ask import (
     CHECK_SHAPE,
@@ -28,7 +33,7 @@ from merge_ask import (
     outside,
     verdicts,
 )
-from tracker_calls import SHA, head_matches
+from tracker_calls import SHA, head_matches, utc
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -74,6 +79,328 @@ def owner_lines(text: str) -> tuple[list[dict], bool, list[str]]:
     return owners, bool(nones) and not bad_none and not owners, why
 
 
+# One line per finding (form: .agents/skills/code-review/SKILL.md, Verdict step; rule: issue-lifecycle #lanes-review-findings).
+FINDING_LINE = re.compile(r"^Finding:[ \t]*(.*?)\s*$")
+FINDING_FORM = ("`Finding: block|note | class: <tag> | kind: rule|criterion|test|robustness | at: <path[:line] or public "
+                "command>`, then `| breaks: <owner>` (rule, criterion), `| test: <test id>` (test), or `| from: <state> "
+                "| planted: none|<what was set by hand> | flow: <public command> | fix: refuse|recover` (robustness; "
+                "flow needed when planted is none; optional `| seen: <url> | severe: data-loss|security`)")
+FINDING_KEYS = ("class", "kind", "at", "breaks", "test", "from", "planted", "flow", "fix", "seen", "severe")
+REPRODUCTION = ("from", "planted", "flow", "fix", "seen")
+KIND_NEEDS = {"rule": ("breaks",), "criterion": ("breaks",), "test": ("test",), "robustness": ("from", "planted", "fix")}
+CHOICES = {"kind": tuple(KIND_NEEDS), "fix": ("refuse", "recover"), "severe": ("data-loss", "security")}
+SEEN = re.compile(r"https?://\S+")   # a `seen:` link to a real occurrence (precondition before recovery)
+
+
+def would_be_note(f: dict[str, str | None]) -> str | None:
+    """Why block F would be a note (a robustness block whose starting state was set by hand or that no public
+    command produces, unless it links a state seen for real or is severe; issue-lifecycle #lanes-review-findings),
+    else None."""
+    return None if f["seen"] or f["severe"] else unreachable(f)
+
+
+def unreachable(f: dict[str, str | None]) -> str | None:
+    """Why robustness block F is not shown reachable (its starting state set by hand, or no public command
+    produces it), else None."""
+    if f["mark"] != "block" or f["kind"] != "robustness":
+        return None
+    why = [f"state set by hand: {f['planted']}"] if (f["planted"] or "").lower() != "none" else []
+    why += [] if f["flow"] else ["no public command produces its starting state"]
+    return "; ".join(why) or None
+
+
+def finding_lines(text: str) -> tuple[list[dict[str, str | None]], list[str]]:
+    """(TEXT's `Finding:` lines in the verdict reader's scope, each {mark, FINDING_KEYS..., would_be_note}, why a
+    line is unusable, naming the finding and the field) (form: FINDING_FORM)."""
+    found: list[dict[str, str | None]] = []
+    why: list[str] = []
+    values = [m.group(1) for ln in outside(text) if (m := FINDING_LINE.match(ln))]
+    for n, value in enumerate(values, 1):
+        mark, *parts = [p.strip() for p in value.split("|")]
+        f: dict[str, str | None] = {"mark": mark.strip("`").lower(), **dict.fromkeys(FINDING_KEYS)}
+        bad: list[str] = []
+        for p in parts:
+            k, sep, v = (x.strip().strip("`") for x in p.partition(":"))
+            if not sep or k not in FINDING_KEYS or not v or f[k] is not None:
+                bad.append(f"`{p}`" + (" repeats a field" if sep and k in FINDING_KEYS and f[k] is not None else ""))
+            else:
+                f[k] = v
+        name = f"finding {n}" + (f" (class {f['class']})" if f["class"] else "") + f" `Finding: {value}`"
+        if f["mark"] not in ("block", "note"):
+            bad.append(f"starts `{mark}`, not `block` or `note`")
+        bad += [f"has {k} `{f[k]}`, not one of {', '.join(c)}" for k, c in CHOICES.items() if f[k] and f[k] not in c]
+        if bad:
+            why.append(f"{name}: {'; '.join(bad)}; write {FINDING_FORM}")
+            continue
+        if missing := [k for k in ("class", "kind", "at") if not f[k]]:
+            why.append(f"{name} has no `{missing[0]}:`; every finding names class, kind and at; write {FINDING_FORM}")
+            continue
+        kind = cast("str", f["kind"])
+        if kind != "robustness" and (repro := [k for k in REPRODUCTION if f[k]]):
+            why.append(f"{name} is kind: {kind} but carries `{repro[0]}:`: a block with a reproduction is robustness "
+                       "whatever it cites; write `kind: robustness`, or drop from, planted, flow, fix and seen (a rule or "
+                       "criterion block names `breaks:` and `at:`, the line that breaches it; a test block `test:`)")
+            continue
+        needs = [*KIND_NEEDS[kind], *(["flow"] if kind == "robustness" and (f["planted"] or "").lower() == "none" else [])]
+        if missing := [k for k in needs if not f[k]]:
+            why.append(f"{name} has no `{missing[0]}:`, which a {kind} finding needs"
+                       + (" when planted is none" if missing[0] == "flow" else "") + f"; write {FINDING_FORM}")
+            continue
+        if f["mark"] == "block" and kind == "robustness" and f["fix"] == "recover" and not SEEN.fullmatch(f["seen"] or ""):
+            why.append(f"{name} asks `fix: recover` with no `seen: <url>` linking a real occurrence of its starting state: "
+                       "a precondition comes before recovery (issue-lifecycle #lanes-review-findings); ask `fix: refuse`, "
+                       "the command refusing that state and naming what is in the way, or link where it was seen for "
+                       "real (`| seen: <url>`)")
+        found.append({**f, "would_be_note": would_be_note(f)})
+    return found, why
+
+
+def shadow_lines(findings: list[dict[str, str | None]]) -> list[str]:
+    """The verdict comment's shadow: each block that would be a note, then their count, when any finding blocks."""
+    blocks = [f for f in findings if f["mark"] == "block"]
+    notes = [f"Would be note: {f['class']} ({f['would_be_note']})" for f in blocks if f["would_be_note"]]
+    return [*notes, f"Shadow: {len(notes)} of {len(blocks)} blocks would be notes"] if blocks else []
+
+
+# One header line per severe unreachable block (issue-lifecycle #lanes-review-findings; its reader: merge_ask.SEVERE):
+# told to the owner, never asked.
+CLOSES = " | closes: "
+BY_REFUSAL = "refusal of its starting state, with its test"
+FOLLOW_UP = "follow-up issue "
+
+
+def severe_lines(findings: list[dict[str, str | None]]) -> list[str]:
+    """`Severe unreachable: <class> | at: <at> | from: <from> | severe: <kind> | closes: <BY_REFUSAL>` for each severe
+    block of FINDINGS whose starting state is not shown reachable (unreachable)."""
+    return [f"Severe unreachable: {f['class']} | at: {f['at']} | from: {f['from']} | severe: {f['severe']}{CLOSES}{BY_REFUSAL}"
+            for f in findings if f["severe"] and unreachable(f)]
+
+
+def severe_key(line: str) -> str:
+    """A `Severe unreachable:` line's block: the line up to what closes it."""
+    return line.split(CLOSES, 1)[0].strip()
+
+
+def posted_severe(header: str) -> list[str]:
+    """The `Severe unreachable:` lines of a verdict comment's HEADER (the text before its rounds), as written."""
+    return [ln.strip() for ln in header.splitlines() if merge_ask.SEVERE.match(ln)]
+
+
+def kept_severe(kept: list[str], new: list[str]) -> list[str]:
+    """KEPT (the posted comment's lines, each block's closing as last written: a follow-up stays named), then each of
+    NEW whose block KEPT lacks: a later round only adds."""
+    have = {severe_key(x) for x in kept}
+    return [*kept, *dict.fromkeys(x for x in new if severe_key(x) not in have)]
+
+
+def log_shadow(pr: int, head: str, findings: list[dict[str, str | None]]) -> None:
+    """Append one `shadow` line per would-be note to the lane log HERDR_PANE_ID supervises (comms #handoff-kind-shadow),
+    or say on stderr why none was written."""
+    notes = [f for f in findings if f["would_be_note"]]
+    if not notes:
+        return
+    pane = os.environ.get("HERDR_PANE_ID", "")
+    log = lane_log(lane_cli.state_dir(), pane) if pane else None
+    if log is None:
+        print(f"verdict: {len(notes)} shadow line(s) not logged: this pane ({pane or 'no HERDR_PANE_ID'}) supervises no "
+              "lane record in $(octo-feather-state)/lanes", file=sys.stderr)
+        return
+    at = f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    with log.open("a", encoding="utf-8") as out:   # one write, the kit's way (handoff_log.encode)
+        out.write("".join(encode({"at": at, "kind": "shadow", "pr": pr, "head": head, "class": f["class"],
+                                  "where": f["at"], "reason": f["would_be_note"]}) + "\n" for f in notes))
+    print(f"verdict: {len(notes)} shadow line(s) logged in {log}", file=sys.stderr)
+
+
+# --- escapes: a would-be note later met for real (issue-lifecycle #lanes-review-findings; comms #handoff-kind-escape;
+# the director's condition 1 on #1586: keyed by class and where, never class alone; #1591) ---
+
+Key = tuple[str, str]   # (class, where)
+
+
+def where_key(at: str) -> str:
+    """A finding's `at:` (or a log line's where) as an escape keys it: the path without `:<line>`, or the command."""
+    return AT_LINE.sub("", at.strip().strip("`"))
+
+
+@dataclasses.dataclass(frozen=True)
+class Logged:
+    """One hand-off log line of kind escape or shadow, with the lane log holding it and SEQ, its place in the
+    session's logs read in order (handoff_log.lane_logs, then line by line)."""
+
+    log: Path
+    line: dict[str, object]
+    seq: int = 0
+
+    @property
+    def key(self) -> Key:
+        return str(self.line["class"]), where_key(str(self.line["where"]))
+
+    @property
+    def when(self) -> dt.datetime:
+        return utc(self.line.get("at")) or dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+
+
+def logged(state: Path, kind: str) -> list[Logged]:
+    """Every KIND line (escape or shadow) with a string class and where, across every lane log of session STATE
+    (handoff_log.lane_logs); OSError or MalformedLineError on a log that cannot be read."""
+    lines = [Logged(log, x, n) for n, (log, x) in enumerate((log, x) for log in lane_logs(state) for x in read_log(log)[0])]
+    return [x for x in lines if x.line.get("kind") == kind and isinstance(x.line.get("class"), str)
+            and isinstance(x.line.get("where"), str)]
+
+
+def open_escapes(escapes: list[Logged]) -> dict[Key, list[Logged]]:
+    """Each escape key still open, its sightings (escape lines with no commit) that no clear of the key (an escape
+    line with a commit) comes after, oldest first. After: in the same log, a later line (its seq), whatever the
+    times say (review round 5 at 54dfc53e: a sighting appended in the clear's second was lost); in another log, an
+    `at` at or after the sighting's."""
+    clears = [e for e in escapes if "commit" in e.line]
+    out: dict[Key, list[Logged]] = {}
+    for e in sorted(escapes, key=lambda x: (x.when, x.seq)):
+        if "commit" not in e.line and not any(
+                c.key == e.key and (c.seq > e.seq if c.log == e.log else c.when >= e.when) for c in clears):
+            out.setdefault(e.key, []).append(e)
+    return out
+
+
+def read_book(state: Path, what: str) -> tuple[list[Logged], list[Logged]]:
+    """(escape lines, shadow lines) of every lane log of STATE; Refuse naming the log and WHAT was not done."""
+    try:
+        return logged(state, "escape"), logged(state, "shadow")
+    except (OSError, UnicodeDecodeError, MalformedLineError) as e:
+        raise Refuse(f"a lane log is unreadable ({e}), so the escapes cannot be read: fix that line, then rerun; {what}")
+
+
+def tripwire(pr: int, head: str, findings: list[dict[str, str | None]]) -> tuple[list[dict[str, str | None]], list[dict[str, str]]]:
+    """(FINDINGS with no block labelled a would-be note at an open escape's class and where, the escapes this review
+    meets for real: each block with `seen: <url>` whose class and where an earlier would-be note had, a shadow line of
+    any lane but this review's own (PR and HEAD), unless an open escape there has that evidence already). Read from
+    every lane log of the caller's session state."""
+    escapes, shadows = read_book(lane_cli.state_dir(), "nothing posted")
+    noted = {s.key for s in shadows if (s.line.get("pr"), s.line.get("head")) != (pr, head)}
+    seen = open_escapes(escapes)
+    met: list[dict[str, str]] = []
+    for f in findings:
+        if f["mark"] != "block" or not f["seen"] or not SEEN.fullmatch(f["seen"]):
+            continue
+        key = (cast("str", f["class"]), where_key(cast("str", f["at"])))
+        if key in noted and f["seen"] not in {str(e.line.get("evidence")) for e in seen.get(key, [])}:
+            met.append({"class": key[0], "where": key[1], "evidence": f["seen"]})
+    shut = {*seen, *((m["class"], m["where"]) for m in met)}
+    out = [{**f, "would_be_note": None} if (f["class"], where_key(cast("str", f["at"]))) in shut else f for f in findings]
+    return out, list({json.dumps(m, sort_keys=True): m for m in met}.values())
+
+
+def log_escapes(met: list[dict[str, str]]) -> None:
+    """Append one `escape` line per escape MET to the lane log HERDR_PANE_ID supervises (comms #handoff-kind-escape),
+    or say on stderr why none was written."""
+    if not met:
+        return
+    pane = os.environ.get("HERDR_PANE_ID", "")
+    log = lane_log(lane_cli.state_dir(), pane) if pane else None
+    if log is None:
+        print(f"verdict: {len(met)} escape line(s) not logged ({', '.join(m['class'] + ' at ' + m['where'] for m in met)}): "
+              f"this pane ({pane or 'no HERDR_PANE_ID'}) supervises no lane record in $(octo-feather-state)/lanes; record "
+              "each with `octo-feather-lane escape <lane> <class> <where> <evidence url>`", file=sys.stderr)
+        return
+    append(log, [{"kind": "escape", **m} for m in met])
+    for m in met:
+        print(f"verdict: escape of class {m['class']} at {m['where']} (seen {m['evidence']}) logged in {log}", file=sys.stderr)
+
+
+def append(log: Path, lines: list[dict[str, object]]) -> None:
+    """LINES, each stamped `at` now, appended to LOG in one write (handoff_log.encode)."""
+    at = f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%M:%S.%fZ}"   # microseconds: open_escapes orders logs by it
+    with log.open("a", encoding="utf-8") as out:
+        out.write("".join(encode({"at": at, **x}) + "\n" for x in lines))
+
+
+def default_branch() -> str:
+    """origin's default branch here, as a ref: origin/HEAD's target, else origin/main."""
+    rc, ref = git("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD", ok=(0, 1, 128))
+    return ref.strip() if not rc and ref.strip() else "origin/main"
+
+
+def touched(sha: str) -> list[str]:
+    """The files commit SHA changes against its first parent (a root commit: every file it holds)."""
+    parents = git("rev-list", "--parents", "-n", "1", sha)[1].split()[1:]
+    args = ("diff", "--name-only", "--no-renames", parents[0], sha) if parents else ("ls-tree", "-r", "--name-only", sha)
+    return [x for x in git(*args)[1].splitlines() if x]
+
+
+@no_traceback
+def cmd_escape(args: list[str]) -> int:
+    """`escape LANE CLASS WHERE EVIDENCE` records one by hand; `escape --clear CLASS WHERE COMMIT [--file PATH]` clears
+    an open one (--help, escape)."""
+    if args[:1] == ["--clear"]:
+        return clear_escape(args[1:])
+    if len(args) != 4:
+        raise Refuse("usage: octo-feather-lane escape LANE CLASS WHERE EVIDENCE | escape --clear CLASS WHERE COMMIT "
+                     f"[--file PATH] (got {' '.join(args) or 'nothing'})")
+    lane, cls, at, evidence = (a.strip() for a in args)
+    if not lane_cli.NAME.fullmatch(lane) or lane.endswith((".toml", ".jsonl")):
+        raise Refuse(f"LANE must be the lane record's name without .toml, e.g. gh12 (got {lane!r}); nothing recorded")
+    where = where_key(at)
+    if not cls or not where or "|" in cls + where:
+        raise Refuse(f"CLASS and WHERE must be the block's class tag and its `at:` (got {cls!r}, {at!r}); nothing recorded")
+    if not SEEN.fullmatch(evidence):
+        raise Refuse(f"EVIDENCE must be an http(s) link to where it was met for real (got {evidence!r}); nothing recorded")
+    state = lane_cli.state_dir()
+    record = state / "lanes" / f"{lane}.toml"
+    if not record.is_file():
+        raise Refuse(f"no open lane {lane}: {record} does not exist; name an open lane's record; nothing recorded")
+    escapes = read_book(state, "nothing recorded")[0]
+    if evidence in {str(e.line.get("evidence")) for e in open_escapes(escapes).get((cls, where), [])}:
+        print(f"escape: class {cls} at {where} is open with that evidence already; nothing recorded", file=sys.stderr)
+        return 0
+    log = record.with_suffix(".handoffs.jsonl")
+    append(log, [{"kind": "escape", "class": cls, "where": where, "evidence": evidence}])
+    print(f"escape: class {cls} at {where} (seen {evidence}) logged in {log}", file=sys.stderr)
+    return 0
+
+
+def clear_escape(args: list[str]) -> int:
+    file = None
+    if "--file" in args and args.index("--file") + 1 < len(args):
+        i = args.index("--file"); file = args[i + 1].strip().strip("/"); args = args[:i] + args[i + 2:]
+    if len(args) != 3 or not SHA.fullmatch(args[2]) or file == "":
+        raise Refuse(f"usage: octo-feather-lane escape --clear CLASS WHERE COMMIT [--file PATH], COMMIT a commit sha (got "
+                     f"{' '.join(args) or 'nothing'})")
+    cls, where, want = args[0].strip(), where_key(args[1]), args[2]
+    state = lane_cli.state_dir()
+    escapes = read_book(state, "nothing recorded")[0]
+    sightings = open_escapes(escapes).get((cls, where))
+    if not sightings:
+        keys = ", ".join(f"{c} at {w}" for c, w in open_escapes(escapes)) or "none"
+        raise Refuse(f"no open escape of class {cls} at {where} in {state / 'lanes'} (open: {keys}); nothing recorded")
+    if git("cat-file", "-e", f"{want}^{{commit}}", ok=(0, 1, 128))[0]:
+        raise Refuse(f"commit {want} is not in this repo: run it in the repo's checkout after git fetch origin; nothing recorded")
+    sha = git("rev-parse", f"{want}^{{commit}}")[1].strip()
+    main = default_branch()
+    if git("rev-parse", "--verify", "-q", f"{main}^{{commit}}", ok=(0, 1, 128))[0]:
+        raise Refuse(f"no {main} here, the default branch: git fetch origin, then rerun; nothing recorded")
+    if git("merge-base", "--is-ancestor", sha, main, ok=(0, 1))[0]:
+        raise Refuse(f"commit {sha[:12]} is not on {main}, the default branch: an escape clears when its refusal reaches "
+                     "main; name the commit on main adding the refusal and its test (git fetch origin first); nothing recorded")
+    is_path = not git("cat-file", "-e", f"{sha}:{where}", ok=(0, 1, 128))[0]
+    if is_path and file:
+        raise Refuse(f"{where} is a path in {sha[:12]}'s tree: --file names the file holding a public command's "
+                     "decision; drop it; nothing recorded")
+    if not is_path and not file:
+        raise Refuse(f"{where} is no path in {sha[:12]}'s tree, so a public command: name the file holding its decision "
+                     "with --file PATH; nothing recorded")
+    path = file or where
+    files = touched(sha)
+    if not any(x == path or x.startswith(path.rstrip("/") + "/") for x in files):
+        raise Refuse(f"commit {sha[:12]} does not touch {path} (it changes {', '.join(files[:8]) or 'nothing'}"
+                     f"{', ...' if len(files) > 8 else ''}): name the commit on {main} adding the refusal at {path} "
+                     "and its test; nothing recorded")
+    last = sightings[-1]
+    append(last.log, [{"kind": "escape", "class": cls, "where": where, "evidence": last.line.get("evidence"), "commit": sha}])
+    print(f"escape: class {cls} at {where} cleared by {sha[:12]} on {main}; logged in {last.log}", file=sys.stderr)
+    return 0
+
+
 def cmd_fields(args: list[str]) -> int:
     if len(args) != 1:
         raise Refuse(f"usage: octo-feather-lane fields REPORT|- (got {' '.join(args) or 'nothing'})")
@@ -89,14 +416,17 @@ def cmd_fields(args: list[str]) -> int:
         checks.append({"path": path, "rule": o.group(1), "owner": o.group(2).strip(), "reads": reads, "class": kind})
     owners, onone, owhy = owner_lines(report)
     decided, cleared, dwhy = merge_ask.decision_lines(report)
+    findings, fwhy = finding_lines(report)
     other = {}
     for l in outside(report):
         m = FIELD_LINE.match(l)
-        if m and m.group(1) not in ("Check", "Checks", "Owner", "Owners"):
+        if m and m.group(1) not in ("Check", "Checks", "Owner", "Owners", "Finding"):
             other.setdefault(m.group(1), []).append(m.group(2))
     print(json.dumps({"Check": {"lines": checks, "none": cls == ["Checks: none"] and not cwhy, "errors": cwhy},
                       "Owner": {"lines": owners, "none": onone and not owhy, "errors": owhy},
-                      "Decision": {"owner": decided, "cleared": cleared, "errors": dwhy}, "fields": other}))
+                      "Decision": {"owner": decided, "cleared": cleared, "errors": dwhy},
+                      "Finding": {"lines": findings, "shadow": shadow_lines(findings), "severe": severe_lines(findings),
+                                  "errors": fwhy}, "fields": other}))
     return 0
 
 
@@ -131,6 +461,15 @@ def cmd_verdict(args: list[str]) -> int:
     why += dwhy
     prior, pwhy = merge_ask.prior_lines(report)
     why += pwhy
+    findings, fwhy = finding_lines(report)
+    why += fwhy
+    if verdict == "blocking" and not fwhy and not any(f["mark"] == "block" for f in findings):
+        why.append(f"report says `Verdict: blocking` with no `Finding: block` line: name each finding on its own line {FINDING_FORM}")
+    why += [f"finding `{f['class']}` at {f['at']} is severe ({f['severe']}) and not shown reachable ({unreachable(f)}) "
+            f"but asks `fix: {f['fix']}`: only a refusal of its starting state, with its test, closes it in this round "
+            "(issue-lifecycle #lanes-review-findings); write `fix: refuse` (where a refusal cannot close it, the "
+            "supervisor files its follow-up with `octo-feather-lane follow-up PR` after the verdict is posted)"
+            for f in findings if f["severe"] and unreachable(f) and f["fix"] != "refuse"]
     if why:
         raise Refuse("; ".join(why) + "; fix the report, then rerun")
     proxy = [c for c in cls if c.endswith("| class: proxy")]
@@ -153,42 +492,221 @@ def cmd_verdict(args: list[str]) -> int:
         raise Refuse(f"HEAD {want} is {'ambiguous among the commits' if at else 'not a commit'} of PR #{pr} (head {head[:12]}): "
                      f"push the reviewed head, or name the head the review judged in full")
     judged = at[0]
+    findings, met = tripwire(pr, judged, findings)
+    shadow = "".join(f"{s}\n" for s in shadow_lines(findings))
     if res:   # the review of a main merge's resolution alone (issue-lifecycle #lanes-one-head)
         _, files = merge_resolution(judged)
         marker = RESOLUTION_MARKER.format(judged.lower())
+        was = next((c.get("body") or "" for c in cast("list[dict[str, str]]", d["comments"] or [])
+                    if (c.get("body") or "").lstrip().startswith(marker)), "")
+        severe = kept_severe(posted_severe(was.split("\n### Findings", 1)[0]), severe_lines(findings))   # as verdict's
         body = (f"{marker}\n## Code review verdict: resolution of a main merge\n\nMerge: {judged}\nFiles: {', '.join(files)}\n"
-                f"PR head: {head}\nVerdict: {verdict}\n" + "".join(f"{c}\n" for c in cls) + f"\n### Findings\n\n{report.strip()}\n")
+                f"PR head: {head}\nVerdict: {verdict}\n" + "".join(f"{c}\n" for c in [*cls, *severe]) + shadow
+                + f"\n### Findings\n\n{report.strip()}\n")
         out, said = post_comment(pr, repo, cast("list[dict[str, object]]", d["comments"]), marker, body, f"resolution verdict for {judged[:12]}")
         print(f"verdict: {said} ({verdict}, resolution of merge {judged[:12]})", file=sys.stderr)
+        if said != "unchanged":   # a rerun posting the same comment logs nothing again
+            log_shadow(pr, judged, findings)
+        log_escapes(met)   # a rerun too: met holds none already logged
         print(out)
         return 0
     mine = [c for c in cast("list[dict[str, str]]", d["comments"] or []) if (c.get("body") or "").lstrip().startswith(MARKER)]
     base = pr_base(cast("str | None", d["baseRefName"]) or "", None)
     posted = mine[0]["body"] if len(mine) == 1 else ""
-    rounds = review_rounds(report, judged, base, posted, verdict, tuple(cls))
+    robust = tuple(dict.fromkeys(cast("str", f["class"]) for f in findings if f["mark"] == "block"
+                                 and f["kind"] == "robustness")) if verdict == "blocking" else ()
+    rounds = review_rounds(report, judged, base, posted, verdict, tuple(cls), robust)
     lines = [ln for n, r in enumerate(rounds, 1) for ln in r.line(n)]
     was = merge_ask.decision_lines(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0])   # kept: only the check lowers a tier
     carried = [*dict.fromkeys([*was[0], *decided])] + [f"Opt-out cleared: {c}" for c in dict.fromkeys([*was[1], *cleared])]
     kept = merge_ask.prior_lines(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0])[0]   # kept: a later round only adds
     if prior is not None or kept is not None:
         carried.append(f"Prior affected: {' '.join(dict.fromkeys([*(kept or []), *(prior or [])])) or 'none'}")
+    carried += kept_severe(posted_severe(posted.split(f"\n{merge_ask.ROUNDS}", 1)[0]), severe_lines(findings))
     body = (f"{MARKER}\n## Code review verdict\n\nHead: {judged}\nPR head: {head}\nVerdict: {verdict}\n"
-            + "".join(f"{c}\n" for c in [*merge_ask.check_set(rounds), *carried]) + "".join(f"Ruling covers: {u}\n" for u in covers)
+            + "".join(f"{c}\n" for c in [*merge_ask.check_set(rounds), *carried]) + "".join(f"Ruling covers: {u}\n" for u in covers) + shadow
             + f"\n{merge_ask.ROUNDS}\n\n" + "".join(f"{x}\n" for x in lines)
             + f"\n### Findings\n\n{report.strip()}\n")
     out, said = post_comment(pr, repo, d["comments"], MARKER, body, "verdict")
     print(f"verdict: {said} ({verdict}, head {judged[:12]})", file=sys.stderr)
+    if said != "unchanged":
+        log_shadow(pr, judged, findings)
+    log_escapes(met)   # a rerun too: met holds none already logged
+    tell_precondition(pr, judged, rounds)   # a rerun too: the lane log says what was told
     print(out)
     return 0
+
+
+# The director's "narrow the precondition" message (issue-lifecycle #lanes-review-findings; comms
+# #handoff-kind-precondition; #1590), sent from the supervisor's pane, as the kit's herdr-say bounds a send.
+SAY = KIT / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-say"
+TELL_BOUND, TELL_GRACE = 20, 15   # herdr-say --timeout; a send still running TELL_GRACE s past it is killed
+
+
+def repeated(rounds: list[merge_ask.Round]) -> list[tuple[str, int]]:
+    """Each robustness class the last of ROUNDS blocks on that the round before it also blocked on, with the number
+    of rounds in a row, up to the last, that blocked on it."""
+    out: list[tuple[str, int]] = []
+    for c in rounds[-1].robust if rounds else ():
+        n = next((k for k, r in enumerate(reversed(rounds)) if c not in r.robust), len(rounds))
+        if n >= 2:
+            out.append((c, n))
+    return out
+
+
+def tell_precondition(pr: int, head: str, rounds: list[merge_ask.Round]) -> None:
+    """Tell the director (`herdr-say --parent`) to narrow the precondition, once per class `repeated` names for the
+    round ending at HEAD, and log one `precondition` line each (pr, class, rounds, head) in the lane log
+    HERDR_PANE_ID supervises; a class that log already holds for PR and HEAD is not told again. No lane log: nothing
+    sent, said on stderr."""
+    due = repeated(rounds)
+    if not due:
+        return
+    pane = os.environ.get("HERDR_PANE_ID", "")
+    log = lane_log(lane_cli.state_dir(), pane) if pane else None
+    if log is None:
+        print(f"verdict: the director was not told to narrow the precondition ({', '.join(c for c, _ in due)}): this "
+              f"pane ({pane or 'no HERDR_PANE_ID'}) supervises no lane record in $(octo-feather-state)/lanes", file=sys.stderr)
+        return
+    try:
+        lines = read_log(log)[0] if log.exists() else []
+    except (OSError, MalformedLineError) as e:
+        raise Refuse(f"the verdict is posted; the lane log {log} is unreadable ({e}), so the director was not told to "
+                     "narrow the precondition: fix that line, then rerun the same verdict")
+    told = {x.get("class") for x in lines if x.get("kind") == "precondition" and x.get("pr") == pr and x.get("head") == head}
+    for c, n in due:
+        if c in told:
+            continue
+        msg = (f"narrow the precondition: class {c}, {n} rounds, PR #{pr} (review rounds in a row blocking on this "
+               "robustness class; issue-lifecycle #lanes-review-findings)")
+        with subprocess.Popen([str(SAY), "--timeout", str(TELL_BOUND), "--parent", msg], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True) as p:
+            try:
+                _, err = p.communicate(timeout=TELL_BOUND + TELL_GRACE)
+            except subprocess.TimeoutExpired:
+                os.killpg(p.pid, signal.SIGKILL)
+                _, err = p.communicate()
+                err = f"still running {TELL_BOUND + TELL_GRACE} s on, killed"
+        if p.returncode:
+            raise Refuse(f"the verdict is posted; the director was not told to narrow the precondition (class {c}): "
+                         f"herdr-say exited {p.returncode} ({' '.join(err.split())[:300]}): rerun the same verdict "
+                         "to send it")
+        at = f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+        with log.open("a", encoding="utf-8") as out:
+            out.write(encode({"at": at, "kind": "precondition", "pr": pr, "class": c, "rounds": n, "head": head}) + "\n")
+        print(f"verdict: told the director to narrow the precondition (class {c}, {n} rounds); logged in {log}",
+              file=sys.stderr)
+
+
+class Comment(TypedDict):
+    """A PR comment as follow-up reads it (schemas/gh-pr-verdict-comments.schema.json)."""
+
+    body: str
+    url: str
+
+
+class VerdictComments(TypedDict):
+    """`gh pr view PR --json headRefOid,baseRefName,comments`, as that schema admits it."""
+
+    headRefOid: str
+    baseRefName: str
+    comments: list[Comment]
+
+
+VERDICT_COMMENTS = KIT / "schemas" / "gh-pr-verdict-comments.schema.json"
+
+
+def verdict_comments(pr: int, repo: str | None) -> VerdictComments:
+    """PR's head, base and comments, gh's answer validated once against VERDICT_COMMENTS by the kit's locked jsonschema
+    (quality #acceptance-edge-validated), then trusted."""
+    d = pr_view(pr, "headRefOid,baseRefName,comments", repo)
+    p = kit_python("-c", merge_ask.VALIDATE, str(VERDICT_COMMENTS), stdin=json.dumps(d), capture=True)
+    if p.returncode:
+        said = "; ".join(p.stderr.strip().splitlines())[:300] or f"exit {p.returncode}"
+        raise Refuse(f"gh pr view {pr}'s answer fails schemas/{VERDICT_COMMENTS.name} ({said}): check the gh on PATH "
+                     "(gh --version); nothing filed")
+    return cast("VerdictComments", d)
+
+
+def rewritten(body: str, lines: dict[str, str]) -> str:
+    """Verdict comment BODY, each header line a key of LINES replaced by its value; the report quoted under it
+    never rewritten."""
+    header, sep, rest = body.partition("\n### Findings\n")
+    return "\n".join(lines.get(ln.strip(), ln) for ln in header.split("\n")) + sep + rest
+
+
+@no_traceback
+def cmd_follow_up(args: list[str]) -> int:
+    """`follow-up PR [--repo O/R]` (--help, follow-up): one issue per open severe unreachable block of PR's review
+    comments (its verdict comment and each resolution verdict), filed through the target's tracker skill, that comment
+    then naming it as closing that block."""
+    args, repo = take_repo(args)
+    if len(args) != 1:
+        raise Refuse(f"usage: octo-feather-lane follow-up PR [--repo O/R] (got {' '.join(args) or 'nothing'})")
+    pr = pr_number(args[0])
+    d = verdict_comments(pr, repo)
+    mine = [c for c in d["comments"] if c["body"].lstrip().startswith(MARKER)]
+    resolved = [c for c in d["comments"] if merge_ask.RESOLUTION_HEAD.match(c["body"].lstrip())]
+    if len(mine) > 1 or not [*mine, *resolved]:
+        raise Refuse(f"PR #{pr} has {len(mine)} review verdict comments and {len(resolved)} resolution verdicts: "
+                     f"post the verdict with `octo-feather-lane verdict {pr} <head> <report>`"
+                     + (", or delete all but one verdict comment" if mine else "") + "; nothing filed")
+    filed: list[str] = []
+    for c in [*mine, *resolved]:
+        filed += follow_up_comment(pr, repo, d, c)
+    if not filed:
+        print(f"follow-up: nothing to file: PR #{pr}'s review comments have no open severe unreachable block",
+              file=sys.stderr)
+    print("\n".join(filed))
+    return 0
+
+
+def follow_up_comment(pr: int, repo: str | None, d: VerdictComments, c: Comment) -> list[str]:
+    """Review comment C of PR (D its view): one issue filed per open severe unreachable block, then C rewritten to
+    name it, before the next (a rerun files nothing twice); the lines rewritten."""
+    from tracker_calls import tracker
+    marker = c["body"].lstrip().split("\n", 1)[0]   # the comment's own marker line, which post_comment finds it by
+    what = "verdict" if marker == MARKER else "resolution verdict"
+    body, url = c["body"], c["url"]
+    header, _, report = body.partition("\n### Findings\n")
+    lines = posted_severe(header.split(f"\n{merge_ask.ROUNDS}", 1)[0])
+    current = {severe_key(x): f for f in finding_lines(report)[0] for x in severe_lines([f])}
+    todo = [x for x in lines if x.endswith(CLOSES + BY_REFUSAL) and severe_key(x) in current]
+    named = [x for x in lines if x.split(CLOSES, 1)[-1].startswith(FOLLOW_UP)]
+    if named and not todo:
+        print(f"follow-up: {what} {url}: {len(named)} block(s) closed by a follow-up issue already", file=sys.stderr)
+    env = {"GH_REPO": repo} if repo else None
+    comments: list[Comment] = [c]
+    filed: dict[str, str] = {}
+    for x in todo:
+        f = current[severe_key(x)]
+        line = " | ".join([f"Finding: {f['mark']}", *(f"{k}: {f[k]}" for k in FINDING_KEYS if f[k])])
+        text = (f"Follow-up of a severe unreachable review block of PR #{pr} (issue-lifecycle #lanes-review-findings): "
+                f"a refusal of its starting state cannot close it in the lane, so this issue holds its reproduction; "
+                f"the owner is told, not asked. Review comment: {url} (PR head {d['headRefOid']} onto "
+                f"{d['baseRefName']})\n\n{line}\n\n## The review report\n\n{report.strip()}\n")
+        title = f"Severe unreachable: {f['class']} at {f['at']} (PR #{pr})"
+        key = tracker("issue-create", "--title", title, "--body-file", "-", err=Refuse, env=env, stdin=text).strip()
+        if not key or len(key.split()) != 1:
+            raise Refuse(f"issue-create printed {key[:200]!r}, no issue key: check the tracker; the review comments "
+                         "name each follow-up filed before it, rerun to file the rest")
+        filed[x] = f"{severe_key(x)}{CLOSES}{FOLLOW_UP}{key}"
+        body = rewritten(body, filed)
+        post_comment(pr, repo, comments, marker, body, what)
+        comments = [Comment(body=body, url=url)]
+        print(f"follow-up: filed issue {key} for {severe_key(x)}; the {what} names it as closing that block",
+              file=sys.stderr)
+    return list(filed.values())
 
 
 RANGE_LINE = re.compile(r"^Range:[ \t]*(.*?)\s*$")
 RANGE = re.compile(r"`?([0-9a-fA-F]{7,40})\.\.([0-9a-fA-F]{7,40})`?")
 
 
-def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str, checks: tuple[str, ...]) -> list[merge_ask.Round]:
-    """The rounds of POSTED (the PR's verdict comment, '' for none) with the review REPORT of JUDGED (its VERDICT and
-    CHECKS) added, its Range checked against git and BASE, the PR's base branch (#1220; the rules: --help, verdict,
+def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str, checks: tuple[str, ...],
+                  robust: tuple[str, ...] = ()) -> list[merge_ask.Round]:
+    """The rounds of POSTED (the PR's verdict comment, '' for none) with the review REPORT of JUDGED (its VERDICT,
+    CHECKS and ROBUST block classes) added, its Range checked against git and BASE, the PR's base branch (#1220; the rules: --help, verdict,
     Review rounds)."""
     said = [m.group(1) for l in outside(report) if (m := RANGE_LINE.match(l))]
     form = "`Range: <from>..<to>`, the commit the review diffed from and the head it reviewed (scope: .agents/skills/code-review/SKILL.md (Verdict step))"
@@ -231,7 +749,7 @@ def review_rounds(report: str, judged: str, base: str, posted: str, verdict: str
         raise Refuse(f"Range {said[0]} starts neither on {base} (a full round: the lane from main) nor {at} (a delta "
                      f"round): post the round that reviewed up to {start[:12]} first, or review the lane from "
                      f"{fork} ({base}) and post that report")
-    return [*rounds, merge_ask.Round(start, end, kind, verdict, checks)]
+    return [*rounds, merge_ask.Round(start, end, kind, verdict, checks, robust)]
 
 
 def merge_resolution(merge: str) -> tuple[str, list[str]]:
@@ -442,7 +960,45 @@ in another form): merge-ask reads it (merge-ask, Prior affected). The header car
 in another form, as is any other field line in scope whose name holds the word ruling or rulings, as
 `Rulings: ... covered by #1458's ...`, naming that field and this form): the reviewer's word that the
 owner's ruling covers that call's change (merge-ask's tier, below);
-each post carries the report's own, never an earlier round's. HEAD is the head the review judged, H, a commit
+each post carries the report's own, never an earlier round's.
+Findings (rule: issue-lifecycle #lanes-review-findings; form: Report fields, above): one `Finding:` line per
+finding, `Finding: block|note | class: <tag> | kind: rule|criterion|test|robustness | at: <path[:line] or public
+command>`, then `| breaks: <owner>` for rule and criterion, `| test: <test id>` for test, `| from: <state> |
+planted: none|<what was set by hand> | flow: <public command> | fix: refuse|recover` for robustness (flow
+needed when planted is none), optionally `| seen: <url> | severe: data-loss|security`. Refused, naming the
+finding and the field: `Verdict: blocking` with no `Finding: block` line, a line missing a field its kind needs,
+an unknown, repeated or empty field, a value outside its choices, and a rule, criterion or test line carrying
+from, planted, flow, fix or seen (a block with a reproduction is robustness whatever it cites). Shadow (no
+verdict changes): a robustness block whose `planted:` is not none, or with no `flow:`, would be a note, unless it
+carries `seen:` (a state seen for real) or `severe:` (below); the header
+carries one `Would be note: <class> (<reason>)` line each, then `Shadow: <k> of <n> blocks would be notes` when
+any finding blocks, and a post that changes the comment appends one `shadow` line per such block (pr, head,
+class, where, reason: comms #handoff-kind-shadow) to the hand-off log of the lane whose record names the caller's
+HERDR_PANE_ID its supervisor (as `octo-feather-handoff spawn --caller` finds it); none: nothing written, said on
+stderr. Severe (owner's rule, #1586: told, not asked): a block with `severe:` is never a would-be note; one not
+shown reachable (planted not none, or no flow) must ask `fix: refuse`, else refused (only a refusal of its state,
+with its test, closes it in that round), and the header carries one `Severe unreachable: <class> | at: <at> |
+from: <from> | severe: <kind> | closes: refusal of its starting state, with its test` line each, kept by later
+rounds (a later round only adds; a line `follow-up` rewrote keeps its issue), a --resolution comment's by a
+later post for the same merge; merge-ask and digest show them.
+Precondition first (#1590): a robustness block asking `fix: recover` with no `seen: <url>` (an http(s) link to
+where its starting state was met for real) is refused, naming the finding and `fix: refuse` (the command refusing
+that state, naming what is in the way) as the fix to ask for. Each round of a blocking report keeps its robustness
+blocks' classes (`  - Robustness blocks: <class> | <class>` under its round line). When the round posted blocks
+on a robustness class the round before it also blocked on, verdict, after the post, sends the director
+`narrow the precondition: class <c>, <n> rounds, PR #<pr> (...)` (n: the rounds in a row, up to this one, that
+blocked on it) through the kit's `herdr-say --timeout 20 --parent`, then appends one `precondition` line (pr,
+class, rounds, head: comms #handoff-kind-precondition) to the lane log found as for `shadow`; a class that log
+holds for the PR and this round's head is not sent again (a rerun sends and logs nothing more). No lane log:
+nothing sent, said on stderr; a send that fails: exit 1 naming it, nothing logged, the same verdict's rerun sends it.
+Escapes (#1591; `escape`, below): verdict reads every lane log of the session (lanes/*.handoffs.jsonl, then
+lanes/archive/*.handoffs.jsonl; one unreadable: exit 1, nothing posted). A block of a class at a where (its `at:`,
+`:<line>` dropped) with an open escape of that class there is labelled no would-be note, in any lane; the same class
+elsewhere still is. A block with `seen: <url>` whose class and where a `shadow` line of another review (any lane;
+not this PR and head) already has records one `escape` line (class, where, evidence: the url; comms
+#handoff-kind-escape) in the lane log found as for `shadow`, that block then labelled no would-be note either; one
+open there with that url already: none (a rerun logs nothing more). No lane log: nothing written, said on stderr.
+HEAD is the head the review judged, H, a commit
 of the PR (7+ hex prefix); the comment names it (`Head:`) and the PR's head when posted (`PR head:`).
 Review rounds (rule: issue-lifecycle #lanes-one-head, #acceptance-verdict-covers-lane): the report's one `Range:`
 line (its form: Report fields, above). Refused: no Range, `to` not HEAD, `from` not an ancestor of `to`, and a
@@ -463,9 +1019,56 @@ merge or a merge with nothing beyond git's automatic merge.
 "Check" {lines: [{path, rule, owner, reads, class}], none, errors} from the check field (errors:
 `verdict`'s refusals, an absent field included); "Owner" {lines: [{path, rule, restated: [path...]}], none,
 errors} from the Owner field (`:<line>` stripped from every path); "Decision" {owner: [line as written],
-cleared: [sha], errors} from the owner decision and `Opt-out cleared:` lines (errors: `verdict`'s refusals); "fields" {Name: [value...]} for every
+cleared: [sha], errors} from the owner decision and `Opt-out cleared:` lines (errors: `verdict`'s refusals);
+"Finding" {lines: [{mark, class, kind, at, breaks, test, from, planted, flow, fix, seen, severe, would_be_note}],
+shadow: [line...], severe: [line...], errors} from the Finding lines (an absent field null; would_be_note: the shadow's reason, null
+for a block that stays one and for a note; shadow and severe: the Would be note, Shadow and Severe unreachable lines the verdict comment carries; errors: `verdict`'s
+refusals of their form, the blocking report with no block aside); "fields" {Name: [value...]} for every
 other `Name: value` line in scope (Name: a capital, then letters or -, in words one space apart: `Prior art`). Exit 0; 1 on an unreadable report.
 The factory evals' field_lines fact runs it (scripts/octo-feather-qa).
+
+""",
+    "escape": """\
+  octo-feather-lane escape LANE CLASS WHERE EVIDENCE
+                                   record by hand one escape: a would-be note of CLASS at WHERE met for real
+  octo-feather-lane escape --clear CLASS WHERE COMMIT [--file PATH]
+                                   clear the open escape of CLASS at WHERE: its refusal reached main in COMMIT
+
+`escape` (issue-lifecycle #lanes-review-findings; the line: comms #handoff-kind-escape) keeps the escapes `verdict`
+reads (verdict, Escapes, above), keyed by class and where, never class alone. WHERE is a path (`:<line>` dropped) or
+a public command, as a Finding line's `at:`. Recording appends one `escape` line (class, where, evidence) to lanes/
+LANE.handoffs.jsonl; refused: no record lanes/LANE.toml, EVIDENCE no http(s) link; one open there with that
+evidence: nothing recorded, exit 0. An escape is open while a sighting (a line with no commit) has no clear of its
+class and where after it: in its own log a later line, in another log one whose `at` is the same or later (each line's
+`at` to the microsecond). --clear, run in the target's checkout, appends one
+`escape` line with commit (the full sha) and the evidence it clears to the log of the newest open sighting. Refused,
+nothing recorded, naming why: no open escape of CLASS at WHERE; COMMIT not a commit here; COMMIT not on origin's
+default branch (origin/HEAD's target, else origin/main; git fetch origin first); COMMIT not touching WHERE (a file
+it changes against its first parent is WHERE or under it); WHERE no path in COMMIT's tree with no --file (a public
+command: --file names the file holding its decision, which COMMIT must touch); --file with WHERE a path. The
+report counts and lists them (report). Exit 0 recorded, 1 refused.
+
+""",
+    "follow-up": """\
+  octo-feather-lane follow-up PR [--repo O/R]
+                                   file one follow-up issue per open severe unreachable block of the
+                                   PR's verdict comment; the comment then names it as closing that block
+
+`follow-up` (issue-lifecycle #lanes-review-findings; the owner's rule on #1586: told, not asked) is run by the
+supervisor where a refusal of a severe unreachable block's starting state cannot close it in the lane. It reads
+the PR's review comments (`gh pr view PR --json headRefOid,baseRefName,comments`, validated against
+schemas/gh-pr-verdict-comments.schema.json before it is read): its verdict comment and each --resolution
+verdict (several verdict comments, or no review comment at all: refused, nothing filed), each in turn. An open
+block: a header `Severe unreachable:` line (verdict, above) still closed by a refusal whose block is in that
+comment's report (its Finding line, as `fields` reads it; a block a later round dropped was closed by its
+refusal). For each, in order, it files one issue through the target's tracker skill's issue-create (never `gh
+issue create`; --repo given, in that repo through GH_REPO), titled `Severe unreachable: <class> at <at> (PR
+#<n>)`, its body the block's Finding line, then the report quoted under it (the reproduction), then edits that
+comment (gh api PATCH) so that line ends `| closes: follow-up issue <key>`, the report untouched; prints each
+rewritten line. merge-ask and digest show the line as it stands. Rerun: a line naming an issue is never filed
+again; none open prints `nothing to file` on stderr, exit 0. Exit 1 refused (gh's answer outside its schema, several
+verdict comments or no review comment, issue-create failing or printing no key, gh failing), naming the fix;
+issues filed before a failure are named in their comments already.
 
 """,
 }

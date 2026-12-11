@@ -14,6 +14,8 @@ COMMANDS = {
     "reflect": ("lane_reflection", "cmd_reflect"),
     "verdict": ("lane_review", "cmd_verdict"),
     "fields": ("lane_review", "cmd_fields"),
+    "follow-up": ("lane_review", "cmd_follow_up"),
+    "escape": ("lane_review", "cmd_escape"),
     "merge-ask": ("merge_ask", "cmd_merge_ask"),
     "ci-start": ("ci_start", "cmd_ci_start"),
     "ci-wait": ("ci_wait", "cmd_ci_wait"),

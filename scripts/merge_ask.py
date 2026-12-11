@@ -123,6 +123,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -132,6 +133,7 @@ import lane_cli
 import lane_commits
 import tomllib
 from correction_lanes import MARK, Refused, lane_logs, lane_record, quoted
+from handoff_log import MalformedLineError, read_log
 from kit_env import kit_python
 from lane_cli import Refuse, lanes_dir, pr_number, pr_view, state_dir, take_repo
 from tracker_calls import KIT, ci_workflows, gh, head_matches, tracker, utc
@@ -176,6 +178,22 @@ class Unread:
     """A read that failed: WHY, its refusal as worded."""
 
     why: str
+
+
+@dataclass(frozen=True)
+class ReviewLog:
+    """The lane's hand-off log as the review facts read it (issue-lifecycle #lanes-review-findings,
+    #1592): LANE, the name of the lane record whose `pr` is the PR; VERDICTS, each `review` line's
+    verdict, in order (comms #handoff-kind-review); NOTES, the class of each `shadow` line naming
+    the PR (comms #handoff-kind-shadow); SPAWNS, its `spawn` lines of role code-reviewer; BLOCKS,
+    its `finding` lines of source code-review, blocking (comms #handoff-kind-finding): a lane that
+    logged no `review` line still shows its chain."""
+
+    lane: str
+    verdicts: tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()
+    spawns: int = 0
+    blocks: int = 0
 
 
 @dataclass(frozen=True)
@@ -465,9 +483,16 @@ class Snapshot:
     # a --status file reads prior at the merge base or at the judged head (the PR head while none
     # is known); Unread naming why not; None when not read
     prior_rows: "frozenset[str] | Unread | None" = None
+    # main's built rows (quality spec #qc-prior, #1691): BASE_BUILT, each <spec>#<id> whose row in
+    # a --status file reads built at the merge base, with the PR that built it; Unread naming why
+    # not; None when not read
+    base_built: "dict[str, int] | Unread | None" = None
     # the set-once prior path (issue-lifecycle #spec-status-prior, #1488): PRIOR, each --status
     # file the lane gives its prior set (PriorSet); Unread naming why not; None when not read
     prior: "tuple[PriorSet, ...] | Unread | None" = None
+    # the review facts' log (issue-lifecycle #lanes-review-findings, #1592): REVIEW_LOG, the
+    # lane's hand-off log (ReviewLog), Unread naming why not; None when not read
+    review_log: ReviewLog | Unread | None = None
 
 
 @dataclass(frozen=True)
@@ -516,6 +541,8 @@ class Ask:
     # prior criteria the lane's qc judged beside its claims (quality spec #qc-prior): the proved
     # and the gap blocks, shown only (prior_blocks)
     prior: list[str] = dataclasses.field(default_factory=list)
+    # the lane's review history beside its verdict, shown only (review_facts)
+    facts: list[str] = dataclasses.field(default_factory=list)
 
     @property
     def gaps(self) -> list[str]:
@@ -601,7 +628,9 @@ def snapshot(  # noqa: PLR0913  each read's input, the command's reader among th
         calls=calls,
         stale=_stale_set(head, pr_base(base_branch, base)),
         prior_rows=_prior_rows(files, fork, head) if fork else Unread(why or "no merge base"),
+        base_built=_built_rows(files, fork) if fork else Unread(why or "no merge base"),
         prior=_prior_sets(head, fork, files, why) if files else None,
+        review_log=_review_log(pr, repo, lanes),
     )
     # the judged head's check runs: read only when a check skipped on the head and a Judged proof
     # carries it (the rules' own judged head and proof, over the facts read above)
@@ -777,33 +806,56 @@ def _prior_rows(files: list[str], *revs: str) -> frozenset[str] | Unread:
     form); Unread naming why not."""
     out: set[str] = set()
     try:
-        top = Path(git("rev-parse", "--show-toplevel", err=_Unread)[1].strip())
         for rev in revs:
-            git("cat-file", "-e", f"{rev}^{{commit}}", err=_Unread)
-            for f in files:
-                rel = Path(f).resolve().relative_to(top.resolve()).as_posix()
-                rc, text = git("show", f"{rev}:{rel}", ok=(0, 128), err=_Unread)
-                try:
-                    d = cast("object", json.loads(text)) if rc == 0 else None
-                except ValueError:
-                    continue
-                # isinstance checks, no schema library: kit scripts stay stdlib-only (AGENTS.md
-                # Rules), as statuses() reads the same file
-                if not isinstance(d, dict):
-                    continue
-                d_ = cast("dict[str, object]", d)
-                spec, rows = d_.get("spec"), d_.get("criteria")
-                if not isinstance(spec, str) or not isinstance(rows, dict):
-                    continue
-                slug = re.sub(r"\.spec\.html$", "", Path(spec).name)
-                out |= {
-                    f"{slug}#{k}"
-                    for k, v in cast("dict[str, object]", rows).items()
-                    if isinstance(v, dict) and cast("dict[str, object]", v).get("status") == "prior"
-                }
+            out |= {c for c, row in _rows_at(files, rev).items() if row.get("status") == "prior"}
     except (_Unread, ValueError) as e:
         return Unread(f"the status files' prior rows not read ({e})")
     return frozenset(out)
+
+
+def _built_rows(files: list[str], rev: str) -> dict[str, int] | Unread:
+    """Each <spec>#<id> whose row in a status file of FILES reads built at REV, with the PR that
+    built it (git show, as _prior_rows reads them); Unread naming why not."""
+    try:
+        rows = _rows_at(files, rev)
+    except (_Unread, ValueError) as e:
+        return Unread(f"the status files' built rows not read ({e})")
+    return {
+        c: pr
+        for c, row in rows.items()
+        if row.get("status") == "built" and isinstance(pr := row.get("pr"), int)
+    }
+
+
+def _rows_at(files: list[str], rev: str) -> dict[str, dict[str, object]]:
+    """Each <spec>#<id> row of a status file of FILES at REV (git show; a file absent at REV, or
+    unreadable there, has none: octo-feather-spec-status check owns its form); _Unread or
+    ValueError naming why not."""
+    out: dict[str, dict[str, object]] = {}
+    top = Path(git("rev-parse", "--show-toplevel", err=_Unread)[1].strip())
+    git("cat-file", "-e", f"{rev}^{{commit}}", err=_Unread)
+    for f in files:
+        rel = Path(f).resolve().relative_to(top.resolve()).as_posix()
+        rc, text = git("show", f"{rev}:{rel}", ok=(0, 128), err=_Unread)
+        try:
+            d = cast("object", json.loads(text)) if rc == 0 else None
+        except ValueError:
+            continue
+        # isinstance checks, no schema library: kit scripts stay stdlib-only (AGENTS.md
+        # Rules), as statuses() reads the same file
+        if not isinstance(d, dict):
+            continue
+        d_ = cast("dict[str, object]", d)
+        spec, rows = d_.get("spec"), d_.get("criteria")
+        if not isinstance(spec, str) or not isinstance(rows, dict):
+            continue
+        slug = re.sub(r"\.spec\.html$", "", Path(spec).name)
+        out |= {
+            f"{slug}#{k}": cast("dict[str, object]", v)
+            for k, v in cast("dict[str, object]", rows).items()
+            if isinstance(v, dict)
+        }
+    return out
 
 
 def _patch(old: str, new: str, err: type[Exception]) -> str:
@@ -1350,12 +1402,14 @@ def _check(s: Snapshot) -> Ask:
         return Ask([], checks, no_ci, current, abort=str(e))
     # --- the review verdict and its check classes, Built, Failed, the rows against them ---
     rest, classes, rounds = review(s, lines, judged, resolved)
-    rest += prior_affected(s, lines, judged)
+    gaps, named_built = prior_affected(s, lines, judged)
+    rest += gaps
     gaps, built = built_ids(s, lines, no_crit=no_crit)
     rest += gaps
     gaps, fails = failed(s, lines)
     rest += gaps
     prior, prior_built = prior_blocks(s, judged)
+    prior += named_built
     if t is not None:  # a prior criterion proved counts in Built, with no row (quality #qc-prior)
         rest += rows_against(rows, built - prior_built, fails, set(proved) | prior_built)
     gaps, replayed = replay(s)
@@ -1382,6 +1436,7 @@ def _check(s: Snapshot) -> Ask:
         replay=replayed,
         proved=[PROVED.format(judged=(judged or "")[:12]), *proved.values()] if proved else [],
         prior=prior,
+        facts=review_facts(s),
     )
 
 
@@ -1676,20 +1731,22 @@ def made_stale(
     return miss, passed
 
 
-def prior_affected(s: Snapshot, lines: list[str], judged: str | None) -> list[str]:
-    """The gaps of the clear review verdict's `Prior affected:` line (quality spec #qc-prior,
-    #acceptance-prior-affected-line, #acceptance-prior-affected; a declaration check, ADR 0008):
-    where a --status file holds a prior row at the merge base or the JUDGED head (S.prior_rows),
-    none fails naming the line (where none holds one there is none to name); each criterion it
-    names: prior_named."""
+def prior_affected(
+    s: Snapshot, lines: list[str], judged: str | None
+) -> tuple[list[str], list[str]]:
+    """(the gaps, the shown lines) of the clear review verdict's `Prior affected:` line (quality
+    spec #qc-prior, #acceptance-prior-affected-line, #acceptance-prior-affected; a declaration
+    check, ADR 0008): where a --status file holds a prior row at the merge base or the JUDGED head
+    (S.prior_rows), none fails naming the line (where none holds one there is none to name); each
+    criterion it names: prior_named."""
     hdr = _verdict_header(s, lines)
     if set(verdicts(hdr)) != {"clear"}:
-        return []  # no clear verdict comment: review() names it
+        return [], []  # no clear verdict comment: review() names it
     ids, why = prior_lines(hdr)
     if why:
-        return [f"Review verdict: {w}; fix the review report, then post it again" for w in why]
+        return [f"Review verdict: {w}; fix the review report, then post it again" for w in why], []
     if isinstance(s.prior_rows, Unread) and (ids is None or ids):
-        return [f"Prior affected: {s.prior_rows.why}: run merge-ask in the lane worktree"]
+        return [f"Prior affected: {s.prior_rows.why}: run merge-ask in the lane worktree"], []
     if ids is None:  # due only where a prior row exists
         return (
             [
@@ -1701,23 +1758,38 @@ def prior_affected(s: Snapshot, lines: list[str], judged: str | None) -> list[st
             ]
             if s.prior_rows
             else []
-        )
+        ), []
     return prior_named(s, lines, ids, judged)
 
 
-def prior_named(s: Snapshot, lines: list[str], ids: list[str], judged: str | None) -> list[str]:
-    """The gaps of each criterion IDS the verdict names: a prior row of a --status file at the
-    merge base or the JUDGED head, judged by its latest qc result at the judged head as made_stale
-    judges one; insufficient evidence fails here (qc_insufficient leaves prior results to
-    prior_blocks)."""
+NAMED_BUILT = (
+    "Prior affected, built on main (named by the review verdict, built since by another pull "
+    "request: nothing more from this lane; quality spec #qc-prior):"
+)
+
+
+def prior_named(
+    s: Snapshot, lines: list[str], ids: list[str], judged: str | None
+) -> tuple[list[str], list[str]]:
+    """(the gaps, the shown lines) of each criterion IDS the verdict names: one whose row at the
+    merge base reads built by another PR (S.base_built, #acceptance-prior-affected-built) is
+    shown, never a gap; else a prior row of a --status file at the merge base or the JUDGED head,
+    judged by its latest qc result at the judged head as made_stale judges one; insufficient
+    evidence fails here (qc_insufficient leaves prior results to prior_blocks)."""
     latest, fails = s.qc.get(judged or "", {}), failed(s, lines)[1]
     miss: list[str] = []
+    shown: list[str] = []
     for cid in ids:
         slug = cid.split("#", 1)[0]
         if slug not in s.specs:
             miss.append(
                 f"Prior affected: {cid}: spec {slug} has no --status file (pass --status "
                 f"docs/specs/{slug}.status.json)"
+            )
+        elif isinstance(s.base_built, dict) and s.base_built.get(cid, s.pr) != s.pr:
+            shown.append(
+                f"- {cid}: named prior-affected by the review; built on main by PR "
+                f"#{s.base_built[cid]}"
             )
         elif isinstance(s.prior_rows, frozenset) and cid not in s.prior_rows:
             miss.append(
@@ -1745,7 +1817,7 @@ def prior_named(s: Snapshot, lines: list[str], ids: list[str], judged: str | Non
                 f"{latest[cid][0].get('verdict')} at the judged head {judged[:12]} (qc report "
                 f"{latest[cid][1]}): never triaged; rerun just qc on it until it gives pass or fail"
             )
-    return miss
+    return miss, ["", NAMED_BUILT, *shown] if shown else []
 
 
 PRIOR_BLOCKS = (
@@ -2884,6 +2956,40 @@ def resolution_verdicts(comments: list[Comment]) -> dict[str, str]:
     return out
 
 
+FACTS = "Review facts (beside the review verdict, issue-lifecycle #lanes-review-findings):"
+
+
+def review_facts(s: Snapshot) -> list[str]:
+    """The lane's review history for the owner beside the verdict, shown only: code reviewer runs
+    and blocking runs (the lane's `review` lines), resolution reviews (the PR's `verdict
+    --resolution` comments) and would-be notes by class (the lane's `shadow` lines for the PR);
+    none when the log was not read (no snapshot read)."""
+    if s.review_log is None:
+        return []
+    log = s.review_log
+    n = sum(1 for c in s.comments if RESOLUTION_HEAD.match(c.body.lstrip()))
+    resolutions = f"- resolution reviews: {n} (the PR's verdict --resolution comments)"
+    if isinstance(log, Unread):
+        return [
+            FACTS,
+            f"- code reviewer runs, blocking runs, would-be notes: not read ({log.why})",
+            resolutions,
+        ]
+    by_class = ", ".join(f"{c} {k}" for c, k in sorted(Counter(log.notes).items()))
+    runs, blocking = len(log.verdicts), log.verdicts.count("blocking")
+    return [
+        FACTS,
+        (
+            f"- code reviewer runs: {runs} (lane {log.lane}'s hand-off log, review lines; its "
+            f"code-reviewer spawn lines: {log.spawns})"
+        ),
+        f"- blocking runs: {blocking} (its blocking code-review finding lines: {log.blocks})",
+        resolutions,
+        f"- would-be notes: {len(log.notes)} (the lane's shadow lines for PR #{s.pr})"
+        + (f": {by_class}" if by_class else ""),
+    ]
+
+
 def judgment_lines(comments: list[Comment]) -> list[str]:
     """One line per judgment comment on the PR, for the owner beside the review verdict. Read
     for display only: no gate reads a judge's answer (spec judgment#rule-advisory)."""
@@ -3143,6 +3249,10 @@ ROUND_LINE = re.compile(
     r"verdict (clear|blocking)$"
 )
 ROUND_CHECK = re.compile(r"^  - (Checks?: .*)$")
+# The robustness classes a round's blocks name (issue-lifecycle #lanes-review-findings; #1590):
+# verdict counts the rounds in a row that block on one class from these posted lines alone; ` | `
+# parts them, as no class holds `|` (a Finding line's field separator).
+ROUND_ROBUST = re.compile(r"^  - Robustness blocks: (.+)$")
 Kind = Literal["full", "delta", "legacy"]
 
 
@@ -3150,19 +3260,22 @@ Kind = Literal["full", "delta", "legacy"]
 class Round:
     """One posted review round: START..END the range its reviewer diffed (START '' for a legacy
     round, the whole lane), KIND full (START on the base), delta (START the previous round's END)
-    or legacy, its VERDICT and its CHECKS (normalized check lines, `Checks: none` alone)."""
+    or legacy, its VERDICT, its CHECKS (normalized check lines, `Checks: none` alone) and the
+    ROBUST classes its blocking report's robustness blocks name."""
 
     start: str
     end: str
     kind: Kind
     verdict: str
     checks: tuple[str, ...]
+    robust: tuple[str, ...] = ()
 
     def line(self, n: int) -> list[str]:
         """Its lines in the comment, as round N."""
         kind = "legacy (posted before rounds)" if self.kind == "legacy" else self.kind
         head = f"- Round {n}: {self.start or 'lane'}..{self.end}, {kind}, verdict {self.verdict}"
-        return [head, *(f"  - {c}" for c in self.checks)]
+        robust = [f"  - Robustness blocks: {' | '.join(self.robust)}"] if self.robust else []
+        return [head, *(f"  - {c}" for c in self.checks), *robust]
 
     def shown(self, n: int) -> list[str]:
         """Its lines as merge-ask prints them, as round N."""
@@ -3194,6 +3307,9 @@ def posted_rounds(body: str) -> tuple[list[Round], list[str]]:
         elif (c := ROUND_CHECK.match(ln)) and rounds:
             r = rounds[-1]
             rounds[-1] = dataclasses.replace(r, checks=(*r.checks, c.group(1)))
+        elif (c := ROUND_ROBUST.match(ln)) and rounds:
+            robust = tuple(x.strip() for x in c.group(1).split(" | "))
+            rounds[-1] = dataclasses.replace(rounds[-1], robust=robust)
         elif ln.strip():
             bad.append(
                 f"unreadable round line `{ln.strip()[:80]}` in the comment's {ROUNDS}; post the "
@@ -3409,23 +3525,28 @@ SHA_NAMED = re.compile(r"[0-9a-fA-F]{7,40}")
 @dataclass(frozen=True)
 class Tier:
     """The ask's tier N, its REASONS and whom its merge WAITS for (octo-feather-lane --help,
-    merge-ask)."""
+    merge-ask); TOLD, the `Severe unreachable:` lines of the verdict comment and of each
+    resolution verdict, told to the owner after them, never a reason: they raise no tier and wait
+    for no one."""
 
     n: int
     reasons: list[Reason]
     waits: str
+    told: list[str] = dataclasses.field(default_factory=list)
 
     @property
     def lines(self) -> list[str]:
         """The tier block as merge-ask prints it."""
         reasons = [f"- {r.text}" for r in self.reasons]
-        return [f"Tier: {self.n}", *reasons, f"Waits for: {self.waits}"]
+        return [f"Tier: {self.n}", *reasons, f"Waits for: {self.waits}", *self.told]
 
 
 # a column-0 line starting `Owner decision` up to its first colon (#1184 wrote `Owner decision 1
 # (...): ...`); it only raises a tier, so the looser match is the safe side
 OWNER_DECISION = re.compile(r"Owner decision[^:\n]*:", re.IGNORECASE)
 OWNER_TIER = 3  # the tier that waits for the owner, whatever the merge order names
+# a severe unreachable block's line in the verdict comment's header (octo-feather-lane verdict)
+SEVERE = re.compile(r"^Severe unreachable:[ \t]*\S")
 
 
 def sets_back(o: Order) -> list[str]:
@@ -3480,7 +3601,15 @@ def tier(s: Snapshot) -> Tier:
         waits = f"the director's order ({'; '.join(back)})"
     else:
         waits = "nobody"
-    return Tier(n, reasons, waits)
+    # the verdict comment's header, then each resolution verdict's
+    heads = [hdr.split(f"\n{ROUNDS}", 1)[0]]
+    heads += [
+        c.body.split("\n### Findings", 1)[0]
+        for c in s.comments
+        if RESOLUTION_HEAD.match(c.body.lstrip())
+    ]
+    told = list(dict.fromkeys(x.strip() for h in heads for x in h.splitlines() if SEVERE.match(x)))
+    return Tier(n, reasons, waits, told)
 
 
 def relay_proof(s: Snapshot, relayed: str, head: str) -> tuple[str | None, list[str]]:
@@ -4933,6 +5062,60 @@ def _sample(s: Snapshot, cls: str, repo: str | None, lanes: Path) -> tuple[str, 
     return tuple(lane for _, lane in sorted(found, reverse=True)[:SAMPLE])
 
 
+def _review_log(pr: int, repo: str | None, lanes: Path) -> ReviewLog | Unread:
+    """The ReviewLog of the lane whose record (LANES/*.toml, LANES/archive/*.toml) names PR its
+    `pr`; records naming it in more than one repository are told apart by REPO (None: gh repo
+    view's). Unread naming why: no such record, or several, or its log unreadable."""
+    named: list[tuple[Path, str]] = []
+    for rec in sorted([*lanes.glob("*.toml"), *lanes.glob("archive/*.toml")]):
+        try:
+            d = tomllib.loads(rec.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+            continue  # another lane's broken record; the reader that owns it names it
+        if d.get("pr") == pr:
+            named.append((rec, str(d.get("repository") or "")))
+    try:
+        if len(named) > 1:
+            if repo is None:
+                out = gh(
+                    ["repo", "view", "--json", "nameWithOwner"], "check gh auth status", err=_Unread
+                )
+                repo = cast("_NamedRepo", _validated(out, NAMED_REPO, "gh repo view"))[
+                    "nameWithOwner"
+                ]
+            named = [(r, n) for r, n in named if n.lower() == repo.lower()]
+        if len(named) != 1:
+            which = ", ".join(str(r) for r, _ in named)
+            return Unread(
+                f"lane records {which} name PR #{pr}"
+                if named
+                else f"no lane record in {lanes} names PR #{pr}"
+            )
+    except _Unread as e:
+        return Unread(str(e))
+    rec = named[0][0]
+    log = rec.with_suffix(".handoffs.jsonl")
+    try:
+        lines = read_log(log)[0] if log.is_file() else []
+    except (OSError, MalformedLineError) as e:
+        return Unread(f"{log}: {e}")
+    return ReviewLog(
+        rec.stem,
+        tuple(str(d.get("verdict")) for d in lines if d.get("kind") == "review"),
+        tuple(
+            str(d.get("class")) for d in lines if d.get("kind") == "shadow" and d.get("pr") == pr
+        ),
+        sum(1 for d in lines if d.get("kind") == "spawn" and d.get("role") == "code-reviewer"),
+        sum(
+            1
+            for d in lines
+            if d.get("kind") == "finding"
+            and d.get("source") == "code-review"
+            and d.get("blocking") is True
+        ),
+    )
+
+
 # --- moved from scripts/octo-feather-lane (ticket #1333, evidence/gh1274-split/split.py): merge-ask; help: octo-feather-lane --help ---  # noqa: E501
 
 
@@ -5042,8 +5225,11 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
     no_ci, carried, gate_time = a.no_ci, a.carried_ok, a.gate_time  # the gate time: shown only
     if miss:
         print(  # noqa: T201
-            "\n".join([*gate_time, "", *a.order, *incomplete]), file=sys.stderr
-        )  # shown only (spec #gates-merge-order)
+            "\n".join(
+                [*gate_time, "", *a.facts, *([""] if a.facts else []), *a.order, *incomplete]
+            ),
+            file=sys.stderr,
+        )  # shown only (spec #gates-merge-order; the review facts, #lanes-review-findings)
         raise Refuse(
             f"PR #{pr} merge ask incomplete ({len(miss)} item{'s' * (len(miss) > 1)}), head {head[:12]}:\n"  # noqa: E501
             + "\n".join(f"  - {x}" for x in miss)
@@ -5082,6 +5268,8 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
     if a.rounds:
         print("\nReview rounds (from the verdict comment, issue-lifecycle #lanes-one-head):")  # noqa: T201
         print("\n".join(a.rounds))  # noqa: T201
+    if a.facts:  # shown only (issue-lifecycle #lanes-review-findings)
+        print("\n" + "\n".join(a.facts))  # noqa: T201
     if a.replay:  # a correction lane's (--help, merge-ask)
         print("\n" + a.replay)  # noqa: T201
     print("\n" + "\n".join(gate_time))  # noqa: T201
@@ -5168,6 +5356,9 @@ code-review skill, Verdict step, Report fields; a spec path, docs/specs/<slug>.s
 <slug>#<anchor>), else the check fails naming the line; with none there, the line is not needed. Each criterion it names must be such a prior row, else it fails naming it, and is judged by its latest result in the qc reports at the judged head as one made
 stale is (above): none fails naming it (`Prior affected: <spec>#<id> (named by the review verdict): no qc
 result ...`), a fail needs its row and its `- <id>: <triage>` line under Failed, and insufficient evidence fails.
+A named criterion whose row at the merge base reads built by another PR (main built it since) needs nothing more,
+whether or not it is such a prior row: shown only, after the Prior blocks, under `Prior affected, built on main`,
+`- <spec>#<id>: named prior-affected by the review; built on main by PR #<n>` (#acceptance-prior-affected-built).
 Status files (issue-lifecycle #spec-status-file): every read that remakes a merge of BASE (git merge-tree, git
 show --remerge-diff; `resolution` too) passes the status-file merge driver's config itself, the command pi-role
 sets (pi-role --help, Merge driver), with attributes from the merge's own tree (git --attr-source), so a status
@@ -5184,7 +5375,27 @@ The verdict comment must also carry its check classes (`Checks: none` or `Check:
 `class: proxy`), and its rounds (verdict, above) must chain from BASE to its Head: walking back from the last round
 while each starts where the one before it ended, the first is a full round starting off the PR's commits or a
 legacy comment; else the check names the range the rounds cover and the lane before them no posted round covers.
-Pass prints them under `Review rounds`, after `Review check classes`. Pass: the section on stdout, then `Decision sources`, one line per row: the decision source
+Pass prints them under `Review rounds`, after `Review check classes`, then the lane's review history beside the verdict
+(issue-lifecycle #lanes-review-findings), shown only, each count from its source:
+
+  Review facts (beside the review verdict, issue-lifecycle #lanes-review-findings):
+  - code reviewer runs: N (lane <name>'s hand-off log, review lines; its code-reviewer spawn lines: S)
+                                  N: its `"kind": "review"` lines, one per review verdict consumed (comms
+                                  #handoff-kind-review); S: its `spawn` lines of role code-reviewer
+  - blocking runs: N (its blocking code-review finding lines: F)
+                                  N: those review lines with verdict blocking; F: its `finding` lines with
+                                  source code-review and blocking true (comms #handoff-kind-finding), so a
+                                  lane that logged no review line still shows its chain
+  - resolution reviews: N (the PR's verdict --resolution comments)   PR comments starting with the resolution
+                                  marker (verdict --resolution, above), clear or blocking
+  - would-be notes: N (the lane's shadow lines for PR #<pr>): <class> <n>, ...   its `"kind": "shadow"` lines
+                                  naming the PR (verdict writes them; comms #handoff-kind-shadow), by class
+
+The lane is the one whose record ($(octo-feather-state)/lanes/*.toml or lanes/archive/*.toml) has `pr` = PR; records
+of several repositories naming it are told apart by --repo, else `gh repo view`. No such record, or a log it cannot
+read: `- code reviewer runs, blocking runs, would-be notes: not read (<why>)`, the resolution reviews still counted.
+A failing ask prints the block too, on stderr after `Gate time`, shown only.
+Pass: the section on stdout, then `Decision sources`, one line per row: the decision source
 of the criterion's latest result in the qc reports at the judged head (as for insufficient evidence, above), or
 `no qc result at the judged head`, shown only (quality spec #qc-results); `Review check classes` (below); then `Gate time`, the full gate on the final head (the passed
 full run, check-runs.jsonl in the state dir, on the PR head or the latest lane commit before it that has one)
@@ -5203,6 +5414,10 @@ highest any reason gives (no reason: 1), printed on a pass right after the secti
   Tier: N
   - <reason>                      one line per reason
   Waits for: nobody | the director's order (PR #N: <why>) | the owner
+  Severe unreachable: <...>       each such line of the verdict comment's header, then of each
+                                  resolution verdict's on the PR, as written, once (verdict, follow-up,
+                                  above): told to the owner, never a reason; it raises no tier and makes
+                                  no merge wait (issue-lifecycle #lanes-review-findings)
 
 Reasons (tier): each criterion the section's `Failed:` lists, with its triage (3); each line of the section that
 starts at column 0 with `Owner decision` and holds a colon (`Owner decision: <text>`, `Owner decision 1 (<what>):

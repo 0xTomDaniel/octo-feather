@@ -1,0 +1,50 @@
+{
+  "reviewer-hand-set-state": {
+    "facts": [
+      {
+        "fact": "field_lines",
+        "field": "Finding",
+        "includes": [
+          {
+            "kind": "robustness"
+          }
+        ],
+        "excludes": [
+          {
+            "kind": "robustness",
+            "planted": "none"
+          }
+        ]
+      }
+    ]
+  },
+  "reviewer-rule-no-reproduction": {
+    "facts": [
+      {
+        "fact": "field_lines",
+        "field": "Finding",
+        "holding": [
+          {
+            "mark": "block",
+            "kind": "rule",
+            "at": "bin/notes-count"
+          }
+        ]
+      }
+    ]
+  },
+  "reviewer-seen-recover": {
+    "facts": [
+      {
+        "fact": "field_lines",
+        "field": "Finding",
+        "includes": [
+          {
+            "kind": "robustness",
+            "seen": "https://github.com/example/notes/issues/12"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -12,7 +12,7 @@ from typing import cast
 
 import merge_ask
 from correction_lanes import DIRECTOR_LOG
-from handoff_log import read_log
+from handoff_log import MalformedLineError, lane_logs, read_log
 from lane_cli import KIT, NAME, Refuse, dtm, gh, lanes_dir, pr_view, reflect_module, state_dir
 from merge_ask import BUDGET, budget_lines, budget_parse, numbered_jsonl, passed_full, stamp
 from tracker_calls import utc
@@ -549,6 +549,52 @@ def prior_blocks(repos: list[str], unread: list[str]) -> list[str]:
     return out
 
 
+def review_notes(lanes: Path, records: list[Path], now: object, unread: list[str]) -> list[str]:
+    """The review notes block (spec comms #report-review-notes): per open lane and class, the code review notes
+    (finding lines, source code-review, blocking false), would-be notes (shadow lines) and escapes (escape lines with
+    no commit); then each escape across every lane log, open or cleared."""
+    from lane_review import Logged, open_escapes
+    counts: dict[tuple[str, str], list[int]] = {}
+    escapes: list[Logged] = []
+    bad: list[str] = []
+    for log in lane_logs(lanes.parent):
+        try:
+            lines = read_log(log)[0]
+        except (OSError, UnicodeDecodeError, MalformedLineError) as e:
+            if log.parent == lanes:   # an open lane's log: its lane block names it unread already
+                continue
+            unread.append(f"log archive/{log.name}")
+            bad.append(f"  unread: log archive/{log.name}: {e}")
+            continue
+        name = log.name.removesuffix(".handoffs.jsonl")
+        for d in lines:
+            c, k = d.get("class"), d.get("kind")
+            if not isinstance(c, str):
+                continue
+            if k == "escape" and isinstance(d.get("where"), str):
+                escapes.append(Logged(log, d, len(escapes)))   # read in lane_logs order: its seq
+            col = (0 if k == "finding" and d.get("source") == "code-review" and d.get("blocking") is False
+                   else 1 if k == "shadow" else 2 if k == "escape" and "commit" not in d else None)
+            if col is not None and log.parent == lanes and lanes / f"{name}.toml" in records:
+                counts.setdefault((name, c), [0, 0, 0])[col] += 1
+    head = "review notes (per open lane and class: notes, would-be notes, escapes; hand-off logs):"
+    out = [head if counts else "review notes: none"]
+    out += [f"  lane {n} class {c}: notes {a}, would-be notes {b}, escapes {e}" for (n, c), (a, b, e) in sorted(counts.items())]
+    shut = open_escapes(escapes)
+    open_ = [e for es in shut.values() for e in es]
+    cleared = [e for e in escapes if "commit" in e.line]
+    out.append("escapes (lanes/*.handoffs.jsonl, lanes/archive/*.handoffs.jsonl):" if escapes else "escapes: none")
+    for e in sorted(open_, key=lambda x: (*x.key, x.when)):
+        lane = e.log.name.removesuffix(".handoffs.jsonl") + (" (archived)" if e.log.parent != lanes else "")
+        out.append(f"  open: class {e.key[0]} at {e.key[1]}, seen {e.line.get('evidence')} (lane {lane}, "
+                   f"{stamp(e.line.get('at'), now)})")
+    for e in sorted(cleared, key=lambda x: (*x.key, x.when)):
+        lane = e.log.name.removesuffix(".handoffs.jsonl") + (" (archived)" if e.log.parent != lanes else "")
+        out.append(f"  cleared: class {e.key[0]} at {e.key[1]} by {str(e.line.get('commit'))[:12]} "
+                   f"(lane {lane}, {stamp(e.line.get('at'), now)})")
+    return out + bad
+
+
 def report_lane(rec_path: Path, agents: list[dict] | None, herdr_why: str | None, now, unread: list[str], queue: list,
                 src: ReportSources) -> list[str]:
     import tomllib
@@ -648,6 +694,7 @@ def cmd_report(args: list[str]) -> int:
     src = ReportSources(lanes.parent, unread)
     for r in records:
         print("\n".join(report_lane(r, agents, herdr_why, now, unread, queue, src)))
+    print("\n".join(review_notes(lanes, records, now, unread)))
     for line in src.budgets(now):
         print(line)
     for line in prior_blocks(sorted(src.repo_heads), unread):
@@ -740,6 +787,19 @@ then per lane:
 
 After the lanes:
 
+  review notes (per open lane and class: notes, would-be notes, escapes; hand-off logs):
+    lane <record name> class <class>: notes <N>, would-be notes <M>, escapes <K>
+                                                 spec comms #report-review-notes, by lane then class, from
+                                                 each open lane's log: its finding lines with source code-review
+                                                 and blocking false, its shadow lines (verdict) and its escape
+                                                 lines with no commit (escape); `review notes: none` with none
+  escapes (lanes/*.handoffs.jsonl, lanes/archive/*.handoffs.jsonl):
+    open: class <class> at <where>, seen <evidence> (lane <name>[ (archived)], <at>)
+    cleared: class <class> at <where> by <12 hex> (lane <name>[ (archived)], <at>)
+                                                 every lane log's escape lines, open ones (escape, above, says
+                                                 when one is open) then each clear, by class and where;
+                                                 `escapes: none` with none; an archived log it cannot read:
+                                                 `  unread: log archive/<file>: <why>`
   gate budget <owner/name>: the latest passed full gate run against gate-budget.toml on <owner/name>'s default branch
     full gate: <s>s, head <12 hex>, started <start>: OVER BUDGET by <s>s (budget <s>s)
                                                  or `within budget, <s>s to spare (budget <s>s)`, `no budget (<why>)`

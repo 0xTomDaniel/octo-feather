@@ -57,6 +57,13 @@ ROUND2_CHECKS = [  # round 2's report's two Check lines, as recorded
 EXACT, TRAILER = ROUND2_CHECKS
 DECLARED = TRAILER.replace("| class: exact", "| class: declaration")
 DECLARATION_HEAD = "Declaration checks (stopgaps; owner rules at merge): 1"
+# Round 2's one blocking finding as its labelled line, the line its reviewer writes under that
+# form today (the code-review skill's Verdict step; issue-lifecycle #lanes-review-findings).
+ROUND2_FINDING = (
+    "Finding: block | class: unexercised-smoke | kind: rule | "
+    "at: evidence/2026-11-21-gh1215-test-seam-trailers.md:9 | "
+    "breaks: quality#quality-prompt-smoke\n"
+)
 
 
 class Lane:
@@ -134,9 +141,11 @@ class Lane:
         self.pr(d["headRefOid"], comments, url, more)
 
     def report(self, name: str, rng: str = "") -> str:
-        """The recorded report NAME, with the line `Range: RNG` when given."""
+        """The recorded report NAME, with the line `Range: RNG` when given (round 2 with its
+        Finding line)."""
         p = self.s.root / f"{name}-{rng.replace('.', '_')}.md"
-        p.write_text(fixture(f"verdict-rounds/{name}.md") + (f"Range: {rng}\n" if rng else ""))
+        text = fixture(f"verdict-rounds/{name}.md") + (ROUND2_FINDING if name == "round2" else "")
+        p.write_text(text + (f"Range: {rng}\n" if rng else ""))
         return str(p)
 
     def lane(self, *args: str, want: int = 0) -> Ran:
@@ -281,7 +290,9 @@ def reclassed(ln: Lane, cls: str, rng: str, verdict: str = "blocking") -> str:
     text = text.replace(TRAILER, TRAILER.replace("| class: exact", f"| class: {cls}"))
     p = ln.s.root / f"round2-{cls}-{verdict}.md"
     p.write_text(
-        text.replace("\nVerdict: blocking\n", f"\nVerdict: {verdict}\n") + f"Range: {rng}\n"
+        text.replace("\nVerdict: blocking\n", f"\nVerdict: {verdict}\n")
+        + ROUND2_FINDING
+        + f"Range: {rng}\n"
     )
     return str(p)
 

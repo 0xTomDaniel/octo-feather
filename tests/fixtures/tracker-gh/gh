@@ -23,6 +23,8 @@ is its branch on the current directory's git remote origin, read at each call, s
     its stored fields and headRefOid
   api -X POST repos/{owner}/{repo}/issues/N/comments --input F --jq .html_url
     a comment on PR N, the body F's JSON holds; prints its url
+  api -X PATCH repos/{owner}/{repo}/issues/comments/ID --input F --jq .html_url
+    the stored comment whose url ends #issuecomment-ID given the body F's JSON holds; prints its url
 Anything else is refused, exit 1, naming the call.
 """
 
@@ -172,5 +174,26 @@ elif argv[:3] == ["api", "-X", "POST"] and argv[4:5] + argv[6:] == ["--input", "
     with STORE.open("w") as out:
         json.dump(db, out, indent=1)
     sys.stdout.write(url + "\n")
+elif argv[:3] == ["api", "-X", "PATCH"] and argv[4:5] + argv[6:] == [
+    "--input",
+    "--jq",
+    ".html_url",
+]:
+    m = re.fullmatch(r"repos/\{owner\}/\{repo\}/issues/comments/(\d+)", argv[3])
+    if not m:
+        refuse("unsupported path")
+    hit = [
+        c
+        for q in prs
+        for c in cast("list[dict[str, object]]", q["comments"])
+        if str(c["url"]).endswith(f"#issuecomment-{m.group(1)}")
+    ]
+    if not hit:
+        sys.stderr.write("gh: Not Found (HTTP 404)\n")
+        sys.exit(1)
+    hit[0]["body"] = json.loads(Path(argv[5]).read_text())["body"]
+    with STORE.open("w") as out:
+        json.dump(db, out, indent=1)
+    sys.stdout.write(f"{hit[0]['url']}\n")
 else:
     refuse("unsupported call")

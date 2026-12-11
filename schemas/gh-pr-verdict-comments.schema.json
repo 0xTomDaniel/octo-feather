@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gh-pr-verdict-comments.schema.json",
+  "title": "gh pr view N --json headRefOid,baseRefName,comments: the pull request octo-feather-lane follow-up reads (issue-lifecycle spec #lanes-review-findings)",
+  "description": "Validated by scripts/lane_review.py (follow-up) before it trusts the answer; gh prints exactly the fields asked, so no other key is allowed. Each comment carries the fields gh 2.102.0 gives a PR comment; follow-up reads only body and url, so only those are required.",
+  "type": "object",
+  "required": ["headRefOid", "baseRefName", "comments"],
+  "properties": {
+    "headRefOid": {"description": "The PR's head commit", "type": "string", "pattern": "^[0-9a-f]{40,64}$"},
+    "baseRefName": {"description": "The branch it merges into", "type": "string"},
+    "comments": {
+      "description": "The PR's conversation comments, oldest first",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["body", "url"],
+        "properties": {
+          "id": {"type": "string"},
+          "author": {"type": "object"},
+          "authorAssociation": {"type": "string"},
+          "body": {"description": "The comment's Markdown", "type": "string"},
+          "createdAt": {"type": "string"},
+          "includesCreatedEdit": {"type": "boolean"},
+          "isMinimized": {"type": "boolean"},
+          "minimizedReason": {"type": "string"},
+          "reactionGroups": {"type": "array"},
+          "url": {"description": "Its web URL, ending #issuecomment-<id>", "type": "string", "pattern": "^https://"},
+          "viewerDidAuthor": {"type": "boolean"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
