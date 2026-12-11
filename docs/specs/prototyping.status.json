@@ -36,8 +36,8 @@
     "acceptance-spec-pr-artifacts": {
       "status": "built",
       "pr": 1475,
-      "record": "20261210T234317Z-63d2cff6",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261211T085943Z-4f65b8d1",
+      "commit": "def2a8d6693e9b43c3f395c8b955a7a89b8df417",
       "tests": [
         "tests/gate/kit/owner_field.py",
         "tests/gate/kit/spec_pr.py"
@@ -46,8 +46,8 @@
     "acceptance-merge-mode": {
       "status": "built",
       "pr": 1475,
-      "record": "20261210T234315Z-8b4518f1",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261211T085944Z-93e92301",
+      "commit": "def2a8d6693e9b43c3f395c8b955a7a89b8df417",
       "tests": [
         "tests/gate/kit/merge_mode.py"
       ]
@@ -55,8 +55,8 @@
     "acceptance-promotion": {
       "status": "built",
       "pr": 1475,
-      "record": "20261210T234315Z-9d920bba",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261211T085944Z-a9ae4015",
+      "commit": "def2a8d6693e9b43c3f395c8b955a7a89b8df417",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
@@ -64,8 +64,8 @@
     "acceptance-promotion-conflict": {
       "status": "built",
       "pr": 1475,
-      "record": "20261210T234316Z-1d50ba1d",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261211T085944Z-1bb2ce30",
+      "commit": "def2a8d6693e9b43c3f395c8b955a7a89b8df417",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
@@ -73,8 +73,8 @@
     "acceptance-promotion-stopped": {
       "status": "built",
       "pr": 1475,
-      "record": "20261210T234316Z-8648fa3d",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261211T085945Z-5b30e76e",
+      "commit": "def2a8d6693e9b43c3f395c8b955a7a89b8df417",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
@@ -109,8 +109,8 @@
     "acceptance-disposable-findings": {
       "status": "built",
       "pr": 1447,
-      "record": "20261208T211933Z-6ea8e631",
-      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
+      "record": "20261211T090724Z-a2146023",
+      "commit": "def2a8d6693e9b43c3f395c8b955a7a89b8df417",
       "tests": []
     },
     "acceptance-disposable-outside": {
@@ -125,8 +125,8 @@
     "acceptance-findings-in-spec": {
       "status": "built",
       "pr": 1447,
-      "record": "20261208T211223Z-14c0f641",
-      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
+      "record": "20261211T085945Z-47c6c33a",
+      "commit": "def2a8d6693e9b43c3f395c8b955a7a89b8df417",
       "tests": [
         "tests/qa-ran-prototype.sh"
       ]
@@ -134,8 +134,8 @@
     "acceptance-disposable-no-promotion": {
       "status": "built",
       "pr": 1475,
-      "record": "20261210T234313Z-486b3171",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261211T085945Z-01d81574",
+      "commit": "def2a8d6693e9b43c3f395c8b955a7a89b8df417",
       "tests": [
         "tests/gate/kit/prototype_promote.py"
       ]
@@ -152,22 +152,22 @@
     "acceptance-shaper-discovery": {
       "status": "built",
       "pr": 1447,
-      "record": "20261208T211934Z-47ae54d2",
-      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
+      "record": "20261211T090725Z-d38b1e1d",
+      "commit": "def2a8d6693e9b43c3f395c8b955a7a89b8df417",
       "tests": []
     },
     "acceptance-shaper-quiet": {
       "status": "built",
       "pr": 1447,
-      "record": "20261208T211935Z-67a95d25",
-      "commit": "7c79cf56b9f3d7d34cb2fc06b58657745c65d59d",
+      "record": "20261211T090726Z-68b6c024",
+      "commit": "def2a8d6693e9b43c3f395c8b955a7a89b8df417",
       "tests": []
     },
     "acceptance-build-context": {
       "status": "built",
       "pr": 1475,
-      "record": "20261211T005902Z-83e4ec75",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
+      "record": "20261211T085946Z-a79b98b9",
+      "commit": "def2a8d6693e9b43c3f395c8b955a7a89b8df417",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
