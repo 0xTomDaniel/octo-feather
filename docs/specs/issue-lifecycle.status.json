@@ -19,29 +19,29 @@
     "acceptance-revision-preserve": {
       "status": "built",
       "pr": 1190,
-      "record": "20261210T015348Z-a73322f7",
-      "commit": "2a764709719eb551e508cb73343ab32188ede306",
+      "record": "20261211T051808Z-36518fcc",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-revision-remove": {
       "status": "built",
       "pr": 1190,
-      "record": "20261210T015349Z-96144c09",
-      "commit": "2a764709719eb551e508cb73343ab32188ede306",
+      "record": "20261211T051810Z-fe16e9b0",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-revision-repeat": {
       "status": "built",
       "pr": 1190,
-      "record": "20261210T015350Z-0a5814ae",
-      "commit": "2a764709719eb551e508cb73343ab32188ede306",
+      "record": "20261211T051811Z-56aa5f9a",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-revision-invalid": {
       "status": "built",
       "pr": 1190,
-      "record": "20261210T015351Z-67173294",
-      "commit": "2a764709719eb551e508cb73343ab32188ede306",
+      "record": "20261211T051812Z-b66aaff8",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-chat-not-acceptance": {
@@ -283,8 +283,8 @@
     "acceptance-merge-ask-gate-budget": {
       "status": "built",
       "pr": 546,
-      "record": "20261211T022011Z-3148f639",
-      "commit": "0c87c06d227d054a1336db3553ff0f1c83cedd58",
+      "record": "20261211T051814Z-ecfc705c",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-ci-alongside": {
@@ -476,8 +476,8 @@
     "acceptance-writer-route-lane": {
       "status": "built",
       "pr": 545,
-      "record": "20261211T010159Z-ba28c1f1",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
+      "record": "20261211T051815Z-e18a0a01",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-checkout-follows-main": {

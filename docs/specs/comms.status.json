@@ -55,8 +55,8 @@
     "acceptance-parent-resumed": {
       "status": "built",
       "pr": 1021,
-      "record": "20261210T015359Z-7d7ba940",
-      "commit": "2a764709719eb551e508cb73343ab32188ede306",
+      "record": "20261211T051753Z-234b802f",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-parent-director-relaunched": {
@@ -71,15 +71,15 @@
     "acceptance-result-file": {
       "status": "built",
       "pr": 1021,
-      "record": "20261210T015400Z-4451c1f1",
-      "commit": "2a764709719eb551e508cb73343ab32188ede306",
+      "record": "20261211T051754Z-e318866d",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-result-missing": {
       "status": "built",
       "pr": 1021,
-      "record": "20261210T015401Z-e76b4096",
-      "commit": "2a764709719eb551e508cb73343ab32188ede306",
+      "record": "20261211T051756Z-57df9e11",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-director-worker-resume": {
@@ -161,8 +161,8 @@
     "acceptance-report-gate-budget": {
       "status": "built",
       "pr": 614,
-      "record": "20261211T022006Z-cf8bdd2d",
-      "commit": "0c87c06d227d054a1336db3553ff0f1c83cedd58",
+      "record": "20261211T051757Z-4eb06efe",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-report-owner-caught": {
@@ -208,29 +208,29 @@
     "acceptance-report-owner-caught-headline": {
       "status": "built",
       "pr": 614,
-      "record": "20261210T015403Z-0573aad9",
-      "commit": "2a764709719eb551e508cb73343ab32188ede306",
+      "record": "20261211T051758Z-ed4ad0a9",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-report-skill-reach": {
       "status": "built",
       "pr": 614,
-      "record": "20261210T015404Z-f4ab401d",
-      "commit": "2a764709719eb551e508cb73343ab32188ede306",
+      "record": "20261211T051800Z-05de10b4",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-correction-intake": {
       "status": "built",
       "pr": 545,
-      "record": "20261211T010154Z-7d1d1bdb",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
+      "record": "20261211T051801Z-34133ec2",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-reflect-files-correction": {
       "status": "built",
       "pr": 1017,
-      "record": "20261211T010155Z-eeb36dd8",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
+      "record": "20261211T051803Z-c6794b37",
+      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
       "tests": []
     },
     "acceptance-reflect-files-route-owner": {
