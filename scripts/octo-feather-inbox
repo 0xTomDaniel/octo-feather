@@ -24,9 +24,8 @@ usage:
 
 The owner's inbox (docs/specs/inbox.spec.html; docs/adr/0036, 0037): what only the owner can
 answer is an ask, raised by the kit command that makes it, and the owner's answer goes straight
-to whoever waits. The record is the `gate` lines of each open lane's hand-off log under
-$(octo-feather-state)/lanes (comms spec #handoff-kind-gate), so this command needs nothing
-running. Ask ids are <lane>-<n>.
+to whoever waits. It reads and writes only the factory's own records (what they are:
+scripts/inbox.py, its docstring), so it needs nothing running. Ask ids are <lane>-<n>.
 
 list: each open ask on one line, approvals above questions above notices, then the one blocking
 more lanes, then the older: id, kind, factory (the lane's repository), who waits, what it blocks,
@@ -48,18 +47,18 @@ inbox; who waits: lane <lane>'s supervisor (<pane>)`; the same question still op
 `... is already in the owner's inbox ...`. Exit 0; 1 refused.
 
 answer ID --words TEXT|-: the owner's words answering an open question. Refused, nothing recorded,
-exit 1: from an agent's pane (OCTO_FEATHER_ROLE or PI_CODING_AGENT set), `only the owner answers
-an ask`, naming the ask as still open; an ask no longer open, showing the answer on record. The
-agent refusal is a check on a declaration, a stopgap (docs/adr/0008), not proof of the owner: an
-agent that unsets both variables passes it; what will prove the owner is lane 3's per-client token
-(inbox spec #wire-auth), and nothing on the box proves it today. An answer that passes, under
-the inbox lock (first answer wins): a comment on the lane's issue (the tracker skill's
-issue-comment), quoting the words with the time and the question; the answer recorded, the
-question closed; then lane's supervisor (its pane read from the lane record now) woken with one
-fixed line naming the ask and the words (herdr-say, bounded), and the director's pane told one
-fixed line. Prints `inbox: answer to <id> recorded; question closed`, the comment's link or why
-none, and `lane <lane>'s supervisor woken (<pane>)` or `supervisor not reached: <why>`. Exit 0
-once recorded.
+exit 1: from an agent's pane (OCTO_FEATHER_ROLE or PI_CODING_AGENT set), `only the owner answers an
+ask`, naming the ask as still open; an ask no longer open, showing the answer on record; the comment
+on the lane's issue failing, naming why, the ask still open. The agent refusal is a check on a
+declaration, a stopgap (docs/adr/0008), not proof of the owner: an agent that unsets both variables
+passes it; what will prove the owner is lane 3's per-client token (inbox spec #wire-auth), and
+nothing on the box proves it today. An answer that passes, under the inbox lock (first answer wins):
+a comment on the lane's issue (the tracker skill's issue-comment), quoting the words with the time
+and the question; once posted, the answer recorded, the question closed; then lane's supervisor (its
+pane read from the lane record now) woken with one fixed line naming the ask and the words
+(herdr-say, bounded), and the director's pane told one fixed line. Prints `inbox: answer to <id>
+recorded; question closed`, the comment's link, and `lane <lane>'s supervisor woken (<pane>)` or
+`supervisor not reached: <why>`. Exit 0 once recorded.
 
 dismiss ID: the owner's dismiss of an open notice, its one answer: recorded, and the notice
 leaves the list; nothing else is done, nobody waits on it. Refused, nothing recorded, exit 1: from
@@ -173,7 +172,7 @@ def cmd_answer(args: list[str]) -> int:
         raise Refuse(msg)
     r = inbox.answer_words(args[0], text.strip("\n"))
     out(f"inbox: answer to {r.ask.id} recorded; question closed")
-    out(f"comment: {r.comment}" if r.comment else f"comment NOT posted: {r.comment_error}")
+    out(f"comment: {r.comment}")
     lane = r.ask.lane
     if r.woken:
         out(f"lane {lane}'s supervisor woken ({r.woken})")
