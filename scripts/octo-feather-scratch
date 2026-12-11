@@ -172,6 +172,13 @@ within it; an agent scope (octo-feather-agent-*.scope) its role's need only whil
 than agent_start_seconds of gate-budget.toml (its comment: why its value), its role and start time
 those herdr-spawn wrote on its cgroup (herdr_scope.py, adopt), and nothing after, MemAvailable then
 holding what it grew to; one with no role written (adopted by a kit before #1621) reserves nothing.
+Those kit scopes are the factory dir's (Files) the start's own: each scope carries the factory dir
+of the world that made it (herdr-spawn's adopt and a run's start write it on its cgroup:
+herdr_scope.py FACTORY_ATTR), and a reckoning counts only its own factory dir's, and those with
+none (made by a kit before #1707). So a kit test's stand-in agents and runs, in a world of its own
+(OCTO_FEATHER_SCRATCH, set per scenario: Files), are reckoned by that world alone, never by the
+box's: they hold only the memory they use, which MemAvailable shows, and the box's holders name
+them among the other cgroups.
 need's reckoning names each reserving scope and its state, and the agent scopes past their window or
 with no role written. Short, the start waits, checking every POLL (5) s, up to memory_wait_seconds
 of gate-budget.toml (its comment: why its value), then is refused: exit 75 before the agent or CMD
@@ -230,6 +237,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import contextlib
+import errno
 import fcntl
 import functools
 import importlib.machinery
@@ -1035,6 +1043,16 @@ def label(cg: str, attr: str) -> str:
         return ""
 
 
+def factory_of(cg: str) -> str | None:
+    """The factory dir on kit scope CG (herdr_scope.py FACTORY_ATTR), '' when none is written (a
+    kit before #1707, or no label readable); None once CG is gone, its scope ended since the walk
+    found it (Memory admission)."""
+    try:
+        return os.getxattr(f"{CGROUP}{cg}", herdr_scope().FACTORY_ATTR).decode(errors="replace")
+    except OSError as e:
+        return None if e.errno == errno.ENOENT else ""
+
+
 @dataclass(frozen=True)
 class Held:
     """A live kit scope: what it is (pane, agent name and role, or run kind), its need while it
@@ -1060,8 +1078,8 @@ def agent_of(cg: str) -> str:
 
 
 def kit_scopes(cgs: list[Cgroup], window: int) -> list[Held]:
-    """The live kit scopes among CGS, each with its need while it reserves: a run scope for its
-    life, an agent scope while younger than WINDOW seconds (Memory admission)."""
+    """The live kit scopes of this factory dir among CGS, each with its need while it reserves: a
+    run scope for its life, an agent scope while younger than WINDOW seconds (Memory admission)."""
     hs = herdr_scope()
     needs: dict[str, int] = {}
 
@@ -1071,8 +1089,12 @@ def kit_scopes(cgs: list[Cgroup], window: int) -> list[Held]:
         return needs[key]
 
     out: list[Held] = []
+    mine = hs.factory_dir()
     for c in cgs:
         unit = c.path.rsplit("/", 1)[-1]
+        kit = AGENT_UNIT.fullmatch(unit) or RUN_KIND.fullmatch(unit)
+        if kit and factory_of(c.path) not in ("", mine):  # another world's, or gone
+            continue
         if AGENT_UNIT.fullmatch(unit):
             role, started = label(c.path, hs.ROLE_ATTR), label(c.path, hs.STARTED_ATTR)
             if not role:  # adopted by a kit before #1621
@@ -1552,6 +1574,8 @@ class RunScope:
         self.cg = cgroup_of(child.pid)
         if not self.cg.endswith(f"/{self.unit}"):
             return f"the run's gate {child.pid} is not in {self.unit} (its cgroup: {self.cg})"
+        if why := hs.label_factory(self.cg):
+            return why
         if agent and (why := hs.bind(self.cg, agent)):
             return why
         with contextlib.suppress(BrokenPipeError):
