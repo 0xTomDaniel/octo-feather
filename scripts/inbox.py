@@ -33,15 +33,19 @@ leaves the ask waiting for its supervisor's explanation; the owner's `words` on 
 question (words picking none of its answers) leave it waiting for the reading; the supervisor's
 `explanation` or `reply` ends that wait, and the ask offers its answers again (Ask.waiting_for).
 The owner's message wakes the supervisor; it is no answer, so no comment and no director line.
-The words read as an offered answer (`read`) are an `answered` line, `how` read, `by` supervisor,
-with the effects of the owner's pick (the head checked, the comment, the director's line) but the
-wake (the reader is who waits), and a notice quoting the words and naming the reading, raised
-under the same lock. Only the waiting lane's supervisor explains, reads or replies: HERDR_PANE_ID
-its lane record's `supervisor`, a check on a declaration as raise_review's.
+Words read as an offered answer are an `answered` line, `how` read, `by` the reader, the `words`
+and the reading as `answer`, written under the lock with the notice quoting the words and naming
+the reading (_read_as, inbox #answering). Read by the supervisor who waits (`read`): the effects
+of the owner's pick (the head checked, the comment, the director's line) but the wake (the
+reader is who waits). Read by the director (the ruling it posted, answer_ruling): that ruling is
+the comment, and the supervisor is woken. Only the waiting lane's supervisor explains, reads or
+replies: HERDR_PANE_ID its lane record's `supervisor`, a check on a declaration as
+raise_review's.
 
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
 `find(asks, id)`, `choices(ask)`, `head_moved(ask)`, `raise_question(...)`, `raise_review(...)`,
-`raise_merge(...)`, `notices(lane, ...)`, `answer_words(...)`, `answer_choice(...)`, `dismiss(id)`,
+`raise_merge(...)`, `notices(lane, ...)`, `answer_words(...)`, `answer_choice(...)`,
+`answer_ruling(...)` (the director's ruling read as merge), `dismiss(id)`,
 `more_info(id, words)`, `explain(id, text)`, `reply(id, text)`, `read(id, answer)`, `now()` (the
 clock ages are read against). An ask's `expected` answer is one flat form (ADR 0037):
 `{"words": true}` (the owner's words), `{"link": URL}` (taken on the page URL opens, as a spec
@@ -778,6 +782,74 @@ def answer_choice(aid: str, choice: str) -> Answered:
     return Answered(a, link, "" if not_reached else pane, not_reached, told)
 
 
+@dataclass(frozen=True)
+class Ruled:
+    """What a ruling's record did to the inbox: the ask it answered and the notice of the reading,
+    or why no ask was answered (`none`); the supervisor woken (pane) or why not."""
+
+    ask: Ask | None
+    notice: Ask | None
+    none: str
+    woken: str = ""
+    not_reached: str = ""
+
+
+def answer_ruling(pr: int, head: str, pr_head: str, words: str, comment: str) -> Ruled:
+    """The owner's WORDS, said in the director's pane and posted by the director's ruling as
+    COMMENT, on PR at HEAD (full sha; PR_HEAD the PR's head as the ruling read it), read by the
+    director as merge (inbox #answering, #ask-life; issue-lifecycle #gates-tier-ruling). Only when
+    exactly one open merge ask matches PR and HEAD (tracker_calls.head_matches), and the PR is
+    still at its head: under the lock, that ask answered (merge, how `read`, by the director,
+    COMMENT its comment: no second one), a notice quoting the words and naming merge as the
+    director's reading raised, then its supervisor woken with one fixed line. Else nothing is
+    recorded and `none` says why: no guessing (the director, #1672). The caller (octo-feather-lane
+    ruling) has checked the director's pane and that HEAD is on PR; the director, who ran it, is
+    told by its output."""
+
+    def match(found: list[Ask]) -> tuple[Ask | None, str]:
+        hits = [
+            a
+            for a in found
+            if a.gate == "merge"
+            and a.state == "open"
+            and (v := _valid(a))
+            and v.pr == pr
+            and tracker_calls.head_matches(v.head, head)
+        ]
+        if len(hits) != 1:
+            some = f"{len(hits)} open merge asks ({', '.join(a.id for a in hits)})" if hits else ""
+            return None, f"{some or 'no open merge ask'} for PR #{pr} at head {head[:12]}"
+        if not tracker_calls.head_matches(head, pr_head):
+            return None, f"PR #{pr}'s head moved since ask {hits[0].id} (now {pr_head[:12]})"
+        return hits[0], ""
+
+    a, none = match(asks()[0])
+    if a is None:
+        return Ruled(None, None, none)
+    with notices(a.lane, "no ask answered") as raise_notice:
+        a, none = match(asks()[0])  # again under the lock: the first answer wins
+        if a is None:
+            return Ruled(None, None, none)
+        title = (
+            f"the owner's words \"{_one_line(words)}\", said in the director's pane, read by the "
+            f"director as merge (PR #{pr} at head {head[:12]}, ask {a.id})"
+        )
+        why = ["recorded by the director with octo-feather-lane ruling (issue-lifecycle ruling)"]
+        reading = Reading(
+            "merge", "director", "director's pane", words, Valid(pr, head, ""), comment
+        )
+        notice = _read_as(a, reading, raise_notice, title, why)
+    pane, not_reached = _supervisor(a.lane)
+    wake = (
+        f"inbox: ask {a.id} ({a.fields.kind}: {a.fields.title}) answered by the owner's words in "
+        f'the director\'s pane, read by the director as merge: "{_one_line(words)}", for PR #{pr} '
+        f"at head {head}; check the live state before acting on it (merge still asks before it "
+        f"merges); the whole ask: octo-feather-inbox show {a.id}"
+    )
+    not_reached = not_reached or _send(pane, wake)
+    return Ruled(a, notice, "", "" if not_reached else pane, not_reached)
+
+
 def _choice_text(a: Ask, v: Valid, choice: str, at: dt.datetime) -> str:
     """The comment on a merge ask's issue, as a ruling is written (issue-lifecycle
     #gates-tier-ruling): the time, the PR and the full head the answer holds for, the answer
@@ -928,6 +1000,37 @@ def reply(aid: str, text: str) -> Ask:
 
 
 @dataclass(frozen=True)
+class Reading:
+    """Words read as an offered answer: the reading (ANSWER), who read them (BY, VIA), the owner's
+    WORDS, the PR and head it holds for (AT), the COMMENT that records it."""
+
+    answer: str
+    by: str
+    via: str
+    words: str
+    at: Valid
+    comment: str
+
+
+def _read_as(
+    a: Ask,
+    r: Reading,
+    raise_notice: Callable[[str, list[str], list[str]], Raised],
+    title: str,
+    why: list[str],
+) -> Ask:
+    """Open ask A answered as R reads its words, and the notice of that reading (TITLE, WHY, R's
+    comment as evidence) raised with RAISE_NOTICE: both under the lock `notices` holds (the
+    docstring's messages). Returns the notice."""
+    line: dict[str, object] = {"at": _stamp(now()), "kind": "gate", "gate": a.gate, "ask": a.id}
+    line |= {"event": "answered", "answer": r.answer, "by": r.by, "via": r.via, "how": "read"}
+    line |= {"words": r.words, "pr": r.at.pr, "head": r.at.head, "comment": r.comment}
+    _append(a.lane, line)
+    a.state, a.answer = "answered", line
+    return raise_notice(title, why, [r.comment]).ask
+
+
+@dataclass(frozen=True)
 class Read:
     """What a reading that passed did: its comment's link, the notice of the reading raised, and
     whether the director was told or why not."""
@@ -976,17 +1079,12 @@ def read(aid: str, choice: str) -> Read:
             msg = f"the comment on issue {a.effects.issue} failed ({why}); ask {aid} is still open"
             msg += f", {nothing}"
             raise Refuse(msg)
-        line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
-        line |= {"event": "answered", "answer": choice, "by": "supervisor", "via": "terminal"}
-        line |= {"how": "read", "says": words, "pr": v.pr, "head": v.head, "comment": link}
-        _append(a.lane, line)
-        a.state, a.answer = "answered", line
-        notice = raise_notice(
+        title = (
             f'the owner\'s words on ask {aid}, "{_one_line(words)}", read as {choice} by lane '
-            f"{a.lane}'s supervisor",
-            [f"ask {aid}: {a.fields.title}"],
-            [link],
-        ).ask
+            f"{a.lane}'s supervisor"
+        )
+        reading = Reading(choice, "supervisor", "terminal", words, v, link)
+        notice = _read_as(a, reading, raise_notice, title, [f"ask {aid}: {a.fields.title}"])
     director, told = _director()
     line_d = (
         f"inbox: lane {a.lane}'s supervisor read the owner's words on PR #{v.pr} at head "

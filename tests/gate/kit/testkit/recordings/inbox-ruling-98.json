@@ -1,0 +1,43 @@
+{
+ "ruled": [
+  {
+   "request": "pr view 1 --json headRefOid,url -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"e8bfbde9214fb295e00da7aa4994c2807513fb71\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/1\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh pr view 1 --json headRefOid,url -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1677 inbox ruling recording (#1677), scratch world: octo-feather-lane ruling 1 e8bfbde9214f --words, from the director's pane, after a passing tier 3 merge-ask raised ask gh98-1, 2026-12-11T04:14:45.446645+00:00"
+   }
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/compare/e8bfbde9214f...e8bfbde9214fb295e00da7aa4994c2807513fb71 --jq .status + \" \" + .base_commit.sha",
+   "out": "identical e8bfbde9214fb295e00da7aa4994c2807513fb71\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh api repos/0xTomDaniel/octo-feather-realcase/compare/e8bfbde9214f...e8bfbde9214fb295e00da7aa4994c2807513fb71 --jq .status + \" \" + .base_commit.sha",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1677 inbox ruling recording (#1677), scratch world: octo-feather-lane ruling 1 e8bfbde9214f --words, from the director's pane, after a passing tier 3 merge-ask raised ask gh98-1, 2026-12-11T04:14:45.525250+00:00"
+   }
+  },
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner ruling (2026-12-11 04:14 UTC, to the director), on PR #1 (https://github.com/0xTomDaniel/octo-feather-realcase/pull/1) at head e8bfbde9214fb295e00da7aa4994c2807513fb71 (lane gh98):\\n\\n> yes, merge #1 as it is\\n\\nRecorded by the director with `octo-feather-lane ruling`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7609609273\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh issue comment 98 --body-file -",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1677 inbox ruling recording (#1677), scratch world: octo-feather-lane ruling 1 e8bfbde9214f --words, from the director's pane, after a passing tier 3 merge-ask raised ask gh98-1, 2026-12-11T04:14:46.030444+00:00"
+   }
+  }
+ ]
+}
