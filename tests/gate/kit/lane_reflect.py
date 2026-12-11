@@ -212,7 +212,7 @@ def archive_findings(s: Scratch) -> None:
     want = ("stranded-worker-by-hand", "caught-by-hand", "agents/supervisor.md goal check-in")
     assert f1[:3] == want, f1
     assert "stranded by reading pane w9:p3" in f1.summary, f1
-    assert f2[:2] == ("restated-rule", "writer-mistake"), f2
+    assert f2[:3] == ("restated-rule", "writer-mistake", ".agents/skills/code-review"), f2
     assert (f1.blocking, f2.blocking) == (False, False), "a reflection finding blocks"
     assert (r.findings, r.questions) == (2, QUESTIONS["lane"]), r
     assert seen, "the lane reflector never ran"
