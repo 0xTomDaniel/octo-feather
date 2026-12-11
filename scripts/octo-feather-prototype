@@ -129,14 +129,16 @@ call    The supervisor's interface call (prototyping #after-accept; issue-lifecy
         #session-wake-owner; `review-host register`); appends one line to
         docs/specs/SLUG.calls.jsonl, the call log, kind "interface": steps [STEP], commit, before
         and after (record ids), anchors and criteria (the criteria the step illustrates), what (the
-        figures), --why, --evidence, at, lane, role supervisor, passes_as_written false. Prints the
-        step, both records and the page's link; committing the log line is the supervisor's. Refuses
+        figures), --why, --evidence, at, lane, role supervisor, passes_as_written false, through
+        the call log's one writer, which raises the call's notices (`octo-feather-spec-status
+        --help`, call). Prints the step, both records, the page's link and each notice; committing
+        the log line is the supervisor's. Refuses
         (exit 2, nothing written) a spec with no status file or no accepted evolutionary prototype
         (its accepted_commit carries no Prototype-Candidate), a STEP not in its accepted mockups, a
         step illustrating no criterion, a branch naming no lane, a caller that is no Herdr pane,
         uncommitted changes to tracked files, and a qc.toml octo-feather-contract refuses (its
         [prototype] tolerance among them), naming the field. A picture not taken, an append or a
-        register that fails: exit 1, no line appended.
+        register that fails, a line the log's writer refuses: exit 1, no line appended.
 
 The prototyper (roles spec #role-prototyper; prototyping #who-shaper): start, run in the
 shaper's pane, spawns it once the checkout exists, `herdr-spawn --role prototyper --workspace
@@ -1183,8 +1185,13 @@ def call(args: argparse.Namespace) -> list[str]:
         "steps": [step.id], "commit": head, "before": before, "after": after,
     }  # fmt: skip
     log = top / f"docs/specs/{args.slug}.calls.jsonl"
-    with log.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(line) + "\n")
+    spec_status = load_source("spec_status", KIT / "scripts" / "octo-feather-spec-status")
+    # the call line's one writer, which raises its notices (octo-feather-spec-status --help, call)
+    try:
+        notices: list[str] = spec_status.log_call(top / rel, line)
+    except spec_status.CallRefusedError as e:
+        msg = f"the call was not logged: {e}"
+        raise FailedError(msg) from e
     was = o.rows[0].get("call")
     return [
         f"call: interface, step {step.id}, commit {head}",
@@ -1194,6 +1201,7 @@ def call(args: argparse.Namespace) -> list[str]:
         f"after: {after}",
         f"page: {page.link}",
         f"logged: {log.relative_to(top).as_posix()} (commit it)",
+        *notices,
     ]
 
 
