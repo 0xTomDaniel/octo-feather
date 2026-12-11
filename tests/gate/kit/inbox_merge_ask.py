@@ -50,10 +50,10 @@ AGENT = ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT", "PI_CODING_AGENT", "HERDR_P
 
 
 class World:
-    """S's factory: RealCase's repo, lane gh98's record naming PR #1, director.toml, Herdr's
-    director and (unless GONE) supervisor panes."""
+    """S's factory: RealCase's repo, lane gh98's record naming PR (#1 by default), director.toml,
+    Herdr's director and (unless GONE) supervisor panes."""
 
-    def __init__(self, s: Scratch, *, gone: bool = False) -> None:
+    def __init__(self, s: Scratch, *, gone: bool = False, pr: int = 1) -> None:
         self.s = s
         self.case = RealCase(s)
         for k in (*AGENT, "HERDR_SESSION"):
@@ -62,7 +62,7 @@ class World:
         lanes = st / "lanes"
         lanes.mkdir(parents=True)
         (lanes / "gh98.toml").write_text(
-            f'supervisor = "{SUPERVISOR}"\nrepository = "{REPO}"\nissue = "gh98"\npr = 1\n'
+            f'supervisor = "{SUPERVISOR}"\nrepository = "{REPO}"\nissue = "gh98"\npr = {pr}\n'
             f'goal = "{GOAL}"\nstarted_at = "2026-12-10T00:00:00Z"\n'
         )
         (st / "director.toml").write_text(f'pane = "{DIRECTOR}"\n')
@@ -86,14 +86,15 @@ class World:
         ours = cast("dict[str, list[dict[str, object]]]", json.loads(RECORDED.read_text()))
         self.s.gh.store("tape.json", tapes["tier_failed"] + [r for g in groups for r in ours[g]])
 
-    def merge_ask(self) -> Ran:
-        """The supervisor's merge ask of PR #1 in the lane's checkout: tier 3, passing."""
+    def merge_ask(self, pr: int = 1) -> Ran:
+        """The supervisor's merge ask of PR in the lane's checkout: tier 3, passing."""
+        st = ["--status", "docs/specs/demo.status.json"]
         r = self.s.run(
-            [kit("octo-feather-lane"), "merge-ask", "1", "--status", "docs/specs/demo.status.json"],
+            [kit("octo-feather-lane"), "merge-ask", str(pr), *st],
             cwd=self.case.r,
             env={"HERDR_PANE_ID": SUPERVISOR, "OCTO_FEATHER_ROLE": "supervisor"},
         )
-        sys.stdout.write(f"$ octo-feather-lane merge-ask 1  # exit {r.rc}\n{r.err}\n")
+        sys.stdout.write(f"$ octo-feather-lane merge-ask {pr}  # exit {r.rc}\n{r.err}\n")
         return r
 
     def inbox(self, *args: str, want: int = 0, env: dict[str, str] | None = None) -> Ran:

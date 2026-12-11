@@ -13,9 +13,14 @@ Gate lines without an `ask` id (hand-written before this module) are not asks: i
 archived takes its log, and its asks, out of lanes/. Every read-check-append holds one flock,
 `$(octo-feather-state)/inbox.lock`: the first answer that passes wins.
 
-A merge ask (raise_merge) is `valid_for` its PR at a head: an answer to it is refused, nothing
-recorded, when the PR's head cannot be read or is no longer that head, and a list marks it `head
-not checked` when the forge cannot be read, never showing it as current (director, #1672).
+A merge ask (raise_merge) is `valid_for` its PR at a head, checked against the PR's head now at
+every list and answer (head_moved): the forge unread, a list marks it `head not checked`, never
+showing it as current, and an answer is refused, nothing recorded (director, #1672); the head
+moved, the ask is withdrawn as soon as found, reason `head moved` (inbox #ask-life), so a list
+leaves it out and an answer is refused saying so. A merge ask raised for the same PR at another
+head withdraws the open one, reason `replaced by <id>`: one open ask per PR. Withdrawing is a
+`withdrawn` line, `by` kit, with its `reason` (`withdraw(id, reason)`); a withdrawn ask never
+opens again.
 
 A notice (gate `notice`, kind notice: inbox #kinds) is an ask nobody waits on: `waits` empty,
 `blocks` empty, `expected` {"choices": ["dismiss"]}; its one answer is the owner's dismiss, which
@@ -592,9 +597,20 @@ def _valid(a: Ask) -> Valid | None:
 
 
 def head_moved(a: Ask) -> str:
-    """For an ask valid for a PR at a head: "" when the PR is still at that head, else what a client
-    marks instead of showing it as current: `head not checked (<why>)` with the forge unread, or
-    `head moved since the ask (now <sha12>)`. "" for an ask valid for no head."""
+    """For an open ask valid for a PR at a head, checked against the PR now, under the lock: ""
+    when the PR is still at that head; `head not checked (<why>)` with the forge unread, A left
+    open; `head moved since the ask (now <sha12>)`, A then withdrawn, reason `head moved` (inbox
+    #ask-life). "" for an ask valid for no head, or no longer open."""
+    with _locked():
+        now_a = find(asks()[0], a.id)
+        if now_a.state != "open":
+            a.state, a.answer = now_a.state, now_a.answer
+            return ""
+        return _moved(a)
+
+
+def _moved(a: Ask) -> str:
+    """head_moved's check of open ask A, the caller holding the lock."""
     v = _valid(a)
     if v is None:
         return ""
@@ -603,14 +619,34 @@ def head_moved(a: Ask) -> str:
     except Refuse as e:
         return f"head not checked ({_one_line(str(e))[:200]})"
     if now_at.lower() != v.head.lower():
+        _withdraw(a, "head moved", now=now_at)
         return f"head moved since the ask (now {now_at[:12]})"
     return ""
+
+
+def withdraw(aid: str, reason: str) -> Ask:
+    """Open ask AID withdrawn by the kit with REASON (inbox #ask-life: whoever waited no longer
+    needs it, `replaced by <id>`, `head moved`), under the lock; refused, nothing recorded, once
+    AID is not open: a withdrawn ask never opens again."""
+    with _locked():
+        a = _still_open(aid)
+        _withdraw(a, reason)
+    return a
+
+
+def _withdraw(a: Ask, reason: str, **more: object) -> None:
+    """A's `withdrawn` line appended, MORE beside its reason; the caller holds the lock."""
+    line: dict[str, object] = {"at": _stamp(now()), "kind": "gate", "gate": a.gate, "ask": a.id}
+    line |= {"event": "withdrawn", "answer": "", "by": "kit", "reason": reason, **more}
+    _append(a.lane, line)
+    a.state, a.answer = "withdrawn", line
 
 
 def raise_merge(pr: int, head: str, why: list[str], evidence: list[str], deny: list[str]) -> Raised:
     """The merge ask of PR at HEAD (full sha), sorted to tier 3 for the reasons WHY, raised in the
     name of the supervisor of the open lane whose record has `pr = PR` (inbox #kinds, #who-raises),
-    or the same ask (PR and head) already open. EVIDENCE: links, or paths in the PR's repo read at
+    or the same ask (PR and head) already open; one open for PR at another head is withdrawn,
+    replaced by the new one (inbox #ask-life). EVIDENCE: links, or paths in the PR's repo read at
     HEAD (made links); the PR's own link goes first. DENY: each spec call the owner may deny.
     Refused, nothing raised, with no such lane or one lacking supervisor, issue or repository."""
     import post_merge  # noqa: PLC0415 (heavy: only a passing tier 3 merge ask raises)
@@ -635,10 +671,14 @@ def raise_merge(pr: int, head: str, why: list[str], evidence: list[str], deny: l
     title = _one_line(f"merge PR #{pr}: {goal if isinstance(goal, str) and goal else lane}")
     choices = ["merge", "send back", "more info", *(f"deny {d}" for d in deny)]
     with _locked():
+        earlier: list[Ask] = []
         for a in asks()[0]:
             v = _valid(a)
-            if a.lane == lane and a.state == "open" and v and (v.pr, v.head) == (pr, head):
+            if a.state != "open" or v is None or (v.pr, v.repo) != (pr, repo):
+                continue
+            if v.head.lower() == head.lower():
                 return Raised(a, new=False, pane=pane)  # the same ask raised twice is one ask
+            earlier.append(a)
         at = _stamp(now())
         fields = Fields(
             "approval",
@@ -657,6 +697,8 @@ def raise_merge(pr: int, head: str, why: list[str], evidence: list[str], deny: l
         line |= {"event": "raised", "answer": "", "by": "kit", "fields": fields.json()}
         line["effects"] = {"tracker": effects.tracker, "issue": effects.issue, "repo": effects.repo}
         _append(lane, line)
+        for a in earlier:  # one open ask per PR: the later head's
+            _withdraw(a, f"replaced by {aid}")
         return Raised(Ask(aid, lane, "merge", fields, effects), new=True, pane=pane)
 
 
@@ -673,10 +715,10 @@ TAKEN = ("merge", "send back")
 def answer_choice(aid: str, choice: str) -> Answered:
     """The owner's CHOICE, one of the answers ask AID offers (inbox #answering): refused, nothing
     recorded, from an agent's pane, once AID is not open, for a choice it does not offer or this
-    inbox does not take (TAKEN), when its PR's head cannot be read or moved since the ask, or when
-    the comment fails. Else, under the lock, the comment posted on the lane's issue and the answer
-    recorded; then the supervisor woken and the director told, one fixed line each. More info,
-    which every open ask offers, is more_info's (no words)."""
+    inbox does not take (TAKEN), when its PR's head cannot be read or moved since the ask (AID then
+    withdrawn, head_moved), or when the comment fails. Else, under the lock, the comment posted on
+    the lane's issue and the answer recorded; then the supervisor woken and the director told, one
+    fixed line each. More info, which every open ask offers, is more_info's (no words)."""
     if choice.replace("-", " ") == "more info":
         return more_info(aid, "")
     _owner_only(aid)
@@ -700,10 +742,13 @@ def answer_choice(aid: str, choice: str) -> Answered:
         if v is None:
             msg = f"ask {aid} names no PR and head it is valid for; nothing recorded"
             raise Refuse(msg)
-        moved = head_moved(a)
+        moved = _moved(a)
         if moved:  # the answer checks the head itself (inbox #answering)
-            msg = f"PR #{v.pr}: {moved}, asked at {v.head[:12]}; ask {aid} is still open"
-            msg += ", nothing recorded"
+            msg = f"PR #{v.pr}: {moved}, asked at {v.head[:12]}; ask {aid} is "
+            if a.state == "withdrawn":
+                msg += "withdrawn (head moved), the answer not recorded"
+            else:
+                msg += "still open, nothing recorded"
             raise Refuse(msg)
         at = now()
         link, why = _comment(a, _choice_text(a, v, choice, at))
@@ -897,7 +942,8 @@ def read(aid: str, choice: str) -> Read:
     """The owner's words on ask AID read as CHOICE, one of the answers it offers that this inbox
     takes (TAKEN), by the supervisor of the lane it waits on (the docstring's messages). Refused,
     nothing recorded, outside that pane, unless AID waits for the reading, for another choice, when
-    its PR's head cannot be read or moved since the ask, or when the comment fails. Else, under the
+    its PR's head cannot be read or moved since the ask (AID then withdrawn, as answer_choice's), or
+    when the comment fails. Else, under the
     lock, the comment posted on the lane's issue, the answer recorded and the notice of the reading
     raised; then the director told one fixed line."""
     nothing = "nothing recorded"
@@ -916,9 +962,13 @@ def read(aid: str, choice: str) -> Read:
         if v is None:
             msg = f"ask {aid} names no PR and head it is valid for; {nothing}"
             raise Refuse(msg)
-        moved = head_moved(a)
+        moved = _moved(a)
         if moved:  # a reading is an answer: it checks the head itself (inbox #answering)
-            msg = f"PR #{v.pr}: {moved}, asked at {v.head[:12]}; ask {aid} is still open, {nothing}"
+            msg = f"PR #{v.pr}: {moved}, asked at {v.head[:12]}; ask {aid} is "
+            if a.state == "withdrawn":
+                msg += "withdrawn (head moved), the reading not recorded"
+            else:
+                msg += f"still open, {nothing}"
             raise Refuse(msg)
         words, at = str(a.replies[-1].get("says")), now()
         link, why = _comment(a, _read_text(a, v, choice, words, at))
