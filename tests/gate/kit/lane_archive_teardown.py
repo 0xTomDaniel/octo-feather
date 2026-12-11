@@ -21,7 +21,8 @@ archive_tears_down runs instead in the gh1255 remerge's real case (testkit.realc
 lane A's merge then its `archive <A>`, gh answering only from their recorded tapes
 (testkit/recordings/lane-merge-remerge.json, then lane-archive-remerge.json), lane A's worktree on
 its branch <A> at the PR's recorded head, the systemd stand-in as above; every expected value the
-tapes' recorded answer (#1267, #1266).
+tapes' recorded answer (#1267, #1266). no_main_ci runs likewise in #1638's real case
+(testkit.realcase NO_CI, its four tapes).
 """
 
 from __future__ import annotations
@@ -37,7 +38,17 @@ from herdr_messaging import ASSETS, agent, lines
 from lane_merge import DIRECTOR, STEPS, SUPERVISOR, World
 from lane_post_merge import run1
 from testkit import HERE, Scratch, main, reflector
-from testkit.realcase import REALCASE, REMERGE, REMERGE_TAPES, RealCase, recorded, recordings
+from testkit.realcase import (
+    NO_CI,
+    NO_CI_TAPES,
+    REALCASE,
+    REMERGE,
+    REMERGE_TAPES,
+    RealCase,
+    merged_view,
+    recorded,
+    recordings,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -483,6 +494,64 @@ def red_main(s: Scratch) -> None:
     assert said[1].startswith("lane gh7 closed: PR #7 "), said
 
 
+def no_main_ci(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-no-main-ci-run (the ticket's demo, #1638) on #1638's real case
+    (testkit.realcase NO_CI, its four tapes; evidence/2026-12-09-gh1638-no-main-ci-run.md): PR #97
+    merged into gh1638-base as 081aa5d7 and GitHub started no push run on it. Supervisor A's
+    `post-merge 97 <head> --lane gh95 --repo REALCASE --wait 0` (the routine `merge` runs after
+    its `gh pr merge`; the PR merged on GitHub outside the run, as in #1629, since a tape records
+    reads only) stops at step 2 naming the missing run and its workflow check.yml, the director
+    told once. `archive gh95` (its routine's wait 300 s, spent: no wait) reruns step 2: refused,
+    `archive waits: step 2 main CI stopped: ...` with that same line, every lane file in place, no
+    unit, the director not told again; so while gh lists only the base's older push run (not
+    containing the merge), then also a later red one containing it. Once gh lists a later green
+    push run containing the merge,
+    `archive` passes step 2 naming it, then steps 3-7, archives and starts the teardown; the
+    director's next message is the end. gh is asked exactly the tapes' calls, in order."""
+    w = RealCase(s, *NO_CI_TAPES, case=NO_CI)
+    s.env["OCTO_FEATHER_CI_INTERVAL"] = "0"  # every run list read now: one tape call per read
+    n, a = NO_CI.pr, NO_CI.lane
+    unit = f"octo-feather-teardown-{a}"
+    head = json.loads(recorded(NO_CI.tape, merged_view(n)))["headRefOid"]
+    m12, wt = w.merge[:12], s.root / "wt"
+    s.git(w.checkout, "worktree", "add", "-q", "-b", a, str(wt), head)
+    syslog = systemd(s)
+    w.lane("post-merge", str(n), head[:12], "--lane", a, "--repo", REALCASE, "--wait", "0", want=1)
+    stop = f"no push run on merge commit {m12} within 0s, its workflows .github/workflows/check.yml"
+    said = [x.split("\t", 1)[1] for x in w.told() if x.startswith(f"{DIRECTOR}\t")]
+    assert len(said) == 1, said
+    assert f"step 2 main CI stopped: {stop}" in said[0], said
+    lanes = sorted(str(p.relative_to(w.lanes)) for p in w.lanes.rglob("*"))
+    for _ in range(2):  # none later, then a later red one
+        r = w.lane("archive", a, cwd=wt, want=1)
+        assert f"archive waits: step 2 main CI stopped: {stop}" in r.err, r.err
+        assert "nothing archived" in r.err, r.err
+        assert "director already told" in r.out, r.out
+        assert sorted(str(p.relative_to(w.lanes)) for p in w.lanes.rglob("*")) == lanes
+        assert len([x for x in w.told() if x.startswith(f"{DIRECTOR}\t")]) == 1, w.told()
+        assert "systemd-run" not in text(syslog), "unit started"
+    (w.herdr / "prompt-watch").write_text(str(wt))
+    r = w.lane("archive", a, cwd=wt)
+    green = (  # the green push's run, b2f6f29e's (the evidence file)
+        f"step 2 main CI: ok: no push run on merge commit {m12}: check green since in "
+        f"https://github.com/{REALCASE}/actions/runs/48203267609 on b2f6f29ef77c (contains {m12})"
+    )
+    assert green in r.out.split("\n"), r.out
+    for k, name in enumerate(STEPS[2:7], 3):
+        word = "skipped" if k == 5 else "ok"  # step 5's word is the map's
+        assert any(x.startswith(f"step {k} {name}: {word}: ") for x in r.out.split("\n")), r.out
+    assert f"archived: {w.lanes}/archive/{a}.toml sha256=" in r.out, r.out
+    assert r.out.split("\n")[-1].startswith(f"teardown: started unit {unit} "), r.out
+    ended(syslog, unit)
+    sys.stdout.write(text(w.top / "post-merge" / f"{a}.teardown.log"))
+    tape = [str(x["request"]) for t in NO_CI_TAPES for x in recordings(t)]
+    assert s.gh.log() == tape, f"gh calls, want the tapes': {s.gh.log()}"
+    said = [x.split("\t", 1)[1] for x in w.told() if x.startswith(f"{DIRECTOR}\t")]
+    assert len(said) == 2, said
+    assert said[1].startswith(f"lane {a} closed: PR #{n} merged as {m12}; "), said
+    assert not wt.exists(), "worktree kept"
+
+
 def director_unread(s: Scratch) -> None:
     """issue-lifecycle#acceptance-red-main-stops (#1172): a red main CI with director.toml
     unreadable: `merge` stops at step 2, exit 1; its NOT-told line names director.toml unread and
@@ -585,6 +654,7 @@ if __name__ == "__main__":
         no_manager,
         archive_waits,
         red_main,
+        no_main_ci,
         director_unread,
         watch_gh_gone,
         unit_fails,

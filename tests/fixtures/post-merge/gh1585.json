@@ -1,0 +1,29 @@
+{
+ "lane": "gh1585",
+ "pr": 1620,
+ "head": "c0a0b45542c186973beb077f58b0fa4a8da25b60",
+ "merge": "4d108d108af5d3a499b0969cd4bdc23110a0f90c",
+ "base": "main",
+ "steps": [
+  {
+   "number": 1,
+   "name": "merged",
+   "outcome": "ok",
+   "line": "PR #1620 (gh1585) merged into main at head c0a0b45542c1, merge commit 4d108d108af5",
+   "at": "2026-12-08T19:37:09+00:00"
+  },
+  {
+   "number": 2,
+   "name": "main CI",
+   "outcome": "stopped",
+   "line": "no push run on merge commit 4d108d108af5 within 300s, its workflows .github/workflows/check.yml: check the ones that run on push to main (gh run list --commit 4d108d108af5d3a499b0969cd4bdc23110a0f90c), then rerun",
+   "at": "2026-12-08T19:42:09+00:00"
+  }
+ ],
+ "close": null,
+ "unit": null,
+ "told": [
+  "step 2 main CI stopped: no push run on merge commit 4d108d108af5 within 300s, its workflows .github/workflows/check.yml: check the ones that run on push to main (gh run list --commit 4d108d108af5d3a499b0969cd4bdc23110a0f90c), then rerun"
+ ],
+ "ask": null
+}

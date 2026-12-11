@@ -81,9 +81,14 @@ behaviour-neutral opt-out (its commit and reason); a tier 3 in one line, `... (t
 HH:MMZ): owner approved, merged on the director's relay <at> <url>`. A PR with no recorded ask
 (merged before the merge recorded one, outside `merge`, or its record replaced by a later merge
 of the lane) prints `#<n> <title> (tier not recorded: <why>) <url>, merge <sha>`: never a tier,
-and the merge ask check is never rerun for it. It reads only those two gh answers per day and the
-records, each gh answer validated against its schema (schemas/gh-repo-default-branch.schema.json,
-schemas/gh-pr-merged.schema.json) before it is read. After the text, a blank line and `sha256
+and the merge ask check is never rerun for it. A merge a post-merge record holds for DAY (its step 1
+recorded ok that day; with --repo, a record of that repo as the due days below count it) whose PR
+the search answer does not list (GitHub's search index may miss a merge, #1641) is read by its
+number, `gh pr view <n> --json <the same fields> [-R O/R]`, and shown as the others, in merge
+order; one whose merge commit is not its record's is left out. It reads only those gh answers
+per day and the records, each gh answer validated against its schema
+(schemas/gh-repo-default-branch.schema.json, schemas/gh-pr-merged.schema.json, a PR read by
+number as a list of one) before it is read. After the text, a blank line and `sha256
 <its first 12 hex>`, the sha256 of the text above it (UTF-8). Exit 0; 1 refused (bad arguments,
 gh failing or answering outside its schema, a record or director-log line unreadable), naming the
 fix or the field rejected.
@@ -447,8 +452,9 @@ def _made(
         return f"{none} left unsent", [], [], ""
     blocks: list[str] = []
     numbers: list[int] = []
+    held = _held(state, recs, repo, err)
     for d in days:
-        prs = _merged(d, repo, err)
+        prs = _merged(d, [r for r, x in held if x == d], repo, err)
         span = f"merged in [{d} 00:00Z, {d + ONE} 00:00Z)"
         out = [f"Merge digest {d} ({repo or 'this repository'}, {span}): {len(prs)} merged"]
         for p in prs:
@@ -554,9 +560,7 @@ def _due_days(
     state: Path, recs: list[post_merge.Record], repo: str | None, err: type[Exception]
 ) -> list[dt.date]:
     """The due days of REPO from RECS and the director log's sent lines (HELP)."""
-    lanes = state / "lanes"
-    mine = [r for r in recs if repo is None or _lane_repo(lanes, r.lane) in (repo, None)]
-    merged = [(r, d) for r in mine if (d := _merged_day(r, state, err))]
+    merged = _held(state, recs, repo, err)
     done = _sent_days(state, repo, err)
     first = min((d for r, d in merged if r.ask is not None), default=None)
     floor = min(done) if done else first
@@ -564,6 +568,17 @@ def _due_days(
         return []
     today = dt.datetime.now(dt.timezone.utc).date()
     return sorted({d for _, d in merged if floor <= d < today and d not in done})
+
+
+def _held(
+    state: Path, recs: list[post_merge.Record], repo: str | None, err: type[Exception]
+) -> list[tuple[post_merge.Record, dt.date]]:
+    """Each of RECS of REPO (None: every one; else one whose lane record names REPO or none) whose
+    step 1 recorded its merge ok, with that UTC day (HELP: the due days, and the merges a digest
+    reads by number)."""
+    lanes = state / "lanes"
+    mine = [r for r in recs if repo is None or _lane_repo(lanes, r.lane) in (repo, None)]
+    return [(r, d) for r in mine if (d := _merged_day(r, state, err))]
 
 
 def _merged_day(rec: post_merge.Record, state: Path, err: type[Exception]) -> dt.date | None:
@@ -647,8 +662,32 @@ def _records(state: Path, err: type[Exception]) -> list[post_merge.Record]:
     return out
 
 
-def _merged(day: dt.date, repo: str | None, err: type[Exception]) -> list[Merged]:
-    """The PRs merged into the default branch on DAY, by GitHub's mergedAt, in merge order."""
+def _missed(
+    held: list[post_merge.Record], listed: set[int], repo: str | None, err: type[Exception]
+) -> list[Merged]:
+    """The merges HELD (a day's records, _held) whose PR the day's search answer did not list
+    (LISTED), each read from GitHub by its number once (#1641: GitHub's search index may miss a
+    merge); one whose merge commit is not its record's is left out (another repo's PR of that
+    number)."""
+    fix = "check gh auth status and the repository, then rerun; no digest printed"
+    out: list[Merged] = []
+    for r in {r.pr: r for r in held if r.pr not in listed}.values():
+        view = ["pr", "view", str(r.pr), "--json", FIELDS, *(["-R", repo] if repo else [])]
+        got = _valid(f"[{gh(view, fix, err=err)}]", MERGED, "gh pr view", err)
+        x = cast("list[_GhMerged]", got)[0]
+        m = x["mergeCommit"]["oid"]
+        if m != r.merge.lower():
+            continue
+        at = dt.datetime.fromisoformat(x["mergedAt"].replace("Z", "+00:00"))
+        out.append(Merged(x["number"], x["title"], x["url"], at, m, x["headRefOid"]))
+    return out
+
+
+def _merged(
+    day: dt.date, held: list[post_merge.Record], repo: str | None, err: type[Exception]
+) -> list[Merged]:
+    """The PRs merged into the default branch on DAY, by GitHub's mergedAt, and those of the
+    day's records HELD the search missed (_missed), in merge order."""
     fix = "check gh auth status and the repository, then rerun; no digest printed"
     view = ["repo", "view", *([repo] if repo else []), "--json", "defaultBranchRef"]
     got = cast("_GhRepo", _valid(gh(view, fix, err=err), BRANCH, "gh repo view", err))
@@ -658,11 +697,13 @@ def _merged(day: dt.date, repo: str | None, err: type[Exception]) -> list[Merged
     ask += ["--limit", str(LIMIT), "--json", FIELDS, *(["-R", repo] if repo else [])]
     start = dt.datetime(day.year, day.month, day.day, tzinfo=dt.timezone.utc)
     out: list[Merged] = []
-    for x in cast("list[_GhMerged]", _valid(gh(ask, fix, err=err), MERGED, "gh pr list", err)):
+    got = cast("list[_GhMerged]", _valid(gh(ask, fix, err=err), MERGED, "gh pr list", err))
+    for x in got:
         at = dt.datetime.fromisoformat(x["mergedAt"].replace("Z", "+00:00"))
         if start <= at < start + ONE:
             m = x["mergeCommit"]["oid"]
             out.append(Merged(x["number"], x["title"], x["url"], at, m, x["headRefOid"]))
+    out += _missed(held, {x["number"] for x in got}, repo, err)
     return sorted(out, key=lambda m: (m.at, m.number))
 
 
