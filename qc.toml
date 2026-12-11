@@ -1285,3 +1285,36 @@ covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skill
 # tests tests/gate/kit/test_inbox_ruling.py::test_words_chat
 [demo."inbox#acceptance-words-chat"]
 covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_ruling.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_ruling.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/lane_ruling_post.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/inbox-ruling-98.json", "tests/gate/kit/testkit/recordings/lane-ruling-1619.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# Proven by its tagged test tests/gate/kit/test_tracker.py::test_tracker_skills (`pi-role --json` and
+# `octo-feather-start --issue` in a scratch target per tracker config): no command, the gate's capture of that test is the
+# record (quality spec #qc-capture).
+[demo."skills#acceptance-tracker-linear"]
+covers = [".agents/skills/github-issues/SKILL.md", ".agents/skills/linear/SKILL.md", "agents/supervisor.md", "scripts/pi-role"]
+
+[demo."skills#acceptance-tracker-default"]
+covers = [".agents/skills/github-issues/SKILL.md", ".agents/skills/linear/SKILL.md", "agents/supervisor.md", "scripts/pi-role"]
+
+[demo."skills#acceptance-tracker-unknown"]
+covers = [".agents/skills/github-issues/SKILL.md", ".agents/skills/linear/SKILL.md", "agents/supervisor.md", "scripts/octo-feather-start", "scripts/pi-role"]
+
+# Proven by its tagged test tests/gate/kit/test_tracker.py::test_tracker_script_missing (scripts/check-skills, as the
+# gate's check-skills recipe runs it, on a kit copy): no command, the gate's capture of that test is the record.
+[demo."skills#acceptance-tracker-scripts"]
+covers = ["justfile", "scripts/check-skills", "scripts/pi-role"]
+
+# Proven by its tagged test tests/web-tools.sh (headless roles and herdr-spawn tab launches, real Pi, codemode): no
+# command, the gate's capture of that test is the record.
+[demo."roles#acceptance-director-tools"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", "agents/director.md", "extensions/web-servers.ts", "pi-version", "scripts/pi-role", "web-mcp.json"]
+
+[demo."roles#acceptance-web-no-other-mcp"]
+covers = ["agents/implementer.md", "agents/supervisor.md", "extensions/web-servers.ts", "pi-version", "scripts/pi-role", "web-mcp.json"]
+
+[demo."roles#acceptance-web-list-once"]
+covers = ["agents", "extensions/web-servers.ts", "pi-version", "scripts/pi-role", "web-mcp.json"]
+
+# Proven by its tagged test tests/gate/kit/test_lane_start.py::test_lane_start_started (`octo-feather-lane start`, the
+# testkit's herdr and gh stand-ins): no command, the gate's capture of that test is the record.
+[demo."roles#acceptance-supervise-layout"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/start_lane.py"]
