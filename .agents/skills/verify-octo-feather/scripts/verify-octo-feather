@@ -47,7 +47,7 @@ ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
             "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
-            "prototype-compare", "prototype-call", "scratch-roots", "inbox-question")
+            "prototype-compare", "prototype-call", "scratch-roots", "inbox-question", "inbox-notice")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -4985,6 +4985,82 @@ def drive_inbox_question(f: Feature) -> None:
     say(f"inbox-question evidence: {f.d}")
 
 
+def drive_inbox_notice(f: Feature) -> None:
+    """Spec call notices in the owner's inbox (inbox#acceptance-notice-listed, -notice-dismissed; issue 1678): a
+    supervisor's call logged with `octo-feather-spec-status call` in a scratch target, its notice listed and shown by
+    `octo-feather-inbox`, then dismissed by the owner, beside the director's open question. The factory: a scratch
+    state whose lane gh98 names supervisor zs1:p1, issue gh98 and the realcase, the director at zd1:p1; no pane is
+    sent to and no forge read, so no stand-in answers. Cases: features/inbox-notice.md."""
+    sc = RUN_DIR / "scratch" / "inbox-notice"
+    shutil.rmtree(sc, ignore_errors=True)
+    lanes = sc / "state" / "octo-feather" / "lanes"
+    lanes.mkdir(parents=True)
+    (lanes / "gh98.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{REALCASE}"\nissue = "gh98"\ngoal = "g"\n'
+                                     'started_at = "2026-12-10T00:00:00Z"\n')
+    (lanes.parent / "director.toml").write_text('pane = "zd1:p1"\n')
+    target = sc / "target"
+    specs = target / "docs" / "specs"
+    specs.mkdir(parents=True)
+    spec = specs / "x.spec.html"
+    spec.write_text('<!doctype html><html><body><article>\n<p data-acceptance-criterion data-anchor="acceptance-a">'
+                    'A holds.</p>\n<p data-acceptance-criterion data-anchor="acceptance-b">B holds.</p>\n'
+                    '</article></body></html>\n')
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(target), "-c", "user.name=verify-octo-feather", "-c",
+                               "user.email=verify@localhost", "-c", "commit.gpgsign=false", *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    git("add", "-A")
+    git("commit", "-qm", "spec x")
+    base = git("rev-parse", "HEAD")
+    rows = {i: {"status": "planned", "pr": None} for i in ("acceptance-a", "acceptance-b")}
+    (specs / "x.status.json").write_text(json.dumps({"spec": spec.name, "accepted_commit": base, "criteria": rows},
+                                                    indent=2) + "\n")
+    env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": ""}
+    weakens = "lane gh98 logged a spec call that weakens criterion acceptance-b of x.spec.html: drop b"
+    call = ("octo-feather-spec-status", "call", str(spec), "--kind", "weakens", "--anchor", "acceptance-b",
+            "--criterion", "acceptance-b", "--what", "drop b", "--why", "b cannot pass as written",
+            "--evidence", "two spec lines contradict")
+    f.env = env | {"HERDR_PANE_ID": "zd1:p1"}
+    f.run("question", "octo-feather-inbox", "raise", "question", "gh98", "Ship it?")
+    f.check("question", lambda c: c.code == 0 and c.out.startswith("inbox: question gh98-1 is in the owner's inbox"))
+    f.env = env
+    f.run("refused", call[0], *call[1:3], "--lane", "gh97", *call[3:])
+    f.run("refused-calls", "octo-feather-spec-status", "calls", "--since", base, str(specs))
+    f.check("refused", lambda c: c.code == 1 and "no open lane gh97" in c.err and "nothing written" in c.err)
+    f.check("refused-calls", lambda c: c.code == 0 and "0 calls (" in c.out)
+    f.run("weakens", call[0], *call[1:3], "--lane", "gh98", *call[3:])
+    f.check("weakens", lambda c: c.code == 0 and c.out == (
+        f"logged: {specs / 'x.calls.jsonl'} (commit it)\ninbox: notice gh98-2 is in the owner's inbox: {weakens}\n"))
+    f.run("list", "octo-feather-inbox", "list")
+    f.check("list", lambda c: c.code == 0 and len(c.out.splitlines()) == 2
+            and c.out.splitlines()[0].startswith("gh98-1  question  ")
+            and c.out.splitlines()[1].startswith(f"gh98-2  notice  {REALCASE}  nothing to answer  ")
+            and c.out.splitlines()[1].endswith(f"  {weakens}"))
+    f.run("show", "octo-feather-inbox", "show", "gh98-2")
+    f.check("show", lambda c: c.code == 0 and c.out.startswith("ask gh98-2: notice, open\n")
+            and "who waits: nobody (a notice)\n" in c.out
+            and c.out.endswith("nothing to answer; dismiss it: octo-feather-inbox dismiss gh98-2\n"))
+    f.env = env | {"OCTO_FEATHER_ROLE": "supervisor"}
+    f.run("agent-refused", "octo-feather-inbox", "dismiss", "gh98-2")
+    f.check("agent-refused", lambda c: c.code == 1 and "only the owner dismisses a notice" in c.err
+            and "gh98-2 is still open" in c.err)
+    # The owner's terminal: no agent variable (Pi's PI_CODING_AGENT, which the driving agent carries, unset).
+    f.env, f.pre = env, ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
+    f.run("dismiss", "octo-feather-inbox", "dismiss", "gh98-2")
+    f.check("dismiss", lambda c: c.code == 0 and c.out == "inbox: notice gh98-2 dismissed\n")
+    f.run("dismiss-again", "octo-feather-inbox", "dismiss", "gh98-2")
+    f.check("dismiss-again", lambda c: c.code == 1 and "notice gh98-2 is dismissed already" in c.err)
+    f.pre = []
+    f.run("list-after", "octo-feather-inbox", "list")
+    f.check("list-after", lambda c: c.code == 0 and len(c.out.splitlines()) == 1
+            and c.out.startswith("gh98-1  question  ") and c.out.endswith("  Ship it?\n"))
+    f.env = {}
+    say(f"inbox-notice evidence: {f.d}")
+
+
 def drive_spec_revision_init(f: Feature) -> None:
     """`octo-feather-spec-status init` over an existing status file (issue-lifecycle #spec-status-file): a scratch spec
     accepted with criteria a, b, c and initialized; a built with an evidence link, b built without; a logged call names
@@ -7428,6 +7504,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "result-file": drive_result_file,
     "result-missing": drive_result_missing,
     "inbox-question": drive_inbox_question,
+    "inbox-notice": drive_inbox_notice,
     "lane-start": drive_lane_start,
     "director-relaunch": drive_director_relaunch,
     "spec-pr": drive_spec_pr,

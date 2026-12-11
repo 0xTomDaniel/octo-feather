@@ -13,9 +13,14 @@ Gate lines without an `ask` id (hand-written before this module) are not asks: i
 archived takes its log, and its asks, out of lanes/. Every read-check-append holds one flock,
 `$(octo-feather-state)/inbox.lock`: the first answer that passes wins.
 
+A notice (gate `notice`, kind notice: inbox #kinds) is an ask nobody waits on: `waits` empty,
+`blocks` empty, `expected` {"choices": ["dismiss"]}; its one answer is the owner's dismiss, which
+does nothing more than close it (inbox #ask-life), so its effects hold only the repository.
+Raised by the command that logs what it is about, under the lock with that write (`notices`).
+
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
-`find(asks, id)`, `raise_question(...)`, `answer_words(...)`, `now()` (the clock ages are read
-against). Standard library
+`find(asks, id)`, `raise_question(...)`, `notices(lane, ...)`, `answer_words(...)`,
+`dismiss(id)`, `now()` (the clock ages are read against). Standard library
 only (AGENTS.md Rules, kit scripts); how a command finds this module: scripts/correction_lanes.py.
 """
 
@@ -35,7 +40,7 @@ from handoff_log import encode, read_log
 from lane_cli import KIT, NAME, Refuse, director_only, lanes_dir
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
 
 LOG = ".handoffs.jsonl"
 ASSETS = KIT / ".agents" / "skills" / "herdr-comms" / "assets"  # this kit's herdr-say
@@ -275,6 +280,43 @@ def raise_question(lane: str, title: str, why: list[str], evidence: list[str]) -
         return Raised(Ask(aid, lane, "question", fields, effects), new=True, pane=pane)
 
 
+@contextlib.contextmanager
+def notices(lane: str, nothing: str) -> Generator[Callable[[str, list[str], list[str]], Raised]]:
+    """Notices about LANE's work (inbox #kinds): LANE's open record read first, refused saying
+    NOTHING when absent or naming no repository, so the caller writes nothing either; then, under
+    the inbox lock, the caller writes what the notices are about and raises each with the function
+    yielded, f(title, why, evidence) (title one line); the same notice still open is one."""
+    rec = _lane_record(lane, nothing)
+    repo = rec.get("repository")
+    if not isinstance(repo, str) or not repo:
+        msg = f"lane record {lane}.toml has no repository (comms #lane-record); {nothing}"
+        raise Refuse(msg)
+
+    def raise_one(title: str, why: list[str], evidence: list[str]) -> Raised:
+        title = _one_line(title)
+        found, _ = asks()
+        for a in found:
+            if (
+                a.lane == lane
+                and a.state == "open"
+                and a.gate == "notice"
+                and a.fields.title == title
+            ):
+                return Raised(a, new=False, pane="")
+        at = _stamp(now())
+        expected: dict[str, object] = {"choices": ["dismiss"]}
+        fields = Fields("notice", repo, "", [], title, why, evidence, expected, at)
+        aid = f"{lane}-{_taken(lane, nothing) + 1}"
+        line: dict[str, object] = {"at": at, "kind": "gate", "gate": "notice", "ask": aid}
+        line |= {"event": "raised", "answer": "", "by": "kit", "fields": fields.json()}
+        line["effects"] = {"tracker": "", "issue": "", "repo": repo}
+        _append(lane, line)
+        return Raised(Ask(aid, lane, "notice", fields, Effects("", "", repo)), new=True, pane="")
+
+    with _locked():
+        yield raise_one
+
+
 def _taken(lane: str, nothing: str) -> int:
     """How many ask ids LANE's log holds, read or not (an id is never reused)."""
     p = lanes_dir() / f"{lane}{LOG}"
@@ -428,3 +470,34 @@ def answer_words(aid: str, words: str) -> Answered:
     )
     told = told or _send(director, line_d)
     return Answered(a, link, why, "" if not_reached else pane, not_reached, told)
+
+
+def dismiss(aid: str) -> Ask:
+    """The owner's dismiss of notice AID, its one answer (inbox #ask-life): refused from an agent's
+    pane, for an ask that is no notice, or once AID is not open, nothing recorded. Else, under the
+    lock, recorded, and the notice leaves the list; nobody waits on it, so nothing else is done."""
+    a = find(asks()[0], aid)
+    who = _agent_declared()
+    if who:
+        msg = (
+            f"only the owner dismisses a notice: this pane declares an agent ({who}); {aid} is "
+            f"{'still open' if a.state == 'open' else a.state}, nothing recorded"
+        )
+        raise Refuse(msg)
+    with _locked():
+        a = find(asks()[0], aid)
+        if a.gate != "notice":
+            msg = (
+                f"ask {aid} is a {a.fields.kind}, not a notice: it is answered, not dismissed "
+                f"(octo-feather-inbox show {aid}); nothing recorded"
+            )
+            raise Refuse(msg)
+        if a.state != "open":
+            msg = f"notice {aid} is dismissed already ({a.answer.get('at')}); nothing recorded"
+            raise Refuse(msg)
+        line: dict[str, object] = {"at": _stamp(now()), "kind": "gate", "gate": a.gate, "ask": aid}
+        line |= {"event": "answered", "answer": "dismiss", "by": "owner", "via": "terminal"}
+        line["how"] = "dismissed"
+        _append(a.lane, line)
+        a.state, a.answer = "answered", line
+    return a

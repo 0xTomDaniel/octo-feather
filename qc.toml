@@ -1198,3 +1198,13 @@ covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/
 # tests tests/gate/kit/test_inbox_question.py::test_agent_refused
 [demo."inbox#acceptance-agent-refused"]
 covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# Spec call notices and dismiss (#1678): each proved by its tagged test, no command; the verify skill's inbox-notice
+# drive shows the same as a user runs it.
+# tests tests/gate/kit/test_inbox_notice.py::test_notice_listed
+[demo."inbox#acceptance-notice-listed"]
+covers = [".agents/skills/github-issues/scripts/lane-key", ".agents/skills/linear/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_notice.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# tests tests/gate/kit/test_inbox_notice.py::test_notice_dismissed
+[demo."inbox#acceptance-notice-dismissed"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/linear/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_notice.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]

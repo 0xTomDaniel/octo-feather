@@ -20,6 +20,7 @@ usage:
                                           lane LANE's supervisor (who waits)
   octo-feather-inbox answer ID --words TEXT|-
                                           the owner's answer in words (- reads standard input)
+  octo-feather-inbox dismiss ID           the owner's dismiss of a notice: it leaves the list
 
 The owner's inbox (docs/specs/inbox.spec.html; docs/adr/0036, 0037): what only the owner can
 answer is an ask, raised by the kit command that makes it, and the owner's answer goes straight
@@ -29,7 +30,9 @@ running. Ask ids are <lane>-<n>.
 
 list: each open ask on one line, approvals above questions above notices, then the one blocking
 more lanes, then the older: id, kind, factory (the lane's repository), who waits, what it blocks,
-how long it has waited, its title. With none: `inbox: nothing needs the owner`. Exit 0.
+how long it has waited, its title. A notice (what raises one: scripts/inbox.py, its docstring)
+names no one waiting and nothing blocked: `nothing to answer` in their place. With none:
+`inbox: nothing needs the owner`. Exit 0.
 
 show ID: the ask's kind and state, title, factory and who waits, what it blocks, when raised,
 why it is the owner's, its evidence links, then its answer on record, or how to answer it. Exit 0,
@@ -57,6 +60,11 @@ fixed line naming the ask and the words (herdr-say, bounded), and the director's
 fixed line. Prints `inbox: answer to <id> recorded; question closed`, the comment's link or why
 none, and `lane <lane>'s supervisor woken (<pane>)` or `supervisor not reached: <why>`. Exit 0
 once recorded.
+
+dismiss ID: the owner's dismiss of an open notice, its one answer: recorded, and the notice
+leaves the list; nothing else is done, nobody waits on it. Refused, nothing recorded, exit 1: from
+an agent's pane (as answer's, the same stopgap), an ID that is no notice, a notice dismissed
+already. Prints `inbox: notice <id> dismissed`. Exit 0.
 """
 
 
@@ -76,7 +84,7 @@ def age(at: str) -> str:
 
 
 def who(a: inbox.Ask) -> str:
-    return f"lane {a.fields.waits}'s supervisor"
+    return f"lane {a.fields.waits}'s supervisor" if a.fields.waits else "nobody (a notice)"
 
 
 def cmd_list() -> int:
@@ -90,10 +98,10 @@ def cmd_list() -> int:
         out("inbox: nothing needs the owner")
     for a in shown:
         f = a.fields
-        out(
-            f"{a.id}  {f.kind}  {f.factory}  waits: {who(a)}  blocks: {', '.join(f.blocks)}  "
-            f"{age(f.raised_at)}  {f.title}"
+        waits = (
+            f"waits: {who(a)}  blocks: {', '.join(f.blocks)}" if f.waits else "nothing to answer"
         )
+        out(f"{a.id}  {f.kind}  {f.factory}  {waits}  {age(f.raised_at)}  {f.title}")
     return 0
 
 
@@ -104,12 +112,14 @@ def cmd_show(aid: str) -> int:
         f"ask {a.id}: {f.kind}, {a.state}",
         f"title: {f.title}",
         f"from: {f.factory}; who waits: {who(a)}",
-        f"blocks: {', '.join(f.blocks)}",
+        f"blocks: {', '.join(f.blocks) or 'nothing'}",
         f"raised: {f.raised_at} ({age(f.raised_at)} ago)",
         *(f"why: {w}" for w in f.why),
         *(f"evidence: {e}" for e in f.evidence),
     ]
-    if a.state == "open":
+    if a.state == "open" and a.gate == "notice":
+        lines.append(f"nothing to answer; dismiss it: octo-feather-inbox dismiss {a.id}")
+    elif a.state == "open":
         lines.append(f"answer: in your words, octo-feather-inbox answer {a.id} --words TEXT|-")
     else:
         d = a.answer
@@ -174,13 +184,18 @@ def cmd_answer(args: list[str]) -> int:
     return 0
 
 
+def cmd_dismiss(aid: str) -> int:
+    out(f"inbox: notice {inbox.dismiss(aid).id} dismissed")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     verb, args = (argv[0], argv[1:]) if argv else ("", [])
     try:
         if verb == "list" and not args:
             return cmd_list()
-        if verb == "show" and len(args) == 1:
-            return cmd_show(args[0])
+        if verb in ("show", "dismiss") and len(args) == 1:
+            return (cmd_show if verb == "show" else cmd_dismiss)(args[0])
         if verb == "raise":
             return cmd_raise(args)
         if verb == "answer":
