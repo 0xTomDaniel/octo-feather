@@ -1171,3 +1171,21 @@ covers = [".agents/skills/herdr-comms/assets/herdr-say", "scripts/eval_grading.p
 # the gate's capture of that test is the record (quality spec #qc-capture).
 [demo."quality#acceptance-qa-cases-checked"]
 covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "tests/gate/kit/qa_sections.py", "tests/gate/kit/testkit/qa_box.py"]
+
+# The owner's inbox, its terminal client over the Asks record (#1673): each proved by its tagged test, no command; the
+# verify skill's inbox-question drive shows the same as a user runs it.
+# tests tests/gate/kit/test_inbox_question.py::test_inbox_empty
+[demo."inbox#acceptance-inbox-empty"]
+covers = ["scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# tests tests/gate/kit/test_inbox_question.py::test_director_question
+[demo."inbox#acceptance-director-question"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# tests tests/gate/kit/test_inbox_question.py::test_question_answered
+[demo."inbox#acceptance-question-answered"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-question-98.json"]
+
+# tests tests/gate/kit/test_inbox_question.py::test_agent_refused
+[demo."inbox#acceptance-agent-refused"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
