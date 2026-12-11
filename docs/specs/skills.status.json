@@ -41,20 +41,40 @@
       "pr": null
     },
     "acceptance-tracker-linear": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1697,
+      "record": "20261211T123718Z-254073b7",
+      "commit": "72662e5007f630e2ca0ab2f0a7b07d583940ca59",
+      "tests": [
+        "tests/gate/kit/tracker.py"
+      ]
     },
     "acceptance-tracker-default": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1697,
+      "record": "20261211T123718Z-35c9e1f0",
+      "commit": "72662e5007f630e2ca0ab2f0a7b07d583940ca59",
+      "tests": [
+        "tests/gate/kit/tracker.py"
+      ]
     },
     "acceptance-tracker-unknown": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1697,
+      "record": "20261211T123718Z-7af9b68f",
+      "commit": "72662e5007f630e2ca0ab2f0a7b07d583940ca59",
+      "tests": [
+        "tests/gate/kit/tracker.py"
+      ]
     },
     "acceptance-tracker-scripts": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1697,
+      "record": "20261211T123719Z-9432948d",
+      "commit": "72662e5007f630e2ca0ab2f0a7b07d583940ca59",
+      "tests": [
+        "tests/gate/kit/tracker.py"
+      ]
     },
     "acceptance-browser": {
       "status": "planned",
