@@ -123,6 +123,22 @@ def ours(s: Scratch, cg: str) -> None:
     os.setxattr(f"/sys/fs/cgroup{cg}", "user.octo-feather.factory", mine)
 
 
+# A command's own scope labelled as ours does, from inside it (its cgroup, /proc/self/cgroup), then
+# the command exec'd in its place, its pid kept.
+LABEL = (
+    "import os, sys; cg = open('/proc/self/cgroup').read().split('0::', 1)[1].strip();"
+    " f = os.path.realpath(os.environ['OCTO_FEATHER_SCRATCH']).encode();"
+    " os.setxattr(f'/sys/fs/cgroup{cg}', 'user.octo-feather.factory', f);"
+    " os.execvp(sys.argv[1], sys.argv[1:])"
+)
+
+
+def labelled(*cmd: str) -> list[str]:
+    """CMD, run as a scope's own command (systemd-run --scope execs it there), labelling that
+    scope with its world's factory dir first (ours, LABEL), its pid unchanged."""
+    return [sys.executable, "-c", LABEL, *cmd]
+
+
 def stop(*cgroups: str) -> None:
     """The scopes at CGROUPS stopped, any still there."""
     for cg in cgroups:
