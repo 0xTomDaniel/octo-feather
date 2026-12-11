@@ -339,8 +339,8 @@
     "acceptance-report-memory": {
       "status": "built",
       "pr": 1600,
-      "record": "20261211T021610Z-a3fe2ff4",
-      "commit": "0c87c06d227d054a1336db3553ff0f1c83cedd58",
+      "record": "20261211T044328Z-27f0c30a",
+      "commit": "5cdbf1e103cb5ae724cbffef2e263a2117eb7a80",
       "tests": [
         "tests/gate/kit/lane_report.py"
       ]
