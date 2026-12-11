@@ -4991,7 +4991,8 @@ def drive_inbox_question(f: Feature) -> None:
 
 def drive_inbox_merge_ask(f: Feature) -> None:
     """A tier 3 merge ask in the owner's inbox (inbox#acceptance-inbox-lists, -ask-shown, -answer-choice,
-    -answer-comment, -director-told, -answer-twice; issue 1674): the supervisor's `octo-feather-lane merge-ask` on
+    -answer-comment, -director-told, -answer-twice; issue 1674; issue-lifecycle#acceptance-tier-three-waits,
+    issue 1689): the supervisor's `octo-feather-lane merge-ask` on
     realcase PR #1 at its tier 3 head (realcase-tiers.bundle, gh1255-1257-tier; Failed lists a criterion) raises it,
     then the owner's `octo-feather-inbox list`, `show`, `answer ... merge` and a second answer. Lane gh98's record
     names PR #1, supervisor zs1:p1, issue gh98 and the realcase; the director at zd1:p1; both in the testkit's Herdr;
@@ -5053,7 +5054,8 @@ def drive_inbox_merge_ask(f: Feature) -> None:
     f.env = base | {"HERDR_PANE_ID": "zs1:p1", "OCTO_FEATHER_ROLE": "supervisor"}
     f.pre = ["env", "-C", str(r)]   # the supervisor's merge ask, in the lane's checkout
     f.run("merge-ask", "octo-feather-lane", "merge-ask", "1", "--status", "docs/specs/demo.status.json")
-    f.check("merge-ask", lambda c: c.code == 0 and "\nTier: 3\n" in c.out and (
+    f.check("merge-ask", lambda c: c.code == 0 and (
+        "\nTier: 3\n- failed criterion demo#acceptance-c: repair ticket #99\nWaits for: the owner\n") in c.out and (
         "inbox: merge ask gh98-1 (PR #1 at e8bfbde9214f) is in the owner's inbox; who waits: lane gh98's "
         "supervisor (zs1:p1)\n") in c.err)
     f.env, f.pre = base, []

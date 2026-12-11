@@ -2,6 +2,7 @@
 
 Criteria:
 
+- [issue-lifecycle#acceptance-tier-three-waits](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-tier-three-waits)
 - [inbox#acceptance-inbox-lists](../../../../docs/specs/inbox.spec.html#acceptance-inbox-lists)
 - [inbox#acceptance-ask-shown](../../../../docs/specs/inbox.spec.html#acceptance-ask-shown)
 - [inbox#acceptance-answer-choice](../../../../docs/specs/inbox.spec.html#acceptance-answer-choice)
@@ -10,6 +11,7 @@ Criteria:
 - [inbox#acceptance-answer-twice](../../../../docs/specs/inbox.spec.html#acceptance-answer-twice)
 - [inbox#acceptance-director-told](../../../../docs/specs/inbox.spec.html#acceptance-director-told)
 
+Drive criterion: `issue-lifecycle#acceptance-tier-three-waits`
 Drive criterion: `inbox#acceptance-inbox-lists`
 Drive criterion: `inbox#acceptance-ask-shown`
 Drive criterion: `inbox#acceptance-answer-choice`
@@ -19,7 +21,7 @@ Drive criterion: `inbox#acceptance-director-told`
 
 ## Sub-features
 
-- `octo-feather-lane merge-ask PR` passing at tier 3 raises the ask in the owner's inbox: one stderr line naming the ask id and who waits (`octo-feather-lane --help`, merge-ask).
+- `octo-feather-lane merge-ask PR` passing at tier 3 raises the ask in the owner's inbox: one stderr line naming the ask id and who waits, the tier block on stdout naming its reasons and `Waits for: the owner` (`octo-feather-lane --help`, merge-ask).
 - `octo-feather-inbox list` lists it, a merge ask checked against its PR's head (the marks: scripts/inbox.py, its docstring and head_moved).
 - `octo-feather-inbox show ID` its fields, the PR and head it was asked about, the answers it offers.
 - `octo-feather-inbox answer ID CHOICE` the owner's pick: its checks and effects are scripts/inbox.py's (answer_choice).
@@ -38,7 +40,7 @@ Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather d
 
 The world, under `scratch/inbox-merge-ask/`: a clone of `tests/gate/kit/testkit/recordings/realcase-tiers.bundle` on `gh1255-1257-tier` (realcase PR #1, `Failed:` listing a criterion: tier 3), a full gate pass recorded at its judged head; a scratch state whose lane gh98 names `pr = 1`, supervisor `zs1:p1`, issue `gh98` and the realcase, the director at `zd1:p1`; both panes in the testkit's Herdr (`prompts` the lines delivered); the testkit's gh answering only real gh's recordings (`merge-tier-1257.json` tier_failed, then `inbox-merge-ask-98.json` listed and answered); the testkit's clock at that recording's time.
 
-- **Merge ask** (`merge-ask`). In the supervisor's pane: exit 0, `Tier: 3` on stdout, stderr `inbox: merge ask gh98-1 (PR #1 at e8bfbde9214f) is in the owner's inbox; who waits: lane gh98's supervisor (zs1:p1)`.
+- **Merge ask** (`merge-ask`). In the supervisor's pane: exit 0, the tier block on stdout (`Tier: 3`, `- failed criterion demo#acceptance-c: repair ticket #99`, `Waits for: the owner`), stderr `inbox: merge ask gh98-1 (PR #1 at e8bfbde9214f) is in the owner's inbox; who waits: lane gh98's supervisor (zs1:p1)`.
 - **List** (`list`). One line: `gh98-1  approval  <realcase>  waits: lane gh98's supervisor  blocks: gh98  <1m  merge PR #1: the realcase tier lane`, no head mark.
 - **Show** (`show`). Title, the tier reason as why, the PR link first in evidence, `asked about: PR #1 at head <full sha>`, `answers: merge, send back, more info`.
 - **Answer** (`answer`). As the owner: exit 0, `recorded: merge`, the comment's link, `lane gh98's supervisor woken (zs1:p1)`; one prompt to `zs1:p1`, then one to `zd1:p1` naming the PR, merge and the head; the issue comment on #98 in the gh log.
