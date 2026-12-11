@@ -1014,6 +1014,22 @@
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
+    },
+    "acceptance-lane-start-settings-file": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-lane-start-settings-template": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-lane-start-settings-bad": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-lane-start-settings-logged": {
+      "status": "planned",
+      "pr": null
     }
   }
 }
