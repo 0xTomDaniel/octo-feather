@@ -281,13 +281,11 @@ covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "gat
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 merge-ask-proof"
 covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/github-issues/scripts/pr-line", ".agents/skills/github-pr/scripts/gh", ".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "gate-budget.toml", "schemas/qc.v2.schema.json", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/octo-feather-lane", "scripts/octo-feather-qc", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py"]
 
-# Judged from a pinned stored eval run (rule: scripts/octo-feather-qa --help, Verdict): a real headless director handed
-# realcase PR #1's recorded tier 3 merge ask (evals/director-tier-relay; first proof: evidence/2026-11-25-gh1284-merge-tiers.md).
-# The pinned run's generated evidence: evidence/2026-12-09-gh1596-main-merge-repin.md (before:
-# evidence/2026-12-08-gh1534-1599-tier-three-repin-main.md).
+# A passing tier 3 `octo-feather-lane merge-ask` says its ask is in the owner's inbox, waits for the owner and names its
+# reasons (#1689); proved by its tagged test, no command; the verify skill's inbox-merge-ask drive shows the same.
+# tests tests/gate/kit/test_inbox_merge_ask.py::test_tier_three_waits
 [demo."issue-lifecycle#acceptance-tier-three-waits"]
-command = "scripts/octo-feather-qa --verdict 20261209T011520Z-0c4d5b/director-tier-relay/tier-three-waits-for-owner"
-covers = ["agents/director.md", "evals/director-tier-relay", "evals/fixtures/python-app", "evidence/2026-11-25-gh1284-merge-tiers.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
 
 # Proven by its tagged test, tests/web-tools.sh (headless roles and herdr-spawn tab launches, real Pi, codemode).
 [demo."roles#acceptance-codemode-every-role"]
