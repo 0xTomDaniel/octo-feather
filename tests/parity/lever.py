@@ -43,7 +43,11 @@ The old side must have run what it covers, each an exact fact; the lever refuses
                          (python, node) was given first: a file outside the kit venv, which
                          coverage.py does not see
       open SUFFIX        a process of the old run opened a file whose path ends in SUFFIX
-                         (openat): a module loaded, never run as a program
+                         (openat): a module loaded, never run as a program (no earlier run's
+                         bytecode stands in for it: each run ends with the copy's ignored files
+                         gone but .venv and node_modules, #1637; no caller's PYTHONPYCACHEPREFIX
+                         reaches a run, so its bytecode lands in the copy, where that clean
+                         reaches it: the qc sandbox's judge has one, a full gate run there)
       run PROGRAM ARG    a process of the old run ran PROGRAM with ARG among its arguments: a
                          file no process executes, read by PROGRAM to run ARG (a justfile)
   (b) the old test failed on at least one seeded defect.
@@ -149,9 +153,10 @@ holds or fails, a refusal, a stop), is kept past it (octo-feather-scratch keep),
 last (`logs: DIR`), bounded as octo-feather-scratch --help, keep, says.
 
 The caller's GATE_WORKERS reaches each run (but under --background). The copy: under the git
-common dir's octo-feather/ (outside the scratch root: the qc sandbox makes /tmp private, below),
-removed after, as is the runs' own mise state dir (the caller's is never written); each run's
-output: in the log dir.
+common dir's octo-feather/ (outside the scratch root: the qc sandbox makes /tmp private, below;
+an eval run masks that dir whole from its start, so a copy made during the run stays unreadable
+to it, #1636), removed after, as is the runs' own mise state dir (the caller's is never written);
+each run's output: in the log dir.
 """
 
 import json
@@ -180,6 +185,7 @@ DROP = (
     "OCTO_FEATHER_QC_CLAIMS",
     "GATE_CASE_PREFIX",
     "GATE_RESULTS",
+    "PYTHONPYCACHEPREFIX",  # bytecode outside the copy outlives reset() (--help, open)
 )
 # Git with the copy's commit identity; COPY: the copy's first commit, every run's start.
 GIT = ["git", "-c", "user.name=lever", "-c", "user.email=lever@t", "-c", "commit.gpgsign=false"]
@@ -532,9 +538,13 @@ def settle(k: Path) -> None:
 
 
 def reset(k: Path) -> None:
-    """The copy back at its commit: a patch and every restored file gone."""
+    """The copy back at its commit: a patch and every restored file gone, and every ignored file
+    a run left but the venv and node_modules its runs install (#1637): bytecode an earlier run's
+    import wrote (the e2e collection's) would let the next run load a module without opening it,
+    hiding an open fact."""
     subprocess.run(["git", "reset", "-q", "--hard", COPY], cwd=k, check=True)  # noqa: S607
-    subprocess.run(["git", "clean", "-qfd"], cwd=k, check=True)  # noqa: S607
+    keep = ["-e", ".venv", "-e", "node_modules"]
+    subprocess.run(["git", "clean", "-qfdx", *keep], cwd=k, check=True)  # noqa: S607
 
 
 def not_started(rc: int, log: Path) -> bool:
@@ -738,6 +748,8 @@ def main() -> int:
     LOGS.append(logs)
     # The copy outside /tmp, where the kit itself lives: the qc sandbox makes /tmp private, so a
     # kit under /tmp holding a test's own kit copy under /tmp is a setup the real kit never has.
+    # In the git dir's octo-feather/, which every eval run masks whole from its start, so a copy
+    # made while one runs stays unreadable to it (#1636; beside the clone, a new one showed).
     common = git("rev-parse", "--path-format=absolute", "--git-common-dir").stdout.decode().strip()
     (Path(common) / "octo-feather").mkdir(exist_ok=True)
     with (
