@@ -12,14 +12,17 @@
 #              its role file's tools plus codemode, plus the web list's tools for a role listing
 #              web; no role has a tool of the other servers; supervisor none of MCP
 #   list-once  roles#acceptance-web-list-once: a server added to the web list, no role file
-#              changed, reaches the implementer and not the supervisor; an unreachable server in
-#              the list leaves the role starting with the other servers' tools
+#              changed, reaches every role listing web and no other (supervisor, reflector); an
+#              unreachable server in the list leaves the role starting with the other servers' tools
 #   tab        roles#acceptance-codemode-every-role in a tab: herdr-spawn --role (fake herdr) hands the tab the
 #              role's pi-role launch, and Pi started on that argv has the same tools as the roles case
 #   check      check-roles accepts `web` and still rejects an unknown tool
 # The stub server and the testkit provider are hand-written test doubles (stdlib, offline). Never
 # skips: without pi at the pin it fails naming the install command. Run by `just check`.
 # criterion: roles#acceptance-codemode-every-role
+# criterion: roles#acceptance-director-tools
+# criterion: roles#acceptance-web-no-other-mcp
+# criterion: roles#acceptance-web-list-once
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 pin="$(tr -d '[:space:]' < "$kit/pi-version")"
@@ -146,13 +149,17 @@ echo "case tab: ok (herdr-spawn --role hands each tab its pi-role launch; Pi sta
 # list-once: one more server and an unreachable one in the list; no role file changed.
 echo "{\"mcpServers\":{$(stub webstub),$(stub second),\"dead\":{\"url\":\"http://127.0.0.1:9/mcp\"}}}" > "$t/kit/web-mcp.json"
 diff -r "$kit/agents" "$t/kit/agents" >/dev/null || fail "list-once: the fixture's role files differ from the kit's"
-want="$(sorted codemode $rw $web mcp__second__fetch mcp__second__search)|$(sorted $rw $web mcp__second__fetch mcp__second__search)"
-got="$(run implementer)"
-[[ "$got" == "$want" ]] || fail "list-once: implementer has $got, want $want"
-want="$(sorted codemode $rw)|$(sorted $rw)"
-got="$(run supervisor)"
-[[ "$got" == "$want" ]] || fail "list-once: supervisor has $got, want $want"
-echo "case list-once: ok (an added server reaches the implementer, not the supervisor; an unreachable one leaves the role starting)"
+# Every role file: one listing web has both servers' tools beside its own, any other none.
+web2="$web mcp__second__fetch mcp__second__search"; webbed=0; plain=0
+for f in "$t/kit/agents/"*.md; do
+  role="$(basename "$f" .md)"; listed="$(sed -n 's/^tools: //p' "$f" | tr -d ',')"; tools="${listed/web/}"; mcp=""
+  if [[ " $listed " == *" web "* ]]; then mcp="$web2"; webbed=$((webbed + 1)); else plain=$((plain + 1)); fi
+  want="$(sorted codemode $tools $mcp)|$(sorted $tools $mcp)"
+  got="$(run "$role")"
+  [[ "$got" == "$want" ]] || fail "list-once: $role has $got, want $want"
+done
+(( webbed >= 7 && plain >= 2 )) || fail "list-once: $webbed roles listing web and $plain not, want 7 and 2 at least"
+echo "case list-once: ok (an added server reaches every role listing web, not the supervisor or the reflector; an unreachable one leaves the role starting)"
 
 # check: check-roles accepts web (the real roles) and still rejects an unknown tool.
 "$t/kit/scripts/check-roles" >/dev/null 2>"$t/cr" || fail "check: check-roles refused the kit's roles: $(cat "$t/cr")"
