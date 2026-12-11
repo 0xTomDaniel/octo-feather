@@ -48,7 +48,7 @@ FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
             "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
             "prototype-compare", "prototype-call", "scratch-roots", "inbox-question", "inbox-merge-ask", "inbox-review",
-            "inbox-notice")
+            "inbox-notice", "inbox-ruling")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -5091,6 +5091,96 @@ def drive_inbox_merge_ask(f: Feature) -> None:
     say(f"inbox-merge-ask evidence: {f.d}")
 
 
+def drive_inbox_ruling(f: Feature) -> None:
+    """The director's ruling answers the open tier 3 merge ask (inbox#acceptance-words-chat; issue 1677): the
+    supervisor's `octo-feather-lane merge-ask` raises realcase PR #1's ask at its tier 3 head (as inbox-merge-ask's),
+    then the director's `octo-feather-lane ruling 1 <head> --words ...` posts the owner's words on issue #98 and answers
+    that ask, read as merge, raising the notice of the reading; the owner's `octo-feather-inbox list` and `show`. Lane
+    gh98's record, the panes in the testkit's Herdr, the testkit's gh answering only real gh's recordings
+    (merge-tier-1257.json tier_failed, then inbox-ruling-98.json ruled) and the testkit's clock at that recording's
+    time. Cases: features/inbox-ruling.md."""
+    kit = Path(f.s.repo)
+    testkit = kit / "tests" / "gate" / "kit" / "testkit"
+    rec = testkit / "recordings"
+    sc = RUN_DIR / "scratch" / "inbox-ruling"
+    shutil.rmtree(sc, ignore_errors=True)
+    (sc / "bin").mkdir(parents=True)
+    for name, src in (("gh", "gh.py"), ("herdr", "herdr.py")):
+        (sc / "bin" / name).symlink_to(testkit / src)
+    lanes = sc / "state" / "octo-feather" / "lanes"
+    lanes.mkdir(parents=True)
+    (lanes / "gh98.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{REALCASE}"\nissue = "gh98"\npr = 1\n'
+                                     'goal = "the realcase tier lane"\nstarted_at = "2026-12-10T00:00:00Z"\n')
+    (lanes.parent / "director.toml").write_text('pane = "zd1:p1"\n')
+    world, store = sc / "herdr", sc / "gh"
+    world.mkdir()
+    store.mkdir()
+    (world / "agents.json").write_text(json.dumps({p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0],
+                                                       "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
+                                                   for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
+    ours = json.loads((rec / "inbox-ruling-98.json").read_text())
+    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + ours["ruled"]
+    (store / "tape.json").write_text(json.dumps(tape))
+    (store / "log").write_text("")
+    assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto",
+             "GIT_CONFIG_VALUE_0": "false", "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false"}
+    base = {**ident, "PATH": f"{sc / 'bin'}:{assets}:{os.environ['PATH']}", "XDG_STATE_HOME": str(sc / "state"),
+            "OCTO_FEATHER_QC_DIR": str(sc / "qc"), "HERDR_SESSION": "", "FAKE_HERDR": str(world),
+            "FAKE_GH": str(store), "GH_TOKEN": "verify-token", "PYTHONPATH": str(testkit / "clock"),
+            "TESTKIT_NOW": "2026-12-11T04:14:45Z"}
+    # The lane's checkout, as inbox-merge-ask's: realcase PR #1's branch at its head, a full gate pass recorded.
+    r = sc / "repo"
+    subprocess.run(["git", "clone", "-q", "--no-checkout", str(rec / "realcase-tiers.bundle"), str(r)], check=True,
+                   capture_output=True, env=case_env(base))
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, env=case_env(base))
+
+    git("checkout", "-q", "--detach", "0eba0fe0257ddb91c247f48729ae089b4429be31")
+    subprocess.run([f.s.kit, "octo-feather-gate", "record", "--reason", "recording", "--seconds", "1"], cwd=r,
+                   env=case_env(base), check=True, capture_output=True)
+    git("checkout", "-q", "-B", "gh1255-1257-tier", "origin/gh1255-1257-tier")
+
+    def prompts() -> str:
+        p = world / "prompts"
+        return p.read_text() if p.is_file() else ""
+
+    head = "e8bfbde9214fb295e00da7aa4994c2807513fb71"
+    words = "yes, merge #1 as it is"
+    link = f"https://github.com/{REALCASE}/issues/98#issuecomment-7609609273"
+    f.env = base | {"HERDR_PANE_ID": "zs1:p1", "OCTO_FEATHER_ROLE": "supervisor"}
+    f.pre = ["env", "-C", str(r)]   # the supervisor's merge ask, in the lane's checkout
+    f.run("merge-ask", "octo-feather-lane", "merge-ask", "1", "--status", "docs/specs/demo.status.json")
+    f.check("merge-ask", lambda c: c.code == 0 and "\nTier: 3\n" in c.out and (
+        "inbox: merge ask gh98-1 (PR #1 at e8bfbde9214f) is in the owner's inbox") in c.err)
+    # The director's pane: the owner's words said there, recorded with the ruling.
+    f.env, f.pre = base | {"HERDR_PANE_ID": "zd1:p1", "OCTO_FEATHER_ROLE": "director"}, []
+    (store / "log").write_text("")
+    f.run("ruling", "octo-feather-lane", "ruling", "1", head[:12], "--words", words)
+    f.obs("ruling", "prompts", prompts())
+    f.obs("ruling", "gh", (store / "log").read_text())
+    say(f"ruling: herdr prompts {prompts()!r}")
+    f.check("ruling", lambda c: c.code == 0 and c.out == link + "\n" and c.err.endswith(
+        "ruling: PR #1 at e8bfbde9214f (lane gh98) posted on issue 98\n"
+        "ruling: ask gh98-1 answered: the owner's words, read by the director as merge; notice gh98-2 raised\n"
+        "ruling: lane gh98's supervisor woken (zs1:p1)\n")
+        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zs1:p1"]
+        and c.o["gh"].count(" issue comment ") == 1)
+    # The owner's terminal: no agent variable (Pi's PI_CODING_AGENT, which the driving agent carries, unset).
+    f.env, f.pre = base, ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
+    f.run("list", "octo-feather-inbox", "list")
+    f.check("list", lambda c: c.code == 0 and c.out == (
+        f"gh98-2  notice  {REALCASE}  nothing to answer  <1m  the owner's words \"{words}\", said in the director's "
+        "pane, read by the director as merge (PR #1 at head e8bfbde9214f, ask gh98-1)\n"))
+    f.run("show", "octo-feather-inbox", "show", "gh98-1")
+    f.check("show", lambda c: c.code == 0 and c.out.startswith("ask gh98-1: approval, answered\n")
+            and "by director (director's pane)\n> merge\n" in c.out and c.out.endswith(f"comment: {link}\n"))
+    f.env, f.pre = {}, []
+    say(f"inbox-ruling evidence: {f.d}")
+
+
 def drive_inbox_review(f: Feature) -> None:
     """A review link a lane sends up, in the owner's inbox (inbox#acceptance-review-link; issue 1679):
     `octo-feather-inbox raise review` from a pane not the lane's supervisor's, then from it, then `list` and `show`
@@ -7665,6 +7755,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "inbox-merge-ask": drive_inbox_merge_ask,
     "inbox-review": drive_inbox_review,
     "inbox-notice": drive_inbox_notice,
+    "inbox-ruling": drive_inbox_ruling,
     "lane-start": drive_lane_start,
     "director-relaunch": drive_director_relaunch,
     "spec-pr": drive_spec_pr,
