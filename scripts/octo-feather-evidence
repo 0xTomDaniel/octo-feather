@@ -185,7 +185,8 @@ def append(a):
     text, text_from = criterion_text(repo, a.criterion, a.criterion_text)
     files = output_files(a.outputs)
     now = datetime.datetime.now(datetime.timezone.utc)
-    rid = f"{now:%Y%m%dT%H%M%SZ}-{secrets.token_hex(4)}"
+    # The 8 hex: the microsecond (5 hex, at most f423f) then 3 random, so ids of one second sort in append order (#1699).
+    rid = f"{now:%Y%m%dT%H%M%SZ}-{now.microsecond:05x}{secrets.token_hex(2)[:3]}"
     store = store_of(target)
     stage = os.path.join(store, ".staging", rid)
     final = os.path.join(store, "records", rid)
