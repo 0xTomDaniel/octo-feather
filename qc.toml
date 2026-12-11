@@ -611,6 +611,34 @@ covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-bud
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
 covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
+# Proven by tests/gate/kit/test_lane_start.py's settings_file item; the demo is the lane-start drive's `settings-file`
+# case: the box's settings file (the scratch XDG_CONFIG_HOME's octo-feather/box.toml) usage_reserve 0.2 and lane_limit
+# 12: `octo-feather-lane start 914 ...` says each change, then its room line `7 of 12` and its usage line `under 80%
+# (reserve 20%`, each naming the box file, and starts.
+[demo."issue-lifecycle#acceptance-lane-start-settings-file"]
+command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
+covers = [".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/v1-messages.json", "tests/gate/kit/fixtures/lane-brake/v1-models.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/lane-kit-refresh.json"]
+
+# Proven by tests/gate/kit/test_lane_start.py's settings_template item; the demo is the lane-start drive's
+# `settings-template` case: the kit's gate-budget.toml in the scratch install and box.template.toml copied into place
+# unchanged: the start goes on, its room and usage lines the kit's values, each `from kit default <install>/gate-budget.toml`.
+[demo."issue-lifecycle#acceptance-lane-start-settings-template"]
+command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
+covers = [".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/verify-octo-feather/features/lane-start.md", "box.template.toml", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/fixtures/lane-brake/v1-messages.json", "tests/gate/kit/fixtures/lane-brake/v1-models.json", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/lane-kit-refresh.json"]
+
+# Proven by tests/gate/kit/test_lane_start.py's settings_bad item; the demo is the lane-start drive's `settings-bad` case:
+# box.toml `lane_limit = "ten"`: the start refused, exit 1, naming the file, lane_limit and the fix; nothing made.
+[demo."issue-lifecycle#acceptance-lane-start-settings-bad"]
+command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
+covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-kit-refresh.json"]
+
+# Proven by tests/gate/kit/test_lane_start.py's settings_logged item; the demo is the lane-start drive's
+# `settings-logged` case: the start after the settings-file one, the same box file: no change said, and the top state
+# dir's director.handoffs.jsonl holds exactly one setting line per change (key, value, previous, file).
+[demo."issue-lifecycle#acceptance-lane-start-settings-logged"]
+command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
+covers = [".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/lane-kit-refresh.json"]
+
 # Proven by their tagged tests (tests/gate/kit/test_start_relaunch.py): octo-feather-start --director
 # --relaunch / --resume against the testkit's Herdr stand-in, real processes as the director's shell and Pi. Busy: a
 # working director and --wait 1, then an idle one and --wait 31 (no full gap for the fourth read): exit 75, nothing

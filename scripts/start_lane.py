@@ -770,6 +770,27 @@ it is not there). Refused, step spec, exit 1 before the worktree is made: a path
 of, or whose newest removing commit removes another candidate. A rerun with other --spec values is refused as one with
 another brief (its kept `specs`).
 
+The box's settings (spec issue-lifecycle #lanes-start), usage_reserve, lane_limit and usage_brake_off_until, are read
+by the brake from the box file ${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml (one per box, outside the kit's
+tracked source, so the owner's edit takes effect on the next start with no commit), else the kit install's
+gate-budget.toml (the kit's defaults), else the spec's (usage_reserve 0.1, lane_limit 7, usage_brake_off_until
+unset); no environment variable or flag sets them. The kit's template, <install>/box.template.toml, lists each with
+its default and meaning, commented out, so a copy changes nothing; its header says how to put it in place. Each line
+below names each value's source: `box file <path>`, `kit default <install>/gate-budget.toml`, or `kit default
+(#lanes-start; <why>)` when gate-budget.toml has none, is no TOML or holds no such value. A box file that cannot be
+read or is no TOML, or holds a setting not among those three or one of the wrong kind or range (usage_reserve a share
+from 0 to below 1, lane_limit a whole number 0 or more, usage_brake_off_until an ISO 8601 string or a TOML date-time
+in UTC's range), refuses the start before the room, exit 1, nothing made, in one line: `refused (settings): <box
+file>: <setting> '<value>' is no <what>; nothing made: set it as <example>, or remove it for the kit default, then
+rerun (the settings, their defaults and meanings: <install>/box.template.toml)`; a setting it does not know,
+`refused (settings): <box file>: unknown setting '<key>'; nothing made: remove it or correct its name (...)`; a file
+that is no TOML, `refused (settings): <box file> is no TOML settings file (<error>); nothing made: fix it or remove
+it ...`. No box file is the defaults. A box file value that differs from the last one the director log
+(director.handoffs.jsonl in ${XDG_STATE_HOME:-~/.local/state}/octo-feather) holds for its setting (none there: the
+kit's default) appends one line to it, {"at", "kind": "setting", "key", "value", "previous", "file"} (a time as its
+UTC stamp), and the start says `setting changed: <key> <previous> -> <value> (box file <path>), logged in <log>`,
+first, or at the end of a refusal; the same value again logs nothing.
+
 The brake (spec issue-lifecycle #lanes-start, #boundary-lane-start-brake) runs once the kit, the director pane and
 the repository are read, before the ticket is read or filed, on every start but the rerun of a stopped one (its
 lanes/<key>.start.json there). First the room, before any read: the open lanes, each lane record not archived
@@ -778,12 +799,12 @@ parked. Parked: the latest parked line for its supervisor in its hand-off log be
 of role supervisor, or with no name or the key as its name, as octo-feather-handoff parked reads it) names the pane the
 record holds as `supervisor`; octo-feather-start --resume repoints the record, so a resumed lane is working. Every
 other open lane is working, one whose supervisor ended unparked (or whose record or log cannot be read) included; no
-Herdr call. The working lanes are set against lane_limit in the kit install's gate-budget.toml (7 when unset), parked
+Herdr call. The working lanes are set against lane_limit (the box's settings, above; 7 when unset), parked
 ones taking no place; at or over it the start is refused, exit 1, in one line, `refused (room): <n> of <limit> lanes
-working (lane_limit <limit>, <install>/gate-budget.toml): <each working lane's key, a session's named>; <p> parked,
+working (lane_limit <limit> from <source>): <each working lane's key, a session's named>; <p> parked,
 not counted; nothing made: archive a lane (octo-feather-lane archive NAME) or raise lane_limit in
-<install>/gate-budget.toml, then rerun`. Else
-it prints `room: <n> of <limit> lanes working, <p> parked`, then reads the Claude account's weekly use from the box's model route:
+<box file>, then rerun`. Else
+it prints `room: <n> of <limit> lanes working, <p> parked (lane_limit from <source>)`, then reads the Claude account's weekly use from the box's model route:
 Pi's config ($PI_CODING_AGENT_DIR, else ~/.pi/agent), models.json providers.anthropic baseUrl and apiKey, the key resolved as Pi
 resolves it (a leading `!` runs the rest in the shell, its stdout trimmed; else a literal with $NAME and ${NAME} from
 the environment), never printed, logged or stored; then GET <baseUrl>/v1/models and one POST <baseUrl>/v1/messages,
@@ -795,12 +816,12 @@ utilization and reset. Each window is projected to its reset: the burn the highe
 over the time since the week began, the reset less 7 days, taken over no less than its first 6 hours) and the last
 hours' (from the oldest stored reading of the same window and reset at least 1 and at most 6 hours old; none, not
 counted), the course the share plus the burn to the reset. The tightest window's course is set against the line, 1 less
-usage_reserve in the kit install's gate-budget.toml (0.1 when unset). Under it, printed before `key=...`: `usage:
+usage_reserve (the box's settings, above; 0.1 when unset). Under it, printed before `key=...`: `usage:
 <window> <share> used at <Date> (<route host>), burn <rate>/h (week average <rate>/h, last 6h <rate>/h or none), reset
-<time>, course <share> at reset, under <line> ...`. Over it, in any window, the start is refused, exit 1 before the
+<time>, course <share> at reset, under <line> (reserve <share>, usage_reserve from <source>)`. Over it, in any window, the start is refused, exit 1 before the
 ticket is read or filed, nothing made, no supervisor (the reading still stored), in one line: `refused (usage): <the
-same figures>, over <line> (reserve <share>, usage_reserve in <install>/gate-budget.toml); no lane started, nothing
-made: wait for the reset at <time>, or change usage_reserve in <install>/gate-budget.toml`, the time the latest reset
+same figures>, over <line> (reserve <share>, usage_reserve from <source>); no lane started, nothing
+made: wait for the reset at <time>, or change usage_reserve in <box file>`, the time the latest reset
 of the windows over the line. When the usage cannot be read (no providers.anthropic route or key, a key that is no
 printable ASCII, a baseUrl no request can be built on, a refused connection or a timeout, a non-2xx answer, an answer
 cut short, no model listed, no Date, a utilization that is no finite share from 0 to 2 or a reset not a whole epoch
@@ -816,14 +837,14 @@ brake did not stop this start`. Now, with no answer had, is the box's clock, or 
 unless it says so) when set, and said: the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>`. With an
 answer had, its Date is now: the override is ignored, the line begins with `clock overridden: OCTO_FEATHER_NOW=<value>
 ignored, the answer's Date is now` and the stored line also records that, as its clock.
-The owner's dated switch-off (owner ruling 2026-12-04, #1450): usage_brake_off_until in the kit install's
-gate-budget.toml, a time (an ISO 8601 string or a TOML date-time, UTC unless it says so). Before it (now as above), a
-course over the line refuses nothing: the usage line says `over <line> (reserve <share>, gate-budget.toml
-usage_reserve)` and the start goes on, the reading still taken and stored; every start's usage line, over the line or
-under it, ends `; usage brake off until <time> (gate-budget.toml usage_brake_off_until)`. From that time on the brake
+The owner's dated switch-off (owner ruling 2026-12-04, #1450): usage_brake_off_until (the box's settings, above), a
+time (an ISO 8601 string or a TOML date-time, UTC unless it says so). Before it (now as above), a
+course over the line refuses nothing: the usage line says `over <line> (reserve <share>, usage_reserve from
+<source>)` and the start goes on, the reading still taken and stored; every start's usage line, over the line or
+under it, ends `; usage brake off until <time> (usage_brake_off_until from <source>)`. From that time on the brake
 applies again with no edit, the line (or the refusal) ending `; usage brake off until <time> passed
-(usage_brake_off_until in <install>/gate-budget.toml): the brake applies`; a value that is no ISO 8601 time leaves it
-applying, ending `; usage_brake_off_until '<value>' in <install>/gate-budget.toml is no ISO 8601 time (...): the brake
+(usage_brake_off_until from <source>): the brake applies`; a kit default that is no ISO 8601 time (a box file's
+refuses the start, above) leaves it applying, ending `; usage_brake_off_until '<value>' in <install>/gate-budget.toml is no ISO 8601 time (...): the brake
 applies`, and one that is no time in UTC's range (an offset past year 1 or 9999), `... is no time in UTC's range: the
 brake applies`; a gate-budget.toml that is no TOML, `; <install>/gate-budget.toml unreadable (<error>): usage_brake_off_until
 not read, the brake applies`. No environment variable or flag switches it; the room refusal stays. Whatever the brake
