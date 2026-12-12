@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""octo-feather-inbox: the owner's inbox in the terminal (HELP below), a thin client of the Asks
+record (scripts/inbox.py, its docstring). Stdlib only (AGENTS.md Rules, kit scripts)."""
+
+from __future__ import annotations
+
+import sys
+from typing import TextIO
+
+import inbox
+from lane_cli import Refuse
+from tracker_calls import utc
+
+HELP = """\
+usage:
+  octo-feather-inbox list                 the open asks and notices, the first to answer first
+  octo-feather-inbox show ID              one ask: its fields, its answer, how to answer it
+  octo-feather-inbox raise question LANE TITLE [--why TEXT]... [--evidence LINK]...
+                                          the director's question to the owner, in the name of
+                                          lane LANE's supervisor (who waits)
+  octo-feather-inbox raise review LANE LINK TITLE [--why TEXT]... [--evidence LINK]...
+                                          the review LINK lane LANE sends up, run by its
+                                          supervisor (who waits)
+  octo-feather-inbox answer ID --words TEXT|-
+                                          the owner's answer in words (- reads standard input)
+  octo-feather-inbox answer ID CHOICE     the owner's pick of an answer the ask offers (merge,
+                                          send back)
+  octo-feather-inbox answer ID more-info [--words TEXT|-]
+                                          the owner asks the supervisor who waits to explain
+  octo-feather-inbox dismiss ID           the owner's dismiss of a notice: it leaves the list
+  octo-feather-inbox explain ID TEXT|-    the waiting supervisor's explanation the owner asked
+  octo-feather-inbox read ID ANSWER       the waiting supervisor reads the owner's words as ANSWER
+  octo-feather-inbox reply ID TEXT|-      the waiting supervisor replies to the owner's words
+
+The owner's inbox (docs/specs/inbox.spec.html; docs/adr/0036, 0037): what only the owner can
+answer is an ask, raised by the kit command that makes it, and the owner's answer goes straight
+to whoever waits. It reads and writes only the factory's own records (what they are:
+scripts/inbox.py, its docstring), so it needs nothing running. Ask ids are <lane>-<n>.
+
+list: each open ask on one line, approvals above questions above notices, then the one blocking
+more lanes, then the older: id, kind, factory (the lane's repository), who waits, what it blocks,
+how long it has waited, its title. A notice (what raises one: scripts/inbox.py, its docstring)
+names no one waiting and nothing blocked: `nothing to answer` in their place. An ask valid for a
+pull request at a head (a merge ask) is checked against the PR's head now (gh): one whose head
+cannot be read ends with `head not checked (<why>)`, never shown as current; one whose head moved
+is withdrawn and not shown (what withdraws an ask: scripts/inbox.py, its docstring). With none:
+`inbox: nothing needs the owner`. Exit 0.
+
+show ID: the ask's kind and state, title, factory and who waits, what it blocks, when raised,
+why it is the owner's, its evidence links, for a merge ask the pull request and head it was asked
+about and the answers it offers, then its answer on record, or how to answer it (in words, by name,
+or on the page a review link opens) and more info. Exit 0, 1 for an unknown ID.
+
+A merge ask is raised by `octo-feather-lane merge-ask` when the ask passes at tier 3 (its --help);
+its fields: scripts/inbox.py, raise_merge.
+
+raise question: only in the director's pane (HERDR_PANE_ID is director.toml's `pane`), else
+refused, `only the director raises a question to the owner`, nothing raised. LANE must have an open
+lane record naming its supervisor, issue and repository. TITLE is the question in one line; each
+--why a reason it is the owner's; each --evidence a link to read first. The tracker skill (this
+checkout's .octo-feather.toml), the lane's issue key and repository are recorded with it, so its
+answer reads nothing from where the owner runs it. Prints `inbox: question <id> is in the owner's
+inbox; who waits: lane <lane>'s supervisor (<pane>)`; the same question still open is one ask:
+`... is already in the owner's inbox ...`. Exit 0; 1 refused.
+
+raise review: the review page's LINK (an http(s) link) a lane sends up, an approval the owner
+answers on that page; it replaces a herdr-say of the link. Run by lane LANE's supervisor, else
+refused, `only lane LANE's supervisor raises its review link`, nothing raised (who counts, what
+that proves, and when a raise is the same ask: scripts/inbox.py, raise_review and _raise). TITLE,
+--why, --evidence, the record and the output as raise question's, `review` for `question`. Exit
+0; 1 refused.
+
+answer ID --words TEXT|-: the owner's words answering an open question. Refused, nothing recorded,
+exit 1: from an agent's pane (OCTO_FEATHER_ROLE or PI_CODING_AGENT set), `only the owner answers an
+ask`, naming the ask as still open; an ask no longer open, showing the answer on record; the comment
+on the lane's issue failing, naming why, the ask still open. The agent refusal is a check on a
+declaration, a stopgap (docs/adr/0008), not proof of the owner: an agent that unsets both variables
+passes it; what will prove the owner is lane 3's per-client token (inbox spec #wire-auth), and
+nothing on the box proves it today. An answer that passes, under the inbox lock (first answer wins):
+a comment on the lane's issue (the tracker skill's issue-comment), quoting the words with the time
+and the question; once posted, the answer recorded, the question closed; then lane's supervisor (its
+pane read from the lane record now) woken with one fixed line naming the ask and the words
+(herdr-say, bounded), and the director's pane told one fixed line. Prints `inbox: answer to <id>
+recorded; question closed`, the comment's link, and `lane <lane>'s supervisor woken (<pane>)` or
+`supervisor not reached: <why>`. Exit 0 once recorded.
+
+answer ID CHOICE: the owner's pick of one answer ask ID offers (CHOICE may be several words, send
+back, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for
+a notice (dismiss it), a choice the ask does not offer or this inbox does not take yet (deny),
+when the PR's head cannot be read or moved since the ask (then `ask <id> is withdrawn (head
+moved)`), or when the comment on the lane's issue fails (the rules: scripts/inbox.py,
+answer_choice). One that passes, under the inbox lock:
+the comment quoting the answer with the PR, the head and the time; the answer recorded; the
+supervisor woken and the director told one fixed line naming the PR, the answer and the head.
+Prints `inbox: answer to <id> recorded: <choice>`, the comment's link, and `lane <lane>'s
+supervisor woken (<pane>)` or `lane <lane>'s supervisor not reached: <why>`. Exit 0 once recorded.
+
+dismiss ID: the owner's dismiss of an open notice, its one answer: recorded, and the notice
+leaves the list; nothing else is done, nobody waits on it. Refused, nothing recorded, exit 1: from
+an agent's pane (as answer's, the same stopgap), an ID that is no notice, a notice dismissed
+already. Prints `inbox: notice <id> dismissed`. Exit 0.
+
+Messages on an open ask (what each records and what it leaves the ask waiting for:
+scripts/inbox.py, its docstring; issue 1676). The owner's, refused from an agent's pane as an
+answer is: `answer ID more-info` (on any open ask, words optional) prints `inbox: more info asked
+on <id>; it waits for lane <lane>'s supervisor's explanation`; `answer ID --words` on an ask that is
+no question prints `inbox: your words on <id> recorded, picking none of its answers; it waits for
+lane <lane>'s supervisor's reading`; each then the woken or not reached line, as an answer's. The
+waiting lane's supervisor's, run only in its pane (the check: scripts/inbox.py, _waiter_only):
+`explain ID TEXT|-` while the ask waits for the explanation, `reply ID TEXT|-` while it waits for
+the reading, each printing `inbox: <explanation|reply> recorded on <id>; it offers its answers
+again`; `read ID ANSWER` while it waits for the reading, the words read as an answer the ask
+offers (scripts/inbox.py, read), printing `inbox: the owner's words on <id> read as <answer>; ask
+answered`, the comment's link, and `notice <id> raised: <title>`. list marks an ask so waiting
+`waiting for lane <lane>'s supervisor's <explanation|reading>`; show lists its messages and, while
+it waits, that line in place of how to answer it. Exit 0; 1 refused, nothing recorded.
+"""
+
+
+def out(*parts: object, file: TextIO = sys.stdout, end: str = "\n") -> None:
+    file.write(" ".join(str(p) for p in parts) + end)
+
+
+def age(at: str) -> str:
+    t = utc(at)
+    if t is None:
+        return "age unknown"
+    s = int((inbox.now() - t).total_seconds())
+    for unit, n in (("d", 86400), ("h", 3600), ("m", 60)):
+        if s >= n:
+            return f"{s // n}{unit}"
+    return "<1m"
+
+
+def who(a: inbox.Ask) -> str:
+    return f"lane {a.fields.waits}'s supervisor" if a.fields.waits else "nobody (a notice)"
+
+
+def cmd_list() -> int:
+    found, notes = inbox.asks()
+    for n in notes:
+        out(f"inbox: {n}", file=sys.stderr)
+    rows: list[str] = []
+    for a in inbox.waiting(found):
+        f = a.fields
+        mark = inbox.head_moved(a)
+        if a.state != "open":  # withdrawn as its head moved, or closed meanwhile
+            continue
+        waits = (
+            f"waits: {who(a)}  blocks: {', '.join(f.blocks)}" if f.waits else "nothing to answer"
+        )
+        waiting = a.waiting_for()
+        if waiting:
+            mark = f"{mark}  waiting for {who(a)}'s {waiting}".strip()
+        rows.append(
+            f"{a.id}  {f.kind}  {f.factory}  {waits}  {age(f.raised_at)}  {f.title}"
+            f"{'  ' + mark if mark else ''}"
+        )
+    out("\n".join(rows) or "inbox: nothing needs the owner")
+    return 0
+
+
+def cmd_show(aid: str) -> int:
+    a = inbox.find(inbox.asks()[0], aid)
+    f = a.fields
+    lines = [
+        f"ask {a.id}: {f.kind}, {a.state}",
+        f"title: {f.title}",
+        f"from: {f.factory}; who waits: {who(a)}",
+        f"blocks: {', '.join(f.blocks) or 'nothing'}",
+        f"raised: {f.raised_at} ({age(f.raised_at)} ago)",
+        *(f"why: {w}" for w in f.why),
+        *(f"evidence: {e}" for e in f.evidence),
+    ]
+    v = f.valid_for
+    if v:
+        lines.append(f"asked about: PR #{v.get('pr')} at head {v.get('head')} ({v.get('repo')})")
+    choices = inbox.choices(a) if a.gate != "notice" else []
+    if choices:
+        lines.append(f"answers: {', '.join(choices)}")
+    for m in a.replies:
+        by = "the owner" if m.get("by") == "owner" else who(a)
+        lines.append(f"{by}, {m.get('how')} ({m.get('at')}):")
+        lines += [f"> {ln}".rstrip() for ln in str(m.get("says") or "").splitlines()]
+    waiting = a.waiting_for()
+    if waiting:
+        lines.append(f"waiting for {who(a)}'s {waiting}")
+    elif a.state == "open" and a.gate == "notice":
+        lines.append(f"nothing to answer; dismiss it: octo-feather-inbox dismiss {a.id}")
+    elif a.state == "open":
+        link = f.expected.get("link")
+        if isinstance(link, str):
+            lines.append(f"answer: on the page the link opens, {link}")
+        elif choices:
+            lines.append(f"answer: octo-feather-inbox answer {a.id} CHOICE")
+        else:
+            lines.append(f"answer: in your words, octo-feather-inbox answer {a.id} --words TEXT|-")
+        lines.append(f"or: more info, octo-feather-inbox answer {a.id} more-info")
+    else:
+        d = a.answer
+        lines.append(f"{a.state}: {d.get('at')} by {d.get('by')} ({d.get('via') or 'kit'})")
+        lines += [f"> {ln}".rstrip() for ln in str(d.get("answer") or d.get("reason")).splitlines()]
+        if d.get("comment"):
+            lines.append(f"comment: {d.get('comment')}")
+    out("\n".join(lines))
+    return 0
+
+
+def opts(args: list[str], flag: str) -> tuple[list[str], list[str]]:
+    """ARGS without each `FLAG VALUE`, and the values."""
+    rest: list[str] = []
+    got: list[str] = []
+    it = iter(args)
+    for x in it:
+        if x == flag:
+            v = next(it, None)
+            if v is None:
+                msg = f"{flag} needs a value"
+                raise Refuse(msg)
+            got.append(v)
+        else:
+            rest.append(x)
+    return rest, got
+
+
+def cmd_raise(args: list[str]) -> int:
+    args, why = opts(args, "--why")
+    args, evidence = opts(args, "--evidence")
+    if args[:1] == ["review"] and len(args) == 4 and args[3].strip():  # noqa: PLR2004
+        r = inbox.raise_review(args[1], args[2], args[3], why, evidence)
+    elif args[:1] == ["question"] and len(args) == 3 and args[2].strip():  # noqa: PLR2004
+        r = inbox.raise_question(args[1], args[2], why, evidence)
+    else:
+        msg = (
+            "usage: octo-feather-inbox raise question LANE TITLE | review LANE LINK TITLE "
+            "[--why TEXT]... [--evidence L]..."
+        )
+        raise Refuse(msg)
+    where = "is in" if r.new else "is already in"
+    a = r.ask
+    out(f"inbox: {a.gate} {a.id} {where} the owner's inbox; who waits: {who(a)} ({r.pane})")
+    return 0
+
+
+def said(value: str, aid: str) -> str:
+    """VALUE, or standard input for `-`; refused when blank."""
+    text = sys.stdin.read() if value == "-" else value
+    if not text.strip():
+        msg = f"words needed: TEXT, or - and them on stdin; {aid} as it was"
+        raise Refuse(msg)
+    return text.strip("\n")
+
+
+def reached(r: inbox.Answered) -> None:
+    lane = r.ask.lane
+    if r.woken:
+        out(f"lane {lane}'s supervisor woken ({r.woken})")
+    else:
+        out(f"lane {lane}'s supervisor not reached: {r.not_reached}")
+
+
+def cmd_answer(args: list[str]) -> int:
+    args, words = opts(args, "--words")
+    if len(args) > 1 and " ".join(args[1:]).replace("-", " ") == "more info" and len(words) < 2:  # noqa: PLR2004
+        r = inbox.more_info(args[0], said(words[0], args[0]) if words else "")
+        out(f"inbox: more info asked on {r.ask.id}; it waits for {who(r.ask)}'s explanation")
+        reached(r)
+        return 0
+    if len(args) > 1 and not words:
+        r = inbox.answer_choice(args[0], " ".join(args[1:]))
+        out(f"inbox: answer to {r.ask.id} recorded: {r.ask.answer.get('answer')}")
+        out(f"comment: {r.comment}")
+        lane = r.ask.lane
+        if r.woken:
+            out(f"lane {lane}'s supervisor woken ({r.woken})")
+        else:
+            out(f"lane {lane}'s supervisor not reached: {r.not_reached}")
+        if r.director:
+            out(f"director NOT told: {r.director}")
+        return 0
+    if len(args) != 1 or len(words) != 1:
+        msg = "usage: octo-feather-inbox answer ID --words TEXT|-, answer ID CHOICE, or answer ID "
+        msg += "more-info [--words TEXT|-]"
+        raise Refuse(msg)
+    text = sys.stdin.read() if words[0] == "-" else words[0]
+    if not text.strip():
+        msg = f"the owner's words needed: --words TEXT, or - and them on stdin; {args[0]} as it was"
+        raise Refuse(msg)
+    r = inbox.answer_words(args[0], text.strip("\n"))
+    if r.ask.state == "open":  # words on an ask that is no question: they wait for the reading
+        out(
+            f"inbox: your words on {r.ask.id} recorded, picking none of its answers; it waits for "
+            f"{who(r.ask)}'s reading"
+        )
+        reached(r)
+        return 0
+    out(f"inbox: answer to {r.ask.id} recorded; question closed")
+    out(f"comment: {r.comment}")
+    lane = r.ask.lane
+    if r.woken:
+        out(f"lane {lane}'s supervisor woken ({r.woken})")
+    else:
+        out(f"lane {lane}'s supervisor not reached: {r.not_reached}")
+    if r.director:
+        out(f"director NOT told: {r.director}")
+    return 0
+
+
+def cmd_says(verb: str, args: list[str]) -> int:
+    """The waiting supervisor's explain ID TEXT|-, reply ID TEXT|- or read ID ANSWER."""
+    if len(args) < 2 or (verb != "read" and len(args) != 2):  # noqa: PLR2004
+        msg = f"usage: octo-feather-inbox {verb} ID {'ANSWER' if verb == 'read' else 'TEXT|-'}"
+        raise Refuse(msg)
+    if verb == "read":
+        r = inbox.read(args[0], " ".join(args[1:]))
+        how = r.ask.answer.get("answer")
+        out(f"inbox: the owner's words on {r.ask.id} read as {how}; ask answered")
+        out(f"comment: {r.comment}")
+        out(f"notice {r.notice.id} raised: {r.notice.fields.title}")
+        if r.director:
+            out(f"director NOT told: {r.director}")
+        return 0
+    says = inbox.explain if verb == "explain" else inbox.reply
+    a = says(args[0], said(args[1], args[0]))
+    what = "explanation" if verb == "explain" else "reply"
+    out(f"inbox: {what} recorded on {a.id}; it offers its answers again")
+    return 0
+
+
+def cmd_dismiss(aid: str) -> int:
+    out(f"inbox: notice {inbox.dismiss(aid).id} dismissed")
+    return 0
+
+
+def main(argv: list[str]) -> int:  # noqa: PLR0911 (one return per verb)
+    verb, args = (argv[0], argv[1:]) if argv else ("", [])
+    try:
+        if verb == "list" and not args:
+            return cmd_list()
+        if verb in ("show", "dismiss") and len(args) == 1:
+            return (cmd_show if verb == "show" else cmd_dismiss)(args[0])
+        if verb == "raise":
+            return cmd_raise(args)
+        if verb == "answer":
+            return cmd_answer(args)
+        if verb in ("explain", "read", "reply"):
+            return cmd_says(verb, args)
+    except Refuse as e:
+        out(f"octo-feather-inbox {verb}: {e}", file=sys.stderr)
+        return 1
+    out(HELP, end="", file=sys.stdout if verb in ("-h", "--help") else sys.stderr)
+    return 0 if verb in ("-h", "--help") else 64
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,166 @@
+{
+ "asked_h": [
+  {
+   "request": "pr view 99 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments",
+   "out": "{\"baseRefName\":\"gh1255-1257-base\",\"body\":\"Closes #1255\\n\\n## Merge ask\\n\\nHead: 773f03e22235\\nChecks: none reported on 773f03e22235\\nJudged: 0eba0fe0257d to 773f03e22235: qc status commits 773f03e22235 change only docs/specs/demo.status.json\\n| criterion | qc verdict | judged | evidence |\\n|---|---|---|---|\\n| demo#acceptance-a | pass | judged 0eba0fe | r |\\n| demo#acceptance-b | pass | judged 0eba0fe | r |\\n| demo#acceptance-c | fail | judged 0eba0fe | r |\\nReview verdict: https://github.com/0xTomDaniel/octo-feather-realcase/pull/99#issuecomment-7609586027\\nBuilt: demo#acceptance-a demo#acceptance-b\\nFailed:\\n- demo#acceptance-c: repair ticket #99\\n\",\"comments\":[{\"id\":\"IC_kwDOV6oJUc8AAAABxZERaw\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: 0eba0fe0257ddb91c247f48729ae089b4429be31\\nPR head: 773f03e222355d012dba015347d5a753324b237c\\nVerdict: clear\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 3f40ebe2b39954920c03fdf9047532177fcbf808..0eba0fe0257ddb91c247f48729ae089b4429be31, full, verdict clear\\n  - Checks: none\\n\\n### Findings\\n\\nFindings: none blocking.\\nChecks: none\\nVerdict: clear\\nRange: 3f40ebe2b39954920c03fdf9047532177fcbf808..0eba0fe0257ddb91c247f48729ae089b4429be31\\n\",\"createdAt\":\"2026-12-11T04:13:30Z\",\"includesCreatedEdit\":true,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/99#issuecomment-7609586027\",\"viewerDidAuthor\":true}],\"headRefName\":\"gh1255-1675-stale\",\"headRefOid\":\"773f03e222355d012dba015347d5a753324b237c\",\"statusCheckRollup\":[]}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh pr view 99 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: asked_h, 2026-12-11T04:15:27.867928+00:00"
+   }
+  },
+  {
+   "request": "api repos/{owner}/{repo}/git/trees/773f03e222355d012dba015347d5a753324b237c",
+   "out": "{\"sha\":\"773f03e222355d012dba015347d5a753324b237c\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/773f03e222355d012dba015347d5a753324b237c\",\"tree\":[{\"path\":\"app.py\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"f79db4024dd95fc42727716e46762e26c781bd50\",\"size\":53,\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/blobs/f79db4024dd95fc42727716e46762e26c781bd50\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"44c3306bef31444167788c48bfd1edc7c5d56bc1\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/44c3306bef31444167788c48bfd1edc7c5d56bc1\"}],\"truncated\":false}",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh api repos/{owner}/{repo}/git/trees/773f03e222355d012dba015347d5a753324b237c",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: asked_h, 2026-12-11T04:15:27.371861+00:00"
+   }
+  },
+  {
+   "request": "api repos/{owner}/{repo}/branches/gh1255-1257-base",
+   "out": "{\"name\":\"gh1255-1257-base\",\"commit\":{\"sha\":\"3f40ebe2b39954920c03fdf9047532177fcbf808\",\"node_id\":\"C_kwDOV6oJUdoAKDNmNDBlYmUyYjM5OTU0OTIwYzAzZmRmOTA0NzUzMjE3N2ZjYmY4MDg\",\"commit\":{\"author\":{\"name\":\"t\",\"email\":\"t@example.com\",\"date\":\"2026-11-24T00:00:00Z\"},\"committer\":{\"name\":\"t\",\"email\":\"t@example.com\",\"date\":\"2026-11-24T00:00:00Z\"},\"message\":\"base\",\"tree\":{\"sha\":\"f94887d2864f8f571a35af9c0466ac58fae7e4ff\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/f94887d2864f8f571a35af9c0466ac58fae7e4ff\"},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/commits/3f40ebe2b39954920c03fdf9047532177fcbf808\",\"comment_count\":0,\"verification\":{\"verified\":false,\"reason\":\"unsigned\",\"signature\":null,\"payload\":null,\"verified_at\":null}},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/3f40ebe2b39954920c03fdf9047532177fcbf808\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/3f40ebe2b39954920c03fdf9047532177fcbf808\",\"comments_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/3f40ebe2b39954920c03fdf9047532177fcbf808/comments\",\"author\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"committer\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"parents\":[]},\"_links\":{\"self\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh1255-1257-base\",\"html\":\"https://github.com/0xTomDaniel/octo-feather-realcase/tree/gh1255-1257-base\"},\"protected\":false,\"protection\":{\"enabled\":false,\"required_status_checks\":{\"enforcement_level\":\"off\",\"contexts\":[],\"checks\":[]}},\"protection_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh1255-1257-base/protection\"}",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh api repos/{owner}/{repo}/branches/gh1255-1257-base",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: asked_h, 2026-12-11T04:15:27.424030+00:00"
+   }
+  },
+  {
+   "request": "api repos/{owner}/{repo}/rules/branches/gh1255-1257-base",
+   "out": "[]",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh api repos/{owner}/{repo}/rules/branches/gh1255-1257-base",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: asked_h, 2026-12-11T04:15:27.386024+00:00"
+   }
+  },
+  {
+   "request": "pr list --state open --base gh1255-1257-base --limit 200 --json number,headRefName,headRefOid",
+   "out": "[{\"headRefName\":\"gh1255-1675-stale\",\"headRefOid\":\"773f03e222355d012dba015347d5a753324b237c\",\"number\":99},{\"headRefName\":\"gh1255-1257-other\",\"headRefOid\":\"0cbc5ea84c17be0f88f3c18cf311b412ca9e8985\",\"number\":3},{\"headRefName\":\"gh1255-1257-spec\",\"headRefOid\":\"cb18ec8681b3161c6506d0c50182a9f3fbe0f13f\",\"number\":2},{\"headRefName\":\"gh1255-1257-tier\",\"headRefOid\":\"e8bfbde9214fb295e00da7aa4994c2807513fb71\",\"number\":1}]\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh pr list --state open --base gh1255-1257-base --limit 200 --json number,headRefName,headRefOid",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: asked_h, 2026-12-11T04:15:27.527340+00:00"
+   }
+  }
+ ],
+ "moved": [
+  {
+   "request": "pr view 99 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"11ab7afcf27d18d85c3e3f767070be8688ea5a0d\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh pr view 99 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: moved, 2026-12-11T04:16:06.439441+00:00"
+   }
+  }
+ ],
+ "asked_h2": [
+  {
+   "request": "pr view 99 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments",
+   "out": "{\"baseRefName\":\"gh1255-1257-base\",\"body\":\"Closes #1255\\n\\n## Merge ask\\n\\nHead: 11ab7afcf27d\\nChecks: none reported on 11ab7afcf27d\\nJudged: 0eba0fe0257d to 11ab7afcf27d: qc status commits 773f03e22235 11ab7afcf27d change only docs/specs/demo.status.json\\n| criterion | qc verdict | judged | evidence |\\n|---|---|---|---|\\n| demo#acceptance-a | pass | judged 0eba0fe | r |\\n| demo#acceptance-b | pass | judged 0eba0fe | r |\\n| demo#acceptance-c | fail | judged 0eba0fe | r |\\nReview verdict: https://github.com/0xTomDaniel/octo-feather-realcase/pull/99#issuecomment-7609586027\\nBuilt: demo#acceptance-a demo#acceptance-b\\nFailed:\\n- demo#acceptance-c: repair ticket #99\\n\",\"comments\":[{\"id\":\"IC_kwDOV6oJUc8AAAABxZERaw\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: 0eba0fe0257ddb91c247f48729ae089b4429be31\\nPR head: 773f03e222355d012dba015347d5a753324b237c\\nVerdict: clear\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 3f40ebe2b39954920c03fdf9047532177fcbf808..0eba0fe0257ddb91c247f48729ae089b4429be31, full, verdict clear\\n  - Checks: none\\n\\n### Findings\\n\\nFindings: none blocking.\\nChecks: none\\nVerdict: clear\\nRange: 3f40ebe2b39954920c03fdf9047532177fcbf808..0eba0fe0257ddb91c247f48729ae089b4429be31\\n\",\"createdAt\":\"2026-12-11T04:13:30Z\",\"includesCreatedEdit\":true,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/99#issuecomment-7609586027\",\"viewerDidAuthor\":true}],\"headRefName\":\"gh1255-1675-stale\",\"headRefOid\":\"11ab7afcf27d18d85c3e3f767070be8688ea5a0d\",\"statusCheckRollup\":[]}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh pr view 99 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: asked_h2, 2026-12-11T04:16:06.528771+00:00"
+   }
+  },
+  {
+   "request": "api repos/{owner}/{repo}/git/trees/11ab7afcf27d18d85c3e3f767070be8688ea5a0d",
+   "out": "{\"sha\":\"11ab7afcf27d18d85c3e3f767070be8688ea5a0d\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/11ab7afcf27d18d85c3e3f767070be8688ea5a0d\",\"tree\":[{\"path\":\"app.py\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"f79db4024dd95fc42727716e46762e26c781bd50\",\"size\":53,\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/blobs/f79db4024dd95fc42727716e46762e26c781bd50\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"44c3306bef31444167788c48bfd1edc7c5d56bc1\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/44c3306bef31444167788c48bfd1edc7c5d56bc1\"}],\"truncated\":false}",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh api repos/{owner}/{repo}/git/trees/11ab7afcf27d18d85c3e3f767070be8688ea5a0d",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: asked_h2, 2026-12-11T04:16:06.540291+00:00"
+   }
+  },
+  {
+   "request": "api repos/{owner}/{repo}/branches/gh1255-1257-base",
+   "out": "{\"name\":\"gh1255-1257-base\",\"commit\":{\"sha\":\"3f40ebe2b39954920c03fdf9047532177fcbf808\",\"node_id\":\"C_kwDOV6oJUdoAKDNmNDBlYmUyYjM5OTU0OTIwYzAzZmRmOTA0NzUzMjE3N2ZjYmY4MDg\",\"commit\":{\"author\":{\"name\":\"t\",\"email\":\"t@example.com\",\"date\":\"2026-11-24T00:00:00Z\"},\"committer\":{\"name\":\"t\",\"email\":\"t@example.com\",\"date\":\"2026-11-24T00:00:00Z\"},\"message\":\"base\",\"tree\":{\"sha\":\"f94887d2864f8f571a35af9c0466ac58fae7e4ff\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/f94887d2864f8f571a35af9c0466ac58fae7e4ff\"},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/commits/3f40ebe2b39954920c03fdf9047532177fcbf808\",\"comment_count\":0,\"verification\":{\"verified\":false,\"reason\":\"unsigned\",\"signature\":null,\"payload\":null,\"verified_at\":null}},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/3f40ebe2b39954920c03fdf9047532177fcbf808\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/3f40ebe2b39954920c03fdf9047532177fcbf808\",\"comments_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/3f40ebe2b39954920c03fdf9047532177fcbf808/comments\",\"author\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"committer\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"parents\":[]},\"_links\":{\"self\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh1255-1257-base\",\"html\":\"https://github.com/0xTomDaniel/octo-feather-realcase/tree/gh1255-1257-base\"},\"protected\":false,\"protection\":{\"enabled\":false,\"required_status_checks\":{\"enforcement_level\":\"off\",\"contexts\":[],\"checks\":[]}},\"protection_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh1255-1257-base/protection\"}",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh api repos/{owner}/{repo}/branches/gh1255-1257-base",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: asked_h2, 2026-12-11T04:16:06.493672+00:00"
+   }
+  },
+  {
+   "request": "api repos/{owner}/{repo}/rules/branches/gh1255-1257-base",
+   "out": "[]",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh api repos/{owner}/{repo}/rules/branches/gh1255-1257-base",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: asked_h2, 2026-12-11T04:16:06.378239+00:00"
+   }
+  },
+  {
+   "request": "pr list --state open --base gh1255-1257-base --limit 200 --json number,headRefName,headRefOid",
+   "out": "[{\"headRefName\":\"gh1255-1675-stale\",\"headRefOid\":\"11ab7afcf27d18d85c3e3f767070be8688ea5a0d\",\"number\":99},{\"headRefName\":\"gh1255-1257-other\",\"headRefOid\":\"0cbc5ea84c17be0f88f3c18cf311b412ca9e8985\",\"number\":3},{\"headRefName\":\"gh1255-1257-spec\",\"headRefOid\":\"cb18ec8681b3161c6506d0c50182a9f3fbe0f13f\",\"number\":2},{\"headRefName\":\"gh1255-1257-tier\",\"headRefOid\":\"e8bfbde9214fb295e00da7aa4994c2807513fb71\",\"number\":1}]\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh pr list --state open --base gh1255-1257-base --limit 200 --json number,headRefName,headRefOid",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: asked_h2, 2026-12-11T04:16:06.482856+00:00"
+   }
+  }
+ ],
+ "listed_h2": [
+  {
+   "request": "pr view 99 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"11ab7afcf27d18d85c3e3f767070be8688ea5a0d\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "",
+    "command": "gh pr view 99 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: listed_h2, 2026-12-11T04:16:06.415117+00:00"
+   }
+  }
+ ]
+}

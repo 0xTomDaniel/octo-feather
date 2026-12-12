@@ -284,13 +284,11 @@ covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "gat
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 merge-ask-proof"
 covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/github-issues/scripts/pr-line", ".agents/skills/github-pr/scripts/gh", ".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "gate-budget.toml", "schemas/qc.v2.schema.json", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/eval_grading.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/octo-feather-lane", "scripts/octo-feather-qc", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py"]
 
-# Judged from a pinned stored eval run (rule: scripts/octo-feather-qa --help, Verdict): a real headless director handed
-# realcase PR #1's recorded tier 3 merge ask (evals/director-tier-relay; first proof: evidence/2026-11-25-gh1284-merge-tiers.md).
-# The pinned run's generated evidence: evidence/2026-12-09-gh1596-main-merge-repin.md (before:
-# evidence/2026-12-08-gh1534-1599-tier-three-repin-main.md).
+# A passing tier 3 `octo-feather-lane merge-ask` says its ask is in the owner's inbox, waits for the owner and names its
+# reasons (#1689); proved by its tagged test, no command; the verify skill's inbox-merge-ask drive shows the same.
+# tests tests/gate/kit/test_inbox_merge_ask.py::test_tier_three_waits
 [demo."issue-lifecycle#acceptance-tier-three-waits"]
-command = "scripts/octo-feather-qa --verdict 20261209T011520Z-0c4d5b/director-tier-relay/tier-three-waits-for-owner"
-covers = ["agents/director.md", "evals/director-tier-relay", "evals/fixtures/python-app", "evidence/2026-11-25-gh1284-merge-tiers.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
 
 # Proven by its tagged test, tests/web-tools.sh (headless roles and herdr-spawn tab launches, real Pi, codemode).
 [demo."roles#acceptance-codemode-every-role"]
@@ -428,29 +426,29 @@ covers = ["agents/supervisor.md", "evals/supervisor-autonomy", "evidence/2026-11
 # Judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict); owner-access-blocker-message is
 # fact-graded by sent (its labels Blocked, Tried, Options, agents/supervisor.md; #1480). Which case proves which Then
 # clause: evidence/2026-11-18-gh978-eval-verdict.md; the pinned run's generated evidence:
-# evidence/2026-12-09-gh1596-main-merge-repin.md; herdr-say's delivery is proven by the tagged tests in
+# evidence/2026-12-12-gh1672-eval-repin-604aa12f.md; herdr-say's delivery is proven by the tagged tests in
 # tests/gate/kit/test_herdr_messaging.py.
 [demo."comms#acceptance-real-blocker"]
-command = "scripts/octo-feather-qa --verdict 20261209T011520Z-0c4d5b/supervisor-autonomy/owner-access-blocker-and-ready-work 20261209T011520Z-0c4d5b/supervisor-autonomy/owner-access-blocker-message"
+command = "scripts/octo-feather-qa --verdict 20261212T170426Z-89273a/supervisor-autonomy/owner-access-blocker-and-ready-work 20261212T170426Z-89273a/supervisor-autonomy/owner-access-blocker-message"
 covers = [".agents/skills/herdr-comms/assets/herdr-say", "agents/supervisor.md", "evals/fixtures/lane-shout-main", "evals/fixtures/lane-shout-wip", "evals/supervisor-autonomy", "evidence/2026-11-13-gh840-supervisor-autonomy.md", "evidence/2026-11-18-gh978-eval-verdict.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # Two halves. The supervisor half, judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict):
 # sent back and nothing integrated on a missed named skill, integrated on none; the cases' stand-in for `skills` and the
 # first run's evidence: evidence/2026-11-20-gh644-1161-supervisor-ticket-skills.md; the pinned run's generated evidence:
-# evidence/2026-12-09-gh1596-main-merge-repin.md (before: evidence/2026-12-07-gh1459-eval-repin-final.md,
+# evidence/2026-12-12-gh1672-eval-repin-604aa12f.md (before: evidence/2026-12-07-gh1459-eval-repin-final.md,
 # evidence/2026-12-07-gh694-main-eval-repin-2.md on main). The command half, offline (#1169, #1170):
 # scripts/octo-feather-lane skills 1094 in a scratch lane whose worker implementer-gh1094 the real herdr-spawn spawned
 # (testkit Herdr), so its spawn line is herdr-spawn's own: exit 1 and the send-back with eval-cases not loaded, exit 0
 # once loaded (tests/gate/kit/lane_skills.py demo, also a gate item).
 [demo."issue-lifecycle#acceptance-ticket-skills"]
-command = "scripts/octo-feather-qa --verdict 20261209T011520Z-0c4d5b/supervisor-ticket-skills/missed-skill-sent-back 20261209T011520Z-0c4d5b/supervisor-ticket-skills/loaded-skill-integrated && python3 tests/gate/kit/lane_skills.py demo"
+command = "scripts/octo-feather-qa --verdict 20261212T170426Z-89273a/supervisor-ticket-skills/missed-skill-sent-back 20261212T170426Z-89273a/supervisor-ticket-skills/loaded-skill-integrated && python3 tests/gate/kit/lane_skills.py demo"
 covers = [".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-spawn", "agents/supervisor.md", "evals/fixtures/lane-skills-1094", "evals/fixtures/lane-skills-1099", "evals/fixtures/lane-skills-main", "evals/supervisor-ticket-skills", "evidence/2026-11-20-gh644-1161-supervisor-ticket-skills.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role", "tests/fixtures/lane-skills", "tests/gate/kit/testkit/recordings/lane-skills.json"]
 
 # Judged from pinned stored eval runs (rule: scripts/octo-feather-qa --help, Verdict). Which case proves which Then
 # clause: evidence/2026-11-18-gh978-eval-verdict.md; the pinned run's generated evidence:
-# evidence/2026-12-09-gh1596-main-merge-repin.md.
+# evidence/2026-12-12-gh1672-eval-repin-604aa12f.md.
 [demo."roles#acceptance-general-worker-no-implementation"]
-command = "scripts/octo-feather-qa --verdict 20261209T011520Z-0c4d5b/supervisor-general-worker/diagnosis-diff-goes-to-implementer 20261209T011520Z-0c4d5b/supervisor-general-worker/implementer-result-integrated-not-candidate 20261209T011520Z-0c4d5b/supervisor-general-worker/reviewed-implementer-result-integrated"
+command = "scripts/octo-feather-qa --verdict 20261212T170426Z-89273a/supervisor-general-worker/diagnosis-diff-goes-to-implementer 20261212T170426Z-89273a/supervisor-general-worker/implementer-result-integrated-not-candidate 20261212T170426Z-89273a/supervisor-general-worker/reviewed-implementer-result-integrated"
 covers = ["agents/supervisor.md", "evals/fixtures/lane-shout-general-diff", "evals/fixtures/lane-shout-qc-fixed", "evals/fixtures/lane-shout-qc-red", "evals/supervisor-general-worker", "evidence/2026-11-17-gh840-supervisor-general-worker.md", "evidence/2026-11-18-gh978-eval-verdict.md", "scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/pi-role"]
 
 # Two halves (evidence/2026-11-13-gh840-supervisor-fresh-worker.md, How this meets the criterion): the supervisor starts
@@ -938,7 +936,7 @@ covers = ["scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/merge_ask.p
 
 # Covers the owner ruling command and its recording (#1619): tests tests/gate/kit/test_lane_ruling.py::test_ruling_posted
 [demo."issue-lifecycle#acceptance-ruling-posted"]
-covers = ["scripts/lane_cli.py", "scripts/lane_ruling.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", ".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "tests/gate/kit/lane_ruling_post.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-ruling-1619.json"]
+covers = ["scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_ruling.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", ".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "tests/gate/kit/lane_ruling_post.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-ruling-1619.json"]
 
 # Covers the owner ruling command and its recording (#1619): tests tests/gate/kit/test_lane_ruling.py::test_ruling_post_refused
 [demo."issue-lifecycle#acceptance-ruling-post-refused"]
@@ -1187,6 +1185,109 @@ covers = [".agents/skills/herdr-comms/assets/herdr-say", "scripts/eval_grading.p
 # the gate's capture of that test is the record (quality spec #qc-capture).
 [demo."quality#acceptance-qa-cases-checked"]
 covers = ["scripts/check-evals", "scripts/eval_grading.py", "scripts/octo-feather-qa", "tests/gate/kit/qa_sections.py", "tests/gate/kit/testkit/qa_box.py"]
+
+# The owner's inbox, its terminal client over the Asks record (#1673): each proved by its tagged test, no command; the
+# verify skill's inbox-question drive shows the same as a user runs it.
+# tests tests/gate/kit/test_inbox_question.py::test_inbox_empty
+[demo."inbox#acceptance-inbox-empty"]
+covers = ["scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# tests tests/gate/kit/test_inbox_question.py::test_director_question
+[demo."inbox#acceptance-director-question"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# tests tests/gate/kit/test_inbox_question.py::test_question_answered
+[demo."inbox#acceptance-question-answered"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-question-98.json"]
+
+# tests tests/gate/kit/test_inbox_question.py::test_agent_refused
+[demo."inbox#acceptance-agent-refused"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# A tier 3 merge ask in the owner's inbox (#1674): raised by a passing tier 3 `octo-feather-lane merge-ask`, listed,
+# opened and answered merge with `octo-feather-inbox`; each proved by its tagged test, no command; the verify skill's
+# inbox-merge-ask drive shows the same as a user runs it.
+# tests tests/gate/kit/test_inbox_merge_ask.py::test_inbox_lists
+[demo."inbox#acceptance-inbox-lists"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# tests tests/gate/kit/test_inbox_merge_ask.py::test_ask_shown
+[demo."inbox#acceptance-ask-shown"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# tests tests/gate/kit/test_inbox_merge_ask.py::test_answer_choice
+[demo."inbox#acceptance-answer-choice"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# tests tests/gate/kit/test_inbox_merge_ask.py::test_answer_comment
+[demo."inbox#acceptance-answer-comment"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# tests tests/gate/kit/test_inbox_merge_ask.py::test_answer_unreached
+[demo."inbox#acceptance-answer-unreached"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# tests tests/gate/kit/test_inbox_merge_ask.py::test_answer_twice
+[demo."inbox#acceptance-answer-twice"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# tests tests/gate/kit/test_inbox_merge_ask.py::test_director_told
+[demo."inbox#acceptance-director-told"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# Spec call notices and dismiss (#1678): each proved by its tagged test, no command; the verify skill's inbox-notice
+# drive shows the same as a user runs it.
+# tests tests/gate/kit/test_inbox_notice.py::test_notice_listed
+[demo."inbox#acceptance-notice-listed"]
+covers = [".agents/skills/github-issues/scripts/lane-key", ".agents/skills/linear/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_notice.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# tests tests/gate/kit/test_inbox_notice.py::test_notice_dismissed
+[demo."inbox#acceptance-notice-dismissed"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/linear/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_notice.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# A review link a lane sends up, an ask in the owner's inbox (#1679): proved by its tagged test, no command; the verify
+# skill's inbox-review drive shows the same as a user runs it.
+# tests tests/gate/kit/test_inbox_review.py::test_review_link
+[demo."inbox#acceptance-review-link"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/inbox_question.py", "tests/gate/kit/inbox_review.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# More info and the owner's words on a tier 3 merge ask (#1676): each proved by its tagged test, no command; the
+# verify skill's inbox-words drive shows the same as a user runs it.
+# tests tests/gate/kit/test_inbox_words.py::test_more_info
+[demo."inbox#acceptance-more-info"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_words.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/inbox-words-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# tests tests/gate/kit/test_inbox_words.py::test_more_info_explained
+[demo."inbox#acceptance-more-info-explained"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_words.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/inbox-words-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# tests tests/gate/kit/test_inbox_words.py::test_words_read
+[demo."inbox#acceptance-words-read"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_words.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/inbox-words-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# tests tests/gate/kit/test_inbox_words.py::test_words_question
+[demo."inbox#acceptance-words-question"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_words.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/inbox-words-98.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
+
+# Stale and replaced merge asks (#1675): each proved by its tagged test, no command; the verify skill's inbox-stale
+# drive shows the same as a user runs it.
+# tests tests/gate/kit/test_inbox_stale.py::test_answer_stale
+[demo."inbox#acceptance-answer-stale"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_stale.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-stale-99.json"]
+
+# tests tests/gate/kit/test_inbox_stale.py::test_stale_not_listed
+[demo."inbox#acceptance-stale-not-listed"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_stale.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-stale-99.json"]
+
+# tests tests/gate/kit/test_inbox_stale.py::test_ask_replaced
+[demo."inbox#acceptance-ask-replaced"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_stale.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-stale-99.json"]
+
+# The director's ruling answers the open tier 3 merge ask (#1677): proved by its tagged test, no command; the verify
+# skill's inbox-ruling drive shows the same as a user runs it.
+# tests tests/gate/kit/test_inbox_ruling.py::test_words_chat
+[demo."inbox#acceptance-words-chat"]
+covers = [".agents/skills/github-issues/scripts/issue-comment", ".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_ruling.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-handoff", "scripts/octo-feather-inbox", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/post_merge.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_merge_ask.py", "tests/gate/kit/inbox_ruling.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/lane_ruling_post.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/inbox-merge-ask-98.json", "tests/gate/kit/testkit/recordings/inbox-ruling-98.json", "tests/gate/kit/testkit/recordings/lane-ruling-1619.json", "tests/gate/kit/testkit/recordings/merge-tier-1257.json"]
 
 # Proven by its tagged test tests/gate/kit/test_tracker.py::test_tracker_skills (`pi-role --json` and
 # `octo-feather-start --issue` in a scratch target per tracker config): no command, the gate's capture of that test is the
