@@ -39,8 +39,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261212T013455Z-0f8f67d5",
-      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "record": "20261212T021255Z-74b9e61d",
+      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -91,8 +91,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261212T013455Z-f46954cc",
-      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "record": "20261212T021256Z-fc50849d",
+      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -160,8 +160,8 @@
     "acceptance-supervise-layout": {
       "status": "built",
       "pr": 1697,
-      "record": "20261212T013456Z-725e6215",
-      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "record": "20261212T021256Z-bc84ff35",
+      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
