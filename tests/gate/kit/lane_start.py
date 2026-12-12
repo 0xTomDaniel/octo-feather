@@ -25,6 +25,15 @@ clone, so the lane branch must come from origin's main as fetched, not the check
            printing nameWithOwner null and an unknown field; issue-view printing a title that is no
            string (each edge validated before anything is made).
 
+Seam (ticket #1735, recorded before any test): roles#acceptance-supervise-layout-linear,
+`octo-feather-lane start`, the same Herdr stand-in, the testkit's Linear one (testkit/linear.py)
+and GitHub the real recording TAPE's `repo view` only, never the store.
+
+  linear_started  ENG-123 in a Linear target (its main's .octo-feather.toml): ENG-123 read from
+           Linear, no GitHub issue; Herdr shows workspace eng-123 holding one tab, supervisor, its
+           agent's cwd a worktree of the checkout on branch eng-123; the director's workspace w0
+           reads as before (clause map: the scenario's docstring).
+
 Seams (ticket #1156, recorded before any test): the same command and stand-ins.
 
   files    with --new TITLE --body-file FILE instead of a ticket (issue-lifecycle
@@ -1348,11 +1357,89 @@ def build_context_none(s: Scratch) -> None:
     show(f"a spec accepted with no prototype: {facts!r}, no candidate, no promote")
 
 
+# The Linear stand-in's tape (testkit/linear.py): ENG-123 open, top-level, as issue-view reads it
+# (that tape's source says how it was built: no Linear key in the factory, #921).
+LINEAR_TAPE = ROOT / "tests" / "fixtures" / "linear-lane-done" / "close" / "tape.json"
+
+
+def linear_started(s: Scratch) -> None:
+    """roles #acceptance-supervise-layout-linear, one assertion per clause (map posted on #1735):
+    - Given the director with a lane in a Linear target whose parent ticket is ENG-123: the
+      target's main holds `tracker = "linear"` (.octo-feather.toml), the start run from the
+      director's pane w0:p1 in its checkout; the ticket read through the linear tracker skill (its
+      issue-view, ENG-123, once, on the Linear stand-in), GitHub asked for no issue;
+    - When it starts that lane's supervisor: `octo-feather-lane start ENG-123`, exit 0, printing
+      `key=eng-123 pane=<pane> issue=ENG-123`;
+    - Then Herdr shows a workspace eng-123: one workspace created, labelled eng-123, and
+      `herdr workspace list` shows it so;
+    - holding one tab: its tab_count 1, one pane (`herdr pane list`);
+    - supervisor: that tab's label (`herdr tab get`) supervisor, its pane the agent eng-123's;
+    - working on branch eng-123: that agent's cwd (`herdr agent get`) the top of a worktree of
+      the checkout (`git worktree list`) on branch eng-123;
+    - the director's workspace is unchanged: w0's `workspace list` entry and `pane list` as
+      before the start.
+    Each observation printed, for the demo."""
+    d, checkout, _ = herdr_world(s)
+    seed = s.root / "seed"
+    (seed / ".octo-feather.toml").write_text('tracker = "linear"\n')
+    s.git(seed, "add", ".octo-feather.toml")
+    s.git(seed, "commit", "-q", "-m", "Linear target")
+    s.git(seed, "push", "-q", "origin", "main")
+    s.git(checkout, "pull", "-q", "--ff-only")
+    taped = {str(r["request"]).split(" ")[0]: r for r in json.loads(TAPE.read_text())}
+    s.gh.store("tape.json", [taped["repo"]])  # real gh's `repo view`, the start's one gh read
+    fl = s.root / "linear"
+    fl.mkdir()
+    (fl / "tape.json").symlink_to(LINEAR_TAPE)
+    s.env |= {"FAKE_LINEAR": str(fl), "PATH": f"{s.bin}:{HERE / 'linear'}:{s.env['PATH']}"}
+    closed(s)
+    brief = s.root / "brief.md"
+    brief.write_text(BRIEF)
+    director_before = workspace_view(s, "w0")
+    cmd = [kit("octo-feather-lane"), "start", "ENG-123", "--goal", TITLE, "--outcome", OUTCOME]
+    r = s.run([*cmd, "--brief-file", str(brief)], cwd=checkout, env=DIRECTOR)
+    out = r.out.split("\n")[-1]
+    m = re.fullmatch(r"key=eng-123 pane=(\S+) issue=ENG-123", out)
+    assert m, r.out
+    pane = m.group(1)
+    show(f"octo-feather-lane start ENG-123 from the director's pane w0:p1: exit 0, printed {out}")
+
+    read = [json.loads(x)[0] for x in (fl / "log").read_text().splitlines()]
+    assert [a[:4] for a in read] == [["api", "--no-input", "--variable", "id=ENG-123"]], read
+    assert not [x for x in s.gh.log() if x.startswith("issue")], s.gh.log()
+    show("ENG-123 read from Linear (linear issue-view, once); GitHub asked for no issue")
+
+    calls = (d / "log").read_text().splitlines()
+    made = [c.split(" ")[:4] for c in calls if c.startswith("workspace create ")]
+    assert made == [["workspace", "create", "--label", "eng-123"]], calls
+    got = json.loads(s.run(["herdr", "agent", "get", "eng-123"]).out)["result"]["agent"]
+    w = got["workspace_id"]
+    spaces, panes = workspace_view(s, w)
+    assert [(x.label, x.tab_count) for x in spaces] == [("eng-123", 1)], spaces
+    show(f"herdr workspace list: workspace eng-123 ({w}), {spaces[0].tab_count} tab")
+    assert [p.pane_id for p in panes] == [pane] == [got["pane_id"]], (panes, got)
+    tab = json.loads(s.run(["herdr", "tab", "get", panes[0].tab_id]).out)["result"]["tab"]
+    assert tab["label"] == "supervisor", tab
+    show(f"its one tab {tab['tab_id']}: label {tab['label']}, pane {pane}, agent eng-123")
+
+    wt = Path(got["cwd"])
+    assert s.git(wt, "rev-parse", "--show-toplevel") == str(wt), wt
+    trees = s.git(checkout, "worktree", "list", "--porcelain").split("\n\n")
+    linked = {t.split("\n")[0]: t.split("\n")[-1] for t in trees[1:]}  # the main one first
+    assert linked.get(f"worktree {wt}") == "branch refs/heads/eng-123", trees
+    show(f"herdr agent get eng-123: cwd {wt}, a worktree of the checkout on branch eng-123")
+
+    director_after = workspace_view(s, "w0")
+    assert director_after == director_before, (director_before, director_after)
+    show(f"director's workspace w0 unchanged: {director_after}")
+
+
 if __name__ == "__main__":
     main(
         build_context,
         build_context_none,
         started,
+        linear_started,
         unicode_title,
         refused,
         refused_off_ended,
