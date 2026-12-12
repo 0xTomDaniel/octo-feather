@@ -143,6 +143,9 @@ covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "jus
 [demo."issue-lifecycle#acceptance-integrate-fast"]
 covers = ["justfile", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/pi-role", "shared-machinery.txt"]
 
+[demo."issue-lifecycle#acceptance-integrate-red"]
+covers = ["justfile", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/pi-role", "shared-machinery.txt"]
+
 [demo."issue-lifecycle#acceptance-integrate-checkpoint"]
 covers = ["justfile", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/pi-role", "shared-machinery.txt"]
 
@@ -1318,3 +1321,121 @@ covers = ["agents", "extensions/web-servers.ts", "pi-version", "scripts/pi-role"
 # testkit's herdr and gh stand-ins): no command, the gate's capture of that test is the record.
 [demo."roles#acceptance-supervise-layout"]
 covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/start_lane.py"]
+
+# Proven by tests/gate/kit/test_lane_tickets.py's tagged items (`octo-feather-lane tickets` and `ticket` over the testkit's
+# gh snapshot and Linear stand-in; the rule: issue-lifecycle #lanes-tickets): no command, the gate's capture of those tests
+# is the record (quality spec #qc-capture).
+[demo."issue-lifecycle#acceptance-tracer-tickets"]
+covers = [".agents/skills/github-issues/scripts/issue-view", ".agents/skills/github-pr/scripts/gh", ".agents/skills/linear/scripts/issue-view", "scripts/check-gate-free", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_ticketing.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-qc-ghsnap", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/lane_tickets.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/linear.py"]
+
+# Proven by the tagged items of tests/gate/kit/test_lane_merge_ask.py and test_lane_merge_ask_hunks.py (`octo-feather-lane
+# merge-ask` on a real git lane and the testkit's fake gh; the rule: issue-lifecycle #lanes-one-head): no command, the gate's
+# capture of those tests is the record.
+[demo."issue-lifecycle#acceptance-one-head"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/pr-line", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_merge_ask.py", "tests/gate/kit/lane_merge_ask_hunks.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+
+[demo."issue-lifecycle#acceptance-merge-ask-evidence"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/pr-line", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_merge_ask.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/fixtures/lane-merge-ask/pr16.json"]
+
+[demo."issue-lifecycle#acceptance-merge-ask-no-criterion"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/pr-line", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_merge_ask.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+
+# Proven by tests/gate/kit/test_integrate_identity.py's tagged item (octo-feather-integrate in a scratch target): no command,
+# the gate's capture of that test is the record.
+[demo."issue-lifecycle#acceptance-integrate-conflict"]
+covers = ["scripts/octo-feather-exclude", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/octo-feather-qc", "scripts/octo-feather-scratch", "scripts/option_table.py", "scripts/pi-role", "tests/gate/kit/integrate_identity.py", "tests/gate/kit/testkit/__init__.py"]
+
+# Proven by its tagged test tests/qa-bench.sh (`octo-feather-qa --evals` on a stub judgment suite, stub pi
+# classifiers, in the qa sandbox, then `octo-feather-lane spend`): no command, the gate's capture of that test is the
+# record (quality spec #qc-capture).
+[demo."judgment#acceptance-judge-bench"]
+covers = ["scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox"]
+
+[demo."spend#acceptance-spend-bench"]
+covers = ["scripts/eval_grading.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox"]
+
+# Proven by its tagged tests tests/gate/kit/test_lane_judge.py::test_judge_posts and ::test_rerun_in_place
+# (`octo-feather-lane judge`, `merge-ask` and `spend`, the judge's classify in the qa sandbox against the stub pi): no
+# command, the gate's capture of those tests is the record.
+[demo."judgment#acceptance-judge-advisory"]
+covers = ["evals/judgment-model.json", "evals/judgment-test-quality", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox"]
+
+[demo."spend#acceptance-spend-judge"]
+covers = ["evals/judgment-model.json", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox"]
+
+# Proven by its tagged tests tests/gate/kit/test_lane_spend.py::test_lane_spend_reconcile (the testkit's fake curl
+# replaying OpenRouter's recorded GET /api/v1/key) and ::test_lane_spend_agents (`octo-feather-lane spend record` and
+# `spend`): no command, the gate's capture of those tests is the record.
+[demo."spend#acceptance-spend-reconcile"]
+covers = ["scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane"]
+
+[demo."spend#acceptance-spend-agents"]
+covers = ["scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane"]
+
+# Proven by its tagged test tests/evidence.sh (each template's verify-app drive and `octo-feather-evidence`): no command,
+# the gate's capture of that test is the record. Covers, as every covers list is made (evidence/gh1274-split/covers/
+# covers.py): the Python files the coverage map entry of that item names, plus declared paths coverage cannot see.
+[demo."quality#acceptance-evidence-record"]
+covers = ["evals/fixtures/python-app-verify-drift/.agents/skills/verify-app/scripts/verify-app", "evals/fixtures/python-app-verify-live/.agents/skills/verify-app/scripts/verify-app", "evals/fixtures/python-app-verify/.agents/skills/verify-app/scripts/verify-app", "schemas/evidence.v1.schema.json", "schemas/qc.v2.schema.json", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "templates/python/.agents/skills/verify-app/scripts/verify-app", "templates/typescript/.agents/skills/verify-app/scripts/verify-app", "templates/typescript/.agents/skills/verify-app/scripts/verify-app.ts", "tests/lib/prepared.py"]
+
+# Proven by their tagged tests tests/gate/kit/test_template_languages.py::test_full_gate and its TypeScript twin
+# test_template_languages_typescript.py::test_full_gate (a new repo's own full gate, the starter's app CLI tests in
+# it): no command, the gate's capture of those tests is the record. Covers: those items' coverage (covers.py run_items)
+# plus declared paths coverage cannot see (the justfiles, the TypeScript starter, both starters' tests).
+[demo."templates#acceptance-fresh-green"]
+covers = ["evals/fixtures/lane-mini/src/app/core.py", "evals/fixtures/lane-shout-qc-red/src/app/cli.py", "evals/fixtures/python-app-config-check/src/app/cli.py", "evals/fixtures/python-app-greet/src/app/cli.py", "evals/fixtures/python-app-pydantic-team/src/app/cli.py", "evals/fixtures/python-app-pydantic/src/app/cli.py", "evals/fixtures/python-app-refactor-folded/src/app/cli.py", "evals/fixtures/python-app-refactor-folded/src/app/core.py", "evals/fixtures/python-app-refactor/src/app/cli.py", "evals/fixtures/python-app-refactor/src/app/core.py", "evals/fixtures/python-app-semver/src/app/cli.py", "evals/fixtures/python-app-shout-cli/src/app/core.py", "evals/fixtures/python-app-yaml-names/src/app/cli.py", "evals/fixtures/quote-app-inline/src/app/__init__.py", "evals/fixtures/quote-app-inline/src/app/cli.py", "evals/fixtures/quote-app-seams-bad/src/app/cli.py", "evals/fixtures/quote-app/src/app/cli.py", "evals/fixtures/weather-replay/src/app/cli.py", "evals/fixtures/weather-replay/src/app/core.py", "evals/judgment-test-quality/sources/gh107-fx-impl-7df51a7/src/app/cli.py", "evals/judgment-test-quality/sources/gh107-fx-impl-7df51a7/src/app/core.py", "scripts/check-gate-free", "scripts/check-languages", "scripts/octo-feather-gate", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "templates/python/justfile", "templates/python/pyproject.toml", "templates/python/scripts/check-languages", "templates/python/scripts/own-tool-paths", "templates/python/src/app/__init__.py", "templates/python/src/app/cli.py", "templates/python/src/app/core.py", "templates/python/tests", "templates/typescript/eslint.config.js", "templates/typescript/justfile", "templates/typescript/package.json", "templates/typescript/src", "templates/typescript/tests", "tests/gate/kit/template_languages.py", "tests/gate/kit/template_languages_typescript.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/template.py", "tests/lib/prepared.py"]
+
+[demo."templates#acceptance-cli-json"]
+covers = ["evals/fixtures/lane-mini/src/app/core.py", "evals/fixtures/lane-shout-qc-red/src/app/cli.py", "evals/fixtures/python-app-config-check/src/app/cli.py", "evals/fixtures/python-app-greet/src/app/cli.py", "evals/fixtures/python-app-pydantic-team/src/app/cli.py", "evals/fixtures/python-app-pydantic/src/app/cli.py", "evals/fixtures/python-app-refactor-folded/src/app/cli.py", "evals/fixtures/python-app-refactor-folded/src/app/core.py", "evals/fixtures/python-app-refactor/src/app/cli.py", "evals/fixtures/python-app-refactor/src/app/core.py", "evals/fixtures/python-app-semver/src/app/cli.py", "evals/fixtures/python-app-shout-cli/src/app/core.py", "evals/fixtures/python-app-yaml-names/src/app/cli.py", "evals/fixtures/quote-app-inline/src/app/__init__.py", "evals/fixtures/quote-app-inline/src/app/cli.py", "evals/fixtures/quote-app-seams-bad/src/app/cli.py", "evals/fixtures/quote-app/src/app/cli.py", "evals/fixtures/weather-replay/src/app/cli.py", "evals/fixtures/weather-replay/src/app/core.py", "evals/judgment-test-quality/sources/gh107-fx-impl-7df51a7/src/app/cli.py", "evals/judgment-test-quality/sources/gh107-fx-impl-7df51a7/src/app/core.py", "scripts/check-gate-free", "scripts/check-languages", "scripts/octo-feather-gate", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "templates/python/scripts/check-languages", "templates/python/scripts/own-tool-paths", "templates/python/src/app/__init__.py", "templates/python/src/app/cli.py", "templates/python/src/app/core.py", "templates/python/tests", "templates/typescript/src", "templates/typescript/tests", "tests/gate/kit/template_languages.py", "tests/gate/kit/template_languages_typescript.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py", "tests/gate/kit/testkit/template.py", "tests/lib/prepared.py"]
+
+# Proven by its tagged test tests/qc-escapes.sh (`octo-feather-qc` started with a Linear key on a Linear target, the
+# judge stand-in's Linear read through the testkit's linear refused, the key's re-entry failing the sandbox proof): no
+# command, the gate's capture of that test is the record. Covers: that item's coverage (covers.py run_items).
+[demo."remote#acceptance-linear-key-qc"]
+covers = ["scripts/check-gate-free", "scripts/eval_grading.py", "scripts/kit_env.py", "scripts/lane_commits.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox", "scripts/octo-feather-scratch", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "tests/gate/kit/qc_sections.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/install_check.py", "tests/gate/kit/testkit/jsonwalk.py", "tests/gate/kit/testkit/linear.py", "tests/gate/kit/testkit/qc.py", "tests/gate/kit/testkit/qc_box.py"]
+
+# Proven by its tagged test tests/check-refs.sh (`just check-refs` and `just check` on a git copy of the kit, a planted
+# retired word, a Claude instruction file and a Codex projection): no command, the gate's capture of that test is the
+# record (quality spec #qc-capture).
+[demo."overview#acceptance-retired-words"]
+covers = ["justfile", "scripts/check-refs", "scripts/check_rules.py"]
+
+[demo."overview#acceptance-pi-only"]
+covers = ["justfile", "scripts/check-refs", "scripts/check_rules.py"]
+
+# Proven by its tagged test tests/gate-no-model.sh (`just check` on a copy of the kit's justfile wired to qa, or to qc
+# through two recipes): no command, the gate's capture of that test is the record.
+[demo."quality#acceptance-gate-no-model"]
+covers = ["justfile", "scripts/check-gate-free"]
+
+# Proven by its tagged test tests/check-decision-log.sh (`just check` on a git copy of the kit, a planted log line
+# missing why): no command, the gate's capture of that test is the record.
+[demo."quality#acceptance-decision-log-schema"]
+covers = ["justfile", "schemas/decision-log.schema.json", "scripts/check-decision-log", "scripts/decision_log.py"]
+
+# Proven by its tagged test tests/gate-faults.sh (`just check` on a git copy of the kit, scratch specs with a missing,
+# extra, duplicated and PR-less built id, an unlogged change, calls with empty and missing evidence): no command, the
+# gate's capture of that test is the record.
+[demo."issue-lifecycle#acceptance-status-check"]
+covers = ["justfile", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py"]
+
+[demo."issue-lifecycle#acceptance-call-guard"]
+covers = ["justfile", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py"]
+
+[demo."issue-lifecycle#acceptance-call-evidence"]
+covers = ["justfile", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py"]
+
+# Proven by its tagged test tests/gate-faults.sh (`just check` on a git copy of the kit, role files with an unknown
+# key, the reviewer in the implementer's family, an unresolved skill, an unlisted model): no command, the gate's
+# capture of that test is the record.
+[demo."roles#acceptance-unknown-key"]
+covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
+
+[demo."roles#acceptance-family-guard"]
+covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
+
+[demo."roles#acceptance-unresolved-skill"]
+covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
+
+[demo."roles#acceptance-unknown-model"]
+covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
