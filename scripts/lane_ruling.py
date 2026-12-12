@@ -12,7 +12,7 @@ import sys
 
 import tracker_calls
 from lane_cli import Refuse, director_only, gh, pr_number, pr_view, take_repo
-from post_merge import merge_lane, take_opt
+from post_merge import lanes_dir, merge_lane, take_opt
 
 SHA = tracker_calls.SHA
 NOTHING = "no comment posted"
@@ -73,7 +73,14 @@ def cmd_ruling(args: list[str]) -> int:
     pr, head = pr_number(args[0]), args[1].lower()
     words = words_of(said)
     director_only("records an owner's ruling", NOTHING)
-    lane, rec = merge_lane(pr, NOTHING)
+    lane, rec, spec = merge_lane(pr, NOTHING)
+    if spec is not None:  # a spec PR (#1614) has no lane issue: refused as no lane record
+        msg = (
+            f"no open lane record in {lanes_dir()} has pr = {pr} "
+            f"(PR #{pr} is spec PR {spec.slug}): set `pr = {pr}` in the lane's record "
+            f"(octo-feather-lane --help, report), then rerun; {NOTHING}"
+        )
+        raise Refuse(msg)
     where = repo or (str(rec["repository"]) if isinstance(rec.get("repository"), str) else None)
     full, url = on_pr(pr, head, where)
     key = tracker_calls.parent_key(str(rec["issue"]), err=Refuse)
@@ -108,7 +115,9 @@ HELP = {
 `ruling` (issue 1619; issue-lifecycle #gates-tier-ruling) runs only in the director's pane, as relay
 (above): else it refuses, `only the director records an owner's ruling`, no comment posted. The
 owner's words: --words TEXT, or --words - and the words on standard input; none or blank refuses.
-The open lane record whose `pr` is PR names the lane and its `issue` (merge's rule above). HEAD (7
+The open lane record whose `pr` is PR names the lane and its `issue` (merge's rule above); a PR
+only a spec PR record matches is refused as no open lane record, `(PR #<n> is spec PR <slug>)`
+added, before any gh call. HEAD (7
 to 40 hex) must be on PR: `gh pr view PR` reads its head, and GitHub's compare of HEAD with it (`gh
 api repos/<repo>/compare/HEAD...<PR head>`, --repo, else the lane record's `repository`, else this
 checkout's) reads identical or ahead (HEAD is the PR's head or reached from it); else it refuses

@@ -1,0 +1,33 @@
+# octo-feather-1405: https://github.com/0xTomDaniel/octo-feather/pull/1405 (spec/prototyping)
+start 9d8d14d6d68057da2cb2b34b28b5bfdccf8beca6 (the PR's commit before its status commit)
+main  e8f98031ff940b21da82ad0838f6be6d2eaba190 (the merge base of the start and the main the PR merged into)
+rows  docs/specs/roles.spec.html at bfef2f428571; docs/specs/skills.spec.html at bfef2f428571; docs/specs/index.spec.html at bfef2f428571; docs/specs/prototyping.spec.html at a5f7afbd4bb5; docs/specs/issue-lifecycle.spec.html at a5f7afbd4bb5
+after the start on the PR: 5945c5392469, e166a07046c5, fad346e8d458
+
+## before (<DIR>/octo-feather-1405/kit-before/scripts/octo-feather-spec-pr): exit 1
+overlap: ok #1575 gh1527 clean (trial merge with HEAD, not acted on)
+overlap: ok #1583 gh1566 clean (trial merge with HEAD, not acted on)
+overlap: ok #1600 gh1596 clean (trial merge with HEAD, not acted on)
+overlap: ok #1604 gh1586 clean (trial merge with HEAD, not acted on)
+overlap: ok #1610 gh1535 clean (trial merge with HEAD, not acted on)
+accepted: ok docs/specs/index.spec.html at bfef2f428571 (owner Accept 2026-11-26T03:44:12.861Z, id spec:prototyping:octo-feather::docs/specs/index.spec.html)
+accepted: ok docs/specs/issue-lifecycle.spec.html at a5f7afbd4bb5 (owner Accept 2026-12-02T00:34:56.145Z, id spec:prototyping:octo-feather::docs/specs/issue-lifecycle.spec.html)
+accepted: ok docs/specs/prototyping.spec.html at a5f7afbd4bb5 (owner Accept 2026-12-02T00:34:08.115Z, id spec:prototyping:octo-feather::docs/specs/prototyping.spec.html)
+accepted: ok docs/specs/roles.spec.html at bfef2f428571 (owner Accept 2026-11-26T03:46:06.622Z, id spec:prototyping:octo-feather::docs/specs/roles.spec.html)
+accepted: ok docs/specs/skills.spec.html at bfef2f428571 (owner Accept 2026-11-26T03:44:37.063Z, id spec:prototyping:octo-feather::docs/specs/skills.spec.html)
+spec: refused: commit a5f7afbd4bb5 after the accepted one changes docs/adr/0032-exploration-code-is-written-before-accept-and-reaches-main-only-by-promotion.md, docs/specs/issue-lifecycle.spec.html, docs/specs/prototyping.spec.html; fix: move it off the branch: the spec PR adds only the status file
+
+
+## after (~/src/octo-feather-gh1612-1613/scripts/octo-feather-spec-pr): exit 1
+overlap: ok #1575 gh1527 clean (trial merge with HEAD, not acted on)
+overlap: ok #1583 gh1566 clean (trial merge with HEAD, not acted on)
+overlap: ok #1600 gh1596 clean (trial merge with HEAD, not acted on)
+overlap: ok #1604 gh1586 clean (trial merge with HEAD, not acted on)
+overlap: ok #1610 gh1535 clean (trial merge with HEAD, not acted on)
+accepted: ok docs/specs/index.spec.html at bfef2f428571 (owner Accept 2026-11-26T03:44:12.861Z, id spec:prototyping:octo-feather::docs/specs/index.spec.html)
+accepted: ok docs/specs/issue-lifecycle.spec.html at a5f7afbd4bb5 (owner Accept 2026-12-02T00:34:56.145Z, id spec:prototyping:octo-feather::docs/specs/issue-lifecycle.spec.html)
+accepted: ok docs/specs/prototyping.spec.html at a5f7afbd4bb5 (owner Accept 2026-12-02T00:34:08.115Z, id spec:prototyping:octo-feather::docs/specs/prototyping.spec.html)
+accepted: ok docs/specs/roles.spec.html at bfef2f428571 (owner Accept 2026-11-26T03:46:06.622Z, id spec:prototyping:octo-feather::docs/specs/roles.spec.html)
+accepted: ok docs/specs/skills.spec.html at bfef2f428571 (owner Accept 2026-11-26T03:44:37.063Z, id spec:prototyping:octo-feather::docs/specs/skills.spec.html)
+spec: ok docs/specs/index.spec.html identical to the accepted commit bfef2f428571
+spec: refused: docs/specs/issue-lifecycle.spec.html in HEAD differs from its accepted commit a5f7afbd4bb5; fix: restore its accepted text (git checkout a5f7afbd4bb5 -- docs/specs/issue-lifecycle.spec.html, then commit it), or the owner accepts the page as it is now, then rerun

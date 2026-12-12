@@ -14,6 +14,8 @@ logging each call (its request as testkit/gh.py's log line), these ran on 2026-1
   foreign  `ruling 89 <F, 12 hex> --words "merge 89"`: refused, GitHub's compare diverged
   unknown  `ruling 89 deadbeef0123 --words "merge 89"`: refused, GitHub's compare 404
 Each scenario rebuilds that state and replays its group; the clock stands at the minute recorded.
+ruling_spec_pr_refused needs no gh answer: PR 89 matched by a spec PR record alone (#1614's
+merge_lane fallback) is refused before any gh call.
 """
 
 from __future__ import annotations
@@ -131,5 +133,26 @@ def ruling_post_refused(s: Scratch) -> None:
     assert s.gh.log() == [], s.gh.log()
 
 
+def ruling_spec_pr_refused(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-ruling-post-refused: PR 89 with no open lane record, only an
+    open spec PR record (spec-prs/gh1612-ruling.toml), is refused as no open lane record, naming
+    the spec PR; no gh call, no comment asked for."""
+    w = World(s)
+    st = s.root / "xdg" / "octo-feather"
+    (st / "lanes" / "gh88.toml").unlink()
+    (st / "spec-prs").mkdir()
+    (st / "spec-prs" / "gh1612-ruling.toml").write_text(
+        f'slug = "gh1612-ruling"\npr = {PR}\nrepository = "{REPO}"\nbranch = "spec/gh1612-ruling"\n'
+        f'head = "{J2}"\nopened_at = "{AT}"\nsupervisor = ""\n'
+    )
+    r = w.ruling("posted", J2[:12], want=1)
+    assert f"no open lane record in {st / 'lanes'} has pr = {PR}" in r.err, r.err
+    assert "spec PR gh1612-ruling" in r.err, r.err
+    assert "no comment posted" in r.err, r.err
+    assert "Traceback" not in r.err, r.err
+    assert s.gh.log() == [], s.gh.log()
+    assert r.out == "", r.out
+
+
 if __name__ == "__main__":
-    main(ruling_posted, ruling_post_refused)
+    main(ruling_posted, ruling_post_refused, ruling_spec_pr_refused)

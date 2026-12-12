@@ -46,7 +46,7 @@ import tomllib
 ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
-            "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
+            "spec-pr-merge", "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
             "prototype-compare", "prototype-call", "scratch-roots")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
@@ -5119,8 +5119,9 @@ def drive_spec_pr(f: Feature) -> None:
     #58 on base gh275-ci, a status-only push and the rerun that closes and reopens it once) replayed: origin a bare
     repo holding every ref of the bundle (refs/pull/N/head as GitHub served them), its main the one each demo found, the
     owner's Accept as the demo's in a scratch Spec Chat state, the demo's commit identity and dates, the testkit's gh
-    first on PATH answering only the demo's recorded gh calls, unmodified; last the prototype demo (PR #81, its strip;
-    spec_pr_prototype). Cases: features/spec-pr.md."""
+    first on PATH answering only the demo's recorded gh calls, unmodified; then the prototype demo (PR #81, its strip;
+    spec_pr_prototype); last Spec Chat #25's shape, pages accepted at two commits (spec_pr_pages). Cases:
+    features/spec-pr.md."""
     kit = Path(f.s.repo)
     rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
     side = "hu" + "man"  # Spec Chat's owner side of a spool (scripts/octo-feather-accepted SPOOL_SIDE)
@@ -5272,6 +5273,7 @@ def drive_spec_pr(f: Feature) -> None:
             f.obs(name, "spec-diff", git(w, "diff", at, "HEAD", "--", SPEC_PR_SPEC))
             f.obs(name, "published", pub)
             f.obs(name, "main", git(o, "rev-parse", "main"))
+            f.obs(name, "cwd", os.path.realpath(w))
 
             def ran(r: Case, branch: str = branch, at: str = at, writes: tuple[str, ...] = writes, line: str = line) -> bool:
                 after = [x.split(" ") for x in r.o["after"].splitlines()]
@@ -5283,11 +5285,547 @@ def drive_spec_pr(f: Feature) -> None:
                         and all(x.startswith(f"pr create --base main --head {branch} ") and f"commit {at}." in x
                                 for x in made if x.startswith("pr create"))
                         and r.out.startswith("overlap: ok #44 gh275-other conflicts in ")
+                        and r.out.splitlines()[-1].startswith("next: name the PR's supervisor: octo-feather-start --spec-pr ")
+                        and r.out.splitlines()[-1].endswith(f" --cwd {r.o['cwd']}")
                         and not [x for x in calls if x.startswith("issue ")])
             f.check(name, ran)
     spec_pr_prototype(f, sc, base, side, tape, accept)
+    spec_pr_pages(f, sc, base, store, tape)
     f.env, f.pre = {}, []
     say(f"spec-pr evidence: {f.d}")
+
+
+def drive_spec_pr_merge(f: Feature) -> None:
+    """A spec PR merged by the lane's commands (#1614; issue-lifecycle #gates-merge), offline, as
+    tests/gate/kit/spec_pr_merge.py drives it: octo-feather-spec-pr writes its record (lane_cli.SpecPrs), the
+    supervisor's `## Merge ask` section goes on the body (gh pr edit), then merge, relay, merge again and digest
+    (each one's rule: octo-feather-lane --help). The testkit's gh
+    first on PATH answers only the realcase recordings (spec-pr-merge-<case>.json, a list per phase), the testkit's
+    Herdr stand-in holds the director, lane gh8's supervisor and the spec PR's. Cases: features/spec-pr-merge.md."""
+    kit = Path(f.s.repo)
+    tk = kit / "tests" / "gate" / "kit" / "testkit"
+    rec, repo = tk / "recordings", "0xTomDaniel/octo-feather-realcase"
+    sc = RUN_DIR / "scratch" / "spec-pr-merge"
+    shutil.rmtree(sc, ignore_errors=True)
+    (sc / "bin").mkdir(parents=True)
+    (sc / "bin" / "gh").symlink_to(tk / "gh.py")
+    (sc / "bin" / "herdr").symlink_to(tk / "herdr.py")
+    store = sc / "gh"
+    store.mkdir()
+    assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
+    sup = {"OCTO_FEATHER_ROLE": "supervisor", "OCTO_FEATHER_PARENT": "w9:p99", "HERDR_PANE_ID": "zt1:p1",
+           "HERDR_WORKSPACE_ID": "zt1"}
+    director = {"HERDR_PANE_ID": "w9:p99", "HERDR_WORKSPACE_ID": "w9"}
+
+    def phases(case: str) -> dict[str, list[dict[str, object]]]:
+        """The case's recordings, validated once: an object of phase lists of {request, out, err, exit, source}."""
+        raw: object = json.loads((rec / f"spec-pr-merge-{case}.json").read_text())
+        msg = f"spec-pr-merge-{case}.json: no object of phase lists of recordings"
+        if not isinstance(raw, dict):
+            raise TypeError(msg)
+        out: dict[str, list[dict[str, object]]] = {}
+        for phase, calls in cast("dict[str, object]", raw).items():
+            if not isinstance(calls, list):
+                raise TypeError(msg)
+            got = [cast("dict[str, object]", c) for c in cast("list[object]", calls) if isinstance(c, dict)]
+            if len(got) != len(cast("list[object]", calls)) or any(
+                    set(c) != {"request", "out", "err", "exit", "source"} for c in got):
+                raise TypeError(msg)
+            out[phase] = got
+        return out
+
+    def tape(calls: list[dict[str, object]]) -> None:
+        (store / "tape.json").write_text(json.dumps(calls))
+        (store / "log").write_text("")
+
+    def world(d: Path) -> dict[str, str]:
+        """D's state dir made the merge's world; the environment its cases run in."""
+        top = d / "xdg" / "octo-feather"
+        (top / "lanes").mkdir(parents=True, exist_ok=True)
+        (top / "director.toml").write_text('pane = "w9:p99"\n')
+        (top / "lanes" / "gh8.toml").write_text(f'supervisor = "zt2:p1"\nrepository = "{repo}"\nissue = "gh8"\n'
+                                                'goal = "g"\nstarted_at = "2026-12-08T00:00:00Z"\n')
+        (d / "herdr").mkdir()
+        agents = {p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0], "tab_id": f"{p.split(':')[0]}:t1",
+                      "agent_status": "idle", "ready_at": 0}
+                  for p, n in (("w9:p99", "director"), ("zt2:p1", "gh8"), ("zt1:p1", "spec"))}
+        (d / "herdr" / "agents.json").write_text(json.dumps(agents))
+        git(d, "init", "-q", str(d / "kit"))
+        git(d / "kit", "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather")
+        return {"PATH": f"{sc / 'bin'}:{assets}:{os.environ.get('PATH', '')}", "FAKE_GH": str(store),
+                "GH_TOKEN": "verify-token", "FAKE_HERDR": str(d / "herdr"), "XDG_STATE_HOME": str(d / "xdg"),
+                "HERDR_SESSION": "", "OCTO_FEATHER_KIT_INSTALL": str(d / "kit"), "OCTO_FEATHER_CI_INTERVAL": "0",
+                "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto",
+                "GIT_CONFIG_VALUE_0": "false", "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false",
+                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+                "GIT_COMMITTER_EMAIL": "t@example.com"}
+
+    def git(at: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
+                              env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"})).stdout.strip()
+
+    def edit(calls: list[dict[str, object]], cwd: Path) -> None:
+        """The supervisor's section on the body: the recorded `gh pr edit N --body-file -`, as it ran."""
+        req = str(calls[0]["request"])
+        body = json.loads(req.split(" --body-file ", 1)[1].rsplit(" -R ", 1)[0])
+        subprocess.run(["gh", "pr", "edit", req.split()[2], "--body-file", "-", "-R", repo], input=body, check=True,
+                       capture_output=True, text=True, cwd=cwd, env=case_env(f.env))
+
+    def told(d: Path) -> str:
+        p = d / "herdr" / "prompts"
+        return p.read_text() if p.exists() else ""
+
+    def preload(at: Path, case: str) -> str:
+        git(at, "fetch", "-q", str(rec / f"spec-pr-merge-{case}-merged.bundle"), "merged:refs/github/merged")
+        return git(at, "rev-parse", "refs/github/merged")
+
+    def ended(r: Case, slug: str, pr: int) -> bool:
+        """Every step ok (5 skipped), the record archived, gh8 told from the routine of spec PR SLUG, the director
+        told the end once."""
+        lines = r.out.splitlines()
+        steps = all(any(x.startswith(f"step {n} {name}: {'skipped' if n == 5 else 'ok'}: ") for x in lines)
+                    for n, name in enumerate(("merged", "main CI", "kit refresh", "checkout", "coverage map",
+                                              "stale agents", "tell supervisors", "teardown"), 1))
+        prompts = r.o["told"].splitlines()
+        return (steps and f"spec PR {slug}: record archived to " in r.out and r.o["archived"] == str(pr)
+                and r.o["open"] == "gone"
+                and sum(x.startswith("zt2:p1\tmain moved to ") and x.endswith(f"(from the post-merge routine of spec PR {slug})")
+                        for x in prompts) == 1
+                and sum(x.startswith(f"w9:p99\tspec PR {slug} merged: PR #{pr} merged as ") for x in prompts) == 1)
+
+    def after(name: str, d: Path, slug: str, pr: int) -> None:
+        top = d / "xdg" / "octo-feather" / "spec-prs"
+        f.obs(name, "told", told(d))
+        arch = top / "archive" / f"{slug}-{pr}.toml"
+        f.obs(name, "archived", str(tomllib.loads(arch.read_text())["pr"]) if arch.exists() else "")
+        f.obs(name, "open", "left" if (top / f"{slug}.toml").exists() else "gone")
+        f.obs(name, "gh-calls", (store / "log").read_text())
+
+    # The Spec Chat #25 shaped spec PR, realcase #90 on live-loop-base (tier 3: an owner decision in its section).
+    ll = sc / "ll"
+    subprocess.run([str(kit / "tests" / "fixtures" / "spec-pr" / "build_live_loop.py"), str(ll)], check=True,
+                   capture_output=True, text=True, env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"}))
+    w, spec = ll / "w", ll / "spec"
+    (ll / "notes.md").write_text("Build notes (the shaper's, not spec text): the live-loop fixture of #1613.\n")
+    date = "1796700000 +0000"
+    f.env = world(ll) | {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+    live = json.loads((rec / "spec-pr-live-loop.json").read_text())
+    tape([r for r in live if not str(r["request"]).startswith(("api repos/{owner}/{repo}/actions/workflows", "run "))]
+         + json.loads((rec / "spec-pr-no-workflows.json").read_text()))
+    f.pre = ["env", "-C", str(w)]
+    f.run("published", "octo-feather-spec-pr", "--notes", str(ll / "notes.md"))
+    head = git(w, "rev-parse", "HEAD")
+    rec_path = ll / "xdg" / "octo-feather" / "spec-prs" / "live-loop.toml"
+    f.obs("published", "record", rec_path.read_text() if rec_path.exists() else "")
+    f.check("published", lambda r: r.code == 0 and f"pr: ok record {rec_path} (#90 at {head[:12]} in {repo}, written)"
+            in r.out and {k: v for k, v in tomllib.loads(r.o["record"]).items() if k != "opened_at"}
+            == {"slug": "live-loop", "pr": 90, "repository": repo, "branch": "spec/live-loop", "head": head,
+                "supervisor": ""})
+    git(w, "checkout", "-q", "live-loop-base")
+    git(w, "worktree", "add", "-q", str(spec), "spec/live-loop")
+    m = preload(w, "live-loop")
+    ph = phases("live-loop")
+    tape([c for p in ("edit", "refused", "relay", "merge", "rerun") for c in ph[p]])
+    edit(ph["edit"], spec)
+    f.pre = ["env", "-C", str(spec)]
+    f.env |= sup
+    f.run("refused", "octo-feather-lane", "merge", "90", head[:12], "--repo", repo)
+    f.check("refused", lambda r: r.code == 1 and "its merge waits for the owner, and no relay of its merge is on record"
+            in r.err and "nothing merged, PR #90 stays open" in r.err)
+    f.env |= director
+    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
+        f.env.pop(k)
+    f.run("relayed", "octo-feather-lane", "relay", "90", head[:12], "--repo", repo)
+    f.check("relayed", lambda r: r.code == 0 and r.out.startswith(f"relayed: PR #90 at head {head[:12]} (spec PR live-loop)"))
+    f.env |= sup
+    f.run("merged", "octo-feather-lane", "merge", "90", head[:12], "--repo", repo)
+    f.check("merged", lambda r: r.code == 1 and r.out.splitlines()[:2] == [
+        f"merged: PR #90 at head {head[:12]} (spec PR live-loop)", "done: skipped: a spec PR has no parent issue"]
+        and f"step 4 checkout: stopped: checkout {w} is dirty" in r.out)
+    for review in sorted((w / "docs" / "specs").glob("*.review")):
+        shutil.move(review, spec / "docs" / "specs" / review.name)
+    f.env |= director
+    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
+        f.env.pop(k)
+    f.pre = ["env", "-C", str(w)]
+    f.run("resumed", "octo-feather-lane", "post-merge", "90", head[:12], "--lane", "spec-live-loop", "--repo", repo)
+    after("resumed", ll, "live-loop", 90)
+    f.obs("resumed", "checkout", git(w, "rev-parse", "HEAD"))
+    f.check("resumed", lambda r: r.code == 0 and ended(r, "live-loop", 90) and r.o["checkout"] == m
+            and r.o["gh-calls"].splitlines() == [str(c["request"]) for p in ("edit", "refused", "relay", "merge", "rerun")
+                                                 for c in ph[p]])
+
+    # A small spec PR into realcase main, #91 (tier 1, waiting for the director's order), and the digest.
+    mn = sc / "mn"
+    subprocess.run([sys.executable, str(kit / "tests" / "fixtures" / "spec-pr" / "build_main_spec.py"), str(mn),
+                    str(rec / "spec-pr-merge-main.bundle")], check=True, capture_output=True, text=True,
+                   env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"}))
+    d, spec = mn / "director", mn / "spec"
+    date = "1796800000 +0000"
+    f.env = world(mn) | {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+    ph = phases("main")
+    order = ("publish", "edit", "refused", "relay", "merge")
+    tape([c for p in order for c in ph[p]])
+    f.pre = ["env", "-C", str(spec)]
+    page = "docs/specs/gh1614-merge/gh1614-merge.spec.html"
+    f.run("main-published", "octo-feather-spec-pr", page)
+    head = git(spec, "rev-parse", "HEAD")
+    f.check("main-published", lambda r: r.code == 0 and f"(#91 at {head[:12]} in {repo}, written)" in r.out)
+    m = preload(d, "main")
+    edit(ph["edit"], spec)
+    f.env |= sup
+    f.run("main-refused", "octo-feather-lane", "merge", "91", head[:12], "--repo", repo)
+    f.check("main-refused", lambda r: r.code == 1 and "its merge waits for the director's order (PR #44: " in r.err)
+    f.env |= director
+    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
+        f.env.pop(k)
+    f.run("main-relayed", "octo-feather-lane", "relay", "91", head[:12], "--repo", repo)
+    f.check("main-relayed", lambda r: r.code == 0)
+    f.env |= sup
+    f.run("main-merged", "octo-feather-lane", "merge", "91", head[:12], "--repo", repo)
+    after("main-merged", mn, "gh1614-merge", 91)
+    f.obs("main-merged", "checkout", git(d, "rev-parse", "HEAD"))
+    f.check("main-merged", lambda r: r.code == 0 and ended(r, "gh1614-merge", 91) and r.o["checkout"] == m
+            and f"step 2 main CI: ok: 1 push run on {m[:12]} concluded success: " in r.out
+            and r.o["gh-calls"].splitlines() == [str(c["request"]) for p in order for c in ph[p]])
+    tape(ph["digest"])
+    f.env |= director
+    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
+        f.env.pop(k)
+    f.pre = ["env", "-C", str(d)]
+    f.run("digest", "octo-feather-lane", "digest", "2026-12-08", "--repo", repo)
+    f.check("digest", lambda r: r.code == 0 and "tier not recorded" not in r.out and any(
+        x.startswith("#91 spec: gh1614-merge (tier 1, merged 10:49Z, on the director's relay ") for x in r.out.splitlines()))
+
+    # #1615's end states: spec gh1615-ends into realcase main, PRs #92 (closed), #93 (superseded by #94) and #94 (its
+    # head moved after the relay), the recording's ends case.
+    spec_pr_merge_ends(f, git, world, tape, phases, edit, sc, rec, sup, director)
+    # #1616: the spec PR's supervisor named by octo-feather-start --spec-pr, refused while it lives, replaced once gone,
+    # and its space closed by the merge's teardown unit, in a world of its own (#91 again).
+    spec_pr_merge_named(f, git, world, tape, phases, edit, sc, rec, director)
+
+
+def spec_pr_merge_named(f: Feature, git: Callable[..., str], world: Callable[[Path], dict[str, str]],  # noqa: PLR0913, PLR0917
+                        tape: Callable[[list[dict[str, object]]], None],
+                        phases: Callable[[str], dict[str, list[dict[str, object]]]],
+                        edit: Callable[[list[dict[str, object]], Path], None], sc: Path, rec: Path,
+                        director: dict[str, str]) -> None:
+    """The spec-pr-merge `named-*` cases (features/spec-pr-merge.md; #1616), as tests/gate/kit/spec_pr_start.py
+    drives them: realcase #91 published again (spec-pr-merge-main.json), its supervisor named by `octo-feather-start
+    --spec-pr` from the director's pane, then relayed and merged by that supervisor, its teardown unit closing its
+    space. The testkit's systemd stand-in as busctl, systemctl and systemd-run (herdr-spawn's scope, the teardown
+    unit), first on this world's PATH alone.
+
+    Prior art (#1616 review B1; quality #acceptance-prior-art-extends): these cases add no runner machinery: each runs
+    through this helper's existing Feature.run, obs and check, as every other drive does. pytest (the kit pins 9.1.1
+    in uv.lock; 9.2.0 is the latest, 2026-10-27; MIT, about 1G downloads a month) already runs the same behaviour as
+    the gate's tagged tests (tests/gate/kit/spec_pr_start.py). It cannot take this drive's place: the drive is the
+    skill's user-path proof (quality #verify-skill-what). It runs under the box's python3 with the standard library
+    only (../SKILL.md), outside the kit's uv environment, and writes per-case .cmd, .stdout, .stderr, .exit, .files,
+    .kit-status and .obs files, summary.txt and an octo-feather-evidence record, none of which pytest's reports
+    hold. So the extension stays in the helper."""
+    repo, slug = "0xTomDaniel/octo-feather-realcase", "gh1614-merge"
+    name, tk = f"spec-{slug}", Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit"
+    sp = sc / "sp"
+    subprocess.run([sys.executable, str(Path(f.s.repo) / "tests" / "fixtures" / "spec-pr" / "build_main_spec.py"),
+                    str(sp), str(rec / "spec-pr-merge-main.bundle")], check=True, capture_output=True, text=True,
+                   env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"}))
+    (sp / "bin").mkdir()
+    for s in ("busctl", "systemctl", "systemd-run"):
+        (sp / "bin" / s).symlink_to(tk / "systemd.py")
+    d, spec, log = sp / "director", sp / "spec", sp / "systemd.log"
+    date = "1796800000 +0000"
+    f.env = world(sp) | {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "FAKE_SYSTEMD_LOG": str(log)}
+    f.env["PATH"] = f"{sp / 'bin'}:{f.env['PATH']}"
+    subprocess.run([str(Path(f.s.repo) / "scripts" / "pi-role"), "--set-identity", "t", "t@t"], check=True,
+                   capture_output=True, env=case_env(f.env))
+    ph = phases("main")
+    order = ("publish", "edit", "relay", "merge")
+    tape([c for p in order for c in ph[p]])
+    top = sp / "xdg" / "octo-feather"
+    path = top / "spec-prs" / f"{slug}.toml"
+
+    def herdr(*args: str) -> str:
+        return subprocess.run(["herdr", *args], check=True, capture_output=True, text=True,
+                              env=case_env(f.env)).stdout
+
+    def seen(case: str) -> None:
+        """Herdr's workspaces labelled NAME, its agents ({pane: [name, workspace]}), the record and the prompts,
+        after CASE; Herdr's answer and the stand-in's agents.json validated once (TypeError naming the shape)."""
+        got: object = json.loads(herdr("workspace", "list"))
+        res = cast("dict[str, object]", got).get("result") if isinstance(got, dict) else None
+        each = cast("dict[str, object]", res).get("workspaces") if isinstance(res, dict) else None
+        ws: list[tuple[str, str]] = []
+        for x in cast("list[object]", each) if isinstance(each, list) else [None]:
+            d = cast("dict[str, object]", x) if isinstance(x, dict) else {}
+            wid, label = d.get("workspace_id"), d.get("label")
+            if not isinstance(wid, str) or not isinstance(label, str):
+                msg = f"herdr workspace list: no result.workspaces of id and label strings: {got}"
+                raise TypeError(msg)
+            ws.append((wid, label))
+        f.obs(case, "spaces", json.dumps([wid for wid, label in ws if label == name]))
+        raw: object = json.loads((sp / "herdr" / "agents.json").read_text())
+        ag: dict[str, list[str]] = {}
+        for p, a in cast("dict[str, object]", raw).items() if isinstance(raw, dict) else [("", None)]:
+            d = cast("dict[str, object]", a) if isinstance(a, dict) else {}
+            who, where = d.get("name"), d.get("workspace_id")
+            if not isinstance(who, str) or not isinstance(where, str):
+                msg = f"agents.json: no object of agents with name and workspace_id strings: {raw}"
+                raise TypeError(msg)
+            ag[p] = [who, where]
+        f.obs(case, "agents", json.dumps(ag))
+        f.obs(case, "record", path.read_text() if path.exists() else "")
+        p = sp / "herdr" / "prompts"
+        f.obs(case, "told", p.read_text() if p.exists() else "")
+
+    def pane_of(r: Case) -> str:
+        return dict(w.split("=", 1) for w in r.out.split() if "=" in w).get("pane", "")
+
+    def named(r: Case, head: str) -> bool:
+        """R started one supervisor: printed its pane and space, Herdr's one workspace NAME holds it alone, the record
+        names it, its one prompt the pointer."""
+        pane = pane_of(r)
+        space = pane.split(":", 1)[0]
+        agents = json.loads(r.o["agents"])
+        rec_ = tomllib.loads(r.o["record"]) if r.o["record"] else {}
+        pointer = [x for x in r.o["told"].splitlines() if x.startswith(f"{pane}\t")]
+        return (r.code == 0 and f"supervisor {pane} in space {name} ({space}); record {path}" in r.out
+                and json.loads(r.o["spaces"]) == [space]
+                and [p for p, a in agents.items() if a[1] == space] == [pane]
+                and agents[pane][0] == name and rec_.get("supervisor") == pane and len(pointer) == 1
+                and f"octo-feather-lane merge 91 {head}" in pointer[0] and "merge-ask" in pointer[0])
+
+    f.env |= director
+    f.pre = ["env", "-C", str(spec)]
+    f.run("named-none", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
+    f.check("named-none", lambda r: r.code == 66 and "has pr = 91 (none): nothing started" in r.err
+            and "octo-feather-spec-pr" in r.err)
+    f.run("named-published", "octo-feather-spec-pr", f"docs/specs/{slug}/{slug}.spec.html")
+    head = git(spec, "rev-parse", "HEAD")
+    f.check("named-published", lambda r: r.code == 0 and f"(#91 at {head[:12]} in {repo}, written)" in r.out)
+    f.run("named", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
+    seen("named")
+    f.check("named", lambda r: named(r, head))
+    pane = dict(w.split("=", 1) for w in (f.d / "named.stdout").read_text().split() if "=" in w).get("pane", "")
+    f.run("named-again", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
+    f.check("named-again", lambda r: r.code == 73 and f"has a live supervisor: {pane} (Herdr agent {name}" in r.err
+            and "nothing started" in r.err)
+    subprocess.run(["herdr-close", pane], check=True, capture_output=True, env=case_env(f.env))  # it gone from Herdr
+    f.run("named-replaced", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
+    seen("named-replaced")
+    f.check("named-replaced", lambda r: named(r, head) and pane_of(r) != pane)
+    pane = dict(w.split("=", 1) for w in (f.d / "named-replaced.stdout").read_text().split() if "=" in w)["pane"]
+    space = pane.split(":", 1)[0]
+    git(d, "fetch", "-q", str(rec / "spec-pr-merge-main-merged.bundle"), "merged:refs/github/merged")
+    edit(ph["edit"], spec)
+    f.run("named-relayed", "octo-feather-lane", "relay", "91", head[:12], "--repo", repo)
+    f.check("named-relayed", lambda r: r.code == 0)
+    f.env |= {"OCTO_FEATHER_ROLE": "supervisor", "OCTO_FEATHER_PARENT": "w9:p99", "HERDR_PANE_ID": pane,
+              "HERDR_WORKSPACE_ID": space}
+    f.run("named-merged", "octo-feather-lane", "merge", "91", head[:12], "--repo", repo)
+    f.check("named-merged", lambda r: r.code == 0 and f"step 8 teardown: pending: spec PR {slug}: record archived to "
+            in r.out and f"supervisor {pane}'s space {space} runs this routine: its teardown unit closes it" in r.out
+            and f"teardown: started unit octo-feather-teardown-{name} " in r.out)
+    with Path(f"{log}.octo-feather-teardown-{name}.lock").open("a") as held:  # the unit's end (systemd.py)
+        fcntl.flock(held, fcntl.LOCK_EX)
+    f.env |= director
+    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
+        f.env.pop(k)
+    f.pre = ["env", "-C", str(d)]
+    f.run("named-torn-down", "octo-feather-lane", "post-merge", "--lane", name)
+    seen("named-torn-down")
+    f.obs("named-torn-down", "gh-calls", (sc / "gh" / "log").read_text())
+    f.check("named-torn-down", lambda r: r.code == 0 and f"supervisor {pane}'s space {space} closed" in r.out
+            and "step 8 teardown: ok at " in r.out and json.loads(r.o["spaces"]) == []
+            and pane not in json.loads(r.o["agents"])
+            and sum(x.startswith(f"w9:p99\tspec PR {slug} merged: ") and x.endswith(f"space {space} closed")
+                    for x in r.o["told"].splitlines()) == 1
+            and r.o["gh-calls"].splitlines() == [str(c["request"]) for p in order for c in ph[p]])
+
+
+def spec_pr_merge_ends(f: Feature, git: Callable[..., str], world: Callable[[Path], dict[str, str]],  # noqa: PLR0913, PLR0917
+                       tape: Callable[[list[dict[str, object]]], None],
+                       phases: Callable[[str], dict[str, list[dict[str, object]]]],
+                       edit: Callable[[list[dict[str, object]], Path], None], sc: Path, rec: Path, sup: dict[str, str],
+                       director: dict[str, str]) -> None:
+    """The spec-pr-merge `ends-*` cases (features/spec-pr-merge.md; #1615): the spec PR record's end states, as
+    tests/gate/kit/spec_pr_merge.py end_states drives them, gh replaying spec-pr-merge-ends.json in its world
+    (build_main_spec.py from spec-pr-merge-ends.bundle, slug gh1615-ends)."""
+    repo, slug = "0xTomDaniel/octo-feather-realcase", "gh1615-ends"
+    en = sc / "en"
+    subprocess.run([sys.executable, str(Path(f.s.repo) / "tests" / "fixtures" / "spec-pr" / "build_main_spec.py"),
+                    str(en), str(rec / "spec-pr-merge-ends.bundle"), slug], check=True, capture_output=True, text=True,
+                   env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"}))
+    spec = en / "spec"
+    date, moved = "1796900000 +0000", "1796900600 +0000"
+    f.env = world(en) | {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+    ph = phases("ends")
+    tape([c for calls in ph.values() for c in calls])
+    top = en / "xdg" / "octo-feather" / "spec-prs"
+    page = f"docs/specs/{slug}/{slug}.spec.html"
+
+    def gh(*args: str) -> None:
+        subprocess.run(["gh", *args, "-R", repo], check=True, capture_output=True, text=True, cwd=spec,
+                       env=case_env(f.env))
+
+    def as_(who: dict[str, str]) -> None:
+        for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
+            f.env.pop(k, None)
+        f.env |= who
+
+    def reason(pr: int) -> str:
+        p = top / "archive" / f"{slug}-{pr}.toml"
+        return str(tomllib.loads(p.read_text())["reason"]) if p.exists() else ""
+
+    f.pre = ["env", "-C", str(spec)]
+    f.run("ends-published", "octo-feather-spec-pr", page)
+    head = git(spec, "rev-parse", "HEAD")
+    f.check("ends-published", lambda r: r.code == 0 and f"(#92 at {head[:12]} in {repo}, written)" in r.out)
+    gh("pr", "close", "92")
+    as_(sup)
+    f.run("ends-closed", "octo-feather-lane", "merge", "92", head[:12], "--repo", repo)
+    f.obs("ends-closed", "reason", reason(92))
+    f.obs("ends-closed", "open", "left" if (top / f"{slug}.toml").exists() else "gone")
+    f.check("ends-closed", lambda r: r.code == 1 and r.out.startswith(f"archived: spec PR {slug}'s record of PR #92 to ")
+            and f"PR #92 (spec PR {slug}) is closed unmerged: nothing merged" in r.err and r.o["reason"] == "closed"
+            and r.o["open"] == "gone")
+    as_({})
+    f.run("ends-republished", "octo-feather-spec-pr", page)
+    f.check("ends-republished", lambda r: r.code == 0 and f"(#93 at {head[:12]} in {repo}, written)" in r.out
+            and "pr: ok archived" not in r.out)
+    gh("pr", "close", "93")
+    f.run("ends-superseded", "octo-feather-spec-pr", page)
+    f.obs("ends-superseded", "reason", reason(93))
+    f.check("ends-superseded", lambda r: r.code == 0 and "pr: ok archived PR #93's record to " in r.out
+            and f"(#94 at {head[:12]} in {repo}, written)" in r.out and r.o["reason"] == "superseded by PR #94")
+    older = f"PR #93 (spec PR {slug}) is superseded by spec PR #94: its record archived at "
+    as_(director)
+    f.run("ends-superseded-relay", "octo-feather-lane", "relay", "93", head[:12], "--repo", repo)
+    f.check("ends-superseded-relay", lambda r: r.code == 1 and older in r.err and "; nothing recorded; " in r.err)
+    as_(sup)
+    f.run("ends-superseded-merge", "octo-feather-lane", "merge", "93", head[:12], "--repo", repo)
+    f.check("ends-superseded-merge", lambda r: r.code == 1 and older in r.err and "; nothing merged; " in r.err)
+    edit(ph["edit"], spec)
+    as_(director)
+    f.run("ends-relayed", "octo-feather-lane", "relay", "94", head[:12], "--repo", repo)
+    f.check("ends-relayed", lambda r: r.code == 0)
+    amend = case_env(f.env | {"GIT_AUTHOR_DATE": moved, "GIT_COMMITTER_DATE": moved})
+    for args in (["commit", "-q", "--amend", "--no-edit", "--date", moved], ["push", "-q", "-f", "origin", f"spec/{slug}"]):
+        subprocess.run(["git", "-C", str(spec), *args], check=True, capture_output=True, text=True, env=amend)
+    new = git(spec, "rev-parse", "HEAD")
+    as_(sup)
+    f.run("ends-moved", "octo-feather-lane", "merge", "94", head[:12], "--repo", repo)
+    f.obs("ends-moved", "record-head", str(tomllib.loads((top / f"{slug}.toml").read_text())["head"]))
+    f.check("ends-moved", lambda r: r.code == 1 and f"its head moved after the director's relay: relayed head "
+            f"{head[:12]}, new head {new[:12]}: nothing merged, PR #94 stays open" in r.err
+            and r.o["record-head"] == head)
+    f.run("ends-moved-new", "octo-feather-lane", "merge", "94", new[:12], "--repo", repo)
+    f.obs("ends-moved-new", "gh-calls", (Path(f.env["FAKE_GH"]) / "log").read_text())
+    f.check("ends-moved-new", lambda r: r.code == 1 and f"the director's relay on record allows head {head[:12]}, the "
+            f"merge was given head {new[:12]} (" in r.err and "nothing merged, PR #94 stays open" in r.err
+            and r.o["gh-calls"].splitlines() == [str(c["request"]) for calls in ph.values() for c in calls]
+            and not (en / "xdg" / "octo-feather" / "post-merge").exists())
+
+
+def spec_pr_pages(f: Feature, sc: Path, base: dict[str, str], store: Path, tape: Callable[[list[Any]], None]) -> None:
+    """The spec-pr `pages-accepted`, `other-commit-refused` and `other-commit` cases (features/spec-pr.md; #1613): Spec
+    Chat #25's shape, each world built by the kit's fixture tests/fixtures/spec-pr/build_live_loop.py (19 pages accepted
+    at A, mockups at A+1, a test fix and a skill hold after; fixed identity and dates), published as recorded: the
+    testkit's gh replaying spec-pr-live-loop.json (evidence/gh1612-pages/record-live-loop-pr: the command run for real
+    on the realcase, PR #90 on live-loop-base), its ci step answered by spec-pr-no-workflows.json (the fixture has no
+    workflow), as tests/gate/kit/spec_pr.py publish does."""
+    kit = Path(f.s.repo)
+    build = kit / "tests" / "fixtures" / "spec-pr" / "build_live_loop.py"
+    rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
+    live = json.loads((rec / "spec-pr-live-loop.json").read_text())
+    published = ([r for r in live if not r["request"].startswith(("api repos/{owner}/{repo}/actions/workflows", "run "))]
+                 + json.loads((rec / "spec-pr-no-workflows.json").read_text()))
+    head = json.loads([r for r in live if r["request"].startswith("pr view ")][-1]["out"])["headRefOid"]
+    mockups, fix, hold = "docs/specs/mockups.spec.html", "tests/test_directions.sh", "skills/live-loop/SKILL.md"
+    date = "1796700000 +0000"   # the recording's: the status commit the command makes is the recorded head
+
+    def world(name: str) -> tuple[Path, str, str]:
+        """A fresh world NAME: its clone W, A and A+1; the next cases run in W with its Spec Chat state."""
+        d = sc / name
+        said = subprocess.run([str(build), str(d)], check=True, capture_output=True, text=True,
+                              env=case_env(base)).stdout.split()
+        (d / "notes.md").write_text("Build notes (the shaper's, not spec text): the live-loop fixture of #1613.\n")
+        f.env = base | {"XDG_STATE_HOME": str(d / "xdg"), "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_AUTHOR_DATE": date,
+                        "GIT_COMMITTER_DATE": date}
+        f.pre = ["env", "-C", str(d / "w")]
+        return d / "w", said[2], said[6]
+
+    def git(w: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(w), *args], check=True, capture_output=True, text=True,
+                              env=case_env(f.env)).stdout.strip()
+
+    def observe(name: str, w: Path) -> None:
+        """The published head as origin holds it, and the body gh pr create sent (its `--body-file -` text)."""
+        calls = (store / "log").read_text().splitlines()
+        f.obs(name, "gh-calls", "".join(f"{x}\n" for x in calls))
+        made = [x for x in calls if x.startswith("pr create ")]
+        f.obs(name, "body", json.loads(made[0].split(" --body-file ", 1)[1]) if len(made) == 1 else "")
+        f.obs(name, "origin", git(w, "ls-remote", "origin", "refs/heads/spec/live-loop").split("\t")[0])
+        f.obs(name, "head", git(w, "rev-parse", "HEAD"))
+
+    def opened(r: Case) -> bool:
+        """Exit 0, PR #90 opened at HEAD, origin's spec/live-loop the recorded head, one gh write, pr create."""
+        writes = [x for x in r.o["gh-calls"].splitlines() if x.startswith(("pr create", "pr edit", "pr close", "api -X"))]
+        return (r.code == 0 and r.o["head"] == head and r.o["origin"] == head
+                and f"pr: ok #90 https://github.com/0xTomDaniel/octo-feather-realcase/pull/90 (opened; open, ready, head "
+                    f"{head[:12]}, body as written)" in r.out.splitlines()
+                and len(writes) == 1 and writes[0].startswith("pr create --base live-loop-base --head spec/live-loop "))
+
+    w, a, a1 = world("pages")
+    reg = sc / "pages" / "xdg" / "spec-chat" / "hosting" / "default" / "registry.toml"
+    rows = hashlib.sha256(reg.read_bytes()).hexdigest()
+    tape(published)
+    f.run("pages-accepted", "octo-feather-spec-pr", "--notes", str(sc / "pages" / "notes.md"))
+    observe("pages-accepted", w)
+    f.obs("pages-accepted", "accepted", "".join(f"{p.name} {json.loads(p.read_text())['accepted_commit']}\n"
+                                                for p in sorted((w / "docs" / "specs").glob("*.status.json"))))
+    f.obs("pages-accepted", "registry", hashlib.sha256(reg.read_bytes()).hexdigest())
+    f.obs("pages-accepted", "subject", git(w, "log", "-1", "--format=%s"))
+
+    def pages(r: Case) -> bool:
+        got = dict(x.split(" ") for x in r.o["accepted"].splitlines())
+        cited = [x for x in r.o["body"].splitlines() if x.startswith("Spec acceptance: ")]
+        own = {f"p{i:02}.status.json": a for i in range(1, 20)} | {"mockups.status.json": a1}
+        return (opened(r) and got == own and r.o["registry"] == rows
+                and r.o["subject"] == f"spec status: live-loop accepted at {a[:8]}, {a1[:8]}, 21 new criteria planned"
+                and len(cited) == len(own) and sum(x.endswith(f"commit {a}.") for x in cited) == len(own) - 1
+                and any(f"::{mockups}, commit {a1}." in x for x in cited))
+    f.check("pages-accepted", pages)
+
+    w, a, a1 = world("other")
+    (w / mockups).write_text((w / mockups).read_text().replace("names its commit", "names its port"))
+    git(w, "commit", "-q", "-am", "mockups edited after its Accept")
+    edited = git(w, "rev-parse", "HEAD")
+    tape([r for r in live if r["request"] == SPEC_PR_OVERLAP])
+    f.run("other-commit-refused", "octo-feather-spec-pr", "--notes", str(sc / "other" / "notes.md"))
+    f.obs("other-commit-refused", "head", git(w, "rev-parse", "HEAD"))
+    f.obs("other-commit-refused", "origin", git(w, "ls-remote", "origin", "refs/heads/spec/live-loop"))
+    git(w, "checkout", a1[:12], "--", mockups)   # the fix it prints, followed: the accepted text back
+    f.obs("other-commit-refused", "fixed", git(w, "diff", a1, "--", mockups))
+    f.check("other-commit-refused", lambda r: r.code == 1 and r.o["head"] == edited and r.o["origin"] == ""
+            and r.o["fixed"] == "" and r.out.splitlines()[-1].startswith(
+                f"spec: refused: {mockups} in HEAD differs from its accepted commit {a1[:12]}; fix: restore its accepted "
+                f"text (git checkout {a1[:12]} -- {mockups}, then commit it)"))
+    git(w, "reset", "-q", "--hard", "HEAD~1")   # the branch without the edit, as recorded
+    later = git(w, "log", "--reverse", "--format=%H", f"{a1}..HEAD").split()
+    tape(published)
+    f.run("other-commit", "octo-feather-spec-pr", "--notes", str(sc / "other" / "notes.md"))
+    observe("other-commit", w)
+    f.obs("other-commit", "spec-diff", git(w, "diff", a1, "HEAD", "--", mockups))
+
+    def other(r: Case) -> bool:
+        tail = "; every page stays as accepted."
+        return (opened(r) and r.o["spec-diff"] == ""
+                and [x for x in r.o["body"].splitlines() if x.startswith("Commit ")] == [
+                    f"Commit {later[0]} after the acceptance at {a1}, no page's own, changes {fix}{tail}",
+                    f"Commit {later[1]} after the acceptance at {a1}, no page's own, changes {hold}{tail}"])
+    f.check("other-commit", other)
 
 
 # The prototype demo (#1461): realcase spec PR #81 (re-recorded after #1506; first #62) from a candidate accepted after a second freeze; its git side
@@ -7338,6 +7876,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "lane-start": drive_lane_start,
     "director-relaunch": drive_director_relaunch,
     "spec-pr": drive_spec_pr,
+    "spec-pr-merge": drive_spec_pr_merge,
     "lane-promote": drive_lane_promote,
     "prototype-restart": drive_prototype_restart,
     "prototype-spike": drive_prototype_spike,
