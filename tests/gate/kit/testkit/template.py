@@ -84,6 +84,10 @@ class Repo:
         )
         for k in ("HERDR_SESSION", "GATE_RECIPES", "GATE_NESTED", "GATE_WORKERS"):
             s.env.pop(k, None)  # the kit gate's own, never the repo's
+        # The qc sandbox's (scripts/octo-feather-qc-sandbox, inner): with srt's proxy variables set,
+        # every Node process warns on stderr (UNDICI-EHPA); a user's shell has neither, and the
+        # repo's commands run offline.
+        s.env.pop("NODE_USE_ENV_PROXY", None)
         uncoloured(s)
         if base:
             return
