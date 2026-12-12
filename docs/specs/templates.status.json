@@ -6,8 +6,8 @@
     "acceptance-fresh-green": {
       "status": "built",
       "pr": 1727,
-      "record": "20261212T074120Z-d9f68edd",
-      "commit": "f5f8fc5c14179cb91b17d9cf1fb402a40f164644",
+      "record": "20261212T160124Z-063281b4",
+      "commit": "055d87f7afcfb4e71281a98f8b61f9f64640666e",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -24,8 +24,8 @@
     "acceptance-cli-json": {
       "status": "built",
       "pr": 1727,
-      "record": "20261212T074121Z-1df94248",
-      "commit": "f5f8fc5c14179cb91b17d9cf1fb402a40f164644",
+      "record": "20261212T160124Z-c14c8459",
+      "commit": "055d87f7afcfb4e71281a98f8b61f9f64640666e",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
