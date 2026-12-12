@@ -20,8 +20,13 @@
       ]
     },
     "acceptance-worker-ended": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 833,
+      "record": "20261212T013419Z-ff923105",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/test_handoff_ended.py"
+      ]
     },
     "acceptance-autonomous-local": {
       "status": "planned",
@@ -50,13 +55,18 @@
     "acceptance-parent-resumed": {
       "status": "built",
       "pr": 1021,
-      "record": "20261211T222516Z-c3ad17a3",
-      "commit": "57f12fafcb6a0b83f60bde9cac99cae785a71e81",
+      "record": "20261212T013812Z-294f11be",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
       "tests": []
     },
     "acceptance-parent-director-relaunched": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1301,
+      "record": "20261212T013420Z-0d723120",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/herdr_messaging.py"
+      ]
     },
     "acceptance-result-file": {
       "status": "built",
@@ -73,8 +83,13 @@
       "tests": []
     },
     "acceptance-director-worker-resume": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1301,
+      "record": "20261212T013420Z-a1bceec4",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/herdr_messaging.py"
+      ]
     },
     "acceptance-artifact-supervision": {
       "status": "planned",
@@ -101,16 +116,31 @@
       "pr": null
     },
     "acceptance-close-line": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1160,
+      "record": "20261212T013420Z-219dc736",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/test_herdr_close_log.py"
+      ]
     },
     "acceptance-park-line": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1160,
+      "record": "20261212T013421Z-698dfadb",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/test_herdr_park_log.py"
+      ]
     },
     "acceptance-close-no-log": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1160,
+      "record": "20261212T013421Z-b7c84528",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/test_herdr_close_log.py"
+      ]
     },
     "acceptance-report-lanes": {
       "status": "prior",
@@ -131,8 +161,8 @@
     "acceptance-report-gate-budget": {
       "status": "built",
       "pr": 614,
-      "record": "20261211T022006Z-cf8bdd2d",
-      "commit": "0c87c06d227d054a1336db3553ff0f1c83cedd58",
+      "record": "20261212T013813Z-4be268ba",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
       "tests": []
     },
     "acceptance-report-owner-caught": {
@@ -226,36 +256,76 @@
       "pr": null
     },
     "acceptance-close-message": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1153,
+      "record": "20261212T013421Z-46baf27f",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/lane_archive_teardown.py"
+      ]
     },
     "acceptance-shared-supervisor-kept": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1153,
+      "record": "20261212T013422Z-7a87daab",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/lane_archive_teardown.py"
+      ]
     },
     "acceptance-director-relaunch": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1313,
+      "record": "20261212T013422Z-4ba7ffbf",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
     },
     "acceptance-director-replace": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1313,
+      "record": "20261212T013422Z-590325a4",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
     },
     "acceptance-director-replace-outgoing": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1313,
+      "record": "20261212T013423Z-72a9f435",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
     },
     "acceptance-director-relaunch-busy": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1313,
+      "record": "20261212T013423Z-13ff3685",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
     },
     "acceptance-director-relaunch-own-scope": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1313,
+      "record": "20261212T013423Z-a1939fd2",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
     },
     "acceptance-director-relaunch-same-session": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1313,
+      "record": "20261212T013423Z-7c47a1d0",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/test_start_relaunch.py"
+      ]
     },
     "acceptance-report-prior-count": {
       "status": "built",
@@ -267,8 +337,13 @@
       ]
     },
     "acceptance-report-memory": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1600,
+      "record": "20261212T013424Z-bc127c72",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/lane_report.py"
+      ]
     }
   },
   "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0"

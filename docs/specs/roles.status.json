@@ -37,8 +37,13 @@
       ]
     },
     "acceptance-codemode-every-role": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 833,
+      "record": "20261212T013455Z-0f8f67d5",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/web-tools.sh"
+      ]
     },
     "acceptance-reflector-tools": {
       "status": "planned",
@@ -84,8 +89,13 @@
       "pr": null
     },
     "acceptance-fresh-independent-worker": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 882,
+      "record": "20261212T013455Z-f46954cc",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/herdr_messaging.py"
+      ]
     },
     "acceptance-task-contract-fit": {
       "status": "planned",
@@ -148,8 +158,13 @@
       "pr": null
     },
     "acceptance-supervise-layout": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1697,
+      "record": "20261212T013456Z-725e6215",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/lane_start.py"
+      ]
     },
     "acceptance-supervise-layout-linear": {
       "status": "prior",

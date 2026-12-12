@@ -164,8 +164,13 @@
       "tests": []
     },
     "acceptance-build-context": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1475,
+      "record": "20261212T013447Z-bd56636a",
+      "commit": "f1f98e70986524fe8cf44323b86041f4a44f3e3e",
+      "tests": [
+        "tests/gate/kit/lane_start.py"
+      ]
     }
   }
 }
