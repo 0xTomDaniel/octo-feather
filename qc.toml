@@ -482,6 +482,16 @@ covers = [".agents/skills/herdr-comms/assets/herdr-say", "scripts/handoff_log.py
 [demo."comms#acceptance-guard-other-lane"]
 covers = [".agents/skills/herdr-comms/assets/herdr-say", "scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/option_table.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/realcase.py"]
 
+# Proven by its tagged test tests/gate/kit/test_tab_headless_same.py::test_tab_headless_same (a code reviewer started
+# by herdr-spawn --role code-reviewer over the testkit's Herdr stand-in, real Pi run on the tab's start args, env and
+# cwd, and one run by pi-role agents/code-reviewer.md -p on the same kit copy and target: their first requests to the
+# testkit provider equal in model, thinking level, tools and skills, each holding the target's AGENTS.md text): no
+# command, the gate's capture of that test is the record. Covers: the launch's commands (herdr-spawn and its helpers,
+# pi-role, the role file, the extensions every reviewer launch loads), which coverage cannot see in Pi or bash, plus
+# the item's own files.
+[demo."roles#acceptance-tab-headless-same"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/code-reviewer.md", "extensions/skills-loaded.ts", "extensions/web-servers.ts", "scripts/pi-role", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
+
 # Proven by its tagged test tests/gate/kit/test_spawn_skills.py::test_no_skill_leak (the real herdr-spawn --role
 # implementer from a supervisor's pane over the testkit's Herdr, real Pi on the pane argv it handed Herdr, read through
 # the testkit provider's first request: exactly implementer.md's skills, none of those planted in ~/.pi/agent/skills and
