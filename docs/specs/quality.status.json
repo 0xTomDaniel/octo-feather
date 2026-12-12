@@ -420,8 +420,8 @@
     "acceptance-evidence-record": {
       "status": "built",
       "pr": 1727,
-      "record": "20261212T074120Z-2fbe3b3e",
-      "commit": "f5f8fc5c14179cb91b17d9cf1fb402a40f164644",
+      "record": "20261212T081641Z-cef41e85",
+      "commit": "52d225b48b59099120b5715d3275be289d65f521",
       "tests": [
         "tests/evidence.sh"
       ]
