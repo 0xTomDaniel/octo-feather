@@ -9,6 +9,7 @@
 # only its records (#acceptance-evidence-read). Run by `just check`; the store lives under a throwaway
 # XDG_STATE_HOME. Each repo's contract is the one-step fixture tests/fixtures/evidence/qc.toml: the drive's app a
 # one-process stand-in, as the record is the store's, not the app's (#1292).
+# criterion: quality#acceptance-evidence-record
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"; trap 'chmod -R u+w "$t" 2>/dev/null; rm -rf "$t"' EXIT
@@ -27,6 +28,8 @@ for lang in python typescript; do
   (cd "$kit/templates/$lang" && git ls-files -z | xargs -0 cp --parents -t "$repo")
   # The contract fixture and its stand-in app; typescript's names zod's unknown-key problem.
   cp "$kit/tests/fixtures/evidence/qc.toml" "$kit/tests/fixtures/evidence/app.py" "$repo/"
+  # One declared fixture, seed, whose version each record names (#acceptance-evidence-record).
+  sed -i -e 's/^\[fixture\]$/[fixture.seed]\nreset = "true"/' "$repo/qc.toml"
   # Offline: typescript's packages linked from the run's one offline install of the template from the pnpm store
   # (tests/lib/prepared.py, read-only: nothing here writes them): its helper reads qc.toml with smol-toml.
   if [[ "$lang" == typescript ]]; then
@@ -65,7 +68,7 @@ for lang in python typescript; do
   # Read at the first commit: only its record, with its keys and outputs.
   out="$("$ev" read --repo "$repo" --criterion "$crit" --commit "$c1" --json)"
   python3 - "$out" "$id1" "$c1" "$crit" "$repo" "$text1" <<'EOF' || fail "$lang: read at the first commit: $out"
-import hashlib, json, sys
+import hashlib, json, re, sys
 out, rid, c1, crit, repo, spec_text = sys.argv[1:]
 recs = json.loads(out)
 assert [r["record"]["id"] for r in recs] == [rid], recs
@@ -75,7 +78,8 @@ assert r["criterion"]["id"] == crit, r
 assert r["criterion"]["text_from"] == "spec" and r["criterion"]["text_sha256"] == hashlib.sha256(spec_text.encode()).hexdigest(), r
 qc = open(f"{repo}/qc.toml", "rb").read()
 assert r["contract"] == {"format": 2, "sha256": hashlib.sha256(qc).hexdigest()}, r["contract"]
-assert r["fixture"] is None, r["fixture"]
+f = r["fixture"]
+assert set(f) == {"sha256", "names"} and f["names"] == ["seed"] and re.fullmatch("[0-9a-f]{64}", f["sha256"]), f
 outs = r["outputs"]
 assert "json.stdout" in outs and "summary.txt" in outs, outs
 got = open(f"{recs[0]['dir']}/outputs/json.stdout", "rb").read()
