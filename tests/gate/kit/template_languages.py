@@ -13,7 +13,8 @@ static steps cut to ShellCheck's (Repo.gate_recipes); every real static step run
 full_gate, the e2e item: the real tools (scc, ruff, basedpyright, shellcheck, import-linter)
 passing a fresh repo. Its gate refusing a planted type error at `git commit` (templates spec
 #acceptance-type-error) and a planted layer break at `just check` (#acceptance-layer-break):
-type_error, layer_break.
+type_error, layer_break. Its verify skill run end to end on the starter feature (templates spec
+#acceptance-starter-verify): starter_verify.
 """
 
 from __future__ import annotations
@@ -128,6 +129,13 @@ def layer_break(s: Scratch) -> None:
     assert re.search(r"^- app\.core -> app\.cli \(l\.\d+\)$", got.out, re.MULTILINE), got.out
 
 
+def starter_verify(s: Scratch) -> None:
+    """The new repo's verify-app launched (its setup, `uv sync --locked`, offline from the uv
+    cache), its doctor passed, the hello drive's --json case passed, cleaned up, the evidence kept
+    (Repo.starter_verify)."""
+    Repo(s, "python").starter_verify(env={"UV_OFFLINE": "1"})
+
+
 def one_file(r: Repo) -> None:
     r.write("src/app/other.py", (r.dir / "src/app/other.py").read_text().replace("n * 2", "n + n"))
 
@@ -169,4 +177,4 @@ def fast(s: Scratch, which: str) -> None:
 
 
 if __name__ == "__main__":
-    main(full_gate, rules, claims_gate, refusals, fast, type_error, layer_break)
+    main(full_gate, rules, claims_gate, refusals, fast, type_error, layer_break, starter_verify)

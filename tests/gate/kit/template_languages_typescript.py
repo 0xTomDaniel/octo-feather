@@ -15,15 +15,18 @@ trend line (comms #acceptance-report-gate-budget, issue-lifecycle
 tools (scc, tsc, eslint, depcruise, knip, shellcheck) passing a fresh repo. Every command runs
 with the recording Python stubs first on PATH: none is called (the repo needs no Python). Its
 gate refusing a planted type error at `git commit` (templates spec #acceptance-type-error) and a
-planted layer break at `just check` (#acceptance-layer-break): type_error, layer_break.
+planted layer break at `just check` (#acceptance-layer-break): type_error, layer_break. Its
+verify skill run end to end on the starter feature (templates spec #acceptance-starter-verify):
+starter_verify.
 """
 
 from __future__ import annotations
 
+import os
 import re
 from typing import TYPE_CHECKING
 
-from testkit import Scratch, main
+from testkit import ROOT, Scratch, main
 from testkit.template import Repo, plant_rules
 
 if TYPE_CHECKING:
@@ -283,6 +286,18 @@ def bare_vitest(s: Scratch) -> None:
     r.no_python()
 
 
+def starter_verify(s: Scratch) -> None:
+    """The new repo's verify-app launched (its setup, `pnpm install --frozen-lockfile`, offline
+    over the packages copied in, from the kit's pnpm store), its doctor passed, the hello drive's
+    --json case passed, cleaned up, the evidence kept (Repo.starter_verify); no Python called but
+    the kit's evidence command."""
+    home = {"HOME": os.environ["HOME"]}  # the kit's pnpm store, as Repo copies its packages
+    store = s.run(["pnpm", "store", "path"], cwd=ROOT, env=home).out
+    r = Repo(s, "typescript")
+    r.starter_verify(env={"npm_config_offline": "true", "npm_config_store_dir": store})
+    r.no_python()
+
+
 if __name__ == "__main__":
     main(
         full_gate,
@@ -294,4 +309,5 @@ if __name__ == "__main__":
         bare_vitest,
         type_error,
         layer_break,
+        starter_verify,
     )
