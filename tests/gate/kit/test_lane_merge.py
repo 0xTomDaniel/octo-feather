@@ -12,7 +12,6 @@ Case = Callable[..., None]
 @pytest.mark.criterion(
     "issue-lifecycle#acceptance-merge-starts-routine", source="tests/gate/kit/lane_merge.py"
 )
-@pytest.mark.criterion("issue-lifecycle#acceptance-merge-approved-head")
 def test_lane_merge_starts_routine(case: Case) -> None:
     case(merge_starts_routine)
 
