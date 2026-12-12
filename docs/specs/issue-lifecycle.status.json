@@ -178,8 +178,13 @@
       "pr": null
     },
     "acceptance-tracer-tickets": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261212T043606Z-9632a286",
+      "commit": "e01b5a6681b2b16cc122080c0add82edabcc37da",
+      "tests": [
+        "tests/gate/kit/lane_tickets.py"
+      ]
     },
     "acceptance-ticket-skills": {
       "status": "built",
@@ -202,14 +207,20 @@
       ]
     },
     "acceptance-one-head": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261212T043606Z-55b551d2",
+      "commit": "e01b5a6681b2b16cc122080c0add82edabcc37da",
+      "tests": [
+        "tests/gate/kit/lane_merge_ask.py",
+        "tests/gate/kit/lane_merge_ask_hunks.py"
+      ]
     },
     "acceptance-one-head-hunks": {
       "status": "built",
       "pr": 1164,
-      "record": "20261210T234301Z-f36ed34f",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261212T043608Z-38158d05",
+      "commit": "e01b5a6681b2b16cc122080c0add82edabcc37da",
       "tests": [
         "tests/gate/kit/lane_merge_ask_hunks.py"
       ]
@@ -228,12 +239,22 @@
       "pr": null
     },
     "acceptance-integrate-conflict": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261212T043606Z-79cb1717",
+      "commit": "e01b5a6681b2b16cc122080c0add82edabcc37da",
+      "tests": [
+        "tests/gate/kit/integrate_identity.py"
+      ]
     },
     "acceptance-integrate-red": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261212T043606Z-03760e5c",
+      "commit": "e01b5a6681b2b16cc122080c0add82edabcc37da",
+      "tests": [
+        "tests/gate/kit/integrate_slot.py"
+      ]
     },
     "acceptance-integrate-fast": {
       "status": "built",
@@ -274,8 +295,8 @@
     "acceptance-merge-ask-full-proof": {
       "status": "built",
       "pr": 546,
-      "record": "20261210T234256Z-bdf85025",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261212T043608Z-b0ffb6eb",
+      "commit": "e01b5a6681b2b16cc122080c0add82edabcc37da",
       "tests": [
         "tests/gate/kit/lane_merge_ask.py"
       ]
@@ -299,8 +320,8 @@
     "acceptance-ci-status-only": {
       "status": "built",
       "pr": 608,
-      "record": "20261210T234249Z-ba12c73b",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261212T043608Z-b055a55c",
+      "commit": "e01b5a6681b2b16cc122080c0add82edabcc37da",
       "tests": [
         "tests/gate/kit/lane_merge_ask.py",
         "tests/gate/kit/lane_resolved_qc.py"
@@ -344,21 +365,31 @@
       ]
     },
     "acceptance-merge-ask-evidence": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261212T043607Z-153ce973",
+      "commit": "e01b5a6681b2b16cc122080c0add82edabcc37da",
+      "tests": [
+        "tests/gate/kit/lane_merge_ask.py"
+      ]
     },
     "acceptance-merge-ask-siblings": {
       "status": "built",
       "pr": 1164,
-      "record": "20261210T234256Z-7d932f66",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261212T043609Z-21ac4f83",
+      "commit": "e01b5a6681b2b16cc122080c0add82edabcc37da",
       "tests": [
         "tests/gate/kit/lane_merge_order.py"
       ]
     },
     "acceptance-merge-ask-no-criterion": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261212T043607Z-ff8170b5",
+      "commit": "e01b5a6681b2b16cc122080c0add82edabcc37da",
+      "tests": [
+        "tests/gate/kit/lane_merge_ask.py"
+      ]
     },
     "acceptance-verdict-covers-lane": {
       "status": "built",
@@ -397,8 +428,14 @@
       ]
     },
     "acceptance-merge-approved-head": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261212T043607Z-45ca87fa",
+      "commit": "e01b5a6681b2b16cc122080c0add82edabcc37da",
+      "tests": [
+        "tests/gate/kit/lane_done.py",
+        "tests/gate/kit/lane_merge.py"
+      ]
     },
     "acceptance-merge-linear": {
       "status": "planned",
