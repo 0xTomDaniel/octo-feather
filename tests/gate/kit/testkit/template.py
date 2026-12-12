@@ -20,7 +20,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from testkit import FAKES, ROOT, Ran, Scratch, kit, tool_homes
 
@@ -54,6 +54,13 @@ OTHER = {
 }
 SPEC = "docs/specs/app.spec.html"
 CRITERION = "app#acceptance-hello-json"
+
+
+class Stored(TypedDict):
+    """One record as `octo-feather-evidence read --json` prints it: record.json, its folder."""
+
+    record: dict[str, object]
+    dir: str
 
 
 class Repo:
@@ -286,7 +293,7 @@ class Repo:
         read = self.run(
             "octo-feather-evidence", "read", "--repo", ".", "--json", env=self.qc_env(), nopy=False
         )
-        records = json.loads(read.out)
+        records = cast("list[Stored]", json.loads(read.out))
         assert [r["record"]["id"] for r in records] == [rec[1]], records
         stored = Path(records[0]["dir"]) / "outputs" / "json.stdout"
         assert json.loads(stored.read_text()) == greeted, stored
