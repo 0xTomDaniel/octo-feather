@@ -3,6 +3,7 @@
 # cherry-pick, conflict, red gate, lane match, in a throwaway repo. Run by `just check`.
 # criterion: issue-lifecycle#acceptance-pilot-full
 # criterion: issue-lifecycle#acceptance-integrate-fast
+# criterion: issue-lifecycle#acceptance-integrate-red
 # criterion: issue-lifecycle#acceptance-integrate-checkpoint
 # criterion: issue-lifecycle#acceptance-brownfield-full
 set -euo pipefail
