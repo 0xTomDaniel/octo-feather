@@ -828,8 +828,8 @@
     "acceptance-red-main-stops": {
       "status": "built",
       "pr": 1153,
-      "record": "20261211T005850Z-94caf01f",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
+      "record": "20261212T074122Z-08a7633c",
+      "commit": "f5f8fc5c14179cb91b17d9cf1fb402a40f164644",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -837,8 +837,8 @@
     "acceptance-no-main-ci-run": {
       "status": "built",
       "pr": 1640,
-      "record": "20261211T005839Z-e1e974e3",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
+      "record": "20261212T074122Z-6a8902ee",
+      "commit": "f5f8fc5c14179cb91b17d9cf1fb402a40f164644",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -846,8 +846,8 @@
     "acceptance-archive-tears-down": {
       "status": "built",
       "pr": 1265,
-      "record": "20261211T005850Z-86b6ed7d",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
+      "record": "20261212T074122Z-ebbd58a1",
+      "commit": "f5f8fc5c14179cb91b17d9cf1fb402a40f164644",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]

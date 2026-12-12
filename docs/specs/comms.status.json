@@ -258,8 +258,8 @@
     "acceptance-close-message": {
       "status": "built",
       "pr": 1153,
-      "record": "20261211T005841Z-4193d7f9",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
+      "record": "20261212T074121Z-81753fa4",
+      "commit": "f5f8fc5c14179cb91b17d9cf1fb402a40f164644",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -267,8 +267,8 @@
     "acceptance-shared-supervisor-kept": {
       "status": "built",
       "pr": 1153,
-      "record": "20261211T005841Z-0135b5a2",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
+      "record": "20261212T074121Z-c55e4ea6",
+      "commit": "f5f8fc5c14179cb91b17d9cf1fb402a40f164644",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
