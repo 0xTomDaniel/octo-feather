@@ -19,8 +19,11 @@ import os
 import re
 import shutil
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypedDict, cast
+from typing import TYPE_CHECKING, Any, cast
+
+import jsonschema
 
 from testkit import FAKES, ROOT, Ran, Scratch, kit, tool_homes
 
@@ -56,11 +59,48 @@ SPEC = "docs/specs/app.spec.html"
 CRITERION = "app#acceptance-hello-json"
 
 
-class Stored(TypedDict):
-    """One record as `octo-feather-evidence read --json` prints it: record.json, its folder."""
+# One row of `octo-feather-evidence read --json` (its --help: {"record": <record.json>, "dir": <its
+# folder>}); the record itself is validated by the store's own schema (schemas/evidence.v1).
+READ_ROW = {
+    "type": "object",
+    "required": ["record", "dir"],
+    "additionalProperties": False,
+    "properties": {"record": {"type": "object"}, "dir": {"type": "string", "minLength": 1}},
+}
 
-    record: dict[str, object]
-    dir: str
+
+@dataclass(frozen=True)
+class Stored:
+    """One evidence record as `octo-feather-evidence read --json` lists it: its id and its
+    outputs folder."""
+
+    id: str
+    outputs: Path
+
+
+def stored(text: str) -> list[Stored]:
+    """TEXT, `octo-feather-evidence read --json`'s output, validated once by the kit's pinned
+    jsonschema (another tool's output a test reads: quality spec #edge-validation-practice): each
+    row's envelope (READ_ROW), each record by schemas/evidence.v1.schema.json, unknown fields
+    rejected; else fails naming the field."""
+    rows: object = json.loads(text)
+    record = json.loads((ROOT / "schemas" / "evidence.v1.schema.json").read_text())
+    valid(rows, {"type": "array", "items": READ_ROW}, "evidence read")
+    out: list[Stored] = []
+    for k, row in enumerate(cast("list[dict[str, Any]]", rows)):
+        valid(row["record"], record, f"evidence read[{k}].record")
+        out.append(Stored(id=str(row["record"]["id"]), outputs=Path(row["dir"]) / "outputs"))
+    return out
+
+
+def valid(doc: object, schema: Mapping[str, object], what: str) -> None:
+    """Fails naming WHAT and the failing field unless SCHEMA holds for DOC."""
+    try:
+        jsonschema.validate(doc, schema)
+    except jsonschema.ValidationError as e:
+        at = ".".join(map(str, e.absolute_path)) or "the document"
+        msg = f"{what}: {at}: {e.message}"
+        raise AssertionError(msg) from e
 
 
 class Repo:
@@ -297,10 +337,10 @@ class Repo:
         read = self.run(
             "octo-feather-evidence", "read", "--repo", ".", "--json", env=self.qc_env(), nopy=False
         )
-        records = cast("list[Stored]", json.loads(read.out))
-        assert [r["record"]["id"] for r in records] == [rec[1]], records
-        stored = Path(records[0]["dir"]) / "outputs" / "json.stdout"
-        assert json.loads(stored.read_text()) == greeted, stored
+        records = stored(read.out)
+        assert [r.id for r in records] == [rec[1]], records
+        kept_out = records[0].outputs / "json.stdout"
+        assert json.loads(kept_out.read_text()) == greeted, kept_out
 
     def no_python(self) -> None:
         called = self.s.root / "called"
