@@ -1262,3 +1262,30 @@ covers = ["agents", "extensions/web-servers.ts", "pi-version", "scripts/pi-role"
 # testkit's herdr and gh stand-ins): no command, the gate's capture of that test is the record.
 [demo."roles#acceptance-supervise-layout"]
 covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/start_lane.py"]
+
+# Proven by its tagged test tests/qa-bench.sh (`octo-feather-qa --evals` on a stub judgment suite, stub pi
+# classifiers, in the qa sandbox, then `octo-feather-lane spend`): no command, the gate's capture of that test is the
+# record (quality spec #qc-capture).
+[demo."judgment#acceptance-judge-bench"]
+covers = ["scripts/eval_grading.py", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox"]
+
+[demo."spend#acceptance-spend-bench"]
+covers = ["scripts/eval_grading.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox"]
+
+# Proven by its tagged tests tests/gate/kit/test_lane_judge.py::test_judge_posts and ::test_rerun_in_place
+# (`octo-feather-lane judge`, `merge-ask` and `spend`, the judge's classify in the qa sandbox against the stub pi): no
+# command, the gate's capture of those tests is the record.
+[demo."judgment#acceptance-judge-advisory"]
+covers = ["evals/judgment-model.json", "evals/judgment-test-quality", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox"]
+
+[demo."spend#acceptance-spend-judge"]
+covers = ["evals/judgment-model.json", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/lane_review.py", "scripts/octo-feather-lane", "scripts/octo-feather-qa", "scripts/octo-feather-qc", "scripts/octo-feather-qc-sandbox"]
+
+# Proven by its tagged tests tests/gate/kit/test_lane_spend.py::test_lane_spend_reconcile (the testkit's fake curl
+# replaying OpenRouter's recorded GET /api/v1/key) and ::test_lane_spend_agents (`octo-feather-lane spend record` and
+# `spend`): no command, the gate's capture of those tests is the record.
+[demo."spend#acceptance-spend-reconcile"]
+covers = ["scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane"]
+
+[demo."spend#acceptance-spend-agents"]
+covers = ["scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane"]
