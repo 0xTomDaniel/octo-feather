@@ -9,6 +9,7 @@ from lane_merge_ask import (
     ci_status_only,
     current_head_checks,
     current_head_identity,
+    evidence,
     fields,
     full_pass,
     help_alone,
@@ -17,6 +18,7 @@ from lane_merge_ask import (
     no_ci,
     no_criterion_lane,
     offline_gh,
+    one_head,
     single_gaps,
     usage_failures,
     verdict_posts,
@@ -49,8 +51,19 @@ def test_merge_ask_offline_gh(case: Case) -> None:
     case(offline_gh)
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-evidence", source=SOURCE)
 def test_merge_ask_passes(case: Case) -> None:
     case(merge_ask_passes)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-evidence", source=SOURCE)
+def test_merge_ask_evidence(case: Case) -> None:
+    case(evidence)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-one-head", source=SOURCE)
+def test_merge_ask_one_head(case: Case) -> None:
+    case(one_head)
 
 
 def test_merge_ask_single_gaps(case: Case) -> None:
@@ -89,6 +102,7 @@ def test_merge_ask_help_alone(case: Case) -> None:
     case(help_alone)
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-no-criterion", source=SOURCE)
 def test_merge_ask_no_criterion_lane(case: Case) -> None:
     case(no_criterion_lane)
 
