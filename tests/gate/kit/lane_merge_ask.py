@@ -17,8 +17,9 @@ reads through merge-ask: full_pass, merge_ask_passes. Full pass
 (#acceptance-merge-ask-full-proof), skipped checks (#acceptance-ci-status-only, the rule:
 #lanes-one-head), a lane that builds no criterion, and a PR of 101 commits (its commits read
 from git). `merge-ask --help` prints its own chunks of octo-feather-lane --help (help_alone).
-evidence, one_head and no_criterion_lane drive merge-ask over the whole text of
-#acceptance-merge-ask-evidence, #acceptance-one-head and #acceptance-merge-ask-no-criterion.
+Through the command, the whole text of #acceptance-merge-ask-evidence (merge_ask_passes, no_ci,
+evidence_gaps in single_gaps), #acceptance-one-head (merge_ask_passes, one_head_gaps in
+lane_merge_ask_hunks.py) and #acceptance-merge-ask-no-criterion (no_criterion_lane).
 """
 
 from __future__ import annotations
@@ -555,9 +556,11 @@ def qc_report(ln: Lane, stamp: str, results: list[tuple[str, str, str]]) -> None
 
 
 def merge_ask_passes(s: Scratch) -> None:
-    """A complete section passes and prints exactly it, the check classes, and each row's
-    decision source (quality#acceptance-qc-fallback): none yet, then from a qc report, a later
-    report at the same head replacing it, never from qc.toml; merge-ask writes nothing."""
+    """A complete section passes and prints exactly it (its head, checks, rows judged J, Judged
+    proof line, review verdict link, Built), the check classes, and each row's decision source
+    (quality#acceptance-qc-fallback): none yet, then from a qc report, a later report at the
+    same head replacing it, never from qc.toml; then a failed row with its triage under Failed;
+    merge-ask writes nothing."""
     ln = Lane(s)
     n = ln.writes()
     ln.setpr()
@@ -568,6 +571,16 @@ def merge_ask_passes(s: Scratch) -> None:
     classes = "Review check classes (from the verdict comment, docs/adr/0008):"
     rounds = "Review rounds (from the verdict comment, issue-lifecycle #lanes-one-head):"
     full = f"- Round 1: {ln.b[:12]}..{ln.j[:12]} full, verdict clear"
+    js, ev = ln.js, "qc report a1b2.json, cmd ok"
+    for want in (  # the head, its checks, the rows judged J, the head proof, Built
+        f"Head: {ln.h[:12]}",
+        f"Checks: check, ci/x pass on {ln.h[:12]}",
+        f"| demo#acceptance-a | pass | judged {js} | {ev} |",
+        f"| acceptance-b | pass | judged {js} | {ev} |",
+        f"Judged: {ln.proof}",
+        "Built: demo#acceptance-a acceptance-b",
+    ):
+        assert want in lines, f"{want!r} not shown: {out}"
     assert lines[-6:] == [classes, "- Checks: none", "", rounds, full, "  - Checks: none"], out
     assert f"Review verdict: {ln.url}" in lines, out
     assert "Notes" not in out, out
@@ -593,35 +606,24 @@ def merge_ask_passes(s: Scratch) -> None:
     qc_report(ln, "20261029T100000Z-src124", [("acceptance-b", "pass", "a rerun")])
     out = ln.ask().out
     assert sources(out) == [f"- demo#acceptance-a: {tagged}", "- demo#acceptance-b: a rerun"]
-    assert ln.writes() == n, "merge-ask wrote"
-
-
-def evidence(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-merge-ask-evidence through merge-ask: the complete section
-    passes printing the head, the checks passing, each criterion's qc verdict row, the review
-    verdict's link, the ids qc flipped to built and a failed criterion with its triage; a stale
-    head, a failing check, a missing or unjudged row, no review link, a Built list other than
-    the status files', and a failed criterion with no triage each refuse naming it."""
-    ln = Lane(s)
-    h, js = ln.h, ln.js
+    # a failed criterion with its triage (issue-lifecycle#acceptance-merge-ask-evidence)
     c_fail = f"\n| demo#acceptance-c | fail | judged {js} | r |"
     triage = "- acceptance-c: outside the lane, the spec behaviour is untouched (reason)"
     ln.setpr(rows=ln.rows(js, extra=c_fail), failed=f"Failed:\n{triage}")
-    out = ln.ask().out
-    lines = section(out)
-    for want in (
-        f"Head: {h[:12]}",
-        f"Checks: check, ci/x pass on {h[:12]}",
-        f"| demo#acceptance-a | pass | judged {js} | r |",
-        f"| demo#acceptance-b | pass | judged {js} | r |",
-        f"| demo#acceptance-c | fail | judged {js} | r |",
-        f"Review verdict: {ln.url}",
-        "Built: demo#acceptance-a acceptance-b",
-        triage,
-    ):
-        assert want in lines, f"{want!r} not shown: {out}"
+    lines = section(ln.ask().out)
+    assert lines[lines.index("Failed:") + 1] == triage, lines
+    assert f"| demo#acceptance-c | fail | judged {js} | r |" in lines, lines
+    assert ln.writes() == n, "merge-ask wrote"
+
+
+def evidence_gaps(ln: Lane) -> None:
+    """issue-lifecycle#acceptance-merge-ask-evidence's refusals through merge-ask on LN: a stale
+    head, a missing or unjudged criterion row, no review verdict link, a Built list other than
+    the status files', and a failed criterion with no triage each refuse naming it (what a
+    passing ask shows: merge_ask_passes; a failing check: no_ci)."""
+    h, js = ln.h, ln.js
+    c_fail = f"\n| demo#acceptance-c | fail | judged {js} | r |"
     ln.bad(f"Head: names {OTHER[:12]}, the PR's head is {h[:12]} (stale)", head=OTHER[:12])
-    ln.bad(f"Checks: failing on head {h[:12]}: check failure", FAILURE)
     ln.bad(
         "criterion row demo#acceptance-b: missing (it is in Built)",
         rows=f"| demo#acceptance-a | pass | judged {js} | r |",
@@ -637,19 +639,14 @@ def evidence(s: Scratch) -> None:
     ln.bad("criterion row demo#acceptance-c: fail with no triage", rows=ln.rows(js, extra=c_fail))
 
 
-def one_head(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-one-head through merge-ask: at H (J plus qc's status commit) the
-    review verdict on J and rows judged J pass with the Judged proof line; refused, naming it:
-    no proof line, rows naming two heads, a verdict on another head, a Built id no `qc: built`
-    commit names, a code commit after J, and a clean merge of main that changed the lane's own
-    hunks (one that left them unchanged: lane_merge_ask_hunks.py)."""
-    ln = Lane(s)
+def one_head_gaps(ln: Lane) -> None:
+    """issue-lifecycle#acceptance-one-head's refusals through merge-ask on LN, each naming it:
+    rows naming two judged heads, a verdict on another head, a Built id no `qc: built` commit
+    names, a code commit after J, and a clean merge of main that changed the lane's own hunks
+    (at H the pass with the Judged proof line: merge_ask_passes; a merge that left them
+    unchanged, its proof line demanded: lane_merge_ask_hunks.py, which runs this first). LN's
+    origin/main is B again after it."""
     j, h, js = ln.j, ln.h, ln.js
-    ln.setpr()
-    lines = section(ln.ask().out)
-    assert f"Judged: {ln.proof}" in lines, lines
-    assert f"| demo#acceptance-a | pass | judged {js} | qc report a1b2.json, cmd ok |" in lines
-    ln.bad(f"Judged: names ''; add the check's proof line `Judged: {ln.proof}`", judged="")
     two = ln.bad("criterion table: rows name 2 judged heads (", rows=ln.rows(js, h[:7]))
     heads = sorted(
         re.findall(r"rows name 2 judged heads \(([0-9a-f]{12}), ([0-9a-f]{12})\)", two.err)[0]
@@ -699,11 +696,13 @@ def one_head(s: Scratch) -> None:
         pr_head(r, "Merge main"),
         head=r[:12],
     )
+    ln.main(ln.b)
 
 
 def single_gaps(s: Scratch) -> None:
     """PR #16's real body names each missing item (each single gap: test_merge_ask.py and
-    test_merge_ask_checks.py, in-process)."""
+    test_merge_ask_checks.py, in-process); then PR #7's section through the command
+    (evidence_gaps)."""
     ln = Lane(s)
     (s.gh.dir / "pr" / "16.json").write_text(fixture("lane-merge-ask/pr16.json"))
     overview = str(ROOT / "docs/specs/overview.status.json")
@@ -722,6 +721,7 @@ def single_gaps(s: Scratch) -> None:
         "Failed: missing",
     ):
         assert f"  - {item}" in r.err, f"PR #16: {item!r} not named: {r.err}"
+    evidence_gaps(ln)
 
 
 def no_ci(s: Scratch) -> None:
@@ -1168,8 +1168,6 @@ if __name__ == "__main__":
         verdict_write_fails,
         offline_gh,
         merge_ask_passes,
-        evidence,
-        one_head,
         single_gaps,
         no_ci,
         ci_status_only,
