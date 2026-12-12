@@ -1264,9 +1264,9 @@ covers = ["justfile", "scripts/check-gate-free"]
 [demo."quality#acceptance-decision-log-schema"]
 covers = ["justfile", "schemas/decision-log.schema.json", "scripts/check-decision-log", "scripts/decision_log.py"]
 
-# Proven by its tagged test tests/spec-status.sh (`just check-spec-status`, the gate's recipe, on scratch spec repos:
-# the bad fixture, an unlogged change, a call with empty or missing evidence): no command, the gate's capture of that
-# test is the record.
+# Proven by its tagged test tests/gate-faults.sh (`just check` on a git copy of the kit, scratch specs with a missing,
+# extra, duplicated and PR-less built id, an unlogged change, calls with empty and missing evidence): no command, the
+# gate's capture of that test is the record.
 [demo."issue-lifecycle#acceptance-status-check"]
 covers = ["justfile", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py"]
 
@@ -1276,8 +1276,9 @@ covers = ["justfile", "scripts/octo-feather-spec-status", "scripts/prototype_com
 [demo."issue-lifecycle#acceptance-call-evidence"]
 covers = ["justfile", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py"]
 
-# Proven by its tagged test tests/check-roles.sh (`just check-roles`, the gate's recipe, on a fixture kit with one
-# planted fault per run): no command, the gate's capture of that test is the record.
+# Proven by its tagged test tests/gate-faults.sh (`just check` on a git copy of the kit, role files with an unknown
+# key, the reviewer in the implementer's family, an unresolved skill, an unlisted model): no command, the gate's
+# capture of that test is the record.
 [demo."roles#acceptance-unknown-key"]
 covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
 

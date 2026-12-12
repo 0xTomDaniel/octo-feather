@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# criterion: issue-lifecycle#acceptance-status-check
-# criterion: issue-lifecycle#acceptance-call-guard
-# criterion: issue-lifecycle#acceptance-call-evidence
 # Integration test for scripts/octo-feather-spec-status: one good and one bad
 # fixture (tests/fixtures/spec-status/), then init and built on a copy, then the
 # call log and the guard on a spec changed since its accepted commit
 # (issue-lifecycle #gates-spec-calls). Each runs in a throwaway git repo whose
 # accepted_commit is real. The bad fixture, the unlogged change and the empty or missing evidence run through the
-# gate's own check-spec-status recipe (the kit's justfile; GATE_RECIPES puts it in `just check`). Run by `just check`.
+# gate's own check-spec-status recipe (the kit's justfile; `just check` failing on them: tests/gate-faults.sh). Run by `just check`.
 # Evidence links and `show`: tests/spec-status-links.sh.
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
