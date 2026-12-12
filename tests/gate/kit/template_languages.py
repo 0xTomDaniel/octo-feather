@@ -11,11 +11,14 @@ basedpyright for their file lists, the cost floor. Its two tiers (templates spec
 acceptance test (templates spec #acceptance-starter-acceptance-test), each with the gate's
 static steps cut to ShellCheck's (Repo.gate_recipes); every real static step runs once, in
 full_gate, the e2e item: the real tools (scc, ruff, basedpyright, shellcheck, import-linter)
-passing a fresh repo.
+passing a fresh repo. Its gate refusing a planted type error at `git commit` (templates spec
+#acceptance-type-error) and a planted layer break at `just check` (#acceptance-layer-break):
+type_error, layer_break.
 """
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from testkit import Scratch, main
@@ -86,6 +89,45 @@ def refusals(s: Scratch) -> None:
     r.refuses_claims("just", "check-tests", "tests/e2e")
 
 
+def type_error(s: Scratch) -> None:
+    """The hook on, as `just setup` sets it (core.hooksPath), an implementer's `git commit` of a
+    function returning a str where its signature says int is refused by the fast tier the hook
+    runs, basedpyright naming the file and line, the commit not landed (HEAD unchanged, the change
+    still staged). The gate's static steps cut to the type step (Repo.gate_recipes)."""
+    r = Repo(s, "python")
+    r.gate_recipes("check-types")
+    r.git("config", "core.hooksPath", ".githooks")
+    head = r.git("rev-parse", "HEAD")
+    r.write("src/app/other.py", "def double(n: int) -> int:\n    return str(n * 2)\n")
+    r.git("add", "-A")
+    role = {"OCTO_FEATHER_ROLE": "implementer", "GATE_WORKERS": "0"}
+    got = r.run("git", "commit", "-qm", "a type error", want=None, env=role)
+    assert got.rc != 0, f"the commit of a type error went through: {got.out}"
+    assert "just check-types exited 1" in got.out, f"not refused by the gate's type step: {got.out}"
+    line = r"^\s*\S*/src/app/other\.py:2:\d+ - error: Type \"str\" is not assignable to return type"
+    assert re.search(line, got.out, re.MULTILINE), f"no error naming the file and line: {got.out}"
+    assert r.git("rev-parse", "HEAD") == head, "the refused commit landed"
+    assert r.git("diff", "--cached", "--name-only") == "src/app/other.py", "the change was lost"
+
+
+def layer_break(s: Scratch) -> None:
+    """`just check` with app.core importing app.cli (the layers contract's forbidden direction; in
+    a function, as a top-level one is circular at runtime) fails, import-linter naming the
+    contract broken and the import. The gate's static steps cut to the import step
+    (Repo.gate_recipes)."""
+    r = Repo(s, "python")
+    r.gate_recipes("check-imports")
+    core = (r.dir / "src/app/core.py").read_text()
+    run_cli = "\n\ndef run_cli() -> int:\n    from app.cli import main\n\n    return main()\n"
+    r.write("src/app/core.py", core + run_cli)
+    e = {"GATE_WORKERS": "0", "PYTEST_ADDOPTS": "--color=no"}
+    got = r.run("just", "check", want=None, env=e)
+    assert got.rc != 0, f"a layer break passed just check: {got.out}"
+    assert "just check-imports exited 1" in got.out, f"not failed by the import step: {got.out}"
+    assert "core never imports the CLI BROKEN" in got.out, f"the rule not named: {got.out}"
+    assert re.search(r"^- app\.core -> app\.cli \(l\.\d+\)$", got.out, re.MULTILINE), got.out
+
+
 def one_file(r: Repo) -> None:
     r.write("src/app/other.py", (r.dir / "src/app/other.py").read_text().replace("n * 2", "n + n"))
 
@@ -127,4 +169,4 @@ def fast(s: Scratch, which: str) -> None:
 
 
 if __name__ == "__main__":
-    main(full_gate, rules, claims_gate, refusals, fast)
+    main(full_gate, rules, claims_gate, refusals, fast, type_error, layer_break)
