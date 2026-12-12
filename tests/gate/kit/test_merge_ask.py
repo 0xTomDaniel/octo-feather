@@ -691,8 +691,10 @@ def test_merge_ask_no_criterion_lane() -> None:
     assert gaps_of(pr8(parent="")) == [missing(GH6)]
     red = Reported([{**CHECK_OK[0], "conclusion": "FAILURE"}, CHECK_OK[1]], None)
     assert gaps_of(replace(pr8(), checks=Checks(N, None, red))) == [
-        f"Checks: failing on head {N[:12]}: check failure; fix them (a red check is never "
-        "pre-existing)"
+        (
+            f"Checks: failing on head {N[:12]}: check failure; fix them (a red check is never "
+            "pre-existing)"
+        )
     ]
     elsewhere = replace(pr8(), comments=[Comment(URL8, verdict(OTHER))])
     assert gaps_of(elsewhere) == [
