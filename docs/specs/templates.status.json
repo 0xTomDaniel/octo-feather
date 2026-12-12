@@ -6,8 +6,8 @@
     "acceptance-fresh-green": {
       "status": "built",
       "pr": 1727,
-      "record": "20261212T225838Z-9572f9ee",
-      "commit": "64a9100a0be5146576f504a3b95a7909a0503eb9",
+      "record": "20261212T235037Z-d9d54d63",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -16,8 +16,8 @@
     "acceptance-type-error": {
       "status": "built",
       "pr": 1743,
-      "record": "20261212T225836Z-20f90dca",
-      "commit": "64a9100a0be5146576f504a3b95a7909a0503eb9",
+      "record": "20261212T235035Z-0a9b8b95",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -26,8 +26,8 @@
     "acceptance-layer-break": {
       "status": "built",
       "pr": 1743,
-      "record": "20261212T225836Z-87ea8cfe",
-      "commit": "64a9100a0be5146576f504a3b95a7909a0503eb9",
+      "record": "20261212T235035Z-f8ac50fd",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -36,8 +36,8 @@
     "acceptance-cli-json": {
       "status": "built",
       "pr": 1727,
-      "record": "20261212T225838Z-f5955058",
-      "commit": "64a9100a0be5146576f504a3b95a7909a0503eb9",
+      "record": "20261212T235037Z-e0ba39a3",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -57,8 +57,8 @@
     "acceptance-starter-verify": {
       "status": "built",
       "pr": 1743,
-      "record": "20261212T225837Z-0c6462e2",
-      "commit": "64a9100a0be5146576f504a3b95a7909a0503eb9",
+      "record": "20261212T235036Z-ac7ff0ad",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"

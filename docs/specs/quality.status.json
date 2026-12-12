@@ -417,8 +417,8 @@
     "acceptance-verify-launch-fails": {
       "status": "built",
       "pr": 1743,
-      "record": "20261212T225837Z-ce1e9e50",
-      "commit": "64a9100a0be5146576f504a3b95a7909a0503eb9",
+      "record": "20261212T235036Z-3f5cc977",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
       "tests": [
         "tests/gate/kit/verify_launch_fails.py"
       ]
