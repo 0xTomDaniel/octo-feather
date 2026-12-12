@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
+# criterion: issue-lifecycle#acceptance-status-check
+# criterion: issue-lifecycle#acceptance-call-guard
+# criterion: issue-lifecycle#acceptance-call-evidence
 # Integration test for scripts/octo-feather-spec-status: one good and one bad
 # fixture (tests/fixtures/spec-status/), then init and built on a copy, then the
 # call log and the guard on a spec changed since its accepted commit
 # (issue-lifecycle #gates-spec-calls). Each runs in a throwaway git repo whose
-# accepted_commit is real. Run by `just check`. Evidence links and `show`: tests/spec-status-links.sh.
+# accepted_commit is real. The bad fixture, the unlogged change and the empty or missing evidence run through the
+# gate's own check-spec-status recipe (the kit's justfile; GATE_RECIPES puts it in `just check`). Run by `just check`.
+# Evidence links and `show`: tests/spec-status-links.sh.
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 S="$kit/scripts/octo-feather-spec-status"; F="$kit/tests/fixtures/spec-status"
@@ -19,16 +24,21 @@ repo() {
   perl -pi -e "s/0123abc/$sha/" "$r"/docs/specs/*.status.json; git -C "$r" commit -qam status
 }
 run() { set +e; out="$("$S" check "$1/docs/specs" 2>&1)"; rc=$?; set -e; }
+# gate REPO: as run, through `just check-spec-status` with REPO as the kit's justfile root, called from outside it
+# (no mise lookup: the justfile's caller_path).
+gate() { [[ -e "$1/justfile" ]] || ln -s "$kit/justfile" "$1/justfile"; [[ -e "$1/scripts" ]] || ln -s "$kit/scripts" "$1/scripts"
+  set +e; out="$(cd "$t" && just --justfile "$1/justfile" check-spec-status 2>&1)"; rc=$?; set -e; }
 want() { [[ "$rc" == "$1" ]] || fail "$2: exit $rc, want $1: $out"; shift 2
   for w in "$@"; do grep -qF -- "$w" <<<"$out" || fail "did not report: $w"$'\n'"$out"; done; }
 
 repo good good
 "$S" check "$t/good/docs/specs" >/dev/null || fail "good fixture failed"
 repo bad bad
-run "$t/bad"
+gate "$t/bad"
 [[ "$rc" == 1 ]] || fail "bad fixture passed"
-for w in "missing criterion acceptance-b" "extra criterion acceptance-z" "duplicate key 'acceptance-a'" \
-         "duplicate criterion id acceptance-c" "status must be planned, prior or built" "a built criterion names the PR"; do
+for w in "demo.status.json: missing criterion acceptance-b" "demo.status.json: extra criterion acceptance-z" \
+         "dup.status.json: duplicate key 'acceptance-a'" "duplicate criterion id acceptance-c" \
+         "status must be planned, prior or built" "demo.status.json: acceptance-e: a built criterion names the PR"; do
   grep -qF "$w" <<<"$out" || fail "bad fixture did not report: $w"$'\n'"$out"
 done
 i="$t/init"; mkdir -p "$i"; cp "$F/good/demo.spec.html" "$i/"
@@ -41,7 +51,7 @@ grep -q '"pr": 7' "$i/demo.status.json" || fail "built did not record the PR"
 # Guard: an anchored paragraph changed since accepted_commit with no call fails, naming spec and anchor.
 r="$t/guard"; repo guard good; d="$r/docs/specs"; L="$d/demo.calls.jsonl"
 perl -pi -e 's/then it prints ok\.(<\/span><\/p>)$/then it prints done.$1/ if /acceptance-a/' "$d/demo.spec.html"
-run "$r"; want 1 "unlogged change" "demo.spec.html: anchor acceptance-a changed since accepted_commit" "calls.jsonl"
+gate "$r"; want 1 "unlogged change" "demo.spec.html: anchor acceptance-a changed since accepted_commit" "calls.jsonl"
 call() { # call KIND ANCHOR CRITERION [EXTRA_JSON]
   printf '{"at": "2026-10-21T10:00:00Z", "lane": "gh62", "role": "supervisor", "kind": "%s", "anchors": ["%s"], "criteria": ["%s"], "what": "w", "why": "y", "passes_as_written": false, "evidence": "e"%s}\n' "$1" "$2" "$3" "${4:-}"; }
 call clarifies acceptance-a acceptance-a >"$L"
@@ -67,13 +77,13 @@ run "$r"; want 0 "added criterion, adds"
 
 # Each log rule fails naming file, line and fix.
 git -C "$r" checkout -q -- docs/specs
-bad() { { call clarifies acceptance-a acceptance-a; printf '%s\n' "$1"; } >"$L"; run "$r"; want 1 "$2" "demo.calls.jsonl:2: " "fix: " "$3"; }
+bad() { { call clarifies acceptance-a acceptance-a; printf '%s\n' "$1"; } >"$L"; "${via:-run}" "$r"; want 1 "$2" "demo.calls.jsonl:2: " "fix: " "$3"; }
 bad '{"at": ' "bad JSON" "not a JSON object"
 bad "$(call clarifies acceptance-a acceptance-a | perl -pe 's/"why": "y", //')" "missing field" "missing or empty field why"
 # #acceptance-call-evidence: an empty or missing evidence fails, naming that call (line 2, lane gh77, its anchors).
-bad "$(call clarifies acceptance-a acceptance-a | perl -pe 's/gh62/gh77/; s/"evidence": "e"/"evidence": ""/')" \
+via=gate bad "$(call clarifies acceptance-a acceptance-a | perl -pe 's/gh62/gh77/; s/"evidence": "e"/"evidence": ""/')" \
   "empty evidence" "demo.calls.jsonl:2: call (lane gh77; anchors acceptance-a): missing or empty field evidence"
-bad "$(call clarifies acceptance-a acceptance-a | perl -pe 's/gh62/gh77/; s/, "evidence": "e"//')" \
+via=gate bad "$(call clarifies acceptance-a acceptance-a | perl -pe 's/gh62/gh77/; s/, "evidence": "e"//')" \
   "missing evidence" "demo.calls.jsonl:2: call (lane gh77; anchors acceptance-a): missing or empty field evidence"
 # Whitespace-only counts as empty, for evidence and every other required string.
 bad "$(call clarifies acceptance-a acceptance-a | perl -pe 's/gh62/gh77/; s/"evidence": "e"/"evidence": "  \\n\\t"/')" \
