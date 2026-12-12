@@ -1,23 +1,16 @@
-"""The pytest items of tests/gate/kit/gate_tmp.py's scenarios (what they prove: its docstring), each
-run as that file's command through `case` (tests/gate/kit/conftest.py)."""
+"""The pytest item of tests/gate/kit/gate_tmp.py's scenario (what it proves: its docstring), run
+as that file's command through `case` (tests/gate/kit/conftest.py)."""
 
 import sys
 from collections.abc import Callable
 
 import pytest
-from gate_tmp import alone, beside
+from gate_tmp import note
 
 Case = Callable[..., None]
-LINUX = pytest.mark.skipif(sys.platform == "darwin", reason="namespaces: unshare (Linux)")
 
 
-@pytest.mark.e2e  # real user, mount and PID namespaces (quality #test-kinds)
-@LINUX
-def test_alone(case: Case) -> None:
-    case(alone)
-
-
-@pytest.mark.e2e  # real user, mount and PID namespaces (quality #test-kinds)
-@LINUX
-def test_beside(case: Case) -> None:
-    case(beside)
+@pytest.mark.e2e  # real user and mount namespaces (quality #test-kinds)
+@pytest.mark.skipif(sys.platform == "darwin", reason="namespaces: unshare (Linux)")
+def test_note(case: Case) -> None:
+    case(note)

@@ -41,20 +41,10 @@ issue-lifecycle #lanes-checkpoints. What the fast tier runs: quality #recipe-fas
       was written (no [capture] in qc.toml). The runners' own trend writers write no line while
       the results variable is set: one writer per run.
       The one place around the run where a memory admission check goes too (#1541).
-      /tmp's top level (#1709; seen in #1700: 12 GB in about 24,000 entries no run removed): a
-      run's temporary files live under its TMPDIR (a scratch root: octo-feather-scratch --help,
-      run), never directly in /tmp. The names at /tmp's top level are listed before the run and
-      after it; a new one owned by this user is the run's only when nothing else of this user
-      could have made it: while `just check` ran, every process of this user was this one, one
-      it started (its descendants by parent pid) or one waiting on it (its ancestors), read from
-      /proc at the start, every SAMPLE (1) s and at the end; no name decides it. So judged (a
-      fresh runner holding nothing else of this user, a run in a PID namespace of its own), each
-      such entry fails the gate (exit 1 when the run passed), one stderr line naming it. Not so
-      judged (another process of this user beside the run, on a shared box: named; or no /proc,
-      macOS), they are one note on stdout, never a failure. The stated limit: a process of this
-      user outside the run that starts and ends between two samples is not seen, so a false
-      failure is possible; one the run started that left its tree (a daemon re-parented away)
-      counts as beside it, so only a note.
+      The /tmp note (#1709): after `just check`, one stdout line naming the entries new at /tmp's
+      top level since the run began (the first LISTED (20), the rest counted), whoever made them:
+      another process of the box may have; a run's temporary files belong under its TMPDIR, a
+      scratch root. A note only: no gate reads it, and it never changes the exit.
   octo-feather-gate checkpoint START [--full] [--no-fast]
       In a lane worktree whose HEAD is the candidate head integrated onto START: the tier, `full` or
       `fast`, on line 1, why on line 2. --no-fast: the repo has no fast recipe. Paths are matched by
@@ -172,7 +162,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 from collections import Counter
 from pathlib import Path
@@ -1122,65 +1111,8 @@ def store(d: Path, claims: list[str], head: str, rc: int, *, clean: bool) -> int
     return rc or (1 if s else 0)
 
 
-TMP = Path("/tmp")  # noqa: S108  whose top level a run leaves as it found it (--help, full)
-SAMPLE = 1.0  # seconds between two reads of this user's processes (--help, full)
-LISTED = 20  # new entries named in a note, the rest counted
-
-
-def procs() -> dict[int, tuple[int, int, str]]:
-    """Each process /proc shows: pid -> (real uid, parent pid, name); one gone since left out."""
-    out: dict[int, tuple[int, int, str]] = {}
-    for pd in Path("/proc").iterdir():
-        if not pd.name.isdigit():
-            continue
-        try:
-            text = (pd / "status").read_text()
-            st = dict(ln.split(":", 1) for ln in text.splitlines() if ":" in ln)
-            out[int(pd.name)] = (int(st["Uid"].split()[0]), int(st["PPid"]), st["Name"].strip())
-        except (OSError, KeyError, ValueError):
-            continue
-    return out
-
-
-def beside() -> str | None:
-    """A process of this user that is neither this one, one it started, nor one waiting on it,
-    named (pid and name); None when there is none (--help, full, /tmp's top level)."""
-    ps, me, uid = procs(), os.getpid(), os.getuid()
-    ours, up = {me}, ps[me][1] if me in ps else 0
-    while up in ps and up not in ours:  # ancestors
-        ours.add(up)
-        up = ps[up][1]
-    kids: dict[int, list[int]] = {}
-    for pid, (_, ppid, _) in ps.items():
-        kids.setdefault(ppid, []).append(pid)
-    todo = [me]
-    while todo:  # descendants
-        for k in kids.get(todo.pop(), []):
-            if k not in ours:
-                ours.add(k)
-                todo.append(k)
-    other = next((p for p, (u, _, _) in sorted(ps.items()) if u == uid and p not in ours), None)
-    return None if other is None else f"pid {other} ({ps[other][2]})"
-
-
-class Alone(threading.Thread):
-    """Whether this run was the only process tree of this user while it ran (--help, full, /tmp's
-    top level): `other` names the first process seen beside it, or why it cannot be read."""
-
-    def __init__(self) -> None:
-        super().__init__(daemon=True)
-        self.done = threading.Event()
-        self.other = None if Path("/proc/self").is_dir() else "no /proc to read (macOS)"
-        self.other = self.other or beside()
-
-    def run(self) -> None:
-        while self.other is None and not self.done.wait(SAMPLE):
-            self.other = beside()
-
-    def end(self) -> str | None:
-        self.done.set()
-        self.join()
-        return self.other or beside()
+TMP = Path("/tmp")  # noqa: S108  whose top level the note names (--help, full)
+LISTED = 20  # new entries named in the note, the rest counted
 
 
 def listing_tmp() -> set[str]:
@@ -1190,51 +1122,14 @@ def listing_tmp() -> set[str]:
         return set()
 
 
-def new_in_tmp(before: set[str]) -> list[str]:
-    """Each entry at /tmp's top level now, absent BEFORE, owned by this user."""
-    return [n for n in sorted(listing_tmp() - before) if owner(TMP / n) == os.getuid()]
-
-
-def owner(p: Path) -> int | None:
-    try:
-        return p.lstat().st_uid
-    except OSError:
-        return None  # gone since
-
-
-def judge_tmp(before: set[str], alone: Alone, rc: int) -> int:
-    """The run's exit after /tmp's top level is judged (--help, full): 1 for a passed run that left
-    a new entry while alone, else RC."""
-    other, new = alone.end(), new_in_tmp(before)
-    if not new:
-        told(f"tmp: no new entry at {TMP}'s top level" + f" (beside it: {other})" * bool(other))
-        return rc
-    if other:
-        names = ", ".join(new[:LISTED])
-        names += f" and {len(new) - LISTED} more" * (len(new) > LISTED)
-        told(
-            f"tmp: note: {len(new)} new at {TMP}'s top level, not judged this run's: a process "
-            f"of this user beside it, {other}, may have made them: {names}"
-        )
-        return rc
-    for name in new:
-        sys.stderr.write(
-            f"octo-feather-gate full: {TMP / name}: left at {TMP}'s top level by this run (the "
-            "only processes of this user while it ran); make it under the run's TMPDIR\n"
-        )
-    return rc or 1
-
-
 def full() -> int:
-    """--help, full: /tmp's top level judged around the target's full gate (run)."""
-    before, alone = listing_tmp(), Alone()
-    alone.start()
-    try:
-        rc = run()
-    except BaseException:
-        alone.done.set()
-        raise
-    return judge_tmp(before, alone, rc)
+    """--help, full: the target's full gate (run), then the note on /tmp's top level."""
+    before = listing_tmp()
+    rc = run()
+    if new := sorted(listing_tmp() - before):
+        names = ", ".join(new[:LISTED]) + f" and {len(new) - LISTED} more" * (len(new) > LISTED)
+        told(f"tmp: note: {len(new)} new at {TMP}'s top level while the gate ran: {names}")
+    return rc
 
 
 def run() -> int:
