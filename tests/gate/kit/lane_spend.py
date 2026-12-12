@@ -1,6 +1,7 @@
 """The scenarios of tests/gate/kit/test_lane_spend.py (its items), this file their command
 (testkit.main): scripts/octo-feather-lane spend (spec spend): totals by lane, purpose, model and
-day, unknown cost apart (rule-cost); the lane (rule-lane); append-only writes (rule-append); an
+day, unknown cost apart (rule-cost); the lane (rule-lane); one lane's agent spend by role beside
+its classifier spend (acceptance-spend-agents); append-only writes (rule-append); an
 unwritable ledger (rule-write-fails); the reconcile per window (acceptance-spend-reconcile), against
 the testkit's fake curl (testkit/curl.py: OpenRouter's recorded answers to GET /api/v1/key, which
 the kit does not own; its header says what it replays) first on PATH: never the network. Each rule
@@ -129,6 +130,43 @@ def totals(s: Scratch) -> None:
     assert "spend unrecorded (1 call(s), $0.500000)" in r.err, f"unwritable ledger line: {r.err}"
 
 
+def agents(s: Scratch) -> None:
+    """acceptance-spend-agents: lane gh12's supervisor (in its Herdr space), two workers
+    (implementer and code-reviewer, headless, --lane) and its product judge's classifier call
+    (purpose judge, in its space): `spend` shows each role under gh12 by lane and purpose, the
+    judge's classifier row beside them, and gh12's total; another lane's and no lane's calls stay
+    out of it."""
+    sp = Spend(s)
+    lanes = sp.state / "lanes"
+    lanes.mkdir(parents=True)
+    (lanes / "gh12.toml").write_text('supervisor = "w12:p2"\nissue = 12\n')
+    (lanes / "gh13.toml").write_text('supervisor = "w13:p2"\n')
+    c, q, at = "anthropic/claude-x", "openrouter/qwen/qwen3-8b", "2026-03-04T10:00:00Z"
+    sup = line(c, "supervisor", (20, 4), "2", at) + line(c, "supervisor", (10, 1), "0.5", at)
+    sp.record(sup, HERDR_WORKSPACE_ID="w12")
+    sp.record(line(c, "implementer", (30, 6), "1.5", at), "--lane", "gh12")
+    sp.record(line(c, "code-reviewer", (8, 2), "0.25", at), "--lane", "gh12")
+    sp.record(line(q, "judge", (100, 2), "0.125", at), HERDR_WORKSPACE_ID="w12")
+    sp.record(line(c, "supervisor", (5, 5), "4", at), HERDR_WORKSPACE_ID="w13")
+    sp.record(line(q, "bench", (40, 2), "0.0625", at))
+    out = sp.spend()
+    assert "(7 calls)" in out, f"header count: {out}"
+    sp.rows(
+        out,
+        ("lane and purpose", "gh12 supervisor", "2.500000", "2", "0", "30", "5"),
+        ("lane and purpose", "gh12 implementer", "1.500000", "1", "0", "30", "6"),
+        ("lane and purpose", "gh12 code-reviewer", "0.250000", "1", "0", "8", "2"),
+        ("lane and purpose", "gh12 judge", "0.125000", "1", "0", "100", "2"),
+        ("lane and purpose", "gh13 supervisor", "4.000000", "1", "0", "5", "5"),
+        ("lane", "gh12", "4.375000", "5", "0", "168", "15"),
+        ("lane", "gh13", "4.000000", "1", "0", "5", "5"),
+        ("lane", "(no lane)", "0.062500", "1", "0", "40", "2"),
+    )
+    section = out.split("By lane and purpose:\n")[1].split("\n\n")[0]
+    got = sorted(r.split()[1] for r in section.splitlines() if r.split()[0] == "gh12")
+    assert got == ["code-reviewer", "implementer", "judge", "supervisor"], f"gh12 roles: {out}"
+
+
 def append_only(s: Scratch) -> None:
     """rule-append: the old bytes stay a prefix; 20 concurrent writers of 50 lines each, every
     line whole."""
@@ -224,4 +262,4 @@ def reconcile(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(totals, append_only, reconcile)
+    main(totals, agents, append_only, reconcile)
