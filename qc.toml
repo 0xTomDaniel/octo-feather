@@ -479,6 +479,19 @@ covers = [".agents/skills/herdr-comms/assets/herdr-say", "scripts/handoff_log.py
 [demo."comms#acceptance-guard-other-lane"]
 covers = [".agents/skills/herdr-comms/assets/herdr-say", "scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/option_table.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/realcase.py"]
 
+# Proven by its tagged test tests/gate/kit/test_spawn_skills.py::test_no_skill_leak (the real herdr-spawn --role
+# implementer from a supervisor's pane over the testkit's Herdr, real Pi on the pane argv it handed Herdr, read through
+# the testkit provider's first request: exactly implementer.md's skills, none of those planted in ~/.pi/agent/skills and
+# ~/.agents/skills): no command, the gate's capture of that test is the record. Covers: the launch path and the test's.
+[demo."roles#acceptance-no-skill-leak"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/implementer.md", "extensions/skills-loaded.ts", "pi-version", "scripts/octo-feather-scratch", "scripts/pi-role", "tests/gate/kit/spawn_skills.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
+
+# Proven by its tagged test tests/gate/kit/test_spawn_skills.py::test_target_agents_md (a new repo from each template,
+# octo-feather-new-repo; an implementer started there as no-skill-leak's: its first request holds the repo's AGENTS.md
+# whole, naming `just fast`, `just check` and its own skills): no command, the gate's capture of that test is the record.
+[demo."templates#acceptance-target-agents-md"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/implementer.md", "pi-version", "scripts/octo-feather-new-repo", "scripts/octo-feather-scratch", "scripts/pi-role", "templates/python/.agents/skills", "templates/python/AGENTS.md", "templates/typescript/.agents/skills", "templates/typescript/AGENTS.md", "tests/gate/kit/spawn_skills.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
+
 # Proven by its tagged test (tests/gate/kit/test_herdr_messaging.py) and this demo, the kit's commands against the testkit's
 # Herdr stand-in: the director parks its general worker stand-in (herdr-close --park, appended to the director log),
 # herdr-say --parked prints that line, the director's herdr-say resumes it (pane=, recorded role, session and parent, in
