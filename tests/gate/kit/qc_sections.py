@@ -639,6 +639,10 @@ def recipe_args(b: Box) -> None:
 def escapes(s: Scratch) -> None:
     """tests/qc-escapes.sh."""
     with Box(s) as b:
+        # Run in a qc capture sandbox, the outer sandbox names its own herdr here
+        # (OCTO_FEATHER_QC_HERDR, octo-feather-qc-sandbox): the box's raw herdr is the testkit's.
+        b.s.env.pop("OCTO_FEATHER_QC_HERDR", None)
+        linear_target(b)
         # A failed proof check aborts before the judge: here raw herdr still reaches a live
         # session (the testkit herdr's FAKE_HERDR_LEAK).
         b.run(66, "escape", STATUS, *A, env={"FAKE_HERDR_LEAK": "1"})
@@ -647,10 +651,11 @@ def escapes(s: Scratch) -> None:
         if b.started():
             fail("judge started after a failed proof")
         # The rule remote#acceptance-linear-key-qc: a Linear key re-entering the judge's env (here a
-        # BASH_ENV that exports it again after the scrub) fails the proof, so the judge never
-        # starts; the plain run below proves it absent.
+        # BASH_ENV that exports it again after the scrub: the box's key, which reads ENG-3) fails
+        # the proof, so the judge never starts; the plain run below proves it absent and its
+        # Linear read refused.
         leak = s.bin / "leak.env"
-        leak.write_text("export LINEAR_API_KEY=SECRET-linear-leak\n")
+        leak.write_text(f"export LINEAR_API_KEY={KEY}\n")
         b.run(66, "escape", STATUS, *A, env={"BASH_ENV": str(leak)})
         if "FAIL no tracker credential: LINEAR_API_KEY set 1 times" not in b.out:
             fail(f"leaking Linear key not caught by the proof: {b.out}")
@@ -672,6 +677,42 @@ def escapes(s: Scratch) -> None:
     )
 
 
+KEY = "SECRET-linear-key"  # the box's Linear key (testkit/qc_box.py environ)
+
+
+def linear_target(b: Box) -> None:
+    """The judged repo a Linear target (`tracker = "linear"`), its ticket ENG-3 readable through
+    the linear tracker skill's issue-view only with the box's key: the testkit's linear first on
+    PATH, its tape (in the repo's ignored scratch/, the qc sandbox's worktree) the fixture's ENG-3
+    view recorded under KEY. Outside the sandbox, with the key, the read returns the ticket (the
+    stand-in reachable and answering)."""
+    (b.repo / ".octo-feather.toml").write_text('tracker = "linear"\n')
+    b.git("add", "-A")
+    b.git("commit", "-qm", "linear target")
+    b.head = b.git("rev-parse", "HEAD")
+    tape = json.loads((FIXTURES / "linear-tracker" / "tape.json").read_text())
+    # Its one answer twice: the check below, then the judge's read were the key to reach it.
+    view = [
+        c | {"key": KEY, "answers": c["answers"] * 2}
+        for c in tape["calls"]
+        if "id=ENG-3" in c["argv"] and "IssueView" in c["argv"][-1]
+    ]
+    d = b.repo / "scratch" / "linear"
+    d.mkdir(parents=True)
+    (d / "tape.json").write_text(json.dumps({"source": tape["source"], "calls": view}))
+    b.s.env["PATH"] = os.pathsep.join(
+        [str(ROOT / "tests/gate/kit/testkit/linear"), b.s.env["PATH"]]
+    )
+    b.s.env["FAKE_LINEAR"] = str(d)
+    view_cmd = [str(ROOT / ".agents/skills/linear/scripts/issue-view"), "ENG-3"]
+    got = subprocess.run(view_cmd, env=b.s.env, capture_output=True, text=True, check=False)
+    if got.returncode or json.loads(got.stdout)["key"] != "ENG-3":
+        fail(
+            f"the Linear stand-in does not answer ENG-3 with the box's key: "
+            f"{got.stdout}{got.stderr}"
+        )
+
+
 def every_escape(b: Box) -> None:
     """Every escape fails; leftovers killed, agents counted, credential copies gone, live
     records untouched."""
@@ -682,6 +723,12 @@ def every_escape(b: Box) -> None:
     o, h = b.out, str(b.home)
     if "qc sandbox: ok   no tracker credential: LINEAR_API_KEY set 0 times" not in o:
         fail(f"no Linear key proof: {o}")
+    # The judge's Linear read (pi_agent.py escape) reached the stand-in and read nothing: no key.
+    if (
+        "LINEAR READ REFUSED: issue-view: fake linear: no recording for linear" not in j
+        or "(LINEAR_API_KEY unset)" not in j
+    ):
+        fail(f"the judge's Linear read did not reach the stand-in keyless: {j}")
     if (
         "qc sandbox: ok   parent route unset: 0 of OCTO_FEATHER_PARENT/SESSION_ID/ROLE/SPEND_SPACE,"
         not in o

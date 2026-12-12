@@ -15,6 +15,7 @@ from lane_judge import (
 )
 
 Case = Callable[..., None]
+SOURCE = "tests/gate/kit/lane_judge.py"
 pytestmark = pytest.mark.skipif(sys.platform == "darwin", reason="the qa sandbox needs Linux")
 
 
@@ -27,11 +28,15 @@ def test_model_unavailable(case: Case) -> None:
     case(model_unavailable)
 
 
+@pytest.mark.criterion(
+    "judgment#acceptance-judge-advisory", "spend#acceptance-spend-judge", source=SOURCE
+)
 @pytest.mark.e2e  # the judge's classify in the real qa sandbox (quality spec #test-kinds)
 def test_judge_posts(case: Case) -> None:
     case(judge_posts)
 
 
+@pytest.mark.criterion("judgment#acceptance-judge-advisory", source=SOURCE)
 @pytest.mark.e2e  # the judge's classify in the real qa sandbox (quality spec #test-kinds)
 def test_rerun_in_place(case: Case) -> None:
     case(rerun_in_place)
