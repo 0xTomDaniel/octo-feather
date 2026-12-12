@@ -16,8 +16,12 @@ from template_languages import (
 )
 
 Case = Callable[..., None]
+SOURCE = "tests/gate/kit/template_languages.py"
 
 
+@pytest.mark.criterion(
+    "templates#acceptance-fresh-green", "templates#acceptance-cli-json", source=SOURCE
+)
 @pytest.mark.e2e  # the real static tools passing a fresh repo: its purpose is those tools working
 def test_full_gate(case: Case) -> None:
     case(full_gate)

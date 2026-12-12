@@ -185,8 +185,8 @@
     "acceptance-tracer-tickets": {
       "status": "built",
       "pr": 1719,
-      "record": "20261212T142235Z-e5c4081e",
-      "commit": "ba2a2566f99ef38dbe9e39f4b8d2d78d0d314208",
+      "record": "20261212T160125Z-9d79bf02",
+      "commit": "055d87f7afcfb4e71281a98f8b61f9f64640666e",
       "tests": [
         "tests/gate/kit/lane_tickets.py"
       ]
@@ -874,8 +874,8 @@
     "acceptance-red-main-stops": {
       "status": "built",
       "pr": 1153,
-      "record": "20261212T021242Z-66917cbc",
-      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
+      "record": "20261212T160126Z-e4fed475",
+      "commit": "055d87f7afcfb4e71281a98f8b61f9f64640666e",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -883,8 +883,8 @@
     "acceptance-no-main-ci-run": {
       "status": "built",
       "pr": 1640,
-      "record": "20261212T021242Z-a61e8af4",
-      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
+      "record": "20261212T160126Z-fb6b3d03",
+      "commit": "055d87f7afcfb4e71281a98f8b61f9f64640666e",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -892,8 +892,8 @@
     "acceptance-archive-tears-down": {
       "status": "built",
       "pr": 1265,
-      "record": "20261212T021243Z-343b081c",
-      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
+      "record": "20261212T160127Z-f3a4b2e1",
+      "commit": "055d87f7afcfb4e71281a98f8b61f9f64640666e",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
