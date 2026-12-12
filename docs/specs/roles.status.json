@@ -8,20 +8,40 @@
       "pr": null
     },
     "acceptance-family-guard": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080046Z-37925e0c",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/gate-faults.sh"
+      ]
     },
     "acceptance-unknown-key": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080046Z-9ce4a45f",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/gate-faults.sh"
+      ]
     },
     "acceptance-unresolved-skill": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080046Z-62ee6f2c",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/gate-faults.sh"
+      ]
     },
     "acceptance-unknown-model": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080047Z-d4e4c454",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/gate-faults.sh"
+      ]
     },
     "acceptance-no-skill-leak": {
       "status": "prior",
@@ -39,8 +59,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261211T185953Z-560de7a1",
-      "commit": "f890377cabe95cb9e95ec6d615e596125f1f19ff",
+      "record": "20261212T021255Z-74b9e61d",
+      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -91,8 +111,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261211T185954Z-dcadabad",
-      "commit": "f890377cabe95cb9e95ec6d615e596125f1f19ff",
+      "record": "20261212T021256Z-fc50849d",
+      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -160,8 +180,8 @@
     "acceptance-supervise-layout": {
       "status": "built",
       "pr": 1697,
-      "record": "20261211T154542Z-b9d17a07",
-      "commit": "18eace8907695bec7889dc8f7159dc88aaf82106",
+      "record": "20261212T021256Z-bc84ff35",
+      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]

@@ -9,6 +9,7 @@
 # only its records (#acceptance-evidence-read). Run by `just check`; the store lives under a throwaway
 # XDG_STATE_HOME. Each repo's contract is the one-step fixture tests/fixtures/evidence/qc.toml: the drive's app a
 # one-process stand-in, as the record is the store's, not the app's (#1292).
+# criterion: quality#acceptance-evidence-record
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"; trap 'chmod -R u+w "$t" 2>/dev/null; rm -rf "$t"' EXIT
@@ -27,6 +28,8 @@ for lang in python typescript; do
   (cd "$kit/templates/$lang" && git ls-files -z | xargs -0 cp --parents -t "$repo")
   # The contract fixture and its stand-in app; typescript's names zod's unknown-key problem.
   cp "$kit/tests/fixtures/evidence/qc.toml" "$kit/tests/fixtures/evidence/app.py" "$repo/"
+  # One declared fixture, seed, whose version each record names (#acceptance-evidence-record).
+  sed -i -e 's/^\[fixture\]$/[fixture.seed]\nreset = "true"/' "$repo/qc.toml"
   # Offline: typescript's packages linked from the run's one offline install of the template from the pnpm store
   # (tests/lib/prepared.py, read-only: nothing here writes them): its helper reads qc.toml with smol-toml.
   if [[ "$lang" == typescript ]]; then
@@ -50,8 +53,11 @@ for lang in python typescript; do
   store="$("$ev" where --repo "$repo")"
   [[ "$store" == "$XDG_STATE_HOME/octo-feather/evidence/"* ]] || fail "$lang: store not under XDG_STATE_HOME: $store"
   snap1="$(cd "$store" && find . -type f -print0 | sort -z | xargs -0 sha256sum)"
-  # The criterion's text edited in the starter spec and committed, a second drive: one more record, the first byte-identical.
-  sed -i 's/holding the name/holding the given name/' "$repo/docs/specs/app.spec.html"; gitc commit -qam change
+  # The criterion's text edited in the starter spec and fixture seed's reset changed in the contract, committed, a second
+  # drive: one more record, the first byte-identical.
+  cp "$repo/qc.toml" "$t/qc1-$lang.toml"
+  sed -i 's/holding the name/holding the given name/' "$repo/docs/specs/app.spec.html"
+  sed -i 's/^reset = "true"$/reset = "true again"/' "$repo/qc.toml"; gitc commit -qam change
   c2="$(git -C "$repo" rev-parse HEAD)"
   status1="$(git -C "$repo" status --porcelain=v1)"
   drive; id2="$id"
@@ -64,18 +70,19 @@ for lang in python typescript; do
 
   # Read at the first commit: only its record, with its keys and outputs.
   out="$("$ev" read --repo "$repo" --criterion "$crit" --commit "$c1" --json)"
-  python3 - "$out" "$id1" "$c1" "$crit" "$repo" "$text1" <<'EOF' || fail "$lang: read at the first commit: $out"
-import hashlib, json, sys
-out, rid, c1, crit, repo, spec_text = sys.argv[1:]
+  python3 - "$out" "$id1" "$c1" "$crit" "$repo" "$text1" "$t/qc1-$lang.toml" <<'EOF' || fail "$lang: read at the first commit: $out"
+import hashlib, json, re, sys
+out, rid, c1, crit, repo, spec_text, qc1 = sys.argv[1:]
 recs = json.loads(out)
 assert [r["record"]["id"] for r in recs] == [rid], recs
 r = recs[0]["record"]
 assert r["format"] == 1 and r["revision"] == c1 and r["dirty"] is False, r
 assert r["criterion"]["id"] == crit, r
 assert r["criterion"]["text_from"] == "spec" and r["criterion"]["text_sha256"] == hashlib.sha256(spec_text.encode()).hexdigest(), r
-qc = open(f"{repo}/qc.toml", "rb").read()
+qc = open(qc1, "rb").read()
 assert r["contract"] == {"format": 2, "sha256": hashlib.sha256(qc).hexdigest()}, r["contract"]
-assert r["fixture"] is None, r["fixture"]
+f = r["fixture"]
+assert set(f) == {"sha256", "names"} and f["names"] == ["seed"] and re.fullmatch("[0-9a-f]{64}", f["sha256"]), f
 outs = r["outputs"]
 assert "json.stdout" in outs and "summary.txt" in outs, outs
 got = open(f"{recs[0]['dir']}/outputs/json.stdout", "rb").read()
@@ -92,6 +99,16 @@ EOF
   out="$("$ev" read --repo "$repo" --criterion "$crit" --commit "$c2" --json)"
   python3 -c 'import hashlib, json, sys; c = json.loads(sys.argv[1])[0]["record"]["criterion"]; assert c["text_from"] == "spec" and c["text_sha256"] == hashlib.sha256(sys.argv[2].encode()).hexdigest() != hashlib.sha256(sys.argv[3].encode()).hexdigest(), c' \
     "$out" "$text2" "$text1" || fail "$lang: record after the criterion text edit does not hash the new text: $out"
+  # The changed reset: the second record names the second commit's contract and another version of seed than the first.
+  out1="$("$ev" read --repo "$repo" --criterion "$crit" --commit "$c1" --json)"
+  python3 - "$out1" "$out" "$repo/qc.toml" <<'EOF' || fail "$lang: record after the fixture change: $out"
+import hashlib, json, sys
+r1, r2 = (json.loads(o)[0]["record"] for o in sys.argv[1:3])
+f1, f2 = r1["fixture"], r2["fixture"]
+assert f1["names"] == f2["names"] == ["seed"] and f1["sha256"] != f2["sha256"], (f1, f2)
+assert r2["contract"] == {"format": 2, "sha256": hashlib.sha256(open(sys.argv[3], "rb").read()).hexdigest()}, r2
+assert r1["contract"] != r2["contract"], (r1, r2)
+EOF
   # No text for the criterion in the repo's specs: the drive fails naming it, and keeps no record.
   mv "$repo/docs/specs/app.spec.html" "$t/app.spec.html.$lang"
   # Still launched at the second commit, the spec's move uncommitted.
