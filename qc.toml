@@ -1228,6 +1228,13 @@ covers = ["agents", "extensions/web-servers.ts", "pi-version", "scripts/pi-role"
 [demo."roles#acceptance-supervise-layout"]
 covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/start_lane.py"]
 
+# Proven by its tagged test tests/gate/kit/test_lane_start.py::test_lane_start_linear_started (`octo-feather-lane start
+# ENG-123` in a Linear target, the testkit's herdr and Linear stand-ins, gh's recorded repo view): no command, the gate's capture of that test
+# is the record. Covers: the start's scripts as above plus the linear tracker skill's lane-key and issue-view and the
+# tracker resolution, which the GitHub case does not reach.
+[demo."roles#acceptance-supervise-layout-linear"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", ".agents/skills/linear/scripts/issue-view", ".agents/skills/linear/scripts/lane-key", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/linear.py"]
+
 # Proven by tests/gate/kit/test_lane_tickets.py's tagged items (`octo-feather-lane tickets` and `ticket` over the testkit's
 # gh snapshot and Linear stand-in; the rule: issue-lifecycle #lanes-tickets): no command, the gate's capture of those tests
 # is the record (quality spec #qc-capture).
