@@ -1233,7 +1233,7 @@ covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr
 # implementer, none of either elsewhere; clause map on #1734): no command, the gate's capture of that test is the record.
 # Covers: herdr-spawn and what it runs, plus the scenario and the stand-ins it reads.
 [demo."roles#acceptance-worker-in-lane"]
-covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/implementer.md", "scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/octo-feather-scratch", "scripts/pi-role", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/systemd.py", "tests/gate/kit/worker_in_lane.py"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/implementer.md", "scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/octo-feather-scratch", "scripts/pi-role", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/jsonwalk.py", "tests/gate/kit/testkit/systemd.py", "tests/gate/kit/worker_in_lane.py"]
 
 # Proven by tests/gate/kit/test_lane_tickets.py's tagged items (`octo-feather-lane tickets` and `ticket` over the testkit's
 # gh snapshot and Linear stand-in; the rule: issue-lifecycle #lanes-tickets): no command, the gate's capture of those tests
