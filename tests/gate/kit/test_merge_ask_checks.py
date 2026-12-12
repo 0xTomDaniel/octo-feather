@@ -7,6 +7,7 @@ shapes lane_merge_ask.py's API comment cites. The command's wiring (snapshot ove
 printed): lane_merge_ask.py no_ci. The other rules: test_merge_ask.py.
 """
 
+import pytest
 from merge_ask import (
     Ask,
     Checks,
@@ -80,6 +81,10 @@ def but(why: str) -> list[str]:
     return [f"Checks: none reported on head {H}, no workflow file there ({TREE}), but {why}"]
 
 
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-merge-ask-evidence",
+    "issue-lifecycle#acceptance-merge-ask-no-criterion",
+)
 def test_merge_ask_checks() -> None:
     """Every check on the head passes (spec #lanes-one-head): a failing, pending or erroring check
     run or status context fails naming it; none reported with workflow files at the head fails
