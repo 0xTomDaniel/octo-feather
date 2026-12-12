@@ -8,12 +8,22 @@
       "pr": null
     },
     "acceptance-retired-words": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080043Z-cd8b2e64",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/check-refs.sh"
+      ]
     },
     "acceptance-pi-only": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080043Z-5c0761d6",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/check-refs.sh"
+      ]
     },
     "acceptance-portable": {
       "status": "planned",
