@@ -14,6 +14,9 @@ command = 'env PATH="$QC_REPO/scripts:$PATH"'
 [capture]
 prefix_env = "GATE_CASE_PREFIX"
 results_env = "GATE_RESULTS"
+# The captured tests drive a headless browser (tests/gate/kit/index_links.py): each captured case gets the [browser]
+# pin's headless shell, PLAYWRIGHT_BROWSERS_PATH bound read-only, as a browser demo does (#acceptance-capture-browser-any-runner).
+browser = true
 
 # None: every kit command is short-lived; nothing serves.
 [services]
@@ -1382,3 +1385,11 @@ covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
 
 [demo."roles#acceptance-unknown-model"]
 covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
+
+# Proven by its tagged test tests/gate/kit/test_index_links.py::test_index_links (the [browser] pin's headless shell,
+# driven by agent-browser, opens docs/specs/index.spec.html and clicks each spec link it shows: each a spec page, the
+# linked set the collection's, each once): no command, the gate's capture of that test is the record. Covers: the pages
+# it opens, their Spec Chat runtime and style, the driver pin and the test; no kit script, which coverage would see.
+[demo."index#acceptance-index-links"]
+browser = true
+covers = ["agent-browser-version", "docs/specs/.style/spec.css", "docs/specs/.viz/runtime.js", "docs/specs/comms.spec.html", "docs/specs/inbox.spec.html", "docs/specs/index.spec.html", "docs/specs/issue-lifecycle.spec.html", "docs/specs/judgment.spec.html", "docs/specs/overview.spec.html", "docs/specs/prototyping.spec.html", "docs/specs/quality.spec.html", "docs/specs/remote.spec.html", "docs/specs/roles.spec.html", "docs/specs/skills.spec.html", "docs/specs/spend.spec.html", "docs/specs/templates.spec.html", "tests/gate/kit/index_links.py", "tests/gate/kit/test_index_links.py", "tests/gate/kit/testkit/__init__.py"]
