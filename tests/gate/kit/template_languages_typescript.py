@@ -13,7 +13,9 @@ trend line (comms #acceptance-report-gate-budget, issue-lifecycle
 #acceptance-starter-acceptance-test), each with the gate's static steps cut to ShellCheck's
 (Repo.gate_recipes); every real static step runs once, in full_gate, the e2e item: the real
 tools (scc, tsc, eslint, depcruise, knip, shellcheck) passing a fresh repo. Every command runs
-with the recording Python stubs first on PATH: none is called (the repo needs no Python).
+with the recording Python stubs first on PATH: none is called (the repo needs no Python). Its
+gate refusing a planted type error at `git commit` (templates spec #acceptance-type-error) and a
+planted layer break at `just check` (#acceptance-layer-break): type_error, layer_break.
 """
 
 from __future__ import annotations
@@ -156,6 +158,52 @@ def refusals(s: Scratch) -> None:
     r.no_python()
 
 
+def type_error(s: Scratch) -> None:
+    """The hook on, as `just setup` sets it (core.hooksPath), an implementer's `git commit` of a
+    function returning a string where its signature says number is refused by the fast tier the
+    hook runs, tsc naming the file and line, the commit not landed (HEAD unchanged, the change
+    still staged). The gate's static steps cut to the type step (Repo.gate_recipes)."""
+    r = Repo(s, "typescript")
+    r.gate_recipes("check-ts")
+    r.git("config", "core.hooksPath", ".githooks")
+    head = r.git("rev-parse", "HEAD")
+    r.write(
+        "src/other.ts", "export function double(n: number): number {\n  return String(n * 2);\n}\n"
+    )
+    r.git("add", "-A")
+    got = r.run(
+        "git", "commit", "-qm", "a type error", want=None, env={"OCTO_FEATHER_ROLE": "implementer"}
+    )
+    assert got.rc != 0, f"the commit of a type error went through: {got.out}"
+    assert "Recipe `check-ts` failed" in got.out, f"not refused by the gate's type step: {got.out}"
+    line = (
+        r"^src/other\.ts\(2,\d+\): error TS2322: Type 'string' is not assignable to type 'number'"
+    )
+    assert re.search(line, got.out, re.MULTILINE), f"no error naming the file and line: {got.out}"
+    assert r.git("rev-parse", "HEAD") == head, "the refused commit landed"
+    assert r.git("diff", "--cached", "--name-only") == "src/other.ts", "the change was lost"
+    r.no_python()
+
+
+def layer_break(s: Scratch) -> None:
+    """`just check` with src/core.ts importing src/cli.ts (the forbidden rule
+    core-never-imports-cli) fails, dependency-cruiser naming the rule broken and the import. The
+    gate's static steps cut to the architecture step (Repo.gate_recipes)."""
+    r = Repo(s, "typescript")
+    r.gate_recipes("check-arch")
+    core = (r.dir / "src/core.ts").read_text()
+    r.write(
+        "src/core.ts", 'import { main } from "./cli.ts";\n\nexport const runCli = main;\n' + core
+    )
+    got = r.run("just", "check", want=None)
+    assert got.rc != 0, f"a layer break passed just check: {got.out}"
+    step = r"^\s*→ just check-arch exited [1-9][0-9]*; its output:$"
+    assert re.search(step, got.out, re.MULTILINE), f"not failed by the architecture step: {got.out}"
+    rule = r"^\s*error core-never-imports-cli: src/core\.ts → src/cli\.ts$"
+    assert re.search(rule, got.out, re.MULTILINE), f"the rule not named: {got.out}"
+    r.no_python()
+
+
 def one_file(r: Repo) -> None:
     r.write("src/other.ts", (r.dir / "src/other.ts").read_text().replace("n * 2", "n + n"))
 
@@ -236,4 +284,14 @@ def bare_vitest(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(full_gate, rules, claims_gate, refusals, fast, state_dir, bare_vitest)
+    main(
+        full_gate,
+        rules,
+        claims_gate,
+        refusals,
+        fast,
+        state_dir,
+        bare_vitest,
+        type_error,
+        layer_break,
+    )

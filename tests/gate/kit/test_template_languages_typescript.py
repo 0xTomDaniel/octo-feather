@@ -12,9 +12,11 @@ from template_languages_typescript import (
     claims_gate,
     fast,
     full_gate,
+    layer_break,
     refusals,
     rules,
     state_dir,
+    type_error,
 )
 
 Case = Callable[..., None]
@@ -55,3 +57,13 @@ def test_state_dir(case: Case, which: str) -> None:
 
 def test_bare_vitest(case: Case) -> None:
     case(bare_vitest)
+
+
+@pytest.mark.criterion("templates#acceptance-type-error", source=SOURCE)
+def test_type_error(case: Case) -> None:
+    case(type_error)
+
+
+@pytest.mark.criterion("templates#acceptance-layer-break", source=SOURCE)
+def test_layer_break(case: Case) -> None:
+    case(layer_break)

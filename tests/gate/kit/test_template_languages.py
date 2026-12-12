@@ -11,8 +11,10 @@ from template_languages import (
     claims_gate,
     fast,
     full_gate,
+    layer_break,
     refusals,
     rules,
+    type_error,
 )
 
 Case = Callable[..., None]
@@ -39,6 +41,16 @@ def test_claims_gate(case: Case) -> None:
 
 def test_refusals(case: Case) -> None:
     case(refusals)
+
+
+@pytest.mark.criterion("templates#acceptance-type-error", source=SOURCE)
+def test_type_error(case: Case) -> None:
+    case(type_error)
+
+
+@pytest.mark.criterion("templates#acceptance-layer-break", source=SOURCE)
+def test_layer_break(case: Case) -> None:
+    case(layer_break)
 
 
 @pytest.mark.parametrize("which", sorted(CHANGES))
