@@ -1247,3 +1247,49 @@ covers = ["scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feat
 
 [demo."spend#acceptance-spend-agents"]
 covers = ["scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/octo-feather-lane"]
+
+# Proven by its tagged test tests/check-refs.sh (`just check-refs` and `just check` on a git copy of the kit, a planted
+# retired word, a Claude instruction file and a Codex projection): no command, the gate's capture of that test is the
+# record (quality spec #qc-capture).
+[demo."overview#acceptance-retired-words"]
+covers = ["justfile", "scripts/check-refs", "scripts/check_rules.py"]
+
+[demo."overview#acceptance-pi-only"]
+covers = ["justfile", "scripts/check-refs", "scripts/check_rules.py"]
+
+# Proven by its tagged test tests/gate-no-model.sh (`just check` on a copy of the kit's justfile wired to qa, or to qc
+# through two recipes): no command, the gate's capture of that test is the record.
+[demo."quality#acceptance-gate-no-model"]
+covers = ["justfile", "scripts/check-gate-free"]
+
+# Proven by its tagged test tests/check-decision-log.sh (`just check` on a git copy of the kit, a planted log line
+# missing why): no command, the gate's capture of that test is the record.
+[demo."quality#acceptance-decision-log-schema"]
+covers = ["justfile", "schemas/decision-log.schema.json", "scripts/check-decision-log", "scripts/decision_log.py"]
+
+# Proven by its tagged test tests/gate-faults.sh (`just check` on a git copy of the kit, scratch specs with a missing,
+# extra, duplicated and PR-less built id, an unlogged change, calls with empty and missing evidence): no command, the
+# gate's capture of that test is the record.
+[demo."issue-lifecycle#acceptance-status-check"]
+covers = ["justfile", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py"]
+
+[demo."issue-lifecycle#acceptance-call-guard"]
+covers = ["justfile", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py"]
+
+[demo."issue-lifecycle#acceptance-call-evidence"]
+covers = ["justfile", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py"]
+
+# Proven by its tagged test tests/gate-faults.sh (`just check` on a git copy of the kit, role files with an unknown
+# key, the reviewer in the implementer's family, an unresolved skill, an unlisted model): no command, the gate's
+# capture of that test is the record.
+[demo."roles#acceptance-unknown-key"]
+covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
+
+[demo."roles#acceptance-family-guard"]
+covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
+
+[demo."roles#acceptance-unresolved-skill"]
+covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
+
+[demo."roles#acceptance-unknown-model"]
+covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]

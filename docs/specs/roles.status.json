@@ -8,20 +8,40 @@
       "pr": null
     },
     "acceptance-family-guard": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080046Z-37925e0c",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/gate-faults.sh"
+      ]
     },
     "acceptance-unknown-key": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080046Z-9ce4a45f",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/gate-faults.sh"
+      ]
     },
     "acceptance-unresolved-skill": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080046Z-62ee6f2c",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/gate-faults.sh"
+      ]
     },
     "acceptance-unknown-model": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080047Z-d4e4c454",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/gate-faults.sh"
+      ]
     },
     "acceptance-no-skill-leak": {
       "status": "prior",
