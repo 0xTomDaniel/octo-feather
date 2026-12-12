@@ -25,7 +25,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from testkit import ROOT, Ran, Scratch, kit, main, tool_homes
+from testkit import ROOT, Ran, Scratch, clock, kit, main, tool_homes
 from testkit.qc import RID, STATUS, qc, reports, target
 
 JUSTFILE = """set positional-arguments
@@ -382,6 +382,25 @@ def results_refused(s: Scratch) -> None:
     assert want in q.out, q.out
 
 
+def same_second(s: Scratch) -> None:
+    """Records appended in one UTC second (octo-feather-evidence append, the clock's stand-in at
+    .00, .15, .30, .45 and .60 of 13:20:10) read back in the order appended, each id still
+    <UTC second>-<8 hex>: the newest capture at a head is the one qc judges (#1699)."""
+    r = s.root / "repo"
+    s.git(s.root, "init", "-q", str(r))
+    s.git(r, "commit", "-q", "--allow-empty", "-m", "init")
+    (s.root / "out").mkdir()
+    (s.root / "out" / "test.output").write_text("ran\n")
+    cmd = [kit("octo-feather-evidence"), "append", "--criterion", "demo#acceptance-a"]
+    cmd += ["--criterion-text", "t", "--outputs", str(s.root / "out")]
+    appended: list[str] = []
+    for at in ("00", "15", "30", "45", "60"):
+        clock(s, f"2026-12-11T13:20:10.{at}0000+00:00")
+        appended.append(s.run(cmd, cwd=r).out.strip())
+    assert all(re.fullmatch(r"20261211T132010Z-[0-9a-f]{8}", i) for i in appended), appended
+    assert [x["record"]["id"] for x in records(s)] == appended, "read is not the append order"
+
+
 def metadata_only(s: Scratch) -> None:
     """Format 2: an entry without a command is per-criterion metadata, never a demo. acceptance-b,
     its tagged test gone and its entry holding only covers, has neither a record nor a demo:
@@ -565,6 +584,7 @@ if __name__ == "__main__":
         strict,
         partial,
         results_refused,
+        same_second,
         metadata_only,
         artifacts_missing,
     )
