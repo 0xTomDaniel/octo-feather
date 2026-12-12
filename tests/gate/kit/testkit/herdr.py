@@ -35,7 +35,9 @@ IDLE_FALLBACK s after its start `idle` (Herdr 0.9.5's screen fallback; why that 
 herdr-comms SKILL.md, Spawn an agent). Pi reports itself only when ARGS load Herdr's Pi
 integration (`--extension F`, F a file holding what `integration install pi` writes now): once it
 takes input, `agent_session` (source herdr:pi, its value the `--session-id` in ARGS, else `s`), in
-`agent get` and `agent list` as Herdr's AgentInfo carries it.
+`agent get` and `agent list` as Herdr's AgentInfo carries it. ARGS are kept whole, as the agent's
+`args` in `agents.json` (the `log` joins a call's words with blanks, so an arg holding one is
+lost there), for a scenario that runs Pi on them as Herdr would in the pane.
 `integration install pi` writes that file, the text of the file `integration` when there is one
 (an upgraded Herdr's), else INTEGRATION, to $PI_CODING_AGENT_DIR/extensions (else
 $HOME/.pi/agent/extensions); with no agent dir it fails, as Herdr does, and so with a file
@@ -98,7 +100,17 @@ from pathlib import Path
 
 IDLE_FALLBACK = 0.3  # s: Herdr 0.9.5 reads a booting Pi idle after about 5 s; scaled down
 # the world's own, never shown
-HIDDEN = ("ready_at", "started_at", "reports", "session", "label", "env", "shell_pid", "pi_pid")
+HIDDEN = (
+    "ready_at",
+    "started_at",
+    "reports",
+    "session",
+    "label",
+    "env",
+    "args",
+    "shell_pid",
+    "pi_pid",
+)
 INTEGRATION = "// installed by herdr\n// HERDR_INTEGRATION_ID=pi\n"  # the file Herdr writes
 
 
@@ -346,6 +358,7 @@ class World:
         g["reports"] = reports
         pi = a[a.index("--") :] if "--" in a else []
         g["session"] = opts(pi, "--session-id")[0] if opts(pi, "--session-id") else "s"
+        g["args"] = pi[1:]
         self.save()
         return 0
 
