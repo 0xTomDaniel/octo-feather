@@ -169,8 +169,13 @@
       ]
     },
     "acceptance-gate-no-model": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080044Z-e6c7fd30",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/gate-no-model.sh"
+      ]
     },
     "acceptance-public-surfaces": {
       "status": "built",
@@ -655,8 +660,13 @@
       ]
     },
     "acceptance-decision-log-schema": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261212T080044Z-4184ed8d",
+      "commit": "f3120ede27629fd41489c7254fbf2aa5e375c740",
+      "tests": [
+        "tests/check-decision-log.sh"
+      ]
     },
     "acceptance-parity-pass-due": {
       "status": "built",
