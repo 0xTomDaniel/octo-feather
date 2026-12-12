@@ -19,29 +19,29 @@
     "acceptance-revision-preserve": {
       "status": "built",
       "pr": 1190,
-      "record": "20261211T051808Z-36518fcc",
-      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
+      "record": "20261212T174103Z-649cc23e",
+      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
       "tests": []
     },
     "acceptance-revision-remove": {
       "status": "built",
       "pr": 1190,
-      "record": "20261211T051810Z-fe16e9b0",
-      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
+      "record": "20261212T174106Z-08372997",
+      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
       "tests": []
     },
     "acceptance-revision-repeat": {
       "status": "built",
       "pr": 1190,
-      "record": "20261211T051811Z-56aa5f9a",
-      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
+      "record": "20261212T174108Z-99b74b93",
+      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
       "tests": []
     },
     "acceptance-revision-invalid": {
       "status": "built",
       "pr": 1190,
-      "record": "20261211T051812Z-b66aaff8",
-      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
+      "record": "20261212T174110Z-b0f6e0ce",
+      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
       "tests": []
     },
     "acceptance-chat-not-acceptance": {
@@ -246,8 +246,8 @@
     "acceptance-integrate-conflict": {
       "status": "built",
       "pr": 1719,
-      "record": "20261212T142236Z-4b671768",
-      "commit": "ba2a2566f99ef38dbe9e39f4b8d2d78d0d314208",
+      "record": "20261212T173250Z-2b415c20",
+      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
       "tests": [
         "tests/gate/kit/integrate_identity.py"
       ]
@@ -309,8 +309,8 @@
     "acceptance-merge-ask-gate-budget": {
       "status": "built",
       "pr": 546,
-      "record": "20261212T021811Z-fe3e8a8a",
-      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
+      "record": "20261212T174111Z-6201df36",
+      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
       "tests": []
     },
     "acceptance-ci-alongside": {
@@ -522,8 +522,8 @@
     "acceptance-writer-route-lane": {
       "status": "built",
       "pr": 545,
-      "record": "20261211T051815Z-e18a0a01",
-      "commit": "ce3306455e3a1799a6802773e063ae19a1270652",
+      "record": "20261212T174114Z-0f1fec3b",
+      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
       "tests": []
     },
     "acceptance-checkout-follows-main": {
