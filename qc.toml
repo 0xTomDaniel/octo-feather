@@ -143,6 +143,9 @@ covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "jus
 [demo."issue-lifecycle#acceptance-integrate-fast"]
 covers = ["justfile", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/pi-role", "shared-machinery.txt"]
 
+[demo."issue-lifecycle#acceptance-integrate-red"]
+covers = ["justfile", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/pi-role", "shared-machinery.txt"]
+
 [demo."issue-lifecycle#acceptance-integrate-checkpoint"]
 covers = ["justfile", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/pi-role", "shared-machinery.txt"]
 
