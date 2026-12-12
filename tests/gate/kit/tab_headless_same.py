@@ -37,14 +37,11 @@ import sys
 from pathlib import Path
 from typing import NamedTuple, cast
 
-from testkit import HERE, ROOT, Scratch, main, small_kit, unroute
+from testkit import HERE, ROOT, Scratch, main, pi_integration, real_pi, small_kit, unroute
 
 ROLE = "code-reviewer"
 # The target's AGENTS.md: a line no kit file holds, so finding it proves this file loaded.
 AGENTS_MD = "# target\n\nReview rule tab-headless-1733: every verdict names its commit.\n"
-# Herdr's Pi integration as this world's Herdr installs it (testkit herdr.py, `integration`): a
-# Pi extension that loads and does nothing, as real Pi must load what herdr-spawn passes it.
-INTEGRATION = "// HERDR_INTEGRATION_ID=pi\nexport default function () {}\n"
 # A stdio MCP server standing in for the web list's hosted ones (no network): its tools by argv.
 WEB_STUB = """import json, sys
 name, tools = sys.argv[1], sys.argv[2:]
@@ -69,15 +66,11 @@ for line in sys.stdin:
 PI_ENV = {"PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0"}
 
 
-def real_pi(s: Scratch) -> None:
-    """S's PATH finding the real Pi, at the kit's pin, not the testkit's classifier stub."""
+def pi_first(s: Scratch) -> None:
+    """S's PATH finding the real Pi (testkit real_pi: at the kit's pin), not the testkit's
+    classifier stub, for pi-role's own `pi` and the tab's."""
+    real_pi()
     (s.bin / "pi").unlink()
-    pin = (ROOT / "pi-version").read_text().strip()
-    install = f"npm install -g --ignore-scripts @earendil-works/pi-coding-agent@{pin}"
-    pi = shutil.which("pi", path=s.env["PATH"])
-    assert pi, f"pi not on PATH; install Pi {pin}: {install}"
-    v = subprocess.run([pi, "--version"], capture_output=True, text=True, check=False)
-    assert pin in v.stdout + v.stderr, f"pi reports {v.stdout.strip()}, kit pins {pin}: {install}"
 
 
 def kit_copy(s: Scratch) -> Path:
@@ -172,12 +165,12 @@ def same(s: Scratch) -> None:
     for k in [k for k in s.env if k.startswith("PI_")]:
         del s.env[k]
     s.env |= PI_ENV | {"PI_CODING_AGENT_DIR": str(s.root / "pi")}
-    real_pi(s)
+    pi_first(s)
     kit = kit_copy(s)
     world = s.root / "herdr"
     world.mkdir()
     (world / "agents.json").write_text("{}")
-    (world / "integration").write_text(INTEGRATION)
+    pi_integration(world)
     s.env |= {"FAKE_HERDR": str(world), "FAKE_SYSTEMD_LOG": str(s.root / "systemd")}
     s.identity()
     target = s.root / "target"

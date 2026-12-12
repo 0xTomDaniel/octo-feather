@@ -34,7 +34,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from testkit import HERE, ROOT, Scratch, kit, main, small_kit, unroute
+from testkit import HERE, ROOT, Scratch, kit, main, pi_integration, real_pi, small_kit, unroute
 
 SUP = "w1:p0"  # the supervisor's pane, its lane record's `supervisor`
 NAME = "implementer-gh1"
@@ -79,11 +79,7 @@ class Box:
         self.s, self.d, self.log = s, s.root / "herdr", s.root / "requests.jsonl"
         self.d.mkdir()
         (self.d / "agents.json").write_text("{}")
-        # the Pi integration this Herdr installs (herdr.py, the file `integration`): one real Pi
-        # loads, where the stand-in's default is a stub
-        (self.d / "integration").write_text(
-            "// HERDR_INTEGRATION_ID=pi\nexport default function () {}\n"
-        )
+        pi_integration(self.d)
         unroute(s)
         for k in [k for k in s.env if k.startswith("PI_")]:
             del s.env[k]
@@ -137,16 +133,6 @@ class Box:
     def stop(self) -> None:
         self.p.kill()
         self.p.wait()
-
-
-def real_pi() -> str:
-    """Pi, as the box installs it (the scratch PATH's first pi is the classifier stand-in)."""
-    pi = shutil.which("pi", path=os.environ["PATH"])
-    assert pi, "pi not on PATH: install Pi at pi-version"
-    want = (ROOT / "pi-version").read_text().strip()
-    got = subprocess.run([pi, "--version"], capture_output=True, text=True, check=False)
-    assert want in got.stdout + got.stderr, f"pi reports {got.stdout!r}, the kit pins {want}"
-    return pi
 
 
 def offered(system: str) -> dict[str, str]:
