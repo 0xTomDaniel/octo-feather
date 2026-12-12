@@ -7136,15 +7136,24 @@ def drive_scratch_roots(f: Feature) -> None:
     f.check("need-role-peak", lambda c: c.code in (0, 75) and re.match(
         r"memory: [0-9.]+ [KMG]?B for role implementer \(the seeded default of its class worker, gate-budget.toml "
         r"\[memory_need\] worker, its floor; over the recorded 375\.0 MB \(memory peak 300\.0 MB \+ 25% margin; the "
-        r"largest of 1 implementer agent in the last 7 days: pane w1:p2, session s-2, ended close at \S+Z; "
+        r"median of 1 implementer agent in the last 7 days: pane w1:p2, session s-2, ended close at \S+Z; "
         rf"line {line} of {re.escape(str(peaks))}\)\)\n", c.out))
-    # Above its class's floor (#1621), a recorded peak sets it.
+    # Above its class's floor (#1621), the median's peak sets it: of 2, the upper middle line (#1683).
     output([f.s.kit, "octo-feather-scratch", "agent-peak", "--role=implementer", "--class=worker", "--pane=w1:p3",
             "--session=s-3", "--scope=octo-feather-agent-w1:p3-0123abcd.scope", "--memory-peak=1073741824",
             "--ended=close"], env=env)
     f.run("need-role-over", "octo-feather-scratch", "need", "--role", "implementer")
     f.check("need-role-over", lambda c: c.code in (0, 75) and re.match(
-        r"memory: 1\.2 GB for role implementer \(memory peak 1\.0 GB \+ 25% margin; the largest of 2 implementer "
+        r"memory: 1\.2 GB for role implementer \(memory peak 1\.0 GB \+ 25% margin; the median of 2 implementer "
+        r"agents in the last 7 days: pane w1:p3, session s-3, ended close at \S+Z; "
+        rf"line {line + 1} of {re.escape(str(peaks))}\)\n" + MEMORY_CHECK, c.out))
+    # One larger outlier (#1683): the median of 3 stays w1:p3's 1 GiB, not w1:p4's 2 GiB, the largest.
+    output([f.s.kit, "octo-feather-scratch", "agent-peak", "--role=implementer", "--class=worker", "--pane=w1:p4",
+            "--session=s-4", "--scope=octo-feather-agent-w1:p4-0123abcd.scope", "--memory-peak=2147483648",
+            "--ended=close"], env=env)
+    f.run("need-role-median", "octo-feather-scratch", "need", "--role", "implementer")
+    f.check("need-role-median", lambda c: c.code in (0, 75) and re.match(
+        r"memory: 1\.2 GB for role implementer \(memory peak 1\.0 GB \+ 25% margin; the median of 3 implementer "
         r"agents in the last 7 days: pane w1:p3, session s-3, ended close at \S+Z; "
         rf"line {line + 1} of {re.escape(str(peaks))}\)\n" + MEMORY_CHECK, c.out))
     drive_admission(f, sc)
