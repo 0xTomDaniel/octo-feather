@@ -89,11 +89,14 @@ shaper = 300
 # (need, Memory need). Each the largest peak measured on the factory's 8-vCPU, 16 GB box plus the 25% margin, never a
 # round guess: evidence/2026-12-08-gh1611-role-memory.md. gate-fast and gate-select (#1624; which gate run is
 # which: octo-feather-gate --help, kind): the same rule over this box's kit gate runs of each, the fast tier's and the
-# item selections' that run no static recipe: evidence/2026-12-08-gh1624-gate-select-memory.md.
+# item selections' that run no static recipe: evidence/2026-12-08-gh1624-gate-select-memory.md. integrate-wrap
+# (#1710; octo-feather-integrate's own run, its gate a run of its own): the same rule over the box's one integrate
+# measured without its gate: evidence/2026-12-11-gh1710-integrate-wrap-memory.md.
 [memory_need]
 run = 6288829440
 gate-fast = 5872778240
 gate-select = 1478282240
+integrate-wrap = 379084800
 worker = 637224960
 supervisor = 1862164480
 director = 725411840
