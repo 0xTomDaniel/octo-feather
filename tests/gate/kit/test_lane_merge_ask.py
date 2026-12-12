@@ -49,14 +49,21 @@ def test_merge_ask_offline_gh(case: Case) -> None:
     case(offline_gh)
 
 
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-merge-ask-evidence",
+    "issue-lifecycle#acceptance-one-head",
+    source=SOURCE,
+)
 def test_merge_ask_passes(case: Case) -> None:
     case(merge_ask_passes)
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-evidence", source=SOURCE)
 def test_merge_ask_single_gaps(case: Case) -> None:
     case(single_gaps)
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-evidence", source=SOURCE)
 def test_merge_ask_no_ci(case: Case) -> None:
     case(no_ci)
 
@@ -89,6 +96,7 @@ def test_merge_ask_help_alone(case: Case) -> None:
     case(help_alone)
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-no-criterion", source=SOURCE)
 def test_merge_ask_no_criterion_lane(case: Case) -> None:
     case(no_criterion_lane)
 

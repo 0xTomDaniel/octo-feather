@@ -1224,16 +1224,17 @@ covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr
 [demo."issue-lifecycle#acceptance-tracer-tickets"]
 covers = [".agents/skills/github-issues/scripts/issue-view", ".agents/skills/github-pr/scripts/gh", ".agents/skills/linear/scripts/issue-view", "scripts/check-gate-free", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_ticketing.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-qc-ghsnap", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/lane_tickets.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/linear.py"]
 
-# Proven by the tagged items of tests/gate/kit/test_merge_ask.py and test_merge_ask_checks.py, in-process at merge_ask.check
-# (the rule over a Snapshot; issue-lifecycle #lanes-one-head): no command, the gate's capture of those tests is the record.
+# Proven by the tagged items of tests/gate/kit/test_lane_merge_ask.py and test_lane_merge_ask_hunks.py (`octo-feather-lane
+# merge-ask` on a real git lane and the testkit's fake gh; the rule: issue-lifecycle #lanes-one-head): no command, the gate's
+# capture of those tests is the record.
 [demo."issue-lifecycle#acceptance-one-head"]
-covers = ["scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/merge_ask.py", "scripts/tracker_calls.py"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/pr-line", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_merge_ask.py", "tests/gate/kit/lane_merge_ask_hunks.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
 [demo."issue-lifecycle#acceptance-merge-ask-evidence"]
-covers = ["scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/merge_ask.py", "scripts/tracker_calls.py"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/pr-line", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_merge_ask.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/fixtures/lane-merge-ask/pr16.json"]
 
 [demo."issue-lifecycle#acceptance-merge-ask-no-criterion"]
-covers = ["scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/merge_ask.py", "scripts/tracker_calls.py"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/pr-line", "evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_merge_ask.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
 # Proven by tests/gate/kit/test_integrate_identity.py's tagged item (octo-feather-integrate in a scratch target): no command,
 # the gate's capture of that test is the record.
