@@ -15,6 +15,7 @@ import datetime as dt
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
 from merge_ask import (
     Ask,
     Checks,
@@ -227,6 +228,7 @@ def gaps_of(s: Snapshot) -> list[str]:
     return ask(s).gaps
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-evidence")
 def test_merge_ask_head() -> None:
     """The section's Head names the PR's head (single_gaps): a stale or missing head fails."""
     stale = (
@@ -238,6 +240,10 @@ def test_merge_ask_head() -> None:
     assert gaps_of(LANE) == []
 
 
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-one-head",
+    "issue-lifecycle#acceptance-merge-ask-evidence",
+)
 def test_merge_ask_rows_and_built() -> None:
     """Rows against Built, Built against the status files and the PR's `qc: built` commits."""
     a = f"| demo#acceptance-a | pass | judged {J[:7]} | r |"
@@ -302,6 +308,10 @@ def test_merge_ask_rows_and_built() -> None:
     ]
 
 
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-one-head",
+    "issue-lifecycle#acceptance-merge-ask-evidence",
+)
 def test_merge_ask_review_link() -> None:
     """Review verdict: this PR's marker comment, on the judged head, clear, with usable check
     classes (no proxy); its exact check lines listed."""
@@ -357,6 +367,7 @@ def test_merge_ask_review_link() -> None:
     ]
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-evidence")
 def test_merge_ask_judged_rows() -> None:
     """Each row's judged head is a commit of the PR, written `judged <sha>`, in a table with the
     judged column; a multi-spec lane names each spec's status file, a qc id outside them not
@@ -398,6 +409,7 @@ def test_merge_ask_judged_rows() -> None:
     assert gaps_of(replace(two, specs={"demo": demo(), "other": other})) == []
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-evidence")
 def test_merge_ask_failed_triage() -> None:
     """A failed criterion with triage passes; insufficient evidence (quality spec #qc-results) is
     never triaged, from its row or from the latest qc result at the judged head, until a rerun
@@ -464,6 +476,7 @@ def test_merge_ask_failed_triage() -> None:
     ]
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-evidence")
 def test_merge_ask_passes() -> None:
     """A complete section passes with its section, check classes and each row's decision source:
     none yet, then the latest qc result's at the judged head (quality#acceptance-qc-fallback)."""
@@ -487,6 +500,7 @@ def test_merge_ask_passes() -> None:
     ]
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-one-head")
 def test_merge_ask_one_judged_head() -> None:
     """One judged head (spec #lanes-one-head): the rows name one head, the head proof's line for
     it is the section's Judged line; each why it gives is a gap, a refusal its one."""
@@ -563,6 +577,7 @@ def merged(merge: Merge, diff: str = DIFF, subject: str = "Merge main") -> Snaps
     )
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-one-head")
 def test_merge_ask_main_merges() -> None:
     """Main merges (the rule: spec #lanes-one-head): one the rule lets keep the qc verdict
     keeps it, the check giving its proof line; one touching a lane file, resolving a conflict,
@@ -609,6 +624,7 @@ def test_merge_ask_main_merges() -> None:
     ]
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-one-head")
 def test_merge_ask_main_changed_lane_hunks() -> None:
     """issue-lifecycle#acceptance-one-head: a clean merge of main that changed the lane's own
     changes refuses, naming the file. J's lane diff of app.py is two hunks (their form:
@@ -655,9 +671,11 @@ def pr8(at: str = N, *after: tuple[str, str], **o: str) -> Snapshot:
     )
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-no-criterion")
 def test_merge_ask_no_criterion_lane() -> None:
     """A lane building no criterion passes on head, parent line and the review verdict alone,
-    with no table or its header, its status files optional; each item still checked; the
+    with no table or its header, its status files optional; each item still checked (a stale
+    head, the parent line, a failing check, a verdict blocking, unclassed or on another head); the
     verdict's head is the judged head: a commit after it needs the head proof's line."""
     for tbl in ("", HDR):
         for named in (False, True):
@@ -671,6 +689,20 @@ def test_merge_ask_no_criterion_lane() -> None:
         )
     ]
     assert gaps_of(pr8(parent="")) == [missing(GH6)]
+    red = Reported([{**CHECK_OK[0], "conclusion": "FAILURE"}, CHECK_OK[1]], None)
+    assert gaps_of(replace(pr8(), checks=Checks(N, None, red))) == [
+        (
+            f"Checks: failing on head {N[:12]}: check failure; fix them (a red check is never "
+            "pre-existing)"
+        )
+    ]
+    elsewhere = replace(pr8(), comments=[Comment(URL8, verdict(OTHER))])
+    assert gaps_of(elsewhere) == [
+        (
+            f"Review verdict: the comment names head {OTHER}, not one commit of PR #8: review the "
+            f"PR head {N[:12]}, then `octo-feather-lane verdict 8 {N[:12]} <report>`"
+        )
+    ]
     blocking = replace(pr8(), comments=[Comment(URL8, verdict(N, says="Verdict: blocking"))])
     assert gaps_of(blocking) == [
         "Review verdict: blocking, not clear; fix the blocking findings, qc and review again"
@@ -807,6 +839,10 @@ def test_merge_ask_gate_time() -> None:
     assert ask(replace(LANE, body=body(review=""))).gaps != []
 
 
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-merge-ask-evidence",
+    "issue-lifecycle#acceptance-merge-ask-no-criterion",
+)
 def test_merge_ask_criterion_claimed() -> None:
     """A lane that claims a criterion (a qc commit, a Built or Failed id, a status entry built
     with the PR) with no rows is refused naming the table (#acceptance-merge-ask-evidence); one

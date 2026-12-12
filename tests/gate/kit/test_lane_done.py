@@ -3,11 +3,16 @@ each run as that file's command through `case` (tests/gate/kit/conftest.py)."""
 
 from collections.abc import Callable
 
+import pytest
 from lane_done import github, linear, split
 
 Case = Callable[..., None]
 
 
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-merge-approved-head",
+    source="tests/gate/kit/lane_done.py",
+)
 def test_lane_done_github(case: Case) -> None:
     case(github)
 
