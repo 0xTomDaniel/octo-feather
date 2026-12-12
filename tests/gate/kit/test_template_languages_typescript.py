@@ -15,6 +15,7 @@ from template_languages_typescript import (
     layer_break,
     refusals,
     rules,
+    starter_verify,
     state_dir,
     type_error,
 )
@@ -67,3 +68,8 @@ def test_type_error(case: Case) -> None:
 @pytest.mark.criterion("templates#acceptance-layer-break", source=SOURCE)
 def test_layer_break(case: Case) -> None:
     case(layer_break)
+
+
+@pytest.mark.criterion("templates#acceptance-starter-verify", source=SOURCE)
+def test_starter_verify(case: Case) -> None:
+    case(starter_verify)

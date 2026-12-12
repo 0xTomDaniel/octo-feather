@@ -19,7 +19,8 @@ import os
 import re
 import shutil
 import subprocess
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from testkit import FAKES, ROOT, Ran, Scratch, kit, tool_homes
 
@@ -55,6 +56,13 @@ SPEC = "docs/specs/app.spec.html"
 CRITERION = "app#acceptance-hello-json"
 
 
+class Stored(TypedDict):
+    """One record as `octo-feather-evidence read --json` prints it: record.json, its folder."""
+
+    record: dict[str, object]
+    dir: str
+
+
 class Repo:
     """The prepared repo of LANG at SCRATCH/repo, its packages installed."""
 
@@ -76,6 +84,10 @@ class Repo:
         )
         for k in ("HERDR_SESSION", "GATE_RECIPES", "GATE_NESTED", "GATE_WORKERS"):
             s.env.pop(k, None)  # the kit gate's own, never the repo's
+        # The qc sandbox's (scripts/octo-feather-qc-sandbox, inner): with srt's proxy variables set,
+        # every Node process warns on stderr (UNDICI-EHPA); a user's shell has neither, and the
+        # repo's commands run offline.
+        s.env.pop("NODE_USE_ENV_PROXY", None)
         uncoloured(s)
         if base:
             return
@@ -247,9 +259,59 @@ class Repo:
         built = {"status": "built", "pr": 7, "record": rec, "commit": h, "tests": [test]}
         assert status["criteria"]["acceptance-hello-json"] == built, status
 
+    def starter_verify(self, env: Mapping[str, str] | None = None) -> None:
+        """The repo's verify skill run end to end on its starter feature, each step its helper's
+        own command (templates spec #acceptance-starter-verify): the repo's AGENTS.md names
+        verify-app on its `Repo skills:` line; `launch` (ENV: its setup's) reports ready; `doctor`
+        passes; `drive hello` passes its `app hello Ada --json` case (the contract's values),
+        appending one evidence record; `cleanup` removes the run state and keeps the evidence
+        folder and the record, as they were."""
+        skills = next(
+            ln
+            for ln in (self.dir / "AGENTS.md").read_text().splitlines()
+            if ln.startswith("Repo skills:")
+        )
+        assert "verify-app" in skills.removeprefix("Repo skills:").replace(",", " ").split(), skills
+        va = ".agents/skills/verify-app/scripts/verify-app"
+        got = self.run(va, "launch", env=env).out
+        line(r"verify-app: ready: app=\S+/bin/app entry=.+ rev=[0-9a-f]+", got)
+        run = Path(line(r"verify-app: run state: (.+)", got)[1])
+        ev = Path(line(r"verify-app: evidence: +(.+)", got)[1])
+        got = self.run(va, "doctor").out
+        bad = [ln for ln in got.splitlines() if ln.startswith(("FAIL ", "WARN "))]
+        assert not bad, f"doctor not clean: {got}"
+        # The drive's evidence record: through the kit's octo-feather-evidence, a Python script.
+        got = self.run(va, "drive", "hello", env=self.qc_env(), nopy=False).out
+        line(r"PASS json: app hello Ada --json\s*", got)
+        rec = line(
+            r"verify-app: evidence record (\S+) \(criterion app#acceptance-hello-json;.*", got
+        )
+        greeted = {"name": "Ada", "text": "Hello, Ada"}
+        assert json.loads((ev / "hello" / "json.stdout").read_text()) == greeted, ev
+        kept = {p.relative_to(ev): p.read_bytes() for p in ev.rglob("*") if p.is_file()}
+        got = self.run(va, "cleanup").out
+        assert f"verify-app: evidence kept at {ev}" in got.splitlines(), got
+        assert not run.exists(), f"cleanup left the run state: {run}"
+        after = {p.relative_to(ev): p.read_bytes() for p in ev.rglob("*") if p.is_file()}
+        assert after == kept, f"cleanup changed the evidence folder {ev}"
+        read = self.run(
+            "octo-feather-evidence", "read", "--repo", ".", "--json", env=self.qc_env(), nopy=False
+        )
+        records = cast("list[Stored]", json.loads(read.out))
+        assert [r["record"]["id"] for r in records] == [rec[1]], records
+        stored = Path(records[0]["dir"]) / "outputs" / "json.stdout"
+        assert json.loads(stored.read_text()) == greeted, stored
+
     def no_python(self) -> None:
         called = self.s.root / "called"
         assert not called.exists(), f"the TypeScript repo called Python or uv: {called.read_text()}"
+
+
+def line(pattern: str, text: str) -> re.Match[str]:
+    """The match of PATTERN as a whole line of TEXT, else a failure naming it."""
+    m = re.search(f"^{pattern}$", text, re.MULTILINE)
+    assert m, f"no line {pattern!r} in: {text}"
+    return m
 
 
 def uncoloured(s: Scratch) -> None:
