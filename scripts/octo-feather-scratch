@@ -237,9 +237,11 @@ agent (herdr-close) ends its live runs. As CMD ends, green, red or by a signal, 
 read, then the scope stopped: what CMD left running in it ends, and the scope is gone. A run
 whose scope is due and not made (the table missing, without run, or a value out of bounds; the
 manager refusing the unit; the value not written) is refused: exit 69, the reason on stderr, CMD
-never run. The bounds, each named on stderr: a run inside a run (OCTO_FEATHER_SCRATCH_ROOT set, its
-marker's parent, or the caller in a run scope) stays in the outer run's scope, its line with no
-memory peak (the outer run's covers it), so the gate, run again under `run`, keeps one scope
+never run. The bounds, each named on stderr: a run inside a run (OCTO_FEATHER_SCRATCH_ROOT a live
+run's root: a run's marker in it, its lock held as Liveness reads it; or the caller in a run
+scope; #1714: a root that is neither, a hand-made dir or an ended run's, is named and not taken,
+the run then admitted and scoped as any, its scope named) stays in the outer run's scope, its line
+with no memory peak (the outer run's covers it), so the gate, run again under `run`, keeps one scope
 for all of it; no reachable systemd user manager (a container, CI without linger) or macOS: CMD
 runs unscoped as before the scope, its line with no memory peak; an unreadable memory.peak (a
 kernel before 5.19, no memory controller): none recorded. The known limit (#1541 closing note):
@@ -1517,16 +1519,34 @@ def said(kind: str, why: str) -> str:
     return why
 
 
+def not_live_run(root: str) -> str:
+    """Why ROOT is not the root of a live run (#1714: its marker a run's, its lock held, as
+    Liveness reads it), '' when it is."""
+    m = marker(Path(root))
+    if m is None or m.kind == AGENT or m.kept or m.checkout is not None:
+        return "no run's marker in it"
+    with locked(Path(root)) as free:
+        return "its run has ended (no process holds its lock)" if free else ""
+
+
+@functools.cache
 def outer_run() -> str:
-    """The run this one runs inside (docstring, Run scope, the bounds), '' when none."""
+    """The run this one runs inside (docstring, Run scope, the bounds), '' when none; an
+    OCTO_FEATHER_SCRATCH_ROOT not a live run's root (#1714) is named on stderr and not taken."""
     outer = os.environ.get(f"{ENV}_ROOT")
-    if outer:
+    why = not_live_run(outer) if outer else ""
+    if outer and not why:
         return f"the run of root {outer}"
     cg = cgroup_of()
     if f"/user@{os.getuid()}.service/" in cg and herdr_scope().RUN_SCOPE.fullmatch(
         cg.rsplit("/", 1)[-1]
     ):
         return f"run scope {cg.rsplit('/', 1)[-1]}"
+    if outer:
+        say(
+            f"{ENV}_ROOT {outer} is not the root of a live run: {why}; inside no run, so its own"
+            " memory admission and run scope"
+        )
     return ""
 
 
@@ -1822,6 +1842,8 @@ def run(f: Path, kind: str, cmd: list[str], *, own: bool = False) -> int:
             child.wait()
             say(f"run {kind}: refused, no run scope made ({why}); nothing run")
             return 128 + relay.got[0] if relay.got else UNSCOPED
+        if scope and not own and os.environ.get(f"{ENV}_ROOT"):  # a root not taken (outer_run)
+            say(f"run {kind}: admitted, in run scope {scope.unit}")
         sampler = Sampler(f, d)
         sampler.start()
         rc = child.wait()

@@ -34,6 +34,10 @@ available memory and its reckoning, and the holders; the scenario's director (it
 the notice logged once in its state dir's scratch-memory.log as the wait's start, then the wait's
 end (refused); a small run is admitted at once: no notice, no log line.
 nested: such a run (its own kind) inside an outer run starts, named, no admission of its own.
+hand_made (#1714): with OCTO_FEATHER_SCRATCH_ROOT a hand-made dir (no run's marker, no live run),
+outside every run, a run is no nested run: named on stderr, it gets a run scope of its own
+(octo-feather-run-KIND-<hex>.scope) and takes its own admission, so one whose recorded memory peak
+no box holds waits, then is refused, exit 75, its command never run.
 spawn_refused: herdr-spawn of an implementer whose recorded peak no box holds, outside any run,
 waits 1 s, then is refused: herdr-spawn exits 75 naming the refusal, its tab closed, no agent
 started, its scratch root gone.
@@ -357,6 +361,37 @@ def nested(s: Scratch) -> None:
     show(f"nested: {ran.err}")
 
 
+def hand_made(s: Scratch) -> None:
+    cmd = scratch_world(s)
+    hand = s.root / "hand-made"
+    hand.mkdir()
+    s.env["OCTO_FEATHER_SCRATCH_ROOT"] = str(hand)
+    why = f"OCTO_FEATHER_SCRATCH_ROOT {hand} is not the root of a live run: no run's marker in it"
+    small_kind, where = over(), s.root / "run-cg"
+    unit = test_unit()
+    try:
+        ran = s.run(scoped(unit, cmd, "run", small_kind, "--", "sh", "-c", written(where)))
+    finally:
+        stop(f"/{unit}")
+    show(f"$ octo-feather-scratch run {small_kind} (a hand-made root)\n{ran.err}")
+    assert why in ran.err, ran.err
+    run_unit = cg_file(where).rsplit("/", 1)[-1]
+    assert re.fullmatch(rf"octo-feather-run-{small_kind}-[0-9a-f]{{8}}\.scope", run_unit), run_unit
+    assert f"run {small_kind}: admitted, in run scope {run_unit}" in ran.err, ran.err
+    kind = over()
+    memory_line(s, kind, HUGE)
+    unit = test_unit()
+    try:
+        ran = s.run(scoped(unit, cmd, "run", kind, "--", "touch", str(s.root / "ran")), want=75)
+    finally:
+        stop(f"/{unit}")
+    show(f"$ octo-feather-scratch run {kind} (a hand-made root, its need no box holds)\n{ran.err}")
+    assert why in ran.err, ran.err
+    assert not (s.root / "ran").exists(), "refused, yet its command ran"
+    assert "waits for memory, up to 2 s" in ran.err, ran.err
+    assert "refused after 2 s: its memory need exceeds the available memory" in ran.err, ran.err
+
+
 def spawn_refused(s: Scratch) -> None:
     f = Factory(s)
     try:
@@ -478,4 +513,4 @@ def elsewhere(s: Scratch) -> None:
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
-    main(demo, reckoned, refused, nested, spawn_refused, covered, elsewhere)
+    main(demo, reckoned, refused, nested, hand_made, spawn_refused, covered, elsewhere)
