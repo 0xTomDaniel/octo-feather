@@ -6,7 +6,7 @@ repository's AGENTS.md loaded (#1733).
 same (the demo): one kit copy (testkit small_kit, its .agents a copy of its own so herdr-spawn's
 kit is the copy's, its web server list a stub stdio server, so no call leaves the test), one target
 repo whose AGENTS.md holds a line of its own. The tab: the copy's herdr-spawn --role code-reviewer
-over the testkit's Herdr stand-in (its FAKE_HERDR world, which keeps the agent start's args whole),
+over the testkit's Herdr stand-in (its FAKE_HERDR world, the agent start's argv kept whole),
 then real Pi on exactly those args in the tab's env and working directory, as Herdr starts it in the
 pane, given one prompt in print mode. Headless: the copy's `pi-role agents/code-reviewer.md -p` in
 the target. Both reach the testkit's model provider (provider.py), standing in at the role's
@@ -197,7 +197,7 @@ def same(s: Scratch) -> None:
         agents = json.loads((world / "agents.json").read_text())
         tab = cast("dict[str, object]", agents[pane])
         assert (tab["name"], tab["workspace_id"]) == (ROLE, "w1"), tab
-        start, env = cast("list[str]", tab["args"]), cast("dict[str, str]", tab["env"])
+        start, env = cast("list[str]", tab["argv"]), cast("dict[str, str]", tab["env"])
         # Herdr runs Pi on the start's args in the pane: its working directory, the tab's env.
         s.run(["pi", *start, "-p", "go"], cwd=Path(str(tab["cwd"])), env=env)
         tabbed = first(log, "tab")

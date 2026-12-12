@@ -30,14 +30,14 @@ workspace an agent is in, {workspace_id, label, tab_count}, as octo-feather-star
 (else workspace_not_found on stderr, exit 1, as does a close of it);
 `agent start NAME --pane P -- ARGS` starts Pi NAME there, taking input the seconds
 in the file `ready_after` later (0 without one), then reading the state in the file `start-status`
-(idle without one). Until then Herdr reads it `unknown`, and from
+(idle without one), ARGS kept whole in its agent's `argv` (the argv Herdr runs Pi on, which its
+`log` line, words joined by spaces, cannot give back), for a test that starts the real Pi as Herdr
+would (spawn_skills.py). Until then Herdr reads it `unknown`, and from
 IDLE_FALLBACK s after its start `idle` (Herdr 0.9.5's screen fallback; why that is not ready:
 herdr-comms SKILL.md, Spawn an agent). Pi reports itself only when ARGS load Herdr's Pi
 integration (`--extension F`, F a file holding what `integration install pi` writes now): once it
 takes input, `agent_session` (source herdr:pi, its value the `--session-id` in ARGS, else `s`), in
-`agent get` and `agent list` as Herdr's AgentInfo carries it. ARGS are kept whole, as the agent's
-`args` in `agents.json` (the `log` joins a call's words with blanks, so an arg holding one is
-lost there), for a scenario that runs Pi on them as Herdr would in the pane.
+`agent get` and `agent list` as Herdr's AgentInfo carries it.
 `integration install pi` writes that file, the text of the file `integration` when there is one
 (an upgraded Herdr's), else INTEGRATION, to $PI_CODING_AGENT_DIR/extensions (else
 $HOME/.pi/agent/extensions); with no agent dir it fails, as Herdr does, and so with a file
@@ -107,9 +107,9 @@ HIDDEN = (
     "session",
     "label",
     "env",
-    "args",
     "shell_pid",
     "pi_pid",
+    "argv",
 )
 INTEGRATION = "// installed by herdr\n// HERDR_INTEGRATION_ID=pi\n"  # the file Herdr writes
 
@@ -358,7 +358,7 @@ class World:
         g["reports"] = reports
         pi = a[a.index("--") :] if "--" in a else []
         g["session"] = opts(pi, "--session-id")[0] if opts(pi, "--session-id") else "s"
-        g["args"] = pi[1:]
+        g["argv"] = pi[1:]
         self.save()
         return 0
 
