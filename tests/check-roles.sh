@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
-# criterion: roles#acceptance-unknown-key
-# criterion: roles#acceptance-family-guard
-# criterion: roles#acceptance-unresolved-skill
-# criterion: roles#acceptance-unknown-model
 # Integration test for scripts/check-roles and pi-role's refusal of a bad role file, each fault in its own run: a role
 # listing codemode (#175, roles#fm-tools), a role file not in ROLES (#829), an extension that is no file name in
 # extensions/ (roles#fm-extensions), a key pi-role does not honour (roles#acceptance-unknown-key), the code reviewer
 # in the implementer's model family (roles#acceptance-family-guard), a skill the kit does not hold
 # (roles#acceptance-unresolved-skill), a model outside the allowed list (roles#acceptance-unknown-model); these four
-# through the gate's own check-roles recipe (the kit's justfile; GATE_RECIPES puts it in `just check`). Moved out of
+# through the gate's own check-roles recipe (the kit's justfile; `just check` failing on them: tests/gate-faults.sh). Moved out of
 # tests/pi-role.sh (#1323: each item under the per-test CPU budget). Run by `just check`.
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
