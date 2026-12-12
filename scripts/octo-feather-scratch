@@ -30,19 +30,22 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       MEMORY_LOG records the waits: a wait's start line with no end line, its process alive. Exit
       0; 74, each part read still printed, when a part is unread, named with its reason on stdout
       and stderr.
-  octo-feather-scratch run KIND [--] CMD [ARG...]
+  octo-feather-scratch run [--own] KIND [--] CMD [ARG...]
       Sweeps (as sweep), then refuses (exit 75, the `need KIND` report on stderr, CMD never run)
-      when the free space is below KIND's need; then, unless inside a run, waits for KIND's memory
-      need and is refused past the bound (Memory admission; exit 75, CMD never run); then runs CMD
-      with TMPDIR a new root of its own (its name and length: Files) (also in
-      OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is inside one, and KIND in
+      when the free space is below KIND's need; then, unless inside a run (--own: even there),
+      waits for KIND's memory need and is refused past the bound (Memory admission; exit 75, CMD
+      never run); then runs CMD with TMPDIR a new root of its own (its name and length: Files)
+      (also in OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is inside one, and KIND in
       OCTO_FEATHER_SCRATCH_KIND: a command that runs itself under its own root sees it is there),
       records the run's peak (Space) and removes that root when CMD ends, green, red, or by SIGTERM,
       SIGINT or SIGHUP (each forwarded to CMD, then waited for), unless a process CMD started still
       uses it END_WAIT (2 s) after CMD ended (Liveness): then it is left, named with its users, for
       a later sweep. CMD runs in a scope of its own, whose stop ends such a process first (Run scope
       below). Exits with CMD's status (128+N for signal N); 69, CMD never run, when its run scope is
-      due and not made. KIND: lowercase letters, digits and dashes.
+      due and not made. KIND: lowercase letters, digits and dashes. --own: the work a run waits
+      for or wraps (octo-feather-integrate's gate), a run of its own inside a run that holds a
+      scope of its own: its own admission and its own scope, PartOf and BindsTo the run it is
+      inside (Memory admission, a run on its own).
   octo-feather-scratch keep PATH
       Moves PATH, inside a run's root, out to a kept root of that run's kind, so it outlives the
       run as failure evidence, naming it and its size on stderr and printing its new path on
@@ -181,7 +184,26 @@ the agent it runs in), then the largest other cgroups (leaves outside kit scopes
 the wait, it starts, named. A run inside a run (Run scope, the bounds) takes no admission of its
 own, nor does an agent spawned from inside a run: one admission per run tree, so a spawn from
 inside a run is covered by that run's (as the gate's tests and a verify drive spawn their
-stand-ins; #1621).
+stand-ins; #1621). So is a kit scope started in a run's tree (#1707): an agent's or a run's scope
+whose starter, or its parent, theirs and so on, ran in a run scope (a kit test's stand-ins and
+runs, inside the gate's run) records that run on its cgroup as it starts (herdr_scope.py COVER;
+one a kit made by hand, the nearest run scope above its first member), and reserves only in the
+reckoning of a start in that same tree; any other start's reckoning leaves it out while that run
+lives, its memory then in MemAvailable alone. Nothing else (no factory dir, env or flag) takes a
+scope out of the box's reckoning.
+A run on its own (#1710; run --own): the work a run waits for or wraps (octo-feather-integrate's
+gate), started inside that run, takes its own admission at its KIND's need (before it asks the
+heavy slot, where it asks one) and its own run scope, outside the outer run's, recording that run
+on its cgroup (APART, user.octo-feather.apart): it reserves in every reckoning, never covered. The
+outer run's scope no longer holds the wrapped work, so its measured need is its own (what it does
+while it waits or wraps), which it reserves for its life as any run: the wrapped work's need is
+reckoned once, only while it starts or runs. --own only adds admission: no reservation is zeroed
+or left out, and each run is measured at its kind (a heavy run under any kind raises that kind's
+need). Only inside a run holding a scope of its own (each run scope records its root on its
+cgroup, ROOT_ATTR, user.octo-feather.root, which must be OCTO_FEATHER_SCRATCH_ROOT's), or inside
+none: in a run that is itself inside another's scope (an integrate a kit test runs, inside the
+gate's run), or one with no scope (macOS, no user manager), a run --own is a run inside a run as
+any other, that tree's one admission covering it.
 A need or bound that cannot be read (gate-budget.toml) refuses at once, exit 69.
 The director told once: a start's first short check sends one notice to the director's pane
 (director.toml `pane` in the state dir, through herdr-say, as octo-feather-slot's notices go)
@@ -215,9 +237,11 @@ agent (herdr-close) ends its live runs. As CMD ends, green, red or by a signal, 
 read, then the scope stopped: what CMD left running in it ends, and the scope is gone. A run
 whose scope is due and not made (the table missing, without run, or a value out of bounds; the
 manager refusing the unit; the value not written) is refused: exit 69, the reason on stderr, CMD
-never run. The bounds, each named on stderr: a run inside a run (OCTO_FEATHER_SCRATCH_ROOT set, its
-marker's parent, or the caller in a run scope) stays in the outer run's scope, its line with no
-memory peak (the outer run's covers it), so the gate, run again under `run`, keeps one scope
+never run. The bounds, each named on stderr: a run inside a run (OCTO_FEATHER_SCRATCH_ROOT a live
+run's root: a run's marker in it, its lock held as Liveness reads it; or the caller in a run
+scope; #1714: a root that is neither, a hand-made dir or an ended run's, is named and not taken,
+the run then admitted and scoped as any, its scope named) stays in the outer run's scope, its line
+with no memory peak (the outer run's covers it), so the gate, run again under `run`, keeps one scope
 for all of it; no reachable systemd user manager (a container, CI without linger) or macOS: CMD
 runs unscoped as before the scope, its line with no memory peak; an unreadable memory.peak (a
 kernel before 5.19, no memory controller): none recorded. The known limit (#1541 closing note):
@@ -230,6 +254,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import contextlib
+import errno
 import fcntl
 import functools
 import importlib.machinery
@@ -1007,6 +1032,10 @@ MEMORY_LOG = "scratch-memory.log"  # in the state dir: each director notice (Mem
 AGENT_PANE = re.compile(r"octo-feather-agent-(.+)-[0-9a-f]{8}\.scope")
 RUN_KIND = re.compile(r"octo-feather-run-([a-z][a-z0-9-]*)-[0-9a-f]{8}\.scope")
 OTHERS = 5  # the largest other cgroups a holders list names
+# On the scope of a run admitted on its own inside a run (run --own): that run's cgroup, so no
+# reckoning takes it as covered by that run (Memory admission)
+APART = "user.octo-feather.apart"
+ROOT_ATTR = "user.octo-feather.root"  # on a run's scope: its root (apart)
 
 
 @dataclass(frozen=True)
@@ -1033,6 +1062,33 @@ def label(cg: str, attr: str) -> str:
         return os.getxattr(f"{CGROUP}{cg}", attr).decode(errors="replace")
     except OSError:
         return ""
+
+
+def run_over(cg: str) -> str | None:
+    """The run whose tree started kit scope CG (Memory admission): its COVER label, written as it
+    started, else the nearest run scope above its first member (its parent, theirs, ...), CG
+    itself aside; '' when none; None once CG is gone (it ended since the walk found it)."""
+    hs = herdr_scope()
+    try:
+        return os.getxattr(f"{CGROUP}{cg}", hs.COVER).decode(errors="replace")
+    except OSError as e:
+        if e.errno == errno.ENOENT:
+            return None
+    try:
+        first = int(Path(f"{CGROUP}{cg}/cgroup.procs").read_text().split()[0])
+    except (OSError, IndexError, ValueError):
+        return ""
+    return next((r for r in hs.runs_above(first) if r != cg), "")
+
+
+def covered(cg: str, mine: list[str]) -> bool:
+    """Whether kit scope CG reserves nothing in the reckoning of a start in the run trees MINE:
+    gone, or started in a live run's tree that start is not in (that run's need covers it); never
+    one admitted on its own (APART)."""
+    if label(cg, APART):
+        return False
+    run = run_over(cg)
+    return run is None or (bool(run) and run not in mine and Path(f"{CGROUP}{run}").is_dir())
 
 
 @dataclass(frozen=True)
@@ -1071,8 +1127,11 @@ def kit_scopes(cgs: list[Cgroup], window: int) -> list[Held]:
         return needs[key]
 
     out: list[Held] = []
+    mine = hs.runs_above(os.getpid())
     for c in cgs:
         unit = c.path.rsplit("/", 1)[-1]
+        if (AGENT_UNIT.fullmatch(unit) or RUN_KIND.fullmatch(unit)) and covered(c.path, mine):
+            continue
         if AGENT_UNIT.fullmatch(unit):
             role, started = label(c.path, hs.ROLE_ATTR), label(c.path, hs.STARTED_ATTR)
             if not role:  # adopted by a kit before #1621
@@ -1460,26 +1519,55 @@ def said(kind: str, why: str) -> str:
     return why
 
 
+def not_live_run(root: str) -> str:
+    """Why ROOT is not the root of a live run (#1714: its marker a run's, its lock held, as
+    Liveness reads it), '' when it is."""
+    m = marker(Path(root))
+    if m is None or m.kind == AGENT or m.kept or m.checkout is not None:
+        return "no run's marker in it"
+    with locked(Path(root)) as free:
+        return "its run has ended (no process holds its lock)" if free else ""
+
+
+@functools.cache
 def outer_run() -> str:
-    """The run this one runs inside (docstring, Run scope, the bounds), '' when none."""
+    """The run this one runs inside (docstring, Run scope, the bounds), '' when none; an
+    OCTO_FEATHER_SCRATCH_ROOT not a live run's root (#1714) is named on stderr and not taken."""
     outer = os.environ.get(f"{ENV}_ROOT")
-    if outer:
+    why = not_live_run(outer) if outer else ""
+    if outer and not why:
         return f"the run of root {outer}"
     cg = cgroup_of()
     if f"/user@{os.getuid()}.service/" in cg and herdr_scope().RUN_SCOPE.fullmatch(
         cg.rsplit("/", 1)[-1]
     ):
         return f"run scope {cg.rsplit('/', 1)[-1]}"
+    if outer:
+        say(
+            f"{ENV}_ROOT {outer} is not the root of a live run: {why}; inside no run, so its own"
+            " memory admission and run scope"
+        )
     return ""
 
 
-def unscoped(kind: str) -> str:
-    """Why a KIND run gets no scope of its own (docstring, Run scope, the bounds), named on
-    stderr; '' when it gets one."""
+def apart() -> bool:
+    """Whether a run --own started here runs on its own (Memory admission, a run on its own):
+    inside no run, or inside one holding a scope of its own, the nearest run scope above (its
+    ROOT_ATTR that run's root); else, the run it is inside itself in another run's scope, as any
+    run inside a run."""
+    if not outer_run():
+        return True
+    above, root = herdr_scope().runs_above(os.getpid()), os.environ.get(f"{ENV}_ROOT")
+    return bool(above and root and label(above[0], ROOT_ATTR) == root)
+
+
+def unscoped(kind: str, *, own: bool = False) -> str:
+    """Why a KIND run (OWN: admitted on its own) gets no scope of its own (docstring, Run scope,
+    the bounds), named on stderr; '' when it gets one."""
     if platform.system() == "Darwin":
         why = "macOS has no systemd user scopes: CMD runs unscoped, no memory peak recorded"
         return said(kind, why)
-    where = outer_run()
+    where = "" if own else outer_run()
     if where:
         return said(
             kind,
@@ -1506,8 +1594,10 @@ class RunScope:
     """A run's own transient scope (docstring, Run scope): CMD's gate and a holder in it, so its
     cgroup and memory.peak outlive CMD until end() reads it and stops the scope."""
 
-    def __init__(self, kind: str) -> None:
+    def __init__(self, kind: str, root: Path, *, own: bool = False) -> None:
         self.unit = f"octo-feather-run-{kind}-{secrets.token_hex(4)}.scope"
+        self.root = root  # the run's root
+        self.own = own  # admitted on its own (run --own)
         self.cg = ""  # its cgroup, once it holds CMD's gate
         self.asked = False  # its start asked of the manager
         self.go_r, self.go_w = os.pipe()
@@ -1543,15 +1633,21 @@ class RunScope:
             return bad
         extra: list[tuple[str, ...]] = [("MemoryAccounting", "b", "true")]
         agent = hs.agent_scope(os.getpid())
-        if agent:
-            name = agent.rsplit("/", 1)[-1]
-            extra += [("PartOf", "as", "1", name), ("BindsTo", "as", "1", name)]
+        above = hs.runs_above(os.getpid())
+        # its ends: the caller's agent, and for a run on its own the run it is inside
+        ends = ([agent] if agent else []) + (above[:1] if self.own else [])
+        ends = [x.rsplit("/", 1)[-1] for x in ends]
+        if ends:
+            n = str(len(ends))
+            extra += [("PartOf", "as", n, *ends), ("BindsTo", "as", n, *ends)]
         self.asked = True
         if why := hs.start_scope(self.unit, pids, tuple(extra)):
             return why
         self.cg = cgroup_of(child.pid)
         if not self.cg.endswith(f"/{self.unit}"):
             return f"the run's gate {child.pid} is not in {self.unit} (its cgroup: {self.cg})"
+        if why := self.mark(above):
+            return why
         if agent and (why := hs.bind(self.cg, agent)):
             return why
         with contextlib.suppress(BrokenPipeError):
@@ -1559,6 +1655,18 @@ class RunScope:
         os.close(self.go_w)
         self.go_w = -1
         return ""
+
+    def mark(self, above: list[str]) -> str:
+        """Its root (ROOT_ATTR) recorded on its cgroup, and the run it runs inside, nearest of
+        ABOVE (Memory admission): APART for a run on its own, else COVER; '' or why not."""
+        labels = [(ROOT_ATTR, str(self.root))] + [(APART, r) for r in above[:1] if self.own]
+        attr = ""
+        try:
+            for attr, v in labels:
+                os.setxattr(f"{CGROUP}{self.cg}", attr, v.encode())
+        except OSError as e:
+            return f"{attr} on {self.unit}: {e}"
+        return herdr_scope().cover(self.cg, above[0]) if above and not self.own else ""
 
     def end(self) -> int | None:
         """The scope's memory.peak in bytes, None when unreadable (named); then stop()."""
@@ -1663,15 +1771,15 @@ class Relay:
         return p
 
 
-def run_admit(f: Path, kind: str, relay: Relay) -> int:
+def run_admit(f: Path, kind: str, relay: Relay, *, own: bool = False) -> int:
     """A KIND run's disk check (Space), then its memory admission (admit), none inside a run
-    (Memory admission): 0 admitted, else its refusal's exit."""
+    unless OWN (Memory admission): 0 admitted, else its refusal's exit."""
     ok, lines = space(f, kind)
     if not ok:
         say(f"run {kind}: refused, the free space is below a {kind} run's need; nothing run")
         sys.stderr.write("".join(f"{ln}\n" for ln in lines))
         return SHORT
-    inside = outer_run()
+    inside = "" if own else outer_run()
     if inside:
         say(f"run {kind}: inside {inside}: no memory admission of its own (the outer run's)")
         return 0
@@ -1691,7 +1799,7 @@ def run_end(scope: RunScope | None, fd: int, d: Path) -> None:
         discard(d, END_WAIT)
 
 
-def run(f: Path, kind: str, cmd: list[str]) -> int:
+def run(f: Path, kind: str, cmd: list[str], *, own: bool = False) -> int:
     if not KIND.fullmatch(kind):
         sys.exit(f"{ME} run: KIND {kind!r}: lowercase letters, digits and dashes")
     if not cmd:
@@ -1701,9 +1809,10 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
         signal.signal(s, relay.on)
     sweep(f)
     try:
-        if got := run_admit(f, kind, relay):
+        own = own and apart()
+        if got := run_admit(f, kind, relay, own=own):
             return got
-        bound = unscoped(kind)
+        bound = unscoped(kind, own=own)
     except OSError as e:  # herdr_scope.py unreadable: a kit without its herdr-comms assets
         say(f"run {kind}: refused, no run scope can be made ({e}); nothing run")
         return UNSCOPED
@@ -1718,7 +1827,7 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
             return 128 + relay.got[0]
         env = os.environ | {"TMPDIR": str(d), f"{ENV}_ROOT": str(d), f"{ENV}_KIND": kind}
         start = time.time()
-        scope = None if bound else RunScope(kind)
+        scope = None if bound else RunScope(kind, d, own=own)
         try:
             child = relay.started(
                 subprocess.Popen(cmd, env=env, pass_fds=(fd,))
@@ -1733,6 +1842,8 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
             child.wait()
             say(f"run {kind}: refused, no run scope made ({why}); nothing run")
             return 128 + relay.got[0] if relay.got else UNSCOPED
+        if scope and not own and os.environ.get(f"{ENV}_ROOT"):  # a root not taken (outer_run)
+            say(f"run {kind}: admitted, in run scope {scope.unit}")
         sampler = Sampler(f, d)
         sampler.start()
         rc = child.wait()
@@ -1844,6 +1955,7 @@ def main() -> int:
     n.add_argument("kind", nargs="?")
     n.add_argument("--role")
     r = sub.add_parser("run")
+    r.add_argument("--own", action="store_true")
     r.add_argument("kind")
     r.add_argument("command", nargs=argparse.REMAINDER)
     k = sub.add_parser("keep")
@@ -1883,7 +1995,8 @@ def main() -> int:
         return 0
     if a.cmd == "run":
         cmd = cast("list[str]", a.command)
-        return run(f, cast("str", a.kind), cmd[1:] if cmd[:1] == ["--"] else cmd)
+        own = cast("bool", a.own)
+        return run(f, cast("str", a.kind), cmd[1:] if cmd[:1] == ["--"] else cmd, own=own)
     if a.cmd == "need":
         kind, role = cast("str | None", a.kind), cast("str | None", a.role)
         if (kind is None) == (role is None):

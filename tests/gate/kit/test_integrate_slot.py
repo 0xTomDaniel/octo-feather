@@ -13,9 +13,6 @@ def test_refused(case: Case) -> None:
     case(refused)
 
 
-@pytest.mark.criterion(
-    "issue-lifecycle#acceptance-integrate-red",
-    source="tests/gate/kit/integrate_slot.py",
-)
+@pytest.mark.criterion("issue-lifecycle#acceptance-integrate-red")
 def test_red(case: Case) -> None:
     case(red)
