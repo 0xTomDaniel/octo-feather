@@ -42,6 +42,9 @@ class Spend:
         self.s = s
         for k in ("HERDR_SESSION", "HERDR_WORKSPACE_ID", "HERDR_PANE_ID"):
             s.env.pop(k, None)
+        # No network proxy (the qc capture's sandbox sets one): the refused port is curl's own.
+        for k in [k for k in s.env if "proxy" in k.lower()]:
+            del s.env[k]
         s.env |= {
             "XDG_STATE_HOME": str(s.root / "state"),
             "FAKE_CURL_DIR": str(s.root),
