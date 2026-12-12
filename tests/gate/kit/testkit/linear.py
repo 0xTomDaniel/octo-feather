@@ -6,6 +6,9 @@ appends one line to $FAKE_LINEAR/log, the JSON list [ARGV, STDIN] (STDIN read on
 argument is `-`, else null), and answers from the tape $FAKE_LINEAR/tape.json:
 
   {"source": TEXT, "calls": [{"argv": [ARG, ...], "stdin": TEXT or null, "answers": [ANSWER, ...]}]}
+  A call may also name "key": the LINEAR_API_KEY it was answered under; it replays only with
+  that key in the environment (linear-cli sends the key with every request), so a call made with
+  no key, or another, has no recording.
   ANSWER  {"rc": N, "err": TEXT, and "out": TEXT or "json": VALUE}: its exit status, stderr and
           stdout; a VALUE printed as linear-cli prints a piped `api` response: compact, one line.
 
@@ -34,6 +37,7 @@ class Call:
     argv: list[str]
     stdin: str | None
     answers: list[Answer]
+    key: str | None
 
 
 def bad(where: str, why: str) -> NoReturn:
@@ -68,7 +72,9 @@ def answer(d: object, where: str) -> Answer:
 
 
 def call(d: object, where: str) -> Call:
-    c = obj(d, where, ("argv", "stdin", "answers"))
+    c = obj(d, where, ("argv", "stdin", "answers"), ("key",))
+    if not isinstance(c.get("key", ""), str):
+        bad(f"{where}.key", "not text")
     argv = cast("list[object]", c["argv"]) if isinstance(c["argv"], list) else None
     if argv is None or not all(isinstance(x, str) for x in argv):
         bad(f"{where}.argv", "not a list of text")
@@ -78,7 +84,7 @@ def call(d: object, where: str) -> Call:
     if not given:
         bad(f"{where}.answers", "not a list of answers")
     answers = [answer(a, f"{where}.answers[{j}]") for j, a in enumerate(given)]
-    return Call(cast("list[str]", argv), c["stdin"], answers)
+    return Call(cast("list[str]", argv), c["stdin"], answers, c.get("key"))
 
 
 def tape(p: Path) -> list[Call]:
@@ -97,9 +103,13 @@ log = d / "log"
 before = log.read_text().splitlines().count(json.dumps(asked)) if log.exists() else 0
 with log.open("a") as f:
     f.write(json.dumps(asked) + "\n")
-hit = next((c for c in calls if [c.argv, c.stdin] == asked), None)
+key = os.environ.get("LINEAR_API_KEY")
+hit = next((c for c in calls if [c.argv, c.stdin] == asked and c.key in (None, key)), None)
 if hit is None:
-    sys.stderr.write(f"fake linear: no recording for linear {json.dumps(argv)} stdin {stdin!r}\n")
+    keyed = "" if key else " (LINEAR_API_KEY unset)"
+    sys.stderr.write(
+        f"fake linear: no recording for linear {json.dumps(argv)} stdin {stdin!r}{keyed}\n"
+    )
     sys.exit(2)
 if before >= len(hit.answers):
     sys.stderr.write(

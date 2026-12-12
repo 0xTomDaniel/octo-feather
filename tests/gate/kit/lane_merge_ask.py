@@ -17,6 +17,9 @@ reads through merge-ask: full_pass, merge_ask_passes. Full pass
 (#acceptance-merge-ask-full-proof), skipped checks (#acceptance-ci-status-only, the rule:
 #lanes-one-head), a lane that builds no criterion, and a PR of 101 commits (its commits read
 from git). `merge-ask --help` prints its own chunks of octo-feather-lane --help (help_alone).
+Through the command, the whole text of #acceptance-merge-ask-evidence (merge_ask_passes, no_ci,
+evidence_gaps in single_gaps), #acceptance-one-head (merge_ask_passes, one_head_gaps in
+lane_merge_ask_hunks.py) and #acceptance-merge-ask-no-criterion (no_criterion_lane).
 """
 
 from __future__ import annotations
@@ -553,9 +556,11 @@ def qc_report(ln: Lane, stamp: str, results: list[tuple[str, str, str]]) -> None
 
 
 def merge_ask_passes(s: Scratch) -> None:
-    """A complete section passes and prints exactly it, the check classes, and each row's
-    decision source (quality#acceptance-qc-fallback): none yet, then from a qc report, a later
-    report at the same head replacing it, never from qc.toml; merge-ask writes nothing."""
+    """A complete section passes and prints exactly it (its head, checks, rows judged J, Judged
+    proof line, review verdict link, Built), the check classes, and each row's decision source
+    (quality#acceptance-qc-fallback): none yet, then from a qc report, a later report at the
+    same head replacing it, never from qc.toml; then a failed row with its triage under Failed;
+    merge-ask writes nothing."""
     ln = Lane(s)
     n = ln.writes()
     ln.setpr()
@@ -566,6 +571,16 @@ def merge_ask_passes(s: Scratch) -> None:
     classes = "Review check classes (from the verdict comment, docs/adr/0008):"
     rounds = "Review rounds (from the verdict comment, issue-lifecycle #lanes-one-head):"
     full = f"- Round 1: {ln.b[:12]}..{ln.j[:12]} full, verdict clear"
+    js, ev = ln.js, "qc report a1b2.json, cmd ok"
+    for want in (  # the head, its checks, the rows judged J, the head proof, Built
+        f"Head: {ln.h[:12]}",
+        f"Checks: check, ci/x pass on {ln.h[:12]}",
+        f"| demo#acceptance-a | pass | judged {js} | {ev} |",
+        f"| acceptance-b | pass | judged {js} | {ev} |",
+        f"Judged: {ln.proof}",
+        "Built: demo#acceptance-a acceptance-b",
+    ):
+        assert want in lines, f"{want!r} not shown: {out}"
     assert lines[-6:] == [classes, "- Checks: none", "", rounds, full, "  - Checks: none"], out
     assert f"Review verdict: {ln.url}" in lines, out
     assert "Notes" not in out, out
@@ -591,12 +606,103 @@ def merge_ask_passes(s: Scratch) -> None:
     qc_report(ln, "20261029T100000Z-src124", [("acceptance-b", "pass", "a rerun")])
     out = ln.ask().out
     assert sources(out) == [f"- demo#acceptance-a: {tagged}", "- demo#acceptance-b: a rerun"]
+    # a failed criterion with its triage (issue-lifecycle#acceptance-merge-ask-evidence)
+    c_fail = f"\n| demo#acceptance-c | fail | judged {js} | r |"
+    triage = "- acceptance-c: outside the lane, the spec behaviour is untouched (reason)"
+    ln.setpr(rows=ln.rows(js, extra=c_fail), failed=f"Failed:\n{triage}")
+    lines = section(ln.ask().out)
+    assert lines[lines.index("Failed:") + 1] == triage, lines
+    assert f"| demo#acceptance-c | fail | judged {js} | r |" in lines, lines
     assert ln.writes() == n, "merge-ask wrote"
+
+
+def evidence_gaps(ln: Lane) -> None:
+    """issue-lifecycle#acceptance-merge-ask-evidence's refusals through merge-ask on LN: a stale
+    head, a missing or unjudged criterion row, no review verdict link, a Built list other than
+    the status files', and a failed criterion with no triage each refuse naming it (what a
+    passing ask shows: merge_ask_passes; a failing check: no_ci)."""
+    h, js = ln.h, ln.js
+    c_fail = f"\n| demo#acceptance-c | fail | judged {js} | r |"
+    ln.bad(f"Head: names {OTHER[:12]}, the PR's head is {h[:12]} (stale)", head=OTHER[:12])
+    ln.bad(
+        "criterion row demo#acceptance-b: missing (it is in Built)",
+        rows=f"| demo#acceptance-a | pass | judged {js} | r |",
+    )
+    ok = ln.rows(js).replace("b | pass", "b | ok")
+    ln.bad("criterion row demo#acceptance-b: qc verdict 'ok'; write pass or fail", rows=ok)
+    ln.bad("Review verdict: empty is not a comment on PR #7", review="")
+    ln.bad(
+        "Built: lists demo#acceptance-a, the status files hold built with PR #7: "
+        "demo#acceptance-a demo#acceptance-b",
+        built="demo#acceptance-a",
+    )
+    ln.bad("criterion row demo#acceptance-c: fail with no triage", rows=ln.rows(js, extra=c_fail))
+
+
+def one_head_gaps(ln: Lane) -> None:
+    """issue-lifecycle#acceptance-one-head's refusals through merge-ask on LN, each naming it:
+    rows naming two judged heads, a verdict on another head, a Built id no `qc: built` commit
+    names, a code commit after J, and a clean merge of main that changed the lane's own hunks
+    (at H the pass with the Judged proof line: merge_ask_passes; a merge that left them
+    unchanged, its proof line demanded: lane_merge_ask_hunks.py, which runs this first). LN's
+    origin/main is B again after it."""
+    j, h, js = ln.j, ln.h, ln.js
+    two = ln.bad("criterion table: rows name 2 judged heads (", rows=ln.rows(js, h[:7]))
+    heads = sorted(
+        re.findall(r"rows name 2 judged heads \(([0-9a-f]{12}), ([0-9a-f]{12})\)", two.err)[0]
+    )
+    assert heads == sorted([j[:12], h[:12]]), two.err
+    assert "qc and the review judge one head" in two.err, two.err
+    ln.bad(
+        f"Review verdict: the comment names head {OTHER}, not ",
+        verdict_says(f"Head: {j}", f"Head: {OTHER}"),
+    )
+
+    def only_a() -> None:
+        ln.status("built", "7")
+        ln.commit(f"qc: built acceptance-a (judged {j[:12]})")
+
+    q = ln.on(j, only_a)
+    qc_a = [
+        {"oid": j, "messageHeadline": "feat: x", "messageBody": ""},
+        {
+            "oid": q,
+            "messageHeadline": f"qc: built acceptance-a (judged {j[:12]})",
+            "messageBody": "",
+        },
+    ]
+    ln.bad(
+        "Built: demo#acceptance-b in no `qc: built` commit of PR #7 (they passed acceptance-a)",
+        lambda d: d.update(headRefOid=q, commits=qc_a),
+        head=q[:12],
+        judged=f"{j[:12]} to {q[:12]}: qc status commits {q[:12]} {ONLY}",
+    )
+    c = ln.change(h, "feat: after qc", text="c")
+    ln.bad(
+        f"Judged: commit {c[:12]} 'feat: after qc' after the judged head {j[:12]} changes app.py",
+        pr_head(c, "feat: after qc"),
+        head=c[:12],
+    )
+
+    def one() -> None:  # main makes the lane's own edit: the lane's hunk is gone
+        ln.line(1, "one")
+        ln.commit("main: one")
+
+    m = ln.on(ln.b, one)
+    ln.main(m)
+    r = ln.merge(h, m)
+    ln.bad(
+        "Judged: after merging origin/main, the lane's own hunks changed in app.py",
+        pr_head(r, "Merge main"),
+        head=r[:12],
+    )
+    ln.main(ln.b)
 
 
 def single_gaps(s: Scratch) -> None:
     """PR #16's real body names each missing item (each single gap: test_merge_ask.py and
-    test_merge_ask_checks.py, in-process)."""
+    test_merge_ask_checks.py, in-process); then PR #7's section through the command
+    (evidence_gaps)."""
     ln = Lane(s)
     (s.gh.dir / "pr" / "16.json").write_text(fixture("lane-merge-ask/pr16.json"))
     overview = str(ROOT / "docs/specs/overview.status.json")
@@ -615,6 +721,7 @@ def single_gaps(s: Scratch) -> None:
         "Failed: missing",
     ):
         assert f"  - {item}" in r.err, f"PR #16: {item!r} not named: {r.err}"
+    evidence_gaps(ln)
 
 
 def no_ci(s: Scratch) -> None:
@@ -988,9 +1095,12 @@ class Pr8:
 
 
 def no_criterion_lane(s: Scratch) -> None:
-    """A lane building no criterion passes on head, checks, parent line and the review verdict
-    alone, --status optional (its rules: test_merge_ask.py, in-process, its judged head and full
-    pass among them); a failing check still fails."""
+    """issue-lifecycle#acceptance-merge-ask-no-criterion: a lane building no criterion passes on
+    head, checks, parent line and the review verdict alone, --status optional, showing its head,
+    checks passing and review verdict link, Built none and no criterion row (its rules:
+    test_merge_ask.py, in-process, its judged head and full pass among them); a failing check, a
+    stale head, a verdict on another head, and a qc verdict (Failed) or a criterion flipped to
+    built without a criterion table each refuse naming it."""
     p = Pr8(s)
     n = p.n
     p.put(n, p.body())
@@ -1000,6 +1110,20 @@ def no_criterion_lane(s: Scratch) -> None:
         assert "Built: none" in out, (args, out)
     p.put(n, p.body(), FAILURE)
     assert "Checks: failing" in p.ask(want=1).err
+    p.put(n, p.body())
+    out = p.ask().out.splitlines()
+    for want in (f"Head: {n[:12]}", "Checks: check, ci/x pass", f"Review verdict: {p.url}"):
+        assert want in out, (want, out)
+    assert not [x for x in out if x.startswith("|")], out
+    p.put(n, p.body(head=OTHER[:12]))
+    stale = f"Head: names {OTHER[:12]}, the PR's head is {n[:12]} (stale)"
+    assert stale in p.ask(want=1).err
+    p.put(n, p.body(), verdict_says(f"Head: {n}", f"Head: {OTHER}"))
+    assert f"Review verdict: the comment names head {OTHER}, not " in p.ask(want=1).err
+    table = "criterion table: missing; add `| criterion | qc verdict | judged | evidence |`"
+    for o in ({"built": "demo#acceptance-a"}, {"failed": "Failed:\n- acceptance-c: #9"}):
+        p.put(n, p.body(**o))
+        assert table in p.ask("--status", STATUS, want=1).err, o
 
 
 def many_commits(s: Scratch) -> None:

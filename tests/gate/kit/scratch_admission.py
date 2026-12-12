@@ -34,9 +34,20 @@ available memory and its reckoning, and the holders; the scenario's director (it
 the notice logged once in its state dir's scratch-memory.log as the wait's start, then the wait's
 end (refused); a small run is admitted at once: no notice, no log line.
 nested: such a run (its own kind) inside an outer run starts, named, no admission of its own.
+hand_made (#1714): with OCTO_FEATHER_SCRATCH_ROOT a hand-made dir (no run's marker, no live run),
+outside every run, a run is no nested run: named on stderr, it gets a run scope of its own
+(octo-feather-run-KIND-<hex>.scope) and takes its own admission, so one whose recorded memory peak
+no box holds waits, then is refused, exit 75, its command never run.
 spawn_refused: herdr-spawn of an implementer whose recorded peak no box holds, outside any run,
 waits 1 s, then is refused: herdr-spawn exits 75 naming the refusal, its tab closed, no agent
 started, its scratch root gone.
+covered (#1707): inside an outer run of its own, a process of that run's tree starts a hold run
+in a plain scope (inside no run by env or cgroup: it takes its own admission and gets its own run
+scope): `memory` from inside the outer run's tree names the hold run's reservation; `memory` from
+outside every run (a transient service of the user manager, OCTO_FEATHER_SCRATCH unset) does not.
+elsewhere (#1707): a run started outside every run (a transient service) under a factory dir of its
+own (OCTO_FEATHER_SCRATCH, the scenario's) is named with its reservation by `memory` from outside
+every run with the default factory dir, and from this scenario's own process.
 """
 
 from __future__ import annotations
@@ -350,6 +361,37 @@ def nested(s: Scratch) -> None:
     show(f"nested: {ran.err}")
 
 
+def hand_made(s: Scratch) -> None:
+    cmd = scratch_world(s)
+    hand = s.root / "hand-made"
+    hand.mkdir()
+    s.env["OCTO_FEATHER_SCRATCH_ROOT"] = str(hand)
+    why = f"OCTO_FEATHER_SCRATCH_ROOT {hand} is not the root of a live run: no run's marker in it"
+    small_kind, where = over(), s.root / "run-cg"
+    unit = test_unit()
+    try:
+        ran = s.run(scoped(unit, cmd, "run", small_kind, "--", "sh", "-c", written(where)))
+    finally:
+        stop(f"/{unit}")
+    show(f"$ octo-feather-scratch run {small_kind} (a hand-made root)\n{ran.err}")
+    assert why in ran.err, ran.err
+    run_unit = cg_file(where).rsplit("/", 1)[-1]
+    assert re.fullmatch(rf"octo-feather-run-{small_kind}-[0-9a-f]{{8}}\.scope", run_unit), run_unit
+    assert f"run {small_kind}: admitted, in run scope {run_unit}" in ran.err, ran.err
+    kind = over()
+    memory_line(s, kind, HUGE)
+    unit = test_unit()
+    try:
+        ran = s.run(scoped(unit, cmd, "run", kind, "--", "touch", str(s.root / "ran")), want=75)
+    finally:
+        stop(f"/{unit}")
+    show(f"$ octo-feather-scratch run {kind} (a hand-made root, its need no box holds)\n{ran.err}")
+    assert why in ran.err, ran.err
+    assert not (s.root / "ran").exists(), "refused, yet its command ran"
+    assert "waits for memory, up to 2 s" in ran.err, ran.err
+    assert "refused after 2 s: its memory need exceeds the available memory" in ran.err, ran.err
+
+
 def spawn_refused(s: Scratch) -> None:
     f = Factory(s)
     try:
@@ -385,6 +427,90 @@ def spawn_refused(s: Scratch) -> None:
         f.close()
 
 
+SYSTEMD_RUN = shutil.which("systemd-run", path="/usr/bin:/bin") or "systemd-run"
+
+
+def outside(s: Scratch, *cmd: str) -> str:
+    """CMD's stdout, run as a transient service of the box's user manager (its child, so in no
+    run's tree), with only S's HOME and state dir set (no OCTO_FEATHER_SCRATCH: the default)."""
+    env = [f"--setenv={k}={s.env[k]}" for k in ("HOME", "XDG_STATE_HOME")]
+    run = [SYSTEMD_RUN, "--user", "--wait", "--pipe", "--quiet", "--collect", *env, *cmd]
+    p = subprocess.run(run, capture_output=True, text=True, check=False)
+    assert p.returncode == 0, f"{' '.join(run)}: exit {p.returncode}\n{p.stdout}\n{p.stderr}"
+    return p.stdout
+
+
+def cg_file(where: Path) -> str:
+    """The cgroup a command wrote to WHERE (as `cut -d: -f3 /proc/self/cgroup`), once written."""
+    for _ in range(400):
+        if where.is_file():
+            return where.read_text().strip()
+        time.sleep(0.05)
+    msg = f"{where} never written"
+    raise AssertionError(msg)
+
+
+def written(where: Path) -> str:
+    """A shell line writing its cgroup to WHERE, whole (renamed into place)."""
+    return f'cut -d: -f3 /proc/self/cgroup > "{where}.tmp"; mv "{where}.tmp" "{where}"'
+
+
+def covered(s: Scratch) -> None:
+    cmd = scratch_world(s)
+    where, inside = s.root / "hold-cg", s.root / "inside"
+    hold = f"{written(where)}; sleep 60"
+    outer_unit, hold_unit = test_unit(), test_unit()
+    inner = (
+        "env -u OCTO_FEATHER_SCRATCH_ROOT -u OCTO_FEATHER_SCRATCH_KIND"
+        f" {SYSTEMD_RUN} --user --scope --quiet --collect --unit {hold_unit}"
+        f" \"$0\" run hold -- sh -c '{hold}' &"
+        f' while [ ! -e "{where}" ]; do sleep 0.05; done; "$0" memory > "{inside}.tmp";'
+        f' mv "{inside}.tmp" "{inside}"; wait'
+    )
+    outer = subprocess.Popen(
+        scoped(outer_unit, cmd, "run", "outer", "--", "sh", "-c", inner, cmd), env=s.env
+    )
+    try:
+        run_unit = cg_file(where).rsplit("/", 1)[-1]
+        assert re.fullmatch(r"octo-feather-run-hold-[0-9a-f]{8}\.scope", run_unit), run_unit
+        cg_file(inside)
+        mine = inside.read_text()
+        show(f"$ octo-feather-scratch memory (in the outer run's tree)\n{mine}")
+        assert re.search(
+            rf"^ +[0-9.]+ [KM]?B  run hold: need .*; {run_unit}$", mine, re.MULTILINE
+        ), mine
+        box = outside(s, cmd, "memory")
+        show(f"$ octo-feather-scratch memory (outside every run)\n{box}")
+        assert box.startswith("available: "), box
+        assert run_unit not in box, f"the hold run, in another run's tree, reckoned:\n{box}"
+    finally:
+        stop(f"/{hold_unit}", f"/{outer_unit}")
+        outer.wait()
+
+
+def elsewhere(s: Scratch) -> None:
+    cmd = scratch_world(s)
+    kind = over()
+    where = s.root / "run-cg"
+    unit = f"octo-feather-test-{secrets.token_hex(4)}.service"
+    env = [f"--setenv={k}={s.env[k]}" for k in ("HOME", "XDG_STATE_HOME", "OCTO_FEATHER_SCRATCH")]
+    start = [SYSTEMD_RUN, "--user", "--quiet", "--collect", "--unit", unit, *env]
+    s.run([*start, cmd, "run", kind, "--", "sh", "-c", f"{written(where)}; sleep 60"])
+    run_cg = ""
+    try:
+        run_cg = cg_file(where)
+        run_unit = run_cg.rsplit("/", 1)[-1]
+        assert re.fullmatch(rf"octo-feather-run-{kind}-[0-9a-f]{{8}}\.scope", run_unit), run_unit
+        held = rf"^ +[0-9.]+ [KM]?B  run {kind}: need .*; {run_unit}$"
+        box = outside(s, cmd, "memory")
+        show(f"$ octo-feather-scratch memory (outside every run, the default factory dir)\n{box}")
+        assert re.search(held, box, re.MULTILINE), f"a real run elsewhere left out:\n{box}"
+        here = s.run([cmd, "memory"]).out
+        assert re.search(held, here, re.MULTILINE), f"a real run elsewhere left out here:\n{here}"
+    finally:
+        stop(run_cg)  # its command ends, so its run and the service
+
+
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
-    main(demo, reckoned, refused, nested, spawn_refused)
+    main(demo, reckoned, refused, nested, hand_made, spawn_refused, covered, elsewhere)

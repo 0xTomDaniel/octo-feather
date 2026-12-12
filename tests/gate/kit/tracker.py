@@ -11,12 +11,12 @@ factory, but built from linear-cli v3.1.0's source and Linear's GraphQL schema, 
 says how), `gh` (testkit/gh.py), `herdr` (testkit/herdr.py). A call no tape records fails
 naming it.
 
-  skills    no .octo-feather.toml, or tracker = "github": the supervisor gets github-pr and
-            github-issues from pi-role, not linear (asked from a subdirectory); the code reviewer
-            lists no {tracker}; tracker = "linear": the supervisor gets github-pr and linear,
-            never github-issues, no role linear-cli or github-issues; tracker = "jira": pi-role
-            and octo-feather-start --issue exit non-zero naming jira and the kit's trackers, and
-            the testkit herdr logs no workspace, tab or agent start
+  skills    no .octo-feather.toml, one naming no tracker, or tracker = "github": the supervisor gets
+            github-pr and github-issues from pi-role, not linear (asked from a subdirectory); the
+            code reviewer lists no {tracker}; tracker = "linear": the supervisor gets github-pr and
+            linear, never github-issues, no role linear-cli or github-issues; tracker = "jira":
+            pi-role and octo-feather-start --issue exit non-zero naming jira and the kit's trackers
+            (github, linear), and the testkit herdr logs no workspace, tab or agent start
   checked   check-skills passes a clean kit copy and fails one holding a tracker script not
             executable, naming skill and script, each of two alone (each run starts the real Pi)
   missing   one item per tracker script: check-skills fails a kit copy whose github-issues, then
@@ -96,9 +96,13 @@ def names(s: Scratch, cwd: Path, role: str) -> list[str]:
 def skills(s: Scratch) -> None:
     """The skills each tracker gives; jira refused (the module docstring)."""
     t = target(s)
-    for case in ("none", "github"):
-        if case == "github":
-            (t / ".octo-feather.toml").write_text('tracker = "github"\n')
+    for case, cfg in (
+        ("none", None),
+        ("unset", "# no tracker key\n"),
+        ("github", 'tracker = "github"\n'),
+    ):
+        if cfg is not None:
+            (t / ".octo-feather.toml").write_text(cfg)
         got = names(s, t / "sub", "supervisor")
         assert {"github-pr", "github-issues"} <= set(got), f"supervisor, tracker {case}: {got}"
         assert "linear" not in got, f"supervisor, tracker {case}: {got}"
@@ -124,7 +128,7 @@ def skills(s: Scratch) -> None:
     r = s.run([kit("pi-role"), "--json", str(AGENTS / "supervisor.md")], cwd=t, want=1)
     said = r.out + r.err
     assert "unknown tracker 'jira'" in said, said
-    assert "the kit has: github" in said, said
+    assert "the kit has: github, linear" in said, said
     assert '"args"' not in said, said
     for k in ("HERDR_SESSION", "HERDR_PANE_ID"):
         s.env.pop(k, None)
@@ -133,7 +137,7 @@ def skills(s: Scratch) -> None:
     s.env["FAKE_HERDR"] = str(world)
     r = s.run([kit("octo-feather-start"), "--issue", "5", "--cwd", str(t)], want=65)
     assert "jira" in r.err, r.err
-    assert "the kit has: github" in r.err, r.err
+    assert "the kit has: github, linear" in r.err, r.err
     calls = (world / "log").read_text().splitlines() if (world / "log").exists() else []
     started = [c for c in calls if c.startswith(("workspace create", "tab create", "agent start"))]
     assert not started, f"a workspace or agent started: {calls}"
