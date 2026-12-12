@@ -35,7 +35,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 from testkit import HERE, ROOT, Scratch, main, small_kit, unroute
 
@@ -138,18 +138,32 @@ def system(req: dict[str, object]) -> str:
     return "".join(str(x.get("text", "")) for x in parts)
 
 
-def seen(req: dict[str, object]) -> dict[str, object]:
+class Seen(NamedTuple):
+    """What the criterion compares in a first request."""
+
+    model: str
+    thinking: str
+    tools: tuple[str, ...]
+    skills: tuple[tuple[str, str], ...]  # each offered skill's name and location
+
+    def shown(self) -> str:
+        """The demo's line: skills by name only."""
+        d = self._asdict() | {"skills": [n for n, _ in self.skills]}
+        return json.dumps(d)
+
+
+def seen(req: dict[str, object]) -> Seen:
     """What the criterion compares in REQ: model, thinking level, tools, skills."""
     tools = cast("list[dict[str, dict[str, str]]]", req.get("tools", []))
     skills = re.findall(
         r"<name>([^<]+)</name>.*?<location>([^<]+)</location>", system(req), re.DOTALL
     )
-    return {
-        "model": req.get("model"),
-        "thinking": req.get("reasoning_effort"),
-        "tools": sorted(t["function"]["name"] for t in tools),
-        "skills": sorted(skills),
-    }
+    return Seen(
+        str(req.get("model") or ""),
+        str(req.get("reasoning_effort") or ""),
+        tuple(sorted(t["function"]["name"] for t in tools)),
+        tuple(sorted(cast("list[tuple[str, str]]", skills))),
+    )
 
 
 def same(s: Scratch) -> None:
@@ -195,15 +209,11 @@ def same(s: Scratch) -> None:
         srv.wait()
     got_tab, got_headless = seen(tabbed), seen(headless)
     for who, got in (("tab", got_tab), ("headless", got_headless)):
-        names = [n for n, _ in cast("list[tuple[str, str]]", got["skills"])]
-        shown = {**got, "skills": names}
-        sys.stdout.write(f"{who} first request: {json.dumps(shown)}\n")
-    for key in ("model", "thinking", "tools", "skills"):
-        assert got_tab[key], f"tab: no {key} in its first request"
-        assert got_tab[key] == got_headless[key], (
-            f"{key}: tab {got_tab[key]!r}, headless {got_headless[key]!r}"
-        )
-    assert "mcp__webstub__search" in cast("list[str]", got_tab["tools"]), got_tab["tools"]
+        sys.stdout.write(f"{who} first request: {got.shown()}\n")
+    for key, tab_v, headless_v in zip(Seen._fields, got_tab, got_headless, strict=True):
+        assert tab_v, f"tab: no {key} in its first request"
+        assert tab_v == headless_v, f"{key}: tab {tab_v!r}, headless {headless_v!r}"
+    assert "mcp__webstub__search" in got_tab.tools, got_tab.tools
     for who, req in (("tab", tabbed), ("headless", headless)):
         assert AGENTS_MD in system(req), f"{who}: the target's AGENTS.md not in its system prompt"
     sys.stdout.write("both first requests hold the target's AGENTS.md text\n")
