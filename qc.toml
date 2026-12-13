@@ -14,6 +14,9 @@ command = 'env PATH="$QC_REPO/scripts:$PATH"'
 [capture]
 prefix_env = "GATE_CASE_PREFIX"
 results_env = "GATE_RESULTS"
+# The captured tests drive a headless browser (tests/gate/kit/index_links.py): each captured case gets the [browser]
+# pin's headless shell, PLAYWRIGHT_BROWSERS_PATH bound read-only, as a browser demo does (#acceptance-capture-browser-any-runner).
+browser = true
 
 # None: every kit command is short-lived; nothing serves.
 [services]
@@ -471,6 +474,36 @@ covers = [".agents/skills/herdr-comms/assets/herdr-say", "scripts/handoff_log.py
 [demo."comms#acceptance-parent-gone"]
 command = "python3 tests/gate/kit/herdr_messaging.py worker_route && python3 tests/gate/kit/herdr_messaging.py parent_gone"
 covers = [".agents/skills/herdr-comms/assets/herdr-say", "scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/octo-feather-parent-gone", "scripts/octo-feather-queued", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/realcase.py"]
+
+# Proven by its tagged test tests/gate/kit/test_herdr_messaging.py::test_other_lane (herdr-say run as implementer-gh12
+# over the testkit's Herdr stand-in, to gh13's live supervisor by pane and name: exit 77, no agent prompt asked, the
+# refusal naming its parent): no command, the gate's capture of that test is the record. Covers: that item's coverage
+# (coverage.py under tests/gate/coverage.toml) plus herdr-say, which coverage cannot see.
+[demo."comms#acceptance-guard-other-lane"]
+covers = [".agents/skills/herdr-comms/assets/herdr-say", "scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/option_table.py", "tests/gate/kit/herdr_messaging.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/realcase.py"]
+
+# Proven by its tagged test tests/gate/kit/test_tab_headless_same.py::test_tab_headless_same (a code reviewer started
+# by herdr-spawn --role code-reviewer over the testkit's Herdr stand-in, real Pi run on the tab's start args, env and
+# cwd, and one run by pi-role agents/code-reviewer.md -p on the same kit copy and target: their first requests to the
+# testkit provider equal in model, thinking level, tools and skills, each holding the target's AGENTS.md text): no
+# command, the gate's capture of that test is the record. Covers: the launch's commands (herdr-spawn and its helpers,
+# pi-role, the role file, the extensions every reviewer launch loads), which coverage cannot see in Pi or bash, plus
+# the item's own files.
+[demo."roles#acceptance-tab-headless-same"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/code-reviewer.md", "extensions/skills-loaded.ts", "extensions/web-servers.ts", "scripts/pi-role", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/edge.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
+
+# Proven by its tagged test tests/gate/kit/test_spawn_skills.py::test_no_skill_leak (the real herdr-spawn --role
+# implementer from a supervisor's pane over the testkit's Herdr, real Pi on the pane argv it handed Herdr, read through
+# the testkit provider's first request: exactly implementer.md's skills, none of those planted in ~/.pi/agent/skills and
+# ~/.agents/skills): no command, the gate's capture of that test is the record. Covers: the launch path and the test's.
+[demo."roles#acceptance-no-skill-leak"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/implementer.md", "extensions/skills-loaded.ts", "pi-version", "scripts/octo-feather-scratch", "scripts/pi-role", "tests/gate/kit/spawn_skills.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/edge.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
+
+# Proven by its tagged test tests/gate/kit/test_spawn_skills.py::test_target_agents_md (a new repo from each template,
+# octo-feather-new-repo; an implementer started there as no-skill-leak's: its first request holds the repo's AGENTS.md
+# whole, naming `just fast`, `just check` and its own skills): no command, the gate's capture of that test is the record.
+[demo."templates#acceptance-target-agents-md"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/implementer.md", "pi-version", "scripts/octo-feather-new-repo", "scripts/octo-feather-scratch", "scripts/pi-role", "templates/python/.agents/skills", "templates/python/AGENTS.md", "templates/typescript/.agents/skills", "templates/typescript/AGENTS.md", "tests/gate/kit/spawn_skills.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/edge.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
 
 # Proven by its tagged test (tests/gate/kit/test_herdr_messaging.py) and this demo, the kit's commands against the testkit's
 # Herdr stand-in: the director parks its general worker stand-in (herdr-close --park, appended to the director log),
@@ -1221,6 +1254,20 @@ covers = ["agents", "extensions/web-servers.ts", "pi-version", "scripts/pi-role"
 [demo."roles#acceptance-supervise-layout"]
 covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/start_lane.py"]
 
+# Proven by its tagged test tests/gate/kit/test_lane_start.py::test_lane_start_linear_started (`octo-feather-lane start
+# ENG-123` in a Linear target, the testkit's herdr and Linear stand-ins, gh's recorded repo view): no command, the gate's capture of that test
+# is the record. Covers: the start's scripts as above plus the linear tracker skill's lane-key and issue-view and the
+# tracker resolution, which the GitHub case does not reach.
+[demo."roles#acceptance-supervise-layout-linear"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", ".agents/skills/linear/scripts/issue-view", ".agents/skills/linear/scripts/lane-key", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/linear.py"]
+
+# Proven by its tagged test tests/gate/kit/test_worker_in_lane.py::test_worker_in_lane (herdr-spawn --workspace gh12
+# --role implementer, twice, from a supervisor in gh12 over the testkit's Herdr stand-in: two new tabs in gh12, one per
+# implementer, none of either elsewhere; clause map on #1734): no command, the gate's capture of that test is the record.
+# Covers: herdr-spawn and what it runs, plus the scenario and the stand-ins it reads.
+[demo."roles#acceptance-worker-in-lane"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/implementer.md", "scripts/handoff_log.py", "scripts/octo-feather-handoff", "scripts/octo-feather-scratch", "scripts/pi-role", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/jsonwalk.py", "tests/gate/kit/testkit/systemd.py", "tests/gate/kit/worker_in_lane.py"]
+
 # Proven by tests/gate/kit/test_lane_tickets.py's tagged items (`octo-feather-lane tickets` and `ticket` over the testkit's
 # gh snapshot and Linear stand-in; the rule: issue-lifecycle #lanes-tickets): no command, the gate's capture of those tests
 # is the record (quality spec #qc-capture).
@@ -1371,3 +1418,11 @@ covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
 
 [demo."roles#acceptance-unknown-model"]
 covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]
+
+# Proven by its tagged test tests/gate/kit/test_index_links.py::test_index_links (the [browser] pin's headless shell,
+# driven by agent-browser, opens docs/specs/index.spec.html and clicks each spec link it shows: each a spec page, the
+# linked set the collection's, each once): no command, the gate's capture of that test is the record. Covers: the pages
+# it opens, their Spec Chat runtime and style, the driver pin and the test; no kit script, which coverage would see.
+[demo."index#acceptance-index-links"]
+browser = true
+covers = ["agent-browser-version", "docs/specs/.style/spec.css", "docs/specs/.viz/runtime.js", "docs/specs/comms.spec.html", "docs/specs/inbox.spec.html", "docs/specs/index.spec.html", "docs/specs/issue-lifecycle.spec.html", "docs/specs/judgment.spec.html", "docs/specs/overview.spec.html", "docs/specs/prototyping.spec.html", "docs/specs/quality.spec.html", "docs/specs/remote.spec.html", "docs/specs/roles.spec.html", "docs/specs/skills.spec.html", "docs/specs/spend.spec.html", "docs/specs/templates.spec.html", "tests/gate/kit/index_links.py", "tests/gate/kit/test_index_links.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/edge.py"]

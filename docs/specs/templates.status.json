@@ -6,8 +6,8 @@
     "acceptance-fresh-green": {
       "status": "built",
       "pr": 1727,
-      "record": "20261212T235037Z-d9d54d63",
-      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
+      "record": "20261213T132013Z-49589dd0",
+      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -16,8 +16,8 @@
     "acceptance-type-error": {
       "status": "built",
       "pr": 1743,
-      "record": "20261212T235035Z-0a9b8b95",
-      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
+      "record": "20261213T132013Z-103c0c01",
+      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -26,8 +26,8 @@
     "acceptance-layer-break": {
       "status": "built",
       "pr": 1743,
-      "record": "20261212T235035Z-f8ac50fd",
-      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
+      "record": "20261213T132014Z-0fe340af",
+      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -36,8 +36,8 @@
     "acceptance-cli-json": {
       "status": "built",
       "pr": 1727,
-      "record": "20261212T235037Z-e0ba39a3",
-      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
+      "record": "20261213T132014Z-882a5eca",
+      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -46,19 +46,24 @@
     "acceptance-same-gate": {
       "status": "built",
       "pr": 608,
-      "record": "20261210T235326Z-c3df90cf",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261213T132849Z-821cb245",
+      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
       "tests": []
     },
     "acceptance-target-agents-md": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1742,
+      "record": "20261213T131909Z-43be9cd4",
+      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
+      "tests": [
+        "tests/gate/kit/spawn_skills.py"
+      ]
     },
     "acceptance-starter-verify": {
       "status": "built",
       "pr": 1743,
-      "record": "20261212T235036Z-ac7ff0ad",
-      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
+      "record": "20261213T132015Z-f582429e",
+      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -67,29 +72,29 @@
     "acceptance-fresh-fast": {
       "status": "built",
       "pr": 546,
-      "record": "20261210T235324Z-c51d5660",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261213T132850Z-7d8fefef",
+      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
       "tests": []
     },
     "acceptance-test-kinds": {
       "status": "built",
       "pr": 546,
-      "record": "20261210T235331Z-f7462bc5",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261213T132852Z-0fbfff88",
+      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
       "tests": []
     },
     "acceptance-shared-fixture": {
       "status": "built",
       "pr": 546,
-      "record": "20261210T235328Z-416e975d",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261213T132853Z-16caf223",
+      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
       "tests": []
     },
     "acceptance-starter-acceptance-test": {
       "status": "built",
       "pr": 546,
-      "record": "20261212T021832Z-0f0781b4",
-      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
+      "record": "20261213T132854Z-e4f0aa6a",
+      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
       "tests": []
     },
     "acceptance-edge-rejects": {
