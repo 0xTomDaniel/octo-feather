@@ -2232,7 +2232,9 @@ def inner(cfgp: str) -> NoReturn:
     # warning off by Node's own option (Node >= 20.11), only where the sandbox, not the caller, switched it on.
     if "NODE_USE_ENV_PROXY" not in env:
         env["NODE_USE_ENV_PROXY"] = "1"
-        env["NODE_OPTIONS"] = " ".join(filter(None, (env.get("NODE_OPTIONS"), "--disable-warning=UNDICI-EHPA")))
+        env["NODE_OPTIONS"] = " ".join(
+            filter(None, (env.get("NODE_OPTIONS"), "--disable-warning=UNDICI-EHPA"))
+        )
     os.environ.clear()
     os.environ.update(env)
     base = {str(os.getpid())} | {

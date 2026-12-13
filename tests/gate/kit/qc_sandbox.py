@@ -2,8 +2,7 @@
 --help, docs/adr/0022 the sandbox paragraph), no model: `octo-feather-qc-sandbox -- CMD` in a
 repo, every input defaulted, prints its pre-run proof naming srt, and CMD's escapes fail (a
 write to HOME, an umount of a mask, a live Herdr session through the shim) and leave nothing
-(its worktree write discarded, listed in the upper record); a Node CLI silent on stderr in a user's
-shell is silent under the sandbox too, its fetch still through srt's proxy (node_stderr); a `which` on PATH slower than srt's
+(its worktree write discarded, listed in the upper record); a `which` on PATH slower than srt's
 1 s timeout for bwrap and socat keeps no run from starting; without srt in the kit's
 node_modules (no pnpm install yet), it refuses before any judge, naming the install command; the
 network: a run with no Pi reaches no host, a Pi run only the hosts of Pi's models.json (here a
@@ -14,7 +13,8 @@ once each pass setup, neither removing a file the other holds on the shared /tmp
 skill sweeps read a dir removed during their walk as gone, the proof passing, and still fail it
 naming a tree find could not read (vanished); a merge remake holding the octo-status driver
 mid-run in the same worktree (git's `.merge_file_*` beside it) leaves the clean proof passing
-(merge_remake)."""
+(merge_remake); a Node CLI silent on stderr in a user's shell is silent under the sandbox too,
+its fetch still through srt's proxy (node_stderr)."""
 
 from __future__ import annotations
 
