@@ -13,6 +13,11 @@ its row stays prior.
 
 unproved: no claims gate at the head: `just qc STATUS 9 acceptance-n` gives a insufficient
 evidence, marked prior, and its row stays prior, byte for byte; the exit is still n's (0).
+
+withdrawn (lane gh1715, #1722): main holds the status file (a prior), the claims gate claims
+a, `just qc STATUS 9 acceptance-n acceptance-a` builds a with PR 9; the lane then drops a's tag,
+so no test or demo claims it, and `just qc STATUS 9 acceptance-n acceptance-a` gives a
+insufficient evidence: its row reads prior again, as main has it, not planned.
 The fake herdr, a pi that only logs: no model."""
 
 from __future__ import annotations
@@ -21,7 +26,7 @@ import json
 import re
 from typing import TYPE_CHECKING
 
-from qc_reprove import JUSTFILE, gate, just_qc, results, world
+from qc_reprove import JUSTFILE, change, gate, just_qc, results, world
 from testkit import ROOT, Scratch, kit, main
 from testkit.qc import STATUS
 
@@ -168,5 +173,22 @@ def unproved(s: Scratch) -> None:
     assert a_row.group(0) in after, after
 
 
+def withdrawn(s: Scratch) -> None:
+    """A prior criterion claimed, built, then its claim withdrawn: named again, it reads prior."""
+    r, _ = lane(s)
+    s.git(r, "branch", "-f", "main", "HEAD")  # the status file on main, a prior there
+    was = rows(r)["acceptance-a"]
+    gate(s, "demo#acceptance-n demo#acceptance-a")
+    just_qc(s, r, "9", "acceptance-n", "acceptance-a", want=0)
+    built = rows(r)["acceptance-a"]
+    assert (built["status"], built["pr"]) == ("built", 9), built
+    head = change(s, r, "lane: drop a's tag", {"tests/a.sh": "#!/usr/bin/env bash\ncat src/a\n"})
+    just_qc(s, r, "9", "acceptance-n", "acceptance-a", want=2)
+    a = results(s, head)["acceptance-a"]
+    assert a["verdict"] == "insufficient evidence", a
+    now = rows(r)["acceptance-a"]
+    assert now == was == {"status": "prior", "pr": None}, now
+
+
 if __name__ == "__main__":
-    main(cheap, unproved)
+    main(cheap, unproved, withdrawn)
