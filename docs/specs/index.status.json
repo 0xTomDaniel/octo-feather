@@ -4,8 +4,13 @@
   "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-index-links": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1742,
+      "record": "20261213T001236Z-fb3b9bdd",
+      "commit": "cb71eef0957110c9d7fe9e7a52c2e7c2f4234c31",
+      "tests": [
+        "tests/gate/kit/index_links.py"
+      ]
     }
   }
 }
