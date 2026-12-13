@@ -328,14 +328,18 @@ def live_survivor(s: Scratch) -> None:
 def nested(s: Scratch) -> None:
     """The by-hand run inside a qc sandbox (a nested run, as a demo of the kit judging itself runs
     it): the inner proof passes, its live-record masks holding though the outer run's state dir is
-    its caller's (none shows an entry)."""
+    its caller's (none shows an entry); Pi's agent dir, carved back by the outer run, read by the
+    inner too."""
     r = repo(s)
+    pi = s.home / ".pi" / "agent"
+    pi.mkdir(parents=True)
+    (pi / "settings.json").write_text("pi-settings\n")
     sb = kit("octo-feather-qc-sandbox")
     ident = "-c user.name=t -c user.email=t@t"
     repo2 = f'cd "$(mktemp -d)" && git init -q && git {ident} commit -q --allow-empty -m x'
-    inner = f"{repo2} && {sb} -- echo inner-ran"
+    inner = f'{repo2} && {sb} -- sh -c "echo inner-ran; cat $HOME/.pi/agent/settings.json"'
     ran = s.run([sb, "--", "sh", "-c", inner], cwd=r, env=tool_homes())
-    assert "inner-ran" in ran.out, (ran.out, ran.err)
+    assert "inner-ran\npi-settings" in ran.out, (ran.out, ran.err)
     assert "qc sandbox: FAIL" not in ran.err, ran.err
     masked = re.findall(
         r"live records masked \((\d+) paths, (\d+) bytes or entries visible\)", ran.err
