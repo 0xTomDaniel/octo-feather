@@ -54,7 +54,7 @@ Setup (this process, outside the judge's namespaces):
         >= 5.11 and tmpfs user xattrs >= 6.6, else exit 66); uv's cache (as `uv --color never cache dir` names it) the same
         overlay, so an offline `uv sync` finds the box's packages and nothing reaches the real cache; Pi's agent dir
         its own read-only view as the kit's, so an entry carved back by name (S) that Pi removes before bwrap binds
-        it (its transient models-store.json.lock) is still bound, the view showing Pi's dir as it is (#1745); Pi's
+        it (its transient models-store.json.lock) is still bound, the view showing Pi's dir as it is (#1745; a nested run keeps the real dir); Pi's
         auth.json and models.json per-run copies there, bound over the real files (never written back; none with
         QC_PI=none, a run with no Pi such as a declared demo); Pi's sessions/ an empty tmpfs mask of the kit's
         (srt makes none inside its Pi mask; carved back in S, watched in R); the caller's archived lanes and director log bound
@@ -1287,13 +1287,13 @@ def setup(judge: list[str]) -> NoReturn:
             )
         except OSError:
             die(f"uv cache overlay {UC} with userxattr: {kreq}")
-    # Pi's agent dir its own read-only view (D 2, #1745); a path overlay options cannot take keeps the real dir
+    # Pi's agent dir its own read-only view (D 2, #1745). The real dir is kept where overlayfs refuses it: a path its
+    # options cannot take, or a run nested in a qc sandbox, whose Pi dir holds the outer run's carve-backs, mounts
+    # locked in this user namespace (overlayfs: "failed to clone lowerpath", EINVAL).
     if pient and "," not in PI and ":" not in PI:
         os.mkdir(f"{OV}/pe")
-        try:
+        with contextlib.suppress(OSError):
             mount("overlay", PI, "overlay", MS_RDONLY, f"lowerdir={PI}:{OV}/pe")
-        except OSError as e:
-            die(f"Pi view: read-only overlay over {PI} ({e})")
     if not nopi:
         for n in pis:
             try:
