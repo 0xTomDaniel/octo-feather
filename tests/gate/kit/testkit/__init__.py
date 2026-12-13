@@ -605,7 +605,7 @@ QUESTIONS = {
     ],
 }
 DIRECTOR = {"type": "session", "id": "synthetic-director", "cwd": "/synthetic/director"}
-MODEL_DOWN = "echo 'Error: 503 model openai/gpt-6.1-sol unreachable' >&2; exit 1"
+MODEL_DOWN = "echo 'Error: 503 model openai/gpt-6.3-astra unreachable' >&2; exit 1"
 WINDOW = 32768
 
 
