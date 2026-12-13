@@ -8,12 +8,22 @@
       "pr": null
     },
     "acceptance-judge-bench": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1720,
+      "record": "20261213T022442Z-48e2cf27",
+      "commit": "9a91d55fc52a342e8208736eca80a90380f4d04e",
+      "tests": [
+        "tests/qa-bench.sh"
+      ]
     },
     "acceptance-judge-advisory": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1720,
+      "record": "20261213T022442Z-2863d53d",
+      "commit": "9a91d55fc52a342e8208736eca80a90380f4d04e",
+      "tests": [
+        "tests/gate/kit/lane_judge.py"
+      ]
     }
   }
 }
