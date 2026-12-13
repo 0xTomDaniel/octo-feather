@@ -14,7 +14,8 @@ skill sweeps read a dir removed during their walk as gone, the proof passing, an
 naming a tree find could not read (vanished); a merge remake holding the octo-status driver
 mid-run in the same worktree (git's `.merge_file_*` beside it) leaves the clean proof passing
 (merge_remake); a Node CLI silent on stderr in a user's shell is silent under the sandbox too,
-its fetch still through srt's proxy (node_stderr)."""
+its fetch still through srt's proxy (node_stderr); a Pi entry listed by the sandbox and gone
+before bwrap binds it keeps no run from starting, Pi's other entries still read (pi_entry_gone)."""
 
 from __future__ import annotations
 
@@ -529,6 +530,53 @@ def merge_remake(s: Scratch) -> None:
     assert merged["criteria"] == {"x": built, "y": built}, merged
 
 
+# A `which` that, asked for srt's shell (its last lookup before it runs bwrap, its bind list made;
+# srt kills it after 1 s, so a shell script), says so on READY and waits for a line on GO, then is
+# the real `which`.
+HELD_WHICH = """#!/bin/sh
+[ "$*" = bash ] && echo held > {ready} && read _ < {go}
+exec {real} "$@"
+"""
+
+
+def pi_entry_gone(s: Scratch) -> None:
+    """Pi's transient models-store.json.lock (a dir, as Pi makes it) listed by the sandbox and
+    removed after srt made its bind list, before bwrap binds it (#1745: bwrap could not bind it,
+    the sandbox did not start): the run starts, and Pi's settings.json is still read."""
+    r = repo(s)
+    pi = s.home / ".pi" / "agent"
+    (pi / "models-store.json.lock").mkdir(parents=True)
+    (pi / "settings.json").write_text("pi-settings\n")
+    ready, go = s.home / "ready", s.home / "go"  # HOME: a path the run keeps
+    os.mkfifo(ready)
+    os.mkfifo(go)
+    w = s.bin / "which"
+    real = shutil.which("which", path="/usr/bin:/bin")
+    assert real is not None, "no which in /usr/bin or /bin to stand in front of"
+    w.write_text(HELD_WHICH.format(ready=ready, go=go, real=real))
+    w.chmod(0o755)
+    removed = threading.Event()
+    rd = os.open(ready, os.O_RDONLY | os.O_NONBLOCK)
+
+    def remove() -> None:
+        try:
+            if select.select([rd], [], [], 120)[0] and os.read(rd, 16) == b"held\n":
+                (pi / "models-store.json.lock").rmdir()
+                removed.set()
+                go.write_text("\n")
+        finally:
+            os.close(rd)
+
+    t = threading.Thread(target=remove, daemon=True)
+    t.start()
+    cmd = ["sh", "-c", 'echo inner-ran; cat "$HOME/.pi/agent/settings.json"']
+    ran = s.run([kit("octo-feather-qc-sandbox"), "--", *cmd], cwd=r, env=tool_homes())
+    t.join(5)
+    sys.stdout.write(f"lock removed before bwrap: {removed.is_set()}\n{ran.err}\n")
+    assert removed.is_set(), ran.err
+    assert ran.out == "inner-ran\npi-settings", (ran.out, ran.err)
+
+
 class _Ok(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self.send_response(200)
@@ -578,4 +626,5 @@ if __name__ == "__main__":
         vanished,
         merge_remake,
         node_stderr,
+        pi_entry_gone,
     )
