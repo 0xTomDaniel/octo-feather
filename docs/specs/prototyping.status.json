@@ -80,31 +80,16 @@
       ]
     },
     "acceptance-qc-compare": {
-      "status": "built",
-      "pr": 1501,
-      "record": "20261211T005900Z-8e7f30d8",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
-      "tests": [
-        "tests/gate/kit/qc_prototype_compare.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qc-compare-within": {
-      "status": "built",
-      "pr": 1501,
-      "record": "20261211T005900Z-4dd90878",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
-      "tests": [
-        "tests/gate/kit/qc_prototype_compare.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-interface-call": {
-      "status": "built",
-      "pr": 1501,
-      "record": "20261211T005901Z-b743ff5e",
-      "commit": "bcfcaa4c90416a886eb675823d7bef33a599b05f",
-      "tests": [
-        "tests/gate/kit/prototype_call.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-disposable-findings": {
       "status": "built",
