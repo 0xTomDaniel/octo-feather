@@ -6,8 +6,8 @@
     "acceptance-fresh-green": {
       "status": "built",
       "pr": 1727,
-      "record": "20261213T132013Z-49589dd0",
-      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
+      "record": "20261213T231612Z-b2cff0f8",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -16,8 +16,8 @@
     "acceptance-type-error": {
       "status": "built",
       "pr": 1743,
-      "record": "20261213T132013Z-103c0c01",
-      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
+      "record": "20261213T231612Z-7671cc56",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -26,8 +26,8 @@
     "acceptance-layer-break": {
       "status": "built",
       "pr": 1743,
-      "record": "20261213T132014Z-0fe340af",
-      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
+      "record": "20261213T231612Z-86b2fd9e",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -36,8 +36,8 @@
     "acceptance-cli-json": {
       "status": "built",
       "pr": 1727,
-      "record": "20261213T132014Z-882a5eca",
-      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
+      "record": "20261213T231613Z-df98b238",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -46,15 +46,15 @@
     "acceptance-same-gate": {
       "status": "built",
       "pr": 608,
-      "record": "20261213T183622Z-ad50053c",
-      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
+      "record": "20261213T233645Z-5b817f5f",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": []
     },
     "acceptance-target-agents-md": {
       "status": "built",
       "pr": 1742,
-      "record": "20261213T182925Z-0d1733fb",
-      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
+      "record": "20261213T231613Z-26886e46",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": [
         "tests/gate/kit/spawn_skills.py"
       ]
@@ -62,8 +62,8 @@
     "acceptance-starter-verify": {
       "status": "built",
       "pr": 1743,
-      "record": "20261213T132015Z-f582429e",
-      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
+      "record": "20261213T231613Z-61f5f229",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -72,29 +72,29 @@
     "acceptance-fresh-fast": {
       "status": "built",
       "pr": 546,
-      "record": "20261213T183623Z-5cc3ad53",
-      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
+      "record": "20261213T233646Z-ad8f2351",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": []
     },
     "acceptance-test-kinds": {
       "status": "built",
       "pr": 546,
-      "record": "20261213T183625Z-43857119",
-      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
+      "record": "20261213T233648Z-1f595bf8",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": []
     },
     "acceptance-shared-fixture": {
       "status": "built",
       "pr": 546,
-      "record": "20261213T183626Z-8441b326",
-      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
+      "record": "20261213T233650Z-a880038f",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": []
     },
     "acceptance-starter-acceptance-test": {
       "status": "built",
       "pr": 546,
-      "record": "20261213T183628Z-ec24b462",
-      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
+      "record": "20261213T233651Z-d6d4499a",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": []
     },
     "acceptance-edge-rejects": {
