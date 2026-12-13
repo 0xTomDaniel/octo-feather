@@ -68,8 +68,9 @@ Then this script sets each passed criterion to built in
 PR, or, one the default branch's status file has built, in the PR that built it there (quality spec #qc-reprove;
 code: first_prs below), through octo-feather-spec-status built (its record, the commit that record was captured at, and the tests its
 demo declares) and each other one to planned, but a prior row that did not fail, which keeps its row byte for byte
-(insufficient evidence leaves it prior; qc never writes prior; a prior row that fails reads planned, a gap the merge ask
-lists, never this lane's failure: quality spec #qc-prior), and commits only the status files, in one commit.
+(insufficient evidence leaves it prior; a prior row that fails reads planned, a gap the merge ask
+lists, never this lane's failure: quality spec #qc-prior), and one prior at the lane's base, its text unchanged, that did
+not fail, which reads as the base has it (a claim withdrawn: code: base_priors below), and commits only the status files, in one commit.
 
 Each demo runs in a sandbox (scripts/octo-feather-qc-sandbox, on anthropics/sandbox-runtime,
 which documents its mounts and checks): a pre-run proof is printed and any
@@ -1077,6 +1078,21 @@ def first_prs(status: Path, root: str) -> dict[str, int]:
     return {i: r["pr"] for i, r in rows.items() if r.get("status") == "built" and isinstance(r.get("pr"), int)}
 
 
+def base_priors(g: Named, root: str) -> dict[str, dict[str, Any]]:
+    """Each row of G's status file prior at the lane's base (HEAD's merge base with the default branch, as the status
+    check reads it: octo-feather-spec-status default_base) whose criterion text is unchanged since the file's prior set,
+    whatever the lane's head wrote in it: the row one of insufficient evidence keeps (quality spec #qc-prior)."""
+    st, top = script("octo-feather-spec-status"), Path(root).resolve()
+    base, at = st.default_base(top), g.data.get("prior_at")
+    p = subprocess.run(["git", "show", f"{base}:{g.status.resolve().relative_to(top).as_posix()}"],
+                       capture_output=True, text=True, cwd=root) if base and at else None
+    if p is None or p.returncode:
+        return {}
+    same, _ = st.unchanged(g.spec, at)
+    rows: dict[str, dict[str, Any]] = json.loads(p.stdout).get("criteria", {})
+    return {i: r for i, r in rows.items() if r.get("status") == "prior" and i in same}
+
+
 def carry(ids: list[str], data: dict[str, Any], pr: int, spec: Path, stem: str, head: str, root: str,
           tags: dict[str, list[str]]) -> dict[str, Result]:
     """Of IDS, each quality spec #qc-carry carries, its earlier result labelled carried, read from:
@@ -1485,12 +1501,15 @@ def settle(groups: list[Named], pr: int, head: str, *, nosb: bool) -> int:
 
 def write_status(g: Named, pr: int, passed: list[str], verdicts: dict[str, Result]) -> None:
     """G's status file: its passed ids built in PR, or in the PR that built one on the default branch (first_prs), the
-    others planned, but a prior row not failed, which stays as it is (quality spec #qc-prior; qc never writes prior)
-    (settle)."""
+    others planned, but a prior row not failed, which stays as it is, and one not failed that is prior at the lane's base,
+    which reads as the base has it (base_priors: a claim withdrawn) (quality spec #qc-prior) (settle)."""
     status, data = g.status, g.data
     first = first_prs(status, git("rev-parse", "--show-toplevel"))
+    back = base_priors(g, git("rev-parse", "--show-toplevel"))
     for i in g.ids:
-        if i not in passed and not (data["criteria"][i].get("status") == "prior" and verdicts[i]["verdict"] != "fail"):
+        if i not in passed and verdicts[i]["verdict"] != "fail" and i in back:
+            data["criteria"][i] = back[i]
+        elif i not in passed and not (data["criteria"][i].get("status") == "prior" and verdicts[i]["verdict"] != "fail"):
             data["criteria"][i] = {"status": "planned", "pr": None}
     status.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     for i in (i for i in g.ids if i in passed):   # built with its evidence link (quality spec #qc-results): complete evidence was captured at the head
