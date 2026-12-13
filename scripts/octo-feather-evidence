@@ -25,7 +25,7 @@ records and exits 0. where prints the target's store folder.
 
 Exit 0 on success; 1 on a refusal (named, with the fix); 2 on usage.
 """
-import argparse, datetime, hashlib, html.parser, json, os, re, secrets, shutil, subprocess, sys, tomllib
+import argparse, datetime, hashlib, html.parser, json, os, pathlib, re, secrets, shutil, subprocess, sys, tomllib
 
 ME = "octo-feather-evidence"
 FORMAT = 1
@@ -236,6 +236,16 @@ def target_arg(a):
     return target_of(repo), repo
 
 
+def appended(root: str, rid: str) -> tuple[str, int, str]:
+    """Sort key, oldest first: the id's second, then, as its 8 hex are random, record.json's write time within that
+    second (#1753), then the id."""
+    try:
+        ns = pathlib.Path(root, rid, "record.json").stat().st_mtime_ns
+    except OSError:
+        ns = 0
+    return rid.split("-", 1)[0], ns, rid
+
+
 def read(a):
     if a.criterion and not CRITERION.match(a.criterion):
         raise Refused(f"criterion {a.criterion!r} is not SPEC#ANCHOR (e.g. templates#acceptance-cli-json)")
@@ -254,7 +264,7 @@ def read(a):
             raise Refused(f"commit {a.commit!r} names no commit" + (" in the repo" if repo else "") + ": pass a commit id")
     formats, records = supported(), []
     root = os.path.join(store_of(target), "records")
-    for rid in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+    for rid in sorted(os.listdir(root), key=lambda rid: appended(root, rid)) if os.path.isdir(root) else []:
         d = os.path.join(root, rid)
         try:
             with open(os.path.join(d, "record.json"), encoding="utf-8") as fh:
