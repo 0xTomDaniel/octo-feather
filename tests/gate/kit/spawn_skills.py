@@ -1,7 +1,7 @@
 """The scenarios of tests/gate/kit/test_spawn_skills.py (its items), this file their command
 (testkit.main): what an implementer a supervisor starts with the real herdr-spawn has loaded, read
 from the first request its real Pi (at the kit's pin) sends the testkit's model provider
-(testkit/provider.py, which logs each request).
+(testkit/provider.py, which logs each request), validated there (testkit/edge.py, first_request).
 
 The supervisor (pane w1:p0) runs herdr-spawn --role implementer over the testkit's Herdr
 (testkit/herdr.py, its FAKE_HERDR world; systemd stood in by testkit/systemd.py, FAKES): it hands
@@ -35,6 +35,7 @@ import sys
 from pathlib import Path
 
 from testkit import HERE, ROOT, Scratch, kit, main, pi_integration, real_pi, small_kit, unroute
+from testkit.edge import first_request
 
 SUP = "w1:p0"  # the supervisor's pane, its lane record's `supervisor`
 NAME = "implementer-gh1"
@@ -102,13 +103,7 @@ class Box:
 
     def first(self) -> str:
         """The system prompt of the first request since the last call, the log then emptied."""
-        lines = self.log.read_text().splitlines() if self.log.exists() else []
-        assert lines, "the provider saw no request"
-        self.log.write_text("")
-        m = json.loads(lines[0])["messages"][0]
-        assert m["role"] in ("system", "developer"), m["role"]
-        c = m["content"]
-        return c if isinstance(c, str) else "".join(p.get("text", "") for p in c)
+        return first_request(self.log, "pi").system
 
     def bare(self, repo: Path) -> str:
         """Pi started bare in REPO, no role; its first request's system prompt."""
