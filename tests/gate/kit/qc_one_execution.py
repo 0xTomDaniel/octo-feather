@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -382,6 +383,31 @@ def results_refused(s: Scratch) -> None:
     assert want in q.out, q.out
 
 
+def newest_in_one_second(s: Scratch) -> None:
+    """Two records of acceptance-a appended in one second, the earlier (its case passed) sorting
+    after the later (its case missing) by id, as CI run 49063765792 wrote them (#1753): qc judges
+    the later, the one appended last, never the one the id's random suffix sorts last."""
+    r = world(s)
+    head = s.git(r, "rev-parse", "HEAD")
+    dirs: list[Path] = []
+    for case in (CASE.format("tests/accept.sh"), CASE.format("tests/acept.sh")):
+        d = capture_dir(s, head, [json.dumps({"case": case, "outcome": "passed"})])
+        s.run([kit("octo-feather-qc"), "--capture-store", str(d)], cwd=r)
+        dirs += [Path(x["dir"]) for x in records(s) if Path(x["dir"]) not in dirs]
+    time = json.loads((dirs[1] / "record.json").read_text())["time"]
+    second = dirs[1].name.split("-")[0]
+    for n, (old, suffix) in enumerate(zip(dirs, ("ffffffff", "00000000"), strict=True)):
+        new = old.rename(old.parent / f"{second}-{suffix}")
+        f = new / "record.json"
+        f.chmod(0o644)
+        f.write_text(json.dumps(json.loads(f.read_text()) | {"id": new.name, "time": time}))
+        ns = 1_800_000_000_000_000_000 + n * 1_000_000  # appended 1 ms apart, in this order
+        os.utime(f, ns=(ns, ns))
+    q = qc(s, r, "9", "acceptance-a", want=2)
+    assert f"record {second}-00000000" in q.out, q.out
+    assert "results cases not in the plan: " + CASE.format("tests/acept.sh") in q.out, q.out
+
+
 def metadata_only(s: Scratch) -> None:
     """Format 2: an entry without a command is per-criterion metadata, never a demo. acceptance-b,
     its tagged test gone and its entry holding only covers, has neither a record nor a demo:
@@ -565,6 +591,7 @@ if __name__ == "__main__":
         strict,
         partial,
         results_refused,
+        newest_in_one_second,
         metadata_only,
         artifacts_missing,
     )
