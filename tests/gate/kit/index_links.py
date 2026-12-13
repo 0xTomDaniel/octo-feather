@@ -13,6 +13,8 @@ followed by a click in the page; a spec page is one whose DOM, once loaded, hold
 `article.spec` with a heading. A spec link is a link to a spec page itself; a link to an anchor
 inside one (the index's cited-anchor map, `x.spec.html#anchor`) cites a section, not the spec.
 The collection: the names of docs/specs/*.spec.html, listed, never opened as files.
+What agent-browser's eval prints, a JSON string holding the page script's JSON, is validated at
+the edge (testkit/edge.py, valid) against the shape its script builds, before any assertion.
 
 A runner with no pinned shell, or no agent-browser (a browser-less CI runner): skipped (77),
 saying so; there the criterion is proved only by this item on a box holding the pin, whose full
@@ -21,15 +23,19 @@ gate captures it for qc (octo-feather-gate full, quality spec #qc-capture)."""
 from __future__ import annotations
 
 import collections
-import json
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, TypedDict, cast
 
 import tomllib
 from testkit import ROOT, Scratch, main
+from testkit.edge import valid
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 AB = shutil.which("agent-browser") or "agent-browser"  # the kit's pin (agent-browser-version)
 SPECS = ROOT / "docs" / "specs"
@@ -52,6 +58,33 @@ PAGE = (
     ' spec: !!document.querySelector("article.spec[data-spec-version]")'
     ' && !!document.querySelector("article.spec h1")?.textContent.trim()})'
 )
+# The shapes those scripts build, each validated as agent-browser prints it (evaluated, below).
+ANCHORED = {
+    "type": "array",
+    "items": {
+        "type": "array",
+        "minItems": 2,
+        "prefixItems": [{"type": "string"}, {"type": "boolean"}],
+        "items": False,
+    },
+}
+POINTED = {
+    "type": "array",
+    "minItems": 2,
+    "prefixItems": [{"type": "integer"}, {"type": "integer"}],
+    "items": False,
+}
+PAGED = {
+    "type": "object",
+    "required": ["url", "spec"],
+    "additionalProperties": False,
+    "properties": {"url": {"type": "string"}, "spec": {"type": "boolean"}},
+}
+
+
+class Page(TypedDict):
+    url: str
+    spec: bool
 
 
 def shell() -> Path | str:
@@ -105,8 +138,14 @@ def index_links(s: Scratch) -> None:
         )
         return p.stdout.strip()
 
-    def page() -> dict[str, object]:
-        return json.loads(json.loads(ab("eval", PAGE)))
+    def evaluated(js: str, schema: Mapping[str, object], what: str) -> object:
+        """JS's result: agent-browser eval prints it as a JSON string, holding JSON SCHEMA holds
+        for; else fails naming WHAT and the field."""
+        printed = cast("str", valid(ab("eval", js), {"type": "string"}, what))
+        return valid(printed, schema, what)
+
+    def page() -> Page:
+        return cast("Page", evaluated(PAGE, PAGED, "the page"))
 
     index = SPECS.joinpath("index.spec.html").as_uri()
     collection = sorted(p.name for p in SPECS.glob("*.spec.html"))
@@ -116,7 +155,7 @@ def index_links(s: Scratch) -> None:
         assert page() == {"url": index, "spec": True}, (
             f"the index did not open as a spec page: {page()}"
         )
-        anchors: list[tuple[str, bool]] = json.loads(json.loads(ab("eval", ANCHORS)))
+        anchors = cast("list[tuple[str, bool]]", evaluated(ANCHORS, ANCHORED, "the anchors"))
         # Spec links it shows: visible, to a page in docs/specs named *.spec.html, no fragment.
         shown = [
             (n, url)
@@ -144,7 +183,7 @@ def index_links(s: Scratch) -> None:
             ab("eval", "window.indexLinksLeft = false")
             # A mouse click on the link's text: the middle of its first line box (a link wrapped
             # over two lines has whitespace at its bounding box's centre, where a click misses it).
-            x, y = json.loads(json.loads(ab("eval", POINT % n)))
+            x, y = cast("list[int]", evaluated(POINT % n, POINTED, f"anchor {n}'s point"))
             ab("mouse", "move", str(x), str(y))
             ab("mouse", "down")
             ab("mouse", "up")

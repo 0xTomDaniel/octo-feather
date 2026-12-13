@@ -10,7 +10,8 @@ over the testkit's Herdr stand-in (its FAKE_HERDR world, the agent start's argv 
 then real Pi on exactly those args in the tab's env and working directory, as Herdr starts it in the
 pane, given one prompt in print mode. Headless: the copy's `pi-role agents/code-reviewer.md -p` in
 the target. Both reach the testkit's model provider (provider.py), standing in at the role's
-provider and model id; each one's first request, read from its log, is compared.
+provider and model id; each one's first request, read from its log and validated there
+(testkit/edge.py, first_request), is compared.
 
 Clause map (posted on #1733), one assertion each:
   started in a worker tab        herdr-spawn exits 0 and Herdr's world holds one started agent
@@ -38,6 +39,7 @@ from pathlib import Path
 from typing import NamedTuple, cast
 
 from testkit import HERE, ROOT, Scratch, main, pi_integration, real_pi, small_kit, unroute
+from testkit.edge import PiRequest, first_request
 
 ROLE = "code-reviewer"
 # The target's AGENTS.md: a line no kit file holds, so finding it proves this file loaded.
@@ -111,26 +113,6 @@ def provider(s: Scratch, k: Path, log: Path) -> subprocess.Popen[str]:
     return p
 
 
-def first(log: Path, who: str) -> dict[str, object]:
-    """The first request LOG holds, WHO's; then LOG emptied for the next."""
-    lines = log.read_text().splitlines()
-    assert lines, f"{who}: the provider saw no request"
-    log.write_text("")
-    return cast("dict[str, object]", json.loads(lines[0]))
-
-
-def system(req: dict[str, object]) -> str:
-    """REQ's system message text (Pi sends it first, role system or developer)."""
-    msgs = cast("list[dict[str, object]]", req["messages"])
-    m = msgs[0]
-    assert m["role"] in ("system", "developer"), f"first message is {m['role']}"
-    c = m["content"]
-    if isinstance(c, str):
-        return c
-    parts = cast("list[dict[str, object]]", c)
-    return "".join(str(x.get("text", "")) for x in parts)
-
-
 class Seen(NamedTuple):
     """What the criterion compares in a first request."""
 
@@ -145,16 +127,15 @@ class Seen(NamedTuple):
         return json.dumps(d)
 
 
-def seen(req: dict[str, object]) -> Seen:
+def seen(req: PiRequest) -> Seen:
     """What the criterion compares in REQ: model, thinking level, tools, skills."""
-    tools = cast("list[dict[str, dict[str, str]]]", req.get("tools", []))
     skills = re.findall(
-        r"<name>([^<]+)</name>.*?<location>([^<]+)</location>", system(req), re.DOTALL
+        r"<name>([^<]+)</name>.*?<location>([^<]+)</location>", req.system, re.DOTALL
     )
     return Seen(
-        str(req.get("model") or ""),
-        str(req.get("reasoning_effort") or ""),
-        tuple(sorted(t["function"]["name"] for t in tools)),
+        req.model,
+        req.thinking,
+        tuple(sorted(req.tools)),
         tuple(sorted(cast("list[tuple[str, str]]", skills))),
     )
 
@@ -193,10 +174,10 @@ def same(s: Scratch) -> None:
         start, env = cast("list[str]", tab["argv"]), cast("dict[str, str]", tab["env"])
         # Herdr runs Pi on the start's args in the pane: its working directory, the tab's env.
         s.run(["pi", *start, "-p", "go"], cwd=Path(str(tab["cwd"])), env=env)
-        tabbed = first(log, "tab")
+        tabbed = first_request(log, "tab")
         s.run([str(kit / "scripts" / "pi-role"), str(kit / "agents" / f"{ROLE}.md"), "-p", "go"],
               cwd=target)  # fmt: skip
-        headless = first(log, "headless")
+        headless = first_request(log, "headless")
     finally:
         srv.kill()
         srv.wait()
@@ -208,7 +189,7 @@ def same(s: Scratch) -> None:
         assert tab_v == headless_v, f"{key}: tab {tab_v!r}, headless {headless_v!r}"
     assert "mcp__webstub__search" in got_tab.tools, got_tab.tools
     for who, req in (("tab", tabbed), ("headless", headless)):
-        assert AGENTS_MD in system(req), f"{who}: the target's AGENTS.md not in its system prompt"
+        assert AGENTS_MD in req.system, f"{who}: the target's AGENTS.md not in its system prompt"
     sys.stdout.write("both first requests hold the target's AGENTS.md text\n")
 
 
