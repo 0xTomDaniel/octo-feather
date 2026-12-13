@@ -2227,8 +2227,12 @@ def inner(cfgp: str) -> NoReturn:
                 env[k] = ",".join(
                     x for x in env[k].split(",") if x not in ("127.0.0.1", "localhost", "::1")
                 )
-    # Node's fetch takes the proxy srt sets only when told to (Node >= 22.21)
-    env.setdefault("NODE_USE_ENV_PROXY", "1")
+    # Node's fetch takes the proxy srt sets only when told to (Node >= 22.21). Node 22 then warns UNDICI-EHPA on
+    # stderr (Node 24 does not), a line the user's shell, without the variable, never prints (#1744): that one
+    # warning off by Node's own option (Node >= 20.11), only where the sandbox, not the caller, switched it on.
+    if "NODE_USE_ENV_PROXY" not in env:
+        env["NODE_USE_ENV_PROXY"] = "1"
+        env["NODE_OPTIONS"] = " ".join(filter(None, (env.get("NODE_OPTIONS"), "--disable-warning=UNDICI-EHPA")))
     os.environ.clear()
     os.environ.update(env)
     base = {str(os.getpid())} | {

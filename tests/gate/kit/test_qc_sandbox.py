@@ -11,6 +11,7 @@ from qc_sandbox import (
     live_survivor,
     merge_remake,
     nested,
+    node_stderr,
     network,
     reaped,
     refused_host,
@@ -81,3 +82,8 @@ def test_vanished(case: Case) -> None:
 @pytest.mark.e2e  # real srt and namespaces, a real git merge remake beside the run
 def test_merge_remake(case: Case) -> None:
     case(merge_remake)
+
+
+@pytest.mark.e2e  # real srt, namespaces and Node
+def test_node_stderr(case: Case) -> None:
+    case(node_stderr)
