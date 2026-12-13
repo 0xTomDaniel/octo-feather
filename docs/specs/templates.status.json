@@ -6,26 +6,38 @@
     "acceptance-fresh-green": {
       "status": "built",
       "pr": 1727,
-      "record": "20261213T011005Z-8d0566f5",
-      "commit": "fa1702b9797e37b88298c50ee19b5d5cd880a224",
+      "record": "20261212T235037Z-d9d54d63",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
       ]
     },
     "acceptance-type-error": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1743,
+      "record": "20261212T235035Z-0a9b8b95",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
+      "tests": [
+        "tests/gate/kit/template_languages.py",
+        "tests/gate/kit/template_languages_typescript.py"
+      ]
     },
     "acceptance-layer-break": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1743,
+      "record": "20261212T235035Z-f8ac50fd",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
+      "tests": [
+        "tests/gate/kit/template_languages.py",
+        "tests/gate/kit/template_languages_typescript.py"
+      ]
     },
     "acceptance-cli-json": {
       "status": "built",
       "pr": 1727,
-      "record": "20261213T011005Z-d326887f",
-      "commit": "fa1702b9797e37b88298c50ee19b5d5cd880a224",
+      "record": "20261212T235037Z-e0ba39a3",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -48,8 +60,14 @@
       ]
     },
     "acceptance-starter-verify": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1743,
+      "record": "20261212T235036Z-ac7ff0ad",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
+      "tests": [
+        "tests/gate/kit/template_languages.py",
+        "tests/gate/kit/template_languages_typescript.py"
+      ]
     },
     "acceptance-fresh-fast": {
       "status": "built",

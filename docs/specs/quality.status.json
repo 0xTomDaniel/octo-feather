@@ -415,8 +415,13 @@
       "pr": null
     },
     "acceptance-verify-launch-fails": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1743,
+      "record": "20261212T235036Z-3f5cc977",
+      "commit": "14184809e3ebb51c228a778d969ea60980d87d9e",
+      "tests": [
+        "tests/gate/kit/verify_launch_fails.py"
+      ]
     },
     "acceptance-qc-contract": {
       "status": "prior",
