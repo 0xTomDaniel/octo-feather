@@ -51,8 +51,8 @@
     "acceptance-no-skill-leak": {
       "status": "built",
       "pr": 1742,
-      "record": "20261213T131908Z-73c3b219",
-      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
+      "record": "20261213T182924Z-45671a69",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": [
         "tests/gate/kit/spawn_skills.py"
       ]
@@ -208,8 +208,8 @@
     "acceptance-worker-in-lane": {
       "status": "built",
       "pr": 1742,
-      "record": "20261213T131909Z-1673acdc",
-      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
+      "record": "20261213T182925Z-cb356feb",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": [
         "tests/gate/kit/worker_in_lane.py"
       ]

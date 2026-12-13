@@ -9,8 +9,8 @@
     "acceptance-fast-affected": {
       "status": "built",
       "pr": 546,
-      "record": "20261212T174122Z-f2e7f7ff",
-      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
+      "record": "20261213T183553Z-a07ca948",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": []
     },
     "acceptance-fast-map-slot-free": {
@@ -367,8 +367,8 @@
     "acceptance-qa-history": {
       "status": "built",
       "pr": 545,
-      "record": "20261212T174125Z-2752d5c9",
-      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
+      "record": "20261213T183554Z-4cd1dd0d",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": []
     },
     "acceptance-qa-tuning-method": {
@@ -417,8 +417,8 @@
     "acceptance-verify-launch-fails": {
       "status": "built",
       "pr": 1743,
-      "record": "20261213T132004Z-a48f90fc",
-      "commit": "e73dd545502100fc570079f6906c1ade9b85ea93",
+      "record": "20261213T182924Z-2606dd73",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": [
         "tests/gate/kit/verify_launch_fails.py"
       ]
@@ -451,8 +451,8 @@
     "acceptance-qc-capture": {
       "status": "built",
       "pr": 420,
-      "record": "20261212T174127Z-e0ebe108",
-      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
+      "record": "20261213T183555Z-81b42218",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": []
     },
     "acceptance-one-execution": {
@@ -467,8 +467,8 @@
     "acceptance-one-execution-incomplete": {
       "status": "built",
       "pr": 546,
-      "record": "20261212T174131Z-abf12574",
-      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
+      "record": "20261213T183556Z-2ff70a82",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": []
     },
     "acceptance-capture-any-runner": {
@@ -531,29 +531,29 @@
     "acceptance-qc-capture-browser": {
       "status": "built",
       "pr": 420,
-      "record": "20261212T174133Z-40d8db33",
-      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
+      "record": "20261213T183558Z-e75bfef0",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": []
     },
     "acceptance-qc-same-verdict": {
       "status": "built",
       "pr": 420,
-      "record": "20261212T174136Z-37724a9a",
-      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
+      "record": "20261213T183559Z-be939229",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": []
     },
     "acceptance-qc-advisory": {
       "status": "built",
       "pr": 605,
-      "record": "20261212T174138Z-b8373689",
-      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
+      "record": "20261213T183600Z-05da2d40",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": []
     },
     "acceptance-qc-insufficient": {
       "status": "built",
       "pr": 420,
-      "record": "20261212T174141Z-9e0769c5",
-      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
+      "record": "20261213T183601Z-1d86088d",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": []
     },
     "acceptance-qc-fallback": {
@@ -588,8 +588,8 @@
     "acceptance-qc-sandbox-cost": {
       "status": "built",
       "pr": 741,
-      "record": "20261212T174143Z-3153cab0",
-      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
+      "record": "20261213T183603Z-15aa2d4f",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": []
     },
     "acceptance-qc-carry": {
@@ -604,15 +604,15 @@
     "acceptance-built-links": {
       "status": "built",
       "pr": 546,
-      "record": "20261212T174145Z-1fb44ca9",
-      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
+      "record": "20261213T183604Z-fe798f87",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": []
     },
     "acceptance-evidence-stale": {
       "status": "built",
       "pr": 420,
-      "record": "20261212T174149Z-4f5bda31",
-      "commit": "8a8419204ff28649e8c302fec424d32d1cbafdea",
+      "record": "20261213T183605Z-e34362b1",
+      "commit": "0c50a056a64780f0d3320fc1fb207f7701f1dbc5",
       "tests": []
     },
     "acceptance-reprove-stale": {
