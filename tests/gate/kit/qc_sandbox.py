@@ -13,7 +13,8 @@ once each pass setup, neither removing a file the other holds on the shared /tmp
 skill sweeps read a dir removed during their walk as gone, the proof passing, and still fail it
 naming a tree find could not read (vanished); a merge remake holding the octo-status driver
 mid-run in the same worktree (git's `.merge_file_*` beside it) leaves the clean proof passing
-(merge_remake)."""
+(merge_remake); a Node CLI silent on stderr in a user's shell is silent under the sandbox too,
+its fetch still through srt's proxy (node_stderr)."""
 
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ import threading
 import time
 from pathlib import Path
 
-from testkit import ROOT, Scratch, kit, main, tool_homes
+from testkit import ROOT, Scratch, asked, kit, main, tool_homes
 
 SRT = "qc sandbox: ok   judge runs in the srt sandbox (@anthropic-ai/sandbox-runtime "
 
@@ -63,6 +64,37 @@ def by_hand(s: Scratch) -> None:
     assert not (s.home / "x").exists()
     assert not (r / "newfile").exists()
     assert s.git(r, "status", "--porcelain") == ""
+
+
+# A Node CLI that fetches twice and says nothing: a server of its own on loopback (srt's NO_PROXY
+# names it, so no proxy), then a host the sandbox refuses (in a user's shell .invalid resolves to
+# nothing); it exits 0 on the loopback answer, either way of the second.
+NODE_CLI = """
+const s = require("http").createServer((q, r) => r.end("ok"));
+s.listen(0, "127.0.0.1", async () => {
+  const b = await (await fetch(`http://127.0.0.1:${s.address().port}/`)).text();
+  await fetch("http://blocked.invalid/").catch(() => {});
+  s.close();
+  process.exitCode = b === "ok" ? 0 : 1;
+});
+"""
+
+
+def node_stderr(s: Scratch) -> None:
+    """A Node CLI printing nothing on stderr in a user's shell prints nothing under the sandbox
+    either (#1744: Node 22 warned UNDICI-EHPA there, the sandbox switching its env proxy on), and
+    its fetch still goes through srt's proxy: the refused host is one attempt-record entry. The
+    CLI's stderr comes on stdout, its exit after it."""
+    r = repo(s)
+    node = asked("mise", "which", "node")  # the kit's pinned Node, as a target's mise gives it
+    cmd = ["sh", "-c", f'{node} -e "$1" 2>&1 >/dev/null; echo "exit $?"', "sh", NODE_CLI]
+    user = s.run(cmd, cwd=r)
+    sys.stdout.write(f"user's shell: {user.out!r}\n")
+    assert user.out == "exit 0", user.out
+    ran = s.run([kit("octo-feather-qc-sandbox"), "--", *cmd], cwd=r, env=tool_homes())
+    sys.stdout.write(f"qc sandbox: {ran.out!r}\n")
+    assert ran.out == "exit 0", (ran.out, ran.err)
+    assert '"what": "connect blocked.invalid:80"' in ran.err, ran.err
 
 
 # A `which` that never answers for bwrap or socat (srt kills its `which` after 1 s and reads that as
@@ -545,4 +577,5 @@ if __name__ == "__main__":
         same_session,
         vanished,
         merge_remake,
+        node_stderr,
     )
