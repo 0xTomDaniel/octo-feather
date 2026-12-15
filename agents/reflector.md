@@ -1,8 +1,8 @@
 ---
 name: reflector
 description: Reflect on one closed lane (or the director's work) from its records and transcripts, answer the question list, and return class-tagged findings. Headless, read-only, fresh per reflection (comms spec #reflection).
-model: openai/gpt-6.1-sol
-thinking: high
+model: openai/gpt-6.3-astra
+thinking: medium
 tools: read, grep, find, ls
 skills: reflect
 ---

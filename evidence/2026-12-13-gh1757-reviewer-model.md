@@ -1,0 +1,11 @@
+# gh1757: code reviewer and reflector on openai/gpt-6.3-astra, medium
+
+Owner's ruling 2026-12-13 (#1757; https://github.com/0xTomDaniel/octo-feather/issues/1681#issuecomment-7681846932): "use gpt-6.3-astra medium for review and reflection". Frontmatter only (model, thinking); no body text changed. One live run (owner: usage over course, lean).
+
+Smoke: agents/code-reviewer.md: reused session, this lane's review round launched from the worktree's role file (owner: usage over course; exe.dev inference ruled out, ~/.pi/agent/exe-dev-llm-integration.json useExeIntegration=false). Pi's session record (~/.pi/agent/sessions/--home-exedev-src-octo-feather-gh1681-review--/2026-12-13T23-30-13-760Z_08614b77-220e-41ab-95df-1a9e9708a414.jsonl): model_change provider `openai`, modelId `gpt-6.3-astra`; thinking_level_change thinkingLevel `medium`; 13 assistant messages, each provider `openai`, model `gpt-6.3-astra`, no stopReason error.
+
+Smoke: agents/reflector.md: `scripts/pi-role agents/reflector.md -p "Reply with the single word ok."` from worktree gh1681-1757, 2026-12-13T23:33Z: stdout `ok`, exit 0. Pi's session record (~/.pi/agent/sessions/--home-exedev-src-octo-feather-gh1681-1757--/2026-12-13T23-33-14-875Z_01a271c0-ddfa-7609-be37-604e74cd0b35.jsonl): model_change provider `openai`, modelId `gpt-6.3-astra`; thinking_level_change thinkingLevel `medium`; assistant message provider `openai`, model `gpt-6.3-astra`, stopReason `stop` (usage reasoning 0 on a one-word reply). Deterministic: tests/gate/kit/lane_reflect.py and director_reflect.py assert the reflector's argv carries openai/gpt-6.3-astra and medium (stub pi).
+
+Removed: `model: openai/gpt-6.1-sol`, `thinking: high` from both role files, and openai/gpt-6.1-sol from scripts/check-roles MODELS: the box's provider refuses it (503 auth_unavailable model_not_found, #1757).
+
+Note (box, not kit): Pi 1.3.0 lists no `openai/gpt-6.3-astra`; Pi warns (reflector run's stderr; the review round's launch too) `Model "gpt-6.3-astra" not found for provider "openai". Using custom model id.` Pi then sends the custom id to the openai provider (cliproxy, ~/.pi/agent/models.json), which serves it: both records above carry real replies from provider `openai`, model `gpt-6.3-astra`.
