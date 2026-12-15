@@ -4990,6 +4990,30 @@ def ask_of(
     return s, check(s)
 
 
+def raise_owner_ask(s: Snapshot, a: Ask) -> None:
+    """A passing tier 3 ask S, A raised in the owner's inbox (inbox.raise_merge: its fields), one
+    line on stderr naming it, or why none was raised: the ask passes the same either way."""
+    import inbox  # noqa: PLC0415 (only a passing tier 3 ask raises)
+
+    verdict = field(a.section, "Review verdict")
+    calls = s.calls.added if isinstance(s.calls, Calls) else []
+    evidence = [verdict[1].strip("<>` ")] if verdict else []
+    evidence += [f"docs/specs/{slug}.calls.jsonl" for slug in dict.fromkeys(c.slug for c in calls)]
+    why = [r.text for r in a.tier.reasons] if a.tier else []
+    deny = [c.name for c in calls if not c.denied]
+    try:
+        r = inbox.raise_merge(s.pr, s.head, why, evidence, deny)
+    except Refuse as e:
+        print(f"inbox: no ask raised in the owner's inbox: {e}", file=sys.stderr)  # noqa: T201
+        return
+    where = "is in" if r.new else "is already in"
+    print(  # noqa: T201
+        f"inbox: merge ask {r.ask.id} (PR #{s.pr} at {s.head[:12]}) {where} the owner's inbox; "
+        f"who waits: lane {r.ask.lane}'s supervisor ({r.pane})",
+        file=sys.stderr,
+    )
+
+
 @no_traceback
 def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
     if "-h" in args or "--help" in args:  # its chunks of octo-feather-lane --help, in order
@@ -5088,6 +5112,8 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
     print(  # noqa: T201
         "\n" + "\n".join(a.order)
     )  # shown only, after the pass was decided above (spec #gates-merge-order)
+    if a.tier and a.tier.n >= OWNER_TIER:
+        raise_owner_ask(s, a)
     print(  # noqa: T201
         f"next: octo-feather-lane merge {pr} {head} (it merges, or names whom the merge waits for)",
         file=sys.stderr,
@@ -5196,6 +5222,13 @@ lines for the owner, its `class: declaration` lines (the class: docs/adr/0008 ru
 at merge): <n>` after it (how: spec issue-lifecycle #lanes-one-head), shown only (send it all with herdr-say --parent). Failure: each missing item
 with its fix on stderr, exit 1. A pass ends with `next: octo-feather-lane merge <PR> <head>` on stderr, outside
 what is sent: merge (below) decides whether it goes.
+A pass at tier 3 (below) also raises the ask in the owner's inbox, before that line, one line on
+stderr: `inbox: merge ask <id> (PR #<n> at <head12>) is in the owner's inbox; who waits: lane
+<lane>'s supervisor (<pane>)`, `is already in` for the same PR and head still open, or `inbox: no
+ask raised in the owner's inbox: <why>` (no open lane record with `pr = <PR>`, or one lacking its
+supervisor, issue or repository); the ask passes the same. Its fields and checks: scripts/inbox.py,
+raise_merge; the owner answers it with octo-feather-inbox (its --help). Only this command raises:
+merge and relay judge the ask without raising it.
 
 The tier (spec issue-lifecycle #gates-tiers, #gates-tier-relay): every ask is sorted into tier 1, 2 or 3, the
 highest any reason gives (no reason: 1), printed on a pass right after the section's lines, on stdout:

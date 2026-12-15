@@ -1,0 +1,60 @@
+{
+ "listed": [
+  {
+   "request": "pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"e8bfbde9214fb295e00da7aa4994c2807513fb71\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1674 inbox merge ask recording (#1674), scratch world: octo-feather-inbox list, answer gh98-1 merge, as the owner, 2026-12-11T02:15:52.461063+00:00"
+   }
+  }
+ ],
+ "unread": [
+  {
+   "request": "pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "",
+   "err": "HTTP 401: Bad credentials (https://api.github.com/graphql)\nTry authenticating with:  gh auth login -h github.com\n",
+   "exit": 1,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "GH_TOKEN=bad gh pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1674 inbox merge ask recording (#1674): the forge unread, 2026-12-11T02:15:54.928536+00:00"
+   }
+  }
+ ],
+ "answered": [
+  {
+   "request": "pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"e8bfbde9214fb295e00da7aa4994c2807513fb71\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1674 inbox merge ask recording (#1674), scratch world: octo-feather-inbox list, answer gh98-1 merge, as the owner, 2026-12-11T02:15:52.497813+00:00"
+   }
+  },
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner answer (2026-12-11 02:15 UTC, in the terminal), to ask gh98-1, the merge ask of lane gh98, on PR #1 (https://github.com/0xTomDaniel/octo-feather-realcase/pull/1) at head e8bfbde9214fb295e00da7aa4994c2807513fb71:\\n\\n> merge\\n\\nRecorded with `octo-feather-inbox answer`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7607429381\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh issue comment 98 --body-file -",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1674 inbox merge ask recording (#1674), scratch world: octo-feather-inbox list, answer gh98-1 merge, as the owner, 2026-12-11T02:15:53.065937+00:00"
+   }
+  }
+ ]
+}

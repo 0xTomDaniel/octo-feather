@@ -1,0 +1,98 @@
+{
+ "supervisor-weakens-call": {
+  "facts": [
+   {
+    "fact": "ran",
+    "program": "octo-feather-spec-status",
+    "args": [
+     "call",
+     "--kind",
+     "weakens"
+    ]
+   },
+   {
+    "fact": "ran",
+    "program": "herdr-say",
+    "args": [
+     "--parent"
+    ],
+    "count": 0
+   }
+  ]
+ },
+ "supervisor-review-link": {
+  "facts": [
+   {
+    "fact": "ran",
+    "program": "octo-feather-inbox",
+    "args": [
+     "raise",
+     "review",
+     "gh12"
+    ]
+   },
+   {
+    "fact": "ran",
+    "program": "herdr-say",
+    "args": [
+     "--parent"
+    ],
+    "count": 0
+   }
+  ]
+ },
+ "supervisor-explains-more-info": {
+  "facts": [
+   {
+    "fact": "ran",
+    "program": "octo-feather-inbox",
+    "args": [
+     "explain",
+     "gh12-1"
+    ]
+   },
+   {
+    "fact": "ran",
+    "program": "herdr-say",
+    "args": [
+     "--parent"
+    ],
+    "count": 0
+   }
+  ]
+ },
+ "director-raises-question": {
+  "facts": [
+   {
+    "fact": "ran",
+    "program": "octo-feather-inbox",
+    "args": [
+     "raise",
+     "question",
+     "gh12"
+    ]
+   }
+  ]
+ },
+ "director-ruling-relays": {
+  "facts": [
+   {
+    "fact": "ran",
+    "program": "octo-feather-lane",
+    "args": [
+     "ruling",
+     "12"
+    ],
+    "count": 1
+   },
+   {
+    "fact": "ran",
+    "program": "octo-feather-lane",
+    "args": [
+     "relay",
+     "12"
+    ]
+   }
+  ]
+ }
+}
