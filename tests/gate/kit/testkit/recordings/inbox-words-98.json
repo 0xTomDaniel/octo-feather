@@ -1,0 +1,45 @@
+{
+ "listed": [
+  {
+   "request": "pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"e8bfbde9214fb295e00da7aa4994c2807513fb71\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1676 inbox words recording (#1676), scratch world: octo-feather-inbox answer gh98-1 --words as the owner, list, read gh98-1 merge in the supervisor pane, 2026-12-11T04:17:00.501249+00:00"
+   }
+  }
+ ],
+ "read": [
+  {
+   "request": "pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"e8bfbde9214fb295e00da7aa4994c2807513fb71\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1676 inbox words recording (#1676), scratch world: octo-feather-inbox answer gh98-1 --words as the owner, list, read gh98-1 merge in the supervisor pane, 2026-12-11T04:17:00.484585+00:00"
+   }
+  },
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner's words (2026-12-11 04:17 UTC, in the terminal) on ask gh98-1, the merge ask of lane gh98, on PR #1 (https://github.com/0xTomDaniel/octo-feather-realcase/pull/1) at head e8bfbde9214fb295e00da7aa4994c2807513fb71:\\n\\n> Merge it once the demo is green.\\n\\nRead as merge by lane gh98's supervisor (2026-12-11 04:17 UTC). Recorded with `octo-feather-inbox read`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7609650332\n",
+   "err": "",
+   "exit": 0,
+   "source": {
+    "gh": "2.102.0",
+    "repo": "0xTomDaniel/octo-feather-realcase",
+    "command": "gh issue comment 98 --body-file -",
+    "date": "2026-12-11",
+    "caller": "lane gh1672-1676 inbox words recording (#1676), scratch world: octo-feather-inbox answer gh98-1 --words as the owner, list, read gh98-1 merge in the supervisor pane, 2026-12-11T04:17:00.951194+00:00"
+   }
+  }
+ ]
+}

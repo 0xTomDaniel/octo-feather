@@ -12,6 +12,7 @@ from lane_start import (
     filed_stopped,
     files,
     help_,
+    linear_started,
     refused,
     refused_off_ended,
     rerun,
@@ -38,6 +39,13 @@ Case = Callable[..., None]
 )
 def test_lane_start_started(case: Case) -> None:
     case(started)
+
+
+@pytest.mark.criterion(
+    "roles#acceptance-supervise-layout-linear", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_linear_started(case: Case) -> None:
+    case(linear_started)
 
 
 @pytest.mark.criterion(

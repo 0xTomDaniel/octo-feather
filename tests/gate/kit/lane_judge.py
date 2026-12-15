@@ -60,6 +60,10 @@ class Lane:
     def __init__(self, s: Scratch, kit_dir: Path = ROOT, *, new: bool = False) -> None:
         self.s, self.kit = s, kit_dir
         r = self.repo = s.root / "repo"
+        # No Herdr session's state: the spend ledger and lane records at the state root, as in a
+        # gate run, also where the qc capture's sandbox sets its own (quality #qc-capture).
+        for k in ("HERDR_SESSION", "HERDR_WORKSPACE_ID", "HERDR_PANE_ID"):
+            s.env.pop(k, None)
         s.env["STUB_ALSO"] = OTHERS
         self.state = s.root / "state"
         if not new:  # a prepared lane: its heads in lane.json
@@ -396,8 +400,10 @@ def rerun_in_place(s: Scratch) -> None:
     it, then meeting it: each answer still shown, labelled a model judgment, with the status;
     merge-ask ready with and without it (spec judgment#acceptance-judge-advisory). Three
     classifies, each its own: no answer, and one answer per calibration status."""
-    k = threshold_kit(s)
+    # Prepared first: built in this scratch (no gate run dir, as in the qc capture's sandbox), its
+    # judge must find the stub pi of the kit under test, not the kit copy's link_fakes puts on PATH.
     s.prepare("judged", build_judged)
+    k = threshold_kit(s)
     lane = Lane(s, k)
     n = s.gh.writes()
     state2 = lane.file("state2", "Test:\ndef test_add():\n    assert add(1, 2) == 3\n")

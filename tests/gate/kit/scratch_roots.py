@@ -81,8 +81,14 @@ def started(s: Scratch, *cmd: str) -> subprocess.Popen[str]:
     raise AssertionError(why)
 
 
+def mark(s: Scratch) -> str:
+    """Shell words writing TMPDIR to s.root/began whole (renamed into place): started() never
+    reads it half written (#1711: an empty root read under load)."""
+    return f'echo "$TMPDIR" > {s.root}/began.w && mv {s.root}/began.w {s.root}/began'
+
+
 def sh(s: Scratch, body: str) -> list[str]:
-    return ["sh", "-c", f'echo "$TMPDIR" > {s.root}/began; {body}']
+    return ["sh", "-c", f"{mark(s)}; {body}"]
 
 
 def exits(s: Scratch) -> None:
@@ -99,7 +105,10 @@ def exits(s: Scratch) -> None:
         (signal.SIGTERM, False, True),
         (signal.SIGINT, True, True),
     ):
-        p = started(s, *sh(s, "sleep 60 & wait"))
+        # began marked by the background job itself, so the sleep is started, ignoring SIGINT
+        # (sh's background rule, kept through exec), before any signal lands (#1711: under load
+        # the signal ended sh before it started the sleep, and the root rightly went)
+        p = started(s, "sh", "-c", f"{{ {mark(s)}; exec sleep 60; }} & wait")
         root = (s.root / "began").read_text().strip()
         if group:
             os.killpg(p.pid, sig)
