@@ -12,13 +12,15 @@ from __future__ import annotations
 
 import re
 
-from lane_merge_ask import Lane, pr_head, section
+from lane_merge_ask import Lane, one_head_gaps, pr_head, section
 from testkit import Scratch, main
 
 
 def one_head_hunks(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-one-head-hunks: the clean merge of main keeps both verdicts."""
+    """issue-lifecycle#acceptance-one-head-hunks: the clean merge of main keeps both verdicts;
+    first, issue-lifecycle#acceptance-one-head's refusals on the same lane (one_head_gaps)."""
     ln = Lane(s)
+    one_head_gaps(ln)
     j, h = ln.j, ln.h
 
     def twenty() -> None:  # main changes another part of the lane's file

@@ -21,9 +21,10 @@ gate-select` its own seed, `need worker` the run default (a class's key seeds ag
 gate line with a 4 MiB memory peak (a line with none passed over) makes `need gate`'s memory need
 5.0 MB from that line, its number named, its disk need as before; two implementer agent lines
 (agent-peak) of 1 MiB and 1.5 MiB leave the implementer's need at its class's 2.0 MB, the floor
-(#1621), naming the larger's 1.9 MB; a third of 4 MiB makes it 5.0 MB from that line, a
-code-reviewer's line aside; `need` with both or neither of KIND and --role is refused. Each `need`
-here exits 0, its start admitted now.
+(#1621), naming the median's (the larger's) 1.9 MB; a third of 4 MiB, a minority of one, leaves
+it there (the median of 3, #1683), and two more of 4 MiB, a majority, make it 5.0 MB from the
+first of them, a code-reviewer's line aside; `need` with both or neither of KIND and --role is
+refused. Each `need` here exits 0, its start admitted now.
 kinds: in a kit copy (gate_recipes_first.py's; its whole-suite run records kind gate:
 check_tests), `just check-tests` with one test item (no static recipe) records one run of kind
 gate-select and `just fast` one of kind gate-fast, each named by `need KIND`, and no gate run (the
@@ -310,16 +311,27 @@ def memory(s: Scratch) -> None:
     assert re.fullmatch(
         r"memory: 2\.0 MB for role implementer \(the seeded default of its class worker,"
         r" gate-budget\.toml \[memory_need\] worker, its floor; over the recorded 1\.9 MB"
-        r" \(memory peak 1\.5 MB \+ 25% margin; the largest of 2 implementer agents in the last 7"
+        r" \(memory peak 1\.5 MB \+ 25% margin; the median of 2 implementer agents in the last 7"
         r" days: pane w1:p2, session s-2, ended close at \S+Z; line 4 of"
         rf" {re.escape(str(peaks))}\)\)",
         got,
     ), got
-    agent_line(s, cmd, "implementer", "w1:p4", 4 << 20)
+    agent_line(s, cmd, "implementer", "w1:p4", 4 << 20)  # one outlier: not the need (#1683)
+    got = s.run([cmd, "need", "--role", "implementer"]).out.splitlines()[0]
+    assert re.fullmatch(
+        r"memory: 2\.0 MB for role implementer \(the seeded default of its class worker,"
+        r" gate-budget\.toml \[memory_need\] worker, its floor; over the recorded 1\.9 MB"
+        r" \(memory peak 1\.5 MB \+ 25% margin; the median of 3 implementer agents in the last 7"
+        r" days: pane w1:p2, session s-2, ended close at \S+Z; line 4 of"
+        rf" {re.escape(str(peaks))}\)\)",
+        got,
+    ), got
+    agent_line(s, cmd, "implementer", "w1:p5", 4 << 20)
+    agent_line(s, cmd, "implementer", "w1:p6", 4 << 20)  # 3 of 5 now: the need
     got = s.run([cmd, "need", "--role", "implementer"]).out.splitlines()[0]
     assert re.fullmatch(
         r"memory: 5\.0 MB for role implementer \(memory peak 4\.0 MB \+ 25% margin; the"
-        r" largest of 3 implementer agents in the last 7 days: pane w1:p4, session s-4,"
+        r" median of 5 implementer agents in the last 7 days: pane w1:p4, session s-4,"
         rf" ended close at \S+Z; line 6 of {re.escape(str(peaks))}\)",
         got,
     ), got
