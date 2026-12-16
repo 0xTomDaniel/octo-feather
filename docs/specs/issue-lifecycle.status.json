@@ -1,6 +1,6 @@
 {
   "spec": "issue-lifecycle.spec.html",
-  "accepted_commit": "3c504a590d92338746336ee07ad2d2f778c6c567",
+  "accepted_commit": "61daa5f6426fbe4fe3027d71541256dff11a4e72",
   "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-kickoff-refuses": {
@@ -469,6 +469,34 @@
       "pr": null
     },
     "acceptance-call-weakens": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-adds-asked": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-ruled-no-ask": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-approved-tier": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-ask-denied": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-ask-replaced": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-ask-changed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-ask-into-merge": {
       "status": "planned",
       "pr": null
     },
