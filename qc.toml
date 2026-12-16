@@ -1355,6 +1355,29 @@ covers = [".agents/skills/github-issues/scripts/lane-key", ".agents/skills/linea
 [demo."inbox#acceptance-notice-dismissed"]
 covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/linear/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_notice.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
 
+# Spec call asks (#1788): each proved by its tagged test, no command; the verify skill's inbox-call drive shows the
+# same as a user runs it. The refusal of issue-lifecycle#acceptance-call-ask-changed (Telegram's, a named gap) is the
+# untagged tests/gate/kit/test_inbox_call.py::test_call_ask_changed.
+# tests tests/gate/kit/test_inbox_call.py::test_call_weakens
+[demo."issue-lifecycle#acceptance-call-weakens"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/linear/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_call.py", "tests/gate/kit/inbox_notice.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# tests tests/gate/kit/test_inbox_call.py::test_call_adds_asked
+[demo."issue-lifecycle#acceptance-call-adds-asked"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/linear/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_call.py", "tests/gate/kit/inbox_notice.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# tests tests/gate/kit/test_inbox_call.py::test_call_ruled_no_ask
+[demo."issue-lifecycle#acceptance-call-ruled-no-ask"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/linear/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_call.py", "tests/gate/kit/inbox_notice.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# tests tests/gate/kit/test_inbox_call.py::test_call_many
+[demo."issue-lifecycle#acceptance-call-many"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/linear/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_call.py", "tests/gate/kit/inbox_notice.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
+# tests tests/gate/kit/test_inbox_call.py::test_call_ask_replaced
+[demo."issue-lifecycle#acceptance-call-ask-replaced"]
+covers = [".agents/skills/github-issues/scripts/key-from-branch", ".agents/skills/github-issues/scripts/lane-key", ".agents/skills/linear/scripts/lane-key", "scripts/handoff_log.py", "scripts/inbox.py", "scripts/lane_cli.py", "scripts/octo-feather-inbox", "scripts/octo-feather-spec-status", "scripts/octo-feather-state", "scripts/pi-role", "scripts/prototype_compare.py", "scripts/spec_anchors.py", "scripts/tracker_calls.py", "tests/gate/kit/inbox_call.py", "tests/gate/kit/inbox_notice.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/clock/sitecustomize.py"]
+
 # A review link a lane sends up, an ask in the owner's inbox (#1679): proved by its tagged test, no command; the verify
 # skill's inbox-review drive shows the same as a user runs it.
 # tests tests/gate/kit/test_inbox_review.py::test_review_link

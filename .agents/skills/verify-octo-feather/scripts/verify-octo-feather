@@ -48,7 +48,7 @@ FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
             "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
             "prototype-compare", "prototype-call", "scratch-roots", "inbox-question", "inbox-merge-ask", "inbox-review",
-            "inbox-notice", "inbox-stale", "inbox-words", "inbox-ruling")
+            "inbox-notice", "inbox-call", "inbox-stale", "inbox-words", "inbox-ruling")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -5412,13 +5412,12 @@ def drive_inbox_review(f: Feature) -> None:
     say(f"inbox-review evidence: {f.d}")
 
 
-def drive_inbox_notice(f: Feature) -> None:
-    """Spec call notices in the owner's inbox (inbox#acceptance-notice-listed, -notice-dismissed; issue 1678): a
-    supervisor's call logged with `octo-feather-spec-status call` in a scratch target, its notice listed and shown by
-    `octo-feather-inbox`, then dismissed by the owner, beside the director's open question. The factory: a scratch
-    state whose lane gh98 names supervisor zs1:p1, issue gh98 and the realcase, the director at zd1:p1; no pane is
-    sent to and no forge read, so no stand-in answers. Cases: features/inbox-notice.md."""
-    sc = RUN_DIR / "scratch" / "inbox-notice"
+def spec_call_world(name: str) -> tuple[dict[str, str], Path, str]:
+    """The world of the inbox-notice and inbox-call drives, under scratch/NAME: a scratch state whose lane gh98 names
+    supervisor zs1:p1, issue gh98 and the realcase, the director at zd1:p1; a scratch target repo whose
+    docs/specs/x.spec.html holds criteria acceptance-a and acceptance-b, its status file accepted at its one commit.
+    Returns the commands' env, the spec and that commit."""
+    sc = RUN_DIR / "scratch" / name
     shutil.rmtree(sc, ignore_errors=True)
     lanes = sc / "state" / "octo-feather" / "lanes"
     lanes.mkdir(parents=True)
@@ -5445,27 +5444,43 @@ def drive_inbox_notice(f: Feature) -> None:
     rows = {i: {"status": "planned", "pr": None} for i in ("acceptance-a", "acceptance-b")}
     (specs / "x.status.json").write_text(json.dumps({"spec": spec.name, "accepted_commit": base, "criteria": rows},
                                                     indent=2) + "\n")
-    env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": ""}
-    weakens = "lane gh98 logged a spec call that weakens criterion acceptance-b of x.spec.html: drop b"
-    call = ("octo-feather-spec-status", "call", str(spec), "--kind", "weakens", "--anchor", "acceptance-b",
-            "--criterion", "acceptance-b", "--what", "drop b", "--why", "b cannot pass as written",
-            "--evidence", "two spec lines contradict")
+    return {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": ""}, spec, base
+
+
+def drive_inbox_notice(f: Feature) -> None:
+    """Spec call notices in the owner's inbox (inbox#acceptance-notice-listed, -notice-dismissed; issue 1678): a
+    supervisor's call logged with `octo-feather-spec-status call` in a scratch target, its notice listed and shown by
+    `octo-feather-inbox`, then dismissed by the owner, beside the director's open question. The factory: a scratch
+    state whose lane gh98 names supervisor zs1:p1, issue gh98 and the realcase, the director at zd1:p1; no pane is
+    sent to and no forge read, so no stand-in answers. Cases: features/inbox-notice.md."""
+    env, spec, base = spec_call_world("inbox-notice")
+    specs = spec.parent
+    fourth = ("lane gh98 made more than three spec calls: its fourth, of kind clarifies, on criterion acceptance-a "
+              "of x.spec.html: word a 4")
+
+    def call(lane: str, kind: str, anchor: str, what: str) -> tuple[str, ...]:
+        return ("octo-feather-spec-status", "call", str(spec), "--lane", lane, "--kind", kind, "--anchor", anchor,
+                "--criterion", anchor, "--what", what, "--why", f"why {what}", "--evidence", "two spec lines contradict")
+
     f.env = env | {"HERDR_PANE_ID": "zd1:p1"}
     f.run("question", "octo-feather-inbox", "raise", "question", "gh98", "Ship it?")
     f.check("question", lambda c: c.code == 0 and c.out.startswith("inbox: question gh98-1 is in the owner's inbox"))
     f.env = env
-    f.run("refused", call[0], *call[1:3], "--lane", "gh97", *call[3:])
+    f.run("refused", *call("gh97", "weakens", "acceptance-b", "drop b"))
     f.run("refused-calls", "octo-feather-spec-status", "calls", "--since", base, str(specs))
     f.check("refused", lambda c: c.code == 1 and "no open lane gh97" in c.err and "nothing written" in c.err)
     f.check("refused-calls", lambda c: c.code == 0 and "0 calls (" in c.out)
-    f.run("weakens", call[0], *call[1:3], "--lane", "gh98", *call[3:])
-    f.check("weakens", lambda c: c.code == 0 and c.out == (
-        f"logged: {specs / 'x.calls.jsonl'} (commit it)\ninbox: notice gh98-2 is in the owner's inbox: {weakens}\n"))
+    for n in (1, 2, 3):
+        f.run(f"call-{n}", *call("gh98", "clarifies", "acceptance-a", f"word a {n}"))
+        f.check(f"call-{n}", lambda c: c.code == 0 and c.out == f"logged: {specs / 'x.calls.jsonl'} (commit it)\n")
+    f.run("fourth", *call("gh98", "clarifies", "acceptance-a", "word a 4"))
+    f.check("fourth", lambda c: c.code == 0 and c.out == (
+        f"logged: {specs / 'x.calls.jsonl'} (commit it)\ninbox: notice gh98-2 is in the owner's inbox: {fourth}\n"))
     f.run("list", "octo-feather-inbox", "list")
     f.check("list", lambda c: c.code == 0 and len(c.out.splitlines()) == 2
             and c.out.splitlines()[0].startswith("gh98-1  question  ")
             and c.out.splitlines()[1].startswith(f"gh98-2  notice  {REALCASE}  nothing to answer  ")
-            and c.out.splitlines()[1].endswith(f"  {weakens}"))
+            and c.out.splitlines()[1].endswith(f"  {fourth}"))
     f.run("show", "octo-feather-inbox", "show", "gh98-2")
     f.check("show", lambda c: c.code == 0 and c.out.startswith("ask gh98-2: notice, open\n")
             and "who waits: nobody (a notice)\n" in c.out
@@ -5486,6 +5501,81 @@ def drive_inbox_notice(f: Feature) -> None:
             and c.out.startswith("gh98-1  question  ") and c.out.endswith("  Ship it?\n"))
     f.env = {}
     say(f"inbox-notice evidence: {f.d}")
+
+
+def drive_inbox_call(f: Feature) -> None:
+    """Spec call asks in the owner's inbox (issue-lifecycle#acceptance-call-weakens, -call-adds-asked,
+    -call-ruled-no-ask, -call-many, -call-ask-replaced, and the refusal of -call-ask-changed in the terminal; issue
+    1788): supervisors' calls logged with `octo-feather-spec-status call` in spec_call_world's target, each lane's
+    asks listed, shown and answered with `octo-feather-inbox`. Lanes gh98 (weakens, then its text changed), gh96
+    (adds), gh95 (adds with a ruling), gh94 (four clarifying calls), each its own record; no pane is sent to and no
+    forge read, so no stand-in answers. Cases: features/inbox-call.md."""
+    env, spec, _ = spec_call_world("inbox-call")
+    lanes = Path(env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
+    gh98 = (lanes / "gh98.toml").read_text()
+    for lane in ("gh96", "gh95", "gh94"):
+        (lanes / f"{lane}.toml").write_text(gh98.replace('"gh98"', f'"{lane}"'))
+    answers = "answers: approve, deny, more info"
+
+    def call(lane: str, kind: str, anchor: str, what: str, *more: str) -> tuple[str, ...]:
+        return ("octo-feather-spec-status", "call", str(spec), "--lane", lane, "--kind", kind, "--anchor", anchor,
+                "--criterion", anchor, "--what", what, "--why", f"why {what}", "--evidence", "two spec lines contradict",
+                *more)
+
+    def title(lane: str, kind: str, anchor: str, what: str) -> str:
+        return f"lane {lane} logged a spec call that {kind} criterion {anchor} of x.spec.html: {what}"
+
+    def rows(c: Case) -> list[str]:
+        return c.out.splitlines()
+
+    f.env = env
+    f.run("ruled", *call("gh95", "adds", "acceptance-a", "a ruled case", "--ruling",
+                         f"https://github.com/{REALCASE}/issues/20"))
+    f.check("ruled", lambda c: c.code == 0 and c.out == f"logged: {spec.parent / 'x.calls.jsonl'} (commit it)\n")
+    f.run("list-ruled", "octo-feather-inbox", "list")
+    f.check("list-ruled", lambda c: c.code == 0 and c.out == "inbox: nothing needs the owner\n")
+    weakens = title("gh98", "weakens", "acceptance-b", "drop b")
+    f.run("weakens", *call("gh98", "weakens", "acceptance-b", "drop b"))
+    f.check("weakens", lambda c: c.code == 0 and rows(c)[1:] == [f"inbox: ask gh98-1 is in the owner's inbox: {weakens}"])
+    adds = title("gh96", "adds", "acceptance-a", "a second case")
+    f.run("adds", *call("gh96", "adds", "acceptance-a", "a second case"))
+    f.check("adds", lambda c: c.code == 0 and rows(c)[1:] == [f"inbox: ask gh96-1 is in the owner's inbox: {adds}"])
+    for n in (1, 2, 3, 4):
+        f.run(f"many-{n}", *call("gh94", "clarifies", "acceptance-a", f"word a {n}"))
+    for n in (1, 2, 3):
+        f.check(f"many-{n}", lambda c: c.code == 0 and len(rows(c)) == 1)
+    f.check("many-4", lambda c: c.code == 0 and rows(c)[1].startswith(
+        "inbox: notice gh94-1 is in the owner's inbox: lane gh94 made more than three spec calls: its fourth"))
+    f.run("list", "octo-feather-inbox", "list")
+    # the two asks are listed older first, in raise order or, raised in the same second, in lane order
+    f.check("list", lambda c: c.code == 0 and len(rows(c)) == 3
+            and any(r.startswith(f"gh98-1  approval  {REALCASE}  waits: lane gh98's supervisor  blocks: gh98  ")
+                    and r.endswith(f"  {weakens}  {answers}") for r in rows(c)[:2])
+            and any(r.startswith(f"gh96-1  approval  {REALCASE}  waits: lane gh96's supervisor  blocks: gh96  ")
+                    and r.endswith(f"  {adds}  {answers}") for r in rows(c)[:2])
+            and rows(c)[2].startswith(f"gh94-1  notice  {REALCASE}  nothing to answer  ")
+            and "lane gh94 made more than three spec calls" in rows(c)[2]
+            and not any(r.startswith("gh95-") for r in rows(c)))
+    spec.write_text(spec.read_text().replace("B holds.", "B holds for one case."))
+    f.run("replaced", "octo-feather-inbox", "list")
+    f.check("replaced", lambda c: c.code == 0 and len(rows(c)) == 3
+            and any(r.startswith("gh98-2  approval  ") and r.endswith(f"  {weakens}  {answers}") for r in rows(c)[:2])
+            and "gh98-1" not in c.out)
+    f.run("show-now", "octo-feather-inbox", "show", "gh98-2")
+    f.check("show-now", lambda c: c.code == 0 and "  acceptance-b: B holds for one case.\n" in c.out)
+    # The owner's terminal: no agent variable (Pi's PI_CODING_AGENT, which the driving agent carries, unset).
+    f.pre = ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
+    spec.write_text(spec.read_text().replace("B holds for one case.", "B holds for no case."))
+    f.run("approve-changed", "octo-feather-inbox", "answer", "gh98-2", "approve")
+    f.check("approve-changed", lambda c: c.code == 1
+            and "ask gh98-2: call changed since the ask (now ask gh98-3)" in c.err
+            and "ask gh98-2 is withdrawn (changed), the answer not recorded" in c.err)
+    f.pre = []
+    f.run("list-after", "octo-feather-inbox", "list")
+    f.check("list-after", lambda c: c.code == 0 and len(rows(c)) == 3
+            and any(r.startswith("gh98-3  approval  ") for r in rows(c)[:2]) and "gh98-2" not in c.out)
+    f.env = {}
+    say(f"inbox-call evidence: {f.d}")
 
 
 def drive_inbox_words(f: Feature) -> None:
@@ -8187,6 +8277,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "inbox-merge-ask": drive_inbox_merge_ask,
     "inbox-review": drive_inbox_review,
     "inbox-notice": drive_inbox_notice,
+    "inbox-call": drive_inbox_call,
     "inbox-stale": drive_inbox_stale,
     "inbox-words": drive_inbox_words,
     "inbox-ruling": drive_inbox_ruling,

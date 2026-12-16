@@ -43,13 +43,18 @@ how long it has waited, its title. A notice (what raises one: scripts/inbox.py, 
 names no one waiting and nothing blocked: `nothing to answer` in their place. An ask valid for a
 pull request at a head (a merge ask) is checked against the PR's head now (gh): one whose head
 cannot be read ends with `head not checked (<why>)`, never shown as current; one whose head moved
-is withdrawn and not shown (what withdraws an ask: scripts/inbox.py, its docstring). With none:
-`inbox: nothing needs the owner`. Exit 0.
+is withdrawn and not shown (what withdraws an ask: scripts/inbox.py, its docstring). An ask on a
+spec call (raised by `octo-feather-spec-status call`: its --help) ends with `answers: approve,
+deny, more info`; it is checked against the call's spec text now: one whose spec cannot be read
+ends with `call not checked (<why>)`; one whose text changed is withdrawn and not shown, and one
+ask for the call as it now reads is listed in its place. With none: `inbox: nothing needs the
+owner`. Exit 0.
 
 show ID: the ask's kind and state, title, factory and who waits, what it blocks, when raised,
 why it is the owner's, its evidence links, for a merge ask the pull request and head it was asked
 about and the answers it offers, then its answer on record, or how to answer it (in words, by name,
-or on the page a review link opens) and more info. Exit 0, 1 for an unknown ID.
+or on the page a review link opens) and more info; for a call ask the call and each of its anchors'
+spec text as it read when asked. Exit 0, 1 for an unknown ID.
 
 A merge ask is raised by `octo-feather-lane merge-ask` when the ask passes at tier 3 (its --help);
 its fields: scripts/inbox.py, raise_merge.
@@ -88,7 +93,9 @@ answer ID CHOICE: the owner's pick of one answer ask ID offers (CHOICE may be se
 back, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for
 a notice (dismiss it), a choice the ask does not offer or this inbox does not take yet (deny),
 when the PR's head cannot be read or moved since the ask (then `ask <id> is withdrawn (head
-moved)`), or when the comment on the lane's issue fails (the rules: scripts/inbox.py,
+moved)`), on a call ask when its spec cannot be read or the call's text changed since the ask
+(then `call changed since the ask (now ask <new id>); ask <id> is withdrawn (changed)`; approve and
+deny are not taken yet), or when the comment on the lane's issue fails (the rules: scripts/inbox.py,
 answer_choice). One that passes, under the inbox lock:
 the comment quoting the answer with the PR, the head and the time; the answer recorded; the
 supervisor woken and the director told one fixed line naming the PR, the answer and the head.
@@ -137,15 +144,18 @@ def who(a: inbox.Ask) -> str:
 
 
 def cmd_list() -> int:
+    # each open ask checked first: one whose subject changed is withdrawn, and a call ask's
+    # replacement raised, so the list is read again after
+    marks = {a.id: inbox.head_moved(a) for a in inbox.waiting(inbox.asks()[0])}
     found, notes = inbox.asks()
     for n in notes:
         out(f"inbox: {n}", file=sys.stderr)
     rows: list[str] = []
     for a in inbox.waiting(found):
         f = a.fields
-        mark = inbox.head_moved(a)
-        if a.state != "open":  # withdrawn as its head moved, or closed meanwhile
-            continue
+        mark = marks.get(a.id, "")
+        if a.gate == "call":  # what a call ask offers (inbox #kind-call-weakens)
+            mark = f"answers: {', '.join(inbox.choices(a))}  {mark}".strip()
         waits = (
             f"waits: {who(a)}  blocks: {', '.join(f.blocks)}" if f.waits else "nothing to answer"
         )
@@ -172,9 +182,7 @@ def cmd_show(aid: str) -> int:
         *(f"why: {w}" for w in f.why),
         *(f"evidence: {e}" for e in f.evidence),
     ]
-    v = f.valid_for
-    if v:
-        lines.append(f"asked about: PR #{v.get('pr')} at head {v.get('head')} ({v.get('repo')})")
+    lines += inbox.about(a)
     choices = inbox.choices(a) if a.gate != "notice" else []
     if choices:
         lines.append(f"answers: {', '.join(choices)}")

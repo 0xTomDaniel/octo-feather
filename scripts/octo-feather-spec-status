@@ -17,7 +17,7 @@
   octo-feather-spec-status call SPEC --lane LANE --kind KIND --anchor ID... --criterion ID... --what TEXT
                            --why TEXT --evidence TEXT [--commit SHA] [--ruling URL]
                                                    log one judgement call in SPEC's call log (below),
-                                                   raising its notices in the owner's inbox
+                                                   raising its asks and notices in the owner's inbox
   octo-feather-spec-status merge BASE OURS THEIRS PATH
                                                    settle a status file's rows by the row rule, writing
                                                    OURS: git's merge driver `octo-status` (%O %A %B %P)
@@ -125,11 +125,13 @@ such a call of kind weakens, an added one of kind adds.
 supervisor's call on SPEC (docs/specs/<slug>.spec.html, its status file beside it), appended to <slug>.calls.jsonl
 as one line of the form above, at now, role supervisor, passes_as_written false; --anchor and --criterion repeat.
 Each --anchor, --criterion: one id. Before writing anything it refuses (exit 1, naming the fix) a line `check`
-would fail, the same call already in the log among them, and a call whose notice is due for a lane with no open
-lane record (`octo-feather-lane report`): the notice lives in that lane's record (scripts/inbox.py, its docstring).
-A notice is due (issue-lifecycle #gates-call-loudness) for a call of kind weakens, naming its lane, the call and
-its criteria, and for the lane's fourth call, of any kind, counted over every call log beside SPEC. It prints the
-log it wrote (committing it is the supervisor's) and each notice raised, or already open, by its inbox id.
+would fail, the same call already in the log among them, and a call whose ask or notice is due for a lane with no
+open lane record (`octo-feather-lane report`), or whose record lacks what the ask needs: they live in that lane's
+record (scripts/inbox.py, its docstring). Due (issue-lifecycle #gates-call-loudness, #gates-call-decision): for a
+call of kind adds or weakens linking no --ruling, an ask (approve, deny, more info) naming its lane, the call and
+its criteria, valid for the call's anchors' text in SPEC as it reads now; for the lane's fourth call, of any kind,
+counted over every call log beside SPEC, a notice that the lane made more than three. It prints the log it wrote
+(committing it is the supervisor's) and each ask or notice raised, or already open, by its inbox id.
 
 `calls` is read-only: it lists each call in DIR/*.calls.jsonl that is not in that
 log at REF (a call is the same call with or without `denied`), grouped as the
@@ -626,8 +628,10 @@ def settled_calls(log: Path, commit: str) -> Counter[str]:
 LOUDNESS = (  # (kind, heading): the order and wording of #gates-call-loudness
     ("interface", "Changes a screen of an accepted evolutionary prototype (flagged with the screen "
                   "before and after; the merge always waits for the owner)"),
-    ("weakens", "Weakens or removes a criterion (flagged; a notice in the owner's inbox at once)"),
-    ("adds", "Adds scope or a criterion (flagged: added scope)"),
+    ("weakens", "Weakens or removes a criterion (flagged; an ask in the owner's inbox at once, unless it links "
+                "the owner's ruling)"),
+    ("adds", "Adds scope or a criterion (flagged: added scope; an ask in the owner's inbox at once, unless it "
+             "links the owner's ruling)"),
     ("clarifies", "Clarifies or adds detail, criteria unchanged (listed)"),
 )
 
@@ -816,25 +820,31 @@ def log_call(spec: Path, c: dict[str, Any]) -> list[str]:
     made = sum(1 for p in sorted(spec.parent.glob("*.calls.jsonl"))
                for x in parse_log(p.read_text(encoding="utf-8"), str(p))[0] if x.get("lane") == lane)
     why, evidence = [f"the call's why: {_field(c['why'])}"], [_field(c["evidence"])]
-    due = [(f"lane {lane} logged a spec call that weakens criterion {crit} of {spec.name}: {what}",
-            ["a call that weakens or removes a criterion (issue-lifecycle #gates-call-loudness)", *why])
-           ] * (c["kind"] == "weakens")
-    due += [(f"lane {lane} logged its fourth spec call, of kind {c['kind']}, on criterion {crit} of {spec.name}: "
-             f"{what}", ["a lane's fourth spec call (issue-lifecycle #gates-call-loudness)", *why])] * (made == 3)
+    asked = c["kind"] in ("adds", "weakens") and not c.get("ruling")
+    import inbox  # noqa: PLC0415  # the Asks record (scripts/inbox.py), read only when an ask or notice is due
+    ids = list(dict.fromkeys([*c["anchors"], *c["criteria"]]))
+    about = inbox.Call({k: c[k] for k in ("at", "lane", "kind", "anchors", "criteria", "what")},
+                       str(spec.resolve()), ids)
+    due: list[tuple[str, list[str], inbox.Call | None]] = [
+        (f"lane {lane} logged a spec call that {c['kind']} criterion {crit} of {spec.name}: {what}",
+         ["a call that adds scope or a criterion, or weakens or removes one, linking no ruling of the owner "
+          "(issue-lifecycle #gates-call-loudness)", *why], about)] * asked
+    due += [(f"lane {lane} made more than three spec calls: its fourth, of kind {c['kind']}, on criterion {crit} of "
+             f"{spec.name}: {what}", ["a lane's fourth spec call (issue-lifecycle #gates-call-loudness)", *why], None)
+            ] * (made == 3)
     if not due:
         _append_call(log, c)
         return []
-    import inbox  # noqa: PLC0415  # the Asks record (scripts/inbox.py), read only when a notice is due
     from lane_cli import Refuse  # noqa: PLC0415  # inbox's refusal
     try:
-        with inbox.notices(lane, f"no call logged in {log}") as raise_notice:
+        with inbox.notices(lane, f"no call logged in {log}", call_asks=asked) as raise_one:
+            raised = [raise_one(title, reasons, evidence, call) for title, reasons, call in due]
             _append_call(log, c)
-            raised = [raise_notice(title, reasons, evidence) for title, reasons in due]
     except Refuse as e:
         raise CallRefusedError(str(e)) from e
     return [
-        f"inbox: notice {r.ask.id} {'is' if r.new else 'is already'} in the owner's inbox: {r.ask.fields.title}"
-        for r in raised]
+        f"inbox: {'notice' if r.ask.gate == 'notice' else 'ask'} {r.ask.id} {'is' if r.new else 'is already'} in "
+        f"the owner's inbox: {r.ask.fields.title}" for r in raised]
 
 
 def _append_call(log: Path, c: dict[str, Any]) -> None:
