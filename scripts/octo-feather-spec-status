@@ -837,7 +837,7 @@ def log_call(spec: Path, c: dict[str, Any]) -> list[str]:
         return []
     from lane_cli import Refuse  # noqa: PLC0415  # inbox's refusal
     try:
-        with inbox.notices(lane, f"no call logged in {log}", call_asks=asked) as raise_one:
+        with inbox.notices(lane, f"no call logged in {log}") as raise_one:
             raised = [raise_one(title, reasons, evidence, call) for title, reasons, call in due]
             _append_call(log, c)
     except Refuse as e:

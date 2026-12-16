@@ -54,8 +54,9 @@ raise_review's.
 
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
 `find(asks, id)`, `choices(ask)`, `head_moved(ask)`, `raise_question(...)`, `raise_review(...)`,
-`raise_merge(...)`, `notices(lane, ...)` (with `call_asks`, call asks too: `Call`),
-`about(ask)` (what an ask was asked about), `answer_words(...)`, `answer_choice(...)`,
+`raise_merge(...)`, `notices(lane, ...)` (call asks too: `Call`), `listed()` (the
+open asks each checked, as a list shows them), `about(ask)` (what an ask was asked about),
+`answer_words(...)`, `answer_choice(...)`,
 `answer_ruling(...)` (the director's ruling read as merge), `merge_answers(lane, pr)` (the
 answers merge the merge command proves a tier 3 merge by), `dismiss(id)`,
 `more_info(id, words)`, `explain(id, text)`, `reply(id, text)`, `read(id, answer)`, `now()` (the
@@ -507,28 +508,30 @@ def _call_moved(a: Ask) -> str:
 
 
 @contextlib.contextmanager
-def notices(lane: str, nothing: str, *, call_asks: bool = False) -> Generator[Raiser]:
+def notices(lane: str, nothing: str) -> Generator[Raiser]:
     """Notices about LANE's work (inbox #kinds): LANE's open record read first, refused saying
     NOTHING when absent or naming no repository, so the caller writes nothing either; then, under
     the inbox lock, the caller writes what the notices are about and raises each with the function
-    yielded, f(title, why, evidence) (title one line); the same notice still open is one. CALL_ASKS:
-    a call ask may be raised too, f(title, why, evidence, call), so the record must also name the
-    supervisor and issue its answer's effects need (read here, before the lock)."""
+    yielded, f(title, why, evidence) (title one line); the same notice still open is one. A call
+    ask is raised with f(title, why, evidence, call): its first one reads what its answer's effects
+    need (_effects), refused saying NOTHING, before it writes, when the record lacks them; so a
+    caller raising one raises it before what it writes."""
     rec = _lane_record(lane, nothing)
     repo = rec.get("repository")
     if not isinstance(repo, str) or not repo:
         msg = f"lane record {lane}.toml has no repository (comms #lane-record); {nothing}"
         raise Refuse(msg)
-    effects = _effects(lane, rec, nothing) if call_asks else Effects("", "", repo)
+    read: list[Effects] = []  # the call asks' effects, read once, at the first
 
     def raise_one(
         title: str, why: list[str], evidence: list[str], call: Call | None = None
     ) -> Raised:
         title = _one_line(title)
         if call is not None:
+            read[:] = read or [_effects(lane, rec, nothing)]
             return _raise_call(
                 lane,
-                effects,
+                read[0],
                 Raise("call", "approval", "kit", {}, title, why, evidence),
                 call,
                 nothing,
@@ -742,6 +745,15 @@ def _valid(a: Ask) -> Valid | None:
     if isinstance(pr, int) and isinstance(head, str) and isinstance(repo, str):
         return Valid(pr, head, repo)
     return None
+
+
+def listed() -> tuple[list[tuple[Ask, str]], list[str]]:
+    """The open asks in list order (waiting), each with its mark from head_moved, and asks()'
+    notes: every open ask checked first, so one whose subject changed is withdrawn and left out and
+    a call ask's replacement listed in its place (inbox #ask-life: at the latest when listed)."""
+    marks = {a.id: head_moved(a) for a in waiting(asks()[0])}
+    found, notes = asks()
+    return [(a, marks.get(a.id, "")) for a in waiting(found)], notes
 
 
 def head_moved(a: Ask) -> str:

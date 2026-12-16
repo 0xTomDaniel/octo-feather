@@ -144,16 +144,12 @@ def who(a: inbox.Ask) -> str:
 
 
 def cmd_list() -> int:
-    # each open ask checked first: one whose subject changed is withdrawn, and a call ask's
-    # replacement raised, so the list is read again after
-    marks = {a.id: inbox.head_moved(a) for a in inbox.waiting(inbox.asks()[0])}
-    found, notes = inbox.asks()
+    shown, notes = inbox.listed()
     for n in notes:
         out(f"inbox: {n}", file=sys.stderr)
     rows: list[str] = []
-    for a in inbox.waiting(found):
-        f = a.fields
-        mark = marks.get(a.id, "")
+    for a, checked in shown:
+        f, mark = a.fields, checked
         if a.gate == "call":  # what a call ask offers (inbox #kind-call-weakens)
             mark = f"answers: {', '.join(inbox.choices(a))}  {mark}".strip()
         waits = (
