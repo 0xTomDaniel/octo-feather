@@ -34,10 +34,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+import box_config
 import tomllib
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import MalformedLineError, encode, read_log
-from kit_env import KIT, kit_python
 from post_merge import kit_install
 
 if TYPE_CHECKING:
@@ -49,7 +49,7 @@ __all__ = ["Read", "Refused", "Unread", "Verdict", "brake", "main"]
 
 BUDGET = "gate-budget.toml"  # the kit's defaults, in the kit install (post_merge.kit_install)
 # The box's settings file over them (#lanes-start), and its template at the kit install's root.
-BOX = Path("octo-feather") / "box.toml"  # under ${XDG_CONFIG_HOME:-~/.config}
+BOX = "box.toml"  # a box config file (box_config.path)
 TEMPLATE = "box.template.toml"
 RESERVE = 0.1  # the spec's default share kept back (#lanes-start)
 LIMIT = 7  # the spec's default lane limit (#lanes-start)
@@ -397,21 +397,9 @@ def store(path: Path, r: Reading, clock: str) -> str | None:
 OFF = "usage_brake_off_until"  # the owner's dated switch-off of the usage refusal (#lanes-start)
 LIMIT_KEY, RESERVE_KEY = "lane_limit", "usage_reserve"
 KEYS = (RESERVE_KEY, LIMIT_KEY, OFF)  # the box's settings, the template's order (TEMPLATE)
-# The box file's schema (quality spec #acceptance-edge-validated), checked by the kit's locked
-# jsonschema in the kit's project environment (kit_env.kit_python), as merge_ask.py checks gh's
-# answers: this module stays standard library only (AGENTS.md). BOX_VALIDATE prints the first
-# error's setting as JSON, {key}, so the refusal names it; nothing when the file holds.
-BOX_SCHEMA = KIT / "schemas" / "box-settings.schema.json"
-BOX_VALIDATE = """import json, sys, jsonschema
-schema = json.load(open(sys.argv[1], encoding="utf-8"))
-v = jsonschema.validators.validator_for(schema)
-v.check_schema(schema)
-for e in v(schema).iter_errors(json.loads(sys.stdin.read())):
-    path = list(e.absolute_path)
-    key = path[0] if path else e.instance  # no path: propertyNames' error, its instance the name
-    print(json.dumps({"key": key}))
-    break
-"""
+# The box file's schema (quality spec #acceptance-edge-validated), checked by the box config
+# files' one loader (box_config.fault).
+BOX_SCHEMA = box_config.SCHEMAS / "box-settings.schema.json"
 # What each setting must be, and the fix's example, as a refusal says them.
 FIX = {
     RESERVE_KEY: ("is no share (a number from 0 to below 1)", f"{RESERVE_KEY} = {RESERVE}"),
@@ -514,8 +502,7 @@ class Settings:
 
 def box_path(env: Mapping[str, str]) -> Path:
     """The box's settings file: ${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml."""
-    base = env.get("XDG_CONFIG_HOME") or str(Path(env.get("HOME", "~")) / ".config")
-    return Path(base).expanduser() / BOX
+    return box_config.path(env, BOX)
 
 
 def validated(given: dict[str, object]) -> tuple[str, bool] | None:
@@ -530,16 +517,7 @@ def validated(given: dict[str, object]) -> tuple[str, bool] | None:
     text = json.dumps(
         doc, default=lambda o: o.isoformat() if isinstance(o, dt.datetime) else f"TOML {o!r}"
     )
-    try:
-        p = kit_python("-c", BOX_VALIDATE, str(BOX_SCHEMA), stdin=text, capture=True)
-    except OSError as e:
-        return f"cannot run uv ({e})", True
-    if p.returncode:
-        return "; ".join(p.stderr.strip().splitlines())[:300] or f"exit {p.returncode}", True
-    if not p.stdout.strip():
-        return None
-    e = cast("dict[str, object]", json.loads(p.stdout))  # BOX_VALIDATE's own line
-    return str(e["key"]), False
+    return box_config.fault(text, BOX_SCHEMA)
 
 
 def box(path: Path, keys: str) -> Box | Refused:
