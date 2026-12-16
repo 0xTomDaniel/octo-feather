@@ -17,9 +17,9 @@ import glob
 import hashlib
 import html.parser
 import http.client
-import itertools
 import importlib.machinery
 import importlib.util
+import itertools
 import json
 import math
 import os

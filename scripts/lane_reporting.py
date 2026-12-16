@@ -271,7 +271,9 @@ def pending_gates(lines: list[dict]) -> list[tuple[str, object]]:
     an inbox ask's lines (with an ask id) are the inbox's (ReportSources.owner_asks)."""
     latest: dict[str, dict] = {}
     for d in lines:
-        if d.get("kind") == "gate" and "ask" not in d and isinstance(d.get("gate"), str) and d.get("event") in ("asked", "answered"):
+        if "ask" in d:
+            continue   # an inbox ask's line
+        if d.get("kind") == "gate" and isinstance(d.get("gate"), str) and d.get("event") in ("asked", "answered"):
             latest[d["gate"]] = d
     return [(g, d.get("at")) for g, d in latest.items() if d["event"] == "asked"]
 
