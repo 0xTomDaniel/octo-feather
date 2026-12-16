@@ -20,13 +20,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import subprocess
 from pathlib import Path
 from typing import Any
 
-from testkit import ROOT, Ran, Scratch, kit, main, tool_homes
+from testkit import ROOT, Ran, Scratch, clock, kit, main, tool_homes
 from testkit.qc import RID, STATUS, qc, reports, target
 
 JUSTFILE = """set positional-arguments
@@ -383,29 +382,23 @@ def results_refused(s: Scratch) -> None:
     assert want in q.out, q.out
 
 
-def newest_in_one_second(s: Scratch) -> None:
-    """Two records of acceptance-a appended in one second, the earlier (its case passed) sorting
-    after the later (its case missing) by id, as CI run 49063765792 wrote them (#1753): qc judges
-    the later, the one appended last, never the one the id's random suffix sorts last."""
-    r = world(s)
-    head = s.git(r, "rev-parse", "HEAD")
-    dirs: list[Path] = []
-    for case in (CASE.format("tests/accept.sh"), CASE.format("tests/acept.sh")):
-        d = capture_dir(s, head, [json.dumps({"case": case, "outcome": "passed"})])
-        s.run([kit("octo-feather-qc"), "--capture-store", str(d)], cwd=r)
-        dirs += [Path(x["dir"]) for x in records(s) if Path(x["dir"]) not in dirs]
-    time = json.loads((dirs[1] / "record.json").read_text())["time"]
-    second = dirs[1].name.split("-")[0]
-    for n, (old, suffix) in enumerate(zip(dirs, ("ffffffff", "00000000"), strict=True)):
-        new = old.rename(old.parent / f"{second}-{suffix}")
-        f = new / "record.json"
-        f.chmod(0o644)
-        f.write_text(json.dumps(json.loads(f.read_text()) | {"id": new.name, "time": time}))
-        ns = 1_800_000_000_000_000_000 + n * 1_000_000  # appended 1 ms apart, in this order
-        os.utime(f, ns=(ns, ns))
-    q = qc(s, r, "9", "acceptance-a", want=2)
-    assert f"record {second}-00000000" in q.out, q.out
-    assert "results cases not in the plan: " + CASE.format("tests/acept.sh") in q.out, q.out
+def same_second(s: Scratch) -> None:
+    """Records appended in one UTC second (octo-feather-evidence append, the clock's stand-in at
+    .00, .15, .30, .45 and .60 of 13:20:10) read back in the order appended, each id still
+    <UTC second>-<8 hex>: the newest capture at a head is the one qc judges (#1699)."""
+    r = s.root / "repo"
+    s.git(s.root, "init", "-q", str(r))
+    s.git(r, "commit", "-q", "--allow-empty", "-m", "init")
+    (s.root / "out").mkdir()
+    (s.root / "out" / "test.output").write_text("ran\n")
+    cmd = [kit("octo-feather-evidence"), "append", "--criterion", "demo#acceptance-a"]
+    cmd += ["--criterion-text", "t", "--outputs", str(s.root / "out")]
+    appended: list[str] = []
+    for at in ("00", "15", "30", "45", "60"):
+        clock(s, f"2026-12-11T13:20:10.{at}0000+00:00")
+        appended.append(s.run(cmd, cwd=r).out.strip())
+    assert all(re.fullmatch(r"20261211T132010Z-[0-9a-f]{8}", i) for i in appended), appended
+    assert [x["record"]["id"] for x in records(s)] == appended, "read is not the append order"
 
 
 def metadata_only(s: Scratch) -> None:
@@ -591,7 +584,7 @@ if __name__ == "__main__":
         strict,
         partial,
         results_refused,
-        newest_in_one_second,
+        same_second,
         metadata_only,
         artifacts_missing,
     )

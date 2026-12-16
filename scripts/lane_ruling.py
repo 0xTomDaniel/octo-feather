@@ -2,7 +2,8 @@
 """lane_ruling: `octo-feather-lane ruling PR HEAD --words TEXT|-` (its HELP below): the director's
 written record of a ruling the owner gave in chat, a comment on the lane's issue (spec
 issue-lifecycle #gates-tier-ruling; ticket #1619). gh reads the PR and whether HEAD is on it; the
-target's tracker skill posts (issue-comment), so any target's tracker takes it."""
+target's tracker skill posts (issue-comment), so any target's tracker takes it. Once posted, it
+answers the lane's open merge ask in the owner's inbox (inbox.answer_ruling; issue 1677)."""
 
 from __future__ import annotations
 
@@ -30,10 +31,10 @@ def words_of(said: str | None) -> str:
     return text.strip("\n")
 
 
-def on_pr(pr: int, head: str, repo: str | None) -> tuple[str, str]:
-    """HEAD's full sha and PR's URL when HEAD is on PR (the PR's head or a commit it is reached
-    from: GitHub's compare of HEAD with the PR's head, identical or ahead); refuses naming HEAD and
-    PR otherwise, nothing posted."""
+def on_pr(pr: int, head: str, repo: str | None) -> tuple[str, str, str]:
+    """HEAD's full sha, PR's URL and PR's head when HEAD is on PR (the PR's head or a commit it is
+    reached from: GitHub's compare of HEAD with the PR's head, identical or ahead); refuses naming
+    HEAD and PR otherwise, nothing posted."""
     d = pr_view(pr, "headRefOid,url", repo)
     oid, url = str(d["headRefOid"]), str(d["url"])
     where = repo or "{owner}/{repo}"
@@ -56,7 +57,7 @@ def on_pr(pr: int, head: str, repo: str | None) -> tuple[str, str]:
             "on this PR"
         )
         raise Refuse(msg)
-    return out[1].lower(), url
+    return out[1].lower(), url, oid.lower()
 
 
 def cmd_ruling(args: list[str]) -> int:
@@ -75,7 +76,7 @@ def cmd_ruling(args: list[str]) -> int:
     director_only("records an owner's ruling", NOTHING)
     lane, rec = merge_lane(pr, NOTHING)
     where = repo or (str(rec["repository"]) if isinstance(rec.get("repository"), str) else None)
-    full, url = on_pr(pr, head, where)
+    full, url, pr_head = on_pr(pr, head, where)
     key = tracker_calls.parent_key(str(rec["issue"]), err=Refuse)
     quoted = "\n".join(f"> {ln}".rstrip() for ln in words.splitlines())
     text = (  # the comment: the PR, the head and the UTC time, then the owner's words quoted
@@ -94,7 +95,29 @@ def cmd_ruling(args: list[str]) -> int:
     done = f"ruling: PR #{pr} at {full[:12]} (lane {lane}) posted on issue {key}"
     print(done, file=sys.stderr)  # noqa: T201
     print(link)  # noqa: T201
+    answered(pr, full, pr_head, words, link)
     return 0
+
+
+def answered(pr: int, full: str, pr_head: str, words: str, link: str) -> None:
+    """The ruling posted as LINK answering the lane's open merge ask for PR at FULL, as the owner's
+    words read by the director as merge (inbox.answer_ruling: when, and what it records), or why
+    no ask was answered, on stderr; the ruling stands posted either way."""
+    import inbox  # noqa: PLC0415 (only a posted ruling answers)
+
+    try:
+        r = inbox.answer_ruling(pr, full, pr_head, words, link)
+    except (Refuse, OSError) as e:  # the record unwritable: the ruling stands posted
+        r = inbox.Ruled(None, None, str(e))
+    if r.ask is None or r.notice is None:
+        print(f"ruling: no ask answered: {r.none}", file=sys.stderr)  # noqa: T201
+        return
+    said = (
+        f"ruling: ask {r.ask.id} answered: the owner's words, read by the director as merge; "
+        f"notice {r.notice.id} raised\nruling: lane {r.ask.lane}'s supervisor "
+    )
+    said += f"woken ({r.woken})" if r.woken else f"not reached: {r.not_reached}"
+    print(said, file=sys.stderr)  # noqa: T201
 
 
 # This module's chunk of octo-feather-lane --help, joined in lane_cli.HELP_ORDER by help_doc.
@@ -119,7 +142,12 @@ ruling (<YYYY-MM-DD HH:MM> UTC, to the director), on PR #<n> (<url>) at head <fu
 comment's link alone on stdout (for github-issues,
 https://github.com/<owner>/<repo>/issues/<n>#issuecomment-<id>), the link `relay --owner-approved`
 and a spec call's `ruling` take, and `ruling: PR #<n> at <sha12> (lane <name>) posted on issue
-<key>` on stderr. Exit 0 posted; 1 refused or bad arguments, nothing posted.
+<key>` on stderr. Once posted, it answers the lane's open tier 3 merge ask for PR at that head, as
+the owner's words read by the director as merge, with this comment as the answer's (when, and what
+is recorded: scripts/inbox.py, answer_ruling; inbox #answering): stderr `ruling: ask <id>
+answered: the owner's words, read by the director as merge; notice <id> raised` and `ruling: lane
+<name>'s supervisor woken (<pane>)` or `not reached: <why>`; else `ruling: no ask answered:
+<why>`, the ruling posted the same. Exit 0 posted; 1 refused or bad arguments, nothing posted.
 
 """,
 }

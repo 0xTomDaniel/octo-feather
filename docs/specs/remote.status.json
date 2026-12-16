@@ -34,8 +34,8 @@
     "acceptance-linear-key-qc": {
       "status": "built",
       "pr": 1727,
-      "record": "20261213T045337Z-0df2d178",
-      "commit": "f84c04dc7890330a922f13f79b66e36ae0e70207",
+      "record": "20261216T002919Z-8d0b8de9",
+      "commit": "379133afc9b3098547befb4275756401961b726e",
       "tests": [
         "tests/qc-escapes.sh"
       ]
