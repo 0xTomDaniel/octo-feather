@@ -117,7 +117,8 @@ key has its value replaced. A git run without it falls back to its text merge.
 
 Launch set (what it holds: spec roles#launch-set): read from the whole launch, pi-role's own args and the
 pi args given after AGENT_FILE (a pane launch's: what herdr-spawn adds, its Herdr extension among them):
-the role file, pi-role itself, web-mcp.json, each --skill folder (a trailing /) and --extension file, each
+the role file, its role overlay when the box has one (no file: not listed, so a box with none lists what it
+did before overlays), pi-role itself, web-mcp.json, each --skill folder (a trailing /) and --extension file, each
 with its sha256 (a folder's over its files' relative paths and digests, __pycache__ aside; a file gone: null).
   --launch-set     print it as JSON {"role", "role_file", "launcher", "cwd", "args", "files": {path: digest}},
                    from the working directory; octo-feather-qa --verdict's freshness asks it too
@@ -317,11 +318,8 @@ def parse(path: str) -> tuple[dict[str, Any], str]:
 def overlay(path: str, fm: dict[str, Any], *, say: bool) -> dict[str, str]:
     """The values the box's role overlay for the role file at PATH, frontmatter FM, sets over FM (pi-role --help, Role
     overlay); with SAY, each with the overlay file, or why none is applied, on stderr. No overlay file: none, unsaid."""
-    here = os.path.dirname(os.path.realpath(__file__))
-    if here not in sys.path:
-        sys.path.insert(0, here)
+    f = overlay_file(path)  # puts scripts/ on the path for box_config
     import box_config  # noqa: PLC0415  # here: other commands load pi-role with no scripts/ on their path
-    f = box_config.path(os.environ, os.path.join(OVERLAY_DIR, os.path.basename(path)))
     try:
         values, why = frontmatter_only(f.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -337,6 +335,15 @@ def overlay(path: str, fm: dict[str, Any], *, say: bool) -> dict[str, str]:
     if say:
         sys.stderr.writelines(f"pi-role: {fm.get('name', path)}: {x}\n" for x in said)
     return values
+
+
+def overlay_file(path: str) -> Path:
+    """Where the box's role overlay for the role file at PATH is, whether or not it is there (scripts/box_config.py)."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import box_config  # noqa: PLC0415  # here: other commands load pi-role with no scripts/ on their path
+    return box_config.path(os.environ, os.path.join(OVERLAY_DIR, os.path.basename(path)))
 
 
 def overlaid(path: str, *, say: bool) -> tuple[dict[str, Any], str]:
@@ -514,7 +521,8 @@ def launch_set(path: str, extra: list[str]) -> dict[str, Any]:
     args = launch(path) + extra
     kit = os.path.dirname(os.path.dirname(os.path.abspath(path)))
     me = os.path.realpath(__file__)
-    files = [os.path.abspath(path), me, os.path.join(kit, WEB_LIST)]
+    over = overlay_file(path)
+    files = [os.path.abspath(path), *([str(over)] if over.is_file() else []), me, os.path.join(kit, WEB_LIST)]
     files += [args[i + 1] + ("/" if a == "--skill" else "") for i, a in enumerate(args[:-1]) if a in ("--skill", "--extension")]
     fm, _ = parse(path)
     return {"role": fm.get("name", ""), "role_file": os.path.abspath(path), "launcher": me, "cwd": str(Path.cwd()),

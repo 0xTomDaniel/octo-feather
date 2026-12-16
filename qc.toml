@@ -508,6 +508,13 @@ covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr
 [demo."roles#acceptance-overlay-template"]
 covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/code-reviewer.md", "extensions/skills-loaded.ts", "extensions/web-servers.ts", "role-overlay.template.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/edge.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
 
+# Proven by its tagged test tests/gate/kit/test_lane_stale.py::test_lane_stale_overlay (implementers spawned by the
+# kit copy's herdr-spawn over the testkit's Herdr stand-in, the scratch XDG_CONFIG_HOME's implementer overlay added,
+# changed and removed: `octo-feather-lane stale` names the overlay file added, changed, gone): no command, the gate's
+# capture of that test is the record. Covers: as acceptance-stale-agents's, plus the overlay's loader and schema.
+[demo."roles#acceptance-overlay-stale"]
+covers = [".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/implementer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/octo-feather-lane", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_stale.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/systemd.py"]
+
 # Proven by its tagged test tests/gate/kit/test_spawn_skills.py::test_no_skill_leak (the real herdr-spawn --role
 # implementer from a supervisor's pane over the testkit's Herdr, real Pi on the pane argv it handed Herdr, read through
 # the testkit provider's first request: exactly implementer.md's skills, none of those planted in ~/.pi/agent/skills and
