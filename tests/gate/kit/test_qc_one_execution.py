@@ -15,6 +15,7 @@ from qc_one_execution import (
     partial,
     plain_gate,
     results_refused,
+    same_second,
     strict,
     two_specs,
 )
@@ -54,6 +55,11 @@ def test_partial(case: Case) -> None:
 @pytest.mark.criterion("quality#acceptance-one-execution")
 def test_results_refused(case: Case) -> None:
     case(results_refused)
+
+
+@pytest.mark.criterion("quality#acceptance-one-execution")
+def test_same_second(case: Case) -> None:
+    case(same_second)
 
 
 @pytest.mark.e2e  # the real qc sandbox runs (quality spec #test-kinds)

@@ -46,8 +46,8 @@
     "acceptance-same-gate": {
       "status": "built",
       "pr": 608,
-      "record": "20261215T230629Z-940b1299",
-      "commit": "9b43034ab74b3d092a608051148203be3dbe29ef",
+      "record": "20261216T003449Z-3e2c2e3c",
+      "commit": "379133afc9b3098547befb4275756401961b726e",
       "tests": []
     },
     "acceptance-target-agents-md": {
@@ -62,8 +62,8 @@
     "acceptance-starter-verify": {
       "status": "built",
       "pr": 1743,
-      "record": "20261215T215848Z-e8527c69",
-      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
+      "record": "20261216T002919Z-f34de7e8",
+      "commit": "379133afc9b3098547befb4275756401961b726e",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -72,36 +72,36 @@
     "acceptance-fresh-fast": {
       "status": "built",
       "pr": 546,
-      "record": "20261215T230631Z-69369685",
-      "commit": "9b43034ab74b3d092a608051148203be3dbe29ef",
+      "record": "20261216T003450Z-ad6f35f5",
+      "commit": "379133afc9b3098547befb4275756401961b726e",
       "tests": []
     },
     "acceptance-test-kinds": {
       "status": "built",
       "pr": 546,
-      "record": "20261215T230632Z-dee8f086",
-      "commit": "9b43034ab74b3d092a608051148203be3dbe29ef",
+      "record": "20261216T003452Z-3643d3ec",
+      "commit": "379133afc9b3098547befb4275756401961b726e",
       "tests": []
     },
     "acceptance-shared-fixture": {
       "status": "built",
       "pr": 546,
-      "record": "20261215T230633Z-b5f3791f",
-      "commit": "9b43034ab74b3d092a608051148203be3dbe29ef",
+      "record": "20261216T003453Z-8c29c088",
+      "commit": "379133afc9b3098547befb4275756401961b726e",
       "tests": []
     },
     "acceptance-starter-acceptance-test": {
       "status": "built",
       "pr": 546,
-      "record": "20261215T230634Z-e0a514f5",
-      "commit": "9b43034ab74b3d092a608051148203be3dbe29ef",
+      "record": "20261216T003455Z-05908124",
+      "commit": "379133afc9b3098547befb4275756401961b726e",
       "tests": []
     },
     "acceptance-edge-rejects": {
       "status": "built",
       "pr": 899,
-      "record": "20261215T230636Z-d8fc3d83",
-      "commit": "9b43034ab74b3d092a608051148203be3dbe29ef",
+      "record": "20261216T003456Z-80996942",
+      "commit": "379133afc9b3098547befb4275756401961b726e",
       "tests": []
     }
   }

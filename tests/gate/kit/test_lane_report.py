@@ -10,6 +10,16 @@ from lane_report import expected, gate_budget, headline, memory, memory_unread, 
 Case = Callable[..., None]
 
 
+@pytest.mark.criterion(
+    "comms#acceptance-report-lanes",
+    "comms#acceptance-report-owner-queue",
+    "comms#acceptance-report-lane-numbers",
+    "comms#acceptance-report-gate-time",
+    "comms#acceptance-report-owner-caught",
+    "comms#acceptance-report-unreadable",
+    "comms#acceptance-report-reflection",
+    source="tests/gate/kit/lane_report.py",
+)
 def test_lane_report_expected(case: Case) -> None:
     case(expected)
 
