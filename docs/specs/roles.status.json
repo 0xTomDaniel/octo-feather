@@ -231,6 +231,58 @@
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
+    },
+    "acceptance-overlay-applies": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-template": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-refuses-body": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-refuses-key": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-refuses-model": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-family": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-logged": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-show": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-stale": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-eval": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-qc": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-merge-ask": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-overlay-report": {
+      "status": "planned",
+      "pr": null
     }
   }
 }
