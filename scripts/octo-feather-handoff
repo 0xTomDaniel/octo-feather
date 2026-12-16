@@ -110,7 +110,7 @@ from pathlib import Path
 from typing import cast
 
 import tomllib
-from handoff_log import encode, read_log
+from handoff_log import encode, lane_log, read_log
 
 SPAWN_KINDS = ("spawn", "worker-spawn")
 DIRECTOR_LOG = "director.handoffs.jsonl"
@@ -162,11 +162,9 @@ def state_dir() -> Path:
 def owned_log(pane: str) -> Path | None:
     """The hand-off log PANE writes in the caller's session state, or None (module docstring)."""
     state = state_dir()
-    lanes = sorted((Path(state) / "lanes").glob("*.toml"))
-    lane = next((r for r in lanes if toml_key(r, "supervisor") == pane), None)
-    if lane is not None:
-        return lane.with_suffix(".handoffs.jsonl")
-    director = Path(state) / "director.toml"
+    if (lane := lane_log(state, pane)) is not None:
+        return lane
+    director = state / "director.toml"
     return director.with_name(DIRECTOR_LOG) if toml_key(director, "pane") == pane else None
 
 

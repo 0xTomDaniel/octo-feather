@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 import pytest
 from lane_merge_ask import (
+    ci_status_chain,
     ci_status_only,
     current_head_checks,
     current_head_identity,
@@ -69,8 +70,9 @@ def test_merge_ask_no_ci(case: Case) -> None:
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-ci-status-only", source=SOURCE)
-def test_merge_ask_ci_status_only(case: Case) -> None:
-    case(ci_status_only)
+@pytest.mark.parametrize("scenario", [ci_status_only, ci_status_chain])  # one item each: CPU budget
+def test_merge_ask_ci_status_only(case: Case, scenario: Case) -> None:
+    case(scenario)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-ci-status-only", source=SOURCE)
