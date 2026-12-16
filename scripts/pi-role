@@ -354,7 +354,7 @@ def overlay(path: str, fm: dict[str, Any], *, say: bool, who: str = "") -> dict[
         if k not in allowed:
             refuse(f"key {k!r} is not one an overlay may set; fix: delete that line (an overlay sets only "
                    f"{' and '.join(allowed)}; any other key changes in the role file {path}, by a commit)")
-        refuse(f"{k} {values[k]!r} is not in the allowed list; fix: set one of {', '.join(allowed[k]['enum'])} "
+        refuse(f"{k} {values.get(k)!r} is not in the allowed list; fix: set one of {', '.join(allowed[k]['enum'])} "
                f"(the allowed list: {schema}), or delete that line")
     if name in REVIEWED:
         mine = str(values.get("model") or fm.get("model", ""))
