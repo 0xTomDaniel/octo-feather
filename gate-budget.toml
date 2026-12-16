@@ -35,13 +35,16 @@ slot_grace_seconds = 60
 slot_bound_seconds = 1200
 # usage_reserve: the share of the Claude account's weekly limit the lane start keeps back; lane_limit: the box's
 # working lanes at most, a lane whose supervisor is parked taking no place (#1667). What reads them and what each
-# means (working and parked): octo-feather-lane --help (start); issue-lifecycle #lanes-start.
+# means (working and parked): octo-feather-lane --help (start); issue-lifecycle #lanes-start. These two and
+# usage_brake_off_until (below) are the kit's defaults only: the box's own values go in its settings file,
+# ${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml, read over them with no commit (#1682; its template and setup
+# step: box.template.toml, whose commented values match these).
 # lane_limit 10: the owner's stopgap (#1664, 2026-12-10), raised from 7 while parked lanes still took a place.
 usage_reserve = 0.1
 lane_limit = 10
 # usage_brake_off_until: the owner's dated switch-off of the lane start's usage refusal; what it means and what reads
 # it: octo-feather-lane --help (start); issue-lifecycle #lanes-start. Owner ruling 2026-12-04 (#1450, #1456): the
-# account's weekly reset.
+# account's weekly reset. The kit's default only, as the two above: a box switches it in its box.toml.
 usage_brake_off_until = "2026-12-13T12:00:00Z"
 # parity_pass_period_days, parity_pass_wall_seconds, parity_pass_cpu_seconds: the post-merge parity pass (#1363;
 # quality #acceptance-parity-pass-due, #acceptance-parity-pass-capped; what each means: octo-feather-lane --help,

@@ -767,7 +767,8 @@ def no_ci(s: Scratch) -> None:
 def ci_status_only(s: Scratch) -> None:
     """issue-lifecycle#acceptance-ci-status-only (the rule: #lanes-one-head): check SKIPPED on
     qc's commit H; J's CI carried by the Judged proof, or refused: missing, pending, skipped or
-    red on J, no proof, or H the judged head itself (PR #608 at d0e4381)."""
+    red on J, no proof, or H the judged head itself (PR #608 at d0e4381); a judged head itself
+    status-only carries from the nearest commit below it with a run (gh1692, #1704)."""
     ln = Lane(s)
     j, h = ln.j, ln.h
     skip = (
@@ -814,6 +815,40 @@ def ci_status_only(s: Scratch) -> None:
         lambda d: d.update(headRefOid=j),
         head=j[:12],
         judged=f"{j[:12]} is the PR head",
+    )
+    # the gh1692 chain (PR #1696, #1704): qc ran again on its own status-only commit H, so the
+    # judged head H is itself one and the PR head Q a second; no check run on H (CI never runs
+    # it on a status-only push): the check carries from J, the nearest commit below H with a
+    # green run through status-only commits only, named on the ask
+    subject = f"qc: built acceptance-a acceptance-b (judged {h[:12]})"
+    q = ln.change(h, subject, STATUS, "")  # qc's second status-only commit, on H
+    proof = f"{h[:12]} to {q[:12]}: qc status commits {q[:12]} {ONLY}"
+    at = [SKIPPED, pr_head(q, subject), verdict_says(f"Head: {j}", f"Head: {h}")]
+    o = {"head": q[:12], "judged": proof, "rows": ln.rows(h[:9])}
+    ln.runs(h, [])
+    ln.runs(j, [run("completed", "success")])
+    ln.setpr(*at, **o)
+    out = ln.ask().out
+    carried = f"- check: skipped on {q[:12]}; success on {j[:12]}, below the judged head {h[:12]}"
+    assert any(x.startswith(carried) for x in out.splitlines()), f"J's run not carried: {out}"
+    # a code commit C between J and a status-only judged head: J's run carries nothing to it
+    c = ln.change(j, "fix: z", text="fix")
+    hc = ln.on(c, lambda: (ln.status("built", "7"), ln.commit(subject)))
+    qc = ln.change(hc, f"qc: built acceptance-a acceptance-b (judged {hc[:12]})", STATUS, "")
+    ln.runs(hc, [])
+    ln.runs(c, [])
+    proof = f"{hc[:12]} to {qc[:12]}: qc status commits {qc[:12]} {ONLY}"
+    ln.bad(
+        f"Checks: check skipped on head {qc[:12]}, carried from the judged head {hc[:12]} by the "
+        f"Judged proof, and {c[:12]} has no check run",
+        SKIPPED,
+        pr_head(c, "fix: z"),
+        pr_head(hc, subject),
+        pr_head(qc, subject),
+        verdict_says(f"Head: {j}", f"Head: {hc}"),
+        head=qc[:12],
+        judged=proof,
+        rows=ln.rows(hc[:9]),
     )
 
 

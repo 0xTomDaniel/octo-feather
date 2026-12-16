@@ -12,6 +12,8 @@ from qc_sandbox import (
     merge_remake,
     nested,
     network,
+    node_stderr,
+    pi_entry_gone,
     reaped,
     refused_host,
     same_session,
@@ -81,3 +83,13 @@ def test_vanished(case: Case) -> None:
 @pytest.mark.e2e  # real srt and namespaces, a real git merge remake beside the run
 def test_merge_remake(case: Case) -> None:
     case(merge_remake)
+
+
+@pytest.mark.e2e  # real srt, namespaces and Node
+def test_node_stderr(case: Case) -> None:
+    case(node_stderr)
+
+
+@pytest.mark.e2e  # real srt and namespaces, a Pi entry removed before bwrap binds it
+def test_pi_entry_gone(case: Case) -> None:
+    case(pi_entry_gone)
