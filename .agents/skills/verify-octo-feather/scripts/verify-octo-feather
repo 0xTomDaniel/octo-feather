@@ -3755,6 +3755,34 @@ def drive_merge_tiers(f: Feature) -> None:
         f.pre = []
         f.obs(name, "gh-merges", "".join(x + "\n" for x in (store / "log").read_text().splitlines() if x.startswith("pr merge")))
 
+    def answered(name: str, st: Path, env: dict[str, str], head: str) -> str:
+        """Lane gh1255-1266-owner's tier 3 merge ask for its PR #36 at HEAD in the owner's inbox (its `raised` line as merge-ask
+        records it: scripts/inbox.py raise_merge), answered merge by the owner in his terminal, case NAME
+        (`octo-feather-inbox answer <ask> merge`, no agent variable), gh answering from its store (PR at HEAD, the
+        lane's issue #32 the answer comments on), no tape. The ask's id; the next tape follows."""
+        lane, pr, issue = "owner", 36, 32
+        aid, at = f"gh1255-1266-{lane}-1", "2026-11-24T00:00:00Z"
+        fields = {"kind": "approval", "from": {"factory": REALCASE, "waits": f"gh1255-1266-{lane}"},
+                  "blocks": [f"gh1255-1266-{lane}"], "valid_for": {"pr": pr, "head": head, "repo": REALCASE},
+                  "title": f"merge PR #{pr}: g", "why": ["failed criterion demo#acceptance-c"],
+                  "evidence": [f"https://github.com/{REALCASE}/pull/{pr}"],
+                  "expected": {"choices": ["merge", "send back", "more info"]}, "raised_at": at}
+        line = {"at": at, "kind": "gate", "gate": "merge", "ask": aid, "event": "raised", "answer": "", "by": "kit",
+                "fields": fields, "effects": {"tracker": "github-issues", "issue": str(issue), "repo": REALCASE}}
+        (st / "lanes" / f"gh1255-1266-{lane}.handoffs.jsonl").write_text(json.dumps(line) + "\n")
+        (store / "tape.json").unlink(missing_ok=True)
+        (store / "log").write_text("")
+        (store / "pr").mkdir(exist_ok=True)
+        (store / "pr" / f"{pr}.json").write_text(json.dumps({"headRefOid": head}))
+        issues = store / "repos" / REALCASE / "issue"
+        issues.mkdir(parents=True, exist_ok=True)
+        (issues / f"{issue}.json").write_text(json.dumps({"number": issue, "state": "OPEN"}))
+        f.env, f.pre = env, ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]  # the owner's terminal
+        f.run(name, "octo-feather-inbox", "answer", aid, "merge")
+        f.pre = []
+        f.check(name, lambda c: c.code == 0 and c.out.startswith(f"inbox: answer to {aid} recorded: merge"))
+        return aid
+
     def relays(st: Path) -> str:
         log = st / "director.handoffs.jsonl"
         return "".join(ln + "\n" for ln in (log.read_text().splitlines() if log.is_file() else []) if '"relay"' in ln)
@@ -3771,17 +3799,22 @@ def drive_merge_tiers(f: Feature) -> None:
     wt, st, env = world("owner", "owner", 36, 32, r36, b0)
     tape("merge-guard-1266", "owner")
     lane_cmd("merge-owner", wt, env, sup, "merge", "36", r36, "--repo", REALCASE)
-    f.check("merge-owner", lambda c: stays_open(c, 36) and "its merge waits for the owner, and no relay of its merge is "
-            "on record" in c.err and "(Tier: 3; - failed criterion demo#acceptance-c: " in c.err)
+    no_answer = "its merge waits for the owner, and no answer merge of the owner's is on record for it"
+    f.check("merge-owner", lambda c: stays_open(c, 36) and no_answer in c.err
+            and "(Tier: 3; - failed criterion demo#acceptance-c: " in c.err)
     (store / "log").write_text("")
     lane_cmd("relay-not-director", wt, env, sup, "relay", "36", r36)
     f.obs("relay-not-director", "relays", relays(st))
     f.obs("relay-not-director", "gh-calls", (store / "log").read_text())
     f.check("relay-not-director", lambda c: c.code == 1 and "only the director relays a merge" in c.err
             and "nothing recorded" in c.err and c.o["relays"] == "" and c.o["gh-calls"] == "")
+    # A director's relay of that head on record stands in for no owner's answer (#1787).
+    lane_cmd("relay-owner-tier3", wt, env, director, "relay", "36", r36)
+    f.obs("relay-owner-tier3", "relays", relays(st))
+    f.check("relay-owner-tier3", lambda c: c.code == 0 and len(c.o["relays"].splitlines()) == 1)
     tape("merge-guard-1266", "owner")
     lane_cmd("merge-owner-after", wt, env, sup, "merge", "36", r36, "--repo", REALCASE)
-    f.check("merge-owner-after", lambda c: stays_open(c, 36) and "its merge waits for the owner" in c.err)
+    f.check("merge-owner-after", lambda c: stays_open(c, 36) and no_answer in c.err)
 
     wt, st, env = world("order", "order", 34, 31, "9bc1520502a9731ef9d417cceb64110c16e55893", b0)
     tape("merge-guard-1266", "order")
@@ -3816,12 +3849,13 @@ def drive_merge_tiers(f: Feature) -> None:
 
     fix, b2 = "7f7e09c5147b71f4e26d7f18c9fd1a901ffcb208", "a2bea8864634735a84ac298c75a3a500cc90fc17"
     wt, st, env = world("head", "owner", 36, 32, fix, b2)
+    aid = answered("answer-head", st, env, r36)  # the owner's answer at R, the fix pushed after it
     tape("merge-guard-1266", "head")
     lane_cmd("relay-head", wt, env, director, "relay", "36", r36)
     f.check("relay-head", lambda c: c.code == 0 and c.out.startswith(f"relayed: PR #36 at head {r36[:12]} "))
     lane_cmd("merge-head", wt, env, sup, "merge", "36", fix, "--repo", REALCASE)
-    f.check("merge-head", lambda c: stays_open(c, 36) and f"the director's relay on record allows head {r36[:12]}, the merge "
-            f"was given head {fix[:12]}" in c.err)
+    f.check("merge-head", lambda c: stays_open(c, 36) and f"the owner's answer merge (ask {aid}) on record allows head "
+            f"{r36[:12]}, the merge was given head {fix[:12]}" in c.err)
     # The relay's carry proof (#1416), each on the same recorded read as merge's: refused past a fix commit, then the
     # owner's word on it recorded with its link.
     tape("merge-guard-1266", "head")
@@ -3838,13 +3872,25 @@ def drive_merge_tiers(f: Feature) -> None:
             and json.loads(c.o["relays"].splitlines()[-1]).get("owner") == said)
 
     m2 = "16dc9236b3d097aa39d0c67b437855adcb9c84cb"
+    # The owner's answer at the PR's head, no relay on record: merged there on it (#1787; the carry run's recording,
+    # PR #36 at M2).
+    wt, st, env = world("answer", "owner", 36, 32, m2, b2)
+    aid = answered("answer-merge", st, env, m2)
+    tape("merge-guard-1266", "carry")
+    lane_cmd("merge-owner-answer", wt, env, sup, "merge", "36", m2, "--repo", REALCASE)
+    f.obs("merge-owner-answer", "relays", relays(st))
+    f.check("merge-owner-answer", lambda c: went(c, 36, m2, "owner") and c.o["relays"] == "" and any(
+        x.startswith(f"allowed: PR #36 at {m2[:12]} on the owner's answer merge (ask {aid}) of that head, its merge ask "
+                     "(Tier: 3; ") for x in c.err.splitlines()))
+
     wt, st, env = world("carry", "owner", 36, 32, m2, b2)
+    aid = answered("answer-carry", st, env, fix)  # the owner's answer at the fix, M2 merged after it
     tape("merge-guard-1266", "carry")
     lane_cmd("relay-carry", wt, env, director, "relay", "36", fix)
     f.check("relay-carry", lambda c: c.code == 0 and c.out.startswith(f"relayed: PR #36 at head {fix[:12]} "))
     lane_cmd("merge-carry", wt, env, sup, "merge", "36", m2, "--repo", REALCASE)
     f.check("merge-carry", lambda c: went(c, 36, m2, "owner") and any(
-        x.startswith(f"relay carried: the director's relay of PR #36 at {fix[:12]} carries to {m2[:12]}: ")
+        x.startswith(f"owner carried: the owner's answer merge (ask {aid}) of PR #36 at {fix[:12]} carries to {m2[:12]}: ")
         and f"clean merge of main {m2[:12]}: lane hunks identical" in x for x in c.out.splitlines()))
     tape("merge-guard-1266", "carry")
     lane_cmd("relay-carried", wt, env, director, "relay", "36", m2, "--approved", fix, "--repo", REALCASE)
