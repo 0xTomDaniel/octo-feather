@@ -69,9 +69,11 @@ while it runs; result systemd's SERVICE_RESULT), told (the keys the director was
 a stop), ask (null, or the ask `octo-feather-lane merge` merged on, written once gh merged it,
 as that merge read it: {tier, allowed, relay, proof, calls, optouts}: tier the tier block it
 printed, one line each (`Tier: <n>`, each `- <reason>`, `Waits for: <whom>`); allowed how the
-merge went, "tier" (its tier waits for nobody), "relay" (the director's relay of that head) or
-"relay carried" (a relay of an earlier head carried over); relay that relay's `at` ("" by the
-tier); proof the carried relay's proof line ("" otherwise); calls each spec call the lane diff
+merge went, "tier" (its tier waits for nobody), "relay" (the director's relay of that head),
+"relay carried" (a relay of an earlier head carried over), "owner" (a tier 3 ask's answer merge by
+the owner for that head, from the inbox) or "owner carried" (his answer for an earlier head
+carried over); relay that relay's `at`, or that answer's ask id ("" by the tier); proof the carry's
+proof line ("" otherwise); calls each spec call the lane diff
 added, {spec (its log's slug), line (the whole call, one JSON object as its log holds it)};
 optouts each behaviour-neutral opt-out, {commit, reason (`Behaviour-neutral: <reason>`)}; the
 merge's own reads, no other: octo-feather-lane digest reads it). Written whole each time (a
@@ -148,7 +150,7 @@ if TYPE_CHECKING:
     from merge_ask import Snapshot
 
 Outcome = Literal["ok", "stopped", "pending"]
-Allowed = Literal["tier", "relay", "relay carried"]  # how a merge went: Ask.allowed
+Allowed = Literal["tier", "relay", "relay carried", "owner", "owner carried"]  # Ask.allowed
 
 
 class Merge(Protocol):
@@ -3530,21 +3532,21 @@ def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str
             f"allowed: PR #{pr} at {oid[:12]}, its merge ask ({block})", file=sys.stderr, flush=True
         )
         return oid, ask("tier")
-    relays = relays_of(lane, pr)
-    if not relays:
+    kind = "owner" if t.n == merge_ask.OWNER_TIER else "relay"
+    approvals, what, how = on_record(kind, lane, pr)
+    if not approvals:
         raise Refuse(  # noqa: TRY003
-            f"PR #{pr} at {oid[:12]}: its merge waits for {t.waits}, and no relay of its merge is on record "  # noqa: E501, EM102
-            f"({block}): {stays}; send up the section `octo-feather-lane merge-ask {pr}` prints, as printed (herdr-say "  # noqa: E501
-            "--parent), then rerun this merge once the director says it relayed it"
+            f"PR #{pr} at {oid[:12]}: its merge waits for {t.waits}, and {what} ({block}): "  # noqa: EM102
+            f"{stays}; {how}"
         )
-    rh = str(relays[-1]["head"])
-    if on := [x for x in relays if head_matches(str(x["head"]), oid)]:
+    rh, ref, by = approvals[-1]
+    if on := [x for x in approvals if head_matches(x[0], oid)]:
         print(  # noqa: T201
-            f"allowed: PR #{pr} at {oid[:12]} on the director's relay of that head, its merge ask ({block})",  # noqa: E501
+            f"allowed: PR #{pr} at {oid[:12]} on {on[-1][2]} of that head, its merge ask ({block})",
             file=sys.stderr,
             flush=True,
         )
-        return oid, ask("relay", str(on[-1].get("at", "")))
+        return oid, ask(kind, on[-1][1])
     try:
         full = git("rev-parse", "--verify", "--quiet", f"{rh}^{{commit}}")[1].strip()
         why: list[str] = []
@@ -3559,18 +3561,51 @@ def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str
         proof, why = merge_ask.relay_proof(s, full, oid)
         if proof:
             print(  # noqa: T201
-                f"relay carried: the director's relay of PR #{pr} at {rh[:12]} carries to {oid[:12]}: {proof}",  # noqa: E501
+                f"{kind} carried: {by} of PR #{pr} at {rh[:12]} carries to {oid[:12]}: {proof}",
                 flush=True,
             )
             print(  # noqa: T201
-                f"allowed: PR #{pr} at {oid[:12]} on the director's relay carried, its merge ask ({block})",  # noqa: E501
+                f"allowed: PR #{pr} at {oid[:12]} on {by} carried, its merge ask ({block})",
                 file=sys.stderr,
                 flush=True,
             )
-            return oid, ask("relay carried", str(relays[-1].get("at", "")), proof)
+            return oid, ask("owner carried" if kind == "owner" else "relay carried", ref, proof)
     raise Refuse(  # noqa: TRY003
-        f"PR #{pr}: the director's relay on record allows head {rh[:12]}, the merge was given head {oid[:12]} "  # noqa: E501, EM102
+        f"PR #{pr}: {by} on record allows head {rh[:12]}, the merge was given head {oid[:12]} "  # noqa: EM102
         f"({'; '.join(why)}): {stays}; its merge waits for {t.waits} ({block})"
+    )
+
+
+def on_record(kind: str, lane: str, pr: int) -> tuple[list[tuple[str, str, str]], str, str]:
+    """The approvals on record for lane LANE's merge of PR, oldest first, each (head, ref, named):
+    for a tier 3 ask (KIND owner) the owner's answers merge to its merge ask (inbox.merge_answers,
+    ref its ask id), no record of the director's (issue-lifecycle #gates-merge-guard-owner); else
+    the director's relays (relays_of, ref its `at`). Then, for none, what is missing and how to
+    get it (--help, merge, allowed)."""
+    if kind == "owner":
+        import inbox  # noqa: PLC0415
+
+        answers, notes = inbox.merge_answers(lane, pr)
+        unread = "".join(f" ({n})" for n in notes)
+        return (
+            [(m.head, m.ask, f"the owner's answer merge (ask {m.ask})") for m in answers],
+            f"no answer merge of the owner's is on record for it{unread}",
+            (
+                f"the owner answers the merge ask `octo-feather-lane merge-ask {pr}` raised in his "
+                "inbox (octo-feather-inbox), then rerun this merge; no relay of the director's "
+                "stands in for his answer"
+            ),
+        )
+    return (
+        [
+            (str(x["head"]), str(x.get("at", "")), "the director's relay")
+            for x in relays_of(lane, pr)
+        ],
+        "no relay of its merge is on record",
+        (
+            f"send up the section `octo-feather-lane merge-ask {pr}` prints, as printed (herdr-say "
+            "--parent), then rerun this merge once the director says it relayed it"
+        ),
     )
 
 
@@ -3995,8 +4030,8 @@ lane record with no `pr` archives as above alone.
                                    the supervisor's merge of its lane's PR at the HEAD its merge ask named, then
                                    `done` on the lane's parent and the post-merge routine for the lane
 
-`merge` (issue 1133, 1266; issue-lifecycle #gates-main-moved, #gates-merge-guard) merges only what its merge ask's
-tier or the director's relay allows (allowed, below). In order, each refusal before the merge exit 1 on stderr, nothing merged and nothing recorded:
+`merge` (issue 1133, 1266, 1787; issue-lifecycle #gates-main-moved, #gates-merge-guard, #gates-merge-guard-owner)
+merges only what its merge ask's tier, the owner's answer or the director's relay allows (allowed, below). In order, each refusal before the merge exit 1 on stderr, nothing merged and nothing recorded:
   lane     the open lane record ($(octo-feather-state)/lanes/*.toml) whose `pr` is PR, its name the lane's, its
            `issue` the parent; none, two or more, or one with no `issue` refuses naming the fix
   allowed  merge_allowed, the one place the merge asks whether it may go (issue-lifecycle #gates-merge-guard):
@@ -4005,12 +4040,18 @@ tier or the director's relay allows (allowed, below). In order, each refusal bef
            with --status every docs/specs/*.status.json of the repo's top: an ask with no `## Merge ask` section, a
            Failed list it cannot read, or one merge-ask refuses outright, refuses (no tier to sort). An ask of tier
            1 or 2 waiting for nobody goes, `allowed: PR #<n> at <sha12>, its merge ask (<the tier block>)` on stderr
-           (`on the director's relay ...` when a relay let it). Any other goes only on the director's relay of lane NAME's merge on
-           record (relay, below) naming HEAD, or naming an earlier head when every commit between carries by the
-           relay's carry rule (relay, below: the one rule; printed `relay carried: ...`, naming each). No relay
-           refuses, `its merge waits for <whom>` (the owner; the director's order, naming each set-back PR) with
-           the tier block (its form: merge-ask) and `PR #<n> stays open`; a relay naming another head refuses
-           naming the head it allows, the head given and why it does not carry
+           (`on <the record> of that head` or `on <the record> carried` when a record let it). A tier 3 ask's record
+           is the owner's own answer merge to its merge ask, read here from the inbox's record (scripts/inbox.py,
+           merge_answers: the answer `octo-feather-inbox answer <ask> merge` or the director's `ruling` recorded,
+           on lane NAME's merge ask for PR), `the owner's answer merge (ask <id>)`; no relay of the director's
+           stands in for it. Any other ask's (one that waits for the director's order) is the director's relay of
+           lane NAME's merge on record (relay, below). Either goes when it names HEAD, or an earlier head when every
+           commit between carries by the relay's carry rule (relay, below: the one rule; printed `owner carried:
+           ...` or `relay carried: ...`, naming each). None on record refuses, `its merge waits for <whom>` (the
+           owner, `and no answer merge of the owner's is on record for it`; the director's order, naming each
+           set-back PR, `and no relay of its merge is on record`) with the tier block (its form: merge-ask) and
+           `PR #<n> stays open`; a record naming another head refuses naming the head it allows, the head given
+           and why it does not carry
   merge    `gh pr merge PR --merge --match-head-commit <the PR's full head>`, printing `merged: PR #<n> at head
            <sha12> (lane <name>)`; a gh failure refuses, naming it. Once merged, the ask allowed went on is
            recorded, no gh call added: the post-merge record's `ask` (scripts/post_merge.py docstring), which
@@ -4034,8 +4075,8 @@ HERDR_PANE_ID must be the `pane` of $(octo-feather-state)/director.toml, else it
 a merge`, nothing recorded. The open lane record whose `pr` is PR names the lane (merge's rule above). It appends
 one line to $(octo-feather-state)/director.handoffs.jsonl, {"at", "kind": "relay", "lane", "pr", "head"} and
 "link" when given (stored, never required or checked), and prints `relayed: PR #<n> at head <sha12> (lane
-<name>)`. merge reads these lines (above). Check class: declaration (docs/adr/0008): for a tier 3 ask the line
-proves the director's relay, not the owner's word. Exit 0 recorded; 1 refused or bad arguments.
+<name>)`. merge reads these lines (above) for an ask that waits for the director's order, never for a tier 3
+ask, whose record is the owner's own answer. Check class: declaration (docs/adr/0008). Exit 0 recorded; 1 refused or bad arguments.
 The approved head (issue 1416), printed `approved head: <sha12> (<source>)`: --approved SHA; else the head of
 the last relay of PR on record (director.handoffs.jsonl, above); else HEAD itself. (The post-merge record's ask,
 post_merge asked(), is written only once the PR merged: never a relay's source.) An approved head other than

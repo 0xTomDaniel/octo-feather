@@ -78,7 +78,9 @@ then merged time, head and merge commit, the tier block (`Tier`, each reason, `W
 it was allowed, each spec call the lane added in full (spec, kind, at, lane, anchors, criteria,
 what, why, evidence, role, ruling, and denied when the owner denied it) and each
 behaviour-neutral opt-out (its commit and reason); a tier 3 in one line, `... (tier 3, merged
-HH:MMZ): owner approved, merged on the director's relay <at> <url>`. A PR with no recorded ask
+HH:MMZ): owner approved, merged on the owner's answer merge, ask <id> <url>` (`on the
+director's relay <at>` for a tier 3 merged on a relay, before the merge read the owner's
+answer). A PR with no recorded ask
 (merged before the merge recorded one, outside `merge`, or its record replaced by a later merge
 of the lane) prints `#<n> <title> (tier not recorded: <why>) <url>, merge <sha>`: never a tier,
 and the merge ask check is never rerun for it. A merge a post-merge record holds for DAY (its step 1
@@ -410,6 +412,8 @@ def _veto_body(pr: int, p: _GhVetoed, merge: str, rec: post_merge.Record | None,
     else:
         how = {"tier": "by its tier", "relay": f"on the director's relay {a.relay}"}
         how["relay carried"] = f"on the director's relay {a.relay}, carried: {a.proof}"
+        how["owner"] = f"on the owner's answer merge, ask {a.relay}"
+        how["owner carried"] = f"on the owner's answer merge, ask {a.relay}, carried: {a.proof}"
         out += ["```", *a.tier, "```", "", f"Allowed: {how[a.allowed]}."]
     out += ["", "## Spec calls denied by this veto", ""]
     calls = a.calls if a else ()
@@ -732,7 +736,10 @@ def _shown(p: Merged, rec: post_merge.Record | None) -> list[str]:
     a, hhmm = rec.ask, f"{p.at:%H:%MZ}"
     n = a.tier[0].removeprefix("Tier: ") if a.tier else "?"
     relay = f"on the director's relay {a.relay}"
-    how = {"tier": "", "relay": relay, "relay carried": f"{relay}, carried: {a.proof}"}[a.allowed]
+    owner = f"on the owner's answer merge, ask {a.relay}"
+    hows = {"tier": "", "relay": relay, "relay carried": f"{relay}, carried: {a.proof}"}
+    hows |= {"owner": owner, "owner carried": f"{owner}, carried: {a.proof}"}
+    how = hows[a.allowed]
     if n == "3":
         return [
             f"#{p.number} {p.title} (tier 3, merged {hhmm}): owner approved, merged {how} {p.url}"
