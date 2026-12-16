@@ -1,5 +1,5 @@
 """The scenarios of tests/gate/kit/test_role_overlay.py, this file their command (testkit.main):
-a box's role overlay (roles spec #role-overlay) merged at every pi-role launch (#1767).
+a box's role overlay (the rule: roles spec #role-overlay) at pi-role's launches (#1767).
 
 applies (roles#acceptance-overlay-applies): the box's overlay for the implementer (the scratch
 XDG_CONFIG_HOME's octo-feather/agents/implementer.md) sets thinking high, its role file medium.
@@ -61,7 +61,7 @@ def applies(s: Scratch) -> None:
     assert own != THINKING, f"the fixture needs the role file's thinking ({own}) to differ"
     f = overlay(s, role)
     f.write_text(OVERLAY)
-    s.env |= tool_homes()  # pi-role checks the overlay with the kit's uv (scripts/box_config.py)
+    s.env |= tool_homes()  # pi-role reads the overlay with the kit's uv (scripts/box_config.py)
     said = re.compile(rf"thinking:? {THINKING}\b.*{re.escape(str(f))}")
     log = s.root / "requests.jsonl"
     srv = provider(s, kit, log, role)
@@ -86,6 +86,7 @@ def template(s: Scratch) -> None:
     model, thinking = role_file(kit, role)
     f = overlay(s, role)
     shutil.copyfile(kit / "role-overlay.template.md", f)
+    s.env |= tool_homes()  # pi-role reads the overlay with the kit's uv (scripts/box_config.py)
     log = s.root / "requests.jsonl"
     srv = provider(s, kit, log, role)
     try:
