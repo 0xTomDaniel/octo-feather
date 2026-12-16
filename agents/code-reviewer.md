@@ -1,8 +1,8 @@
 ---
 name: code-reviewer
 description: Judge one diff's code quality and return a verdict. Read-only.
-model: openai/gpt-6.1-sol
-thinking: high
+model: openai/gpt-6.3-astra
+thinking: medium
 tools: read, grep, find, ls, bash, web
 skills: code-review, github-pr, refactoring, principle-laziness-protocol, principle-subtract-before-you-add, principle-minimize-reader-load, tdd, codebase-design
 ---

@@ -13,6 +13,8 @@ from herdr_messaging import (
     fresh_worker_session,
     herdr_malformed,
     lane_worker_resume,
+    other_lane,
+    parent_delivery,
     parent_gone,
     parent_relaunched_gone,
     parent_resumed,
@@ -106,6 +108,13 @@ def test_worker_route(case: Case) -> None:
     case(worker_route)
 
 
+@pytest.mark.criterion(
+    "comms#acceptance-guard-other-lane", source="tests/gate/kit/herdr_messaging.py"
+)
+def test_other_lane(case: Case) -> None:
+    case(other_lane)
+
+
 @pytest.mark.e2e
 @pytest.mark.criterion("comms#acceptance-parent-gone", source="tests/gate/kit/herdr_messaging.py")
 def test_parent_gone(case: Case) -> None:
@@ -183,6 +192,10 @@ def test_result_resumed(case: Case) -> None:
 
 def test_say_stdin(case: Case) -> None:
     case(say_stdin)
+
+
+def test_parent_delivery(case: Case) -> None:
+    case(parent_delivery)
 
 
 def test_results_listing(case: Case) -> None:

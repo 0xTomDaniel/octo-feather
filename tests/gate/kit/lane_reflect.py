@@ -212,12 +212,12 @@ def archive_findings(s: Scratch) -> None:
     want = ("stranded-worker-by-hand", "caught-by-hand", "agents/supervisor.md goal check-in")
     assert f1[:3] == want, f1
     assert "stranded by reading pane w9:p3" in f1.summary, f1
-    assert f2[:2] == ("restated-rule", "writer-mistake"), f2
+    assert f2[:3] == ("restated-rule", "writer-mistake", ".agents/skills/code-review"), f2
     assert (f1.blocking, f2.blocking) == (False, False), "a reflection finding blocks"
     assert (r.findings, r.questions) == (2, QUESTIONS["lane"]), r
     assert seen, "the lane reflector never ran"
     skill = str(ROOT / ".agents" / "skills" / "reflect")
-    for w in ("openai/gpt-6.1-sol", "high", "read,grep,find,ls,codemode", skill):
+    for w in ("openai/gpt-6.3-astra", "medium", "read,grep,find,ls,codemode", skill):
         assert w in seen.argv, f"reflector argv lacks {w!r}: {seen.argv}"
     assert "- caught-by-hand: What did anyone" in seen.brief, seen.brief
     m = seen.inputs
@@ -312,7 +312,7 @@ def refusals(s: Scratch) -> None:
         assert tree(ls.top) == before, f"refusal ({want}) changed files"
 
     turn(s, "lane", MODEL_DOWN)
-    refuse("reflector exited 1: Error: 503 model openai/gpt-6.1-sol unreachable")
+    refuse("reflector exited 1: Error: 503 model openai/gpt-6.3-astra unreachable")
     turn(s, "lane", "sleep 2")
     refuse("reflector ran past", {"OCTO_FEATHER_REFLECT_TIMEOUT": "0.2"})
     turn(s, "lane")

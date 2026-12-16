@@ -281,6 +281,50 @@ def worker_route(s: Scratch) -> None:
     show(f"parent w1:p1: exit 0, received: {to(d, 'w1:p1')}")
 
 
+def other_lane(s: Scratch) -> None:
+    """comms #acceptance-guard-other-lane, one assertion per clause (map posted on #1731):
+    - Given an implementer in workspace gh12: implementer-gh12 at w12:p2, its env as its tab
+      gives it (role implementer, parent lane gh12's supervisor w12:p1, workspace w12);
+    - When it sends a message to the supervisor of gh13: `herdr-say TARGET RESULT`, TARGET lane
+      gh13's live supervisor (its lane record's pane w13:p1), by pane and by its name gh13;
+    - Then the message is refused: exit 77;
+    - nothing is typed in gh13: Herdr was asked no `agent prompt` at all, so nothing typed or
+      submitted in any pane, and no pane of w13 received anything;
+    - the implementer is told it may message only its parent: stderr names it refused as an
+      implementer that may message only up its chain, its parent w12:p1 (a worker's chain is its
+      parent alone: herdr-say's header), and TARGET;
+    - proven by an integration test, no screen: herdr-say run as a command over the testkit's
+      Herdr stand-in.
+    Each observation printed, for the demo."""
+    d = herdr_world(s)
+    agents = {}
+    for lane in ("gh12", "gh13"):
+        w = f"w{lane[2:]}"
+        agents[f"{w}:p1"] = agent(f"{w}:p1", lane, "idle")
+        agents[f"{w}:p2"] = agent(f"{w}:p2", f"implementer-{lane}", "idle")
+    agents["w0:p1"] = agent("w0:p1", "director", "idle")
+    (d / "agents.json").write_text(json.dumps(agents))
+    state = state_dir(s)
+    (state / "lanes").mkdir(parents=True)
+    (state / "director.toml").write_text('pane = "w0:p1"\n')
+    for lane in ("gh12", "gh13"):
+        record = f'supervisor = "w{lane[2:]}:p1"\ngoal = "g"\n'
+        (state / "lanes" / f"{lane}.toml").write_text(record)
+    env = {"OCTO_FEATHER_ROLE": "implementer", "OCTO_FEATHER_PARENT": "w12:p1"}
+    env |= {"HERDR_PANE_ID": "w12:p2", "HERDR_WORKSPACE_ID": "w12"}
+    for target in ("w13:p1", "gh13"):
+        ran = s.run([SAY, target, RESULT], want=77, env=env)
+        told = "herdr-say: implementer may message only up its chain (its parent w12:p1; "
+        assert ran.err.startswith(told), ran.err
+        assert f"), not {target}" in ran.err, ran.err
+        show(f"implementer-gh12 to gh13's supervisor as {target}: exit 77: {ran.err.strip()}")
+    prompted = [x for x in lines(d / "log") if x.startswith("agent prompt ")]
+    assert prompted == [], prompted
+    assert lines(d / "typed") == [], lines(d / "typed")
+    assert lines(d / "prompts") == [], lines(d / "prompts")
+    show("Herdr asked no agent prompt; gh13's panes w13:p1, w13:p2 received and show: nothing")
+
+
 def parent_gone(s: Scratch) -> None:
     """comms #acceptance-parent-gone: lane gh7's supervisor w1:p1 closed, no parked line: the
     general worker's `--parent RESULT` exits 68 and the director receives exactly one fixed alert
@@ -958,6 +1002,38 @@ def say_stdin(s: Scratch) -> None:
         ran = s.run(argv, want=64, env=env, stdin="")
         show(f"{' '.join(argv[1:])} < empty: exit 64: {ran.err}")
     assert (d / "prompts").read_text() == got, lines(d / "prompts")
+
+
+def parent_delivery(s: Scratch) -> None:
+    """comms #acceptance-parent-delivery, one assertion per clause (map posted on #1731), on
+    supervised's world (lane gh7's supervisor started by octo-feather-start, its implementer-gh7
+    spawned by it through herdr-spawn):
+    - Given an implementer finishing its ticket: implementer-gh7, its env as its tab gives it;
+    - When it sends its result to its parent: `herdr-say --parent RESULT` (one line: the demo),
+      then `herdr-say --parent REPORT` (several lines, as an implementer's report is), exit 0;
+    - Then its supervisor's tab: each send one prompt to the supervisor's pane, no other pane any;
+    - shows ... as a message from that implementer: each prompt names implementer-gh7 (and its
+      role) as the one that reported;
+    - shows the result: each prompt is exactly the notice: the result file's path and the
+      result's FIRST LINE; the file holds the result whole. A result's other lines are in the file
+      only, never in the tab: this clause holds only for a one-line result, so the case carries no
+      criterion tag (the gap reported on #1731).
+    Each observation printed, for the demo."""
+    d, sup, worker = supervised(s)
+    pane = sup["pane"]
+    for result in (RESULT, REPORT):
+        before = len(lines(d / "prompts"))
+        s.run([SAY, "--parent", result], env=worker)
+        got = lines(d / "prompts")[before:]
+        assert [x.split("\t")[0] for x in got] == [pane], got
+        said = got[0].split("\t", 1)[1]
+        assert said.startswith("implementer-gh7 reported (implementer); "), said
+        f = results_dir(s) / f"{worker['OCTO_FEATHER_SESSION_ID']}.md"
+        assert said == notice(f, result.splitlines()[0]), said
+        assert result in f.read_text(), f.read_text()
+        show(f"implementer-gh7 --parent ({len(result.splitlines())} lines): exit 0")
+        show(f"supervisor gh7's pane {pane} shows: {said}")
+        show(f"{f.name} holds the result whole: {result!r}")
 
 
 def spawned(s: Scratch, d: Path, sup: dict[str, str], name: str, role: str) -> dict[str, str]:
@@ -1707,6 +1783,7 @@ if __name__ == "__main__":
         tell_failed,
         tell_gone,
         worker_route,
+        other_lane,
         parent_gone,
         director_worker_resume,
         lane_worker_resume,
@@ -1722,6 +1799,7 @@ if __name__ == "__main__":
         result_compacting,
         result_resumed,
         say_stdin,
+        parent_delivery,
         results_listing,
         director_prune,
         repoint_record,
