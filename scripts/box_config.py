@@ -19,7 +19,6 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from correction_lanes import DIRECTOR_LOG
 from handoff_log import MalformedLineError, encode, read_log
 from kit_env import KIT, kit_python
 
@@ -49,6 +48,9 @@ def path(env: Mapping[str, str], name: str | Path) -> Path:
 
 def director_log(env: Mapping[str, str]) -> Path:
     """The box's director log: ${XDG_STATE_HOME:-~/.local/state}/octo-feather/DIRECTOR_LOG."""
+    # Here, not at the top: correction_lanes' imports cost every pi-role launch tens of ms.
+    from correction_lanes import DIRECTOR_LOG  # noqa: PLC0415
+
     base = env.get("XDG_STATE_HOME") or str(Path(env.get("HOME", "~")) / ".local" / "state")
     return Path(base).expanduser() / "octo-feather" / DIRECTOR_LOG
 
@@ -71,6 +73,8 @@ def logged(  # noqa: PLR0913, PLR0917  the change, its file and its default, eac
     differs from the last one the director log (director_log) holds for its KIND, WHO's fields and
     key (none there: WAS(key), the default), one line appended to that log: {at, kind, **WHO, key,
     value, previous, file}. What is said of each, or why none was logged."""
+    if not given:
+        return []
     log = director_log(env)
     try:
         lines = read_log(log)[0] if log.is_file() else []
