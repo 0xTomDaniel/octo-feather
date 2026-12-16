@@ -23,7 +23,7 @@ from handoff_log import MalformedLineError, encode, read_log
 from kit_env import KIT, kit_python
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Mapping
 
 SCHEMAS = KIT / "schemas"
 # VALIDATE prints the first error's setting as JSON, {key}, so a refusal names it; nothing when the
@@ -46,52 +46,46 @@ def path(env: Mapping[str, str], name: str | Path) -> Path:
     return Path(base).expanduser() / "octo-feather" / name
 
 
-def director_log(env: Mapping[str, str]) -> Path:
-    """The box's director log: ${XDG_STATE_HOME:-~/.local/state}/octo-feather/DIRECTOR_LOG."""
+def logged(
+    env: Mapping[str, str],
+    mark: Mapping[str, str],
+    values: Mapping[str, tuple[object, object]],
+    file: Path,
+    source: str,
+) -> list[str]:
+    """Each of VALUES (key to its value in the box's config FILE and its default) that differs from
+    the last one the box's director log (${XDG_STATE_HOME:-~/.local/state}/octo-feather/
+    DIRECTOR_LOG) holds for MARK's fields (kind, and any other naming whose value it is) and its
+    key, else from its default: one line appended to that log, {at, **MARK, key, value, previous,
+    file}. What is said of each, the change named with SOURCE (how a line names FILE), or why none
+    was logged."""
+    if not values:
+        return []
     # Here, not at the top: correction_lanes' imports cost every pi-role launch tens of ms.
     from correction_lanes import DIRECTOR_LOG  # noqa: PLC0415
 
     base = env.get("XDG_STATE_HOME") or str(Path(env.get("HOME", "~")) / ".local" / "state")
-    return Path(base).expanduser() / "octo-feather" / DIRECTOR_LOG
-
-
-def unset(v: object) -> str:
-    """A value as a change line shows it: one line, 60 characters at most; None as unset."""
-    return "unset" if v is None else " ".join(str(v).split())[:60]
-
-
-def logged(  # noqa: PLR0913, PLR0917  the change, its file and its default, each caller's own
-    env: Mapping[str, str],
-    kind: str,
-    given: Mapping[str, object],
-    was: Callable[[str], object],
-    file: Path,
-    source: str,
-    who: Mapping[str, str] | None = None,
-) -> list[str]:
-    """Each value GIVEN (key to value) in the box's config FILE (SOURCE: how a line names it) that
-    differs from the last one the director log (director_log) holds for its KIND, WHO's fields and
-    key (none there: WAS(key), the default), one line appended to that log: {at, kind, **WHO, key,
-    value, previous, file}. What is said of each, or why none was logged."""
-    if not given:
-        return []
-    log = director_log(env)
+    log = Path(base).expanduser() / "octo-feather" / DIRECTOR_LOG
+    kind = mark["kind"]
     try:
         lines = read_log(log)[0] if log.is_file() else []
     except (OSError, ValueError, MalformedLineError) as e:
         return [f"{kind}s: changes not logged: {log} unread ({type(e).__name__}: {e})"]
-    mine = {"kind": kind, **(who or {})}
+
+    def shown(v: object) -> str:  # one line, 60 characters at most
+        return "unset" if v is None else " ".join(str(v).split())[:60]
+
     said: list[str] = []
-    for k, now in given.items():
+    for k, (now, default) in values.items():
         last = [
-            x for x in lines if x.get("key") == k and all(x.get(f) == v for f, v in mine.items())
+            x for x in lines if x.get("key") == k and all(x.get(f) == v for f, v in mark.items())
         ]
-        previous = last[-1].get("value") if last else was(k)
+        previous = last[-1].get("value") if last else default
         if now == previous:
             continue
         at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        line = {"at": at, **mine, "key": k, "value": now, "previous": previous, "file": str(file)}
-        change = f"{k} {unset(previous)} -> {unset(now)} ({source})"
+        line = {"at": at, **mark, "key": k, "value": now, "previous": previous, "file": str(file)}
+        change = f"{k} {shown(previous)} -> {shown(now)} ({source})"
         try:
             log.parent.mkdir(parents=True, exist_ok=True)
             with log.open("a", encoding="utf-8") as f:

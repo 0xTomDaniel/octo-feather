@@ -340,8 +340,8 @@ def overlay(path: str, fm: dict[str, Any], *, say: bool) -> dict[str, str]:
     said = [f"{source} not applied: {why}"] if why else [
         f"{k} {v} from {source} (role file {path}: {fm.get(k, 'unset')})" for k, v in values.items()]
     if say:
-        role = os.path.splitext(os.path.basename(path))[0]
-        said += box_config.logged(os.environ, "overlay", values, fm.get, f, source, {"role": role})
+        mark = {"kind": "overlay", "role": os.path.splitext(os.path.basename(path))[0]}
+        said += box_config.logged(os.environ, mark, {k: (v, fm.get(k)) for k, v in values.items()}, f, source)
         sys.stderr.writelines(f"pi-role: {fm.get('name', path)}: {x}\n" for x in said)
     return values
 

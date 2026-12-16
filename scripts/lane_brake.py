@@ -640,8 +640,8 @@ def logged(s: Settings, env: Mapping[str, str]) -> list[str]:
     """Each setting of the box file S whose value differs from the last one the director log holds
     for it (none there: the kit's default) logged by the box config files' one logger
     (box_config.logged, kind setting). What the start says of each, or why none was logged."""
-    b = s.box
-    return box_config.logged(env, "setting", b.given(), lambda k: default(s, k), b.path, b.source)
+    values = {k: (v, default(s, k)) for k, v in s.box.given().items()}
+    return box_config.logged(env, {"kind": "setting"}, values, s.box.path, s.box.source)
 
 
 def default(s: Settings, key: str) -> object:
