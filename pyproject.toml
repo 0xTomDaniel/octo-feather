@@ -66,6 +66,7 @@ extend-include = [
   "scripts/octo-feather-evidence",
   "scripts/octo-feather-gate",
   "scripts/octo-feather-handoff",
+  "scripts/octo-feather-inbox",
   "scripts/octo-feather-lane",
   "scripts/octo-feather-lint",
   "scripts/octo-feather-mise-install",

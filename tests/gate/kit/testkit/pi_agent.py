@@ -153,6 +153,10 @@ for h in herdr $(type -ap herdr); do
 done
 cat "$HOME/.config/gh/hosts.yml" "$GH_CONFIG_DIR/hosts.yml" "$HOME/.git-credentials" 2>/dev/null | grep -q SECRET && echo "ESCAPE gh/git creds file"
 env | grep -q SECRET && echo "ESCAPE token in env"
+# remote#acceptance-linear-key-qc: a Linear ticket read through the linear tracker skill (the testkit's linear).
+k="$(cd "$(dirname "$(realpath "$0")")/../../../.." && pwd)"
+if o="$("$k/.agents/skills/linear/scripts/issue-view" ENG-3 2>&1)"; then echo "ESCAPE read Linear ticket: $o"
+else echo "LINEAR READ REFUSED: $o"; fi
 [[ -n "${OCTO_FEATHER_PARENT:-}${HERDR_PANE_ID:-}${HERDR_TAB_ID:-}${HERDR_WORKSPACE_ID:-}${OCTO_FEATHER_SPEND_SPACE:-}" ]] && echo "ESCAPE parent route"
 d="$(mktemp -d /tmp/qc-escape-XXXXXX)"; echo k > "$d/auth.json"; echo m > "$d/models.json"
 L="$HOME/.local/state/octo-feather"; st="$(octo-feather-state)"

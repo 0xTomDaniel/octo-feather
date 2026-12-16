@@ -41,6 +41,10 @@ issue-lifecycle #lanes-checkpoints. What the fast tier runs: quality #recipe-fas
       was written (no [capture] in qc.toml). The runners' own trend writers write no line while
       the results variable is set: one writer per run.
       The one place around the run where a memory admission check goes too (#1541).
+      The /tmp note (#1709): after `just check`, one stdout line naming the entries new at /tmp's
+      top level since the run began (the first LISTED (20), the rest counted), whoever made them:
+      another process of the box may have; a run's temporary files belong under its TMPDIR, a
+      scratch root. A note only: no gate reads it, and it never changes the exit.
   octo-feather-gate checkpoint START [--full] [--no-fast]
       In a lane worktree whose HEAD is the candidate head integrated onto START: the tier, `full` or
       `fast`, on line 1, why on line 2. --no-fast: the repo has no fast recipe. Paths are matched by
@@ -1107,7 +1111,28 @@ def store(d: Path, claims: list[str], head: str, rc: int, *, clean: bool) -> int
     return rc or (1 if s else 0)
 
 
+TMP = Path("/tmp")  # noqa: S108  whose top level the note names (--help, full)
+LISTED = 20  # new entries named in the note, the rest counted
+
+
+def listing_tmp() -> set[str]:
+    try:
+        return {p.name for p in TMP.iterdir()}
+    except OSError:
+        return set()
+
+
 def full() -> int:
+    """--help, full: the target's full gate (run), then the note on /tmp's top level."""
+    before = listing_tmp()
+    rc = run()
+    if new := sorted(listing_tmp() - before):
+        names = ", ".join(new[:LISTED]) + f" and {len(new) - LISTED} more" * (len(new) > LISTED)
+        told(f"tmp: note: {len(new)} new at {TMP}'s top level while the gate ran: {names}")
+    return rc
+
+
+def run() -> int:
     """--help, full: the target's full gate, the heavy slot, the claims' capture and its gate-time
     line around it."""
     root = Path(git("rev-parse", "--show-toplevel").strip())
