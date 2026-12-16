@@ -2669,7 +2669,7 @@ def inner(cfgp: str) -> NoReturn:
         )
     tl: list[str] = []
     tbad: list[str] = []
-    tops: list[tuple[str, str]] = c["tops"]
+    tops: list[list[str]] = c["tops"]  # JSON: each [folder, its names joined by /]
     for e, nmn in tops:  # an eval run's home folders masked whole (#1784)
         try:
             shows = set(os.listdir(e))
