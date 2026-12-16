@@ -718,8 +718,9 @@ class MergeAnswer:
     how: str
 
 
-def merge_answers(lane: str, pr: int) -> tuple[list[MergeAnswer], list[str]]:
-    """Each merge answer on lane LANE's merge asks for PR, oldest first, and the notes of asks()
+def merge_answers(lane: str, pr: int, repo: str) -> tuple[list[MergeAnswer], list[str]]:
+    """Each merge answer on lane LANE's merge asks for PR in REPO (OWNER/NAME, as gh names it; case
+    not significant, as GitHub's), oldest first, and the notes of asks()
     (a log unread): the record the merge command proves a tier 3 merge by (issue-lifecycle
     #gates-merge-guard-owner). Read from the record alone: an answer checked its head when given
     (answer_choice, read, answer_ruling)."""
@@ -735,6 +736,7 @@ def merge_answers(lane: str, pr: int) -> tuple[list[MergeAnswer], list[str]]:
             and said.get("answer") == "merge"
             and v is not None
             and v.pr == pr
+            and v.repo.lower() == repo.lower()
             and isinstance(head, str)
         ):
             out.append(
