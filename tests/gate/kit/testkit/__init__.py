@@ -164,6 +164,28 @@ def kit(name: str) -> str:
     return str(ROOT / "scripts" / name)
 
 
+def real_pi() -> str:
+    """Pi as the box installs it, at the kit's pin (pi-version), found on the caller's PATH (a
+    scratch PATH's first pi is the classifier stand-in, FAKES); fails naming the install command,
+    never skips."""
+    want = (ROOT / "pi-version").read_text().strip()
+    install = f"npm install -g --ignore-scripts @earendil-works/pi-coding-agent@{want}"
+    pi = shutil.which("pi", path=os.environ["PATH"])
+    assert pi, f"pi not on PATH; install Pi {want}: {install}"
+    got = subprocess.run([pi, "--version"], capture_output=True, text=True, check=False)
+    assert want in got.stdout + got.stderr, f"pi reports {got.stdout!r}, kit pins {want}: {install}"
+    return pi
+
+
+def pi_integration(world: Path) -> None:
+    """The Herdr stand-in's world WORLD (FAKE_HERDR) installing a Pi integration real Pi loads, a
+    Pi extension doing nothing (herdr.py, the file `integration`; its default is a stub no Pi
+    loads), for a scenario that runs real Pi on the argv herdr-spawn handed Herdr."""
+    (world / "integration").write_text(
+        "// HERDR_INTEGRATION_ID=pi\nexport default function () {}\n"
+    )
+
+
 @dataclass(frozen=True)
 class Ran:
     rc: int
@@ -583,7 +605,7 @@ QUESTIONS = {
     ],
 }
 DIRECTOR = {"type": "session", "id": "synthetic-director", "cwd": "/synthetic/director"}
-MODEL_DOWN = "echo 'Error: 503 model openai/gpt-6.1-sol unreachable' >&2; exit 1"
+MODEL_DOWN = "echo 'Error: 503 model openai/gpt-6.3-astra unreachable' >&2; exit 1"
 WINDOW = 32768
 
 
