@@ -72,9 +72,14 @@ files' one loader: scripts/box_config.py; its form: role-overlay.template.md at
 the kit root), frontmatter only, `#` lines comments. Every launch, pane (--json)
 and headless, merges its model and thinking over the role file's, and says each
 value it sets with the overlay file on stderr (a pane launch: herdr-spawn's
-stderr). An overlay holding any other key, a line that is no `key: value`, or
-text after its frontmatter is not applied, the launch saying why. No file: the
-role file's values, nothing said. --launch-set and --print-env say nothing.
+stderr). An overlay the launch cannot honour refuses it before any agent
+starts, naming the overlay file, what is wrong and the fix: text after its
+frontmatter, a line that is no `key: value`, any other key, a model outside the
+allowed list or a thinking level Pi does not know (the enums of
+schemas/role-overlay.schema.json, which check-roles holds role files to), or a
+code reviewer model of the implementer's family, the implementer's own overlay
+counted. No file: the role file's values, nothing said. --launch-set refuses as
+a launch does and says nothing; --print-env reads no overlay.
 
 Pi always gets --no-skills, so a
 global skill folder never leaks into a role: only listed skills load.
@@ -126,7 +131,7 @@ with its sha256 (a folder's over its files' relative paths and digests, __pycach
 """
 import hashlib, json, os, re, shlex, shutil, subprocess, sys, tomllib
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NoReturn, cast
 
 KEYS = {"name", "description", "model", "thinking", "tools", "skills", "externalSkills", "extensions"}
 LIST_KEYS = {"tools", "skills", "externalSkills", "extensions"}
@@ -160,6 +165,9 @@ NO_COMMIT = ("general-worker",)
 # A box's role overlay (pi-role --help, Role overlay): its box config file and schema (scripts/box_config.py).
 OVERLAY_DIR = "agents"
 OVERLAY_SCHEMA = "role-overlay.schema.json"
+# The reviewer-family rule (docs/adr/0007; check-roles' tripwire): a code reviewer launch refused when its model is of
+# the family of the role whose diffs it judges, each with its overlay merged.
+REVIEWED = {"code-reviewer": "implementer"}
 
 
 def role_extensions(kit: str, path: str, names: list[str]) -> list[str]:
@@ -314,28 +322,54 @@ def parse(path: str) -> tuple[dict[str, Any], str]:
     return fm, m.group(2).strip()
 
 
-def overlay(path: str, fm: dict[str, Any], *, say: bool) -> dict[str, str]:
+def overlay(path: str, fm: dict[str, Any], *, say: bool, who: str = "") -> dict[str, str]:
     """The values the box's role overlay for the role file at PATH, frontmatter FM, sets over FM (pi-role --help, Role
-    overlay); with SAY, each with the overlay file, or why none is applied, on stderr. No overlay file: none, unsaid."""
+    overlay); with SAY, each with the overlay file on stderr. No overlay file: none, unsaid. One it cannot honour
+    refuses the launch of WHO (default: FM's role), naming the file, what is wrong and the fix."""
     here = os.path.dirname(os.path.realpath(__file__))
     if here not in sys.path:
         sys.path.insert(0, here)
     import box_config  # noqa: PLC0415  # here: other commands load pi-role with no scripts/ on their path
+    name = fm.get("name", path)
     f = box_config.path(os.environ, os.path.join(OVERLAY_DIR, os.path.basename(path)))
+
+    def refuse(what: str) -> NoReturn:
+        sys.exit(f"pi-role: {who or name} not started: role overlay {f}: {what}")
+
     try:
         values, why = frontmatter_only(f.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return {}
+        values, why = {}, ""
     except (OSError, UnicodeDecodeError) as e:
-        values, why = {}, f"unreadable ({e})"
-    fault = box_config.fault(json.dumps(values), box_config.SCHEMAS / OVERLAY_SCHEMA) if values else None
+        refuse(f"unreadable ({e}); fix: make it a readable UTF-8 file, or delete it")
+    if why:
+        refuse(why)
+    schema = box_config.SCHEMAS / OVERLAY_SCHEMA
+    fault = box_config.fault(json.dumps(values), schema) if values else None
     if fault is not None:
-        values, why = {}, f"not validated ({fault[0]})" if fault[1] else f"key {fault[0]!r} is not one it may set"
-    source = f"role overlay {f}"
-    said = [f"{source} not applied: {why}"] if why else [
-        f"{k} {v} from {source} (role file {path}: {fm.get(k, 'unset')})" for k, v in values.items()]
+        k, unchecked = fault
+        if unchecked:
+            refuse(f"not validated ({k}); fix: run `just setup` in the kit, so its environment checks the overlay")
+        allowed: dict[str, dict[str, list[str]]] = json.loads(schema.read_text(encoding="utf-8"))["properties"]
+        if k not in allowed:
+            refuse(f"key {k!r} is not one an overlay may set; fix: delete that line (an overlay sets only "
+                   f"{' and '.join(allowed)}; any other key changes in the role file {path}, by a commit)")
+        refuse(f"{k} {values[k]!r} is not in the allowed list; fix: set one of {', '.join(allowed[k]['enum'])} "
+               f"(the allowed list: {schema}), or delete that line")
+    if name in REVIEWED:
+        mine = str(values.get("model") or fm.get("model", ""))
+        judged = os.path.join(os.path.dirname(path), f"{REVIEWED[name]}.md")
+        theirs, _ = parse(judged)
+        set_by = overlay(judged, theirs, say=False, who=name)  # the judged role's own overlay counted
+        model = str(set_by.get("model") or theirs.get("model", ""))
+        if mine.partition("/")[0] == model.partition("/")[0]:
+            at = f if "model" in values else box_config.path(os.environ, os.path.join(OVERLAY_DIR, f"{REVIEWED[name]}.md"))
+            sys.exit(f"pi-role: {name} not started: role overlay {at}: the reviewer must use a different family from "
+                     f"the {REVIEWED[name]}'s: {name} model {mine}, {REVIEWED[name]} model {model} (docs/adr/0007); fix: "
+                     f"set in {at} a model of another family, or delete its model line")
     if say:
-        sys.stderr.writelines(f"pi-role: {fm.get('name', path)}: {x}\n" for x in said)
+        sys.stderr.writelines(f"pi-role: {name}: {k} {v} from role overlay {f} (role file {path}: {fm.get(k, 'unset')})\n"
+                              for k, v in values.items())
     return values
 
 
@@ -347,20 +381,22 @@ def overlaid(path: str, *, say: bool) -> tuple[dict[str, Any], str]:
 
 def frontmatter_only(text: str) -> tuple[dict[str, str], str]:
     """A role overlay's TEXT: its frontmatter's keys and values, blank lines and comments (opening with #) dropped, and
-    ''; or none, and why it is no frontmatter-only file."""
+    ''; or none, and why it is no frontmatter-only file, with the fix."""
     lines = text.splitlines()
     ends = [i for i, x in enumerate(lines) if x.strip() == "---"][:2]
     if ends[:1] != [0] or len(ends) == 1:
-        return {}, "no frontmatter (its first line and a later one ---)"
-    if any(x.strip() for x in lines[ends[1] + 1:]):
-        return {}, "text after its frontmatter"
+        return {}, "no frontmatter (its first line and a later one ---); fix: open and close it with --- lines, as role-overlay.template.md"
+    after = [x.strip() for x in lines[ends[1] + 1:] if x.strip()]
+    if after:
+        return {}, (f"text after its frontmatter: {after[0]!r}; fix: delete every line after the closing ---, "
+                    "or make it a comment inside the frontmatter (a line opening with #)")
     values: dict[str, str] = {}
     for line in lines[1:ends[1]]:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         k, sep, v = line.partition(":")
         if not sep:
-            return {}, f"{line.strip()!r} is no `key: value` line"
+            return {}, f"{line.strip()!r} is no `key: value` line; fix: write it as `key: value`, or open it with #"
         values[k.strip()] = v.strip().strip('"')
     return values, ""
 

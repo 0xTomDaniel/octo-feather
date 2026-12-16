@@ -508,6 +508,35 @@ covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr
 [demo."roles#acceptance-overlay-template"]
 covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/code-reviewer.md", "extensions/skills-loaded.ts", "extensions/web-servers.ts", "role-overlay.template.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/edge.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
 
+# Proven by its tagged test tests/gate/kit/test_role_overlay.py::test_overlay_refuses_body (an implementer overlay holding text after its frontmatter: herdr-spawn
+# --role implementer over the testkit's Herdr stand-in exits 65 and pi-role agents/implementer.md -p exits 1, each
+# naming the overlay file, that text and the fix, no tab created and no agent started): no command, the gate's capture
+# of that test is the record. Covers: the launch's commands, the overlay's loader and schema, the item's own files.
+[demo."roles#acceptance-overlay-refuses-body"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", "agents/implementer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py"]
+
+# Proven by its tagged test tests/gate/kit/test_role_overlay.py::test_overlay_refuses_key (an implementer overlay setting tools: herdr-spawn
+# --role implementer over the testkit's Herdr stand-in exits 65 and pi-role agents/implementer.md -p exits 1, each
+# naming the overlay file, the key and the fix, no tab created and no agent started): no command, the gate's capture
+# of that test is the record. Covers: the launch's commands, the overlay's loader and schema, the item's own files.
+[demo."roles#acceptance-overlay-refuses-key"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", "agents/implementer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py"]
+
+# Proven by its tagged test tests/gate/kit/test_role_overlay.py::test_overlay_refuses_model (an implementer overlay setting a model outside the allowed list: herdr-spawn
+# --role implementer over the testkit's Herdr stand-in exits 65 and pi-role agents/implementer.md -p exits 1, each
+# naming the overlay file, the model and the fix, no tab created and no agent started): no command, the gate's capture
+# of that test is the record. Covers: the launch's commands, the overlay's loader and schema, the item's own files.
+[demo."roles#acceptance-overlay-refuses-model"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", "agents/implementer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py"]
+
+# Proven by its tagged test tests/gate/kit/test_role_overlay.py::test_overlay_family (a code reviewer overlay setting an
+# anthropic model, the implementer's family; then, that overlay gone, the implementer's own overlay setting an openai
+# model: herdr-spawn --role code-reviewer exits 65 each time, naming the overlay file that set the model and saying the
+# reviewer must use a different family, no tab created and no agent started): no command, the gate's capture of that
+# test is the record. Covers: the launch's commands, the overlay's loader and schema, the item's own files.
+[demo."roles#acceptance-overlay-family"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", "agents/code-reviewer.md", "agents/implementer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py"]
+
 # Proven by its tagged test tests/gate/kit/test_spawn_skills.py::test_no_skill_leak (the real herdr-spawn --role
 # implementer from a supervisor's pane over the testkit's Herdr, real Pi on the pane argv it handed Herdr, read through
 # the testkit provider's first request: exactly implementer.md's skills, none of those planted in ~/.pi/agent/skills and
