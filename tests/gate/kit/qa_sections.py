@@ -1579,7 +1579,7 @@ def host_skill(s: Scratch) -> None:
         planted.append(p)
     # a dir no sweep may open (mode 000), below the top two levels: find reports it, exit 1, and the
     # run still passes (a dir the judge cannot list holds nothing it can read). In a dot dir of HOME,
-    # as killfind: HOME's src, holding the kit, is masked whole (#1784), so no sweep walks a tree there
+    # as killfind: no sweep walks a tree under HOME's src (masks: octo-feather-qc-sandbox --help, step S)
     locked = q.home / ".work" / "lockbox" / "inner"
     locked.mkdir(parents=True)
     locked.chmod(0)
