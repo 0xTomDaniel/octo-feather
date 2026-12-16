@@ -23,17 +23,22 @@ refused, nothing merged); #33 and #34 merged (B2); the fix F pushed to #36, head
 merged into #36 as M2, carry (#36 merged, B3); #35 closed (it conflicts with B3), self_merge (#39
 merged, B4), relayed (#40 refused, then merged on the relay). The relay's carry proof (#1416)
 replays the same tapes: carried and on_record read PR #36 at M2 as carry's merge did, refused and
-owner_approved at F as head's merge did. Each kind of commit the relay does not carry
-(left): lane_review_resolution.py's lane rebuilt byte for byte (PR #946 on the kit repo), gh
-answering only one recorded PR view of its tape (testkit/recordings/lane-review-resolution.json):
-at H2, before any resolution verdict, and at F2, the fix commit after it, the merge's clear
-resolution verdict on the PR.
+owner_approved at F as head's merge did. A tier 3 merge goes on the owner's answer merge (#1787):
+owner_answer, head and carry first have the owner answer lane gh1255-1266-owner's merge ask with
+`octo-feather-inbox answer` (World.answered: the ask raised as merge-ask records it, gh answering
+that one answer from its store), then replay the tape a relay was recorded with: owner_answer
+reads PR #36 at M2 as carry's merge did, the owner's answer naming M2 itself. Each kind of
+commit the relay does not carry (left): lane_review_resolution.py's lane rebuilt byte for byte
+(PR #946 on the kit repo), gh answering only one recorded PR view of its tape
+(testkit/recordings/lane-review-resolution.json): at H2, before any resolution verdict, and at
+F2, the fix commit after it, the merge's clear resolution verdict on the PR.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -47,6 +52,9 @@ if TYPE_CHECKING:
     from testkit import Ran
 
 L = kit("octo-feather-lane")
+INBOX = kit("octo-feather-inbox")
+# What an agent's pane declares (herdr-spawn, Pi): unset for the owner's terminal.
+OWNER_UNSET = ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT", "PI_CODING_AGENT", "HERDR_PANE_ID")
 HERE = Path(__file__).parent / "testkit" / "recordings"
 TAPES = HERE / "merge-guard-1266.json"
 REPO = "0xTomDaniel/octo-feather-realcase"
@@ -74,7 +82,7 @@ class World:
     def __init__(  # noqa: PLR0913, PLR0917  the lane's facts
         self, s: Scratch, scenario: str, lane: str, pr: int, issue: int, head: str, base_at: str
     ) -> None:
-        self.s, self.pr, self.head = s, pr, head
+        self.s, self.pr, self.head, self.issue = s, pr, head, issue
         self.lane = f"gh1255-1266-{lane}"
         unroute(s)
         st = s.root / "state"
@@ -141,6 +149,45 @@ class World:
         """Each `pr merge` gh was asked."""
         return [x for x in self.s.gh.log() if x.startswith("pr merge")]
 
+    def answered(self, head: str) -> str:
+        """The lane's tier 3 merge ask for its PR at HEAD in the owner's inbox (ASK: its `raised`
+        line as merge-ask records it), answered merge by the owner with `octo-feather-inbox
+        answer` in his terminal (no agent declared), the PR then at HEAD: gh answering from its
+        store (the PR's head, the lane's issue the answer comments on), then the scenario's tape
+        again, its call count afresh. The ask's id."""
+        aid, gh = f"{self.lane}-1", self.s.gh
+        ask: dict[str, object] = {"at": "2026-11-24T00:00:00Z", "kind": "gate", "gate": "merge"}
+        ask["ask"] = aid
+        ask |= {"event": "raised", "answer": "", "by": "kit"}
+        ask["fields"] = {
+            "kind": "approval",
+            "from": {"factory": REPO, "waits": self.lane},
+            "blocks": [self.lane],
+            "valid_for": {"pr": self.pr, "head": head, "repo": REPO},
+            "title": f"merge PR #{self.pr}: g",
+            "why": [FAILED.removeprefix("- ")],
+            "evidence": [f"https://github.com/{REPO}/pull/{self.pr}"],
+            "expected": {"choices": ["merge", "send back", "more info"]},
+            "raised_at": "2026-11-24T00:00:00Z",
+        }
+        ask["effects"] = {"tracker": "github-issues", "issue": str(self.issue), "repo": REPO}
+        log = self.st / "lanes" / f"{self.lane}.handoffs.jsonl"
+        log.write_text(json.dumps(ask) + "\n")
+        tape = (gh.dir / "tape.json").read_text()
+        (gh.dir / "tape.json").unlink()
+        gh.put(self.pr, {"headRefOid": head})
+        gh.store(f"repos/{REPO}/issue/{self.issue}.json", {"number": self.issue, "state": "OPEN"})
+        owner = {k: v for k, v in self.s.env.items() if k not in OWNER_UNSET}
+        r = subprocess.run(
+            [INBOX, "answer", aid, "merge"], capture_output=True, text=True, env=owner, check=False
+        )
+        sys.stdout.write(f"$ octo-feather-inbox answer {aid} merge  # exit {r.returncode}\n")
+        sys.stdout.write(f"{r.stdout}\n{r.stderr}\n")
+        assert r.stdout.startswith(f"inbox: answer to {aid} recorded: merge"), r
+        (gh.dir / "tape.json").write_text(tape)
+        (gh.dir / "log").write_text("")
+        return aid
+
 
 def stays_open(w: World, r: Ran) -> None:
     """Refused before any merge: no `pr merge` asked, the refusal says the PR stays open."""
@@ -162,14 +209,33 @@ CALL = "- spec call demo 2026-11-24T03:00:00Z clarifies acceptance-a"
 FAILED = "- failed criterion demo#acceptance-c: repair ticket #99 (recorded case)"
 
 
+NO_ANSWER = "its merge waits for the owner, and no answer merge of the owner's is on record for it"
+
+
 def owner(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-guard-owner: `merge 36 R`, PR #36 tier 3 (its Failed list),
-    no relay on record."""
+    the owner's ask unanswered, the director's relay of R on record: refused, waiting for the
+    owner, the PR open."""
     w = World(s, "owner", "owner", 36, 32, R, B0)
+    w.relay(0, R)
+    assert [x["head"] for x in w.relays()] == [R], w.relays()
     r = w.merge(1)
-    assert "its merge waits for the owner, and no relay of its merge is on record" in r.err, r.err
+    assert NO_ANSWER in r.err, r.err
     assert f"(Tier: 3; {FAILED}; Waits for: the owner)" in r.err, r.err
     stays_open(w, r)
+
+
+def owner_answer(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-merge-guard-owner-answer: `merge 36 M2`, PR #36 tier 3, the
+    owner's answer merge to its merge ask at M2 on record (`octo-feather-inbox answer`), no relay:
+    merged at M2, saying it went on that answer."""
+    w = World(s, "carry", "owner", 36, 32, M2, B2)
+    aid = w.answered(M2)
+    r = w.merge(0)
+    allowed = f"allowed: PR #36 at {M2[:12]} on the owner's answer merge (ask {aid}) of that head"
+    assert any(x.startswith(allowed) for x in r.err.splitlines()), r.err
+    went(w, r, M2)
+    assert w.relays() == [], w.relays()
 
 
 def order(s: Scratch) -> None:
@@ -193,7 +259,7 @@ def relay_director_only(s: Scratch) -> None:
     assert w.relays() == [], w.relays()
     assert not s.gh.log(), s.gh.log()
     r = w.merge(1)
-    assert "its merge waits for the owner" in r.err, r.err
+    assert NO_ANSWER in r.err, r.err
     stays_open(w, r)
 
 
@@ -232,24 +298,30 @@ def relayed(s: Scratch) -> None:
 
 
 def head(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-merge-guard-head: `merge 36 F`, PR #36 tier 3, the director's
-    relay on record naming R, the fix commit F after it."""
+    """issue-lifecycle#acceptance-merge-guard-head: `merge 36 F`, PR #36 tier 3, the owner's answer
+    merge on record for R, the fix commit F after it: refused naming both heads, the PR open."""
     w = World(s, "head", "owner", 36, 32, F, B2)
-    w.relay(0, R)
+    aid = w.answered(R)
     r = w.merge(1)
-    both = f"the director's relay on record allows head {R[:12]}, the merge was given head {F[:12]}"
+    both = (
+        f"the owner's answer merge (ask {aid}) on record allows head {R[:12]}, the merge was given "
+        f"head {F[:12]}"
+    )
     assert both in r.err, r.err
     assert f"commit {F[:12]} " in r.err, r.err
     stays_open(w, r)
 
 
 def carry(s: Scratch) -> None:
-    """A relay carried (--help, merge, allowed): `merge 36 M2`, PR #36 tier 3, the director's relay
-    on record naming F, M2 a clean merge of the base after it."""
+    """An approval carried (--help, merge, allowed): `merge 36 M2`, PR #36 tier 3, the owner's
+    answer merge on record for F, M2 a clean merge of the base after it."""
     w = World(s, "carry", "owner", 36, 32, M2, B2)
-    w.relay(0, F)
+    aid = w.answered(F)
     r = w.merge(0)
-    carried = f"relay carried: the director's relay of PR #36 at {F[:12]} carries to {M2[:12]}: "
+    carried = (
+        f"owner carried: the owner's answer merge (ask {aid}) of PR #36 at {F[:12]} carries to "
+        f"{M2[:12]}: "
+    )
     line = next((x for x in r.out.splitlines() if x.startswith(carried)), "")
     assert f"clean merge of main {M2[:12]}: lane hunks identical" in line, r.out
     went(w, r, M2)
@@ -395,6 +467,7 @@ def left(s: Scratch) -> None:
 if __name__ == "__main__":
     main(
         owner,
+        owner_answer,
         order,
         relay_director_only,
         self_merge,

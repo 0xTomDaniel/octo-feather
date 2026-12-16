@@ -13,6 +13,7 @@ from lane_merge_guard import (
     on_record,
     order,
     owner,
+    owner_answer,
     owner_approved,
     refused,
     relay_director_only,
@@ -27,6 +28,11 @@ SOURCE = "tests/gate/kit/lane_merge_guard.py"
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-owner", source=SOURCE)
 def test_merge_guard_owner(case: Case) -> None:
     case(owner)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-owner-answer", source=SOURCE)
+def test_merge_guard_owner_answer(case: Case) -> None:
+    case(owner_answer)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-order", source=SOURCE)

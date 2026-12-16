@@ -45,7 +45,8 @@ raise_review's.
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
 `find(asks, id)`, `choices(ask)`, `head_moved(ask)`, `raise_question(...)`, `raise_review(...)`,
 `raise_merge(...)`, `notices(lane, ...)`, `answer_words(...)`, `answer_choice(...)`,
-`answer_ruling(...)` (the director's ruling read as merge), `dismiss(id)`,
+`answer_ruling(...)` (the director's ruling read as merge), `merge_answers(lane, pr)` (the
+answers merge the merge command proves a tier 3 merge by), `dismiss(id)`,
 `more_info(id, words)`, `explain(id, text)`, `reply(id, text)`, `read(id, answer)`, `now()` (the
 clock ages are read against). An ask's `expected` answer is one flat form (ADR 0037):
 `{"words": true}` (the owner's words), `{"link": URL}` (taken on the page URL opens, as a spec
@@ -704,6 +705,42 @@ def raise_merge(pr: int, head: str, why: list[str], evidence: list[str], deny: l
         for a in earlier:  # one open ask per PR: the later head's
             _withdraw(a, f"replaced by {aid}")
         return Raised(Ask(aid, lane, "merge", fields, effects), new=True, pane=pane)
+
+
+@dataclass(frozen=True)
+class MergeAnswer:
+    """The owner's answer merge on a merge ask, as on record: the ASK's id, the full HEAD it holds
+    for, its time AT, and HOW it came (picked by the owner, or his words read)."""
+
+    ask: str
+    head: str
+    at: str
+    how: str
+
+
+def merge_answers(lane: str, pr: int) -> tuple[list[MergeAnswer], list[str]]:
+    """Each merge answer on lane LANE's merge asks for PR, oldest first, and the notes of asks()
+    (a log unread): the record the merge command proves a tier 3 merge by (issue-lifecycle
+    #gates-merge-guard-owner). Read from the record alone: an answer checked its head when given
+    (answer_choice, read, answer_ruling)."""
+    found, notes = asks()
+    out = list[MergeAnswer]()
+    for a in found:
+        v, said = _valid(a), a.answer
+        head = said.get("head")
+        if (
+            a.lane == lane
+            and a.gate == "merge"
+            and a.state == "answered"
+            and said.get("answer") == "merge"
+            and v is not None
+            and v.pr == pr
+            and isinstance(head, str)
+        ):
+            out.append(
+                MergeAnswer(a.id, head.lower(), str(said.get("at", "")), str(said.get("how")))
+            )
+    return sorted(out, key=lambda m: m.at), notes
 
 
 def choices(a: Ask) -> list[str]:
