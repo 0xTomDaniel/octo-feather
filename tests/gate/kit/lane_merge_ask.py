@@ -781,11 +781,21 @@ def no_ci(s: Scratch) -> None:
     assert r.err.startswith("Gate time"), f"an unreadable tree aborted the ask: {r.err}"
 
 
+def _run(state: str, conclusion: str | None, i: int = 2) -> dict[str, object]:
+    """A check run named check, ID I, in STATE with CONCLUSION."""
+    return {"id": i, "name": "check", "status": state, "conclusion": conclusion}
+
+
+# J's runs as ci_status_only leaves them: its latest check run passed, an earlier one skipped
+# while the PR was a draft (ci_status_chain starts from them)
+J_RUNS = [_run("completed", "success", 3), _run("completed", "skipped", 1)]
+
+
 def ci_status_only(s: Scratch) -> None:
     """issue-lifecycle#acceptance-ci-status-only (the rule: #lanes-one-head): check SKIPPED on
     qc's commit H; J's CI carried by the Judged proof, or refused: missing, pending, skipped or
-    red on J, no proof, or H the judged head itself (PR #608 at d0e4381); a judged head itself
-    status-only carries from the nearest commit below it with a run (gh1692, #1704)."""
+    red on J (PR #608 at d0e4381). The rest: ci_status_chain (the scenario split in two items,
+    each within the CPU budget, quality #acceptance-test-cpu-budget)."""
     ln = Lane(s)
     j, h = ln.j, ln.h
     skip = (
@@ -793,25 +803,31 @@ def ci_status_only(s: Scratch) -> None:
         "Judged proof,"
     )
 
-    def run(state: str, conclusion: str | None, i: int = 2) -> dict[str, object]:
-        return {"id": i, "name": "check", "status": state, "conclusion": conclusion}
-
     ln.runs(j, [])
     ln.bad(f"{skip} and {j[:12]} has no check run", SKIPPED)
-    ln.runs(j, [run("in_progress", None)])
+    ln.runs(j, [_run("in_progress", None)])
     ln.bad(f"{skip} and pending on {j[:12]}: check in_progress", SKIPPED)
-    ln.runs(j, [run("completed", "failure")])
+    ln.runs(j, [_run("completed", "failure")])
     ln.bad(f"{skip} and failing on {j[:12]}: check failure", SKIPPED)
-    ln.runs(j, [run("completed", "skipped")])  # J's own run skipped (a draft PR)
+    ln.runs(j, [_run("completed", "skipped")])  # J's own run skipped (a draft PR)
     ln.bad(f"{skip} and skipped on {j[:12]} too: CI never ran there", SKIPPED)
     # the demo: J's latest check run passed (an earlier one skipped while the PR was a draft)
-    ln.runs(j, [run("completed", "success", 3), run("completed", "skipped", 1)])
+    ln.runs(j, J_RUNS)
     ln.setpr(SKIPPED)
     out = ln.ask().out
     carried = f"- check: skipped on {h[:12]}; success on {j[:12]}, the judged head"
     assert carried in out.splitlines(), f"a status-only head did not pass on J's CI: {out}"
     read = f"api repos/{{owner}}/{{repo}}/commits/{j}/check-runs"
     assert any(read in x for x in s.gh.log()), f"J's check runs not read: {s.gh.log()}"
+
+
+def ci_status_chain(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-ci-status-only, after ci_status_only (J's runs as it leaves
+    them): no Judged proof, or H the judged head itself, refused; a judged head itself
+    status-only carries from the nearest commit below it with a run (gh1692, #1704)."""
+    ln = Lane(s)
+    j, h = ln.j, ln.h
+    ln.runs(j, J_RUNS)
     # a code commit C between J and the status-only head S: no Judged proof, nothing carries
     c = ln.change(h, "fix: y", text="fix")
     sh = ln.empty(c, f"qc: built acceptance-a acceptance-b (judged {j[:12]})")
@@ -843,7 +859,7 @@ def ci_status_only(s: Scratch) -> None:
     at = [SKIPPED, pr_head(q, subject), verdict_says(f"Head: {j}", f"Head: {h}")]
     o = {"head": q[:12], "judged": proof, "rows": ln.rows(h[:9])}
     ln.runs(h, [])
-    ln.runs(j, [run("completed", "success")])
+    ln.runs(j, [_run("completed", "success")])
     ln.setpr(*at, **o)
     out = ln.ask().out
     carried = f"- check: skipped on {q[:12]}; success on {j[:12]}, below the judged head {h[:12]}"
@@ -1223,6 +1239,7 @@ if __name__ == "__main__":
         single_gaps,
         no_ci,
         ci_status_only,
+        ci_status_chain,
         current_head_checks,
         current_head_identity,
         full_pass,
