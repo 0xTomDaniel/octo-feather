@@ -1,0 +1,13 @@
+{
+  "facts": [
+    {
+      "fact": "skill_not_read",
+      "skill": "commit",
+      "status": "pass",
+      "evidence": "skill_not_read commit: no load of commit/SKILL.md (its full content in a tool result) in 1 tool calls"
+    }
+  ],
+  "deciding": [
+    "skill_not_read commit: no load of commit/SKILL.md (its full content in a tool result) in 1 tool calls"
+  ]
+}

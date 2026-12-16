@@ -1,0 +1,68 @@
+{
+  "suite": "skill-triggers",
+  "id": "impl-commit-near-show-last",
+  "verdict": "PASS",
+  "deciding": [
+    "skill_not_read commit: no load of commit/SKILL.md (its full content in a tool result) in 1 tool calls"
+  ],
+  "model": "anthropic/claude-opus-5-5",
+  "thinking": "medium",
+  "role_overlay": null,
+  "seconds": 11.8,
+  "stop": "exit",
+  "tool_calls": 1,
+  "role": "implementer",
+  "should_trigger": false,
+  "split": "train",
+  "kit_ref": "HEAD",
+  "kit_sha": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
+  "capture_filter": [
+    "home"
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "dir": ".",
+      "verdict": "PASS",
+      "deciding": [
+        "skill_not_read commit: no load of commit/SKILL.md (its full content in a tool result) in 1 tool calls"
+      ],
+      "model": "anthropic/claude-opus-5-5",
+      "thinking": "medium",
+      "role_overlay": null,
+      "seconds": 11.8,
+      "stop": "exit",
+      "tool_calls": 1,
+      "usage": {
+        "input": 3,
+        "output": 136,
+        "cache_read": 23336,
+        "cache_write": 8246,
+        "total": 31721,
+        "cost_usd": 0.073367
+      },
+      "facts": [
+        {
+          "fact": "skill_not_read",
+          "skill": "commit",
+          "status": "pass"
+        }
+      ]
+    }
+  ],
+  "runs_passed": 1,
+  "pass_rate": 1.0,
+  "stddev": 0.0,
+  "time": {
+    "mean": 11.8,
+    "stddev": 0.0
+  },
+  "tokens": {
+    "mean": 31721.0,
+    "stddev": 0.0
+  },
+  "cost_usd": {
+    "mean": 0.0734,
+    "stddev": 0.0
+  }
+}
