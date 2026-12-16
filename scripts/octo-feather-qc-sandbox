@@ -77,8 +77,10 @@ Setup (this process, outside the judge's namespaces):
      home (HOME and each dir under /home, whatever HOME and XDG_STATE_HOME the run got): the agent runtimes' skill
      folders (~/.claude/skills, ~/.codex/skills, ~/.agents, Pi's skills/, not carved back), the vendored-skill cache
      (not carved back), the state dir's entries but this run's live records, a home's own folders holding no
-     path the run keeps (another home holding none: whole), its repos as HOME's (the proof's own line for
-     them), another home's uv cache the run does not use; a kept git dir's octo-feather/ store (parity kits), each
+     path the run keeps (another home holding none: whole), each folder holding one masked whole too, the kept
+     paths there and its repos bound back on it (so a repo or worktree made there after setup, a lane start
+     under ~/src, is hidden by construction; the proof's own line for them, #1784), its repos as HOME's (the
+     proof's own line for them), another home's uv cache the run does not use; a kept git dir's octo-feather/ store (parity kits), each
      untracked entry of the kit's .agents/skills and the spend writer's view of them. Those named masks are what is
      cheaper to mask whole than to walk. Then a pre-run sweep on the host masks each folder holding a SKILL.md left
      visible outside the allowed places and the exceptions (a global or npm user-prefix package's skill folders, a
@@ -108,8 +110,8 @@ Inner (`inner` mode, srt's command, the caller's uid, no capabilities; the judge
   7. starts the one fresh per-run Herdr server inside the PID namespace; pre-run proof: one ok/FAIL line per check on
      stderr and QC_FD_PROOF; any FAIL exits 66 (a mise tool not installed: 6b, judged from the worktree's and the
      kit's own mise config as scripts/octo-feather-mise-install --list names them; a repo masked at setup and gone
-     since, no such path, counts hidden, named gone in its line; an eval run's skill sweep, sweep()); then go to the
-     recorder
+     since, no such path, counts hidden, named gone in its line; an eval run's home folders masked whole, each
+     listing no name but what is bound back on it; an eval run's skill sweep, sweep()); then go to the recorder
   8. {"judge": "started"} on QC_FD_POST, then the judge runs, its argv read from the run config, never on srt's,
      bwrap's or this process's command line (#1498: a judge's `pkill -f` on a word of its task or facts killed the
      sandbox) (stdout passes through, stderr to the QC_FD_ERR pipe; PYTHONPYCACHEPREFIX an empty per-run dir, so
@@ -1039,7 +1041,8 @@ def setup(judge: list[str]) -> NoReturn:
     # #acceptance-eval-no-host-skill), in every home: HOME and each dir under /home, whatever HOME and
     # XDG_STATE_HOME this run was given (a scratch HOME leaves the caller's real one readable otherwise). In each: its
     # repos masked as HOME's are; its own folders (non-dot entries) that hold no path the run keeps masked whole (a
-    # home other than HOME holding none: the whole home); the agent runtimes' skill folders and its
+    # home other than HOME holding none: the whole home), each that holds one masked whole with what it must show
+    # bound back (tmask, below); the agent runtimes' skill folders and its
     # octo-feather state dir's entries (but this run's live records and state dir); in a home other than HOME, its
     # vendored-skill cache, uv's cache and Pi's skills/ too (HOME's: masked with the cache dir and Pi's dir, S), each
     # unless the run uses it ("uses": a path the run keeps, or the target of a link on its PATH). Then a kept git
@@ -1047,6 +1050,9 @@ def setup(judge: list[str]) -> NoReturn:
     # masks cheaper to name whole than to walk; every other skill folder is found and masked by the pre-run sweep
     # (S), and the proof's sweep (7) fails on any it could not mask.
     emask: list[str] = []
+    tmask: list[
+        tuple[str, list[str], list[str]]
+    ] = []  # a home's folders masked whole, as rmask below: (folder, its bound-back paths, their names there)
     need: list[str] = []  # the paths the run keeps (an eval run's)
     homes = [HM]
     if evalm:
@@ -1120,6 +1126,22 @@ def setup(judge: list[str]) -> NoReturn:
             for m in emask
             if not any(within(m, r) for r in repos) or any(within(m, b) for b in back)
         ]
+        # a home's own folder holding a path the run keeps (HOME's src holding the kit under test, the worktree)
+        # masked whole too, only what it must show bound back on it: the kept paths there but those inside a repo,
+        # and its repos, each then masked as a repo (#1784). A repo or worktree made under it after setup is in no
+        # list and hidden by construction; the repo masks alone were a list taken here.
+        for h in homes:
+            for e in entries(h, dots=False):  # a folder kept whole (a PATH dir) stays shown whole
+                if h in emask or not kept_in(e) or e in need:
+                    continue
+                rs = [r for r in repos if within(r, e)]
+                bs = {
+                    k
+                    for k in need
+                    if within(k, e) and not any(within(k, r) for r in rs) and os.path.lexists(k)
+                } | set(rs)
+                bs = {b for b in bs if not any(b != o and within(b, o) for o in bs)}
+                tmask.append((e, sorted(bs), sorted({b[len(e) + 1 :].split("/")[0] for b in bs})))
     repos.sort()
     rmask: list[
         tuple[str, list[str], list[str]]
@@ -1352,7 +1374,8 @@ def setup(judge: list[str]) -> NoReturn:
     # Every other repo's mask is made here too, never by srt: a repo removed (a peer lane's teardown) after srt stat'ed
     # it and before bubblewrap mounted its mask stopped the sandbox (bwrap: Can't mkdir, #1587); one gone before its
     # mask here has nothing left to hide, and the self-check counts it gone since setup.
-    for r, bs, _ in rmask:
+    # A home's folders masked whole (tmask) first: the repos in them are masked on their binds.
+    for r, bs, _ in [*tmask, *rmask]:
         if not bs:
             try:
                 mount("tmpfs", r, "tmpfs", 0, "mode=755")
@@ -1369,6 +1392,8 @@ def setup(judge: list[str]) -> NoReturn:
                     continue  # inside a path bound back here (recursive): already shown, maybe read-only (#1636)
                 rel = b[len(r) + 1 :]
                 src = f"/proc/self/fd/{rf}/{rel}"
+                if b in hid and not os.path.lexists(src):
+                    continue  # a repo gone since setup: nothing to show; its own mask below counts it gone
                 if os.path.isdir(src):
                     os.makedirs(f"{r}/{rel}", exist_ok=True)
                 else:
@@ -1473,8 +1498,20 @@ def setup(judge: list[str]) -> NoReturn:
         roots = [f"/{e}" for e in sorted(os.listdir("/")) if e not in ("proc", "sys", "dev", "tmp")]
         roots += [HM, KUT, *(b for _, bs, _ in rmask for b in bs), *allow_r, *ro_binds]
         roots = [os.path.realpath(r) for r in roots if not within(r, SCR)]
+
+        def hidden(d: str, bs: list[str]) -> list[str]:
+            """The dirs under D a home's folder mask hides: each beside the way to a path BS binds back."""
+            out: list[str] = []
+            for x in entries(d):
+                if any(within(b, x) for b in bs) and not any(within(x, b) for b in bs):
+                    out += hidden(x, bs)
+                elif not any(within(x, b) for b in bs):
+                    out.append(x)
+            return out
+
+        unseen = [x for e, bs, _ in tmask for x in hidden(e, bs)]
         try:
-            found, nd = skill_walk(roots, {*deny, *hid}, UC)
+            found, nd = skill_walk(roots, {*deny, *hid, *unseen}, UC)
         except SweepIncompleteError as e:
             die(f"pre-run skill sweep incomplete: {e}: {', '.join(e.pending[:20])}")
         cls = skill_class(
@@ -1639,6 +1676,7 @@ def setup(judge: list[str]) -> NoReturn:
         "qa": QA,
         "masked": masked,
         "repos": [[r, "/".join(nm)] for r, _, nm in rmask],
+        "tops": [[e, "/".join(nm)] for e, _, nm in tmask],
         "homes": homes,
         "kview": kview,
         "pyc": f"{SCR}/pyc",
@@ -2628,6 +2666,24 @@ def inner(cfgp: str) -> NoReturn:
     else:
         say(
             f"ok   other repos: none under {HM} (git repos up to 3 levels down, dot-dirs aside); {vis}"
+        )
+    tl: list[str] = []
+    tbad: list[str] = []
+    tops: list[tuple[str, str]] = c["tops"]
+    for e, nmn in tops:  # an eval run's home folders masked whole (#1784)
+        try:
+            shows = set(os.listdir(e))
+        except OSError as x:
+            shows = {str(x)}
+        if not shows <= set(nmn.split("/")):  # a repo gone since setup shows on none
+            tbad.append(f"{e} shows [{' '.join(sorted(shows))}]")
+        tl.append(f"{e} [{nmn.replace('/', ' ')}]")
+    if tl:
+        check(
+            not tbad,
+            f"home folders masked whole (an eval run): {len(tl)}, each a tmpfs mask listing only the paths the run keeps there and its git repos, each repo masked as above (a repo or worktree made there since setup is in none)"
+            + (f" (NOT: {' '.join(tbad)})" if tbad else "")
+            + f": {', '.join(tl)}",
         )
     if c["robinds"]:
         check(not any(touchable(f"{p}/.w") for p in c["robinds"]), "extra binds read-only")
