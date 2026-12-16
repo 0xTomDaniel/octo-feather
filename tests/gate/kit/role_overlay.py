@@ -9,6 +9,12 @@ agents/implementer.md -p`) both send their first request to the testkit's model 
 overlay's thinking level and the role file's model; herdr-spawn's and pi-role's stderr each say
 that value and the overlay file.
 
+read_as_text (roles#acceptance-overlay-applies, review round 2): `pi-role --json
+agents/implementer.md` with the implementer's overlay setting `thinking: off`, a level YAML would
+read as false: its args carry --thinking off and its stderr names it. Then an overlay whose first
+key is YAML's null and whose second is tools: nothing from it in the args (the role file's
+thinking and tools), and its stderr says it is not applied.
+
 template (roles#acceptance-overlay-template): the kit copy's role-overlay.template.md copied
 unchanged as the code reviewer's overlay; a code reviewer started in a tab sends the role file's
 model and thinking level, and herdr-spawn's stderr names no overlay value.
@@ -18,13 +24,14 @@ tab_headless_same.py's."""
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from tab_headless_same import bench, provider, tab
-from testkit import Scratch, main, tool_homes
+from testkit import ROOT, Scratch, main, tool_homes
 from testkit.edge import PiRequest, first_request
 
 if TYPE_CHECKING:
@@ -80,6 +87,36 @@ def applies(s: Scratch) -> None:
         srv.wait()
 
 
+def args_of(s: Scratch, role: str) -> tuple[list[str], str]:
+    """`pi-role --json agents/ROLE.md` from an empty dir: its args and its stderr."""
+    cwd = s.root / "cwd"
+    cwd.mkdir(exist_ok=True)
+    ran = s.run([str(ROOT / "scripts" / "pi-role"), "--json", str(ROOT / "agents" / f"{role}.md")],
+                cwd=cwd)  # fmt: skip
+    sys.stdout.write(f"pi-role --json stderr: {ran.err}\n")
+    return cast("list[str]", json.loads(ran.out)["args"]), ran.err
+
+
+def flag(args: list[str], name: str) -> str:
+    return args[args.index(name) + 1]
+
+
+def read_as_text(s: Scratch) -> None:
+    role = "implementer"
+    s.env |= tool_homes()  # pi-role reads the overlay with the kit's uv (scripts/box_config.py)
+    f = overlay(s, role)
+    own, said = args_of(s, role)  # no overlay yet: the role file's launch
+    assert not said, said
+    f.write_text("---\nthinking: off\n---\n")
+    args, err = args_of(s, role)
+    assert flag(args, "--thinking") == "off", args
+    assert re.search(rf"thinking off\b.*{re.escape(str(f))}", err), err
+    f.write_text("---\nnull: rejected\ntools: bad\n---\n")
+    args, err = args_of(s, role)
+    assert args == own, f"an overlay with a null key changed the launch: {args}"
+    assert f"role overlay {f} not applied" in err, err
+
+
 def template(s: Scratch) -> None:
     role = "code-reviewer"
     kit, world, target = bench(s)
@@ -101,4 +138,4 @@ def template(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(applies, template)
+    main(applies, read_as_text, template)
