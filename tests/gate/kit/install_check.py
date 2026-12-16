@@ -766,9 +766,9 @@ def model_probes(b: Box) -> None:
     FAILED; each with its users and the fix, the key never printed nor on a command line."""
     px = Proxy(b)
     assert shutil.which("pi", path=px.path) == str(px.mbin / "pi"), "stub pi is not first on PATH"
-    ra, ro = roles("anthropic/claude-opus-5-5"), roles("openai/gpt-6.1-sol")
+    ra, ro = roles("anthropic/claude-opus-5-5"), roles("openai/gpt-6.3-astra")
     why = (
-        "the role files no longer name anthropic/claude-opus-5-5 and openai/gpt-6.1-sol, or name "
+        "the role files no longer name anthropic/claude-opus-5-5 and openai/gpt-6.3-astra, or name "
         f"the judgment model {px.judge}: update this test"
     )
     assert ra, why
@@ -788,7 +788,7 @@ def model_probes(b: Box) -> None:
         f"{out.text} {calls}"
     )
     assert out.has(f"model  anthropic/claude-opus-5-5 ok (roles {ra})"), why
-    assert out.has(f"model  openai/gpt-6.1-sol ok (roles {ro})"), why
+    assert out.has(f"model  openai/gpt-6.3-astra ok (roles {ro})"), why
     assert out.has(f"model  {px.judge} ok ({JWHO})"), why
     assert sum(c.startswith("-p --mode json ") for c in calls) == 2, why
     assert sum(" -p /octo-feather-bench " in c for c in calls) == 1, why
@@ -807,7 +807,7 @@ def bad_keys(px: Proxy, ra: str, ro: str) -> None:
         f"the model proxy issued for provider anthropic in {agent}/models.json "
         f"(providers.anthropic.apiKey) {EXACT}, {RERUN}"
     ), why
-    assert out.has(f"model  openai/gpt-6.1-sol ok (roles {ro})"), why
+    assert out.has(f"model  openai/gpt-6.3-astra ok (roles {ro})"), why
     px.keys(ISSUED, PROXY, ISSUED + "\n")
     out = px.probe(1)
     assert out.has(
@@ -820,7 +820,7 @@ def bad_keys(px: Proxy, ra: str, ro: str) -> None:
     px.keys(ISSUED, UNREACHABLE, ISSUED)
     out = px.probe(1)
     assert out.has(
-        f"model  openai/gpt-6.1-sol UNREACHABLE (Connection error.) for roles {ro}; the model "
+        f"model  openai/gpt-6.3-astra UNREACHABLE (Connection error.) for roles {ro}; the model "
         f"proxy for provider openai did not answer: check this box reaches {UNREACHABLE} "
         f"({agent}/models.json, providers.openai.baseUrl) and the proxy is up, {RERUN}"
     ), f"proxy not answering: no UNREACHABLE line with roles and fix: {out.text}"
