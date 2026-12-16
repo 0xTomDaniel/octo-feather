@@ -10,8 +10,9 @@ adopt PANE ROLE NAME (herdr-spawn's step, before agent start): PANE's shell adop
 octo-feather-agent-PANE-<hex>.scope, waited until active, with ROLE's out-of-memory preference
 (#1557: its oom_score_adj on every member, the scope's OOMPolicy=continue; what each means:
 herdr-comms SKILL.md, Spawn an agent), and ROLE, the agent's NAME and its start time written on its
-cgroup (ROLE_ATTR, NAME_ATTR, STARTED_ATTR), where octo-feather-scratch reads them for its memory
-reservations and holders (its --help, Memory admission; #1621). Exit 0 scoped, or unscoped on macOS;
+cgroup (ROLE_ATTR, NAME_ATTR, STARTED_ATTR; COVER too, spawned in a run's tree), where
+octo-feather-scratch reads them for its memory reservations and holders (its --help, Memory
+admission; #1621, #1707). Exit 0 scoped, or unscoped on macOS;
 69 the Linux refusal, busctl's own error, the preference or the labels not set, and the need on
 stderr; 76 Herdr's answer malformed; Herdr's own exit when it fails. Closing the tab is the
 caller's.
@@ -75,6 +76,10 @@ BOUND = "user.octo-feather.agent"
 # started (seconds since the epoch), written by adopt.
 ROLE_ATTR, NAME_ATTR = "user.octo-feather.role", "user.octo-feather.name"
 STARTED_ATTR = "user.octo-feather.started"
+# The extended attribute on a kit scope's cgroup, agent or run, naming the run scope (its cgroup
+# path) whose tree started it, written as it starts (runs_above): what reserves for it
+# (octo-feather-scratch --help, Memory admission; #1707).
+COVER = "user.octo-feather.run"
 ENVELOPE = {"id", "result"}
 # Herdr 0.9.5 PaneInfo: its fields, and the required ones.
 PANE_FIELDS = {
@@ -323,6 +328,34 @@ def agent_scope(pid: int, pane: str = r"[^/]+") -> str | None:
     return path if mine in path and own else None
 
 
+def runs_above(pid: int) -> list[str]:
+    """The run scopes (their cgroup paths) PID and its ancestors run in, under this user's own
+    manager, nearest first: the runs whose tree PID is in (octo-feather-scratch --help, Memory
+    admission); [] with none, or no /proc (macOS)."""
+    out: list[str] = []
+    mine = f"/user@{os.getuid()}.service/"
+    while pid > 1:
+        try:
+            lines = Path(f"/proc/{pid}/cgroup").read_text().splitlines()
+            stat = Path(f"/proc/{pid}/stat").read_text()
+        except OSError:
+            break
+        path = next((x[3:] for x in lines if x.startswith("0::")), "")
+        if mine in path and RUN_SCOPE.fullmatch(path.rsplit("/", 1)[-1]) and path not in out:
+            out.append(path)
+        pid = int(stat.rsplit(")", 1)[1].split()[1])  # its parent (proc(5), stat field 4)
+    return out
+
+
+def cover(cg: str, run: str) -> str:
+    """The kit scope at cgroup CG recorded as started in run RUN's tree (COVER): '' or why not."""
+    try:
+        os.setxattr(f"/sys/fs/cgroup{cg}", COVER, run.encode())
+    except OSError as e:
+        return f"{COVER} on {cg.rsplit('/', 1)[-1]}: {e}"
+    return ""
+
+
 def bind(run: str, agent: str) -> str:
     """The run scope at cgroup RUN recorded as bound to the agent scope at cgroup AGENT, where
     agent_scope reads it with no manager (BOUND): '' or why not."""
@@ -448,7 +481,8 @@ def start_scope(unit: str, pids: list[int], extra: tuple[tuple[str, ...], ...] =
 
 def sweep(pid: int, pane: str, unit: str, adj: int, labels: tuple[str, str, str]) -> int:
     """ADJ on every member of UNIT, PID's new scope (any forked before PID had it), and LABELS,
-    its role, name and start time, on its cgroup; 0, or the refusal."""
+    its role, name and start time, on its cgroup, with the run whose tree spawned it (COVER) when
+    one did; 0, or the refusal."""
     cg = scope_of(pid, pane) or ""
     try:
         pids = Path(f"/sys/fs/cgroup{cg}/cgroup.procs").read_text().split() if cg else []
@@ -460,11 +494,13 @@ def sweep(pid: int, pane: str, unit: str, adj: int, labels: tuple[str, str, str]
     if not cg.endswith(f"/{unit}"):
         return 0
     try:
-        for attr, v in zip((ROLE_ATTR, NAME_ATTR, STARTED_ATTR), labels, strict=True):
+        pairs = [*zip((ROLE_ATTR, NAME_ATTR, STARTED_ATTR), labels, strict=True)]
+        for attr, v in pairs + [(COVER, r) for r in runs_above(os.getpid())[:1]]:
             os.setxattr(f"/sys/fs/cgroup{cg}", attr, v.encode())
     except OSError as e:
         sys.stderr.write(
-            f"herdr-spawn: could not write {ROLE_ATTR}, {NAME_ATTR}, {STARTED_ATTR} on {unit}"
+            f"herdr-spawn: could not write {ROLE_ATTR}, {NAME_ATTR}, {STARTED_ATTR}, {COVER}"
+            f" on {unit}"
             f" ({e}); not started unlabelled, or octo-feather-scratch's memory admission could not"
             " reckon it\n"
         )

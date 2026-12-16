@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Integration test for scripts/check-roles and pi-role's refusal of a bad role file, each fault in its own run: a role
 # listing codemode (#175, roles#fm-tools), a role file not in ROLES (#829), an extension that is no file name in
-# extensions/ (roles#fm-extensions), a key pi-role does not honour (roles#acceptance-unknown-key). Moved out of
+# extensions/ (roles#fm-extensions), a key pi-role does not honour (roles#acceptance-unknown-key), the code reviewer
+# in the implementer's model family (roles#acceptance-family-guard), a skill the kit does not hold
+# (roles#acceptance-unresolved-skill), a model outside the allowed list (roles#acceptance-unknown-model); these four
+# through the gate's own check-roles recipe (the kit's justfile; `just check` failing on them: tests/gate-faults.sh). Moved out of
 # tests/pi-role.sh (#1323: each item under the per-test CPU budget). Run by `just check`.
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
@@ -32,8 +35,26 @@ for bad in missing.ts ../extensions/results-on-wake.ts; do
   if (cd "$t/gh1" && "$t/kit/scripts/pi-role" --json "$t/kit/agents/supervisor.md" >/dev/null 2>"$t/pr"); then echo "check-roles test: pi-role launched with extensions: $bad" >&2; exit 1; fi
   grep -qF "extension '$bad' is no file in" "$t/pr" || { echo "check-roles test: pi-role did not name $bad: $(cat "$t/pr")" >&2; exit 1; }
 done
-sed 's/^extensions: .*/extensions: results-on-wake.ts\nbogus: x/' "$kit/agents/supervisor.md" > "$t/kit/agents/supervisor.md"
-if "$t/kit/scripts/check-roles" >/dev/null 2>"$t/cr"; then echo "check-roles test: check-roles passed an unknown key" >&2; exit 1; fi
-grep -qF 'agents/supervisor.md: field `bogus` is not one pi-role honours' "$t/cr" || { echo "check-roles test: check-roles did not name bogus: $(cat "$t/cr")" >&2; exit 1; }
 cp "$kit/agents/supervisor.md" "$t/kit/agents/supervisor.md"
-echo "check-roles: ok (#175 roles#fm-tools: a role listing codemode refused; #829 check-roles counts general-worker and refuses a stray role file; roles#fm-extensions: a missing or path extension refused by check-roles and pi-role; an unknown key still refused)"
+# The gate's check-roles recipe on the fixture kit: the kit's justfile (its root the fixture kit), and the gate-free
+# guard every just run evaluates first; called from outside that root (no mise lookup: the justfile's caller_path).
+ln -s "$kit/justfile" "$t/kit/justfile"; ln -s "$kit/scripts/check-gate-free" "$t/kit/scripts/check-gate-free"
+# fault ROLE SED WANT: ROLE's file changed by SED fails `just check-roles`, its message WANT naming the file and the
+# fault; the file is restored after.
+fault() {
+  sed "$2" "$kit/agents/$1.md" > "$t/kit/agents/$1.md"
+  set +e; out="$(cd "$t" && just --justfile "$t/kit/justfile" check-roles 2>&1)"; rc=$?; set -e
+  cp "$kit/agents/$1.md" "$t/kit/agents/$1.md"
+  [[ "$rc" != 0 ]] || { echo "check-roles test: just check-roles passed agents/$1.md with $2" >&2; exit 1; }
+  grep -qF -- "$3" <<<"$out" || { echo "check-roles test: just check-roles did not report: $3" >&2; echo "$out" >&2; exit 1; }
+}
+# roles#acceptance-unknown-key: a key pi-role does not honour.
+fault supervisor 's/^extensions: .*/extensions: results-on-wake.ts\nbogus: x/' 'agents/supervisor.md: field `bogus` is not one pi-role honours'
+# roles#acceptance-family-guard: the code reviewer on a model of the implementer's family (anthropic).
+fault code-reviewer 's|^model: .*|model: anthropic/claude-sonnet-5-5|' \
+  "agents/code-reviewer.md: model family equals implementer's; the reviewer must use a different family"
+# roles#acceptance-unresolved-skill: a skill no folder under .agents/skills/ holds.
+fault reflector 's/^skills: .*/skills: reflect, no-such-skill/' 'agents/reflector.md: skill `no-such-skill` not found under .agents/skills/'
+# roles#acceptance-unknown-model: a model outside the allowed list.
+fault reflector 's|^model: .*|model: openai/gpt-0-unlisted|' 'agents/reflector.md: model `openai/gpt-0-unlisted` not in the allowed list'
+echo "check-roles: ok (#175 roles#fm-tools: a role listing codemode refused; #829 check-roles counts general-worker and refuses a stray role file; roles#fm-extensions: a missing or path extension refused by check-roles and pi-role; just check-roles refuses an unknown key, the reviewer in the implementer's family, an unresolved skill, an unlisted model)"

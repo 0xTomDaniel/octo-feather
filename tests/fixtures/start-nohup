@@ -5,6 +5,7 @@ The FIFO is held until process exit, not merely until the invocation is recorded
 Python stdlib handles the handshake; pidfd is the real Linux process-exit API.
 """
 
+import errno
 import json
 import os
 import select
@@ -24,8 +25,10 @@ with Path(sys.argv[1]).open(encoding="utf-8") as stream:
 assert argv == [sys.argv[2], "reflect", "--director", "--due"], argv
 try:
     fd = os.pidfd_open(pid)
-except ProcessLookupError:
-    pass
+except OSError as error:
+    # ESRCH: already reaped. EINVAL: pidfd_open found the pid mid-reap (Linux 6.12, #1705).
+    if error.errno not in (errno.ESRCH, errno.EINVAL):
+        raise
 else:
     try:
         assert select.select([fd], [], [], 10)[0], "nohup fixture still alive"

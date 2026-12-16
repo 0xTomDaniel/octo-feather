@@ -454,12 +454,13 @@ class Snapshot:
     order: Order | None = None
     # the head proof, the carried checks, the full pass and the gate time (#1150): the lane's
     # GIT facts, the full pass's GATE facts, the gate time's TREND, each None when not read (no
-    # rule on it); RUNS, the judged head's check runs (check_runs) or why they are unread, None
-    # when not read (none)
+    # rule on it); RUNS, the check runs (check_runs) of the judged head and of each commit below
+    # it through qc's status-only commits (qc_chain), each (sha, runs), or why they are unread,
+    # None when not read (none)
     git: Git | None = None
     gate: Gate | None = None
     trend: Trend | None = None
-    runs: list[dict[str, object]] | Unread | None = None
+    runs: tuple[tuple[str, list[dict[str, object]]], ...] | Unread | None = None
     # the review rounds' chain (#1220, spec #lanes-one-head): FORK, git merge-base of the head
     # and the base, '' when not read
     fork: str = ""
@@ -632,8 +633,9 @@ def snapshot(  # noqa: PLR0913  each read's input, the command's reader among th
         prior=_prior_sets(head, fork, files, why) if files else None,
         review_log=_review_log(pr, repo, lanes),
     )
-    # the judged head's check runs: read only when a check skipped on the head and a Judged proof
-    # carries it (the rules' own judged head and proof, over the facts read above)
+    # the judged head's check runs, and each below it through qc's status-only commits: read only
+    # when a check skipped on the head and a Judged proof carries it (the rules' own judged head
+    # and proof, over the facts read above)
     a = _check(s)
     if a.judged_head and a.judged_head != head.lower():  # made stale at the judged head
         s = dataclasses.replace(s, stale=_stale_set(a.judged_head, pr_base(base_branch, base)))
@@ -646,8 +648,14 @@ def snapshot(  # noqa: PLR0913  each read's input, the command's reader among th
     if not a.judged_head or a.judged_head == head.lower():
         return s
     try:
-        runs: list[dict[str, object]] | Unread = check_runs(
-            a.judged_head, repo, "the judged head", err=_Unread
+        runs: tuple[tuple[str, list[dict[str, object]]], ...] | Unread = tuple(
+            (
+                c,
+                check_runs(
+                    c, repo, "below the judged head" if i else "the judged head", err=_Unread
+                ),
+            )
+            for i, c in enumerate(qc_chain(s.git or Git(""), a.judged_head))
         )
     except _Unread as e:
         runs = Unread(str(e))
@@ -2044,10 +2052,16 @@ def qc_status_only(k: Commit, status: frozenset[str]) -> bool:
 def qc_followed(g: Git, head: str) -> str:
     """The commit qc's status-only commits at the top of HEAD follow, the head qc judged (spec
     #lanes-one-head): HEAD itself when it is no such commit."""
-    c = head.lower()
+    return qc_chain(g, head)[-1]
+
+
+def qc_chain(g: Git, head: str) -> list[str]:
+    """HEAD, then each commit below it through qc's status-only commits, ending at the one they
+    follow (spec #lanes-one-head): [HEAD] when it is no such commit."""
+    c = [head.lower()]
     status = g.status if isinstance(g.status, frozenset) else frozenset[str]()
-    while (k := g.commits.get(c)) and len(k.parents) == 1 and qc_status_only(k, status):
-        c = k.parents[0].lower()
+    while (k := g.commits.get(c[-1])) and len(k.parents) == 1 and qc_status_only(k, status):
+        c.append(k.parents[0].lower())
     return c
 
 
@@ -2215,11 +2229,13 @@ def carried_checks(
     head: str,
     judged: str | None,
     proof: str | None,
-    runs: list[dict[str, object]] | Unread | None,
+    runs: tuple[tuple[str, list[dict[str, object]]], ...] | Unread | None,
 ) -> tuple[list[str], list[str]]:
     """(why each check skipped on HEAD fails, a line per one that passes; when a skipped check
     counts: spec issue-lifecycle #lanes-one-head). PROOF is the head proof's line for JUDGED to
-    HEAD, RUNS the judged head's check runs (None: none)."""
+    HEAD, RUNS the check runs of JUDGED and of each commit below it through qc's status-only
+    commits (None: none): a check carries from the nearest with a run not skipped (#1704), else
+    the last is named."""
     skipped = _skipped(rollup)
     h = head[:12]
     if not skipped:
@@ -2235,15 +2251,19 @@ def carried_checks(
         ], []
     if isinstance(runs, Unread):
         return [f"Checks: {runs.why}"], []
-    j = judged[:12]
     why: list[str] = []
     ok: list[str] = []
     for name in skipped:
         at = (
-            f"Checks: {name} skipped on head {h}, carried from the judged head {j} by the Judged "
-            "proof, and"
+            f"Checks: {name} skipped on head {h}, carried from the judged head {judged[:12]} by "
+            "the Judged proof, and"
         )
-        r = current_runs(runs or [], "name").get(name)
+        ran = [(c, current_runs(rs, "name").get(name)) for c, rs in runs or ((judged, []),)]
+        c, r = next(
+            ((c, r) for c, r in ran if r and str(r.get("conclusion") or "").lower() != "skipped"),
+            ran[-1],
+        )
+        j = c[:12]
         status = str((r or {}).get("status") or "").lower()
         concl = str((r or {}).get("conclusion") or "").lower()
         if r is None:
@@ -2267,7 +2287,11 @@ def carried_checks(
                 "pre-existing)"
             )
         else:
-            ok.append(f"- {name}: skipped on {h}; {concl} on {j}, the judged head")
+            below = f"below the judged head {judged[:12]} through qc status-only commits"
+            ok.append(
+                f"- {name}: skipped on {h}; {concl} on {j}, "
+                + ("the judged head" if c == judged.lower() else below)
+            )
     return why, ok
 
 
@@ -5173,6 +5197,30 @@ def ask_of(
     return s, check(s)
 
 
+def raise_owner_ask(s: Snapshot, a: Ask) -> None:
+    """A passing tier 3 ask S, A raised in the owner's inbox (inbox.raise_merge: its fields), one
+    line on stderr naming it, or why none was raised: the ask passes the same either way."""
+    import inbox  # noqa: PLC0415 (only a passing tier 3 ask raises)
+
+    verdict = field(a.section, "Review verdict")
+    calls = s.calls.added if isinstance(s.calls, Calls) else []
+    evidence = [verdict[1].strip("<>` ")] if verdict else []
+    evidence += [f"docs/specs/{slug}.calls.jsonl" for slug in dict.fromkeys(c.slug for c in calls)]
+    why = [r.text for r in a.tier.reasons] if a.tier else []
+    deny = [c.name for c in calls if not c.denied]
+    try:
+        r = inbox.raise_merge(s.pr, s.head, why, evidence, deny)
+    except Refuse as e:
+        print(f"inbox: no ask raised in the owner's inbox: {e}", file=sys.stderr)  # noqa: T201
+        return
+    where = "is in" if r.new else "is already in"
+    print(  # noqa: T201
+        f"inbox: merge ask {r.ask.id} (PR #{s.pr} at {s.head[:12]}) {where} the owner's inbox; "
+        f"who waits: lane {r.ask.lane}'s supervisor ({r.pane})",
+        file=sys.stderr,
+    )
+
+
 @no_traceback
 def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
     if "-h" in args or "--help" in args:  # its chunks of octo-feather-lane --help, in order
@@ -5276,6 +5324,8 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
     print(  # noqa: T201
         "\n" + "\n".join(a.order)
     )  # shown only, after the pass was decided above (spec #gates-merge-order)
+    if a.tier and a.tier.n >= OWNER_TIER:
+        raise_owner_ask(s, a)
     print(  # noqa: T201
         f"next: octo-feather-lane merge {pr} {head} (it merges, or names whom the merge waits for)",
         file=sys.stderr,
@@ -5302,7 +5352,8 @@ on Linear), and no other line closes a GitHub issue. The section, up to the next
   ## Merge ask
   Head: <sha>                     the PR's head H' (7+ hex prefix)
   Checks: <summary>               verified: every check on that head SUCCESS, none pending; a SKIPPED one only
-                                  as the judged head's green run, carried by the Judged proof (#lanes-one-head);
+                                  as the judged head's green run, or the nearest below it through qc status-only
+                                  commits (named), carried by the Judged proof (#lanes-one-head);
                                   none reported (an empty rollup, never a skipped check)
                                   passes only when both hold, else fails naming the one that does not or
                                   could not be read: the no-CI fact for that head (post-merge step 2), and
@@ -5407,6 +5458,13 @@ lines for the owner, its `class: declaration` lines (the class: docs/adr/0008 ru
 at merge): <n>` after it (how: spec issue-lifecycle #lanes-one-head), shown only (send it all with herdr-say --parent). Failure: each missing item
 with its fix on stderr, exit 1. A pass ends with `next: octo-feather-lane merge <PR> <head>` on stderr, outside
 what is sent: merge (below) decides whether it goes.
+A pass at tier 3 (below) also raises the ask in the owner's inbox, before that line, one line on
+stderr: `inbox: merge ask <id> (PR #<n> at <head12>) is in the owner's inbox; who waits: lane
+<lane>'s supervisor (<pane>)`, `is already in` for the same PR and head still open, or `inbox: no
+ask raised in the owner's inbox: <why>` (no open lane record with `pr = <PR>`, or one lacking its
+supervisor, issue or repository); the ask passes the same. Its fields and checks: scripts/inbox.py,
+raise_merge; the owner answers it with octo-feather-inbox (its --help). Only this command raises:
+merge and relay judge the ask without raising it.
 
 The tier (spec issue-lifecycle #gates-tiers, #gates-tier-relay): every ask is sorted into tier 1, 2 or 3, the
 highest any reason gives (no reason: 1), printed on a pass right after the section's lines, on stdout:
