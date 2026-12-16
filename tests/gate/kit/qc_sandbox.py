@@ -13,7 +13,9 @@ once each pass setup, neither removing a file the other holds on the shared /tmp
 skill sweeps read a dir removed during their walk as gone, the proof passing, and still fail it
 naming a tree find could not read (vanished); a merge remake holding the octo-status driver
 mid-run in the same worktree (git's `.merge_file_*` beside it) leaves the clean proof passing
-(merge_remake)."""
+(merge_remake); a Node CLI silent on stderr in a user's shell is silent under the sandbox too,
+its fetch still through srt's proxy (node_stderr); a Pi entry listed by the sandbox and gone
+before bwrap binds it keeps no run from starting, Pi's other entries still read (pi_entry_gone)."""
 
 from __future__ import annotations
 
@@ -32,7 +34,7 @@ import threading
 import time
 from pathlib import Path
 
-from testkit import ROOT, Scratch, kit, main, tool_homes
+from testkit import ROOT, Scratch, asked, kit, main, tool_homes
 
 SRT = "qc sandbox: ok   judge runs in the srt sandbox (@anthropic-ai/sandbox-runtime "
 
@@ -63,6 +65,37 @@ def by_hand(s: Scratch) -> None:
     assert not (s.home / "x").exists()
     assert not (r / "newfile").exists()
     assert s.git(r, "status", "--porcelain") == ""
+
+
+# A Node CLI that fetches twice and says nothing: a server of its own on loopback (srt's NO_PROXY
+# names it, so no proxy), then a host the sandbox refuses (in a user's shell .invalid resolves to
+# nothing); it exits 0 on the loopback answer, either way of the second.
+NODE_CLI = """
+const s = require("http").createServer((q, r) => r.end("ok"));
+s.listen(0, "127.0.0.1", async () => {
+  const b = await (await fetch(`http://127.0.0.1:${s.address().port}/`)).text();
+  await fetch("http://blocked.invalid/").catch(() => {});
+  s.close();
+  process.exitCode = b === "ok" ? 0 : 1;
+});
+"""
+
+
+def node_stderr(s: Scratch) -> None:
+    """A Node CLI printing nothing on stderr in a user's shell prints nothing under the sandbox
+    either (#1744: Node 22 warned UNDICI-EHPA there, the sandbox switching its env proxy on), and
+    its fetch still goes through srt's proxy: the refused host is one attempt-record entry. The
+    CLI's stderr comes on stdout, its exit after it."""
+    r = repo(s)
+    node = asked("mise", "which", "node")  # the kit's pinned Node, as a target's mise gives it
+    cmd = ["sh", "-c", f'{node} -e "$1" 2>&1 >/dev/null; echo "exit $?"', "sh", NODE_CLI]
+    user = s.run(cmd, cwd=r)
+    sys.stdout.write(f"user's shell: {user.out!r}\n")
+    assert user.out == "exit 0", user.out
+    ran = s.run([kit("octo-feather-qc-sandbox"), "--", *cmd], cwd=r, env=tool_homes())
+    sys.stdout.write(f"qc sandbox: {ran.out!r}\n")
+    assert ran.out == "exit 0", (ran.out, ran.err)
+    assert '"what": "connect blocked.invalid:80"' in ran.err, ran.err
 
 
 # A `which` that never answers for bwrap or socat (srt kills its `which` after 1 s and reads that as
@@ -295,14 +328,18 @@ def live_survivor(s: Scratch) -> None:
 def nested(s: Scratch) -> None:
     """The by-hand run inside a qc sandbox (a nested run, as a demo of the kit judging itself runs
     it): the inner proof passes, its live-record masks holding though the outer run's state dir is
-    its caller's (none shows an entry)."""
+    its caller's (none shows an entry); Pi's agent dir, carved back by the outer run, read by the
+    inner too."""
     r = repo(s)
+    pi = s.home / ".pi" / "agent"
+    pi.mkdir(parents=True)
+    (pi / "settings.json").write_text("pi-settings\n")
     sb = kit("octo-feather-qc-sandbox")
     ident = "-c user.name=t -c user.email=t@t"
     repo2 = f'cd "$(mktemp -d)" && git init -q && git {ident} commit -q --allow-empty -m x'
-    inner = f"{repo2} && {sb} -- echo inner-ran"
+    inner = f'{repo2} && {sb} -- sh -c "echo inner-ran; cat $HOME/.pi/agent/settings.json"'
     ran = s.run([sb, "--", "sh", "-c", inner], cwd=r, env=tool_homes())
-    assert "inner-ran" in ran.out, (ran.out, ran.err)
+    assert "inner-ran\npi-settings" in ran.out, (ran.out, ran.err)
     assert "qc sandbox: FAIL" not in ran.err, ran.err
     masked = re.findall(
         r"live records masked \((\d+) paths, (\d+) bytes or entries visible\)", ran.err
@@ -497,6 +534,53 @@ def merge_remake(s: Scratch) -> None:
     assert merged["criteria"] == {"x": built, "y": built}, merged
 
 
+# A `which` that, asked for srt's shell (its last lookup before it runs bwrap, its bind list made;
+# srt kills it after 1 s, so a shell script), says so on READY and waits for a line on GO, then is
+# the real `which`.
+HELD_WHICH = """#!/bin/sh
+[ "$*" = bash ] && echo held > {ready} && read _ < {go}
+exec {real} "$@"
+"""
+
+
+def pi_entry_gone(s: Scratch) -> None:
+    """Pi's transient models-store.json.lock (a dir, as Pi makes it) listed by the sandbox and
+    removed after srt made its bind list, before bwrap binds it (#1745: bwrap could not bind it,
+    the sandbox did not start): the run starts, and Pi's settings.json is still read."""
+    r = repo(s)
+    pi = s.home / ".pi" / "agent"
+    (pi / "models-store.json.lock").mkdir(parents=True)
+    (pi / "settings.json").write_text("pi-settings\n")
+    ready, go = s.home / "ready", s.home / "go"  # HOME: a path the run keeps
+    os.mkfifo(ready)
+    os.mkfifo(go)
+    w = s.bin / "which"
+    real = shutil.which("which", path="/usr/bin:/bin")
+    assert real is not None, "no which in /usr/bin or /bin to stand in front of"
+    w.write_text(HELD_WHICH.format(ready=ready, go=go, real=real))
+    w.chmod(0o755)
+    removed = threading.Event()
+    rd = os.open(ready, os.O_RDONLY | os.O_NONBLOCK)
+
+    def remove() -> None:
+        try:
+            if select.select([rd], [], [], 120)[0] and os.read(rd, 16) == b"held\n":
+                (pi / "models-store.json.lock").rmdir()
+                removed.set()
+                go.write_text("\n")
+        finally:
+            os.close(rd)
+
+    t = threading.Thread(target=remove, daemon=True)
+    t.start()
+    cmd = ["sh", "-c", 'echo inner-ran; cat "$HOME/.pi/agent/settings.json"']
+    ran = s.run([kit("octo-feather-qc-sandbox"), "--", *cmd], cwd=r, env=tool_homes())
+    t.join(5)
+    sys.stdout.write(f"lock removed before bwrap: {removed.is_set()}\n{ran.err}\n")
+    assert removed.is_set(), ran.err
+    assert ran.out == "inner-ran\npi-settings", (ran.out, ran.err)
+
+
 class _Ok(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self.send_response(200)
@@ -545,4 +629,6 @@ if __name__ == "__main__":
         same_session,
         vanished,
         merge_remake,
+        node_stderr,
+        pi_entry_gone,
     )

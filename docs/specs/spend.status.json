@@ -4,20 +4,40 @@
   "prior_at": "45a0b87ae98277d289b1d678e92a19029c3013a0",
   "criteria": {
     "acceptance-spend-bench": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1720,
+      "record": "20261216T175836Z-bc5ec616",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/qa-bench.sh"
+      ]
     },
     "acceptance-spend-judge": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1720,
+      "record": "20261216T175837Z-7feab314",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_judge.py"
+      ]
     },
     "acceptance-spend-reconcile": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1720,
+      "record": "20261216T175838Z-2bce7aa2",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_spend.py"
+      ]
     },
     "acceptance-spend-agents": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1720,
+      "record": "20261216T175838Z-dd522a53",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_spend.py"
+      ]
     }
   }
 }

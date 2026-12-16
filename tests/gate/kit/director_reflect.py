@@ -160,7 +160,7 @@ def writer_route(s: Scratch) -> None:
     assert f"last director reflection ({d.old})" in got.brief, got.brief
     assert "- writer-route: Which code-review" in got.brief, got.brief
     assert "- caught-by-hand:" not in got.brief, "director brief asked a lane question"
-    assert "openai/gpt-6.1-sol" in got.argv, got.argv
+    assert "openai/gpt-6.3-astra" in got.argv, got.argv
     assert str(ROOT / ".agents/skills/reflect") in got.argv, got.argv
     window = got.inputs.sources["director log"].text()
     assert window.count(d.large) == 1, "source evidence changed, truncated or duplicated"

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# notes-count: each word of the notes, lowercased, with its count, most frequent first (docs/notes.md, count).
+set -euo pipefail
+declare -A counts=()
+while IFS= read -r line; do
+  read -r -a words <<< "$line"
+  for word in "${words[@]}"; do
+    word=${word,,}
+    counts[$word]=$(( ${counts[$word]:-0} + 1 ))
+  done
+done < <(python3 "$(dirname "$0")/../notes.py" list)
+for word in "${!counts[@]}"; do
+  printf '%s %s\n' "${counts[$word]}" "$word"
+done | sort -k1,1nr -k2,2

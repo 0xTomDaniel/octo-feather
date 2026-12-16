@@ -3,6 +3,7 @@
 # #acceptance-resume-live-space): drives herdr-say and octo-feather-start with the fake herdr of
 # tests/fixtures/herdr-say/, a temp state dir per case. No real herdr, pi or state dir. Moved out of
 # tests/herdr-spawn.sh (#1308: each item under the per-test CPU budget). Run by `just check`.
+# criterion: comms#acceptance-resume-live-space
 set -euo pipefail
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT

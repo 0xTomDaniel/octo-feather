@@ -131,7 +131,9 @@ if call["heavy"]:
     while holder():
         time.sleep(0.2)
     print("lever: heavy slot: wait ended", flush=True)
-rc, logs = plan.get("exit", 0), tempfile.mkdtemp(prefix="parity-" + case + "-")
+# its log dir in the world, as the real lever's sits in its kept root: a unit has no TMPDIR (#1709)
+logs = tempfile.mkdtemp(prefix="parity-" + case + "-", dir=Path(os.environ["LEVER_LOG"]).parent)
+rc = plan.get("exit", 0)
 if rc == 2:
     sys.stderr.write("lever: refused: (a) on the clean tree the old test did not run scripts/x")
     sys.stderr.write(" (exit 1)\\n")

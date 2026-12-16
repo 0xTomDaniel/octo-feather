@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 import pytest
 from lane_merge_ask import (
+    ci_status_chain,
     ci_status_only,
     current_head_checks,
     current_head_identity,
@@ -49,21 +50,29 @@ def test_merge_ask_offline_gh(case: Case) -> None:
     case(offline_gh)
 
 
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-merge-ask-evidence",
+    "issue-lifecycle#acceptance-one-head",
+    source=SOURCE,
+)
 def test_merge_ask_passes(case: Case) -> None:
     case(merge_ask_passes)
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-evidence", source=SOURCE)
 def test_merge_ask_single_gaps(case: Case) -> None:
     case(single_gaps)
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-evidence", source=SOURCE)
 def test_merge_ask_no_ci(case: Case) -> None:
     case(no_ci)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-ci-status-only", source=SOURCE)
-def test_merge_ask_ci_status_only(case: Case) -> None:
-    case(ci_status_only)
+@pytest.mark.parametrize("scenario", [ci_status_only, ci_status_chain])  # one item each: CPU budget
+def test_merge_ask_ci_status_only(case: Case, scenario: Case) -> None:
+    case(scenario)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-ci-status-only", source=SOURCE)
@@ -89,6 +98,7 @@ def test_merge_ask_help_alone(case: Case) -> None:
     case(help_alone)
 
 
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-ask-no-criterion", source=SOURCE)
 def test_merge_ask_no_criterion_lane(case: Case) -> None:
     case(no_criterion_lane)
 

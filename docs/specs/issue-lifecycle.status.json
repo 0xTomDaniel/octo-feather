@@ -1,6 +1,6 @@
 {
   "spec": "issue-lifecycle.spec.html",
-  "accepted_commit": "3c504a590d92338746336ee07ad2d2f778c6c567",
+  "accepted_commit": "61daa5f6426fbe4fe3027d71541256dff11a4e72",
   "criteria": {
     "acceptance-kickoff-refuses": {
       "status": "planned",
@@ -9,8 +9,8 @@
     "acceptance-spec-pr": {
       "status": "built",
       "pr": 1380,
-      "record": "20261212T001245Z-54cef870",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261215T215802Z-5f0c9447",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
       "tests": [
         "tests/gate/kit/spec_pr.py"
       ]
@@ -36,29 +36,29 @@
     "acceptance-revision-preserve": {
       "status": "built",
       "pr": 1190,
-      "record": "20261212T002128Z-22f82fca",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T181018Z-3df29895",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": []
     },
     "acceptance-revision-remove": {
       "status": "built",
       "pr": 1190,
-      "record": "20261212T002130Z-6132b889",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T181019Z-7424c2d1",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": []
     },
     "acceptance-revision-repeat": {
       "status": "built",
       "pr": 1190,
-      "record": "20261212T002131Z-a5cb30f1",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T181020Z-badea3d1",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": []
     },
     "acceptance-revision-invalid": {
       "status": "built",
       "pr": 1190,
-      "record": "20261212T002133Z-7ae4d669",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T181022Z-1a75544b",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": []
     },
     "acceptance-chat-not-acceptance": {
@@ -78,14 +78,19 @@
       "pr": null
     },
     "acceptance-status-check": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261215T215835Z-a233f622",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
+      "tests": [
+        "tests/gate-faults.sh"
+      ]
     },
     "acceptance-status-record": {
       "status": "built",
       "pr": 1432,
-      "record": "20261206T224611Z-4bf03118",
-      "commit": "3b1a066ca274a5b67b256075265be5aab546b381",
+      "record": "20261215T215836Z-ff48e165",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
       "tests": [
         "tests/spec-status-record.sh"
       ]
@@ -93,8 +98,8 @@
     "acceptance-status-rows-merge": {
       "status": "built",
       "pr": 1500,
-      "record": "20261208T164308Z-574a008a",
-      "commit": "95bf8d2e1b39257576dd0d125f5d65bc203510a7",
+      "record": "20261215T215836Z-609d2d2a",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
       "tests": [
         "tests/gate/kit/test_spec_status_merge.py"
       ]
@@ -102,8 +107,8 @@
     "acceptance-status-rows-refuse": {
       "status": "built",
       "pr": 1500,
-      "record": "20261208T164309Z-bbeef3a1",
-      "commit": "95bf8d2e1b39257576dd0d125f5d65bc203510a7",
+      "record": "20261215T215837Z-1b06e02e",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
       "tests": [
         "tests/gate/kit/test_spec_status_merge.py"
       ]
@@ -111,8 +116,8 @@
     "acceptance-status-rows-prove": {
       "status": "built",
       "pr": 1500,
-      "record": "20261209T001510Z-b5887e2c",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "record": "20261216T175719Z-8d9a35e2",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/merge_ask_status_rows.py"
       ]
@@ -120,8 +125,8 @@
     "acceptance-status-rows-hand": {
       "status": "built",
       "pr": 1500,
-      "record": "20261209T001511Z-ea221a03",
-      "commit": "b540c377904d082d7ed256a3c1752847df4951b4",
+      "record": "20261216T175720Z-15da3e81",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/merge_ask_status_rows.py"
       ]
@@ -131,14 +136,19 @@
       "pr": null
     },
     "acceptance-tracer-tickets": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261216T175720Z-7a81c334",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_tickets.py"
+      ]
     },
     "acceptance-ticket-skills": {
       "status": "built",
       "pr": 1233,
-      "record": "20261209T024808Z-bccafc9e",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261216T181023Z-84ee480c",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": []
     },
     "acceptance-pilot-alone": {
@@ -148,21 +158,27 @@
     "acceptance-pilot-pr": {
       "status": "built",
       "pr": 882,
-      "record": "20261212T001246Z-ec930032",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175721Z-0161690a",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/lane-pilot-pr.sh"
       ]
     },
     "acceptance-one-head": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261216T175721Z-c689d346",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_merge_ask.py",
+        "tests/gate/kit/lane_merge_ask_hunks.py"
+      ]
     },
     "acceptance-one-head-hunks": {
       "status": "built",
       "pr": 1164,
-      "record": "20261212T001247Z-9cea8bcf",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175722Z-5e4c43ed",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_ask_hunks.py"
       ]
@@ -170,8 +186,8 @@
     "acceptance-qc-interim": {
       "status": "built",
       "pr": 880,
-      "record": "20261210T234302Z-22d04991",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261216T175722Z-dbbde1c7",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/test_qc_one_execution.py"
       ]
@@ -181,18 +197,28 @@
       "pr": null
     },
     "acceptance-integrate-conflict": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261216T015403Z-120079fe",
+      "commit": "9e33bcc9f01a1d56595825075618f692d3426ab4",
+      "tests": [
+        "tests/gate/kit/integrate_identity.py"
+      ]
     },
     "acceptance-integrate-red": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1712,
+      "record": "20261212T021216Z-80f0c5b9",
+      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
+      "tests": [
+        "tests/gate/kit/test_integrate_slot.py"
+      ]
     },
     "acceptance-integrate-fast": {
       "status": "built",
       "pr": 546,
-      "record": "20261209T024032Z-f3de6d37",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261212T021224Z-ae6d3637",
+      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
       "tests": [
         "tests/integrate.sh"
       ]
@@ -200,8 +226,8 @@
     "acceptance-integrate-checkpoint": {
       "status": "built",
       "pr": 546,
-      "record": "20261209T024033Z-62f73541",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261212T021225Z-35c4f016",
+      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
       "tests": [
         "tests/integrate.sh"
       ]
@@ -209,8 +235,8 @@
     "acceptance-pilot-full": {
       "status": "built",
       "pr": 546,
-      "record": "20261209T024033Z-1eabed5c",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261212T021225Z-f3ed59a5",
+      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
       "tests": [
         "tests/integrate.sh"
       ]
@@ -218,8 +244,8 @@
     "acceptance-brownfield-full": {
       "status": "built",
       "pr": 546,
-      "record": "20261209T024034Z-c1aa02a6",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261212T021226Z-e065d62b",
+      "commit": "2bab1f7779550fe849c86de42a7db3ec850fbb92",
       "tests": [
         "tests/integrate.sh"
       ]
@@ -227,8 +253,8 @@
     "acceptance-merge-ask-full-proof": {
       "status": "built",
       "pr": 546,
-      "record": "20261212T001247Z-c4890652",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175723Z-7f1a5468",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_ask.py"
       ]
@@ -236,15 +262,15 @@
     "acceptance-merge-ask-gate-budget": {
       "status": "built",
       "pr": 546,
-      "record": "20261212T002135Z-a221e4a0",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T181024Z-eab3d0cc",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": []
     },
     "acceptance-ci-alongside": {
       "status": "built",
       "pr": 608,
-      "record": "20261212T001248Z-6cf151c7",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175724Z-15d20c6d",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_ci_start.py"
       ]
@@ -252,8 +278,8 @@
     "acceptance-ci-status-only": {
       "status": "built",
       "pr": 608,
-      "record": "20261212T001248Z-d157fbf0",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175724Z-809410ff",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_ask.py",
         "tests/gate/kit/lane_resolved_qc.py"
@@ -262,8 +288,8 @@
     "acceptance-review-resolution": {
       "status": "built",
       "pr": 608,
-      "record": "20261212T001249Z-1977730f",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175724Z-f3bf55b1",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_resolved_qc.py",
         "tests/gate/kit/lane_review_resolution.py"
@@ -272,8 +298,8 @@
     "acceptance-review-wrapper-clean": {
       "status": "built",
       "pr": 1342,
-      "record": "20261212T001249Z-0616ee7d",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175725Z-6a5aee5d",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_review_wrapper.py"
       ]
@@ -281,8 +307,8 @@
     "acceptance-review-wrapper-resolved": {
       "status": "built",
       "pr": 1342,
-      "record": "20261212T001250Z-c640c58b",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175725Z-d4ebbae6",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_review_wrapper.py"
       ]
@@ -290,34 +316,44 @@
     "acceptance-review-wrapper-refused": {
       "status": "built",
       "pr": 1342,
-      "record": "20261212T001250Z-e67526e8",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175726Z-894f40fa",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_review_wrapper.py"
       ]
     },
     "acceptance-merge-ask-evidence": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261216T175727Z-15c37e81",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_merge_ask.py"
+      ]
     },
     "acceptance-merge-ask-siblings": {
       "status": "built",
       "pr": 1164,
-      "record": "20261212T001250Z-87785fb0",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175727Z-7d50aa41",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_order.py"
       ]
     },
     "acceptance-merge-ask-no-criterion": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1719,
+      "record": "20261216T175727Z-da5c77a6",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_merge_ask.py"
+      ]
     },
     "acceptance-verdict-covers-lane": {
       "status": "built",
       "pr": 1223,
-      "record": "20261212T001251Z-3e803a94",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175728Z-537c95eb",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_verdict_rounds.py"
       ]
@@ -325,8 +361,8 @@
     "acceptance-declaration-check-shown": {
       "status": "built",
       "pr": 1223,
-      "record": "20261212T001251Z-8d7261fd",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175728Z-b717b37f",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_verdict_rounds.py"
       ]
@@ -334,8 +370,8 @@
     "acceptance-correction-replay-missing": {
       "status": "built",
       "pr": 1242,
-      "record": "20261212T001252Z-4e5996ce",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175729Z-2fa4b18b",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_correction_replay.py"
       ]
@@ -343,14 +379,14 @@
     "acceptance-correction-replay-shown": {
       "status": "built",
       "pr": 1242,
-      "record": "20261212T001252Z-2d93a36e",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175729Z-928b12f4",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_correction_replay.py"
       ]
     },
     "acceptance-merge-approved-head": {
-      "status": "prior",
+      "status": "planned",
       "pr": null
     },
     "acceptance-merge-linear": {
@@ -389,6 +425,34 @@
       "status": "planned",
       "pr": null
     },
+    "acceptance-call-adds-asked": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-ruled-no-ask": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-approved-tier": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-ask-denied": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-ask-replaced": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-ask-changed": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-call-ask-into-merge": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-call-many": {
       "status": "planned",
       "pr": null
@@ -398,12 +462,22 @@
       "pr": null
     },
     "acceptance-call-guard": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261215T215841Z-b67f91a5",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
+      "tests": [
+        "tests/gate-faults.sh"
+      ]
     },
     "acceptance-call-evidence": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1728,
+      "record": "20261215T215841Z-a068a375",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
+      "tests": [
+        "tests/gate-faults.sh"
+      ]
     },
     "acceptance-on-main": {
       "status": "prior",
@@ -429,15 +503,15 @@
     "acceptance-writer-route-lane": {
       "status": "built",
       "pr": 545,
-      "record": "20261212T002137Z-21c65000",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T181026Z-4b2a7a32",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": []
     },
     "acceptance-checkout-follows-main": {
       "status": "built",
       "pr": 1086,
-      "record": "20261212T001253Z-981daf02",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175730Z-0105a3de",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_post_merge.py"
       ]
@@ -445,8 +519,8 @@
     "acceptance-checkout-kept": {
       "status": "built",
       "pr": 1086,
-      "record": "20261212T001253Z-15b93deb",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175730Z-72cd9e8e",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_post_merge.py"
       ]
@@ -454,8 +528,8 @@
     "acceptance-stale-agents": {
       "status": "built",
       "pr": 1145,
-      "record": "20261212T001254Z-b11bfacd",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175731Z-258d56f5",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_stale.py"
       ]
@@ -463,8 +537,8 @@
     "acceptance-tier-one": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001255Z-0bb9c60c",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175731Z-b814987f",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_tier.py"
       ]
@@ -472,8 +546,8 @@
     "acceptance-tier-clarify": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001255Z-c0b4c02c",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175732Z-36c43e7f",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_calls.py"
       ]
@@ -481,8 +555,8 @@
     "acceptance-tier-optout-cleared": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001256Z-11fc2b2b",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175732Z-c9869e22",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_optout.py"
       ]
@@ -490,8 +564,8 @@
     "acceptance-tier-optout-uncleared": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001256Z-73bb55b1",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175733Z-828de81e",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_optout.py"
       ]
@@ -499,8 +573,8 @@
     "acceptance-tier-adds": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001256Z-f98c8bf7",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175733Z-f0610a4e",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_calls.py"
       ]
@@ -508,8 +582,8 @@
     "acceptance-tier-weakens": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001257Z-af457c58",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175734Z-71e55627",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_calls.py"
       ]
@@ -517,8 +591,8 @@
     "acceptance-tier-interface-call": {
       "status": "built",
       "pr": 1501,
-      "record": "20261212T001257Z-bf819a9b",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175734Z-dc01fd91",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_interface.py",
         "tests/gate/kit/spec_status_interface.py"
@@ -527,8 +601,8 @@
     "acceptance-tier-ruled": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001258Z-137aed8a",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175735Z-4cbc41af",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_calls.py"
       ]
@@ -536,8 +610,8 @@
     "acceptance-ruling-posted": {
       "status": "built",
       "pr": 1610,
-      "record": "20261212T001258Z-f798d10c",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175735Z-b97bba57",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_ruling_post.py"
       ]
@@ -545,8 +619,8 @@
     "acceptance-ruling-post-refused": {
       "status": "built",
       "pr": 1610,
-      "record": "20261212T001258Z-76eb9e7c",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175736Z-30f6dc67",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_ruling_post.py"
       ]
@@ -554,8 +628,8 @@
     "acceptance-tier-ruling-unconfirmed": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001258Z-edd65343",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175736Z-c3a76927",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_calls.py"
       ]
@@ -563,8 +637,8 @@
     "acceptance-tier-failed": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001259Z-ce1761fc",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175737Z-6b499baa",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_tier.py"
       ]
@@ -572,8 +646,8 @@
     "acceptance-tier-owner-decision": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001259Z-a72136a5",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175738Z-08acc582",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_optout.py"
       ]
@@ -581,8 +655,8 @@
     "acceptance-tier-declaration": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001259Z-40b89139",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175738Z-63fead78",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_declaration.py"
       ]
@@ -590,8 +664,8 @@
     "acceptance-tier-code-owner": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001300Z-bf14804c",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175738Z-c2cd5914",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_code_owner.py"
       ]
@@ -599,8 +673,8 @@
     "acceptance-tier-highest": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001300Z-43ac66a7",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175739Z-2835d054",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_calls.py"
       ]
@@ -608,8 +682,8 @@
     "acceptance-tier-spec-pr": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001300Z-b4351565",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175739Z-81d9f397",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_tier.py"
       ]
@@ -680,8 +754,8 @@
     "acceptance-tier-self-merge": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001301Z-5db1c014",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175739Z-e4b1bb5c",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_guard.py"
       ]
@@ -689,8 +763,8 @@
     "acceptance-tier-order-waits": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001301Z-f262a01c",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175740Z-4903cf52",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_tier.py"
       ]
@@ -698,8 +772,8 @@
     "acceptance-tier-relayed": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001301Z-9d5062b4",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175740Z-af02d606",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_guard.py"
       ]
@@ -707,15 +781,17 @@
     "acceptance-tier-three-waits": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T002139Z-5c956670",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
-      "tests": []
+      "record": "20261216T175741Z-19bc1d3c",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/inbox_merge_ask.py"
+      ]
     },
     "acceptance-merge-guard-owner": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001302Z-44bb5e42",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175741Z-71a8270d",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_guard.py"
       ]
@@ -727,8 +803,8 @@
     "acceptance-merge-guard-order": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001302Z-ec0f9057",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175741Z-d3969b14",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_guard.py"
       ]
@@ -736,8 +812,8 @@
     "acceptance-merge-guard-qc-status": {
       "status": "built",
       "pr": 1472,
-      "record": "20261212T001302Z-c739ca4b",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175742Z-39e0d26d",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_relay_qc_status.py"
       ]
@@ -745,8 +821,8 @@
     "acceptance-merge-guard-resolution-carry": {
       "status": "built",
       "pr": 1610,
-      "record": "20261212T001303Z-be171604",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175742Z-9e11ffa5",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_relay_carry.py"
       ]
@@ -754,8 +830,8 @@
     "acceptance-merge-guard-resolution-refused": {
       "status": "built",
       "pr": 1610,
-      "record": "20261212T001303Z-f3bb6507",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175743Z-24b08223",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_relay_carry.py"
       ]
@@ -763,8 +839,8 @@
     "acceptance-merge-guard-repin": {
       "status": "built",
       "pr": 1610,
-      "record": "20261212T001304Z-43aa1fc3",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175743Z-edcf2f65",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_relay_carry.py"
       ]
@@ -772,8 +848,8 @@
     "acceptance-merge-guard-lane-merge": {
       "status": "built",
       "pr": 1610,
-      "record": "20261212T001304Z-43d73165",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175744Z-6b284b04",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_relay_carry.py"
       ]
@@ -781,8 +857,8 @@
     "acceptance-merge-guard-head": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001305Z-330aeb78",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175745Z-27feb090",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_guard.py"
       ]
@@ -790,8 +866,8 @@
     "acceptance-merge-relay-director-only": {
       "status": "built",
       "pr": 1269,
-      "record": "20261212T001305Z-fa4c6847",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175746Z-02e09015",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_guard.py"
       ]
@@ -799,8 +875,8 @@
     "acceptance-merge-digest": {
       "status": "built",
       "pr": 1357,
-      "record": "20261212T001305Z-3bd93197",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175746Z-be19dfd1",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_digest.py"
       ]
@@ -808,8 +884,8 @@
     "acceptance-merge-digest-veto": {
       "status": "built",
       "pr": 1357,
-      "record": "20261212T001306Z-1ccac0d4",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175747Z-2ecd4c44",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_veto.py"
       ]
@@ -817,8 +893,8 @@
     "acceptance-merge-starts-routine": {
       "status": "built",
       "pr": 1265,
-      "record": "20261212T001307Z-54ac24e4",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175749Z-4deb7760",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge.py"
       ]
@@ -826,8 +902,8 @@
     "acceptance-red-main-stops": {
       "status": "built",
       "pr": 1153,
-      "record": "20261212T001307Z-4cb102b6",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175750Z-027e73af",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -835,8 +911,8 @@
     "acceptance-no-main-ci-run": {
       "status": "built",
       "pr": 1640,
-      "record": "20261212T001308Z-055e819d",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175750Z-c983acf5",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -844,8 +920,8 @@
     "acceptance-archive-tears-down": {
       "status": "built",
       "pr": 1265,
-      "record": "20261212T001308Z-93b57e94",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175751Z-472ca7e2",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_archive_teardown.py"
       ]
@@ -853,8 +929,8 @@
     "acceptance-refresh-waits-run": {
       "status": "built",
       "pr": 1153,
-      "record": "20261212T001309Z-0f3f0a74",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175751Z-d7db0642",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_live_run.py"
       ]
@@ -862,8 +938,8 @@
     "acceptance-lane-start": {
       "status": "built",
       "pr": 1166,
-      "record": "20261212T001309Z-2462685a",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175752Z-67938899",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -871,8 +947,8 @@
     "acceptance-lane-start-files": {
       "status": "built",
       "pr": 1166,
-      "record": "20261212T001310Z-05157bb6",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175752Z-f15d65e6",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -880,8 +956,8 @@
     "acceptance-lane-start-sub-issue": {
       "status": "built",
       "pr": 1166,
-      "record": "20261212T001310Z-67a3620e",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175753Z-6072b741",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -889,8 +965,8 @@
     "acceptance-lane-start-exists": {
       "status": "built",
       "pr": 1166,
-      "record": "20261212T001311Z-a6091fc1",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175753Z-ba52bd44",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -898,8 +974,8 @@
     "acceptance-lane-start-rerun": {
       "status": "built",
       "pr": 1166,
-      "record": "20261212T001311Z-d534470f",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175754Z-3a5232f9",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -907,8 +983,8 @@
     "acceptance-lane-start-current-kit": {
       "status": "built",
       "pr": 1166,
-      "record": "20261212T001312Z-d4aebc9f",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175754Z-df142268",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_kit_refresh.py",
         "tests/gate/kit/lane_start.py"
@@ -917,8 +993,8 @@
     "acceptance-lane-start-kit-refreshed": {
       "status": "built",
       "pr": 1525,
-      "record": "20261212T001312Z-6a763017",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175755Z-6cddf792",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_kit_refresh.py"
       ]
@@ -926,8 +1002,8 @@
     "acceptance-lane-start-kit-env": {
       "status": "built",
       "pr": 1525,
-      "record": "20261212T001312Z-1e427b8c",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175755Z-d7692d01",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_kit_refresh.py"
       ]
@@ -935,8 +1011,8 @@
     "acceptance-kit-env-offline": {
       "status": "built",
       "pr": 1525,
-      "record": "20261210T234251Z-7ba9bd75",
-      "commit": "5d6bf7d6d21da83134599ed76081c074a7d784c4",
+      "record": "20261213T231541Z-f1470ed8",
+      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
       "tests": [
         "tests/gate/kit/kit_env_offline.py"
       ]
@@ -944,8 +1020,8 @@
     "acceptance-lane-start-usage": {
       "status": "built",
       "pr": 1359,
-      "record": "20261212T001313Z-f6ede043",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175756Z-5569f52b",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -953,8 +1029,8 @@
     "acceptance-lane-start-room": {
       "status": "built",
       "pr": 1359,
-      "record": "20261212T001313Z-ba51f03a",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175756Z-c592fabc",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -962,8 +1038,8 @@
     "acceptance-lane-start-parked": {
       "status": "built",
       "pr": 1668,
-      "record": "20261212T001314Z-730a44ea",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175757Z-4af3099d",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -971,8 +1047,8 @@
     "acceptance-lane-start-clear": {
       "status": "built",
       "pr": 1359,
-      "record": "20261212T001314Z-fd378ccc",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175757Z-e4f7bbf7",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -980,8 +1056,8 @@
     "acceptance-lane-start-unread": {
       "status": "built",
       "pr": 1359,
-      "record": "20261212T001315Z-f7116338",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175758Z-c910d479",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -989,8 +1065,8 @@
     "acceptance-lane-start-carried": {
       "status": "built",
       "pr": 1359,
-      "record": "20261212T001315Z-08d154d8",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175759Z-95357a7a",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -998,8 +1074,8 @@
     "acceptance-lane-start-usage-off": {
       "status": "built",
       "pr": 1455,
-      "record": "20261212T001316Z-5e2c692f",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175800Z-2f32ac4d",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -1007,8 +1083,44 @@
     "acceptance-lane-start-usage-off-ended": {
       "status": "built",
       "pr": 1455,
-      "record": "20261212T001316Z-f022999f",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175800Z-92505d99",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_start.py"
+      ]
+    },
+    "acceptance-lane-start-settings-file": {
+      "status": "built",
+      "pr": 1698,
+      "record": "20261216T175800Z-f0a0769a",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_start.py"
+      ]
+    },
+    "acceptance-lane-start-settings-template": {
+      "status": "built",
+      "pr": 1698,
+      "record": "20261216T175801Z-6c35ed5a",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_start.py"
+      ]
+    },
+    "acceptance-lane-start-settings-bad": {
+      "status": "built",
+      "pr": 1698,
+      "record": "20261216T175802Z-049271f5",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_start.py"
+      ]
+    },
+    "acceptance-lane-start-settings-logged": {
+      "status": "built",
+      "pr": 1698,
+      "record": "20261216T175802Z-6f5e71d7",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -1016,8 +1128,8 @@
     "acceptance-status-prior-init": {
       "status": "built",
       "pr": 1506,
-      "record": "20261212T001245Z-da2c7420",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261215T215803Z-e46549db",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
       "tests": [
         "tests/gate/kit/spec_pr.py"
       ]
@@ -1025,8 +1137,8 @@
     "acceptance-spec-pr-prior-counts": {
       "status": "built",
       "pr": 1506,
-      "record": "20261212T001246Z-e61853c4",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261215T215803Z-b7242da2",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
       "tests": [
         "tests/gate/kit/spec_pr.py"
       ]
@@ -1034,8 +1146,8 @@
     "acceptance-status-prior-revision": {
       "status": "built",
       "pr": 1506,
-      "record": "20261212T001246Z-10ea18ca",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261215T215804Z-c8b7cdaa",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
       "tests": [
         "tests/gate/kit/spec_pr.py",
         "tests/gate/kit/test_spec_status_prior.py"
@@ -1044,8 +1156,8 @@
     "acceptance-status-prior-check": {
       "status": "built",
       "pr": 1506,
-      "record": "20261209T024028Z-e733ada7",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261215T215839Z-6835ba81",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
       "tests": [
         "tests/gate/kit/test_spec_status_prior.py"
       ]
@@ -1053,8 +1165,8 @@
     "acceptance-status-prior-text": {
       "status": "built",
       "pr": 1506,
-      "record": "20261209T024029Z-443e3de0",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261215T215839Z-bdeee32f",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
       "tests": [
         "tests/gate/kit/test_spec_status_prior.py"
       ]
@@ -1062,8 +1174,8 @@
     "acceptance-status-prior-never-up": {
       "status": "built",
       "pr": 1506,
-      "record": "20261209T024029Z-32b64001",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261215T215839Z-33962a07",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
       "tests": [
         "tests/gate/kit/test_spec_status_prior.py"
       ]
@@ -1071,8 +1183,8 @@
     "acceptance-status-prior-set-built": {
       "status": "built",
       "pr": 1506,
-      "record": "20261209T024030Z-b017e6d1",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261215T215840Z-ac754a53",
+      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
       "tests": [
         "tests/gate/kit/test_spec_status_prior.py"
       ]
@@ -1080,8 +1192,8 @@
     "acceptance-prior-set-owner": {
       "status": "built",
       "pr": 1506,
-      "record": "20261212T001306Z-d9baca35",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175747Z-bd901a2c",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_merge_prior.py"
       ]
@@ -1089,10 +1201,110 @@
     "acceptance-digest-prior-count": {
       "status": "built",
       "pr": 1506,
-      "record": "20261212T001307Z-3f0c5d54",
-      "commit": "a1c8df40a94f42a691131b99e62033532836d500",
+      "record": "20261216T175748Z-76216d08",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_prior.py"
+      ]
+    },
+    "acceptance-finding-fields": {
+      "status": "built",
+      "pr": 1604,
+      "record": "20261216T175650Z-86ab9f10",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_verdict_findings.py"
+      ]
+    },
+    "acceptance-finding-kind-form": {
+      "status": "built",
+      "pr": 1604,
+      "record": "20261216T175650Z-e5b1d8e0",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_verdict_findings.py"
+      ]
+    },
+    "acceptance-finding-shadow": {
+      "status": "built",
+      "pr": 1604,
+      "record": "20261216T175651Z-52ebf70d",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_review_resolution.py",
+        "tests/gate/kit/lane_verdict_escape.py"
+      ]
+    },
+    "acceptance-finding-severe": {
+      "status": "built",
+      "pr": 1604,
+      "record": "20261216T175651Z-ae556939",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_verdict_severe.py"
+      ]
+    },
+    "acceptance-finding-follow-up": {
+      "status": "built",
+      "pr": 1604,
+      "record": "20261216T175652Z-10f182e0",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_verdict_severe.py"
+      ]
+    },
+    "acceptance-finding-recover-seen": {
+      "status": "built",
+      "pr": 1604,
+      "record": "20261216T175652Z-8154ae03",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_verdict_precondition.py"
+      ]
+    },
+    "acceptance-finding-round-count": {
+      "status": "built",
+      "pr": 1604,
+      "record": "20261216T175652Z-e796dbec",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_verdict_precondition.py"
+      ]
+    },
+    "acceptance-escape-scope": {
+      "status": "built",
+      "pr": 1604,
+      "record": "20261216T175653Z-4e8b32f0",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_verdict_escape.py"
+      ]
+    },
+    "acceptance-escape-clear": {
+      "status": "built",
+      "pr": 1604,
+      "record": "20261216T175653Z-a3ded82f",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_verdict_escape.py"
+      ]
+    },
+    "acceptance-escape-seen": {
+      "status": "built",
+      "pr": 1604,
+      "record": "20261216T175654Z-0e61f51f",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_verdict_escape.py"
+      ]
+    },
+    "acceptance-merge-ask-review-facts": {
+      "status": "built",
+      "pr": 1604,
+      "record": "20261216T175654Z-6d302b14",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "tests": [
+        "tests/gate/kit/lane_merge_review_facts.py"
       ]
     }
   },

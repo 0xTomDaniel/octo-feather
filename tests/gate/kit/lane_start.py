@@ -25,6 +25,15 @@ clone, so the lane branch must come from origin's main as fetched, not the check
            printing nameWithOwner null and an unknown field; issue-view printing a title that is no
            string (each edge validated before anything is made).
 
+Seam (ticket #1735, recorded before any test): roles#acceptance-supervise-layout-linear,
+`octo-feather-lane start`, the same Herdr stand-in, the testkit's Linear one (testkit/linear.py)
+and GitHub the real recording TAPE's `repo view` only, never the store.
+
+  linear_started  ENG-123 in a Linear target (its main's .octo-feather.toml): ENG-123 read from
+           Linear, no GitHub issue; Herdr shows workspace eng-123 holding one tab, supervisor, its
+           agent's cwd a worktree of the checkout on branch eng-123; the director's workspace w0
+           reads as before (clause map: the scenario's docstring).
+
 Seams (ticket #1156, recorded before any test): the same command and stand-ins.
 
   files    with --new TITLE --body-file FILE instead of a ticket (issue-lifecycle
@@ -200,6 +209,40 @@ usage_brake_off_until. They were `refused`'s tail, split off so each item keeps 
            line, not refused (OFF_CARRIED); the value bare, so no TOML: the file named unreadable
            and the key not read, usage_reserve's default (0.1) putting the carried course under
            the line. The key nowhere.
+
+Every room and usage line, and the room and usage refusals, name each setting's source
+(#1690): with no box file and no key in the scratch install's gate-budget.toml, `kit default
+(#lanes-start; none in <install>/gate-budget.toml)`; the fix to change a setting names the box
+file, ${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml (the scratch HOME's: testkit clears
+XDG_CONFIG_HOME).
+
+Seams (ticket #1690, recorded on it before any test): issue-lifecycle
+#acceptance-lane-start-settings-file, -template, -bad and -logged, `octo-feather-lane start`, the
+same Herdr stand-in and scratch Pi config and state, GitHub the real recording TAPE only (no gh
+store entry; each start of its issue, 1457), the route replaying the recording (CLEAR's reading,
+course 62%) unless named, the box file in the scratch config dir:
+
+  settings_file  XDG_CONFIG_HOME set, its box file usage_reserve 0.2 and the owner's edit,
+           lane_limit 12: the start prints each change (0.1 -> 0.2, 7 -> 12, logged), then the
+           room line `0 of 12` and the usage line under 80% (reserve 20%), each from the box
+           file, and starts.
+  settings_logged  the box file (HOME's .config) lane_limit 12, a count no earlier start saw, the
+           route at a closed port: the start says the change and starts; the same start
+           again (refused as existing, after the brake) says none; the director log holds
+           exactly one setting line: lane_limit, value 12, previous 7, the file.
+  settings_template  the scratch install's gate-budget.toml the kit's own, box.template.toml
+           copied into place unchanged (HOME's .config, XDG_CONFIG_HOME unset): the start goes
+           on, its room and usage lines today's committed defaults as worked literals (TEMPLATE_*:
+           `0 of 10`, under 90%, reserve 10%, off until 2026-12-13T12:00:00Z), each named `kit
+           default <install>/gate-budget.toml`; nothing logged. Then the template with every
+           setting line uncommented: exactly the same lines, but one lane more and each source the
+           box file; nothing logged: the template's keys are the ones the start reads and its
+           values gate-budget.toml's.
+  settings_bad  a box file whose lane_limit is "ten" (no count), then -1, usage_reserve 1.5,
+           usage_brake_off_until "Sunday", an unknown setting lane_limt and a file that is no
+           TOML: each exit 1, one line naming the file, the setting and the fix (the template's
+           path), nothing on stdout; nothing made, no supervisor, no ticket read, the route asked
+           nothing, nothing stored or logged.
 """
 
 from __future__ import annotations
@@ -207,6 +250,7 @@ from __future__ import annotations
 import contextlib
 import json
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -255,15 +299,15 @@ SESSION = "shaper session: the owner and I settled on greet v2"
 CLEAR = (
     "usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h,"
     " last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, under 90% (reserve 10%,"
-    " gate-budget.toml usage_reserve)"
+    " usage_reserve from {source})"
 )
 NOT_READ = "usage: not read ({why}); no reading this week: the brake did not stop this start"
 # The same reading against the line 1 - 0.5: its 62% course (CLEAR, worked above) is over 50%; the
 # wait is that window's reset, the change usage_reserve in the install's gate-budget.toml.
 RESERVE_HALF = "usage_reserve = 0.5\n"
 OVER = (
-    "over 50% (reserve 50%, usage_reserve in {budget}); no lane started, nothing made: wait for the"
-    " reset at 2026-12-03T03:00:00Z, or change usage_reserve in {budget}"
+    "over 50% (reserve 50%, usage_reserve from kit default {budget}); no lane started, nothing"
+    " made: wait for the reset at 2026-12-03T03:00:00Z, or change usage_reserve in {box}"
 )
 USAGE = (
     "refused (usage): 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average"
@@ -283,12 +327,12 @@ CARRIED = (
 OFF_LINE = (
     "usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h,"
     " last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, over 50% (reserve 50%,"
-    " gate-budget.toml usage_reserve); usage brake off until 2026-12-10T03:00:00Z"
-    " (gate-budget.toml usage_brake_off_until)"
+    " usage_reserve from kit default {budget}); usage brake off until 2026-12-10T03:00:00Z"
+    " (usage_brake_off_until from kit default {budget})"
 )
 PASSED = (
-    "; usage brake off until 2026-11-28T07:00:00Z passed (usage_brake_off_until in {budget}):"
-    " the brake applies"
+    "; usage brake off until 2026-11-28T07:00:00Z passed (usage_brake_off_until from kit default"
+    " {budget}): the brake applies"
 )
 RANGE = (
     "; usage_brake_off_until '0001-01-01T00:00:00+01:00' in {budget} is no time in UTC's range:"
@@ -298,8 +342,8 @@ OFF_CARRIED = (
     f"clock overridden: OCTO_FEATHER_NOW={NOW}; usage: not read ({{why}}); last reading 7d 19% at"
     " 2026-11-28T06:19:36Z, carried at its burn then: burn 0.37%/h (week average 0.37%/h, last 6h"
     " none), reset 2026-12-03T03:00:00Z, course 62% at reset, over 50% (reserve 50%,"
-    " gate-budget.toml usage_reserve): the brake did not stop this start; usage brake off until"
-    " 2026-12-10T03:00:00Z (gate-budget.toml usage_brake_off_until)"
+    " usage_reserve from kit default {budget}): the brake did not stop this start; usage brake off"
+    " until 2026-12-10T03:00:00Z (usage_brake_off_until from kit default {budget})"
 )
 MALFORMED = (
     "; usage_brake_off_until '2026-12-10 03:00 UTC' in {budget} is no ISO 8601 time"
@@ -418,7 +462,26 @@ def keyless(s: Scratch, *outs: str) -> None:
     show(f"the key in no output and none of {len(paths)} state and Herdr files")
 
 
-ROOM = "room: {n} of 7 lanes working, 0 parked"
+def kit_budget(s: Scratch) -> Path:
+    """The scratch kit install's gate-budget.toml, the kit's default settings."""
+    return s.root / "kit-install" / "gate-budget.toml"
+
+
+def box(s: Scratch) -> Path:
+    """The box's settings file: under XDG_CONFIG_HOME when a scenario sets it, else the scratch
+    HOME's .config (testkit clears XDG_CONFIG_HOME)."""
+    base = Path(s.env["XDG_CONFIG_HOME"]) if "XDG_CONFIG_HOME" in s.env else s.home / ".config"
+    return base / "octo-feather" / "box.toml"
+
+
+def unset(s: Scratch, why: str = "none in {budget}") -> str:
+    """A setting's source with no box file and no usable kit default: the spec's, WHY said."""
+    return f"kit default (#lanes-start; {why.format(budget=kit_budget(s))})"
+
+
+def room_line(s: Scratch, n: int, parked: int = 0, source: str = "") -> str:
+    """The room line, N of 7 working, PARKED parked, the limit from SOURCE (unset by default)."""
+    return f"room: {n} of 7 lanes working, {parked} parked (lane_limit from {source or unset(s)})"
 
 
 def lanes(s: Scratch, n: int) -> list[str]:
@@ -464,9 +527,9 @@ def clear(s: Scratch, r: Ran, host: str) -> str:
     room line, then the usage line (CLEAR), and stored that one reading, the key nowhere; its other
     line."""
     room, usage, out = r.out.split("\n")
-    assert room == "room: 6 of 7 lanes working, 7 parked", room
+    assert room == room_line(s, 6, 7), room
     show(f"printed first: {room}")
-    assert usage == CLEAR.format(host=host), usage
+    assert usage == CLEAR.format(host=host, source=unset(s)), usage
     show(f"then: {usage}")
     stored = [json.loads(x) for x in readings(s).read_text().splitlines()]
     window = {"used": 0.19, "reset": "2026-12-03T03:00:00Z"}
@@ -620,7 +683,7 @@ def unicode_title(s: Scratch) -> None:
     host = closed(s)
     r = s.run([*cmd, "--outcome", OUTCOME, "905"], cwd=checkout, env=DIRECTOR)
     why = f"GET {host}/v1/models: [Errno 111] Connection refused"
-    assert r.out.split("\n")[:2] == [ROOM.format(n=0), NOT_READ.format(why=why)], r.out
+    assert r.out.split("\n")[:2] == [room_line(s, 0), NOT_READ.format(why=why)], r.out
     assert re.fullmatch(r"key=gh905 pane=\S+ issue=905", r.out.split("\n")[2]), r.out
     assert not readings(s).exists()
     show(f"route at a closed port: printed {r.out!r}, nothing stored")
@@ -726,7 +789,7 @@ def files(s: Scratch) -> None:
     with replaying(s, RECORDED / "unauthorized") as host:
         r = s.run(cmd, cwd=checkout, env=DIRECTOR)
     out = r.out.splitlines()
-    assert out[:2] == [ROOM.format(n=0), NOT_READ.format(why=f"GET {host}/v1/models answered 401")]
+    assert out[:2] == [room_line(s, 0), NOT_READ.format(why=f"GET {host}/v1/models answered 401")]
     assert out[2] == "filed=906", out
     assert re.fullmatch(r"key=gh906 pane=\S+ issue=906", out[3]), out
     assert len(out) == 4, out
@@ -757,7 +820,7 @@ def filed_stopped(s: Scratch) -> None:
     with replaying(s, RECORDED / "unauthorized", "--truncated") as host:
         r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
     why = f"GET {host}/v1/models: IncompleteRead(27 bytes read, 100 more expected)"
-    assert r.out.split("\n") == [ROOM.format(n=0), NOT_READ.format(why=why), "filed=906"], r.out
+    assert r.out.split("\n") == [room_line(s, 0), NOT_READ.format(why=why), "filed=906"], r.out
     assert "step goal (made so far: " in r.err, r.err
     show(f"the 401's body cut short: printed {r.out!r}, supervisor {supervised(d, 'gh906')}")
     assert not readings(s).exists()
@@ -785,7 +848,7 @@ def sub_issue(s: Scratch) -> None:
         r = s.run([*cmd, "--brief-file", str(brief)], cwd=checkout, env=DIRECTOR, want=1)
     assert "ticket 907 is a sub-issue of 905" in r.err, r.err
     room, usage = r.out.split("\n")
-    assert room == ROOM.format(n=0), r.out
+    assert room == room_line(s, 0), r.out
     why = f"{host} sent {nan} 'NaN': no share of the limit (0 to 2.0)"
     assert usage == NOT_READ.format(why=why), r.out
     assert not readings(s).exists()
@@ -800,15 +863,15 @@ def sub_issue(s: Scratch) -> None:
 def full(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
     """CMD, a start of 905 in CHECKOUT (Herdr world D), refused at seven working lanes and two
     parked besides (the module's docstring, refused)."""
-    keys, budget = lanes(s, 7), s.root / "kit-install" / "gate-budget.toml"
+    keys = lanes(s, 7)
     parked(s, 2)
     asked, calls, before = s.root / "provider.log", len(s.gh.log()), readings(s).read_text()
     with replaying(s, RECORDED, "--log", str(asked)):
         r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
     want = (
-        f"refused (room): 7 of 7 lanes working (lane_limit 7, {budget}): {', '.join(keys)}; 2"
-        " parked, not counted; nothing made: archive a lane (octo-feather-lane archive NAME) or"
-        f" raise lane_limit in {budget}, then rerun"
+        f"refused (room): 7 of 7 lanes working (lane_limit 7 from {unset(s)}): {', '.join(keys)};"
+        " 2 parked, not counted; nothing made: archive a lane (octo-feather-lane archive NAME) or"
+        f" raise lane_limit in {box(s)}, then rerun"
     )
     assert want in r.err, r.err
     assert "\n" not in r.err.strip(), r.err
@@ -899,7 +962,7 @@ def rerun(s: Scratch) -> None:
     route(s, "not-a-url")
     r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
     why = "GET not-a-url/v1/models: unknown url type: 'not-a-url/v1/models'"
-    assert r.out == f"{ROOM.format(n=0)}\n{NOT_READ.format(why=why)}", r.out
+    assert r.out == f"{room_line(s, 0)}\n{NOT_READ.format(why=why)}", r.out
     show(f"baseUrl not-a-url: printed {r.out!r}, supervisor {supervised(d, 'gh905')}")
     keyless(s, r.out, r.err)
     err = r.err
@@ -974,7 +1037,7 @@ def unknown_send(s: Scratch) -> None:
     r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
     models = Path(s.env["PI_CODING_AGENT_DIR"]) / "models.json"
     why = f"providers.anthropic apiKey in {models} resolved to no printable ASCII key"
-    assert r.out.split("\n") == [ROOM.format(n=0), NOT_READ.format(why=why)], r.out
+    assert r.out.split("\n") == [room_line(s, 0), NOT_READ.format(why=why)], r.out
     pane = supervised(d, "gh905")
     show(f"a key command printing byte 0xff: printed {r.out!r}, supervisor {pane}")
     assert not readings(s).exists()
@@ -1044,7 +1107,7 @@ def usage_carried(s: Scratch, d: Path, checkout: Path) -> None:
     cmd += ["--brief-file", str(s.root / "brief.md")]
     with replaying(s, RECORDED) as host:
         r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
-    assert USAGE.format(host=host, budget=budget) in r.err, r.err
+    assert USAGE.format(host=host, budget=budget, box=box(s)) in r.err, r.err
     assert r.out == "", r.out
     assert not [c for c in s.gh.log()[gh:] if c.startswith("issue")], s.gh.log()
     nothing_made(s, d, checkout)
@@ -1060,7 +1123,7 @@ def usage_carried(s: Scratch, d: Path, checkout: Path) -> None:
     host = closed(s)
     r = s.run(cmd, cwd=checkout, env=DIRECTOR | {"OCTO_FEATHER_NOW": NOW}, want=1)
     why = f"GET {host}/v1/models: [Errno 111] Connection refused"
-    assert CARRIED.format(why=why, budget=budget) in r.err, r.err
+    assert CARRIED.format(why=why, budget=budget, box=box(s)) in r.err, r.err
     assert r.out == "", r.out
     assert not [c for c in s.gh.log()[gh:] if c.startswith("issue")], s.gh.log()
     nothing_made(s, d, checkout)
@@ -1081,7 +1144,8 @@ def usage_off_ended(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None
     host = closed(s)
     r = s.run(cmd, cwd=checkout, env=DIRECTOR | {"OCTO_FEATHER_NOW": NOW}, want=1)
     why = f"GET {host}/v1/models: [Errno 111] Connection refused"
-    assert CARRIED.format(why=why, budget=budget) + PASSED.format(budget=budget) in r.err, r.err
+    carried = CARRIED.format(why=why, budget=budget, box=box(s))
+    assert carried + PASSED.format(budget=budget) in r.err, r.err
     assert r.out == "", r.out
     assert readings(s).read_text() == before
     nothing_made(s, d, checkout)
@@ -1104,7 +1168,8 @@ def ended(s: Scratch, checkout: Path, cmd: list[str], value: str, tail: str) -> 
     budget.write_text(RESERVE_HALF + f"usage_brake_off_until = {value}\n")
     with replaying(s, RECORDED) as host:
         r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=1)
-    assert USAGE.format(host=host, budget=budget) + tail.format(budget=budget) in r.err, r.err
+    usage = USAGE.format(host=host, budget=budget, box=box(s))
+    assert usage + tail.format(budget=budget) in r.err, r.err
     assert r.out == "", r.out
     nothing_made(s, d, checkout)
     no_supervisor(d)
@@ -1121,8 +1186,8 @@ def usage_off(s: Scratch, d: Path, checkout: Path, cmd: list[str]) -> None:
     with replaying(s, RECORDED) as host:
         r = s.run(cmd, cwd=checkout, env=DIRECTOR)
     room, usage, out = r.out.split("\n")
-    assert room == ROOM.format(n=5), r.out
-    assert usage == OFF_LINE.format(host=host), r.out
+    assert room == room_line(s, 5), r.out
+    assert usage == OFF_LINE.format(host=host, budget=budget), r.out
     n = cmd[2]  # the issue started
     assert re.fullmatch(rf"key=gh{n} pane=\S+ issue={n}", out), r.out
     show(f"key 2026-12-10T03:00:00Z, the course over 50%: printed {r.out!r}")
@@ -1144,33 +1209,216 @@ def usage_off_forms(s: Scratch, checkout: Path, cmd: list[str]) -> None:
     # A TOML date-time at +01:00: the same time, said in UTC.
     with replaying(s, RECORDED) as host:
         usage = past_brake(s, checkout, cmd, "2026-12-10T04:00:00+01:00", {})
-    assert usage == OFF_LINE.format(host=host), usage
+    assert usage == OFF_LINE.format(host=host, budget=kit_budget(s)), usage
     # No zone, so UTC; the route at a closed port, so carried, over the line, and not refused.
     host = closed(s)
     usage = past_brake(s, checkout, cmd, '"2026-12-10T03:00:00"', {"OCTO_FEATHER_NOW": NOW})
     why = f"GET {host}/v1/models: [Errno 111] Connection refused"
-    assert usage == OFF_CARRIED.format(why=why), usage
-    # Bare, so no TOML: usage_reserve unread too (0.1), the carried course under the line.
-    usage = past_brake(s, checkout, cmd, "2026-12-10 03:00 UTC", {"OCTO_FEATHER_NOW": NOW})
-    budget = s.root / "kit-install" / "gate-budget.toml"
-    assert "under 90% (reserve 10%, gate-budget.toml usage_reserve): the brake" in usage, usage
-    assert f"; {budget} unreadable (" in usage, usage
+    assert usage == OFF_CARRIED.format(why=why, budget=kit_budget(s)), usage
+    # Bare, so no TOML: usage_reserve and lane_limit unread too (0.1, 7), the carried course under
+    # the line, each source naming the file unreadable.
+    unread = unset(s, "{budget} unreadable")
+    usage = past_brake(
+        s, checkout, cmd, "2026-12-10 03:00 UTC", {"OCTO_FEATHER_NOW": NOW}, limit=unread
+    )
+    assert f"under 90% (reserve 10%, usage_reserve from {unread}): the brake" in usage, usage
+    assert f"; {kit_budget(s)} unreadable (" in usage, usage
     assert usage.endswith("): usage_brake_off_until not read, the brake applies"), usage
 
 
-def past_brake(s: Scratch, checkout: Path, cmd: list[str], value: str, env: dict[str, str]) -> str:
+def past_brake(  # noqa: PLR0913 (the start, the key's value, its env and the limit's source)
+    s: Scratch, checkout: Path, cmd: list[str], value: str, env: dict[str, str], *, limit: str = ""
+) -> str:
     """CMD (a start of 907) with usage_brake_off_until VALUE (TOML) and ENV: the brake let it by
-    (the room line, one usage line), the start refused on 907 being a sub-issue; that usage
-    line, the key nowhere."""
+    (the room line, the limit from LIMIT, unset's by default; one usage line), the start refused on
+    907 being a sub-issue; that usage line, the key nowhere."""
     budget = s.root / "kit-install" / "gate-budget.toml"
     budget.write_text(RESERVE_HALF + f"usage_brake_off_until = {value}\n")
     r = s.run(cmd, cwd=checkout, env=DIRECTOR | env, want=1)
     room, usage = r.out.split("\n")
-    assert room == ROOM.format(n=0), r.out
+    assert room == room_line(s, 0, source=limit), r.out
     assert "ticket 907 is a sub-issue of 905" in r.err, r.err
     show(f"key {value}: printed {r.out!r}, then {r.err}")
     keyless(s, r.out, r.err)
     return usage
+
+
+# The box's settings file (#1690; the module's docstring, the #1690 seams): the recording's reading
+# (CLEAR) against the reserve each start reads, said with its source.
+SETTINGS_USAGE = (
+    "usage: 7d 19% used at 2026-11-28T06:19:36Z ({host}), burn 0.37%/h (week average 0.37%/h,"
+    " last 6h none), reset 2026-12-03T03:00:00Z, course 62% at reset, under {line} (reserve"
+    " {keep}, usage_reserve from {source})"
+)
+
+
+def settings_start(s: Scratch, checkout: Path, cmd: list[str], want: int = 0) -> list[str]:
+    """CMD in CHECKOUT, the route replaying the recording, exit WANT: its stdout lines, the key
+    nowhere; each line shown."""
+    with replaying(s, RECORDED) as host:
+        r = s.run(cmd, cwd=checkout, env=DIRECTOR, want=want)
+    keyless(s, r.out, r.err)
+    out = [x.replace(host, "{host}") for x in r.out.split("\n")]
+    for x in out:
+        show(f"printed: {x}")
+    if want:
+        show(f"exit {want}: {r.err.strip()}")
+    return out
+
+
+def settings_lines(s: Scratch) -> list[dict[str, object]]:
+    """The director log's setting lines, each without its time."""
+    log = s.home / ".local" / "state" / "octo-feather" / "director.handoffs.jsonl"
+    lines = [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
+    return [{k: v for k, v in x.items() if k != "at"} for x in lines if x["kind"] == "setting"]
+
+
+def lane_cmd(s: Scratch, issue: str) -> list[str]:
+    """The start of ISSUE (TITLE, OUTCOME, BRIEF)."""
+    brief = s.root / "brief.md"
+    brief.write_text(BRIEF)
+    cmd = [kit("octo-feather-lane"), "start", issue, "--goal", TITLE, "--outcome", OUTCOME]
+    return [*cmd, "--brief-file", str(brief)]
+
+
+def taped_world(s: Scratch, reads: int) -> tuple[Path, Path]:
+    """herdr_world(S), GitHub the real recording TAPE only (its answers to the start's two reads):
+    each start's `repo view` answered, READS ticket reads of TAPE_ISSUE. The Herdr world dir and
+    the checkout."""
+    d, checkout, _ = herdr_world(s)
+    taped = {str(r["request"]).split(" ")[0]: r for r in json.loads(TAPE.read_text())}
+    s.gh.store("tape.json", [taped["repo"]] * 8 + [taped["issue"]] * reads)
+    return d, checkout
+
+
+def settings_file(s: Scratch) -> None:
+    _, checkout = taped_world(s, reads=1)
+    s.env["XDG_CONFIG_HOME"] = str(s.root / "config")  # the box file under it, not HOME's
+    f = box(s)
+    f.parent.mkdir(parents=True)
+    # The box's reserve 0.2, then the owner's edit: lane_limit 12.
+    f.write_text("usage_reserve = 0.2\nlane_limit = 12\n")
+    log = s.home / ".local" / "state" / "octo-feather" / "director.handoffs.jsonl"
+    out = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE))
+    mine = f"box file {f}"
+    assert out[:2] == [
+        f"setting changed: usage_reserve 0.1 -> 0.2 ({mine}), logged in {log}",
+        f"setting changed: lane_limit 7 -> 12 ({mine}), logged in {log}",
+    ], out
+    assert out[2] == f"room: 0 of 12 lanes working, 0 parked (lane_limit from {mine})", out
+    usage = SETTINGS_USAGE.format(host="{host}", line="80%", keep="20%", source=mine)
+    assert out[3] == usage, out
+    assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", out[4]), out
+    show(f"the room line 0 of 12 and the usage line under 80% (reserve 20%), each from {mine}")
+
+
+def settings_logged(s: Scratch) -> None:
+    _, checkout = taped_world(s, reads=2)
+    f = box(s)
+    f.parent.mkdir(parents=True)
+    f.write_text("lane_limit = 12\n")  # a count no earlier start saw
+    log = s.home / ".local" / "state" / "octo-feather" / "director.handoffs.jsonl"
+    closed(s)
+    first = s.run(lane_cmd(s, TAPE_ISSUE), cwd=checkout, env=DIRECTOR).out.split("\n")
+    assert first[0] == f"setting changed: lane_limit 7 -> 12 (box file {f}), logged in {log}"
+    assert first[1] == f"room: 0 of 12 lanes working, 0 parked (lane_limit from box file {f})"
+    assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", first[-1]), first
+    show(f"first start: {first[0]}")
+    r = s.run(
+        lane_cmd(s, TAPE_ISSUE), cwd=checkout, env=DIRECTOR, want=1
+    )  # after the brake: exists
+    second = r.out.split("\n")
+    assert second[0] == f"room: 1 of 12 lanes working, 0 parked (lane_limit from box file {f})"
+    assert not [x for x in second if x.startswith("setting changed")], second
+    assert f"lane gh{TAPE_ISSUE} exists: " in r.err, r.err
+    show(f"second start, the same file: no change said, then {r.err.strip()}")
+    got = settings_lines(s)
+    want = {"kind": "setting", "key": "lane_limit", "value": 12, "previous": 7, "file": str(f)}
+    assert got == [want], got
+    show(f"after two starts the director log holds one setting line: {got}")
+
+
+# The kit's committed defaults today (gate-budget.toml: lane_limit 10, usage_reserve 0.1,
+# usage_brake_off_until 2026-12-13T12:00:00Z), worked by hand against the recording's 62% course:
+# the line 1 - 0.1 = 90%, the reserve 10%, the switch-off said as the same UTC time.
+TEMPLATE_ROOM = "room: 0 of 10 lanes working, 0 parked (lane_limit from {source})"
+TEMPLATE_OFF = "; usage brake off until 2026-12-13T12:00:00Z (usage_brake_off_until from {source})"
+
+
+def settings_template(s: Scratch) -> None:
+    _, checkout = taped_world(s, reads=2)
+    shutil.copy(ROOT / "gate-budget.toml", kit_budget(s))  # the kit's defaults, as committed
+    f = box(s)
+    f.parent.mkdir(parents=True)
+    shutil.copy(ROOT / "box.template.toml", f)  # copied into place unchanged
+    kit_default = f"kit default {kit_budget(s)}"
+    out = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE))
+    usage = SETTINGS_USAGE.format(host="{host}", line="90%", keep="10%", source=kit_default)
+    assert out[:2] == [
+        TEMPLATE_ROOM.format(source=kit_default),
+        usage + TEMPLATE_OFF.format(source=kit_default),
+    ], out
+    assert re.fullmatch(rf"key=gh{TAPE_ISSUE} pane=\S+ issue={TAPE_ISSUE}", out[2]), out
+    assert settings_lines(s) == [], settings_lines(s)
+    show(f"the template copied unchanged: each setting from {kit_default}")
+
+    # Every setting the template lists uncommented: the start reads each (none unknown) from the
+    # box file, and each value is the kit default's: the same lines as the copy's, but the room's
+    # count (one lane more) and each source the box file; none logged as changed.
+    lines = (ROOT / "box.template.toml").read_text().splitlines()
+    f.write_text("".join(re.sub(r"^# (\w+ = )", r"\1", x) + "\n" for x in lines))
+    again = settings_start(s, checkout, lane_cmd(s, TAPE_ISSUE), want=1)
+    mine = f"box file {f}"
+    want = [x.replace(kit_default, mine) for x in out[:2]]
+    want[0] = want[0].replace("room: 0 of", "room: 1 of")
+    assert again == want, (again, want)
+    assert settings_lines(s) == [], settings_lines(s)
+    show("the template uncommented: each setting from the box file, at the kit's default value")
+
+
+def settings_bad(s: Scratch) -> None:
+    d, checkout = taped_world(s, reads=0)
+    f = box(s)
+    f.parent.mkdir(parents=True)
+    template = s.root / "kit-install" / "box.template.toml"
+    keys = f"then rerun (the settings, their defaults and meanings: {template})"
+    fix = "or remove it for the kit default, " + keys
+    cases = (
+        (
+            'lane_limit = "ten"\n',
+            (
+                f"refused (settings): {f}: lane_limit 'ten' is no count (a whole number, 0 or"
+                f" more); nothing made: set it as lane_limit = 7, {fix}"
+            ),
+        ),
+        ("lane_limit = -1\n", f"{f}: lane_limit '-1' is no count"),
+        ("usage_reserve = 1.5\n", f"{f}: usage_reserve '1.5' is no share"),
+        ('usage_brake_off_until = "Sunday"\n', f"{f}: usage_brake_off_until 'Sunday' is no time"),
+        (
+            "lane_limt = 12\n",
+            (
+                f"refused (settings): {f}: unknown setting 'lane_limt'; nothing made: remove it or"
+                f" correct its name (usage_reserve, lane_limit, usage_brake_off_until), {keys}"
+            ),
+        ),
+        ("lane_limit = \n", f"refused (settings): {f} is no TOML settings file (TOMLDecodeError: "),
+    )
+    asked, calls = s.root / "provider.log", len(s.gh.log())
+    for text, want in cases:
+        f.write_text(text)
+        with replaying(s, RECORDED, "--log", str(asked)):
+            r = s.run(lane_cmd(s, TAPE_ISSUE), cwd=checkout, env=DIRECTOR, want=1)
+        assert want in r.err, r.err
+        assert "\n" not in r.err.strip(), r.err
+        assert r.out == "", r.out
+        show(f"box file {text.strip()!r}: exit 1, {r.err.strip()}")
+    assert not asked.exists(), asked.read_text()
+    assert not readings(s).exists()
+    assert not [c for c in s.gh.log()[calls:] if c.startswith("issue")], s.gh.log()
+    nothing_made(s, d, checkout, f"gh{TAPE_ISSUE}")
+    no_supervisor(d)
+    assert settings_lines(s) == [], settings_lines(s)
+    show("each: nothing made, no supervisor, no ticket read, the route asked nothing, none logged")
 
 
 def help_(s: Scratch) -> None:
@@ -1197,16 +1445,16 @@ def help_(s: Scratch) -> None:
         "its Date header is now",
         "${XDG_STATE_HOME:-~/.local/state}/octo-feather/usage-readings.jsonl",
         "no less than its first 6 hours",
-        "usage_reserve in the kit install's gate-budget.toml",
+        "usage_reserve (the box's settings, above; 0.1 when unset)",
         "route to another provider",
         "`refused (usage): ",
-        "wait for the reset at <time>, or change usage_reserve in <install>/gate-budget.toml",
+        "wait for the reset at <time>, or change usage_reserve in <box file>",
         "carried forward from its last reading",
         "`refused (usage,",
         "OCTO_FEATHER_NOW (an ISO time",
         "the override is ignored",
-        "lane_limit in the kit install's gate-budget.toml (7 when unset)",
-        "`room: <n> of <limit> lanes working, <p> parked`",
+        "lane_limit (the box's settings, above; 7 when unset)",
+        "`room: <n> of <limit> lanes working, <p> parked (lane_limit from <source>)`",
         "the latest parked line for its supervisor",
         "`refused (room): ",
         "[--spec SPEC]...",
@@ -1214,8 +1462,13 @@ def help_(s: Scratch) -> None:
         "  Prototype: candidate <sha>, removed on main by <sha>; the lane's first ticket",
         "else `Prototype: none`",
         "The owner's dated switch-off (owner ruling 2026-12-04, #1450): usage_brake_off_until",
-        "; usage brake off until <time> (gate-budget.toml usage_brake_off_until)`",
-        "(usage_brake_off_until in <install>/gate-budget.toml): the brake applies`; a value",
+        "; usage brake off until <time> (usage_brake_off_until from <source>)`",
+        "(usage_brake_off_until from <source>): the brake applies`; a kit default",
+        "the box file ${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml",
+        "else the kit install's\ngate-budget.toml (the kit's defaults)",
+        "The kit's template, <install>/box.template.toml",
+        "`refused (settings): <box",
+        '{"at", "kind": "setting", "key", "value", "previous", "file"}',
     )
     for flag in ("--help", "-h"):
         out = s.run([kit("octo-feather-lane"), "start", flag], cwd=checkout, env=DIRECTOR).out
@@ -1348,11 +1601,93 @@ def build_context_none(s: Scratch) -> None:
     show(f"a spec accepted with no prototype: {facts!r}, no candidate, no promote")
 
 
+# The Linear stand-in's tape (testkit/linear.py): ENG-123 open, top-level, as issue-view reads it
+# (that tape's source says how it was built: no Linear key in the factory, #921).
+LINEAR_TAPE = ROOT / "tests" / "fixtures" / "linear-lane-done" / "close" / "tape.json"
+
+
+def linear_started(s: Scratch) -> None:
+    """roles #acceptance-supervise-layout-linear, one assertion per clause (map posted on #1735):
+    - Given the director with a lane in a Linear target whose parent ticket is ENG-123: the
+      target's main holds `tracker = "linear"` (.octo-feather.toml), the start run from the
+      director's pane w0:p1 in its checkout; the ticket read through the linear tracker skill (its
+      issue-view, ENG-123, once, on the Linear stand-in), GitHub asked for no issue;
+    - When it starts that lane's supervisor: `octo-feather-lane start ENG-123`, exit 0, printing
+      `key=eng-123 pane=<pane> issue=ENG-123`;
+    - Then Herdr shows a workspace eng-123: one workspace created, labelled eng-123, and
+      `herdr workspace list` shows it so;
+    - holding one tab: its tab_count 1, one pane (`herdr pane list`);
+    - supervisor: that tab's label (`herdr tab get`) supervisor, its pane the agent eng-123's;
+    - working on branch eng-123: that agent's cwd (`herdr agent get`) the top of a worktree of
+      the checkout (`git worktree list`) on branch eng-123;
+    - the director's workspace is unchanged: w0's `workspace list` entry and `pane list` as
+      before the start.
+    Each observation printed, for the demo."""
+    d, checkout, _ = herdr_world(s)
+    seed = s.root / "seed"
+    (seed / ".octo-feather.toml").write_text('tracker = "linear"\n')
+    s.git(seed, "add", ".octo-feather.toml")
+    s.git(seed, "commit", "-q", "-m", "Linear target")
+    s.git(seed, "push", "-q", "origin", "main")
+    s.git(checkout, "pull", "-q", "--ff-only")
+    taped = {str(r["request"]).split(" ")[0]: r for r in json.loads(TAPE.read_text())}
+    s.gh.store("tape.json", [taped["repo"]])  # real gh's `repo view`, the start's one gh read
+    fl = s.root / "linear"
+    fl.mkdir()
+    (fl / "tape.json").symlink_to(LINEAR_TAPE)
+    s.env |= {"FAKE_LINEAR": str(fl), "PATH": f"{s.bin}:{HERE / 'linear'}:{s.env['PATH']}"}
+    closed(s)
+    brief = s.root / "brief.md"
+    brief.write_text(BRIEF)
+    director_before = workspace_view(s, "w0")
+    cmd = [kit("octo-feather-lane"), "start", "ENG-123", "--goal", TITLE, "--outcome", OUTCOME]
+    r = s.run([*cmd, "--brief-file", str(brief)], cwd=checkout, env=DIRECTOR)
+    out = r.out.split("\n")[-1]
+    m = re.fullmatch(r"key=eng-123 pane=(\S+) issue=ENG-123", out)
+    assert m, r.out
+    pane = m.group(1)
+    show(f"octo-feather-lane start ENG-123 from the director's pane w0:p1: exit 0, printed {out}")
+
+    read = [json.loads(x)[0] for x in (fl / "log").read_text().splitlines()]
+    assert [a[:4] for a in read] == [["api", "--no-input", "--variable", "id=ENG-123"]], read
+    assert not [x for x in s.gh.log() if x.startswith("issue")], s.gh.log()
+    show("ENG-123 read from Linear (linear issue-view, once); GitHub asked for no issue")
+
+    calls = (d / "log").read_text().splitlines()
+    made = [c.split(" ")[:4] for c in calls if c.startswith("workspace create ")]
+    assert made == [["workspace", "create", "--label", "eng-123"]], calls
+    got = json.loads(s.run(["herdr", "agent", "get", "eng-123"]).out)["result"]["agent"]
+    w = got["workspace_id"]
+    spaces, panes = workspace_view(s, w)
+    assert [(x.label, x.tab_count) for x in spaces] == [("eng-123", 1)], spaces
+    show(f"herdr workspace list: workspace eng-123 ({w}), {spaces[0].tab_count} tab")
+    assert [p.pane_id for p in panes] == [pane] == [got["pane_id"]], (panes, got)
+    tab = json.loads(s.run(["herdr", "tab", "get", panes[0].tab_id]).out)["result"]["tab"]
+    assert tab["label"] == "supervisor", tab
+    show(f"its one tab {tab['tab_id']}: label {tab['label']}, pane {pane}, agent eng-123")
+
+    wt = Path(got["cwd"])
+    assert s.git(wt, "rev-parse", "--show-toplevel") == str(wt), wt
+    trees = s.git(checkout, "worktree", "list", "--porcelain").split("\n\n")
+    linked = {t.split("\n")[0]: t.split("\n")[-1] for t in trees[1:]}  # the main one first
+    assert linked.get(f"worktree {wt}") == "branch refs/heads/eng-123", trees
+    show(f"herdr agent get eng-123: cwd {wt}, a worktree of the checkout on branch eng-123")
+
+    director_after = workspace_view(s, "w0")
+    assert director_after == director_before, (director_before, director_after)
+    show(f"director's workspace w0 unchanged: {director_after}")
+
+
 if __name__ == "__main__":
     main(
+        settings_file,
+        settings_logged,
+        settings_template,
+        settings_bad,
         build_context,
         build_context_none,
         started,
+        linear_started,
         unicode_title,
         refused,
         refused_off_ended,

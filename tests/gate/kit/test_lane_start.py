@@ -12,9 +12,14 @@ from lane_start import (
     filed_stopped,
     files,
     help_,
+    linear_started,
     refused,
     refused_off_ended,
     rerun,
+    settings_bad,
+    settings_file,
+    settings_logged,
+    settings_template,
     started,
     started_off,
     sub_issue,
@@ -34,6 +39,13 @@ Case = Callable[..., None]
 )
 def test_lane_start_started(case: Case) -> None:
     case(started)
+
+
+@pytest.mark.criterion(
+    "roles#acceptance-supervise-layout-linear", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_linear_started(case: Case) -> None:
+    case(linear_started)
 
 
 @pytest.mark.criterion(
@@ -136,6 +148,34 @@ def test_lane_start_build_context(case: Case) -> None:
 )
 def test_lane_start_build_context_none(case: Case) -> None:
     case(build_context_none)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-lane-start-settings-file", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_settings_file(case: Case) -> None:
+    case(settings_file)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-lane-start-settings-logged", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_settings_logged(case: Case) -> None:
+    case(settings_logged)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-lane-start-settings-template", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_settings_template(case: Case) -> None:
+    case(settings_template)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-lane-start-settings-bad", source="tests/gate/kit/lane_start.py"
+)
+def test_lane_start_settings_bad(case: Case) -> None:
+    case(settings_bad)
 
 
 def test_lane_start_help(case: Case) -> None:

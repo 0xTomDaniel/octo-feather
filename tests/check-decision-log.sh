@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# criterion: quality#acceptance-decision-log-schema
 # Command test for the check-decision-log gate (quality #acceptance-decision-log-schema; the rule's
 # cases, in-process: tests/gate/kit/test_check_decision_log.py). In a throwaway git copy of the kit's
 # tracked files: the clean copy (no log) passes `just check-decision-log`; a broken python3, git or
