@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "role-overlay.schema.json",
   "title": "${XDG_CONFIG_HOME:-~/.config}/octo-feather/agents/<role>.md: a box's role overlay, its frontmatter's keys over the role file's (roles spec #role-overlay)",
-  "description": "Validated by scripts/box_config.py (fault) after scripts/pi-role (overlay) reads the file's frontmatter, its comment lines dropped. Each key, its meaning and the file's form: role-overlay.template.md.",
+  "description": "Validated by scripts/box_config.py (from_yaml) after PyYAML parses the overlay's frontmatter (scripts/pi-role, overlay). What it is and may set: roles spec #role-overlay.",
   "type": "object",
   "propertyNames": {"enum": ["model", "thinking"]},
   "properties": {
