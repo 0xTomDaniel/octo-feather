@@ -79,9 +79,11 @@ for role in ROLES:
         families[role] = fm["model"].split("/")[0]
     # Skill isolation: --no-skills, and exactly the listed kit skills (externals
     # resolve against the working directory's repo; run from an empty one, none load, and
-    # {tracker} is the default tracker's skill, github-issues).
+    # {tracker} is the default tracker's skill, github-issues). Its config dir empty too: the committed role file
+    # judged alone, no box's role overlay merged (spec roles#role-overlay).
     with tempfile.TemporaryDirectory() as empty:
-        r = subprocess.run([os.path.join(ROOT, "scripts/pi-role"), "--json", path], capture_output=True, text=True, cwd=empty)
+        r = subprocess.run([os.path.join(ROOT, "scripts/pi-role"), "--json", path], capture_output=True, text=True, cwd=empty,
+                           env={**os.environ, "XDG_CONFIG_HOME": empty})
     if r.returncode != 0:
         err(f"{rel}: pi-role failed: {r.stderr.strip()}")
     else:

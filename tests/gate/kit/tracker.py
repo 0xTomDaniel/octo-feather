@@ -144,13 +144,19 @@ def skills(s: Scratch) -> None:
 
 
 def kit_copy(s: Scratch) -> tuple[Path, list[str]]:
-    """A kit copy check-skills reads (agents, skills, extensions, pi-role), and its command, run
-    with the real Pi, which check-skills asks, not the testkit's."""
+    """A kit copy check-skills reads (agents, skills, extensions, pi-role and the modules it
+    imports), and its command, run with the real Pi, which check-skills asks, not the testkit's."""
     k = s.root / "kit"
     for d in ("agents", ".agents", "extensions"):
         shutil.copytree(ROOT / d, k / d, symlinks=True)
     (k / "scripts").mkdir()
-    for f in ("scripts/check-skills", "scripts/pi-role", "web-mcp.json"):
+    for f in (
+        "scripts/check-skills",
+        "scripts/pi-role",
+        "scripts/box_config.py",
+        "scripts/kit_env.py",
+        "web-mcp.json",
+    ):
         shutil.copy2(ROOT / f, k / f)
     s.env["PATH"] = os.environ["PATH"]
     return k, [str(k / "scripts" / "check-skills")]
