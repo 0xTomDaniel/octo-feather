@@ -13,11 +13,18 @@ template (roles#acceptance-overlay-template): the kit copy's role-overlay.templa
 unchanged as the code reviewer's overlay; a code reviewer started in a tab sends the role file's
 model and thinking level, and herdr-spawn's stderr names no overlay value.
 
+logged (roles#acceptance-overlay-logged): the same overlay, a thinking level no earlier launch saw
+(the scratch HOME's director log empty). Two implementers started in tabs by the kit
+copy's herdr-spawn --role implementer: the first's stderr says the change logged, the second's
+says nothing of it, and the director log holds one overlay line naming the implementer, thinking,
+the role file's level as the old value, the overlay's as the new, and the overlay file.
+
 The bench (kit copy, Herdr stand-in, target, real Pi at the kit's pin, model provider):
 tab_headless_same.py's."""
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import sys
@@ -80,6 +87,32 @@ def applies(s: Scratch) -> None:
         srv.wait()
 
 
+def logged(s: Scratch) -> None:
+    role = "implementer"
+    kit, _, target = bench(s)
+    own = role_file(kit, role)[1]
+    assert own != THINKING, f"the fixture needs the role file's thinking ({own}) to differ"
+    f = overlay(s, role)
+    f.write_text(OVERLAY)
+    s.env |= tool_homes()
+    log = s.home / ".local" / "state" / "octo-feather" / "director.handoffs.jsonl"
+    spawn = kit / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-spawn"
+    errs: list[str] = []
+    for name in ("impl-1", "impl-2"):
+        args = ["--workspace", "w1", "--name", name, "--role", role, "--cwd", str(target)]
+        errs.append(s.run([str(spawn), *args]).err)
+        sys.stdout.write(f"herdr-spawn --role {role} as {name} stderr: {errs[-1]}\n")
+    said = f"thinking {own} -> {THINKING} (role overlay {f}), logged in {log}"
+    assert said in errs[0], f"the first start does not say the change logged: {errs[0]!r}"
+    assert f"logged in {log}" not in errs[1], f"the second start says a change logged: {errs[1]!r}"
+    lines = [json.loads(x) for x in log.read_text().splitlines()]
+    got = [{k: v for k, v in x.items() if k != "at"} for x in lines]
+    want = {"kind": "overlay", "role": role, "key": "thinking", "value": THINKING}
+    want |= {"previous": own, "file": str(f)}
+    assert got == [want], got
+    sys.stdout.write(f"after two starts the director log holds one overlay line: {lines}\n")
+
+
 def template(s: Scratch) -> None:
     role = "code-reviewer"
     kit, world, target = bench(s)
@@ -100,4 +133,4 @@ def template(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(applies, template)
+    main(applies, logged, template)

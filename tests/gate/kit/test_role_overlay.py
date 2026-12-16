@@ -5,7 +5,7 @@ import sys
 from collections.abc import Callable
 
 import pytest
-from role_overlay import applies, template
+from role_overlay import applies, logged, template
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/role_overlay.py"
@@ -16,6 +16,13 @@ SOURCE = "tests/gate/kit/role_overlay.py"
 @pytest.mark.skipif(sys.platform == "darwin", reason="the Herdr stand-in reads /proc")
 def test_overlay_applies(case: Case) -> None:
     case(applies)
+
+
+@pytest.mark.e2e
+@pytest.mark.criterion("roles#acceptance-overlay-logged", source=SOURCE)
+@pytest.mark.skipif(sys.platform == "darwin", reason="the Herdr stand-in reads /proc")
+def test_overlay_logged(case: Case) -> None:
+    case(logged)
 
 
 @pytest.mark.e2e

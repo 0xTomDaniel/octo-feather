@@ -502,6 +502,15 @@ covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr
 [demo."roles#acceptance-overlay-applies"]
 covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/implementer.md", "extensions/skills-loaded.ts", "extensions/web-servers.ts", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/edge.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
 
+# Proven by its tagged test tests/gate/kit/test_role_overlay.py::test_overlay_logged (the scratch XDG_CONFIG_HOME's
+# implementer overlay setting thinking high, the director log empty: two implementers started by herdr-spawn --role
+# implementer over the testkit's Herdr stand-in, the first's stderr saying the change logged, the second's not, and the
+# director log holding one overlay line naming the implementer, thinking, medium and high, and the overlay file): no
+# command, the gate's capture of that test is the record. Covers: the launch's commands, the overlay's loader and
+# schema, the director log's one logger and its reader, plus the item's own files.
+[demo."roles#acceptance-overlay-logged"]
+covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/implementer.md", "extensions/skills-loaded.ts", "extensions/web-servers.ts", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/edge.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
+
 # Proven by its tagged test tests/gate/kit/test_role_overlay.py::test_overlay_template (role-overlay.template.md copied
 # unchanged as the code reviewer's overlay: herdr-spawn --role code-reviewer's tab Pi sends the role file's model and
 # thinking, and herdr-spawn's stderr names no overlay): no command, the gate's capture of that test is the record.
@@ -689,7 +698,7 @@ covers = [".agents/skills/verify-octo-feather/features/lane-start.md", "gate-bud
 # dir's director.handoffs.jsonl holds exactly one setting line per change (key, value, previous, file).
 [demo."issue-lifecycle#acceptance-lane-start-settings-logged"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 lane-start"
-covers = [".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "schemas/box-settings.schema.json", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/lane-kit-refresh.json"]
+covers = [".agents/skills/herdr-comms/assets/herdr-say", ".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/verify-octo-feather/features/lane-start.md", "gate-budget.toml", "schemas/box-settings.schema.json", "scripts/box_config.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_brake.py", "scripts/lane_cli.py", "scripts/merge_ask.py", "scripts/merge_digest.py", "scripts/octo-feather-lane", "scripts/octo-feather-start", "scripts/pi-role", "scripts/post_merge.py", "scripts/slot_queue.py", "scripts/start_lane.py", "scripts/tracker_calls.py", "tests/gate/kit/lane_start.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/lane-kit-refresh.json"]
 
 # Proven by their tagged tests (tests/gate/kit/test_start_relaunch.py): octo-feather-start --director
 # --relaunch / --resume against the testkit's Herdr stand-in, real processes as the director's shell and Pi. Busy: a
