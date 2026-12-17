@@ -368,8 +368,8 @@ LATER = "2026-12-11T03:15:52Z"  # an hour after the merge ask (inbox_merge_ask.p
 def queue(out: str) -> list[str]:
     """The owner queue's lines of report OUT."""
     ls = out.split("\n")
-    i = next(k for k, x in enumerate(ls) if x.startswith("owner queue:"))
-    j = next(k for k in range(i + 1, len(ls)) if not ls[k].startswith("  lane "))
+    i = next((k for k, x in enumerate(ls) if x.startswith("owner queue:")), len(ls))
+    j = next((k for k in range(i + 1, len(ls)) if not ls[k].startswith("  lane ")), len(ls))
     return ls[i:j]
 
 
