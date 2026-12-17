@@ -1,12 +1,12 @@
 Seeded defect: field_lines counts a field line with no value.
 diff --git a/scripts/eval_grading.py b/scripts/eval_grading.py
-index af457dc7..474d2f9d 100755
+index 2d6ac5a2..340f1867 100755
 --- a/scripts/eval_grading.py
 +++ b/scripts/eval_grading.py
-@@ -366,7 +366,7 @@ def field_lines(f: str, text: str) -> tuple[list[Fact], Fact, str | None]:
-         return (
-             (rec["lines"], rec, None) if not rec["errors"] else ([], {}, "; ".join(rec["errors"]))
-         )
+@@ -397,7 +397,7 @@ def field_lines(f: str, text: str) -> tuple[list[Fact], Fact, str | None]:
+         if rec["errors"]:
+             return [], {}, "; ".join(rec["errors"])
+         return found, rec, None if found else "no `Finding:` line"
 -    lines: list[Fact] = [{"text": v} for v in got["fields"].get(f, []) if v]
 +    lines: list[Fact] = [{"text": v} for v in got["fields"].get(f, [])]
      return lines, {}, None if lines else f"no column-0 `{f}:` line with a value outside code blocks"

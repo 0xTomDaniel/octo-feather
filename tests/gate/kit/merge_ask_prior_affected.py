@@ -19,6 +19,10 @@ full gate pass recorded at J as the recording did.
   clear verdict with no line: passes.
 - prior_no_result: the verdict names demo#acceptance-c (by its spec path, read as its slug), no qc
   result at J: fails naming it, and only it; a qc pass for it at J: passes.
+- prior_built_on_main: the same verdict, c's row at B, J and H read as main built it before the
+  lane forked (#1691, PR #1604's case): built by PR #77 with its evidence, the ask passes showing
+  it named and built on main by #77; planned there (neither prior nor built), it fails as before.
+  git replace gives those commits that row and keeps the shas the tape names.
 """
 
 from __future__ import annotations
@@ -55,10 +59,11 @@ NO_RESULT = (
 )
 
 
-def status(pr: int | None) -> str:
-    """The demo status file: a and b built with PR (planned with none), c prior."""
+def status(pr: int | None, c: dict[str, object] | None = None) -> str:
+    """The demo status file: a and b built with PR (planned with none), c's row C (prior with
+    none)."""
     ab = {"status": "built", "pr": pr} if pr else {"status": "planned", "pr": None}
-    c = {"status": "prior", "pr": None}
+    c = c or {"status": "prior", "pr": None}
     crit = {"acceptance-a": ab, "acceptance-b": ab, "acceptance-c": c}
     spec = {"spec": "demo.spec.html", "accepted_commit": "0123abc", "prior_at": "0123abc"}
     return json.dumps({**spec, "criteria": crit}) + "\n"
@@ -153,5 +158,36 @@ def prior_no_result(s: Scratch) -> None:
     ask(s, r, want=0)
 
 
+def c_row(s: Scratch, r: Path, c: dict[str, object]) -> None:
+    """B, J and H read with c's row C in their status file (git replace, their shas kept), the
+    worktree reset to H."""
+    for sha, parent, pr in ((B, None, None), (J, B, None), (H, J, PR)):
+        (s.root / "status.json").write_text(status(pr, c))
+        blob = s.git(r, "hash-object", "-w", str(s.root / "status.json"))
+        s.git(r, "read-tree", f"{sha}^{{tree}}")
+        s.git(r, "update-index", "--cacheinfo", f"100644,{blob},{STATUS}")
+        tree = s.git(r, "write-tree")
+        msg = s.git(r, "--no-replace-objects", "log", "-1", "--format=%B", sha)
+        new = s.git(r, "commit-tree", tree, *(["-p", parent] if parent else []), "-m", msg)
+        s.git(r, "replace", "-f", sha, new)
+    s.git(r, "reset", "-q", "--hard", H)
+
+
+def prior_built_on_main(s: Scratch) -> None:
+    """quality#acceptance-prior-affected-built: the verdict names a criterion main built in PR #77
+    before the lane forked: the ask passes, showing it; one planned there still fails."""
+    r = lane(s)
+    on_tape(s, "named", runs=2)
+    evidence = {"record": "20261206T000000Z-0123abcd", "commit": B, "tests": ["tests/test_c.py"]}
+    c_row(s, r, {"status": "built", "pr": 77, **evidence})
+    out = ask(s, r, want=0).out
+    shown = f"- {PRIOR}: named prior-affected by the review; built on main by PR #77"
+    assert shown in out.splitlines(), out
+    c_row(s, r, {"status": "planned", "pr": None})
+    got = items(ask(s, r, want=1))
+    assert len(got) == 1, got
+    assert got[0].startswith(f"Prior affected: {PRIOR} is no prior row at the merge base"), got
+
+
 if __name__ == "__main__":
-    main(prior_line_missing, prior_line_not_needed, prior_no_result)
+    main(prior_line_missing, prior_line_not_needed, prior_no_result, prior_built_on_main)
