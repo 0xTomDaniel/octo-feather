@@ -363,5 +363,58 @@
    "exit": 0,
    "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: issue-lifecycle #gates-call-decision (gh1780 review round 6): lane gh98's call ask taken over by the merge ask of realcase PR #116 on equal keys: the owner's merge; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
   }
+ ],
+ "approve_unread": [
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner answer (2026-12-17 09:00 UTC, in the terminal), to ask gh98-1, the call ask of lane gh98: lane gh98 logged a spec call that adds criterion acceptance-c of demo.spec.html: adds acceptance-c\\n\\n> approve\\n\\nThe adds call of lane gh98 at 2026-12-17T09:00:00Z in demo.spec.html, as logged:\\n\\nApproves call: {\\\"anchors\\\": [\\\"acceptance-c\\\"], \\\"at\\\": \\\"2026-12-17T09:00:00Z\\\", \\\"criteria\\\": [\\\"acceptance-c\\\"], \\\"evidence\\\": \\\"a failing command for c\\\", \\\"kind\\\": \\\"adds\\\", \\\"lane\\\": \\\"gh98\\\", \\\"passes_as_written\\\": false, \\\"role\\\": \\\"supervisor\\\", \\\"what\\\": \\\"adds acceptance-c\\\", \\\"why\\\": \\\"c is due\\\"}\\n\\nRecorded with `octo-feather-inbox answer`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7817025047\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: issue-lifecycle #gates-tier-ruling (gh1780 review round 7, finding duplicated-code): lane gh98's approved call, its spec not at PR #117's head: the approve and the merge ask; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
+ ],
+ "tier_unread": [
+  {
+   "request": "pr view 117 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"baseRefName\":\"gh98-1780-base-unread\",\"body\":\"Closes #98\\n\\n## Merge ask\\n\\nHead: 01a7ae70a274\\nChecks: none reported on 01a7ae70a274\\nJudged: ff322f01061f to 01a7ae70a274: qc status commits 01a7ae70a274 change only docs/specs/demo.status.json\\n| criterion | qc verdict | judged | evidence |\\n|---|---|---|---|\\n| demo#acceptance-a | pass | judged ff322f0 | r |\\n| demo#acceptance-b | pass | judged ff322f0 | r |\\nReview verdict: https://github.com/0xTomDaniel/octo-feather-realcase/pull/117#issuecomment-7817029513\\nBuilt: demo#acceptance-a demo#acceptance-b\\nFailed: none\\n\",\"comments\":[{\"id\":\"IC_kwDOV6oJUc8AAAAB0e5niQ\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: ff322f01061fbc7a5bd8eacd4b1fd0b983860f81\\nPR head: 01a7ae70a274d2f78da46146bc5460ea4db10eee\\nVerdict: clear\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 8fed2ef8c71565d18e5437d066000c2dd4947ee5..ff322f01061fbc7a5bd8eacd4b1fd0b983860f81, full, verdict clear\\n  - Checks: none\\n\\n### Findings\\n\\nFindings: none blocking.\\nChecks: none\\nVerdict: clear\\nRange: 8fed2ef8c71565d18e5437d066000c2dd4947ee5..ff322f01061fbc7a5bd8eacd4b1fd0b983860f81\\n\",\"createdAt\":\"2026-12-17T18:49:14Z\",\"includesCreatedEdit\":false,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/117#issuecomment-7817029513\",\"viewerDidAuthor\":true}],\"headRefName\":\"gh98-1780-unread\",\"headRefOid\":\"01a7ae70a274d2f78da46146bc5460ea4db10eee\",\"statusCheckRollup\":[]}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: issue-lifecycle #gates-tier-ruling (gh1780 review round 7, finding duplicated-code): lane gh98's approved call, its spec not at PR #117's head: the approve and the merge ask; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/git/trees/01a7ae70a274d2f78da46146bc5460ea4db10eee",
+   "out": "{\"sha\":\"01a7ae70a274d2f78da46146bc5460ea4db10eee\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/01a7ae70a274d2f78da46146bc5460ea4db10eee\",\"tree\":[{\"path\":\"app.py\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"1a2f2cfb14f4e33836cdc15062825313c063dd72\",\"size\":56,\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/blobs/1a2f2cfb14f4e33836cdc15062825313c063dd72\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"fcf5481459ebda2cffd98c62cd4c9c6acfadb3dd\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/fcf5481459ebda2cffd98c62cd4c9c6acfadb3dd\"}],\"truncated\":false}",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: issue-lifecycle #gates-tier-ruling (gh1780 review round 7, finding duplicated-code): lane gh98's approved call, its spec not at PR #117's head: the approve and the merge ask; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1780-base-unread",
+   "out": "{\"name\":\"gh98-1780-base-unread\",\"commit\":{\"sha\":\"8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"node_id\":\"C_kwDOV6oJUdoAKDhmZWQyZWY4YzcxNTY1ZDE4ZTU0MzdkMDY2MDAwYzJkZDQ5NDdlZTU\",\"commit\":{\"author\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-11-24T00:00:00Z\"},\"committer\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-11-24T00:00:00Z\"},\"message\":\"accepted\",\"tree\":{\"sha\":\"b23a33604a56d807ddfec8dab0f8c6fd33cf9224\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/b23a33604a56d807ddfec8dab0f8c6fd33cf9224\"},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"comment_count\":0,\"verification\":{\"verified\":false,\"reason\":\"unsigned\",\"signature\":null,\"payload\":null,\"verified_at\":null}},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"comments_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5/comments\",\"author\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"committer\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"parents\":[{\"sha\":\"caf95085710172ae2c38d9e3499bb51870492115\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/caf95085710172ae2c38d9e3499bb51870492115\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/caf95085710172ae2c38d9e3499bb51870492115\"}]},\"_links\":{\"self\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1780-base-unread\",\"html\":\"https://github.com/0xTomDaniel/octo-feather-realcase/tree/gh98-1780-base-unread\"},\"protected\":false,\"protection\":{\"enabled\":false,\"required_status_checks\":{\"enforcement_level\":\"off\",\"contexts\":[],\"checks\":[]}},\"protection_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1780-base-unread/protection\"}",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: issue-lifecycle #gates-tier-ruling (gh1780 review round 7, finding duplicated-code): lane gh98's approved call, its spec not at PR #117's head: the approve and the merge ask; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/rules/branches/gh98-1780-base-unread",
+   "out": "[]",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: issue-lifecycle #gates-tier-ruling (gh1780 review round 7, finding duplicated-code): lane gh98's approved call, its spec not at PR #117's head: the approve and the merge ask; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "pr list --state open --base gh98-1780-base-unread --limit 200 --json number,headRefName,headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "[{\"headRefName\":\"gh98-1780-unread\",\"headRefOid\":\"01a7ae70a274d2f78da46146bc5460ea4db10eee\",\"number\":117}]\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: issue-lifecycle #gates-tier-ruling (gh1780 review round 7, finding duplicated-code): lane gh98's approved call, its spec not at PR #117's head: the approve and the merge ask; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/issues/comments/7817025047 --jq .created_at",
+   "out": "2026-12-17T18:49:04Z\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: issue-lifecycle #gates-tier-ruling (gh1780 review round 7, finding duplicated-code): lane gh98's approved call, its spec not at PR #117's head: the approve and the merge ask; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  }
  ]
 }

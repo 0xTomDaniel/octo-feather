@@ -6277,8 +6277,9 @@ def drive_call_into(f: Feature, name: str, text: str) -> None:
         f.check(f"{name}-refused", lambda c: c.code == 1 and "\nTier: 3\n" in c.out and (
             "octo-feather-lane merge-ask: merge ask of PR #116 refused: call ask gh98-1 is open on ") in c.err
             and f"acceptance-c\\\">{text}</p>\"}}; PR #116's head {h} has " in c.err
-            and "acceptance-c\\\">C holds.</p>\"}. Settle it first: push the spec edit so the PR's head carries the call "
-            "as asked, or let the call logger replace the ask" in c.err
+            and 'acceptance-c\\">C holds.</p>"}. Settle it first: recheck with octo-feather-inbox list (its one subject '
+            "check withdraws an ask its call's worktree no longer holds as asked), that worktree holding the call meant, "
+            "and push the matching call log and spec so the PR's head carries them; then rerun" in c.err
             and c.err.rstrip().endswith("nothing raised or withdrawn") and "inbox: merge ask" not in c.err)
         f.env, f.pre = env, owner
         f.run(f"{name}-list", "octo-feather-inbox", "list")

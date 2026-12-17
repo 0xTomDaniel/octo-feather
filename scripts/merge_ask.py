@@ -4265,7 +4265,7 @@ def _approved(c: Call, got: str | Unread | None) -> Reason | None:
     if got is None:
         return None
     if isinstance(got, Unread):
-        return Reason(3, f"{c.name}: ruling {c.ruling}: the owner's answers not read ({got.why})")
+        return Reason(3, f"{c.name}: ruling {c.ruling}: its approval not read ({got.why})")
     return Reason(2, f"{c.name}: approved by the owner on its ask, {c.ruling}")
 
 
@@ -4307,8 +4307,8 @@ def _approval(c: Call, head: str, repo: list[str | None]) -> str | None:
     the answer's comment C's ruling, of any tracker, on the ask of C's lane and spec in the PR's
     repository, REPO[0], else this directory's, read once, only when such an answer is on record,
     and kept there): `approved` when that ask's subject key is C as logged with its anchors' text
-    at HEAD (_head_text), else None (a call changed since is a new call, read by its ruling alone).
-    _Unread when the record or the spec at HEAD is unread."""
+    at HEAD (_head_version), else None (a call changed since is a new call, read by its ruling
+    alone). _Unread when the record or the spec at HEAD is unread."""
     import inbox  # noqa: PLC0415 (only a call linking a ruling reads the owner's answers)
     import start_lane  # noqa: PLC0415
 
@@ -4316,11 +4316,12 @@ def _approval(c: Call, head: str, repo: list[str | None]) -> str | None:
     spec = Path(c.log).name.removesuffix(".calls.jsonl") + ".spec.html"
 
     def key() -> "inbox.Key":
+        text, unread = _head_version(c, head)
+        if unread:
+            raise _Unread(unread)
         if repo[0] is None:
             repo[0] = start_lane.repository(_Unread)
-        return inbox.subject_key(
-            repo[0], str(now.get("lane")), "call", spec, now, _head_text(c, head)
-        )
+        return inbox.subject_key(repo[0], str(now.get("lane")), "call", spec, now, text)
 
     got, notes = inbox.call_approval(c.ruling, key)
     if got is None and notes:
@@ -4328,19 +4329,10 @@ def _approval(c: Call, head: str, repo: list[str | None]) -> str | None:
     return got
 
 
-def _head_text(c: Call, head: str) -> dict[str, str]:
-    """C's anchors' text in its spec at HEAD (inbox.call_text; "" each, the spec not there)."""
-    import inbox  # noqa: PLC0415
-
-    rc, html = git(
-        "show", f"{head}:{c.log.removesuffix('.calls.jsonl')}.spec.html", ok=(0, 128), err=_Unread
-    )
-    return inbox.call_text(html if rc == 0 else "", json.loads(c.line))
-
-
 def _head_version(c: Call, head: str) -> tuple[dict[str, str], str]:
     """C's anchors' text in its spec at HEAD (inbox.call_text) and "", or ({}, why it is unread:
-    the spec not at HEAD, or git failing): what a merge ask's call ask is matched by."""
+    the spec not at HEAD, or git failing): what a merge ask's call ask and an approval's ask are
+    matched by."""
     import inbox  # noqa: PLC0415
 
     spec = f"{c.log.removesuffix('.calls.jsonl')}.spec.html"
@@ -5629,8 +5621,8 @@ call_approval; its subject key, subject_key: the call's lane, spec and repositor
 reads `: approved by the owner on its ask, <url>` (2), no reviewer's word needed, while its complete call is the
 call as logged and its anchors' text at the head is as asked (its subject key, nothing less); a call changed since
 is a new call, its ruling read as any other above; a comment's `Approves call:` line alone is no approval;
-those answers not read, `ruling <url>: the owner's answers not read (<why>)` (3); a log not read, `spec calls not
-read: <why>` (3); each --status file the lane gives its prior set (the set-once path, issue-lifecycle
+those answers or its spec at the head not read, `ruling <url>: its approval not read (<why>)` (3); a log not read,
+`spec calls not read: <why>` (3); each --status file the lane gives its prior set (the set-once path, issue-lifecycle
 #spec-status-prior: its copy at the merge base of the head and BASE has no `prior_at`, its head copy has one, each
 read with git show; no copy at the merge base, a first init: none), `Owner decision: <file> gains its prior set at
 <sha12>, the set-once path (issue-lifecycle #spec-status-prior): N rows made prior: <slug>#<id> ...`, every row
