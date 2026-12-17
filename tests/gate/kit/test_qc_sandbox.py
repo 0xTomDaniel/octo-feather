@@ -10,6 +10,7 @@ from qc_sandbox import (
     by_hand,
     live_survivor,
     merge_remake,
+    midrun,
     nested,
     network,
     node_stderr,
@@ -93,3 +94,8 @@ def test_node_stderr(case: Case) -> None:
 @pytest.mark.e2e  # real srt and namespaces, a Pi entry removed before bwrap binds it
 def test_pi_entry_gone(case: Case) -> None:
     case(pi_entry_gone)
+
+
+@pytest.mark.e2e  # real srt and namespaces (quality spec #test-kinds)
+def test_midrun(case: Case) -> None:
+    case(midrun)

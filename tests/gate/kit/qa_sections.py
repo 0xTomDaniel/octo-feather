@@ -1627,7 +1627,8 @@ def host_skill_midrun(q: Qa, qa: Path, ev: Path) -> None:
     s.git(peer, "commit", "-qm", "init")
     wt = q.home / "src" / "midrun-wt"
     cmd = [str(qa), "--evals", str(ev), "--suite", "host-skill", "--case", "midrun"]
-    rc, out = held_at_stat(s, cmd, lambda: s.git(peer, "worktree", "add", "-q", str(wt)), cwd=q.t)
+    ran = held_at_stat(s, cmd, lambda: s.git(peer, "worktree", "add", "-q", str(wt)), cwd=q.t)
+    rc, out = ran.rc, ran.out + ran.err
     note(f"mid-run worktree: {lines('^PASS |^FAIL ', out)}")
     if rc != 0:
         fail(

@@ -456,12 +456,12 @@ def held_at_stat(  # noqa: PLR0913  # the run, and where it holds
     env: Mapping[str, str] | None = None,
     prog: str = "stat",
     when: str = '[ "$1" = -f ]',
-) -> tuple[int, str]:
+) -> Ran:
     """CMD, a qc sandbox run (killed after 240 s), run in CWD with S's env and ENV, held where the
     sandbox's proof runs `stat -f` (after setup, its masks up, before its repo and skill checks):
     stat, first on S's PATH as a stand-in for the system's, holds on a FIFO handshake (event order,
-    no timing); CHANGE runs there, then the run goes on. Its exit and its stdout and stderr
-    together. Another hold point: PROG held instead, on its first call where WHEN, a shell test of
+    no timing); CHANGE runs there, then the run goes on. Its exit, stdout and stderr, each its own
+    stream. Another hold point: PROG held instead, on its first call where WHEN, a shell test of
     its arguments, is true. The kit tests' one such handshake: hold there, never a copy."""
     real = shutil.which(prog, path="/usr/bin:/bin")
     assert real is not None, f"no {prog} in /usr/bin or /bin to stand in front of"
@@ -481,7 +481,9 @@ def held_at_stat(  # noqa: PLR0913  # the run, and where it holds
         env={**s.env, **(env or {})},
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
     )
     try:
         held = False
@@ -489,11 +491,11 @@ def held_at_stat(  # noqa: PLR0913  # the run, and where it holds
             if select.select([afd], [], [], 0.1)[0]:
                 held = True
                 break
-        assert held, f"the run was never held at its {prog}: {p.communicate()[0].decode()}"
+        assert held, f"the run was never held at its {prog}: {p.communicate()}"
         change()
         hold.unlink()
         os.close(os.open(go, os.O_WRONLY))  # held until the stub opens it to read
-        out = p.communicate()[0].decode(errors="replace").rstrip("\n")
+        out, err = p.communicate()
     finally:
         os.close(afd)
         hold.unlink(missing_ok=True)
@@ -502,8 +504,8 @@ def held_at_stat(  # noqa: PLR0913  # the run, and where it holds
         if p.poll() is None:
             p.kill()
             p.wait()
-    assert p.returncode not in (124, 137), f"'{' '.join(cmd)}' hung, killed: {out}"
-    return p.returncode, out
+    assert p.returncode not in (124, 137), f"'{' '.join(cmd)}' hung, killed: {out}{err}"
+    return Ran(p.returncode, out, err)
 
 
 def kit_locked(s: Scratch, at: Path) -> None:
