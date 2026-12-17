@@ -26,6 +26,10 @@ A notice (gate `notice`, kind notice: inbox #kinds) is an ask nobody waits on: `
 `blocks` empty, `expected` {"choices": ["dismiss"]}; its one answer is the owner's dismiss, which
 does nothing more than close it (inbox #ask-life), so its effects hold only the repository.
 Raised by the command that logs what it is about, under the lock with that write (`notices`).
+A notice about no lane's work, the day's merge digest (inbox #kinds), is lane-less: its lines go to
+the director log, `$(octo-feather-state)/director.handoffs.jsonl` (correction_lanes.DIRECTOR_LOG),
+read here as the log of lane DIRECTOR, its ids `director-<n>` (`director_notices`); the same
+record and lines as a lane's, so a lane named `director` would share it.
 
 A call ask (gate `call`, kind approval: inbox #kind-call-weakens) is raised the same way, by the
 call logger with the call (`notices`, its raiser's `call`): a spec call that adds or weakens and
@@ -54,9 +58,9 @@ raise_review's.
 
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
 `find(asks, id)`, `choices(ask)`, `head_moved(ask)`, `raise_question(...)`, `raise_review(...)`,
-`raise_merge(...)`, `notices(lane, ...)` (call asks too: `Call`), `listed()` (the
-open asks each checked, as a list shows them), `about(ask)` (what an ask was asked about),
-`answer_words(...)`, `answer_choice(...)`,
+`raise_merge(...)`, `notices(lane, ...)` (call asks too: `Call`), `director_notices(...)`,
+`listed()` (the open asks each checked, as a list shows them), `about(ask)` (what an ask was asked
+about), `answer_words(...)`, `answer_choice(...)`,
 `answer_ruling(...)` (the director's ruling read as merge), `merge_answers(lane, pr)` (the
 answers merge the merge command proves a tier 3 merge by), `dismiss(id)`,
 `more_info(id, words)`, `explain(id, text)`, `reply(id, text)`, `read(id, answer)`, `now()` (the
@@ -81,6 +85,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 
 import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-party
 import tracker_calls
+from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode, read_log
 from lane_cli import KIT, NAME, Refuse, director_only, lanes_dir
 
@@ -88,6 +93,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
 LOG = ".handoffs.jsonl"
+DIRECTOR = "director"  # the lane name lane-less asks are read under: their log is the director log
 ASSETS = KIT / ".agents" / "skills" / "herdr-comms" / "assets"  # this kit's herdr-say
 # A client lists approvals above questions above notices (inbox #ask).
 KIND_ORDER = {"approval": 0, "question": 1, "notice": 2}
@@ -228,8 +234,10 @@ def asks() -> tuple[list[Ask], list[str]]:
     """Every ask in the open lanes' logs, and a note for each log holding ask lines not read."""
     out: list[Ask] = []
     notes: list[str] = []
-    for p in sorted(lanes_dir().glob(f"*{LOG}")):
-        lane = p.name.removesuffix(LOG)
+    logs = [(p, p.name.removesuffix(LOG)) for p in sorted(lanes_dir().glob(f"*{LOG}"))]
+    if _log(DIRECTOR).is_file():
+        logs.append((_log(DIRECTOR), DIRECTOR))
+    for p, lane in logs:
         try:
             lines, _ = read_log(p)
         except (OSError, ValueError) as e:
@@ -276,8 +284,13 @@ def _locked() -> Generator[None]:
         yield
 
 
+def _log(lane: str) -> Path:
+    """LANE's hand-off log; DIRECTOR's, the director log (lane-less asks)."""
+    return lanes_dir().parent / DIRECTOR_LOG if lane == DIRECTOR else lanes_dir() / f"{lane}{LOG}"
+
+
 def _append(lane: str, line: dict[str, object]) -> None:
-    with (lanes_dir() / f"{lane}{LOG}").open("a", encoding="utf-8") as log:
+    with _log(lane).open("a", encoding="utf-8") as log:
         log.write(encode(line) + "\n")
 
 
@@ -536,32 +549,51 @@ def notices(lane: str, nothing: str) -> Generator[Raiser]:
                 call,
                 nothing,
             )
-        found, _ = asks()
-        for a in found:
-            if (
-                a.lane == lane
-                and a.state == "open"
-                and a.gate == "notice"
-                and a.fields.title == title
-            ):
-                return Raised(a, new=False, pane="")
-        at = _stamp(now())
-        expected: dict[str, object] = {"choices": ["dismiss"]}
-        fields = Fields("notice", repo, "", [], title, why, evidence, expected, at)
-        aid = f"{lane}-{_taken(lane, nothing) + 1}"
-        line: dict[str, object] = {"at": at, "kind": "gate", "gate": "notice", "ask": aid}
-        line |= {"event": "raised", "answer": "", "by": "kit", "fields": fields.json()}
-        line["effects"] = {"tracker": "", "issue": "", "repo": repo}
-        _append(lane, line)
-        return Raised(Ask(aid, lane, "notice", fields, Effects("", "", repo)), new=True, pane="")
+        return _raise_notice(lane, repo, (title, why, evidence), nothing)
 
     with _locked():
         yield raise_one
 
 
+@contextlib.contextmanager
+def director_notices(
+    factory: str, nothing: str
+) -> Generator[Callable[[str, list[str], list[str]], Raised]]:
+    """Lane-less notices (the module docstring), of FACTORY (the repository they are about), as
+    notices(): under the inbox lock, the caller raises each with the function yielded."""
+    lanes_dir().parent.mkdir(parents=True, exist_ok=True)
+
+    def raise_one(title: str, why: list[str], evidence: list[str]) -> Raised:
+        return _raise_notice(DIRECTOR, factory, (_one_line(title), why, evidence), nothing)
+
+    with _locked():
+        yield raise_one
+
+
+def _raise_notice(
+    lane: str, repo: str, notice: tuple[str, list[str], list[str]], nothing: str
+) -> Raised:
+    """NOTICE (title, why, evidence), a notice of LANE about REPO (notices), under the inbox lock;
+    the same one still open is one."""
+    title, why, evidence = notice
+    found, _ = asks()
+    for a in found:
+        if a.lane == lane and a.state == "open" and a.gate == "notice" and a.fields.title == title:
+            return Raised(a, new=False, pane="")
+    at = _stamp(now())
+    expected: dict[str, object] = {"choices": ["dismiss"]}
+    fields = Fields("notice", repo, "", [], title, why, evidence, expected, at)
+    aid = f"{lane}-{_taken(lane, nothing) + 1}"
+    line: dict[str, object] = {"at": at, "kind": "gate", "gate": "notice", "ask": aid}
+    line |= {"event": "raised", "answer": "", "by": "kit", "fields": fields.json()}
+    line["effects"] = {"tracker": "", "issue": "", "repo": repo}
+    _append(lane, line)
+    return Raised(Ask(aid, lane, "notice", fields, Effects("", "", repo)), new=True, pane="")
+
+
 def _taken(lane: str, nothing: str) -> int:
     """How many ask ids LANE's log holds, read or not (an id is never reused)."""
-    p = lanes_dir() / f"{lane}{LOG}"
+    p = _log(lane)
     try:
         lines = read_log(p)[0] if p.is_file() else []
     except (OSError, ValueError) as e:

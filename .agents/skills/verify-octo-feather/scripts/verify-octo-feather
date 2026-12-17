@@ -19,6 +19,7 @@ import html.parser
 import http.client
 import importlib.machinery
 import importlib.util
+import itertools
 import json
 import math
 import os
@@ -5049,7 +5050,9 @@ def drive_inbox_merge_ask(f: Feature) -> None:
     -answer-comment, -director-told, -answer-twice; issue 1674; issue-lifecycle#acceptance-tier-three-waits,
     issue 1689): the supervisor's `octo-feather-lane merge-ask` on
     realcase PR #1 at its tier 3 head (realcase-tiers.bundle, gh1255-1257-tier; Failed lists a criterion) raises it,
-    then the owner's `octo-feather-inbox list`, `show`, `answer ... merge` and a second answer. Lane gh98's record
+    then the owner's `octo-feather-inbox list`, `show`, `answer ... merge` and a second answer, and the director's
+    `octo-feather-lane report` before and after the answer, its owner queue beside lane gh99's hand-written spec
+    review gate (comms#acceptance-report-owner-queue, issue 1789). Lane gh98's record
     names PR #1, supervisor zs1:p1, issue gh98 and the realcase; the director at zd1:p1; both in the testkit's Herdr;
     the testkit's gh answering only real gh's recordings (merge-tier-1257.json tier_failed, then
     inbox-merge-ask-98.json); the testkit's clock at that recording's time. Cases: features/inbox-merge-ask.md."""
@@ -5065,6 +5068,11 @@ def drive_inbox_merge_ask(f: Feature) -> None:
     lanes.mkdir(parents=True)
     (lanes / "gh98.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{REALCASE}"\nissue = "gh98"\npr = 1\n'
                                      'goal = "the realcase tier lane"\nstarted_at = "2026-12-10T00:00:00Z"\n')
+    # Lane gh99's spec review awaiting the owner's Accept since four hours before: its hand-written gate line.
+    (lanes / "gh99.toml").write_text(f'supervisor = "zs2:p1"\nrepository = "{REALCASE}"\nissue = "gh99"\n'
+                                     'goal = "spec review"\nstarted_at = "2026-12-10T00:00:00Z"\n')
+    (lanes / "gh99.handoffs.jsonl").write_text('{"at": "2026-12-10T22:15:52Z", "kind": "gate", "gate": "spec-review", '
+                                              '"event": "asked"}\n')
     (lanes.parent / "director.toml").write_text('pane = "zd1:p1"\n')
     world, store = sc / "herdr", sc / "gh"
     world.mkdir()
@@ -5125,6 +5133,17 @@ def drive_inbox_merge_ask(f: Feature) -> None:
         and f"evidence: https://github.com/{REALCASE}/pull/1\n" in c.out
         and f"asked about: PR #1 at head {head} ({REALCASE})\n" in c.out
         and "answers: merge, send back, more info\n" in c.out)
+    review = "  lane gh99 gate spec-review asked 2026-12-10T22:15:52Z (4h0m ago)"
+
+    def queue(out: str) -> list[str]:
+        """The report's owner queue lines, its head first."""
+        ls = out.splitlines()
+        i = next((k for k, x in enumerate(ls) if x.startswith("owner queue:")), len(ls))
+        return ls[i:i + 1] + list(itertools.takewhile(lambda x: x.startswith("  lane "), ls[i + 1:]))
+
+    f.run("report", "octo-feather-lane", "report")
+    f.check("report", lambda c: c.code == 0 and len(queue(c.out)) == 3 and queue(c.out)[1] == review
+            and re.fullmatch(r"  lane gh98 gate merge asked 2026-12-11T02:1\d:\d\dZ \(-?0m ago\)", queue(c.out)[2]))
     # The owner's terminal: no agent variable (Pi's PI_CODING_AGENT, which the driving agent carries, unset).
     f.pre = ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
     (store / "log").write_text("")
@@ -5146,6 +5165,8 @@ def drive_inbox_merge_ask(f: Feature) -> None:
     f.pre = []
     f.run("empty-after", "octo-feather-inbox", "list")
     f.check("empty-after", lambda c: c.code == 0 and c.out == "inbox: nothing needs the owner\n")
+    f.run("report-after", "octo-feather-lane", "report")
+    f.check("report-after", lambda c: c.code == 0 and queue(c.out) == ["owner queue:", review])
     f.env = {}
     say(f"inbox-merge-ask evidence: {f.d}")
 
@@ -5459,9 +5480,10 @@ def spec_call_world(name: str) -> tuple[dict[str, str], Path, str]:
 def drive_inbox_notice(f: Feature) -> None:
     """Spec call notices in the owner's inbox (inbox#acceptance-notice-listed, -notice-dismissed; issue 1678): a
     supervisor's call logged with `octo-feather-spec-status call` in a scratch target, its notice listed and shown by
-    `octo-feather-inbox`, then dismissed by the owner, beside the director's open question. The factory: a scratch
-    state whose lane gh98 names supervisor zs1:p1, issue gh98 and the realcase, the director at zd1:p1; no pane is
-    sent to and no forge read, so no stand-in answers. Cases: features/inbox-notice.md."""
+    `octo-feather-inbox`, then dismissed by the owner, beside the director's open question; then the day's merge
+    digest made with `octo-feather-lane digest`, its notice listed (issue 1789). The factory: a scratch state whose
+    lane gh98 names supervisor zs1:p1, issue gh98 and the realcase, the director at zd1:p1; no pane is sent to, and
+    only the digest reads the forge, the testkit's gh answering its recordings. Cases: features/inbox-notice.md."""
     env, spec, base = spec_call_world("inbox-notice")
     specs = spec.parent
     fourth = ("lane gh98 made more than three spec calls: its fourth, of kind clarifies, on criterion acceptance-a "
@@ -5508,7 +5530,42 @@ def drive_inbox_notice(f: Feature) -> None:
     f.run("list-after", "octo-feather-inbox", "list")
     f.check("list-after", lambda c: c.code == 0 and len(c.out.splitlines()) == 1
             and c.out.startswith("gh98-1  question  ") and c.out.endswith("  Ship it?\n"))
-    f.env = {}
+    # The day's merge digest (issue 1789): the testkit's gh answering only real gh's recordings of the 2026-12-08
+    # digest of the kit's repo (testkit/recordings/lane-digest-search-missed-1641.json), over the kit's real
+    # post-merge record tests/fixtures/post-merge/gh1585.json, unmodified.
+    kit = Path(f.s.repo)
+    testkit = kit / "tests" / "gate" / "kit" / "testkit"
+    sc = RUN_DIR / "scratch" / "inbox-notice"
+    lanes = Path(env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
+    (sc / "bin").mkdir()
+    (sc / "bin" / "gh").symlink_to(testkit / "gh.py")
+    store = sc / "gh"
+    store.mkdir()
+    tape = json.loads((testkit / "recordings" / "lane-digest-search-missed-1641.json").read_text())
+    (store / "tape.json").write_text(json.dumps(tape * 2))
+    (store / "log").write_text("")
+    (lanes.parent / "post-merge").mkdir()
+    shutil.copy(kit / "tests" / "fixtures" / "post-merge" / "gh1585.json", lanes.parent / "post-merge")
+    f.env = env | {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_GH": str(store), "GH_TOKEN": "verify-token"}
+    f.pre = ["env", "-u", "GH_REPO"]
+    digest = ("octo-feather-lane", "digest", "2026-12-08", "--repo", "0xTomDaniel/octo-feather")
+    made = "merge digest of 2026-12-08 (0xTomDaniel/octo-feather): 4 merged, sha256 "
+    f.run("digest", *digest)
+    f.check("digest", lambda c: c.code == 0 and c.out.startswith("Merge digest 2026-12-08 (0xTomDaniel/octo-feather, ")
+            and c.err.startswith(f"inbox: notice director-1 is in the owner's inbox: {made}")
+            and c.err.rstrip().endswith(c.out.rstrip().splitlines()[-1].removeprefix("sha256 ")))
+    f.run("digest-listed", "octo-feather-inbox", "list")
+    f.check("digest-listed", lambda c: c.code == 0 and len(c.out.splitlines()) == 2
+            and c.out.splitlines()[0].startswith("gh98-1  question  ")
+            and c.out.splitlines()[1].startswith("director-1  notice  0xTomDaniel/octo-feather  nothing to answer  ")
+            and f"  {made}" in c.out.splitlines()[1])
+    f.run("digest-again", *digest)
+    f.check("digest-again", lambda c: c.code == 0
+            and c.err.startswith(f"inbox: notice director-1 is already in the owner's inbox: {made}"))
+    f.run("digest-listed-again", "octo-feather-inbox", "list")
+    f.check("digest-listed-again", lambda c: c.code == 0 and len(c.out.splitlines()) == 2
+            and c.out.splitlines()[1].startswith("director-1  notice  "))
+    f.env, f.pre = {}, []
     say(f"inbox-notice evidence: {f.d}")
 
 
