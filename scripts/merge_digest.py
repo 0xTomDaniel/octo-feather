@@ -445,11 +445,7 @@ def _veto_body(pr: int, p: _GhVetoed, merge: str, rec: post_merge.Record | None,
         why = "no merge record" if rec is None else "its merge record holds no ask"
         out.append(f"Tier not recorded: {why}.")
     else:
-        how = {"tier": "by its tier", "relay": f"on the director's relay {a.relay}"}
-        how["relay carried"] = f"on the director's relay {a.relay}, carried: {a.proof}"
-        how["owner"] = f"on the owner's answer merge, ask {a.relay}"
-        how["owner carried"] = f"on the owner's answer merge, ask {a.relay}, carried: {a.proof}"
-        out += ["```", *a.tier, "```", "", f"Allowed: {how[a.allowed]}."]
+        out += ["```", *a.tier, "```", "", f"Allowed: {_allowed(a) or 'by its tier'}."]
     out += ["", "## Spec calls denied by this veto", ""]
     calls = a.calls if a else ()
     if not calls:
@@ -763,6 +759,19 @@ def _valid(
     return json.loads(out)
 
 
+def _allowed(a: post_merge.Ask) -> str:
+    """What A's merge went on beyond its tier, as the digest and the veto issue show it: the
+    director's relay or the owner's answer, and its carry; "" for a merge its tier allowed."""
+    on = {
+        "relay": f"on the director's relay {a.relay}",
+        "owner": f"on the owner's answer merge, ask {a.relay}",
+    }
+    kind, _, carried = a.allowed.partition(" ")
+    if kind not in on:
+        return ""
+    return f"{on[kind]}, carried: {a.proof}" if carried else on[kind]
+
+
 def _shown(p: Merged, rec: post_merge.Record | None) -> list[str]:
     """P's lines by REC's ask (HELP)."""
     if rec is None or rec.ask is None:
@@ -770,11 +779,7 @@ def _shown(p: Merged, rec: post_merge.Record | None) -> list[str]:
         return [f"#{p.number} {p.title} (tier not recorded: {why}) {p.url}, merge {p.merge}"]
     a, hhmm = rec.ask, f"{p.at:%H:%MZ}"
     n = a.tier[0].removeprefix("Tier: ") if a.tier else "?"
-    relay = f"on the director's relay {a.relay}"
-    owner = f"on the owner's answer merge, ask {a.relay}"
-    hows = {"tier": "", "relay": relay, "relay carried": f"{relay}, carried: {a.proof}"}
-    hows |= {"owner": owner, "owner carried": f"{owner}, carried: {a.proof}"}
-    how = hows[a.allowed]
+    how = _allowed(a)
     if n == "3":
         return [
             f"#{p.number} {p.title} (tier 3, merged {hhmm}): owner approved, merged {how} {p.url}"

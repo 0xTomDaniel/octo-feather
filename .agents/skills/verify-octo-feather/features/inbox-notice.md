@@ -4,7 +4,7 @@ Criteria:
 
 - [inbox#acceptance-notice-listed](../../../../docs/specs/inbox.spec.html#acceptance-notice-listed)
 - [inbox#acceptance-notice-dismissed](../../../../docs/specs/inbox.spec.html#acceptance-notice-dismissed)
-- [inbox#kinds](../../../../docs/specs/inbox.spec.html#kinds) (the spec call notices, raised when the call is logged; the daily merge digest's, raised when `digest` makes it)
+- [inbox#kinds](../../../../docs/specs/inbox.spec.html#kinds) (a lane's fourth spec call notice, raised when the call is logged; the daily merge digest's, raised when `digest` makes it)
 
 Drive criterion: `inbox#acceptance-notice-listed`
 Drive criterion: `inbox#acceptance-notice-dismissed`
@@ -33,7 +33,8 @@ The world, under `scratch/inbox-notice/`: a scratch state whose lane gh98 names 
 
 - **Question** (`question`). From the director's pane, `raise question gh98 "Ship it?"`: exit 0, gh98-1 in the owner's inbox.
 - **Refused** (`refused`, `refused-calls`). A weakens call for lane gh97, which has no record: exit 1, `no open lane gh97`, `nothing written`; `calls --since` the spec's commit lists 0 calls.
-- **Weakens** (`weakens`). The call for lane gh98: exit 0, `logged: <log> (commit it)` and `inbox: notice gh98-2 is in the owner's inbox: lane gh98 logged a spec call that weakens criterion acceptance-b of x.spec.html: drop b`.
+- **Three calls** (`call-1` to `call-3`). Lane gh98's clarifying calls on acceptance-a: each only `logged: <log> (commit it)`.
+- **Fourth** (`fourth`). Its fourth: exit 0, `logged: <log> (commit it)` and `inbox: notice gh98-2 is in the owner's inbox: lane gh98 made more than three spec calls: its fourth, of kind clarifies, on criterion acceptance-a of x.spec.html: word a 4`.
 - **List** (`list`). Two lines: the question gh98-1, then `gh98-2  notice  <realcase>  nothing to answer  <age>  <title>`.
 - **Show** (`show`). `ask gh98-2: notice, open`, who waits nobody, ending with how to dismiss it.
 - **Agent refused** (`agent-refused`). `dismiss` with `OCTO_FEATHER_ROLE=supervisor`: exit 1, `only the owner dismisses a notice`, `gh98-2 is still open`.

@@ -12,6 +12,7 @@ from lane_merge_guard import (
     left,
     on_record,
     order,
+    other_repo,
     owner,
     owner_answer,
     owner_approved,
@@ -58,6 +59,10 @@ def test_merge_tier_relayed(case: Case) -> None:
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-head", source=SOURCE)
 def test_merge_guard_head(case: Case) -> None:
     case(head)
+
+
+def test_merge_owner_answer_other_repo(case: Case) -> None:
+    case(other_repo)
 
 
 def test_merge_relay_carried(case: Case) -> None:

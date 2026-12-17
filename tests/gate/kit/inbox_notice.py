@@ -1,12 +1,12 @@
 """The scenarios of tests/gate/kit/test_inbox_notice.py (its items), this file their command
-(testkit.main): a spec call logged with `octo-feather-spec-status call` raises its notices in the
-owner's inbox, and `octo-feather-inbox dismiss` takes one out (what each does: their --help; spec
-inbox #kinds, #ask-life; issue-lifecycle #gates-call-loudness; issue 1678). Offline and with no
-forge: neither command reads GitHub or a pane here, and the testkit's gh records any call it gets.
-The day's merge digest made with `octo-feather-lane digest` is a notice too (inbox #kinds; issue
-1789): there gh answers only lane_digest.py's search_missed tape, real gh's recorded answers
-(testkit/recordings/lane-digest-search-missed-1641.json), over the kit's real post-merge record
-tests/fixtures/post-merge/gh1585.json, unmodified.
+(testkit.main): a lane's fourth spec call logged with `octo-feather-spec-status call` raises its
+notice in the owner's inbox, and `octo-feather-inbox dismiss` takes one out (what each does: their
+--help; spec inbox #kinds, #ask-life; issue-lifecycle #gates-call-loudness; issue 1678). Offline
+and with no forge: neither command reads GitHub or a pane here, and the testkit's gh records any
+call it gets. The day's merge digest made with `octo-feather-lane digest` is a notice too (inbox
+#kinds; issue 1789): there gh answers only lane_digest.py's search_missed tape, real gh's recorded
+answers (testkit/recordings/lane-digest-search-missed-1641.json), over the kit's real post-merge
+record tests/fixtures/post-merge/gh1585.json, unmodified.
 
 The world: a scratch target repo whose docs/specs/x.spec.html holds criteria acceptance-a and
 acceptance-b, its status file accepted at the commit that added it; a scratch factory state whose
@@ -33,7 +33,10 @@ EMPTY = "inbox: nothing needs the owner"
 SPEC = "docs/specs/x.spec.html"
 # The variables an agent's pane declares (herdr-spawn, Pi): unset for the owner's terminal.
 AGENT = ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT", "PI_CODING_AGENT", "HERDR_PANE_ID")
-WEAKENS = "lane gh98 logged a spec call that weakens criterion acceptance-b of x.spec.html: drop b"
+FOURTH = (
+    "lane gh98 made more than three spec calls: its fourth, of kind clarifies, on criterion "
+    "acceptance-a of x.spec.html: word a 4"
+)
 
 
 class World:
@@ -88,6 +91,12 @@ class World:
         r = self.s.run([SPEC_STATUS, "call", *args], want=want, cwd=self.repo)
         return self.show(f"octo-feather-spec-status call {' '.join(args)}", r)
 
+    def fourth(self) -> Ran:
+        """Lane gh98's supervisor logs clarifying calls 1 to 4 on acceptance-a; the fourth's run."""
+        for n in (1, 2, 3):
+            self.call("gh98", "clarifies", "acceptance-a", f"word a {n}")
+        return self.call("gh98", "clarifies", "acceptance-a", "word a 4")
+
     def calls(self) -> str:
         """The calls logged since the spec's commit, as the merge ask lists them."""
         r = self.s.run([SPEC_STATUS, "calls", "--since", self.base], cwd=self.repo)
@@ -136,46 +145,40 @@ def digest_listed(s: Scratch) -> None:
 
 
 def notice_listed(s: Scratch) -> None:
-    """The spec call notices (inbox #kinds): a clarifying call raises nothing; a weakens call for a
-    lane with no open record is refused, nothing logged; lane gh98's weakens call is logged and the
-    list shows one notice naming the lane, the call and the criterion, with nothing to answer; the
-    lane's fourth call, of any kind, raises its own notice (issue-lifecycle loudness)."""
+    """inbox#acceptance-notice-listed: a clarifying call raises nothing; a call for a lane with no
+    open record is refused, nothing logged; lane gh98's fourth call is logged and the list shows
+    one notice naming the lane, the call and the criterion, with nothing to answer
+    (issue-lifecycle loudness)."""
     w = World(s)
-    r = w.call("gh98", "clarifies", "acceptance-a", "word a")
+    r = w.call("gh98", "clarifies", "acceptance-a", "word a 1")
     assert r.out == f"logged: {SPEC.replace('.spec.html', '.calls.jsonl')} (commit it)", r.out
     assert w.inbox("list").out == EMPTY
+    for n in (2, 3):
+        w.call("gh98", "clarifies", "acceptance-a", f"word a {n}")
     r = w.call("gh97", "weakens", "acceptance-b", "drop b", want=1)
     assert "no open lane gh97" in r.err, r.err
     assert "nothing written" in r.err, r.err
-    assert "1 call (0 weakens" in w.calls()
-    r = w.call("gh98", "weakens", "acceptance-b", "drop b")
-    assert r.out.splitlines()[1] == f"inbox: notice gh98-1 is in the owner's inbox: {WEAKENS}", (
-        r.out
-    )
+    assert "3 calls (0 weakens" in w.calls()
+    assert w.inbox("list").out == EMPTY
+    r = w.call("gh98", "clarifies", "acceptance-a", "word a 4")
+    assert r.out.splitlines()[1] == f"inbox: notice gh98-1 is in the owner's inbox: {FOURTH}", r.out
     (line,) = w.inbox("list").out.splitlines()
     assert line.startswith(f"gh98-1  notice  {REPO}  nothing to answer  "), line
-    assert line.endswith(f"  {WEAKENS}"), line
+    assert line.endswith(f"  {FOURTH}"), line
     shown = w.inbox("show", "gh98-1").out
     assert shown.endswith("nothing to answer; dismiss it: octo-feather-inbox dismiss gh98-1"), shown
-    assert "2 calls (1 weakens" in w.calls()
-    assert len(w.call("gh98", "clarifies", "acceptance-a", "word a again").out.splitlines()) == 1
-    r = w.call("gh98", "adds", "acceptance-a", "a fourth")
-    fourth = "lane gh98 logged its fourth spec call, of kind adds, on criterion acceptance-a"
-    assert r.out.splitlines()[1].startswith(
-        f"inbox: notice gh98-2 is in the owner's inbox: {fourth}"
-    )
-    assert [x.split("  ")[0] for x in w.inbox("list").out.splitlines()] == ["gh98-1", "gh98-2"]
+    assert "4 calls (0 weakens" in w.calls()
     assert s.gh.log() == [], s.gh.log()
 
 
 def notice_dismissed(s: Scratch) -> None:
-    """inbox#acceptance-notice-dismissed: with the director's question gh98-1 open and the weakens
-    notice gh98-2, a dismiss from an agent's pane and a dismiss of the question are refused, both
-    still listed; the owner's dismiss of the notice leaves the question alone in the list, and a
-    second dismiss is refused."""
+    """inbox#acceptance-notice-dismissed: with the director's question gh98-1 open and the
+    fourth-call notice gh98-2, a dismiss from an agent's pane and a dismiss of the question are
+    refused, both still listed; the owner's dismiss of the notice leaves the question alone in the
+    list, and a second dismiss is refused."""
     w = World(s)
     w.inbox("raise", "question", "gh98", "Ship it?", env={"HERDR_PANE_ID": DIRECTOR})
-    w.call("gh98", "weakens", "acceptance-b", "drop b")
+    w.fourth()
     r = w.inbox("dismiss", "gh98-2", want=1, env={"OCTO_FEATHER_ROLE": "supervisor"})
     assert "only the owner dismisses a notice" in r.err, r.err
     assert "gh98-2 is still open" in r.err, r.err
