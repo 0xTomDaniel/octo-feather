@@ -3636,19 +3636,22 @@ def tier(s: Snapshot) -> Tier:
     return Tier(n, reasons, waits, told)
 
 
-def relay_proof(s: Snapshot, relayed: str, head: str) -> tuple[str | None, list[str]]:
-    """(proof line, []) when the director's relay recorded for the full head RELAYED carries to
-    the full HEAD over S's facts, else (None, why) (which commits carry: spec issue-lifecycle
-    #gates-merge-guard): the head proof, each commit relay_steps judges left to it."""
+def relay_proof(
+    s: Snapshot, relayed: str, head: str, by: str = "the director's relay"
+) -> tuple[str | None, list[str]]:
+    """(proof line, []) when the approval BY (the director's relay, or the owner's answer) on
+    record for the full head RELAYED carries to the full HEAD over S's facts, else (None, why)
+    (which commits carry: spec issue-lifecycle #gates-merge-guard): the head proof, each commit
+    relay_steps judges left to it."""
     r, h = relayed.lower(), head.lower()
     rerun = f"send a new merge ask for {h[:12]}"
-    kw = {"at": "relayed head", "kept": "the director's relay", "rerun": rerun}
+    kw = {"at": "approved head", "kept": by, "rerun": rerun}
     steps = relay_steps(s, r, h)
     proof, why = _why(_proved(s, r, h, **kw, carried=steps))
     for c, x in steps.items():
         k = (s.git or Git("")).commits[c]
         why += [
-            f"{x.kind} {c[:12]} {k.subject[:60]!r} after the relayed head {r[:12]}: {w}"
+            f"{x.kind} {c[:12]} {k.subject[:60]!r} after the approved head {r[:12]}: {w}"
             for w in x.why
         ]
     return (None, why) if why else (proof, [])
@@ -4053,13 +4056,13 @@ def _lane_merge(c: str, k: Commit, base: str, carries: Callable[[str], bool]) ->
     left = [b for b in brought if not carries(b)]
     if left:
         shown = ", ".join(b[:12] for b in left)
-        why.append(f"it brings in {shown}, neither held by the relayed head nor carried")
+        why.append(f"it brings in {shown}, neither held by the approved head nor carried")
     if why:
         return Carry("lane merge", why=tuple(why))
     return Carry(
         "lane merge",
         (),
-        f"lane merge {c[:12]}, git's own merge, brings in only commits the relayed head holds or "
+        f"lane merge {c[:12]}, git's own merge, brings in only commits the approved head holds or "
         f"that carry ({len(brought)} commit{'s' * (len(brought) != 1)})",
     )
 
@@ -5197,16 +5200,37 @@ def ask_of(
     return s, check(s)
 
 
-def raise_owner_ask(s: Snapshot, a: Ask) -> None:
-    """A passing tier 3 ask S, A raised in the owner's inbox (inbox.raise_merge: its fields), one
-    line on stderr naming it, or why none was raised: the ask passes the same either way."""
+def gaps(a: Ask) -> list[str]:
+    """Each item A's full pass lacks, in the order merge-ask names them (none: the ask passes,
+    every lane, one building no criterion too); A's refusal or abort aside, the caller's."""
+    miss = list(a.head)
+    if not field(a.section, "Checks"):
+        miss.append("Checks: missing; add `Checks: <the head's checks, all passing>`")
+    return [*miss, *a.checks, *a.judged, *a.carried, *a.full, *a.review]
+
+
+def raise_owner_ask(s: Snapshot, a: Ask, more: list[str] | None = None) -> None:
+    """Tier 3 ask S, A raised in the owner's inbox (inbox.raise_merge: its fields) only when it
+    passes in full (no refusal, abort or gaps), one line on stderr naming it, or why none was
+    raised: the ask passes or fails the same either way. MORE: why lines after the tier's
+    (merge's, when the owner's answer does not carry to S's head)."""
     import inbox  # noqa: PLC0415 (only a passing tier 3 ask raises)
+
+    failing = [x for x in (a.refusal, a.abort) if x] + gaps(a)
+    if failing:
+        print(  # noqa: T201
+            f"inbox: no ask raised in the owner's inbox: the merge ask at {s.head[:12]} fails "
+            f"({len(failing)} item{'s' * (len(failing) > 1)}): {'; '.join(failing)}",
+            file=sys.stderr,
+        )
+        return
 
     verdict = field(a.section, "Review verdict")
     calls = s.calls.added if isinstance(s.calls, Calls) else []
     evidence = [verdict[1].strip("<>` ")] if verdict else []
     evidence += [f"docs/specs/{slug}.calls.jsonl" for slug in dict.fromkeys(c.slug for c in calls)]
     why = [r.text for r in a.tier.reasons] if a.tier else []
+    why += more or []
     deny = [c.name for c in calls if not c.denied]
     try:
         r = inbox.raise_merge(s.pr, s.head, why, evidence, deny)
@@ -5258,18 +5282,8 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
     if a.abort:  # a read the full pass needs failed
         print("\n".join(incomplete).strip(), file=sys.stderr)  # noqa: T201
         raise Refuse(a.abort)
-    miss = list(a.head)
+    miss = gaps(a)
     lines = a.section
-
-    if not field(lines, "Checks"):
-        miss.append("Checks: missing; add `Checks: <the head's checks, all passing>`")
-    miss += [
-        *a.checks,
-        *a.judged,
-        *a.carried,
-        *a.full,
-        *a.review,
-    ]  # the full pass: every lane, one building no criterion too
     no_ci, carried, gate_time = a.no_ci, a.carried_ok, a.gate_time  # the gate time: shown only
     if miss:
         print(  # noqa: T201
@@ -5463,8 +5477,9 @@ stderr: `inbox: merge ask <id> (PR #<n> at <head12>) is in the owner's inbox; wh
 <lane>'s supervisor (<pane>)`, `is already in` for the same PR and head still open, or `inbox: no
 ask raised in the owner's inbox: <why>` (no open lane record with `pr = <PR>`, or one lacking its
 supervisor, issue or repository); the ask passes the same. Its fields and checks: scripts/inbox.py,
-raise_merge; the owner answers it with octo-feather-inbox (its --help). Only this command raises:
-merge and relay judge the ask without raising it.
+raise_merge; the owner answers it with octo-feather-inbox (its --help). Besides this command, only
+merge raises it, on the same full pass: at a head the owner's answer does not carry to (merge,
+below); relay never does.
 
 The tier (spec issue-lifecycle #gates-tiers, #gates-tier-relay): every ask is sorted into tier 1, 2 or 3, the
 highest any reason gives (no reason: 1), printed on a pass right after the section's lines, on stdout:
