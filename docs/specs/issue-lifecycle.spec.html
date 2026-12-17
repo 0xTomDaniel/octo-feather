@@ -269,9 +269,9 @@ A use that falls within a week, as when the provider resets the account early, i
     "top": 0
   },
   "grid": {
-    "left": 56,
-    "right": 32,
-    "top": 44,
+    "left": 48,
+    "right": 28,
+    "top": 76,
     "bottom": 52
   },
   "xAxis": {
@@ -286,7 +286,10 @@ A use that falls within a week, as when the provider resets the account early, i
     "type": "value",
     "min": 0,
     "max": 100,
-    "name": "Share of the weekly limit (%)"
+    "name": "Share of the weekly limit (%)",
+    "nameTextStyle": {
+      "align": "left"
+    }
   },
   "series": [
     {
@@ -294,8 +297,14 @@ A use that falls within a week, as when the provider resets the account early, i
       "type": "line",
       "symbol": "none",
       "data": [
-        [0, 10],
-        [100, 90]
+        [
+          0,
+          10
+        ],
+        [
+          100,
+          90
+        ]
       ]
     },
     {
@@ -306,8 +315,14 @@ A use that falls within a week, as when the provider resets the account early, i
         "type": "dashed"
       },
       "data": [
-        [0, 0],
-        [100, 100]
+        [
+          0,
+          0
+        ],
+        [
+          100,
+          100
+        ]
       ]
     },
     {
@@ -316,25 +331,44 @@ A use that falls within a week, as when the provider resets the account early, i
       "symbolSize": 10,
       "label": {
         "show": true,
-        "position": "right",
+        "position": "bottom",
+        "distance": 6,
+        "fontWeight": "bold",
         "formatter": "{@[2]}"
       },
       "data": [
-        [10, 15, "15% used: starts, 3 points of room"],
-        [50, 53, "53% used: refused, 3 points over"],
-        {
-          "value": [90, 78, "78% used: starts, 4 points of room"],
-          "label": {
-            "position": "left"
-          }
-        }
+        [
+          10,
+          15,
+          "A"
+        ],
+        [
+          50,
+          53,
+          "B"
+        ],
+        [
+          90,
+          78,
+          "C"
+        ]
       ]
     }
   ]
 }
 </script>
 <div data-render-target="chart"></div>
-<figcaption data-anchor="lanes-start-pace-chart-caption">With a head start and a reserve of a tenth each, the line is ahead of the time through the week until half the week has passed and behind it after; a start is allowed under the line, whatever side of the time the use is on.</figcaption>
+<figcaption data-anchor="lanes-start-pace-chart-caption">With a head start and a reserve of a tenth each, the line is ahead of the time through the week until half the week has passed and behind it after; a start is allowed under the line, whichever side of the time the use is on.</figcaption>
+<div class="table-scroll" data-anchor="lanes-start-pace-examples-wrap">
+<table data-anchor="lanes-start-pace-examples"><caption>The three readings marked on the chart</caption>
+<thead><tr><th>Reading</th><th>Week elapsed</th><th>Pace line</th><th>Used</th><th>The start</th></tr></thead>
+<tbody>
+<tr data-anchor="pace-example-early"><td>A</td><td>10%</td><td>18%</td><td>15%</td><td>Starts, with 3 points of room, though the use is ahead of the time</td></tr>
+<tr data-anchor="pace-example-mid"><td>B</td><td>50%</td><td>50%</td><td>53%</td><td>Refused, 3 points over the line</td></tr>
+<tr data-anchor="pace-example-late"><td>C</td><td>90%</td><td>82%</td><td>78%</td><td>Starts, with 4 points of room</td></tr>
+</tbody>
+</table>
+</div>
 </figure>
 <p data-anchor="lanes-start-shown">Every start that has a reading, allowed or refused, shows the week as one bar for the window that decides.
 The bar spans the week from reset to reset, is filled to the share used, and carries one mark at the time through the week and one at the pace line, so the owner sees at a glance how far the use is behind the line or over it.
