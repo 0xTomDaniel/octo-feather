@@ -604,17 +604,17 @@ def midrun(s: Scratch) -> None:
     s.git(peer, "commit", "-qm", "init")
     wt = s.home / "src" / "midrun-wt"
     cmd = [kit("octo-feather-qc-sandbox"), "--", "sh", "-c", f'cat "{wt}/f"; echo "cat $?"']
-    rc, out = held_at_stat(
+    ran = held_at_stat(
         s, cmd, lambda: s.git(peer, "worktree", "add", "-q", str(wt)), cwd=r, env=tool_homes()
     )
-    sys.stdout.write(f"a worktree made under HOME's src mid-run: exit {rc}\n{out}\n")
+    sys.stdout.write(f"a worktree made under HOME's src mid-run: exit {ran.rc}\n{ran.out}{ran.err}")
     assert (wt / "f").is_file(), "the worktree was not made"
-    assert rc == 0, out
-    assert "MIDRUN-SECRET" not in out, out
-    assert re.search(r"^cat [1-9]", out, re.MULTILINE), out
-    assert "qc sandbox: FAIL" not in out, out
-    assert "qc sandbox: ok   home folders masked whole: 1, " in out, out
-    assert f": {s.home}/src [repo]\n" in out, out
+    assert ran.rc == 0, ran
+    assert "MIDRUN-SECRET" not in ran.out + ran.err, ran
+    assert re.fullmatch(r"cat [1-9]\d*\n", ran.out), ran
+    assert "qc sandbox: FAIL" not in ran.err, ran.err
+    assert "qc sandbox: ok   home folders masked whole: 1, " in ran.err, ran.err
+    assert f": {s.home}/src [repo]\n" in ran.err, ran.err
 
 
 class _Ok(http.server.BaseHTTPRequestHandler):
