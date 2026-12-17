@@ -9,6 +9,7 @@ from inbox_stale import (
     answer_stale,
     ask_replaced,
     more_info_stale,
+    ruling_stale,
     show_stale,
     stale_not_listed,
     words_stale,
@@ -43,3 +44,7 @@ def test_more_info_stale(case: Case) -> None:
 
 def test_show_stale(case: Case) -> None:
     case(show_stale)
+
+
+def test_ruling_stale(case: Case) -> None:
+    case(ruling_stale)

@@ -12,6 +12,8 @@ raised by a passing tier 3 merge-ask. The real case (#1677), on 0xTomDaniel/octo
 (testkit/recordings/inbox-ruling-98.json), from that world after that raise, real gh on PATH logging
 each call (its request as testkit/gh.py's log line), in the director's pane, at AT:
   ruled   `ruling 1 <H, 12 hex> --words WORDS`: the PR read, GitHub's compare, the comment on #98
+Before it posts, the ruling checks the ask's subject, as every answer does (scripts/inbox.py,
+_holds): `gh pr view 1 --json headRefOid`, inbox-merge-ask-98.json's `listed` recording, PR #1 at H.
 With no open ask for the PR (lane_ruling_post.py's world, its `posted` recordings), the ruling
 posts as before and says no ask was answered (the director's condition, #1672).
 """
@@ -31,6 +33,7 @@ from testkit.realcase import repo_view
 
 L = kit("octo-feather-lane")
 RECORDED = Path(__file__).parent / "testkit" / "recordings" / "inbox-ruling-98.json"
+HELD = RECORDED.with_name("inbox-merge-ask-98.json")
 AT = "2026-12-11T04:14:45Z"
 WORDS = "yes, merge #1 as it is"
 COMMENT = f"https://github.com/{REPO}/issues/98#issuecomment-7609609273"
@@ -56,7 +59,8 @@ def words_chat(s: Scratch) -> None:
     w = World(s)
     tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))
     ours = cast("dict[str, list[dict[str, object]]]", json.loads(RECORDED.read_text()))
-    s.gh.store("tape.json", [*tapes["tier_failed"], repo_view(), *ours["ruled"]])
+    held = cast("dict[str, list[dict[str, object]]]", json.loads(HELD.read_text()))["listed"]
+    s.gh.store("tape.json", [*tapes["tier_failed"], repo_view(), *ours["ruled"], *held])
     clock(s, AT)
     raised(w, "gh98-1")
     r = ruling(w, H[:12])

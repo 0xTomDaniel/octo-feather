@@ -15,12 +15,12 @@ archived takes its log, and its asks, out of lanes/. Every read-check-append hol
 
 What an open merge or call ask was asked about is checked live by one check (_subject), which
 every owner-facing entry point passes before it shows or records anything (_holds: answer,
-words, more info, show, read, explain, reply; the list reads its mark; a takeover its
-replacement): unread, a list marks the ask `<subject> not checked (<why>)`, never showing it as
-current, and every other entry point is refused, nothing recorded (director, #1672); moved, the
-ask is withdrawn as soon as found (inbox #ask-life), so a list leaves it out and every other
-entry point is refused, naming what moved and where a fresh ask comes from (owner ruling
-2026-12-07, #1586: a precondition before recovery machinery).
+words, more info, show, read, explain, reply, the director's ruling; the list reads its mark; a
+takeover its replacement): unread, a list marks the ask `<subject> not checked (<why>)`, never
+showing it as current, and every other entry point is refused, nothing recorded (director,
+#1672); moved, the ask is withdrawn as soon as found (inbox #ask-life), so a list leaves it out
+and every other entry point is refused, naming what moved and where a fresh ask comes from
+(owner ruling 2026-12-07, #1586: a precondition before recovery machinery).
 
 A merge ask (raise_merge) is `valid_for` its PR at a head, checked against the PR's head now:
 moved, withdrawn, reason `head moved`; the fresh ask is merge-ask's, rerun. A merge ask raised
@@ -1509,9 +1509,10 @@ class _SpecStatus(Protocol):
 
 @dataclass(frozen=True)
 class Ruled:
-    """What a ruling's record did to the inbox: the ask it answered and the notice of the reading,
+    """What a ruling did: its comment's LINK, the ask it answered and the notice of the reading,
     or why no ask was answered (`none`); the supervisor woken (pane) or why not."""
 
+    link: str
     ask: Ask | None
     notice: Ask | None
     none: str
@@ -1519,45 +1520,35 @@ class Ruled:
     not_reached: str = ""
 
 
-def answer_ruling(lane: str, at: Valid, pr_head: str, words: str, comment: str) -> Ruled:
-    """The owner's WORDS, said in the director's pane and posted by the director's ruling as
-    COMMENT, on lane LANE's PR at HEAD (full sha) in REPO (AT; PR_HEAD the PR's head as the ruling
-    read it), read by the director as merge (inbox #answering, #ask-life; issue-lifecycle
-    #gates-tier-ruling). Only when exactly one open merge ask's subject key is LANE's PR at HEAD
-    in REPO, and the PR is still at its head:
-    under the lock, that ask answered (merge, how `read`, by the director,
-    COMMENT its comment: no second one), a notice quoting the words and naming merge as the
-    director's reading raised, then its supervisor woken with one fixed line. Else nothing is
-    recorded and `none` says why: no guessing (the director, #1672). The caller (octo-feather-lane
-    ruling) has checked the director's pane and that HEAD is on PR; the director, who ran it, is
-    told by its output."""
-
+def answer_ruling(lane: str, at: Valid, words: str, post: Callable[[], str]) -> Ruled:
+    """The owner's WORDS, said in the director's pane, on lane LANE's PR at HEAD (full sha) in
+    REPO (AT), posted by the director's ruling with POST (its comment's link, or Refuse, nothing
+    posted) and read by the director as merge (inbox #answering, #ask-life; issue-lifecycle
+    #gates-tier-ruling). Under the lock, with exactly one open merge ask whose subject key is
+    LANE's PR at HEAD in REPO: that ask's subject checked first (_holds; moved, the ask withdrawn
+    and the ruling refused, nothing posted), then POST, that ask answered (merge, how `read`, by
+    the director, the ruling its comment: no second one) and a notice quoting the words and naming
+    merge as the director's reading raised; then its supervisor woken with one fixed line. With
+    none or several, POST alone and `none` says why: no guessing (the director, #1672). The caller
+    (octo-feather-lane ruling) has checked the director's pane and that HEAD is on PR; the
+    director, who ran it, is told by its output."""
     pr, head = at.pr, at.head
     key = subject_key(at.repo, lane, "merge", pr, None, head)
-
-    def match(found: list[Ask]) -> tuple[Ask | None, str]:
-        hits = [a for a in found if a.state == "open" and key_of(a) == key]
+    with notices(lane, "no comment posted") as raise_notice:
+        hits = [a for a in asks()[0] if a.state == "open" and key_of(a) == key]
         if len(hits) != 1:
             some = f"{len(hits)} open merge asks ({', '.join(a.id for a in hits)})" if hits else ""
             where = f"for PR #{pr} at head {head[:12]} in {at.repo or 'no repository'}"
-            return None, f"{some or 'no open merge ask'} {where}"
-        if not tracker_calls.head_matches(head, pr_head):
-            return None, f"PR #{pr}'s head moved since ask {hits[0].id} (now {pr_head[:12]})"
-        return hits[0], ""
-
-    a, none = match(asks()[0])
-    if a is None:
-        return Ruled(None, None, none)
-    with notices(a.lane, "no ask answered") as raise_notice:
-        a, none = match(asks()[0])  # again under the lock: the first answer wins
-        if a is None:
-            return Ruled(None, None, none)
+            return Ruled(post(), None, None, f"{some or 'no open merge ask'} {where}")
+        a = hits[0]
+        _holds(a, "no comment posted")
+        link = post()
         title = (
             f"the owner's words \"{_one_line(words)}\", said in the director's pane, read by the "
             f"director as merge (PR #{pr} at head {head[:12]}, ask {a.id})"
         )
         why = ["recorded by the director with octo-feather-lane ruling (issue-lifecycle ruling)"]
-        reading = Reading("merge", "director", "director's pane", words, at, comment)
+        reading = Reading("merge", "director", "director's pane", words, at, link)
         notice = _read_as(a, reading, raise_notice, title, why)
     pane, not_reached = _supervisor(a.lane)
     wake = (
@@ -1567,7 +1558,7 @@ def answer_ruling(lane: str, at: Valid, pr_head: str, words: str, comment: str) 
         f"merges); the whole ask: octo-feather-inbox show {a.id}"
     )
     not_reached = not_reached or _send(pane, wake)
-    return Ruled(a, notice, "", "" if not_reached else pane, not_reached)
+    return Ruled(link, a, notice, "", "" if not_reached else pane, not_reached)
 
 
 def _choice_text(a: Ask, v: Valid, choice: str, at: dt.datetime) -> str:

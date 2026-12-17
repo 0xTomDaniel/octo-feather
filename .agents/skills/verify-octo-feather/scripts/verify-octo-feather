@@ -5691,6 +5691,19 @@ def drive_inbox_stale(f: Feature) -> None:
         f.check(case, lambda c, verb=how[0], nothing=nothing: c.code == 1
                 and c.err == f"octo-feather-inbox {verb}: {moved}{nothing}\n"
                 and all(not ln.startswith("zs1:p1") for ln in c.o["prompts"].splitlines()))
+    # The director's ruling of H1 on that ask, in a factory of its own: refused the same, nothing posted.
+    base, herdr, store = world("ruling-stale", "asked_h", "ruled_h1")
+    f.env, f.pre = base | sup, ["env", "-C", str(r)]
+    f.run("ask-ruling-stale", "octo-feather-lane", "merge-ask", "99", "--status", "docs/specs/demo.status.json")
+    f.check("ask-ruling-stale", lambda c: c.code == 0 and raised("gh98-1", h1) in c.err)
+    f.env, f.pre = base | {"HERDR_PANE_ID": "zd1:p1"}, []
+    f.run("ruling-stale", "octo-feather-lane", "ruling", "99", h1[:12], "--words", "merge it")
+    f.obs("ruling-stale", "prompts", (herdr / "prompts").read_text() if (herdr / "prompts").is_file() else "")
+    f.obs("ruling-stale", "gh", (store / "log").read_text())
+    f.check("ruling-stale", lambda c: c.code == 1 and c.out == ""
+            and f"octo-feather-lane ruling: {moved.removesuffix('nothing ')}no comment posted" in c.err.splitlines()
+            and " issue comment " not in c.o["gh"]
+            and all(not ln.startswith("zs1:p1") for ln in c.o["prompts"].splitlines()))
     f.pre = []
     # The replace: merge asks at H1, then at H2.
     base, _, _ = world("replaced", "asked_h", "asked_h2", "listed_h2")
@@ -5741,7 +5754,9 @@ def drive_inbox_ruling(f: Feature) -> None:
                                                        "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
                                                    for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
     ours = json.loads((rec / "inbox-ruling-98.json").read_text())
-    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["ruled"]
+    # the ruling checks the ask's subject before it posts (scripts/inbox.py, _holds): PR #1's head read, at H
+    held = json.loads((rec / "inbox-merge-ask-98.json").read_text())["listed"]
+    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["ruled"] + held
     (store / "tape.json").write_text(json.dumps(tape))
     (store / "log").write_text("")
     assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
