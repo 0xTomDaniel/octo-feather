@@ -12,6 +12,7 @@ from lane_report import (
     memory,
     memory_unread,
     owner_queue,
+    review_notes,
     skill_reach,
 )
 
@@ -48,6 +49,13 @@ def test_lane_report_headline(case: Case) -> None:
 
 def test_lane_report_skill_reach(case: Case) -> None:
     case(skill_reach)
+
+
+@pytest.mark.criterion(
+    "comms#acceptance-report-review-notes", source="tests/gate/kit/lane_report.py"
+)
+def test_lane_report_review_notes(case: Case) -> None:
+    case(review_notes)
 
 
 @pytest.mark.e2e

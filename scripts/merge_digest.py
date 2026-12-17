@@ -54,7 +54,7 @@ from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode, read_log
 from kit_env import kit_python
 from lane_cli import Refuse, director_only, state_dir
-from merge_ask import VALIDATE
+from merge_ask import SEVERE, VALIDATE
 from tracker_calls import KIT, gh, tracker
 
 if TYPE_CHECKING:
@@ -98,6 +98,9 @@ director_notices), titled `merge digest of <days> (<O/R or this repository>): <n
 <title>` (`is already` for the same digest's notice still open). Exit 0; 1 refused (bad arguments,
 gh failing or answering outside its schema, a record or director-log line unreadable), naming the
 fix or the field rejected.
+Whatever the tier, each `Severe unreachable:` line the recorded tier block holds (merge-ask,
+above) is shown beside its PR, indented, once (a tier 2's in its block): told to the owner, who
+may veto it as any merge.
 
 With no DAY (issue 1340) it prints every due day's digest, oldest first, one blank line apart,
 then the one sha256 line; none due, `No merge digest due (...)` and no sha256. A due day is a
@@ -780,13 +783,15 @@ def _shown(p: Merged, rec: post_merge.Record | None) -> list[str]:
     a, hhmm = rec.ask, f"{p.at:%H:%MZ}"
     n = a.tier[0].removeprefix("Tier: ") if a.tier else "?"
     how = _allowed(a)
+    told = [f"  {t}" for t in a.tier if SEVERE.match(t)]  # beside it whatever its tier (HELP)
     if n == "3":
         return [
-            f"#{p.number} {p.title} (tier 3, merged {hhmm}): owner approved, merged {how} {p.url}"
+            f"#{p.number} {p.title} (tier 3, merged {hhmm}): owner approved, merged {how} {p.url}",
+            *told,
         ]
     line = f"#{p.number} {p.title} (tier {n}, merged {hhmm}{', ' + how if how else ''}) {p.url}"
     if n == "1":
-        return [line]
+        return [line, *told]
     out = [line, f"  merged {p.at:%Y-%m-%dT%H:%M:%SZ}, head {p.head}, merge {p.merge}"]
     out += [f"  {t}" for t in a.tier]
     out.append(f"  allowed: {how or 'by its tier, waiting for nobody'}")

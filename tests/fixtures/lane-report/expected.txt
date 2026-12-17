@@ -43,6 +43,8 @@ lane lane-d: issue gh6 0xTomDaniel/spec-chat "Spec review awaits the owner"
   spend: none recorded for lane-d
   gate time: lane none: no pr
   gate time: main 90.0s exit 0, 1 steps, head 09d5286f16b9, started 2026-10-18T12:00:00Z (AGE ago)
+review notes: none
+escapes: none
 gate budget 0xTomDaniel/octo-feather: the latest passed full gate run against gate-budget.toml on 0xTomDaniel/octo-feather's default branch
   full gate: 280.25s, head 6f48fa199bd1, started 2026-10-20T10:00:00Z (AGE ago): within budget, 19.75s to spare (budget 300s)
   growth: +12.1% over the trend's median 250s (the 3 passed full runs before it); set share 25%: within
