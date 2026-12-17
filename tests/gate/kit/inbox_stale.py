@@ -2,7 +2,7 @@
 (testkit.main): a tier 3 merge ask whose PR head moved is withdrawn when the owner answers or lists
 it, and a merge ask raised again at a later head replaces the earlier (what each does:
 `octo-feather-inbox --help`, list and answer; the rule: scripts/inbox.py, its docstring; spec inbox
-#ask-life, #answering; issue 1675). Offline as tests/gate/kit/inbox_merge_ask.py's World is: the
+#ask-life, #answering; issue 1675). Offline as tests/gate/kit/testkit/inbox_merge.py's World is: the
 testkit's gh answers only real gh's recorded answers, unmodified; each scenario observes only
 through the commands and the stand-ins' records.
 
@@ -25,9 +25,10 @@ import json
 from pathlib import Path
 from typing import cast
 
-from inbox_merge_ask import GOAL, REPO, World
-from lane_merge_tier import GIT_ENV, STATUS, J, status
 from testkit import Scratch, main
+from testkit.inbox_merge import GOAL, REPO, World
+from testkit.merge_tier import GIT_ENV, STATUS, J, status
+from testkit.realcase import repo_view
 
 RECORDED = Path(__file__).parent / "testkit" / "recordings" / "inbox-stale-99.json"
 H1 = "773f03e222355d012dba015347d5a753324b237c"
@@ -47,7 +48,8 @@ class Lane(World):
         s.run(["git", "-C", str(r), "commit", "-q", "-m", QC], env=GIT_ENV)
         assert s.git(r, "rev-parse", "HEAD") == H1, "H1 rebuilt"
         ours = cast("dict[str, list[dict[str, object]]]", json.loads(RECORDED.read_text()))
-        s.gh.store("tape.json", [x for g in groups for x in ours[g]])
+        raises = [repo_view()] * 2  # each merge ask reads its directory's repo before it raises
+        s.gh.store("tape.json", raises + [x for g in groups for x in ours[g]])
 
     def ask(self, aid: str, head: str) -> None:
         """The supervisor's merge ask of PR #99 at HEAD (the checkout's), raising AID."""

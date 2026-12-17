@@ -193,5 +193,76 @@
    "exit": 0,
    "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: octo-feather-inbox read gh1255-2 deny <call>, lane gh1255's supervisor reading the owner's words on its merge ask of PR #22 (lane_merge_calls.py merge_ask_words_deny, #1780 review round 3); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
   }
+ ],
+ "taken_approved": [
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner answer (2026-12-17 12:00 UTC, in the terminal), to ask gh1255-1, the call ask of lane gh1255: lane gh1255 logged a spec call that adds criterion acceptance-d of demo.spec.html: adds acceptance-d\\n\\n> approve\\n\\nThe adds call of lane gh1255 at 2026-11-24T22:35:47Z in demo.spec.html, as logged:\\n\\nApproves call: {\\\"anchors\\\": [\\\"acceptance-d\\\"], \\\"at\\\": \\\"2026-11-24T22:35:47Z\\\", \\\"criteria\\\": [\\\"acceptance-d\\\"], \\\"evidence\\\": \\\"a recorded case of the merge ask's tier (octo-feather #1258)\\\", \\\"kind\\\": \\\"adds\\\", \\\"lane\\\": \\\"gh1255\\\", \\\"passes_as_written\\\": false, \\\"role\\\": \\\"supervisor\\\", \\\"what\\\": \\\"adds acceptance-d\\\", \\\"why\\\": \\\"the realcase recording for #1258\\\"}\\n\\nRecorded with `octo-feather-inbox answer`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7808573220\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the owner's approve on lane gh1255's call ask gh1255-1, the call then at PR #22's head with its criterion's text another (lane_merge_calls.py call_approved_text, #1780 review round 4); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
+ ],
+ "tier_twins": [
+  {
+   "request": "pr view 114 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"baseRefName\":\"gh98-1780-base-twins\",\"body\":\"Closes #98\\n\\n## Merge ask\\n\\nHead: 31947d5ad9e5\\nChecks: none reported on 31947d5ad9e5\\nJudged: dbd99cd6e77e to 31947d5ad9e5: qc status commits 31947d5ad9e5 change only docs/specs/demo.status.json\\n| criterion | qc verdict | judged | evidence |\\n|---|---|---|---|\\n| demo#acceptance-a | pass | judged dbd99cd | r |\\n| demo#acceptance-b | pass | judged dbd99cd | r |\\nReview verdict: https://github.com/0xTomDaniel/octo-feather-realcase/pull/114#issuecomment-7808943873\\nBuilt: demo#acceptance-a demo#acceptance-b\\nFailed: none\\n\",\"comments\":[{\"id\":\"IC_kwDOV6oJUc8AAAAB0XMHAQ\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: dbd99cd6e77e42459120af8754d8dab8657f0d50\\nPR head: dbd99cd6e77e42459120af8754d8dab8657f0d50\\nVerdict: clear\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 8fed2ef8c71565d18e5437d066000c2dd4947ee5..dbd99cd6e77e42459120af8754d8dab8657f0d50, full, verdict clear\\n  - Checks: none\\n\\n### Findings\\n\\nFindings: none blocking.\\nChecks: none\\nVerdict: clear\\nRange: 8fed2ef8c71565d18e5437d066000c2dd4947ee5..dbd99cd6e77e42459120af8754d8dab8657f0d50\\n\",\"createdAt\":\"2026-12-17T14:21:15Z\",\"includesCreatedEdit\":false,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/114#issuecomment-7808943873\",\"viewerDidAuthor\":true}],\"headRefName\":\"gh98-1780-twins\",\"headRefOid\":\"31947d5ad9e559143bbb4e986b4ba85a099c1159\",\"statusCheckRollup\":[]}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the twins case on PR #114: two adds calls of one name in a tier 3 merge ask, the owner's words read as the second's deny (lane_merge_calls.py twin_calls, #1780 review round 4); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/git/trees/31947d5ad9e559143bbb4e986b4ba85a099c1159",
+   "out": "{\"sha\":\"31947d5ad9e559143bbb4e986b4ba85a099c1159\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/31947d5ad9e559143bbb4e986b4ba85a099c1159\",\"tree\":[{\"path\":\"app.py\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"28e09728d0ed2b03a1d31e3523dab68221a2a085\",\"size\":55,\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/blobs/28e09728d0ed2b03a1d31e3523dab68221a2a085\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"8191beb53536f45d938985b1b8aca819f17875a6\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/8191beb53536f45d938985b1b8aca819f17875a6\"}],\"truncated\":false}",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the twins case on PR #114: two adds calls of one name in a tier 3 merge ask, the owner's words read as the second's deny (lane_merge_calls.py twin_calls, #1780 review round 4); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1780-base-twins",
+   "out": "{\"name\":\"gh98-1780-base-twins\",\"commit\":{\"sha\":\"8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"node_id\":\"C_kwDOV6oJUdoAKDhmZWQyZWY4YzcxNTY1ZDE4ZTU0MzdkMDY2MDAwYzJkZDQ5NDdlZTU\",\"commit\":{\"author\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-11-24T00:00:00Z\"},\"committer\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-11-24T00:00:00Z\"},\"message\":\"accepted\",\"tree\":{\"sha\":\"b23a33604a56d807ddfec8dab0f8c6fd33cf9224\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/b23a33604a56d807ddfec8dab0f8c6fd33cf9224\"},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"comment_count\":0,\"verification\":{\"verified\":false,\"reason\":\"unsigned\",\"signature\":null,\"payload\":null,\"verified_at\":null}},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"comments_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5/comments\",\"author\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"committer\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"parents\":[{\"sha\":\"caf95085710172ae2c38d9e3499bb51870492115\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/caf95085710172ae2c38d9e3499bb51870492115\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/caf95085710172ae2c38d9e3499bb51870492115\"}]},\"_links\":{\"self\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1780-base-twins\",\"html\":\"https://github.com/0xTomDaniel/octo-feather-realcase/tree/gh98-1780-base-twins\"},\"protected\":false,\"protection\":{\"enabled\":false,\"required_status_checks\":{\"enforcement_level\":\"off\",\"contexts\":[],\"checks\":[]}},\"protection_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1780-base-twins/protection\"}",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the twins case on PR #114: two adds calls of one name in a tier 3 merge ask, the owner's words read as the second's deny (lane_merge_calls.py twin_calls, #1780 review round 4); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/rules/branches/gh98-1780-base-twins",
+   "out": "[]",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the twins case on PR #114: two adds calls of one name in a tier 3 merge ask, the owner's words read as the second's deny (lane_merge_calls.py twin_calls, #1780 review round 4); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "pr list --state open --base gh98-1780-base-twins --limit 200 --json number,headRefName,headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "[{\"headRefName\":\"gh98-1780-twins\",\"headRefOid\":\"31947d5ad9e559143bbb4e986b4ba85a099c1159\",\"number\":114}]\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the twins case on PR #114: two adds calls of one name in a tier 3 merge ask, the owner's words read as the second's deny (lane_merge_calls.py twin_calls, #1780 review round 4); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  }
+ ],
+ "listed_twins": [
+  {
+   "request": "pr view 114 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"31947d5ad9e559143bbb4e986b4ba85a099c1159\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the twins case on PR #114: two adds calls of one name in a tier 3 merge ask, the owner's words read as the second's deny (lane_merge_calls.py twin_calls, #1780 review round 4); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
+ ],
+ "read_twins": [
+  {
+   "request": "pr view 114 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"31947d5ad9e559143bbb4e986b4ba85a099c1159\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the twins case on PR #114: two adds calls of one name in a tier 3 merge ask, the owner's words read as the second's deny (lane_merge_calls.py twin_calls, #1780 review round 4); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner's words (2026-12-17 09:00 UTC, in the terminal) on ask gh98-1, the merge ask of lane gh98, on PR #114 (https://github.com/0xTomDaniel/octo-feather-realcase/pull/114) at head 31947d5ad9e559143bbb4e986b4ba85a099c1159:\\n\\n> not the second case\\n\\nRead as deny spec call demo 2026-12-17T09:00:00Z adds acceptance-c (call 2) by lane gh98's supervisor (2026-12-17 09:00 UTC). Recorded with `octo-feather-inbox read`.\\n\\nDenies call: {\\\"anchors\\\": [\\\"acceptance-c\\\"], \\\"at\\\": \\\"2026-12-17T09:00:00Z\\\", \\\"criteria\\\": [\\\"acceptance-c\\\"], \\\"evidence\\\": \\\"a failing command for adds c, two cases\\\", \\\"kind\\\": \\\"adds\\\", \\\"lane\\\": \\\"gh98\\\", \\\"passes_as_written\\\": false, \\\"role\\\": \\\"supervisor\\\", \\\"what\\\": \\\"adds c, two cases\\\", \\\"why\\\": \\\"why adds c, two cases\\\"}\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7808947642\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the twins case on PR #114: two adds calls of one name in a tier 3 merge ask, the owner's words read as the second's deny (lane_merge_calls.py twin_calls, #1780 review round 4); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
  ]
 }

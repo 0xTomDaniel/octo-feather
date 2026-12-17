@@ -64,11 +64,11 @@ import subprocess
 import time
 from pathlib import Path
 
-from inbox_merge_ask import AT, EARLIER, raised
-from inbox_merge_ask import World as InboxWorld
 from run_scope import memory_line
 from scratch_need import agent_line
 from testkit import FIXTURES, Scratch, clock, kit, main
+from testkit.inbox_merge import AT, EARLIER, raised
+from testkit.inbox_merge import World as InboxWorld
 
 FX = FIXTURES / "lane-report"
 # Real gh's answers to the calls `octo-feather-lane report` makes over these lanes (each
@@ -363,7 +363,7 @@ def expected(s: Scratch) -> None:
     assert re.fullmatch(rf"director reflection: last ran {two} \(2d0h[0-9]m ago\)", lines[0]), lines
 
 
-LATER = "2026-12-11T03:15:52Z"  # an hour after the merge ask (inbox_merge_ask.py's AT)
+LATER = "2026-12-11T03:15:52Z"  # an hour after the merge ask (testkit/inbox_merge.py's AT)
 
 
 def queue(out: str) -> list[str]:
@@ -376,7 +376,7 @@ def queue(out: str) -> list[str]:
 
 def owner_queue(s: Scratch) -> None:
     """comms#acceptance-report-owner-queue: lane gh98's tier 3 merge ask raised by `merge-ask`
-    (inbox_merge_ask.py's World: an ask in the owner's inbox, gh98-1, now) and lane gh99's spec
+    (testkit/inbox_merge.py's World: an ask in the owner's inbox, gh98-1, now) and lane gh99's spec
     review awaiting Accept since four hours before (its hand-written gate line, asked): the
     report's owner queue lists both, oldest first, each with its lane, gate and age, and each
     lane's waits line names its gate. The owner then answers gh98-1 merge: the next report's

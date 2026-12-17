@@ -16,6 +16,7 @@ from inbox_call import (
     call_ask_log_changed_answer,
     call_ask_replaced,
     call_ask_told,
+    call_ask_two_specs,
     call_denied,
     call_many,
     call_ruled_linear,
@@ -81,6 +82,10 @@ def test_call_ask_log_changed(case: Case) -> None:
 
 def test_call_ask_log_changed_answer(case: Case) -> None:
     case(call_ask_log_changed_answer)
+
+
+def test_call_ask_two_specs(case: Case) -> None:
+    case(call_ask_two_specs)
 
 
 def test_call_ask_told(case: Case) -> None:

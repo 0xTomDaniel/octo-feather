@@ -4305,37 +4305,39 @@ def _calls(head: str, fork: str, pr_repo: str | None) -> Calls:
 
 
 def _approval(c: Call, head: str, repo: list[str | None]) -> str | None:
-    """Whether C's ruling is the owner's approve on C's own ask, on record (inbox.call_approvals:
-    the answer's comment C's ruling, of any tracker): None when no such answer of C's lane, on its
-    spec, in the PR's repository (REPO[0], read with gh repo view and kept there when None);
-    `approved` when its complete call is C as logged and each anchor's text then reads so at HEAD;
-    else `changed`. _Unread when the record or the spec at HEAD is unread."""
+    """Whether C's ruling is the owner's approve on C's own ask, on record (inbox.call_approval:
+    the answer's comment C's ruling, of any tracker, on the ask of C's lane and spec in the PR's
+    repository, REPO[0], else this directory's, read once, only when such an answer is on record,
+    and kept there): `approved` when that ask's subject key is C as logged with its anchors' text
+    at HEAD (_head_text), `changed` when it is of C as it read otherwise, None when there is none.
+    _Unread when the record or the spec at HEAD is unread."""
     import inbox  # noqa: PLC0415 (only a call linking a ruling reads the owner's answers)
-    from spec_anchors import anchors_words  # noqa: PLC0415
+    import start_lane  # noqa: PLC0415
 
-    found, notes = inbox.call_approvals(c.ruling)
     now = json.loads(c.line)
     spec = Path(c.log).name.removesuffix(".calls.jsonl") + ".spec.html"
-    mine = [x for x in found if x.lane == now.get("lane") and x.spec == spec]
-    if not mine:
-        if notes:
-            raise _Unread(notes[0])
-        return None
-    if repo[0] is None:
-        out = gh(["repo", "view", "--json", "nameWithOwner"], "check gh auth status", err=_Unread)
-        repo[0] = cast("_NamedRepo", _validated(out, NAMED_REPO, "gh repo view"))["nameWithOwner"]
-    mine = [x for x in mine if x.repo.lower() == repo[0].lower()]
-    if not mine:
-        return None
+
+    def key() -> "inbox.Key":
+        if repo[0] is None:
+            repo[0] = start_lane.repository(_Unread)
+        return inbox.subject_key(
+            repo[0], str(now.get("lane")), "call", spec, now, _head_text(c, head)
+        )
+
+    got, notes = inbox.call_approval(c.ruling, key)
+    if got is None and notes:
+        raise _Unread(notes[0])
+    return got
+
+
+def _head_text(c: Call, head: str) -> dict[str, str]:
+    """C's anchors' text in its spec at HEAD (inbox.call_text; "" each, the spec not there)."""
+    import inbox  # noqa: PLC0415
+
     rc, html = git(
         "show", f"{head}:{c.log.removesuffix('.calls.jsonl')}.spec.html", ok=(0, 128), err=_Unread
     )
-    at_head = anchors_words(html)[0] if rc == 0 else {}
-    logged = json.loads(_spec_status().as_logged(now))
-    for x in mine:
-        if x.call == logged and all(at_head.get(k, "") == t for k, t in x.text.items()):
-            return "approved"
-    return "changed"
+    return inbox.call_text(html if rc == 0 else "", json.loads(c.line))
 
 
 def _added(head: str, fork: str) -> list[Call]:
@@ -4480,6 +4482,7 @@ class _SpecStatus(Protocol):
     def identity(self, c: dict[str, object]) -> str: ...
     def as_logged(self, c: dict[str, object]) -> str: ...
     def list_calls(self, found: list[tuple[Path, dict[str, object]]], base_desc: str) -> str: ...
+    def numbers(self, found: list[tuple[Path, dict[str, object]]]) -> list[int]: ...
 
 
 # The merge-order reads (spec #gates-merge-order)
@@ -5274,11 +5277,12 @@ def gaps(a: Ask) -> list[str]:
     return [*miss, *a.checks, *a.judged, *a.carried, *a.full, *a.review]
 
 
-def raise_owner_ask(s: Snapshot, a: Ask, more: list[str] | None = None) -> None:
-    """Tier 3 ask S, A raised in the owner's inbox (inbox.raise_merge: its fields) only when it
-    passes in full (no refusal, abort or gaps), one line on stderr naming it, or why none was
-    raised: the ask passes or fails the same either way. MORE: why lines after the tier's
-    (merge's, when the owner's answer does not carry to S's head)."""
+def raise_owner_ask(s: Snapshot, a: Ask, repo: str | None, more: list[str] | None = None) -> None:
+    """Tier 3 ask S, A of the PR read in REPO (None: this directory's) raised in the owner's inbox
+    (inbox.raise_merge: its fields and binding) only when it passes in full (no refusal, abort or
+    gaps), one line on stderr naming it, or why none was raised: the ask passes or fails the same
+    either way. MORE: why lines after the tier's (merge's, when the owner's answer does not carry
+    to S's head)."""
     import inbox  # noqa: PLC0415 (only a passing tier 3 ask raises)
 
     failing = [x for x in (a.refusal, a.abort) if x] + gaps(a)
@@ -5296,10 +5300,15 @@ def raise_owner_ask(s: Snapshot, a: Ask, more: list[str] | None = None) -> None:
     evidence += [f"docs/specs/{slug}.calls.jsonl" for slug in dict.fromkeys(c.slug for c in calls)]
     why = [r.text for r in a.tier.reasons] if a.tier else []
     why += more or []
-    deny = [inbox.MergeCall(c.name, c.log, json.loads(c.line)) for c in calls if not c.denied]
+    n = _spec_status().numbers([(Path(c.log), json.loads(c.line)) for c in calls])
     try:
-        r = inbox.raise_merge(s.pr, s.head, why, evidence, deny)
-    except Refuse as e:
+        deny = [
+            inbox.MergeCall(c.name, c.log, json.loads(c.line), _head_text(c, s.head), i)
+            for c, i in zip(calls, n, strict=True)
+            if not c.denied
+        ]
+        r = inbox.raise_merge(s.pr, s.head, repo, why, evidence, deny)
+    except (Refuse, _Unread) as e:
         print(f"inbox: no ask raised in the owner's inbox: {e}", file=sys.stderr)  # noqa: T201
         return
     where = "is in" if r.new else "is already in"
@@ -5336,6 +5345,10 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
             f"usage: octo-feather-lane merge-ask PR [--status FILE...] [--base REF] [--repo O/R] (got {' '.join(args) or 'nothing'})"  # noqa: E501, EM102
         )
     pr = pr_number(rest[0])
+    if repo is not None:  # a lane's PR read in another repository: refused before any read
+        import inbox  # noqa: PLC0415
+
+        inbox.check_bound(pr, repo, "nothing read, no ask raised")
     s, a = ask_of(pr, repo, cast("list[str]", files), base_arg)
     head = s.head
     tier = (
@@ -5410,7 +5423,7 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
         "\n" + "\n".join(a.order)
     )  # shown only, after the pass was decided above (spec #gates-merge-order)
     if a.tier and a.tier.n >= OWNER_TIER:
-        raise_owner_ask(s, a)
+        raise_owner_ask(s, a, repo)
     print(  # noqa: T201
         f"next: octo-feather-lane merge {pr} {head} (it merges, or names whom the merge waits for)",
         file=sys.stderr,
@@ -5546,8 +5559,10 @@ what is sent: merge (below) decides whether it goes.
 A pass at tier 3 (below) also raises the ask in the owner's inbox, before that line, one line on
 stderr: `inbox: merge ask <id> (PR #<n> at <head12>) is in the owner's inbox; who waits: lane
 <lane>'s supervisor (<pane>)`, `is already in` for the same PR and head still open, or `inbox: no
-ask raised in the owner's inbox: <why>` (no open lane record with `pr = <PR>`, or one lacking its
-supervisor, issue or repository); the ask passes the same. Its fields and checks: scripts/inbox.py,
+ask raised in the owner's inbox: <why>` (no open lane record with `pr = <PR>`, one lacking its
+supervisor, issue or repository, or one in another repository than the PR read, --repo else this
+directory's: scripts/inbox.py, bound_lane); the ask passes the same. With --repo naming another
+repository than that lane record's, merge-ask is refused before any read, naming both, exit 1. Its fields and checks: scripts/inbox.py,
 raise_merge, which also sets the deny it offers for the lane's spec calls (below) and takes over
 their open call asks; a new ask tells the director one fixed line (inbox #raise-director-told), a
 telling that failed named on stderr, `inbox: director NOT told of ask <id>: <why>`; the owner
@@ -5592,7 +5607,7 @@ review verdict covers it` (2); else the reason it is not, `ruling <url> is no Gi
 URL`, `not read (...)`, `made <created_at>, not before the call` or `not confirmed: the review verdict carries no
 ...` (3), but a ruling (any tracker's link) that the inbox records as the owner's approve on the call's own ask
 (its answer's comment, by `octo-feather-inbox answer <ask> approve` or his words read as approve: scripts/inbox.py,
-call_approvals; issue-lifecycle #gates-tier-ruling), the ask the call's lane's, on its spec, in the PR's repository,
+call_approval; its subject key, subject_key: the call's lane, spec and repository; issue-lifecycle #gates-tier-ruling)
 reads `: approved by the owner on its ask, <url>` (2), no reviewer's word needed, while its complete call is the
 call as logged and its anchors' text at the head is as asked; else `: ruling <url> is the owner's approval of the
 call as it read then: changed since, it is a new call` (3); a comment's `Approves call:` line alone is no approval;

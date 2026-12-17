@@ -79,8 +79,10 @@ Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in lis
 `listed()` (the open asks each checked, as a list shows them), `about(ask)` (what an ask was asked
 about), `answer_words(...)`, `answer_choice(...)`,
 `answer_ruling(...)` (the director's ruling read as merge), `merge_answers(lane, pr)` (the
-answers merge the merge command proves a tier 3 merge by), `call_approvals(comment)` (the
-owner's approves merge-ask lowers a call's tier by), `dismiss(id)`,
+answers merge the merge command proves a tier 3 merge by), `call_approval(comment, key)` (the
+owner's approve merge-ask lowers a call's tier by), `subject_key(...)` and `key_of(ask)` (the one
+comparison of what an ask is about), `bound_lane(pr, repo)` (a merge ask's lane, in its
+repository), `dismiss(id)`,
 `more_info(id, words)`, `explain(id, text)`, `reply(id, text)`, `read(id, answer)`, `now()` (the
 clock ages are read against). An ask's `expected` answer is one flat form (ADR 0037):
 `{"words": true}` (the owner's words), `{"link": URL}` (taken on the page URL opens, as a spec
@@ -98,7 +100,7 @@ import fcntl
 import json
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 
@@ -185,6 +187,82 @@ class Ask:
         if last.get("by") != "owner":
             return ""
         return {"more info": "explanation", "words": "reading"}.get(str(last.get("how")), "")
+
+
+@dataclass(frozen=True)
+class Key:
+    """An ask's subject key (subject_key): what makes two asks one, an answer hold, a takeover
+    or a ruling match and a tier lower. REPO the effective repository (owner/name, lowercased:
+    GitHub's case is not significant), LANE, GATE (merge or call); WHERE and WHAT the subject (a
+    merge ask's PR and nothing; a call ask's spec file name and complete call as logged, JSON);
+    AT the version it holds for (a merge ask's full head, lowercased; a call ask's anchors' text,
+    JSON)."""
+
+    repo: str
+    lane: str
+    gate: str
+    where: str
+    what: str
+    at: str
+
+    def about(self) -> tuple[str, ...]:
+        """The subject without its version: one open ask per about (a later version replaces it;
+        a merge ask takes over a call ask so about)."""
+        return (self.repo, self.lane, self.gate, self.where, self.what)
+
+
+def subject_key(  # noqa: PLR0913, PLR0917  the key's parts
+    repo: str, lane: str, gate: str, where: object, what: object, at: object
+) -> Key:
+    """The one subject key every raise, dedup, list check, answer, read, takeover, ruling, merge
+    read and tier lookup compares (Key): a merge ask's (repo, lane, "merge", PR, None, head), a
+    call ask's (repo, lane, "call", spec file name, the call, its anchors' text). The call as
+    logged (octo-feather-spec-status, as_logged: its ruling and denial dropped) and a head
+    lowercased here, so no caller normalizes."""
+    if gate == "call" and isinstance(what, dict):
+        what = json.loads(_spec_status().as_logged(cast("dict[str, object]", what)))
+    if gate == "merge" and isinstance(at, str):
+        at = at.lower()
+    return Key(
+        repo.lower(),
+        lane,
+        gate,
+        json.dumps(where, sort_keys=True),
+        json.dumps(what, sort_keys=True),
+        json.dumps(at, sort_keys=True),
+    )
+
+
+def key_of(a: Ask) -> Key | None:
+    """Ask A's subject key as raised: None for an ask with no subject (a question, review or
+    notice), one whose record names none, or one bound to two repositories (its valid_for's
+    and its effects' differ): no key matches it, so nothing is answered, taken over or counted
+    on it."""
+    v = a.fields.valid_for
+    repo = v.get("repo")
+    if not isinstance(repo, str) or repo.lower() != a.effects.repo.lower():
+        return None
+    if a.gate == "merge" and (m := _valid(a)):
+        return subject_key(repo, a.lane, a.gate, m.pr, None, m.head)
+    spec, call, text = v.get("spec"), v.get("call"), v.get("text")
+    if a.gate == "call" and isinstance(spec, str) and isinstance(call, dict):
+        return subject_key(repo, a.lane, a.gate, Path(spec).name, cast("object", call), text)
+    return None
+
+
+def call_anchors(call: dict[str, object]) -> list[str]:
+    """The ids a call ask holds the text of: the call's anchors, then its criteria, once each."""
+    ids = [*(_strs(call.get("anchors")) or []), *(_strs(call.get("criteria")) or [])]
+    return list(dict.fromkeys(ids))
+
+
+def call_text(html: str, call: dict[str, object]) -> dict[str, str]:
+    """Each of CALL's anchors' (call_anchors) content in spec HTML (spec_anchors; "" for one not
+    there): a call ask's version, at the raise and at a PR's head alike."""
+    from spec_anchors import anchors_words  # noqa: PLC0415 (only a call ask reads a spec)
+
+    now_at = anchors_words(html)[0]
+    return {k: now_at.get(k, "") for k in call_anchors(call)}
 
 
 def _strs(v: object) -> list[str] | None:
@@ -508,17 +586,9 @@ def _raise_call(lane: str, effects: Effects, r: Raise, c: Call, nothing: str) ->
     if text is None:
         msg = f"{why}; {nothing}"
         raise Refuse(msg)
+    key = subject_key(effects.repo, lane, "call", Path(c.spec).name, c.call, text)
     for a in asks()[0]:
-        v = a.fields.valid_for
-        if (
-            a.state == "open"
-            and a.gate == "call"
-            and (v.get("call"), v.get("repo"))
-            == (
-                c.call,
-                effects.repo,
-            )
-        ):
+        if a.state == "open" and key_of(a) == key:
             return Raised(a, new=False, pane="")  # the same ask raised twice is one ask
     valid: dict[str, object] = {"call": c.call, "spec": c.spec, "anchors": c.anchors}
     valid |= {"text": text, "words": words, "repo": effects.repo}
@@ -554,11 +624,11 @@ def _call_check(a: Ask) -> tuple[str, Ask | None]:
     spec, anchors, then, about = (
         v.get("spec"),
         _strs(v.get("anchors")),
-        v.get("text"),
+        key_of(a),
         v.get("call"),
     )
-    if not isinstance(spec, str) or anchors is None or not isinstance(then, dict):
-        return "call not checked (its ask names no spec text)", None
+    if not isinstance(spec, str) or anchors is None or then is None:
+        return "call not checked (its ask names no spec text, or two repositories)", None
     ss = _spec_status()
     try:
         ss.asked_call(
@@ -572,7 +642,7 @@ def _call_check(a: Ask) -> tuple[str, Ask | None]:
     text, words, why = _call_text(spec, anchors)
     if text is None:
         return f"call not checked ({why})", None
-    if text == then:
+    if subject_key(then.repo, a.lane, a.gate, Path(spec).name, cast("object", about), text) == then:
         return "", None
     f = a.fields
     fields = Fields(
@@ -873,14 +943,16 @@ def _moved(a: Ask) -> str:
     """head_moved's check of open ask A, the caller holding the lock."""
     if a.gate == "call":
         return _call_moved(a)
-    v = _valid(a)
+    v, key = _valid(a), key_of(a)
     if v is None:
         return ""
+    if key is None:
+        return "head not checked (its ask names two repositories)"
     try:
         now_at = str(tracker_calls.pr_view(v.pr, "headRefOid", v.repo, err=Refuse)["headRefOid"])
     except Refuse as e:
         return f"head not checked ({_one_line(str(e))[:200]})"
-    if now_at.lower() != v.head.lower():
+    if subject_key(v.repo, a.lane, a.gate, v.pr, None, now_at) != key:
         _withdraw(a, "head moved", now=now_at)
         return f"head moved since the ask (now {now_at[:12]})"
     return ""
@@ -937,12 +1009,21 @@ def _withdraw(a: Ask, reason: str, **more: object) -> None:
 
 @dataclass(frozen=True)
 class MergeCall:
-    """A spec call in a merge ask: its NAME (`spec call <slug> <at> <kind> <anchors>`), the path
-    of its call LOG in the PR's repo, and the CALL as that log holds it at the asked head."""
+    """A spec call in a merge ask: its NAME (`spec call <slug> <at> <kind> <anchors>`; as raised,
+    the name its deny is offered by), the path of its call LOG in the PR's repo, the CALL as that
+    log holds it at the asked head, each of its anchors' TEXT there (call_text) and N its number in
+    the calls listing the merge ask prints (octo-feather-spec-status, numbers)."""
 
     name: str
     log: str
     call: dict[str, object]
+    text: dict[str, str] = field(default_factory=dict)
+    n: int = 0
+
+    def key(self, repo: str, lane: str) -> Key:
+        """This call's subject key in REPO for LANE, its text at the asked head."""
+        spec = Path(self.log).name.removesuffix(".calls.jsonl") + ".spec.html"
+        return subject_key(repo, lane, "call", spec, self.call, self.text)
 
 
 def _merge_calls(a: Ask) -> list[MergeCall]:
@@ -951,54 +1032,85 @@ def _merge_calls(a: Ask) -> list[MergeCall]:
     out: list[MergeCall] = []
     for x in cast("list[object]", got) if isinstance(got, list) else []:
         d = cast("dict[str, object]", x) if isinstance(x, dict) else {}
-        name, log, c = d.get("name"), d.get("log"), d.get("call")
+        name, log, c, text = d.get("name"), d.get("log"), d.get("call"), d.get("text")
         if isinstance(name, str) and isinstance(log, str) and isinstance(c, dict):
-            out.append(MergeCall(name, log, cast("dict[str, object]", c)))
+            said = cast("dict[str, str]", text) if isinstance(text, dict) else {}
+            out.append(MergeCall(name, log, cast("dict[str, object]", c), said))
     return out
 
 
-def _asks_call(a: Ask, c: MergeCall, repo: str) -> bool:
-    """Whether call ask A is about C in REPO: the same spec's log, the complete call it asked
-    about C as logged (as octo-feather-spec-status's asked_call matches a call)."""
-    v = a.fields.valid_for
-    about, spec = v.get("call"), Path(str(v.get("spec")))
-    return (
-        a.gate == "call"
-        and v.get("repo") == repo
-        and isinstance(about, dict)
-        and spec.name.removesuffix(".spec.html") == Path(c.log).name.removesuffix(".calls.jsonl")
-        and json.loads(_spec_status().as_logged(c.call)) == about
-    )
-
-
 def _take_over(found: list[Ask], merge: Ask) -> None:
-    """Each call ask still open on a call MERGE offers deny for withdrawn, reason `taken over by
-    the merge ask <id>` (issue-lifecycle #gates-call-decision), its call and text checked first
-    (_call_check: one whose text changed is replaced, and its replacement taken over; one whose
-    call changed is withdrawn, changed); the caller holds the lock."""
+    """Each call ask still open about a call MERGE offers deny for (Key.about: its text aside)
+    withdrawn, reason `taken over by the merge ask <id>` (issue-lifecycle #gates-call-decision),
+    its call and text checked first (_call_check: one whose text changed is replaced, and its
+    replacement taken over; one whose call changed is withdrawn, changed); the caller holds the
+    lock."""
+    about = {c.key(merge.effects.repo, merge.lane).about() for c in _merge_calls(merge)}
     for a in found:
-        mine = a.lane == merge.lane and a.state == "open"
-        if mine and any(_asks_call(a, c, merge.effects.repo) for c in _merge_calls(merge)):
+        if a.state == "open" and (k := key_of(a)) and k.about() in about:
             held = _call_check(a)[1] or a
             if held.state == "open":
                 _withdraw(held, f"taken over by the merge ask {merge.id}")
 
 
-def raise_merge(
-    pr: int, head: str, why: list[str], evidence: list[str], calls: list[MergeCall]
-) -> Raised:
-    """The merge ask of PR at HEAD (full sha), sorted to tier 3 for the reasons WHY, raised in the
-    name of the supervisor of the open lane whose record has `pr = PR` (inbox #kinds, #who-raises),
-    or the same ask (PR and head) already open; one open for PR at another head is withdrawn,
-    replaced by the new one (inbox #ask-life). EVIDENCE: links, or paths in the PR's repo read at
-    HEAD (made links); the PR's own link goes first. CALLS: the spec calls in it not denied; it
-    offers deny for each the owner has not answered on its own call ask (inbox #kind-merge), and
-    takes over each such ask still open (_take_over). Refused, nothing raised, with no such lane
-    or one lacking supervisor, issue or repository."""
-    import post_merge  # noqa: PLC0415 (heavy: only a passing tier 3 merge ask raises)
+def bound_lane(pr: int, repo: str | None, nothing: str) -> tuple[str, dict[str, object]]:
+    """The open lane whose record has `pr = PR` (post_merge.merge_lane: none or two refuse, saying
+    NOTHING) and its record, bound to the effective repository: REPO, else this directory's as gh
+    names it (start_lane.repository). Refused, saying NOTHING and naming both, when the record's
+    repository is another: a merge ask, its answers and its takeovers hold in the lane's
+    repository alone (issue-lifecycle #gates-merge-guard)."""
+    import post_merge  # noqa: PLC0415 (heavy: only a merge ask's raise or check reads it)
+    import start_lane  # noqa: PLC0415
 
-    nothing = "no ask raised"
     lane, rec = post_merge.merge_lane(pr, nothing)
+    _bound(pr, lane, rec, repo or start_lane.repository(Refuse), nothing)
+    return lane, rec
+
+
+def check_bound(pr: int, repo: str, nothing: str) -> None:
+    """Refused, saying NOTHING and naming both, when the one open lane whose record has `pr = PR`
+    is in another repository than REPO, a merge ask's --repo: checked before anything is read
+    (bound_lane's rule). Nothing when no lane, or two, has `pr = PR`: the raise refuses those."""
+    import post_merge  # noqa: PLC0415
+
+    try:
+        lane, rec = post_merge.merge_lane(pr, nothing)
+    except Refuse:
+        return
+    _bound(pr, lane, rec, repo, nothing)
+
+
+def _bound(pr: int, lane: str, rec: dict[str, object], where: str, nothing: str) -> None:
+    own = rec.get("repository")
+    if not isinstance(own, str) or own.lower() != where.lower():
+        msg = (
+            f"lane {lane}'s record and its asks are in {own or 'no repository'}, this merge ask "
+            f"reads PR #{pr} in {where}: rerun in the lane's worktree with --repo {own} or none; "
+            f"{nothing}"
+        )
+        raise Refuse(msg)
+
+
+def raise_merge(  # noqa: PLR0913, PLR0917  the ask's facts
+    pr: int,
+    head: str,
+    repo: str | None,
+    why: list[str],
+    evidence: list[str],
+    calls: list[MergeCall],
+) -> Raised:
+    """The merge ask of PR at HEAD (full sha) read in REPO (None: this directory's), sorted to tier
+    3 for the reasons WHY, raised in the name of the supervisor of the open lane whose record has
+    `pr = PR` in that repository (bound_lane; inbox #kinds, #who-raises), or the same ask (its
+    subject key) already open; one open for PR at another head is withdrawn, replaced by the new
+    one (inbox #ask-life). EVIDENCE: links, or paths in the PR's repo read at HEAD (made links);
+    the PR's own link goes first. CALLS: the spec calls in it not denied, each with its text at
+    HEAD; it offers deny for each the owner has not answered on its own call ask as it reads at
+    HEAD (inbox #kind-merge), two calls of one name told apart by their listing number, and takes
+    over each such ask still open (_take_over). Refused, nothing raised, with no such lane, one in
+    another repository or one lacking supervisor, issue or repository."""
+    nothing = "no ask raised"
+    lane, rec = bound_lane(pr, repo, nothing)
     got = {k: rec.get(k) for k in ("supervisor", "issue", "repository")}
     miss = [k for k, v in got.items() if not isinstance(v, str) or not v]
     if miss:
@@ -1017,17 +1129,25 @@ def raise_merge(
     title = _one_line(f"merge PR #{pr}: {goal if isinstance(goal, str) and goal else lane}")
     with _locked():
         found = asks()[0]
-        answered = [a for a in found if a.lane == lane and a.state == "answered"]
-        deny = [c for c in calls if not any(_asks_call(a, c, repo) for a in answered)]
+        answered = {key_of(a) for a in found if a.state == "answered"}
+        deny = [c for c in calls if c.key(repo, lane) not in answered]
+        names = [c.name for c in deny]
+        deny = [
+            replace(c, name=f"{c.name} (call {c.n})") if names.count(c.name) > 1 else c
+            for c in deny
+        ]
         choices = ["merge", "send back", "more info", *(f"deny {c.name}" for c in deny)]
         valid: dict[str, object] = {"pr": pr, "head": head, "repo": repo}
-        valid["calls"] = [{"name": c.name, "log": c.log, "call": c.call} for c in deny]
+        valid["calls"] = [
+            {"name": c.name, "log": c.log, "call": c.call, "text": c.text, "n": c.n} for c in deny
+        ]
+        key = subject_key(repo, lane, "merge", pr, None, head)
         earlier: list[Ask] = []
         for a in found:
-            v = _valid(a)
-            if a.state != "open" or v is None or (v.pr, v.repo) != (pr, repo):
+            k = key_of(a)
+            if a.state != "open" or k is None or k.about() != key.about():
                 continue
-            if v.head.lower() == head.lower():
+            if k == key:
                 _take_over(found, a)
                 return Raised(a, new=False, pane=pane)  # the same ask raised twice is one ask
             earlier.append(a)
@@ -1077,17 +1197,13 @@ def merge_answers(lane: str, pr: int, repo: str) -> tuple[list[MergeAnswer], lis
     found, notes = asks()
     out = list[MergeAnswer]()
     for a in found:
-        v, said = _valid(a), a.answer
+        k, said = key_of(a), a.answer
         head = said.get("head")
         if (
-            a.lane == lane
-            and a.gate == "merge"
-            and a.state == "answered"
+            a.state == "answered"
             and said.get("answer") == "merge"
-            and v is not None
-            and v.pr == pr
-            and v.repo.lower() == repo.lower()
             and isinstance(head, str)
+            and k == subject_key(repo, lane, "merge", pr, None, head)
         ):
             out.append(
                 MergeAnswer(a.id, head.lower(), str(said.get("at", "")), str(said.get("how")))
@@ -1095,47 +1211,30 @@ def merge_answers(lane: str, pr: int, repo: str) -> tuple[list[MergeAnswer], lis
     return sorted(out, key=lambda m: m.at), notes
 
 
-@dataclass(frozen=True)
-class CallApproval:
-    """The owner's approve on a call ask, as on record: the ASK's id, its LANE, REPO (the lane's
-    repository at the raise), SPEC (the spec's file name), the complete CALL it was asked about
-    and each of its anchors' TEXT then (inbox #kind-call-weakens; issue-lifecycle
-    #gates-tier-ruling)."""
-
-    ask: str
-    lane: str
-    repo: str
-    spec: str
-    call: dict[str, object]
-    text: dict[str, object]
-
-
-def call_approvals(comment: str) -> tuple[list[CallApproval], list[str]]:
-    """Each approve on a call ask whose answer's comment is COMMENT (the link the tracker skill's
-    issue-comment printed, of any tracker), picked by the owner or his words read, and the notes of
-    asks() (a log unread): the record merge-ask reads a call's approval by (scripts/merge_ask.py,
-    _approved). Read from the record alone."""
+def call_approval(comment: str, key: Callable[[], Key]) -> tuple[str | None, list[str]]:
+    """Whether COMMENT (the link the tracker skill's issue-comment printed, of any tracker) is the
+    owner's approve, picked or his words read, on the call ask of KEY()'s call (its repository,
+    lane and spec; KEY called only once an approve with COMMENT is on record): `approved` when
+    that ask's subject key is KEY() (the call and its anchors' text as they read now), `changed`
+    when it is of the call as it read otherwise, None when no such answer is on record; and the
+    notes of asks() (a log unread). The record merge-ask reads a
+    call's approval by (scripts/merge_ask.py, _approval), read from the record alone."""
     found, notes = asks()
-    out = list[CallApproval]()
-    for a in found:
-        v, said = a.fields.valid_for, a.answer
-        about, text = said.get("call"), v.get("text")
-        if (
-            a.gate == "call"
-            and a.state == "answered"
-            and said.get("answer") == "approve"
-            and said.get("comment") == comment
-            and isinstance(about, dict)
-            and isinstance(text, dict)
-        ):
-            spec = Path(str(v.get("spec"))).name
-            about = cast("dict[str, object]", about)
-            out.append(
-                CallApproval(
-                    a.id, a.lane, a.effects.repo, spec, about, cast("dict[str, object]", text)
-                )
-            )
-    return out, notes
+    said = [
+        k
+        for a in found
+        if a.state == "answered"
+        and a.answer.get("answer") == "approve"
+        and a.answer.get("comment") == comment
+        and (k := key_of(a))
+    ]
+    if not said:
+        return None, notes
+    now = key()
+    mine = [k for k in said if k.about()[:4] == now.about()[:4]]
+    if not mine:
+        return None, notes
+    return ("approved" if now in mine else "changed"), notes
 
 
 def choices(a: Ask) -> list[str]:
@@ -1435,12 +1534,12 @@ class Ruled:
     not_reached: str = ""
 
 
-def answer_ruling(at: Valid, pr_head: str, words: str, comment: str) -> Ruled:
+def answer_ruling(lane: str, at: Valid, pr_head: str, words: str, comment: str) -> Ruled:
     """The owner's WORDS, said in the director's pane and posted by the director's ruling as
-    COMMENT, on PR at HEAD (full sha) in REPO (AT; PR_HEAD the PR's head as the ruling read it),
-    read by the director as merge (inbox #answering, #ask-life; issue-lifecycle
-    #gates-tier-ruling). Only when exactly one open merge ask matches PR, HEAD
-    (tracker_calls.head_matches) and REPO (case not significant), and the PR is still at its head:
+    COMMENT, on lane LANE's PR at HEAD (full sha) in REPO (AT; PR_HEAD the PR's head as the ruling
+    read it), read by the director as merge (inbox #answering, #ask-life; issue-lifecycle
+    #gates-tier-ruling). Only when exactly one open merge ask's subject key is LANE's PR at HEAD
+    in REPO, and the PR is still at its head:
     under the lock, that ask answered (merge, how `read`, by the director,
     COMMENT its comment: no second one), a notice quoting the words and naming merge as the
     director's reading raised, then its supervisor woken with one fixed line. Else nothing is
@@ -1449,18 +1548,10 @@ def answer_ruling(at: Valid, pr_head: str, words: str, comment: str) -> Ruled:
     told by its output."""
 
     pr, head = at.pr, at.head
+    key = subject_key(at.repo, lane, "merge", pr, None, head)
 
     def match(found: list[Ask]) -> tuple[Ask | None, str]:
-        hits = [
-            a
-            for a in found
-            if a.gate == "merge"
-            and a.state == "open"
-            and (v := _valid(a))
-            and v.pr == pr
-            and v.repo.lower() == at.repo.lower()
-            and tracker_calls.head_matches(v.head, head)
-        ]
+        hits = [a for a in found if a.state == "open" and key_of(a) == key]
         if len(hits) != 1:
             some = f"{len(hits)} open merge asks ({', '.join(a.id for a in hits)})" if hits else ""
             where = f"for PR #{pr} at head {head[:12]} in {at.repo or 'no repository'}"

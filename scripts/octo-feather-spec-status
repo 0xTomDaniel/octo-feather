@@ -768,16 +768,32 @@ def _field(v) -> str:
     return " ".join(str(v).split()) if v not in (None, "") else "(none)"
 
 
-def list_calls(found: list[tuple[Path, dict]], base_desc: str) -> str:
+def numbers(found: list[tuple[Path, dict[str, Any]]]) -> list[int]:
+    """Each call of FOUND's number in the listing list_calls prints, in FOUND's order: by kind as LOUDNESS orders
+    them, then by time, log and identity; a kind of no LOUDNESS's last, in FOUND's order (scripts/merge_ask.py names a
+    call by it where two share a name)."""
+    rank = {k: i for i, (k, _) in enumerate(LOUDNESS)}
+
+    def order(i: int) -> tuple[int, str, str, str, int]:
+        log, c = found[i]
+        r = rank.get(str(c.get("kind")), len(rank))
+        known = r < len(rank)
+        return (r, str(c.get("at", "")) * known, str(log) * known, _identity(c) * known, i)
+
+    out = [0] * len(found)
+    for n, i in enumerate(sorted(range(len(found)), key=order), 1):
+        out[i] = n
+    return out
+
+
+def list_calls(found: list[tuple[Path, dict[str, Any]]], base_desc: str) -> str:
     lines = [f"Spec calls since {base_desc} (issue-lifecycle #gates-spec-calls); "
              f"approve or deny each, merging approves every call not denied."]
-    n = 0
+    listed = sorted(zip(numbers(found), found, strict=True))
     for kind, heading in LOUDNESS:
-        group = sorted((x for x in found if x[1].get("kind") == kind),
-                       key=lambda x: (str(x[1].get("at", "")), str(x[0]), _identity(x[1])))
+        group = [(n, log, c) for n, (log, c) in listed if c.get("kind") == kind]
         lines += ["", f"{heading}: {len(group)}"]
-        for log, c in group:
-            n += 1
+        for n, log, c in group:
             d = c.get("denied")
             mark = f" DENIED ({_field(d.get('at'))}: {_field(d.get('note'))})" if isinstance(d, dict) and d else ""
             spec = log.with_name(log.name.removesuffix(".calls.jsonl") + ".spec.html")
@@ -785,18 +801,17 @@ def list_calls(found: list[tuple[Path, dict]], base_desc: str) -> str:
                          f"at {_field(c.get('at'))}" + (f", commit {c['commit']}" if c.get("commit") else ""))
             for f in ("steps",) * (kind == "interface") + ("anchors", "criteria", "what", "why", "evidence"):
                 lines.append(f"   {f}: {_field(c.get(f))}")
-            if ruling := cast("dict[str, Any]", c).get("ruling"):
+            if ruling := c.get("ruling"):
                 lines.append(f"   ruling: {_field(ruling)}")
             if kind == "interface":
-                lines += interface_lines(log, cast("dict[str, Any]", c))
-    other = [x for x in found if x[1].get("kind") not in dict(LOUDNESS)]
+                lines += interface_lines(log, c)
+    other = [(n, log, c) for n, (log, c) in listed if c.get("kind") not in dict(LOUDNESS)]
     if other:
         lines += ["", f"Unknown kind (fix: run `octo-feather-spec-status check`): {len(other)}"]
-        for log, c in other:
-            n += 1
+        for n, log, c in other:
             lines.append(f"{n}. {_field(c.get('kind'))}: {log}, lane {_field(c.get('lane'))}, what {_field(c.get('what'))}")
     denied = sum(1 for _, c in found if c.get("denied"))
-    of = Counter(str(c.get("kind")) for _, c in cast("list[tuple[Path, dict[str, Any]]]", found))
+    of = Counter(str(c.get("kind")) for _, c in found)
     counts = ", ".join(f"{of[k]} {k}" for k, _ in LOUDNESS if of[k] or k != "interface")
     lines += ["", f"{len(found)} call{'s' if len(found) != 1 else ''} ({counts}; {denied} denied)."]
     lanes: dict[str, int] = {}
@@ -827,7 +842,8 @@ def calls_cmd(args: list[str]) -> int:
         if len(args) < 2:
             print(__doc__.strip(), file=sys.stderr); return 64
         since, args = args[1], args[2:]
-    found, errs = [], []
+    found: list[tuple[Path, dict[str, Any]]] = []
+    errs: list[str] = []
     for d in args or ["docs/specs"]:
         if not Path(d).is_dir():
             errs.append(f"{d}: not a directory"); continue
@@ -880,8 +896,7 @@ def log_call(spec: Path, c: dict[str, Any]) -> list[str]:
     why, evidence = [f"the call's why: {_field(c['why'])}"], [_field(c["evidence"])]
     asked = c["kind"] in ("adds", "weakens") and not c.get("ruling")
     import inbox  # noqa: PLC0415  # the Asks record (scripts/inbox.py), read only when an ask or notice is due
-    ids = list(dict.fromkeys([*c["anchors"], *c["criteria"]]))
-    about = inbox.Call(json.loads(as_logged(c)), str(spec.resolve()), ids)   # the complete call: its identity
+    about = inbox.Call(json.loads(as_logged(c)), str(spec.resolve()), inbox.call_anchors(c))   # the complete call: its identity
     due: list[tuple[str, list[str], inbox.Call | None]] = [
         (f"lane {lane} logged a spec call that {c['kind']} criterion {crit} of {spec.name}: {what}",
          ["a call that adds scope or a criterion, or weakens or removes one, linking no ruling of the owner "
