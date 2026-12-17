@@ -5428,6 +5428,13 @@ def drive_inbox_question(f: Feature) -> None:
     say(f"inbox-question evidence: {f.d}")
 
 
+def repo_view(rec: Path) -> list[dict[str, object]]:
+    """Real gh's answer to `gh repo view --json nameWithOwner` in a clone of the realcase (rec/lane-start-realcase.json,
+    unmodified): what a tier 3 merge ask run with no --repo reads before it raises (scripts/inbox.py, bound_lane)."""
+    got = json.loads((rec / "lane-start-realcase.json").read_text())
+    return [r for r in got if r["request"] == "repo view --json nameWithOwner"]
+
+
 def drive_inbox_merge_ask(f: Feature) -> None:
     """A tier 3 merge ask in the owner's inbox (inbox#acceptance-inbox-lists, -ask-shown, -answer-choice,
     -answer-comment, -director-told, -answer-twice; issue 1674; issue-lifecycle#acceptance-tier-three-waits,
@@ -5464,7 +5471,7 @@ def drive_inbox_merge_ask(f: Feature) -> None:
                                                        "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
                                                    for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
     ours = json.loads((rec / "inbox-merge-ask-98.json").read_text())
-    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + ours["listed"] + ours["answered"]
+    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["listed"] + ours["answered"]
     (store / "tape.json").write_text(json.dumps(tape))
     (store / "log").write_text("")
     assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
@@ -5595,7 +5602,7 @@ def drive_inbox_stale(f: Feature) -> None:
         (herdr / "agents.json").write_text(json.dumps({p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0],
                                                            "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
                                                        for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
-        (store / "tape.json").write_text(json.dumps([x for g in groups for x in ours[g]]))
+        (store / "tape.json").write_text(json.dumps(repo_view(rec) * 2 + [x for g in groups for x in ours[g]]))
         (store / "log").write_text("")
         env = {**ident, "PATH": f"{sc / 'bin'}:{assets}:{os.environ['PATH']}", "XDG_STATE_HOME": str(w / "state"),
                "OCTO_FEATHER_QC_DIR": str(w / "qc"), "HERDR_SESSION": "", "FAKE_HERDR": str(herdr),
@@ -5712,7 +5719,7 @@ def drive_inbox_ruling(f: Feature) -> None:
                                                        "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
                                                    for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
     ours = json.loads((rec / "inbox-ruling-98.json").read_text())
-    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + ours["ruled"]
+    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["ruled"]
     (store / "tape.json").write_text(json.dumps(tape))
     (store / "log").write_text("")
     assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
@@ -6180,7 +6187,7 @@ def drive_call_taken(f: Feature) -> None:
     rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
     tiers = json.loads((rec / "merge-tier-1258.json").read_text())
     taken = json.loads((rec / "inbox-call-98.json").read_text())
-    tape = tiers["tier_clarify"] + tiers["tier_adds"] + taken["taken_listed"] + taken["taken_denied"]
+    tape = tiers["tier_clarify"] + tiers["tier_adds"] + repo_view(rec) + taken["taken_listed"] + taken["taken_denied"]
     at, now = "2026-11-24T22:35:47Z", "2026-12-17T12:00:00Z"  # the call's time; the recordings' clock
     env, _, _ = call_answer_world("inbox-call-taken", kit, tape, now)
     sc = RUN_DIR / "scratch" / "inbox-call-taken"
@@ -6238,6 +6245,13 @@ def drive_call_taken(f: Feature) -> None:
         "   why: the realcase recording for #1258\n") in c.out and "\nWaits for: nobody\n" in c.out
         and "inbox:" not in c.err)
     git(r, "checkout", "-q", "-B", "gh1255-1258-adds", "origin/gh1255-1258-adds")
+    kit_repo, log = "0xTomDaniel/octo-feather", sc / "gh" / "log"
+    calls = log.read_text() if log.is_file() else ""
+    f.run("taken-other-repo", "octo-feather-lane", "merge-ask", "22", "--status", "docs/specs/demo.status.json",
+          "--repo", kit_repo)
+    f.check("taken-other-repo", lambda c: c.code == 1 and c.err.rstrip().endswith("nothing read, no ask raised")
+            and f"lane gh1255's record and its asks are in {REALCASE}, this merge ask reads PR #22 in {kit_repo}: "
+            in c.err and (log.read_text() if log.is_file() else "") == calls)
     f.run("taken-merge-ask", "octo-feather-lane", "merge-ask", "22", "--status", "docs/specs/demo.status.json")
     f.check("taken-merge-ask", lambda c: c.code == 0 and f"\n{added}" in c.out
             and f"): 1\n1. adds: docs/specs/demo.spec.html, lane gh1255, role supervisor, at {at}\n" in c.out
@@ -6294,7 +6308,7 @@ def drive_inbox_words(f: Feature) -> None:
                                                    for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
     ours = json.loads((rec / "inbox-words-98.json").read_text())
     # two lists read the PR's head (waiting for the explanation, then for the reading), then the reading
-    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + ours["listed"] * 2 + ours["read"]
+    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["listed"] * 2 + ours["read"]
     (store / "tape.json").write_text(json.dumps(tape))
     (store / "log").write_text("")
     assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
