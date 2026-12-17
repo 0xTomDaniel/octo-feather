@@ -33,13 +33,15 @@ record and lines as a lane's, so a lane named `director` would share it.
 
 A call ask (gate `call`, kind approval: inbox #kind-call-weakens) is raised the same way, by the
 call logger with the call (`notices`, its raiser's `call`): a spec call that adds or weakens and
-links no ruling of the owner, offering approve, deny and more info. It is `valid_for` that call
-(its identity), in the spec at an absolute path, its anchors' text there read at the raise
-(spec_anchors), and the lane's repository. Checked at every list and answer as a merge ask's head
-(head_moved): the spec unread, a list marks it `call not checked`, an answer is refused, nothing
-recorded; the text changed, one ask for the call as it now reads is raised and the old one
-withdrawn, reason `changed` (inbox #ask-life), so a list shows only the new one and an answer on
-the old one is refused saying the call changed.
+links no ruling of the owner, offering approve, deny and more info. Its lane's supervisor waits
+on it, and it blocks nothing: the lane keeps working (issue-lifecycle #gates-call-decision). It is
+`valid_for` that call (its identity), in the spec at an absolute path, its anchors' text there
+read at the raise (spec_anchors: their content, and their words as `show` prints them), and the
+lane's repository. Checked at every list, answer and owner's message as a merge ask's head
+(head_moved): the spec unread, a list marks it `call not checked`, an answer or message is
+refused, nothing recorded; the text changed, one ask for the call as it now reads is raised and
+the old one withdrawn, reason `changed` (inbox #ask-life), so a list shows only the new one and
+an answer or message on the old one is refused saying the call changed.
 
 Messages on an open ask (inbox #ask-life, #answering; issue 1676) are `replied` lines, each with
 `by` (owner or supervisor), `how` and `says` (the text). The owner's `more info` (words optional)
@@ -120,7 +122,7 @@ class Fields:
     evidence: list[str]
     expected: dict[str, object]
     raised_at: str
-    # a merge ask's {pr, head, repo}; a call ask's {call, spec, anchors, text, repo}
+    # a merge ask's {pr, head, repo}; a call ask's {call, spec, anchors, text, words, repo}
     valid_for: dict[str, object] = field(default_factory=dict)
 
     def json(self) -> dict[str, object]:
@@ -429,16 +431,17 @@ def _effects(lane: str, rec: dict[str, object], nothing: str) -> Effects:
     )
 
 
-def _call_text(spec: str, anchors: list[str]) -> tuple[dict[str, str] | None, str]:
-    """Each of ANCHORS' text in SPEC now (spec_anchors; "" for one not there): (text, ""), or
-    (None, why unread)."""
-    from spec_anchors import anchors as read_anchors  # noqa: PLC0415 (only a call ask reads a spec)
+def _call_text(spec: str, anchors: list[str]) -> tuple[dict[str, str] | None, dict[str, str], str]:
+    """Each of ANCHORS' text in SPEC now, its content and its words as a reader sees them
+    (spec_anchors, one pass; "" for one not there): (text, words, ""), or (None, {}, why
+    unread)."""
+    from spec_anchors import anchors_words  # noqa: PLC0415 (only a call ask reads a spec)
 
     try:
-        now_at = read_anchors(Path(spec).read_text(encoding="utf-8"))
+        now_at, said = anchors_words(Path(spec).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError) as e:
-        return None, f"{spec} unread ({type(e).__name__})"
-    return {k: now_at.get(k, "") for k in anchors}, ""
+        return None, {}, f"{spec} unread ({type(e).__name__})"
+    return {k: now_at.get(k, "") for k in anchors}, {k: said.get(k, "") for k in anchors}, ""
 
 
 def _raise_line(lane: str, gate: str, fields: Fields, effects: Effects, nothing: str) -> Ask:
@@ -454,7 +457,7 @@ def _raise_line(lane: str, gate: str, fields: Fields, effects: Effects, nothing:
 def _raise_call(lane: str, effects: Effects, r: Raise, c: Call, nothing: str) -> Raised:
     """The call ask R about C for LANE, raised (the caller holds the lock), or the one open for
     that call; refused, saying NOTHING, when C's spec cannot be read."""
-    text, why = _call_text(c.spec, c.anchors)
+    text, words, why = _call_text(c.spec, c.anchors)
     if text is None:
         msg = f"{why}; {nothing}"
         raise Refuse(msg)
@@ -471,13 +474,13 @@ def _raise_call(lane: str, effects: Effects, r: Raise, c: Call, nothing: str) ->
         ):
             return Raised(a, new=False, pane="")  # the same ask raised twice is one ask
     valid: dict[str, object] = {"call": c.call, "spec": c.spec, "anchors": c.anchors}
-    valid |= {"text": text, "repo": effects.repo}
+    valid |= {"text": text, "words": words, "repo": effects.repo}
     expected: dict[str, object] = {"choices": CALL_CHOICES}
-    fields = Fields(
+    fields = Fields(  # its supervisor waits; it blocks nothing: the lane keeps working
         r.kind,
         effects.repo,
         lane,
-        [lane],
+        [],
         r.title,
         r.why,
         r.evidence,
@@ -497,7 +500,7 @@ def _call_moved(a: Ask) -> str:
     spec, anchors, then = v.get("spec"), _strs(v.get("anchors")), v.get("text")
     if not isinstance(spec, str) or anchors is None or not isinstance(then, dict):
         return "call not checked (its ask names no spec text)"
-    text, why = _call_text(spec, anchors)
+    text, words, why = _call_text(spec, anchors)
     if text is None:
         return f"call not checked ({why})"
     if text == then:
@@ -513,7 +516,7 @@ def _call_moved(a: Ask) -> str:
         f.evidence,
         f.expected,
         _stamp(now()),
-        v | {"text": text},
+        v | {"text": text, "words": words},
     )
     new = _raise_line(a.lane, a.gate, fields, a.effects, "the call's ask not replaced")
     _withdraw(a, "changed", replaced_by=new.id)
@@ -580,15 +583,10 @@ def _raise_notice(
     for a in found:
         if a.lane == lane and a.state == "open" and a.gate == "notice" and a.fields.title == title:
             return Raised(a, new=False, pane="")
-    at = _stamp(now())
     expected: dict[str, object] = {"choices": ["dismiss"]}
-    fields = Fields("notice", repo, "", [], title, why, evidence, expected, at)
-    aid = f"{lane}-{_taken(lane, nothing) + 1}"
-    line: dict[str, object] = {"at": at, "kind": "gate", "gate": "notice", "ask": aid}
-    line |= {"event": "raised", "answer": "", "by": "kit", "fields": fields.json()}
-    line["effects"] = {"tracker": "", "issue": "", "repo": repo}
-    _append(lane, line)
-    return Raised(Ask(aid, lane, "notice", fields, Effects("", "", repo)), new=True, pane="")
+    fields = Fields("notice", repo, "", [], title, why, evidence, expected, _stamp(now()))
+    ask = _raise_line(lane, "notice", fields, Effects("", "", repo), nothing)
+    return Raised(ask, new=True, pane="")
 
 
 def _taken(lane: str, nothing: str) -> int:
@@ -835,16 +833,15 @@ def _call_holds(a: Ask) -> None:
 
 def about(a: Ask) -> list[str]:
     """What ask A was asked about, as `show` prints it: a merge ask's PR and head; a call ask's
-    call and each of its anchors' spec text then (spec_anchors' content, its tags dropped)."""
+    call and each of its anchors' spec text then, its words as a reader sees them (spec_anchors,
+    recorded at the raise)."""
     v = a.fields.valid_for
-    text, c = v.get("text"), v.get("call")
-    if a.gate == "call" and isinstance(text, dict) and isinstance(c, dict):
-        text, c = cast("dict[str, object]", text), cast("dict[str, object]", c)
+    said, c = v.get("words"), v.get("call")
+    if a.gate == "call" and isinstance(said, dict) and isinstance(c, dict):
+        said, c = cast("dict[str, object]", said), cast("dict[str, object]", c)
         call = f"the {c.get('kind')} call of lane {c.get('lane')} at {c.get('at')}"
         lines = [f"asked about: {call} in {v.get('spec')}, its spec text then:"]
-        for k, t in text.items():
-            words = _one_line(re.sub(r"<[^>]*>", " ", str(t)))
-            lines.append(f"  {k}: {words or '(not in the spec)'}")
+        lines += [f"  {k}: {t or '(not in the spec)'}" for k, t in said.items()]
         return lines
     if v:
         return [f"asked about: PR #{v.get('pr')} at head {v.get('head')} ({v.get('repo')})"]
@@ -1059,17 +1056,20 @@ class Ruled:
     not_reached: str = ""
 
 
-def answer_ruling(pr: int, head: str, pr_head: str, words: str, comment: str) -> Ruled:
+def answer_ruling(at: Valid, pr_head: str, words: str, comment: str) -> Ruled:
     """The owner's WORDS, said in the director's pane and posted by the director's ruling as
-    COMMENT, on PR at HEAD (full sha; PR_HEAD the PR's head as the ruling read it), read by the
-    director as merge (inbox #answering, #ask-life; issue-lifecycle #gates-tier-ruling). Only when
-    exactly one open merge ask matches PR and HEAD (tracker_calls.head_matches), and the PR is
-    still at its head: under the lock, that ask answered (merge, how `read`, by the director,
+    COMMENT, on PR at HEAD (full sha) in REPO (AT; PR_HEAD the PR's head as the ruling read it),
+    read by the director as merge (inbox #answering, #ask-life; issue-lifecycle
+    #gates-tier-ruling). Only when exactly one open merge ask matches PR, HEAD
+    (tracker_calls.head_matches) and REPO (case not significant), and the PR is still at its head:
+    under the lock, that ask answered (merge, how `read`, by the director,
     COMMENT its comment: no second one), a notice quoting the words and naming merge as the
     director's reading raised, then its supervisor woken with one fixed line. Else nothing is
     recorded and `none` says why: no guessing (the director, #1672). The caller (octo-feather-lane
     ruling) has checked the director's pane and that HEAD is on PR; the director, who ran it, is
     told by its output."""
+
+    pr, head = at.pr, at.head
 
     def match(found: list[Ask]) -> tuple[Ask | None, str]:
         hits = [
@@ -1079,11 +1079,13 @@ def answer_ruling(pr: int, head: str, pr_head: str, words: str, comment: str) ->
             and a.state == "open"
             and (v := _valid(a))
             and v.pr == pr
+            and v.repo.lower() == at.repo.lower()
             and tracker_calls.head_matches(v.head, head)
         ]
         if len(hits) != 1:
             some = f"{len(hits)} open merge asks ({', '.join(a.id for a in hits)})" if hits else ""
-            return None, f"{some or 'no open merge ask'} for PR #{pr} at head {head[:12]}"
+            where = f"for PR #{pr} at head {head[:12]} in {at.repo or 'no repository'}"
+            return None, f"{some or 'no open merge ask'} {where}"
         if not tracker_calls.head_matches(head, pr_head):
             return None, f"PR #{pr}'s head moved since ask {hits[0].id} (now {pr_head[:12]})"
         return hits[0], ""
@@ -1100,9 +1102,7 @@ def answer_ruling(pr: int, head: str, pr_head: str, words: str, comment: str) ->
             f"director as merge (PR #{pr} at head {head[:12]}, ask {a.id})"
         )
         why = ["recorded by the director with octo-feather-lane ruling (issue-lifecycle ruling)"]
-        reading = Reading(
-            "merge", "director", "director's pane", words, Valid(pr, head, ""), comment
-        )
+        reading = Reading("merge", "director", "director's pane", words, at, comment)
         notice = _read_as(a, reading, raise_notice, title, why)
     pane, not_reached = _supervisor(a.lane)
     wake = (
@@ -1165,8 +1165,9 @@ def more_info(aid: str, words: str) -> Answered:
 
 def _owner_says(aid: str, how: str, words: str) -> Answered:
     """The owner's message HOW ("more info", or "words" picking none of the answers) on open ask
-    AID, with WORDS (the docstring's messages): refused from an agent's pane, for a notice, or once
-    AID is not open, nothing recorded. Else recorded under the lock, then the supervisor woken with
+    AID, with WORDS (the docstring's messages): refused from an agent's pane, for a notice, once
+    AID is not open, or on a call ask whose call changed or is unread (_call_holds), nothing
+    recorded. Else recorded under the lock, then the supervisor woken with
     one fixed line naming the ask, the message and what to run. No comment, no director line: it
     is no answer."""
     _owner_only(aid)
@@ -1175,6 +1176,7 @@ def _owner_says(aid: str, how: str, words: str) -> Answered:
         if a.gate == "notice":
             msg = f"{aid} is a notice: octo-feather-inbox dismiss {aid}; nothing recorded"
             raise Refuse(msg)
+        _call_holds(a)  # a message on a call ask checks the call, as an answer does
         line: dict[str, object] = {"at": _stamp(now()), "kind": "gate", "gate": a.gate, "ask": aid}
         line |= {"event": "replied", "answer": "", "by": "owner", "via": "terminal", "how": how}
         line["says"] = words

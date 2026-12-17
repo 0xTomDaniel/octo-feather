@@ -36,13 +36,14 @@ def call(w: World, kind: str, criterion: str, what: str, *more: str) -> Ran:
 
 def asked(w: World, kind: str, criterion: str, what: str) -> None:
     """Lane gh98's call of KIND, no ruling: its ask gh98-1 raised, and the list's one line names
-    the lane and the call, offering approve, deny and more info."""
+    the lane and the call, its supervisor waiting and nothing blocked (the lane keeps working:
+    issue-lifecycle #gates-call-decision), offering approve, deny and more info."""
     want = title(kind, criterion, what)
     r = call(w, kind, criterion, what)
     assert r.out.splitlines()[1:] == [f"inbox: ask gh98-1 is in the owner's inbox: {want}"], r.out
     (line,) = w.inbox("list").out.splitlines()
     assert line.startswith(
-        f"gh98-1  approval  {REPO}  waits: lane gh98's supervisor  blocks: gh98  "
+        f"gh98-1  approval  {REPO}  waits: lane gh98's supervisor  blocks: nothing  "
     ), line
     assert line.endswith(f"  {want}  {ANSWERS}"), line
 
@@ -89,9 +90,10 @@ def call_many(s: Scratch) -> None:
 
 
 def changed(w: World) -> None:
-    """Lane gh98's supervisor changes acceptance-b's spec text again."""
+    """Lane gh98's supervisor changes acceptance-b's spec text again, literal text in it written
+    as HTML writes it (`&lt;slug&gt;`, as issue-lifecycle.spec.html's)."""
     spec = w.repo / SPEC
-    spec.write_text(spec.read_text().replace("B holds.", "B holds for one case."))
+    spec.write_text(spec.read_text().replace("B holds.", "B holds for one case, &lt;slug&gt;."))
 
 
 def call_ask_replaced(s: Scratch) -> None:
@@ -107,7 +109,7 @@ def call_ask_replaced(s: Scratch) -> None:
         assert line.startswith(f"gh98-2  approval  {REPO}  waits: lane gh98's supervisor  "), line
         assert line.endswith(f"  {title('weakens', 'acceptance-b', 'drop b')}  {ANSWERS}"), line
     now = w.inbox("show", "gh98-2").out
-    assert "  acceptance-b: B holds for one case.\n" in now, now
+    assert "  acceptance-b: B holds for one case, <slug>.\n" in now, now
     old = w.inbox("show", "gh98-1").out
     assert old.startswith("ask gh98-1: approval, withdrawn\n"), old
     assert "  acceptance-b: B holds.\n" in old, old
@@ -134,6 +136,28 @@ def call_ask_changed(s: Scratch) -> None:
     assert s.gh.log() == [], s.gh.log()
 
 
+def call_ask_changed_words(s: Scratch) -> None:
+    """The same refusal for the owner's messages (untagged, as call_ask_changed): the weakens
+    call's ask gh98-1, its spec text changed, then the owner's words on gh98-1 are refused because
+    the call changed since the ask, gh98-1 withdrawn; the text changed again, his more info on
+    gh98-2 the same, gh98-2 withdrawn; the list shows gh98-3 alone, waiting for nobody's reply."""
+    w = World(s)
+    asked(w, "weakens", "acceptance-b", "drop b")
+    changed(w)
+    r = w.inbox("answer", "gh98-1", "--words", "why drop it?", want=1)
+    assert "ask gh98-1: call changed since the ask (now ask gh98-2)" in r.err, r.err
+    assert "ask gh98-1 is withdrawn (changed), the answer not recorded" in r.err, r.err
+    spec = w.repo / SPEC
+    spec.write_text(spec.read_text().replace("for one case", "for two cases"))
+    r = w.inbox("answer", "gh98-2", "more-info", want=1)
+    assert "ask gh98-2: call changed since the ask (now ask gh98-3)" in r.err, r.err
+    assert "ask gh98-2 is withdrawn (changed), the answer not recorded" in r.err, r.err
+    (line,) = w.inbox("list").out.splitlines()
+    assert line.startswith("gh98-3  approval  "), line
+    assert line.endswith(ANSWERS), line
+    assert s.gh.log() == [], s.gh.log()
+
+
 if __name__ == "__main__":
     main(
         call_weakens,
@@ -142,4 +166,5 @@ if __name__ == "__main__":
         call_many,
         call_ask_replaced,
         call_ask_changed,
+        call_ask_changed_words,
     )

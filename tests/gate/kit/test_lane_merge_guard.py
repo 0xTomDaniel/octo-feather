@@ -19,6 +19,7 @@ from lane_merge_guard import (
     refused,
     relay_director_only,
     relayed,
+    ruling_other_repo,
     self_merge,
 )
 
@@ -63,6 +64,10 @@ def test_merge_guard_head(case: Case) -> None:
 
 def test_merge_owner_answer_other_repo(case: Case) -> None:
     case(other_repo)
+
+
+def test_merge_ruling_other_repo(case: Case) -> None:
+    case(ruling_other_repo)
 
 
 def test_merge_relay_carried(case: Case) -> None:

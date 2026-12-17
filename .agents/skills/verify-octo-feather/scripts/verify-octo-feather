@@ -5453,7 +5453,7 @@ def drive_inbox_merge_ask(f: Feature) -> None:
     f.run("list", "octo-feather-inbox", "list")
     f.check("list", lambda c: c.code == 0 and c.out == (
         f"gh98-1  approval  {REALCASE}  waits: lane gh98's supervisor  blocks: gh98  <1m  "
-        "merge PR #1: the realcase tier lane\n"))
+        "merge PR #1: the realcase tier lane  answers: merge, send back, more info\n"))
     f.run("show", "octo-feather-inbox", "show", "gh98-1")
     f.check("show", lambda c: c.code == 0 and c.out.startswith(
         "ask gh98-1: approval, open\ntitle: merge PR #1: the realcase tier lane\n")
@@ -5618,7 +5618,7 @@ def drive_inbox_stale(f: Feature) -> None:
     f.run("replaced-list", "octo-feather-inbox", "list")
     f.check("replaced-list", lambda c: c.code == 0 and c.out == (
         f"gh98-2  approval  {REALCASE}  waits: lane gh98's supervisor  blocks: gh98  <1m  "
-        "merge PR #99: the realcase tier lane\n"))
+        "merge PR #99: the realcase tier lane  answers: merge, send back, more info\n"))
     f.run("replaced-shown", "octo-feather-inbox", "show", "gh98-1")
     f.check("replaced-shown", lambda c: c.code == 0 and c.out.startswith("ask gh98-1: approval, withdrawn\n")
             and "\n> replaced by gh98-2\n" in c.out)
@@ -5943,31 +5943,41 @@ def drive_inbox_call(f: Feature) -> None:
     f.run("list", "octo-feather-inbox", "list")
     # the two asks are listed older first, in raise order or, raised in the same second, in lane order
     f.check("list", lambda c: c.code == 0 and len(rows(c)) == 3
-            and any(r.startswith(f"gh98-1  approval  {REALCASE}  waits: lane gh98's supervisor  blocks: gh98  ")
+            and any(r.startswith(f"gh98-1  approval  {REALCASE}  waits: lane gh98's supervisor  blocks: nothing  ")
                     and r.endswith(f"  {weakens}  {answers}") for r in rows(c)[:2])
-            and any(r.startswith(f"gh96-1  approval  {REALCASE}  waits: lane gh96's supervisor  blocks: gh96  ")
+            and any(r.startswith(f"gh96-1  approval  {REALCASE}  waits: lane gh96's supervisor  blocks: nothing  ")
                     and r.endswith(f"  {adds}  {answers}") for r in rows(c)[:2])
             and rows(c)[2].startswith(f"gh94-1  notice  {REALCASE}  nothing to answer  ")
             and "lane gh94 made more than three spec calls" in rows(c)[2]
             and not any(r.startswith("gh95-") for r in rows(c)))
-    spec.write_text(spec.read_text().replace("B holds.", "B holds for one case."))
+    # literal text written as HTML writes it, as issue-lifecycle.spec.html's `&lt;slug&gt;`
+    spec.write_text(spec.read_text().replace("B holds.", "B holds for one case, &lt;slug&gt;."))
     f.run("replaced", "octo-feather-inbox", "list")
     f.check("replaced", lambda c: c.code == 0 and len(rows(c)) == 3
             and any(r.startswith("gh98-2  approval  ") and r.endswith(f"  {weakens}  {answers}") for r in rows(c)[:2])
             and "gh98-1" not in c.out)
     f.run("show-now", "octo-feather-inbox", "show", "gh98-2")
-    f.check("show-now", lambda c: c.code == 0 and "  acceptance-b: B holds for one case.\n" in c.out)
+    f.check("show-now", lambda c: c.code == 0 and "  acceptance-b: B holds for one case, <slug>.\n" in c.out)
     # The owner's terminal: no agent variable (Pi's PI_CODING_AGENT, which the driving agent carries, unset).
     f.pre = ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
-    spec.write_text(spec.read_text().replace("B holds for one case.", "B holds for no case."))
+    spec.write_text(spec.read_text().replace("B holds for one case, &lt;slug&gt;.", "B holds for no case."))
     f.run("approve-changed", "octo-feather-inbox", "answer", "gh98-2", "approve")
     f.check("approve-changed", lambda c: c.code == 1
             and "ask gh98-2: call changed since the ask (now ask gh98-3)" in c.err
             and "ask gh98-2 is withdrawn (changed), the answer not recorded" in c.err)
+    # the owner's messages on a changed call's ask: refused and withdrawn as an answer is
+    for n, case, was, now, how in ((3, "words-changed", "no case", "one case", ("--words", "why drop it?")),
+                                   (4, "more-info-changed", "one case", "two cases", ("more-info",))):
+        spec.write_text(spec.read_text().replace(f"B holds for {was}.", f"B holds for {now}."))
+        f.run(case, "octo-feather-inbox", "answer", f"gh98-{n}", *how)
+        f.check(case, lambda c, n=n: c.code == 1
+                and f"ask gh98-{n}: call changed since the ask (now ask gh98-{n + 1})" in c.err
+                and f"ask gh98-{n} is withdrawn (changed), the answer not recorded" in c.err)
     f.pre = []
     f.run("list-after", "octo-feather-inbox", "list")
     f.check("list-after", lambda c: c.code == 0 and len(rows(c)) == 3
-            and any(r.startswith("gh98-3  approval  ") for r in rows(c)[:2]) and "gh98-2" not in c.out)
+            and any(r.startswith("gh98-5  approval  ") and r.endswith(answers) for r in rows(c)[:2])
+            and "gh98-4" not in c.out)
     f.env = {}
     say(f"inbox-call evidence: {f.d}")
 

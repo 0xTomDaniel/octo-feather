@@ -253,6 +253,26 @@ def other_repo(s: Scratch) -> None:
     stays_open(w, r)
 
 
+def ruling_other_repo(s: Scratch) -> None:
+    """A ruling binds the ask's repo (--help, ruling): PR #36 tier 3, its merge ask at R in the
+    realcase open, the director's `ruling 36 R --repo <another repo>`: refused before any read,
+    nothing posted, the ask still open; then `merge 36 R`: refused, waiting for the owner, the PR
+    open."""
+    w = World(s, "owner", "owner", 36, 32, R, B0)
+    aid = w.raised(R)
+    words = ["--words", "merge 36", "--repo", OTHER]
+    r = w.run(1, "ruling", "36", R[:12], *words, pane=DIRECTOR)
+    assert f"lane {w.lane}'s record and its asks are in {REPO}, the ruling names {OTHER}" in (
+        r.err
+    ), r.err
+    assert "no comment posted" in r.err, r.err
+    assert not s.gh.log(), s.gh.log()
+    assert w.shown(aid) == f"ask {aid}: approval, open", w.shown(aid)
+    r = w.merge(1)
+    assert NO_ANSWER in r.err, r.err
+    stays_open(w, r)
+
+
 def owner_answer(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-guard-owner-answer: `merge 36 M2`, PR #36 tier 3, the
     owner's answer merge to its merge ask at M2 on record (`octo-feather-inbox answer`), no relay:
@@ -496,6 +516,7 @@ if __name__ == "__main__":
     main(
         owner,
         other_repo,
+        ruling_other_repo,
         owner_answer,
         order,
         relay_director_only,

@@ -33,7 +33,7 @@ The world, under `scratch/inbox-stale/`: a clone of `tests/gate/kit/testkit/reco
 
 - **Stale not listed** (`ask-listed`, `stale-not-listed`, `stale-shown`). The merge ask at H1 raises gh98-1; with the PR at H2, `list` prints `inbox: nothing needs the owner`; `show gh98-1` says `withdrawn`, `> head moved`.
 - **Answer stale** (`ask-answered`, `answer-stale`, `answer-stale-list`). The same ask answered merge by the owner: exit 1, `PR #99: head moved since the ask (now 11ab7afcf27d), asked at 773f03e22235; ask gh98-1 is withdrawn (head moved), the answer not recorded`; no prompt, no issue comment; the list then empty.
-- **Replaced** (`ask-h1`, `ask-h2`, `replaced-list`, `replaced-shown`). Merge asks at H1 (gh98-1) then H2 (gh98-2): `list` shows the one line of gh98-2; `show gh98-1` says `withdrawn`, `> replaced by gh98-2`.
+- **Replaced** (`ask-h1`, `ask-h2`, `replaced-list`, `replaced-shown`). Merge asks at H1 (gh98-1) then H2 (gh98-2): `list` shows the one line of gh98-2, offering merge, send back and more info; `show gh98-1` says `withdrawn`, `> replaced by gh98-2`.
 
 ## Gotchas
 

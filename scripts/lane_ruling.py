@@ -75,7 +75,14 @@ def cmd_ruling(args: list[str]) -> int:
     words = words_of(said)
     director_only("records an owner's ruling", NOTHING)
     lane, rec = merge_lane(pr, NOTHING)
-    where = repo or (str(rec["repository"]) if isinstance(rec.get("repository"), str) else None)
+    own = rec.get("repository")
+    if repo and isinstance(own, str) and own and own.lower() != repo.lower():
+        msg = (  # its asks carry the record's repository (inbox raise_merge): bound to it
+            f"lane {lane}'s record and its asks are in {own}, the ruling names {repo}: rerun with "
+            f"--repo {own} or none; {NOTHING}"
+        )
+        raise Refuse(msg)
+    where = repo or (str(own) if isinstance(own, str) else None)
     full, url, pr_head = on_pr(pr, head, where)
     key = tracker_calls.parent_key(str(rec["issue"]), err=Refuse)
     quoted = "\n".join(f"> {ln}".rstrip() for ln in words.splitlines())
@@ -95,18 +102,20 @@ def cmd_ruling(args: list[str]) -> int:
     done = f"ruling: PR #{pr} at {full[:12]} (lane {lane}) posted on issue {key}"
     print(done, file=sys.stderr)  # noqa: T201
     print(link)  # noqa: T201
-    answered(pr, full, pr_head, words, link)
+    answered(pr, where or "", full, pr_head, (words, link))
     return 0
 
 
-def answered(pr: int, full: str, pr_head: str, words: str, link: str) -> None:
-    """The ruling posted as LINK answering the lane's open merge ask for PR at FULL, as the owner's
-    words read by the director as merge (inbox.answer_ruling: when, and what it records), or why
-    no ask was answered, on stderr; the ruling stands posted either way."""
+def answered(pr: int, repo: str, full: str, pr_head: str, posted: tuple[str, str]) -> None:
+    """The ruling posted (POSTED: the owner's words, the comment's link) answering the lane's open
+    merge ask for PR in REPO at FULL, as the owner's words read by the director as merge
+    (inbox.answer_ruling: when, and what it records), or why no ask was answered, on stderr; the
+    ruling stands posted either way."""
     import inbox  # noqa: PLC0415 (only a posted ruling answers)
 
+    words, link = posted
     try:
-        r = inbox.answer_ruling(pr, full, pr_head, words, link)
+        r = inbox.answer_ruling(inbox.Valid(pr, full, repo), pr_head, words, link)
     except (Refuse, OSError) as e:  # the record unwritable: the ruling stands posted
         r = inbox.Ruled(None, None, str(e))
     if r.ask is None or r.notice is None:
@@ -131,7 +140,8 @@ HELP = {
 `ruling` (issue 1619; issue-lifecycle #gates-tier-ruling) runs only in the director's pane, as relay
 (above): else it refuses, `only the director records an owner's ruling`, no comment posted. The
 owner's words: --words TEXT, or --words - and the words on standard input; none or blank refuses.
-The open lane record whose `pr` is PR names the lane and its `issue` (merge's rule above). HEAD (7
+The open lane record whose `pr` is PR names the lane and its `issue` (merge's rule above); a --repo
+other than its `repository` (its asks' repository) refuses, nothing posted. HEAD (7
 to 40 hex) must be on PR: `gh pr view PR` reads its head, and GitHub's compare of HEAD with it (`gh
 api repos/<repo>/compare/HEAD...<PR head>`, --repo, else the lane record's `repository`, else this
 checkout's) reads identical or ahead (HEAD is the PR's head or reached from it); else it refuses
@@ -142,12 +152,13 @@ ruling (<YYYY-MM-DD HH:MM> UTC, to the director), on PR #<n> (<url>) at head <fu
 comment's link alone on stdout (for github-issues,
 https://github.com/<owner>/<repo>/issues/<n>#issuecomment-<id>), the link `relay --owner-approved`
 and a spec call's `ruling` take, and `ruling: PR #<n> at <sha12> (lane <name>) posted on issue
-<key>` on stderr. Once posted, it answers the lane's open tier 3 merge ask for PR at that head, as
-the owner's words read by the director as merge, with this comment as the answer's (when, and what
-is recorded: scripts/inbox.py, answer_ruling; inbox #answering): stderr `ruling: ask <id>
-answered: the owner's words, read by the director as merge; notice <id> raised` and `ruling: lane
-<name>'s supervisor woken (<pane>)` or `not reached: <why>`; else `ruling: no ask answered:
-<why>`, the ruling posted the same. Exit 0 posted; 1 refused or bad arguments, nothing posted.
+<key>` on stderr. Once posted, it answers the lane's open tier 3 merge ask for PR at that head in
+that repository, as the owner's words read by the director as merge, with this comment as the
+answer's (when, and what is recorded: scripts/inbox.py, answer_ruling; inbox #answering): stderr
+`ruling: ask <id> answered: the owner's words, read by the director as merge; notice <id>
+raised` and `ruling: lane <name>'s supervisor woken (<pane>)` or `not reached: <why>`; else
+`ruling: no ask answered: <why>`, the ruling posted the same. Exit 0 posted; 1 refused or bad
+arguments, nothing posted.
 
 """,
 }
