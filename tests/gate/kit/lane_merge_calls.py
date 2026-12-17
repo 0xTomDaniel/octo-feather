@@ -46,6 +46,9 @@ The shared case (call_approval_other_spec, PR #115; review round 5, finding unbo
 an Approval world whose J also commits other.spec.html, a copy of the demo spec, and its call log
 holding the approved call's line as is; approve_shared and tier_shared recorded (2026-12-17) the
 same way (the hook: the round's brief's, beside it in the scratch dir).
+The unread case (call_approval_unread, PR #117; review round 7, finding duplicated-code) is an
+Approval world whose J removes the demo spec, the approved call's line kept; approve_unread and
+tier_unread recorded (2026-12-17) the same way.
 
 The takeover case (into; #1792, issue-lifecycle #gates-call-decision; review round 6 of gh1780):
 an Approval world whose call ask stays open, PR #116: lane gh98 logs its adds call (ask gh98-1),
@@ -389,6 +392,7 @@ APPROVED = {
     "twins": ("gh98-1780-base-twins", "gh98-1780-twins", 114),
     "shared": ("gh98-1780-base-shared", "gh98-1780-shared", 115),
     "into": ("gh98-1780-base-into", "gh98-1780-into", 116),
+    "unread": ("gh98-1780-base-unread", "gh98-1780-unread", 117),
 }
 AGENT = ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT", "PI_CODING_AGENT", "HERDR_PANE_ID")
 
@@ -638,6 +642,23 @@ def call_approval_other_spec(s: Scratch) -> None:
     assert other.endswith(", not before the call"), got
 
 
+def call_approval_unread(s: Scratch) -> None:
+    """An approval whose call's spec the PR's head cannot give is unread (issue-lifecycle
+    #gates-tier-ruling; review round 7 of gh1780, finding duplicated-code: one head version reader):
+    the owner approves lane gh98's adds call on its ask gh98-1, the call's line linking his
+    approval as its ruling; the lane's head carries that call but no demo spec. The merge ask reads
+    the approval unread, the spec not there (never an empty anchor's text): tier 3."""
+    w = Approval(s, "unread")
+    link = w.approve().splitlines()[1].removeprefix("comment: ")
+    (w.r / A_SPEC).unlink()
+    got = block(w.merge_ask())
+    assert got[0] == "Tier: 3", got
+    assert got[1] == (
+        f"- spec call demo {A_AT} adds acceptance-c: ruling {link}: its approval not read "
+        f"({A_SPEC} not there)"
+    ), got
+
+
 def twin(what: str) -> dict[str, object]:
     """An adds call on acceptance-c of lane gh98 at A_AT, its what WHAT."""
     return {
@@ -753,10 +774,11 @@ def refused(w: Approval, mine: str, theirs: str) -> None:
     said = r.err.splitlines()[-1]
     assert said.startswith(f"octo-feather-lane merge-ask: merge ask of PR #{w.pr} refused: "), said
     assert f"call ask gh98-1 is open on {mine}; PR #{w.pr}'s head {h} has {theirs}. " in said, said
-    assert "push the spec edit so the PR's head carries the call as asked, or let the call " in said
     assert said.endswith(
-        "logger replace the ask (octo-feather-spec-status call); then rerun octo-feather-lane "
-        f"merge-ask {w.pr}; nothing raised or withdrawn"
+        "Settle it first: recheck with octo-feather-inbox list (its one subject check withdraws "
+        "an ask its call's worktree no longer holds as asked), that worktree holding the call "
+        "meant, and push the matching call log and spec so the PR's head carries them; then "
+        f"rerun octo-feather-lane merge-ask {w.pr}; nothing raised or withdrawn"
     ), said
     assert "inbox: merge ask" not in r.err, r.err
     (told,) = prompts(w.s, DIRECTOR)
@@ -1056,4 +1078,5 @@ if __name__ == "__main__":
         call_approval_comment_alone,
         call_approved_changed,
         call_approval_other_spec,
+        call_approval_unread,
     )

@@ -1110,9 +1110,10 @@ def _open_call_asks(  # noqa: PLR0913, PLR0917  the merge ask's facts
             f"{head[:12]} has {'; '.join(at)}"
         )
     msg = (
-        f"merge ask of PR #{pr} refused: {'; '.join(said)}. Settle it first: push the spec edit so "
-        "the PR's head carries the call as asked, or let the call logger replace the ask "
-        "(octo-feather-spec-status call); then rerun octo-feather-lane merge-ask "
+        f"merge ask of PR #{pr} refused: {'; '.join(said)}. Settle it first: recheck with "
+        "octo-feather-inbox list (its one subject check withdraws an ask its call's worktree no "
+        "longer holds as asked), that worktree holding the call meant, and push the matching call "
+        "log and spec so the PR's head carries them; then rerun octo-feather-lane merge-ask "
         f"{pr}; nothing raised or withdrawn"
     )
     raise CallAskOpen(msg)
