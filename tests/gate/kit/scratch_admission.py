@@ -30,9 +30,10 @@ then refuse, and the holders name the hold run.
 refused: a run of a kind of its own whose recorded memory peak no box holds waits, then is refused
 after the 2 s bound, exit 75, its command never run, naming its need and its source line, the
 available memory and its reckoning, and the holders; the scenario's director (its director.toml
-`pane`, an idle agent of the testkit Herdr) receives one notice through the kit's own herdr-say,
-the notice logged once in its state dir's scratch-memory.log as the wait's start, then the wait's
-end (refused); a small run is admitted at once: no notice, no log line.
+`pane`, an idle agent of the testkit Herdr) receives one notice per cause through the kit's own
+herdr-say (#1796): MemAvailable under the need, then the refusal; its state dir's
+scratch-memory.log holds the wait's start (not told), the two notices (told), then the wait's end
+(refused); a small run is admitted at once: no notice, no log line.
 nested: such a run (its own kind) inside an outer run starts, named, no admission of its own.
 hand_made (#1714): with OCTO_FEATHER_SCRATCH_ROOT a hand-made dir (no run's marker, no live run),
 outside every run, a run is no nested run: named on stderr, it gets a run scope of its own
@@ -48,6 +49,21 @@ outside every run (a transient service of the user manager, OCTO_FEATHER_SCRATCH
 elsewhere (#1707): a run started outside every run (a transient service) under a factory dir of its
 own (OCTO_FEATHER_SCRATCH, the scenario's) is named with its reservation by `memory` from outside
 every run with the default factory dir, and from this scenario's own process.
+
+raced (#1796): over a stood-in kernel (a MemAvailable of 800 MiB and an empty cgroup tree, as
+reckoned binds them; the testkit's systemd stand-in on PATH, so each run is unscoped: no scope
+ever reserves), two `run gate-fast` (need 500.0 MB each) started at once from plain scopes: one
+runs, the other waits (its stderr says so; `memory` reckons the first's 500.0 MB reserved from
+its admission, with no scope, and lists the wait), and it starts only once the first, held on a
+fifo, is let go; the director is told nothing; the log holds the wait's start (not told) and end.
+ordered (#1796): over the same kernel, a hold run (need 500.0 MB) holds; a big run (need 600.0
+MB) arrives and waits; a small one (need 250.0 MB, which fits beside the hold) arrives after and
+waits too, the big one's need held; the hold let go, the big one starts first, the small one
+only once the big one ends; no notice. Then, its wait bound 2 s: the big one waits behind the
+hold past its bound and is not refused (it would fit once the hold ends): the director is told
+once, that it waits past the bound; the hold let go, it starts.
+Each start's CMD says `started` and blocks reading a fifo of its own the test writes to let it
+end: the test reads each start's output as it comes (select, no clock), never sleeps.
 """
 
 from __future__ import annotations
@@ -56,20 +72,24 @@ import json
 import os
 import re
 import secrets
+import selectors
 import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from agent_scope import probe, scope_of, show, stop
 from lane_stale import Factory
 from run_scope import memory_line
 from run_scope import world as scratch_world
-from scratch_need import agent_line, memory_kit
+from scratch_need import MEMORY_BUDGET, agent_line, memory_kit
 from scratch_need import world as need_world
 from testkit import ROOT, Scratch, main
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 HUGE = 1 << 50  # bytes: a memory peak no box holds
 MIB = 1 << 20
@@ -208,19 +228,7 @@ def demo(s: Scratch) -> None:
 
 def refused(s: Scratch) -> None:
     cmd = scratch_world(s)
-    (state(s) / "director.toml").write_text('pane = "w1:p9"\n')
-    director = {"name": "director", "pane_id": "w1:p9", "workspace_id": "w1", "tab_id": "w1:t9"}
-    herdr = Path(s.env["FAKE_HERDR"])
-    (herdr / "agents.json").write_text(json.dumps({"w1:p9": director | {"agent_status": "idle"}}))
-    (s.bin / "herdr-say").unlink(missing_ok=True)
-    (s.bin / "herdr-say").symlink_to(SAY)  # the kit's own, before any herdr-say the box installed
-
-    def told() -> list[str]:
-        """What the director's pane received (the testkit Herdr's prompts, PANE<TAB>TEXT)."""
-        got = herdr / "prompts"
-        lines = got.read_text().splitlines() if got.exists() else []
-        return [x.split("\t", 1)[1] for x in lines if x.startswith("w1:p9\t")]
-
+    told = director(s)
     kind = over()
     memory_line(s, kind, HUGE)
     unit = test_unit()
@@ -234,7 +242,11 @@ def refused(s: Scratch) -> None:
     assert 2 <= took < 30, took
     assert not (s.root / "ran").exists(), "refused, yet its command ran"
     err = ran.err
-    assert re.search(rf"a {kind} run in \S+ \(pid \d+\): waits for memory, up to 2 s \(", err), err
+    assert re.search(
+        rf"a {kind} run in \S+ \(pid \d+\): waits for memory in arrival order \(gate-budget\.toml"
+        r" memory_wait_seconds 2 s: ",
+        err,
+    ), err
     assert "refused after 2 s: its memory need exceeds the available memory; not started" in err
     assert re.search(
         rf"^memory: [0-9.]+ GB for a {kind} run in .+ \(memory peak [0-9.]+ GB \+ 25% margin; the"
@@ -246,21 +258,31 @@ def refused(s: Scratch) -> None:
     assert re.search(r"^short: [0-9.]+ GB more available memory needed$", err, re.MULTILINE), err
     assert "the largest other cgroups by memory.current (of /sys/fs/cgroup):" in err, err
     calls = told()
-    assert len(calls) == 1, calls
+    lane = re.escape(str(s.root))
+    assert len(calls) == 2, calls  # its two causes: the shortage, the refusal
     assert re.match(
-        rf"octo-feather-scratch: a {kind} run in \S+ \(pid \d+\) waits for"
-        r" memory, up to 2 s, then is refused: need [0-9.]+ GB \(memory peak .*\); available",
+        rf"octo-feather-scratch: lane {lane}, MemAvailable under the need: a {kind} run in \S+"
+        r" \(pid \d+\) waits for memory: MemAvailable is under its need: need [0-9.]+ GB"
+        r" \(memory peak .*\); available",
         calls[0],
     ), calls
+    assert re.match(
+        rf"octo-feather-scratch: lane {lane}, refused: a {kind} run in \S+ \(pid \d+\) refused"
+        r" after 2 s: could not fit once earlier holders end: need [0-9.]+ GB",
+        calls[1],
+    ), calls
     log = (state(s) / "scratch-memory.log").read_text().splitlines()
-    assert len(log) == 2, log  # the wait's start, then its end
+    assert len(log) == 4, log  # the wait's start, its two notices, its end
     assert re.fullmatch(
-        rf"\S+Z memory: octo-feather-scratch: a {kind} run in .+ \(told w1:p9\)", log[0]
-    )
+        rf"\S+Z memory: octo-feather-scratch: a {kind} run in .+ \(pid \d+\) waits for memory, in"
+        r" arrival order: need .+ \(not told: its cause, MemAvailable under the need, told next\)",
+        log[0],
+    ), log
+    assert [x.endswith("(told w1:p9)") for x in log[1:3]] == [True, True], log
     assert re.fullmatch(
         rf"\S+Z memory: octo-feather-scratch: a {kind} run in .+ \(pid \d+\) ended its wait:"
         r" refused after [2-9]s",
-        log[1],
+        log[3],
     ), log
 
     unit = test_unit()
@@ -270,8 +292,8 @@ def refused(s: Scratch) -> None:
         stop(f"/{unit}")
     assert (s.root / "ok").exists(), "a small run, admitted at once, never ran"
     assert "waits for memory" not in ok.err, ok.err
-    assert len(told()) == 1, "the director told of a start admitted at once"
-    assert len((state(s) / "scratch-memory.log").read_text().splitlines()) == 2
+    assert len(told()) == 2, "the director told of a start admitted at once"
+    assert len((state(s) / "scratch-memory.log").read_text().splitlines()) == 4
     show(f"director w1:p9 received: {calls[0]}\nlogged: {log[0]}")
 
 
@@ -320,8 +342,9 @@ def reckoned(s: Scratch) -> None:
     ), short
     assert lines[3] == run_line, short
     assert lines[4] == (
-        "short: 150.0 MB more available memory needed; a spawn of role implementer would wait up"
-        " to 2 s (gate-budget.toml memory_wait_seconds), then refuse"
+        "short: 150.0 MB more available memory needed; a spawn of role implementer would wait in"
+        " arrival order (gate-budget.toml memory_wait_seconds 2 s: past it, the director told, on:"
+        " it could fit once earlier holders end)"
     ), short
     assert lines[-1] == "     1.0 GB  /user.slice/session-1.scope", short
 
@@ -388,7 +411,7 @@ def hand_made(s: Scratch) -> None:
     show(f"$ octo-feather-scratch run {kind} (a hand-made root, its need no box holds)\n{ran.err}")
     assert why in ran.err, ran.err
     assert not (s.root / "ran").exists(), "refused, yet its command ran"
-    assert "waits for memory, up to 2 s" in ran.err, ran.err
+    assert "waits for memory in arrival order (gate-budget.toml memory_wait_seconds 2 s" in ran.err
     assert "refused after 2 s: its memory need exceeds the available memory" in ran.err, ran.err
 
 
@@ -511,6 +534,243 @@ def elsewhere(s: Scratch) -> None:
         stop(run_cg)  # its command ends, so its run and the service
 
 
+def kernel(s: Scratch, available_mib: int) -> list[str]:
+    """The argv prefix running a command over a stood-in kernel (as reckoned binds it): a
+    MemAvailable of AVAILABLE_MIB and an empty cgroup tree."""
+    k = s.root / "kernel"
+    (k / "cgroup").mkdir(parents=True)
+    (k / "meminfo").write_text(f"MemAvailable:   {available_mib * 1024} kB\n")
+    bind = (
+        'mount --bind "$1/meminfo" /proc/meminfo && mount --bind "$1/cgroup" /sys/fs/cgroup'
+        ' && shift && exec "$@"'
+    )
+    unshare = shutil.which("unshare", path="/usr/bin:/bin") or "unshare"
+    return [unshare, "-Urm", "sh", "-c", bind, "sh", str(k)]
+
+
+def director(s: Scratch) -> Callable[[], list[str]]:
+    """The scenario's director (director.toml `pane` w1:p9, an idle testkit Herdr agent, reached
+    through the kit's own herdr-say); what its pane received so far, as a function."""
+    (state(s) / "director.toml").write_text('pane = "w1:p9"\n')
+    d = {"name": "director", "pane_id": "w1:p9", "workspace_id": "w1", "tab_id": "w1:t9"}
+    herdr = Path(s.env["FAKE_HERDR"])
+    (herdr / "agents.json").write_text(json.dumps({"w1:p9": d | {"agent_status": "idle"}}))
+    (s.bin / "herdr-say").unlink(missing_ok=True)
+    (s.bin / "herdr-say").symlink_to(SAY)  # the kit's own, before any herdr-say the box installed
+
+    def told() -> list[str]:
+        """What the director's pane received (the testkit Herdr's prompts, PANE<TAB>TEXT)."""
+        got = herdr / "prompts"
+        lines = got.read_text().splitlines() if got.exists() else []
+        return [x.split("\t", 1)[1] for x in lines if x.startswith("w1:p9\t")]
+
+    return told
+
+
+class Starts:
+    """Runs under test, each `run KIND` of the command over the stood-in kernel in a plain scope
+    of its own, its CMD saying `started` then blocking on a fifo of its own until let go; their
+    output lines read as they come."""
+
+    HOLD = 'echo "$0" >> "$1"; echo started; read -r _ < "$0"'
+
+    def __init__(self, s: Scratch, cmd: str, pre: list[str]) -> None:
+        self.s, self.cmd, self.pre = s, cmd, pre
+        self.order = s.root / "order"  # each CMD's fifo, one line as it starts
+        self.sel = selectors.DefaultSelector()
+        self.procs: dict[str, subprocess.Popen[bytes]] = {}
+        self.units: list[str] = []
+        self.seen: dict[tuple[str, str], list[str]] = {}
+        self.part: dict[tuple[str, str], bytes] = {}
+
+    def start(self, name: str, kind: str) -> None:
+        fifo = self.s.root / name
+        os.mkfifo(fifo)
+        unit = test_unit()
+        self.units.append(unit)
+        hold = ["sh", "-c", self.HOLD, str(fifo), str(self.order)]
+        argv = scoped(unit, *self.pre, self.cmd, "run", kind, "--", *hold)
+        p = subprocess.Popen(
+            argv, env=self.s.env, cwd=self.s.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        )
+        self.procs[name] = p
+        for stream, f in (("out", p.stdout), ("err", p.stderr)):
+            assert f is not None
+            os.set_blocking(f.fileno(), False)
+            self.sel.register(f, selectors.EVENT_READ, (name, stream))
+            self.seen[name, stream], self.part[name, stream] = [], b""
+
+    def until(self, name: str, stream: str, pattern: str) -> str:
+        """The first line of NAME's STREAM (each '': any) matching PATTERN, reading every
+        start's output as it comes until one does; fails once all have ended without it."""
+        while True:
+            got = [
+                x
+                for (n, st), lines in self.seen.items()
+                if stream in ("", st) and name in ("", n)
+                for x in lines
+                if re.search(pattern, x)
+            ]
+            if got:
+                return got[0]
+            if not self.sel.get_map():
+                msg = f"{name} {stream}: no line matching {pattern!r}: {self.seen}"
+                raise AssertionError(msg)
+            for key, _ in self.sel.select():
+                key_id = cast("tuple[str, str]", key.data)
+                chunk = os.read(key.fd, 65536)
+                if not chunk:
+                    self.sel.unregister(key.fileobj)
+                    continue
+                *lines, self.part[key_id] = (self.part[key_id] + chunk).split(b"\n")
+                self.seen[key_id] += [x.decode(errors="replace") for x in lines]
+
+    def started(self, name: str) -> None:
+        self.until(name, "out", r"^started$")
+
+    def let_go(self, name: str) -> None:
+        """NAME's CMD let end (its fifo written), then its run's exit awaited: 0."""
+        with (self.s.root / name).open("w") as f:
+            f.write("go\n")
+        rc = self.procs[name].wait()
+        assert rc == 0, f"{name}: exit {rc}: {self.seen}"
+
+    def starts(self) -> list[str]:
+        """The names of the runs whose CMD started, in the order they did."""
+        got = self.order.read_text().splitlines() if self.order.exists() else []
+        return [Path(x).name for x in got]
+
+    def stop(self) -> None:
+        for p in self.procs.values():
+            p.kill()
+        stop(*(f"/{u}" for u in self.units))
+        for p in self.procs.values():
+            p.wait()
+
+
+WAITS = r": waits for memory"
+
+
+LONG = MEMORY_BUDGET.replace("memory_wait_seconds = 2", "memory_wait_seconds = 600")
+
+
+def stood_in(s: Scratch) -> tuple[str, Path]:
+    """S's world as scratch_world's, but with the testkit's systemd stand-ins (no manager
+    answers: each run unscoped, so no scope reserves) and a 600 s wait bound: the command and its
+    gate-budget.toml."""
+    cmd = scratch_world(s)
+    s.link_fakes(ROOT)
+    budget = Path(cmd).parents[1] / "gate-budget.toml"
+    budget.write_text(LONG)
+    return cmd, budget
+
+
+def raced(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    told = director(s)
+    memory_line(s, "gate-fast", 400 * MIB)  # its need 500.0 MB
+    pre = kernel(s, 800)
+    runs = Starts(s, cmd, pre)
+    try:
+        runs.start("a", "gate-fast")
+        runs.start("b", "gate-fast")
+        runs.until("", "out", "^started$")  # whichever is admitted first, the other waits
+        first = runs.starts()[0]
+        other = "b" if first == "a" else "a"
+        waits = runs.until(other, "", rf"{WAITS}|^started$")
+        assert runs.starts() == [first], f"both admitted at once: {runs.seen}"
+        show(f"{other}: {waits}")
+        mem = s.run([*pre, cmd, "memory"]).out
+        show(f"$ octo-feather-scratch memory (one run admitted, one waiting)\n{mem}")
+        assert re.search(
+            r"^available: 300\.0 MB = MemAvailable \(/proc/meminfo\) 800\.0 MB - 500\.0 MB"
+            r" reserved",
+            mem,
+            re.MULTILINE,
+        ), mem
+        assert re.search(
+            r"^  a gate-fast run in .+ \(pid \d+\): need 500\.0 MB, waiting since \S+Z",
+            mem,
+            re.MULTILINE,
+        ), mem
+        runs.let_go(first)
+        runs.started(other)
+        assert runs.starts() == [first, other], runs.starts()
+        runs.let_go(other)
+    finally:
+        runs.stop()
+    assert told() == [], f"the director told of an ordinary wait: {told()}"
+    log = (state(s) / "scratch-memory.log").read_text().splitlines()
+    show("scratch-memory.log:\n" + "\n".join(log))
+    assert len(log) == 2, log  # the wait's start, then its end
+    assert log[0].endswith("(not told: an ordinary wait)"), log
+    assert re.search(r" ended its wait: admitted after \d+s$", log[1]), log
+
+
+def ordered(s: Scratch) -> None:
+    cmd, budget = stood_in(s)
+    told = director(s)
+    for kind, peak in (("hold", 400), ("big", 480), ("small", 200)):
+        memory_line(s, kind, peak * MIB)  # needs 500, 600 and 250 MB
+    pre = kernel(s, 800)
+    runs = Starts(s, cmd, pre)
+    try:
+        runs.start("hold", "hold")
+        runs.started("hold")
+        runs.start("big", "big")
+        runs.until("big", "", rf"{WAITS}|^started$")
+        assert runs.starts() == ["hold"], f"the big run let in beside the hold: {runs.seen}"
+        runs.start("small", "small")
+        got = runs.until("small", "", rf"{WAITS}|^started$")
+        assert runs.starts() == ["hold"], f"the small run took the big one's room: {runs.seen}"
+        show(f"small: {got}\n$ octo-feather-scratch memory\n{s.run([*pre, cmd, 'memory']).out}")
+        runs.let_go("hold")
+        runs.started("big")
+        assert runs.starts() == ["hold", "big"], runs.starts()
+        runs.let_go("big")
+        runs.started("small")
+        runs.let_go("small")
+        assert runs.starts() == ["hold", "big", "small"], runs.starts()
+    finally:
+        runs.stop()
+    assert told() == [], f"the director told of an ordinary wait: {told()}"
+
+    budget.write_text(MEMORY_BUDGET)  # a 2 s bound
+    (s.root / "order").unlink()
+    for name in ("hold", "big"):
+        (s.root / name).unlink()
+    runs = Starts(s, cmd, pre)
+    try:
+        runs.start("hold", "hold")
+        runs.started("hold")
+        runs.start("big", "big")
+        past = runs.until("big", "", r": lane \S+, (past the bound|refused): |^started$")
+        show(f"big, past its 2 s bound: {past}")
+        assert "past the bound" in past, past
+        runs.let_go("hold")
+        runs.started("big")
+        runs.let_go("big")
+    finally:
+        runs.stop()
+    calls = told()
+    show(f"director received: {calls}")
+    assert len(calls) == 1, calls
+    assert re.match(
+        r"octo-feather-scratch: lane \S+, past the bound: a big run in .+ \(pid \d+\) ", calls[0]
+    ), calls
+
+
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
-    main(demo, reckoned, refused, nested, hand_made, spawn_refused, covered, elsewhere)
+    main(
+        demo,
+        reckoned,
+        refused,
+        nested,
+        hand_made,
+        spawn_refused,
+        covered,
+        elsewhere,
+        raced,
+        ordered,
+    )
