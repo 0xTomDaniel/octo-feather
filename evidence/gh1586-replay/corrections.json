@@ -1,0 +1,1987 @@
+[
+ {
+  "createdAt": "2026-10-23T17:12:30Z",
+  "number": 124,
+  "title": "Correction lane: duplicated-rule (restating owned rules instead of pointing)"
+ },
+ {
+  "createdAt": "2026-10-25T00:48:13Z",
+  "number": 157,
+  "title": "Correction lane: agents miss fixed-label report fields (Check:, Verdict:)"
+ },
+ {
+  "createdAt": "2026-10-25T14:23:28Z",
+  "number": 160,
+  "title": "Correction lane: restated owned rules keep recurring (writers and reviewers)"
+ },
+ {
+  "createdAt": "2026-10-27T16:22:12Z",
+  "number": 234,
+  "title": "Correction lane: the director prioritizes by leverage without the owner prompting"
+ },
+ {
+  "createdAt": "2026-10-27T23:37:59Z",
+  "number": 254,
+  "title": "Correction lane: agents reinvent libraries (test runner, parsers, TOML) instead of using maintained ones"
+ },
+ {
+  "createdAt": "2026-10-28T02:29:39Z",
+  "number": 267,
+  "title": "Reflection files due correction lanes by rule (repeat, reflection-missed, route)"
+ },
+ {
+  "createdAt": "2026-10-28T02:34:07Z",
+  "number": 269,
+  "title": "Correction lane: the ladder governs duties too (mechanical duties become triggered commands, not role prose)"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:37Z",
+  "number": 283,
+  "title": "[correction-lane duplicated-rule] repeated finding class: duplicated-rule"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:38Z",
+  "number": 284,
+  "title": "[correction-lane flaky-gate-test] repeated finding class: flaky-gate-test"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:39Z",
+  "number": 285,
+  "title": "[correction-lane validation-scope] repeated finding class: validation-scope"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:40Z",
+  "number": 286,
+  "title": "[correction-lane validation-environment] repeated finding class: validation-environment"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:41Z",
+  "number": 287,
+  "title": "[correction-lane live-workflow-not-judgeable] repeated finding class: live-workflow-not-judgeable"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:42Z",
+  "number": 288,
+  "title": "[correction-lane incomplete-guidance] repeated finding class: incomplete-guidance"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:43Z",
+  "number": 289,
+  "title": "[correction-lane tracker-capability-gap] repeated finding class: tracker-capability-gap"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:44Z",
+  "number": 290,
+  "title": "[correction-lane lint-gate-untracked-file] repeated finding class: lint-gate-untracked-file"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:45Z",
+  "number": 291,
+  "title": "[correction-lane stub-evidence-record] repeated finding class: stub-evidence-record"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:46Z",
+  "number": 292,
+  "title": "[correction-lane incomplete-tracker-support] repeated finding class: incomplete-tracker-support"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:47Z",
+  "number": 293,
+  "title": "[correction-lane runtime-family-override] repeated finding class: runtime-family-override"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:48Z",
+  "number": 294,
+  "title": "[correction-lane temporary-model-override-test-collision] repeated finding class: temporary-model-override-test-collision"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:50Z",
+  "number": 295,
+  "title": "[correction-lane proxy-check] repeated finding class: proxy-check"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:51Z",
+  "number": 296,
+  "title": "[correction-lane flaky-test] repeated finding class: flaky-test"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:52Z",
+  "number": 297,
+  "title": "[correction-lane duplicate-mechanism] repeated finding class: duplicate-mechanism"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:52Z",
+  "number": 298,
+  "title": "[correction-lane fail-closed-availability] repeated finding class: fail-closed-availability"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:53Z",
+  "number": 299,
+  "title": "[correction-lane creates-default-recipe] repeated finding class: creates-default-recipe"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:55Z",
+  "number": 300,
+  "title": "[correction-lane unvalidated-input] repeated finding class: unvalidated-input"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:56Z",
+  "number": 301,
+  "title": "[correction-lane internal-test-coupling] repeated finding class: internal-test-coupling"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:57Z",
+  "number": 302,
+  "title": "[correction-lane incomplete-classifier-coverage] repeated finding class: incomplete-classifier-coverage"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:58Z",
+  "number": 303,
+  "title": "[correction-lane large-module] repeated finding class: large-module"
+ },
+ {
+  "createdAt": "2026-10-28T23:38:59Z",
+  "number": 304,
+  "title": "[correction-lane smoke-evidence] repeated finding class: smoke-evidence"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:01Z",
+  "number": 305,
+  "title": "[correction-lane ecma-pattern-semantics] repeated finding class: ecma-pattern-semantics"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:01Z",
+  "number": 306,
+  "title": "[correction-lane markdown-parsing] repeated finding class: markdown-parsing"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:03Z",
+  "number": 307,
+  "title": "[correction-lane built-check-reported-none] repeated finding class: built-check-reported-none"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:04Z",
+  "number": 308,
+  "title": "[correction-lane incomplete-eval-rule] repeated finding class: incomplete-eval-rule"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:05Z",
+  "number": 309,
+  "title": "[correction-lane eval-coverage-limit] repeated finding class: eval-coverage-limit"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:06Z",
+  "number": 310,
+  "title": "[correction-lane reported-eval-failure] repeated finding class: reported-eval-failure"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:07Z",
+  "number": 311,
+  "title": "[correction-lane nonjson-handoff-line] repeated finding class: nonjson-handoff-line"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:09Z",
+  "number": 312,
+  "title": "[correction-lane missing-behavior-smoke] repeated finding class: missing-behavior-smoke"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:10Z",
+  "number": 313,
+  "title": "[correction-lane stale-pr-head] repeated finding class: stale-pr-head"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:11Z",
+  "number": 314,
+  "title": "[correction-lane tautological-test] repeated finding class: tautological-test"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:12Z",
+  "number": 315,
+  "title": "[correction-lane judge-criterion-reading] repeated finding class: judge-criterion-reading"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:13Z",
+  "number": 316,
+  "title": "[correction-lane implementation-coupled-test] repeated finding class: implementation-coupled-test"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:15Z",
+  "number": 317,
+  "title": "[correction-lane ticket-demo-new-command] repeated finding class: ticket-demo-new-command"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:16Z",
+  "number": 318,
+  "title": "[correction-lane validation-gap] repeated finding class: validation-gap"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:18Z",
+  "number": 319,
+  "title": "[correction-lane shell-logic] repeated finding class: shell-logic"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:18Z",
+  "number": 320,
+  "title": "[correction-lane empty-file-set] repeated finding class: empty-file-set"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:19Z",
+  "number": 321,
+  "title": "[correction-lane reinvented-library] repeated finding class: reinvented-library"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:21Z",
+  "number": 322,
+  "title": "[correction-lane unexercised-criterion] repeated finding class: unexercised-criterion"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:22Z",
+  "number": 323,
+  "title": "[correction-lane vendored-reproduction-drift] repeated finding class: vendored-reproduction-drift"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:23Z",
+  "number": 324,
+  "title": "[correction-lane unbounded-network-wait] repeated finding class: unbounded-network-wait"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:25Z",
+  "number": 325,
+  "title": "[correction-lane gate-differs-ci] repeated finding class: gate-differs-ci"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:25Z",
+  "number": 326,
+  "title": "[correction-lane headless-long-backoff] repeated finding class: headless-long-backoff"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:26Z",
+  "number": 327,
+  "title": "[correction-lane uninterruptible-backoff] repeated finding class: uninterruptible-backoff"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:28Z",
+  "number": 328,
+  "title": "[correction-lane non-separating-evidence] repeated finding class: non-separating-evidence"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:29Z",
+  "number": 329,
+  "title": "[correction-lane schema-owner-gap] repeated finding class: schema-owner-gap"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:30Z",
+  "number": 330,
+  "title": "[correction-lane flaky-grader] repeated finding class: flaky-grader"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:31Z",
+  "number": 331,
+  "title": "[correction-lane accepted-isolation-limit] repeated finding class: accepted-isolation-limit"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:32Z",
+  "number": 332,
+  "title": "[correction-lane layer-only-ticket] repeated finding class: layer-only-ticket"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:33Z",
+  "number": 333,
+  "title": "[correction-lane ci-unchecked] repeated finding class: ci-unchecked"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:34Z",
+  "number": 334,
+  "title": "[correction-lane timing-based-test] repeated finding class: timing-based-test"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:36Z",
+  "number": 335,
+  "title": "[correction-lane check-false-positive] repeated finding class: check-false-positive"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:38Z",
+  "number": 336,
+  "title": "[correction-lane owner-directed-template-rule] repeated finding class: owner-directed-template-rule"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:39Z",
+  "number": 337,
+  "title": "[correction-lane eval-coverage] repeated finding class: eval-coverage"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:40Z",
+  "number": 338,
+  "title": "[correction-lane no-verify-feature-evidence] repeated finding class: no-verify-feature-evidence"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:41Z",
+  "number": 339,
+  "title": "[correction-lane mcp-name-collision] repeated finding class: mcp-name-collision"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:42Z",
+  "number": 340,
+  "title": "[correction-lane qc-cannot-read-evidence-store] repeated finding class: qc-cannot-read-evidence-store"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:43Z",
+  "number": 341,
+  "title": "[correction-lane criterion-tab-wording] repeated finding class: criterion-tab-wording"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:45Z",
+  "number": 342,
+  "title": "[correction-lane owned-rule-false-positive] repeated finding class: owned-rule-false-positive"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:46Z",
+  "number": 343,
+  "title": "[correction-lane persistent-credential-copies] repeated finding class: persistent-credential-copies"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:47Z",
+  "number": 344,
+  "title": "[correction-lane non-atomic-auth-writeback] repeated finding class: non-atomic-auth-writeback"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:49Z",
+  "number": 345,
+  "title": "[correction-lane gate-model-reachability] repeated finding class: gate-model-reachability"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:49Z",
+  "number": 346,
+  "title": "[correction-lane test-only-production-branch] repeated finding class: test-only-production-branch"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:51Z",
+  "number": 347,
+  "title": "[correction-lane partial-archive-on-failure] repeated finding class: partial-archive-on-failure"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:52Z",
+  "number": 348,
+  "title": "[correction-lane unverified-merge-ask] repeated finding class: unverified-merge-ask"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:54Z",
+  "number": 349,
+  "title": "[correction-lane stale-merge-ask] repeated finding class: stale-merge-ask"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:55Z",
+  "number": 350,
+  "title": "[correction-lane unsafe-process-selection] repeated finding class: unsafe-process-selection"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:57Z",
+  "number": 351,
+  "title": "[correction-lane contradictory-merge-authority] repeated finding class: contradictory-merge-authority"
+ },
+ {
+  "createdAt": "2026-10-28T23:39:58Z",
+  "number": 352,
+  "title": "[correction-lane needs-live-tracker] repeated finding class: needs-live-tracker"
+ },
+ {
+  "createdAt": "2026-10-28T23:40:00Z",
+  "number": 353,
+  "title": "[correction-lane internal-test-surface] repeated finding class: internal-test-surface"
+ },
+ {
+  "createdAt": "2026-10-29T06:42:28Z",
+  "number": 367,
+  "title": "[correction-lane validation-boundary] repeated validation-boundary findings"
+ },
+ {
+  "createdAt": "2026-10-29T07:02:06Z",
+  "number": 368,
+  "title": "[correction-lane duplicated-rule] repeated finding class: duplicated-rule"
+ },
+ {
+  "createdAt": "2026-10-29T07:02:33Z",
+  "number": 369,
+  "title": "[correction-lane missing-behavioral-eval] repeated finding class: missing-behavioral-eval"
+ },
+ {
+  "createdAt": "2026-10-29T07:02:34Z",
+  "number": 370,
+  "title": "[correction-lane insufficient-regression-evidence] repeated finding class: insufficient-regression-evidence"
+ },
+ {
+  "createdAt": "2026-10-29T07:02:36Z",
+  "number": 371,
+  "title": "[correction-lane handoff-schema-drift] repeated finding class: handoff-schema-drift"
+ },
+ {
+  "createdAt": "2026-10-29T07:02:38Z",
+  "number": 372,
+  "title": "[correction-lane reflection-missed 2026-10-29T07:02:04Z cef1ccf3] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T07:02:39Z",
+  "number": 373,
+  "title": "[correction-lane reflection-missed 2026-10-29T07:02:04Z b9784d97] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T07:02:40Z",
+  "number": 374,
+  "title": "[correction-lane reflection-missed 2026-10-29T07:02:04Z ed4fe27a] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T07:02:41Z",
+  "number": 375,
+  "title": "[correction-lane reflection-missed 2026-10-29T07:02:04Z 03b23f63] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T13:55:51Z",
+  "number": 376,
+  "title": "[correction-lane merge-resolution-lost-main] repeated finding class: merge-resolution-lost-main"
+ },
+ {
+  "createdAt": "2026-10-29T13:56:17Z",
+  "number": 377,
+  "title": "[correction-lane reflection-missed 2026-10-29T13:55:42Z 09db833f] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T14:14:45Z",
+  "number": 378,
+  "title": "[correction-lane stale-validation-metadata] repeated finding class: stale-validation-metadata"
+ },
+ {
+  "createdAt": "2026-10-29T14:14:46Z",
+  "number": 379,
+  "title": "[correction-lane reflection-missed 2026-10-29T14:12:46Z 22692088] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T14:19:49Z",
+  "number": 380,
+  "title": "[correction-lane model-family-independence] repeated finding class: model-family-independence"
+ },
+ {
+  "createdAt": "2026-10-29T14:19:50Z",
+  "number": 381,
+  "title": "[correction-lane operational-runner-reconstruction] repeated finding class: operational-runner-reconstruction"
+ },
+ {
+  "createdAt": "2026-10-29T14:29:06Z",
+  "number": 382,
+  "title": "[correction-lane inaccurate-owner-pointer] repeated finding class: inaccurate-owner-pointer"
+ },
+ {
+  "createdAt": "2026-10-29T14:29:07Z",
+  "number": 383,
+  "title": "[correction-lane allocation-lost-on-resume] repeated finding class: allocation-lost-on-resume"
+ },
+ {
+  "createdAt": "2026-10-29T14:29:09Z",
+  "number": 384,
+  "title": "[correction-lane reflection-missed 2026-10-29T14:28:34Z f7c68998] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T16:50:22Z",
+  "number": 387,
+  "title": "[correction-lane validation-boundary] repeated finding class: validation-boundary"
+ },
+ {
+  "createdAt": "2026-10-29T16:50:23Z",
+  "number": 388,
+  "title": "[correction-lane environment-dependency] repeated finding class: environment-dependency"
+ },
+ {
+  "createdAt": "2026-10-29T16:50:31Z",
+  "number": 389,
+  "title": "[correction-lane manual-fixture-slot-coordination] repeated finding class: manual-fixture-slot-coordination"
+ },
+ {
+  "createdAt": "2026-10-29T16:50:57Z",
+  "number": 390,
+  "title": "[correction-lane eval-blocker-overstatement] repeated finding class: eval-blocker-overstatement"
+ },
+ {
+  "createdAt": "2026-10-29T16:50:59Z",
+  "number": 391,
+  "title": "[correction-lane reflection-missed 2026-10-29T16:50:20Z fb78bee6] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T16:51:00Z",
+  "number": 392,
+  "title": "[correction-lane reflection-missed 2026-10-29T16:50:20Z 48e35efc] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T16:51:01Z",
+  "number": 393,
+  "title": "[correction-lane reflection-missed 2026-10-29T16:50:20Z 9acae2d5] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T18:37:00Z",
+  "number": 411,
+  "title": "[correction-lane duplicated-rule] repeated finding class: duplicated-rule"
+ },
+ {
+  "createdAt": "2026-10-29T18:37:01Z",
+  "number": 412,
+  "title": "[correction-lane manual-handoff-bookkeeping] repeated finding class: manual-handoff-bookkeeping"
+ },
+ {
+  "createdAt": "2026-10-29T18:37:04Z",
+  "number": 413,
+  "title": "[correction-lane validation-boundary] repeated finding class: validation-boundary"
+ },
+ {
+  "createdAt": "2026-10-29T18:37:53Z",
+  "number": 414,
+  "title": "[correction-lane status-tool-gap] repeated finding class: status-tool-gap"
+ },
+ {
+  "createdAt": "2026-10-29T18:37:55Z",
+  "number": 415,
+  "title": "[correction-lane merge-value-assessment-delayed] repeated finding class: merge-value-assessment-delayed"
+ },
+ {
+  "createdAt": "2026-10-29T18:37:56Z",
+  "number": 416,
+  "title": "[correction-lane review-handoff-no-wake] repeated finding class: review-handoff-no-wake"
+ },
+ {
+  "createdAt": "2026-10-29T18:37:57Z",
+  "number": 417,
+  "title": "[correction-lane reflection-missed 2026-10-29T18:36:58Z 2fff5b3a] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T18:37:58Z",
+  "number": 418,
+  "title": "[correction-lane reflection-missed 2026-10-29T18:36:58Z e270ec22] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T20:28:22Z",
+  "number": 423,
+  "title": "[correction-lane duplicated-rule] repeated finding class: duplicated-rule"
+ },
+ {
+  "createdAt": "2026-10-29T20:28:23Z",
+  "number": 424,
+  "title": "[correction-lane validation-boundary] repeated finding class: validation-boundary"
+ },
+ {
+  "createdAt": "2026-10-29T20:28:24Z",
+  "number": 425,
+  "title": "[correction-lane reflection-missed 2026-10-29T20:25:40Z 3e730da9] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T20:28:25Z",
+  "number": 426,
+  "title": "[correction-lane reflection-missed 2026-10-29T20:25:40Z 49975a64] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T20:28:39Z",
+  "number": 427,
+  "title": "[correction-lane eval-coverage-gap] repeated finding class: eval-coverage-gap"
+ },
+ {
+  "createdAt": "2026-10-29T20:29:20Z",
+  "number": 429,
+  "title": "[correction-lane owner-gate-report-incomplete] repeated finding class: owner-gate-report-incomplete"
+ },
+ {
+  "createdAt": "2026-10-29T20:29:21Z",
+  "number": 430,
+  "title": "[correction-lane reflection-missed 2026-10-29T20:28:20Z a6073784] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T20:29:22Z",
+  "number": 431,
+  "title": "[correction-lane reflection-missed 2026-10-29T20:28:20Z 0f4135f7] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T20:29:23Z",
+  "number": 432,
+  "title": "[correction-lane reflection-missed 2026-10-29T20:28:20Z 20c61112] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T20:29:24Z",
+  "number": 433,
+  "title": "[correction-lane reflection-missed 2026-10-29T20:28:20Z b7277f94] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T20:29:25Z",
+  "number": 434,
+  "title": "[correction-lane reflection-missed 2026-10-29T20:28:20Z 8f875ec8] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T22:47:29Z",
+  "number": 440,
+  "title": "[correction-lane duplicated-rule] repeated finding class: duplicated-rule"
+ },
+ {
+  "createdAt": "2026-10-29T22:47:42Z",
+  "number": 441,
+  "title": "[correction-lane unplanned-model-run] repeated finding class: unplanned-model-run"
+ },
+ {
+  "createdAt": "2026-10-29T22:47:47Z",
+  "number": 442,
+  "title": "[correction-lane live-refresh-proof-gap] repeated finding class: live-refresh-proof-gap"
+ },
+ {
+  "createdAt": "2026-10-29T22:47:48Z",
+  "number": 443,
+  "title": "[correction-lane gate-measurement-scope-ambiguous] repeated finding class: gate-measurement-scope-ambiguous"
+ },
+ {
+  "createdAt": "2026-10-29T22:47:49Z",
+  "number": 444,
+  "title": "[correction-lane review-before-base-settled] repeated finding class: review-before-base-settled"
+ },
+ {
+  "createdAt": "2026-10-29T22:47:50Z",
+  "number": 445,
+  "title": "[correction-lane reflection-missed 2026-10-29T22:44:54Z 813a4ce4] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T22:48:29Z",
+  "number": 446,
+  "title": "[correction-lane parked-lane-stops-routine] repeated finding class: parked-lane-stops-routine"
+ },
+ {
+  "createdAt": "2026-10-29T22:48:30Z",
+  "number": 447,
+  "title": "[correction-lane reflection-missed 2026-10-29T22:47:27Z 2f62f789] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T22:48:31Z",
+  "number": 448,
+  "title": "[correction-lane reflection-missed 2026-10-29T22:47:27Z 43beb0ad] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T22:57:00Z",
+  "number": 450,
+  "title": "[correction-lane reflection-missed 2026-10-29T22:55:28Z 3ebeb438] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-29T22:57:53Z",
+  "number": 451,
+  "title": "[correction-lane reflection-missed 2026-10-29T22:56:58Z 4d04ab41] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T00:06:59Z",
+  "number": 452,
+  "title": "[correction-lane duplicated-rule] repeated finding class: duplicated-rule"
+ },
+ {
+  "createdAt": "2026-10-30T00:07:00Z",
+  "number": 453,
+  "title": "[correction-lane shell-business-logic] repeated finding class: shell-business-logic"
+ },
+ {
+  "createdAt": "2026-10-30T00:07:01Z",
+  "number": 454,
+  "title": "[correction-lane verdict-edited-by-supervisor] repeated finding class: verdict-edited-by-supervisor"
+ },
+ {
+  "createdAt": "2026-10-30T00:07:55Z",
+  "number": 455,
+  "title": "[correction-lane reflection-missed 2026-10-29T20:28:20Z 20c61112] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T00:07:56Z",
+  "number": 456,
+  "title": "[correction-lane reflection-missed 2026-10-30T00:06:57Z 6ce96444] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T00:07:57Z",
+  "number": 457,
+  "title": "[correction-lane reflection-missed 2026-10-30T00:06:57Z 00981c90] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T03:19:00Z",
+  "number": 466,
+  "title": "[correction-lane duplicated-rule] repeated finding class: duplicated-rule"
+ },
+ {
+  "createdAt": "2026-10-30T03:19:01Z",
+  "number": 467,
+  "title": "[correction-lane test-keyed-to-instance] repeated finding class: test-keyed-to-instance"
+ },
+ {
+  "createdAt": "2026-10-30T03:19:02Z",
+  "number": 468,
+  "title": "[correction-lane mise-shim-in-sandbox] repeated finding class: mise-shim-in-sandbox"
+ },
+ {
+  "createdAt": "2026-10-30T03:19:42Z",
+  "number": 469,
+  "title": "[correction-lane fake-fidelity] repeated finding class: fake-fidelity"
+ },
+ {
+  "createdAt": "2026-10-30T03:19:43Z",
+  "number": 470,
+  "title": "[correction-lane delta-review-check-loss] repeated finding class: delta-review-check-loss"
+ },
+ {
+  "createdAt": "2026-10-30T03:19:44Z",
+  "number": 471,
+  "title": "[correction-lane reflection-missed 2026-10-30T03:15:10Z f3ec9d80] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T03:20:02Z",
+  "number": 472,
+  "title": "[correction-lane reflection-missed 2026-10-30T00:06:57Z 6ce96444] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T03:20:03Z",
+  "number": 473,
+  "title": "[correction-lane reflection-missed 2026-10-30T03:18:58Z 19066270] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T03:20:03Z",
+  "number": 474,
+  "title": "[correction-lane reflection-missed 2026-10-30T03:18:58Z d2996c3f] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T03:20:04Z",
+  "number": 475,
+  "title": "[correction-lane reflection-missed 2026-10-30T03:18:58Z e3d5de2b] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T03:20:05Z",
+  "number": 476,
+  "title": "[correction-lane reflection-missed 2026-10-30T03:18:58Z 67dc57e7] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T03:20:06Z",
+  "number": 477,
+  "title": "[correction-lane reflection-missed 2026-10-30T03:18:58Z 5cc4af2a] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T15:40:09Z",
+  "number": 481,
+  "title": "[correction-lane reinvented-library] repeated finding class: reinvented-library"
+ },
+ {
+  "createdAt": "2026-10-30T15:40:11Z",
+  "number": 482,
+  "title": "[correction-lane unplanned-model-run] repeated finding class: unplanned-model-run"
+ },
+ {
+  "createdAt": "2026-10-30T15:40:12Z",
+  "number": 483,
+  "title": "[correction-lane credential-capability-default] repeated finding class: credential-capability-default"
+ },
+ {
+  "createdAt": "2026-10-30T15:40:13Z",
+  "number": 484,
+  "title": "[correction-lane unrecorded-incidental-spend] repeated finding class: unrecorded-incidental-spend"
+ },
+ {
+  "createdAt": "2026-10-30T15:40:14Z",
+  "number": 485,
+  "title": "[correction-lane reflection-missed 2026-10-30T15:37:12Z d6f5f0e3] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T15:41:19Z",
+  "number": 486,
+  "title": "[correction-lane reflection-missed 2026-10-30T15:40:06Z 00e5a29f] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T18:41:16Z",
+  "number": 487,
+  "title": "[correction-lane stale-documentation] repeated finding class: stale-documentation"
+ },
+ {
+  "createdAt": "2026-10-30T18:41:17Z",
+  "number": 488,
+  "title": "[correction-lane environment-coupled-check] repeated finding class: environment-coupled-check"
+ },
+ {
+  "createdAt": "2026-10-30T18:41:19Z",
+  "number": 489,
+  "title": "[correction-lane deployment-promoted-to-requirement] repeated finding class: deployment-promoted-to-requirement"
+ },
+ {
+  "createdAt": "2026-10-30T18:41:20Z",
+  "number": 490,
+  "title": "[correction-lane reflection-missed 2026-10-30T18:38:39Z 7d79a80b] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-10-30T18:42:28Z",
+  "number": 491,
+  "title": "[correction-lane acceptance-record-removed] repeated finding class: acceptance-record-removed"
+ },
+ {
+  "createdAt": "2026-10-30T18:42:29Z",
+  "number": 492,
+  "title": "[correction-lane reflection-missed 2026-10-30T18:41:14Z 8c9589f9] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-03T16:30:42Z",
+  "number": 494,
+  "title": "[correction-lane reflection-missed 2026-11-03T16:29:25Z 4d4607a5] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-04T01:23:43Z",
+  "number": 512,
+  "title": "[correction-lane stale-owner-gate] repeated finding class: stale-owner-gate"
+ },
+ {
+  "createdAt": "2026-11-04T01:23:44Z",
+  "number": 513,
+  "title": "[correction-lane factory-debris-ownership] repeated finding class: factory-debris-ownership"
+ },
+ {
+  "createdAt": "2026-11-04T01:23:45Z",
+  "number": 514,
+  "title": "[correction-lane reflection-missed 2026-11-04T01:20:16Z fc288544] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-04T01:24:49Z",
+  "number": 515,
+  "title": "[correction-lane unsupported-cost-estimate] repeated finding class: unsupported-cost-estimate"
+ },
+ {
+  "createdAt": "2026-11-04T01:24:50Z",
+  "number": 516,
+  "title": "[correction-lane reflection-missed 2026-11-04T01:23:41Z 990220cc] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-04T01:24:51Z",
+  "number": 517,
+  "title": "[correction-lane reflection-missed 2026-11-04T01:23:41Z 4aafc7a3] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-04T01:24:52Z",
+  "number": 518,
+  "title": "[correction-lane reflection-missed 2026-11-04T01:23:41Z a7b3021a] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-04T15:33:50Z",
+  "number": 521,
+  "title": "[correction-lane textual-parity-overclaimed] repeated finding class: textual-parity-overclaimed"
+ },
+ {
+  "createdAt": "2026-11-04T15:33:52Z",
+  "number": 522,
+  "title": "[correction-lane reflection-missed 2026-11-04T15:32:35Z 591b0e92] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-04T15:33:53Z",
+  "number": 523,
+  "title": "[correction-lane reflection-missed 2026-11-04T15:32:35Z c9c11245] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-04T15:33:54Z",
+  "number": 524,
+  "title": "[correction-lane reflection-missed 2026-11-04T15:32:35Z e7f5a31c] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-04T15:33:55Z",
+  "number": 525,
+  "title": "[correction-lane reflection-missed 2026-11-04T15:32:35Z 2bcdc284] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-04T15:33:56Z",
+  "number": 526,
+  "title": "[correction-lane reflection-missed 2026-11-04T15:32:35Z ec6c05b7] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-04T15:54:51Z",
+  "number": 543,
+  "title": "Correction intake: blocking-only two-lane trigger and intake report"
+ },
+ {
+  "createdAt": "2026-11-05T01:00:44Z",
+  "number": 563,
+  "title": "[correction-lane reflection-missed 2026-11-05T01:00:10Z 2594c708] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T01:00:45Z",
+  "number": 564,
+  "title": "[correction-lane reflection-missed 2026-11-05T01:00:10Z d6c4c49a] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T01:00:45Z",
+  "number": 565,
+  "title": "[correction-lane reflection-missed 2026-11-05T01:00:10Z 92caaded] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T01:23:11Z",
+  "number": 566,
+  "title": "[correction-lane kit-gh-too-old] repeated finding class: kit-gh-too-old"
+ },
+ {
+  "createdAt": "2026-11-05T01:31:10Z",
+  "number": 567,
+  "title": "[correction-lane reflection-missed 2026-11-05T01:31:05Z 28191adc] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T01:32:23Z",
+  "number": 568,
+  "title": "[correction-lane kit-post-merge-no-ci] post-merge on a target with no CI workflows"
+ },
+ {
+  "createdAt": "2026-11-05T03:13:32Z",
+  "number": 572,
+  "title": "[correction-lane reflection-missed 2026-11-05T03:10:44Z 9656e8d6] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T03:14:04Z",
+  "number": 573,
+  "title": "[correction-lane reflection-missed 2026-11-05T03:13:29Z 852abad7] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T03:14:05Z",
+  "number": 574,
+  "title": "[correction-lane reflection-missed 2026-11-05T03:13:29Z 9ee34a98] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T18:38:30Z",
+  "number": 578,
+  "title": "[correction-lane manual-status-amendment] repeated finding class: manual-status-amendment"
+ },
+ {
+  "createdAt": "2026-11-05T18:38:32Z",
+  "number": 579,
+  "title": "[correction-lane duplicate-flake-fix-across-lanes] repeated finding class: duplicate-flake-fix-across-lanes"
+ },
+ {
+  "createdAt": "2026-11-05T18:38:33Z",
+  "number": 580,
+  "title": "[correction-lane reflection-missed 2026-11-05T18:38:18Z cd1f7eec] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T18:43:44Z",
+  "number": 581,
+  "title": "[correction-lane reflection-missed 2026-11-05T18:40:44Z b956466c] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T18:44:13Z",
+  "number": 582,
+  "title": "[correction-lane reflection-missed 2026-11-05T18:43:41Z 701de1d4] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T18:44:14Z",
+  "number": 583,
+  "title": "[correction-lane reflection-missed 2026-11-05T18:43:41Z d7979bed] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T19:59:08Z",
+  "number": 597,
+  "title": "[correction-lane reflection-missed 2026-11-05T19:58:35Z a473cfb5] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T19:59:09Z",
+  "number": 598,
+  "title": "[correction-lane reflection-missed 2026-11-05T19:58:35Z cff1ab50] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T19:59:10Z",
+  "number": 599,
+  "title": "[correction-lane reflection-missed 2026-11-05T19:58:35Z d61f7813] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T19:59:11Z",
+  "number": 600,
+  "title": "[correction-lane reflection-missed 2026-11-05T19:58:35Z d1b40290] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T20:04:32Z",
+  "number": 601,
+  "title": "[correction-lane shared-fix-not-first] repeated finding class: shared-fix-not-first"
+ },
+ {
+  "createdAt": "2026-11-05T20:04:33Z",
+  "number": 602,
+  "title": "[correction-lane reflection-missed 2026-11-05T20:04:18Z 9ceb9af6] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T20:04:34Z",
+  "number": 603,
+  "title": "[correction-lane reflection-missed 2026-11-05T20:04:18Z 9e735bae] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T20:04:35Z",
+  "number": 604,
+  "title": "[correction-lane reflection-missed 2026-11-05T20:04:18Z 09619998] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T01:06:50Z",
+  "number": 620,
+  "title": "Correction: director merge-ask relays invite the owner's agent to merge lane PRs directly"
+ },
+ {
+  "createdAt": "2026-11-06T01:07:47Z",
+  "number": 621,
+  "title": "[correction-lane manual-lane-registration] repeated finding class: manual-lane-registration"
+ },
+ {
+  "createdAt": "2026-11-06T01:07:48Z",
+  "number": 622,
+  "title": "[correction-lane manual-director-handoff-bookkeeping] repeated finding class: manual-director-handoff-bookkeeping"
+ },
+ {
+  "createdAt": "2026-11-06T01:07:49Z",
+  "number": 623,
+  "title": "[correction-lane post-merge-step4-blocks-on-busy-supervisor] repeated finding class: post-merge-step4-blocks-on-busy-supervisor"
+ },
+ {
+  "createdAt": "2026-11-06T01:07:50Z",
+  "number": 624,
+  "title": "[correction-lane reflection-missed 2026-11-06T01:07:36Z 37114337] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T01:07:51Z",
+  "number": 625,
+  "title": "[correction-lane reflection-missed 2026-11-06T01:07:36Z ce29180c] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T01:07:52Z",
+  "number": 626,
+  "title": "[correction-lane reflection-missed 2026-11-06T01:07:36Z d6019304] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T01:21:52Z",
+  "number": 628,
+  "title": "[correction-lane reflection-missed 2026-11-06T01:21:45Z 27f11cf3] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T01:25:34Z",
+  "number": 629,
+  "title": "[correction-lane reflection-missed 2026-11-06T01:25:27Z b333d383] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T01:30:29Z",
+  "number": 630,
+  "title": "[correction-lane validation-scope] repeated finding class: validation-scope"
+ },
+ {
+  "createdAt": "2026-11-06T01:30:30Z",
+  "number": 631,
+  "title": "[correction-lane prose-duty] repeated finding class: prose-duty"
+ },
+ {
+  "createdAt": "2026-11-06T01:30:54Z",
+  "number": 632,
+  "title": "[correction-lane reflection-missed 2026-11-06T01:30:02Z cbbf89d0] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T01:30:55Z",
+  "number": 633,
+  "title": "[correction-lane reflection-missed 2026-11-06T01:30:02Z 27626e91] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T01:30:56Z",
+  "number": 634,
+  "title": "[correction-lane reflection-missed 2026-11-06T01:30:02Z af679b73] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T15:12:54Z",
+  "number": 641,
+  "title": "[correction-lane reflection-missed 2026-11-06T15:12:06Z 4d504024] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T15:12:55Z",
+  "number": 642,
+  "title": "[correction-lane reflection-missed 2026-11-06T15:12:06Z 50019014] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T15:12:56Z",
+  "number": 643,
+  "title": "[correction-lane reflection-missed 2026-11-06T15:12:06Z 98f2be19] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T15:27:58Z",
+  "number": 650,
+  "title": "[correction-lane reflection-missed 2026-11-06T15:25:40Z f11cbfa2] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T15:28:43Z",
+  "number": 651,
+  "title": "[correction-lane reflection-missed 2026-11-06T15:27:55Z 896a2658] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T15:28:44Z",
+  "number": 652,
+  "title": "[correction-lane reflection-missed 2026-11-06T15:27:55Z fcb76e34] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T15:36:35Z",
+  "number": 659,
+  "title": "[correction-lane reflection-missed 2026-11-06T15:35:00Z f047a261] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T22:10:36Z",
+  "number": 695,
+  "title": "[correction-lane reflection-missed 2026-11-06T22:09:51Z d06a88f5] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T22:10:37Z",
+  "number": 696,
+  "title": "[correction-lane reflection-missed 2026-11-06T22:09:51Z b6dbaa01] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T22:10:38Z",
+  "number": 697,
+  "title": "[correction-lane reflection-missed 2026-11-06T22:09:51Z 5915219f] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-07T02:42:29Z",
+  "number": 699,
+  "title": "[correction-lane reflection-missed 2026-11-07T02:42:21Z 3217d4e0] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-07T02:42:30Z",
+  "number": 700,
+  "title": "[correction-lane reflection-missed 2026-11-07T02:42:21Z 238bf449] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-07T02:42:31Z",
+  "number": 701,
+  "title": "[correction-lane reflection-missed 2026-11-07T02:42:21Z 2de45644] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-07T02:42:31Z",
+  "number": 702,
+  "title": "[correction-lane reflection-missed 2026-11-07T02:42:21Z 0f821c24] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-07T02:42:32Z",
+  "number": 703,
+  "title": "[correction-lane reflection-missed 2026-11-07T02:42:21Z 851a1bb0] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-07T02:42:33Z",
+  "number": 704,
+  "title": "[correction-lane reflection-missed 2026-11-07T02:42:21Z a803ab7b] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T19:57:35Z",
+  "number": 710,
+  "title": "[correction-lane reflection-missed 2026-11-08T19:57:28Z 4782c433] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T19:57:36Z",
+  "number": 711,
+  "title": "[correction-lane reflection-missed 2026-11-08T19:57:28Z cd8854ed] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:23Z",
+  "number": 714,
+  "title": "[correction-lane waiting-status-from-memory] repeated finding class: waiting-status-from-memory"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:24Z",
+  "number": 715,
+  "title": "[correction-lane manual-director-lifecycle-bookkeeping] repeated finding class: manual-director-lifecycle-bookkeeping"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:25Z",
+  "number": 716,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:41:56Z e8fe1361] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:26Z",
+  "number": 717,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:41:56Z d57731fa] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:27Z",
+  "number": 718,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:41:56Z caffb2cd] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:28Z",
+  "number": 719,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:41:56Z c0fc3813] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:29Z",
+  "number": 720,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:41:56Z 926e85c8] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:31Z",
+  "number": 721,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:41:56Z 8193ed9a] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:32Z",
+  "number": 722,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:41:56Z 745a2272] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T22:55:59Z",
+  "number": 723,
+  "title": "[correction-lane reflection-missed 2026-11-08T22:55:49Z ed8f5679] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T22:56:00Z",
+  "number": 724,
+  "title": "[correction-lane reflection-missed 2026-11-08T22:55:49Z b4a13ad6] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T22:56:01Z",
+  "number": 725,
+  "title": "[correction-lane reflection-missed 2026-11-08T22:55:49Z 2b890be4] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T23:39:56Z",
+  "number": 726,
+  "title": "[correction-lane reflection-missed 2026-11-08T23:39:42Z 27739c30] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T23:39:57Z",
+  "number": 727,
+  "title": "[correction-lane reflection-missed 2026-11-08T23:39:42Z 11cbed17] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T23:39:58Z",
+  "number": 728,
+  "title": "[correction-lane reflection-missed 2026-11-08T23:39:42Z 5022ec64] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T23:39:59Z",
+  "number": 729,
+  "title": "[correction-lane reflection-missed 2026-11-08T23:39:42Z baebcb17] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T00:08:56Z",
+  "number": 731,
+  "title": "[correction-lane e2e-misclassification] repeated finding class: e2e-misclassification"
+ },
+ {
+  "createdAt": "2026-11-09T00:08:57Z",
+  "number": 732,
+  "title": "[correction-lane reflection-missed 2026-11-09T00:04:50Z 8036d90a] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T00:09:37Z",
+  "number": 733,
+  "title": "[correction-lane reflection-missed 2026-10-30T03:18:58Z 5cc4af2a] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T00:09:38Z",
+  "number": 734,
+  "title": "[correction-lane reflection-missed 2026-11-09T00:08:53Z 345ddce2] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T00:09:39Z",
+  "number": 735,
+  "title": "[correction-lane reflection-missed 2026-11-09T00:08:53Z 45dd6414] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T00:09:40Z",
+  "number": 736,
+  "title": "[correction-lane reflection-missed 2026-11-09T00:08:53Z 7de0b6af] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T00:09:41Z",
+  "number": 737,
+  "title": "[correction-lane reflection-missed 2026-11-09T00:08:53Z fda1ed62] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T02:00:27Z",
+  "number": 742,
+  "title": "[correction-lane reflection-missed 2026-11-09T02:00:06Z 66588b70] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T02:00:28Z",
+  "number": 743,
+  "title": "[correction-lane reflection-missed 2026-11-09T02:00:06Z fcae27ec] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T02:00:29Z",
+  "number": 744,
+  "title": "[correction-lane reflection-missed 2026-11-09T02:00:06Z a7964b00] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T02:00:30Z",
+  "number": 745,
+  "title": "[correction-lane reflection-missed 2026-11-09T02:00:06Z 1ba1bfdd] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T02:06:33Z",
+  "number": 746,
+  "title": "[correction-lane reflection-missed 2026-11-09T02:05:50Z 211bba60] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T02:06:34Z",
+  "number": 747,
+  "title": "[correction-lane reflection-missed 2026-11-09T02:05:50Z 98f7bec7] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T02:06:35Z",
+  "number": 748,
+  "title": "[correction-lane reflection-missed 2026-11-09T02:05:50Z 6f60535d] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T18:14:27Z",
+  "number": 759,
+  "title": "[correction-lane owner-gate-not-delivered] repeated finding class: owner-gate-not-delivered"
+ },
+ {
+  "createdAt": "2026-11-09T18:14:28Z",
+  "number": 760,
+  "title": "[correction-lane shared-flake-repair-not-first] repeated finding class: shared-flake-repair-not-first"
+ },
+ {
+  "createdAt": "2026-11-09T18:14:29Z",
+  "number": 761,
+  "title": "[correction-lane reflection-missed 2026-11-09T18:14:09Z 253f7d96] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T18:14:30Z",
+  "number": 762,
+  "title": "[correction-lane reflection-missed 2026-11-09T18:14:09Z 94391cc4] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T18:14:31Z",
+  "number": 763,
+  "title": "[correction-lane reflection-missed 2026-11-09T18:14:09Z addc572e] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T18:14:31Z",
+  "number": 764,
+  "title": "[correction-lane reflection-missed 2026-11-09T18:14:09Z 1d5a323b] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T18:14:32Z",
+  "number": 765,
+  "title": "[correction-lane reflection-missed 2026-11-09T18:14:09Z ef8bff52] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T18:14:33Z",
+  "number": 766,
+  "title": "[correction-lane reflection-missed 2026-11-09T18:14:09Z 055cd2bf] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T19:46:20Z",
+  "number": 767,
+  "title": "[correction-lane reflection-missed 2026-11-09T19:46:02Z ff2c55ff] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T19:46:21Z",
+  "number": 768,
+  "title": "[correction-lane reflection-missed 2026-11-09T19:46:02Z 6f9c69b3] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T19:46:21Z",
+  "number": 769,
+  "title": "[correction-lane reflection-missed 2026-11-09T19:46:02Z cf912970] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T19:46:22Z",
+  "number": 770,
+  "title": "[correction-lane reflection-missed 2026-11-09T19:46:02Z 3bedb819] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-10T19:11:01Z",
+  "number": 777,
+  "title": "[correction-lane reflection-missed 2026-11-10T19:10:36Z fb0e7bb7] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-10T19:11:02Z",
+  "number": 778,
+  "title": "[correction-lane reflection-missed 2026-11-10T19:10:36Z 2b995cdd] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-10T19:11:03Z",
+  "number": 779,
+  "title": "[correction-lane reflection-missed 2026-11-10T19:10:36Z 6015c8c2] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-10T19:11:04Z",
+  "number": 780,
+  "title": "[correction-lane reflection-missed 2026-11-10T19:10:36Z 6b82940d] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-10T19:11:05Z",
+  "number": 781,
+  "title": "[correction-lane reflection-missed 2026-11-10T19:10:36Z f825f2d3] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T03:12:39Z",
+  "number": 843,
+  "title": "[correction-lane brownfield-restructure] repeated finding class: brownfield-restructure"
+ },
+ {
+  "createdAt": "2026-11-13T03:12:40Z",
+  "number": 844,
+  "title": "[correction-lane stale-parity-seed] repeated finding class: stale-parity-seed"
+ },
+ {
+  "createdAt": "2026-11-13T03:12:44Z",
+  "number": 845,
+  "title": "[correction-lane test-kind-mismatch] repeated finding class: test-kind-mismatch"
+ },
+ {
+  "createdAt": "2026-11-13T03:24:28Z",
+  "number": 847,
+  "title": "archive: correction lanes reported filed in spec-chat, which has issues disabled"
+ },
+ {
+  "createdAt": "2026-11-13T03:28:02Z",
+  "number": 848,
+  "title": "[correction-lane implementation-coupled-test] repeated finding class: implementation-coupled-test"
+ },
+ {
+  "createdAt": "2026-11-13T03:28:06Z",
+  "number": 849,
+  "title": "[correction-lane test-is-check] repeated finding class: test-is-check"
+ },
+ {
+  "createdAt": "2026-11-13T03:29:44Z",
+  "number": 850,
+  "title": "Reflection correction lanes file into a lane's target repo even when the route is a kit artifact"
+ },
+ {
+  "createdAt": "2026-11-13T03:37:51Z",
+  "number": 852,
+  "title": "[correction-lane reflection-missed 2026-11-06T01:07:36Z d6019304] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T03:37:52Z",
+  "number": 853,
+  "title": "[correction-lane reflection-missed 2026-11-13T03:37:35Z 28c85148] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T03:37:53Z",
+  "number": 854,
+  "title": "[correction-lane reflection-missed 2026-11-13T03:37:35Z e4e93237] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T03:37:54Z",
+  "number": 855,
+  "title": "[correction-lane reflection-missed 2026-11-13T03:37:35Z ecc7b3b5] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T04:15:48Z",
+  "number": 862,
+  "title": "[correction-lane reflection-missed 2026-11-13T04:15:33Z 80e2d3ab] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T04:15:49Z",
+  "number": 863,
+  "title": "[correction-lane reflection-missed 2026-11-13T04:15:33Z 56de9f5b] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T04:25:20Z",
+  "number": 864,
+  "title": "[correction-lane reflection-missed 2026-11-13T04:21:38Z 3948da68] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T04:26:19Z",
+  "number": 865,
+  "title": "[correction-lane reflection-missed 2026-11-13T04:21:48Z 971a2b97] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T04:26:20Z",
+  "number": 866,
+  "title": "[correction-lane reflection-missed 2026-11-13T04:21:48Z e34692ac] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T04:26:23Z",
+  "number": 867,
+  "title": "[correction-lane reflection-missed 2026-11-13T04:25:14Z 749f4693] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T16:53:39Z",
+  "number": 885,
+  "title": "[correction-lane reflection-missed 2026-11-13T16:53:24Z 6b924037] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T16:53:40Z",
+  "number": 886,
+  "title": "[correction-lane reflection-missed 2026-11-13T16:53:24Z 3a6b1b73] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T21:40:11Z",
+  "number": 889,
+  "title": "[correction-lane reflection-missed 2026-11-13T21:39:53Z e972aa3e] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T21:40:12Z",
+  "number": 890,
+  "title": "[correction-lane reflection-missed 2026-11-13T21:39:53Z a8ad8b02] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T21:57:08Z",
+  "number": 897,
+  "title": "[correction-lane reflection-missed 2026-11-06T22:09:51Z d06a88f5] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T21:57:09Z",
+  "number": 898,
+  "title": "[correction-lane reflection-missed 2026-11-13T21:55:58Z bb046766] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-14T00:23:04Z",
+  "number": 902,
+  "title": "[correction-lane reflection-missed 2026-11-14T00:21:43Z 007dd182] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-14T00:27:08Z",
+  "number": 903,
+  "title": "[correction-lane reflection-missed 2026-11-07T02:42:21Z 3217d4e0] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-14T00:27:09Z",
+  "number": 904,
+  "title": "[correction-lane reflection-missed 2026-11-14T00:26:52Z f0e035c8] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-14T00:59:36Z",
+  "number": 909,
+  "title": "[correction-lane reflection-missed 2026-11-14T00:59:20Z faff5991] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-14T03:14:04Z",
+  "number": 911,
+  "title": "[correction-lane reflection-missed 2026-11-14T03:11:21Z d9f650b8] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-14T03:14:07Z",
+  "number": 912,
+  "title": "[correction-lane reflection-missed 2026-11-07T02:42:21Z 851a1bb0] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-14T03:14:08Z",
+  "number": 913,
+  "title": "[correction-lane reflection-missed 2026-11-14T03:13:48Z fba1d350] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-17T00:59:37Z",
+  "number": 919,
+  "title": "[correction-lane reflection-missed 2026-11-17T00:53:15Z 44bc0079] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-17T00:59:59Z",
+  "number": 920,
+  "title": "[correction-lane reflection-missed 2026-11-17T00:58:45Z f95349bc] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-17T01:18:09Z",
+  "number": 928,
+  "title": "[correction-lane reflection-missed 2026-11-17T01:13:53Z 51237f5d] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-17T01:19:18Z",
+  "number": 929,
+  "title": "[correction-lane reflection-missed 2026-11-17T01:18:05Z 53b81b44] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-17T01:22:44Z",
+  "number": 937,
+  "title": "lane-correction test on the testkit gh and pi stand-ins"
+ },
+ {
+  "createdAt": "2026-11-17T01:28:06Z",
+  "number": 939,
+  "title": "[correction-lane reflection-missed 2026-11-17T01:23:53Z 35485a9d] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-17T15:44:43Z",
+  "number": 948,
+  "title": "[correction-lane lost-test-fact] repeated finding class: lost-test-fact"
+ },
+ {
+  "createdAt": "2026-11-17T15:44:56Z",
+  "number": 949,
+  "title": "[correction-lane recording-fallback] repeated finding class: recording-fallback"
+ },
+ {
+  "createdAt": "2026-11-17T15:45:00Z",
+  "number": 950,
+  "title": "[correction-lane reflection-missed 2026-11-17T15:43:21Z a5deb195] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-17T18:23:15Z",
+  "number": 959,
+  "title": "[correction-lane unvalidated-edge] repeated finding class: unvalidated-edge"
+ },
+ {
+  "createdAt": "2026-11-17T18:24:49Z",
+  "number": 960,
+  "title": "[correction-lane reflection-missed 2026-11-17T18:23:10Z 90fc7331] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-17T18:34:49Z",
+  "number": 963,
+  "title": "[correction-lane reflection-missed 2026-11-17T18:28:57Z ae1923f4] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-17T18:45:38Z",
+  "number": 964,
+  "title": "[correction-lane reflection-missed 2026-10-25T02:00:00Z d91e4c73] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-17T21:21:28Z",
+  "number": 969,
+  "title": "[correction-lane reflection-missed 2026-11-17T21:19:44Z f8d1cb2e] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-17T21:21:29Z",
+  "number": 970,
+  "title": "[correction-lane reflection-missed 2026-11-17T21:19:44Z 623d038e] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-18T18:29:34Z",
+  "number": 987,
+  "title": "[correction-lane unlisted-test-seam] owner correction: test seam not on the ticket before the test"
+ },
+ {
+  "createdAt": "2026-11-18T19:15:57Z",
+  "number": 1004,
+  "title": "Correction lanes file in the repo owning the route's artifact"
+ },
+ {
+  "createdAt": "2026-11-05T01:31:08Z",
+  "number": 1025,
+  "title": "[correction-lane reflection-missed 2026-11-05T01:29:50Z 40f73467] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T18:38:26Z",
+  "number": 1026,
+  "title": "[correction-lane reflection-missed 2026-11-05T18:35:34Z dc13afa8] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T20:04:29Z",
+  "number": 1027,
+  "title": "[correction-lane reflection-missed 2026-11-05T20:02:17Z 321b976a] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-06T01:07:43Z",
+  "number": 1028,
+  "title": "[correction-lane reflection-missed 2026-11-06T01:05:22Z c80070df] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:12Z",
+  "number": 1029,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:39:33Z 99fbeef8] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:13Z",
+  "number": 1030,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:39:33Z 9f518755] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:15Z",
+  "number": 1031,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:39:33Z 06122b22] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:16Z",
+  "number": 1032,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:39:33Z a85de969] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:17Z",
+  "number": 1033,
+  "title": "[correction-lane reflection-missed 2026-11-08T21:39:33Z 9fe20da4] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T22:55:53Z",
+  "number": 1034,
+  "title": "[correction-lane reflection-missed 2026-11-08T22:53:50Z f9f084ba] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T23:39:46Z",
+  "number": 1035,
+  "title": "[correction-lane reflection-missed 2026-11-08T23:37:45Z 4affa3f7] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-08T23:39:47Z",
+  "number": 1036,
+  "title": "[correction-lane reflection-missed 2026-11-08T23:37:45Z 4073c16d] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T02:00:16Z",
+  "number": 1037,
+  "title": "[correction-lane reflection-missed 2026-11-09T01:58:02Z d2737f2b] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T02:00:17Z",
+  "number": 1038,
+  "title": "[correction-lane reflection-missed 2026-11-09T01:58:02Z 21e7996a] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T02:00:18Z",
+  "number": 1039,
+  "title": "[correction-lane reflection-missed 2026-11-09T01:58:02Z 89855dd7] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T02:00:19Z",
+  "number": 1040,
+  "title": "[correction-lane reflection-missed 2026-11-09T01:58:02Z 5d026f94] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T18:14:16Z",
+  "number": 1041,
+  "title": "[correction-lane reflection-missed 2026-11-09T18:11:13Z d13a6f41] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T18:14:17Z",
+  "number": 1042,
+  "title": "[correction-lane reflection-missed 2026-11-09T18:11:13Z 04c5ab48] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-09T19:46:08Z",
+  "number": 1043,
+  "title": "[correction-lane reflection-missed 2026-11-09T19:44:20Z 8127946f] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-10T19:10:50Z",
+  "number": 1044,
+  "title": "[correction-lane reflection-missed 2026-11-10T19:08:23Z 35523d7d] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T03:30:46Z",
+  "number": 1045,
+  "title": "[correction-lane reflection-missed 2026-11-13T03:26:34Z 0d368c79] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T04:34:58Z",
+  "number": 1046,
+  "title": "[correction-lane reflection-missed 2026-11-13T04:31:20Z d64e8c68] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-13T21:40:07Z",
+  "number": 1047,
+  "title": "[correction-lane reflection-missed 2026-11-13T21:37:27Z 9523dabf] change the question list: reflection-missed"
+ },
+ {
+  "createdAt": "2026-11-05T01:23:09Z",
+  "number": 1048,
+  "title": "[correction-lane implementation-coupled-test] repeated finding class: implementation-coupled-test"
+ },
+ {
+  "createdAt": "2026-11-05T01:31:07Z",
+  "number": 1049,
+  "title": "[correction-lane kit-post-merge-no-ci] repeated finding class: kit-post-merge-no-ci"
+ },
+ {
+  "createdAt": "2026-11-05T18:38:25Z",
+  "number": 1050,
+  "title": "[correction-lane kit-merge-ask-no-ci] repeated finding class: kit-merge-ask-no-ci"
+ },
+ {
+  "createdAt": "2026-11-05T20:04:20Z",
+  "number": 1051,
+  "title": "[correction-lane stale-parent-after-resume] repeated finding class: stale-parent-after-resume"
+ },
+ {
+  "createdAt": "2026-11-05T20:04:24Z",
+  "number": 1052,
+  "title": "[correction-lane reinvented-library] repeated finding class: reinvented-library"
+ },
+ {
+  "createdAt": "2026-11-05T20:04:25Z",
+  "number": 1053,
+  "title": "[correction-lane post-merge-cancelled-superseded-run] repeated finding class: post-merge-cancelled-superseded-run"
+ },
+ {
+  "createdAt": "2026-11-05T20:04:27Z",
+  "number": 1054,
+  "title": "[correction-lane brownfield-gate-contract] repeated finding class: brownfield-gate-contract"
+ },
+ {
+  "createdAt": "2026-11-06T01:07:42Z",
+  "number": 1055,
+  "title": "[correction-lane duplicate-flake-fix-across-lanes] repeated finding class: duplicate-flake-fix-across-lanes"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:02Z",
+  "number": 1056,
+  "title": "[correction-lane validation-gap] repeated finding class: validation-gap"
+ },
+ {
+  "createdAt": "2026-11-08T21:42:11Z",
+  "number": 1057,
+  "title": "[correction-lane review-row-repoint-hides-prior-accept] repeated finding class: review-row-repoint-hides-prior-accept"
+ },
+ {
+  "createdAt": "2026-11-08T22:55:51Z",
+  "number": 1058,
+  "title": "[correction-lane integration-error-misclassified] repeated finding class: integration-error-misclassified"
+ },
+ {
+  "createdAt": "2026-11-08T22:55:52Z",
+  "number": 1059,
+  "title": "[correction-lane duplicate-fix-across-lanes] repeated finding class: duplicate-fix-across-lanes"
+ },
+ {
+  "createdAt": "2026-11-08T23:39:44Z",
+  "number": 1060,
+  "title": "[correction-lane stale-owner-gate-state] repeated finding class: stale-owner-gate-state"
+ },
+ {
+  "createdAt": "2026-11-08T23:39:50Z",
+  "number": 1061,
+  "title": "[correction-lane sibling-conflict-discovered-late] repeated finding class: sibling-conflict-discovered-late"
+ },
+ {
+  "createdAt": "2026-11-09T02:00:14Z",
+  "number": 1062,
+  "title": "[correction-lane qc-judge-ignores-evidence] repeated finding class: qc-judge-ignores-evidence"
+ },
+ {
+  "createdAt": "2026-11-09T02:00:15Z",
+  "number": 1063,
+  "title": "[correction-lane owner-gate-terminal-event-missing] repeated finding class: owner-gate-terminal-event-missing"
+ },
+ {
+  "createdAt": "2026-11-09T18:14:14Z",
+  "number": 1064,
+  "title": "[correction-lane gate-telemetry-missing] repeated finding class: gate-telemetry-missing"
+ },
+ {
+  "createdAt": "2026-11-10T19:10:47Z",
+  "number": 1065,
+  "title": "[correction-lane worker-report-delivery-stall] repeated finding class: worker-report-delivery-stall"
+ },
+ {
+  "createdAt": "2026-11-10T19:10:48Z",
+  "number": 1066,
+  "title": "[correction-lane redundant-install-permission-gate] repeated finding class: redundant-install-permission-gate"
+ },
+ {
+  "createdAt": "2026-11-19T01:33:48Z",
+  "number": 1067,
+  "title": "[correction-lane unagreed-test-seam] repeated finding class: unagreed-test-seam"
+ },
+ {
+  "createdAt": "2026-11-19T19:14:16Z",
+  "number": 1082,
+  "title": "Correction filer as one deep module octo-feather-lane imports, behaviour unchanged"
+ },
+ {
+  "createdAt": "2026-11-19T21:26:30Z",
+  "number": 1120,
+  "title": "[correction-lane duplicated-rule] repeated finding class: duplicated-rule"
+ },
+ {
+  "createdAt": "2026-11-19T21:26:32Z",
+  "number": 1121,
+  "title": "[correction-lane unlisted-test-seam] repeated finding class: unlisted-test-seam"
+ },
+ {
+  "createdAt": "2026-11-19T23:09:08Z",
+  "number": 1130,
+  "title": "[correction-lane test-is-check] repeated finding class: test-is-check"
+ },
+ {
+  "createdAt": "2026-11-20T10:15:29Z",
+  "number": 1187,
+  "title": "[correction-lane persistent-credential-copies] repeated finding class: persistent-credential-copies"
+ },
+ {
+  "createdAt": "2026-11-20T10:15:31Z",
+  "number": 1188,
+  "title": "[correction-lane test-kind-mismatch] repeated finding class: test-kind-mismatch"
+ },
+ {
+  "createdAt": "2026-11-20T21:50:24Z",
+  "number": 1196,
+  "title": "[correction-lane test-over-cpu-budget] repeated finding class: test-over-cpu-budget"
+ },
+ {
+  "createdAt": "2026-11-22T16:40:42Z",
+  "number": 1222,
+  "title": "Correction lane merge ask: replay table rerun by merge-ask, caught k of n"
+ },
+ {
+  "createdAt": "2026-11-22T18:26:56Z",
+  "number": 1224,
+  "title": "A correction lane's new check is replayed on its findings in the qc sandbox before its merge ask"
+ },
+ {
+  "createdAt": "2026-11-22T18:26:59Z",
+  "number": 1226,
+  "title": "Correction lane replay table, each row run in the qc sandbox (supersedes #1222)"
+ },
+ {
+  "createdAt": "2026-11-22T20:16:17Z",
+  "number": 1230,
+  "title": "[correction-lane unlisted-test-seam] repeated finding class: unlisted-test-seam"
+ },
+ {
+  "createdAt": "2026-11-24T19:47:48Z",
+  "number": 1251,
+  "title": "[correction-lane shell-policy-logic] repeated finding class: shell-policy-logic"
+ },
+ {
+  "createdAt": "2026-11-24T19:47:50Z",
+  "number": 1252,
+  "title": "[correction-lane synthetic-recording] repeated finding class: synthetic-recording"
+ },
+ {
+  "createdAt": "2026-11-25T00:04:05Z",
+  "number": 1271,
+  "title": "[correction-lane misclassified-test] repeated finding class: misclassified-test"
+ },
+ {
+  "createdAt": "2026-11-25T01:28:15Z",
+  "number": 1277,
+  "title": "Re-anchor parity cases director-reflect, lane-correction, lane-intake"
+ },
+ {
+  "createdAt": "2026-11-26T03:34:43Z",
+  "number": 1315,
+  "title": "[correction-lane misclassified-test-kind] repeated finding class: misclassified-test-kind"
+ },
+ {
+  "createdAt": "2026-11-26T03:34:44Z",
+  "number": 1316,
+  "title": "[correction-lane ci-red] repeated finding class: ci-red"
+ },
+ {
+  "createdAt": "2026-11-26T09:42:23Z",
+  "number": 1328,
+  "title": "[correction-lane stash-guard-bypass] repeated finding class: stash-guard-bypass"
+ },
+ {
+  "createdAt": "2026-11-28T11:18:57Z",
+  "number": 1360,
+  "title": "[correction-lane unexercised-smoke] repeated finding class: unexercised-smoke"
+ },
+ {
+  "createdAt": "2026-11-28T19:02:51Z",
+  "number": 1373,
+  "title": "[correction-lane tagged-case-not-captured] repeated finding class: tagged-case-not-captured"
+ },
+ {
+  "createdAt": "2026-12-01T13:05:31Z",
+  "number": 1392,
+  "title": "[correction-lane unlisted-test-seam] repeated finding class: unlisted-test-seam"
+ },
+ {
+  "createdAt": "2026-12-02T03:01:05Z",
+  "number": 1409,
+  "title": "[correction-lane red-gate] repeated finding class: red-gate"
+ },
+ {
+  "createdAt": "2026-12-03T01:13:50Z",
+  "number": 1425,
+  "title": "[correction-lane test-kind] repeated finding class: test-kind"
+ },
+ {
+  "createdAt": "2026-12-06T00:18:05Z",
+  "number": 1508,
+  "title": "[correction-lane synthetic-recording] repeated finding class: synthetic-recording"
+ },
+ {
+  "createdAt": "2026-12-06T15:26:55Z",
+  "number": 1519,
+  "title": "[correction-lane qc-contract-missing] repeated finding class: qc-contract-missing"
+ },
+ {
+  "createdAt": "2026-12-06T15:26:56Z",
+  "number": 1520,
+  "title": "[correction-lane eval-pin-stale] repeated finding class: eval-pin-stale"
+ },
+ {
+  "createdAt": "2026-12-07T08:23:23Z",
+  "number": 1565,
+  "title": "[correction-lane failed-criterion] repeated finding class: failed-criterion"
+ }
+]

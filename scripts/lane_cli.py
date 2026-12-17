@@ -188,6 +188,8 @@ HELP_ORDER = (
     ("ci_start", "ci-start-usage"),
     ("ci_wait", "ci-wait-usage"),
     ("lane_review", "judge"),
+    ("lane_review", "follow-up"),
+    ("lane_review", "escape"),
     ("merge_ask", "merge-ask"),
     ("lane_ticketing", "tickets"),
     ("lane_reporting", "spend"),
