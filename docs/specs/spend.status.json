@@ -6,8 +6,8 @@
     "acceptance-spend-bench": {
       "status": "built",
       "pr": 1720,
-      "record": "20261217T033630Z-6af7eed5",
-      "commit": "15ae56492ec0ac6f093c646e11236a37406a749b",
+      "record": "20261217T055527Z-52e01c58",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/qa-bench.sh"
       ]
@@ -15,8 +15,8 @@
     "acceptance-spend-judge": {
       "status": "built",
       "pr": 1720,
-      "record": "20261217T033631Z-045e9c9c",
-      "commit": "15ae56492ec0ac6f093c646e11236a37406a749b",
+      "record": "20261217T055527Z-ac9e2448",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/lane_judge.py"
       ]
