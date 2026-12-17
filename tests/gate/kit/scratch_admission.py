@@ -302,9 +302,8 @@ def reckoned(s: Scratch) -> None:
     cmd = memory_kit(s)
     memory_line(s, "hold", 400 * MIB)
     agent_line(s, cmd, "implementer", "w1:p8", 400 * MIB)
+    pre = kernel(s, 1200)
     k = s.root / "kernel"
-    k.mkdir()
-    (k / "meminfo").write_text(f"MemAvailable:   {1200 * 1024} kB\n")
     run = k / "cgroup" / "user.slice" / "octo-feather-run-hold-0123abcd.scope"
     agent = k / "cgroup" / "user.slice" / "octo-feather-agent-w1:p7-89abcdef.scope"
     other = k / "cgroup" / "user.slice" / "session-1.scope"
@@ -313,12 +312,7 @@ def reckoned(s: Scratch) -> None:
         (d / "memory.current").write_text(f"{current}\n")
     for attr, v in (("role", "implementer"), ("name", "implementer-a")):
         os.setxattr(agent, f"user.octo-feather.{attr}", v.encode())
-    bind = (
-        'mount --bind "$1/meminfo" /proc/meminfo && mount --bind "$1/cgroup" /sys/fs/cgroup'
-        ' && shift && exec "$@"'
-    )
-    unshare = shutil.which("unshare", path="/usr/bin:/bin") or "unshare"
-    need = [unshare, "-Urm", "sh", "-c", bind, "sh", str(k), cmd, "need", "--role", "implementer"]
+    need = [*pre, cmd, "need", "--role", "implementer"]
     reckoning = (
         "available: {} = MemAvailable (/proc/meminfo) 1.2 GB - {} reserved by {} starting or"
         " running (each max(0, its need - its memory.current)):"
