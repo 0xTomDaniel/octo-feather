@@ -1059,7 +1059,7 @@ def role_need_cmd(role: str) -> int:
 
 
 CGROUP = Path("/sys/fs/cgroup")
-MEMORY_WAIT = "memory_wait_seconds"  # gate-budget.toml: a start's wait for memory, at most
+MEMORY_WAIT = "memory_wait_seconds"  # gate-budget.toml: the bound on a start's wait for memory
 AGENT_START = "agent_start_seconds"  # gate-budget.toml: an agent scope reserves while younger
 POLL = 5.0  # seconds between a waiting start's checks
 MEMORY_LOG = "scratch-memory.log"  # in the state dir: each wait and notice (Memory admission)
