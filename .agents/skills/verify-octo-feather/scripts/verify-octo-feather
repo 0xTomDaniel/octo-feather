@@ -6150,6 +6150,103 @@ def drive_call_answers(f: Feature) -> None:
         "\nTier: 2\n- spec call demo 2026-12-17T09:00:00Z adds acceptance-c: approved by the owner on its ask, "
         f"{link}\nWaits for: nobody\n") in c.out)
     f.env, f.pre = {}, []
+    drive_call_taken(f)
+
+
+def drive_call_taken(f: Feature) -> None:
+    """A call ask taken over by the tier 3 merge ask (issue-lifecycle#acceptance-call-ask-into-merge, -call-listed,
+    -call-added; issue 1792), the world of tests/gate/kit/lane_merge_calls.py's takeover case (its docstring): the
+    realcase PRs #21 and #22 (realcase-tiers.bundle), lane gh1255 naming PR #22; its supervisor logs #22's adds call
+    at its time, then the merge asks of #21 and #22; the owner lists, shows and denies the call on the merge ask. The
+    testkit's gh answers only real gh's recordings (merge-tier-1258.json, then inbox-call-98.json taken_listed and
+    taken_denied). Cases: features/inbox-call.md, Taken over."""
+    kit = Path(f.s.repo)
+    rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
+    tiers = json.loads((rec / "merge-tier-1258.json").read_text())
+    taken = json.loads((rec / "inbox-call-98.json").read_text())
+    tape = tiers["tier_clarify"] + tiers["tier_adds"] + taken["taken_listed"] + taken["taken_denied"]
+    at, now = "2026-11-24T22:35:47Z", "2026-12-17T12:00:00Z"  # the call's time; the recordings' clock
+    env, _, _ = call_answer_world("inbox-call-taken", kit, tape, now)
+    sc = RUN_DIR / "scratch" / "inbox-call-taken"
+    lanes = Path(env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
+    (lanes / "gh1255.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{REALCASE}"\nissue = "gh98"\npr = 22\n'
+                                       'goal = "the takeover case"\nstarted_at = "2026-11-24T00:00:00Z"\n')
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "commit.gpgsign",
+             "GIT_CONFIG_VALUE_0": "false"}
+
+    def git(at_: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(at_), *args], check=True, capture_output=True, text=True,
+                              env=case_env(env | ident)).stdout.strip()
+
+    # the supervisor's spec repo: demo.spec.html accepted with a, b and c, then acceptance-d added
+    specs = sc / "specs"
+    (specs / "docs" / "specs").mkdir(parents=True)
+    spec = specs / "docs" / "specs" / "demo.spec.html"
+
+    def demo(*ids: str) -> str:
+        rows = "".join(f'<p data-acceptance-criterion data-anchor="acceptance-{i}">{i.upper()} holds.</p>\n' for i in ids)
+        return f"<!doctype html><html><body><article>\n{rows}</article></body></html>\n"
+
+    spec.write_text(demo("a", "b", "c"))
+    git(sc, "init", "-q", "-b", "main", "specs")
+    git(specs, "add", "-A")
+    git(specs, "commit", "-qm", "spec")
+    rows = {f"acceptance-{i}": {"status": "planned", "pr": None} for i in "abcd"}
+    (spec.with_name("demo.status.json")).write_text(json.dumps(
+        {"spec": spec.name, "accepted_commit": git(specs, "rev-parse", "HEAD"), "criteria": rows}) + "\n")
+    spec.write_text(demo("a", "b", "c", "d"))
+    f.env, f.pre = env | {"TESTKIT_NOW": at, "TESTKIT_NOW_FROZEN": "1"}, ["env", "-C", str(specs)]
+    f.run("taken-call", "octo-feather-spec-status", "call", "docs/specs/demo.spec.html", "--lane", "gh1255", "--kind",
+          "adds", "--anchor", "acceptance-d", "--criterion", "acceptance-d", "--what", "adds acceptance-d", "--why",
+          "d is due", "--evidence", "a failing command for d")
+    f.check("taken-call", lambda c: c.code == 0 and "inbox: ask gh1255-1 is in the owner's inbox: " in c.out)
+    # the lane's checkout: the realcase's PRs #21 and #22, a full gate pass at each J as recorded
+    r = sc / "repo"
+    subprocess.run(["git", "clone", "-q", "--no-checkout", str(rec / "realcase-tiers.bundle"), str(r)], check=True,
+                   capture_output=True, env=case_env(env | ident))
+    git(r, "update-ref", "refs/remotes/origin/gh1255-1258-base-clarify", "origin/gh1255-1258-base-adds")
+    for j in ("fc7089e7b532889b078f801deacfec4394bb5963", "2672059cb1f2bd8a3d04719480a4d4ffa9c16348"):
+        git(r, "checkout", "-q", "--detach", j)
+        subprocess.run([f.s.kit, "octo-feather-gate", "record", "--reason", "recording", "--seconds", "1"], cwd=r,
+                       env=case_env(env | ident), check=True, capture_output=True)
+    f.env = env | {"HERDR_PANE_ID": "zs1:p1", "OCTO_FEATHER_ROLE": "supervisor"}
+    f.pre = ["env", "-C", str(r)]
+    listed = "Clarifies or adds detail, criteria unchanged (listed)"
+    added = "Adds scope or a criterion (flagged: added scope; "
+    git(r, "checkout", "-q", "-B", "gh1255-1258-clarify", "origin/gh1255-1258-clarify")
+    f.run("calls-listed", "octo-feather-lane", "merge-ask", "21", "--status", "docs/specs/demo.status.json")
+    f.check("calls-listed", lambda c: c.code == 0 and (
+        f"\n{listed}: 1\n1. clarifies: docs/specs/demo.spec.html, lane gh1255, role supervisor, at {at}\n"
+        "   anchors: acceptance-a\n   criteria: acceptance-a\n   what: acceptance-a's wording made exact\n"
+        "   why: the realcase recording for #1258\n") in c.out and "\nWaits for: nobody\n" in c.out
+        and "inbox:" not in c.err)
+    git(r, "checkout", "-q", "-B", "gh1255-1258-adds", "origin/gh1255-1258-adds")
+    f.run("taken-merge-ask", "octo-feather-lane", "merge-ask", "22", "--status", "docs/specs/demo.status.json")
+    f.check("taken-merge-ask", lambda c: c.code == 0 and f"\n{added}" in c.out
+            and f"): 1\n1. adds: docs/specs/demo.spec.html, lane gh1255, role supervisor, at {at}\n" in c.out
+            and f"\n{listed}: 0\n" in c.out
+            and "inbox: merge ask gh1255-2 (PR #22 at 382aee818332) is in the owner's inbox" in c.err)
+    deny = f"deny spec call demo {at} adds acceptance-d"
+    owner = ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE", "-u", "HERDR_PANE_ID"]
+    f.env, f.pre = env, owner
+    f.run("taken-list", "octo-feather-inbox", "list")
+    f.check("taken-list", lambda c: c.code == 0 and c.out.startswith(
+        f"gh1255-2  approval  {REALCASE}  waits: lane gh1255's supervisor  blocks: gh1255  ")
+        and c.out.endswith(f"  merge PR #22: the takeover case  answers: merge, send back, more info, {deny}\n")
+        and len(c.out.splitlines()) == 1)
+    f.run("taken-show", "octo-feather-inbox", "show", "gh1255-1")
+    f.check("taken-show", lambda c: c.code == 0 and c.out.startswith("ask gh1255-1: approval, withdrawn\n")
+            and c.out.endswith("> taken over by the merge ask gh1255-2\n"))
+    f.run("taken-deny", "octo-feather-inbox", "answer", "gh1255-2", *deny.split())
+    prompts = sc / "herdr" / "prompts"
+    f.obs("taken-deny", "prompts", prompts.read_text() if prompts.is_file() else "")
+    f.check("taken-deny", lambda c: c.code == 0 and c.out == (
+        f"inbox: answer to gh1255-2 recorded: {deny}\n"
+        f"comment: https://github.com/{REALCASE}/issues/98#issuecomment-7804214636\n"
+        "lane gh1255's supervisor woken (zs1:p1)\n")
+        and f": {deny}; send the call back as rework: revert its spec edit" in c.o["prompts"].splitlines()[0])
+    f.env, f.pre = {}, []
 
 
 def drive_inbox_words(f: Feature) -> None:

@@ -11,6 +11,9 @@ Criteria:
 - [issue-lifecycle#acceptance-call-ask-denied](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-call-ask-denied)
 - [issue-lifecycle#acceptance-call-denied](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-call-denied)
 - [issue-lifecycle#acceptance-call-approved-tier](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-call-approved-tier) (the rule: [issue-lifecycle#gates-tier-ruling](../../../../docs/specs/issue-lifecycle.spec.html#gates-tier-ruling))
+- [issue-lifecycle#acceptance-call-ask-into-merge](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-call-ask-into-merge) (the rule: [issue-lifecycle#gates-call-decision](../../../../docs/specs/issue-lifecycle.spec.html#gates-call-decision))
+- [issue-lifecycle#acceptance-call-listed](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-call-listed)
+- [issue-lifecycle#acceptance-call-added](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-call-added)
 - [inbox#kinds](../../../../docs/specs/inbox.spec.html#kinds), [inbox#ask-life](../../../../docs/specs/inbox.spec.html#ask-life), [inbox#answering](../../../../docs/specs/inbox.spec.html#answering)
 
 Drive criterion: `issue-lifecycle#acceptance-call-weakens`
@@ -21,6 +24,9 @@ Drive criterion: `issue-lifecycle#acceptance-call-ask-replaced`
 Drive criterion: `issue-lifecycle#acceptance-call-ask-denied`
 Drive criterion: `issue-lifecycle#acceptance-call-denied`
 Drive criterion: `issue-lifecycle#acceptance-call-approved-tier`
+Drive criterion: `issue-lifecycle#acceptance-call-ask-into-merge`
+Drive criterion: `issue-lifecycle#acceptance-call-listed`
+Drive criterion: `issue-lifecycle#acceptance-call-added`
 
 ## Sub-features
 
@@ -28,6 +34,7 @@ Drive criterion: `issue-lifecycle#acceptance-call-approved-tier`
 - `octo-feather-inbox list` and `show ID` a call ask: its answers, the call and its spec text then.
 - `octo-feather-inbox answer ID approve`, `answer ID --words TEXT` and `answer ID more-info` on a call ask whose spec text changed (what follows: [inbox#life-stale](../../../../docs/specs/inbox.spec.html#life-stale)).
 - `octo-feather-inbox answer ID deny|approve` on a call ask: the comment on the lane's issue, the supervisor woken; an approval linked from the call's line as its `ruling`, which `octo-feather-lane merge-ask` reads (`octo-feather-lane --help`, merge-ask).
+- `octo-feather-lane merge-ask PR`: the spec calls the lane adds listed after the tier block; a tier 3 one takes over the lane's open call asks, offering deny for each call (`octo-feather-lane --help`, merge-ask); `octo-feather-inbox answer ID deny <call>` on it (`octo-feather-inbox --help`).
 
 ## How to get to it (user POV)
 
@@ -58,6 +65,13 @@ The world, under `scratch/inbox-call/`: the inbox-notice drive's (features/inbox
   - **Denied** (`denied-check`, `denied-calls`). The supervisor's act by hand: the spec's B text back, the call line's `denied` set `{"at": "2026-12-11T00:20:00Z", "note": "the owner denied"}`; `octo-feather-spec-status check` exits 0; `calls --since <base>` shows `1. weakens DENIED (2026-12-11T00:20:00Z: the owner denied): ..., lane gh98, role supervisor, ...` and `(1 weakens, 0 adds, 0 clarifies; 1 denied).`.
   - **Approve** (`approve-call`, `approve`, `approve-linked`). The repo cloned from `inbox-call-98.bundle` (realcase PR #112) at its base; gh98's adds call on acceptance-c (spec and status as J holds them); the owner's `answer gh98-1 approve`: `recorded: approve`, `comment: .../issues/98#issuecomment-7802194709`, woken; the call log now equals J's, its line's `ruling` that comment.
   - **Approved tier** (`approved-tier`). At H (`origin/gh98-1791-approved`), a full pass recorded at J, lane gh98 naming PR 112: `octo-feather-lane merge-ask 112 --status docs/specs/demo.status.json --repo <realcase>` holds `Tier: 2`, `- spec call demo 2026-12-17T09:00:00Z adds acceptance-c: approved by the owner on its ask, <that comment>`, `Waits for: nobody`.
+- **Taken over** (its own world, `scratch/inbox-call-taken/`: the testkit's gh answering only `merge-tier-1258.json` tier_clarify and tier_adds, then `inbox-call-98.json` taken_listed and taken_denied; Herdr's zs1:p1, zd1:p1; a clone of `realcase-tiers.bundle`, a full gate pass at PRs #21's and #22's J; lane gh1255 naming PR 22, issue gh98; the clock at 2026-12-17T12:00:00Z).
+  - **Call** (`taken-call`). gh1255's adds call on acceptance-d (`adds acceptance-d`) in a spec repo of its own, the clock frozen at 2026-11-24T22:35:47Z, PR #22's call: ask gh1255-1 raised.
+  - **Listed** (`calls-listed`). `merge-ask 21`: under `Clarifies or adds detail, criteria unchanged (listed): 1`, `1. clarifies: docs/specs/demo.spec.html, lane gh1255, role supervisor, at 2026-11-24T22:35:47Z` with its anchors, criteria, what and why lines; `Waits for: nobody`; no `inbox:` line.
+  - **Merge ask** (`taken-merge-ask`). `merge-ask 22`: `Adds scope or a criterion (flagged: added scope; ...): 1` and its `1. adds: ...` line, `Clarifies ... (listed): 0`; stderr `inbox: merge ask gh1255-2 (PR #22 at 382aee818332) is in the owner's inbox`.
+  - **List** (`taken-list`). One line: gh1255-2 ... `answers: merge, send back, more info, deny spec call demo 2026-11-24T22:35:47Z adds acceptance-d`; no gh1255-1.
+  - **Show** (`taken-show`). `ask gh1255-1: approval, withdrawn`, ending `> taken over by the merge ask gh1255-2`.
+  - **Deny** (`taken-deny`). The owner's `answer gh1255-2 deny spec call ...`: `recorded: deny spec call ...`, `comment: .../issues/98#issuecomment-7804214636`, `lane gh1255's supervisor woken (zs1:p1)`; zs1:p1's line holds `: deny spec call ...; send the call back as rework`.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged.
 
 ## Gotchas

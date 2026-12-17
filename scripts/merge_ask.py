@@ -4157,7 +4157,7 @@ class Call:
     holds (scripts/octo-feather-spec-status docstring): AT, KIND, ANCHORS, RULING ('' for none)
     and DENIED, the owner's denial's `at` ('' for none); LINE the whole call as its log holds
     it, one JSON object (what the merge records, octo-feather-lane --help, merge); STEPS an
-    interface call's walkthrough steps."""
+    interface call's walkthrough steps; LOG its call log's path in the repo."""
 
     slug: str
     at: str
@@ -4167,6 +4167,7 @@ class Call:
     denied: str = ""
     line: str = ""
     steps: tuple[str, ...] = ()
+    log: str = ""
 
     @property
     def name(self) -> str:
@@ -4346,6 +4347,7 @@ def _added(head: str, fork: str) -> list[Call]:
                     else "",
                     json.dumps(c, ensure_ascii=False),
                     tuple(map(str, cast("list[object]", steps))) if isinstance(steps, list) else (),
+                    f,
                 )
             )
     return added
@@ -4450,6 +4452,7 @@ class _SpecStatus(Protocol):
     def parse_log(self, text: str, where: str) -> tuple[list[dict[str, object]], list[str]]: ...
     def identity(self, c: dict[str, object]) -> str: ...
     def approves(self, body: str, c: dict[str, object]) -> bool | None: ...
+    def list_calls(self, found: list[tuple[Path, dict[str, object]]], base_desc: str) -> str: ...
 
 
 # The merge-order reads (spec #gates-merge-order)
@@ -5266,7 +5269,7 @@ def raise_owner_ask(s: Snapshot, a: Ask, more: list[str] | None = None) -> None:
     evidence += [f"docs/specs/{slug}.calls.jsonl" for slug in dict.fromkeys(c.slug for c in calls)]
     why = [r.text for r in a.tier.reasons] if a.tier else []
     why += more or []
-    deny = [c.name for c in calls if not c.denied]
+    deny = [inbox.MergeCall(c.name, c.log, json.loads(c.line)) for c in calls if not c.denied]
     try:
         r = inbox.raise_merge(s.pr, s.head, why, evidence, deny)
     except Refuse as e:
@@ -5333,6 +5336,9 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
         )
     print("\n".join(lines).strip())  # noqa: T201
     print("\n" + "\n".join(tier))  # the tier block, inside the section (spec #gates-tiers)  # noqa: T201
+    if isinstance(s.calls, Calls) and s.calls.added:  # as `octo-feather-spec-status calls` lists
+        found = [(Path(c.log), json.loads(c.line)) for c in s.calls.added]
+        print("\n" + _spec_status().list_calls(found, "the merge base"))  # noqa: T201
     if no_ci:
         print(f"\nChecks: {no_ci}")  # noqa: T201
     if carried:
@@ -5512,9 +5518,14 @@ stderr: `inbox: merge ask <id> (PR #<n> at <head12>) is in the owner's inbox; wh
 <lane>'s supervisor (<pane>)`, `is already in` for the same PR and head still open, or `inbox: no
 ask raised in the owner's inbox: <why>` (no open lane record with `pr = <PR>`, or one lacking its
 supervisor, issue or repository); the ask passes the same. Its fields and checks: scripts/inbox.py,
-raise_merge; the owner answers it with octo-feather-inbox (its --help). Besides this command, only
-merge raises it, on the same full pass: at a head the owner's answer does not carry to (merge,
-below); relay never does.
+raise_merge, which also sets the deny it offers for the lane's spec calls (below) and takes over
+their open call asks; the owner answers it with octo-feather-inbox (its --help). Besides this
+command, only merge raises it, on the same full pass: at a head the owner's answer does not carry
+to (merge, below); relay never does.
+
+The spec calls the lane diff adds (the tier's, below), any tier, listed on a pass right after the
+tier block as `octo-feather-spec-status calls` lists them (its --help; issue-lifecycle
+#gates-spec-calls).
 
 The tier (spec issue-lifecycle #gates-tiers, #gates-tier-relay): every ask is sorted into tier 1, 2 or 3, the
 highest any reason gives (no reason: 1), printed on a pass right after the section's lines, on stdout:

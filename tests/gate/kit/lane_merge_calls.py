@@ -37,6 +37,16 @@ the base and head branch, B and J, pushes B and J and opens the PR (its number o
 `testkit/recorder.py inbox-call-98.json <group> <log> <about>` for groups approve_<case> and
 tier_<case>. Replayed, the scratch repo rebuilds J and H byte for byte (GIT_ENV, the clock, the
 recorded comment's link).
+
+The takeover case (Taken; #1792, issue-lifecycle #gates-call-decision): a call ask still open when
+the lane's tier 3 merge ask is raised is taken over by it. RealCase's PR #22 (its adds call, tier
+3) is lane gh1255's (its record names PR #22 and issue realcase #98); its supervisor logged that
+call with `octo-feather-spec-status call` in a spec repo of its own at the call's AT, raising ask
+gh1255-1; then the merge ask of #22 from its tape (tier_adds) raises gh1255-2. The list, the
+owner's deny of the call and his merge on gh1255-2 read gh only from groups taken_listed,
+taken_denied and taken_merged of inbox-call-98.json, recorded (2026-12-17) by this file's own run,
+OCTO_FEATHER_RECORD set (the merge ask still from its tape), then `testkit/recorder.py
+inbox-call-98.json <group> <log> <about>`, the clock at T_AT.
 """
 
 from __future__ import annotations
@@ -215,6 +225,60 @@ def tier_clarify(s: Scratch) -> None:
     merge-ask)."""
     out = RealCase(s).ask("tier_clarify", "clarify").out
     assert block(out) == ["Tier: 2", name("clarifies", "acceptance-a"), "Waits for: nobody"], out
+
+
+LISTED = "Clarifies or adds detail, criteria unchanged (listed)"
+ADDED = (
+    "Adds scope or a criterion (flagged: added scope; an ask in the owner's inbox at once, unless "
+    "it links the owner's ruling)"
+)
+WHY = "the realcase recording for #1258"
+EVIDENCE = "a recorded case of the merge ask's tier (octo-feather #1258)"
+
+
+def calls_listed(out: str) -> list[str]:
+    """OUT's spec calls listing, its header to its count line."""
+    lines = out.splitlines()
+    i = next(k for k, ln in enumerate(lines) if ln.startswith("Spec calls since "))
+    j = next(k for k in range(i, len(lines)) if lines[k].endswith(" denied)."))
+    return lines[i : j + 1]
+
+
+def call_listed(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-call-listed: realcase PR #21's clarifying call: the merge ask
+    lists it with what changed, why, the criterion, the role that made it and its evidence, for
+    the owner to approve or deny, and asks no new spec review: tier 2, waiting for nobody,
+    nothing raised in the owner's inbox."""
+    r = RealCase(s).ask("tier_clarify", "clarify")
+    got = calls_listed(r.out)
+    assert got[0] == (
+        "Spec calls since the merge base (issue-lifecycle #gates-spec-calls); approve or deny "
+        "each, merging approves every call not denied."
+    ), got
+    at = got.index(f"{LISTED}: 1")
+    assert got[at + 1 : at + 7] == [
+        f"1. clarifies: docs/specs/demo.spec.html, lane gh1255, role supervisor, at {AT}",
+        "   anchors: acceptance-a",
+        "   criteria: acceptance-a",
+        "   what: acceptance-a's wording made exact",
+        f"   why: {WHY}",
+        f"   evidence: {EVIDENCE}",
+    ], got
+    assert f"{ADDED}: 0" in got, got
+    assert block(r.out)[-1] == "Waits for: nobody", r.out
+    assert "inbox:" not in r.err, r.err
+
+
+def call_added(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-call-added: realcase PR #22's adds call: the merge ask flags it
+    as added scope, under its own heading, apart from the calls it only lists (none here)."""
+    got = calls_listed(RealCase(s).ask("tier_adds", "adds").out)
+    at = got.index(f"{ADDED}: 1")
+    assert got[at + 1] == (
+        f"1. adds: docs/specs/demo.spec.html, lane gh1255, role supervisor, at {AT}"
+    ), got
+    assert got[at + 4] == f"   what: {ADDS_D}", got
+    assert f"{LISTED}: 0" in got, got
 
 
 def tier_adds(s: Scratch) -> None:
@@ -472,10 +536,171 @@ def call_approved_changed(s: Scratch) -> None:
     assert block(w.merge_ask()) == ["Tier: 3", want, "Waits for: the owner"]
 
 
+# A call ask taken over by the tier 3 merge ask (#1792; issue-lifecycle #gates-call-decision):
+# its own world, the docstring's The takeover case.
+T_LANE, T_GOAL = "gh1255", "the takeover case"
+T_AT = "2026-12-17T12:00:00Z"  # the clock after the call: the merge ask, the owner's answers
+T_DENY = f"deny spec call demo {AT} adds acceptance-d"
+T_ANSWERS = f"answers: merge, send back, more info, {T_DENY}"
+
+
+class Taken:
+    """S's world for the takeover case: RealCase (PR #22's adds call), lane gh1255's record
+    naming PR #22 (its issue realcase #98), Herdr's supervisor and director panes, and the spec
+    repo SPECS where the supervisor logged that call; gh answers PR #22's merge ask from its tape
+    (tier_adds), then only the case's recorded groups (A_TAPES), or, recording
+    (testkit/recorder.py), the real gh logs them."""
+
+    def __init__(self, s: Scratch) -> None:
+        self.s, self.case = s, RealCase(s)
+        for k in (*AGENT, "HERDR_SESSION"):
+            s.env.pop(k, None)
+        self.recording = recorder.use(s)
+        st = s.root / "xdg" / "octo-feather"
+        (st / "lanes").mkdir(parents=True, exist_ok=True)
+        (st / "director.toml").write_text(f'pane = "{DIRECTOR}"\n')
+        (st / "lanes" / f"{T_LANE}.toml").write_text(
+            f'supervisor = "{SUP}"\nrepository = "{A_REPO}"\nissue = "gh98"\npr = 22\n'
+            f'goal = "{T_GOAL}"\nstarted_at = "2026-11-24T00:00:00Z"\n'
+        )
+        herdr = s.root / "herdr"
+        herdr.mkdir()
+        panes = {SUP: agent(SUP, T_LANE, "idle"), DIRECTOR: agent(DIRECTOR, "director", "idle")}
+        (herdr / "agents.json").write_text(json.dumps(panes))
+        self.herdr = herdr
+        s.env |= {"FAKE_HERDR": str(herdr), "PATH": f"{ASSETS}{os.pathsep}{s.env['PATH']}"}
+        self.cwd = s.root / "cwd"  # the owner's terminal: outside any git repo
+        self.cwd.mkdir()
+        self.specs = s.root / "specs"
+        self.tapes: list[dict[str, object]] = []
+
+    def call(self) -> None:
+        """Lane gh1255's supervisor adds acceptance-d to the demo spec and logs that adds call at
+        AT, PR #22's call as its log holds it at the head: its ask gh1255-1 raised."""
+        s = self.s
+        s.git(s.root, "init", "-q", "-b", "main", "specs")
+        for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
+            s.git(self.specs, "config", k, v)
+        s.git(self.specs, "config", "commit.gpgsign", "false")
+        (self.specs / A_SPEC).parent.mkdir(parents=True)
+        (self.specs / A_SPEC).write_text(demo_spec("a", "b", "c"))
+        s.git(self.specs, "add", "-A")
+        s.run(["git", "-C", str(self.specs), "commit", "-q", "-m", "spec"], env=GIT_ENV)
+        a = s.git(self.specs, "rev-parse", "HEAD")
+        (self.specs / STATUS).write_text(demo_status(a, None, "c", "d"))
+        (self.specs / A_SPEC).write_text(demo_spec("a", "b", "c", "d"))
+        args = [A_SPEC, "--lane", T_LANE, "--kind", "adds", "--anchor", "acceptance-d"]
+        args += ["--criterion", "acceptance-d", "--what", ADDS_D, "--why", "d is due"]
+        args += ["--evidence", "a failing command for d"]
+        clock(s, AT)
+        r = s.run([SPEC_STATUS, "call", *args], cwd=self.specs, env={"TESTKIT_NOW_FROZEN": "1"})
+        assert r.out.splitlines()[1].startswith("inbox: ask gh1255-1 is in the owner's inbox"), (
+            r.out
+        )
+        clock(s, T_AT)
+
+    def merge_ask(self) -> None:
+        """The supervisor's merge ask of PR #22: tier 3, passing, its ask gh1255-2 raised."""
+        tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))
+        self.tapes += tapes["tier_adds"]
+        self.s.gh.store("tape.json", self.tapes)
+        self.s.git(self.case.r, "checkout", "-q", "gh1255-1258-adds")
+        r = self.s.run(
+            [L, "merge-ask", "22", "--status", STATUS],
+            cwd=self.case.r,
+            env=recorder.fake_env(self.s) | {"HERDR_PANE_ID": SUP},
+        )
+        assert "inbox: merge ask gh1255-2 (PR #22 at 382aee818332) is in" in r.err, r.err
+
+    def group(self, name: str) -> None:
+        """gh from now on: the recording's group `taken_<name>`."""
+        g = f"taken_{name}"
+        if self.recording:
+            recorder.group(self.s, g)
+            return
+        tapes = cast("dict[str, list[dict[str, object]]]", json.loads(A_TAPES.read_text()))
+        self.tapes += tapes[g]
+        self.s.gh.store("tape.json", self.tapes)
+
+    def inbox(self, *args: str, want: int = 0) -> Ran:
+        r = self.s.run([INBOX, *args], cwd=self.cwd, want=want)
+        sys.stdout.write(
+            f"$ octo-feather-inbox {' '.join(args)}  # exit {r.rc}\n{r.out}\n{r.err}\n"
+        )
+        return r
+
+    def prompts(self, pane: str) -> list[str]:
+        p = self.herdr / "prompts"
+        got = p.read_text().splitlines() if p.exists() else []
+        return [x.split("\t", 1)[1] for x in got if x.startswith(f"{pane}\t")]
+
+    def comment(self) -> str:
+        """The one comment posted, its body."""
+        (post,) = [x for x in self.s.gh.log() if " issue comment " in f" {x}"]
+        return cast("str", json.loads(post.partition(" --body-file ")[2]))
+
+
+def taken(s: Scratch) -> Taken:
+    """The takeover case up to the merge ask: the call's ask gh1255-1, then merge ask gh1255-2."""
+    w = Taken(s)
+    w.call()
+    w.merge_ask()
+    return w
+
+
+def call_ask_into_merge(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-call-ask-into-merge: the adds call's ask gh1255-1 still open
+    when the lane's tier 3 merge ask is raised: the list shows the merge ask gh1255-2 offering
+    deny for that call, and no separate ask for the call (gh1255-1 withdrawn, taken over)."""
+    w = taken(s)
+    w.group("listed")
+    (line,) = w.inbox("list").out.splitlines()
+    want = f"gh1255-2  approval  {A_REPO}  waits: lane gh1255's supervisor  blocks: gh1255  "
+    assert line.startswith(want), line
+    assert line.endswith(f"  merge PR #22: {T_GOAL}  {T_ANSWERS}"), line
+    old = w.inbox("show", "gh1255-1").out
+    assert old.startswith("ask gh1255-1: approval, withdrawn\n"), old
+    assert old.rstrip().endswith("> taken over by the merge ask gh1255-2"), old
+
+
+def merge_ask_deny(s: Scratch) -> None:
+    """The owner's deny of the call on the merge ask (issue-lifecycle #gates-call-decision): his
+    answer recorded, its comment on the lane's issue (realcase #98) naming the call as logged,
+    as a deny on the call's own ask does, the supervisor woken to send it back as rework; no
+    merge answer on record, so the merge does not go."""
+    w = taken(s)
+    w.group("denied")
+    lines = w.inbox("answer", "gh1255-2", *T_DENY.split()).out.splitlines()
+    assert lines[0] == f"inbox: answer to gh1255-2 recorded: {T_DENY}", lines
+    assert lines[2] == f"lane gh1255's supervisor woken ({SUP})", lines
+    logged = json.dumps(json.loads(CALL["adds"]), sort_keys=True)
+    assert f"\nDenies call: {logged}\n" in w.comment(), w.comment()
+    (wake,) = w.prompts(SUP)
+    assert f": {T_DENY}; send the call back as rework: revert its spec edit" in wake, wake
+    assert f" in {CALLS} (issue-lifecycle #gates-call-decision)" in wake, wake
+    assert w.inbox("list").out == "inbox: nothing needs the owner"
+
+
+def merge_ask_merge(s: Scratch) -> None:
+    """The owner's merge on the merge ask approves every call not denied (issue-lifecycle
+    #gates-call-decision): its comment carries the call's `Approves call:` line as logged."""
+    w = taken(s)
+    w.group("merged")
+    lines = w.inbox("answer", "gh1255-2", "merge").out.splitlines()
+    assert lines[0] == "inbox: answer to gh1255-2 recorded: merge", lines
+    logged = json.dumps(json.loads(CALL["adds"]), sort_keys=True)
+    assert f"\nApproves call: {logged}\n" in w.comment(), w.comment()
+
+
 if __name__ == "__main__":
     main(
+        call_ask_into_merge,
+        merge_ask_deny,
+        merge_ask_merge,
         ruling_other_form,
         tier_clarify,
+        call_listed,
+        call_added,
         tier_adds,
         tier_weakens,
         tier_ruled,

@@ -18,7 +18,10 @@ every list and answer (head_moved): the forge unread, a list marks it `head not 
 showing it as current, and an answer is refused, nothing recorded (director, #1672); the head
 moved, the ask is withdrawn as soon as found, reason `head moved` (inbox #ask-life), so a list
 leaves it out and an answer is refused saying so. A merge ask raised for the same PR at another
-head withdraws the open one, reason `replaced by <id>`: one open ask per PR. Withdrawing is a
+head withdraws the open one, reason `replaced by <id>`: one open ask per PR. It offers deny for
+each spec call in it the owner has not answered on the call's own ask, and takes over each such
+ask still open: withdrawn, reason `taken over by the merge ask <id>` (issue-lifecycle
+#gates-call-decision). Withdrawing is a
 `withdrawn` line, `by` kit, with its `reason` (`withdraw(id, reason)`); a withdrawn ask never
 opens again.
 
@@ -870,13 +873,62 @@ def _withdraw(a: Ask, reason: str, **more: object) -> None:
     a.state, a.answer = "withdrawn", line
 
 
-def raise_merge(pr: int, head: str, why: list[str], evidence: list[str], deny: list[str]) -> Raised:
+@dataclass(frozen=True)
+class MergeCall:
+    """A spec call in a merge ask: its NAME (`spec call <slug> <at> <kind> <anchors>`), the path
+    of its call LOG in the PR's repo, and the CALL as that log holds it at the asked head."""
+
+    name: str
+    log: str
+    call: dict[str, object]
+
+
+def _merge_calls(a: Ask) -> list[MergeCall]:
+    """The calls merge ask A offers deny for, as raised (raise_merge)."""
+    got = a.fields.valid_for.get("calls")
+    out: list[MergeCall] = []
+    for x in cast("list[object]", got) if isinstance(got, list) else []:
+        d = cast("dict[str, object]", x) if isinstance(x, dict) else {}
+        name, log, c = d.get("name"), d.get("log"), d.get("call")
+        if isinstance(name, str) and isinstance(log, str) and isinstance(c, dict):
+            out.append(MergeCall(name, log, cast("dict[str, object]", c)))
+    return out
+
+
+def _asks_call(a: Ask, c: MergeCall, repo: str) -> bool:
+    """Whether call ask A is about C in REPO: the same spec's log, every field it asked about
+    the same in C (as octo-feather-spec-status's asked_call matches a call)."""
+    v = a.fields.valid_for
+    about, spec = v.get("call"), Path(str(v.get("spec")))
+    return (
+        a.gate == "call"
+        and v.get("repo") == repo
+        and isinstance(about, dict)
+        and spec.name.removesuffix(".spec.html") == Path(c.log).name.removesuffix(".calls.jsonl")
+        and all(c.call.get(k) == x for k, x in cast("dict[str, object]", about).items())
+    )
+
+
+def _take_over(found: list[Ask], merge: Ask) -> None:
+    """Each call ask still open on a call MERGE offers deny for withdrawn, reason `taken over by
+    the merge ask <id>` (issue-lifecycle #gates-call-decision); the caller holds the lock."""
+    for a in found:
+        mine = a.lane == merge.lane and a.state == "open"
+        if mine and any(_asks_call(a, c, merge.effects.repo) for c in _merge_calls(merge)):
+            _withdraw(a, f"taken over by the merge ask {merge.id}")
+
+
+def raise_merge(
+    pr: int, head: str, why: list[str], evidence: list[str], calls: list[MergeCall]
+) -> Raised:
     """The merge ask of PR at HEAD (full sha), sorted to tier 3 for the reasons WHY, raised in the
     name of the supervisor of the open lane whose record has `pr = PR` (inbox #kinds, #who-raises),
     or the same ask (PR and head) already open; one open for PR at another head is withdrawn,
     replaced by the new one (inbox #ask-life). EVIDENCE: links, or paths in the PR's repo read at
-    HEAD (made links); the PR's own link goes first. DENY: each spec call the owner may deny.
-    Refused, nothing raised, with no such lane or one lacking supervisor, issue or repository."""
+    HEAD (made links); the PR's own link goes first. CALLS: the spec calls in it not denied; it
+    offers deny for each the owner has not answered on its own call ask (inbox #kind-merge), and
+    takes over each such ask still open (_take_over). Refused, nothing raised, with no such lane
+    or one lacking supervisor, issue or repository."""
     import post_merge  # noqa: PLC0415 (heavy: only a passing tier 3 merge ask raises)
 
     nothing = "no ask raised"
@@ -897,14 +949,20 @@ def raise_merge(pr: int, head: str, why: list[str], evidence: list[str], deny: l
     links += [e if re.match(r"https?://", e) else f"{web}/blob/{head}/{e}" for e in evidence]
     goal = rec.get("goal")
     title = _one_line(f"merge PR #{pr}: {goal if isinstance(goal, str) and goal else lane}")
-    choices = ["merge", "send back", "more info", *(f"deny {d}" for d in deny)]
     with _locked():
+        found = asks()[0]
+        answered = [a for a in found if a.lane == lane and a.state == "answered"]
+        deny = [c for c in calls if not any(_asks_call(a, c, repo) for a in answered)]
+        choices = ["merge", "send back", "more info", *(f"deny {c.name}" for c in deny)]
+        valid: dict[str, object] = {"pr": pr, "head": head, "repo": repo}
+        valid["calls"] = [{"name": c.name, "log": c.log, "call": c.call} for c in deny]
         earlier: list[Ask] = []
-        for a in asks()[0]:
+        for a in found:
             v = _valid(a)
             if a.state != "open" or v is None or (v.pr, v.repo) != (pr, repo):
                 continue
             if v.head.lower() == head.lower():
+                _take_over(found, a)
                 return Raised(a, new=False, pane=pane)  # the same ask raised twice is one ask
             earlier.append(a)
         at = _stamp(now())
@@ -918,7 +976,7 @@ def raise_merge(pr: int, head: str, why: list[str], evidence: list[str], deny: l
             links,
             {"choices": choices},
             at,
-            {"pr": pr, "head": head, "repo": repo},
+            valid,
         )
         aid = f"{lane}-{_taken(lane, nothing) + 1}"
         line: dict[str, object] = {"at": at, "kind": "gate", "gate": "merge", "ask": aid}
@@ -927,7 +985,9 @@ def raise_merge(pr: int, head: str, why: list[str], evidence: list[str], deny: l
         _append(lane, line)
         for a in earlier:  # one open ask per PR: the later head's
             _withdraw(a, f"replaced by {aid}")
-        return Raised(Ask(aid, lane, "merge", fields, effects), new=True, pane=pane)
+        merge = Ask(aid, lane, "merge", fields, effects)
+        _take_over(found, merge)
+        return Raised(merge, new=True, pane=pane)
 
 
 @dataclass(frozen=True)
@@ -973,18 +1033,22 @@ def choices(a: Ask) -> list[str]:
     return _strs(a.fields.expected.get("choices")) or []
 
 
-# The offered answers this inbox takes by name on a merge ask; a merge ask's deny of a call comes
-# with its own effects, more info is more_info's, a call ask's approve and deny _answer_call's.
+# The offered answers this inbox takes by name on a merge ask, and its words read as; a merge
+# ask's deny of a call is taken by name only (_answer_merge), more info is more_info's, a call
+# ask's approve and deny _answer_call's.
 TAKEN = ("merge", "send back")
 
 
 def answer_choice(aid: str, choice: str) -> Answered:
     """The owner's CHOICE, one of the answers ask AID offers (inbox #answering): refused, nothing
     recorded, from an agent's pane, once AID is not open, for a choice it does not offer or this
-    inbox does not take (TAKEN), when its PR's head cannot be read or moved since the ask (AID then
-    withdrawn, head_moved), or when the comment fails. Else, under the lock, the comment posted on
+    inbox does not take (TAKEN, or a merge ask's deny of one of its calls), when its PR's head
+    cannot be read or moved since the ask (AID then withdrawn, head_moved), or when the comment
+    fails. Else, under the lock, the comment posted on
     the lane's issue and the answer recorded; then the supervisor woken and the director told, one
-    fixed line each. More info, which every open ask offers, is more_info's (no words)."""
+    fixed line each; a merge ask's deny of a call wakes the supervisor to send the call back as
+    rework, as a deny on the call's own ask does (_call_told), and records no merge. More info,
+    which every open ask offers, is more_info's (no words)."""
     if choice.replace("-", " ") == "more info":
         return more_info(aid, "")
     _owner_only(aid)
@@ -1001,20 +1065,7 @@ def _answer_merge(aid: str, choice: str) -> Answered:
             msg = f"{aid} is a notice: octo-feather-inbox dismiss {aid}; nothing recorded"
             raise Refuse(msg)
         _call_holds(a)
-        offered = choices(a)
-        if choice not in offered and choice.replace("-", " ") in offered:
-            choice = choice.replace("-", " ")  # send-back, more-info: one shell word
-        if choice not in offered:
-            msg = f"ask {aid} offers {', '.join(offered) or 'no choice'}, not {choice!r}"
-            msg += "; nothing recorded"
-            raise Refuse(msg)
-        if choice not in TAKEN:
-            taken = " or ".join(c for c in offered if c in TAKEN) or "more info"
-            msg = (
-                f"{choice} is not taken by this inbox yet: answer {taken}; ask {aid} is still "
-                "open, nothing recorded"
-            )
-            raise Refuse(msg)
+        choice, denied = _picked(a, choice)
         v = _valid(a)
         if v is None:
             msg = f"ask {aid} names no PR and head it is valid for; nothing recorded"
@@ -1028,7 +1079,7 @@ def _answer_merge(aid: str, choice: str) -> Answered:
                 msg += "still open, nothing recorded"
             raise Refuse(msg)
         at = now()
-        link, why = _comment(a, _choice_text(a, v, choice, at))
+        link, why = _comment(a, _choice_text(a, v, choice, at) + _calls_said(a, choice))
         if why:  # the answer's one fixed thing (inbox #answering) holds the comment, or nothing
             msg = f"the comment on issue {a.effects.issue} failed ({why}); ask {aid} is still open"
             msg += ", nothing recorded"
@@ -1036,8 +1087,12 @@ def _answer_merge(aid: str, choice: str) -> Answered:
         line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
         line |= {"event": "answered", "answer": choice, "by": "owner", "via": "terminal"}
         line |= {"how": "picked", "pr": v.pr, "head": v.head, "comment": link}
+        if denied is not None:
+            line["call"] = denied.call
         _append(a.lane, line)
         a.state, a.answer = "answered", line
+    if denied is not None:  # the merge does not go: the call goes back as rework, as on its ask
+        return _call_told(a, choice, link, _rework(denied.log))
     pane, not_reached = _supervisor(a.lane)
     wake = (
         f"inbox: the owner answered ask {aid} ({a.fields.kind}: {a.fields.title}): {choice}, for "
@@ -1053,6 +1108,27 @@ def _answer_merge(aid: str, choice: str) -> Answered:
     )
     told = told or _send(director, line_d)
     return Answered(a, link, "" if not_reached else pane, not_reached, told)
+
+
+def _picked(a: Ask, choice: str) -> tuple[str, MergeCall | None]:
+    """CHOICE on open ask A as offered (send-back read as send back) and the call it denies, if
+    any; refused, nothing recorded, for a choice A does not offer or this inbox does not take."""
+    aid, offered = a.id, choices(a)
+    if choice not in offered and choice.replace("-", " ") in offered:
+        choice = choice.replace("-", " ")  # send-back, more-info: one shell word
+    if choice not in offered:
+        msg = f"ask {aid} offers {', '.join(offered) or 'no choice'}, not {choice!r}"
+        msg += "; nothing recorded"
+        raise Refuse(msg)
+    denied = next((c for c in _merge_calls(a) if choice == f"deny {c.name}"), None)
+    if choice not in TAKEN and denied is None:
+        taken = " or ".join(c for c in offered if c in TAKEN) or "more info"
+        msg = (
+            f"{choice} is not taken by this inbox yet: answer {taken}; ask {aid} is still "
+            "open, nothing recorded"
+        )
+        raise Refuse(msg)
+    return choice, denied
 
 
 def _answer_call(aid: str, choice: str) -> Answered:
@@ -1109,11 +1185,30 @@ def _answer_call(aid: str, choice: str) -> Answered:
     act = (
         f"his approval {link} is the call's ruling; {linked}"
         if choice == "approve"
-        else "send the call back as rework: revert its spec edit and set its `denied` field "
-        f'({{"at": ..., "note": ...}}) in {spec.with_suffix("").with_suffix(".calls.jsonl")} '
-        "(issue-lifecycle #gates-call-decision)"
+        else _rework(str(spec.with_suffix("").with_suffix(".calls.jsonl")))
     )
     return _call_told(a, choice, link, act)
+
+
+def _rework(log: str) -> str:
+    """What the supervisor does on the owner's deny of a call in call log LOG."""
+    return (
+        "send the call back as rework: revert its spec edit and set its `denied` field "
+        f'({{"at": ..., "note": ...}}) in {log} (issue-lifecycle #gates-call-decision)'
+    )
+
+
+def _calls_said(a: Ask, choice: str) -> str:
+    """What the comment of merge ask A's answer CHOICE says of its calls, each as logged (the form
+    of a call ask's answer, _answer_call): merge, an `Approves call:` line for every call it
+    offers deny for (the owner's merge approves every call not denied: issue-lifecycle
+    #gates-call-decision); its deny of a call, that call's `Denies call:` line; else ""."""
+    calls = _merge_calls(a)
+    if choice == "merge" and calls:
+        ss = _spec_status()
+        return "\n" + "".join(f"{ss.APPROVES}{ss.as_logged(c.call)}\n" for c in calls)
+    denied = [c for c in calls if choice == f"deny {c.name}"]
+    return f"\nDenies call: {_spec_status().as_logged(denied[0].call)}\n" if denied else ""
 
 
 def _call_told(a: Ask, choice: str, link: str, act: str) -> Answered:
@@ -1468,7 +1563,7 @@ def read(aid: str, choice: str) -> Read:
                 msg += f"still open, {nothing}"
             raise Refuse(msg)
         words, at = str(a.replies[-1].get("says")), now()
-        link, why = _comment(a, _read_text(a, v, choice, words, at))
+        link, why = _comment(a, _read_text(a, v, choice, words, at) + _calls_said(a, choice))
         if why:
             msg = f"the comment on issue {a.effects.issue} failed ({why}); ask {aid} is still open"
             msg += f", {nothing}"
