@@ -6,8 +6,13 @@ from collections.abc import Callable
 
 import pytest
 from lane_merge_calls import (
+    call_added,
     call_approved_changed,
     call_approved_tier,
+    call_ask_into_merge,
+    call_listed,
+    merge_ask_deny,
+    merge_ask_merge,
     ruling_other_form,
     tier_adds,
     tier_clarify,
@@ -29,6 +34,16 @@ def test_verdict_ruling_other_form(case: Case) -> None:
 @pytest.mark.criterion("issue-lifecycle#acceptance-tier-clarify", source=SOURCE)
 def test_merge_tier_clarify(case: Case) -> None:
     case(tier_clarify)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-call-listed", source=SOURCE)
+def test_call_listed(case: Case) -> None:
+    case(call_listed)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-call-added", source=SOURCE)
+def test_call_added(case: Case) -> None:
+    case(call_added)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-tier-adds", source=SOURCE)
@@ -67,3 +82,16 @@ def test_call_approved_tier(case: Case) -> None:
 
 def test_call_approved_changed(case: Case) -> None:
     case(call_approved_changed)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-call-ask-into-merge", source=SOURCE)
+def test_call_ask_into_merge(case: Case) -> None:
+    case(call_ask_into_merge)
+
+
+def test_merge_ask_deny(case: Case) -> None:
+    case(merge_ask_deny)
+
+
+def test_merge_ask_merge(case: Case) -> None:
+    case(merge_ask_merge)

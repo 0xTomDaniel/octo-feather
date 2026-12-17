@@ -127,5 +127,46 @@
    "exit": 0,
    "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the changed case on PR #113: octo-feather-inbox answer gh98-1 approve, the call's what edited after, then octo-feather-lane merge-ask 113 (lane_merge_calls.py call_approved_changed, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
   }
+ ],
+ "taken_listed": [
+  {
+   "request": "pr view 22 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"382aee818332718417cdb62b3f856e7a8be3c0c2\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: lane gh1780-1792 call ask taken over by the tier 3 merge ask (#1792), scratch world: tests/gate/kit/lane_merge_calls.py, group taken_listed; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
+ ],
+ "taken_denied": [
+  {
+   "request": "pr view 22 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"382aee818332718417cdb62b3f856e7a8be3c0c2\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: lane gh1780-1792 call ask taken over by the tier 3 merge ask (#1792), scratch world: tests/gate/kit/lane_merge_calls.py, group taken_denied; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner answer (2026-12-17 12:00 UTC, in the terminal), to ask gh1255-2, the merge ask of lane gh1255, on PR #22 (https://github.com/0xTomDaniel/octo-feather-realcase/pull/22) at head 382aee818332718417cdb62b3f856e7a8be3c0c2:\\n\\n> deny spec call demo 2026-11-24T22:35:47Z adds acceptance-d\\n\\nRecorded with `octo-feather-inbox answer`.\\n\\nDenies call: {\\\"anchors\\\": [\\\"acceptance-d\\\"], \\\"at\\\": \\\"2026-11-24T22:35:47Z\\\", \\\"criteria\\\": [\\\"acceptance-d\\\"], \\\"evidence\\\": \\\"a recorded case of the merge ask's tier (octo-feather #1258)\\\", \\\"kind\\\": \\\"adds\\\", \\\"lane\\\": \\\"gh1255\\\", \\\"passes_as_written\\\": false, \\\"role\\\": \\\"supervisor\\\", \\\"what\\\": \\\"adds acceptance-d\\\", \\\"why\\\": \\\"the realcase recording for #1258\\\"}\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7804214636\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: lane gh1780-1792 call ask taken over by the tier 3 merge ask (#1792), scratch world: tests/gate/kit/lane_merge_calls.py, group taken_denied; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
+ ],
+ "taken_merged": [
+  {
+   "request": "pr view 22 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"382aee818332718417cdb62b3f856e7a8be3c0c2\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: lane gh1780-1792 call ask taken over by the tier 3 merge ask (#1792), scratch world: tests/gate/kit/lane_merge_calls.py, group taken_merged; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner answer (2026-12-17 12:00 UTC, in the terminal), to ask gh1255-2, the merge ask of lane gh1255, on PR #22 (https://github.com/0xTomDaniel/octo-feather-realcase/pull/22) at head 382aee818332718417cdb62b3f856e7a8be3c0c2:\\n\\n> merge\\n\\nRecorded with `octo-feather-inbox answer`.\\n\\nApproves call: {\\\"anchors\\\": [\\\"acceptance-d\\\"], \\\"at\\\": \\\"2026-11-24T22:35:47Z\\\", \\\"criteria\\\": [\\\"acceptance-d\\\"], \\\"evidence\\\": \\\"a recorded case of the merge ask's tier (octo-feather #1258)\\\", \\\"kind\\\": \\\"adds\\\", \\\"lane\\\": \\\"gh1255\\\", \\\"passes_as_written\\\": false, \\\"role\\\": \\\"supervisor\\\", \\\"what\\\": \\\"adds acceptance-d\\\", \\\"why\\\": \\\"the realcase recording for #1258\\\"}\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7804216173\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: lane gh1780-1792 call ask taken over by the tier 3 merge ask (#1792), scratch world: tests/gate/kit/lane_merge_calls.py, group taken_merged; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
  ]
 }
