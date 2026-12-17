@@ -38,9 +38,10 @@ merge at J (owner_answer.py).
 Recorded (2026-12-17) by this file's own run (testkit/recorder.py): OCTO_FEATHER_RECORD set, and
 OCTO_FEATHER_RECORD_AT a command run before each merge with the head's sha, the scratch repo, the
 lane's branch and PR, which force-pushes that head to the branch, waits until the PR reads it and
-its checks completed. Order: resolution_refused (m1 to m4), resolution_carry (m), repin (p2, p),
-lane_merge (l2, l); then `recorder.py <TAPES> <group> <log> <about>` per group; then BUNDLE,
-`git bundle create` of BASE-m, BASE-p and BASE-l fetched from the realcase. Before it, by hand
+its checks completed. Order: m1 to m4 in one run (since split into resolution_refused and
+resolution_refused_ci), resolution_carry (m), repin (p2, p), lane_merge (l2, l); then `recorder.py
+<TAPES> <group> <log> <about>` per group; then BUNDLE, `git bundle create` of BASE-m, BASE-p and
+BASE-l fetched from the realcase. Before it, by hand
 with gh and git: the bases and branches pushed, #84 and #85 (closed by #1607's recording) reopened
 at their last heads, #106, #107 and #109 opened, every body set to BODY, the lanes' issues opened,
 M's verdict comment copied from #84 to #109. A first try at m merged #84 into BASE, whose workflow
@@ -241,7 +242,8 @@ class World:
     worktree, the lane records, the director's and supervisors' panes (Herdr's stand-in), a scratch
     kit install, and each lane's owner's answer merge at J on record."""
 
-    def __init__(self, s: Scratch) -> None:
+    def __init__(self, s: Scratch, *answered_on: str) -> None:
+        """ANSWERED_ON: the lanes whose owner's answer at J is set up (each an inbox run)."""
         self.s, self.r, self.wt = s, s.root / "repo", s.root / "wt"
         unroute(s)
         self.recording = recorder.use(s)
@@ -293,6 +295,7 @@ class World:
         self.aid = {
             name: answered(s, self.st, name, pr, issue, self.h["j"], REPO, WHY)
             for name, (pr, issue, *_) in LANES.items()
+            if name in answered_on
         }
 
     def merge(self, want: int, name: str, at: str) -> Ran:
@@ -356,7 +359,7 @@ def resolution_carry(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-guard-resolution-carry: `merge 84 M`, the owner's answer
     at J on record: it goes ahead, its proof naming the merge M and its resolution's clear
     verdict."""
-    w = World(s)
+    w = World(s, "gh1611")
     line = w.carried("gh1611", "m")
     m = w.h["m"][:12]
     assert f"resolution of merge {m} (" in line, line
@@ -372,24 +375,34 @@ M1_LINES = (
 )
 
 
-def resolution_refused(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-merge-guard-resolution-refused: `merge 84 M1` (a line changed
-    outside the conflict, named with its commit, file, numbers and text), `merge 84 M2` (no review
-    of its resolution), `merge 85 M3` (CI red) and `merge 84 M4` (a spec call added), the owner's
-    answer at J on record: each refused, naming the merge and that condition alone, its PR open,
-    the merge ask at that head raised in the owner's inbox."""
-    w = World(s)
-    for at, n, what in (
-        ("m1", 1, f"`git show --remerge-diff {w.h['m1'][:12]}`: {M1_LINES}"),
-        ("m2", 2, "no clear review of its resolution"),
-        ("m3", 3, "CI not green on"),
-        ("m4", 4, "spec call demo"),
-    ):
+def refusals(w: World, *ats: str) -> None:
+    """The merges at ATS (of M1 to M4) each refused, naming the merge and the one condition it
+    fails (CONDITIONS), its PR open, the merge ask at that head raised in the owner's inbox."""
+    for at in ats:
+        n, what = CONDITIONS[at]
+        what = what.replace("<m1>", w.h["m1"][:12])
         name = "gh1608" if at == "m3" else "gh1607"
         err = w.refused(name, at, f"resolved main merge {w.h[at][:12]} ", f"condition {n} fails: ")
         assert what in err, (what, err)
         others = [k for k in (1, 2, 3, 4) if k != n and f"condition {k} fails" in err]
         assert not others, (at, others, err)
+
+
+CONDITIONS = {
+    "m1": (1, f"`git show --remerge-diff <m1>`: {M1_LINES}"),
+    "m2": (2, "no clear review of its resolution"),
+    "m3": (3, "CI not green on"),
+    "m4": (4, "spec call demo"),
+}
+
+
+def resolution_refused(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-merge-guard-resolution-refused: `merge 84 M1` (a line changed
+    outside the conflict, named with its commit, file, numbers and text), `merge 84 M2` (no review
+    of its resolution) and `merge 84 M4` (a spec call added), the owner's answer at J on record:
+    each refused (refusals), each ask raised withdrawing the one before it."""
+    w = World(s, "gh1607")
+    refusals(w, "m1", "m2", "m4")
     # one open ask per PR: each raised at a later head of PR #84 withdrew the one before it
     for aid in ("gh1607-2", "gh1607-3"):
         shown = s.run([kit("octo-feather-inbox"), "show", aid]).out
@@ -400,11 +413,17 @@ def resolution_refused(s: Scratch) -> None:
     assert f"at {w.h['j'][:12]} does not carry: resolved main merge {w.h['m4'][:12]} " in shown
 
 
+def resolution_refused_ci(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-merge-guard-resolution-refused: `merge 85 M3` (CI red), the
+    owner's answer at J on record: refused (refusals)."""
+    refusals(World(s, "gh1608"), "m3")
+
+
 def repin(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-guard-repin: `merge <P's PR> P2`, the owner's answer at J
     on record: refused naming P2 and its covers; then `merge <P's PR> P`: it goes ahead, its proof
     naming the repin P."""
-    w = World(s)
+    w = World(s, "gh1609")
     p2 = w.h["p2"][:12]
     w.refused("gh1609", "p2", f"commit {p2} ", "demo 'demo#acceptance-a' changes covers")
     line = w.carried("gh1609", "p")
@@ -416,7 +435,7 @@ def lane_merge(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-guard-lane-merge: `merge <L's PR> L2`, the owner's answer at
     J on record: refused naming the worker's commit X; then `merge <L's PR> L`: it goes ahead, its
     proof naming the worker's merge of main W1 and the merges W2 and L."""
-    w = World(s)
+    w = World(s, "gh1610")
     h = {k: v[:12] for k, v in w.h.items()}
     w.refused("gh1610", "l2", f"commit {h['x']} 'feat: worker code'")
     line = w.carried("gh1610", "l")
@@ -426,4 +445,4 @@ def lane_merge(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(resolution_carry, resolution_refused, repin, lane_merge)
+    main(resolution_carry, resolution_refused, resolution_refused_ci, repin, lane_merge)

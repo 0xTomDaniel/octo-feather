@@ -5,7 +5,13 @@ with the criterion it proves, its source that file (quality #qc-capture)."""
 from collections.abc import Callable
 
 import pytest
-from lane_relay_carry import lane_merge, repin, resolution_carry, resolution_refused
+from lane_relay_carry import (
+    lane_merge,
+    repin,
+    resolution_carry,
+    resolution_refused,
+    resolution_refused_ci,
+)
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/lane_relay_carry.py"
@@ -19,6 +25,11 @@ def test_owner_resolution_carry(case: Case) -> None:
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-resolution-refused", source=SOURCE)
 def test_owner_resolution_refused(case: Case) -> None:
     case(resolution_refused)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-resolution-refused", source=SOURCE)
+def test_owner_resolution_refused_ci(case: Case) -> None:
+    case(resolution_refused_ci)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-repin", source=SOURCE)
