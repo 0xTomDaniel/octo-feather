@@ -27,6 +27,16 @@ A notice (gate `notice`, kind notice: inbox #kinds) is an ask nobody waits on: `
 does nothing more than close it (inbox #ask-life), so its effects hold only the repository.
 Raised by the command that logs what it is about, under the lock with that write (`notices`).
 
+A call ask (gate `call`, kind approval: inbox #kind-call-weakens) is raised the same way, by the
+call logger with the call (`notices`, its raiser's `call`): a spec call that adds or weakens and
+links no ruling of the owner, offering approve, deny and more info. It is `valid_for` that call
+(its identity), in the spec at an absolute path, its anchors' text there read at the raise
+(spec_anchors), and the lane's repository. Checked at every list and answer as a merge ask's head
+(head_moved): the spec unread, a list marks it `call not checked`, an answer is refused, nothing
+recorded; the text changed, one ask for the call as it now reads is raised and the old one
+withdrawn, reason `changed` (inbox #ask-life), so a list shows only the new one and an answer on
+the old one is refused saying the call changed.
+
 Messages on an open ask (inbox #ask-life, #answering; issue 1676) are `replied` lines, each with
 `by` (owner or supervisor), `how` and `says` (the text). The owner's `more info` (words optional)
 leaves the ask waiting for its supervisor's explanation; the owner's `words` on an ask that is no
@@ -44,7 +54,9 @@ raise_review's.
 
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
 `find(asks, id)`, `choices(ask)`, `head_moved(ask)`, `raise_question(...)`, `raise_review(...)`,
-`raise_merge(...)`, `notices(lane, ...)`, `answer_words(...)`, `answer_choice(...)`,
+`raise_merge(...)`, `notices(lane, ...)` (call asks too: `Call`), `listed()` (the
+open asks each checked, as a list shows them), `about(ask)` (what an ask was asked about),
+`answer_words(...)`, `answer_choice(...)`,
 `answer_ruling(...)` (the director's ruling read as merge), `merge_answers(lane, pr)` (the
 answers merge the merge command proves a tier 3 merge by), `dismiss(id)`,
 `more_info(id, words)`, `explain(id, text)`, `reply(id, text)`, `read(id, answer)`, `now()` (the
@@ -64,7 +76,8 @@ import fcntl
 import os
 import re
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, cast
+from pathlib import Path
+from typing import TYPE_CHECKING, Protocol, cast
 
 import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-party
 import tracker_calls
@@ -78,6 +91,8 @@ LOG = ".handoffs.jsonl"
 ASSETS = KIT / ".agents" / "skills" / "herdr-comms" / "assets"  # this kit's herdr-say
 # A client lists approvals above questions above notices (inbox #ask).
 KIND_ORDER = {"approval": 0, "question": 1, "notice": 2}
+# What a call ask offers (inbox #kind-call-weakens).
+CALL_CHOICES = ["approve", "deny", "more info"]
 # Only the owner answers an ask (inbox #answering). This is a check on a declaration, a stopgap
 # (docs/adr/0008), never proof: an agent's pane declares itself (herdr-spawn sets OCTO_FEATHER_ROLE,
 # Pi sets PI_CODING_AGENT), and a process that unsets both passes. It guards an agent's mistake, as
@@ -99,7 +114,8 @@ class Fields:
     evidence: list[str]
     expected: dict[str, object]
     raised_at: str
-    valid_for: dict[str, object] = field(default_factory=dict)  # a merge ask's {pr, head, repo}
+    # a merge ask's {pr, head, repo}; a call ask's {call, spec, anchors, text, repo}
+    valid_for: dict[str, object] = field(default_factory=dict)
 
     def json(self) -> dict[str, object]:
         return {
@@ -345,17 +361,8 @@ def _raise(lane: str, rec: dict[str, object], r: Raise) -> Raised:
     """R's ask for LANE (its open record REC) in the name of its supervisor, raised under the
     lock, or the same ask (gate, title and expected answer) already open."""
     nothing = f"no {r.gate} raised"
-    got = {k: rec.get(k) for k in ("supervisor", "issue", "repository")}
-    miss = [k for k, v in got.items() if not isinstance(v, str) or not v]
-    if miss:
-        msg = f"lane record {lane}.toml has no {', '.join(miss)} (comms #lane-record); {nothing}"
-        raise Refuse(msg)
-    title, pane = _one_line(r.title), str(got["supervisor"])
-    effects = Effects(
-        tracker_calls.tracker_skill(Refuse),
-        tracker_calls.parent_key(str(got["issue"]), err=Refuse),
-        str(got["repository"]),
-    )
+    effects = _effects(lane, rec, nothing)
+    title, pane = _one_line(r.title), str(rec["supervisor"])
     with _locked():
         found, _ = asks()
         mine = [a for a in found if a.lane == lane]
@@ -376,20 +383,159 @@ def _raise(lane: str, rec: dict[str, object], r: Raise) -> Raised:
         return Raised(Ask(aid, lane, r.gate, fields, effects), new=True, pane=pane)
 
 
+class Raiser(Protocol):
+    """notices' raiser: a notice, or with CALL a call ask."""
+
+    def __call__(
+        self, title: str, why: list[str], evidence: list[str], call: Call | None = None
+    ) -> Raised: ...
+
+
+@dataclass(frozen=True)
+class Call:
+    """What a call ask is about: the CALL (its identity), in the spec at absolute path SPEC, on
+    the ANCHORS whose text it is valid for."""
+
+    call: dict[str, object]
+    spec: str
+    anchors: list[str]
+
+
+def _effects(lane: str, rec: dict[str, object], nothing: str) -> Effects:
+    """What an answer's effects need, from LANE's open record REC (and this checkout's tracker
+    skill); refused, saying NOTHING, when it lacks supervisor, issue or repository."""
+    got = {k: rec.get(k) for k in ("supervisor", "issue", "repository")}
+    miss = [k for k, v in got.items() if not isinstance(v, str) or not v]
+    if miss:
+        msg = f"lane record {lane}.toml has no {', '.join(miss)} (comms #lane-record); {nothing}"
+        raise Refuse(msg)
+    return Effects(
+        tracker_calls.tracker_skill(Refuse),
+        tracker_calls.parent_key(str(got["issue"]), err=Refuse),
+        str(got["repository"]),
+    )
+
+
+def _call_text(spec: str, anchors: list[str]) -> tuple[dict[str, str] | None, str]:
+    """Each of ANCHORS' text in SPEC now (spec_anchors; "" for one not there): (text, ""), or
+    (None, why unread)."""
+    from spec_anchors import anchors as read_anchors  # noqa: PLC0415 (only a call ask reads a spec)
+
+    try:
+        now_at = read_anchors(Path(spec).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as e:
+        return None, f"{spec} unread ({type(e).__name__})"
+    return {k: now_at.get(k, "") for k in anchors}, ""
+
+
+def _raise_line(lane: str, gate: str, fields: Fields, effects: Effects, nothing: str) -> Ask:
+    """LANE's ask of GATE with FIELDS and EFFECTS raised by the kit; the caller holds the lock."""
+    aid = f"{lane}-{_taken(lane, nothing) + 1}"
+    line: dict[str, object] = {"at": fields.raised_at, "kind": "gate", "gate": gate, "ask": aid}
+    line |= {"event": "raised", "answer": "", "by": "kit", "fields": fields.json()}
+    line["effects"] = {"tracker": effects.tracker, "issue": effects.issue, "repo": effects.repo}
+    _append(lane, line)
+    return Ask(aid, lane, gate, fields, effects)
+
+
+def _raise_call(lane: str, effects: Effects, r: Raise, c: Call, nothing: str) -> Raised:
+    """The call ask R about C for LANE, raised (the caller holds the lock), or the one open for
+    that call; refused, saying NOTHING, when C's spec cannot be read."""
+    text, why = _call_text(c.spec, c.anchors)
+    if text is None:
+        msg = f"{why}; {nothing}"
+        raise Refuse(msg)
+    for a in asks()[0]:
+        v = a.fields.valid_for
+        if (
+            a.state == "open"
+            and a.gate == "call"
+            and (v.get("call"), v.get("repo"))
+            == (
+                c.call,
+                effects.repo,
+            )
+        ):
+            return Raised(a, new=False, pane="")  # the same ask raised twice is one ask
+    valid: dict[str, object] = {"call": c.call, "spec": c.spec, "anchors": c.anchors}
+    valid |= {"text": text, "repo": effects.repo}
+    expected: dict[str, object] = {"choices": CALL_CHOICES}
+    fields = Fields(
+        r.kind,
+        effects.repo,
+        lane,
+        [lane],
+        r.title,
+        r.why,
+        r.evidence,
+        expected,
+        _stamp(now()),
+        valid,
+    )
+    return Raised(_raise_line(lane, r.gate, fields, effects, nothing), new=True, pane="")
+
+
+def _call_moved(a: Ask) -> str:
+    """head_moved's check of open call ask A, the caller holding the lock: "" when its anchors
+    read as at the raise; `call not checked (<why>)` with the spec unread, A left open; else one
+    ask for the call as it now reads raised, A withdrawn, reason `changed`, and `call changed
+    since the ask (now ask <id>)`."""
+    v = a.fields.valid_for
+    spec, anchors, then = v.get("spec"), _strs(v.get("anchors")), v.get("text")
+    if not isinstance(spec, str) or anchors is None or not isinstance(then, dict):
+        return "call not checked (its ask names no spec text)"
+    text, why = _call_text(spec, anchors)
+    if text is None:
+        return f"call not checked ({why})"
+    if text == then:
+        return ""
+    f = a.fields
+    fields = Fields(
+        f.kind,
+        f.factory,
+        f.waits,
+        f.blocks,
+        f.title,
+        f.why,
+        f.evidence,
+        f.expected,
+        _stamp(now()),
+        v | {"text": text},
+    )
+    new = _raise_line(a.lane, a.gate, fields, a.effects, "the call's ask not replaced")
+    _withdraw(a, "changed", replaced_by=new.id)
+    return f"call changed since the ask (now ask {new.id})"
+
+
 @contextlib.contextmanager
-def notices(lane: str, nothing: str) -> Generator[Callable[[str, list[str], list[str]], Raised]]:
+def notices(lane: str, nothing: str) -> Generator[Raiser]:
     """Notices about LANE's work (inbox #kinds): LANE's open record read first, refused saying
     NOTHING when absent or naming no repository, so the caller writes nothing either; then, under
     the inbox lock, the caller writes what the notices are about and raises each with the function
-    yielded, f(title, why, evidence) (title one line); the same notice still open is one."""
+    yielded, f(title, why, evidence) (title one line); the same notice still open is one. A call
+    ask is raised with f(title, why, evidence, call): its first one reads what its answer's effects
+    need (_effects), refused saying NOTHING, before it writes, when the record lacks them; so a
+    caller raising one raises it before what it writes."""
     rec = _lane_record(lane, nothing)
     repo = rec.get("repository")
     if not isinstance(repo, str) or not repo:
         msg = f"lane record {lane}.toml has no repository (comms #lane-record); {nothing}"
         raise Refuse(msg)
+    read: list[Effects] = []  # the call asks' effects, read once, at the first
 
-    def raise_one(title: str, why: list[str], evidence: list[str]) -> Raised:
+    def raise_one(
+        title: str, why: list[str], evidence: list[str], call: Call | None = None
+    ) -> Raised:
         title = _one_line(title)
+        if call is not None:
+            read[:] = read or [_effects(lane, rec, nothing)]
+            return _raise_call(
+                lane,
+                read[0],
+                Raise("call", "approval", "kit", {}, title, why, evidence),
+                call,
+                nothing,
+            )
         found, _ = asks()
         for a in found:
             if (
@@ -601,11 +747,21 @@ def _valid(a: Ask) -> Valid | None:
     return None
 
 
+def listed() -> tuple[list[tuple[Ask, str]], list[str]]:
+    """The open asks in list order (waiting), each with its mark from head_moved, and asks()'
+    notes: every open ask checked first, so one whose subject changed is withdrawn and left out and
+    a call ask's replacement listed in its place (inbox #ask-life: at the latest when listed)."""
+    marks = {a.id: head_moved(a) for a in waiting(asks()[0])}
+    found, notes = asks()
+    return [(a, marks.get(a.id, "")) for a in waiting(found)], notes
+
+
 def head_moved(a: Ask) -> str:
     """For an open ask valid for a PR at a head, checked against the PR now, under the lock: ""
     when the PR is still at that head; `head not checked (<why>)` with the forge unread, A left
     open; `head moved since the ask (now <sha12>)`, A then withdrawn, reason `head moved` (inbox
-    #ask-life). "" for an ask valid for no head, or no longer open."""
+    #ask-life). "" for an ask valid for no head, or no longer open. A call ask is checked against
+    its spec text instead (_call_moved)."""
     with _locked():
         now_a = find(asks()[0], a.id)
         if now_a.state != "open":
@@ -616,6 +772,8 @@ def head_moved(a: Ask) -> str:
 
 def _moved(a: Ask) -> str:
     """head_moved's check of open ask A, the caller holding the lock."""
+    if a.gate == "call":
+        return _call_moved(a)
     v = _valid(a)
     if v is None:
         return ""
@@ -627,6 +785,38 @@ def _moved(a: Ask) -> str:
         _withdraw(a, "head moved", now=now_at)
         return f"head moved since the ask (now {now_at[:12]})"
     return ""
+
+
+def _call_holds(a: Ask) -> None:
+    """For open call ask A, the caller holding the lock: refused, the answer not recorded, when its
+    call's text changed since the ask (A then withdrawn, _call_moved) or cannot be read (A left
+    open): an answer checks the call itself (inbox #answering). Nothing for another ask."""
+    changed = _moved(a) if a.gate == "call" else ""
+    if changed:
+        msg = f"ask {a.id}: {changed}; ask {a.id} is "
+        if a.state == "withdrawn":
+            msg += "withdrawn (changed), the answer not recorded"
+        else:
+            msg += "still open, nothing recorded"
+        raise Refuse(msg)
+
+
+def about(a: Ask) -> list[str]:
+    """What ask A was asked about, as `show` prints it: a merge ask's PR and head; a call ask's
+    call and each of its anchors' spec text then (spec_anchors' content, its tags dropped)."""
+    v = a.fields.valid_for
+    text, c = v.get("text"), v.get("call")
+    if a.gate == "call" and isinstance(text, dict) and isinstance(c, dict):
+        text, c = cast("dict[str, object]", text), cast("dict[str, object]", c)
+        call = f"the {c.get('kind')} call of lane {c.get('lane')} at {c.get('at')}"
+        lines = [f"asked about: {call} in {v.get('spec')}, its spec text then:"]
+        for k, t in text.items():
+            words = _one_line(re.sub(r"<[^>]*>", " ", str(t)))
+            lines.append(f"  {k}: {words or '(not in the spec)'}")
+        return lines
+    if v:
+        return [f"asked about: PR #{v.get('pr')} at head {v.get('head')} ({v.get('repo')})"]
+    return []
 
 
 def withdraw(aid: str, reason: str) -> Ask:
@@ -770,6 +960,7 @@ def answer_choice(aid: str, choice: str) -> Answered:
         if a.gate == "notice":
             msg = f"{aid} is a notice: octo-feather-inbox dismiss {aid}; nothing recorded"
             raise Refuse(msg)
+        _call_holds(a)
         offered = choices(a)
         if choice not in offered and choice.replace("-", " ") in offered:
             choice = choice.replace("-", " ")  # send-back, more-info: one shell word
@@ -778,8 +969,11 @@ def answer_choice(aid: str, choice: str) -> Answered:
             msg += "; nothing recorded"
             raise Refuse(msg)
         if choice not in TAKEN:
-            msg = f"{choice} is not taken by this inbox yet: answer {' or '.join(TAKEN)}"
-            msg += f"; ask {aid} is still open, nothing recorded"
+            taken = " or ".join(c for c in offered if c in TAKEN) or "more info"
+            msg = (
+                f"{choice} is not taken by this inbox yet: answer {taken}; ask {aid} is still "
+                "open, nothing recorded"
+            )
             raise Refuse(msg)
         v = _valid(a)
         if v is None:
