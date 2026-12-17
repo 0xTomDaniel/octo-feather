@@ -19,8 +19,8 @@
     "acceptance-judge-advisory": {
       "status": "built",
       "pr": 1720,
-      "record": "20261217T183551Z-6c571ddc",
-      "commit": "d1fcc5bcc7879fc889a56f7c03cbcf80ba6f7467",
+      "record": "20261217T192637Z-cdf9596f",
+      "commit": "07c265904a09679235cf0c43b28a267332a1a121",
       "tests": [
         "tests/gate/kit/lane_judge.py"
       ]
