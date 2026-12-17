@@ -34,14 +34,8 @@
       ]
     },
     "acceptance-spec-pr-artifacts": {
-      "status": "built",
-      "pr": 1475,
-      "record": "20261216T175803Z-d0f6c586",
-      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
-      "tests": [
-        "tests/gate/kit/owner_field.py",
-        "tests/gate/kit/spec_pr.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-merge-mode": {
       "status": "built",
@@ -80,31 +74,16 @@
       ]
     },
     "acceptance-qc-compare": {
-      "status": "built",
-      "pr": 1501,
-      "record": "20261216T015432Z-590aff76",
-      "commit": "9e33bcc9f01a1d56595825075618f692d3426ab4",
-      "tests": [
-        "tests/gate/kit/qc_prototype_compare.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-qc-compare-within": {
-      "status": "built",
-      "pr": 1501,
-      "record": "20261216T015432Z-b235f7ed",
-      "commit": "9e33bcc9f01a1d56595825075618f692d3426ab4",
-      "tests": [
-        "tests/gate/kit/qc_prototype_compare.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-interface-call": {
-      "status": "built",
-      "pr": 1501,
-      "record": "20261216T015433Z-2621a10c",
-      "commit": "9e33bcc9f01a1d56595825075618f692d3426ab4",
-      "tests": [
-        "tests/gate/kit/prototype_call.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-disposable-findings": {
       "status": "built",
@@ -164,13 +143,8 @@
       "tests": []
     },
     "acceptance-build-context": {
-      "status": "built",
-      "pr": 1475,
-      "record": "20261216T175808Z-3a612b66",
-      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
-      "tests": [
-        "tests/gate/kit/lane_start.py"
-      ]
+      "status": "planned",
+      "pr": null
     }
   }
 }
