@@ -62,6 +62,15 @@ waits too, the big one's need held; the hold let go, the big one starts first, t
 only once the big one ends; no notice. Then, its wait bound 2 s: the big one waits behind the
 hold past its bound and is not refused (it would fit once the hold ends): the director is told
 once, that it waits past the bound; the hold let go, it starts.
+handed (#1796 review): over the same kernel, an implementer spawn admitted through `agent --role`
+(need 500.0 MB) reserves its need in `need --role implementer` (exit 75); its pane's agent scope
+made, no role written yet (the window before adopt writes it), the spawn still reserves it, the
+scope named as reserving nothing; its role and start time written, the scope reserves 490.0 MB
+(its need less its 10 MiB memory.current) and the spawn's own line is gone.
+noticed (#1796 review): over the same kernel, two runs of one lane, each need 1000 MiB over the
+MemAvailable of 800 MiB, start at once; the director's herdr-say (the kit's) held on a fifo until
+both waits have begun: the director is told once of the shortage, the other start logging it not
+told, its lane told of that cause already.
 Each start's CMD says `started` and blocks reading a fifo of its own the test writes to let it
 end: the test reads each start's output as it comes (select, no clock), never sleeps.
 """
@@ -302,9 +311,8 @@ def reckoned(s: Scratch) -> None:
     cmd = memory_kit(s)
     memory_line(s, "hold", 400 * MIB)
     agent_line(s, cmd, "implementer", "w1:p8", 400 * MIB)
+    pre = kernel(s, 1200)
     k = s.root / "kernel"
-    k.mkdir()
-    (k / "meminfo").write_text(f"MemAvailable:   {1200 * 1024} kB\n")
     run = k / "cgroup" / "user.slice" / "octo-feather-run-hold-0123abcd.scope"
     agent = k / "cgroup" / "user.slice" / "octo-feather-agent-w1:p7-89abcdef.scope"
     other = k / "cgroup" / "user.slice" / "session-1.scope"
@@ -313,12 +321,7 @@ def reckoned(s: Scratch) -> None:
         (d / "memory.current").write_text(f"{current}\n")
     for attr, v in (("role", "implementer"), ("name", "implementer-a")):
         os.setxattr(agent, f"user.octo-feather.{attr}", v.encode())
-    bind = (
-        'mount --bind "$1/meminfo" /proc/meminfo && mount --bind "$1/cgroup" /sys/fs/cgroup'
-        ' && shift && exec "$@"'
-    )
-    unshare = shutil.which("unshare", path="/usr/bin:/bin") or "unshare"
-    need = [unshare, "-Urm", "sh", "-c", bind, "sh", str(k), cmd, "need", "--role", "implementer"]
+    need = [*pre, cmd, "need", "--role", "implementer"]
     reckoning = (
         "available: {} = MemAvailable (/proc/meminfo) 1.2 GB - {} reserved by {} starting or"
         " running (each max(0, its need - its memory.current)):"
@@ -760,6 +763,77 @@ def ordered(s: Scratch) -> None:
     ), calls
 
 
+def handed(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    agent_line(s, cmd, "implementer", "w1:p8", 400 * MIB)  # its need 500.0 MB
+    pre = kernel(s, 800)
+    unit = test_unit()
+    spawn = [cmd, "agent", "s-1", "--pane", "w1:p5", "--role", "implementer"]
+    try:
+        s.run(scoped(unit, *pre, *spawn))
+    finally:
+        stop(f"/{unit}")
+    need = [*pre, cmd, "need", "--role", "implementer"]
+    spawned = (
+        r"^ +500\.0 MB  a spawn of role implementer \(session s-1, pane w1:p5, pid \d+\): need"
+    )
+    before = s.run(need, want=75).out
+    assert re.search(spawned, before, re.MULTILINE), before
+
+    # Its pane's scope made, its role not yet written (adopt writes it after): it reserves nothing.
+    scope = s.root / "kernel" / "cgroup" / "user.slice" / "octo-feather-agent-w1:p5-0123abcd.scope"
+    scope.mkdir(parents=True)
+    (scope / "memory.current").write_text(f"{10 * MIB}\n")
+    gap = s.run(need, want=75).out  # 0 were the spawn's reservation dropped with nothing for it
+    show(f"$ octo-feather-scratch need --role implementer (its scope, no role yet)\n{gap}")
+    assert re.search(spawned, gap, re.MULTILINE), gap
+    assert "reserve nothing, no role written (adopted before #1621): agent w1:p5" in gap, gap
+
+    os.setxattr(scope, "user.octo-feather.role", b"implementer")
+    os.setxattr(scope, "user.octo-feather.started", str(int(time.time())).encode())
+    held = s.run(need, want=75).out
+    show(f"$ octo-feather-scratch need --role implementer (its role written)\n{held}")
+    assert not re.search(spawned, held, re.MULTILINE), f"reserved twice:\n{held}"
+    assert re.search(
+        r"^ +490\.0 MB  agent w1:p5 \(implementer\): need 500\.0 MB, memory\.current 10\.0 MB;"
+        r" starting: ",
+        held,
+        re.MULTILINE,
+    ), held
+
+
+def noticed(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    told = director(s)
+    gate = s.root / "say-gate"
+    os.mkfifo(gate)
+    say = s.bin / "herdr-say"  # the kit's, each call held on GATE while it is there
+    say.unlink()
+    say.write_text(f'#!/bin/sh\n[ -p "{gate}" ] && read -r _ < "{gate}"\nexec "{SAY}" "$@"\n')
+    say.chmod(0o755)
+    memory_line(s, "huge", 800 * MIB)  # its need 1000 MiB, over the MemAvailable of 800 MiB
+    runs = Starts(s, cmd, kernel(s, 800))
+    try:
+        runs.start("a", "huge")
+        runs.start("b", "huge")
+        runs.until("a", "err", WAITS)
+        runs.until("b", "err", WAITS)  # both waits begun, the first notice held in herdr-say
+        with gate.open("w") as g:  # opened once a held herdr-say reads it
+            gate.unlink()  # no later call held
+            g.write("go\n")
+        shortage = r": lane \S+, MemAvailable under the need: .* \((told|not told)[^()]*\)$"
+        got = [runs.until(n, "err", shortage) for n in ("a", "b")]
+        show("\n".join(got))
+    finally:
+        runs.stop()
+    calls = told()
+    assert len(calls) == 1, f"two same-lane waits of one cause, told {len(calls)} times: {calls}"
+    assert sorted("(told w1:p9)" in x for x in got) == [False, True], got
+    assert any(
+        re.search(r"\(not told: lane \S+ told of MemAvailable under the need at ", x) for x in got
+    )
+
+
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
     main(
@@ -773,4 +847,6 @@ if __name__ == "__main__":
         elsewhere,
         raced,
         ordered,
+        handed,
+        noticed,
     )
