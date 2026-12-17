@@ -5200,11 +5200,30 @@ def ask_of(
     return s, check(s)
 
 
+def gaps(a: Ask) -> list[str]:
+    """Each item A's full pass lacks, in the order merge-ask names them (none: the ask passes,
+    every lane, one building no criterion too); A's refusal or abort aside, the caller's."""
+    miss = list(a.head)
+    if not field(a.section, "Checks"):
+        miss.append("Checks: missing; add `Checks: <the head's checks, all passing>`")
+    return [*miss, *a.checks, *a.judged, *a.carried, *a.full, *a.review]
+
+
 def raise_owner_ask(s: Snapshot, a: Ask, more: list[str] | None = None) -> None:
-    """A passing tier 3 ask S, A raised in the owner's inbox (inbox.raise_merge: its fields), one
-    line on stderr naming it, or why none was raised: the ask passes the same either way. MORE:
-    why lines after the tier's (merge's, when the owner's answer does not carry to S's head)."""
+    """Tier 3 ask S, A raised in the owner's inbox (inbox.raise_merge: its fields) only when it
+    passes in full (no refusal, abort or gaps), one line on stderr naming it, or why none was
+    raised: the ask passes or fails the same either way. MORE: why lines after the tier's
+    (merge's, when the owner's answer does not carry to S's head)."""
     import inbox  # noqa: PLC0415 (only a passing tier 3 ask raises)
+
+    failing = [x for x in (a.refusal, a.abort) if x] + gaps(a)
+    if failing:
+        print(  # noqa: T201
+            f"inbox: no ask raised in the owner's inbox: the merge ask at {s.head[:12]} fails "
+            f"({len(failing)} item{'s' * (len(failing) > 1)}): {'; '.join(failing)}",
+            file=sys.stderr,
+        )
+        return
 
     verdict = field(a.section, "Review verdict")
     calls = s.calls.added if isinstance(s.calls, Calls) else []
@@ -5263,18 +5282,8 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
     if a.abort:  # a read the full pass needs failed
         print("\n".join(incomplete).strip(), file=sys.stderr)  # noqa: T201
         raise Refuse(a.abort)
-    miss = list(a.head)
+    miss = gaps(a)
     lines = a.section
-
-    if not field(lines, "Checks"):
-        miss.append("Checks: missing; add `Checks: <the head's checks, all passing>`")
-    miss += [
-        *a.checks,
-        *a.judged,
-        *a.carried,
-        *a.full,
-        *a.review,
-    ]  # the full pass: every lane, one building no criterion too
     no_ci, carried, gate_time = a.no_ci, a.carried_ok, a.gate_time  # the gate time: shown only
     if miss:
         print(  # noqa: T201
@@ -5469,7 +5478,8 @@ stderr: `inbox: merge ask <id> (PR #<n> at <head12>) is in the owner's inbox; wh
 ask raised in the owner's inbox: <why>` (no open lane record with `pr = <PR>`, or one lacking its
 supervisor, issue or repository); the ask passes the same. Its fields and checks: scripts/inbox.py,
 raise_merge; the owner answers it with octo-feather-inbox (its --help). Besides this command, only
-merge raises it: at a head the owner's answer does not carry to (merge, below); relay never does.
+merge raises it, on the same full pass: at a head the owner's answer does not carry to (merge,
+below); relay never does.
 
 The tier (spec issue-lifecycle #gates-tiers, #gates-tier-relay): every ask is sorted into tier 1, 2 or 3, the
 highest any reason gives (no reason: 1), printed on a pass right after the section's lines, on stdout:

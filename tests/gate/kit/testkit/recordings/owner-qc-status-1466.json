@@ -1,55 +1,4 @@
 {
- "f": [
-  {
-   "request": "pr view 101 --json state,headRefOid -R 0xTomDaniel/octo-feather-realcase",
-   "out": "{\"headRefOid\":\"a0a39bc1da9787ae3ff82258347824166183187c\",\"state\":\"OPEN\"}\n",
-   "err": "",
-   "exit": 0,
-   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 101 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head f, the owner's answer merge at H on record: octo-feather-lane merge 101 <head> (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
-  },
-  {
-   "request": "pr view 101 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments -R 0xTomDaniel/octo-feather-realcase",
-   "out": "{\"baseRefName\":\"gh1458-1466-base\",\"body\":\"## Merge ask\\n\\nBuilt: none\\nFailed: none\\nOwner decision: the realcase's tier 3 ask (recorded for #1790)\",\"comments\":[],\"headRefName\":\"gh1458-1466-lane\",\"headRefOid\":\"a0a39bc1da9787ae3ff82258347824166183187c\",\"statusCheckRollup\":[]}\n",
-   "err": "",
-   "exit": 0,
-   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 101 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head f, the owner's answer merge at H on record: octo-feather-lane merge 101 <head> (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
-  },
-  {
-   "request": "api repos/0xTomDaniel/octo-feather-realcase/git/trees/a0a39bc1da9787ae3ff82258347824166183187c",
-   "out": "{\"sha\":\"a0a39bc1da9787ae3ff82258347824166183187c\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/a0a39bc1da9787ae3ff82258347824166183187c\",\"tree\":[{\"path\":\"app.py\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"714f809979554ff744821fa1090d32dcba1ee8a9\",\"size\":59,\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/blobs/714f809979554ff744821fa1090d32dcba1ee8a9\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"a754dd8489114e2b3ea041f9b4bf0755f1454943\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/a754dd8489114e2b3ea041f9b4bf0755f1454943\"},{\"path\":\"notes.txt\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"e02a300af24d8d1323c1d8a7bacd10f52a7c54d2\",\"size\":11,\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/blobs/e02a300af24d8d1323c1d8a7bacd10f52a7c54d2\"}],\"truncated\":false}",
-   "err": "",
-   "exit": 0,
-   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 101 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head f, the owner's answer merge at H on record: octo-feather-lane merge 101 <head> (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
-  },
-  {
-   "request": "api repos/0xTomDaniel/octo-feather-realcase/branches/gh1458-1466-base",
-   "out": "{\"name\":\"gh1458-1466-base\",\"commit\":{\"sha\":\"62199489907ff418510f93dc9fbfb6f9f7209c67\",\"node_id\":\"C_kwDOV6oJUdoAKDYyMTk5NDg5OTA3ZmY0MTg1MTBmOTNkYzlmYmZiNmY5ZjcyMDljNjc\",\"commit\":{\"author\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-12-04T00:00:00Z\"},\"committer\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-12-04T00:00:00Z\"},\"message\":\"main: notes\",\"tree\":{\"sha\":\"90b2a9d8d3a7075e137386aa7ee2d6b89ce542d4\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/90b2a9d8d3a7075e137386aa7ee2d6b89ce542d4\"},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/commits/62199489907ff418510f93dc9fbfb6f9f7209c67\",\"comment_count\":0,\"verification\":{\"verified\":false,\"reason\":\"unsigned\",\"signature\":null,\"payload\":null,\"verified_at\":null}},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/62199489907ff418510f93dc9fbfb6f9f7209c67\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/62199489907ff418510f93dc9fbfb6f9f7209c67\",\"comments_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/62199489907ff418510f93dc9fbfb6f9f7209c67/comments\",\"author\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"committer\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"parents\":[{\"sha\":\"bf36b79a929f5809983c005ed777fa1126b835ce\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/bf36b79a929f5809983c005ed777fa1126b835ce\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/bf36b79a929f5809983c005ed777fa1126b835ce\"}]},\"_links\":{\"self\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh1458-1466-base\",\"html\":\"https://github.com/0xTomDaniel/octo-feather-realcase/tree/gh1458-1466-base\"},\"protected\":false,\"protection\":{\"enabled\":false,\"required_status_checks\":{\"enforcement_level\":\"off\",\"contexts\":[],\"checks\":[]}},\"protection_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh1458-1466-base/protection\"}",
-   "err": "",
-   "exit": 0,
-   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 101 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head f, the owner's answer merge at H on record: octo-feather-lane merge 101 <head> (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
-  },
-  {
-   "request": "api repos/0xTomDaniel/octo-feather-realcase/rules/branches/gh1458-1466-base",
-   "out": "[]",
-   "err": "",
-   "exit": 0,
-   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 101 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head f, the owner's answer merge at H on record: octo-feather-lane merge 101 <head> (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
-  },
-  {
-   "request": "pr list --state open --base gh1458-1466-base --limit 200 --json number,headRefName,headRefOid -R 0xTomDaniel/octo-feather-realcase",
-   "out": "[{\"headRefName\":\"gh1458-1466-lane\",\"headRefOid\":\"a0a39bc1da9787ae3ff82258347824166183187c\",\"number\":101}]\n",
-   "err": "",
-   "exit": 0,
-   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 101 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head f, the owner's answer merge at H on record: octo-feather-lane merge 101 <head> (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
-  },
-  {
-   "request": "pr view 101 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
-   "out": "{\"headRefOid\":\"a0a39bc1da9787ae3ff82258347824166183187c\"}\n",
-   "err": "",
-   "exit": 0,
-   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 101 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head f, the owner's answer merge at H on record: octo-feather-lane merge 101 <head> (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
-  }
- ],
  "s": [
   {
    "request": "pr view 101 --json state,headRefOid -R 0xTomDaniel/octo-feather-realcase",
@@ -250,6 +199,57 @@
    "err": "",
    "exit": 0,
    "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 101 (base gh1458-1466-base at B2, head gh1458-1466-lane) at head q, the owner's answer merge at H on record: octo-feather-lane merge 101 <head> (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  }
+ ],
+ "fq": [
+  {
+   "request": "pr view 110 --json state,headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"0719cc42d0324e3cc6a1e98e6f40cbed2d6d5410\",\"state\":\"OPEN\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 110 (base gh1458-1466-base-f at B2, head gh1458-1466-lane-f) at head FQ, its merge ask passing in full, the owner's answer merge at H on record: octo-feather-lane merge 110 <head>, then octo-feather-inbox list (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "pr view 110 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"baseRefName\":\"gh1458-1466-base-f\",\"body\":\"Closes #1458\\n\\nRecorded for 0xTomDaniel/octo-feather#1790 (tests/gate/kit/lane_relay_qc_status.py): a fix commit and qc's status commit after the head the owner answered merge at.\\n\\n## Merge ask\\n\\nHead: 0719cc42d0324e3cc6a1e98e6f40cbed2d6d5410\\nChecks: none reported on 0719cc42d032\\nJudged: a0a39bc1da97 to 0719cc42d032: qc status commits 0719cc42d032 change only docs/specs/demo.status.json\\n| criterion | qc verdict | judged | evidence |\\n|---|---|---|---|\\n| demo#acceptance-a | pass | judged a0a39bc | r |\\nReview verdict: https://github.com/0xTomDaniel/octo-feather-realcase/pull/110#issuecomment-7800030856\\nBuilt: demo#acceptance-a\\nFailed: none\\nOwner decision: the realcase's tier 3 ask (recorded for #1790)\\n\",\"comments\":[{\"id\":\"IC_kwDOV6oJUc8AAAAB0OsGiA\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: a0a39bc1da9787ae3ff82258347824166183187c\\nPR head: 4c729441bb3d4ddabe29132e4eee15d1d1857660\\nVerdict: clear\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: bf36b79a929f5809983c005ed777fa1126b835ce..a0a39bc1da9787ae3ff82258347824166183187c, full, verdict clear\\n  - Checks: none\\n\\n### Findings\\n\\n## Code review verdict\\n\\nFindings: none blocking.\\nChecks: none\\nOwners: none\\nVerdict: clear\\nRange: bf36b79a929f5809983c005ed777fa1126b835ce..a0a39bc1da9787ae3ff82258347824166183187c\\n\",\"createdAt\":\"2026-12-17T08:29:32Z\",\"includesCreatedEdit\":false,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/110#issuecomment-7800030856\",\"viewerDidAuthor\":true}],\"headRefName\":\"gh1458-1466-lane-f\",\"headRefOid\":\"0719cc42d0324e3cc6a1e98e6f40cbed2d6d5410\",\"statusCheckRollup\":[]}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 110 (base gh1458-1466-base-f at B2, head gh1458-1466-lane-f) at head FQ, its merge ask passing in full, the owner's answer merge at H on record: octo-feather-lane merge 110 <head>, then octo-feather-inbox list (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/git/trees/0719cc42d0324e3cc6a1e98e6f40cbed2d6d5410",
+   "out": "{\"sha\":\"0719cc42d0324e3cc6a1e98e6f40cbed2d6d5410\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/0719cc42d0324e3cc6a1e98e6f40cbed2d6d5410\",\"tree\":[{\"path\":\"app.py\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"714f809979554ff744821fa1090d32dcba1ee8a9\",\"size\":59,\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/blobs/714f809979554ff744821fa1090d32dcba1ee8a9\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"6cd06c0fc2e1ea797c4b4412f80613eac8a69b1b\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/6cd06c0fc2e1ea797c4b4412f80613eac8a69b1b\"},{\"path\":\"notes.txt\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"e02a300af24d8d1323c1d8a7bacd10f52a7c54d2\",\"size\":11,\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/blobs/e02a300af24d8d1323c1d8a7bacd10f52a7c54d2\"}],\"truncated\":false}",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 110 (base gh1458-1466-base-f at B2, head gh1458-1466-lane-f) at head FQ, its merge ask passing in full, the owner's answer merge at H on record: octo-feather-lane merge 110 <head>, then octo-feather-inbox list (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/branches/gh1458-1466-base-f",
+   "out": "{\"name\":\"gh1458-1466-base-f\",\"commit\":{\"sha\":\"62199489907ff418510f93dc9fbfb6f9f7209c67\",\"node_id\":\"C_kwDOV6oJUdoAKDYyMTk5NDg5OTA3ZmY0MTg1MTBmOTNkYzlmYmZiNmY5ZjcyMDljNjc\",\"commit\":{\"author\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-12-04T00:00:00Z\"},\"committer\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-12-04T00:00:00Z\"},\"message\":\"main: notes\",\"tree\":{\"sha\":\"90b2a9d8d3a7075e137386aa7ee2d6b89ce542d4\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/90b2a9d8d3a7075e137386aa7ee2d6b89ce542d4\"},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/commits/62199489907ff418510f93dc9fbfb6f9f7209c67\",\"comment_count\":0,\"verification\":{\"verified\":false,\"reason\":\"unsigned\",\"signature\":null,\"payload\":null,\"verified_at\":null}},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/62199489907ff418510f93dc9fbfb6f9f7209c67\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/62199489907ff418510f93dc9fbfb6f9f7209c67\",\"comments_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/62199489907ff418510f93dc9fbfb6f9f7209c67/comments\",\"author\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"committer\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"parents\":[{\"sha\":\"bf36b79a929f5809983c005ed777fa1126b835ce\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/bf36b79a929f5809983c005ed777fa1126b835ce\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/bf36b79a929f5809983c005ed777fa1126b835ce\"}]},\"_links\":{\"self\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh1458-1466-base-f\",\"html\":\"https://github.com/0xTomDaniel/octo-feather-realcase/tree/gh1458-1466-base-f\"},\"protected\":false,\"protection\":{\"enabled\":false,\"required_status_checks\":{\"enforcement_level\":\"off\",\"contexts\":[],\"checks\":[]}},\"protection_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh1458-1466-base-f/protection\"}",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 110 (base gh1458-1466-base-f at B2, head gh1458-1466-lane-f) at head FQ, its merge ask passing in full, the owner's answer merge at H on record: octo-feather-lane merge 110 <head>, then octo-feather-inbox list (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/rules/branches/gh1458-1466-base-f",
+   "out": "[]",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 110 (base gh1458-1466-base-f at B2, head gh1458-1466-lane-f) at head FQ, its merge ask passing in full, the owner's answer merge at H on record: octo-feather-lane merge 110 <head>, then octo-feather-inbox list (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "pr list --state open --base gh1458-1466-base-f --limit 200 --json number,headRefName,headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "[{\"headRefName\":\"gh1458-1466-lane-f\",\"headRefOid\":\"0719cc42d0324e3cc6a1e98e6f40cbed2d6d5410\",\"number\":110}]\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 110 (base gh1458-1466-base-f at B2, head gh1458-1466-lane-f) at head FQ, its merge ask passing in full, the owner's answer merge at H on record: octo-feather-lane merge 110 <head>, then octo-feather-inbox list (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "pr view 110 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"0719cc42d0324e3cc6a1e98e6f40cbed2d6d5410\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: scratch PR 110 (base gh1458-1466-base-f at B2, head gh1458-1466-lane-f) at head FQ, its merge ask passing in full, the owner's answer merge at H on record: octo-feather-lane merge 110 <head>, then octo-feather-inbox list (tests/gate/kit/lane_relay_qc_status.py, #1790); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
   }
  ]
 }

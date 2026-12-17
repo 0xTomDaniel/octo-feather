@@ -3950,6 +3950,7 @@ def qc_status_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store
     status, repo, pr, lane = "docs/specs/demo.status.json", "0xTomDaniel/octo-feather-realcase", 101, "gh1466"
     genv = base | {f"GIT_{who}_DATE": "2026-12-04T00:00:00Z" for who in ("AUTHOR", "COMMITTER")}
     tapes = json.loads((rec / "owner-qc-status-1466.json").read_text())
+    hh_of: dict[str, str] = {}  # the current world's commits
 
     def spec_status(s: str) -> str:
         return ('{"spec": "demo.spec.html", "accepted_commit": "0123abc", "criteria": {"acceptance-a": '
@@ -3958,8 +3959,9 @@ def qc_status_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store
     def qc_line(judged: str) -> str:
         return f"qc: built acceptance-a (judged {judged[:12]})"
 
-    def world(key: str) -> tuple[Path, Path, dict[str, str], dict[str, str]]:
-        """A fresh world: (the lane worktree, the state dir, the env, {name: sha})."""
+    def world(key: str, n: int, branch: str, base_branch: str) -> tuple[Path, Path, dict[str, str], dict[str, str]]:
+        """A fresh world for lane gh1466's PR N on BRANCH into BASE_BRANCH: (the lane worktree, the state dir, the
+        env, {name: sha})."""
         w = sc / f"world-qc-{key}"
         r, wt, st = w / "repo", w / "wt", w / "state" / "octo-feather"
 
@@ -3993,14 +3995,16 @@ def qc_status_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store
         h["x"] = commit(qc_line(h["q"]), {status: more(status, "\n"), "app.py": more("app.py", "x\n")})
         git("checkout", "-q", "--detach", h["q"])
         h["f"] = commit("fix: app's last line", {"app.py": more("app.py", "fixed\n")})
+        h["fq"] = commit(qc_line(h["f"]), {status: spec_status("built").replace("null", "110")})
         git("remote", "add", "origin", str(rec / "owner-qc-status-1466.bundle"))
         git("fetch", "-q", "origin")
-        git("update-ref", "refs/remotes/origin/gh1458-1466-base", h["b2"])
-        git("checkout", "-q", "gh1458-1466-base")
-        git("worktree", "add", "-q", "-B", "gh1458-1466-lane", str(wt), h["h"])
+        git("update-ref", f"refs/heads/{base_branch}", h["b2"])
+        git("update-ref", f"refs/remotes/origin/{base_branch}", h["b2"])
+        git("checkout", "-q", base_branch)
+        git("worktree", "add", "-q", "-B", branch, str(wt), h["h"])
         (st / "lanes").mkdir(parents=True)
         (st / "lanes" / f"{lane}.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{repo}"\nissue = "gh100"\n'
-                                                 f'pr = {pr}\ngoal = "g"\nstarted_at = "2026-12-04T00:00:00Z"\n')
+                                                 f'pr = {n}\ngoal = "g"\nstarted_at = "2026-12-04T00:00:00Z"\n')
         (st / "director.toml").write_text('pane = "zd1:p1"\n')
         (w / "herdr").mkdir()
         (w / "herdr" / "agents.json").write_text(json.dumps({"zs1:p1": {
@@ -4016,44 +4020,54 @@ def qc_status_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store
                       "OCTO_FEATHER_CI_INTERVAL": "0"}
         return wt, st, env, h
 
-    def merge(name: str, wt: Path, env: dict[str, str], key: str, head: str) -> None:
-        subprocess.run(["git", "-C", str(wt), "checkout", "-q", "-B", "gh1458-1466-lane", head], check=True,
-                       capture_output=True)
+    def merge(name: str, wt: Path, env: dict[str, str], key: str, n: int = pr,  # noqa: PLR0913, PLR0917  the case's facts
+              branch: str = "gh1458-1466-lane") -> None:
+        head = hh_of[key]
+        subprocess.run(["git", "-C", str(wt), "checkout", "-q", "-B", branch, head], check=True, capture_output=True)
+        subprocess.run([f.s.kit, "octo-feather-gate", "record", "--reason", "lane final head", "--seconds", "1"],
+                       cwd=wt, env=case_env(env), check=True, capture_output=True)
         (store / "tape.json").write_text(json.dumps(tapes[key]))
         (store / "log").write_text("")
-        lane_cmd(name, wt, env, "zs1:p1", "merge", str(pr), head, "--repo", repo)
+        lane_cmd(name, wt, env, "zs1:p1", "merge", str(n), head, "--repo", repo)
         # The rebuilt head is the recorded one: the tape's PR read answers that head.
         f.obs(name, "tape-head", "".join(json.loads(t["out"])["headRefOid"] + "\n" for t in tapes[key]
                                          if t["request"].startswith("pr view ") and "state,headRefOid -R" in t["request"]))
         f.obs(name, "head", head + "\n")
 
-    def refused(c: Case, aid: str, h: str, bad: str, subject: str) -> bool:
-        return (c.o["tape-head"] == c.o["head"] and c.code == 1 and c.o["gh-merges"] == ""
+    def refused(c: Case, aid: str, h: str, at: str, commit: str, subject: str, n: int = pr) -> bool:  # noqa: PLR0913, PLR0917
+        """Refused at AT naming COMMIT (SUBJECT) after H, PR N left open; the ask at AT raised only when PR N's
+        merge ask check passes there (PR #110's), else none, naming the check's gaps."""
+        raised = (f"inbox: merge ask {lane}-2 (PR #{n} at {at[:12]}) is in the owner's inbox" in c.err if n != pr
+                  else f"inbox: no ask raised in the owner's inbox: the merge ask at {at[:12]} fails (" in c.err
+                  and "inbox: merge ask " not in c.err)
+        return (c.o["tape-head"] == c.o["head"] and c.code == 1 and c.o["gh-merges"] == "" and raised
                 and f"the owner's answer merge (ask {aid}) on record allows head {h[:12]}, the merge was given head "
-                f"{bad[:12]}" in c.err and f"commit {bad[:12]} {subject!r} after the approved head {h[:12]}" in c.err
-                and f"nothing merged, PR #{pr} stays open; its merge waits for the owner" in c.err
-                and f"(PR #{pr} at {bad[:12]}) is in the owner's inbox" in c.err)
+                f"{at[:12]}" in c.err and f"commit {commit[:12]} {subject!r} after the approved head {h[:12]}" in c.err
+                and f"nothing merged, PR #{n} stays open; its merge waits for the owner" in c.err)
 
-    # The demo's refusal: a fix commit F after Q, the ask then at F in the owner's inbox.
-    wt, st, env, h = world("fix")
-    aid = answered("qc-answer-fix", st, env, h["h"], lane, pr, 100)
-    merge("qc-fix-refused", wt, env, "f", h["f"])
-    f.check("qc-fix-refused", lambda c: refused(c, aid, h["h"], h["f"], "fix: app's last line"))
+    # The demo's refusal: a fix commit F after Q, then qc's status commit FQ, on PR #110 whose merge ask passes in
+    # full there: the ask then at FQ in the owner's inbox.
+    wt, st, env, h = world("fix", 110, "gh1458-1466-lane-f", "gh1458-1466-base-f")
+    hh_of.update(h)
+    aid = answered("qc-answer-fix", st, env, h["h"], lane, 110, 100)
+    merge("qc-fix-refused", wt, env, "fq", 110, "gh1458-1466-lane-f")
+    f.check("qc-fix-refused", lambda c: refused(c, aid, h["h"], h["fq"], h["f"], "fix: app's last line", 110))
     f.env, f.pre = env, []
     f.run("qc-fix-listed", "octo-feather-inbox", "list")
     f.check("qc-fix-listed", lambda c: c.code == 0 and len([x for x in c.out.splitlines() if x.startswith(f"{lane}-2 ")])
             == 1 and "head moved" not in c.out and "head not checked" not in c.out)
     f.run("qc-fix-shown", "octo-feather-inbox", "show", f"{lane}-2")
     f.check("qc-fix-shown", lambda c: c.code == 0 and c.out.splitlines()[0] == f"ask {lane}-2: approval, open"
-            and f"asked about: PR #{pr} at head {h['f']} ({repo})" in c.out)
+            and f"asked about: PR #110 at head {h['fq']} ({repo})" in c.out)
 
-    wt, st, env, h = world("status")
+    wt, st, env, h = world("status", pr, "gh1458-1466-lane", "gh1458-1466-base")
+    hh_of.update(h)
     aid = answered("qc-answer", st, env, h["h"], lane, pr, 100)
     for name, key, subject, why in (("qc-other-message", "s", "chore: tidy status", ""),
                                     ("qc-other-path", "x", qc_line(h["q"]), "changes app.py, not only the status file")):
-        merge(name, wt, env, key, h[key])
-        f.check(name, lambda c, k=key, sub=subject, y=why: refused(c, aid, h["h"], h[k], sub) and y in c.err)
-    merge("qc-carried", wt, env, "q", h["q"])
+        merge(name, wt, env, key)
+        f.check(name, lambda c, k=key, sub=subject, y=why: refused(c, aid, h["h"], h[k], h[k], sub) and y in c.err)
+    merge("qc-carried", wt, env, "q")
     f.obs("qc-carried", "heads", "".join(f"{k.upper()} {h[k]}\n" for k in ("h", "m", "q", "s", "x", "f")))
     hh, mm, qq = h["h"][:12], h["m"][:12], h["q"][:12]
     f.check("qc-carried", lambda c: c.o["tape-head"] == c.o["head"] and c.code == 0

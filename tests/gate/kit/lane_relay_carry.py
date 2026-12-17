@@ -2,8 +2,8 @@
 (testkit.main): the owner's answer merge at J carries to a later head across a resolution the kit
 checks, an eval repin and the lane's own merges, proved by `octo-feather-lane merge` itself, and the
 merge goes ahead; a head that does not carry is refused naming the commit and each condition that
-fails, the PR left open, and the merge ask at that head raised in the owner's inbox, the open one at
-an earlier head withdrawn (spec issue-lifecycle #gates-merge-guard, #gates-merge-guard-owner,
+fails, the PR left open, raising no merge ask at that head, whose merge ask check fails (each
+PR's body BODY: no full pass) (spec issue-lifecycle #gates-merge-guard, #gates-merge-guard-owner,
 #acceptance-merge-guard-resolution-carry, -resolution-refused, -repin, -lane-merge; the rule:
 `octo-feather-lane --help`, merge), offline: the testkit's gh answers only real gh's recorded
 answers, unmodified (TAPES, one group per head), git's origin the realcase's objects after the
@@ -340,14 +340,17 @@ class World:
 
     def refused(self, name: str, at: str, *said: str) -> str:
         """The merge of lane NAME at AT refused, naming the owner's answer at J, the head given and
-        each of SAID, its PR left open, the merge ask at AT raised in the owner's inbox."""
+        each of SAID, its PR left open, no merge ask raised at AT (its merge ask check fails)."""
         pr = LANES[name][0]
         r = self.merge(1, name, at)
         j, h = self.h["j"][:12], self.h[at][:12]
         allows = f"the owner's answer merge (ask {self.aid[name]}) on record allows head {j}, the merge was given head {h}"  # noqa: E501
         assert allows in r.err, r.err
         assert f"nothing merged, PR #{pr} stays open; its merge waits for the owner" in r.err
-        assert f"(PR #{pr} at {h}) is in the owner's inbox" in r.err, r.err
+        # its merge ask check fails at that head (each PR's body BODY), so no ask is raised there
+        none = f"inbox: no ask raised in the owner's inbox: the merge ask at {h} fails ("
+        assert none in r.err, r.err
+        assert "inbox: merge ask " not in r.err, r.err
         for x in said:
             assert x in r.err, (x, r.err)
         if not self.recording:
@@ -375,9 +378,10 @@ M1_LINES = (
 )
 
 
-def refusals(w: World, *ats: str) -> None:
+def refusals(w: World, *ats: str) -> list[str]:
     """The merges at ATS (of M1 to M4) each refused, naming the merge and the one condition it
-    fails (CONDITIONS), its PR open, the merge ask at that head raised in the owner's inbox."""
+    fails (CONDITIONS), its PR open, no ask raised at that head (World.refused)."""
+    errs: list[str] = []
     for at in ats:
         n, what = CONDITIONS[at]
         what = what.replace("<m1>", w.h["m1"][:12])
@@ -386,6 +390,8 @@ def refusals(w: World, *ats: str) -> None:
         assert what in err, (what, err)
         others = [k for k in (1, 2, 3, 4) if k != n and f"condition {k} fails" in err]
         assert not others, (at, others, err)
+        errs.append(err)
+    return errs
 
 
 CONDITIONS = {
@@ -400,23 +406,18 @@ def resolution_refused(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-guard-resolution-refused: `merge 84 M1` (a line changed
     outside the conflict, named with its commit, file, numbers and text), `merge 84 M2` (no review
     of its resolution) and `merge 84 M4` (a spec call added), the owner's answer at J on record:
-    each refused (refusals), each ask raised withdrawing the one before it."""
+    each refused (refusals)."""
     w = World(s, "gh1607")
     refusals(w, "m1", "m2", "m4")
-    # one open ask per PR: each raised at a later head of PR #84 withdrew the one before it
-    for aid in ("gh1607-2", "gh1607-3"):
-        shown = s.run([kit("octo-feather-inbox"), "show", aid]).out
-        sys.stdout.write(f"$ octo-feather-inbox show {aid}\n{shown}\n")
-        assert shown.startswith(f"ask {aid}: approval, withdrawn\n"), shown
-    shown = s.run([kit("octo-feather-inbox"), "show", "gh1607-4"]).out
-    assert shown.startswith("ask gh1607-4: approval, open\n"), shown
-    assert f"at {w.h['j'][:12]} does not carry: resolved main merge {w.h['m4'][:12]} " in shown
 
 
 def resolution_refused_ci(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-guard-resolution-refused: `merge 85 M3` (CI red), the
-    owner's answer at J on record: refused (refusals)."""
-    refusals(World(s, "gh1608"), "m3")
+    owner's answer at J on record: refused (refusals), no ask raised for a head whose checks are
+    red."""
+    (err,) = refusals(World(s, "gh1608"), "m3")
+    gaps = err.split("inbox: no ask raised in the owner's inbox: ", 1)[1].split("\n", 1)[0]
+    assert "Checks: failing on head " in gaps, gaps
 
 
 def repin(s: Scratch) -> None:

@@ -4,28 +4,32 @@ clean merge of main and qc's status-only commit, proved by `octo-feather-lane me
 proof naming each, and the merge goes ahead; it refuses a status-file-only commit whose message
 is not qc's line, a qc-message commit that changes another path too, and a fix commit, naming
 the commit, the PR left open, and raises the merge ask at the head given in the owner's inbox
-(spec issue-lifecycle #gates-merge-guard, #gates-merge-guard-owner,
-#acceptance-merge-guard-qc-status; the rule: `octo-feather-lane --help`, merge), offline: the
-testkit's gh answers only real gh's recorded answers, unmodified (TAPES, one group per head).
+only when its merge ask check passes there (spec issue-lifecycle #gates-merge-guard,
+#gates-merge-guard-owner, #acceptance-merge-guard-qc-status; the rule: `octo-feather-lane --help`,
+merge), offline: the testkit's gh answers only real gh's recorded answers, unmodified (TAPES, one
+group per head).
 
 The real case (#1466, again for #1790), on 0xTomDaniel/octo-feather-realcase (public, throwaway
 content): base branch BASE (B: app.py, notes.txt and the status file STATUS; then B2, main's
 change to notes.txt), PR #101 on LANE (the lane's code J, qc's status commit H (the head the owner
 answered merge at), M a clean merge of B2, qc's status-only commit Q; then S after Q, a commit
 changing only the status file under another message; X after Q instead, qc's message on a commit
-changing app.py too; F after Q instead, a fix to app.py), its body a tier 3 merge ask (BODY: an
+changing app.py too; F after Q instead, a fix to app.py, then FQ, qc's status commit judging F,
+on PR #110 into BASE-f at B2, its body BODY_F), its body a tier 3 merge ask (BODY: an
 `Owner decision:` line), its lane's parent the realcase issue ISSUE. The scratch repo (build)
 rebuilds those commits byte for byte (GIT_ENV), on BASE, its origin BUNDLE; the lane worktree is
 on LANE at the head; the state dir holds the lane record and director.toml, the owner's answer
 merge at H on record (owner_answer.py).
 
 Recorded (2026-12-17) by this file's own run (testkit/recorder.py): OCTO_FEATHER_RECORD set, and
-OCTO_FEATHER_RECORD_AT a command run before each merge with the head's sha and the scratch repo,
-which force-pushes that head to LANE and waits until PR #101 reads it. Order: `fix` (group f: the
-merge at F, then `octo-feather-inbox list`), then `qc_status` (groups s and x, refused; then q,
-merged for real: PR #101 merged at Q, ISSUE closed by `done`). Then `recorder.py <TAPES> <group>
-<log> <about>` per group, and BUNDLE, `git bundle create` of BASE fetched from the realcase. Before
-it, by hand with gh: BASE pushed at B2, LANE at H, PR #101 opened with BODY, ISSUE opened. (A
+OCTO_FEATHER_RECORD_AT a command run before each merge with the head's sha, the scratch repo, the
+lane's branch and PR, which force-pushes that head to the branch and waits until the PR reads it.
+Order: `qc_status` (groups s and x, refused; then q, merged for real: PR #101 merged at Q, ISSUE
+closed by `done`), then `fix` (group fq: the merge at FQ, then `octo-feather-inbox list`). Then
+`recorder.py <TAPES> <group> <log> <about>` per group, and BUNDLE, `git bundle create` of BASE
+fetched from the realcase. Before it, by hand with gh: BASE and BASE-f pushed at B2, LANE at H, PR
+#101 opened with BODY, ISSUE opened; for `fix`, LANE-f pushed at FQ, PR #110 opened, F's review
+verdict posted on it with `octo-feather-lane verdict 110 <F> <report>`, its body set to BODY_F. (A
 first try ran on PR #63, #1466's own, reopened: its merge at Q went, and its post-merge stopped on
 a checkout with no origin; PR #101 replaced it.)
 """
@@ -53,11 +57,23 @@ BUNDLE = TAPES.with_suffix(".bundle")
 REPO = "0xTomDaniel/octo-feather-realcase"
 BASE, LANE = "gh1458-1466-base", "gh1458-1466-lane"
 PR, ISSUE = 101, 100
+F_PR = 110  # the fix lane's PR: the merge ask at FQ passes in full (BODY_F)
 NAME = "gh1466"  # the lane's record
 SUP, DIRECTOR = "zs1:p1", "zd1:p1"
 STATUS = "docs/specs/demo.status.json"
 WHY = "Owner decision: the realcase's tier 3 ask (recorded for #1790)"
 BODY = f"## Merge ask\n\nBuilt: none\nFailed: none\n{WHY}\n"
+# PR #110's body, a merge ask passing in full at FQ (the review verdict #110's, on F, by
+# `octo-feather-lane verdict`; the full gate pass recorded at FQ by World.at)
+BODY_F = (
+    "Closes #1458\n\n## Merge ask\n\nHead: 0719cc42d0324e3cc6a1e98e6f40cbed2d6d5410\n"
+    "Checks: none reported on 0719cc42d032\nJudged: a0a39bc1da97 to 0719cc42d032: qc status "
+    "commits 0719cc42d032 change only docs/specs/demo.status.json\n"
+    "| criterion | qc verdict | judged | evidence |\n|---|---|---|---|\n"
+    "| demo#acceptance-a | pass | judged a0a39bc | r |\nReview verdict: "
+    f"https://github.com/{REPO}/pull/110#issuecomment-7800030856\nBuilt: demo#acceptance-a\n"
+    f"Failed: none\n{WHY}\n"
+)
 TIER = f"Tier: 3; - {WHY}; Waits for: the owner"
 DATE = "2026-12-04T00:00:00Z"
 GIT_ENV = {
@@ -117,24 +133,26 @@ def build(s: Scratch, r: Path) -> dict[str, str]:
     h["x"] = commit(qc_line(h["q"]), {STATUS: more(STATUS, "\n"), "app.py": more("app.py", "x\n")})
     git("checkout", "-q", "--detach", h["q"])
     h["f"] = commit("fix: app's last line", {"app.py": more("app.py", "fixed\n")})
+    h["fq"] = commit(qc_line(h["f"]), {STATUS: spec_status("built").replace("null", str(F_PR))})
     git("checkout", "-q", "--detach", h["b2"])
     return h
 
 
 class World:
-    """S's world: the lane worktree (build) on LANE, origin's BASE at B2, the lane record, the
-    director's and supervisor's panes (Herdr's stand-in), a scratch kit install, and the owner's
-    answer merge at H on record."""
+    """S's world for the lane's PR (on branch LANE, into BASE): the lane worktree (build) on that
+    branch, origin's BASE at B2, the lane record, the director's and supervisor's panes (Herdr's
+    stand-in), a scratch kit install, and the owner's answer merge at H on record."""
 
-    def __init__(self, s: Scratch) -> None:
+    def __init__(self, s: Scratch, pr: int = PR, lane: str = LANE, base: str = BASE) -> None:
         self.s, self.r, self.wt = s, s.root / "repo", s.root / "wt"
+        self.pr, self.lane = pr, lane
         unroute(s)
         self.recording = recorder.use(s)
         st = s.root / "state"
         self.st = st / "octo-feather"
         (self.st / "lanes").mkdir(parents=True)
         (self.st / "lanes" / f"{NAME}.toml").write_text(
-            f'supervisor = "{SUP}"\nrepository = "{REPO}"\nissue = "gh{ISSUE}"\npr = {PR}\n'
+            f'supervisor = "{SUP}"\nrepository = "{REPO}"\nissue = "gh{ISSUE}"\npr = {pr}\n'
             'goal = "g"\nstarted_at = "2026-12-04T00:00:00Z"\n'
         )
         (self.st / "director.toml").write_text(f'pane = "{DIRECTOR}"\n')
@@ -160,20 +178,25 @@ class World:
         if not self.recording:  # GitHub's merge commits, fetched after the recording
             s.git(self.r, "fetch", "-q", "origin")
             s.env["OCTO_FEATHER_CI_INTERVAL"] = "0"  # every run list read now: one tape call each
-        s.git(self.r, "update-ref", f"refs/remotes/origin/{BASE}", self.h["b2"])
-        s.git(self.r, "checkout", "-q", BASE)
-        s.git(self.r, "worktree", "add", "-q", "-B", LANE, str(self.wt), self.h["h"])
-        self.aid = answered(s, self.st, NAME, PR, ISSUE, self.h["h"], REPO, WHY)
+        s.git(self.r, "update-ref", f"refs/heads/{base}", self.h["b2"])
+        s.git(self.r, "update-ref", f"refs/remotes/origin/{base}", self.h["b2"])
+        s.git(self.r, "checkout", "-q", base)
+        s.git(self.r, "worktree", "add", "-q", "-B", lane, str(self.wt), self.h["h"])
+        self.aid = answered(s, self.st, NAME, pr, ISSUE, self.h["h"], REPO, WHY)
 
     def at(self, name: str) -> str:
-        """The lane worktree at head NAME, gh's tape that head's group (recording: the head
-        pushed, OCTO_FEATHER_RECORD_AT). Its sha."""
+        """The lane worktree at head NAME, a full gate pass recorded there, gh's tape that head's
+        group (recording: the head pushed, OCTO_FEATHER_RECORD_AT). Its sha."""
         head = self.h[name]
-        self.s.git(self.wt, "checkout", "-q", "-B", LANE, head)
+        self.s.git(self.wt, "checkout", "-q", "-B", self.lane, head)
+        self.s.run(
+            [kit("octo-feather-gate"), "record", "--reason", "lane final head", "--seconds", "1"],
+            cwd=self.wt,
+        )
         if self.recording:
             recorder.group(self.s, name)
             at = os.environ["OCTO_FEATHER_RECORD_AT"]
-            subprocess.run([at, head, str(self.r), LANE, str(PR)], check=True)
+            subprocess.run([at, head, str(self.r), self.lane, str(self.pr)], check=True)
         else:
             tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))
             self.s.gh.store("tape.json", tapes[name])
@@ -181,7 +204,7 @@ class World:
         return head
 
     def merge(self, want: int, name: str) -> Ran:
-        args = ["merge", str(PR), self.at(name), "--repo", REPO]
+        args = ["merge", str(self.pr), self.at(name), "--repo", REPO]
         r = self.s.run([L, *args], want=want, cwd=self.wt, env={"HERDR_PANE_ID": SUP})
         sys.stdout.write(f"$ octo-feather-lane {' '.join(args)}  # exit {r.rc}\n{r.out}{r.err}\n")
         return r
@@ -190,17 +213,22 @@ class World:
         return [x for x in self.s.gh.log() if x.startswith("pr merge")]
 
 
-def refused(w: World, name: str, subject: str) -> str:
-    """The merge at head NAME refused naming its commit (SUBJECT) after H, the PR open, the
-    merge ask at that head raised in the owner's inbox. The refusal."""
-    h, bad = w.h["h"][:12], w.h[name][:12]
-    r = w.merge(1, name)
+def refused(w: World, at: str, commit: str, subject: str, *, raised: bool) -> str:
+    """The merge at head AT refused naming COMMIT (SUBJECT) after H, the PR open; the merge ask at
+    AT raised in the owner's inbox when RAISED (its merge ask check passes there), else none
+    raised, naming the check's gaps. The refusal."""
+    h, bad, c, pr = w.h["h"][:12], w.h[at][:12], w.h[commit][:12], w.pr
+    r = w.merge(1, at)
     allows = f"the owner's answer merge (ask {w.aid}) on record allows head {h}, the merge was given head {bad}"  # noqa: E501
     assert allows in r.err, r.err
-    assert f"commit {bad} {subject!r} after the approved head {h}" in r.err, r.err
-    assert f"nothing merged, PR #{PR} stays open; its merge waits for the owner ({TIER})" in r.err
-    assert f"inbox: merge ask {NAME}-" in r.err, r.err
-    assert f"(PR #{PR} at {bad}) is in the owner's inbox" in r.err, r.err
+    assert f"commit {c} {subject!r} after the approved head {h}" in r.err, r.err
+    assert f"nothing merged, PR #{pr} stays open; its merge waits for the owner ({TIER})" in r.err
+    if raised:
+        assert f"inbox: merge ask {NAME}-2 (PR #{pr} at {bad}) is in the owner's inbox" in r.err
+    else:
+        none = f"inbox: no ask raised in the owner's inbox: the merge ask at {bad} fails ("
+        assert none in r.err, r.err
+        assert "inbox: merge ask " not in r.err, r.err
     if not w.recording:
         assert not w.merged(), w.s.gh.log()
     return r.err
@@ -208,11 +236,12 @@ def refused(w: World, name: str, subject: str) -> str:
 
 def qc_status(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-guard-qc-status: `merge 101 S` and `merge 101 X` each
-    refused naming S or X (X: app.py), the PR open; `merge 101 Q` goes ahead on the owner's answer
-    at H carried, its proof naming the merge M and qc's commit Q, PR #101 merged at Q."""
+    refused naming S or X (X: app.py), the PR open (no ask raised: PR #101's merge ask check fails
+    there); `merge 101 Q` goes ahead on the owner's answer at H carried, its proof naming the merge
+    M and qc's commit Q, PR #101 merged at Q."""
     w = World(s)
-    refused(w, "s", "chore: tidy status")
-    err = refused(w, "x", qc_line(w.h["q"]))
+    refused(w, "s", "s", "chore: tidy status", raised=False)
+    err = refused(w, "x", "x", qc_line(w.h["q"]), raised=False)
     assert "changes app.py, not only the status file" in err, err
     h, m, q = w.h["h"][:12], w.h["m"][:12], w.h["q"][:12]
     r = w.merge(0, "q")
@@ -229,10 +258,11 @@ def qc_status(s: Scratch) -> None:
 
 
 def fix(s: Scratch) -> None:
-    """The demo's refusal: `merge 101 F`, F a fix commit after Q, refused naming F, the PR open;
-    then `octo-feather-inbox list` lists the merge ask of PR #101 at F, the owner's to answer."""
-    w = World(s)
-    refused(w, "f", "fix: app's last line")
+    """The demo's refusal: `merge 110 FQ`, F a fix commit after Q, then qc's status commit FQ, its
+    merge ask passing in full there (BODY_F): refused naming F, the PR open, the merge ask at FQ
+    raised; then `octo-feather-inbox list` lists it, the owner's to answer."""
+    w = World(s, F_PR, f"{LANE}-f", f"{BASE}-f")
+    refused(w, "fq", "f", "fix: app's last line", raised=True)
     r = s.run([INBOX, "list"])
     sys.stdout.write(f"$ octo-feather-inbox list  # exit {r.rc}\n{r.out}{r.err}\n")
     rows = [x for x in r.out.splitlines() if f"{NAME}-2" in x]
@@ -240,7 +270,7 @@ def fix(s: Scratch) -> None:
     assert "head moved" not in r.out, r.out
     assert "head not checked" not in r.out, r.out
     shown = s.run([INBOX, "show", f"{NAME}-2"]).out
-    assert f"asked about: PR #{PR} at head {w.h['f']} ({REPO})" in shown, shown
+    assert f"asked about: PR #{F_PR} at head {w.h['fq']} ({REPO})" in shown, shown
 
 
 if __name__ == "__main__":
