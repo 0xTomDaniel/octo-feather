@@ -5504,7 +5504,7 @@ head's history), flagged and shown only: the code reviewer judges it, no gate re
 fails the same without it (spec issue-lifecycle #lanes-checkpoints; on a failure the block goes to stderr before
 the items). `Review check classes` lists the comment's
 lines for the owner, its `class: declaration` lines (the class: docs/adr/0008 rung 2) under `Declaration checks (stopgaps; owner rules
-at merge): <n>` after it (how: spec issue-lifecycle #lanes-one-head), shown only (send it all with herdr-say --parent). Failure: each missing item
+at merge): <n>` after it (how: spec issue-lifecycle #lanes-one-head), shown only (sent up whole with herdr-say --parent only when the ask waits for the director's order). Failure: each missing item
 with its fix on stderr, exit 1. A pass ends with `next: octo-feather-lane merge <PR> <head>` on stderr, outside
 what is sent: merge (below) decides whether it goes.
 A pass at tier 3 (below) also raises the ask in the owner's inbox, before that line, one line on
