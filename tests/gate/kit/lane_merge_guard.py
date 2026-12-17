@@ -24,10 +24,15 @@ merged into #36 as M2, carry (#36 merged, B3); #35 closed (it conflicts with B3)
 merged, B4), relayed (#40 refused, then merged on the relay). The relay's carry proof (#1416)
 replays the same tapes: carried and on_record read PR #36 at M2 as carry's merge did, refused and
 owner_approved at F as head's merge did. A tier 3 merge goes on the owner's answer merge (#1787):
-owner_answer, head and carry first have the owner answer lane gh1255-1266-owner's merge ask with
-`octo-feather-inbox answer` (World.answered: the ask raised as merge-ask records it, gh answering
-that one answer from its store), then replay the tape a relay was recorded with: owner_answer
-reads PR #36 at M2 as carry's merge did, the owner's answer naming M2 itself. Each kind of
+owner_answer first has the owner answer lane gh1255-1266-owner's merge ask at M2 with the real
+`octo-feather-inbox answer` (World.replayed, testkit/owner_answer.py), gh answering only its real
+recordings (the tape's group answer: PR #36's head read, M2 since it merged, and the comment on
+#32, recorded 2026-12-17 by this file's own run, OCTO_FEATHER_RECORD set: testkit/recorder.py), the
+clock at their minute (ANSWER_AT); head, carry and other_repo take the owner's answer at R, F or in
+another repo as input (World.answered: its `answered` line as the inbox writes it, no forge
+call): PR #36 no longer has those heads, so no real answer there can be recorded. Each then
+replays the tape a relay was recorded with: owner_answer reads PR #36 at M2 as carry's merge did,
+the owner's answer naming M2 itself. Each kind of
 commit the relay does not carry (left): lane_review_resolution.py's lane rebuilt byte for byte
 (PR #946 on the kit repo), gh answering only one recorded PR view of its tape
 (testkit/recordings/lane-review-resolution.json): at H2, before any resolution verdict, and at
@@ -46,6 +51,7 @@ from herdr_messaging import ASSETS, agent
 from lane_review_resolution import TAPE as RESOLUTION_TAPE
 from lane_review_resolution import Lane, build
 from testkit import Scratch, kit, main, unroute
+from testkit.owner_answer import Answer, replayed
 from testkit.owner_answer import answered as answer_merge
 from testkit.owner_answer import raised as raise_ask
 
@@ -53,7 +59,6 @@ if TYPE_CHECKING:
     from testkit import Ran
 
 L = kit("octo-feather-lane")
-INBOX = kit("octo-feather-inbox")
 HERE = Path(__file__).parent / "testkit" / "recordings"
 TAPES = HERE / "merge-guard-1266.json"
 REPO = "0xTomDaniel/octo-feather-realcase"
@@ -70,6 +75,7 @@ E = "7c8fd62a66adf15c5f0f074565989da29125a9a2"  # PR #39's head
 B4 = "4808a098fb1c06a2aeb3e10528ad83ecec073add"  # the base once #39 merged
 G = "bd4fccb637aa804ac5b053e27e23287519920efa"  # PR #40's head
 R = "d44992873d6361b0a58179e352005b908edef91e"  # PR #36's head the relay names
+ANSWER_AT = "2026-12-17T19:42:00Z"  # the owner's real answer at M2, as recorded (group answer)
 
 
 class World:
@@ -154,18 +160,25 @@ class World:
         why = FAILED.removeprefix("- ")
         return raise_ask(self.st, self.lane, self.pr, self.issue, head, repo, why)
 
-    def shown(self, aid: str) -> str:
-        """`octo-feather-inbox show AID`'s refusal: show reads the PR's head first
-        (scripts/inbox.py, _holds) and the scenario's tape holds no such read, so it is refused,
-        naming the ask's state (still open, or withdrawn)."""
-        r = self.s.run([INBOX, "show", aid], want=1)
-        return r.err
+    def events(self, aid: str) -> list[object]:
+        """The events of ask AID in the lane's log, the inbox's record (`raised` alone: still
+        open, nothing answered or withdrawn)."""
+        log = self.st / "lanes" / f"{self.lane}.handoffs.jsonl"
+        rows = [json.loads(x) for x in log.read_text().splitlines()]
+        return [x.get("event") for x in rows if x.get("ask") == aid]
 
     def answered(self, head: str, repo: str = REPO) -> str:
-        """The lane's tier 3 merge ask for its PR at HEAD in REPO raised, then answered merge by the
-        owner with `octo-feather-inbox answer` (testkit/owner_answer.py answered). The ask's id."""
+        """The lane's tier 3 merge ask for its PR at HEAD in REPO raised, its answer merge on record
+        as input (testkit/owner_answer.py answered). The ask's id."""
         why = FAILED.removeprefix("- ")
-        return answer_merge(self.s, self.st, self.lane, self.pr, self.issue, head, repo, why)
+        return answer_merge(self.st, self.lane, self.pr, self.issue, head, repo, why)
+
+    def replayed(self, head: str) -> str:
+        """The lane's tier 3 merge ask for its PR at HEAD raised, then answered merge by the owner
+        with the real `octo-feather-inbox answer` on its recordings (testkit/owner_answer.py
+        replayed: the tape's group answer, ANSWER_AT). The ask's id."""
+        why, a = FAILED.removeprefix("- "), Answer(TAPES, "answer", ANSWER_AT)
+        return replayed(self.s, self.st, self.lane, self.pr, self.issue, head, REPO, why, a)
 
 
 def stays_open(w: World, r: Ran) -> None:
@@ -203,7 +216,7 @@ def owner(s: Scratch) -> None:
     assert NO_ANSWER in r.err, r.err
     assert f"(Tier: 3; {FAILED}; Waits for: the owner)" in r.err, r.err
     stays_open(w, r)
-    assert f"; ask {aid} is still open, nothing shown" in w.shown(aid), w.shown(aid)
+    assert w.events(aid) == ["raised"], w.events(aid)
 
 
 OTHER = "0xTomDaniel/octo-feather-realcase-fork"  # a repo with its own PR #36, never read here
@@ -234,7 +247,7 @@ def ruling_other_repo(s: Scratch) -> None:
     ), r.err
     assert "no comment posted" in r.err, r.err
     assert not s.gh.log(), s.gh.log()
-    assert f"; ask {aid} is still open, nothing shown" in w.shown(aid), w.shown(aid)
+    assert w.events(aid) == ["raised"], w.events(aid)
     r = w.merge(1)
     assert NO_ANSWER in r.err, r.err
     stays_open(w, r)
@@ -245,7 +258,7 @@ def owner_answer(s: Scratch) -> None:
     owner's answer merge to its merge ask at M2 on record (`octo-feather-inbox answer`), no relay:
     merged at M2, saying it went on that answer."""
     w = World(s, "carry", "owner", 36, 32, M2, B2)
-    aid = w.answered(M2)
+    aid = w.replayed(M2)
     r = w.merge(0)
     allowed = f"allowed: PR #36 at {M2[:12]} on the owner's answer merge (ask {aid}) of that head"
     assert any(x.startswith(allowed) for x in r.err.splitlines()), r.err

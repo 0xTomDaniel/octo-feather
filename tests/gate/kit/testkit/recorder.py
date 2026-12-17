@@ -12,7 +12,9 @@ that runs the real gh (`which gh` when the run started; its auth from GH_CONFIG_
 ~/.config/gh of the recording user, the scenario's GH_TOKEN dropped) and appends each call to
 the log: argv (a `--body-file -`'s stdin in its place, as testkit/gh.py's request names it),
 GH_REPO, stdout, stderr, exit, and the group the scenario names (`group(s, g)`).
-The fake gh stays reachable for what the scenario sets up through its store (`fake_env`). The
+The fake gh stays reachable for what the scenario sets up through its store (`fake_env`).
+A scenario that records one command only, the rest replaying its tapes, runs that command with
+`real(s, g)`'s env instead: the same logging real gh first on PATH for it alone. The
 second command writes the log's calls of GROUP into recordings/TAPE as that group, each answer
 scrubbed by capture.py's own filter (capture.scrub) and its source naming this procedure and
 ABOUT, replacing the group (the tape's others kept). Never run in the gate: without
@@ -71,11 +73,37 @@ def use(s: Scratch) -> bool:
     fake = s.root / "fake-gh"
     fake.mkdir()
     (s.bin / "gh").rename(fake / "gh")
-    (s.bin / "gh").write_text(WRAPPER)
-    (s.bin / "gh").chmod(0o755)
-    cfg = os.environ.get("GH_CONFIG_DIR") or str(Path.home() / ".config" / "gh")
-    s.env |= {"RECORD_REAL_GH": real, "RECORD_GH_CONFIG": cfg, RECORD: log}
+    _wrapper(s.bin)
+    s.env |= _logging(real, log)
     return True
+
+
+def real(s: Scratch, name: str) -> dict[str, str] | None:
+    """Recording (OCTO_FEATHER_RECORD set): S's env for one command with the logging real gh
+    first on PATH, its calls logged as group NAME (S's own gh, and its tapes, left as they are);
+    else None."""
+    log = os.environ.get(RECORD)
+    if not log:
+        return None
+    found = shutil.which("gh", path=os.environ["PATH"])
+    if found is None or Path(found).resolve().parent == HERE:
+        msg = "recorder: no real gh on PATH"
+        raise SystemExit(msg)
+    at = s.root / "real-gh"
+    at.mkdir(exist_ok=True)
+    _wrapper(at)
+    path = f"{at}{os.pathsep}{s.env['PATH']}"
+    return s.env | _logging(found, log) | {"PATH": path, "RECORD_GROUP": name}
+
+
+def _wrapper(at: Path) -> None:
+    (at / "gh").write_text(WRAPPER)
+    (at / "gh").chmod(0o755)
+
+
+def _logging(real_gh: str, log: str) -> dict[str, str]:
+    cfg = os.environ.get("GH_CONFIG_DIR") or str(Path.home() / ".config" / "gh")
+    return {"RECORD_REAL_GH": real_gh, "RECORD_GH_CONFIG": cfg, RECORD: log}
 
 
 def group(s: Scratch, name: str) -> None:

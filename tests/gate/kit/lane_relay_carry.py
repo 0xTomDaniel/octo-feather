@@ -33,7 +33,8 @@ p, merged), #107 into BASE-l at CN (l2, then l, merged); every PR's body the tie
 (an `Owner decision:` line). The scratch repo (build) rebuilds those commits byte for byte
 (GIT_ENV), on the lane's base, its lane worktree on the lane's branch at the head, a full gate pass
 recorded there; the state dir holds the lane records, director.toml and each lane's owner's answer
-merge at J (testkit/owner_answer.py).
+merge at J on record as input, its `answered` line as the inbox writes it, no forge call
+(testkit/owner_answer.py answered: the carry, not the answer, is the subject).
 
 Recorded (2026-12-17) by this file's own run (testkit/recorder.py): OCTO_FEATHER_RECORD set, and
 OCTO_FEATHER_RECORD_AT a command run before each merge with the head's sha, the scratch repo, the
@@ -243,7 +244,7 @@ class World:
     kit install, and each lane's owner's answer merge at J on record."""
 
     def __init__(self, s: Scratch, *answered_on: str) -> None:
-        """ANSWERED_ON: the lanes whose owner's answer at J is set up (each an inbox run)."""
+        """ANSWERED_ON: the lanes whose owner's answer at J is on record (input)."""
         self.s, self.r, self.wt = s, s.root / "repo", s.root / "wt"
         unroute(s)
         self.recording = recorder.use(s)
@@ -293,7 +294,7 @@ class World:
             s.git(self.r, "update-ref", f"refs/remotes/origin/{base}", self.h[at])
         s.git(self.r, "worktree", "add", "-q", "--detach", str(self.wt), self.h["j"])
         self.aid = {
-            name: answered(s, self.st, name, pr, issue, self.h["j"], REPO, WHY)
+            name: answered(self.st, name, pr, issue, self.h["j"], REPO, WHY)
             for name, (pr, issue, *_) in LANES.items()
             if name in answered_on
         }
