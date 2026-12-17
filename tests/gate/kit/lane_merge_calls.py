@@ -66,8 +66,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from herdr_messaging import ASSETS, agent
-from lane_merge_tier import GIT_ENV, block
 from testkit import Scratch, clock, fixture, kit, main, recorder
+from testkit.merge_tier import GIT_ENV, block
 from testkit.realcase import repo_view
 
 if TYPE_CHECKING:

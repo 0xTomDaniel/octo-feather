@@ -6,7 +6,7 @@ answers, unmodified, the testkit's Herdr stands in for the panes (testkit/herdr.
 `prompts` the lines delivered). Each scenario observes only through the commands and those two
 stand-ins' records.
 
-The world is inbox_merge_ask.py's (its docstring): the tier 3 merge ask of realcase PR #1 at H,
+The world is testkit/inbox_merge.py's (its docstring): the tier 3 merge ask of realcase PR #1 at H,
 raised by `octo-feather-lane merge-ask`, lane gh98 (supervisor zs1:p1, issue gh98, realcase #98),
 the director at zd1:p1.
 
@@ -24,9 +24,9 @@ import json
 from pathlib import Path
 from typing import cast
 
-from inbox_merge_ask import DIRECTOR, REPO, SUPERVISOR, World, raised
-from lane_merge_tier import TAPES
 from testkit import Scratch, clock, main
+from testkit.inbox_merge import DIRECTOR, REPO, SUPERVISOR, World, raised
+from testkit.merge_tier import TAPES
 from testkit.realcase import repo_view
 
 RECORDED = Path(__file__).parent / "testkit" / "recordings" / "inbox-words-98.json"
@@ -49,8 +49,8 @@ OFFERED = (
 
 
 def world(s: Scratch, *groups: str) -> World:
-    """inbox_merge_ask's world, the clock at AT, the gh stand-in answering the merge ask's tier
-    run then GROUPS' recordings in order; the merge ask gh98-1 raised."""
+    """testkit/inbox_merge.py's world, the clock at AT, the gh stand-in answering the merge ask's
+    tier run then GROUPS' recordings in order; the merge ask gh98-1 raised."""
     w = World(s)
     clock(s, AT)
     tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))

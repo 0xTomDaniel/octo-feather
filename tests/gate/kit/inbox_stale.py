@@ -2,7 +2,7 @@
 (testkit.main): a tier 3 merge ask whose PR head moved is withdrawn when the owner answers or lists
 it, and a merge ask raised again at a later head replaces the earlier (what each does:
 `octo-feather-inbox --help`, list and answer; the rule: scripts/inbox.py, its docstring; spec inbox
-#ask-life, #answering; issue 1675). Offline as tests/gate/kit/inbox_merge_ask.py's World is: the
+#ask-life, #answering; issue 1675). Offline as tests/gate/kit/testkit/inbox_merge.py's World is: the
 testkit's gh answers only real gh's recorded answers, unmodified; each scenario observes only
 through the commands and the stand-ins' records.
 
@@ -25,9 +25,9 @@ import json
 from pathlib import Path
 from typing import cast
 
-from inbox_merge_ask import GOAL, REPO, World
-from lane_merge_tier import GIT_ENV, STATUS, J, status
 from testkit import Scratch, main
+from testkit.inbox_merge import GOAL, REPO, World
+from testkit.merge_tier import GIT_ENV, STATUS, J, status
 from testkit.realcase import repo_view
 
 RECORDED = Path(__file__).parent / "testkit" / "recordings" / "inbox-stale-99.json"

@@ -7,10 +7,10 @@ does: `octo-feather-lane --help`, ruling; `octo-feather-inbox --help`; spec inbo
 real gh's recorded answers, unmodified, the testkit's Herdr stands in for the panes; observed only
 through the commands and those two stand-ins' records.
 
-The world is inbox_merge_ask.py's (realcase PR #1 at H, lane gh98, issue #98), its merge ask raised
-by a passing tier 3 merge-ask. The real case (#1677), on 0xTomDaniel/octo-feather-realcase
-(testkit/recordings/inbox-ruling-98.json), from that world after that raise, real gh on PATH
-logging each call (its request as testkit/gh.py's log line), in the director's pane, at AT:
+The world is testkit/inbox_merge.py's (realcase PR #1 at H, lane gh98, issue #98), its merge ask
+raised by a passing tier 3 merge-ask. The real case (#1677), on 0xTomDaniel/octo-feather-realcase
+(testkit/recordings/inbox-ruling-98.json), from that world after that raise, real gh on PATH logging
+each call (its request as testkit/gh.py's log line), in the director's pane, at AT:
   ruled   `ruling 1 <H, 12 hex> --words WORDS`: the PR read, GitHub's compare, the comment on #98
 With no open ask for the PR (lane_ruling_post.py's world, its `posted` recordings), the ruling
 posts as before and says no ask was answered (the director's condition, #1672).
@@ -24,9 +24,9 @@ from pathlib import Path
 from typing import cast
 
 import lane_ruling_post
-from inbox_merge_ask import DIRECTOR, REPO, SUPERVISOR, World, raised
-from lane_merge_tier import TAPES, H
 from testkit import Ran, Scratch, clock, kit, main
+from testkit.inbox_merge import DIRECTOR, REPO, SUPERVISOR, World, raised
+from testkit.merge_tier import TAPES, H
 from testkit.realcase import repo_view
 
 L = kit("octo-feather-lane")

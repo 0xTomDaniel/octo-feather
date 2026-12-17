@@ -21,8 +21,8 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from lane_merge_tier import APP, GIT_ENV, STATUS, B, block, status
 from testkit import Scratch, kit, main
+from testkit.merge_tier import APP, GIT_ENV, STATUS, B, block, status
 
 if TYPE_CHECKING:
     from testkit import Ran
