@@ -331,7 +331,8 @@ def nested(s: Scratch) -> None:
     """The by-hand run inside a qc sandbox (a nested run, as a demo of the kit judging itself runs
     it): the inner proof passes, its live-record masks holding though the outer run's state dir is
     its caller's (none shows an entry); Pi's agent dir, carved back by the outer run, read by the
-    inner too."""
+    inner too. The inner run cannot mount its read-only view of Pi's agent dir (EINVAL) and says so
+    in one stderr line; the outer run, whose mount succeeds, says nothing of it (#1786)."""
     r = repo(s)
     pi = s.home / ".pi" / "agent"
     pi.mkdir(parents=True)
@@ -348,6 +349,10 @@ def nested(s: Scratch) -> None:
     )
     assert len(masked) == 2, ran.err  # the outer proof's line, then the inner's
     assert all(v == "0" for _, v in masked), masked
+    view = [ln for ln in ran.err.splitlines() if "read-only view of Pi's agent dir" in ln]
+    assert len(view) == 1, ran.err  # the inner run's, none from the outer
+    assert "could not be mounted" in view[0], view
+    assert "Invalid argument" in view[0], view
 
 
 def _held(pid: int) -> bool:
