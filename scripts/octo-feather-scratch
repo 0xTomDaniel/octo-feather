@@ -175,8 +175,9 @@ agent's spawn (agent --role) and a run (run KIND) start only when the memory the
 is available, read at each check, no daemon: the kernel's MemAvailable (/proc/meminfo) minus the
 reservations of the starts admitted and of the kit scopes still starting or running (each max(0,
 its need minus its memory.current)): a start admitted reserves its whole need from its admission
-until a scope holds it (a run: its scope's unit, written on its record once the scope holds CMD,
-else, unscoped, for its life; an agent spawn: an agent scope of its pane, else its start window);
+until a scope reserves it in that reckoning (a run: its scope's unit, written on its record once
+the scope holds CMD, else, unscoped, for its life; an agent spawn: an agent scope of its pane once
+its role is written, so not in the window before adopt writes it, else its start window);
 a run scope (octo-feather-run-KIND-*.scope) reserves its KIND's need for its life, as a run grows
 to its peak within it; an agent scope (octo-feather-agent-*.scope) its role's need only while
 starting, younger
@@ -1195,7 +1196,7 @@ def kit_scopes(cgs: list[Cgroup], window: int) -> list[Held]:
 class Admission:
     """A start's record in D (ADMISSION), written under ADMISSION_LOCK from its first check
     (Memory admission): waiting, its place its arrival; then admitted, its whole need reserved
-    until a scope holds it (a run's UNIT, an agent spawn's PANE)."""
+    until a scope reserves it (a run's UNIT, an agent spawn's PANE)."""
 
     what: str
     need: int
@@ -1265,11 +1266,12 @@ def admissions(d: Path, window: int, *, prune: bool) -> list[Admission]:
 
 
 def pending(
-    cgs: list[Cgroup], window: int, me: Admission | None
+    scopes: list[Held], window: int, me: Admission | None
 ) -> tuple[list[Held], list[Admission]]:
-    """The admitted starts no scope among CGS holds yet, each reserving its whole need, and the
+    """The admitted starts no scope among SCOPES reserves for yet (a scope reserving nothing, as
+    an agent's before adopt writes its role, holds none), each reserving its whole need, and the
     starts waiting ahead of ME (every one, with none), by arrival (Memory admission)."""
-    units = {c.path.rsplit("/", 1)[-1] for c in cgs}
+    units = {h.cg.path.rsplit("/", 1)[-1] for h in scopes if h.need}
     panes = {m[1] for u in units if (m := AGENT_PANE.fullmatch(u))}
     held: list[Held] = []
     ahead: list[Admission] = []
@@ -1277,7 +1279,7 @@ def pending(
         if a.admitted:
             if a.unit in units or (a.agent and a.pane in panes):
                 continue  # its scope reserves it (kit_scopes)
-            state = "admitted: reserves its need until a scope holds it"
+            state = "admitted: reserves its need until a scope reserves it"
             held.append(Held(Cgroup(str(a.path), 0, leaf=True), a.what, a.need, state))
         elif me is None or (a.arrived, a.pid) < (me.arrived, me.pid):
             ahead.append(a)
@@ -1439,7 +1441,7 @@ def check(need: int, source: str, me: Admission | None = None) -> Check:
         if c.leaf and not any(c.path == p or c.path.startswith(f"{p}/") for p in mine)
     ]
     others.sort(key=lambda c: -c.current)
-    admitted, ahead = pending(cgs, window, me)
+    admitted, ahead = pending(held, window, me)
     return Check(need, source, kernel, where, held + admitted, others, ahead=ahead)
 
 

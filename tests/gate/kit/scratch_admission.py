@@ -62,6 +62,11 @@ waits too, the big one's need held; the hold let go, the big one starts first, t
 only once the big one ends; no notice. Then, its wait bound 2 s: the big one waits behind the
 hold past its bound and is not refused (it would fit once the hold ends): the director is told
 once, that it waits past the bound; the hold let go, it starts.
+handed (#1796 review): over the same kernel, an implementer spawn admitted through `agent --role`
+(need 500.0 MB) reserves its need in `need --role implementer` (exit 75); its pane's agent scope
+made, no role written yet (the window before adopt writes it), the spawn still reserves it, the
+scope named as reserving nothing; its role and start time written, the scope reserves 490.0 MB
+(its need less its 10 MiB memory.current) and the spawn's own line is gone.
 Each start's CMD says `started` and blocks reading a fifo of its own the test writes to let it
 end: the test reads each start's output as it comes (select, no clock), never sleeps.
 """
@@ -754,6 +759,45 @@ def ordered(s: Scratch) -> None:
     ), calls
 
 
+def handed(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    agent_line(s, cmd, "implementer", "w1:p8", 400 * MIB)  # its need 500.0 MB
+    pre = kernel(s, 800)
+    unit = test_unit()
+    spawn = [cmd, "agent", "s-1", "--pane", "w1:p5", "--role", "implementer"]
+    try:
+        s.run(scoped(unit, *pre, *spawn))
+    finally:
+        stop(f"/{unit}")
+    need = [*pre, cmd, "need", "--role", "implementer"]
+    spawned = (
+        r"^ +500\.0 MB  a spawn of role implementer \(session s-1, pane w1:p5, pid \d+\): need"
+    )
+    before = s.run(need, want=75).out
+    assert re.search(spawned, before, re.MULTILINE), before
+
+    # Its pane's scope made, its role not yet written (adopt writes it after): it reserves nothing.
+    scope = s.root / "kernel" / "cgroup" / "user.slice" / "octo-feather-agent-w1:p5-0123abcd.scope"
+    scope.mkdir(parents=True)
+    (scope / "memory.current").write_text(f"{10 * MIB}\n")
+    gap = s.run(need, want=75).out  # 0 were the spawn's reservation dropped with nothing for it
+    show(f"$ octo-feather-scratch need --role implementer (its scope, no role yet)\n{gap}")
+    assert re.search(spawned, gap, re.MULTILINE), gap
+    assert "reserve nothing, no role written (adopted before #1621): agent w1:p5" in gap, gap
+
+    os.setxattr(scope, "user.octo-feather.role", b"implementer")
+    os.setxattr(scope, "user.octo-feather.started", str(int(time.time())).encode())
+    held = s.run(need, want=75).out
+    show(f"$ octo-feather-scratch need --role implementer (its role written)\n{held}")
+    assert not re.search(spawned, held, re.MULTILINE), f"reserved twice:\n{held}"
+    assert re.search(
+        r"^ +490\.0 MB  agent w1:p5 \(implementer\): need 500\.0 MB, memory\.current 10\.0 MB;"
+        r" starting: ",
+        held,
+        re.MULTILINE,
+    ), held
+
+
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
     main(
@@ -767,4 +811,5 @@ if __name__ == "__main__":
         elsewhere,
         raced,
         ordered,
+        handed,
     )
