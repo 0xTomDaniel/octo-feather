@@ -15,6 +15,8 @@ from lane_merge_calls import (
     call_ask_into_merge,
     call_ask_other_call,
     call_ask_other_repo,
+    call_ask_text_other,
+    call_ask_unread,
     call_listed,
     merge_ask_deny,
     merge_ask_merge,
@@ -115,6 +117,14 @@ def test_call_approval_comment_alone(case: Case) -> None:
 
 def test_call_ask_other_call(case: Case) -> None:
     case(call_ask_other_call)
+
+
+def test_call_ask_text_other(case: Case) -> None:
+    case(call_ask_text_other)
+
+
+def test_call_ask_unread(case: Case) -> None:
+    case(call_ask_unread)
 
 
 def test_merge_ask_told(case: Case) -> None:

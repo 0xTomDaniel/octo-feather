@@ -24,11 +24,14 @@ and every other entry point is refused, naming what moved and where a fresh ask 
 
 A merge ask (raise_merge) is `valid_for` its PR at a head, checked against the PR's head now:
 moved, withdrawn, reason `head moved`; the fresh ask is merge-ask's, rerun. A merge ask raised
-for the same PR at another head withdraws the open one, reason `replaced by <id>`: one open ask
-per PR. It offers deny for each spec call in it the owner has not answered on the call's own ask,
-and takes over each such ask still open: withdrawn, reason `taken over by the merge ask <id>`
-(issue-lifecycle #gates-call-decision). Withdrawing is a `withdrawn` line, `by` kit, with its
-`reason` (`withdraw(id, reason)`); a withdrawn ask never opens again.
+first checks the lane's open merge asks by that check, so one at another head of the PR is
+withdrawn, `head moved`: one open ask per PR. It offers deny for each spec call in it the owner
+has not answered on the call's own ask, and takes over each such ask still open whose subject key
+is that call's at its head: withdrawn, reason `taken over by the merge ask <id>`
+(issue-lifecycle #gates-call-decision). An open call ask of the lane whose key is no call's at
+the head (another version, or the head's text unread) refuses the merge ask before anything is
+written (CallAskOpen; owner ruling 2026-12-07, #1586). Withdrawing is a `withdrawn` line, `by`
+kit, with its `reason` (`withdraw(id, reason)`); a withdrawn ask never opens again.
 
 A notice (gate `notice`, kind notice: inbox #kinds) is an ask nobody waits on: `waits` empty,
 `blocks` empty, `expected` {"choices": ["dismiss"]}; its one answer is the owner's dismiss, which
@@ -209,11 +212,6 @@ class Key:
     where: str
     what: str
     at: str
-
-    def about(self) -> tuple[str, ...]:
-        """The subject without its version: one open ask per about (a later version replaces it;
-        a merge ask takes over a call ask so about)."""
-        return (self.repo, self.lane, self.gate, self.where, self.what)
 
 
 def subject_key(  # noqa: PLR0913, PLR0917  the key's parts
@@ -1030,14 +1028,16 @@ def _withdraw(a: Ask, reason: str, **more: object) -> None:
 class MergeCall:
     """A spec call in a merge ask: its NAME (`spec call <slug> <at> <kind> <anchors>`; as raised,
     the name its deny is offered by), the path of its call LOG in the PR's repo, the CALL as that
-    log holds it at the asked head, each of its anchors' TEXT there (call_text) and N its number in
-    the calls listing the merge ask prints (octo-feather-spec-status, numbers)."""
+    log holds it at the asked head, each of its anchors' TEXT there (call_text), N its number in
+    the calls listing the merge ask prints (octo-feather-spec-status, numbers) and UNREAD why
+    that text could not be read at the head ("" when read; TEXT then empty)."""
 
     name: str
     log: str
     call: dict[str, object]
     text: dict[str, str] = field(default_factory=dict)
     n: int = 0
+    unread: str = ""
 
     def key(self, repo: str, lane: str) -> Key:
         """This call's subject key in REPO for LANE, its text at the asked head."""
@@ -1059,16 +1059,63 @@ def _merge_calls(a: Ask) -> list[MergeCall]:
 
 
 def _take_over(found: list[Ask], merge: Ask) -> None:
-    """Each call ask still open about a call MERGE offers deny for (Key.about: its text aside)
-    withdrawn, reason `taken over by the merge ask <id>` (issue-lifecycle #gates-call-decision),
-    its subject checked first (_subject: one whose text changed is replaced, and its replacement
-    taken over; one whose call changed is withdrawn, changed); the caller holds the lock."""
-    about = {c.key(merge.effects.repo, merge.lane).about() for c in _merge_calls(merge)}
+    """Each call ask still open whose subject key is that of a call MERGE offers deny for, at its
+    head, withdrawn, reason `taken over by the merge ask <id>` (issue-lifecycle
+    #gates-call-decision); the caller holds the lock."""
+    keys = {c.key(merge.effects.repo, merge.lane) for c in _merge_calls(merge)}
     for a in found:
-        if a.state == "open" and (k := key_of(a)) and k.about() in about:
-            held = _subject(a)[1] or a
-            if held.state == "open":
-                _withdraw(held, f"taken over by the merge ask {merge.id}")
+        if a.state == "open" and key_of(a) in keys:
+            _withdraw(a, f"taken over by the merge ask {merge.id}")
+
+
+class CallAskOpen(Refuse):
+    """A merge ask refused: an open call ask of its lane is on a version of a call its head does
+    not carry, or whose text there is unread (_open_call_asks)."""
+
+
+def _version(c: dict[str, object], text: object) -> str:
+    """A call's version as a refusal names it: the call as logged and its anchors' text."""
+    logged = _spec_status().as_logged(c)
+    return f"{logged} with text {json.dumps(text, sort_keys=True)}"
+
+
+def _open_call_asks(  # noqa: PLR0913, PLR0917  the merge ask's facts
+    found: list[Ask], lane: str, repo: str, pr: int, head: str, calls: list[MergeCall]
+) -> None:
+    """Refused (CallAskOpen), before anything is written, when an open call ask of LANE has a
+    subject key that is no call's of CALLS at HEAD (each read there, MergeCall.key): the head
+    carries another version of the call, or its text is unread there. The refusal names each such
+    ask, its version and the head's (each call of that spec at HEAD, or `unreadable at <head>`),
+    and how to settle it; nothing raised or withdrawn."""
+    keys = {c.key(repo, lane) for c in calls if not c.unread}
+    held = [a for a in found if a.lane == lane and a.gate == "call" and a.state == "open"]
+    off = [a for a in held if (k := key_of(a)) is not None and k not in keys]
+    if not off:
+        return
+    said: list[str] = []
+    for a in off:
+        v = a.fields.valid_for
+        spec = Path(str(v.get("spec"))).name
+        mine = cast("dict[str, object]", v.get("call") if isinstance(v.get("call"), dict) else {})
+        log = spec.removesuffix(".spec.html") + ".calls.jsonl"
+        there = [c for c in calls if Path(c.log).name == log]
+        at = [
+            f"{c.name}, unreadable at {head[:12]} ({c.unread})"
+            if c.unread
+            else _version(c.call, c.text)
+            for c in there
+        ] or [f"no call of {spec}"]
+        said.append(
+            f"call ask {a.id} is open on {_version(mine, v.get('text'))}; PR #{pr}'s head "
+            f"{head[:12]} has {'; '.join(at)}"
+        )
+    msg = (
+        f"merge ask of PR #{pr} refused: {'; '.join(said)}. Settle it first: push the spec edit so "
+        "the PR's head carries the call as asked, or let the call logger replace the ask "
+        "(octo-feather-spec-status call); then rerun octo-feather-lane merge-ask "
+        f"{pr}; nothing raised or withdrawn"
+    )
+    raise CallAskOpen(msg)
 
 
 def bound_lane(pr: int, repo: str | None, nothing: str) -> tuple[str, dict[str, object]]:
@@ -1126,7 +1173,11 @@ def raise_merge(  # noqa: PLR0913, PLR0917  the ask's facts
     HEAD; it offers deny for each the owner has not answered on its own call ask as it reads at
     HEAD (inbox #kind-merge), two calls of one name told apart by their listing number, and takes
     over each such ask still open (_take_over). Refused, nothing raised, with no such lane, one in
-    another repository or one lacking supervisor, issue or repository."""
+    another repository or one lacking supervisor, issue or repository; refused, nothing raised
+    or withdrawn, with an open call ask of the lane on no version of a call at HEAD
+    (_open_call_asks), or an open merge ask of the lane whose head is unread (_subject). The
+    lane's other open merge asks pass that one check first: one at another head of the PR is
+    withdrawn, `head moved`."""
     nothing = "no ask raised"
     lane, rec = bound_lane(pr, repo, nothing)
     effects = _effects(lane, rec, nothing)
@@ -1151,15 +1202,17 @@ def raise_merge(  # noqa: PLR0913, PLR0917  the ask's facts
             {"name": c.name, "log": c.log, "call": c.call, "text": c.text, "n": c.n} for c in deny
         ]
         key = subject_key(repo, lane, "merge", pr, None, head)
-        earlier: list[Ask] = []
-        for a in found:
-            k = key_of(a)
-            if a.state != "open" or k is None or k.about() != key.about():
-                continue
-            if k == key:
+        _open_call_asks(found, lane, repo, pr, head, calls)
+        mine = [a for a in found if a.lane == lane and a.gate == "merge" and a.state == "open"]
+        for a in mine:
+            if key_of(a) == key:
                 _take_over(found, a)
                 return Raised(a, new=False, pane=pane)  # the same ask raised twice is one ask
-            earlier.append(a)
+        for a in mine:  # one open ask per PR: an earlier head's is withdrawn, head moved
+            moved = _subject(a)[0]
+            if moved and a.state == "open":
+                msg = f"open merge ask {a.id}: {moved}; {nothing}"
+                raise Refuse(msg)
         at = _stamp(now())
         fields = Fields(
             "approval",
@@ -1174,8 +1227,6 @@ def raise_merge(  # noqa: PLR0913, PLR0917  the ask's facts
             valid,
         )
         merge = _raise_line(lane, "merge", fields, effects, nothing)
-        for a in earlier:  # one open ask per PR: the later head's
-            _withdraw(a, f"replaced by {merge.id}")
         _take_over(found, merge)
         return Raised(merge, new=True, pane=pane)
 
@@ -1216,12 +1267,11 @@ def merge_answers(lane: str, pr: int, repo: str) -> tuple[list[MergeAnswer], lis
 
 def call_approval(comment: str, key: Callable[[], Key]) -> tuple[str | None, list[str]]:
     """Whether COMMENT (the link the tracker skill's issue-comment printed, of any tracker) is the
-    owner's approve, picked or his words read, on the call ask of KEY()'s call (its repository,
-    lane and spec; KEY called only once an approve with COMMENT is on record): `approved` when
-    that ask's subject key is KEY() (the call and its anchors' text as they read now), `changed`
-    when it is of the call as it read otherwise, None when no such answer is on record; and the
-    notes of asks() (a log unread). The record merge-ask reads a
-    call's approval by (scripts/merge_ask.py, _approval), read from the record alone."""
+    owner's approve, picked or his words read, on the call ask of KEY() (KEY called only once an
+    approve with COMMENT is on record): `approved` when that ask's subject key is KEY() (the call
+    and its anchors' text as they read now), else None; and the notes of asks() (a log unread).
+    The record merge-ask reads a call's approval by (scripts/merge_ask.py, _approval), read from
+    the record alone."""
     found, notes = asks()
     said = [
         k
@@ -1233,11 +1283,7 @@ def call_approval(comment: str, key: Callable[[], Key]) -> tuple[str | None, lis
     ]
     if not said:
         return None, notes
-    now = key()
-    mine = [k for k in said if k.about()[:4] == now.about()[:4]]
-    if not mine:
-        return None, notes
-    return ("approved" if now in mine else "changed"), notes
+    return ("approved" if key() in said else None), notes
 
 
 def choices(a: Ask) -> list[str]:

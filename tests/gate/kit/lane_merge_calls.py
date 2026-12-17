@@ -47,20 +47,24 @@ an Approval world whose J also commits other.spec.html, a copy of the demo spec,
 holding the approved call's line as is; approve_shared and tier_shared recorded (2026-12-17) the
 same way (the hook: the round's brief's, beside it in the scratch dir).
 
-The takeover case (Taken; #1792, issue-lifecycle #gates-call-decision): a call ask still open when
-the lane's tier 3 merge ask is raised is taken over by it. RealCase's PR #22 (its adds call, tier
-3) is lane gh1255's (its record names PR #22 and issue realcase #98); its supervisor logged that
-call, field for field (why and evidence included: the complete call is its identity), with
-`octo-feather-spec-status call` in a spec repo of its own at the call's AT, raising ask gh1255-1
-(call_ask_other_call logs it with another why: another call); then the merge ask of #22 from its
-tape (tier_adds) raises gh1255-2. The list, the owner's deny of the call and his merge on
-gh1255-2, and the supervisor's read of his words as that deny, read gh only from groups
-taken_listed, taken_denied, taken_merged and taken_read_denied of inbox-call-98.json (the owner's
-approve on gh1255-1 before the merge ask, call_approved_text: taken_approved), recorded
-(2026-12-17) by this file's own run,
-OCTO_FEATHER_RECORD set (the merge ask still from its tape), then `testkit/recorder.py
-inbox-call-98.json <group> <log> <about>`, the clock at T_AT; the owner's words on gh1255-2 read
-its PR's head first, taken_listed's request again, PR #22 still at its head.
+The takeover case (into; #1792, issue-lifecycle #gates-call-decision; review round 6 of gh1780):
+an Approval world whose call ask stays open, PR #116: lane gh98 logs its adds call (ask gh98-1),
+its head carrying that call and its spec text as asked, and the merge ask of #116 raises gh98-2,
+taking gh98-1 over on equal subject keys; logged on another text or another why (the spec and log
+then set back as the head holds them, so J and H rebuild), the merge ask is refused, nothing
+raised. Groups tier_into, listed_into, read_into, denied_into and merged_into of inbox-call-98.json
+recorded (2026-12-17) by this file's own run as the Approval cases were (the hook: the round's
+brief's, beside it in the scratch dir, one PR and one verdict per head), the owner's words on
+gh98-2 reading the PR's head first (listed_into's request again).
+
+The PR #22 case (Taken): RealCase's PR #22 (its adds call, tier 3) is lane gh1255's (its record
+names PR #22 and issue realcase #98); its supervisor logged that call, field for field, with
+`octo-feather-spec-status call` in a spec repo of its own at the call's AT, acceptance-d reading
+`D holds.` there, raising ask gh1255-1; #22's head holds no demo spec, so the text there is
+unread and its merge ask (tier_adds) is refused. The owner's approve on gh1255-1 before the merge
+ask (call_approved_text) and the list after it read gh only from groups taken_approved and
+taken_listed of inbox-call-98.json, recorded (2026-12-17) by this file's own run, the clock at
+T_AT.
 """
 
 from __future__ import annotations
@@ -377,12 +381,14 @@ A_REPO = "0xTomDaniel/octo-feather-realcase"
 SUP, DIRECTOR = "zs1:p1", "zd1:p1"
 A_SPEC = "docs/specs/demo.spec.html"
 A_CALLS = "docs/specs/demo.calls.jsonl"
+C_WHY = "c is due"  # the why of lane gh98's adds call as every case's head logs it
 # each case: its base and head branch, its PR (what the recording's `gh pr create` gave)
 APPROVED = {
     "approved": ("gh98-1791-base-approved", "gh98-1791-approved", 112),
     "changed": ("gh98-1791-base-changed", "gh98-1791-changed", 113),
     "twins": ("gh98-1780-base-twins", "gh98-1780-twins", 114),
     "shared": ("gh98-1780-base-shared", "gh98-1780-shared", 115),
+    "into": ("gh98-1780-base-into", "gh98-1780-into", 116),
 }
 AGENT = ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT", "PI_CODING_AGENT", "HERDR_PANE_ID")
 
@@ -475,23 +481,38 @@ class Approval:
         sys.stdout.write(f"$ {' '.join(cmd[1:])}  # exit {r.rc}\n{r.out}\n{r.err}\n")
         return r.out
 
-    def approve(self) -> str:
-        """Lane gh98's supervisor adds acceptance-c to the spec and logs that adds call (its ask
-        gh98-1); the owner answers it approve in the terminal: its output."""
-        (self.r / A_SPEC).write_text(demo_spec("a", "b", "c"))
+    def log_call(self, spec: str = "", why: str = C_WHY) -> None:
+        """Lane gh98's supervisor adds acceptance-c to the spec (SPEC its text, else
+        demo_spec's) and logs that adds call with WHY: its ask gh98-1 raised. The spec and call
+        log then read as every case's head holds them (demo_spec, C_WHY): an ask logged on
+        another SPEC or WHY is on another version of the call than its head's."""
+        (self.r / A_SPEC).write_text(spec or demo_spec("a", "b", "c"))
         a = self.s.git(self.r, "rev-parse", "HEAD~1")
         (self.r / STATUS).write_text(demo_status(a, None, "c"))
         args = [A_SPEC, "--lane", "gh98", "--kind", "adds", "--anchor", "acceptance-c"]
-        args += ["--criterion", "acceptance-c", "--what", "adds acceptance-c", "--why", "c is due"]
+        args += ["--criterion", "acceptance-c", "--what", "adds acceptance-c", "--why", why]
         args += ["--evidence", "a failing command for c"]
-        self.run([SPEC_STATUS, "call", *args], self.r)
+        said = self.run([SPEC_STATUS, "call", *args], self.r)
+        assert "inbox: ask gh98-1 is in the owner's inbox: " in said, said
+        (self.r / A_SPEC).write_text(demo_spec("a", "b", "c"))
+        log = self.r / A_CALLS
+        log.write_text(log.read_text().replace(json.dumps(why), json.dumps(C_WHY)))
+
+    def approve(self) -> str:
+        """Lane gh98's call logged (log_call: its ask gh98-1); the owner answers it approve in the
+        terminal: its output."""
+        self.log_call()
         self.group("approve")
         return self.run([INBOX, "answer", "gh98-1", "approve"], self.cwd)
 
     def merge_ask(self) -> str:
+        """The supervisor's merge ask (asked): its output."""
+        return self.asked().out
+
+    def asked(self, want: int = 0) -> Ran:
         """The lane's code and its call committed (J), a full gate pass recorded there, qc's
         status commit H building a and b with the case's PR; then the supervisor's merge ask of
-        that PR: its output (recording: J's PR opened, H pushed, its verdict on J posted and the
+        that PR, exiting WANT (recording: J's PR opened, H pushed, its verdict on J posted and the
         PR body set, by OCTO_FEATHER_RECORD_AT)."""
         line1 = APP.split("\n", 1)[1]
         j = self.commit(f"feat: {self.case}", {"app.py": f"{self.case}\n{line1}"})
@@ -513,12 +534,36 @@ class Approval:
             subprocess.run([hook, "ask", str(self.r), branch, str(pr), self.b, j, h], check=True)
         self.lane_record(pr)
         self.group("tier")
+        self.pr = pr
         args = [L, "merge-ask", str(pr), "--status", STATUS, "--repo", A_REPO]
-        return self.run(args, self.r, env={"HERDR_PANE_ID": SUP, "OCTO_FEATHER_ROLE": "supervisor"})
+        env = {"HERDR_PANE_ID": SUP, "OCTO_FEATHER_ROLE": "supervisor"}
+        r = self.s.run(args, cwd=self.r, env=env, want=want)
+        sys.stdout.write(f"$ merge-ask {pr}  # exit {r.rc}\n{r.out}\n{r.err}\n")
+        return r
 
 
 INBOX = kit("octo-feather-inbox")
 SPEC_STATUS = kit("octo-feather-spec-status")
+
+
+def prompts(s: Scratch, pane: str) -> list[str]:
+    """What the testkit's Herdr typed into PANE, in order."""
+    p = s.root / "herdr" / "prompts"
+    got = p.read_text().splitlines() if p.exists() else []
+    return [x.split("\t", 1)[1] for x in got if x.startswith(f"{pane}\t")]
+
+
+def inbox(s: Scratch, *args: str, want: int = 0) -> Ran:
+    """The owner's `octo-feather-inbox ARGS` in his terminal (S.root/cwd: outside any repo)."""
+    r = s.run([INBOX, *args], cwd=s.root / "cwd", want=want)
+    sys.stdout.write(f"$ octo-feather-inbox {' '.join(args)}  # exit {r.rc}\n{r.out}\n{r.err}\n")
+    return r
+
+
+def posted(s: Scratch) -> str:
+    """The one comment posted, its body."""
+    (post,) = [x for x in s.gh.log() if " issue comment " in f" {x}"]
+    return cast("str", json.loads(post.partition(" --body-file ")[2]))
 
 
 def call_approved_tier(s: Scratch) -> None:
@@ -554,18 +599,19 @@ def call_approval_comment_alone(s: Scratch) -> None:
 
 def call_approved_changed(s: Scratch) -> None:
     """A call changed after the owner's approval is a new call (issue-lifecycle
-    #gates-tier-ruling): approved as logged, then its `what` edited, its ruling kept: the merge
-    ask reads it tier 3, the approval of the call as it read then."""
+    #gates-tier-ruling): approved as logged, then its `what` edited, its ruling kept: the owner's
+    approval is of another subject key, so the merge ask reads the call by its ruling alone, made
+    after it: tier 3."""
     w = Approval(s, "changed")
     link = w.approve().splitlines()[1].removeprefix("comment: ")
     log = w.r / A_CALLS
     c = json.loads(log.read_text()) | {"what": "adds acceptance-c, now for two cases"}
     log.write_text(json.dumps(c) + "\n")
-    want = (
-        f"- spec call demo {A_AT} adds acceptance-c: ruling {link} is the owner's approval of the "
-        "call as it read then: changed since, it is a new call"
-    )
-    assert block(w.merge_ask()) == ["Tier: 3", want, "Waits for: the owner"]
+    got = block(w.merge_ask())
+    assert got[0] == "Tier: 3", got
+    assert got[1].startswith(f"- spec call demo {A_AT} adds acceptance-c: ruling {link} made "), got
+    assert got[1].endswith(", not before the call"), got
+    assert got[2:] == ["Waits for: the owner"], got
 
 
 def call_approval_other_spec(s: Scratch) -> None:
@@ -653,7 +699,166 @@ def twin_calls(s: Scratch) -> None:
 
 
 # A call ask taken over by the tier 3 merge ask (#1792; issue-lifecycle #gates-call-decision):
-# its own world, the docstring's The takeover case.
+# the Approval world's case `into` (the docstring's The takeover case), its head carrying the
+# call and its spec as asked.
+I_DENY = f"deny spec call demo {A_AT} adds acceptance-c"
+I_ANSWERS = f"answers: merge, send back, more info, {I_DENY}"
+I_GOAL = "the approval case"
+C_TEXT = '<p data-acceptance-criterion data-anchor="acceptance-c">{}</p>'  # its anchor's content
+
+
+def into(s: Scratch) -> Approval:
+    """The takeover case up to the merge ask: lane gh98's call logged as its head holds it (ask
+    gh98-1), then the tier 3 merge ask of its PR, raising gh98-2."""
+    w = Approval(s, "into")
+    w.log_call()
+    r = w.asked()
+    assert block(r.out)[0] == "Tier: 3", r.out
+    assert f"inbox: merge ask gh98-2 (PR #{w.pr} at " in r.err, r.err
+    return w
+
+
+def logged(w: Approval) -> str:
+    """Lane gh98's call as its log holds it, as logged (the JSON comments and refusals name)."""
+    return json.dumps(json.loads((w.r / A_CALLS).read_text()), sort_keys=True)
+
+
+def version(call: str, text: str) -> str:
+    """A version of the call as a refusal names it: CALL as logged, acceptance-c reading TEXT."""
+    return f"{call} with text {json.dumps({'acceptance-c': C_TEXT.format(text)})}"
+
+
+def call_ask_into_merge(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-call-ask-into-merge: the adds call's ask gh98-1 still open when
+    the lane's tier 3 merge ask is raised, the PR's head carrying that call and its spec text as
+    asked (equal subject keys): the list shows the merge ask gh98-2 offering deny for that call,
+    and no separate ask for the call (gh98-1 withdrawn, taken over)."""
+    w = into(s)
+    w.group("listed")
+    (line,) = inbox(s, "list").out.splitlines()
+    want = f"gh98-2  approval  {A_REPO}  waits: lane gh98's supervisor  blocks: gh98  "
+    assert line.startswith(want), line
+    assert line.endswith(f"  merge PR #{w.pr}: {I_GOAL}  {I_ANSWERS}"), line
+    old = inbox(s, "show", "gh98-1").out
+    assert old.startswith("ask gh98-1: approval, withdrawn\n"), old
+    assert old.rstrip().endswith("> taken over by the merge ask gh98-2"), old
+
+
+def refused(w: Approval, mine: str, theirs: str) -> None:
+    """The merge ask of W's PR refused, exit 1: it names the open call ask gh98-1 on MINE, the
+    head's version THEIRS and how to settle it; nothing raised (no merge ask; the director told of
+    gh98-1 alone) and nothing posted."""
+    r = w.asked(want=1)
+    h = w.s.git(w.r, "rev-parse", "HEAD")[:12]
+    said = r.err.splitlines()[-1]
+    assert said.startswith(f"octo-feather-lane merge-ask: merge ask of PR #{w.pr} refused: "), said
+    assert f"call ask gh98-1 is open on {mine}; PR #{w.pr}'s head {h} has {theirs}. " in said, said
+    assert "push the spec edit so the PR's head carries the call as asked, or let the call " in said
+    assert said.endswith(
+        "logger replace the ask (octo-feather-spec-status call); then rerun octo-feather-lane "
+        f"merge-ask {w.pr}; nothing raised or withdrawn"
+    ), said
+    assert "inbox: merge ask" not in r.err, r.err
+    (told,) = prompts(w.s, DIRECTOR)
+    assert told.startswith("inbox: ask gh98-1 raised in the owner's inbox for lane gh98 "), told
+    assert [x for x in w.s.gh.log() if " issue comment " in f" {x}"] == [], w.s.gh.log()
+
+
+def call_ask_text_other(s: Scratch) -> None:
+    """A call ask on another version of the call refuses the merge ask (inbox #kind-merge; owner
+    ruling 2026-12-07, #1586): lane gh98 logs its adds call with acceptance-c reading `C holds for
+    two cases.` (ask gh98-1), its PR's head carrying the same call with `C holds.`:
+    `octo-feather-lane merge-ask` refuses, naming gh98-1, both versions and how to settle it,
+    nothing raised; with that spec edit still the lane's, unpushed, the owner's list shows gh98-1
+    alone, open with its answers."""
+    w = Approval(s, "into")
+    other = demo_spec("a", "b", "c").replace("C holds.", "C holds for two cases.")
+    w.log_call(spec=other)
+    call = logged(w)
+    refused(w, version(call, "C holds for two cases."), version(call, "C holds."))
+    (w.r / A_SPEC).write_text(other)
+    (line,) = inbox(s, "list").out.splitlines()
+    assert line.startswith(f"gh98-1  approval  {A_REPO}  waits: lane gh98's supervisor  "), line
+    assert line.endswith("  answers: approve, deny, more info"), line
+
+
+def call_ask_other_call(s: Scratch) -> None:
+    """A call ask on another call refuses the merge ask too (inbox #kind-merge: the complete call
+    is its identity): lane gh98 logs its adds call of acceptance-c with another why (ask gh98-1)
+    than its PR's head carries: `octo-feather-lane merge-ask` refuses, naming gh98-1, both calls
+    and how to settle it, nothing raised."""
+    w = Approval(s, "into")
+    w.log_call(why="c is due, for one case")
+    call = logged(w)
+    mine = call.replace(json.dumps(C_WHY), json.dumps("c is due, for one case"))
+    refused(w, version(mine, "C holds."), version(call, "C holds."))
+
+
+def merge_ask_told(s: Scratch) -> None:
+    """inbox #raise-director-told: the director gets one fixed line for the call's ask gh98-1 when
+    logged and one for the merge ask gh98-2 that took it over, and nothing from the supervisor
+    (nobody carries an ask)."""
+    w = into(s)
+    told = prompts(s, DIRECTOR)
+    assert len(told) == 2, told
+    assert told[0].startswith("inbox: ask gh98-1 raised in the owner's inbox for lane gh98 "), told
+    assert told[1] == (
+        f"inbox: ask gh98-2 raised in the owner's inbox for lane gh98 (merge approval): merge "
+        f"PR #{w.pr}: {I_GOAL}; the owner answers it, nothing to relay"
+    ), told
+
+
+def merge_ask_words_deny(s: Scratch) -> None:
+    """The owner's words on the merge ask read by lane gh98's supervisor as the deny of its call
+    (inbox #answer-words; issue-lifecycle #gates-call-decision): his read says the words read as
+    that deny, the comment on the lane's issue (realcase #98) quoting the words and naming the call
+    as logged, the notice of the reading raised, and the rework to do; no merge answer on record,
+    so the merge does not go: the list shows only the notice."""
+    w = into(s)
+    w.group("listed")  # the owner's words check the PR's head first (scripts/inbox.py, _holds)
+    inbox(s, "answer", "gh98-2", "--words", "not c, not in this lane")
+    w.group("read")
+    r = s.run([INBOX, "read", "gh98-2", *I_DENY.split()], cwd=w.cwd, env={"HERDR_PANE_ID": SUP})
+    lines = r.out.splitlines()
+    assert lines[0] == f"inbox: the owner's words on gh98-2 read as {I_DENY}; ask answered", lines
+    assert lines[2].startswith("notice gh98-3 raised: the owner's words on ask gh98-2, "), lines
+    assert lines[3].startswith("do: send the call back as rework: revert its spec edit"), lines
+    body = posted(s)
+    assert "\n\n> not c, not in this lane\n\nRead as " in body, body
+    assert f"\nDenies call: {logged(w)}\n" in body, body
+    (listed,) = inbox(s, "list").out.splitlines()
+    assert listed.startswith("gh98-3  notice  "), listed
+
+
+def merge_ask_deny(s: Scratch) -> None:
+    """The owner's deny of the call on the merge ask (issue-lifecycle #gates-call-decision): his
+    answer recorded, its comment on the lane's issue (realcase #98) naming the call as logged,
+    as a deny on the call's own ask does, the supervisor woken to send it back as rework; no
+    merge answer on record, so the merge does not go."""
+    w = into(s)
+    w.group("denied")
+    lines = inbox(s, "answer", "gh98-2", *I_DENY.split()).out.splitlines()
+    assert lines[0] == f"inbox: answer to gh98-2 recorded: {I_DENY}", lines
+    assert lines[2] == f"lane gh98's supervisor woken ({SUP})", lines
+    assert f"\nDenies call: {logged(w)}\n" in posted(s), posted(s)
+    (wake,) = prompts(s, SUP)
+    assert f": {I_DENY}; send the call back as rework: revert its spec edit" in wake, wake
+    assert f" in {A_CALLS} (issue-lifecycle #gates-call-decision)" in wake, wake
+    assert inbox(s, "list").out == "inbox: nothing needs the owner"
+
+
+def merge_ask_merge(s: Scratch) -> None:
+    """The owner's merge on the merge ask approves every call not denied (issue-lifecycle
+    #gates-call-decision): its comment carries the call's `Approves call:` line as logged."""
+    w = into(s)
+    w.group("merged")
+    lines = inbox(s, "answer", "gh98-2", "merge").out.splitlines()
+    assert lines[0] == "inbox: answer to gh98-2 recorded: merge", lines
+    assert f"\nApproves call: {logged(w)}\n" in posted(s), posted(s)
+
+
+# The other repository, the owner's approval of another version and the head's text unread: PR
+# #22's adds call (the docstring's The PR #22 case), its head holding no spec.
 T_LANE, T_GOAL = "gh1255", "the takeover case"
 T_AT = "2026-12-17T12:00:00Z"  # the clock after the call: the merge ask, the owner's answers
 T_DENY = f"deny spec call demo {AT} adds acceptance-d"
@@ -661,11 +866,11 @@ T_ANSWERS = f"answers: merge, send back, more info, {T_DENY}"
 
 
 class Taken:
-    """S's world for the takeover case: RealCase (PR #22's adds call), lane gh1255's record
-    naming PR #22 (its issue realcase #98), Herdr's supervisor and director panes, and the spec
-    repo SPECS where the supervisor logged that call; gh answers PR #22's merge ask from its tape
-    (tier_adds), then only the case's recorded groups (A_TAPES), or, recording
-    (testkit/recorder.py), the real gh logs them."""
+    """S's world for PR #22: RealCase (PR #22's adds call), lane gh1255's record naming PR #22
+    (its issue realcase #98), Herdr's supervisor and director panes, and the spec repo SPECS where
+    the supervisor logged that call; gh answers PR #22's merge ask from its tape (tier_adds), then
+    only the case's recorded groups (A_TAPES), or, recording (testkit/recorder.py), the real gh
+    logs them."""
 
     def __init__(self, s: Scratch) -> None:
         self.s, self.case = s, RealCase(s)
@@ -683,17 +888,15 @@ class Taken:
         herdr.mkdir()
         panes = {SUP: agent(SUP, T_LANE, "idle"), DIRECTOR: agent(DIRECTOR, "director", "idle")}
         (herdr / "agents.json").write_text(json.dumps(panes))
-        self.herdr = herdr
         s.env |= {"FAKE_HERDR": str(herdr), "PATH": f"{ASSETS}{os.pathsep}{s.env['PATH']}"}
-        self.cwd = s.root / "cwd"  # the owner's terminal: outside any git repo
-        self.cwd.mkdir()
+        (s.root / "cwd").mkdir()  # the owner's terminal: outside any git repo
         self.specs = s.root / "specs"
         self.tapes: list[dict[str, object]] = []
 
-    def call(self, why: str = WHY) -> None:
-        """Lane gh1255's supervisor adds acceptance-d to the demo spec and logs that adds call at
-        AT with WHY, PR #22's call as its log holds it at the head (WHY its why: another WHY makes
-        another call): its ask gh1255-1 raised."""
+    def call(self) -> None:
+        """Lane gh1255's supervisor adds acceptance-d to the demo spec, reading `D holds.`, and
+        logs that adds call at AT, PR #22's call as its log holds it at the head: its ask gh1255-1
+        raised."""
         s = self.s
         s.git(s.root, "init", "-q", "-b", "main", "specs")
         for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
@@ -707,7 +910,7 @@ class Taken:
         (self.specs / STATUS).write_text(demo_status(a, None, "c", "d"))
         (self.specs / A_SPEC).write_text(demo_spec("a", "b", "c", "d"))
         args = [A_SPEC, "--lane", T_LANE, "--kind", "adds", "--anchor", "acceptance-d"]
-        args += ["--criterion", "acceptance-d", "--what", ADDS_D, "--why", why]
+        args += ["--criterion", "acceptance-d", "--what", ADDS_D, "--why", WHY]
         args += ["--evidence", EVIDENCE]
         clock(s, AT)
         r = s.run([SPEC_STATUS, "call", *args], cwd=self.specs, env={"TESTKIT_NOW_FROZEN": "1"})
@@ -716,8 +919,10 @@ class Taken:
         )
         clock(s, T_AT)
 
-    def merge_ask(self, *, raised: str = "gh1255-2", where: str = "lane-start-realcase") -> Ran:
-        """The supervisor's merge ask of PR #22: tier 3, passing, its ask RAISED raised (""
+    def merge_ask(
+        self, *, raised: str = "gh1255-2", where: str = "lane-start-realcase", want: int = 0
+    ) -> Ran:
+        """The supervisor's merge ask of PR #22: tier 3, exiting WANT, its ask RAISED raised (""
         none), gh answering the directory's repository with WHERE's recording (repo_view)."""
         tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))
         self.tapes += [*tapes["tier_adds"], repo_view(where)]  # its raise reads it
@@ -727,6 +932,7 @@ class Taken:
             [L, "merge-ask", "22", "--status", STATUS],
             cwd=self.case.r,
             env=recorder.fake_env(self.s) | {"HERDR_PANE_ID": SUP},
+            want=want,
         )
         sys.stdout.write(f"$ octo-feather-lane merge-ask 22  # exit {r.rc}\n{r.err}\n")
         if raised:
@@ -743,61 +949,33 @@ class Taken:
         self.tapes += tapes[g]
         self.s.gh.store("tape.json", self.tapes)
 
-    def inbox(self, *args: str, want: int = 0) -> Ran:
-        r = self.s.run([INBOX, *args], cwd=self.cwd, want=want)
-        sys.stdout.write(
-            f"$ octo-feather-inbox {' '.join(args)}  # exit {r.rc}\n{r.out}\n{r.err}\n"
-        )
-        return r
 
-    def prompts(self, pane: str) -> list[str]:
-        p = self.herdr / "prompts"
-        got = p.read_text().splitlines() if p.exists() else []
-        return [x.split("\t", 1)[1] for x in got if x.startswith(f"{pane}\t")]
-
-    def comment(self) -> str:
-        """The one comment posted, its body."""
-        (post,) = [x for x in self.s.gh.log() if " issue comment " in f" {x}"]
-        return cast("str", json.loads(post.partition(" --body-file ")[2]))
-
-
-def taken(s: Scratch) -> Taken:
-    """The takeover case up to the merge ask: the call's ask gh1255-1, then merge ask gh1255-2."""
+def call_ask_unread(s: Scratch) -> None:
+    """A call ask whose text the PR's head cannot give refuses the merge ask (inbox #kind-merge;
+    owner ruling 2026-12-07, #1586): lane gh1255's ask gh1255-1 on PR #22's adds call, its
+    acceptance-d reading `D holds.` where it was logged, while PR #22's head holds no demo spec:
+    `octo-feather-lane merge-ask 22` refuses, naming gh1255-1, its version, the head's call
+    unreadable there and how to settle it, nothing raised; the list still shows gh1255-1 alone,
+    open with its answers."""
     w = Taken(s)
     w.call()
-    w.merge_ask()
-    return w
-
-
-def call_ask_into_merge(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-call-ask-into-merge: the adds call's ask gh1255-1 still open
-    when the lane's tier 3 merge ask is raised: the list shows the merge ask gh1255-2 offering
-    deny for that call, and no separate ask for the call (gh1255-1 withdrawn, taken over)."""
-    w = taken(s)
-    w.group("listed")
-    (line,) = w.inbox("list").out.splitlines()
-    want = f"gh1255-2  approval  {A_REPO}  waits: lane gh1255's supervisor  blocks: gh1255  "
-    assert line.startswith(want), line
-    assert line.endswith(f"  merge PR #22: {T_GOAL}  {T_ANSWERS}"), line
-    old = w.inbox("show", "gh1255-1").out
-    assert old.startswith("ask gh1255-1: approval, withdrawn\n"), old
-    assert old.rstrip().endswith("> taken over by the merge ask gh1255-2"), old
-
-
-def call_ask_other_call(s: Scratch) -> None:
-    """A call ask on another call is not taken over (inbox #kind-merge: the complete call is its
-    identity): lane gh1255's ask gh1255-1 on its adds call of acceptance-d logged with another why
-    than PR #22's, then the merge ask gh1255-2 of #22: the list shows the merge ask offering deny
-    for #22's call and the call ask gh1255-1 still open, offering approve, deny and more info."""
-    w = Taken(s)
-    w.call(why="d is due")
-    w.merge_ask()
-    w.group("listed")
-    merge, call = w.inbox("list").out.splitlines()
-    assert merge.startswith("gh1255-2  approval  "), merge
-    assert merge.endswith(f"  merge PR #22: {T_GOAL}  {T_ANSWERS}"), merge
-    assert call.startswith(f"gh1255-1  approval  {A_REPO}  waits: lane gh1255's supervisor  "), call
-    assert call.endswith("  answers: approve, deny, more info"), call
+    r = w.merge_ask(raised="", want=1)
+    call = json.dumps(json.loads(CALL["adds"]), sort_keys=True)
+    text = '<p data-acceptance-criterion data-anchor="acceptance-d">D holds.</p>'
+    mine = f"{call} with text {json.dumps({'acceptance-d': text})}"
+    theirs = (
+        f"spec call demo {AT} adds acceptance-d, unreadable at 382aee818332 "
+        "(docs/specs/demo.spec.html not there)"
+    )
+    said = r.err.splitlines()[-1]
+    assert said.startswith("octo-feather-lane merge-ask: merge ask of PR #22 refused: "), said
+    assert f"call ask gh1255-1 is open on {mine}; PR #22's head 382aee818332 has {theirs}. " in said
+    assert said.endswith("rerun octo-feather-lane merge-ask 22; nothing raised or withdrawn"), said
+    (line,) = inbox(s, "list").out.splitlines()
+    assert line.startswith(f"gh1255-1  approval  {A_REPO}  waits: lane gh1255's supervisor  "), line
+    assert line.endswith("  answers: approve, deny, more info"), line
+    (told,) = prompts(s, DIRECTOR)
+    assert told.startswith("inbox: ask gh1255-1 raised in the owner's inbox for lane gh1255 "), told
 
 
 KIT_REPO = "0xTomDaniel/octo-feather"
@@ -824,10 +1002,10 @@ def call_ask_other_repo(s: Scratch) -> None:
     r = w.merge_ask(raised="", where="lane-kit-refresh")
     assert block(r.out)[0] == "Tier: 3", r.out
     assert f"inbox: no ask raised in the owner's inbox: {both}{KIT_REPO}: " in r.err, r.err
-    (line,) = w.inbox("list").out.splitlines()
+    (line,) = inbox(s, "list").out.splitlines()
     assert line.startswith(f"gh1255-1  approval  {A_REPO}  waits: lane gh1255's supervisor  "), line
     assert line.endswith("  answers: approve, deny, more info"), line
-    (told,) = w.prompts(DIRECTOR)
+    (told,) = prompts(s, DIRECTOR)
     assert told.startswith("inbox: ask gh1255-1 raised in the owner's inbox for lane gh1255 "), told
 
 
@@ -842,87 +1020,21 @@ def call_approved_text(s: Scratch) -> None:
     w = Taken(s)
     w.call()
     w.group("approved")
-    lines = w.inbox("answer", "gh1255-1", "approve").out.splitlines()
+    lines = inbox(s, "answer", "gh1255-1", "approve").out.splitlines()
     assert lines[0] == "inbox: answer to gh1255-1 recorded: approve", lines
     w.merge_ask()
     w.group("listed")
-    (line,) = w.inbox("list").out.splitlines()
+    (line,) = inbox(s, "list").out.splitlines()
     assert line.startswith("gh1255-2  approval  "), line
     assert line.endswith(f"  merge PR #22: {T_GOAL}  {T_ANSWERS}"), line
-
-
-def merge_ask_told(s: Scratch) -> None:
-    """inbox #raise-director-told: the director gets one fixed line for the call's ask gh1255-1
-    when logged and one for the merge ask gh1255-2 that took it over, and nothing from the
-    supervisor (nobody carries an ask)."""
-    w = taken(s)
-    told = w.prompts(DIRECTOR)
-    assert len(told) == 2, told
-    assert told[0].startswith("inbox: ask gh1255-1 raised in the owner's inbox for lane gh1255 "), (
-        told
-    )
-    assert told[1] == (
-        f"inbox: ask gh1255-2 raised in the owner's inbox for lane gh1255 (merge approval): merge "
-        f"PR #22: {T_GOAL}; the owner answers it, nothing to relay"
-    ), told
-
-
-def merge_ask_words_deny(s: Scratch) -> None:
-    """The owner's words on the merge ask read by lane gh1255's supervisor as the deny of its call
-    (inbox #answer-words; issue-lifecycle #gates-call-decision): his read says the words read as
-    that deny, the comment on the lane's issue (realcase #98) quoting the words and naming the call
-    as logged, the notice of the reading raised, and the rework to do; no merge answer on record,
-    so the merge does not go: the list shows only the notice."""
-    w = taken(s)
-    w.group("listed")  # the owner's words check the PR's head first (scripts/inbox.py, _holds)
-    w.inbox("answer", "gh1255-2", "--words", "not d, not in this lane")
-    w.group("read_denied")
-    r = w.s.run([INBOX, "read", "gh1255-2", *T_DENY.split()], cwd=w.cwd, env={"HERDR_PANE_ID": SUP})
-    lines = r.out.splitlines()
-    assert lines[0] == f"inbox: the owner's words on gh1255-2 read as {T_DENY}; ask answered", lines
-    assert lines[2].startswith("notice gh1255-3 raised: the owner's words on ask gh1255-2, "), lines
-    assert lines[3].startswith("do: send the call back as rework: revert its spec edit"), lines
-    body = w.comment()
-    assert "\n\n> not d, not in this lane\n\nRead as " in body, body
-    logged = json.dumps(json.loads(CALL["adds"]), sort_keys=True)
-    assert f"\nDenies call: {logged}\n" in body, body
-    (listed,) = w.inbox("list").out.splitlines()
-    assert listed.startswith("gh1255-3  notice  "), listed
-
-
-def merge_ask_deny(s: Scratch) -> None:
-    """The owner's deny of the call on the merge ask (issue-lifecycle #gates-call-decision): his
-    answer recorded, its comment on the lane's issue (realcase #98) naming the call as logged,
-    as a deny on the call's own ask does, the supervisor woken to send it back as rework; no
-    merge answer on record, so the merge does not go."""
-    w = taken(s)
-    w.group("denied")
-    lines = w.inbox("answer", "gh1255-2", *T_DENY.split()).out.splitlines()
-    assert lines[0] == f"inbox: answer to gh1255-2 recorded: {T_DENY}", lines
-    assert lines[2] == f"lane gh1255's supervisor woken ({SUP})", lines
-    logged = json.dumps(json.loads(CALL["adds"]), sort_keys=True)
-    assert f"\nDenies call: {logged}\n" in w.comment(), w.comment()
-    (wake,) = w.prompts(SUP)
-    assert f": {T_DENY}; send the call back as rework: revert its spec edit" in wake, wake
-    assert f" in {CALLS} (issue-lifecycle #gates-call-decision)" in wake, wake
-    assert w.inbox("list").out == "inbox: nothing needs the owner"
-
-
-def merge_ask_merge(s: Scratch) -> None:
-    """The owner's merge on the merge ask approves every call not denied (issue-lifecycle
-    #gates-call-decision): its comment carries the call's `Approves call:` line as logged."""
-    w = taken(s)
-    w.group("merged")
-    lines = w.inbox("answer", "gh1255-2", "merge").out.splitlines()
-    assert lines[0] == "inbox: answer to gh1255-2 recorded: merge", lines
-    logged = json.dumps(json.loads(CALL["adds"]), sort_keys=True)
-    assert f"\nApproves call: {logged}\n" in w.comment(), w.comment()
 
 
 if __name__ == "__main__":
     main(
         call_ask_into_merge,
+        call_ask_text_other,
         call_ask_other_call,
+        call_ask_unread,
         call_ask_other_repo,
         call_approved_text,
         twin_calls,

@@ -4266,9 +4266,6 @@ def _approved(c: Call, got: str | Unread | None) -> Reason | None:
         return None
     if isinstance(got, Unread):
         return Reason(3, f"{c.name}: ruling {c.ruling}: the owner's answers not read ({got.why})")
-    if got == "changed":
-        why = "of the call as it read then: changed since, it is a new call"
-        return Reason(3, f"{c.name}: ruling {c.ruling} is the owner's approval {why}")
     return Reason(2, f"{c.name}: approved by the owner on its ask, {c.ruling}")
 
 
@@ -4310,7 +4307,7 @@ def _approval(c: Call, head: str, repo: list[str | None]) -> str | None:
     the answer's comment C's ruling, of any tracker, on the ask of C's lane and spec in the PR's
     repository, REPO[0], else this directory's, read once, only when such an answer is on record,
     and kept there): `approved` when that ask's subject key is C as logged with its anchors' text
-    at HEAD (_head_text), `changed` when it is of C as it read otherwise, None when there is none.
+    at HEAD (_head_text), else None (a call changed since is a new call, read by its ruling alone).
     _Unread when the record or the spec at HEAD is unread."""
     import inbox  # noqa: PLC0415 (only a call linking a ruling reads the owner's answers)
     import start_lane  # noqa: PLC0415
@@ -4339,6 +4336,21 @@ def _head_text(c: Call, head: str) -> dict[str, str]:
         "show", f"{head}:{c.log.removesuffix('.calls.jsonl')}.spec.html", ok=(0, 128), err=_Unread
     )
     return inbox.call_text(html if rc == 0 else "", json.loads(c.line))
+
+
+def _head_version(c: Call, head: str) -> tuple[dict[str, str], str]:
+    """C's anchors' text in its spec at HEAD (inbox.call_text) and "", or ({}, why it is unread:
+    the spec not at HEAD, or git failing): what a merge ask's call ask is matched by."""
+    import inbox  # noqa: PLC0415
+
+    spec = f"{c.log.removesuffix('.calls.jsonl')}.spec.html"
+    try:
+        rc, html = git("show", f"{head}:{spec}", ok=(0, 128), err=_Unread)
+    except _Unread as e:
+        return {}, str(e)
+    if rc:
+        return {}, f"{spec} not there"
+    return inbox.call_text(html, json.loads(c.line)), ""
 
 
 def _added(head: str, fork: str) -> list[Call]:
@@ -5302,14 +5314,17 @@ def raise_owner_ask(s: Snapshot, a: Ask, repo: str | None, more: list[str] | Non
     why = [r.text for r in a.tier.reasons] if a.tier else []
     why += more or []
     n = _spec_status().numbers([(Path(c.log), json.loads(c.line)) for c in calls])
+    deny = [
+        inbox.MergeCall(c.name, c.log, json.loads(c.line), text, i, unread)
+        for c, i in zip(calls, n, strict=True)
+        if not c.denied
+        for text, unread in [_head_version(c, s.head)]
+    ]
     try:
-        deny = [
-            inbox.MergeCall(c.name, c.log, json.loads(c.line), _head_text(c, s.head), i)
-            for c, i in zip(calls, n, strict=True)
-            if not c.denied
-        ]
         r = inbox.raise_merge(s.pr, s.head, repo, why, evidence, deny)
-    except (Refuse, _Unread) as e:
+    except inbox.CallAskOpen:
+        raise  # a refusal: merge-ask exits non-zero, saying it (inbox #kind-merge)
+    except Refuse as e:
         print(f"inbox: no ask raised in the owner's inbox: {e}", file=sys.stderr)  # noqa: T201
         return
     where = "is in" if r.new else "is already in"
@@ -5565,7 +5580,9 @@ supervisor, issue or repository, or one in another repository than the PR read, 
 directory's: scripts/inbox.py, bound_lane); the ask passes the same. With --repo naming another
 repository than that lane record's, merge-ask is refused before any read, naming both, exit 1. Its fields and checks: scripts/inbox.py,
 raise_merge, which also sets the deny it offers for the lane's spec calls (below) and takes over
-their open call asks; a new ask tells the director one fixed line (inbox #raise-director-told), a
+their open call asks; an open call ask of the lane on another version of a call than the head's, or
+one whose text the head cannot give, refuses merge-ask instead, exit 1, naming the ask, both
+versions and how to settle it, nothing raised or withdrawn; a new ask tells the director one fixed line (inbox #raise-director-told), a
 telling that failed named on stderr, `inbox: director NOT told of ask <id>: <why>`; the owner
 answers it with octo-feather-inbox (its --help). Besides this
 command, only merge raises it, on the same full pass: at a head the owner's answer does not carry
@@ -5610,8 +5627,8 @@ URL`, `not read (...)`, `made <created_at>, not before the call` or `not confirm
 (its answer's comment, by `octo-feather-inbox answer <ask> approve` or his words read as approve: scripts/inbox.py,
 call_approval; its subject key, subject_key: the call's lane, spec and repository; issue-lifecycle #gates-tier-ruling)
 reads `: approved by the owner on its ask, <url>` (2), no reviewer's word needed, while its complete call is the
-call as logged and its anchors' text at the head is as asked; else `: ruling <url> is the owner's approval of the
-call as it read then: changed since, it is a new call` (3); a comment's `Approves call:` line alone is no approval;
+call as logged and its anchors' text at the head is as asked (its subject key, nothing less); a call changed since
+is a new call, its ruling read as any other above; a comment's `Approves call:` line alone is no approval;
 those answers not read, `ruling <url>: the owner's answers not read (<why>)` (3); a log not read, `spec calls not
 read: <why>` (3); each --status file the lane gives its prior set (the set-once path, issue-lifecycle
 #spec-status-prior: its copy at the merge base of the head and BASE has no `prior_at`, its head copy has one, each

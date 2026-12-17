@@ -4064,7 +4064,7 @@ merges only what its merge ask's tier, the owner's answer or the director's rela
            and why it does not carry, each commit and condition; for a tier 3 ask it first raises the merge ask
            at the head given in the owner's inbox when the merge ask check passes there in full, as merge-ask
            raises (its `inbox:` line; the reasons it does not carry added to the ask's why; the open one at
-           another head withdrawn, `replaced by <id>`), else raises none, `inbox: no ask raised in the owner's
+           another head withdrawn, `head moved`), else raises none, `inbox: no ask raised in the owner's
            inbox: the merge ask at <sha12> fails (<n> items): <each>`
   merge    `gh pr merge PR --merge --match-head-commit <the PR's full head>`, printing `merged: PR #<n> at head
            <sha12> (lane <name>)`; a gh failure refuses, naming it. Once merged, the ask allowed went on is
