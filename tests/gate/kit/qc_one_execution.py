@@ -384,8 +384,10 @@ def results_refused(s: Scratch) -> None:
 
 def same_second(s: Scratch) -> None:
     """Records appended in one UTC second (octo-feather-evidence append, the clock's stand-in at
-    .00, .15, .30, .45 and .60 of 13:20:10) read back in the order appended, each id still
-    <UTC second>-<8 hex>: the newest capture at a head is the one qc judges (#1699)."""
+    .00, .15, .30, .45 and .60 of 13:20:10, frozen there) read back in the order appended, each id
+    <UTC second>-<that microsecond, 5 hex><3 hex>: the newest capture at a head is the one qc
+    judges (#1699). Frozen, so a slow start-up cannot move an id past the next (#1763)."""
+    s.env["TESTKIT_NOW_FROZEN"] = "1"
     r = s.root / "repo"
     s.git(s.root, "init", "-q", str(r))
     s.git(r, "commit", "-q", "--allow-empty", "-m", "init")
@@ -397,7 +399,9 @@ def same_second(s: Scratch) -> None:
     for at in ("00", "15", "30", "45", "60"):
         clock(s, f"2026-12-11T13:20:10.{at}0000+00:00")
         appended.append(s.run(cmd, cwd=r).out.strip())
-    assert all(re.fullmatch(r"20261211T132010Z-[0-9a-f]{8}", i) for i in appended), appended
+    stepped = ("00000", "249f0", "493e0", "6ddd0", "927c0")
+    for i, us in zip(appended, stepped, strict=True):
+        assert re.fullmatch(rf"20261211T132010Z-{us}[0-9a-f]{{3}}", i), appended
     assert [x["record"]["id"] for x in records(s)] == appended, "read is not the append order"
 
 

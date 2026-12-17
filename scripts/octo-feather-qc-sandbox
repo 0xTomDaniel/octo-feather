@@ -1503,19 +1503,8 @@ def setup(judge: list[str]) -> NoReturn:
         roots += [HM, KUT, *(b for _, bs, _ in rmask for b in bs), *allow_r, *ro_binds]
         roots = [os.path.realpath(r) for r in roots if not within(r, SCR)]
 
-        def hidden(d: str, bs: list[str]) -> list[str]:
-            """The dirs under D a home's folder mask hides: each beside the way to a path BS binds back."""
-            out: list[str] = []
-            for x in entries(d):
-                if any(within(b, x) for b in bs) and not any(within(x, b) for b in bs):
-                    out += hidden(x, bs)
-                elif not any(within(x, b) for b in bs):
-                    out.append(x)
-            return out
-
-        unseen = [x for e, bs, _ in tmask for x in hidden(e, bs)]
         try:
-            found, nd = skill_walk(roots, {*deny, *hid, *unseen}, UC)
+            found, nd = skill_walk(roots, {*deny, *hid}, UC)
         except SweepIncompleteError as e:
             die(f"pre-run skill sweep incomplete: {e}: {', '.join(e.pending[:20])}")
         cls = skill_class(
