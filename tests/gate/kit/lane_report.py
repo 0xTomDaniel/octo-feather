@@ -5,17 +5,19 @@ over a throwaway state dir, offline: the testkit's gh answering only real gh's r
 world), the fixture state (tests/fixtures/lane-report/state) in a temp XDG_STATE_HOME, the fixture
 Pi sessions in a temp PI_CODING_AGENT_DIR (RECENT a day ago, OLD nine days ago). Proves
 comms#acceptance-report-lanes, #acceptance-report-any-target, #acceptance-report-unreadable,
-#acceptance-report-owner-queue, #acceptance-report-owner-caught, #acceptance-report-lane-numbers
+#acceptance-report-owner-caught, #acceptance-report-lane-numbers
 (lane-a: started line's age is its wall time, 2 review rounds, $1.7500 and 2 calls of unknown
 cost), #acceptance-report-gate-time (lane-a: its PR's last gate run beside its repo's main's last,
 a failed full run and a subset run on an earlier PR commit kept out; lane-b: a subset run on its PR
 head never stands in for a gate run, and its repo's main line with no tier, written before runners
 recorded one, counts), #acceptance-report-reflection, #acceptance-report-owner-caught-headline,
-#acceptance-report-gate-budget, #acceptance-report-skill-reach, as the expected reports
+#acceptance-report-gate-budget, #acceptance-report-skill-reach, #acceptance-report-review-notes
+(review_notes, below; #1591), as the expected reports
 (tests/fixtures/lane-report/expected*.txt) and each scenario below state them;
 #acceptance-report-memory over a stood-in kernel (memory; the expected reports leave the memory
-admission block out: it is the box's own memory); the report never changes the state dir or the
-session files, and exits 0 whatever it cannot read.
+admission block out: it is the box's own memory); #acceptance-report-owner-queue over an ask in the
+owner's inbox raised by `merge-ask` (owner_queue, issue 1789); the report never changes the state
+dir or the session files, and exits 0 whatever it cannot read.
 
 Deviations from tests/lane-report.sh (director rulings 2026-11-17), each because real gh answers
 replace the old invented o/a and o/b:
@@ -62,9 +64,11 @@ import subprocess
 import time
 from pathlib import Path
 
+from inbox_merge_ask import AT, EARLIER, raised
+from inbox_merge_ask import World as InboxWorld
 from run_scope import memory_line
 from scratch_need import agent_line
-from testkit import FIXTURES, Scratch, kit, main
+from testkit import FIXTURES, Scratch, clock, kit, main
 
 FX = FIXTURES / "lane-report"
 # Real gh's answers to the calls `octo-feather-lane report` makes over these lanes (each
@@ -359,6 +363,56 @@ def expected(s: Scratch) -> None:
     assert re.fullmatch(rf"director reflection: last ran {two} \(2d0h[0-9]m ago\)", lines[0]), lines
 
 
+LATER = "2026-12-11T03:15:52Z"  # an hour after the merge ask (inbox_merge_ask.py's AT)
+
+
+def queue(out: str) -> list[str]:
+    """The owner queue's lines of report OUT."""
+    ls = out.split("\n")
+    i = next((k for k, x in enumerate(ls) if x.startswith("owner queue:")), len(ls))
+    j = next((k for k in range(i + 1, len(ls)) if not ls[k].startswith("  lane ")), len(ls))
+    return ls[i:j]
+
+
+def owner_queue(s: Scratch) -> None:
+    """comms#acceptance-report-owner-queue: lane gh98's tier 3 merge ask raised by `merge-ask`
+    (inbox_merge_ask.py's World: an ask in the owner's inbox, gh98-1, now) and lane gh99's spec
+    review awaiting Accept since four hours before (its hand-written gate line, asked): the
+    report's owner queue lists both, oldest first, each with its lane, gate and age, and each
+    lane's waits line names its gate. The owner then answers gh98-1 merge: the next report's
+    queue holds lane gh99's alone, the answered ask no longer pending."""
+    w = InboxWorld(s)
+    w.tape("answered")
+    lanes = Path(s.env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
+    (lanes / "gh99.toml").write_text(
+        'supervisor = "zs2:p1"\nrepository = "0xTomDaniel/octo-feather-realcase"\n'
+        'issue = "gh99"\ngoal = "spec review"\nstarted_at = "2026-12-10T00:00:00Z"\n'
+    )
+    (lanes / "gh99.handoffs.jsonl").write_text(
+        json.dumps({"at": EARLIER, "kind": "gate", "gate": "spec-review", "event": "asked"}) + "\n"
+    )
+    raised(w, "gh98-1")
+    at = next(x for x in w.inbox("show", "gh98-1").out.splitlines() if x.startswith("raised: "))
+    at = at.split(" ")[1]  # when merge-ask raised it, as the inbox holds it
+    clock(s, LATER)
+    out = s.run([kit("octo-feather-lane"), "report"]).out
+    review = rf"  lane gh99 gate spec-review asked {EARLIER} \(5h0m ago\)"
+    merge = rf"  lane gh98 gate merge asked {at} \((59|1h0)m ago\)"
+    got = queue(out)
+    assert got[0] == "owner queue:", out
+    assert len(got) == 3, got
+    assert re.fullmatch(review, got[1]), got
+    assert re.fullmatch(merge, got[2]), got
+    waits = merge.replace("  lane gh98 gate", "  waits: owner gate")
+    assert any(re.fullmatch(waits, x) for x in out.split("\n")), out
+    clock(s, AT)  # the recorded answer's comment names its time
+    assert w.inbox("answer", "gh98-1", "merge").out.startswith("inbox: answer to gh98-1 recorded")
+    clock(s, LATER)
+    got = queue(s.run([kit("octo-feather-lane"), "report"]).out)
+    assert len(got) == 2, got
+    assert re.fullmatch(review, got[1]), got
+
+
 def gate_budget(s: Scratch) -> None:
     """Gate budget against octo-feather's real file (300s, share 25%, trend 5): over the budget
     and GROWN, the trend the 5 passed full runs before the latest of 6 (the oldest left out), the
@@ -483,5 +537,83 @@ def skill_reach(s: Scratch) -> None:
     assert "unread: Pi session --w-b--/review-1.jsonl" in ls, f"unreadable session: {ls}"
 
 
+# review_notes's lines (comms #report-review-notes): lane-a and lane-c's logs, two classes each.
+URL_A = "https://github.com/0xTomDaniel/octo-feather/issues/1462"
+URL_C = "https://github.com/0xTomDaniel/octo-feather/issues/1463"
+CLEARED = "0123456789abcdef0123456789abcdef01234567"
+NOTES_A = [
+    {"kind": "finding", "source": "code-review", "class": "stale-doc", "blocking": False},
+    {"kind": "finding", "source": "code-review", "class": "stale-doc", "blocking": False},
+    {"kind": "finding", "source": "code-review", "class": "stale-doc", "blocking": True},
+    {
+        "kind": "shadow",
+        "pr": 943,
+        "head": "6f48fa1",
+        "class": "partial-promotion",
+        "where": "app.py",
+    },
+    {"kind": "escape", "class": "partial-promotion", "where": "app.py", "evidence": URL_A},
+]
+NOTES_C = [
+    {"kind": "finding", "source": "code-review", "class": "partial-promotion", "blocking": False},
+    {"kind": "finding", "source": "qc", "class": "lost-edit", "blocking": False},
+    {"kind": "shadow", "pr": 946, "head": "30466b8", "class": "lost-edit", "where": "app.py:4"},
+    {"kind": "escape", "class": "lost-edit", "where": "app.py", "evidence": URL_C},
+    {
+        "kind": "escape",
+        "class": "lost-edit",
+        "where": "app.py",
+        "evidence": URL_C,
+        "commit": CLEARED,
+    },
+]
+REVIEW_NOTES = f"""\
+review notes (per open lane and class: notes, would-be notes, escapes; hand-off logs):
+  lane lane-a class partial-promotion: notes 0, would-be notes 1, escapes 1
+  lane lane-a class stale-doc: notes 2, would-be notes 0, escapes 0
+  lane lane-c class lost-edit: notes 0, would-be notes 1, escapes 1
+  lane lane-c class partial-promotion: notes 1, would-be notes 0, escapes 0
+escapes (lanes/*.handoffs.jsonl, lanes/archive/*.handoffs.jsonl):
+  open: class partial-promotion at app.py, seen {URL_A} (lane lane-a, 2026-10-23T09:04:00Z (AGE ago))
+  cleared: class lost-edit at app.py by {CLEARED[:12]} (lane lane-c, 2026-10-23T09:04:00Z (AGE ago))"""  # noqa: E501
+
+
+def review_notes(s: Scratch) -> None:
+    """comms#acceptance-report-review-notes: two open lanes' logs (lane-a, lane-c) holding code
+    review notes, would-be notes (shadow lines) and escapes of two classes each, lane-c's escape
+    cleared; a qc note and a blocking finding not counted: the report's block counts each per lane
+    and class and lists the open escape with its class and where, then the cleared one. The
+    fixture state as Report's, its GitHub the real recordings' tape (no store: check-fake-gh)."""
+    s.env.pop("HERDR_SESSION", None)
+    state = s.root / "xdg" / "octo-feather"
+    shutil.copytree(FX / "state", state)
+    herdr = s.root / "herdr"
+    herdr.mkdir()
+    agents = json.loads((FX / "agents.json").read_text())
+    (herdr / "agents.json").write_text(json.dumps({a["pane_id"]: a for a in agents}))
+    pi = s.root / "pi"
+    pi.mkdir()
+    s.env |= {"XDG_STATE_HOME": str(s.root / "xdg"), "PI_CODING_AGENT_DIR": str(pi)}
+    s.env |= {"FAKE_HERDR": str(herdr)}
+    for name, lines in (("lane-a", NOTES_A), ("lane-c", NOTES_C)):
+        with (state / "lanes" / f"{name}.handoffs.jsonl").open("a") as f:
+            for n, d in enumerate(lines):
+                f.write(json.dumps({"at": f"2026-10-23T09:0{n}:00Z"} | d) + "\n")
+    s.gh.store("tape.json", recordings())
+    ls = s.run([kit("octo-feather-lane"), "report"]).out.split("\n")
+    i = ls.index(next(x for x in ls if x.startswith("review notes")))
+    got = "\n".join(AGE.sub("(AGE ago)", x) for x in ls[i : i + 8])
+    assert got == REVIEW_NOTES, f"review notes: want\n{REVIEW_NOTES}\ngot\n{got}"
+
+
 if __name__ == "__main__":
-    main(expected, gate_budget, headline, skill_reach, memory, memory_unread)
+    main(
+        expected,
+        owner_queue,
+        gate_budget,
+        headline,
+        skill_reach,
+        review_notes,
+        memory,
+        memory_unread,
+    )

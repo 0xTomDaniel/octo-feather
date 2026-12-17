@@ -10,9 +10,10 @@ import sys
 from pathlib import Path
 from typing import cast
 
+import inbox
 import merge_ask
 from correction_lanes import DIRECTOR_LOG
-from handoff_log import read_log
+from handoff_log import MalformedLineError, lane_logs, read_log
 from lane_cli import KIT, NAME, Refuse, dtm, gh, lanes_dir, pr_view, reflect_module, state_dir
 from merge_ask import BUDGET, budget_lines, budget_parse, numbered_jsonl, passed_full, stamp
 from tracker_calls import utc
@@ -266,9 +267,12 @@ def herdr_agents() -> list[dict]:
 
 
 def pending_gates(lines: list[dict]) -> list[tuple[str, object]]:
-    """Each pending owner gate (spec comms #report-owner-queue), with its asked time."""
+    """Each pending owner gate of the hand-written gate lines (spec comms #report-owner-queue), with its asked time;
+    an inbox ask's lines (with an ask id) are the inbox's (ReportSources.owner_asks)."""
     latest: dict[str, dict] = {}
     for d in lines:
+        if "ask" in d:
+            continue   # an inbox ask's line
         if d.get("kind") == "gate" and isinstance(d.get("gate"), str) and d.get("event") in ("asked", "answered"):
             latest[d["gate"]] = d
     return [(g, d.get("at")) for g, d in latest.items() if d["event"] == "asked"]
@@ -416,10 +420,17 @@ class ReportSources:
         self.repo_heads: dict[str, set[str]] = {}   # each open lane's repository: its lanes' PR commits
         self.ledger, self.ledger_why = self.load(state / self.LEDGER)
         self.trend, self.trend_why = self.load(state / self.TREND)
+        self.asks, asks_unread = inbox.asks()   # the owner's inbox (scripts/inbox.py): its open asks are owner gates
+        unread += [f"inbox: {n}" for n in asks_unread]
         if self.ledger:   # a cost neither dollars nor null (unknown) makes the line unreadable
             rows, bad = self.ledger
             odd = [i for i, d in rows if d.get("cost_usd", "") is not None and not self.dollars(d.get("cost_usd", ""))]
             self.ledger = [r for r in rows if r[0] not in odd], sorted(bad + odd)
+
+    def owner_asks(self, lane: str) -> list[tuple[str, object]]:
+        """LANE's open inbox asks, each an owner gate pending while open (spec comms #report-owner-queue): its gate and
+        when raised; a notice waits for nothing, so is none."""
+        return [(a.gate, a.fields.raised_at) for a in self.asks if a.lane == lane and a.state == "open" and a.gate != "notice"]
 
     @staticmethod
     def dollars(c: object) -> bool:
@@ -549,6 +560,52 @@ def prior_blocks(repos: list[str], unread: list[str]) -> list[str]:
     return out
 
 
+def review_notes(lanes: Path, records: list[Path], now: object, unread: list[str]) -> list[str]:
+    """The review notes block (spec comms #report-review-notes): per open lane and class, the code review notes
+    (finding lines, source code-review, blocking false), would-be notes (shadow lines) and escapes (escape lines with
+    no commit); then each escape across every lane log, open or cleared."""
+    from lane_review import Logged, open_escapes
+    counts: dict[tuple[str, str], list[int]] = {}
+    escapes: list[Logged] = []
+    bad: list[str] = []
+    for log in lane_logs(lanes.parent):
+        try:
+            lines = read_log(log)[0]
+        except (OSError, UnicodeDecodeError, MalformedLineError) as e:
+            if log.parent == lanes:   # an open lane's log: its lane block names it unread already
+                continue
+            unread.append(f"log archive/{log.name}")
+            bad.append(f"  unread: log archive/{log.name}: {e}")
+            continue
+        name = log.name.removesuffix(".handoffs.jsonl")
+        for d in lines:
+            c, k = d.get("class"), d.get("kind")
+            if not isinstance(c, str):
+                continue
+            if k == "escape" and isinstance(d.get("where"), str):
+                escapes.append(Logged(log, d, len(escapes)))   # read in lane_logs order: its seq
+            col = (0 if k == "finding" and d.get("source") == "code-review" and d.get("blocking") is False
+                   else 1 if k == "shadow" else 2 if k == "escape" and "commit" not in d else None)
+            if col is not None and log.parent == lanes and lanes / f"{name}.toml" in records:
+                counts.setdefault((name, c), [0, 0, 0])[col] += 1
+    head = "review notes (per open lane and class: notes, would-be notes, escapes; hand-off logs):"
+    out = [head if counts else "review notes: none"]
+    out += [f"  lane {n} class {c}: notes {a}, would-be notes {b}, escapes {e}" for (n, c), (a, b, e) in sorted(counts.items())]
+    shut = open_escapes(escapes)
+    open_ = [e for es in shut.values() for e in es]
+    cleared = [e for e in escapes if "commit" in e.line]
+    out.append("escapes (lanes/*.handoffs.jsonl, lanes/archive/*.handoffs.jsonl):" if escapes else "escapes: none")
+    for e in sorted(open_, key=lambda x: (*x.key, x.when)):
+        lane = e.log.name.removesuffix(".handoffs.jsonl") + (" (archived)" if e.log.parent != lanes else "")
+        out.append(f"  open: class {e.key[0]} at {e.key[1]}, seen {e.line.get('evidence')} (lane {lane}, "
+                   f"{stamp(e.line.get('at'), now)})")
+    for e in sorted(cleared, key=lambda x: (*x.key, x.when)):
+        lane = e.log.name.removesuffix(".handoffs.jsonl") + (" (archived)" if e.log.parent != lanes else "")
+        out.append(f"  cleared: class {e.key[0]} at {e.key[1]} by {str(e.line.get('commit'))[:12]} "
+                   f"(lane {lane}, {stamp(e.line.get('at'), now)})")
+    return out + bad
+
+
 def report_lane(rec_path: Path, agents: list[dict] | None, herdr_why: str | None, now, unread: list[str], queue: list,
                 src: ReportSources) -> list[str]:
     import tomllib
@@ -606,7 +663,7 @@ def report_lane(rec_path: Path, agents: list[dict] | None, herdr_why: str | None
         try:
             lines, bad = read_log(log)
             rounds = f"  review rounds: {sum(1 for d in lines if d.get('kind') == 'review')}"
-            pending = pending_gates(lines)
+            pending = pending_gates(lines) + src.owner_asks(name)
             out += [f"  waits: owner gate {g} asked {stamp(at, now)}" for g, at in pending]
             queue += [(name, g, at) for g, at in pending]
             if bad:
@@ -648,6 +705,7 @@ def cmd_report(args: list[str]) -> int:
     src = ReportSources(lanes.parent, unread)
     for r in records:
         print("\n".join(report_lane(r, agents, herdr_why, now, unread, queue, src)))
+    print("\n".join(review_notes(lanes, records, now, unread)))
     for line in src.budgets(now):
         print(line)
     for line in prior_blocks(sorted(src.repo_heads), unread):
@@ -720,6 +778,11 @@ then per lane:
     waits: waiting_on "<value>", last hand-off <last_handoff_at>
     waits: worker <name> <pane> working          per agent other than the supervisor in state working
     waits: owner gate <gate> asked <at>
+                                                 each pending owner gate (spec comms #report-owner-queue):
+                                                 each open ask of the owner's inbox that is no notice
+                                                 (octo-feather-inbox --help; its gate, asked when raised),
+                                                 and each hand-written gate line pair without an ask id
+                                                 whose last event is asked
     waits: check <name> <status> on head <12 hex>
     review rounds: <N>                           the hand-off log's `"kind": "review"` lines
     spend: $<dollars> over <N> calls of known cost, <M> calls of unknown cost
@@ -740,6 +803,19 @@ then per lane:
 
 After the lanes:
 
+  review notes (per open lane and class: notes, would-be notes, escapes; hand-off logs):
+    lane <record name> class <class>: notes <N>, would-be notes <M>, escapes <K>
+                                                 spec comms #report-review-notes, by lane then class, from
+                                                 each open lane's log: its finding lines with source code-review
+                                                 and blocking false, its shadow lines (verdict) and its escape
+                                                 lines with no commit (escape); `review notes: none` with none
+  escapes (lanes/*.handoffs.jsonl, lanes/archive/*.handoffs.jsonl):
+    open: class <class> at <where>, seen <evidence> (lane <name>[ (archived)], <at>)
+    cleared: class <class> at <where> by <12 hex> (lane <name>[ (archived)], <at>)
+                                                 every lane log's escape lines, open ones (escape, above, says
+                                                 when one is open) then each clear, by class and where;
+                                                 `escapes: none` with none; an archived log it cannot read:
+                                                 `  unread: log archive/<file>: <why>`
   gate budget <owner/name>: the latest passed full gate run against gate-budget.toml on <owner/name>'s default branch
     full gate: <s>s, head <12 hex>, started <start>: OVER BUDGET by <s>s (budget <s>s)
                                                  or `within budget, <s>s to spare (budget <s>s)`, `no budget (<why>)`
