@@ -3795,23 +3795,32 @@ def drive_merge_tiers(f: Feature) -> None:
         (st / "lanes" / f"{lane}.handoffs.jsonl").write_text(json.dumps(line) + "\n")
         return aid
 
-    def answered(name: str, st: Path, env: dict[str, str], head: str,  # noqa: PLR0913, PLR0917  the ask's facts
-                 lane: str = "gh1255-1266-owner", pr: int = 36, issue: int = 32) -> str:
-        """The ask `raised` records for HEAD answered merge by the owner in his terminal, case NAME
-        (`octo-feather-inbox answer <ask> merge`, no agent variable), gh answering from its store (PR at HEAD, the
-        lane's ISSUE the answer comments on), no tape. The ask's id; the next tape follows."""
+    def answered(st: Path, head: str, lane: str = "gh1255-1266-owner", pr: int = 36, issue: int = 32) -> str:
+        """The ask `raised` records for HEAD answered merge, its `answered` line as `octo-feather-inbox answer` writes
+        it (scripts/inbox.py _record) given as input, no forge call: for a case whose subject is what merge makes of
+        an answer on record at a head the PR no longer has (the inbox withdraws an ask whose head moved, so no real
+        answer there can be recorded); its comment link the issue's (merge reads no link). The ask's id."""
         aid = raised(st, head, lane, pr, issue)
-        (store / "tape.json").unlink(missing_ok=True)
-        (store / "log").write_text("")
-        (store / "pr").mkdir(exist_ok=True)
-        (store / "pr" / f"{pr}.json").write_text(json.dumps({"headRefOid": head}))
-        issues = store / "repos" / REALCASE / "issue"
-        issues.mkdir(parents=True, exist_ok=True)
-        (issues / f"{issue}.json").write_text(json.dumps({"number": issue, "state": "OPEN"}))
-        f.env, f.pre = env, ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]  # the owner's terminal
+        line = {"at": "2026-11-24T00:01:00Z", "kind": "gate", "gate": "merge", "ask": aid, "event": "answered",
+                "answer": "merge", "by": "owner", "via": "terminal", "how": "picked", "pr": pr, "head": head,
+                "comment": f"https://github.com/{REALCASE}/issues/{issue}"}
+        with (st / "lanes" / f"{lane}.handoffs.jsonl").open("a") as log:
+            log.write(json.dumps(line) + "\n")
+        return aid
+
+    def answer(name: str, st: Path, env: dict[str, str], head: str) -> str:
+        """Lane gh1255-1266-owner's ask for #36 at HEAD answered merge by the owner in his terminal, case NAME (the real
+        `octo-feather-inbox answer <ask> merge`, no agent variable), gh answering only that answer's real recordings
+        (merge-guard-1266.json, group answer: PR #36's head read, the comment on #32), the clock at their minute
+        (tests/gate/kit/lane_merge_guard.py ANSWER_AT). The ask's id; the next tape follows."""
+        aid = raised(st, head)
+        tape("merge-guard-1266", "answer")
+        clock = {"PYTHONPATH": str(rec.parent / "clock"), "TESTKIT_NOW": "2026-12-17T19:42:00Z", "TESTKIT_NOW_FROZEN": "1"}
+        f.env, f.pre = env | clock, ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]  # the owner's terminal
         f.run(name, "octo-feather-inbox", "answer", aid, "merge")
         f.pre = []
-        f.check(name, lambda c: c.code == 0 and c.out.startswith(f"inbox: answer to {aid} recorded: merge"))
+        f.check(name, lambda c: c.code == 0 and c.out.startswith(f"inbox: answer to {aid} recorded: merge")
+                and "comment: https://github.com/0xTomDaniel/octo-feather-realcase/issues/32#issuecomment-" in c.out)
         return aid
 
     def relays(st: Path) -> str:
@@ -3846,14 +3855,10 @@ def drive_merge_tiers(f: Feature) -> None:
     f.check("relay-owner-tier3", lambda c: c.code == 0 and len(c.o["relays"].splitlines()) == 1)
     tape("merge-guard-1266", "owner")
     lane_cmd("merge-owner-after", wt, env, sup, "merge", "36", r36, "--repo", REALCASE)
-    f.check("merge-owner-after", lambda c: stays_open(c, 36) and no_answer in c.err)
-    f.env, f.pre = env, []
-    # show reads the PR's head first (scripts/inbox.py, _holds): the store answers PR #36 at that head, no tape
-    (store / "tape.json").unlink(missing_ok=True)
-    (store / "pr").mkdir(exist_ok=True)
-    (store / "pr" / "36.json").write_text(json.dumps({"headRefOid": r36}))
-    f.run("owner-ask-open", "octo-feather-inbox", "show", asked)
-    f.check("owner-ask-open", lambda c: c.code == 0 and c.out.splitlines()[0] == f"ask {asked}: approval, open")
+    # The ask still open: the inbox's record of it, its `raised` line alone (no answer, nothing withdrawn).
+    f.obs("merge-owner-after", "ask-events", "".join(f"{x['event']}\n" for x in map(
+        json.loads, (st / "lanes" / "gh1255-1266-owner.handoffs.jsonl").read_text().splitlines()) if x["ask"] == asked))
+    f.check("merge-owner-after", lambda c: stays_open(c, 36) and no_answer in c.err and c.o["ask-events"] == "raised\n")
 
     wt, st, env = world("order", "order", 34, 31, "9bc1520502a9731ef9d417cceb64110c16e55893", b0)
     tape("merge-guard-1266", "order")
@@ -3888,7 +3893,7 @@ def drive_merge_tiers(f: Feature) -> None:
 
     fix, b2 = "7f7e09c5147b71f4e26d7f18c9fd1a901ffcb208", "a2bea8864634735a84ac298c75a3a500cc90fc17"
     wt, st, env = world("head", "owner", 36, 32, fix, b2)
-    aid = answered("answer-head", st, env, r36)  # the owner's answer at R, the fix pushed after it
+    aid = answered(st, r36)  # the owner's answer at R on record, the fix pushed after it
     tape("merge-guard-1266", "head")
     lane_cmd("relay-head", wt, env, director, "relay", "36", r36)
     f.check("relay-head", lambda c: c.code == 0 and c.out.startswith(f"relayed: PR #36 at head {r36[:12]} "))
@@ -3911,10 +3916,10 @@ def drive_merge_tiers(f: Feature) -> None:
             and json.loads(c.o["relays"].splitlines()[-1]).get("owner") == said)
 
     m2 = "16dc9236b3d097aa39d0c67b437855adcb9c84cb"
-    # The owner's answer at the PR's head, no relay on record: merged there on it (#1787; the carry run's recording,
-    # PR #36 at M2).
+    # The owner's answer at the PR's head, given with the real `octo-feather-inbox answer` on its recordings, no relay on
+    # record: merged there on it (#1787; the carry run's recording, PR #36 at M2).
     wt, st, env = world("answer", "owner", 36, 32, m2, b2)
-    aid = answered("answer-merge", st, env, m2)
+    aid = answer("answer-merge", st, env, m2)
     tape("merge-guard-1266", "carry")
     lane_cmd("merge-owner-answer", wt, env, sup, "merge", "36", m2, "--repo", REALCASE)
     f.obs("merge-owner-answer", "relays", relays(st))
@@ -3923,7 +3928,7 @@ def drive_merge_tiers(f: Feature) -> None:
                      "(Tier: 3; ") for x in c.err.splitlines()))
 
     wt, st, env = world("carry", "owner", 36, 32, m2, b2)
-    aid = answered("answer-carry", st, env, fix)  # the owner's answer at the fix, M2 merged after it
+    aid = answered(st, fix)  # the owner's answer at the fix on record, M2 merged after it
     tape("merge-guard-1266", "carry")
     lane_cmd("relay-carry", wt, env, director, "relay", "36", fix)
     f.check("relay-carry", lambda c: c.code == 0 and c.out.startswith(f"relayed: PR #36 at head {fix[:12]} "))
@@ -4053,7 +4058,7 @@ def qc_status_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store
     # full there: the ask then at FQ in the owner's inbox.
     wt, st, env, h = world("fix", 110, "gh1458-1466-lane-f", "gh1458-1466-base-f")
     hh_of.update(h)
-    aid = answered("qc-answer-fix", st, env, h["h"], lane, 110, 100)
+    aid = answered(st, h["h"], lane, 110, 100)
     merge("qc-fix-refused", wt, env, "fq", 110, "gh1458-1466-lane-f")
     f.check("qc-fix-refused", lambda c: refused(c, aid, h["h"], h["fq"], h["f"], "fix: app's last line", 110))
     f.env, f.pre = env, []
@@ -4069,7 +4074,7 @@ def qc_status_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store
 
     wt, st, env, h = world("status", pr, "gh1458-1466-lane", "gh1458-1466-base")
     hh_of.update(h)
-    aid = answered("qc-answer", st, env, h["h"], lane, pr, 100)
+    aid = answered(st, h["h"], lane, pr, 100)
     for name, key, subject, why in (("qc-other-message", "s", "chore: tidy status", ""),
                                     ("qc-other-path", "x", qc_line(h["q"]), "changes app.py, not only the status file")):
         merge(name, wt, env, key)

@@ -406,5 +406,21 @@
    "exit": 0,
    "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-11-24: octo-feather-lane relay 36 7f7e09c5147b, base merged in cleanly as 16dc9236b3d0, then merge 36 16dc9236b3d0 --repo (carry)"
   }
+ ],
+ "answer": [
+  {
+   "request": "pr view 36 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"16dc9236b3d097aa39d0c67b437855adcb9c84cb\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: lane gh1780 review round 8: octo-feather-inbox answer gh1255-1266-owner-1 merge as the owner, PR #36 at M2 (lane_merge_guard.py owner_answer); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 32 --body-file \"Owner answer (2026-12-17 19:42 UTC, in the terminal), to ask gh1255-1266-owner-1, the merge ask of lane gh1255-1266-owner, on PR #36 (https://github.com/0xTomDaniel/octo-feather-realcase/pull/36) at head 16dc9236b3d097aa39d0c67b437855adcb9c84cb:\\n\\n> merge\\n\\nRecorded with `octo-feather-inbox answer`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/32#issuecomment-7818487336\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: lane gh1780 review round 8: octo-feather-inbox answer gh1255-1266-owner-1 merge as the owner, PR #36 at M2 (lane_merge_guard.py owner_answer); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
  ]
 }
