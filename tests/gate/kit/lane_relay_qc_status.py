@@ -19,7 +19,7 @@ on PR #110 into BASE-f at B2, its body BODY_F), its body a tier 3 merge ask (BOD
 `Owner decision:` line), its lane's parent the realcase issue ISSUE. The scratch repo (build)
 rebuilds those commits byte for byte (GIT_ENV), on BASE, its origin BUNDLE; the lane worktree is
 on LANE at the head; the state dir holds the lane record and director.toml, the owner's answer
-merge at H on record (owner_answer.py).
+merge at H on record (testkit/owner_answer.py).
 
 Recorded (2026-12-17) by this file's own run (testkit/recorder.py): OCTO_FEATHER_RECORD set, and
 OCTO_FEATHER_RECORD_AT a command run before each merge with the head's sha, the scratch repo, the
@@ -44,8 +44,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from herdr_messaging import ASSETS, agent
-from owner_answer import answered
 from testkit import Scratch, kit, main, recorder, unroute
+from testkit.owner_answer import answered
 
 if TYPE_CHECKING:
     from testkit import Ran

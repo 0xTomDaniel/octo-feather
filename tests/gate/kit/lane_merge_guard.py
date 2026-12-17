@@ -45,9 +45,9 @@ from typing import TYPE_CHECKING, cast
 from herdr_messaging import ASSETS, agent
 from lane_review_resolution import TAPE as RESOLUTION_TAPE
 from lane_review_resolution import Lane, build
-from owner_answer import answered as answer_merge
-from owner_answer import raised as raise_ask
 from testkit import Scratch, kit, main, unroute
+from testkit.owner_answer import answered as answer_merge
+from testkit.owner_answer import raised as raise_ask
 
 if TYPE_CHECKING:
     from testkit import Ran
@@ -150,7 +150,7 @@ class World:
 
     def raised(self, head: str, repo: str = REPO) -> str:
         """The lane's tier 3 merge ask for its PR at HEAD in REPO, open in the owner's inbox
-        (owner_answer.py raised). The ask's id."""
+        (testkit/owner_answer.py raised). The ask's id."""
         why = FAILED.removeprefix("- ")
         return raise_ask(self.st, self.lane, self.pr, self.issue, head, repo, why)
 
@@ -162,7 +162,7 @@ class World:
 
     def answered(self, head: str, repo: str = REPO) -> str:
         """The lane's tier 3 merge ask for its PR at HEAD in REPO raised, then answered merge by the
-        owner with `octo-feather-inbox answer` (owner_answer.py answered). The ask's id."""
+        owner with `octo-feather-inbox answer` (testkit/owner_answer.py answered). The ask's id."""
         why = FAILED.removeprefix("- ")
         return answer_merge(self.s, self.st, self.lane, self.pr, self.issue, head, repo, why)
 

@@ -62,8 +62,8 @@ def world(s: Scratch, *groups: str) -> World:
 def more_info(s: Scratch) -> None:
     """inbox#acceptance-more-info: the owner answers the open merge ask more info: it says so and
     that lane gh98's supervisor is woken, who gets one line asking to explain; nothing is posted,
-    the director is not told; the list shows the ask open, waiting for its supervisor's
-    explanation."""
+    the director told nothing of it (its one line the raise's); the list shows the ask open,
+    waiting for its supervisor's explanation."""
     w = world(s, "listed")
     calls = len(s.gh.log())
     lines = w.inbox("answer", "gh98-1", "more-info").out.splitlines()
@@ -74,7 +74,7 @@ def more_info(s: Scratch) -> None:
     (wake,) = w.prompts(SUPERVISOR)
     assert "the owner asks more info on ask gh98-1" in wake, wake
     assert "octo-feather-inbox explain gh98-1 TEXT|-" in wake, wake
-    assert w.prompts(DIRECTOR) == [], w.prompts(DIRECTOR)
+    assert w.prompts(DIRECTOR)[1:] == [], w.prompts(DIRECTOR)  # only the raise's line
     assert s.gh.log()[calls:] == [], s.gh.log()[calls:]
     (line,) = w.inbox("list").out.splitlines()
     assert line == LISTED.format("explanation"), line
@@ -132,7 +132,7 @@ def words_read(s: Scratch) -> None:
         f"the owner's words on ask gh98-1, \"{WORDS}\", read as merge by lane gh98's supervisor"
     )
     assert lines[2] == f"notice gh98-2 raised: {notice}", lines
-    (told,) = w.prompts(DIRECTOR)
+    _, told = w.prompts(DIRECTOR)  # the raise's line, then the reading's
     for part in ("read the owner's words on PR #1 at head e8bfbde9214f as merge", "gh98-2"):
         assert part in told, f"{part!r} not in {told!r}"
     assert len(w.prompts(SUPERVISOR)) == 1, w.prompts(SUPERVISOR)

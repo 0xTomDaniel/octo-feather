@@ -38,14 +38,16 @@ A call ask (gate `call`, kind approval: inbox #kind-call-weakens) is raised the 
 call logger with the call (`notices`, its raiser's `call`): a spec call that adds or weakens and
 links no ruling of the owner, offering approve, deny and more info. Its lane's supervisor waits
 on it, and it blocks nothing: the lane keeps working (issue-lifecycle #gates-call-decision). It is
-`valid_for` that call (its identity), in the spec at an absolute path, its anchors' text there
-read at the raise (spec_anchors: their content, and their words as `show` prints them), and the
-lane's repository. Checked at every list, answer and owner's message as a merge ask's head
-(head_moved): the spec unread, a list marks it `call not checked`, an answer or message is
-refused, nothing recorded; the text changed, one ask for the call as it now reads is raised and
+`valid_for` that call (its identity: the complete call as logged, why and evidence included), in
+the spec at an absolute path, its anchors' text there read at the raise (spec_anchors: their
+content, and their words as `show` prints them), and the lane's repository. Checked at every
+list, answer, owner's message and merge ask takeover as a merge ask's head (head_moved,
+_call_check): the log or spec unread, a list marks it `call not checked`, an answer or message
+is refused, nothing recorded; the call gone from its log as asked, it is withdrawn, reason
+`changed`; the text changed, one ask for the call as it now reads is raised and
 the old one withdrawn, reason `changed` (inbox #ask-life), so a list shows only the new one and
 an answer or message on the old one is refused saying the call changed. Its approve or deny
-(_answer_call) also finds the call's line in the call log as asked (octo-feather-spec-status,
+(_record_call) also finds the call's line in the call log as asked (octo-feather-spec-status,
 asked_call): the comment names the call as logged, and an approval is linked from that line as its
 ruling (link_ruling), the owner's ruling for the call as logged (issue-lifecycle
 #gates-tier-ruling).
@@ -58,12 +60,18 @@ question (words picking none of its answers) leave it waiting for the reading; t
 The owner's message wakes the supervisor; it is no answer, so no comment and no director line.
 Words read as an offered answer are an `answered` line, `how` read, `by` the reader, the `words`
 and the reading as `answer`, written under the lock with the notice quoting the words and naming
-the reading (_read_as, inbox #answering). Read by the supervisor who waits (`read`): the effects
-of the owner's pick (the head checked, the comment, the director's line) but the wake (the
-reader is who waits). Read by the director (the ruling it posted, answer_ruling): that ruling is
-the comment, and the supervisor is woken. Only the waiting lane's supervisor explains, reads or
-replies: HERDR_PANE_ID its lane record's `supervisor`, a check on a declaration as
+the reading (inbox #answering). Read by the supervisor who waits (`read`): the effects of the
+owner's pick, on a merge ask (its deny of a call too) and a call ask alike (_record: what it was
+asked about checked, the comment, an approval's ruling linked; the director's line), but the wake
+(the reader is who waits). Read by the director (the ruling it posted, answer_ruling): that
+ruling is the comment, and the supervisor is woken. Only the waiting lane's supervisor explains,
+reads or replies: HERDR_PANE_ID its lane record's `supervisor`, a check on a declaration as
 raise_review's.
+
+The director is told of each new call or merge ask (TELLS), a replacement and a takeover's merge
+ask included, in one fixed line once the lock it was raised under is released (_locked,
+_tell_raised; inbox #raise-director-told): the kit tells it, so nobody carries the ask up. TOLD
+keeps each telling's result for the command to name one that failed.
 
 Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in list order),
 `find(asks, id)`, `choices(ask)`, `head_moved(ask)`, `raise_question(...)`, `raise_review(...)`,
@@ -71,7 +79,8 @@ Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in lis
 `listed()` (the open asks each checked, as a list shows them), `about(ask)` (what an ask was asked
 about), `answer_words(...)`, `answer_choice(...)`,
 `answer_ruling(...)` (the director's ruling read as merge), `merge_answers(lane, pr)` (the
-answers merge the merge command proves a tier 3 merge by), `dismiss(id)`,
+answers merge the merge command proves a tier 3 merge by), `call_approvals(comment)` (the
+owner's approves merge-ask lowers a call's tier by), `dismiss(id)`,
 `more_info(id, words)`, `explain(id, text)`, `reply(id, text)`, `read(id, answer)`, `now()` (the
 clock ages are read against). An ask's `expected` answer is one flat form (ADR 0037):
 `{"words": true}` (the owner's words), `{"link": URL}` (taken on the page URL opens, as a spec
@@ -86,6 +95,7 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import fcntl
+import json
 import os
 import re
 from dataclasses import dataclass, field
@@ -285,12 +295,39 @@ def _stamp(t: dt.datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# The asks raised under the lock that the director is told of once it is released (_locked), and
+# what each telling gave, by ask id: "" told, else why not (inbox #raise-director-told).
+_UNTOLD: list[Ask] = []
+TOLD: dict[str, str] = {}
+TELLS = ("call", "merge")  # the gates told at the raise: the approvals the kit raises itself
+
+
 @contextlib.contextmanager
 def _locked() -> Generator[None]:
-    """The inbox's one lock, held around a read-check-append."""
-    with (lanes_dir().parent / "inbox.lock").open("a") as held:
-        fcntl.flock(held, fcntl.LOCK_EX)
-        yield
+    """The inbox's one lock, held around a read-check-append; once released, the director told
+    of each ask raised under it still open (_tell_raised)."""
+    try:
+        with (lanes_dir().parent / "inbox.lock").open("a") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            yield
+    finally:
+        _tell_raised()
+
+
+def _tell_raised() -> None:
+    """The director told one fixed line per new ask of TELLS raised under the lock just released
+    and still open, outside the lock (inbox #raise-director-told): the kit tells it, so nobody
+    carries the ask up; TOLD keeps each result."""
+    raised, _UNTOLD[:] = list(_UNTOLD), []
+    for a in raised:
+        if a.state != "open":
+            continue
+        director, why = _director()
+        line = (
+            f"inbox: ask {a.id} raised in the owner's inbox for lane {a.lane} ({a.gate} "
+            f"{a.fields.kind}): {_one_line(a.fields.title)}; the owner answers it, nothing to relay"
+        )
+        TOLD[a.id] = why or _send(director, line)
 
 
 def _log(lane: str) -> Path:
@@ -458,7 +495,10 @@ def _raise_line(lane: str, gate: str, fields: Fields, effects: Effects, nothing:
     line |= {"event": "raised", "answer": "", "by": "kit", "fields": fields.json()}
     line["effects"] = {"tracker": effects.tracker, "issue": effects.issue, "repo": effects.repo}
     _append(lane, line)
-    return Ask(aid, lane, gate, fields, effects)
+    a = Ask(aid, lane, gate, fields, effects)
+    if gate in TELLS:
+        _UNTOLD.append(a)
+    return a
 
 
 def _raise_call(lane: str, effects: Effects, r: Raise, c: Call, nothing: str) -> Raised:
@@ -499,19 +539,41 @@ def _raise_call(lane: str, effects: Effects, r: Raise, c: Call, nothing: str) ->
 
 
 def _call_moved(a: Ask) -> str:
-    """head_moved's check of open call ask A, the caller holding the lock: "" when its anchors
-    read as at the raise; `call not checked (<why>)` with the spec unread, A left open; else one
-    ask for the call as it now reads raised, A withdrawn, reason `changed`, and `call changed
-    since the ask (now ask <id>)`."""
+    """head_moved's check of open call ask A, the caller holding the lock: "" when its call log
+    still holds its call as asked (octo-feather-spec-status, asked_call: the complete call) and
+    its anchors read as at the raise; `call not checked (<why>)` with the log or spec unread, A
+    left open; the call gone from its log as asked, A withdrawn, reason `changed`, and `call
+    changed since the ask (<why>)`; else one ask for the call as it now reads raised, A withdrawn,
+    reason `changed`, and `call changed since the ask (now ask <id>)`."""
+    return _call_check(a)[0]
+
+
+def _call_check(a: Ask) -> tuple[str, Ask | None]:
+    """_call_moved's mark for open call ask A, and the ask raised in its place, if any."""
     v = a.fields.valid_for
-    spec, anchors, then = v.get("spec"), _strs(v.get("anchors")), v.get("text")
+    spec, anchors, then, about = (
+        v.get("spec"),
+        _strs(v.get("anchors")),
+        v.get("text"),
+        v.get("call"),
+    )
     if not isinstance(spec, str) or anchors is None or not isinstance(then, dict):
-        return "call not checked (its ask names no spec text)"
+        return "call not checked (its ask names no spec text)", None
+    ss = _spec_status()
+    try:
+        ss.asked_call(
+            Path(spec), cast("dict[str, object]", about if isinstance(about, dict) else {})
+        )
+    except ss.CallRefusedError as e:
+        _withdraw(a, "changed")
+        return f"call changed since the ask ({e})", None
+    except (OSError, UnicodeDecodeError) as e:
+        return f"call not checked (its call log unread: {type(e).__name__})", None
     text, words, why = _call_text(spec, anchors)
     if text is None:
-        return f"call not checked ({why})"
+        return f"call not checked ({why})", None
     if text == then:
-        return ""
+        return "", None
     f = a.fields
     fields = Fields(
         f.kind,
@@ -527,7 +589,7 @@ def _call_moved(a: Ask) -> str:
     )
     new = _raise_line(a.lane, a.gate, fields, a.effects, "the call's ask not replaced")
     _withdraw(a, "changed", replaced_by=new.id)
-    return f"call changed since the ask (now ask {new.id})"
+    return f"call changed since the ask (now ask {new.id})", new
 
 
 @contextlib.contextmanager
@@ -896,8 +958,8 @@ def _merge_calls(a: Ask) -> list[MergeCall]:
 
 
 def _asks_call(a: Ask, c: MergeCall, repo: str) -> bool:
-    """Whether call ask A is about C in REPO: the same spec's log, every field it asked about
-    the same in C (as octo-feather-spec-status's asked_call matches a call)."""
+    """Whether call ask A is about C in REPO: the same spec's log, the complete call it asked
+    about C as logged (as octo-feather-spec-status's asked_call matches a call)."""
     v = a.fields.valid_for
     about, spec = v.get("call"), Path(str(v.get("spec")))
     return (
@@ -905,17 +967,21 @@ def _asks_call(a: Ask, c: MergeCall, repo: str) -> bool:
         and v.get("repo") == repo
         and isinstance(about, dict)
         and spec.name.removesuffix(".spec.html") == Path(c.log).name.removesuffix(".calls.jsonl")
-        and all(c.call.get(k) == x for k, x in cast("dict[str, object]", about).items())
+        and json.loads(_spec_status().as_logged(c.call)) == about
     )
 
 
 def _take_over(found: list[Ask], merge: Ask) -> None:
     """Each call ask still open on a call MERGE offers deny for withdrawn, reason `taken over by
-    the merge ask <id>` (issue-lifecycle #gates-call-decision); the caller holds the lock."""
+    the merge ask <id>` (issue-lifecycle #gates-call-decision), its call and text checked first
+    (_call_check: one whose text changed is replaced, and its replacement taken over; one whose
+    call changed is withdrawn, changed); the caller holds the lock."""
     for a in found:
         mine = a.lane == merge.lane and a.state == "open"
         if mine and any(_asks_call(a, c, merge.effects.repo) for c in _merge_calls(merge)):
-            _withdraw(a, f"taken over by the merge ask {merge.id}")
+            held = _call_check(a)[1] or a
+            if held.state == "open":
+                _withdraw(held, f"taken over by the merge ask {merge.id}")
 
 
 def raise_merge(
@@ -986,6 +1052,7 @@ def raise_merge(
         for a in earlier:  # one open ask per PR: the later head's
             _withdraw(a, f"replaced by {aid}")
         merge = Ask(aid, lane, "merge", fields, effects)
+        _UNTOLD.append(merge)
         _take_over(found, merge)
         return Raised(merge, new=True, pane=pane)
 
@@ -1028,86 +1095,228 @@ def merge_answers(lane: str, pr: int, repo: str) -> tuple[list[MergeAnswer], lis
     return sorted(out, key=lambda m: m.at), notes
 
 
+@dataclass(frozen=True)
+class CallApproval:
+    """The owner's approve on a call ask, as on record: the ASK's id, its LANE, REPO (the lane's
+    repository at the raise), SPEC (the spec's file name), the complete CALL it was asked about
+    and each of its anchors' TEXT then (inbox #kind-call-weakens; issue-lifecycle
+    #gates-tier-ruling)."""
+
+    ask: str
+    lane: str
+    repo: str
+    spec: str
+    call: dict[str, object]
+    text: dict[str, object]
+
+
+def call_approvals(comment: str) -> tuple[list[CallApproval], list[str]]:
+    """Each approve on a call ask whose answer's comment is COMMENT (the link the tracker skill's
+    issue-comment printed, of any tracker), picked by the owner or his words read, and the notes of
+    asks() (a log unread): the record merge-ask reads a call's approval by (scripts/merge_ask.py,
+    _approved). Read from the record alone."""
+    found, notes = asks()
+    out = list[CallApproval]()
+    for a in found:
+        v, said = a.fields.valid_for, a.answer
+        about, text = said.get("call"), v.get("text")
+        if (
+            a.gate == "call"
+            and a.state == "answered"
+            and said.get("answer") == "approve"
+            and said.get("comment") == comment
+            and isinstance(about, dict)
+            and isinstance(text, dict)
+        ):
+            spec = Path(str(v.get("spec"))).name
+            about = cast("dict[str, object]", about)
+            out.append(
+                CallApproval(
+                    a.id, a.lane, a.effects.repo, spec, about, cast("dict[str, object]", text)
+                )
+            )
+    return out, notes
+
+
 def choices(a: Ask) -> list[str]:
     """The answers A offers by name (its expected answer's choices); [] when answered in words."""
     return _strs(a.fields.expected.get("choices")) or []
 
 
-# The offered answers this inbox takes by name on a merge ask, and its words read as; a merge
-# ask's deny of a call is taken by name only (_answer_merge), more info is more_info's, a call
-# ask's approve and deny _answer_call's.
+# The offered answers this inbox takes on a merge ask, by name or as the owner's words read; a
+# merge ask's deny of a call is taken too, and a call ask's approve and deny; more info is
+# more_info's (_record).
 TAKEN = ("merge", "send back")
+CALL_TAKEN = ("approve", "deny")
 
 
 def answer_choice(aid: str, choice: str) -> Answered:
     """The owner's CHOICE, one of the answers ask AID offers (inbox #answering): refused, nothing
     recorded, from an agent's pane, once AID is not open, for a choice it does not offer or this
-    inbox does not take (TAKEN, or a merge ask's deny of one of its calls), when its PR's head
-    cannot be read or moved since the ask (AID then withdrawn, head_moved), or when the comment
-    fails. Else, under the lock, the comment posted on
-    the lane's issue and the answer recorded; then the supervisor woken and the director told, one
-    fixed line each; a merge ask's deny of a call wakes the supervisor to send the call back as
-    rework, as a deny on the call's own ask does (_call_told), and records no merge. More info,
-    which every open ask offers, is more_info's (no words)."""
+    inbox does not take, when what it was asked about changed (_record: a merge ask's PR head
+    moved, a call ask's call or its text changed, AID then withdrawn) or cannot be read, or when
+    the comment fails. Else, under the lock, the comment posted on the lane's issue and the answer
+    recorded (_record); then the supervisor woken and the director told, one fixed line each; a
+    deny of a call, on its own ask or on a merge ask, wakes the supervisor to send the call back as
+    rework (_call_told), and records no merge. More info, which every open ask offers, is
+    more_info's (no words)."""
     if choice.replace("-", " ") == "more info":
         return more_info(aid, "")
     _owner_only(aid)
-    if find(asks()[0], aid).gate == "call":
-        return _answer_call(aid, choice)
-    return _answer_merge(aid, choice)
-
-
-def _answer_merge(aid: str, choice: str) -> Answered:
-    """answer_choice's on any ask but a call ask, the owner's pane checked."""
     with _locked():
         a = _still_open(aid)
         if a.gate == "notice":
             msg = f"{aid} is a notice: octo-feather-inbox dismiss {aid}; nothing recorded"
             raise Refuse(msg)
-        _call_holds(a)
-        choice, denied = _picked(a, choice)
-        v = _valid(a)
-        if v is None:
-            msg = f"ask {aid} names no PR and head it is valid for; nothing recorded"
-            raise Refuse(msg)
-        moved = _moved(a)
-        if moved:  # the answer checks the head itself (inbox #answering)
-            msg = f"PR #{v.pr}: {moved}, asked at {v.head[:12]}; ask {aid} is "
-            if a.state == "withdrawn":
-                msg += "withdrawn (head moved), the answer not recorded"
-            else:
-                msg += "still open, nothing recorded"
-            raise Refuse(msg)
-        at = now()
-        link, why = _comment(a, _choice_text(a, v, choice, at) + _calls_said(a, choice))
-        if why:  # the answer's one fixed thing (inbox #answering) holds the comment, or nothing
-            msg = f"the comment on issue {a.effects.issue} failed ({why}); ask {aid} is still open"
-            msg += ", nothing recorded"
-            raise Refuse(msg)
-        line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
-        line |= {"event": "answered", "answer": choice, "by": "owner", "via": "terminal"}
-        line |= {"how": "picked", "pr": v.pr, "head": v.head, "comment": link}
-        if denied is not None:
-            line["call"] = denied.call
-        _append(a.lane, line)
-        a.state, a.answer = "answered", line
-    if denied is not None:  # the merge does not go: the call goes back as rework, as on its ask
-        return _call_told(a, choice, link, _rework(denied.log))
+        r = _record(a, choice, Said("picked", "owner"))
+    if a.gate == "call" or r.denied is not None:
+        return _call_told(a, r.choice, r.link, r.act)
+    v = r.at
+    assert v is not None, "a merge answer holds for its PR at its head"
     pane, not_reached = _supervisor(a.lane)
     wake = (
-        f"inbox: the owner answered ask {aid} ({a.fields.kind}: {a.fields.title}): {choice}, for "
-        f"PR #{v.pr} at head {v.head}; check the live state before acting on it (merge still asks "
-        f"before it merges); the whole ask: octo-feather-inbox show {aid}"
+        f"inbox: the owner answered ask {aid} ({a.fields.kind}: {a.fields.title}): {r.choice}, "
+        f"for PR #{v.pr} at head {v.head}; check the live state before acting on it (merge still "
+        f"asks before it merges); the whole ask: octo-feather-inbox show {aid}"
     )
     not_reached = not_reached or _send(pane, wake)
     woke = "woken" if not not_reached else f"not reached ({not_reached})"
     director, told = _director()
     line_d = (
-        f"inbox: the owner answered {choice} on PR #{v.pr} at head {v.head[:12]} (ask {aid}, lane "
-        f"{a.lane}); supervisor {woke}"
+        f"inbox: the owner answered {r.choice} on PR #{v.pr} at head {v.head[:12]} (ask {aid}, "
+        f"lane {a.lane}); supervisor {woke}"
     )
     told = told or _send(director, line_d)
-    return Answered(a, link, "" if not_reached else pane, not_reached, told)
+    return Answered(a, r.link, "" if not_reached else pane, not_reached, told)
+
+
+@dataclass(frozen=True)
+class Said:
+    """How an answer came: HOW `picked` by the owner, or `read`, his last words on the ask read by
+    BY, the supervisor who waits (inbox #answering, #answer-words)."""
+
+    how: str
+    by: str
+
+
+@dataclass(frozen=True)
+class Recorded:
+    """What _record did: the CHOICE as offered, its comment's LINK, the PR and head a merge ask's
+    answer holds for (AT), the call a deny took back (DENIED), and what the supervisor does (ACT,
+    a call's answer's)."""
+
+    choice: str
+    link: str
+    at: Valid | None
+    denied: MergeCall | None
+    act: str
+
+
+def _record(a: Ask, choice: str, said: Said) -> Recorded:
+    """Open ask A, a merge or call ask, answered CHOICE as SAID: an answer's one fixed thing
+    (inbox #answer-fixed), the picked answer and the read words alike; the caller holds the lock.
+    Refused, nothing recorded, for a choice A does not offer or this inbox does not take (_picked),
+    when what A was asked about changed or is unread (a merge ask's head, _moved; a call ask's call
+    and its text, _call_holds, then its call's line, asked_call), or when the comment fails. Else
+    the comment on the lane's issue, quoting the answer (or the words and their reading) with what
+    it holds for and the time, each call it approves or denies as logged; the `answered` line; a
+    call ask's approval linked from the call as its ruling (link_ruling)."""
+    _call_holds(a)
+    choice, denied = _picked(a, choice)
+    if a.gate == "call":
+        return _record_call(a, choice, said)
+    v = _valid(a)
+    if v is None:
+        msg = f"ask {a.id} names no PR and head it is valid for; nothing recorded"
+        raise Refuse(msg)
+    moved = _moved(a)
+    if moved:  # the answer checks the head itself (inbox #answering)
+        msg = f"PR #{v.pr}: {moved}, asked at {v.head[:12]}; ask {a.id} is "
+        if a.state == "withdrawn":
+            msg += "withdrawn (head moved), the answer not recorded"
+        else:
+            msg += "still open, nothing recorded"
+        raise Refuse(msg)
+    at = now()
+    if said.how == "read":
+        text = _read_text(a, v, choice, str(a.replies[-1].get("says")), at)
+    else:
+        text = _choice_text(a, v, choice, at)
+    link = _commented(a, text + _calls_said(a, choice))
+    line = _answered_line(a, choice, said, at)
+    line |= {"pr": v.pr, "head": v.head, "comment": link}
+    if denied is not None:
+        line["call"] = denied.call
+    _append(a.lane, line)
+    a.state, a.answer = "answered", line
+    act = _rework(denied.log) if denied is not None else ""
+    return Recorded(choice, link, v, denied, act)
+
+
+def _record_call(a: Ask, choice: str, said: Said) -> Recorded:
+    """_record's for call ask A: its call's line found in the call log as asked (asked_call; gone,
+    A withdrawn, changed), the comment quoting the call as logged, the approval linked."""
+    ss = _spec_status()
+    v = a.fields.valid_for
+    about, spec = v.get("call"), Path(str(v.get("spec")))
+    if not isinstance(about, dict):
+        msg = f"ask {a.id} names no call it is about; nothing recorded"
+        raise Refuse(msg)
+    try:
+        c = ss.asked_call(spec, cast("dict[str, object]", about))
+    except ss.CallRefusedError as e:
+        _withdraw(a, "changed")
+        msg = f"ask {a.id}: {e}; ask {a.id} is withdrawn (changed), the answer not recorded"
+        raise Refuse(msg) from e
+    except (OSError, UnicodeDecodeError) as e:
+        msg = f"ask {a.id}: its call log unread ({e}); ask {a.id} is still open, nothing recorded"
+        raise Refuse(msg) from e
+    at = now()
+    said_line = (ss.APPROVES if choice == "approve" else "Denies call: ") + ss.as_logged(c)
+    words = str(a.replies[-1].get("says")) if said.how == "read" else None
+    link = _commented(a, _call_text_answer(a, c, choice, at, said_line, words))
+    act = _rework(str(spec.with_suffix("").with_suffix(".calls.jsonl")))
+    if choice == "approve":
+        try:
+            log = ss.link_ruling(spec, c, link)
+            linked = f"the call now links it as its ruling in {log}: commit it"
+        except (ss.CallRefusedError, OSError) as e:
+            linked = f"its ruling NOT linked from the call ({e}): set the line's ruling to it"
+        act = f"his approval {link} is the call's ruling; {linked}"
+    line = _answered_line(a, choice, said, at)
+    line |= {"call": about, "comment": link}
+    _append(a.lane, line)
+    a.state, a.answer = "answered", line
+    return Recorded(choice, link, None, None, act)
+
+
+def _answered_line(a: Ask, choice: str, said: Said, at: dt.datetime) -> dict[str, object]:
+    """A's `answered` line for CHOICE as SAID, at AT: a reading carries the words it read."""
+    line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": a.id}
+    line |= {"event": "answered", "answer": choice, "by": said.by, "via": "terminal"}
+    line["how"] = said.how
+    if said.how == "read":
+        line["words"] = str(a.replies[-1].get("says"))
+    return line
+
+
+def _commented(a: Ask, text: str) -> str:
+    """TEXT posted as the comment on A's issue: its link; refused, nothing recorded, when it
+    fails (the answer's one fixed thing holds the comment, or nothing: inbox #answering)."""
+    link, why = _comment(a, text)
+    if why:
+        msg = f"the comment on issue {a.effects.issue} failed ({why}); ask {a.id} is still open"
+        msg += ", nothing recorded"
+        raise Refuse(msg)
+    return link
+
+
+def _readable(a: Ask) -> list[str]:
+    """The answers ask A offers that this inbox takes, by name or as words read (TAKEN; a call
+    ask's CALL_TAKEN; a merge ask's deny of each of its calls)."""
+    deny = [f"deny {c.name}" for c in _merge_calls(a)]
+    take = CALL_TAKEN if a.gate == "call" else (*TAKEN, *deny)
+    return [c for c in choices(a) if c in take]
 
 
 def _picked(a: Ask, choice: str) -> tuple[str, MergeCall | None]:
@@ -1121,73 +1330,14 @@ def _picked(a: Ask, choice: str) -> tuple[str, MergeCall | None]:
         msg += "; nothing recorded"
         raise Refuse(msg)
     denied = next((c for c in _merge_calls(a) if choice == f"deny {c.name}"), None)
-    if choice not in TAKEN and denied is None:
-        taken = " or ".join(c for c in offered if c in TAKEN) or "more info"
+    if choice not in _readable(a):
+        taken = " or ".join(_readable(a)) or "more info"
         msg = (
             f"{choice} is not taken by this inbox yet: answer {taken}; ask {aid} is still "
             "open, nothing recorded"
         )
         raise Refuse(msg)
     return choice, denied
-
-
-def _answer_call(aid: str, choice: str) -> Answered:
-    """The owner's CHOICE, approve or deny, on call ask AID (inbox #kind-call-weakens;
-    issue-lifecycle #gates-call-decision, #gates-tier-ruling): refused, nothing recorded, as
-    answer_choice's, and when its call's line is no longer in the call log as asked (AID then
-    withdrawn, changed). Else, under the lock, the comment on the lane's issue quoting the answer
-    with the call as logged (an approval's `Approves call:` line, octo-feather-spec-status
-    APPROVES), the answer recorded, an approval linked from the call as its ruling (the line
-    rewritten, link_ruling); then the supervisor woken (an approval to commit the log, a denial to
-    send the call back as rework) and the director told, one fixed line each."""
-    ss = _spec_status()
-    with _locked():
-        a = _still_open(aid)
-        _call_holds(a)
-        offered = choices(a)
-        if choice not in offered or choice == "more info":
-            msg = f"ask {aid} offers {', '.join(offered) or 'no choice'}, not {choice!r}"
-            msg += "; nothing recorded"
-            raise Refuse(msg)
-        v = a.fields.valid_for
-        about, spec = v.get("call"), Path(str(v.get("spec")))
-        if not isinstance(about, dict):
-            msg = f"ask {aid} names no call it is about; nothing recorded"
-            raise Refuse(msg)
-        try:
-            c = ss.asked_call(spec, cast("dict[str, object]", about))
-        except ss.CallRefusedError as e:
-            _withdraw(a, "changed")
-            msg = f"ask {aid}: {e}; ask {aid} is withdrawn (changed), the answer not recorded"
-            raise Refuse(msg) from e
-        except (OSError, UnicodeDecodeError) as e:
-            msg = f"ask {aid}: its call log unread ({e}); ask {aid} is still open, nothing recorded"
-            raise Refuse(msg) from e
-        at = now()
-        said = (ss.APPROVES if choice == "approve" else "Denies call: ") + ss.as_logged(c)
-        link, why = _comment(a, _call_text_answer(a, c, choice, at, said))
-        if why:
-            msg = f"the comment on issue {a.effects.issue} failed ({why}); ask {aid} is still open"
-            msg += ", nothing recorded"
-            raise Refuse(msg)
-        linked = ""
-        if choice == "approve":
-            try:
-                log = ss.link_ruling(spec, c, link)
-                linked = f"the call now links it as its ruling in {log}: commit it"
-            except (ss.CallRefusedError, OSError) as e:
-                linked = f"its ruling NOT linked from the call ({e}): set the line's ruling to it"
-        line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
-        line |= {"event": "answered", "answer": choice, "by": "owner", "via": "terminal"}
-        line |= {"how": "picked", "call": about, "comment": link}
-        _append(a.lane, line)
-        a.state, a.answer = "answered", line
-    act = (
-        f"his approval {link} is the call's ruling; {linked}"
-        if choice == "approve"
-        else _rework(str(spec.with_suffix("").with_suffix(".calls.jsonl")))
-    )
-    return _call_told(a, choice, link, act)
 
 
 def _rework(log: str) -> str:
@@ -1200,7 +1350,7 @@ def _rework(log: str) -> str:
 
 def _calls_said(a: Ask, choice: str) -> str:
     """What the comment of merge ask A's answer CHOICE says of its calls, each as logged (the form
-    of a call ask's answer, _answer_call): merge, an `Approves call:` line for every call it
+    of a call ask's answer, _record_call): merge, an `Approves call:` line for every call it
     offers deny for (the owner's merge approves every call not denied: issue-lifecycle
     #gates-call-decision); its deny of a call, that call's `Denies call:` line; else ""."""
     calls = _merge_calls(a)
@@ -1230,31 +1380,38 @@ def _call_told(a: Ask, choice: str, link: str, act: str) -> Answered:
     return Answered(a, link, "" if not_reached else pane, not_reached, told)
 
 
-def _call_text_answer(a: Ask, c: dict[str, object], choice: str, at: dt.datetime, line: str) -> str:
+def _call_text_answer(  # noqa: PLR0913, PLR0917  the answer's facts
+    a: Ask, c: dict[str, object], choice: str, at: dt.datetime, line: str, words: str | None
+) -> str:
     """The comment on a call ask's issue, as a ruling is written (issue-lifecycle
-    #gates-tier-ruling): the time, the call, the answer quoted, and LINE, the call as logged."""
-    return (
-        f"Owner answer ({at:%Y-%m-%d %H:%M} UTC, in the terminal), to ask {a.id}, the call ask of "
-        f"lane {a.lane}: {a.fields.title}\n\n> {choice}\n\n"
+    #gates-tier-ruling): the time, the call, the answer quoted (or the owner's WORDS quoted with
+    their time and their reading), and LINE, the call as logged."""
+    call = (
         f"The {c.get('kind')} call of lane {c.get('lane')} at {c.get('at')} in "
         f"{Path(str(a.fields.valid_for.get('spec'))).name}, as logged:\n\n{line}\n\n"
-        "Recorded with `octo-feather-inbox answer`.\n"
+    )
+    if words is None:
+        return (
+            f"Owner answer ({at:%Y-%m-%d %H:%M} UTC, in the terminal), to ask {a.id}, the call ask "
+            f"of lane {a.lane}: {a.fields.title}\n\n> {choice}\n\n{call}"
+            "Recorded with `octo-feather-inbox answer`.\n"
+        )
+    quoted = "\n".join(f"> {ln}".rstrip() for ln in words.splitlines())
+    said = str(a.replies[-1].get("at"))[:16].replace("T", " ")  # its minute, as the reading's
+    return (
+        f"Owner's words ({said} UTC, in the terminal) on ask {a.id}, the call ask of lane "
+        f"{a.lane}: {a.fields.title}\n\n{quoted}\n\n"
+        f"Read as {choice} by lane {a.lane}'s supervisor ({at:%Y-%m-%d %H:%M} UTC). {call}"
+        "Recorded with `octo-feather-inbox read`.\n"
     )
 
 
 def _spec_status() -> _SpecStatus:
-    """scripts/octo-feather-spec-status, the call log's owner, as a module (as merge_ask's)."""
-    import importlib.machinery  # noqa: PLC0415 (only a call ask's answer reads the call log)
-    import importlib.util  # noqa: PLC0415
+    """scripts/octo-feather-spec-status, the call log's owner, as a module: merge_ask's one
+    loader."""
+    import merge_ask  # noqa: PLC0415 (only a call's answer, check or approval reads the call log)
 
-    loader = importlib.machinery.SourceFileLoader(
-        "spec_status", str(KIT / "scripts" / "octo-feather-spec-status")
-    )
-    spec = importlib.util.spec_from_loader("spec_status", loader)
-    assert spec is not None, "a SourceFileLoader always yields a spec"
-    mod = importlib.util.module_from_spec(spec)
-    loader.exec_module(mod)
-    return cast("_SpecStatus", mod)
+    return cast("_SpecStatus", merge_ask._spec_status())  # noqa: SLF001  # pyright: ignore[reportPrivateUsage] (reused)
 
 
 class _SpecStatus(Protocol):
@@ -1412,7 +1569,7 @@ def _owner_says(aid: str, how: str, words: str) -> Answered:
             f"octo-feather-inbox explain {aid} TEXT|-; the whole ask: octo-feather-inbox show {aid}"
         )
     else:
-        readable = [c for c in choices(a) if c in TAKEN]
+        readable = _readable(a)
         read = (
             f"read them as one ({', '.join(readable)}): octo-feather-inbox read {aid} ANSWER, or "
         )
@@ -1521,65 +1678,51 @@ def _read_as(
 
 @dataclass(frozen=True)
 class Read:
-    """What a reading that passed did: its comment's link, the notice of the reading raised, and
-    whether the director was told or why not."""
+    """What a reading that passed did: the answer read (CHOICE), its comment's link, the notice of
+    the reading raised, whether the director was told or why not, and what the reader does (ACT:
+    a call's approval to commit, a deny's rework; "" else)."""
 
     ask: Ask
+    choice: str
     comment: str
     notice: Ask
     director: str
+    act: str
 
 
 def read(aid: str, choice: str) -> Read:
     """The owner's words on ask AID read as CHOICE, one of the answers it offers that this inbox
-    takes (TAKEN), by the supervisor of the lane it waits on (the docstring's messages). Refused,
-    nothing recorded, outside that pane, unless AID waits for the reading, for another choice, when
-    its PR's head cannot be read or moved since the ask (AID then withdrawn, as answer_choice's), or
-    when the comment fails. Else, under the
-    lock, the comment posted on the lane's issue, the answer recorded and the notice of the reading
-    raised; then the director told one fixed line."""
+    takes (_taken: a merge ask's merge, send back or deny of a call; a call ask's approve or deny),
+    by the supervisor of the lane it waits on (the docstring's messages). Refused, nothing recorded,
+    outside that pane, unless AID waits for the reading, or as an answer picked is (_record). Else,
+    under the lock, the answer recorded as picked would be, with the words and their reading
+    (_record), and the notice of the reading raised; then the director told one fixed line."""
     nothing = "nothing recorded"
     a = find(asks()[0], aid)
     _waiter_only(a, "reads the owner's words on", nothing)
     with notices(a.lane, nothing) as raise_notice:
         a = _waiting(aid, "is read", "reading")
-        offered = [c for c in choices(a) if c in TAKEN]
+        offered = _readable(a)
         if choice not in offered and choice.replace("-", " ") in offered:
             choice = choice.replace("-", " ")
         if choice not in offered:
             msg = f"ask {aid}'s words read as {', '.join(offered) or 'no answer'}, not {choice!r}"
             msg += f" (or reply: octo-feather-inbox reply {aid} TEXT|-); {nothing}"
             raise Refuse(msg)
-        v = _valid(a)
-        if v is None:
-            msg = f"ask {aid} names no PR and head it is valid for; {nothing}"
-            raise Refuse(msg)
-        moved = _moved(a)
-        if moved:  # a reading is an answer: it checks the head itself (inbox #answering)
-            msg = f"PR #{v.pr}: {moved}, asked at {v.head[:12]}; ask {aid} is "
-            if a.state == "withdrawn":
-                msg += "withdrawn (head moved), the reading not recorded"
-            else:
-                msg += f"still open, {nothing}"
-            raise Refuse(msg)
-        words, at = str(a.replies[-1].get("says")), now()
-        link, why = _comment(a, _read_text(a, v, choice, words, at) + _calls_said(a, choice))
-        if why:
-            msg = f"the comment on issue {a.effects.issue} failed ({why}); ask {aid} is still open"
-            msg += f", {nothing}"
-            raise Refuse(msg)
+        words = str(a.replies[-1].get("says"))
+        r = _record(a, choice, Said("read", "supervisor"))
         title = (
             f'the owner\'s words on ask {aid}, "{_one_line(words)}", read as {choice} by lane '
             f"{a.lane}'s supervisor"
         )
-        reading = Reading(choice, "supervisor", "terminal", words, v, link)
-        notice = _read_as(a, reading, raise_notice, title, [f"ask {aid}: {a.fields.title}"])
+        notice = raise_notice(title, [f"ask {aid}: {a.fields.title}"], [r.link]).ask
     director, told = _director()
+    on = f"PR #{r.at.pr} at head {r.at.head[:12]}" if r.at else "its spec call"
     line_d = (
-        f"inbox: lane {a.lane}'s supervisor read the owner's words on PR #{v.pr} at head "
-        f"{v.head[:12]} as {choice} (ask {aid}); notice {notice.id} raised to the owner"
+        f"inbox: lane {a.lane}'s supervisor read the owner's words on {on} as {choice} "
+        f"(ask {aid}); notice {notice.id} raised to the owner"
     )
-    return Read(a, link, notice, told or _send(director, line_d))
+    return Read(a, choice, r.link, notice, told or _send(director, line_d), r.act)
 
 
 def _read_text(a: Ask, v: Valid, choice: str, words: str, at: dt.datetime) -> str:

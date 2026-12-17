@@ -603,7 +603,7 @@ def snapshot(  # noqa: PLR0913  each read's input, the command's reader among th
     except _Unread as e:
         fork, why = "", str(e)
     try:
-        calls: Calls | Unread = _calls(head, fork) if fork else Unread(why)
+        calls: Calls | Unread = _calls(head, fork, repo) if fork else Unread(why)
     except _Unread as e:
         calls = Unread(str(e))
     s = Snapshot(
@@ -4182,8 +4182,8 @@ class Calls:
 
     added: list[Call]
     rulings: dict[str, str | Unread]
-    # each such ruling made not before its call: its body (an approval on the call's own ask?)
-    bodies: dict[str, str | Unread] = dataclasses.field(default_factory=dict)
+    # by call LINE, a call whose ruling is the owner's approve on a call ask on record (_approval)
+    approvals: dict[str, str | Unread] = dataclasses.field(default_factory=dict)
 
 
 def ruling_covers(text: str) -> list[str]:
@@ -4233,7 +4233,7 @@ def call_reasons(s: Snapshot, lines: list[str]) -> list[Reason]:
             out.append(Reason(3, f"{c.name}: interface call, steps {', '.join(c.steps)}"))
         else:
             ruled = _ruled(c, s.calls.rulings.get(c.ruling), covers)
-            out.append(_approved(c, s.calls.bodies.get(c.ruling)) or ruled)
+            out.append(_approved(c, s.calls.approvals.get(c.line)) or ruled)
     return out
 
 
@@ -4257,28 +4257,26 @@ def _ruled(c: Call, made: str | Unread | None, covers: list[str]) -> Reason:
     return Reason(2, f"{c.name}: ruled by {r} ({made}), the review verdict covers it")
 
 
-def _approved(c: Call, body: str | Unread | None) -> Reason | None:
-    """C's reason when BODY, its ruling's (made not before C), is the owner's approval on C's own
-    ask (issue-lifecycle #gates-tier-ruling; scripts/octo-feather-spec-status, approves): tier 2
-    while C reads as he approved it, no reviewer's word needed; else None (_ruled's)."""
-    if body is None:
+def _approved(c: Call, got: str | Unread | None) -> Reason | None:
+    """C's reason when GOT (_approval) finds its ruling the owner's approve on its own ask
+    (issue-lifecycle #gates-tier-ruling): tier 2 while C and its anchors' text read as he approved
+    them, no reviewer's word needed; else None (_ruled's)."""
+    if got is None:
         return None
-    if isinstance(body, Unread):
-        return Reason(3, f"{c.name}: ruling {c.ruling} not read ({body.why})")
-    said = _spec_status().approves(body, json.loads(c.line))
-    if said is None:
-        return None
-    if not said:
+    if isinstance(got, Unread):
+        return Reason(3, f"{c.name}: ruling {c.ruling}: the owner's answers not read ({got.why})")
+    if got == "changed":
         why = "of the call as it read then: changed since, it is a new call"
         return Reason(3, f"{c.name}: ruling {c.ruling} is the owner's approval {why}")
     return Reason(2, f"{c.name}: approved by the owner on its ask, {c.ruling}")
 
 
-def _calls(head: str, fork: str) -> Calls:
+def _calls(head: str, fork: str, pr_repo: str | None) -> Calls:
     """Calls' reads: each `*.calls.jsonl` the lane diff (FORK to HEAD) changes, at both ends; a
     call at HEAD not at FORK (scripts/octo-feather-spec-status's identity: a call denied since is
-    the same call) is added; then each such ruling's created_at (gh api). _Unread on a log that is
-    not one JSON call per line."""
+    the same call) is added; then each such ruling's created_at (gh api), and whether it is the
+    owner's approve on the call's own ask (_approval; PR_REPO the PR's, None: gh repo view's).
+    _Unread on a log that is not one JSON call per line."""
     added = _added(head, fork)
     spec_status = _spec_status()
     rulings: dict[str, str | Unread] = {}
@@ -4294,21 +4292,50 @@ def _calls(head: str, fork: str) -> Calls:
             rulings[c.ruling] = gh(["api", path, "--jq", ".created_at"], fix, err=_Unread).strip()
         except _Unread as e:
             rulings[c.ruling] = Unread(str(e))
-    bodies: dict[str, str | Unread] = {}
-    for c in added:  # a ruling made not before its call: the owner's approval on its ask?
-        made, at = rulings.get(c.ruling), _instant(c.at)
-        when = _instant(made) if isinstance(made, str) else None
-        if c.ruling in bodies or not when or not at or when < at:
-            continue
-        m = spec_status.RULING.fullmatch(c.ruling)
-        repo, n, comment = m.groups() if m else ("", "", "")
-        path = f"repos/{repo}/issues/comments/{comment}" if comment else f"repos/{repo}/issues/{n}"
-        try:
-            fix = f"read the ruling {c.ruling} (gh auth status)"
-            bodies[c.ruling] = gh(["api", path, "--jq", ".body"], fix, err=_Unread)
-        except _Unread as e:
-            bodies[c.ruling] = Unread(str(e))
-    return Calls(added, rulings, bodies)
+    approvals: dict[str, str | Unread] = {}
+    named = [pr_repo]
+    for c in added:
+        if c.ruling and not c.denied and c.kind not in ("clarifies", spec_status.INTERFACE):
+            try:
+                if (got := _approval(c, head, named)) is not None:
+                    approvals[c.line] = got
+            except _Unread as e:
+                approvals[c.line] = Unread(str(e))
+    return Calls(added, rulings, approvals)
+
+
+def _approval(c: Call, head: str, repo: list[str | None]) -> str | None:
+    """Whether C's ruling is the owner's approve on C's own ask, on record (inbox.call_approvals:
+    the answer's comment C's ruling, of any tracker): None when no such answer of C's lane, on its
+    spec, in the PR's repository (REPO[0], read with gh repo view and kept there when None);
+    `approved` when its complete call is C as logged and each anchor's text then reads so at HEAD;
+    else `changed`. _Unread when the record or the spec at HEAD is unread."""
+    import inbox  # noqa: PLC0415 (only a call linking a ruling reads the owner's answers)
+    from spec_anchors import anchors_words  # noqa: PLC0415
+
+    found, notes = inbox.call_approvals(c.ruling)
+    now = json.loads(c.line)
+    spec = Path(c.log).name.removesuffix(".calls.jsonl") + ".spec.html"
+    mine = [x for x in found if x.lane == now.get("lane") and x.spec == spec]
+    if not mine:
+        if notes:
+            raise _Unread(notes[0])
+        return None
+    if repo[0] is None:
+        out = gh(["repo", "view", "--json", "nameWithOwner"], "check gh auth status", err=_Unread)
+        repo[0] = cast("_NamedRepo", _validated(out, NAMED_REPO, "gh repo view"))["nameWithOwner"]
+    mine = [x for x in mine if x.repo.lower() == repo[0].lower()]
+    if not mine:
+        return None
+    rc, html = git(
+        "show", f"{head}:{c.log.removesuffix('.calls.jsonl')}.spec.html", ok=(0, 128), err=_Unread
+    )
+    at_head = anchors_words(html)[0] if rc == 0 else {}
+    logged = json.loads(_spec_status().as_logged(now))
+    for x in mine:
+        if x.call == logged and all(at_head.get(k, "") == t for k, t in x.text.items()):
+            return "approved"
+    return "changed"
 
 
 def _added(head: str, fork: str) -> list[Call]:
@@ -4451,7 +4478,7 @@ class _SpecStatus(Protocol):
 
     def parse_log(self, text: str, where: str) -> tuple[list[dict[str, object]], list[str]]: ...
     def identity(self, c: dict[str, object]) -> str: ...
-    def approves(self, body: str, c: dict[str, object]) -> bool | None: ...
+    def as_logged(self, c: dict[str, object]) -> str: ...
     def list_calls(self, found: list[tuple[Path, dict[str, object]]], base_desc: str) -> str: ...
 
 
@@ -5281,6 +5308,9 @@ def raise_owner_ask(s: Snapshot, a: Ask, more: list[str] | None = None) -> None:
         f"who waits: lane {r.ask.lane}'s supervisor ({r.pane})",
         file=sys.stderr,
     )
+    for aid, why in inbox.TOLD.items():  # the director told of each ask raised, else why not
+        if why:
+            print(f"inbox: director NOT told of ask {aid}: {why}", file=sys.stderr)  # noqa: T201
 
 
 @no_traceback
@@ -5519,7 +5549,9 @@ stderr: `inbox: merge ask <id> (PR #<n> at <head12>) is in the owner's inbox; wh
 ask raised in the owner's inbox: <why>` (no open lane record with `pr = <PR>`, or one lacking its
 supervisor, issue or repository); the ask passes the same. Its fields and checks: scripts/inbox.py,
 raise_merge, which also sets the deny it offers for the lane's spec calls (below) and takes over
-their open call asks; the owner answers it with octo-feather-inbox (its --help). Besides this
+their open call asks; a new ask tells the director one fixed line (inbox #raise-director-told), a
+telling that failed named on stderr, `inbox: director NOT told of ask <id>: <why>`; the owner
+answers it with octo-feather-inbox (its --help). Besides this
 command, only merge raises it, on the same full pass: at a head the owner's answer does not carry
 to (merge, below); relay never does.
 
@@ -5558,12 +5590,13 @@ other kind (3, `: no ruling linked`), unless its `ruling` URL's issue or issue c
 section links carries `Ruling covers: <that URL>` (verdict, above): then `: ruled by <url> (<created_at>), the
 review verdict covers it` (2); else the reason it is not, `ruling <url> is no GitHub issue or issue comment
 URL`, `not read (...)`, `made <created_at>, not before the call` or `not confirmed: the review verdict carries no
-...` (3), but a ruling made not before its call whose comment (`gh api ... --jq .body`) is the owner's approval on
-the call's own ask (an `Approves call:` line, written by `octo-feather-inbox answer <ask> approve`:
-scripts/octo-feather-spec-status, approves; issue-lifecycle #gates-tier-ruling) naming the call as it reads now
-reads `: approved by the owner on its ask, <url>` (2), no reviewer's word needed, and one naming it as it read
-before a change `: ruling <url> is the owner's approval of the call as it read then: changed since, it is a new
-call` (3); a log not read, `spec calls not
+...` (3), but a ruling (any tracker's link) that the inbox records as the owner's approve on the call's own ask
+(its answer's comment, by `octo-feather-inbox answer <ask> approve` or his words read as approve: scripts/inbox.py,
+call_approvals; issue-lifecycle #gates-tier-ruling), the ask the call's lane's, on its spec, in the PR's repository,
+reads `: approved by the owner on its ask, <url>` (2), no reviewer's word needed, while its complete call is the
+call as logged and its anchors' text at the head is as asked; else `: ruling <url> is the owner's approval of the
+call as it read then: changed since, it is a new call` (3); a comment's `Approves call:` line alone is no approval;
+those answers not read, `ruling <url>: the owner's answers not read (<why>)` (3); a log not read, `spec calls not
 read: <why>` (3); each --status file the lane gives its prior set (the set-once path, issue-lifecycle
 #spec-status-prior: its copy at the merge base of the head and BASE has no `prior_at`, its head copy has one, each
 read with git show; no copy at the merge base, a first init: none), `Owner decision: <file> gains its prior set at

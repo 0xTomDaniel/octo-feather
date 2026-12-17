@@ -5538,13 +5538,15 @@ def drive_inbox_merge_ask(f: Feature) -> None:
         "inbox: answer to gh98-1 recorded: merge\n"
         f"comment: https://github.com/{REALCASE}/issues/98#issuecomment-7607429381\n"
         "lane gh98's supervisor woken (zs1:p1)\n")
-        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zs1:p1", "zd1:p1"]
-        and "inbox: the owner answered merge on PR #1 at head e8bfbde9214f" in c.o["prompts"].splitlines()[1]
+        # the raise's line to the director first (inbox #raise-director-told), then the answer's two
+        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zd1:p1", "zs1:p1", "zd1:p1"]
+        and c.o["prompts"].startswith("zd1:p1\tinbox: ask gh98-1 raised in the owner's inbox for lane gh98 ")
+        and "inbox: the owner answered merge on PR #1 at head e8bfbde9214f" in c.o["prompts"].splitlines()[2]
         and f"GH_REPO={REALCASE} issue comment 98 --body-file " in c.o["gh"])
     f.run("answer-twice", "octo-feather-inbox", "answer", "gh98-1", "send", "back")
     f.obs("answer-twice", "prompts", prompts())
     f.check("answer-twice", lambda c: c.code == 1 and "ask gh98-1 is answered already (" in c.err
-            and ": merge); nothing recorded" in c.err and len(c.o["prompts"].splitlines()) == 2)
+            and ": merge); nothing recorded" in c.err and len(c.o["prompts"].splitlines()) == 3)
     f.pre = []
     f.run("empty-after", "octo-feather-inbox", "list")
     f.check("empty-after", lambda c: c.code == 0 and c.out == "inbox: nothing needs the owner\n")
@@ -5656,7 +5658,8 @@ def drive_inbox_stale(f: Feature) -> None:
     f.check("answer-stale", lambda c: c.code == 1 and c.err == (
         "octo-feather-inbox answer: PR #99: head moved since the ask (now 11ab7afcf27d), asked at 773f03e22235; "
         "ask gh98-1 is withdrawn (head moved), the answer not recorded\n")
-        and c.o["prompts"] == "" and " issue comment " not in c.o["gh"])
+        and all(" raised in the owner's inbox for lane gh98 " in ln for ln in c.o["prompts"].splitlines())
+        and " issue comment " not in c.o["gh"])
     f.pre = []
     f.run("answer-stale-list", "octo-feather-inbox", "list")
     f.check("answer-stale-list", lambda c: c.code == 0 and c.out == empty)
@@ -5756,7 +5759,8 @@ def drive_inbox_ruling(f: Feature) -> None:
         "ruling: PR #1 at e8bfbde9214f (lane gh98) posted on issue 98\n"
         "ruling: ask gh98-1 answered: the owner's words, read by the director as merge; notice gh98-2 raised\n"
         "ruling: lane gh98's supervisor woken (zs1:p1)\n")
-        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zs1:p1"]
+        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zd1:p1", "zs1:p1"]
+        and c.o["prompts"].startswith("zd1:p1\tinbox: ask gh98-1 raised in the owner's inbox for lane gh98 ")
         and c.o["gh"].count(" issue comment ") == 1)
     # The owner's terminal: no agent variable (Pi's PI_CODING_AGENT, which the driving agent carries, unset).
     f.env, f.pre = base, ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
@@ -5957,9 +5961,18 @@ def drive_inbox_call(f: Feature) -> None:
     -call-ruled-no-ask, -call-many, -call-ask-replaced, and the refusal of -call-ask-changed in the terminal; issue
     1788): supervisors' calls logged with `octo-feather-spec-status call` in spec_call_world's target, each lane's
     asks listed, shown and answered with `octo-feather-inbox`. Lanes gh98 (weakens, then its text changed), gh96
-    (adds), gh95 (adds with a ruling), gh94 (four clarifying calls), each its own record; no pane is sent to and no
-    forge read, so no stand-in answers. Cases: features/inbox-call.md."""
+    (adds), gh95 (adds with a ruling), gh94 (four clarifying calls), each its own record; the director's pane the
+    testkit's Herdr's (each raise tells it one line, inbox #raise-director-told), no forge read. Cases:
+    features/inbox-call.md."""
     env, spec, _ = spec_call_world("inbox-call")
+    sc = RUN_DIR / "scratch" / "inbox-call"
+    (sc / "bin").mkdir()
+    (sc / "bin" / "herdr").symlink_to(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "herdr.py")
+    (sc / "herdr").mkdir()
+    (sc / "herdr" / "agents.json").write_text(json.dumps({"zd1:p1": {
+        "name": "director", "pane_id": "zd1:p1", "workspace_id": "zd1", "tab_id": "zd1:t1", "agent_status": "idle"}}))
+    env |= {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(sc / "herdr")}
+    prompts = sc / "herdr" / "prompts"
     lanes = Path(env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
     gh98 = (lanes / "gh98.toml").read_text()
     for lane in ("gh96", "gh95", "gh94"):
@@ -5985,7 +5998,10 @@ def drive_inbox_call(f: Feature) -> None:
     f.check("list-ruled", lambda c: c.code == 0 and c.out == "inbox: nothing needs the owner\n")
     weakens = title("gh98", "weakens", "acceptance-b", "drop b")
     f.run("weakens", *call("gh98", "weakens", "acceptance-b", "drop b"))
-    f.check("weakens", lambda c: c.code == 0 and rows(c)[1:] == [f"inbox: ask gh98-1 is in the owner's inbox: {weakens}"])
+    f.obs("weakens", "prompts", prompts.read_text() if prompts.is_file() else "")
+    f.check("weakens", lambda c: c.code == 0 and rows(c)[1:] == [f"inbox: ask gh98-1 is in the owner's inbox: {weakens}"]
+            and c.o["prompts"] == "zd1:p1\tinbox: ask gh98-1 raised in the owner's inbox for lane gh98 (call approval): "
+            f"{weakens}; the owner answers it, nothing to relay\n")
     adds = title("gh96", "adds", "acceptance-a", "a second case")
     f.run("adds", *call("gh96", "adds", "acceptance-a", "a second case"))
     f.check("adds", lambda c: c.code == 0 and rows(c)[1:] == [f"inbox: ask gh96-1 is in the owner's inbox: {adds}"])
@@ -6087,8 +6103,8 @@ def drive_call_answers(f: Feature) -> None:
         "inbox: answer to gh98-1 recorded: deny\n"
         f"comment: https://github.com/{REALCASE}/issues/98#issuecomment-7802127177\n"
         "lane gh98's supervisor woken (zs1:p1)\n")
-        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zs1:p1", "zd1:p1"]
-        and ": deny; send the call back as rework: revert its spec edit" in c.o["prompts"].splitlines()[0])
+        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zd1:p1", "zs1:p1", "zd1:p1"]
+        and ": deny; send the call back as rework: revert its spec edit" in c.o["prompts"].splitlines()[1])
     # the supervisor acts on the denial by hand (issue-lifecycle #gates-call-decision): the spec edit reverted, the
     # call's `denied` set
     log = spec.with_name("x.calls.jsonl")
@@ -6199,7 +6215,7 @@ def drive_call_taken(f: Feature) -> None:
     f.env, f.pre = env | {"TESTKIT_NOW": at, "TESTKIT_NOW_FROZEN": "1"}, ["env", "-C", str(specs)]
     f.run("taken-call", "octo-feather-spec-status", "call", "docs/specs/demo.spec.html", "--lane", "gh1255", "--kind",
           "adds", "--anchor", "acceptance-d", "--criterion", "acceptance-d", "--what", "adds acceptance-d", "--why",
-          "d is due", "--evidence", "a failing command for d")
+          "the realcase recording for #1258", "--evidence", "a recorded case of the merge ask's tier (octo-feather #1258)")
     f.check("taken-call", lambda c: c.code == 0 and "inbox: ask gh1255-1 is in the owner's inbox: " in c.out)
     # the lane's checkout: the realcase's PRs #21 and #22, a full gate pass at each J as recorded
     r = sc / "repo"
@@ -6245,7 +6261,8 @@ def drive_call_taken(f: Feature) -> None:
         f"inbox: answer to gh1255-2 recorded: {deny}\n"
         f"comment: https://github.com/{REALCASE}/issues/98#issuecomment-7804214636\n"
         "lane gh1255's supervisor woken (zs1:p1)\n")
-        and f": {deny}; send the call back as rework: revert its spec edit" in c.o["prompts"].splitlines()[0])
+        and any(ln.startswith("zs1:p1\t") and f": {deny}; send the call back as rework: revert its spec edit" in ln
+                for ln in c.o["prompts"].splitlines()))
     f.env, f.pre = {}, []
 
 
@@ -6322,8 +6339,9 @@ def drive_inbox_words(f: Feature) -> None:
     f.obs("more-info", "prompts", "\n".join(prompts()))
     f.check("more-info", lambda c: c.code == 0 and c.out == (
         "inbox: more info asked on gh98-1; it waits for lane gh98's supervisor's explanation\n"
-        "lane gh98's supervisor woken (zs1:p1)\n") and len(prompts()) == 1
-        and prompts()[0].startswith("zs1:p1\tinbox: the owner asks more info on ask gh98-1"))
+        "lane gh98's supervisor woken (zs1:p1)\n") and len(prompts()) == 2
+        and prompts()[0].startswith("zd1:p1\tinbox: ask gh98-1 raised in the owner's inbox for lane gh98 ")
+        and prompts()[1].startswith("zs1:p1\tinbox: the owner asks more info on ask gh98-1"))
     f.run("list-explanation", "octo-feather-inbox", "list")
     f.check("list-explanation", lambda c: c.code == 0 and c.out == listed.format("explanation"))
     f.env, f.pre = base | {"HERDR_PANE_ID": "zd1:p1"}, []

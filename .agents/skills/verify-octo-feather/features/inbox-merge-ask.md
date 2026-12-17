@@ -48,7 +48,7 @@ The world, under `scratch/inbox-merge-ask/`: a clone of `tests/gate/kit/testkit/
 - **List** (`list`). One line: `gh98-1  approval  <realcase>  waits: lane gh98's supervisor  blocks: gh98  <1m  merge PR #1: the realcase tier lane  answers: merge, send back, more info`, no head mark.
 - **Show** (`show`). Title, the tier reason as why, the PR link first in evidence, `asked about: PR #1 at head <full sha>`, `answers: merge, send back, more info`.
 - **Report** (`report`). `octo-feather-lane report`: exit 0, its owner queue `owner queue:`, `  lane gh99 gate spec-review asked 2026-12-10T22:15:52Z (4h0m ago)`, then `  lane gh98 gate merge asked <gh98-1's raise> (0m ago)`, oldest first.
-- **Answer** (`answer`). As the owner: exit 0, `recorded: merge`, the comment's link, `lane gh98's supervisor woken (zs1:p1)`; one prompt to `zs1:p1`, then one to `zd1:p1` naming the PR, merge and the head; the issue comment on #98 in the gh log.
+- **Answer** (`answer`). As the owner: exit 0, `recorded: merge`, the comment's link, `lane gh98's supervisor woken (zs1:p1)`; after the raise's prompt to `zd1:p1` ([inbox#raise-director-told](../../../../docs/specs/inbox.spec.html#raise-director-told)), one prompt to `zs1:p1`, then one to `zd1:p1` naming the PR, merge and the head; the issue comment on #98 in the gh log.
 - **Answer twice** (`answer-twice`). `answer gh98-1 send back`: exit 1, the answer on record (`merge`) shown, no new prompt.
 - **Empty after** (`empty-after`). `list` says nothing needs the owner.
 - **Report after** (`report-after`). The queue holds lane gh99's line alone: gh98-1 is answered.

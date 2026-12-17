@@ -12,11 +12,16 @@ from inbox_call import (
     call_ask_changed,
     call_ask_changed_words,
     call_ask_denied,
+    call_ask_log_changed,
+    call_ask_log_changed_answer,
     call_ask_replaced,
+    call_ask_told,
     call_denied,
     call_many,
+    call_ruled_linear,
     call_ruled_no_ask,
     call_weakens,
+    call_words_read,
 )
 
 Case = Callable[..., None]
@@ -64,3 +69,23 @@ def test_call_ask_denied(case: Case) -> None:
 @pytest.mark.criterion("issue-lifecycle#acceptance-call-denied", source=SOURCE)
 def test_call_denied(case: Case) -> None:
     case(call_denied)
+
+
+def test_call_ruled_linear(case: Case) -> None:
+    case(call_ruled_linear)
+
+
+def test_call_ask_log_changed(case: Case) -> None:
+    case(call_ask_log_changed)
+
+
+def test_call_ask_log_changed_answer(case: Case) -> None:
+    case(call_ask_log_changed_answer)
+
+
+def test_call_ask_told(case: Case) -> None:
+    case(call_ask_told)
+
+
+def test_call_words_read(case: Case) -> None:
+    case(call_words_read)

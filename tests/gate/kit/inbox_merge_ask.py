@@ -242,7 +242,7 @@ def answer_twice(s: Scratch) -> None:
     assert ": merge); nothing recorded" in r.err, r.err
     assert len(w.comments()) == 1, w.comments()
     assert len(w.prompts(SUPERVISOR)) == 1, w.prompts(SUPERVISOR)
-    assert len(w.prompts(DIRECTOR)) == 1, w.prompts(DIRECTOR)
+    assert len(w.prompts(DIRECTOR)) == 2, w.prompts(DIRECTOR)  # the raise's line, the answer's
 
 
 def director_told(s: Scratch) -> None:
@@ -250,7 +250,8 @@ def director_told(s: Scratch) -> None:
     the PR, the answer and the head."""
     w = World(s)
     answered(w)
-    (line,) = w.prompts(DIRECTOR)
+    raised, line = w.prompts(DIRECTOR)  # the raise's line first (inbox #raise-director-told)
+    assert raised.startswith("inbox: ask gh98-1 raised in the owner's inbox "), raised
     for part in ("PR #1", "answered merge", "head e8bfbde9214f"):
         assert part in line, f"{part!r} not in {line!r}"
 
