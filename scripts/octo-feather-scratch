@@ -175,8 +175,9 @@ agent's spawn (agent --role) and a run (run KIND) start only when the memory the
 is available, read at each check, no daemon: the kernel's MemAvailable (/proc/meminfo) minus the
 reservations of the starts admitted and of the kit scopes still starting or running (each max(0,
 its need minus its memory.current)): a start admitted reserves its whole need from its admission
-until a scope holds it (a run: its scope's unit, written on its record once the scope holds CMD,
-else, unscoped, for its life; an agent spawn: an agent scope of its pane, else its start window);
+until a scope reserves it in that reckoning (a run: its scope's unit, written on its record once
+the scope holds CMD, else, unscoped, for its life; an agent spawn: an agent scope of its pane once
+its role is written, so not in the window before adopt writes it, else its start window);
 a run scope (octo-feather-run-KIND-*.scope) reserves its KIND's need for its life, as a run grows
 to its peak within it; an agent scope (octo-feather-agent-*.scope) its role's need only while
 starting, younger
@@ -234,7 +235,9 @@ refused (exit 75); each `octo-feather-scratch: lane LANE, CAUSE: WHAT ...: CHECK
 waits (a run's or a spawn's pid among it), its need, the available memory and the largest
 holders, appended to MEMORY_LOG with whether it was told, `TIME memory: NOTICE (told PANE|not
 told: WHY)`, and said on stderr. One line per lane and cause: a notice is not told again while
-MEMORY_LOG holds one of that lane and cause told in the last memory_wait_seconds. LANE: the
+MEMORY_LOG holds one of that lane and cause told in the last memory_wait_seconds, that read, the
+delivery and the log line one step under NOTICE_LOCK (scratch-notice.lock in the state dir, flock;
+not ADMISSION_LOCK, so a notice held in delivery holds up no admission). LANE: the
 caller's Herdr workspace (HERDR_PANE_ID's, else HERDR_WORKSPACE_ID: a lane's agents share theirs),
 else its dir. The wait's end, admitted, refused or stopped by a signal, appends `TIME memory:
 octo-feather-scratch: WHAT ended its wait: HOW`; a waiting process killed outright writes none, so
@@ -1065,6 +1068,7 @@ POLL = 5.0  # seconds between a waiting start's checks
 MEMORY_LOG = "scratch-memory.log"  # in the state dir: each wait and notice (Memory admission)
 ADMISSION = "scratch-admission"  # in the state dir: each start's record (Memory admission)
 ADMISSION_LOCK = "scratch-admission.lock"  # in the state dir: one check and its record at once
+NOTICE_LOCK = "scratch-notice.lock"  # in the state dir: one notice's dedup, delivery and log
 SHORTAGE = "MemAvailable under the need"  # a director notice's cause (Memory admission)
 AGENT_PANE = re.compile(r"octo-feather-agent-(.+)-[0-9a-f]{8}\.scope")
 RUN_KIND = re.compile(r"octo-feather-run-([a-z][a-z0-9-]*)-[0-9a-f]{8}\.scope")
@@ -1195,7 +1199,7 @@ def kit_scopes(cgs: list[Cgroup], window: int) -> list[Held]:
 class Admission:
     """A start's record in D (ADMISSION), written under ADMISSION_LOCK from its first check
     (Memory admission): waiting, its place its arrival; then admitted, its whole need reserved
-    until a scope holds it (a run's UNIT, an agent spawn's PANE)."""
+    until a scope reserves it (a run's UNIT, an agent spawn's PANE)."""
 
     what: str
     need: int
@@ -1234,11 +1238,12 @@ ADMITTED: list[Admission] = []  # this process's own, once admitted (run: its un
 
 
 @contextlib.contextmanager
-def admission_lock() -> Generator[None]:
-    """ADMISSION_LOCK held (flock LOCK_EX): one start's check and its record at a time."""
+def admission_lock(name: str = ADMISSION_LOCK) -> Generator[None]:
+    """NAME in the state dir held (flock LOCK_EX): by default ADMISSION_LOCK, one start's check
+    and its record at a time."""
     d = state_dir()
     d.mkdir(parents=True, exist_ok=True)
-    with (d / ADMISSION_LOCK).open("a") as f:
+    with (d / name).open("a") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         yield
 
@@ -1265,11 +1270,12 @@ def admissions(d: Path, window: int, *, prune: bool) -> list[Admission]:
 
 
 def pending(
-    cgs: list[Cgroup], window: int, me: Admission | None
+    scopes: list[Held], window: int, me: Admission | None
 ) -> tuple[list[Held], list[Admission]]:
-    """The admitted starts no scope among CGS holds yet, each reserving its whole need, and the
+    """The admitted starts no scope among SCOPES reserves for yet (a scope reserving nothing, as
+    an agent's before adopt writes its role, holds none), each reserving its whole need, and the
     starts waiting ahead of ME (every one, with none), by arrival (Memory admission)."""
-    units = {c.path.rsplit("/", 1)[-1] for c in cgs}
+    units = {h.cg.path.rsplit("/", 1)[-1] for h in scopes if h.need}
     panes = {m[1] for u in units if (m := AGENT_PANE.fullmatch(u))}
     held: list[Held] = []
     ahead: list[Admission] = []
@@ -1277,7 +1283,7 @@ def pending(
         if a.admitted:
             if a.unit in units or (a.agent and a.pane in panes):
                 continue  # its scope reserves it (kit_scopes)
-            state = "admitted: reserves its need until a scope holds it"
+            state = "admitted: reserves its need until a scope reserves it"
             held.append(Held(Cgroup(str(a.path), 0, leaf=True), a.what, a.need, state))
         elif me is None or (a.arrived, a.pid) < (me.arrived, me.pid):
             ahead.append(a)
@@ -1439,7 +1445,7 @@ def check(need: int, source: str, me: Admission | None = None) -> Check:
         if c.leaf and not any(c.path == p or c.path.startswith(f"{p}/") for p in mine)
     ]
     others.sort(key=lambda c: -c.current)
-    admitted, ahead = pending(cgs, window, me)
+    admitted, ahead = pending(held, window, me)
     return Check(need, source, kernel, where, held + admitted, others, ahead=ahead)
 
 
@@ -1504,18 +1510,21 @@ NOTICE = re.compile(rf"(\S+Z) memory: {ME}: lane (.+?), ([^:]+): .* \(told [^()]
 
 def notify(lane: str, cause: str, text: str, bound: int) -> None:
     """TEXT, of CAUSE in LANE, to the director and MEMORY_LOG (Memory admission); not told again
-    when MEMORY_LOG holds one of that lane and cause told in the last BOUND seconds."""
+    when MEMORY_LOG holds one of that lane and cause told in the last BOUND seconds. Under
+    NOTICE_LOCK from that read through its log line, so two notices at once never both read none
+    (ADMISSION_LOCK not held: admissions go on meanwhile)."""
     line = f"{ME}: lane {lane}, {cause}: {text}"
     last = ""
-    with contextlib.suppress(OSError, UnicodeDecodeError):
-        for ln in (state_dir() / MEMORY_LOG).read_text(encoding="utf-8").splitlines():
-            m = NOTICE.match(ln)
-            at = calendar.timegm(time.strptime(m[1], "%Y-%m-%dT%H:%M:%SZ")) if m else 0
-            if m and (m[2], m[3]) == (lane, cause) and time.time() - at < bound:
-                last = m[1]
-    how = f"not told: lane {lane} told of {cause} at {last}" if last else tell(line)
+    with admission_lock(NOTICE_LOCK):
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            for ln in (state_dir() / MEMORY_LOG).read_text(encoding="utf-8").splitlines():
+                m = NOTICE.match(ln)
+                at = calendar.timegm(time.strptime(m[1], "%Y-%m-%dT%H:%M:%SZ")) if m else 0
+                if m and (m[2], m[3]) == (lane, cause) and time.time() - at < bound:
+                    last = m[1]
+        how = f"not told: lane {lane} told of {cause} at {last}" if last else tell(line)
+        logged(time.time(), f"{line} ({how})")
     say(f"lane {lane}, {cause}: {text} ({how})")
-    logged(time.time(), f"{line} ({how})")
 
 
 def wait_ended(what: str, began: float, how: str) -> None:

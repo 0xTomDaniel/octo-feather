@@ -8331,7 +8331,7 @@ def drive_scratch_roots(f: Feature) -> None:
 MEMORY_CHECK = (r"available: -?[0-9.]+ [KMG]?B = MemAvailable \(/proc/meminfo\) [0-9.]+ [KMG]?B - [0-9.]+ [KMG]?B reserved by \d+ "
                 r"kit scopes? starting or running \(each max\(0, its need - its memory\.current\)\):?\n(  .*\n)*"
                 r"(room: .* waiting ahead, in arrival order:\n(  .*\n)*)?")
-# How long a short start would wait (#1796): to the bound, then refused, unless it could fit once earlier holders end.
+# need's line on how a short start would wait (#1796; the rule: octo-feather-scratch --help, Memory admission).
 WOULD_WAIT = (r"(up to \d+ s \(gate-budget.toml memory_wait_seconds\), then refuse|in arrival order \(gate-budget.toml "
               r"memory_wait_seconds \d+ s: past it, the director told, on: it could fit once earlier holders end\))")
 
