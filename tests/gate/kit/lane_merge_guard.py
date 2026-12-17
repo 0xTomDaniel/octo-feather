@@ -48,12 +48,12 @@ from lane_review_resolution import Lane, build
 from testkit import Scratch, kit, main, unroute
 from testkit.owner_answer import answered as answer_merge
 from testkit.owner_answer import raised as raise_ask
+from testkit.owner_answer import shown as show_ask
 
 if TYPE_CHECKING:
     from testkit import Ran
 
 L = kit("octo-feather-lane")
-INBOX = kit("octo-feather-inbox")
 HERE = Path(__file__).parent / "testkit" / "recordings"
 TAPES = HERE / "merge-guard-1266.json"
 REPO = "0xTomDaniel/octo-feather-realcase"
@@ -155,10 +155,9 @@ class World:
         return raise_ask(self.st, self.lane, self.pr, self.issue, head, repo, why)
 
     def shown(self, aid: str) -> str:
-        """`octo-feather-inbox show AID`'s first line (the ask's kind and state), read from the
-        record alone."""
-        r = self.s.run([INBOX, "show", aid])
-        return r.out.splitlines()[0]
+        """`octo-feather-inbox show AID`'s first line (the ask's kind and state), the PR at the
+        lane's head (testkit/owner_answer.py shown)."""
+        return show_ask(self.s, aid, self.pr, self.head).splitlines()[0]
 
     def answered(self, head: str, repo: str = REPO) -> str:
         """The lane's tier 3 merge ask for its PR at HEAD in REPO raised, then answered merge by the

@@ -382,7 +382,7 @@ def owner_queue(s: Scratch) -> None:
     lane's waits line names its gate. The owner then answers gh98-1 merge: the next report's
     queue holds lane gh99's alone, the answered ask no longer pending."""
     w = InboxWorld(s)
-    w.tape("answered")
+    w.tape("listed", "answered")  # show reads the PR's head first, as list does
     lanes = Path(s.env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
     (lanes / "gh99.toml").write_text(
         'supervisor = "zs2:p1"\nrepository = "0xTomDaniel/octo-feather-realcase"\n'

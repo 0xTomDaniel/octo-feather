@@ -68,20 +68,51 @@ class Lane(World):
         assert self.s.git(r, "rev-parse", "HEAD") == H2, "H2 rebuilt"
 
 
-def answer_stale(s: Scratch) -> None:
-    """inbox#acceptance-answer-stale: the merge ask raised at H1, the PR since at H2: answering it
-    merge is refused, saying the head moved and the ask is withdrawn; no comment, nobody woken."""
-    w = Lane(s, "asked_h", "moved")
+# The refusal every owner-facing command gives on the ask raised at H1, the PR since at H2 (one
+# live subject check: scripts/inbox.py, _holds), less its last words.
+MOVED = (
+    "ask gh98-1: PR #99's head moved since the ask (asked at 773f03e22235, now 11ab7afcf27d); ask "
+    "gh98-1 is withdrawn (head moved): a fresh ask: rerun octo-feather-lane merge-ask 99 at the "
+    "PR's head; "
+)
+
+
+def refused(w: Lane, *args: str, nothing: str = "nothing recorded") -> None:
+    """The merge ask gh98-1 raised at H1, the PR since at H2: `octo-feather-inbox ARGS` is refused
+    naming both heads and the rerun that raises a fresh ask, saying NOTHING; no comment, nobody
+    woken, gh98-1 withdrawn (show prints its history)."""
     w.ask("gh98-1", H1)
-    r = w.inbox("answer", "gh98-1", "merge", want=1)
-    want = (
-        "octo-feather-inbox answer: PR #99: head moved since the ask (now 11ab7afcf27d), asked at "
-        "773f03e22235; ask gh98-1 is withdrawn (head moved), the answer not recorded"
-    )
-    assert r.err.splitlines() == [want], r.err
+    r = w.inbox(*args, want=1)
+    assert r.err.splitlines() == [f"octo-feather-inbox {args[0]}: {MOVED}{nothing}"], r.err
     assert w.comments() == [], w.comments()
     assert w.prompts("zs1:p1") == [], w.prompts("zs1:p1")
-    assert w.inbox("show", "gh98-1").out.splitlines()[0] == "ask gh98-1: approval, withdrawn"
+    shown = w.inbox("show", "gh98-1").out.splitlines()
+    assert shown[0] == "ask gh98-1: approval, withdrawn", shown
+    assert "> head moved" in shown, shown
+
+
+def answer_stale(s: Scratch) -> None:
+    """inbox#acceptance-answer-stale: the merge ask raised at H1, the PR since at H2: answering it
+    merge is refused, naming both heads and the rerun that raises a fresh ask, the ask withdrawn,
+    nothing recorded; no comment, nobody woken."""
+    refused(Lane(s, "asked_h", "moved"), "answer", "gh98-1", "merge")
+
+
+def words_stale(s: Scratch) -> None:
+    """The same refusal for the owner's words on that ask (inbox #answer-words, #life-stale):
+    nothing recorded, the supervisor not woken on H1."""
+    refused(Lane(s, "asked_h", "moved"), "answer", "gh98-1", "--words", "merge it")
+
+
+def more_info_stale(s: Scratch) -> None:
+    """The same refusal for the owner's more info on that ask (inbox #life-stale)."""
+    refused(Lane(s, "asked_h", "moved"), "answer", "gh98-1", "more-info")
+
+
+def show_stale(s: Scratch) -> None:
+    """The same refusal for show on that ask before any list (inbox #life-stale): no open ask, its
+    H1 answers and how to answer them printed; nothing shown."""
+    refused(Lane(s, "asked_h", "moved"), "show", "gh98-1", nothing="nothing shown")
 
 
 def stale_not_listed(s: Scratch) -> None:
@@ -110,4 +141,4 @@ def ask_replaced(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(answer_stale, stale_not_listed, ask_replaced)
+    main(answer_stale, words_stale, more_info_stale, show_stale, stale_not_listed, ask_replaced)

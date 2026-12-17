@@ -1,8 +1,9 @@
 """The owner's answer merge on a lane's tier 3 merge ask, as a scenario sets it up (#1787, #1790):
 the ask raised as merge-ask records it (scripts/inbox.py raise_merge), then answered with the real
 `octo-feather-inbox answer` in the owner's terminal (no agent declared), the testkit's fake gh
-answering from its store (the PR at the ask's head, the lane's issue the answer comments on).
-Shared by lane_merge_guard.py, lane_relay_carry.py and lane_relay_qc_status.py."""
+answering from its store (the PR at the ask's head, the lane's issue the answer comments on); and
+`show` on it as the owner opens it (shown). Shared by lane_merge_guard.py, lane_relay_carry.py and
+lane_relay_qc_status.py."""
 
 from __future__ import annotations
 
@@ -71,3 +72,21 @@ def answered(  # noqa: PLR0913, PLR0917  the ask's facts
         tape.write_text(kept)
     (gh.dir / "log").write_text("")
     return aid
+
+
+def shown(s: Scratch, aid: str, pr: int, head: str) -> str:
+    """`octo-feather-inbox show AID` in the owner's terminal, the fake gh's store answering PR at
+    HEAD (show reads the ask's subject first: scripts/inbox.py, _holds; any tape set aside, then
+    put back, the call log as it was): its output."""
+    tape, log = s.gh.dir / "tape.json", s.gh.dir / "log"
+    kept, calls = (tape.read_text() if tape.exists() else None), log.read_text()
+    tape.unlink(missing_ok=True)
+    s.gh.put(pr, {"headRefOid": head})
+    owner = {k: v for k, v in fake_env(s).items() if k not in OWNER_UNSET}
+    r = subprocess.run([INBOX, "show", aid], capture_output=True, text=True, env=owner, check=False)
+    sys.stdout.write(f"$ octo-feather-inbox show {aid}  # exit {r.returncode}\n")
+    sys.stdout.write(f"{r.stdout}\n{r.stderr}\n")
+    if kept is not None:
+        tape.write_text(kept)
+    log.write_text(calls)
+    return r.stdout

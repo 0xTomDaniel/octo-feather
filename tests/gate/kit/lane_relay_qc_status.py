@@ -46,6 +46,7 @@ from typing import TYPE_CHECKING, cast
 from herdr_messaging import ASSETS, agent
 from testkit import Scratch, kit, main, recorder, unroute
 from testkit.owner_answer import answered
+from testkit.owner_answer import shown as show_ask
 
 if TYPE_CHECKING:
     from testkit import Ran
@@ -269,7 +270,7 @@ def fix(s: Scratch) -> None:
     assert len(rows) == 1, r.out
     assert "head moved" not in r.out, r.out
     assert "head not checked" not in r.out, r.out
-    shown = s.run([INBOX, "show", f"{NAME}-2"]).out
+    shown = show_ask(s, f"{NAME}-2", F_PR, w.h["fq"])  # its head read first, PR #110 at FQ
     assert f"asked about: PR #{F_PR} at head {w.h['fq']} ({REPO})" in shown, shown
 
 
