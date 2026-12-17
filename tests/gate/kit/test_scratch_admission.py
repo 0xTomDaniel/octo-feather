@@ -17,6 +17,7 @@ from scratch_admission import (
     hand_made,
     handed,
     nested,
+    noticed,
     ordered,
     raced,
     reckoned,
@@ -115,3 +116,10 @@ def test_ordered(case: Case) -> None:
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo and cgroup v2")
 def test_handed(case: Case) -> None:
     case(handed)
+
+
+@pytest.mark.e2e
+@scoped_box
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo and cgroup v2")
+def test_noticed(case: Case) -> None:
+    case(noticed)
