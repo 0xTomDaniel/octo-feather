@@ -79,8 +79,10 @@ Interface: `asks()` (every ask on record), `waiting(asks)` (the open ones in lis
 `listed()` (the open asks each checked, as a list shows them), `about(ask)` (what an ask was asked
 about), `answer_words(...)`, `answer_choice(...)`,
 `answer_ruling(...)` (the director's ruling read as merge), `merge_answers(lane, pr)` (the
-answers merge the merge command proves a tier 3 merge by), `call_approvals(comment)` (the
-owner's approves merge-ask lowers a call's tier by), `dismiss(id)`,
+answers merge the merge command proves a tier 3 merge by), `call_approval(comment, key)` (the
+owner's approve merge-ask lowers a call's tier by), `subject_key(...)` and `key_of(ask)` (the one
+comparison of what an ask is about), `bound_lane(pr, repo)` (a merge ask's lane, in its
+repository), `dismiss(id)`,
 `more_info(id, words)`, `explain(id, text)`, `reply(id, text)`, `read(id, answer)`, `now()` (the
 clock ages are read against). An ask's `expected` answer is one flat form (ADR 0037):
 `{"words": true}` (the owner's words), `{"link": URL}` (taken on the page URL opens, as a spec

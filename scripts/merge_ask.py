@@ -5559,8 +5559,10 @@ what is sent: merge (below) decides whether it goes.
 A pass at tier 3 (below) also raises the ask in the owner's inbox, before that line, one line on
 stderr: `inbox: merge ask <id> (PR #<n> at <head12>) is in the owner's inbox; who waits: lane
 <lane>'s supervisor (<pane>)`, `is already in` for the same PR and head still open, or `inbox: no
-ask raised in the owner's inbox: <why>` (no open lane record with `pr = <PR>`, or one lacking its
-supervisor, issue or repository); the ask passes the same. Its fields and checks: scripts/inbox.py,
+ask raised in the owner's inbox: <why>` (no open lane record with `pr = <PR>`, one lacking its
+supervisor, issue or repository, or one in another repository than the PR read, --repo else this
+directory's: scripts/inbox.py, bound_lane); the ask passes the same. With --repo naming another
+repository than that lane record's, merge-ask is refused before any read, naming both, exit 1. Its fields and checks: scripts/inbox.py,
 raise_merge, which also sets the deny it offers for the lane's spec calls (below) and takes over
 their open call asks; a new ask tells the director one fixed line (inbox #raise-director-told), a
 telling that failed named on stderr, `inbox: director NOT told of ask <id>: <why>`; the owner
@@ -5605,7 +5607,7 @@ review verdict covers it` (2); else the reason it is not, `ruling <url> is no Gi
 URL`, `not read (...)`, `made <created_at>, not before the call` or `not confirmed: the review verdict carries no
 ...` (3), but a ruling (any tracker's link) that the inbox records as the owner's approve on the call's own ask
 (its answer's comment, by `octo-feather-inbox answer <ask> approve` or his words read as approve: scripts/inbox.py,
-call_approvals; issue-lifecycle #gates-tier-ruling), the ask the call's lane's, on its spec, in the PR's repository,
+call_approval; its subject key, subject_key: the call's lane, spec and repository; issue-lifecycle #gates-tier-ruling)
 reads `: approved by the owner on its ask, <url>` (2), no reviewer's word needed, while its complete call is the
 call as logged and its anchors' text at the head is as asked; else `: ruling <url> is the owner's approval of the
 call as it read then: changed since, it is a new call` (3); a comment's `Approves call:` line alone is no approval;
