@@ -10,7 +10,8 @@ real gh on PATH logging each call.
 With OCTO_FEATHER_RECORD set, `use(s)` puts on the scenario's PATH, in the fake gh's place, a gh
 that runs the real gh (`which gh` when the run started; its auth from GH_CONFIG_DIR, else
 ~/.config/gh of the recording user, the scenario's GH_TOKEN dropped) and appends each call to
-the log: argv, GH_REPO, stdout, stderr, exit, and the group the scenario names (`group(s, g)`).
+the log: argv (a `--body-file -`'s stdin in its place, as testkit/gh.py's request names it),
+GH_REPO, stdout, stderr, exit, and the group the scenario names (`group(s, g)`).
 The fake gh stays reachable for what the scenario sets up through its store (`fake_env`). The
 second command writes the log's calls of GROUP into recordings/TAPE as that group, each answer
 scrubbed by capture.py's own filter (capture.scrub) and its source naming this procedure and
@@ -39,7 +40,14 @@ import json, os, subprocess, sys
 a = sys.argv[1:]
 env = {k: v for k, v in os.environ.items() if k != "GH_TOKEN"}
 env["GH_CONFIG_DIR"] = os.environ["RECORD_GH_CONFIG"]
-p = subprocess.run([os.environ["RECORD_REAL_GH"], *a], capture_output=True, text=True, env=env)
+body = None  # `--body-file -`: its stdin, sent on and logged in its place (testkit/gh.py's request)
+if "--body-file" in a[:-1] and a[a.index("--body-file") + 1] == "-":
+    body = sys.stdin.read()
+p = subprocess.run([os.environ["RECORD_REAL_GH"], *a], input=body, capture_output=True, text=True,
+                   env=env)
+if body is not None:
+    i = a.index("--body-file") + 1
+    a = [*a[:i], json.dumps(body), *a[i + 1:]]
 with open(os.environ["OCTO_FEATHER_RECORD"], "a") as f:
     f.write(json.dumps({"argv": a, "gh_repo": os.environ.get("GH_REPO"), "out": p.stdout,
                         "err": p.stderr, "exit": p.returncode,

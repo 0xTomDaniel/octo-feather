@@ -10,15 +10,35 @@ testkit's gh records any call it gets.
 The world: inbox_notice's World (its docstring): lane gh98's record, the director, a scratch
 target repo whose docs/specs/x.spec.html holds acceptance-a and acceptance-b. What the tests
 observe: the commands' output only.
+
+The owner's deny on a weakens call's ask (issue 1791; issue-lifecycle #gates-call-decision):
+Answering, that world with Herdr's supervisor and director panes (testkit/herdr.py, FAKE_HERDR)
+and gh answering only real gh's recorded answers, unmodified (TAPES, group `denied`): the comment
+the deny posted on realcase #98, recorded (2026-12-17) by this file's own run, `OCTO_FEATHER_RECORD=
+<log> python3 tests/gate/kit/inbox_call.py call_ask_denied`, then `testkit/recorder.py
+inbox-call-98.json denied <log> <about>` (testkit/recorder.py). The supervisor's act on the denial
+(the spec edit reverted, the call's `denied` set) is by hand (#gates-call-decision): the test does
+it as he would, then reads the calls listing and the diff check.
 """
 
 from __future__ import annotations
 
-from inbox_notice import EMPTY, REPO, SPEC, SPEC_STATUS, World
-from testkit import Ran, Scratch, main
+import json
+import os
+from pathlib import Path
+from typing import cast
+
+from herdr_messaging import ASSETS, agent
+from inbox_notice import DIRECTOR, EMPTY, REPO, SPEC, SPEC_STATUS, World
+from testkit import Ran, Scratch, main, recorder
 
 ANSWERS = "answers: approve, deny, more info"
 RULING = "https://github.com/0xTomDaniel/octo-feather-realcase/issues/20"
+TAPES = Path(__file__).parent / "testkit" / "recordings" / "inbox-call-98.json"
+SUPERVISOR = "zs1:p1"
+DENIED_COMMENT = (
+    "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7802127177"
+)
 
 
 def title(kind: str, criterion: str, what: str) -> str:
@@ -158,6 +178,87 @@ def call_ask_changed_words(s: Scratch) -> None:
     assert s.gh.log() == [], s.gh.log()
 
 
+class Answering(World):
+    """World with Herdr's supervisor and director panes (testkit/herdr.py, FAKE_HERDR: `prompts`
+    the lines delivered) and gh answering only GROUP's real recordings (TAPES), or, recording
+    (testkit/recorder.py), the real gh logging each call as GROUP."""
+
+    def __init__(self, s: Scratch, group: str) -> None:
+        recording = recorder.use(s)
+        super().__init__(s)
+        self.herdr = s.root / "herdr"
+        self.herdr.mkdir()
+        panes = {SUPERVISOR: agent(SUPERVISOR, "gh98", "idle")}
+        panes[DIRECTOR] = agent(DIRECTOR, "director", "idle")
+        (self.herdr / "agents.json").write_text(json.dumps(panes))
+        s.env |= {"FAKE_HERDR": str(self.herdr), "PATH": f"{ASSETS}{os.pathsep}{s.env['PATH']}"}
+        if recording:
+            recorder.group(s, group)
+        else:
+            tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))
+            s.gh.store("tape.json", tapes[group])
+
+    def prompts(self, pane: str) -> list[str]:
+        p = self.herdr / "prompts"
+        got = p.read_text().splitlines() if p.exists() else []
+        return [x.split("\t", 1)[1] for x in got if x.startswith(f"{pane}\t")]
+
+
+def weakened(w: World) -> None:
+    """Lane gh98's supervisor weakens acceptance-b in the spec."""
+    spec = w.repo / SPEC
+    spec.write_text(spec.read_text().replace("B holds.", "B holds for one case."))
+
+
+def deny(w: Answering) -> Ran:
+    """Lane gh98's supervisor weakens acceptance-b and logs that call (its ask gh98-1); the owner
+    answers it deny in the terminal."""
+    weakened(w)
+    asked(w, "weakens", "acceptance-b", "drop b")
+    return w.inbox("answer", "gh98-1", "deny")
+
+
+def call_ask_denied(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-call-ask-denied: the owner's deny on the weakens call's ask says
+    the answer recorded, its comment on the lane's issue (realcase #98) and lane gh98's supervisor
+    woken, who gets one line naming the ask, deny and the rework; the director told; the ask is
+    answered, out of the list."""
+    w = Answering(s, "denied")
+    lines = deny(w).out.splitlines()
+    assert lines[0] == "inbox: answer to gh98-1 recorded: deny", lines
+    assert lines[1] == f"comment: {DENIED_COMMENT}", lines
+    assert lines[2] == f"lane gh98's supervisor woken ({SUPERVISOR})", lines
+    (wake,) = w.prompts(SUPERVISOR)
+    assert "ask gh98-1 " in wake, wake
+    assert ": deny; send the call back as rework: revert its spec edit and set its `denied`" in wake
+    (told,) = w.prompts(DIRECTOR)
+    assert "answered deny on lane gh98's spec call (ask gh98-1)" in told, told
+    assert w.inbox("list").out == EMPTY
+
+
+def call_denied(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-call-denied: after the owner's deny, the supervisor acts on it:
+    while the spec still carries the weakened text, the call set denied leaves that change named by
+    no call (check fails naming acceptance-b); the spec edit reverted, check passes, and the calls
+    listing shows the call DENIED with the role that made it."""
+    w = Answering(s, "denied")
+    deny(w)
+    log = w.repo / SPEC.replace(".spec.html", ".calls.jsonl")
+    (line,) = log.read_text().splitlines()
+    c = json.loads(line) | {"denied": {"at": "2026-12-11T00:20:00Z", "note": "the owner denied"}}
+    log.write_text(json.dumps(c) + "\n")
+    r = s.run([SPEC_STATUS, "check", "docs/specs"], cwd=w.repo, want=1)
+    assert "anchor acceptance-b changed since accepted_commit" in r.out + r.err, r.out + r.err
+    spec = w.repo / SPEC
+    spec.write_text(spec.read_text().replace("B holds for one case.", "B holds."))
+    s.run([SPEC_STATUS, "check", "docs/specs"], cwd=w.repo)
+    listed = w.calls().splitlines()
+    (head,) = [x for x in listed if x.startswith("1. weakens")]
+    assert head.startswith("1. weakens DENIED (2026-12-11T00:20:00Z: the owner denied): "), head
+    assert ", lane gh98, role supervisor, " in head, head
+    assert "1 call (1 weakens, 0 adds, 0 clarifies; 1 denied)." in listed, listed
+
+
 if __name__ == "__main__":
     main(
         call_weakens,
@@ -167,4 +268,6 @@ if __name__ == "__main__":
         call_ask_replaced,
         call_ask_changed,
         call_ask_changed_words,
+        call_ask_denied,
+        call_denied,
     )

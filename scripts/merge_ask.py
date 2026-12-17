@@ -4181,6 +4181,8 @@ class Calls:
 
     added: list[Call]
     rulings: dict[str, str | Unread]
+    # each such ruling made not before its call: its body (an approval on the call's own ask?)
+    bodies: dict[str, str | Unread] = dataclasses.field(default_factory=dict)
 
 
 def ruling_covers(text: str) -> list[str]:
@@ -4229,7 +4231,8 @@ def call_reasons(s: Snapshot, lines: list[str]) -> list[Reason]:
         elif c.kind == _spec_status().INTERFACE:  # however small, whatever ruling (#gates-tiers)
             out.append(Reason(3, f"{c.name}: interface call, steps {', '.join(c.steps)}"))
         else:
-            out.append(_ruled(c, s.calls.rulings.get(c.ruling), covers))
+            ruled = _ruled(c, s.calls.rulings.get(c.ruling), covers)
+            out.append(_approved(c, s.calls.bodies.get(c.ruling)) or ruled)
     return out
 
 
@@ -4253,6 +4256,23 @@ def _ruled(c: Call, made: str | Unread | None, covers: list[str]) -> Reason:
     return Reason(2, f"{c.name}: ruled by {r} ({made}), the review verdict covers it")
 
 
+def _approved(c: Call, body: str | Unread | None) -> Reason | None:
+    """C's reason when BODY, its ruling's (made not before C), is the owner's approval on C's own
+    ask (issue-lifecycle #gates-tier-ruling; scripts/octo-feather-spec-status, approves): tier 2
+    while C reads as he approved it, no reviewer's word needed; else None (_ruled's)."""
+    if body is None:
+        return None
+    if isinstance(body, Unread):
+        return Reason(3, f"{c.name}: ruling {c.ruling} not read ({body.why})")
+    said = _spec_status().approves(body, json.loads(c.line))
+    if said is None:
+        return None
+    if not said:
+        why = "of the call as it read then: changed since, it is a new call"
+        return Reason(3, f"{c.name}: ruling {c.ruling} is the owner's approval {why}")
+    return Reason(2, f"{c.name}: approved by the owner on its ask, {c.ruling}")
+
+
 def _calls(head: str, fork: str) -> Calls:
     """Calls' reads: each `*.calls.jsonl` the lane diff (FORK to HEAD) changes, at both ends; a
     call at HEAD not at FORK (scripts/octo-feather-spec-status's identity: a call denied since is
@@ -4273,7 +4293,21 @@ def _calls(head: str, fork: str) -> Calls:
             rulings[c.ruling] = gh(["api", path, "--jq", ".created_at"], fix, err=_Unread).strip()
         except _Unread as e:
             rulings[c.ruling] = Unread(str(e))
-    return Calls(added, rulings)
+    bodies: dict[str, str | Unread] = {}
+    for c in added:  # a ruling made not before its call: the owner's approval on its ask?
+        made, at = rulings.get(c.ruling), _instant(c.at)
+        when = _instant(made) if isinstance(made, str) else None
+        if c.ruling in bodies or not when or not at or when < at:
+            continue
+        m = spec_status.RULING.fullmatch(c.ruling)
+        repo, n, comment = m.groups() if m else ("", "", "")
+        path = f"repos/{repo}/issues/comments/{comment}" if comment else f"repos/{repo}/issues/{n}"
+        try:
+            fix = f"read the ruling {c.ruling} (gh auth status)"
+            bodies[c.ruling] = gh(["api", path, "--jq", ".body"], fix, err=_Unread)
+        except _Unread as e:
+            bodies[c.ruling] = Unread(str(e))
+    return Calls(added, rulings, bodies)
 
 
 def _added(head: str, fork: str) -> list[Call]:
@@ -4415,6 +4449,7 @@ class _SpecStatus(Protocol):
 
     def parse_log(self, text: str, where: str) -> tuple[list[dict[str, object]], list[str]]: ...
     def identity(self, c: dict[str, object]) -> str: ...
+    def approves(self, body: str, c: dict[str, object]) -> bool | None: ...
 
 
 # The merge-order reads (spec #gates-merge-order)
@@ -5512,7 +5547,12 @@ other kind (3, `: no ruling linked`), unless its `ruling` URL's issue or issue c
 section links carries `Ruling covers: <that URL>` (verdict, above): then `: ruled by <url> (<created_at>), the
 review verdict covers it` (2); else the reason it is not, `ruling <url> is no GitHub issue or issue comment
 URL`, `not read (...)`, `made <created_at>, not before the call` or `not confirmed: the review verdict carries no
-...` (3); a log not read, `spec calls not
+...` (3), but a ruling made not before its call whose comment (`gh api ... --jq .body`) is the owner's approval on
+the call's own ask (an `Approves call:` line, written by `octo-feather-inbox answer <ask> approve`:
+scripts/octo-feather-spec-status, approves; issue-lifecycle #gates-tier-ruling) naming the call as it reads now
+reads `: approved by the owner on its ask, <url>` (2), no reviewer's word needed, and one naming it as it read
+before a change `: ruling <url> is the owner's approval of the call as it read then: changed since, it is a new
+call` (3); a log not read, `spec calls not
 read: <why>` (3); each --status file the lane gives its prior set (the set-once path, issue-lifecycle
 #spec-status-prior: its copy at the merge base of the head and BASE has no `prior_at`, its head copy has one, each
 read with git show; no copy at the merge base, a first init: none), `Owner decision: <file> gains its prior set at

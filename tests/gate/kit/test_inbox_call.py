@@ -11,7 +11,9 @@ from inbox_call import (
     call_adds_asked,
     call_ask_changed,
     call_ask_changed_words,
+    call_ask_denied,
     call_ask_replaced,
+    call_denied,
     call_many,
     call_ruled_no_ask,
     call_weakens,
@@ -52,3 +54,13 @@ def test_call_ask_changed(case: Case) -> None:
 
 def test_call_ask_changed_words(case: Case) -> None:
     case(call_ask_changed_words)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-call-ask-denied", source=SOURCE)
+def test_call_ask_denied(case: Case) -> None:
+    case(call_ask_denied)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-call-denied", source=SOURCE)
+def test_call_denied(case: Case) -> None:
+    case(call_denied)

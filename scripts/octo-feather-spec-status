@@ -95,7 +95,9 @@ append-only, one judgement call per line:
    contradicting spec lines>", "commit": "<optional sha>",
    "denied": {"at": "...", "note": "..."} (optional, written when the owner denies),
    "ruling": "<optional: the URL of the GitHub issue or issue comment where the owner's
-   ruling on this change is written, made before the call (issue-lifecycle #gates-tiers)>"}
+   ruling on this change is written, made before the call (issue-lifecycle #gates-tiers), or the comment holding
+   his approval of the call on its own ask, which `octo-feather-inbox answer <ask> approve` writes on the lane's
+   issue and links here, the line rewritten in place (asked_call, link_ruling; #gates-tier-ruling)>"}
 An interface call (kind interface: a logged change to a screen of an accepted evolutionary prototype, prototyping
 #after-accept-rule; its tier: issue-lifecycle #gates-tiers) also sets, each required:
   "steps": ["<mockup file>#<step>"...]   (non-empty; each a walkthrough step of a prototype mockup of the spec's
@@ -663,6 +665,64 @@ def parse_log(text: str, where: str) -> tuple[list[dict[str, Any]], list[str]]:
 
 def identity(c: dict[str, Any]) -> str:
     return _identity(c)
+
+
+# The owner's approval of a call on its own ask is its ruling (issue-lifecycle #gates-tier-ruling): the comment the
+# kit writes on the lane's issue names the call as logged then on one line of this form, `Approves call: <as_logged>`,
+# so the merge ask reads it as that call's ruling only while the call reads the same (a call changed is a new call).
+APPROVES = "Approves call: "
+
+
+def as_logged(c: dict[str, Any]) -> str:
+    """Call C as an approval covers it: every field but its ruling and its denial, one JSON line, keys sorted."""
+    return json.dumps({k: v for k, v in c.items() if k not in ("ruling", "denied")}, sort_keys=True)
+
+
+def approves(body: str, c: dict[str, Any]) -> bool | None:
+    """Whether comment BODY is the owner's approval of call C as C reads now: None when it holds no `Approves call:`
+    line; False when its call is another, or C as it read before a change."""
+    said = [ln.removeprefix(APPROVES).strip() for ln in body.splitlines() if ln.startswith(APPROVES)]
+    if not said:
+        return None
+    return any(_parsed(s) == json.loads(as_logged(c)) for s in said)
+
+
+def asked_call(spec: Path, about: dict[str, Any]) -> dict[str, Any]:
+    """The one call in SPEC's call log an ask is about: every field of ABOUT (inbox.Call's) the same, not denied and
+    linking no ruling. CallRefusedError naming why when the log holds none (the call changed or went) or more; OSError
+    when the log cannot be read."""
+    log = spec.with_name(spec.name.removesuffix(".spec.html") + ".calls.jsonl")
+    found, errs = parse_log(log.read_text(encoding="utf-8"), str(log))
+    hits = [c for c in found if all(c.get(k) == v for k, v in about.items()) and not c.get("denied")
+            and not c.get("ruling")]
+    if len(hits) != 1:
+        how = "no call" if not hits else f"{len(hits)} calls"
+        why = f"; {errs[0]}" if errs else ""
+        raise CallRefusedError(f"{log} holds {how} as asked, undenied and linking no ruling (the call changed or "
+                               f"went since the ask){why}")
+    return hits[0]
+
+
+def link_ruling(spec: Path, c: dict[str, Any], url: str) -> Path:
+    """Call C's line in SPEC's call log rewritten in place to link URL as its ruling, every other line kept byte for
+    byte; the log. CallRefusedError when the log no longer holds C's line once."""
+    log = spec.with_name(spec.name.removesuffix(".spec.html") + ".calls.jsonl")
+    lines = log.read_text(encoding="utf-8").splitlines(keepends=True)
+    at = [n for n, ln in enumerate(lines) if ln.strip() and _parsed(ln) == c]
+    if len(at) != 1:
+        raise CallRefusedError(f"{log} no longer holds the call once ({len(at)} lines); its ruling {url} not linked")
+    lines[at[0]] = json.dumps(c | {"ruling": url}) + "\n"
+    tmp = log.with_name(f".{log.name}.ruling")
+    tmp.write_text("".join(lines), encoding="utf-8")
+    tmp.replace(log)
+    return log
+
+
+def _parsed(line: str) -> object:
+    try:
+        return json.loads(line)
+    except ValueError:
+        return None
 
 
 def _base(d: Path, since: str | None) -> tuple[str | None, str | None]:

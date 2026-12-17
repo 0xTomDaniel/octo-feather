@@ -6,6 +6,8 @@ from collections.abc import Callable
 
 import pytest
 from lane_merge_calls import (
+    call_approved_changed,
+    call_approved_tier,
     ruling_other_form,
     tier_adds,
     tier_clarify,
@@ -56,3 +58,12 @@ def test_merge_tier_highest(case: Case) -> None:
 
 def test_merge_tier_denied(case: Case) -> None:
     case(tier_denied)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-call-approved-tier", source=SOURCE)
+def test_call_approved_tier(case: Case) -> None:
+    case(call_approved_tier)
+
+
+def test_call_approved_changed(case: Case) -> None:
+    case(call_approved_changed)

@@ -1,0 +1,131 @@
+{
+ "denied": [
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner answer (2026-12-11 00:10 UTC, in the terminal), to ask gh98-1, the call ask of lane gh98: lane gh98 logged a spec call that weakens criterion acceptance-b of x.spec.html: drop b\\n\\n> deny\\n\\nThe weakens call of lane gh98 at 2026-12-11T00:10:30Z in x.spec.html, as logged:\\n\\nDenies call: {\\\"anchors\\\": [\\\"acceptance-b\\\"], \\\"at\\\": \\\"2026-12-11T00:10:30Z\\\", \\\"criteria\\\": [\\\"acceptance-b\\\"], \\\"evidence\\\": \\\"a failing command for drop b\\\", \\\"kind\\\": \\\"weakens\\\", \\\"lane\\\": \\\"gh98\\\", \\\"passes_as_written\\\": false, \\\"role\\\": \\\"supervisor\\\", \\\"what\\\": \\\"drop b\\\", \\\"why\\\": \\\"why drop b\\\"}\\n\\nRecorded with `octo-feather-inbox answer`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7802127177\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: octo-feather-inbox answer gh98-1 deny on lane gh98's weakens call (inbox_call.py call_ask_denied, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
+ ],
+ "approve_approved": [
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner answer (2026-12-17 09:00 UTC, in the terminal), to ask gh98-1, the call ask of lane gh98: lane gh98 logged a spec call that adds criterion acceptance-c of demo.spec.html: adds acceptance-c\\n\\n> approve\\n\\nThe adds call of lane gh98 at 2026-12-17T09:00:00Z in demo.spec.html, as logged:\\n\\nApproves call: {\\\"anchors\\\": [\\\"acceptance-c\\\"], \\\"at\\\": \\\"2026-12-17T09:00:00Z\\\", \\\"criteria\\\": [\\\"acceptance-c\\\"], \\\"evidence\\\": \\\"a failing command for c\\\", \\\"kind\\\": \\\"adds\\\", \\\"lane\\\": \\\"gh98\\\", \\\"passes_as_written\\\": false, \\\"role\\\": \\\"supervisor\\\", \\\"what\\\": \\\"adds acceptance-c\\\", \\\"why\\\": \\\"c is due\\\"}\\n\\nRecorded with `octo-feather-inbox answer`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7802194709\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the approval case on PR #112: octo-feather-inbox answer gh98-1 approve, then octo-feather-lane merge-ask 112 (lane_merge_calls.py call_approved_tier, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
+ ],
+ "tier_approved": [
+  {
+   "request": "pr view 112 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"baseRefName\":\"gh98-1791-base-approved\",\"body\":\"Closes #98\\n\\n## Merge ask\\n\\nHead: 5c31fdde520b\\nChecks: none reported on 5c31fdde520b\\nJudged: 94b8a8b54244 to 5c31fdde520b: qc status commits 5c31fdde520b change only docs/specs/demo.status.json\\n| criterion | qc verdict | judged | evidence |\\n|---|---|---|---|\\n| demo#acceptance-a | pass | judged 94b8a8b | r |\\n| demo#acceptance-b | pass | judged 94b8a8b | r |\\nReview verdict: https://github.com/0xTomDaniel/octo-feather-realcase/pull/112#issuecomment-7802198495\\nBuilt: demo#acceptance-a demo#acceptance-b\\nFailed: none\\n\",\"comments\":[{\"id\":\"IC_kwDOV6oJUc8AAAAB0QwZ3w\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: 94b8a8b54244eff2877bde35ce6a9000f86271d9\\nPR head: 5c31fdde520b1f3c5726d2b5c7d7dbb435a47261\\nVerdict: clear\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 8fed2ef8c71565d18e5437d066000c2dd4947ee5..94b8a8b54244eff2877bde35ce6a9000f86271d9, full, verdict clear\\n  - Checks: none\\n\\n### Findings\\n\\nFindings: none blocking.\\nChecks: none\\nOwners: none\\nVerdict: clear\\nRange: 8fed2ef8c71565d18e5437d066000c2dd4947ee5..94b8a8b54244eff2877bde35ce6a9000f86271d9\\n\",\"createdAt\":\"2026-12-17T09:58:06Z\",\"includesCreatedEdit\":false,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/112#issuecomment-7802198495\",\"viewerDidAuthor\":true}],\"headRefName\":\"gh98-1791-approved\",\"headRefOid\":\"5c31fdde520b1f3c5726d2b5c7d7dbb435a47261\",\"statusCheckRollup\":[]}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the approval case on PR #112: octo-feather-inbox answer gh98-1 approve, then octo-feather-lane merge-ask 112 (lane_merge_calls.py call_approved_tier, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/git/trees/5c31fdde520b1f3c5726d2b5c7d7dbb435a47261",
+   "out": "{\"sha\":\"5c31fdde520b1f3c5726d2b5c7d7dbb435a47261\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/5c31fdde520b1f3c5726d2b5c7d7dbb435a47261\",\"tree\":[{\"path\":\"app.py\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"d20b94fc625c3ffdfd5349eeb153991430059119\",\"size\":58,\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/blobs/d20b94fc625c3ffdfd5349eeb153991430059119\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"7709d9aca149bc8aac3f8a5271b39ea85751b2b4\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/7709d9aca149bc8aac3f8a5271b39ea85751b2b4\"}],\"truncated\":false}",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the approval case on PR #112: octo-feather-inbox answer gh98-1 approve, then octo-feather-lane merge-ask 112 (lane_merge_calls.py call_approved_tier, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1791-base-approved",
+   "out": "{\"name\":\"gh98-1791-base-approved\",\"commit\":{\"sha\":\"8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"node_id\":\"C_kwDOV6oJUdoAKDhmZWQyZWY4YzcxNTY1ZDE4ZTU0MzdkMDY2MDAwYzJkZDQ5NDdlZTU\",\"commit\":{\"author\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-11-24T00:00:00Z\"},\"committer\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-11-24T00:00:00Z\"},\"message\":\"accepted\",\"tree\":{\"sha\":\"b23a33604a56d807ddfec8dab0f8c6fd33cf9224\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/b23a33604a56d807ddfec8dab0f8c6fd33cf9224\"},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"comment_count\":0,\"verification\":{\"verified\":false,\"reason\":\"unsigned\",\"signature\":null,\"payload\":null,\"verified_at\":null}},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"comments_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5/comments\",\"author\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"committer\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"parents\":[{\"sha\":\"caf95085710172ae2c38d9e3499bb51870492115\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/caf95085710172ae2c38d9e3499bb51870492115\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/caf95085710172ae2c38d9e3499bb51870492115\"}]},\"_links\":{\"self\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1791-base-approved\",\"html\":\"https://github.com/0xTomDaniel/octo-feather-realcase/tree/gh98-1791-base-approved\"},\"protected\":false,\"protection\":{\"enabled\":false,\"required_status_checks\":{\"enforcement_level\":\"off\",\"contexts\":[],\"checks\":[]}},\"protection_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1791-base-approved/protection\"}",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the approval case on PR #112: octo-feather-inbox answer gh98-1 approve, then octo-feather-lane merge-ask 112 (lane_merge_calls.py call_approved_tier, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/rules/branches/gh98-1791-base-approved",
+   "out": "[]",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the approval case on PR #112: octo-feather-inbox answer gh98-1 approve, then octo-feather-lane merge-ask 112 (lane_merge_calls.py call_approved_tier, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "pr list --state open --base gh98-1791-base-approved --limit 200 --json number,headRefName,headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "[{\"headRefName\":\"gh98-1791-approved\",\"headRefOid\":\"5c31fdde520b1f3c5726d2b5c7d7dbb435a47261\",\"number\":112}]\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the approval case on PR #112: octo-feather-inbox answer gh98-1 approve, then octo-feather-lane merge-ask 112 (lane_merge_calls.py call_approved_tier, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/issues/comments/7802194709 --jq .created_at",
+   "out": "2026-12-17T09:57:57Z\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the approval case on PR #112: octo-feather-inbox answer gh98-1 approve, then octo-feather-lane merge-ask 112 (lane_merge_calls.py call_approved_tier, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/issues/comments/7802194709 --jq .body",
+   "out": "Owner answer (2026-12-17 09:00 UTC, in the terminal), to ask gh98-1, the call ask of lane gh98: lane gh98 logged a spec call that adds criterion acceptance-c of demo.spec.html: adds acceptance-c\n\n> approve\n\nThe adds call of lane gh98 at 2026-12-17T09:00:00Z in demo.spec.html, as logged:\n\nApproves call: {\"anchors\": [\"acceptance-c\"], \"at\": \"2026-12-17T09:00:00Z\", \"criteria\": [\"acceptance-c\"], \"evidence\": \"a failing command for c\", \"kind\": \"adds\", \"lane\": \"gh98\", \"passes_as_written\": false, \"role\": \"supervisor\", \"what\": \"adds acceptance-c\", \"why\": \"c is due\"}\n\nRecorded with `octo-feather-inbox answer`.\n\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the approval case on PR #112: octo-feather-inbox answer gh98-1 approve, then octo-feather-lane merge-ask 112 (lane_merge_calls.py call_approved_tier, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  }
+ ],
+ "approve_changed": [
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner answer (2026-12-17 09:00 UTC, in the terminal), to ask gh98-1, the call ask of lane gh98: lane gh98 logged a spec call that adds criterion acceptance-c of demo.spec.html: adds acceptance-c\\n\\n> approve\\n\\nThe adds call of lane gh98 at 2026-12-17T09:00:00Z in demo.spec.html, as logged:\\n\\nApproves call: {\\\"anchors\\\": [\\\"acceptance-c\\\"], \\\"at\\\": \\\"2026-12-17T09:00:00Z\\\", \\\"criteria\\\": [\\\"acceptance-c\\\"], \\\"evidence\\\": \\\"a failing command for c\\\", \\\"kind\\\": \\\"adds\\\", \\\"lane\\\": \\\"gh98\\\", \\\"passes_as_written\\\": false, \\\"role\\\": \\\"supervisor\\\", \\\"what\\\": \\\"adds acceptance-c\\\", \\\"why\\\": \\\"c is due\\\"}\\n\\nRecorded with `octo-feather-inbox answer`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7802203479\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the changed case on PR #113: octo-feather-inbox answer gh98-1 approve, the call's what edited after, then octo-feather-lane merge-ask 113 (lane_merge_calls.py call_approved_changed, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
+ ],
+ "tier_changed": [
+  {
+   "request": "pr view 113 --json body,baseRefName,headRefName,headRefOid,statusCheckRollup,comments -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"baseRefName\":\"gh98-1791-base-changed\",\"body\":\"Closes #98\\n\\n## Merge ask\\n\\nHead: 499c4f598c35\\nChecks: none reported on 499c4f598c35\\nJudged: 19fb227ad627 to 499c4f598c35: qc status commits 499c4f598c35 change only docs/specs/demo.status.json\\n| criterion | qc verdict | judged | evidence |\\n|---|---|---|---|\\n| demo#acceptance-a | pass | judged 19fb227 | r |\\n| demo#acceptance-b | pass | judged 19fb227 | r |\\nReview verdict: https://github.com/0xTomDaniel/octo-feather-realcase/pull/113#issuecomment-7802207265\\nBuilt: demo#acceptance-a demo#acceptance-b\\nFailed: none\\n\",\"comments\":[{\"id\":\"IC_kwDOV6oJUc8AAAAB0Qw8IQ\",\"author\":{\"login\":\"0xTomDaniel\"},\"authorAssociation\":\"OWNER\",\"body\":\"<!-- octo-feather-review-verdict -->\\n## Code review verdict\\n\\nHead: 19fb227ad62713a0dad5fdebdf0fe2d762f06e82\\nPR head: 499c4f598c357678be8ff677bd6db43e9861b9a0\\nVerdict: clear\\nChecks: none\\n\\n### Rounds\\n\\n- Round 1: 8fed2ef8c71565d18e5437d066000c2dd4947ee5..19fb227ad62713a0dad5fdebdf0fe2d762f06e82, full, verdict clear\\n  - Checks: none\\n\\n### Findings\\n\\nFindings: none blocking.\\nChecks: none\\nOwners: none\\nVerdict: clear\\nRange: 8fed2ef8c71565d18e5437d066000c2dd4947ee5..19fb227ad62713a0dad5fdebdf0fe2d762f06e82\\n\",\"createdAt\":\"2026-12-17T09:58:28Z\",\"includesCreatedEdit\":false,\"isMinimized\":false,\"minimizedReason\":\"\",\"reactionGroups\":[],\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/113#issuecomment-7802207265\",\"viewerDidAuthor\":true}],\"headRefName\":\"gh98-1791-changed\",\"headRefOid\":\"499c4f598c357678be8ff677bd6db43e9861b9a0\",\"statusCheckRollup\":[]}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the changed case on PR #113: octo-feather-inbox answer gh98-1 approve, the call's what edited after, then octo-feather-lane merge-ask 113 (lane_merge_calls.py call_approved_changed, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/git/trees/499c4f598c357678be8ff677bd6db43e9861b9a0",
+   "out": "{\"sha\":\"499c4f598c357678be8ff677bd6db43e9861b9a0\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/499c4f598c357678be8ff677bd6db43e9861b9a0\",\"tree\":[{\"path\":\"app.py\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"7ecf6576d4bad979c757c43bffbd5093566bb743\",\"size\":57,\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/blobs/7ecf6576d4bad979c757c43bffbd5093566bb743\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"d406bda27dd95250ae3452cd541546c93850981a\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/d406bda27dd95250ae3452cd541546c93850981a\"}],\"truncated\":false}",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the changed case on PR #113: octo-feather-inbox answer gh98-1 approve, the call's what edited after, then octo-feather-lane merge-ask 113 (lane_merge_calls.py call_approved_changed, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1791-base-changed",
+   "out": "{\"name\":\"gh98-1791-base-changed\",\"commit\":{\"sha\":\"8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"node_id\":\"C_kwDOV6oJUdoAKDhmZWQyZWY4YzcxNTY1ZDE4ZTU0MzdkMDY2MDAwYzJkZDQ5NDdlZTU\",\"commit\":{\"author\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-11-24T00:00:00Z\"},\"committer\":{\"name\":\"t\",\"email\":\"scrubbed@example.invalid\",\"date\":\"2026-11-24T00:00:00Z\"},\"message\":\"accepted\",\"tree\":{\"sha\":\"b23a33604a56d807ddfec8dab0f8c6fd33cf9224\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/trees/b23a33604a56d807ddfec8dab0f8c6fd33cf9224\"},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/git/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"comment_count\":0,\"verification\":{\"verified\":false,\"reason\":\"unsigned\",\"signature\":null,\"payload\":null,\"verified_at\":null}},\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/8fed2ef8c71565d18e5437d066000c2dd4947ee5\",\"comments_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/8fed2ef8c71565d18e5437d066000c2dd4947ee5/comments\",\"author\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"committer\":{\"login\":\"tasdfds\",\"id\":110080105,\"node_id\":\"U_kgDOBo-waQ\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/110080105?v=4\",\"gravatar_id\":\"\",\"url\":\"https://api.github.com/users/tasdfds\",\"html_url\":\"https://github.com/tasdfds\",\"followers_url\":\"https://api.github.com/users/tasdfds/followers\",\"following_url\":\"https://api.github.com/users/tasdfds/following{/other_user}\",\"gists_url\":\"https://api.github.com/users/tasdfds/gists{/gist_id}\",\"starred_url\":\"https://api.github.com/users/tasdfds/starred{/owner}{/repo}\",\"subscriptions_url\":\"https://api.github.com/users/tasdfds/subscriptions\",\"organizations_url\":\"https://api.github.com/users/tasdfds/orgs\",\"repos_url\":\"https://api.github.com/users/tasdfds/repos\",\"events_url\":\"https://api.github.com/users/tasdfds/events{/privacy}\",\"received_events_url\":\"https://api.github.com/users/tasdfds/received_events\",\"type\":\"User\",\"user_view_type\":\"public\",\"site_admin\":false},\"parents\":[{\"sha\":\"caf95085710172ae2c38d9e3499bb51870492115\",\"url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/commits/caf95085710172ae2c38d9e3499bb51870492115\",\"html_url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/commit/caf95085710172ae2c38d9e3499bb51870492115\"}]},\"_links\":{\"self\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1791-base-changed\",\"html\":\"https://github.com/0xTomDaniel/octo-feather-realcase/tree/gh98-1791-base-changed\"},\"protected\":false,\"protection\":{\"enabled\":false,\"required_status_checks\":{\"enforcement_level\":\"off\",\"contexts\":[],\"checks\":[]}},\"protection_url\":\"https://api.github.com/repos/0xTomDaniel/octo-feather-realcase/branches/gh98-1791-base-changed/protection\"}",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the changed case on PR #113: octo-feather-inbox answer gh98-1 approve, the call's what edited after, then octo-feather-lane merge-ask 113 (lane_merge_calls.py call_approved_changed, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/rules/branches/gh98-1791-base-changed",
+   "out": "[]",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the changed case on PR #113: octo-feather-inbox answer gh98-1 approve, the call's what edited after, then octo-feather-lane merge-ask 113 (lane_merge_calls.py call_approved_changed, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "pr list --state open --base gh98-1791-base-changed --limit 200 --json number,headRefName,headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "[{\"headRefName\":\"gh98-1791-changed\",\"headRefOid\":\"499c4f598c357678be8ff677bd6db43e9861b9a0\",\"number\":113}]\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the changed case on PR #113: octo-feather-inbox answer gh98-1 approve, the call's what edited after, then octo-feather-lane merge-ask 113 (lane_merge_calls.py call_approved_changed, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/issues/comments/7802203479 --jq .created_at",
+   "out": "2026-12-17T09:58:19Z\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the changed case on PR #113: octo-feather-inbox answer gh98-1 approve, the call's what edited after, then octo-feather-lane merge-ask 113 (lane_merge_calls.py call_approved_changed, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/issues/comments/7802203479 --jq .body",
+   "out": "Owner answer (2026-12-17 09:00 UTC, in the terminal), to ask gh98-1, the call ask of lane gh98: lane gh98 logged a spec call that adds criterion acceptance-c of demo.spec.html: adds acceptance-c\n\n> approve\n\nThe adds call of lane gh98 at 2026-12-17T09:00:00Z in demo.spec.html, as logged:\n\nApproves call: {\"anchors\": [\"acceptance-c\"], \"at\": \"2026-12-17T09:00:00Z\", \"criteria\": [\"acceptance-c\"], \"evidence\": \"a failing command for c\", \"kind\": \"adds\", \"lane\": \"gh98\", \"passes_as_written\": false, \"role\": \"supervisor\", \"what\": \"adds acceptance-c\", \"why\": \"c is due\"}\n\nRecorded with `octo-feather-inbox answer`.\n\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: the changed case on PR #113: octo-feather-inbox answer gh98-1 approve, the call's what edited after, then octo-feather-lane merge-ask 113 (lane_merge_calls.py call_approved_changed, #1791); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: commit e-mail (2)"
+  }
+ ]
+}

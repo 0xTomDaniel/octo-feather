@@ -6034,7 +6034,122 @@ def drive_inbox_call(f: Feature) -> None:
             and any(r.startswith("gh98-5  approval  ") and r.endswith(answers) for r in rows(c)[:2])
             and "gh98-4" not in c.out)
     f.env = {}
+    drive_call_answers(f)
     say(f"inbox-call evidence: {f.d}")
+
+
+def call_answer_world(name: str, kit: Path, tape: list[object], now: str) -> tuple[dict[str, str], Path, str]:
+    """spec_call_world(NAME) with the testkit's Herdr (FAKE_HERDR: the supervisor's and director's panes) and gh (its
+    store answering only TAPE's real recordings) on PATH, and its clock at NOW: (env, the spec, its commit)."""
+    env, spec, base = spec_call_world(name)
+    testkit = kit / "tests" / "gate" / "kit" / "testkit"
+    sc = RUN_DIR / "scratch" / name
+    (sc / "bin").mkdir()
+    for n, src in (("gh", "gh.py"), ("herdr", "herdr.py")):
+        (sc / "bin" / n).symlink_to(testkit / src)
+    world, store = sc / "herdr", sc / "gh"
+    world.mkdir()
+    store.mkdir()
+    (world / "agents.json").write_text(json.dumps({p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0],
+                                                       "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
+                                                   for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
+    (store / "tape.json").write_text(json.dumps(tape))
+    (store / "log").write_text("")
+    assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
+    return env | {"PATH": f"{sc / 'bin'}:{assets}:{os.environ['PATH']}", "FAKE_HERDR": str(world),
+                  "FAKE_GH": str(store), "GH_TOKEN": "verify-token", "PYTHONPATH": str(testkit / "clock"),
+                  "TESTKIT_NOW": now, "OCTO_FEATHER_QC_DIR": str(sc / "qc")}, spec, base
+
+
+def drive_call_answers(f: Feature) -> None:
+    """The owner's answer on a call's ask (issue-lifecycle#acceptance-call-ask-denied, -call-denied,
+    -call-approved-tier; issue 1791), each in its own world (call_answer_world) over real recordings
+    (testkit/recordings/inbox-call-98.json, the realcase PR #112 in inbox-call-98.bundle), the clock at each
+    recording's: lane gh98's weakens call denied, the denial acted on; its adds call approved, then the merge ask of
+    the PR carrying it. Cases: features/inbox-call.md, Answers."""
+    kit = Path(f.s.repo)
+    rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
+    tapes = json.loads((rec / "inbox-call-98.json").read_text())
+    owner = ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
+    env, spec, base = call_answer_world("inbox-call-deny", kit, tapes["denied"], "2026-12-11T00:10:30Z")
+    f.env = env
+    spec.write_text(spec.read_text().replace("B holds.", "B holds for one case."))
+    f.run("deny-call", "octo-feather-spec-status", "call", str(spec), "--lane", "gh98", "--kind", "weakens", "--anchor",
+          "acceptance-b", "--criterion", "acceptance-b", "--what", "drop b", "--why", "why drop b", "--evidence",
+          "a failing command for drop b")
+    f.check("deny-call", lambda c: c.code == 0 and "inbox: ask gh98-1 is in the owner's inbox: " in c.out)
+    f.pre = owner
+    f.run("deny", "octo-feather-inbox", "answer", "gh98-1", "deny")
+    f.pre = []
+    prompts = RUN_DIR / "scratch" / "inbox-call-deny" / "herdr" / "prompts"
+    f.obs("deny", "prompts", prompts.read_text() if prompts.is_file() else "")
+    f.check("deny", lambda c: c.code == 0 and c.out == (
+        "inbox: answer to gh98-1 recorded: deny\n"
+        f"comment: https://github.com/{REALCASE}/issues/98#issuecomment-7802127177\n"
+        "lane gh98's supervisor woken (zs1:p1)\n")
+        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zs1:p1", "zd1:p1"]
+        and ": deny; send the call back as rework: revert its spec edit" in c.o["prompts"].splitlines()[0])
+    # the supervisor acts on the denial by hand (issue-lifecycle #gates-call-decision): the spec edit reverted, the
+    # call's `denied` set
+    log = spec.with_name("x.calls.jsonl")
+    line = json.loads(log.read_text()) | {"denied": {"at": "2026-12-11T00:20:00Z", "note": "the owner denied"}}
+    log.write_text(json.dumps(line) + "\n")
+    spec.write_text(spec.read_text().replace("B holds for one case.", "B holds."))
+    f.run("denied-check", "octo-feather-spec-status", "check", str(spec.parent))
+    f.check("denied-check", lambda c: c.code == 0)
+    f.run("denied-calls", "octo-feather-spec-status", "calls", "--since", base, str(spec.parent))
+    f.check("denied-calls", lambda c: c.code == 0 and "\n1. weakens DENIED (2026-12-11T00:20:00Z: the owner denied): "
+            in c.out and ", lane gh98, role supervisor, " in c.out and "(1 weakens, 0 adds, 0 clarifies; 1 denied)." in c.out)
+    # The approval: realcase PR #112 (inbox-call-98.bundle: base B, J the call approved, H qc's status commit).
+    pr = "112"
+    tape = tapes["approve_approved"] + tapes["tier_approved"]
+    env, _, _ = call_answer_world("inbox-call-approve", kit, tape, "2026-12-17T09:00:00Z")
+    sc = RUN_DIR / "scratch" / "inbox-call-approve"
+    r = sc / "repo"
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com"}
+    subprocess.run(["git", "clone", "-q", "--no-checkout", str(rec / "inbox-call-98.bundle"), str(r)], check=True,
+                   capture_output=True, env=case_env(env | ident))
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True,
+                              env=case_env(env | ident)).stdout.strip()
+
+    j = git("rev-parse", "origin/gh98-1791-approved~1")
+    git("checkout", "-q", "-B", "gh98-1791-approved", "origin/gh98-1791-base-approved")
+    lanes = Path(env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
+    # the lane adds acceptance-c to the spec and its status file, as J holds them
+    for p in ("docs/specs/demo.spec.html", "docs/specs/demo.status.json"):
+        (r / p).write_text(git("show", f"{j}:{p}") + "\n")
+    f.env, f.pre = env, ["env", "-C", str(r)]
+    f.run("approve-call", "octo-feather-spec-status", "call", "docs/specs/demo.spec.html", "--lane", "gh98", "--kind",
+          "adds", "--anchor", "acceptance-c", "--criterion", "acceptance-c", "--what", "adds acceptance-c", "--why",
+          "c is due", "--evidence", "a failing command for c")
+    f.check("approve-call", lambda c: c.code == 0 and "inbox: ask gh98-1 is in the owner's inbox: " in c.out)
+    f.pre = owner
+    f.run("approve", "octo-feather-inbox", "answer", "gh98-1", "approve")
+    link = f"https://github.com/{REALCASE}/issues/98#issuecomment-7802194709"
+    f.check("approve", lambda c: c.code == 0 and c.out == (
+        f"inbox: answer to gh98-1 recorded: approve\ncomment: {link}\nlane gh98's supervisor woken (zs1:p1)\n"))
+    f.pre = []
+    git("add", "-A", "docs/specs")  # the call log is new: staged, so the diff with J reads it
+    f.run("approve-linked", "git", "-C", str(r), "diff", "--cached", "--exit-code", j, "--", "docs/specs")
+    f.check("approve-linked", lambda c: c.code == 0 and c.out == "")
+    # the lane's checkout at the PR's head H, a full gate pass at J (as the recording had one), lane gh98 naming the PR
+    git("reset", "-q", "--hard")
+    git("checkout", "-q", "--detach", j)
+    subprocess.run([f.s.kit, "octo-feather-gate", "record", "--reason", "recording", "--seconds", "1"], cwd=r,
+                   env=case_env(env | ident), check=True, capture_output=True)
+    git("checkout", "-q", "-B", "gh98-1791-approved", "origin/gh98-1791-approved")
+    (lanes / "gh98.toml").write_text((lanes / "gh98.toml").read_text() + f"pr = {pr}\n")
+    f.env = env | {"HERDR_PANE_ID": "zs1:p1", "OCTO_FEATHER_ROLE": "supervisor"}
+    f.pre = ["env", "-C", str(r)]
+    f.run("approved-tier", "octo-feather-lane", "merge-ask", pr, "--status", "docs/specs/demo.status.json", "--repo",
+          REALCASE)
+    f.check("approved-tier", lambda c: c.code == 0 and (
+        "\nTier: 2\n- spec call demo 2026-12-17T09:00:00Z adds acceptance-c: approved by the owner on its ask, "
+        f"{link}\nWaits for: nobody\n") in c.out)
+    f.env, f.pre = {}, []
 
 
 def drive_inbox_words(f: Feature) -> None:
