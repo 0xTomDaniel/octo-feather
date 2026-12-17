@@ -7,9 +7,9 @@ issue-lifecycle #gates-call-loudness, #gates-call-decision; inbox #kinds, #ask-l
 issue 1788). Offline and with no forge: neither command reads GitHub or a pane here, and the
 testkit's gh records any call it gets.
 
-The world: inbox_notice's World (its docstring): lane gh98's record, the director, a scratch
-target repo whose docs/specs/x.spec.html holds acceptance-a and acceptance-b. What the tests
-observe: the commands' output only.
+The world: testkit/inbox_world.py's World (its docstring): lane gh98's record, the director, a
+scratch target repo whose docs/specs/x.spec.html holds acceptance-a and acceptance-b. What the
+tests observe: the commands' output only.
 
 The owner's deny on a weakens call's ask (issue 1791; issue-lifecycle #gates-call-decision):
 Answering, that world with Herdr's supervisor and director panes (testkit/herdr.py, FAKE_HERDR)
@@ -31,8 +31,8 @@ from pathlib import Path
 from typing import cast
 
 from herdr_messaging import ASSETS, agent
-from inbox_notice import DIRECTOR, EMPTY, REPO, SPEC, SPEC_STATUS, World
 from testkit import Ran, Scratch, main, recorder
+from testkit.inbox_world import DIRECTOR, EMPTY, REPO, SPEC, SPEC_STATUS, World
 
 ANSWERS = "answers: approve, deny, more info"
 RULING = "https://github.com/0xTomDaniel/octo-feather-realcase/issues/20"
@@ -47,21 +47,12 @@ def title(kind: str, criterion: str, what: str) -> str:
     return f"lane gh98 logged a spec call that {kind} criterion {criterion} of x.spec.html: {what}"
 
 
-def call(w: World, kind: str, criterion: str, what: str, *more: str) -> Ran:
-    """Lane gh98's supervisor logs a call of KIND on CRITERION, with MORE arguments (--ruling)."""
-    args = [SPEC, "--lane", "gh98", "--kind", kind, "--anchor", criterion]
-    args += ["--criterion", criterion, "--what", what, "--why", f"why {what}"]
-    args += ["--evidence", f"a failing command for {what}", *more]
-    r = w.s.run([SPEC_STATUS, "call", *args], cwd=w.repo)
-    return w.show(f"octo-feather-spec-status call {' '.join(args)}", r)
-
-
 def asked(w: World, kind: str, criterion: str, what: str) -> None:
     """Lane gh98's call of KIND, no ruling: its ask gh98-1 raised, and the list's one line names
     the lane and the call, its supervisor waiting and nothing blocked (the lane keeps working:
     issue-lifecycle #gates-call-decision), offering approve, deny and more info."""
     want = title(kind, criterion, what)
-    r = call(w, kind, criterion, what)
+    r = w.call("gh98", kind, criterion, what)
     assert r.out.splitlines()[1:] == [f"inbox: ask gh98-1 is in the owner's inbox: {want}"], r.out
     (line,) = w.inbox("list").out.splitlines()
     assert line.startswith(
@@ -90,7 +81,7 @@ def call_ruled_no_ask(s: Scratch) -> None:
     ruling, nothing else in the inbox: logged, nothing raised, and the list says nothing needs the
     owner."""
     w = World(s)
-    r = call(w, "adds", "acceptance-a", "a second case", "--ruling", RULING)
+    r = w.call("gh98", "adds", "acceptance-a", "a second case", "--ruling", RULING)
     assert r.out == f"logged: {SPEC.replace('.spec.html', '.calls.jsonl')} (commit it)", r.out
     assert w.inbox("list").out == EMPTY
     assert s.gh.log() == [], s.gh.log()
@@ -105,7 +96,7 @@ def call_ruled_linear(s: Scratch) -> None:
     #gates-tier-ruling, built for any target): an adds call linking a Linear comment is logged,
     nothing raised, and `octo-feather-spec-status check` passes it."""
     w = World(s)
-    r = call(w, "adds", "acceptance-a", "a second case", "--ruling", LINEAR)
+    r = w.call("gh98", "adds", "acceptance-a", "a second case", "--ruling", LINEAR)
     assert r.out == f"logged: {SPEC.replace('.spec.html', '.calls.jsonl')} (commit it)", r.out
     w.show(
         "octo-feather-spec-status check", s.run([SPEC_STATUS, "check", "docs/specs"], cwd=w.repo)
@@ -119,9 +110,9 @@ def call_many(s: Scratch) -> None:
     the list shows one notice saying the lane made more than three calls, and no ask from it."""
     w = World(s)
     for n in (1, 2, 3):
-        assert len(call(w, "clarifies", "acceptance-a", f"word a {n}").out.splitlines()) == 1
+        assert len(w.call("gh98", "clarifies", "acceptance-a", f"word a {n}").out.splitlines()) == 1
     assert w.inbox("list").out == EMPTY
-    call(w, "clarifies", "acceptance-a", "word a 4")
+    w.call("gh98", "clarifies", "acceptance-a", "word a 4")
     (line,) = w.inbox("list").out.splitlines()
     assert line.startswith(f"gh98-1  notice  {REPO}  nothing to answer  "), line
     want = "  lane gh98 made more than three spec calls: its fourth, of kind clarifies"
@@ -236,6 +227,35 @@ def call_ask_log_changed_answer(s: Scratch) -> None:
     assert s.gh.log() == [], s.gh.log()
 
 
+def call_ask_two_specs(s: Scratch) -> None:
+    """A call ask's subject is its spec's call (inbox #ask-life; the subject key: the repository,
+    the lane, the spec, the complete call and its anchors' text): lane gh98 logs one weakens call
+    on acceptance-b, field for field and in the same second, in x.spec.html and then in
+    y.spec.html (a copy of x, accepted at its own commit): each raises its own ask, gh98-1 and
+    gh98-2, and the list shows both, each naming its spec."""
+    w = World(s)
+    specs = w.repo / "docs" / "specs"
+    (specs / "y.spec.html").write_text((specs / "x.spec.html").read_text())
+    s.git(w.repo, "add", "-A")
+    s.git(w.repo, "commit", "-qm", "spec y")
+    status = json.loads((specs / "x.status.json").read_text()) | {"spec": "y.spec.html"}
+    status["accepted_commit"] = s.git(w.repo, "rev-parse", "HEAD")
+    (specs / "y.status.json").write_text(json.dumps(status, indent=2) + "\n")
+    s.env["TESTKIT_NOW_FROZEN"] = "1"  # both calls in the same second: one call, field for field
+    asked(w, "weakens", "acceptance-b", "drop b")
+    r = w.call("gh98", "weakens", "acceptance-b", "drop b", spec="docs/specs/y.spec.html")
+    want = title("weakens", "acceptance-b", "drop b").replace("x.spec.html", "y.spec.html")
+    assert r.out.splitlines()[1:] == [f"inbox: ask gh98-2 is in the owner's inbox: {want}"], r.out
+    (x, y) = w.inbox("list").out.splitlines()
+    assert x.startswith("gh98-1  approval  "), x
+    assert x.endswith(f"  {title('weakens', 'acceptance-b', 'drop b')}  {ANSWERS}"), x
+    assert y.startswith("gh98-2  approval  "), y
+    assert y.endswith(f"  {want}  {ANSWERS}"), y
+    logged = [(specs / f"{n}.calls.jsonl").read_text() for n in ("x", "y")]
+    assert logged[0] == logged[1], logged
+    assert s.gh.log() == [], s.gh.log()
+
+
 class Answering(World):
     """World with Herdr's supervisor and director panes (testkit/herdr.py, FAKE_HERDR: `prompts`
     the lines delivered) and gh answering only GROUP's real recordings (TAPES), or, recording
@@ -327,7 +347,9 @@ def call_words_read(s: Scratch) -> None:
     (inbox #answer-words): his read says the words read as approve and the ask answered, the
     comment on the lane's issue (realcase #98) quoting the words with the call as logged, its
     `Approves call:` line, the notice of the reading raised, and what to do: the call's line now
-    links the comment as its ruling; the list shows only that notice."""
+    links the comment as its ruling; the list shows only that notice. The one gh call is the
+    recorded one (group read_approved), its body as recorded: the words, the reading and the
+    call's `Approves call:` line as logged then."""
     w = Answering(s, "read_approved")
     weakened(w)
     asked(w, "weakens", "acceptance-b", "drop b")
@@ -344,13 +366,8 @@ def call_words_read(s: Scratch) -> None:
     log = w.repo / SPEC.replace(".spec.html", ".calls.jsonl")
     (line,) = log.read_text().splitlines()
     assert json.loads(line)["ruling"] == link, line
-    (posted,) = [x for x in s.gh.log() if " issue comment " in f" {x}"]
-    body = cast("str", json.loads(posted.partition(" --body-file ")[2]))
-    assert "\n\n> fine, drop it\n\nRead as approve by lane gh98's supervisor " in body, body
-    logged = json.dumps(
-        {k: v for k, v in json.loads(line).items() if k != "ruling"}, sort_keys=True
-    )
-    assert f"\n\nApproves call: {logged}\n" in body, body
+    tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))
+    assert s.gh.log() == [r["request"] for r in tapes["read_approved"]], s.gh.log()
     (listed,) = w.inbox("list").out.splitlines()
     assert listed.startswith("gh98-2  notice  "), listed
 
@@ -390,6 +407,7 @@ if __name__ == "__main__":
         call_ask_changed_words,
         call_ask_log_changed,
         call_ask_log_changed_answer,
+        call_ask_two_specs,
         call_ask_told,
         call_words_read,
         call_ask_denied,

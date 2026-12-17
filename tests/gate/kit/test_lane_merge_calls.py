@@ -9,9 +9,11 @@ from lane_merge_calls import (
     call_added,
     call_approval_comment_alone,
     call_approved_changed,
+    call_approved_text,
     call_approved_tier,
     call_ask_into_merge,
     call_ask_other_call,
+    call_ask_other_repo,
     call_listed,
     merge_ask_deny,
     merge_ask_merge,
@@ -25,6 +27,7 @@ from lane_merge_calls import (
     tier_ruled,
     tier_ruling_unconfirmed,
     tier_weakens,
+    twin_calls,
 )
 
 Case = Callable[..., None]
@@ -115,3 +118,15 @@ def test_merge_ask_told(case: Case) -> None:
 
 def test_merge_ask_words_deny(case: Case) -> None:
     case(merge_ask_words_deny)
+
+
+def test_call_ask_other_repo(case: Case) -> None:
+    case(call_ask_other_repo)
+
+
+def test_call_approved_text(case: Case) -> None:
+    case(call_approved_text)
+
+
+def test_twin_calls(case: Case) -> None:
+    case(twin_calls)

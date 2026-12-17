@@ -28,6 +28,7 @@ from typing import cast
 from inbox_merge_ask import GOAL, REPO, World
 from lane_merge_tier import GIT_ENV, STATUS, J, status
 from testkit import Scratch, main
+from testkit.realcase import repo_view
 
 RECORDED = Path(__file__).parent / "testkit" / "recordings" / "inbox-stale-99.json"
 H1 = "773f03e222355d012dba015347d5a753324b237c"
@@ -47,7 +48,8 @@ class Lane(World):
         s.run(["git", "-C", str(r), "commit", "-q", "-m", QC], env=GIT_ENV)
         assert s.git(r, "rev-parse", "HEAD") == H1, "H1 rebuilt"
         ours = cast("dict[str, list[dict[str, object]]]", json.loads(RECORDED.read_text()))
-        s.gh.store("tape.json", [x for g in groups for x in ours[g]])
+        raises = [repo_view()] * 2  # each merge ask reads its directory's repo before it raises
+        s.gh.store("tape.json", raises + [x for g in groups for x in ours[g]])
 
     def ask(self, aid: str, head: str) -> None:
         """The supervisor's merge ask of PR #99 at HEAD (the checkout's), raising AID."""

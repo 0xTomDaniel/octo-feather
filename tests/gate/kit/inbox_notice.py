@@ -8,100 +8,23 @@ call it gets. The day's merge digest made with `octo-feather-lane digest` is a n
 answers (testkit/recordings/lane-digest-search-missed-1641.json), over the kit's real post-merge
 record tests/fixtures/post-merge/gh1585.json, unmodified.
 
-The world: a scratch target repo whose docs/specs/x.spec.html holds criteria acceptance-a and
-acceptance-b, its status file accepted at the commit that added it; a scratch factory state whose
-lane gh98 names supervisor zs1:p1, issue gh98 and the realcase as its repository, the director at
-zd1:p1; the testkit's clock at AT. What the tests observe: the commands' output only.
+The world: testkit/inbox_world.py's World (its docstring). What the tests observe: the
+commands' output only.
 """
 
 from __future__ import annotations
 
-import json
 import re
 import shutil
-import sys
 
-from testkit import FIXTURES, Ran, Scratch, clock, kit, main
+from testkit import FIXTURES, Scratch, kit, main
+from testkit.inbox_world import DIRECTOR, EMPTY, REPO, SPEC, World
 from testkit.realcase import recordings
 
-INBOX = kit("octo-feather-inbox")
-SPEC_STATUS = kit("octo-feather-spec-status")
-REPO = "0xTomDaniel/octo-feather-realcase"
-DIRECTOR = "zd1:p1"
-AT = "2026-12-11T00:10:30Z"
-EMPTY = "inbox: nothing needs the owner"
-SPEC = "docs/specs/x.spec.html"
-# The variables an agent's pane declares (herdr-spawn, Pi): unset for the owner's terminal.
-AGENT = ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT", "PI_CODING_AGENT", "HERDR_PANE_ID")
 FOURTH = (
     "lane gh98 made more than three spec calls: its fourth, of kind clarifies, on criterion "
     "acceptance-a of x.spec.html: word a 4"
 )
-
-
-class World:
-    """S's factory (lane gh98's record, director.toml) and its target repo with spec x."""
-
-    def __init__(self, s: Scratch) -> None:
-        self.s = s
-        for k in (*AGENT, "HERDR_SESSION"):
-            s.env.pop(k, None)
-        st = s.root / "xdg" / "octo-feather"
-        s.env["XDG_STATE_HOME"] = str(st.parent)
-        lanes = st / "lanes"
-        lanes.mkdir(parents=True)
-        (lanes / "gh98.toml").write_text(
-            f'supervisor = "zs1:p1"\nrepository = "{REPO}"\nissue = "gh98"\n'
-            'goal = "g"\nstarted_at = "2026-12-10T00:00:00Z"\n'
-        )
-        (st / "director.toml").write_text(f'pane = "{DIRECTOR}"\n')
-        self.repo = s.root / "target"
-        specs = self.repo / "docs" / "specs"
-        specs.mkdir(parents=True)
-        (specs / "x.spec.html").write_text(
-            "<!doctype html><html><body><article>\n"
-            '<p data-acceptance-criterion data-anchor="acceptance-a">A holds.</p>\n'
-            '<p data-acceptance-criterion data-anchor="acceptance-b">B holds.</p>\n'
-            "</article></body></html>\n"
-        )
-        s.git(self.repo, "init", "-q", "-b", "main")
-        s.git(self.repo, "add", "-A")
-        s.git(self.repo, "commit", "-qm", "spec x")
-        self.base = s.git(self.repo, "rev-parse", "HEAD")
-        rows = {i: {"status": "planned", "pr": None} for i in ("acceptance-a", "acceptance-b")}
-        status = {"spec": "x.spec.html", "accepted_commit": self.base, "criteria": rows}
-        (specs / "x.status.json").write_text(json.dumps(status, indent=2) + "\n")
-        self.cwd = s.root / "cwd"  # the owner's terminal, outside any git repo
-        self.cwd.mkdir()
-        clock(s, AT)
-
-    def show(self, name: str, r: Ran) -> Ran:
-        sys.stdout.write(f"$ {name}  # exit {r.rc}\n{r.out}\n{r.err}\n")
-        return r
-
-    def inbox(self, *args: str, want: int = 0, env: dict[str, str] | None = None) -> Ran:
-        r = self.s.run([INBOX, *args], want=want, cwd=self.cwd, env=env)
-        return self.show(f"octo-feather-inbox {' '.join(args)}", r)
-
-    def call(self, lane: str, kind: str, criterion: str, what: str, want: int = 0) -> Ran:
-        """The supervisor of LANE logs a call of KIND on CRITERION in the target repo."""
-        args = [SPEC, "--lane", lane, "--kind", kind, "--anchor", criterion]
-        args += ["--criterion", criterion, "--what", what, "--why", f"why {what}"]
-        args += ["--evidence", f"a failing command for {what}"]
-        r = self.s.run([SPEC_STATUS, "call", *args], want=want, cwd=self.repo)
-        return self.show(f"octo-feather-spec-status call {' '.join(args)}", r)
-
-    def fourth(self) -> Ran:
-        """Lane gh98's supervisor logs clarifying calls 1 to 4 on acceptance-a; the fourth's run."""
-        for n in (1, 2, 3):
-            self.call("gh98", "clarifies", "acceptance-a", f"word a {n}")
-        return self.call("gh98", "clarifies", "acceptance-a", "word a 4")
-
-    def calls(self) -> str:
-        """The calls logged since the spec's commit, as the merge ask lists them."""
-        r = self.s.run([SPEC_STATUS, "calls", "--since", self.base], cwd=self.repo)
-        return self.show("octo-feather-spec-status calls", r).out
-
 
 KIT_REPO, MISSED_TAPE = "0xTomDaniel/octo-feather", "lane-digest-search-missed-1641"
 DIGEST = ["digest", "2026-12-08", "--repo", KIT_REPO]

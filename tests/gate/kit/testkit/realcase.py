@@ -93,6 +93,17 @@ def recorded(name: str, request: str) -> str:
     return next(str(r["out"]) for r in recordings(name) if r["request"] == request)
 
 
+def repo_view(tape: str = "lane-start-realcase") -> dict[str, object]:
+    """Real gh's answer to `gh repo view --json nameWithOwner` in a clone of the realcase
+    (recordings/lane-start-realcase.json, unmodified), or TAPE's (lane-kit-refresh: in a clone of
+    the kit): the effective repository a tier 3 merge ask run with no --repo in the lane's
+    worktree reads before it raises (scripts/inbox.py, bound_lane)."""
+    return next(r for r in recordings(tape) if r["request"] == REPO_VIEW)
+
+
+REPO_VIEW = "repo view --json nameWithOwner"
+
+
 class RealCase:
     """S as CASE (default GH1249) stood at lane A's merge: gh answers only from the recordings of
     TAPES, one tape.json in the run's call order (testkit/gh.py's header, tape mode); origin.git

@@ -102,12 +102,14 @@ def cmd_ruling(args: list[str]) -> int:
     done = f"ruling: PR #{pr} at {full[:12]} (lane {lane}) posted on issue {key}"
     print(done, file=sys.stderr)  # noqa: T201
     print(link)  # noqa: T201
-    answered(pr, where or "", full, pr_head, (words, link))
+    answered(lane, pr, where or "", full, pr_head, (words, link))
     return 0
 
 
-def answered(pr: int, repo: str, full: str, pr_head: str, posted: tuple[str, str]) -> None:
-    """The ruling posted (POSTED: the owner's words, the comment's link) answering the lane's open
+def answered(  # noqa: PLR0913, PLR0917  the ruling's facts
+    lane: str, pr: int, repo: str, full: str, pr_head: str, posted: tuple[str, str]
+) -> None:
+    """The ruling posted (POSTED: the owner's words, the comment's link) answering lane LANE's open
     merge ask for PR in REPO at FULL, as the owner's words read by the director as merge
     (inbox.answer_ruling: when, and what it records), or why no ask was answered, on stderr; the
     ruling stands posted either way."""
@@ -115,7 +117,7 @@ def answered(pr: int, repo: str, full: str, pr_head: str, posted: tuple[str, str
 
     words, link = posted
     try:
-        r = inbox.answer_ruling(inbox.Valid(pr, full, repo), pr_head, words, link)
+        r = inbox.answer_ruling(lane, inbox.Valid(pr, full, repo), pr_head, words, link)
     except (Refuse, OSError) as e:  # the record unwritable: the ruling stands posted
         r = inbox.Ruled(None, None, str(e))
     if r.ask is None or r.notice is None:

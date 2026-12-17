@@ -3574,7 +3574,7 @@ def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str
             kind == "owner"
         ):  # the owner answers the head given: his ask moves there (inbox #ask-life)
             left = [f"{by} at {rh[:12]} does not carry: {w}" for w in why]
-            merge_ask.raise_owner_ask(s, a, left)
+            merge_ask.raise_owner_ask(s, a, repo, left)
     raise Refuse(  # noqa: TRY003
         f"PR #{pr}: {by} on record allows head {rh[:12]}, the merge was given head {oid[:12]} "  # noqa: EM102
         f"({'; '.join(why)}): {stays}; its merge waits for {t.waits} ({block})"

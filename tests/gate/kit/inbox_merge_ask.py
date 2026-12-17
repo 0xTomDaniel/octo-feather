@@ -31,6 +31,7 @@ from typing import cast
 
 from lane_merge_tier import FAILED, TAPES, H, RealCase, block
 from testkit import ROOT, Ran, Scratch, clock, kit, main
+from testkit.realcase import repo_view
 
 INBOX = kit("octo-feather-inbox")
 ASSETS = ROOT / ".agents" / "skills" / "herdr-comms" / "assets"  # the kit's herdr-say
@@ -82,10 +83,12 @@ class World:
         clock(s, AT)
 
     def tape(self, *groups: str) -> None:
-        """The gh stand-in answering tier_failed's merge ask, then GROUPS' recordings in order."""
+        """The gh stand-in answering tier_failed's merge ask and its raise's read of the
+        directory's repository (repo_view), then GROUPS' recordings in order."""
         tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))
         ours = cast("dict[str, list[dict[str, object]]]", json.loads(RECORDED.read_text()))
-        self.s.gh.store("tape.json", tapes["tier_failed"] + [r for g in groups for r in ours[g]])
+        raises = [*tapes["tier_failed"], repo_view()]  # merge-ask reads its directory's repo
+        self.s.gh.store("tape.json", raises + [r for g in groups for r in ours[g]])
 
     def merge_ask(self, pr: int = 1) -> Ran:
         """The supervisor's merge ask of PR in the lane's checkout: tier 3, passing."""

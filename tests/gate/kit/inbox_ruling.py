@@ -27,6 +27,7 @@ import lane_ruling_post
 from inbox_merge_ask import DIRECTOR, REPO, SUPERVISOR, World, raised
 from lane_merge_tier import TAPES, H
 from testkit import Ran, Scratch, clock, kit, main
+from testkit.realcase import repo_view
 
 L = kit("octo-feather-lane")
 RECORDED = Path(__file__).parent / "testkit" / "recordings" / "inbox-ruling-98.json"
@@ -55,7 +56,7 @@ def words_chat(s: Scratch) -> None:
     w = World(s)
     tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))
     ours = cast("dict[str, list[dict[str, object]]]", json.loads(RECORDED.read_text()))
-    s.gh.store("tape.json", tapes["tier_failed"] + ours["ruled"])
+    s.gh.store("tape.json", [*tapes["tier_failed"], repo_view(), *ours["ruled"]])
     clock(s, AT)
     raised(w, "gh98-1")
     r = ruling(w, H[:12])

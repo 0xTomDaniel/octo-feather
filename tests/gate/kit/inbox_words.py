@@ -27,6 +27,7 @@ from typing import cast
 from inbox_merge_ask import DIRECTOR, REPO, SUPERVISOR, World, raised
 from lane_merge_tier import TAPES
 from testkit import Scratch, clock, main
+from testkit.realcase import repo_view
 
 RECORDED = Path(__file__).parent / "testkit" / "recordings" / "inbox-words-98.json"
 AT = "2026-12-11T04:17:00Z"
@@ -54,7 +55,8 @@ def world(s: Scratch, *groups: str) -> World:
     clock(s, AT)
     tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))
     ours = cast("dict[str, list[dict[str, object]]]", json.loads(RECORDED.read_text()))
-    s.gh.store("tape.json", tapes["tier_failed"] + [r for g in groups for r in ours[g]])
+    raises = [*tapes["tier_failed"], repo_view()]  # merge-ask reads its directory's repo
+    s.gh.store("tape.json", raises + [r for g in groups for r in ours[g]])
     raised(w, "gh98-1")
     return w
 
