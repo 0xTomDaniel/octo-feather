@@ -46,7 +46,6 @@ from typing import TYPE_CHECKING, cast
 from herdr_messaging import ASSETS, agent
 from testkit import Scratch, kit, main, recorder, unroute
 from testkit.owner_answer import answered
-from testkit.owner_answer import shown as show_ask
 
 if TYPE_CHECKING:
     from testkit import Ran
@@ -270,7 +269,14 @@ def fix(s: Scratch) -> None:
     assert len(rows) == 1, r.out
     assert "head moved" not in r.out, r.out
     assert "head not checked" not in r.out, r.out
-    shown = show_ask(s, f"{NAME}-2", F_PR, w.h["fq"])  # its head read first, PR #110 at FQ
+    # show reads the PR's head first (scripts/inbox.py, _holds): the list's recorded read once more
+    tape = s.gh.dir / "tape.json"
+    if tape.exists():  # replaying (recording, the real gh answers)
+        got = cast("list[dict[str, object]]", json.loads(tape.read_text()))
+        read = f"pr view {F_PR} --json headRefOid "
+        again = next(x for x in got if str(x["request"]).startswith(read))
+        tape.write_text(json.dumps([*got, again]))
+    shown = s.run([INBOX, "show", f"{NAME}-2"]).out
     assert f"asked about: PR #{F_PR} at head {w.h['fq']} ({REPO})" in shown, shown
 
 
