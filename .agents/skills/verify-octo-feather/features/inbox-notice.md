@@ -4,7 +4,7 @@ Criteria:
 
 - [inbox#acceptance-notice-listed](../../../../docs/specs/inbox.spec.html#acceptance-notice-listed)
 - [inbox#acceptance-notice-dismissed](../../../../docs/specs/inbox.spec.html#acceptance-notice-dismissed)
-- [inbox#kinds](../../../../docs/specs/inbox.spec.html#kinds) (a lane's fourth spec call notice, raised when the call is logged; the daily merge digest's, raised when `digest` makes it)
+- [inbox#kinds](../../../../docs/specs/inbox.spec.html#kinds) (which notices there are and what raises each; driven here: a fourth call's and the merge digest's)
 
 Drive criterion: `inbox#acceptance-notice-listed`
 Drive criterion: `inbox#acceptance-notice-dismissed`

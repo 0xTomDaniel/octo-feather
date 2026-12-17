@@ -39,16 +39,17 @@ scripts/inbox.py, its docstring), so it needs nothing running. Ask ids are <lane
 
 list: each open ask on one line, approvals above questions above notices, then the one blocking
 more lanes, then the older: id, kind, factory (the lane's repository), who waits, what it blocks,
-how long it has waited, its title. A notice (what raises one: scripts/inbox.py, its docstring)
-names no one waiting and nothing blocked: `nothing to answer` in their place. An ask valid for a
-pull request at a head (a merge ask) is checked against the PR's head now (gh): one whose head
-cannot be read ends with `head not checked (<why>)`, never shown as current; one whose head moved
-is withdrawn and not shown (what withdraws an ask: scripts/inbox.py, its docstring). An ask on a
-spec call (raised by `octo-feather-spec-status call`: its --help) ends with `answers: approve,
-deny, more info`; it is checked against the call's spec text now: one whose spec cannot be read
-ends with `call not checked (<why>)`; one whose text changed is withdrawn and not shown, and one
-ask for the call as it now reads is listed in its place. With none: `inbox: nothing needs the
-owner`. Exit 0.
+how long it has waited, its title (`blocks: nothing` for an ask that blocks no work). An approval
+offering named answers, waiting for no message, then lists them, `answers: <each>` (a merge ask's
+merge, send back, more info; a call ask's approve, deny, more info). A notice (what raises one:
+scripts/inbox.py, its docstring) names no one waiting and nothing blocked: `nothing to answer` in
+their place. An ask valid for a pull request at a head (a merge ask) is checked against the PR's
+head now (gh): one whose head cannot be read ends with `head not checked (<why>)`, never shown as
+current; one whose head moved is withdrawn and not shown (what withdraws an ask: scripts/inbox.py,
+its docstring). An ask on a spec call (raised by `octo-feather-spec-status call`: its --help) is
+checked against the call's spec text now: one whose spec cannot be read ends with `call not
+checked (<why>)`; one whose text changed is withdrawn and not shown, and one ask for the call as
+it now reads is listed in its place. With none: `inbox: nothing needs the owner`. Exit 0.
 
 show ID: the ask's kind and state, title, factory and who waits, what it blocks, when raised,
 why it is the owner's, its evidence links, for a merge ask the pull request and head it was asked
@@ -150,11 +151,11 @@ def cmd_list() -> int:
     rows: list[str] = []
     for a, checked in shown:
         f, mark = a.fields, checked
-        if a.gate == "call":  # what a call ask offers (inbox #kind-call-weakens)
+        offers = f.kind == "approval" and not a.waiting_for()  # waiting, it offers none yet
+        if offers and inbox.choices(a):  # the answers its expected form names
             mark = f"answers: {', '.join(inbox.choices(a))}  {mark}".strip()
-        waits = (
-            f"waits: {who(a)}  blocks: {', '.join(f.blocks)}" if f.waits else "nothing to answer"
-        )
+        blocks = ", ".join(f.blocks) or "nothing"
+        waits = f"waits: {who(a)}  blocks: {blocks}" if f.waits else "nothing to answer"
         waiting = a.waiting_for()
         if waiting:
             mark = f"{mark}  waiting for {who(a)}'s {waiting}".strip()

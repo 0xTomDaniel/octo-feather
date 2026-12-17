@@ -99,7 +99,7 @@ def ask_replaced(s: Scratch) -> None:
     w.ask("gh98-2", H2)
     want = (
         f"gh98-2  approval  {REPO}  waits: lane gh98's supervisor  blocks: gh98  <1m  "
-        f"merge PR #99: {GOAL}"
+        f"merge PR #99: {GOAL}  answers: merge, send back, more info"
     )
     assert w.inbox("list").out.splitlines() == [want]
     shown = w.inbox("show", "gh98-1").out.splitlines()

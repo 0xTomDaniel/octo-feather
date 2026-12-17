@@ -145,11 +145,13 @@ def inbox_lists(s: Scratch) -> None:
     raised(w, "gh98-2")
     merge, question = w.inbox("list").out.splitlines()
     want = f"  {REPO}  waits: lane gh98's supervisor  blocks: gh98  "
-    assert merge == f"gh98-2  approval{want}<1m  merge PR #1: {GOAL}", merge
+    offers = "answers: merge, send back, more info"
+    assert merge == f"gh98-2  approval{want}<1m  merge PR #1: {GOAL}  {offers}", merge
     assert question == f"gh98-1  question{want}4h  {QUESTION}", question
     merge, question2 = w.inbox("list").out.splitlines()
     unread = (
-        f"gh98-2  approval{want}<1m  merge PR #1: {GOAL}  head not checked (gh pr view 1 failed"
+        f"gh98-2  approval{want}<1m  merge PR #1: {GOAL}  {offers}  head not checked (gh pr view "
+        "1 failed"
     )
     assert merge.startswith(unread), merge
     assert question2 == question, question2

@@ -3586,8 +3586,9 @@ def on_record(
     how to get it."""
     if kind == "owner":
         import inbox  # noqa: PLC0415
+        import start_lane  # noqa: PLC0415
 
-        where = repo or _here_repo()
+        where = repo or start_lane.repository(Refuse)
         answers, notes = inbox.merge_answers(lane, pr, where)
         unread = "".join(f" ({n})" for n in notes)
         return (
@@ -3610,21 +3611,6 @@ def on_record(
             "--parent), then rerun this merge once the director says it relayed it"
         ),
     )
-
-
-def _here_repo() -> str:
-    """OWNER/NAME of this directory's repo as gh names it (gh repo view), the one a merge with no
-    --repo reads and merges its PR in; refuses, nothing merged, when gh cannot say."""
-    fix = "check gh auth status, or pass --repo OWNER/NAME, then rerun; nothing merged"
-    out = tracker_calls.gh(["repo", "view", "--json", "nameWithOwner"], fix, err=Refuse)
-    try:
-        name = json.loads(out)["nameWithOwner"]
-    except (ValueError, KeyError, TypeError):
-        name = None
-    if not isinstance(name, str) or not re.fullmatch(r"[^/\s]+/[^/\s]+", name):
-        msg = f"gh repo view printed no nameWithOwner ({out[:100]!r}): {fix}"
-        raise Refuse(msg)
-    return name
 
 
 def relays_of(lane: str, pr: int) -> list[dict[str, object]]:

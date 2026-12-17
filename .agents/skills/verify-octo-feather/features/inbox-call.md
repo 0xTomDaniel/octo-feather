@@ -20,7 +20,7 @@ Drive criterion: `issue-lifecycle#acceptance-call-ask-replaced`
 
 - `octo-feather-spec-status call SPEC ...` the supervisor's spec call logged, raising its ask or notice (which: `octo-feather-spec-status --help`, call).
 - `octo-feather-inbox list` and `show ID` a call ask: its answers, the call and its spec text then.
-- `octo-feather-inbox answer ID approve` on a call ask whose spec text changed: refused, the ask withdrawn.
+- `octo-feather-inbox answer ID approve`, `answer ID --words TEXT` and `answer ID more-info` on a call ask whose spec text changed (what follows: [inbox#life-stale](../../../../docs/specs/inbox.spec.html#life-stale)).
 
 ## How to get to it (user POV)
 
@@ -40,12 +40,14 @@ The world, under `scratch/inbox-call/`: the inbox-notice drive's (features/inbox
 - **Weakens** (`weakens`). gh98's weakens call on acceptance-b, `drop b`: `inbox: ask gh98-1 is in the owner's inbox: lane gh98 logged a spec call that weakens criterion acceptance-b of x.spec.html: drop b`.
 - **Adds** (`adds`). gh96's adds call on acceptance-a: `inbox: ask gh96-1 is in the owner's inbox: ...adds criterion acceptance-a...`.
 - **Many** (`many-1` to `many-4`). gh94's four clarifying calls: the first three only logged; the fourth raises notice gh94-1, `lane gh94 made more than three spec calls: its fourth...`.
-- **List** (`list`). Three lines: gh98-1 and gh96-1 as `<id>  approval  <realcase>  waits: lane <lane>'s supervisor  blocks: <lane>  <age>  <title>  answers: approve, deny, more info`, then the notice gh94-1; nothing from gh95.
-- **Replaced** (`replaced`, `show-now`). acceptance-b's text changed to `B holds for one case.`: the list shows gh98-2 in gh98-1's place, same title and answers, no gh98-1; `show gh98-2` holds `  acceptance-b: B holds for one case.`.
+- **List** (`list`). Three lines: gh98-1 and gh96-1 as `<id>  approval  <realcase>  waits: lane <lane>'s supervisor  blocks: nothing  <age>  <title>  answers: approve, deny, more info`, then the notice gh94-1; nothing from gh95.
+- **Replaced** (`replaced`, `show-now`). acceptance-b's text changed to `B holds for one case, &lt;slug&gt;.`: the list shows gh98-2 in gh98-1's place, same title and answers, no gh98-1; `show gh98-2` holds `  acceptance-b: B holds for one case, <slug>.`.
 - **Changed** (`approve-changed`). The text changed again; the owner's `answer gh98-2 approve`: exit 1, `ask gh98-2: call changed since the ask (now ask gh98-3)`, `ask gh98-2 is withdrawn (changed), the answer not recorded`.
-- **List after** (`list-after`). gh98-3 in gh98-2's place.
+- **Words changed** (`words-changed`). The text changed again; the owner's `answer gh98-3 --words "why drop it?"`: exit 1, `ask gh98-3: call changed since the ask (now ask gh98-4)`, `ask gh98-3 is withdrawn (changed), the answer not recorded`.
+- **More info changed** (`more-info-changed`). Changed again; `answer gh98-4 more-info`: exit 1, the same for gh98-4, now gh98-5.
+- **List after** (`list-after`). gh98-5 in gh98-4's place, offering its answers.
 - **Side effects.** Every cwd stays empty and the kit's `git status` unchanged.
 
 ## Gotchas
 
-- The driving agent carries `PI_CODING_AGENT`: the owner's answer case unsets it, as `approve-changed` does, or it is refused as an agent's.
+- The driving agent carries `PI_CODING_AGENT`: the owner's cases unset it, as `approve-changed`, `words-changed` and `more-info-changed` do, or they are refused as an agent's.
