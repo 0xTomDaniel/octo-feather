@@ -12,20 +12,20 @@ SOURCE = "tests/gate/kit/lane_relay_carry.py"
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-resolution-carry", source=SOURCE)
-def test_relay_resolution_carry(case: Case) -> None:
+def test_owner_resolution_carry(case: Case) -> None:
     case(resolution_carry)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-resolution-refused", source=SOURCE)
-def test_relay_resolution_refused(case: Case) -> None:
+def test_owner_resolution_refused(case: Case) -> None:
     case(resolution_refused)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-repin", source=SOURCE)
-def test_relay_repin(case: Case) -> None:
+def test_owner_repin(case: Case) -> None:
     case(repin)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-lane-merge", source=SOURCE)
-def test_relay_lane_merge(case: Case) -> None:
+def test_owner_lane_merge(case: Case) -> None:
     case(lane_merge)

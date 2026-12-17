@@ -3558,7 +3558,7 @@ def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str
             ],
         )
     if full:
-        proof, why = merge_ask.relay_proof(s, full, oid)
+        proof, why = merge_ask.relay_proof(s, full, oid, by)
         if proof:
             print(  # noqa: T201
                 f"{kind} carried: {by} of PR #{pr} at {rh[:12]} carries to {oid[:12]}: {proof}",
@@ -3570,6 +3570,11 @@ def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str
                 flush=True,
             )
             return oid, ask("owner carried" if kind == "owner" else "relay carried", ref, proof)
+        if (
+            kind == "owner"
+        ):  # the owner answers the head given: his ask moves there (inbox #ask-life)
+            left = [f"{by} at {rh[:12]} does not carry: {w}" for w in why]
+            merge_ask.raise_owner_ask(s, a, left)
     raise Refuse(  # noqa: TRY003
         f"PR #{pr}: {by} on record allows head {rh[:12]}, the merge was given head {oid[:12]} "  # noqa: EM102
         f"({'; '.join(why)}): {stays}; its merge waits for {t.waits} ({block})"
@@ -4070,7 +4075,9 @@ merges only what its merge ask's tier, the owner's answer or the director's rela
            owner, `and no answer merge of the owner's is on record for it`; the director's order, naming each
            set-back PR, `and no relay of its merge is on record`) with the tier block (its form: merge-ask) and
            `PR #<n> stays open`; a record naming another head refuses naming the head it allows, the head given
-           and why it does not carry
+           and why it does not carry, each commit and condition; for a tier 3 ask it first raises the merge ask
+           at the head given in the owner's inbox (merge-ask's raise, its `inbox:` line; the reasons it does
+           not carry added to the ask's why), the open one at another head withdrawn, `replaced by <id>`
   merge    `gh pr merge PR --merge --match-head-commit <the PR's full head>`, printing `merged: PR #<n> at head
            <sha12> (lane <name>)`; a gh failure refuses, naming it. Once merged, the ask allowed went on is
            recorded, no gh call added: the post-merge record's `ask` (scripts/post_merge.py docstring), which
@@ -4095,7 +4102,9 @@ a merge`, nothing recorded. The open lane record whose `pr` is PR names the lane
 one line to $(octo-feather-state)/director.handoffs.jsonl, {"at", "kind": "relay", "lane", "pr", "head"} and
 "link" when given (stored, never required or checked), and prints `relayed: PR #<n> at head <sha12> (lane
 <name>)`. merge reads these lines (above) for an ask that waits for the director's order, never for a tier 3
-ask, whose record is the owner's own answer. Check class: declaration (docs/adr/0008). Exit 0 recorded; 1 refused or bad arguments.
+ask, whose record is the owner's own answer: merge proves that answer's carry itself, so a relay (with
+--approved or --owner-approved) has no purpose for a tier 3 ask; relay is for asks that wait for the
+director's order. Check class: declaration (docs/adr/0008). Exit 0 recorded; 1 refused or bad arguments.
 The approved head (issue 1416), printed `approved head: <sha12> (<source>)`: --approved SHA; else the head of
 the last relay of PR on record (director.handoffs.jsonl, above); else HEAD itself. (The post-merge record's ask,
 post_merge asked(), is written only once the PR merged: never a relay's source.) An approved head other than

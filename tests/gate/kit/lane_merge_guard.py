@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -46,6 +45,8 @@ from typing import TYPE_CHECKING, cast
 from herdr_messaging import ASSETS, agent
 from lane_review_resolution import TAPE as RESOLUTION_TAPE
 from lane_review_resolution import Lane, build
+from owner_answer import answered as answer_merge
+from owner_answer import raised as raise_ask
 from testkit import Scratch, kit, main, unroute
 
 if TYPE_CHECKING:
@@ -53,8 +54,6 @@ if TYPE_CHECKING:
 
 L = kit("octo-feather-lane")
 INBOX = kit("octo-feather-inbox")
-# What an agent's pane declares (herdr-spawn, Pi): unset for the owner's terminal.
-OWNER_UNSET = ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT", "PI_CODING_AGENT", "HERDR_PANE_ID")
 HERE = Path(__file__).parent / "testkit" / "recordings"
 TAPES = HERE / "merge-guard-1266.json"
 REPO = "0xTomDaniel/octo-feather-realcase"
@@ -150,27 +149,10 @@ class World:
         return [x for x in self.s.gh.log() if x.startswith("pr merge")]
 
     def raised(self, head: str, repo: str = REPO) -> str:
-        """The lane's tier 3 merge ask for its PR at HEAD in REPO, open in the owner's inbox: its
-        `raised` line as merge-ask records it (scripts/inbox.py raise_merge). The ask's id."""
-        aid = f"{self.lane}-1"
-        ask: dict[str, object] = {"at": "2026-11-24T00:00:00Z", "kind": "gate", "gate": "merge"}
-        ask["ask"] = aid
-        ask |= {"event": "raised", "answer": "", "by": "kit"}
-        ask["fields"] = {
-            "kind": "approval",
-            "from": {"factory": repo, "waits": self.lane},
-            "blocks": [self.lane],
-            "valid_for": {"pr": self.pr, "head": head, "repo": repo},
-            "title": f"merge PR #{self.pr}: g",
-            "why": [FAILED.removeprefix("- ")],
-            "evidence": [f"https://github.com/{repo}/pull/{self.pr}"],
-            "expected": {"choices": ["merge", "send back", "more info"]},
-            "raised_at": "2026-11-24T00:00:00Z",
-        }
-        ask["effects"] = {"tracker": "github-issues", "issue": str(self.issue), "repo": repo}
-        log = self.st / "lanes" / f"{self.lane}.handoffs.jsonl"
-        log.write_text(json.dumps(ask) + "\n")
-        return aid
+        """The lane's tier 3 merge ask for its PR at HEAD in REPO, open in the owner's inbox
+        (owner_answer.py raised). The ask's id."""
+        why = FAILED.removeprefix("- ")
+        return raise_ask(self.st, self.lane, self.pr, self.issue, head, repo, why)
 
     def shown(self, aid: str) -> str:
         """`octo-feather-inbox show AID`'s first line (the ask's kind and state), read from the
@@ -179,26 +161,10 @@ class World:
         return r.out.splitlines()[0]
 
     def answered(self, head: str, repo: str = REPO) -> str:
-        """The lane's tier 3 merge ask for its PR at HEAD in REPO raised (raised), then answered
-        merge by the owner with `octo-feather-inbox answer` in his terminal (no agent declared),
-        the PR then at HEAD: gh answering from its store (the PR's head, the lane's issue the
-        answer comments on), then the scenario's tape again, its call count afresh. The ask's
-        id."""
-        aid, gh = self.raised(head, repo), self.s.gh
-        tape = (gh.dir / "tape.json").read_text()
-        (gh.dir / "tape.json").unlink()
-        gh.put(self.pr, {"headRefOid": head})
-        gh.store(f"repos/{repo}/issue/{self.issue}.json", {"number": self.issue, "state": "OPEN"})
-        owner = {k: v for k, v in self.s.env.items() if k not in OWNER_UNSET}
-        r = subprocess.run(
-            [INBOX, "answer", aid, "merge"], capture_output=True, text=True, env=owner, check=False
-        )
-        sys.stdout.write(f"$ octo-feather-inbox answer {aid} merge  # exit {r.returncode}\n")
-        sys.stdout.write(f"{r.stdout}\n{r.stderr}\n")
-        assert r.stdout.startswith(f"inbox: answer to {aid} recorded: merge"), r
-        (gh.dir / "tape.json").write_text(tape)
-        (gh.dir / "log").write_text("")
-        return aid
+        """The lane's tier 3 merge ask for its PR at HEAD in REPO raised, then answered merge by the
+        owner with `octo-feather-inbox answer` (owner_answer.py answered). The ask's id."""
+        why = FAILED.removeprefix("- ")
+        return answer_merge(self.s, self.st, self.lane, self.pr, self.issue, head, repo, why)
 
 
 def stays_open(w: World, r: Ran) -> None:

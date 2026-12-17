@@ -3755,26 +3755,26 @@ def drive_merge_tiers(f: Feature) -> None:
         f.pre = []
         f.obs(name, "gh-merges", "".join(x + "\n" for x in (store / "log").read_text().splitlines() if x.startswith("pr merge")))
 
-    def raised(st: Path, head: str) -> str:
-        """Lane gh1255-1266-owner's tier 3 merge ask for its PR #36 at HEAD, open in the owner's inbox: its `raised`
-        line as merge-ask records it (scripts/inbox.py raise_merge). The ask's id."""
-        lane, pr, issue = "owner", 36, 32
-        aid, at = f"gh1255-1266-{lane}-1", "2026-11-24T00:00:00Z"
-        fields = {"kind": "approval", "from": {"factory": REALCASE, "waits": f"gh1255-1266-{lane}"},
-                  "blocks": [f"gh1255-1266-{lane}"], "valid_for": {"pr": pr, "head": head, "repo": REALCASE},
+    def raised(st: Path, head: str, lane: str = "gh1255-1266-owner", pr: int = 36, issue: int = 32) -> str:
+        """LANE's tier 3 merge ask for its PR at HEAD (parent ISSUE), open in the owner's inbox: its `raised` line as
+        merge-ask records it (scripts/inbox.py raise_merge). The ask's id."""
+        aid, at = f"{lane}-1", "2026-11-24T00:00:00Z"
+        fields = {"kind": "approval", "from": {"factory": REALCASE, "waits": lane},
+                  "blocks": [lane], "valid_for": {"pr": pr, "head": head, "repo": REALCASE},
                   "title": f"merge PR #{pr}: g", "why": ["failed criterion demo#acceptance-c"],
                   "evidence": [f"https://github.com/{REALCASE}/pull/{pr}"],
                   "expected": {"choices": ["merge", "send back", "more info"]}, "raised_at": at}
         line = {"at": at, "kind": "gate", "gate": "merge", "ask": aid, "event": "raised", "answer": "", "by": "kit",
                 "fields": fields, "effects": {"tracker": "github-issues", "issue": str(issue), "repo": REALCASE}}
-        (st / "lanes" / f"gh1255-1266-{lane}.handoffs.jsonl").write_text(json.dumps(line) + "\n")
+        (st / "lanes" / f"{lane}.handoffs.jsonl").write_text(json.dumps(line) + "\n")
         return aid
 
-    def answered(name: str, st: Path, env: dict[str, str], head: str) -> str:
+    def answered(name: str, st: Path, env: dict[str, str], head: str,  # noqa: PLR0913, PLR0917  the ask's facts
+                 lane: str = "gh1255-1266-owner", pr: int = 36, issue: int = 32) -> str:
         """The ask `raised` records for HEAD answered merge by the owner in his terminal, case NAME
-        (`octo-feather-inbox answer <ask> merge`, no agent variable), gh answering from its store (PR #36 at HEAD, the
-        lane's issue #32 the answer comments on), no tape. The ask's id; the next tape follows."""
-        aid, pr, issue = raised(st, head), 36, 32
+        (`octo-feather-inbox answer <ask> merge`, no agent variable), gh answering from its store (PR at HEAD, the
+        lane's ISSUE the answer comments on), no tape. The ask's id; the next tape follows."""
+        aid = raised(st, head, lane, pr, issue)
         (store / "tape.json").unlink(missing_ok=True)
         (store / "log").write_text("")
         (store / "pr").mkdir(exist_ok=True)
@@ -3907,94 +3907,135 @@ def drive_merge_tiers(f: Feature) -> None:
     f.check("relay-carried", lambda c: c.code == 0 and f"approved head: {fix[:12]} (--approved), carried: " in c.out
             and f"clean merge of main {m2[:12]}: lane hunks identical" in json.loads(c.o["relays"].splitlines()[-1])["proof"])
 
-    qc_status_cases(f, sc, rec, base, store, lane_cmd, relays)
+    qc_status_cases(f, sc, rec, base, store, lane_cmd, answered)
     digest_cases(f, sc, rec, base, store, git, lane_cmd)
     f.env, f.pre = {}, []
     say(f"merge-tiers evidence: {f.d}")
 
 
 def qc_status_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store: Path,  # noqa: PLR0913, PLR0917
-                    lane_cmd: Callable[..., None], relays: Callable[[Path], str]) -> None:
-    """The relay's carry across qc's status-only commits (#1466, issue-lifecycle#acceptance-merge-guard-qc-status) on
-    the realcase's scratch PR #63 as recorded (tests/gate/kit/lane_relay_qc_status.py's world, its docstring): the
-    lane's commits rebuilt byte for byte, so each head is the recorded one, the director relaying at each later head
-    naming the approved head H, gh's tape the recording's group for that head (relay-qc-status-1466.json)."""
-    status, repo = "docs/specs/demo.status.json", "0xTomDaniel/octo-feather-realcase"
-    w = sc / "world-qc-status"
-    r, st = w / "repo", w / "state" / "octo-feather"
+                    lane_cmd: Callable[..., None], answered: Callable[..., str]) -> None:
+    """The owner's answer carried across qc's status-only commits (#1466, #1790,
+    issue-lifecycle#acceptance-merge-guard-qc-status) by `merge` on the realcase's scratch PR #101 as recorded
+    (tests/gate/kit/lane_relay_qc_status.py's world, its docstring): the lane's commits rebuilt byte for byte, so each
+    head is the recorded one, origin the recording's bundle (GitHub's merge commit), the owner's answer merge at H, qc's
+    status commit, on record; the supervisor merging at each later head, gh's tape the recording's group for that head
+    (owner-qc-status-1466.json)."""
+    status, repo, pr, lane = "docs/specs/demo.status.json", "0xTomDaniel/octo-feather-realcase", 101, "gh1466"
     genv = base | {f"GIT_{who}_DATE": "2026-12-04T00:00:00Z" for who in ("AUTHOR", "COMMITTER")}
-
-    def git(*args: str) -> str:
-        return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True,
-                              env=case_env(genv)).stdout.strip()
+    tapes = json.loads((rec / "owner-qc-status-1466.json").read_text())
 
     def spec_status(s: str) -> str:
         return ('{"spec": "demo.spec.html", "accepted_commit": "0123abc", "criteria": {"acceptance-a": '
                 f'{{"status": "{s}", "pr": null}}}}}}\n')
 
-    def commit(msg: str, files: dict[str, str]) -> str:
-        for rel, text in files.items():
-            (r / rel).parent.mkdir(parents=True, exist_ok=True)
-            (r / rel).write_text(text)
-        git("add", "-A")
-        git("commit", "-q", "-m", msg)
-        return git("rev-parse", "HEAD")
-
-    def more(rel: str, text: str) -> str:
-        return (r / rel).read_text() + text
-
     def qc_line(judged: str) -> str:
         return f"qc: built acceptance-a (judged {judged[:12]})"
 
-    subprocess.run(["git", "init", "-q", "-b", "gh1458-1466-base", str(r)], check=True, capture_output=True)
-    app = "".join(f"{i}\n" for i in range(1, 21))
-    commit("base", {"app.py": app, "notes.txt": "notes\n", status: spec_status("planned")})
-    b = git("rev-parse", "HEAD")
-    b2 = commit("main: notes", {"notes.txt": more("notes.txt", "main\n")})
-    git("checkout", "-q", "-b", "gh1458-1466-lane", b)
-    j = commit("feat: x", {"app.py": "one\n" + app.split("\n", 1)[1]})
-    h = commit(qc_line(j), {status: spec_status("built")})
-    git("merge", "-q", "--no-ff", "-m", "Merge gh1458-1466-base into the lane", b2)
-    m = git("rev-parse", "HEAD")
-    q = commit(qc_line(m), {status: more(status, "\n")})
-    s = commit("chore: tidy status", {status: more(status, "\n")})
-    git("checkout", "-q", "--detach", q)
-    x = commit(qc_line(q), {status: more(status, "\n"), "app.py": more("app.py", "x\n")})
-    git("update-ref", "refs/remotes/origin/gh1458-1466-base", b2)
-    (st / "lanes").mkdir(parents=True)
-    (st / "lanes" / "gh1466.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{repo}"\nissue = "gh1466"\n'
-                                             'pr = 63\ngoal = "g"\nstarted_at = "2026-12-04T00:00:00Z"\n')
-    (st / "director.toml").write_text('pane = "zd1:p1"\n')
-    (w / "herdr").mkdir()
-    (w / "herdr" / "agents.json").write_text("{}")
-    env = base | {"XDG_STATE_HOME": str(w / "state"), "OCTO_FEATHER_QC_DIR": str(w / "qc"), "FAKE_HERDR": str(w / "herdr")}
-    tapes = json.loads((rec / "relay-qc-status-1466.json").read_text())
-    hh, mm, qq = h[:12], m[:12], q[:12]
-    for name, key, head in (("relay-qc-carried", "q", q), ("relay-qc-other-message", "s", s),
-                            ("relay-qc-other-path", "x", x)):
-        git("checkout", "-q", "--detach", head)
+    def world(key: str) -> tuple[Path, Path, dict[str, str], dict[str, str]]:
+        """A fresh world: (the lane worktree, the state dir, the env, {name: sha})."""
+        w = sc / f"world-qc-{key}"
+        r, wt, st = w / "repo", w / "wt", w / "state" / "octo-feather"
+
+        def git(*args: str) -> str:
+            return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True,
+                                  env=case_env(genv)).stdout.strip()
+
+        def commit(msg: str, files: dict[str, str]) -> str:
+            for rel, text in files.items():
+                (r / rel).parent.mkdir(parents=True, exist_ok=True)
+                (r / rel).write_text(text)
+            git("add", "-A")
+            git("commit", "-q", "-m", msg)
+            return git("rev-parse", "HEAD")
+
+        def more(rel: str, text: str) -> str:
+            return (r / rel).read_text() + text
+
+        subprocess.run(["git", "init", "-q", "-b", "gh1458-1466-base", str(r)], check=True, capture_output=True)
+        app = "".join(f"{i}\n" for i in range(1, 21))
+        h = {"b": commit("base", {"app.py": app, "notes.txt": "notes\n", status: spec_status("planned")})}
+        h["b2"] = commit("main: notes", {"notes.txt": more("notes.txt", "main\n")})
+        git("checkout", "-q", "-b", "gh1458-1466-lane", h["b"])
+        h["j"] = commit("feat: x", {"app.py": "one\n" + app.split("\n", 1)[1]})
+        h["h"] = commit(qc_line(h["j"]), {status: spec_status("built")})
+        git("merge", "-q", "--no-ff", "-m", "Merge gh1458-1466-base into the lane", h["b2"])
+        h["m"] = git("rev-parse", "HEAD")
+        h["q"] = commit(qc_line(h["m"]), {status: more(status, "\n")})
+        h["s"] = commit("chore: tidy status", {status: more(status, "\n")})
+        git("checkout", "-q", "--detach", h["q"])
+        h["x"] = commit(qc_line(h["q"]), {status: more(status, "\n"), "app.py": more("app.py", "x\n")})
+        git("checkout", "-q", "--detach", h["q"])
+        h["f"] = commit("fix: app's last line", {"app.py": more("app.py", "fixed\n")})
+        git("remote", "add", "origin", str(rec / "owner-qc-status-1466.bundle"))
+        git("fetch", "-q", "origin")
+        git("update-ref", "refs/remotes/origin/gh1458-1466-base", h["b2"])
+        git("checkout", "-q", "gh1458-1466-base")
+        git("worktree", "add", "-q", "-B", "gh1458-1466-lane", str(wt), h["h"])
+        (st / "lanes").mkdir(parents=True)
+        (st / "lanes" / f"{lane}.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{repo}"\nissue = "gh100"\n'
+                                                 f'pr = {pr}\ngoal = "g"\nstarted_at = "2026-12-04T00:00:00Z"\n')
+        (st / "director.toml").write_text('pane = "zd1:p1"\n')
+        (w / "herdr").mkdir()
+        (w / "herdr" / "agents.json").write_text(json.dumps({"zs1:p1": {
+            "name": lane, "pane_id": "zs1:p1", "workspace_id": "zs1", "tab_id": "zs1:t1", "agent_status": "idle",
+            "ready_at": 0}}))
+        ki = w / "kit"
+        for argv in (["git", "init", "-q", "-b", "main", str(ki)],
+                     ["git", "-C", str(ki), "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather.git"],
+                     ["git", "-C", str(ki), "commit", "-q", "--allow-empty", "-m", "kit"]):
+            subprocess.run(argv, check=True, capture_output=True, env=case_env(genv))
+        env = genv | {"XDG_STATE_HOME": str(w / "state"), "OCTO_FEATHER_QC_DIR": str(w / "qc"),
+                      "OCTO_FEATHER_KIT_INSTALL": str(ki), "FAKE_HERDR": str(w / "herdr"),
+                      "OCTO_FEATHER_CI_INTERVAL": "0"}
+        return wt, st, env, h
+
+    def merge(name: str, wt: Path, env: dict[str, str], key: str, head: str) -> None:
+        subprocess.run(["git", "-C", str(wt), "checkout", "-q", "-B", "gh1458-1466-lane", head], check=True,
+                       capture_output=True)
         (store / "tape.json").write_text(json.dumps(tapes[key]))
         (store / "log").write_text("")
-        lane_cmd(name, r, env, "zd1:p1", "relay", "63", head, "--approved", h)
-        f.obs(name, "relays", relays(st))
-        f.obs(name, "gh-calls", (store / "log").read_text())
+        lane_cmd(name, wt, env, "zs1:p1", "merge", str(pr), head, "--repo", repo)
         # The rebuilt head is the recorded one: the tape's PR read answers that head.
         f.obs(name, "tape-head", "".join(json.loads(t["out"])["headRefOid"] + "\n" for t in tapes[key]
-                                         if t["request"].startswith("pr view ")))
+                                         if t["request"].startswith("pr view ") and "state,headRefOid -R" in t["request"]))
         f.obs(name, "head", head + "\n")
-    f.obs("relay-qc-carried", "heads", f"H {h}\nM {m}\nQ {q}\nS {s}\nX {x}\n")
-    f.check("relay-qc-carried", lambda c: c.o["tape-head"] == c.o["head"] and c.code == 0 and any(
-        ln.startswith(f"approved head: {hh} (--approved), carried: {hh} to {qq}: ")
-        and f"qc status commits {qq} change only {status}" in ln and f"clean merge of main {mm}: lane hunks identical" in ln
-        for ln in c.out.splitlines()) and [(y["head"], y["approved"]) for y in map(json.loads, c.o["relays"].splitlines())]
-        == [(q, h)] and f"qc status commits {qq} " in json.loads(c.o["relays"])["proof"]
-        and f"clean merge of main {mm}" in json.loads(c.o["relays"])["proof"])
-    for name, bad, subject, why in (("relay-qc-other-message", s, "chore: tidy status", ""),
-                                    ("relay-qc-other-path", x, qc_line(q), "changes app.py, not only the status file")):
-        f.check(name, lambda c, b=bad[:12], sub=subject, y=why: c.o["tape-head"] == c.o["head"] and c.code == 1
-                and f"PR #63 at {b}: the approval of {hh} (--approved) does not carry" in c.err
-                and f"commit {b} {sub!r} after the relayed head {hh}" in c.err and f"  {b} commit {sub!r}: " in c.err
-                and y in c.err and len(c.o["relays"].splitlines()) == 1)
+
+    def refused(c: Case, aid: str, h: str, bad: str, subject: str) -> bool:
+        return (c.o["tape-head"] == c.o["head"] and c.code == 1 and c.o["gh-merges"] == ""
+                and f"the owner's answer merge (ask {aid}) on record allows head {h[:12]}, the merge was given head "
+                f"{bad[:12]}" in c.err and f"commit {bad[:12]} {subject!r} after the approved head {h[:12]}" in c.err
+                and f"nothing merged, PR #{pr} stays open; its merge waits for the owner" in c.err
+                and f"(PR #{pr} at {bad[:12]}) is in the owner's inbox" in c.err)
+
+    # The demo's refusal: a fix commit F after Q, the ask then at F in the owner's inbox.
+    wt, st, env, h = world("fix")
+    aid = answered("qc-answer-fix", st, env, h["h"], lane, pr, 100)
+    merge("qc-fix-refused", wt, env, "f", h["f"])
+    f.check("qc-fix-refused", lambda c: refused(c, aid, h["h"], h["f"], "fix: app's last line"))
+    f.env, f.pre = env, []
+    f.run("qc-fix-listed", "octo-feather-inbox", "list")
+    f.check("qc-fix-listed", lambda c: c.code == 0 and len([x for x in c.out.splitlines() if x.startswith(f"{lane}-2 ")])
+            == 1 and "head moved" not in c.out and "head not checked" not in c.out)
+    f.run("qc-fix-shown", "octo-feather-inbox", "show", f"{lane}-2")
+    f.check("qc-fix-shown", lambda c: c.code == 0 and c.out.splitlines()[0] == f"ask {lane}-2: approval, open"
+            and f"asked about: PR #{pr} at head {h['f']} ({repo})" in c.out)
+
+    wt, st, env, h = world("status")
+    aid = answered("qc-answer", st, env, h["h"], lane, pr, 100)
+    for name, key, subject, why in (("qc-other-message", "s", "chore: tidy status", ""),
+                                    ("qc-other-path", "x", qc_line(h["q"]), "changes app.py, not only the status file")):
+        merge(name, wt, env, key, h[key])
+        f.check(name, lambda c, k=key, sub=subject, y=why: refused(c, aid, h["h"], h[k], sub) and y in c.err)
+    merge("qc-carried", wt, env, "q", h["q"])
+    f.obs("qc-carried", "heads", "".join(f"{k.upper()} {h[k]}\n" for k in ("h", "m", "q", "s", "x", "f")))
+    hh, mm, qq = h["h"][:12], h["m"][:12], h["q"][:12]
+    f.check("qc-carried", lambda c: c.o["tape-head"] == c.o["head"] and c.code == 0
+            and c.o["gh-merges"] == f"pr merge {pr} --merge --match-head-commit {h['q']} -R {repo}\n"
+            and f"merged: PR #{pr} at head {qq} (lane {lane})" in c.out.splitlines() and any(
+                ln.startswith(f"owner carried: the owner's answer merge (ask {aid}) of PR #{pr} at {hh} carries to {qq}: ")
+                and f"qc status commits {qq} change only {status}" in ln
+                and f"clean merge of main {mm}: lane hunks identical" in ln for ln in c.out.splitlines()))
 
 
 def digest_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store: Path,  # noqa: PLR0913, PLR0917
