@@ -6,8 +6,8 @@
     "acceptance-inbox-lists": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115859Z-7f6b9038",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133538Z-d3f558a8",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_merge_ask.py"
       ]
@@ -15,8 +15,8 @@
     "acceptance-inbox-empty": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115859Z-de61156d",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133539Z-314255db",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_question.py"
       ]
@@ -24,8 +24,8 @@
     "acceptance-ask-shown": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115900Z-647fc41f",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133539Z-8658cac5",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_merge_ask.py"
       ]
@@ -33,8 +33,8 @@
     "acceptance-answer-choice": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115900Z-db012fd4",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133539Z-d69aa6f7",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_merge_ask.py"
       ]
@@ -42,8 +42,8 @@
     "acceptance-answer-comment": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115901Z-41a4eba7",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133540Z-35908609",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_merge_ask.py"
       ]
@@ -51,8 +51,8 @@
     "acceptance-answer-unreached": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115901Z-9a340080",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133540Z-88ff30d1",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_merge_ask.py"
       ]
@@ -60,8 +60,8 @@
     "acceptance-answer-stale": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115902Z-0ba54f28",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133540Z-dabc73c7",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_stale.py"
       ]
@@ -69,8 +69,8 @@
     "acceptance-stale-not-listed": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115902Z-65d142d2",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133541Z-372de982",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_stale.py"
       ]
@@ -78,8 +78,8 @@
     "acceptance-answer-twice": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115902Z-c832064f",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133541Z-86f19ba9",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_merge_ask.py"
       ]
@@ -87,8 +87,8 @@
     "acceptance-ask-replaced": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115903Z-31063d32",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133541Z-d941ccac",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_stale.py"
       ]
@@ -96,8 +96,8 @@
     "acceptance-more-info": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115903Z-85000770",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133542Z-355418f5",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_words.py"
       ]
@@ -105,8 +105,8 @@
     "acceptance-more-info-explained": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115903Z-df734b20",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133542Z-841a25c2",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_words.py"
       ]
@@ -114,8 +114,8 @@
     "acceptance-words-read": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115904Z-3bbf3a1f",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133542Z-d18e5b91",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_words.py"
       ]
@@ -123,8 +123,8 @@
     "acceptance-words-chat": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115904Z-9ac4c964",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133543Z-3a181f39",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_ruling.py"
       ]
@@ -132,8 +132,8 @@
     "acceptance-words-question": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115904Z-eb682f9a",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133543Z-99b3e448",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_words.py"
       ]
@@ -141,8 +141,8 @@
     "acceptance-question-answered": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115905Z-51bb13bb",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133543Z-ef8c14dc",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_question.py"
       ]
@@ -150,8 +150,8 @@
     "acceptance-agent-refused": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115905Z-a3dd415f",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133544Z-4aa57700",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_question.py"
       ]
@@ -159,8 +159,8 @@
     "acceptance-review-link": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115906Z-018c2802",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133544Z-9bcdb716",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_review.py"
       ]
@@ -168,8 +168,8 @@
     "acceptance-director-question": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115906Z-5e8795e7",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133544Z-ee8f1916",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_question.py"
       ]
@@ -177,8 +177,8 @@
     "acceptance-director-told": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115906Z-c1daf2a5",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133545Z-5f98a907",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_merge_ask.py"
       ]
@@ -186,8 +186,8 @@
     "acceptance-notice-listed": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115851Z-1b26126f",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133531Z-164ddb09",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_notice.py"
       ]
@@ -195,8 +195,8 @@
     "acceptance-notice-dismissed": {
       "status": "built",
       "pr": 1680,
-      "record": "20261217T115907Z-2ef703c1",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133545Z-bc61352b",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/inbox_notice.py"
       ]

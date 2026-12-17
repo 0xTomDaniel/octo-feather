@@ -6,8 +6,8 @@
     "acceptance-spend-bench": {
       "status": "built",
       "pr": 1720,
-      "record": "20261217T120008Z-2ad93373",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133646Z-78ec2b9e",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/qa-bench.sh"
       ]
@@ -15,8 +15,8 @@
     "acceptance-spend-judge": {
       "status": "built",
       "pr": 1720,
-      "record": "20261217T120008Z-8ac105f1",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133646Z-dde984e5",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/lane_judge.py"
       ]
@@ -24,8 +24,8 @@
     "acceptance-spend-reconcile": {
       "status": "built",
       "pr": 1720,
-      "record": "20261217T120008Z-e9197ccf",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133647Z-37264cfe",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/lane_spend.py"
       ]
@@ -33,8 +33,8 @@
     "acceptance-spend-agents": {
       "status": "built",
       "pr": 1720,
-      "record": "20261217T120009Z-4a1c5c9c",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133647Z-83656f06",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/lane_spend.py"
       ]

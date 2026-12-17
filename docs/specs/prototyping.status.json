@@ -36,8 +36,8 @@
     "acceptance-spec-pr-artifacts": {
       "status": "built",
       "pr": 1475,
-      "record": "20261217T115946Z-07d00cdc",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133626Z-671943fb",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/owner_field.py",
         "tests/gate/kit/spec_pr.py"
@@ -82,8 +82,8 @@
     "acceptance-qc-compare": {
       "status": "built",
       "pr": 1501,
-      "record": "20261217T115946Z-5e1969f4",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133626Z-c34d58bf",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/qc_prototype_compare.py"
       ]
@@ -91,8 +91,8 @@
     "acceptance-qc-compare-within": {
       "status": "built",
       "pr": 1501,
-      "record": "20261217T115946Z-b7b1fae4",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133627Z-2254a911",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/qc_prototype_compare.py"
       ]
@@ -100,8 +100,8 @@
     "acceptance-interface-call": {
       "status": "built",
       "pr": 1501,
-      "record": "20261217T115947Z-22b444ea",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133627Z-8e5efdc8",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/prototype_call.py"
       ]
@@ -125,8 +125,8 @@
     "acceptance-findings-in-spec": {
       "status": "built",
       "pr": 1447,
-      "record": "20261217T115947Z-8c1e5f50",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133627Z-edd37cad",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/qa-ran-prototype.sh"
       ]
@@ -166,8 +166,8 @@
     "acceptance-build-context": {
       "status": "built",
       "pr": 1475,
-      "record": "20261217T115947Z-dc520709",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133628Z-59269ef6",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]

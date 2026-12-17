@@ -6,8 +6,8 @@
     "acceptance-fresh-green": {
       "status": "built",
       "pr": 1727,
-      "record": "20261217T120009Z-a91bf170",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133647Z-d53548d0",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -16,8 +16,8 @@
     "acceptance-type-error": {
       "status": "built",
       "pr": 1743,
-      "record": "20261217T120010Z-27b756fe",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133648Z-40ed0100",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -26,8 +26,8 @@
     "acceptance-layer-break": {
       "status": "built",
       "pr": 1743,
-      "record": "20261217T120010Z-a9af7ae6",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133648Z-9a3430c0",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -36,8 +36,8 @@
     "acceptance-cli-json": {
       "status": "built",
       "pr": 1727,
-      "record": "20261217T120011Z-13e1c8f4",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133649Z-02e44f1b",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -46,8 +46,8 @@
     "acceptance-same-gate": {
       "status": "built",
       "pr": 608,
-      "record": "20261217T121438Z-75d85e34",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T134652Z-b4149785",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": []
     },
     "acceptance-target-agents-md": {
@@ -62,8 +62,8 @@
     "acceptance-starter-verify": {
       "status": "built",
       "pr": 1743,
-      "record": "20261217T120011Z-76d087e9",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T133649Z-63e9f7d3",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": [
         "tests/gate/kit/template_languages.py",
         "tests/gate/kit/template_languages_typescript.py"
@@ -72,36 +72,36 @@
     "acceptance-fresh-fast": {
       "status": "built",
       "pr": 546,
-      "record": "20261217T121439Z-b3e2f48e",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T134653Z-e9d4012f",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": []
     },
     "acceptance-test-kinds": {
       "status": "built",
       "pr": 546,
-      "record": "20261217T121440Z-e7a5519c",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T134655Z-3e49313f",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": []
     },
     "acceptance-shared-fixture": {
       "status": "built",
       "pr": 546,
-      "record": "20261217T121442Z-3e869e23",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T134656Z-87d2f9b2",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": []
     },
     "acceptance-starter-acceptance-test": {
       "status": "built",
       "pr": 546,
-      "record": "20261217T121443Z-8828d514",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T134657Z-c7c2abc5",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": []
     },
     "acceptance-edge-rejects": {
       "status": "built",
       "pr": 899,
-      "record": "20261217T121444Z-d4daf5c2",
-      "commit": "326c019e89438a496db657b69fbb53394176063d",
+      "record": "20261217T134659Z-2d3bcd03",
+      "commit": "a6842508e087ce2d72f6e5c2537e2c9cdb923cb9",
       "tests": []
     }
   }
