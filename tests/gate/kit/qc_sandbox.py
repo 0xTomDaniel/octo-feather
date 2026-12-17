@@ -15,7 +15,9 @@ naming a tree find could not read (vanished); a merge remake holding the octo-st
 mid-run in the same worktree (git's `.merge_file_*` beside it) leaves the clean proof passing
 (merge_remake); a Node CLI silent on stderr in a user's shell is silent under the sandbox too,
 its fetch still through srt's proxy (node_stderr); a Pi entry listed by the sandbox and gone
-before bwrap binds it keeps no run from starting, Pi's other entries still read (pi_entry_gone)."""
+before bwrap binds it keeps no run from starting, Pi's other entries still read (pi_entry_gone); a
+git worktree made under HOME's src while a run that is no eval is held after its setup is
+unreadable in it, its proof passing (midrun)."""
 
 from __future__ import annotations
 
@@ -34,7 +36,7 @@ import threading
 import time
 from pathlib import Path
 
-from testkit import ROOT, Scratch, asked, kit, main, tool_homes
+from testkit import ROOT, Scratch, asked, held_at_stat, kit, main, tool_homes
 
 SRT = "qc sandbox: ok   judge runs in the srt sandbox (@anthropic-ai/sandbox-runtime "
 
@@ -581,6 +583,40 @@ def pi_entry_gone(s: Scratch) -> None:
     assert ran.out == "inner-ran\npi-settings", (ran.out, ran.err)
 
 
+def midrun(s: Scratch) -> None:
+    """A run that is no eval (by hand, a gate item's or `just qc`'s mode), its worktree in HOME's
+    src, held after its setup (held_at_stat) while the test makes a git worktree of another repo
+    beside it (as a lane start makes one under ~/src, #1785): the judge cannot read that
+    worktree's file, and the proof passes, naming HOME's src masked whole with only the worktree
+    bound back on it."""
+    r = s.home / "src" / "repo"
+    r.mkdir(parents=True)
+    s.git(r, "init", "-q", "-b", "main")
+    (r / "README").write_text("x\n")
+    s.git(r, "add", "-A")
+    s.git(r, "commit", "-qm", "init")
+    (s.home / ".config" / "herdr").mkdir(parents=True)
+    peer = s.root / "peer"
+    peer.mkdir()
+    s.git(peer, "init", "-q", "-b", "main")
+    (peer / "f").write_text("MIDRUN-SECRET\n")
+    s.git(peer, "add", "-A")
+    s.git(peer, "commit", "-qm", "init")
+    wt = s.home / "src" / "midrun-wt"
+    cmd = [kit("octo-feather-qc-sandbox"), "--", "sh", "-c", f'cat "{wt}/f"; echo "cat $?"']
+    ran = held_at_stat(
+        s, cmd, lambda: s.git(peer, "worktree", "add", "-q", str(wt)), cwd=r, env=tool_homes()
+    )
+    sys.stdout.write(f"a worktree made under HOME's src mid-run: exit {ran.rc}\n{ran.out}{ran.err}")
+    assert (wt / "f").is_file(), "the worktree was not made"
+    assert ran.rc == 0, ran
+    assert "MIDRUN-SECRET" not in ran.out + ran.err, ran
+    assert re.fullmatch(r"cat [1-9]\d*\n", ran.out), ran
+    assert "qc sandbox: FAIL" not in ran.err, ran.err
+    assert "qc sandbox: ok   home folders masked whole: 1, " in ran.err, ran.err
+    assert f": {s.home}/src [repo]\n" in ran.err, ran.err
+
+
 class _Ok(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self.send_response(200)
@@ -631,4 +667,5 @@ if __name__ == "__main__":
         merge_remake,
         node_stderr,
         pi_entry_gone,
+        midrun,
     )
