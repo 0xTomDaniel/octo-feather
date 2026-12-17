@@ -155,10 +155,11 @@ class World:
         return raise_ask(self.st, self.lane, self.pr, self.issue, head, repo, why)
 
     def shown(self, aid: str) -> str:
-        """`octo-feather-inbox show AID`'s first line (the ask's kind and state), read from the
-        record alone."""
-        r = self.s.run([INBOX, "show", aid])
-        return r.out.splitlines()[0]
+        """`octo-feather-inbox show AID`'s refusal: show reads the PR's head first
+        (scripts/inbox.py, _holds) and the scenario's tape holds no such read, so it is refused,
+        naming the ask's state (still open, or withdrawn)."""
+        r = self.s.run([INBOX, "show", aid], want=1)
+        return r.err
 
     def answered(self, head: str, repo: str = REPO) -> str:
         """The lane's tier 3 merge ask for its PR at HEAD in REPO raised, then answered merge by the
@@ -202,7 +203,7 @@ def owner(s: Scratch) -> None:
     assert NO_ANSWER in r.err, r.err
     assert f"(Tier: 3; {FAILED}; Waits for: the owner)" in r.err, r.err
     stays_open(w, r)
-    assert w.shown(aid) == f"ask {aid}: approval, open", w.shown(aid)
+    assert f"; ask {aid} is still open, nothing shown" in w.shown(aid), w.shown(aid)
 
 
 OTHER = "0xTomDaniel/octo-feather-realcase-fork"  # a repo with its own PR #36, never read here
@@ -233,7 +234,7 @@ def ruling_other_repo(s: Scratch) -> None:
     ), r.err
     assert "no comment posted" in r.err, r.err
     assert not s.gh.log(), s.gh.log()
-    assert w.shown(aid) == f"ask {aid}: approval, open", w.shown(aid)
+    assert f"; ask {aid} is still open, nothing shown" in w.shown(aid), w.shown(aid)
     r = w.merge(1)
     assert NO_ANSWER in r.err, r.err
     stays_open(w, r)

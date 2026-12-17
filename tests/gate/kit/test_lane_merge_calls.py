@@ -8,6 +8,7 @@ import pytest
 from lane_merge_calls import (
     call_added,
     call_approval_comment_alone,
+    call_approval_other_spec,
     call_approved_changed,
     call_approved_text,
     call_approved_tier,
@@ -89,6 +90,10 @@ def test_call_approved_tier(case: Case) -> None:
 
 def test_call_approved_changed(case: Case) -> None:
     case(call_approved_changed)
+
+
+def test_call_approval_other_spec(case: Case) -> None:
+    case(call_approval_other_spec)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-call-ask-into-merge", source=SOURCE)

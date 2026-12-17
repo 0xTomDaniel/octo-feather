@@ -39,7 +39,13 @@ tier_<case>. Replayed, the scratch repo rebuilds J and H byte for byte (GIT_ENV,
 recorded comment's link). The twins case (twin_calls, PR #114; #1792, review round 4) is an Approval
 world whose J commits two calls of one name by hand, none asked; its merge ask, list and the
 supervisor's read of the owner's words read gh only from groups tier_twins, listed_twins and
-read_twins, recorded (2026-12-17) the same way.
+read_twins, recorded (2026-12-17) the same way; the owner's words on the open merge ask read the
+PR's head first, as the list does (scripts/inbox.py, _holds): listed_twins' request again, the PR
+still at its head.
+The shared case (call_approval_other_spec, PR #115; review round 5, finding unbound-approval) is
+an Approval world whose J also commits other.spec.html, a copy of the demo spec, and its call log
+holding the approved call's line as is; approve_shared and tier_shared recorded (2026-12-17) the
+same way (the hook: the round's brief's, beside it in the scratch dir).
 
 The takeover case (Taken; #1792, issue-lifecycle #gates-call-decision): a call ask still open when
 the lane's tier 3 merge ask is raised is taken over by it. RealCase's PR #22 (its adds call, tier
@@ -53,7 +59,8 @@ taken_listed, taken_denied, taken_merged and taken_read_denied of inbox-call-98.
 approve on gh1255-1 before the merge ask, call_approved_text: taken_approved), recorded
 (2026-12-17) by this file's own run,
 OCTO_FEATHER_RECORD set (the merge ask still from its tape), then `testkit/recorder.py
-inbox-call-98.json <group> <log> <about>`, the clock at T_AT.
+inbox-call-98.json <group> <log> <about>`, the clock at T_AT; the owner's words on gh1255-2 read
+its PR's head first, taken_listed's request again, PR #22 still at its head.
 """
 
 from __future__ import annotations
@@ -375,6 +382,7 @@ APPROVED = {
     "approved": ("gh98-1791-base-approved", "gh98-1791-approved", 112),
     "changed": ("gh98-1791-base-changed", "gh98-1791-changed", 113),
     "twins": ("gh98-1780-base-twins", "gh98-1780-twins", 114),
+    "shared": ("gh98-1780-base-shared", "gh98-1780-shared", 115),
 }
 AGENT = ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT", "PI_CODING_AGENT", "HERDR_PANE_ID")
 
@@ -560,6 +568,30 @@ def call_approved_changed(s: Scratch) -> None:
     assert block(w.merge_ask()) == ["Tier: 3", want, "Waits for: the owner"]
 
 
+def call_approval_other_spec(s: Scratch) -> None:
+    """One spec's approval lowers only its own call (issue-lifecycle #gates-tier-ruling; review
+    round 5 of gh1780, finding unbound-approval): the owner approves lane gh98's adds call in
+    demo.spec.html on its ask gh98-1, the call's line linking his approval as its ruling; the
+    lane's head also carries other.spec.html, a copy of it, whose call log holds that line field
+    for field, ruling included, never asked. The merge ask reads the demo call approved by the
+    owner on its ask, and the other spec's identical call by its ruling alone, made after it: tier
+    3, waiting for the owner."""
+    w = Approval(s, "shared")
+    link = w.approve().splitlines()[1].removeprefix("comment: ")
+    specs = w.r / "docs" / "specs"
+    (specs / "other.spec.html").write_text((w.r / A_SPEC).read_text())
+    (specs / "other.calls.jsonl").write_text((w.r / A_CALLS).read_text())
+    got = block(w.merge_ask())
+    approved = f"- spec call demo {A_AT} adds acceptance-c: approved by the owner on its ask, "
+    approved += link
+    assert got[0] == "Tier: 3", got
+    assert got[-1] == "Waits for: the owner", got
+    assert approved in got, got
+    (other,) = [x for x in got if x.startswith(f"- spec call other {A_AT} adds acceptance-c: ")]
+    assert other.startswith(f"- spec call other {A_AT} adds acceptance-c: ruling {link} made "), got
+    assert other.endswith(", not before the call"), got
+
+
 def twin(what: str) -> dict[str, object]:
     """An adds call on acceptance-c of lane gh98 at A_AT, its what WHAT."""
     return {
@@ -605,6 +637,7 @@ def twin_calls(s: Scratch) -> None:
     assert line.endswith(f"  answers: merge, send back, more info, {each}"), line
     r = s.run([INBOX, "answer", "gh98-1", *TWIN.split()], cwd=w.cwd, want=1)
     assert f"not '{TWIN}'; nothing recorded" in r.err, r.err
+    w.group("listed")  # the owner's words check the PR's head first (scripts/inbox.py, _holds)
     w.run([INBOX, "answer", "gh98-1", "--words", "not the second case"], w.cwd)
     w.group("read")
     said = w.run(
@@ -841,6 +874,7 @@ def merge_ask_words_deny(s: Scratch) -> None:
     as logged, the notice of the reading raised, and the rework to do; no merge answer on record,
     so the merge does not go: the list shows only the notice."""
     w = taken(s)
+    w.group("listed")  # the owner's words check the PR's head first (scripts/inbox.py, _holds)
     w.inbox("answer", "gh1255-2", "--words", "not d, not in this lane")
     w.group("read_denied")
     r = w.s.run([INBOX, "read", "gh1255-2", *T_DENY.split()], cwd=w.cwd, env={"HERDR_PANE_ID": SUP})
@@ -909,4 +943,5 @@ if __name__ == "__main__":
         call_approved_tier,
         call_approval_comment_alone,
         call_approved_changed,
+        call_approval_other_spec,
     )

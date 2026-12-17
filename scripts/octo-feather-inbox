@@ -60,7 +60,10 @@ show ID: the ask's kind and state, title, factory and who waits, what it blocks,
 why it is the owner's, its evidence links, for a merge ask the pull request and head it was asked
 about and the answers it offers, then its answer on record, or how to answer it (in words, by name,
 or on the page a review link opens) and more info; for a call ask the call and each of its anchors'
-spec text as it read when asked. Exit 0, 1 for an unknown ID.
+spec text as it read when asked. An open merge or call ask is checked first, as an answer is:
+one whose subject moved is withdrawn and show refused, naming what moved and where a fresh ask
+comes from, `nothing shown`; one whose subject cannot be read refused, the ask still open; a
+closed ask shows its history. Exit 0, 1 for an unknown ID or refused.
 
 A merge ask is raised by `octo-feather-lane merge-ask` when the ask passes at tier 3 (its --help);
 its fields: scripts/inbox.py, raise_merge.
@@ -97,12 +100,17 @@ recorded; question closed`, the comment's link, and `lane <lane>'s supervisor wo
 
 answer ID CHOICE: the owner's pick of one answer ask ID offers (CHOICE may be several words, send
 back, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for a
-notice (dismiss it), a choice the ask does not offer, when the PR's head cannot be read or moved
-since the ask (then `ask <id> is withdrawn (head moved)`), on a call ask when its spec cannot be
-read or the call's text changed since the ask (then `call changed since the ask (now ask <new id>);
-ask <id> is withdrawn (changed)`) or its call log no longer holds the call as asked (then withdrawn,
-changed), or when the comment on the lane's issue fails (the rules: scripts/inbox.py, answer_choice,
-_answer_call). One that passes, under the inbox lock: the comment quoting the answer with the PR,
+notice (dismiss it), a choice the ask does not offer, when what the ask was asked about cannot be
+read (the ask still open) or moved since the ask, or when the comment on the lane's issue fails (the
+rules: scripts/inbox.py, answer_choice, _holds). Moved, the ask is withdrawn and the refusal names
+what moved and where a fresh ask comes from: a merge ask's `PR #<n>'s head moved since the ask
+(asked at <sha12>, now <sha12>); ask <id> is withdrawn (head moved): a fresh ask: rerun
+octo-feather-lane merge-ask <n> at the PR's head`; a call ask whose text changed, `call changed
+since the ask (now ask <new id>); ask <id> is withdrawn (changed): answer ask <new id>, the call as
+it now reads`; one whose call log no longer holds the call as asked, withdrawn (changed), the call
+logged anew having its own ask. Every other command on an open ask but list is refused the same
+way: more-info, words, show, explain, read, reply. One that passes, under the inbox lock: the
+comment quoting the answer with the PR,
 the head and the time (a call ask's: with the call as logged, an approval's `Approves call:` line,
 for whoever reads the issue: the merge ask reads the approval from this answer's record,
 octo-feather-lane --help, merge-ask; a merge ask's
@@ -184,7 +192,7 @@ def cmd_list() -> int:
 
 
 def cmd_show(aid: str) -> int:
-    a = inbox.find(inbox.asks()[0], aid)
+    a = inbox.current(aid, "nothing shown")
     f = a.fields
     lines = [
         f"ask {a.id}: {f.kind}, {a.state}",

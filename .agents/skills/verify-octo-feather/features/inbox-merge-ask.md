@@ -24,7 +24,7 @@ Drive criterion: `comms#acceptance-report-owner-queue`
 ## Sub-features
 
 - `octo-feather-lane merge-ask PR` passing at tier 3 raises the ask in the owner's inbox: one stderr line naming the ask id and who waits, the tier block on stdout naming its reasons and `Waits for: the owner` (`octo-feather-lane --help`, merge-ask).
-- `octo-feather-inbox list` lists it, a merge ask checked against its PR's head (the marks: scripts/inbox.py, its docstring and head_moved).
+- `octo-feather-inbox list` lists it, a merge ask checked against its PR's head (the marks: scripts/inbox.py, its docstring and _subject).
 - `octo-feather-inbox show ID` its fields, the PR and head it was asked about, the answers it offers.
 - `octo-feather-inbox answer ID CHOICE` the owner's pick: its checks and effects are scripts/inbox.py's (answer_choice).
 - `octo-feather-lane report` the factory report: its owner queue (`octo-feather-lane --help`, report).

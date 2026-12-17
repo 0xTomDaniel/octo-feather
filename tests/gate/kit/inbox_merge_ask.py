@@ -16,7 +16,8 @@ zs1:p1, issue gh98 (realcase #98) and the realcase; the director is at zd1:p1.
 The real case (#1674), on 0xTomDaniel/octo-feather-realcase (testkit/recordings/
 inbox-merge-ask-98.json), from that world, real gh on PATH logging each call (its request as
 testkit/gh.py's log line), in a dir outside any git repo, on 2026-12-11 at AT:
-  listed    `list`: `gh pr view 1 --json headRefOid -R <realcase>`, PR #1 at H
+  listed    `list`: `gh pr view 1 --json headRefOid -R <realcase>`, PR #1 at H (show on the open
+            ask reads the same: one live subject check, scripts/inbox.py, _holds)
   unread    that read with a token GitHub refuses (GH_TOKEN=bad): HTTP 401, the forge unread
   answered  `answer gh98-1 merge` as the owner: that read, then the comment on #98
 """
@@ -84,9 +85,10 @@ def inbox_lists(s: Scratch) -> None:
 def ask_shown(s: Scratch) -> None:
     """inbox#acceptance-ask-shown: `show` on the raised merge ask: its title, why (the tier
     reason), evidence links (the PR, the review verdict), the PR and head, and the answers merge,
-    send back and more info; read from the record alone, no gh call."""
+    send back and more info; read from the record, the PR's head read first (PR #1 still at H),
+    no other gh call."""
     w = World(s)
-    w.tape()
+    w.tape("listed")
     raised(w, "gh98-1")
     calls = len(s.gh.log())
     lines = w.inbox("show", "gh98-1").out.splitlines()
@@ -98,7 +100,8 @@ def ask_shown(s: Scratch) -> None:
     assert verdict, lines
     assert f"asked about: PR #1 at head {H} ({REPO})" in lines, lines
     assert "answers: merge, send back, more info" in lines, lines
-    assert len(s.gh.log()) == calls, s.gh.log()[calls:]
+    want = ["pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase"]
+    assert s.gh.log()[calls:] == want, s.gh.log()[calls:]
 
 
 def answered(w: World) -> Ran:

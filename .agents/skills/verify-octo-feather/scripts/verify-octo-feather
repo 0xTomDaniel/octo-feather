@@ -3848,6 +3848,10 @@ def drive_merge_tiers(f: Feature) -> None:
     lane_cmd("merge-owner-after", wt, env, sup, "merge", "36", r36, "--repo", REALCASE)
     f.check("merge-owner-after", lambda c: stays_open(c, 36) and no_answer in c.err)
     f.env, f.pre = env, []
+    # show reads the PR's head first (scripts/inbox.py, _holds): the store answers PR #36 at that head, no tape
+    (store / "tape.json").unlink(missing_ok=True)
+    (store / "pr").mkdir(exist_ok=True)
+    (store / "pr" / "36.json").write_text(json.dumps({"headRefOid": r36}))
     f.run("owner-ask-open", "octo-feather-inbox", "show", asked)
     f.check("owner-ask-open", lambda c: c.code == 0 and c.out.splitlines()[0] == f"ask {asked}: approval, open")
 
@@ -4056,6 +4060,9 @@ def qc_status_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store
     f.run("qc-fix-listed", "octo-feather-inbox", "list")
     f.check("qc-fix-listed", lambda c: c.code == 0 and len([x for x in c.out.splitlines() if x.startswith(f"{lane}-2 ")])
             == 1 and "head moved" not in c.out and "head not checked" not in c.out)
+    # show reads the PR's head first (scripts/inbox.py, _holds): the list's recorded read once more, PR #110 at FQ
+    t = json.loads((store / "tape.json").read_text())
+    (store / "tape.json").write_text(json.dumps(t + [x for x in t if x["request"].startswith("pr view 110 --json headRefOid ")][:1]))
     f.run("qc-fix-shown", "octo-feather-inbox", "show", f"{lane}-2")
     f.check("qc-fix-shown", lambda c: c.code == 0 and c.out.splitlines()[0] == f"ask {lane}-2: approval, open"
             and f"asked about: PR #110 at head {h['fq']} ({repo})" in c.out)
@@ -5662,14 +5669,42 @@ def drive_inbox_stale(f: Feature) -> None:
     f.run("answer-stale", "octo-feather-inbox", "answer", "gh98-1", "merge")
     f.obs("answer-stale", "prompts", (herdr / "prompts").read_text() if (herdr / "prompts").is_file() else "")
     f.obs("answer-stale", "gh", (store / "log").read_text())
-    f.check("answer-stale", lambda c: c.code == 1 and c.err == (
-        "octo-feather-inbox answer: PR #99: head moved since the ask (now 11ab7afcf27d), asked at 773f03e22235; "
-        "ask gh98-1 is withdrawn (head moved), the answer not recorded\n")
-        and all(" raised in the owner's inbox for lane gh98 " in ln for ln in c.o["prompts"].splitlines())
-        and " issue comment " not in c.o["gh"])
+    moved = ("ask gh98-1: PR #99's head moved since the ask (asked at 773f03e22235, now 11ab7afcf27d); ask gh98-1 is "
+             "withdrawn (head moved): a fresh ask: rerun octo-feather-lane merge-ask 99 at the PR's head; nothing ")
+    f.check("answer-stale", lambda c: c.code == 1 and c.err == f"octo-feather-inbox answer: {moved}recorded\n"
+            and all(" raised in the owner's inbox for lane gh98 " in ln for ln in c.o["prompts"].splitlines())
+            and " issue comment " not in c.o["gh"])
     f.pre = []
     f.run("answer-stale-list", "octo-feather-inbox", "list")
     f.check("answer-stale-list", lambda c: c.code == 0 and c.out == empty)
+    # The owner's words and show on that ask, each in a factory of its own: refused the same, nothing recorded or
+    # shown, nobody woken.
+    for case, how, nothing in (("words-stale", ("answer", "gh98-1", "--words", "merge it"), "recorded"),
+                               ("show-stale", ("show", "gh98-1"), "shown")):
+        base, herdr, store = world(case, "asked_h", "moved")
+        f.env, f.pre = base | sup, ["env", "-C", str(r)]
+        f.run(f"ask-{case}", "octo-feather-lane", "merge-ask", "99", "--status", "docs/specs/demo.status.json")
+        f.check(f"ask-{case}", lambda c: c.code == 0 and raised("gh98-1", h1) in c.err)
+        f.env, f.pre = base, owner
+        f.run(case, "octo-feather-inbox", *how)
+        f.obs(case, "prompts", (herdr / "prompts").read_text() if (herdr / "prompts").is_file() else "")
+        f.check(case, lambda c, verb=how[0], nothing=nothing: c.code == 1
+                and c.err == f"octo-feather-inbox {verb}: {moved}{nothing}\n"
+                and all(not ln.startswith("zs1:p1") for ln in c.o["prompts"].splitlines()))
+    # The director's ruling of H1 on that ask, in a factory of its own: refused the same, nothing posted.
+    base, herdr, store = world("ruling-stale", "asked_h", "ruled_h1")
+    f.env, f.pre = base | sup, ["env", "-C", str(r)]
+    f.run("ask-ruling-stale", "octo-feather-lane", "merge-ask", "99", "--status", "docs/specs/demo.status.json")
+    f.check("ask-ruling-stale", lambda c: c.code == 0 and raised("gh98-1", h1) in c.err)
+    f.env, f.pre = base | {"HERDR_PANE_ID": "zd1:p1"}, []
+    f.run("ruling-stale", "octo-feather-lane", "ruling", "99", h1[:12], "--words", "merge it")
+    f.obs("ruling-stale", "prompts", (herdr / "prompts").read_text() if (herdr / "prompts").is_file() else "")
+    f.obs("ruling-stale", "gh", (store / "log").read_text())
+    f.check("ruling-stale", lambda c: c.code == 1 and c.out == ""
+            and f"octo-feather-lane ruling: {moved.removesuffix('nothing ')}no comment posted" in c.err.splitlines()
+            and " issue comment " not in c.o["gh"]
+            and all(not ln.startswith("zs1:p1") for ln in c.o["prompts"].splitlines()))
+    f.pre = []
     # The replace: merge asks at H1, then at H2.
     base, _, _ = world("replaced", "asked_h", "asked_h2", "listed_h2")
     f.env, f.pre = base | sup, ["env", "-C", str(r)]
@@ -5719,7 +5754,9 @@ def drive_inbox_ruling(f: Feature) -> None:
                                                        "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
                                                    for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
     ours = json.loads((rec / "inbox-ruling-98.json").read_text())
-    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["ruled"]
+    # the ruling checks the ask's subject before it posts (scripts/inbox.py, _holds): PR #1's head read, at H
+    held = json.loads((rec / "inbox-merge-ask-98.json").read_text())["listed"]
+    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["ruled"] + held
     (store / "tape.json").write_text(json.dumps(tape))
     (store / "log").write_text("")
     assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
@@ -6041,21 +6078,27 @@ def drive_inbox_call(f: Feature) -> None:
     spec.write_text(spec.read_text().replace("B holds for one case, &lt;slug&gt;.", "B holds for no case."))
     f.run("approve-changed", "octo-feather-inbox", "answer", "gh98-2", "approve")
     f.check("approve-changed", lambda c: c.code == 1
-            and "ask gh98-2: call changed since the ask (now ask gh98-3)" in c.err
-            and "ask gh98-2 is withdrawn (changed), the answer not recorded" in c.err)
+            and "ask gh98-2: call changed since the ask (now ask gh98-3); ask gh98-2 is withdrawn (changed): answer "
+            "ask gh98-3, the call as it now reads; nothing recorded" in c.err)
     # the owner's messages on a changed call's ask: refused and withdrawn as an answer is
     for n, case, was, now, how in ((3, "words-changed", "no case", "one case", ("--words", "why drop it?")),
                                    (4, "more-info-changed", "one case", "two cases", ("more-info",))):
         spec.write_text(spec.read_text().replace(f"B holds for {was}.", f"B holds for {now}."))
         f.run(case, "octo-feather-inbox", "answer", f"gh98-{n}", *how)
         f.check(case, lambda c, n=n: c.code == 1
-                and f"ask gh98-{n}: call changed since the ask (now ask gh98-{n + 1})" in c.err
-                and f"ask gh98-{n} is withdrawn (changed), the answer not recorded" in c.err)
+                and f"ask gh98-{n}: call changed since the ask (now ask gh98-{n + 1}); ask gh98-{n} is withdrawn "
+                f"(changed): answer ask gh98-{n + 1}, the call as it now reads; nothing recorded" in c.err)
     f.pre = []
     f.run("list-after", "octo-feather-inbox", "list")
     f.check("list-after", lambda c: c.code == 0 and len(rows(c)) == 3
             and any(r.startswith("gh98-5  approval  ") and r.endswith(answers) for r in rows(c)[:2])
             and "gh98-4" not in c.out)
+    # show on the open ask once its text changed: refused naming the ask raised for the call as it now reads
+    spec.write_text(spec.read_text().replace("B holds for two cases.", "B holds for three cases."))
+    f.run("show-changed", "octo-feather-inbox", "show", "gh98-5")
+    f.check("show-changed", lambda c: c.code == 1
+            and "ask gh98-5: call changed since the ask (now ask gh98-6); ask gh98-5 is withdrawn (changed): answer "
+            "ask gh98-6, the call as it now reads; nothing shown" in c.err)
     f.env = {}
     drive_call_answers(f)
     say(f"inbox-call evidence: {f.d}")
@@ -6307,8 +6350,9 @@ def drive_inbox_words(f: Feature) -> None:
                                                        "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
                                                    for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
     ours = json.loads((rec / "inbox-words-98.json").read_text())
-    # two lists read the PR's head (waiting for the explanation, then for the reading), then the reading
-    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["listed"] * 2 + ours["read"]
+    # every command on the open ask reads the PR's head first (scripts/inbox.py, _holds): the owner's three messages,
+    # the explanation, the reply, two shows and two lists; then the reading
+    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["listed"] * 9 + ours["read"]
     (store / "tape.json").write_text(json.dumps(tape))
     (store / "log").write_text("")
     assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"

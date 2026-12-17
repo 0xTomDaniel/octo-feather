@@ -10,6 +10,7 @@ import pytest
 from inbox_call import (
     call_adds_asked,
     call_ask_changed,
+    call_ask_changed_show,
     call_ask_changed_words,
     call_ask_denied,
     call_ask_log_changed,
@@ -56,6 +57,10 @@ def test_call_ask_replaced(case: Case) -> None:
 
 def test_call_ask_changed(case: Case) -> None:
     case(call_ask_changed)
+
+
+def test_call_ask_changed_show(case: Case) -> None:
+    case(call_ask_changed_show)
 
 
 def test_call_ask_changed_words(case: Case) -> None:

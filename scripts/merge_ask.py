@@ -4182,8 +4182,9 @@ class Calls:
 
     added: list[Call]
     rulings: dict[str, str | Unread]
-    # by call LINE, a call whose ruling is the owner's approve on a call ask on record (_approval)
-    approvals: dict[str, str | Unread] = dataclasses.field(default_factory=dict)
+    # by call (its log and line: two specs' identical lines are two calls), a call whose ruling
+    # is the owner's approve on its own call ask on record (_approval)
+    approvals: dict[Call, str | Unread] = dataclasses.field(default_factory=dict)
 
 
 def ruling_covers(text: str) -> list[str]:
@@ -4233,7 +4234,7 @@ def call_reasons(s: Snapshot, lines: list[str]) -> list[Reason]:
             out.append(Reason(3, f"{c.name}: interface call, steps {', '.join(c.steps)}"))
         else:
             ruled = _ruled(c, s.calls.rulings.get(c.ruling), covers)
-            out.append(_approved(c, s.calls.approvals.get(c.line)) or ruled)
+            out.append(_approved(c, s.calls.approvals.get(c)) or ruled)
     return out
 
 
@@ -4292,15 +4293,15 @@ def _calls(head: str, fork: str, pr_repo: str | None) -> Calls:
             rulings[c.ruling] = gh(["api", path, "--jq", ".created_at"], fix, err=_Unread).strip()
         except _Unread as e:
             rulings[c.ruling] = Unread(str(e))
-    approvals: dict[str, str | Unread] = {}
+    approvals: dict[Call, str | Unread] = {}
     named = [pr_repo]
     for c in added:
         if c.ruling and not c.denied and c.kind not in ("clarifies", spec_status.INTERFACE):
             try:
                 if (got := _approval(c, head, named)) is not None:
-                    approvals[c.line] = got
+                    approvals[c] = got
             except _Unread as e:
-                approvals[c.line] = Unread(str(e))
+                approvals[c] = Unread(str(e))
     return Calls(added, rulings, approvals)
 
 

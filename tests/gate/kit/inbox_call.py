@@ -148,6 +148,33 @@ def call_ask_replaced(s: Scratch) -> None:
     assert s.gh.log() == [], s.gh.log()
 
 
+def replaced(old: int, new: int) -> str:
+    """The refusal on ask gh98-OLD once its call's text changed and gh98-NEW was raised for the
+    call as it now reads (scripts/inbox.py, _holds), less its last word."""
+    return (
+        f"ask gh98-{old}: call changed since the ask (now ask gh98-{new}); ask gh98-{old} is "
+        f"withdrawn (changed): answer ask gh98-{new}, the call as it now reads; nothing "
+    )
+
+
+def call_ask_changed_show(s: Scratch) -> None:
+    """show on the weakens call's ask gh98-1 once its spec text changed, before any list (inbox
+    #life-stale): refused, naming gh98-2, the ask raised for the call as it now reads, gh98-1
+    withdrawn; then show gh98-1 prints its history (withdrawn, changed) and the list gh98-2
+    alone."""
+    w = World(s)
+    asked(w, "weakens", "acceptance-b", "drop b")
+    changed(w)
+    r = w.inbox("show", "gh98-1", want=1)
+    assert f"octo-feather-inbox show: {replaced(1, 2)}shown" in r.err.splitlines(), r.err
+    old = w.inbox("show", "gh98-1").out
+    assert old.startswith("ask gh98-1: approval, withdrawn\n"), old
+    assert old.rstrip().endswith("> changed"), old
+    (line,) = w.inbox("list").out.splitlines()
+    assert line.startswith("gh98-2  approval  "), line
+    assert s.gh.log() == [], s.gh.log()
+
+
 def call_ask_changed(s: Scratch) -> None:
     """The refusal of issue-lifecycle#acceptance-call-ask-changed through the terminal client (the
     criterion is Telegram's, a named gap: untagged): the weakens call's ask gh98-1, the call's spec
@@ -158,8 +185,7 @@ def call_ask_changed(s: Scratch) -> None:
     asked(w, "weakens", "acceptance-b", "drop b")
     changed(w)
     r = w.inbox("answer", "gh98-1", "approve", want=1)
-    assert "ask gh98-1: call changed since the ask (now ask gh98-2)" in r.err, r.err
-    assert "ask gh98-1 is withdrawn (changed), the answer not recorded" in r.err, r.err
+    assert f"octo-feather-inbox answer: {replaced(1, 2)}recorded" in r.err.splitlines(), r.err
     (line,) = w.inbox("list").out.splitlines()
     assert line.startswith("gh98-2  approval  "), line
     r = w.inbox("answer", "gh98-1", "approve", want=1)
@@ -176,13 +202,11 @@ def call_ask_changed_words(s: Scratch) -> None:
     asked(w, "weakens", "acceptance-b", "drop b")
     changed(w)
     r = w.inbox("answer", "gh98-1", "--words", "why drop it?", want=1)
-    assert "ask gh98-1: call changed since the ask (now ask gh98-2)" in r.err, r.err
-    assert "ask gh98-1 is withdrawn (changed), the answer not recorded" in r.err, r.err
+    assert f"octo-feather-inbox answer: {replaced(1, 2)}recorded" in r.err.splitlines(), r.err
     spec = w.repo / SPEC
     spec.write_text(spec.read_text().replace("for one case", "for two cases"))
     r = w.inbox("answer", "gh98-2", "more-info", want=1)
-    assert "ask gh98-2: call changed since the ask (now ask gh98-3)" in r.err, r.err
-    assert "ask gh98-2 is withdrawn (changed), the answer not recorded" in r.err, r.err
+    assert f"octo-feather-inbox answer: {replaced(2, 3)}recorded" in r.err.splitlines(), r.err
     (line,) = w.inbox("list").out.splitlines()
     assert line.startswith("gh98-3  approval  "), line
     assert line.endswith(ANSWERS), line
@@ -222,7 +246,11 @@ def call_ask_log_changed_answer(s: Scratch) -> None:
     r = w.inbox("answer", "gh98-1", "approve", want=1)
     assert "ask gh98-1: call changed since the ask (" in r.err, r.err
     assert "holds no call as asked" in r.err, r.err
-    assert "ask gh98-1 is withdrawn (changed), the answer not recorded" in r.err, r.err
+    want = (
+        "; ask gh98-1 is withdrawn (changed): a call logged anew has its own ask, raised by "
+        "octo-feather-spec-status call (octo-feather-inbox list); nothing recorded"
+    )
+    assert r.err.rstrip().endswith(want), r.err
     assert w.inbox("list").out == EMPTY
     assert s.gh.log() == [], s.gh.log()
 
@@ -404,6 +432,7 @@ if __name__ == "__main__":
         call_many,
         call_ask_replaced,
         call_ask_changed,
+        call_ask_changed_show,
         call_ask_changed_words,
         call_ask_log_changed,
         call_ask_log_changed_answer,

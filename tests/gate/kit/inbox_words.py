@@ -14,7 +14,9 @@ The real case (#1676), on 0xTomDaniel/octo-feather-realcase (testkit/recordings/
 inbox-words-98.json), from that world, real gh on PATH logging each call (its request as
 testkit/gh.py's log line), in a dir outside any git repo, on 2026-12-11 at AT: the owner's `answer
 gh98-1 --words WORDS`, then
-  listed  `list`: `gh pr view 1 --json headRefOid -R <realcase>`, PR #1 at H
+  listed  `list`: `gh pr view 1 --json headRefOid -R <realcase>`, PR #1 at H; every command on
+          the open ask reads the same (one live subject check: scripts/inbox.py, _holds), so a
+          scenario's tape holds it once per such command, PR #1 still at H
   read    `read gh98-1 merge` in the supervisor's pane: that read, then the comment on #98
 """
 
@@ -66,8 +68,7 @@ def more_info(s: Scratch) -> None:
     that lane gh98's supervisor is woken, who gets one line asking to explain; nothing is posted,
     the director told nothing of it (its one line the raise's); the list shows the ask open,
     waiting for its supervisor's explanation."""
-    w = world(s, "listed")
-    calls = len(s.gh.log())
+    w = world(s, "listed", "listed")
     lines = w.inbox("answer", "gh98-1", "more-info").out.splitlines()
     assert lines == [
         "inbox: more info asked on gh98-1; it waits for lane gh98's supervisor's explanation",
@@ -77,7 +78,7 @@ def more_info(s: Scratch) -> None:
     assert "the owner asks more info on ask gh98-1" in wake, wake
     assert "octo-feather-inbox explain gh98-1 TEXT|-" in wake, wake
     assert w.prompts(DIRECTOR)[1:] == [], w.prompts(DIRECTOR)  # only the raise's line
-    assert s.gh.log()[calls:] == [], s.gh.log()[calls:]
+    assert w.comments() == [], w.comments()
     (line,) = w.inbox("list").out.splitlines()
     assert line == LISTED.format("explanation"), line
 
@@ -87,7 +88,7 @@ def more_info_explained(s: Scratch) -> None:
     says it waits for the explanation and offers no answer; `explain` from the director's pane is
     refused, nothing recorded; from lane gh98's supervisor's it is recorded, and the ask opened
     shows the owner's words and the explanation under it and offers its answers again."""
-    w = world(s)
+    w = world(s, "listed", "listed", "listed", "listed")
     w.inbox("answer", "gh98-1", "more-info", "--words", ASKED)
     before = w.inbox("show", "gh98-1").out.splitlines()
     assert "waiting for lane gh98's supervisor's explanation" in before, before
@@ -114,7 +115,7 @@ def words_read(s: Scratch) -> None:
     comment quoting the words and the reading, tells the director one line, wakes nobody, and
     raises the notice; the list then shows that notice quoting the words and naming merge, and no
     open ask for PR #1."""
-    w = world(s, "listed", "read")
+    w = world(s, "listed", "listed", "read")
     lines = w.inbox("answer", "gh98-1", "--words", WORDS).out.splitlines()
     assert lines[0] == (
         "inbox: your words on gh98-1 recorded, picking none of its answers; it waits for lane "
@@ -150,9 +151,8 @@ def words_question(s: Scratch) -> None:
     """inbox#acceptance-words-question: the owner's words read as a question: `reply` from lane
     gh98's supervisor's pane is recorded, and the ask opened shows the owner's words, the reply,
     and the ask still open with its answers; nothing posted."""
-    w = world(s)
+    w = world(s, "listed", "listed", "listed")
     w.inbox("answer", "gh98-1", "--words", QUESTION)
-    calls = len(s.gh.log())
     r = w.inbox("reply", "gh98-1", REPLY, env=AS_SUPERVISOR)
     assert r.out == "inbox: reply recorded on gh98-1; it offers its answers again", r.out
     lines = w.inbox("show", "gh98-1").out.splitlines()
@@ -163,7 +163,7 @@ def words_question(s: Scratch) -> None:
     assert lines[i + 2] == f"> {REPLY}", lines
     for offered in OFFERED:
         assert offered in lines, lines
-    assert s.gh.log()[calls:] == [], s.gh.log()[calls:]
+    assert w.comments() == [], w.comments()
 
 
 if __name__ == "__main__":
