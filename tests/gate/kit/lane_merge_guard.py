@@ -149,34 +149,46 @@ class World:
         """Each `pr merge` gh was asked."""
         return [x for x in self.s.gh.log() if x.startswith("pr merge")]
 
-    def answered(self, head: str) -> str:
-        """The lane's tier 3 merge ask for its PR at HEAD in the owner's inbox (ASK: its `raised`
-        line as merge-ask records it), answered merge by the owner with `octo-feather-inbox
-        answer` in his terminal (no agent declared), the PR then at HEAD: gh answering from its
-        store (the PR's head, the lane's issue the answer comments on), then the scenario's tape
-        again, its call count afresh. The ask's id."""
-        aid, gh = f"{self.lane}-1", self.s.gh
+    def raised(self, head: str, repo: str = REPO) -> str:
+        """The lane's tier 3 merge ask for its PR at HEAD in REPO, open in the owner's inbox: its
+        `raised` line as merge-ask records it (scripts/inbox.py raise_merge). The ask's id."""
+        aid = f"{self.lane}-1"
         ask: dict[str, object] = {"at": "2026-11-24T00:00:00Z", "kind": "gate", "gate": "merge"}
         ask["ask"] = aid
         ask |= {"event": "raised", "answer": "", "by": "kit"}
         ask["fields"] = {
             "kind": "approval",
-            "from": {"factory": REPO, "waits": self.lane},
+            "from": {"factory": repo, "waits": self.lane},
             "blocks": [self.lane],
-            "valid_for": {"pr": self.pr, "head": head, "repo": REPO},
+            "valid_for": {"pr": self.pr, "head": head, "repo": repo},
             "title": f"merge PR #{self.pr}: g",
             "why": [FAILED.removeprefix("- ")],
-            "evidence": [f"https://github.com/{REPO}/pull/{self.pr}"],
+            "evidence": [f"https://github.com/{repo}/pull/{self.pr}"],
             "expected": {"choices": ["merge", "send back", "more info"]},
             "raised_at": "2026-11-24T00:00:00Z",
         }
-        ask["effects"] = {"tracker": "github-issues", "issue": str(self.issue), "repo": REPO}
+        ask["effects"] = {"tracker": "github-issues", "issue": str(self.issue), "repo": repo}
         log = self.st / "lanes" / f"{self.lane}.handoffs.jsonl"
         log.write_text(json.dumps(ask) + "\n")
+        return aid
+
+    def shown(self, aid: str) -> str:
+        """`octo-feather-inbox show AID`'s first line (the ask's kind and state), read from the
+        record alone."""
+        r = self.s.run([INBOX, "show", aid])
+        return r.out.splitlines()[0]
+
+    def answered(self, head: str, repo: str = REPO) -> str:
+        """The lane's tier 3 merge ask for its PR at HEAD in REPO raised (raised), then answered
+        merge by the owner with `octo-feather-inbox answer` in his terminal (no agent declared),
+        the PR then at HEAD: gh answering from its store (the PR's head, the lane's issue the
+        answer comments on), then the scenario's tape again, its call count afresh. The ask's
+        id."""
+        aid, gh = self.raised(head, repo), self.s.gh
         tape = (gh.dir / "tape.json").read_text()
         (gh.dir / "tape.json").unlink()
         gh.put(self.pr, {"headRefOid": head})
-        gh.store(f"repos/{REPO}/issue/{self.issue}.json", {"number": self.issue, "state": "OPEN"})
+        gh.store(f"repos/{repo}/issue/{self.issue}.json", {"number": self.issue, "state": "OPEN"})
         owner = {k: v for k, v in self.s.env.items() if k not in OWNER_UNSET}
         r = subprocess.run(
             [INBOX, "answer", aid, "merge"], capture_output=True, text=True, env=owner, check=False
@@ -214,14 +226,30 @@ NO_ANSWER = "its merge waits for the owner, and no answer merge of the owner's i
 
 def owner(s: Scratch) -> None:
     """issue-lifecycle#acceptance-merge-guard-owner: `merge 36 R`, PR #36 tier 3 (its Failed list),
-    the owner's ask unanswered, the director's relay of R on record: refused, waiting for the
-    owner, the PR open."""
+    its merge ask at R raised in the owner's inbox and unanswered, the director's relay of R on
+    record: refused, waiting for the owner, the PR open, the ask still open."""
     w = World(s, "owner", "owner", 36, 32, R, B0)
+    aid = w.raised(R)
     w.relay(0, R)
     assert [x["head"] for x in w.relays()] == [R], w.relays()
     r = w.merge(1)
     assert NO_ANSWER in r.err, r.err
     assert f"(Tier: 3; {FAILED}; Waits for: the owner)" in r.err, r.err
+    stays_open(w, r)
+    assert w.shown(aid) == f"ask {aid}: approval, open", w.shown(aid)
+
+
+OTHER = "0xTomDaniel/octo-feather-realcase-fork"  # a repo with its own PR #36, never read here
+
+
+def other_repo(s: Scratch) -> None:
+    """The owner's answer binds its repo (--help, merge, allowed): `merge 36 M2 --repo <realcase>`,
+    PR #36 tier 3, the owner's answer merge on record for PR #36 at M2 of another repo: refused,
+    waiting for the owner, the PR open."""
+    w = World(s, "carry", "owner", 36, 32, M2, B2)
+    w.answered(M2, OTHER)
+    r = w.merge(1)
+    assert f"{NO_ANSWER} in {REPO}" in r.err, r.err
     stays_open(w, r)
 
 
@@ -467,6 +495,7 @@ def left(s: Scratch) -> None:
 if __name__ == "__main__":
     main(
         owner,
+        other_repo,
         owner_answer,
         order,
         relay_director_only,

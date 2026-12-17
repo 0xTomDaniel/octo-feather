@@ -3533,7 +3533,7 @@ def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str
         )
         return oid, ask("tier")
     kind = "owner" if t.n == merge_ask.OWNER_TIER else "relay"
-    approvals, what, how = on_record(kind, lane, pr)
+    approvals, what, how = on_record(kind, lane, pr, repo)
     if not approvals:
         raise Refuse(  # noqa: TRY003
             f"PR #{pr} at {oid[:12]}: its merge waits for {t.waits}, and {what} ({block}): "  # noqa: EM102
@@ -3576,20 +3576,23 @@ def merge_allowed(pr: int, head: str, repo: str | None, lane: str) -> "tuple[str
     )
 
 
-def on_record(kind: str, lane: str, pr: int) -> tuple[list[tuple[str, str, str]], str, str]:
-    """The approvals on record for lane LANE's merge of PR, oldest first, each (head, ref, named):
-    for a tier 3 ask (KIND owner) the owner's answers merge to its merge ask (inbox.merge_answers,
-    ref its ask id), no record of the director's (issue-lifecycle #gates-merge-guard-owner); else
-    the director's relays (relays_of, ref its `at`). Then, for none, what is missing and how to
-    get it (--help, merge, allowed)."""
+def on_record(
+    kind: str, lane: str, pr: int, repo: str | None
+) -> tuple[list[tuple[str, str, str]], str, str]:
+    """The approvals on record for lane LANE's merge of PR, oldest first, each (head, ref, named),
+    by KIND, owner or relay (which counts: --help, merge, allowed): the owner's answers (ref its
+    ask id) for PR in the repository the merge reads and merges it in (REPO, else this directory's
+    as gh names it), or the director's relays (ref its `at`). Then, for none, what is missing and
+    how to get it."""
     if kind == "owner":
         import inbox  # noqa: PLC0415
 
-        answers, notes = inbox.merge_answers(lane, pr)
+        where = repo or _here_repo()
+        answers, notes = inbox.merge_answers(lane, pr, where)
         unread = "".join(f" ({n})" for n in notes)
         return (
             [(m.head, m.ask, f"the owner's answer merge (ask {m.ask})") for m in answers],
-            f"no answer merge of the owner's is on record for it{unread}",
+            f"no answer merge of the owner's is on record for it in {where}{unread}",
             (
                 f"the owner answers the merge ask `octo-feather-lane merge-ask {pr}` raised in his "
                 "inbox (octo-feather-inbox), then rerun this merge; no relay of the director's "
@@ -3607,6 +3610,21 @@ def on_record(kind: str, lane: str, pr: int) -> tuple[list[tuple[str, str, str]]
             "--parent), then rerun this merge once the director says it relayed it"
         ),
     )
+
+
+def _here_repo() -> str:
+    """OWNER/NAME of this directory's repo as gh names it (gh repo view), the one a merge with no
+    --repo reads and merges its PR in; refuses, nothing merged, when gh cannot say."""
+    fix = "check gh auth status, or pass --repo OWNER/NAME, then rerun; nothing merged"
+    out = tracker_calls.gh(["repo", "view", "--json", "nameWithOwner"], fix, err=Refuse)
+    try:
+        name = json.loads(out)["nameWithOwner"]
+    except (ValueError, KeyError, TypeError):
+        name = None
+    if not isinstance(name, str) or not re.fullmatch(r"[^/\s]+/[^/\s]+", name):
+        msg = f"gh repo view printed no nameWithOwner ({out[:100]!r}): {fix}"
+        raise Refuse(msg)
+    return name
 
 
 def relays_of(lane: str, pr: int) -> list[dict[str, object]]:
@@ -4043,8 +4061,9 @@ merges only what its merge ask's tier, the owner's answer or the director's rela
            (`on <the record> of that head` or `on <the record> carried` when a record let it). A tier 3 ask's record
            is the owner's own answer merge to its merge ask, read here from the inbox's record (scripts/inbox.py,
            merge_answers: the answer `octo-feather-inbox answer <ask> merge` or the director's `ruling` recorded,
-           on lane NAME's merge ask for PR), `the owner's answer merge (ask <id>)`; no relay of the director's
-           stands in for it. Any other ask's (one that waits for the director's order) is the director's relay of
+           on lane NAME's merge ask for PR in the repo this merge reads and merges it in: --repo, else this
+           directory's, `gh repo view`), `the owner's answer merge (ask <id>)`; an answer for another repo's PR of
+           that number does not count, nor does any relay of the director's. Any other ask's (one that waits for the director's order) is the director's relay of
            lane NAME's merge on record (relay, below). Either goes when it names HEAD, or an earlier head when every
            commit between carries by the relay's carry rule (relay, below: the one rule; printed `owner carried:
            ...` or `relay carried: ...`, naming each). None on record refuses, `its merge waits for <whom>` (the

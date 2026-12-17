@@ -3755,11 +3755,9 @@ def drive_merge_tiers(f: Feature) -> None:
         f.pre = []
         f.obs(name, "gh-merges", "".join(x + "\n" for x in (store / "log").read_text().splitlines() if x.startswith("pr merge")))
 
-    def answered(name: str, st: Path, env: dict[str, str], head: str) -> str:
-        """Lane gh1255-1266-owner's tier 3 merge ask for its PR #36 at HEAD in the owner's inbox (its `raised` line as merge-ask
-        records it: scripts/inbox.py raise_merge), answered merge by the owner in his terminal, case NAME
-        (`octo-feather-inbox answer <ask> merge`, no agent variable), gh answering from its store (PR at HEAD, the
-        lane's issue #32 the answer comments on), no tape. The ask's id; the next tape follows."""
+    def raised(st: Path, head: str) -> str:
+        """Lane gh1255-1266-owner's tier 3 merge ask for its PR #36 at HEAD, open in the owner's inbox: its `raised`
+        line as merge-ask records it (scripts/inbox.py raise_merge). The ask's id."""
         lane, pr, issue = "owner", 36, 32
         aid, at = f"gh1255-1266-{lane}-1", "2026-11-24T00:00:00Z"
         fields = {"kind": "approval", "from": {"factory": REALCASE, "waits": f"gh1255-1266-{lane}"},
@@ -3770,6 +3768,13 @@ def drive_merge_tiers(f: Feature) -> None:
         line = {"at": at, "kind": "gate", "gate": "merge", "ask": aid, "event": "raised", "answer": "", "by": "kit",
                 "fields": fields, "effects": {"tracker": "github-issues", "issue": str(issue), "repo": REALCASE}}
         (st / "lanes" / f"gh1255-1266-{lane}.handoffs.jsonl").write_text(json.dumps(line) + "\n")
+        return aid
+
+    def answered(name: str, st: Path, env: dict[str, str], head: str) -> str:
+        """The ask `raised` records for HEAD answered merge by the owner in his terminal, case NAME
+        (`octo-feather-inbox answer <ask> merge`, no agent variable), gh answering from its store (PR #36 at HEAD, the
+        lane's issue #32 the answer comments on), no tape. The ask's id; the next tape follows."""
+        aid, pr, issue = raised(st, head), 36, 32
         (store / "tape.json").unlink(missing_ok=True)
         (store / "log").write_text("")
         (store / "pr").mkdir(exist_ok=True)
@@ -3797,6 +3802,7 @@ def drive_merge_tiers(f: Feature) -> None:
 
     r36, b0 = "d44992873d6361b0a58179e352005b908edef91e", "f0885dccda3fd182fdd221122e8659b0b8106d1c"
     wt, st, env = world("owner", "owner", 36, 32, r36, b0)
+    asked = raised(st, r36)  # its merge ask in the owner's inbox, unanswered
     tape("merge-guard-1266", "owner")
     lane_cmd("merge-owner", wt, env, sup, "merge", "36", r36, "--repo", REALCASE)
     no_answer = "its merge waits for the owner, and no answer merge of the owner's is on record for it"
@@ -3815,6 +3821,9 @@ def drive_merge_tiers(f: Feature) -> None:
     tape("merge-guard-1266", "owner")
     lane_cmd("merge-owner-after", wt, env, sup, "merge", "36", r36, "--repo", REALCASE)
     f.check("merge-owner-after", lambda c: stays_open(c, 36) and no_answer in c.err)
+    f.env, f.pre = env, []
+    f.run("owner-ask-open", "octo-feather-inbox", "show", asked)
+    f.check("owner-ask-open", lambda c: c.code == 0 and c.out.splitlines()[0] == f"ask {asked}: approval, open")
 
     wt, st, env = world("order", "order", 34, 31, "9bc1520502a9731ef9d417cceb64110c16e55893", b0)
     tape("merge-guard-1266", "order")
