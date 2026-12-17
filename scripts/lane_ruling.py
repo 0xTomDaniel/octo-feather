@@ -135,7 +135,8 @@ HELP = {
   octo-feather-lane ruling PR HEAD --words TEXT|- [--repo O/R]
                                    the director's written record of a ruling the owner
                                    gave in chat on lane PR at HEAD: a comment on the
-                                   lane's issue; prints its link
+                                   lane's issue, answering its open tier 3 merge ask;
+                                   prints its link
 
 `ruling` (issue 1619; issue-lifecycle #gates-tier-ruling) runs only in the director's pane, as relay
 (above): else it refuses, `only the director records an owner's ruling`, no comment posted. The
