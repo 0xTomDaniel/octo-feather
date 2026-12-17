@@ -4081,8 +4081,9 @@ with `post-merge PR HEAD --lane <name>`.
 
   octo-feather-lane relay PR HEAD [--approved SHA] [--owner-approved LINK] [--link <where the word is written>]
                           [--repo O/R]
-                                   the director's relay of lane PR's merge at HEAD, on record, the owner's
-                                   approval carried to HEAD or the owner's word on what it does not carry
+                                   the director's relay of lane PR's merge at HEAD, on record, for an ask
+                                   that waits for the director's order, never a tier 3 one; an approved
+                                   head carried to HEAD or the owner's word on what it does not carry
 
 `relay` (issue 1266; issue-lifecycle #gates-merge-guard, #gates-tier-relay) runs only in the director's pane:
 HERDR_PANE_ID must be the `pane` of $(octo-feather-state)/director.toml, else it refuses, `only the director relays
