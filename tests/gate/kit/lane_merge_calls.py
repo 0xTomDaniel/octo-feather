@@ -19,16 +19,38 @@ those commits byte for byte (GIT_ENV), a full gate pass recorded at each J as th
 
 ruling_other_form: `octo-feather-lane verdict` refuses a ruling named in another form than
 `Ruling covers: <url>` (#1495), on kit PR #1472's real report.
+
+The approval case (Approval; #1791, issue-lifecycle #gates-tier-ruling): the owner's approve on a
+call's own ask is its ruling, no reviewer's word needed. Each case's scratch repo R: A (the demo
+spec of a and b, app.py), B (its status file accepted at A), on the realcase as base branch
+gh98-1791-base-<case>; lane gh98 (its issue realcase #98) adds acceptance-c and logs that adds call
+with `octo-feather-spec-status call` at A_AT (the clock), raising ask gh98-1; the owner's
+`octo-feather-inbox answer gh98-1 approve` posts the comment on #98 and links it from the call as
+its ruling; J commits it (app.py's line 1, the spec, the status file, the call log), a full gate
+pass recorded there, H qc's status commit building a and b with the PR. approved: the call unchanged
+(PR #112); changed: its `what` edited after the approval, its ruling kept (PR #113). Each PR's clear
+verdict on J names no ruling. Recorded (2026-12-17) by this file's own run, OCTO_FEATHER_RECORD set
+(testkit/recorder.py) and OCTO_FEATHER_RECORD_AT a command that, given `pr` and the scratch repo,
+the base and head branch, B and J, pushes B and J and opens the PR (its number on stdout), and given
+`ask`, the repo, the branch, the PR, B, J and H, pushes H, posts the clear verdict on J
+(`octo-feather-lane verdict`) and sets the PR body's complete merge ask section; then
+`testkit/recorder.py inbox-call-98.json <group> <log> <about>` for groups approve_<case> and
+tier_<case>. Replayed, the scratch repo rebuilds J and H byte for byte (GIT_ENV, the clock, the
+recorded comment's link).
 """
 
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from herdr_messaging import ASSETS, agent
 from lane_merge_tier import GIT_ENV, block
-from testkit import Scratch, fixture, kit, main
+from testkit import Scratch, clock, fixture, kit, main, recorder
 
 if TYPE_CHECKING:
     from testkit import Ran
@@ -268,6 +290,188 @@ def ruling_other_form(s: Scratch) -> None:
     assert s.gh.writes() == 0, "a refused verdict wrote"
 
 
+# The owner's approval of a call on its own ask (#1791; issue-lifecycle #gates-tier-ruling): its
+# own world, the realcase PRs APPROVED's (the docstring, The approval case).
+A_TAPES = TAPES.with_name("inbox-call-98.json")
+A_AT = "2026-12-17T09:00:00Z"  # the clock: the call logged, the owner's answer
+A_REPO = "0xTomDaniel/octo-feather-realcase"
+SUP, DIRECTOR = "zs1:p1", "zd1:p1"
+A_SPEC = "docs/specs/demo.spec.html"
+A_CALLS = "docs/specs/demo.calls.jsonl"
+# each case: its base and head branch, its PR (what the recording's `gh pr create` gave)
+APPROVED = {
+    "approved": ("gh98-1791-base-approved", "gh98-1791-approved", 112),
+    "changed": ("gh98-1791-base-changed", "gh98-1791-changed", 113),
+}
+AGENT = ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT", "PI_CODING_AGENT", "HERDR_PANE_ID")
+
+
+def demo_spec(*criteria: str) -> str:
+    rows = "".join(
+        f'<p data-acceptance-criterion data-anchor="acceptance-{c}">{c.upper()} holds.</p>\n'
+        for c in criteria
+    )
+    return f"<!doctype html><html><body><article>\n{rows}</article></body></html>\n"
+
+
+def demo_status(accepted: str, pr: int | None, *planned: str) -> str:
+    """The demo status file accepted at ACCEPTED: a and b built with PR (planned with none), each of
+    PLANNED planned."""
+    ab = {"status": "built", "pr": pr} if pr else {"status": "planned", "pr": None}
+    crit = {"acceptance-a": ab, "acceptance-b": ab}
+    crit |= {f"acceptance-{c}": {"status": "planned", "pr": None} for c in planned}
+    return (
+        json.dumps({"spec": "demo.spec.html", "accepted_commit": accepted, "criteria": crit}) + "\n"
+    )
+
+
+class Approval:
+    """S's world for CASE (APPROVED): the scratch repo R on its base B (A: the demo spec of a and b
+    and app.py; B: its status file accepted at A), lane gh98's record (its issue realcase #98),
+    Herdr's supervisor and director panes, the clock at A_AT; gh answers only the case's recorded
+    groups (A_TAPES), or, recording (testkit/recorder.py), the real gh logs them."""
+
+    def __init__(self, s: Scratch, case: str) -> None:
+        self.s, self.r, self.case = s, s.root / "repo", case
+        for k in (*AGENT, "HERDR_SESSION"):
+            s.env.pop(k, None)
+        self.recording = recorder.use(s)
+        self.st = s.root / "xdg" / "octo-feather"
+        (self.st / "lanes").mkdir(parents=True)
+        (self.st / "director.toml").write_text(f'pane = "{DIRECTOR}"\n')
+        herdr = s.root / "herdr"
+        herdr.mkdir()
+        panes = {SUP: agent(SUP, "gh98", "idle"), DIRECTOR: agent(DIRECTOR, "director", "idle")}
+        (herdr / "agents.json").write_text(json.dumps(panes))
+        s.env |= {
+            "XDG_STATE_HOME": str(self.st.parent),
+            "OCTO_FEATHER_QC_DIR": str(s.root / "qc"),
+            "FAKE_HERDR": str(herdr),
+            "PATH": f"{ASSETS}{os.pathsep}{s.env['PATH']}",
+        }
+        self.lane_record(None)
+        self.cwd = s.root / "cwd"  # the owner's terminal: outside any git repo
+        self.cwd.mkdir()
+        clock(s, A_AT)
+        s.git(s.root, "init", "-q", "-b", "main", "repo")
+        for k, v in (("user.email", "t@example.com"), ("user.name", "t")):
+            s.git(self.r, "config", k, v)
+        s.git(self.r, "config", "commit.gpgsign", "false")
+        a = self.commit("demo spec", {A_SPEC: demo_spec("a", "b"), "app.py": APP})
+        self.b = self.commit("accepted", {STATUS: demo_status(a, None)})
+        base, branch, _ = APPROVED[case]
+        s.git(self.r, "update-ref", f"refs/remotes/origin/{base}", self.b)
+        s.git(self.r, "checkout", "-q", "-b", branch)
+        self.tapes: list[dict[str, object]] = []
+
+    def lane_record(self, pr: int | None) -> None:
+        (self.st / "lanes" / "gh98.toml").write_text(
+            f'supervisor = "{SUP}"\nrepository = "{A_REPO}"\nissue = "gh98"\n'
+            + (f"pr = {pr}\n" if pr else "")
+            + 'goal = "the approval case"\nstarted_at = "2026-12-17T00:00:00Z"\n'
+        )
+
+    def commit(self, msg: str, files: dict[str, str]) -> str:
+        for name, text in files.items():
+            (self.r / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.r / name).write_text(text)
+        self.s.git(self.r, "add", "-A")
+        self.s.run(["git", "-C", str(self.r), "commit", "-q", "-m", msg], env=GIT_ENV)
+        return self.s.git(self.r, "rev-parse", "HEAD")
+
+    def group(self, name: str) -> None:
+        """gh from now on: the recording's group NAME of this case (`<name>_<case>`)."""
+        g = f"{name}_{self.case}"
+        if self.recording:
+            recorder.group(self.s, g)
+            return
+        tapes = cast("dict[str, list[dict[str, object]]]", json.loads(A_TAPES.read_text()))
+        self.tapes += tapes[g]
+        self.s.gh.store("tape.json", self.tapes)
+
+    def run(self, cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> str:
+        r = self.s.run(cmd, cwd=cwd, env=env)
+        sys.stdout.write(f"$ {' '.join(cmd[1:])}  # exit {r.rc}\n{r.out}\n{r.err}\n")
+        return r.out
+
+    def approve(self) -> str:
+        """Lane gh98's supervisor adds acceptance-c to the spec and logs that adds call (its ask
+        gh98-1); the owner answers it approve in the terminal: its output."""
+        (self.r / A_SPEC).write_text(demo_spec("a", "b", "c"))
+        a = self.s.git(self.r, "rev-parse", "HEAD~1")
+        (self.r / STATUS).write_text(demo_status(a, None, "c"))
+        args = [A_SPEC, "--lane", "gh98", "--kind", "adds", "--anchor", "acceptance-c"]
+        args += ["--criterion", "acceptance-c", "--what", "adds acceptance-c", "--why", "c is due"]
+        args += ["--evidence", "a failing command for c"]
+        self.run([SPEC_STATUS, "call", *args], self.r)
+        self.group("approve")
+        return self.run([INBOX, "answer", "gh98-1", "approve"], self.cwd)
+
+    def merge_ask(self) -> str:
+        """The lane's code and its call committed (J), a full gate pass recorded there, qc's
+        status commit H building a and b with the case's PR; then the supervisor's merge ask of
+        that PR: its output (recording: J's PR opened, H pushed, its verdict on J posted and the
+        PR body set, by OCTO_FEATHER_RECORD_AT)."""
+        line1 = APP.split("\n", 1)[1]
+        j = self.commit(f"feat: {self.case}", {"app.py": f"{self.case}\n{line1}"})
+        self.s.run([G, "record", "--reason", "recording", "--seconds", "1"], cwd=self.r)
+        base, branch, pr = APPROVED[self.case]
+        hook = os.environ.get("OCTO_FEATHER_RECORD_AT", "")
+        if self.recording:
+            got = subprocess.run(
+                [hook, "pr", str(self.r), base, branch, self.b, j],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            pr = int(got.stdout.strip())
+        msg = f"qc: built acceptance-a acceptance-b (judged {j[:12]})"
+        a = self.s.git(self.r, "rev-parse", "HEAD~2")
+        h = self.commit(msg, {STATUS: demo_status(a, pr, "c")})
+        if self.recording:
+            subprocess.run([hook, "ask", str(self.r), branch, str(pr), self.b, j, h], check=True)
+        self.lane_record(pr)
+        self.group("tier")
+        args = [L, "merge-ask", str(pr), "--status", STATUS, "--repo", A_REPO]
+        return self.run(args, self.r, env={"HERDR_PANE_ID": SUP, "OCTO_FEATHER_ROLE": "supervisor"})
+
+
+INBOX = kit("octo-feather-inbox")
+SPEC_STATUS = kit("octo-feather-spec-status")
+
+
+def call_approved_tier(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-call-approved-tier: the owner's approve on the adds call's ask
+    says recorded and the comment on the lane's issue (realcase #98), the call's line now linking
+    it as its ruling; the call unchanged, the merge ask of its PR reads tier 2, naming the call and
+    the owner's approval on its ask, no reviewer's word asked (the verdict names no ruling)."""
+    w = Approval(s, "approved")
+    out = w.approve().splitlines()
+    assert out[0] == "inbox: answer to gh98-1 recorded: approve", out
+    link = out[1].removeprefix("comment: ")
+    assert link.startswith(f"https://github.com/{A_REPO}/issues/98#issuecomment-"), out
+    (line,) = (w.r / A_CALLS).read_text().splitlines()
+    assert json.loads(line)["ruling"] == link, line
+    want = f"- spec call demo {A_AT} adds acceptance-c: approved by the owner on its ask, {link}"
+    assert block(w.merge_ask()) == ["Tier: 2", want, "Waits for: nobody"]
+
+
+def call_approved_changed(s: Scratch) -> None:
+    """A call changed after the owner's approval is a new call (issue-lifecycle
+    #gates-tier-ruling): approved as logged, then its `what` edited, its ruling kept: the merge
+    ask reads it tier 3, the approval of the call as it read then."""
+    w = Approval(s, "changed")
+    link = w.approve().splitlines()[1].removeprefix("comment: ")
+    log = w.r / A_CALLS
+    c = json.loads(log.read_text()) | {"what": "adds acceptance-c, now for two cases"}
+    log.write_text(json.dumps(c) + "\n")
+    want = (
+        f"- spec call demo {A_AT} adds acceptance-c: ruling {link} is the owner's approval of the "
+        "call as it read then: changed since, it is a new call"
+    )
+    assert block(w.merge_ask()) == ["Tier: 3", want, "Waits for: the owner"]
+
+
 if __name__ == "__main__":
     main(
         ruling_other_form,
@@ -278,4 +482,6 @@ if __name__ == "__main__":
         tier_ruling_unconfirmed,
         tier_denied,
         tier_highest,
+        call_approved_tier,
+        call_approved_changed,
     )

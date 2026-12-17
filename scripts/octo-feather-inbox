@@ -91,17 +91,22 @@ recorded; question closed`, the comment's link, and `lane <lane>'s supervisor wo
 `supervisor not reached: <why>`. Exit 0 once recorded.
 
 answer ID CHOICE: the owner's pick of one answer ask ID offers (CHOICE may be several words, send
-back, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for
-a notice (dismiss it), a choice the ask does not offer or this inbox does not take yet (deny),
-when the PR's head cannot be read or moved since the ask (then `ask <id> is withdrawn (head
-moved)`), on a call ask when its spec cannot be read or the call's text changed since the ask
-(then `call changed since the ask (now ask <new id>); ask <id> is withdrawn (changed)`; approve and
-deny are not taken yet), or when the comment on the lane's issue fails (the rules: scripts/inbox.py,
-answer_choice). One that passes, under the inbox lock:
-the comment quoting the answer with the PR, the head and the time; the answer recorded; the
-supervisor woken and the director told one fixed line naming the PR, the answer and the head.
-Prints `inbox: answer to <id> recorded: <choice>`, the comment's link, and `lane <lane>'s
-supervisor woken (<pane>)` or `lane <lane>'s supervisor not reached: <why>`. Exit 0 once recorded.
+back, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for a
+notice (dismiss it), a choice the ask does not offer or this inbox does not take yet (a merge ask's
+deny of a call), when the PR's head cannot be read or moved since the ask (then `ask <id> is
+withdrawn (head moved)`), on a call ask when its spec cannot be read or the call's text changed
+since the ask (then `call changed since the ask (now ask <new id>); ask <id> is withdrawn
+(changed)`) or its call log no longer holds the call as asked (then withdrawn, changed), or when the
+comment on the lane's issue fails (the rules: scripts/inbox.py, answer_choice, _answer_call). One
+that passes, under the inbox lock: the comment quoting the answer with the PR, the head and the time
+(a call ask's: with the call as logged, an approval's `Approves call:` line, which the merge ask
+reads as that call's ruling: octo-feather-lane --help, merge-ask); the answer recorded; on a call
+ask's approve, the comment's link written into the call's line as its `ruling` (the supervisor
+commits the log); the supervisor woken (a call's deny: to send the call back as rework,
+issue-lifecycle #gates-call-decision) and the director told one fixed line naming the PR, the answer
+and the head, or the call. Prints `inbox: answer to <id> recorded: <choice>`, the comment's link,
+and `lane <lane>'s supervisor woken (<pane>)` or `lane <lane>'s supervisor not reached: <why>`. Exit
+0 once recorded.
 
 dismiss ID: the owner's dismiss of an open notice, its one answer: recorded, and the notice
 leaves the list; nothing else is done, nobody waits on it. Refused, nothing recorded, exit 1: from

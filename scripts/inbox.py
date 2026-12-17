@@ -41,7 +41,11 @@ lane's repository. Checked at every list, answer and owner's message as a merge 
 (head_moved): the spec unread, a list marks it `call not checked`, an answer or message is
 refused, nothing recorded; the text changed, one ask for the call as it now reads is raised and
 the old one withdrawn, reason `changed` (inbox #ask-life), so a list shows only the new one and
-an answer or message on the old one is refused saying the call changed.
+an answer or message on the old one is refused saying the call changed. Its approve or deny
+(_answer_call) also finds the call's line in the call log as asked (octo-feather-spec-status,
+asked_call): the comment names the call as logged, and an approval is linked from that line as its
+ruling (link_ruling), the owner's ruling for the call as logged (issue-lifecycle
+#gates-tier-ruling).
 
 Messages on an open ask (inbox #ask-life, #answering; issue 1676) are `replied` lines, each with
 `by` (owner or supervisor), `how` and `says` (the text). The owner's `more info` (words optional)
@@ -969,8 +973,8 @@ def choices(a: Ask) -> list[str]:
     return _strs(a.fields.expected.get("choices")) or []
 
 
-# The offered answers this inbox takes by name; deny comes with its own effects, more info is
-# more_info's.
+# The offered answers this inbox takes by name on a merge ask; a merge ask's deny of a call comes
+# with its own effects, more info is more_info's, a call ask's approve and deny _answer_call's.
 TAKEN = ("merge", "send back")
 
 
@@ -984,6 +988,13 @@ def answer_choice(aid: str, choice: str) -> Answered:
     if choice.replace("-", " ") == "more info":
         return more_info(aid, "")
     _owner_only(aid)
+    if find(asks()[0], aid).gate == "call":
+        return _answer_call(aid, choice)
+    return _answer_merge(aid, choice)
+
+
+def _answer_merge(aid: str, choice: str) -> Answered:
+    """answer_choice's on any ask but a call ask, the owner's pane checked."""
     with _locked():
         a = _still_open(aid)
         if a.gate == "notice":
@@ -1042,6 +1053,122 @@ def answer_choice(aid: str, choice: str) -> Answered:
     )
     told = told or _send(director, line_d)
     return Answered(a, link, "" if not_reached else pane, not_reached, told)
+
+
+def _answer_call(aid: str, choice: str) -> Answered:
+    """The owner's CHOICE, approve or deny, on call ask AID (inbox #kind-call-weakens;
+    issue-lifecycle #gates-call-decision, #gates-tier-ruling): refused, nothing recorded, as
+    answer_choice's, and when its call's line is no longer in the call log as asked (AID then
+    withdrawn, changed). Else, under the lock, the comment on the lane's issue quoting the answer
+    with the call as logged (an approval's `Approves call:` line, octo-feather-spec-status
+    APPROVES), the answer recorded, an approval linked from the call as its ruling (the line
+    rewritten, link_ruling); then the supervisor woken (an approval to commit the log, a denial to
+    send the call back as rework) and the director told, one fixed line each."""
+    ss = _spec_status()
+    with _locked():
+        a = _still_open(aid)
+        _call_holds(a)
+        offered = choices(a)
+        if choice not in offered or choice == "more info":
+            msg = f"ask {aid} offers {', '.join(offered) or 'no choice'}, not {choice!r}"
+            msg += "; nothing recorded"
+            raise Refuse(msg)
+        v = a.fields.valid_for
+        about, spec = v.get("call"), Path(str(v.get("spec")))
+        if not isinstance(about, dict):
+            msg = f"ask {aid} names no call it is about; nothing recorded"
+            raise Refuse(msg)
+        try:
+            c = ss.asked_call(spec, cast("dict[str, object]", about))
+        except ss.CallRefusedError as e:
+            _withdraw(a, "changed")
+            msg = f"ask {aid}: {e}; ask {aid} is withdrawn (changed), the answer not recorded"
+            raise Refuse(msg) from e
+        except (OSError, UnicodeDecodeError) as e:
+            msg = f"ask {aid}: its call log unread ({e}); ask {aid} is still open, nothing recorded"
+            raise Refuse(msg) from e
+        at = now()
+        said = (ss.APPROVES if choice == "approve" else "Denies call: ") + ss.as_logged(c)
+        link, why = _comment(a, _call_text_answer(a, c, choice, at, said))
+        if why:
+            msg = f"the comment on issue {a.effects.issue} failed ({why}); ask {aid} is still open"
+            msg += ", nothing recorded"
+            raise Refuse(msg)
+        linked = ""
+        if choice == "approve":
+            try:
+                log = ss.link_ruling(spec, c, link)
+                linked = f"the call now links it as its ruling in {log}: commit it"
+            except (ss.CallRefusedError, OSError) as e:
+                linked = f"its ruling NOT linked from the call ({e}): set the line's ruling to it"
+        line: dict[str, object] = {"at": _stamp(at), "kind": "gate", "gate": a.gate, "ask": aid}
+        line |= {"event": "answered", "answer": choice, "by": "owner", "via": "terminal"}
+        line |= {"how": "picked", "call": about, "comment": link}
+        _append(a.lane, line)
+        a.state, a.answer = "answered", line
+    act = (
+        f"his approval {link} is the call's ruling; {linked}"
+        if choice == "approve"
+        else "send the call back as rework: revert its spec edit and set its `denied` field "
+        f'({{"at": ..., "note": ...}}) in {spec.with_suffix("").with_suffix(".calls.jsonl")} '
+        "(issue-lifecycle #gates-call-decision)"
+    )
+    return _call_told(a, choice, link, act)
+
+
+def _call_told(a: Ask, choice: str, link: str, act: str) -> Answered:
+    """After call ask A's answer CHOICE (its comment LINK): its supervisor woken with one fixed
+    line naming the ask, the answer and what to do (ACT), and the director told one line."""
+    pane, not_reached = _supervisor(a.lane)
+    wake = (
+        f"inbox: the owner answered ask {a.id} ({a.fields.kind}: {a.fields.title}): {choice}; "
+        f"{act}; the whole ask: octo-feather-inbox show {a.id}"
+    )
+    not_reached = not_reached or _send(pane, wake)
+    woke = "woken" if not not_reached else f"not reached ({not_reached})"
+    director, told = _director()
+    line_d = (
+        f"inbox: the owner answered {choice} on lane {a.lane}'s spec call (ask {a.id}): "
+        f"{_one_line(a.fields.title)}; supervisor {woke}"
+    )
+    told = told or _send(director, line_d)
+    return Answered(a, link, "" if not_reached else pane, not_reached, told)
+
+
+def _call_text_answer(a: Ask, c: dict[str, object], choice: str, at: dt.datetime, line: str) -> str:
+    """The comment on a call ask's issue, as a ruling is written (issue-lifecycle
+    #gates-tier-ruling): the time, the call, the answer quoted, and LINE, the call as logged."""
+    return (
+        f"Owner answer ({at:%Y-%m-%d %H:%M} UTC, in the terminal), to ask {a.id}, the call ask of "
+        f"lane {a.lane}: {a.fields.title}\n\n> {choice}\n\n"
+        f"The {c.get('kind')} call of lane {c.get('lane')} at {c.get('at')} in "
+        f"{Path(str(a.fields.valid_for.get('spec'))).name}, as logged:\n\n{line}\n\n"
+        "Recorded with `octo-feather-inbox answer`.\n"
+    )
+
+
+def _spec_status() -> _SpecStatus:
+    """scripts/octo-feather-spec-status, the call log's owner, as a module (as merge_ask's)."""
+    import importlib.machinery  # noqa: PLC0415 (only a call ask's answer reads the call log)
+    import importlib.util  # noqa: PLC0415
+
+    loader = importlib.machinery.SourceFileLoader(
+        "spec_status", str(KIT / "scripts" / "octo-feather-spec-status")
+    )
+    spec = importlib.util.spec_from_loader("spec_status", loader)
+    assert spec is not None, "a SourceFileLoader always yields a spec"
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return cast("_SpecStatus", mod)
+
+
+class _SpecStatus(Protocol):
+    APPROVES: str
+    CallRefusedError: type[Exception]
+
+    def as_logged(self, c: dict[str, object]) -> str: ...
+    def asked_call(self, spec: Path, about: dict[str, object]) -> dict[str, object]: ...
+    def link_ruling(self, spec: Path, c: dict[str, object], url: str) -> Path: ...
 
 
 @dataclass(frozen=True)
