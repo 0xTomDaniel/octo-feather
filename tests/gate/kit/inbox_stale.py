@@ -1,6 +1,6 @@
 """The scenarios of tests/gate/kit/test_inbox_stale.py (its items), this file their command
 (testkit.main): a tier 3 merge ask whose PR head moved is withdrawn when the owner answers or lists
-it, and a merge ask raised again at a later head replaces the earlier (what each does:
+it, and a merge ask raised again at a later head withdraws the earlier (what each does:
 `octo-feather-inbox --help`, list and answer; the rule: scripts/inbox.py, its docstring; spec inbox
 #ask-life, #answering; issue 1675). Offline as tests/gate/kit/testkit/inbox_merge.py's World is: the
 testkit's gh answers only real gh's recorded answers, unmodified; each scenario observes only
@@ -15,6 +15,7 @@ closed once recorded. Recorded from World(pr=99) with real gh on PATH logging ea
 record gh98 naming PR #99:
   asked_h    `octo-feather-lane merge-ask 99` with the PR at H1: tier 3, raises gh98-1
   moved      `octo-feather-inbox list` with the PR at H2: `gh pr view 99 --json headRefOid`
+             (ask_replaced replays it for merge-ask's check of gh98-1 at H2: the same request)
   asked_h2   `octo-feather-lane merge-ask 99` at H2: tier 3, raises gh98-2
   listed_h2  `octo-feather-inbox list` after it: that read again, PR #99 at H2
   ruled_h1   (2026-12-17, review round 5 of gh1780; PR #99 closed at H2 since) the director's
@@ -157,8 +158,9 @@ def stale_not_listed(s: Scratch) -> None:
 
 def ask_replaced(s: Scratch) -> None:
     """inbox#acceptance-ask-replaced: merge asks of PR #99 at H1 then at H2: the list shows the
-    later one as the one open ask for that PR; the earlier withdrawn, replaced by it."""
-    w = Lane(s, "asked_h", "asked_h2", "listed_h2")
+    later one as the one open ask for that PR; the earlier withdrawn, its head moved (the raise
+    at H2 checks it first, by the one subject check: moved's read, PR #99 at H2)."""
+    w = Lane(s, "asked_h", "moved", "asked_h2", "listed_h2")
     w.ask("gh98-1", H1)
     w.push_h2()
     w.ask("gh98-2", H2)
@@ -169,7 +171,7 @@ def ask_replaced(s: Scratch) -> None:
     assert w.inbox("list").out.splitlines() == [want]
     shown = w.inbox("show", "gh98-1").out.splitlines()
     assert shown[0] == "ask gh98-1: approval, withdrawn", shown
-    assert "> replaced by gh98-2" in shown, shown
+    assert "> head moved" in shown, shown
 
 
 if __name__ == "__main__":
