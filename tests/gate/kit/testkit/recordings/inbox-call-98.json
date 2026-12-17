@@ -168,5 +168,30 @@
    "exit": 0,
    "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: lane gh1780-1792 call ask taken over by the tier 3 merge ask (#1792), scratch world: tests/gate/kit/lane_merge_calls.py, group taken_merged; recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
   }
+ ],
+ "read_approved": [
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner's words (2026-12-11 00:10 UTC, in the terminal) on ask gh98-1, the call ask of lane gh98: lane gh98 logged a spec call that weakens criterion acceptance-b of x.spec.html: drop b\\n\\n> fine, drop it\\n\\nRead as approve by lane gh98's supervisor (2026-12-11 00:10 UTC). The weakens call of lane gh98 at 2026-12-11T00:10:30Z in x.spec.html, as logged:\\n\\nApproves call: {\\\"anchors\\\": [\\\"acceptance-b\\\"], \\\"at\\\": \\\"2026-12-11T00:10:30Z\\\", \\\"criteria\\\": [\\\"acceptance-b\\\"], \\\"evidence\\\": \\\"a failing command for drop b\\\", \\\"kind\\\": \\\"weakens\\\", \\\"lane\\\": \\\"gh98\\\", \\\"passes_as_written\\\": false, \\\"role\\\": \\\"supervisor\\\", \\\"what\\\": \\\"drop b\\\", \\\"why\\\": \\\"why drop b\\\"}\\n\\nRecorded with `octo-feather-inbox read`.\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7805910689\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: octo-feather-inbox read gh98-1 approve, lane gh98's supervisor reading the owner's words on its weakens call's ask (inbox_call.py call_words_read, #1780 review round 3); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
+ ],
+ "taken_read_denied": [
+  {
+   "request": "pr view 22 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"382aee818332718417cdb62b3f856e7a8be3c0c2\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: octo-feather-inbox read gh1255-2 deny <call>, lane gh1255's supervisor reading the owner's words on its merge ask of PR #22 (lane_merge_calls.py merge_ask_words_deny, #1780 review round 3); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "GH_REPO=0xTomDaniel/octo-feather-realcase issue comment 98 --body-file \"Owner's words (2026-12-17 12:00 UTC, in the terminal) on ask gh1255-2, the merge ask of lane gh1255, on PR #22 (https://github.com/0xTomDaniel/octo-feather-realcase/pull/22) at head 382aee818332718417cdb62b3f856e7a8be3c0c2:\\n\\n> not d, not in this lane\\n\\nRead as deny spec call demo 2026-11-24T22:35:47Z adds acceptance-d by lane gh1255's supervisor (2026-12-17 12:00 UTC). Recorded with `octo-feather-inbox read`.\\n\\nDenies call: {\\\"anchors\\\": [\\\"acceptance-d\\\"], \\\"at\\\": \\\"2026-11-24T22:35:47Z\\\", \\\"criteria\\\": [\\\"acceptance-d\\\"], \\\"evidence\\\": \\\"a recorded case of the merge ask's tier (octo-feather #1258)\\\", \\\"kind\\\": \\\"adds\\\", \\\"lane\\\": \\\"gh1255\\\", \\\"passes_as_written\\\": false, \\\"role\\\": \\\"supervisor\\\", \\\"what\\\": \\\"adds acceptance-d\\\", \\\"why\\\": \\\"the realcase recording for #1258\\\"}\\n\"",
+   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/issues/98#issuecomment-7805925674\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: octo-feather-inbox read gh1255-2 deny <call>, lane gh1255's supervisor reading the owner's words on its merge ask of PR #22 (lane_merge_calls.py merge_ask_words_deny, #1780 review round 3); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
  ]
 }

@@ -33,7 +33,7 @@ Run all cases: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather d
 The world, under `scratch/inbox-words/`: the inbox-merge-ask drive's (features/inbox-merge-ask.md), the testkit's gh answering only real gh's recordings (`merge-tier-1257.json` tier_failed, then `inbox-words-98.json` listed twice and read), the testkit's clock at that recording's time.
 
 - **Merge ask** (`merge-ask`). In the supervisor's pane: gh98-1 raised.
-- **More info** (`more-info`). As the owner, with words: exit 0, `inbox: more info asked on gh98-1; it waits for lane gh98's supervisor's explanation`, the supervisor woken; one prompt to `zs1:p1`.
+- **More info** (`more-info`). As the owner, with words: exit 0, `inbox: more info asked on gh98-1; it waits for lane gh98's supervisor's explanation`, the supervisor woken; after the raise's prompt to `zd1:p1` ([inbox#raise-director-told](../../../../docs/specs/inbox.spec.html#raise-director-told)), one prompt to `zs1:p1`.
 - **Listed waiting** (`list-explanation`). The ask's line ends `waiting for lane gh98's supervisor's explanation`.
 - **Explain** (`explain-refused`, `explain`). From the director's pane: exit 1, `only lane gh98's supervisor explains ask gh98-1`; from the supervisor's: recorded, it offers its answers again.
 - **Shown explained** (`show-explained`). The owner's words, then the explanation under the ask, then how to answer it; no waiting line.

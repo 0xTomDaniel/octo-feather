@@ -18,7 +18,9 @@ the deny posted on realcase #98, recorded (2026-12-17) by this file's own run, `
 <log> python3 tests/gate/kit/inbox_call.py call_ask_denied`, then `testkit/recorder.py
 inbox-call-98.json denied <log> <about>` (testkit/recorder.py). The supervisor's act on the denial
 (the spec edit reverted, the call's `denied` set) is by hand (#gates-call-decision): the test does
-it as he would, then reads the calls listing and the diff check.
+it as he would, then reads the calls listing and the diff check. The supervisor's read of the
+owner's words on the call's ask as approve (call_words_read, inbox #answer-words) reads gh only
+from group `read_approved`, recorded (2026-12-17) the same way.
 """
 
 from __future__ import annotations
@@ -90,6 +92,24 @@ def call_ruled_no_ask(s: Scratch) -> None:
     w = World(s)
     r = call(w, "adds", "acceptance-a", "a second case", "--ruling", RULING)
     assert r.out == f"logged: {SPEC.replace('.spec.html', '.calls.jsonl')} (commit it)", r.out
+    assert w.inbox("list").out == EMPTY
+    assert s.gh.log() == [], s.gh.log()
+
+
+# The link a Linear target's tracker skill's issue-comment prints for the owner's approval.
+LINEAR = "https://linear.app/acme/issue/ENG-123/b-holds#comment-7f3c2a1e"
+
+
+def call_ruled_linear(s: Scratch) -> None:
+    """A call's ruling is any tracker's comment link, not only GitHub's (issue-lifecycle
+    #gates-tier-ruling, built for any target): an adds call linking a Linear comment is logged,
+    nothing raised, and `octo-feather-spec-status check` passes it."""
+    w = World(s)
+    r = call(w, "adds", "acceptance-a", "a second case", "--ruling", LINEAR)
+    assert r.out == f"logged: {SPEC.replace('.spec.html', '.calls.jsonl')} (commit it)", r.out
+    w.show(
+        "octo-feather-spec-status check", s.run([SPEC_STATUS, "check", "docs/specs"], cwd=w.repo)
+    )
     assert w.inbox("list").out == EMPTY
     assert s.gh.log() == [], s.gh.log()
 
@@ -178,12 +198,51 @@ def call_ask_changed_words(s: Scratch) -> None:
     assert s.gh.log() == [], s.gh.log()
 
 
+def log_changed(w: World) -> None:
+    """Lane gh98's supervisor edits the logged call's why in the call log by hand: the same anchors
+    and text, another call (its identity is the complete call, why and evidence included)."""
+    log = w.repo / SPEC.replace(".spec.html", ".calls.jsonl")
+    (line,) = log.read_text().splitlines()
+    log.write_text(json.dumps(json.loads(line) | {"why": "another reason"}) + "\n")
+
+
+def call_ask_log_changed(s: Scratch) -> None:
+    """The weakens call's ask gh98-1, then its call's why edited in the log (its spec text as
+    asked): the list shows nothing for it, gh98-1 withdrawn (changed) and no ask raised in its
+    place; an approve on gh98-1 is refused as withdrawn, nothing posted (inbox #life-stale)."""
+    w = World(s)
+    asked(w, "weakens", "acceptance-b", "drop b")
+    log_changed(w)
+    assert w.inbox("list").out == EMPTY
+    old = w.inbox("show", "gh98-1").out
+    assert old.startswith("ask gh98-1: approval, withdrawn\n"), old
+    assert old.rstrip().endswith("> changed"), old
+    r = w.inbox("answer", "gh98-1", "approve", want=1)
+    assert "ask gh98-1 is withdrawn already" in r.err, r.err
+    assert s.gh.log() == [], s.gh.log()
+
+
+def call_ask_log_changed_answer(s: Scratch) -> None:
+    """The same edit, then the owner's approve on gh98-1 before any list: refused because the call
+    changed since the ask (the log holds no call as asked), gh98-1 withdrawn, nothing posted."""
+    w = World(s)
+    asked(w, "weakens", "acceptance-b", "drop b")
+    log_changed(w)
+    r = w.inbox("answer", "gh98-1", "approve", want=1)
+    assert "ask gh98-1: call changed since the ask (" in r.err, r.err
+    assert "holds no call as asked" in r.err, r.err
+    assert "ask gh98-1 is withdrawn (changed), the answer not recorded" in r.err, r.err
+    assert w.inbox("list").out == EMPTY
+    assert s.gh.log() == [], s.gh.log()
+
+
 class Answering(World):
     """World with Herdr's supervisor and director panes (testkit/herdr.py, FAKE_HERDR: `prompts`
     the lines delivered) and gh answering only GROUP's real recordings (TAPES), or, recording
-    (testkit/recorder.py), the real gh logging each call as GROUP."""
+    (testkit/recorder.py), the real gh logging each call as GROUP; with no GROUP, gh answers
+    nothing (it records any call it gets)."""
 
-    def __init__(self, s: Scratch, group: str) -> None:
+    def __init__(self, s: Scratch, group: str = "") -> None:
         recording = recorder.use(s)
         super().__init__(s)
         self.herdr = s.root / "herdr"
@@ -192,6 +251,8 @@ class Answering(World):
         panes[DIRECTOR] = agent(DIRECTOR, "director", "idle")
         (self.herdr / "agents.json").write_text(json.dumps(panes))
         s.env |= {"FAKE_HERDR": str(self.herdr), "PATH": f"{ASSETS}{os.pathsep}{s.env['PATH']}"}
+        if not group:
+            return
         if recording:
             recorder.group(s, group)
         else:
@@ -202,6 +263,30 @@ class Answering(World):
         p = self.herdr / "prompts"
         got = p.read_text().splitlines() if p.exists() else []
         return [x.split("\t", 1)[1] for x in got if x.startswith(f"{pane}\t")]
+
+
+def told(kind: str, aid: str) -> str:
+    """The director's line for lane gh98's call ask AID on its weakens call of acceptance-b."""
+    want = title(kind, "acceptance-b", "drop b")
+    return (
+        f"inbox: ask {aid} raised in the owner's inbox for lane gh98 (call approval): {want}; the "
+        "owner answers it, nothing to relay"
+    )
+
+
+def call_ask_told(s: Scratch) -> None:
+    """inbox #raise-director-told: the weakens call's ask gh98-1 raised tells the director one
+    fixed line; its spec text changed, the list's replacement gh98-2 one more; listed again,
+    nothing more. The supervisor gets no line: nobody carries the ask."""
+    w = Answering(s)
+    asked(w, "weakens", "acceptance-b", "drop b")
+    assert w.prompts(DIRECTOR) == [told("weakens", "gh98-1")], w.prompts(DIRECTOR)
+    changed(w)
+    w.inbox("list")
+    w.inbox("list")
+    assert w.prompts(DIRECTOR) == [told("weakens", "gh98-1"), told("weakens", "gh98-2")]
+    assert w.prompts(SUPERVISOR) == [], w.prompts(SUPERVISOR)
+    assert s.gh.log() == [], s.gh.log()
 
 
 def weakened(w: World) -> None:
@@ -231,9 +316,43 @@ def call_ask_denied(s: Scratch) -> None:
     (wake,) = w.prompts(SUPERVISOR)
     assert "ask gh98-1 " in wake, wake
     assert ": deny; send the call back as rework: revert its spec edit and set its `denied`" in wake
-    (told,) = w.prompts(DIRECTOR)
+    raised, told = w.prompts(DIRECTOR)
+    assert raised.startswith("inbox: ask gh98-1 raised in the owner's inbox for lane gh98 "), raised
     assert "answered deny on lane gh98's spec call (ask gh98-1)" in told, told
     assert w.inbox("list").out == EMPTY
+
+
+def call_words_read(s: Scratch) -> None:
+    """The owner's words on the weakens call's ask, read by lane gh98's supervisor as approve
+    (inbox #answer-words): his read says the words read as approve and the ask answered, the
+    comment on the lane's issue (realcase #98) quoting the words with the call as logged, its
+    `Approves call:` line, the notice of the reading raised, and what to do: the call's line now
+    links the comment as its ruling; the list shows only that notice."""
+    w = Answering(s, "read_approved")
+    weakened(w)
+    asked(w, "weakens", "acceptance-b", "drop b")
+    w.inbox("answer", "gh98-1", "--words", "fine, drop it")
+    sup = {"HERDR_PANE_ID": SUPERVISOR}
+    lines = w.inbox("read", "gh98-1", "approve", env=sup).out.splitlines()
+    assert lines[0] == "inbox: the owner's words on gh98-1 read as approve; ask answered", lines
+    link = lines[1].removeprefix("comment: ")
+    assert link.startswith(f"https://github.com/{REPO}/issues/98#issuecomment-"), lines
+    assert lines[2].startswith("notice gh98-2 raised: the owner's words on ask gh98-1, "), lines
+    assert lines[3].startswith(f"do: his approval {link} is the call's ruling; the call now "), (
+        lines
+    )
+    log = w.repo / SPEC.replace(".spec.html", ".calls.jsonl")
+    (line,) = log.read_text().splitlines()
+    assert json.loads(line)["ruling"] == link, line
+    (posted,) = [x for x in s.gh.log() if " issue comment " in f" {x}"]
+    body = cast("str", json.loads(posted.partition(" --body-file ")[2]))
+    assert "\n\n> fine, drop it\n\nRead as approve by lane gh98's supervisor " in body, body
+    logged = json.dumps(
+        {k: v for k, v in json.loads(line).items() if k != "ruling"}, sort_keys=True
+    )
+    assert f"\n\nApproves call: {logged}\n" in body, body
+    (listed,) = w.inbox("list").out.splitlines()
+    assert listed.startswith("gh98-2  notice  "), listed
 
 
 def call_denied(s: Scratch) -> None:
@@ -264,10 +383,15 @@ if __name__ == "__main__":
         call_weakens,
         call_adds_asked,
         call_ruled_no_ask,
+        call_ruled_linear,
         call_many,
         call_ask_replaced,
         call_ask_changed,
         call_ask_changed_words,
+        call_ask_log_changed,
+        call_ask_log_changed_answer,
+        call_ask_told,
+        call_words_read,
         call_ask_denied,
         call_denied,
     )

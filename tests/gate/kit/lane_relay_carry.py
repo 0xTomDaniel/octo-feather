@@ -33,7 +33,7 @@ p, merged), #107 into BASE-l at CN (l2, then l, merged); every PR's body the tie
 (an `Owner decision:` line). The scratch repo (build) rebuilds those commits byte for byte
 (GIT_ENV), on the lane's base, its lane worktree on the lane's branch at the head, a full gate pass
 recorded there; the state dir holds the lane records, director.toml and each lane's owner's answer
-merge at J (owner_answer.py).
+merge at J (testkit/owner_answer.py).
 
 Recorded (2026-12-17) by this file's own run (testkit/recorder.py): OCTO_FEATHER_RECORD set, and
 OCTO_FEATHER_RECORD_AT a command run before each merge with the head's sha, the scratch repo, the
@@ -58,8 +58,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from herdr_messaging import ASSETS, agent
-from owner_answer import answered
 from testkit import Scratch, kit, main, recorder, unroute
+from testkit.owner_answer import answered
 
 if TYPE_CHECKING:
     from collections.abc import Callable

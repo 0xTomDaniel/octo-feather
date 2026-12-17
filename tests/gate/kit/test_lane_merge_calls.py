@@ -7,12 +7,16 @@ from collections.abc import Callable
 import pytest
 from lane_merge_calls import (
     call_added,
+    call_approval_comment_alone,
     call_approved_changed,
     call_approved_tier,
     call_ask_into_merge,
+    call_ask_other_call,
     call_listed,
     merge_ask_deny,
     merge_ask_merge,
+    merge_ask_told,
+    merge_ask_words_deny,
     ruling_other_form,
     tier_adds,
     tier_clarify,
@@ -95,3 +99,19 @@ def test_merge_ask_deny(case: Case) -> None:
 
 def test_merge_ask_merge(case: Case) -> None:
     case(merge_ask_merge)
+
+
+def test_call_approval_comment_alone(case: Case) -> None:
+    case(call_approval_comment_alone)
+
+
+def test_call_ask_other_call(case: Case) -> None:
+    case(call_ask_other_call)
+
+
+def test_merge_ask_told(case: Case) -> None:
+    case(merge_ask_told)
+
+
+def test_merge_ask_words_deny(case: Case) -> None:
+    case(merge_ask_words_deny)
