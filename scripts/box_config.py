@@ -27,8 +27,8 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 SCHEMAS = KIT / "schemas"
-# The schema check both scripts below end with: check(DOC, SCHEMA_PATH) is the first error's
-# setting, None when the settings hold.
+# The schema check both scripts below end with: check(DOC, SCHEMA_PATH) is [the first error's
+# setting], [] when the settings hold, so a setting that is itself None still fails.
 CHECK = """import json, sys, jsonschema
 def check(doc, schema_path):
     schema = json.load(open(schema_path, encoding="utf-8"))
@@ -37,22 +37,23 @@ def check(doc, schema_path):
     for e in v(schema).iter_errors(doc):
         path = list(e.absolute_path)
         # no path: propertyNames' error, its instance the name
-        return path[0] if path else e.instance
-    return None
+        return [path[0] if path else e.instance]
+    return []
 """
 # VALIDATE prints the first error's setting as JSON, {key}, so a refusal names it; nothing when the
 # settings hold.
 VALIDATE = (
     CHECK
-    + """key = check(json.loads(sys.stdin.read()), sys.argv[1])
-if key is not None:
+    + """for key in check(json.loads(sys.stdin.read()), sys.argv[1]):
     print(json.dumps({"key": key}))
 """
 )
 # FROM_YAML reads stdin as one restricted YAML mapping: one block mapping of scalar keys to plain or
-# quoted scalars, each key once; no anchor, alias, tag, list, nested or flow mapping, block scalar
-# or second document; comments and an empty text (no settings) allowed. It prints one JSON line:
-# {syntax} where the text is no such mapping, {key} where the schema check fails, else {values}.
+# quoted scalars, each key once, every scalar text (no implicit type: `off` stays "off", `null` and
+# `3` stay text); no anchor, alias, tag, list, nested or flow mapping, block scalar or second
+# document; comments and an empty text (no settings) allowed. It prints one JSON line:
+# {syntax} where the text is no such mapping, {key, value} where the schema check fails, else
+# {values}.
 FROM_YAML = (
     CHECK
     + """import yaml
@@ -60,7 +61,7 @@ def say(**o):
     print(json.dumps(o, default=str))
     sys.exit(0)
 class Strict(yaml.SafeLoader):
-    pass
+    yaml_implicit_resolvers = {}  # each plain scalar text, as a quoted one
 def mapping(loader, node):
     keys = [loader.construct_object(k) for k, _ in node.value]
     twice = [k for k in keys if keys.count(k) > 1]
@@ -95,9 +96,10 @@ except yaml.YAMLError as e:
 doc = {} if doc is None else doc
 if not isinstance(doc, dict):
     say(syntax="no `key: value` lines")
-key = check(doc, sys.argv[1])
-if key is not None:
-    say(key=key)
+if not all(isinstance(k, str) and isinstance(v, str) for k, v in doc.items()):
+    say(syntax="a key or value that is no text")
+for key in check(doc, sys.argv[1]):
+    say(key=key, value=doc.get(key))
 say(values=doc)
 """
 )
@@ -106,12 +108,14 @@ say(values=doc)
 class Read(NamedTuple):
     """A config file's settings as from_yaml read them: VALUES when they hold; else the one fault,
     SYNTAX (why the text is no restricted YAML mapping), KEY (the setting the schema refuses: one
-    it does not list, or one of the wrong kind) or UNVALIDATED (why it could not be checked)."""
+    it does not list, or one of the wrong kind or range) with its VALUE, or UNVALIDATED (why it
+    could not be checked)."""
 
     values: dict[str, object]
     syntax: str = ""
     key: str = ""
     unvalidated: str = ""
+    value: object = None
 
 
 def path(env: Mapping[str, str], name: str | Path) -> Path:
@@ -190,7 +194,7 @@ def fault(doc: str, schema: Path) -> tuple[str, bool] | None:
     out = run(VALIDATE, doc, schema)
     if isinstance(out, str):
         return out, True
-    return (str(out["key"]), False) if "key" in out else None
+    return (str(out["key"]), False) if out else None
 
 
 def from_yaml(text: str, schema: Path) -> Read:
@@ -202,5 +206,5 @@ def from_yaml(text: str, schema: Path) -> Read:
     if "values" in out:
         return Read(cast("dict[str, object]", out["values"]))
     if "key" in out:
-        return Read({}, key=str(out["key"]) or "(empty)")
+        return Read({}, key=str(out["key"]) or "(empty)", value=out.get("value"))
     return Read({}, syntax=str(out.get("syntax") or "no answer"))

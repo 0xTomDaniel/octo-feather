@@ -9,6 +9,12 @@ agents/implementer.md -p`) both send their first request to the testkit's model 
 overlay's thinking level and the role file's model; herdr-spawn's and pi-role's stderr each say
 that value and the overlay file.
 
+read_as_text (roles#acceptance-overlay-applies, review round 2): `pi-role --json
+agents/implementer.md` with the implementer's overlay setting `thinking: off`, a level YAML would
+read as false: its args carry --thinking off and its stderr names it. Then an overlay whose first
+key is YAML's null and whose second is tools, then one setting `thinking: yes` (YAML's true, read
+as text): each refuses the launch (#1768), naming the overlay file and the key or level.
+
 template (roles#acceptance-overlay-template): the kit copy's role-overlay.template.md copied
 unchanged as the code reviewer's overlay; a code reviewer started in a tab sends the role file's
 model and thinking level, and herdr-spawn's stderr names no overlay value.
@@ -19,6 +25,21 @@ copy's herdr-spawn --role implementer: the first's stderr says the change logged
 says nothing of it, and the director log holds one overlay line naming the implementer, thinking,
 the role file's level as the old value, the overlay's as the new, and the overlay file.
 
+Refusals (#1768), each the box's overlay the launch cannot honour: the copy's herdr-spawn --role
+exits non-zero, its stderr naming the overlay file, what is wrong and the fix, and the Herdr
+stand-in's log holds no `tab create` and no agent; an implementer's also refused headless (the
+copy's `pi-role agents/implementer.md -p`), naming the same.
+refuses_body (roles#acceptance-overlay-refuses-body): the implementer's overlay holds text after
+its frontmatter; the refusal names that text.
+refuses_key (roles#acceptance-overlay-refuses-key): it sets tools, a key an overlay may not set;
+the refusal names the key.
+refuses_model (roles#acceptance-overlay-refuses-model): it sets a model outside the allowed list;
+the refusal names the model.
+family (roles#acceptance-overlay-family): the code reviewer's overlay sets a model of the
+implementer's family (anthropic, its role file's); then, that overlay gone, the implementer's own
+overlay sets one of the reviewer's family (openai): each time the reviewer is refused, naming the
+overlay file that set it and saying the reviewer must use a different family.
+
 The bench (kit copy, Herdr stand-in, target, real Pi at the kit's pin, model provider):
 tab_headless_same.py's."""
 
@@ -28,14 +49,12 @@ import json
 import re
 import shutil
 import sys
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import cast
 
 from tab_headless_same import bench, provider, tab
-from testkit import Scratch, main, tool_homes
+from testkit import ROOT, Scratch, main, tool_homes
 from testkit.edge import PiRequest, first_request
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 THINKING = "high"  # the overlay's, not the implementer's role file's (medium)
 OVERLAY = f"---\n# trying a deeper think on this box\nthinking: {THINKING}\n---\n"
@@ -113,6 +132,40 @@ def logged(s: Scratch) -> None:
     sys.stdout.write(f"after two starts the director log holds one overlay line: {lines}\n")
 
 
+def args_of(s: Scratch, role: str) -> tuple[list[str], str]:
+    """`pi-role --json agents/ROLE.md` from an empty dir: its args and its stderr."""
+    cwd = s.root / "cwd"
+    cwd.mkdir(exist_ok=True)
+    ran = s.run([str(ROOT / "scripts" / "pi-role"), "--json", str(ROOT / "agents" / f"{role}.md")],
+                cwd=cwd)  # fmt: skip
+    sys.stdout.write(f"pi-role --json stderr: {ran.err}\n")
+    return cast("list[str]", json.loads(ran.out)["args"]), ran.err
+
+
+def flag(args: list[str], name: str) -> str:
+    return args[args.index(name) + 1]
+
+
+def read_as_text(s: Scratch) -> None:
+    role = "implementer"
+    s.env |= tool_homes()  # pi-role reads the overlay with the kit's uv (scripts/box_config.py)
+    f = overlay(s, role)
+    _, said = args_of(s, role)  # no overlay yet: the role file's launch
+    assert not said, said
+    f.write_text("---\nthinking: off\n---\n")
+    args, err = args_of(s, role)
+    assert flag(args, "--thinking") == "off", args
+    assert re.search(rf"thinking off\b.*{re.escape(str(f))}", err), err
+    pi_role = [str(ROOT / "scripts" / "pi-role"), "--json", str(ROOT / "agents" / f"{role}.md")]
+    bad = (("null: rejected\ntools: bad", "key 'null'"), ("thinking: yes", "thinking 'yes'"))
+    for text, named in bad:
+        f.write_text(f"---\n{text}\n---\n")
+        ran = s.run(pi_role, want=1, cwd=s.root / "cwd")  # refused (#1768), nothing launched
+        sys.stdout.write(f"pi-role --json stderr: {ran.err}\n")
+        assert not ran.out, f"an overlay with {text!r} launched: {ran.out}"
+        assert f"role overlay {f}: {named}" in ran.err, ran.err
+
+
 def template(s: Scratch) -> None:
     role = "code-reviewer"
     kit, world, target = bench(s)
@@ -133,5 +186,63 @@ def template(s: Scratch) -> None:
     ran_on(first_request(log, "tab"), "tab", model, thinking)
 
 
+Bench = tuple[Path, Path, Path]  # bench()'s kit copy, Herdr stand-in world and target
+
+
+def refused(s: Scratch, at: Bench, role: str, overlay_file: Path, *named: str) -> None:
+    """ROLE's start on bench AT refused in a tab and, for any role but the reviewer, headless, each
+    time naming OVERLAY_FILE, each of NAMED and the fix, with no tab opened and no agent started."""
+    kit, world, target = at
+    spawn = kit / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-spawn"
+    args = ["--workspace", "w1", "--name", role, "--role", role, "--cwd", str(target)]
+    runs = [("herdr-spawn", s.run([str(spawn), *args], want=65).err)]
+    if role != "code-reviewer":
+        headless = [str(kit / "scripts" / "pi-role"), str(kit / "agents" / f"{role}.md")]
+        runs.append(("pi-role -p", s.run([*headless, "-p", "go"], want=1, cwd=target).err))
+    for who, err in runs:
+        sys.stdout.write(f"{who} stderr: {err}\n")
+        for x in (str(overlay_file), *named, "fix:"):
+            assert x in err, f"{who} does not name {x!r}: {err!r}"
+    log = world / "log"
+    calls = log.read_text() if log.exists() else ""
+    assert "tab create" not in calls, f"a tab opened: {calls!r}"
+    assert json.loads((world / "agents.json").read_text()) == {}, "an agent started"
+
+
+def refusing(s: Scratch, role: str, text: str) -> tuple[Bench, Path]:
+    """S's bench, with ROLE's overlay holding TEXT, and that overlay's file."""
+    at = bench(s)
+    s.env |= tool_homes()  # pi-role checks the overlay with the kit's uv (scripts/box_config.py)
+    f = overlay(s, role)
+    f.write_text(text)
+    return at, f
+
+
+def refuses_body(s: Scratch) -> None:
+    note = "Try the deeper think this week."
+    at, f = refusing(s, "implementer", f"---\nthinking: high\n---\n{note}\n")
+    refused(s, at, "implementer", f, "text after its frontmatter", note)
+
+
+def refuses_key(s: Scratch) -> None:
+    at, f = refusing(s, "implementer", "---\ntools: read, bash\n---\n")
+    refused(s, at, "implementer", f, "'tools'")
+
+
+def refuses_model(s: Scratch) -> None:
+    at, f = refusing(s, "implementer", "---\nmodel: openai/gpt-1-unlisted\n---\n")
+    refused(s, at, "implementer", f, "openai/gpt-1-unlisted", "allowed")
+
+
+def family(s: Scratch) -> None:
+    at, f = refusing(s, "code-reviewer", "---\nmodel: anthropic/claude-sonnet-5-5\n---\n")
+    say = "the reviewer must use a different family"
+    refused(s, at, "code-reviewer", f, say)
+    f.unlink()
+    own = f.parent / "implementer.md"  # the implementer's own overlay, counted
+    own.write_text("---\nmodel: openai/gpt-6-luna\n---\n")
+    refused(s, at, "code-reviewer", own, say)
+
+
 if __name__ == "__main__":
-    main(applies, logged, template)
+    main(applies, logged, read_as_text, template, refuses_body, refuses_key, refuses_model, family)

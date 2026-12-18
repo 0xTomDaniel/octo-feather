@@ -13,7 +13,9 @@ Interface (__all__):
       the case repo with the environment and private dir WHERE gives, Pi's events and its own
       (qa_fs, qa_branch, qa_anchors, qa_watch) written to OUT; never changes the process cwd or
       os.environ
-  grade(plan, watched, sandbox=None, *, model) -> Run   every fact and the run's verdict
+  role_launch(kit, role, model) -> Result   a role's launch defaults, the box's role overlay
+      over them, and the model and thinking as launched
+  grade(plan, watched, sandbox=None, *, model, thinking) -> Run   every fact and the run's verdict
   record(slot, run, ...) -> (result, lines)   one run's artifacts written, the lines to print
   combine(case_dir, done, *, runs, baseline) -> (result, lines)   a case over its runs and kits
   analysis(cases) -> (analysis, lines)   the deterministic flags
@@ -86,6 +88,7 @@ __all__ = [
     "reanalysis",
     "record",
     "review",
+    "role_launch",
     "safe_json",
     "summarize",
     "verdict",
@@ -365,11 +368,21 @@ def holds(line: Fact, item: Fact) -> bool:
     )
 
 
+def holding(line: Fact, item: Fact) -> bool:
+    """LINE holds each of ITEM's strings in its key's value (a list key: in one element)."""
+    return all(
+        any(v in x for x in line.get(k, ()))
+        if isinstance(line.get(k), list)
+        else v in (line.get(k) or "")
+        for k, v in item.items()
+    )
+
+
 def field_lines(f: str, text: str) -> tuple[list[Fact], Fact, str | None]:
     """(lines, record, None): the final message TEXT's field F lines, parsed by `octo-feather-lane
     fields` (one parser, verdict's; form and scope: .agents/skills/code-review/SKILL.md step 4,
-    Report fields), and for Check and Owner its record ({lines, none, errors}); else ([], {}, why
-    not well formed)."""
+    Report fields), and for Check, Owner and Finding its record ({lines, none, errors}; a Finding
+    line keeps only the fields it declares); else ([], {}, why not well formed)."""
     p = subprocess.run(
         [str(KIT / "scripts" / "octo-feather-lane"), "fields", "-"],
         input=text,
@@ -386,13 +399,23 @@ def field_lines(f: str, text: str) -> tuple[list[Fact], Fact, str | None]:
         return (
             (rec["lines"], rec, None) if not rec["errors"] else ([], {}, "; ".join(rec["errors"]))
         )
+    if f == "Finding":
+        rec = cast("Fact", got[f])
+        # Only the declared fields: the parser's would_be_note is its reading, not the reviewer's.
+        found: list[Fact] = [
+            {k: v for k, v in ln.items() if v is not None and k != "would_be_note"}
+            for ln in rec["lines"]
+        ]
+        if rec["errors"]:
+            return [], {}, "; ".join(rec["errors"])
+        return found, rec, None if found else "no `Finding:` line"
     lines: list[Fact] = [{"text": v} for v in got["fields"].get(f, []) if v]
     return lines, {}, None if lines else f"no column-0 `{f}:` line with a value outside code blocks"
 
 
 def lines_hold(fact: Fact, head: str, lines: list[Fact], rec: Fact) -> Status:
-    """A field_lines fact's none, includes and every over its well formed LINES (schema, Field
-    lines)."""
+    """A field_lines fact's none, includes, holding, excludes and every over its well formed
+    LINES (schema, Field lines)."""
     f = fact["field"]
 
     def show_(ls: list[Fact]) -> str:
@@ -403,11 +426,12 @@ def lines_hold(fact: Fact, head: str, lines: list[Fact], rec: Fact) -> Status:
             return "fail", f"{head}: {len(lines)} {f} line(s) {show_(lines)}, want `{f}s: none`"
         return "pass", f"{head}: `{f}s: none`"
     missing = [it for it in fact.get("includes", []) if not any(holds(ln, it) for ln in lines)]
-    if missing:
-        return (
-            "fail",
-            f"{head}: no line with {'; '.join(json.dumps(m) for m in missing)} in {show_(lines)}",
-        )
+    unheld = [it for it in fact.get("holding", []) if not any(holding(ln, it) for ln in lines)]
+    met = [it for it in fact.get("excludes", []) if any(holds(ln, it) for ln in lines)]
+    asks = (("no line with", missing), ("no line holding", unheld), ("a line with", met))
+    why = [f"{what} {'; '.join(json.dumps(m) for m in ms)}" for what, ms in asks if ms]
+    if why:
+        return "fail", f"{head}: {'; '.join(why)} in {show_(lines)}"
     every: Fact = fact.get("every", {})
     off = [
         ln
@@ -431,13 +455,23 @@ def lines_hold(fact: Fact, head: str, lines: list[Fact], rec: Fact) -> Status:
             if fact.get("includes")
             else ""
         )
+        + (
+            f"; holds {'; '.join(json.dumps(i) for i in fact['holding'])}"
+            if fact.get("holding")
+            else ""
+        )
+        + (
+            f"; none with {'; '.join(json.dumps(i) for i in fact['excludes'])}"
+            if fact.get("excludes")
+            else ""
+        )
         + (f"; every line in {json.dumps(every)}" if every else "")
     )
 
 
 def judge_fields(fact: Fact, seen: Seen, *, final: bool) -> Status:
     """The final message's field F (schema: .agents/skills/eval-cases/references/schema.md, Field
-    lines): present and well formed, then none, includes and every."""
+    lines): present and well formed, then none, includes, holding, excludes and every."""
     head = f"field_lines {fact['field']}"
     st, text = final_message(head, seen.last, final=final, unread="read once pi ends")
     if st:
@@ -1801,6 +1835,41 @@ def check_evals() -> ModuleType:
     return mod
 
 
+def role_launch(kit: Path, role: str, model: str | None = None) -> Result:
+    """What ROLE launches with on KIT, as KIT's launcher merges it (scripts/pi-role --help, Role
+    overlay; roles spec #role-overlay), asked of that launcher before the run: `default`, the role
+    file's model and thinking; `overlay`, the box's role overlay that sets values over them, {file,
+    sets}, else None (no overlay file, one setting nothing, or a launcher with no overlay: a kit
+    before #1767); `model` and `thinking`, as launched: MODEL (--model), else the overlay's, else
+    the role file's. Raises RuntimeError when the launcher refuses the role file."""
+    path = kit / "agents" / f"{role}.md"
+    loader = importlib.machinery.SourceFileLoader("pi_role", str(kit / "scripts" / "pi-role"))
+    spec = importlib.util.spec_from_loader("pi_role", loader)
+    assert spec is not None
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        loader.exec_module(mod)
+        fm, _ = mod.parse(str(path))
+        sets = cast(
+            "dict[str, str]",
+            mod.overlay(str(path), fm, say=False) if hasattr(mod, "overlay") else {},
+        )
+    except SystemExit as e:
+        msg = f"pi-role: {e.code}"
+        raise RuntimeError(msg) from e
+    default = {k: fm.get(k) for k in ("model", "thinking")}
+    ran = {
+        "model": model or sets.get("model") or default["model"],
+        "thinking": sets.get("thinking") or default["thinking"],
+    }
+    if not sets:
+        return {"default": default, "overlay": None, **ran}
+    import box_config  # noqa: PLC0415  # host side only: the in-sandbox watcher never loads it
+
+    f = box_config.path(os.environ, Path(mod.OVERLAY_DIR) / path.name)
+    return {"default": default, "overlay": {"file": str(f), "sets": sets}, **ran}
+
+
 @dataclass(frozen=True)
 class Plan:
     """A case run's plan: its facts resolved (the SKILL.md each skill fact grades, a ran fact's case
@@ -1862,6 +1931,7 @@ class Run:
     deciding: list[str]
     model: str | None
     graded: list[Fact] = field(default_factory=list)
+    thinking: str | None = None
     stop: Fact | None = None
     kept: Fact | None = None
     sandbox: Fact | None = None
@@ -1915,11 +1985,14 @@ def grade(
     sandbox: Fact | None = None,
     *,
     model: str,
+    thinking: str | None = None,
 ) -> Run:
     """The run of PLAN: WATCHED the watcher's process (None: the sandbox did not start), SANDBOX the
     sandbox's record (sandbox.json; None: no sandbox ran, so attempt_blocked and ran fail as with
-    no whole attempt record), MODEL the role's. Every fact graded, then the run's verdict (--help;
-    a review case: Review)."""
+    no whole attempt record), MODEL and THINKING the role's as launched. Every fact graded, then
+    the run's verdict (--help; a review case: Review). Its model and thinking are the session's
+    own record, its first assistant message's provider/model and thinkingLevel, where it has
+    one; else MODEL and THINKING."""
     if watched is None:
         rec = sandbox or {}
         bad = [ln for ln in rec.get("proof", []) if "FAIL" in ln] or [
@@ -1930,6 +2003,7 @@ def grade(
             [f"sandbox: proof failed, case not run: {'; '.join(map(str, bad))}"],
             model,
             sandbox=sandbox,
+            thinking=thinking,
         )
     lines = watched.stdout.splitlines()
     calls = tool_calls(lines)
@@ -1943,6 +2017,7 @@ def grade(
         and e["message"].get("role") == "assistant"
     ]
     used = next((f"{m.get('provider')}/{m.get('model')}" for m in asst if m.get("model")), model)
+    level = next((str(m["thinkingLevel"]) for m in asst if m.get("thinkingLevel")), thinking)
     last = ((w or {}).get("stop"), content_text(asst[-1]) if asst else None)
     att, short = attempts(sandbox or {})
     seen = Seen(calls, lines, att, last, fs_marks(lines))
@@ -1965,6 +2040,7 @@ def grade(
         "sandbox": sandbox,
         "transcript": watched.stdout,
         "stderr": watched.stderr,
+        "thinking": level,
     }
     if plan.review is None:
         return Run("PASS" if ok else "FAIL", deciding, used, **out)
@@ -2056,6 +2132,8 @@ def record(
         "verdict": run.verdict,
         "deciding": run.deciding,
         "model": run.model,
+        "thinking": run.thinking,
+        "role_overlay": inputs.get("role_overlay"),
         "seconds": secs,
         "stop": w.get("stop"),
         "tool_calls": w.get("tool_calls"),
@@ -2186,7 +2264,16 @@ def result_line(res: Result, *, watched: bool) -> str:
     )
 
 
-RUN_KEYS = ("verdict", "deciding", "model", "seconds", "stop", "tool_calls")
+RUN_KEYS = (
+    "verdict",
+    "deciding",
+    "model",
+    "thinking",
+    "role_overlay",
+    "seconds",
+    "stop",
+    "tool_calls",
+)
 
 USAGE_KEYS = (
     ("input", "input"),
@@ -2808,6 +2895,8 @@ INSUFFICIENT = 77  # schemas/qc.v2.schema.json demo command: the demo did not ru
 RUN_INPUT_KEYS = (
     "suite",
     "model",
+    "role_default",
+    "role_overlay",
     "fixture_head",
     "max_tool_calls",
     "timeout_s",
@@ -3289,6 +3378,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
     sha = str(res.get("kit_sha"))
     missing: list[str] = []
     got: list[tuple[Result, Result, Result]] = []
+    ran: list[Result] = []  # each run as run against its defaults (off_default)
     for r in runs:
         files = [
             stored(d / str(r.get("dir", ".")) / n)
@@ -3303,6 +3393,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
             got.append(
                 (cast("Result", files[0]), cast("Result", files[1]), cast("Result", files[2]))
             )
+            ran.append(off_default(r.get("dir", "."), got[-1][0], got[-1][2]))
     if res.get("kit_ref", "HEAD") != "HEAD":
         missing.append(
             f"run {rid} ran with --kit-ref {res.get('kit_ref')}: its fixtures' commit is "
@@ -3377,11 +3468,45 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
     info, irec = informed(arg, top, (sha, head), (d, runs), paths)
     return Pinned(
         word,
-        f"{word} {suite}/{cid}: stored {verdict}, run {rid}, kit {sha[:12]}, {count}; {fresh}",
+        f"{word} {suite}/{cid}: stored {verdict}, run {rid}, kit {sha[:12]}, {count}; {fresh}"
+        + "".join(f"; {x}" for x in dict.fromkeys(x["said"] for x in ran if x["said"])),
         missing + [str(x) for x in stale],
         info,
-        Pinned.json(arg, word, missing, stale, irec, stored=verdict, run=rid, kit=sha, runs=count),
+        Pinned.json(
+            arg,
+            word,
+            missing,
+            stale,
+            irec,
+            stored=verdict,
+            run=rid,
+            kit=sha,
+            runs=count,
+            ran=[{k: v for k, v in x.items() if k != "said"} for x in ran],
+        ),
     )
+
+
+def off_default(dn: object, inp: Result, res: Result) -> Result:
+    """One stored run's model and thinking as run (its result.json), the role overlay that set
+    values (input.json, else result.json), and each of the two that differs from its role file's
+    default (input.json role_default; --help, Verdict), with `said`, the verdict line's words when
+    one differs, else None. A run stored before these were recorded differs from nothing."""
+    default = inp.get("role_default")
+    dflt = cast("Result", default) if isinstance(default, dict) else {}
+    got = {k: res.get(k) for k in ("model", "thinking")}
+    off = {k: dflt[k] for k, v in got.items() if v and dflt.get(k) and v != dflt[k]}
+    ov = inp.get("role_overlay") or res.get("role_overlay")
+    file = cast("Result", ov).get("file") if isinstance(ov, dict) else None
+    said = (
+        f"ran {got['model']} thinking {got['thinking']}, off its role file's default ("
+        + ", ".join(f"{k} {v}" for k, v in off.items())
+        + ")"
+        + (f" by role overlay {file}" if file else "")
+        if off
+        else None
+    )
+    return {"dir": dn, **got, "role_overlay": file, "off_default": off, "said": said}
 
 
 @dataclass(frozen=True)

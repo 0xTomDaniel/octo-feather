@@ -11,8 +11,10 @@ kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
 git init -q "$t/gh1"   # the target pi-role launches from, as in tests/pi-role.sh
 # #175 (roles#fm-tools).
-# A fixture kit: the real scripts and skills, a director whose tools list codemode.
-mkdir -p "$t/kit/scripts" "$t/kit/.agents"
+# A fixture kit: the real scripts and skills, a director whose tools list codemode; the role overlay schema, which holds
+# check-roles' allowed models and thinking levels.
+mkdir -p "$t/kit/scripts" "$t/kit/.agents" "$t/kit/schemas"
+cp "$kit/schemas/role-overlay.schema.json" "$t/kit/schemas/"
 cp "$kit/scripts/check-roles" "$kit/scripts/pi-role" "$kit/scripts/box_config.py" "$kit/scripts/kit_env.py" "$kit/scripts/correction_lanes.py" "$kit/scripts/handoff_log.py" "$kit/scripts/tracker_calls.py" "$t/kit/scripts/"; cp -r "$kit/agents" "$t/kit/"; cp "$kit/web-mcp.json" "$t/kit/"; cp -r "$kit/extensions" "$t/kit/"
 ln -s "$kit/.agents/skills" "$t/kit/.agents/skills"
 sed -i 's/^tools: .*/tools: read, grep, find, ls, bash, codemode/' "$t/kit/agents/director.md"
