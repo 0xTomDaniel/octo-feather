@@ -12,11 +12,14 @@ from lane_merge_guard import (
     left,
     on_record,
     order,
+    other_repo,
     owner,
+    owner_answer,
     owner_approved,
     refused,
     relay_director_only,
     relayed,
+    ruling_other_repo,
     self_merge,
 )
 
@@ -27,6 +30,11 @@ SOURCE = "tests/gate/kit/lane_merge_guard.py"
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-owner", source=SOURCE)
 def test_merge_guard_owner(case: Case) -> None:
     case(owner)
+
+
+@pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-owner-answer", source=SOURCE)
+def test_merge_guard_owner_answer(case: Case) -> None:
+    case(owner_answer)
 
 
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-order", source=SOURCE)
@@ -52,6 +60,14 @@ def test_merge_tier_relayed(case: Case) -> None:
 @pytest.mark.criterion("issue-lifecycle#acceptance-merge-guard-head", source=SOURCE)
 def test_merge_guard_head(case: Case) -> None:
     case(head)
+
+
+def test_merge_owner_answer_other_repo(case: Case) -> None:
+    case(other_repo)
+
+
+def test_merge_ruling_other_repo(case: Case) -> None:
+    case(ruling_other_repo)
 
 
 def test_merge_relay_carried(case: Case) -> None:
