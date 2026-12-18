@@ -46,7 +46,8 @@ Interface:
         (_owned). The built criteria the lane's own commits make stale (Snapshot.stale, #1422):
         qc's set (lane_commits.stale) at the PR head, then at the judged head when it differs.
         The prior rows of the status files at the merge base and the PR head, then the judged
-        head when it differs (Snapshot.prior_rows, #1490; _prior_rows: git show).
+        head when it differs (Snapshot.prior_rows, #1490; _prior_rows: git show). The roles
+        the box ran off default while the lane ran (Snapshot.off, #1773; ran_off_default).
     check(s) -> Ask
         Pure, no I/O. Each refusal line the merge ask prints for S, in order, by rule, in the
         parts the command's own item goes between; none when S passes; with what a passing ask
@@ -60,7 +61,8 @@ Interface:
 Shared with octo-feather-lane's other commands: bad_checks (lane status), check_runs,
 current_runs (ci-start: the one reader of which run stands for a check on a head, #1493), git,
 resolution_files (verdict, resolution), full_pass (ci-start: its reads, then its rule), and the
-gate time's lines (report: budget_parse, budget_lines, passed_full, numbered_jsonl, stamp), each
+gate time's lines (report: budget_parse, budget_lines, passed_full, numbered_jsonl, stamp), the
+roles off default (report: ran_off_default, its overlays now), each
 read raising the ERR its caller passes. The plain gh reads (ci_workflows) and head_matches come
 from scripts/tracker_calls.py.
 """
@@ -101,6 +103,7 @@ __all__ = [  # check's interface, then the helpers octo-feather-lane's other com
     "passed_full",
     "posted_rounds",
     "pr_base",
+    "ran_off_default",
     "resolution_files",
     "snapshot",
     "stamp",
@@ -132,7 +135,7 @@ from typing import Any, Literal, NamedTuple, ParamSpec, Protocol, TypedDict, Typ
 import lane_cli
 import lane_commits
 import tomllib
-from correction_lanes import MARK, Refused, lane_logs, lane_record, quoted
+from correction_lanes import DIRECTOR_LOG, MARK, Refused, lane_logs, lane_record, quoted
 from handoff_log import MalformedLineError, read_log
 from kit_env import kit_python
 from lane_cli import Refuse, lanes_dir, pr_number, pr_view, state_dir, take_repo
@@ -194,6 +197,31 @@ class ReviewLog:
     notes: tuple[str, ...] = ()
     spawns: int = 0
     blocks: int = 0
+
+
+class OffDefault(NamedTuple):
+    """A value a box's role overlay set off its role's committed default (roles spec #role-overlay):
+    ROLE (its role file's name), KEY, VALUE, DEFAULT (the role file's value now), FILE (the
+    overlay); AT, when the director log's overlay line logged it, '' for one in effect now."""
+
+    role: str
+    key: str
+    value: str
+    default: str
+    file: str
+    at: str = ""
+
+
+@dataclass(frozen=True)
+class RanOff:
+    """The roles the box ran off their committed defaults (ran_off_default): NOW, each value its
+    overlays set off default now; REFUSED, each overlay a launch would refuse, `<role>: role
+    overlay <file>: <why>`; LOGGED, each overlay line of the director log since the lane's start
+    whose value is off default, Unread naming why not read, None when not asked (the report)."""
+
+    now: tuple[OffDefault, ...] = ()
+    refused: tuple[str, ...] = ()
+    logged: "tuple[OffDefault, ...] | Unread | None" = None
 
 
 @dataclass(frozen=True)
@@ -494,6 +522,10 @@ class Snapshot:
     # the review facts' log (issue-lifecycle #lanes-review-findings, #1592): REVIEW_LOG, the
     # lane's hand-off log (ReviewLog), Unread naming why not; None when not read
     review_log: ReviewLog | Unread | None = None
+    # the roles run off default while the lane ran (roles spec #role-overlay, #1773): OFF, the
+    # box's overlays now and the director log's overlay lines since the lane record's started_at;
+    # None when not read
+    off: RanOff | None = None
 
 
 @dataclass(frozen=True)
@@ -544,6 +576,8 @@ class Ask:
     prior: list[str] = dataclasses.field(default_factory=list)
     # the lane's review history beside its verdict, shown only (review_facts)
     facts: list[str] = dataclasses.field(default_factory=list)
+    # the roles the box ran off default while the lane ran, shown only (off_default_lines)
+    off: list[str] = dataclasses.field(default_factory=list)
 
     @property
     def gaps(self) -> list[str]:
@@ -632,6 +666,7 @@ def snapshot(  # noqa: PLR0913  each read's input, the command's reader among th
         base_built=_built_rows(files, fork) if fork else Unread(why or "no merge base"),
         prior=_prior_sets(head, fork, files, why) if files else None,
         review_log=_review_log(pr, repo, lanes),
+        off=ran_off_default(_lane_started(pr, repo, lanes), lanes.parent / DIRECTOR_LOG),
     )
     # the judged head's check runs, and each below it through qc's status-only commits: read only
     # when a check skipped on the head and a Judged proof carries it (the rules' own judged head
@@ -731,6 +766,10 @@ class _PiRole(Protocol):
     MERGE_DRIVER_KEY: str
 
     def merge_driver(self) -> str: ...
+
+    def parse(self, path: str) -> tuple[dict[str, Any], str]: ...
+
+    def overlay_read(self, path: str) -> tuple[Path, dict[str, str], str]: ...
 
 
 def gate(*args: str) -> tuple[int, str]:
@@ -1445,6 +1484,7 @@ def _check(s: Snapshot) -> Ask:
         proved=[PROVED.format(judged=(judged or "")[:12]), *proved.values()] if proved else [],
         prior=prior,
         facts=review_facts(s),
+        off=off_default_lines(s.off),
     )
 
 
@@ -2981,6 +3021,10 @@ def resolution_verdicts(comments: list[Comment]) -> dict[str, str]:
 
 
 FACTS = "Review facts (beside the review verdict, issue-lifecycle #lanes-review-findings):"
+OFF_DEFAULT = (
+    "Roles run off default while the lane ran (roles #role-overlay; shown only: the check passes "
+    "or fails the same without it):"
+)
 
 
 def review_facts(s: Snapshot) -> list[str]:
@@ -3012,6 +3056,31 @@ def review_facts(s: Snapshot) -> list[str]:
         f"- would-be notes: {len(log.notes)} (the lane's shadow lines for PR #{s.pr})"
         + (f": {by_class}" if by_class else ""),
     ]
+
+
+def off_default_lines(r: RanOff | None) -> list[str]:
+    """The roles the box ran off their committed defaults while the lane ran, for the owner beside
+    the check (roles spec #role-overlay), shown only: one line per role, key, value and overlay
+    file, saying whether it is in effect now and when the director log logged it; each overlay a
+    launch would refuse; the log not read. None when the box ran every role on its defaults."""
+    if r is None:
+        return []
+    seen: dict[tuple[str, str, str, str], list[str]] = {}
+    for o in r.now:
+        seen.setdefault((o.role, o.key, o.value, o.file), []).append("in effect now")
+    logged = r.logged if isinstance(r.logged, tuple) else ()
+    for o in logged:
+        seen.setdefault((o.role, o.key, o.value, o.file), []).append(f"logged {o.at}")
+    default = {(o.role, o.key): o.default for o in (*r.now, *logged)}
+    out = [
+        f"- {role}: {key} {value} (role file: {default[role, key]}), role overlay {file}; "
+        + ", ".join(when)
+        for (role, key, value, file), when in seen.items()
+    ]
+    out += [f"- refused at launch: {x}" for x in r.refused]
+    if isinstance(r.logged, Unread) and out:  # nothing else to say: no line
+        out.append(f"- director log since the lane's start: not read ({r.logged.why})")
+    return [OFF_DEFAULT, *out] if out else []
 
 
 def judgment_lines(comments: list[Comment]) -> list[str]:
@@ -5087,9 +5156,95 @@ def _sample(s: Snapshot, cls: str, repo: str | None, lanes: Path) -> tuple[str, 
 
 
 def _review_log(pr: int, repo: str | None, lanes: Path) -> ReviewLog | Unread:
-    """The ReviewLog of the lane whose record (LANES/*.toml, LANES/archive/*.toml) names PR its
-    `pr`; records naming it in more than one repository are told apart by REPO (None: gh repo
-    view's). Unread naming why: no such record, or several, or its log unreadable."""
+    """The ReviewLog of the lane whose record names PR (_lane_of). Unread naming why: no such
+    record, or several, or its log unreadable."""
+    rec = _lane_of(pr, repo, lanes)
+    if isinstance(rec, Unread):
+        return rec
+    log = rec.with_suffix(".handoffs.jsonl")
+    try:
+        lines = read_log(log)[0] if log.is_file() else []
+    except (OSError, MalformedLineError) as e:
+        return Unread(f"{log}: {e}")
+    return ReviewLog(
+        rec.stem,
+        tuple(str(d.get("verdict")) for d in lines if d.get("kind") == "review"),
+        tuple(
+            str(d.get("class")) for d in lines if d.get("kind") == "shadow" and d.get("pr") == pr
+        ),
+        sum(1 for d in lines if d.get("kind") == "spawn" and d.get("role") == "code-reviewer"),
+        sum(
+            1
+            for d in lines
+            if d.get("kind") == "finding"
+            and d.get("source") == "code-review"
+            and d.get("blocking") is True
+        ),
+    )
+
+
+def _lane_started(pr: int, repo: str | None, lanes: Path) -> str | Unread:
+    """The started_at of the lane whose record names PR (_lane_of), or why not read."""
+    rec = _lane_of(pr, repo, lanes)
+    if isinstance(rec, Unread):
+        return rec
+    try:
+        at = tomllib.loads(rec.read_text(encoding="utf-8")).get("started_at")
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+        return Unread(f"{rec}: {e}")
+    if utc(at) is None:
+        return Unread(f"lane record {rec} has no readable started_at ({at!r})")
+    return str(at)
+
+
+def ran_off_default(since: str | Unread | None, log: Path) -> RanOff:
+    """The roles the box runs off their committed defaults (RanOff; roles spec #role-overlay): each
+    kit role file and the box's overlay for it, read by the launcher's own readers (pi-role parse
+    and overlay_read); with SINCE, a lane's started_at, also the overlay lines of the director log
+    LOG (box_config.logged writes them) at or after it, read by handoff_log.read_log. Information
+    only: no rule reads it."""
+    role = _pi_role()
+    now: list[OffDefault] = []
+    refused: list[str] = []
+    defaults: dict[str, dict[str, Any]] = {}
+    for p in sorted((KIT / "agents").glob("*.md")):
+        try:
+            fm, _ = role.parse(str(p))
+        except SystemExit as e:  # the launcher refuses this role file: no launch runs it
+            refused.append(f"{p.stem}: role file {p}: {e.code}")
+            continue
+        defaults[p.stem] = fm
+        f, values, why = role.overlay_read(str(p))
+        if why:
+            refused.append(f"{p.stem}: role overlay {f}: {why}")
+        now += [
+            OffDefault(p.stem, k, v, str(fm.get(k) or "unset"), str(f))
+            for k, v in values.items()
+            if v != fm.get(k)
+        ]
+    if since is None or isinstance(since, Unread):
+        return RanOff(tuple(now), tuple(refused), since)
+    start = utc(since)
+    try:
+        lines = read_log(log)[0] if log.is_file() else []
+    except (OSError, ValueError, MalformedLineError) as e:
+        return RanOff(tuple(now), tuple(refused), Unread(f"{log}: {e}"))
+    logged: list[OffDefault] = []
+    for d in lines:
+        at, name, key = utc(d.get("at")), str(d.get("role")), str(d.get("key"))
+        if d.get("kind") != "overlay" or at is None or start is None or at < start:
+            continue
+        default = defaults.get(name, {}).get(key)
+        if d.get("value") != default:
+            value, file = str(d.get("value")), str(d.get("file"))
+            logged.append(OffDefault(name, key, value, str(default or "unset"), file, str(d["at"])))
+    return RanOff(tuple(now), tuple(refused), tuple(logged))
+
+
+def _lane_of(pr: int, repo: str | None, lanes: Path) -> Path | Unread:
+    """The record of the lane (LANES/*.toml, LANES/archive/*.toml) that names PR its `pr`; records
+    naming it in more than one repository are told apart by REPO (None: gh repo view's). Unread
+    naming why: no such record, or several."""
     named: list[tuple[Path, str]] = []
     for rec in sorted([*lanes.glob("*.toml"), *lanes.glob("archive/*.toml")]):
         try:
@@ -5117,27 +5272,7 @@ def _review_log(pr: int, repo: str | None, lanes: Path) -> ReviewLog | Unread:
             )
     except _Unread as e:
         return Unread(str(e))
-    rec = named[0][0]
-    log = rec.with_suffix(".handoffs.jsonl")
-    try:
-        lines = read_log(log)[0] if log.is_file() else []
-    except (OSError, MalformedLineError) as e:
-        return Unread(f"{log}: {e}")
-    return ReviewLog(
-        rec.stem,
-        tuple(str(d.get("verdict")) for d in lines if d.get("kind") == "review"),
-        tuple(
-            str(d.get("class")) for d in lines if d.get("kind") == "shadow" and d.get("pr") == pr
-        ),
-        sum(1 for d in lines if d.get("kind") == "spawn" and d.get("role") == "code-reviewer"),
-        sum(
-            1
-            for d in lines
-            if d.get("kind") == "finding"
-            and d.get("source") == "code-review"
-            and d.get("blocking") is True
-        ),
-    )
+    return named[0][0]
 
 
 # --- moved from scripts/octo-feather-lane (ticket #1333, evidence/gh1274-split/split.py): merge-ask; help: octo-feather-lane --help ---  # noqa: E501
@@ -5274,10 +5409,20 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
     if miss:
         print(  # noqa: T201
             "\n".join(
-                [*gate_time, "", *a.facts, *([""] if a.facts else []), *a.order, *incomplete]
+                [
+                    *gate_time,
+                    "",
+                    *a.facts,
+                    *([""] if a.facts else []),
+                    *a.off,
+                    *([""] if a.off else []),
+                    *a.order,
+                    *incomplete,
+                ]
             ),
             file=sys.stderr,
-        )  # shown only (spec #gates-merge-order; the review facts, #lanes-review-findings)
+        )  # shown only (spec #gates-merge-order; the review facts, #lanes-review-findings; roles
+        # run off default, roles #role-overlay)
         raise Refuse(
             f"PR #{pr} merge ask incomplete ({len(miss)} item{'s' * (len(miss) > 1)}), head {head[:12]}:\n"  # noqa: E501
             + "\n".join(f"  - {x}" for x in miss)
@@ -5318,6 +5463,8 @@ def cmd_merge_ask(args: list[str]) -> int:  # noqa: C901, PLR0912, PLR0915
         print("\n".join(a.rounds))  # noqa: T201
     if a.facts:  # shown only (issue-lifecycle #lanes-review-findings)
         print("\n" + "\n".join(a.facts))  # noqa: T201
+    if a.off:  # shown only (roles #role-overlay)
+        print("\n" + "\n".join(a.off))  # noqa: T201
     if a.replay:  # a correction lane's (--help, merge-ask)
         print("\n" + a.replay)  # noqa: T201
     print("\n" + "\n".join(gate_time))  # noqa: T201
@@ -5446,6 +5593,20 @@ The lane is the one whose record ($(octo-feather-state)/lanes/*.toml or lanes/ar
 of several repositories naming it are told apart by --repo, else `gh repo view`. No such record, or a log it cannot
 read: `- code reviewer runs, blocking runs, would-be notes: not read (<why>)`, the resolution reviews still counted.
 A failing ask prints the block too, on stderr after `Gate time`, shown only.
+Then the roles the box ran off their committed defaults while the lane ran (roles spec #role-overlay), shown only:
+the ask passes or fails the same without it; on a failure after the review facts, on stderr:
+
+  Roles run off default while the lane ran (roles #role-overlay; shown only: the check passes or fails the same without it):
+  - <role>: <key> <value> (role file: <default>), role overlay <file>; in effect now, logged <at>, ...
+                                  one line per role, key, value and overlay file off the role file's value:
+                                  `in effect now`, the box's overlay as pi-role reads it (parse, overlay_read)
+                                  for each kit agents/*.md; `logged <at>`, each overlay line of the director
+                                  log ($(octo-feather-state)/director.handoffs.jsonl, box_config.logged writes
+                                  them) at or after the lane record's started_at (the lane: review facts, above)
+  - refused at launch: <role>: role overlay <file>: <why>   an overlay pi-role refuses (no launch ran it)
+  - director log since the lane's start: not read (<why>)   no lane record names the PR, no started_at, or a
+                                  log it cannot read; said only beside a line above
+No block when every role ran on its defaults.
 Pass: the section on stdout, then `Decision sources`, one line per row: the decision source
 of the criterion's latest result in the qc reports at the judged head (as for insufficient evidence, above), or
 `no qc result at the judged head`, shown only (quality spec #qc-results); `Review check classes` (below); then `Gate time`, the full gate on the final head (the passed

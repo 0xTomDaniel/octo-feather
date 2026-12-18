@@ -15,7 +15,8 @@ recorded one, counts), #acceptance-report-reflection, #acceptance-report-owner-c
 (review_notes, below; #1591), as the expected reports
 (tests/fixtures/lane-report/expected*.txt) and each scenario below state them;
 #acceptance-report-memory over a stood-in kernel (memory; the expected reports leave the memory
-admission block out: it is the box's own memory); the report never changes the state dir or the
+admission block out: it is the box's own memory); roles#acceptance-overlay-report (overlay_report:
+the box's role overlays in a temp XDG_CONFIG_HOME); the report never changes the state dir or the
 session files, and exits 0 whatever it cannot read.
 
 Deviations from tests/lane-report.sh (director rulings 2026-11-17), each because real gh answers
@@ -65,7 +66,7 @@ from pathlib import Path
 
 from run_scope import memory_line
 from scratch_need import agent_line
-from testkit import FIXTURES, Scratch, kit, main
+from testkit import FIXTURES, ROOT, Scratch, kit, main, tool_homes
 
 FX = FIXTURES / "lane-report"
 # Real gh's answers to the calls `octo-feather-lane report` makes over these lanes (each
@@ -553,5 +554,54 @@ def review_notes(s: Scratch) -> None:
     assert got == REVIEW_NOTES, f"review notes: want\n{REVIEW_NOTES}\ngot\n{got}"
 
 
+OVERLAY_HEAD = "roles off default (the box's role overlays now, roles #role-overlay):"
+
+
+def overlay_report(s: Scratch) -> None:
+    """roles#acceptance-overlay-report: a box whose role overlay for the code reviewer (the scratch
+    XDG_CONFIG_HOME's octo-feather/agents/code-reviewer.md) sets a model other than its role
+    file's: the report names the code reviewer off its default with the model, its value and the
+    overlay file; with no overlay, no line. The fixture state as review_notes', its GitHub the real
+    recordings' tape (no store: check-fake-gh)."""
+    s.env.pop("HERDR_SESSION", None)
+    shutil.copytree(FX / "state", s.root / "xdg" / "octo-feather")
+    herdr = s.root / "herdr"
+    herdr.mkdir()
+    agents = json.loads((FX / "agents.json").read_text())
+    (herdr / "agents.json").write_text(json.dumps({a["pane_id"]: a for a in agents}))
+    (s.root / "pi").mkdir()
+    s.env |= {"XDG_STATE_HOME": str(s.root / "xdg"), "PI_CODING_AGENT_DIR": str(s.root / "pi")}
+    s.env |= {"FAKE_HERDR": str(herdr), "XDG_CONFIG_HOME": str(s.root / "config")}
+    s.env |= tool_homes()  # the overlay is read with the kit's uv (scripts/box_config.py)
+    s.gh.store("tape.json", recordings())
+
+    def report() -> str:
+        return s.run([kit("octo-feather-lane"), "report"]).out
+
+    assert "roles off default" not in report(), "no overlay: no line"
+    own = re.findall(
+        r"^model: *(\S+)$", (ROOT / "agents" / "code-reviewer.md").read_text(), re.MULTILINE
+    )
+    model = "openai/gpt-6-luna"
+    assert own == ["openai/gpt-6.3-astra"], f"the fixture needs the role file's model: {own}"
+    f = s.root / "config" / "octo-feather" / "agents" / "code-reviewer.md"
+    f.parent.mkdir(parents=True)
+    f.write_text(f"---\n# a lighter reviewer on this box\nmodel: {model}\n---\n")
+    ls = report().split("\n")
+    i = ls.index(OVERLAY_HEAD)
+    want = f"  code-reviewer: model {model} (role file: openai/gpt-6.3-astra), role overlay {f}"
+    assert ls[i + 1] == want, ls[i:]
+    assert not ls[i + 2].startswith("  "), f"one line, the code reviewer's: {ls[i:]}"
+
+
 if __name__ == "__main__":
-    main(expected, gate_budget, headline, skill_reach, review_notes, memory, memory_unread)
+    main(
+        expected,
+        gate_budget,
+        headline,
+        skill_reach,
+        review_notes,
+        memory,
+        memory_unread,
+        overlay_report,
+    )
