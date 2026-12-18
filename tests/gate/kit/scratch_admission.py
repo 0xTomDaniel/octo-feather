@@ -69,13 +69,12 @@ backfill (exit 0); small runs (need 100.0 MB each) arriving after it: the first 
 `memory` naming them backfilled past it; the third waits; the hold let go, the big one starts with
 the two small ones still running, the third only once a small one ends; no notice.
 released (#1814 review): over the same kernel, two hold runs (need 300.0 and 200.0 MB) hold and a
-big run (need 600.0 MB) waits; a small run (need 100.0 MB) arriving after it waits, though it fits
-now and the big one fits once both holds end: once the 300 MB hold alone ends the big one starts;
-the small one only once the big one ends.
+big run (need 600.0 MB) waits; a small run (need 100.0 MB) arriving after it waits: once the
+300 MB hold alone ends the big one starts; the small one only once the big one ends.
 starved (#1814 review): over the same kernel, a hold run (need 500.0 MB) holds, a big run (need
 600.0 MB) and a huge one (need 750.0 MB) wait in that order; a small run (need 100.0 MB) arriving
-after them waits, as the huge one fits once the hold and the big one end: the hold let go, the
-big one starts; the big one let go, the huge one; the small one only once the huge one ends.
+after them waits: the hold let go, the big one starts; the big one let go, the huge one; the small
+one only once the huge one ends.
 beside (#1815): over the same kernel, gate-fast lines of 6 items (memory peak 80 MiB) and 300 items
 (480 MiB): a large fast run (300 items, need 600.0 MB) holds; `need gate-fast`, the kind's worst
 case (600.0 MB), would wait (exit 75); a small fast run (6 items, need 100.0 MB by its bucket)
@@ -799,10 +798,10 @@ def backfilled(s: Scratch) -> None:
         spawn = s.run([*pre, cmd, "need", "--role", "implementer"]).out
         show(f"$ octo-feather-scratch need --role implementer (a big run waiting)\n{spawn}")
         assert re.search(
-            r"^room: 200\.0 MB, the least of 300\.0 MB now and 200\.0 MB then \(each less the needs"
-            r" of the waiters ahead that fit in it, by arrival: now the available 300\.0 MB, then"
-            r" 800\.0 MB once the reserving holders end, the starts admitted past them held\);"
-            r" 600\.0 MB held for 1 start waiting ahead, in arrival order:$",
+            rf"^room: 200\.0 MB, the least of the available 300\.0 MB and the tightest a waiter"
+            rf" ahead could start in \({big} has 200\.0 MB over its need at 800\.0 MB, once some"
+            r" reserving holders end and the waiters before it start\); 600\.0 MB held for 1 start"
+            r" waiting ahead, in arrival order:$",
             spawn,
             re.MULTILINE,
         ), spawn
