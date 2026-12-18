@@ -10,22 +10,22 @@
     "acceptance-skill-frontmatter": {
       "status": "built",
       "pr": 570,
-      "record": "20261217T202818Z-5aa1abd7",
-      "commit": "52cbb1d62666650322f944f4fcaab0c26f6818cf",
+      "record": "20261218T040804Z-0ea8b760",
+      "commit": "175dfb977f27c4d5107534e7bf3a86f7539a106b",
       "tests": []
     },
     "acceptance-only-listed": {
       "status": "built",
       "pr": 570,
-      "record": "20261217T202819Z-b1c3c99d",
-      "commit": "52cbb1d62666650322f944f4fcaab0c26f6818cf",
+      "record": "20261218T040806Z-4d76032a",
+      "commit": "175dfb977f27c4d5107534e7bf3a86f7539a106b",
       "tests": []
     },
     "acceptance-launch-refuses-unloaded": {
       "status": "built",
       "pr": 570,
-      "record": "20261217T202821Z-34173141",
-      "commit": "52cbb1d62666650322f944f4fcaab0c26f6818cf",
+      "record": "20261218T040808Z-50ec75aa",
+      "commit": "175dfb977f27c4d5107534e7bf3a86f7539a106b",
       "tests": []
     },
     "acceptance-external-skill": {
@@ -43,8 +43,8 @@
     "acceptance-tracker-linear": {
       "status": "built",
       "pr": 1697,
-      "record": "20261217T160245Z-12cb0720",
-      "commit": "d14a59f51259f3e7d9f685afc279a3950cb9a3b0",
+      "record": "20261218T034658Z-32fc778f",
+      "commit": "175dfb977f27c4d5107534e7bf3a86f7539a106b",
       "tests": [
         "tests/gate/kit/tracker.py"
       ]
@@ -52,8 +52,8 @@
     "acceptance-tracker-default": {
       "status": "built",
       "pr": 1697,
-      "record": "20261217T160245Z-85377e50",
-      "commit": "d14a59f51259f3e7d9f685afc279a3950cb9a3b0",
+      "record": "20261218T034658Z-b46af57c",
+      "commit": "175dfb977f27c4d5107534e7bf3a86f7539a106b",
       "tests": [
         "tests/gate/kit/tracker.py"
       ]
@@ -61,8 +61,8 @@
     "acceptance-tracker-unknown": {
       "status": "built",
       "pr": 1697,
-      "record": "20261217T160246Z-1d1132a9",
-      "commit": "d14a59f51259f3e7d9f685afc279a3950cb9a3b0",
+      "record": "20261218T034659Z-526647d6",
+      "commit": "175dfb977f27c4d5107534e7bf3a86f7539a106b",
       "tests": [
         "tests/gate/kit/tracker.py"
       ]
