@@ -167,15 +167,15 @@ ended in the last RECENT days, else the latest such line, plus MARGIN, named wit
 number in PEAKS; with no such line, the seeded default of gate-budget.toml's [memory_need] table:
 its KIND key when it has one and [oom_score_adj] has none (#1624: gate-select, gate-fast), else
 run. A KIND run of N selected items' (run --items N; owner ruling 2026-12-18 #1810, #1815: the
-fast gate's, its selection size as octo-feather-gate --help, kind, counts it, known before any test
-starts), from runs of its size, not KIND's worst case: the largest memory_peak among KIND's lines
-that hold one and a size (items) and ended in the last RECENT days, in its size bucket, plus MARGIN,
-named with its line and its bucket. The buckets are derived from those lines' sizes: their
-quartiles (the sizes at ranks ceil(k*M/4) of M sorted, k 1 to 3, each once) bound them, the first
-up to the lowest bound, each next from above one bound up to the next, the last over the largest;
-so a size above every recorded one has no record in its bucket. No such line in the last RECENT
-days, or none in its bucket: KIND's need as above (so, with no line of KIND at all, the seeded
-default), named.
+fast gate's, its selection's count as octo-feather-gate --help, select, names it, known before any
+test starts), from runs of its size, not KIND's worst case: the largest memory_peak among KIND's
+lines that hold one and a size (items) and ended in the last RECENT days, in its size bucket, plus
+MARGIN, named with its line and its bucket. The buckets are derived from those lines' sizes: their
+quartiles (the sizes at ranks ceil(k*M/4) of M sorted, k 1 to 3) and the largest, each bound once,
+bound them, the first up to the lowest bound, each next from above one bound up to the next, the
+last over the largest size, so a size above every recorded one has no record in its bucket. No such
+line in the last RECENT days, or none in its bucket: KIND's need as above (so, with no line of KIND
+at all, the seeded default), named.
 A ROLE agent's, the same over ROLE's agent lines (by at) but their median (of an even count,
 the upper middle line), not the largest (#1683: a scope's peak counts what ran in it, and a few
 agents whose scopes held gate runs set no role's need), never below the seeded default of
@@ -352,7 +352,7 @@ GIB = 1 << 30
 DEFAULT_NEED = 2 * GIB
 MARGIN = 0.25
 RECENT = 7 * 86400
-BUCKETS = 4  # a sized run's buckets: the quartiles of the recorded sizes (Memory need)
+BUCKETS = 4  # a sized run's bounds: the quartiles and the largest recorded size (Memory need)
 SAMPLE_MIN = 5.0
 HOLDERS_S = 30
 SHORT = 75  # EX_TEMPFAIL (sysexits.h): try again once space is freed
@@ -1005,7 +1005,8 @@ def sized_need(kind: str, items: int | None) -> tuple[int, str]:
     sizes = sorted(p.items or 0 for p in ps)
     # Nearest rank, not statistics.quantiles: it interpolates, so a bound may be no recorded size
     # and a bucket ending at it hold none; it refuses one size.
-    edges = sorted({sizes[-(-k * len(sizes) // BUCKETS) - 1] for k in range(1, BUCKETS)})
+    ranks = [-(-k * len(sizes) // BUCKETS) - 1 for k in range(1, BUCKETS)]
+    edges = sorted({*(sizes[r] for r in ranks), sizes[-1]})  # over the largest: no record
     i = bisect.bisect_left(edges, items)  # its bucket: above edge i-1, up to edge i
     lo, hi = (edges[i - 1] if i else None), (edges[i] if i < len(edges) else None)
     top_size = sizes[-1] if hi is None else hi
@@ -1018,7 +1019,7 @@ def sized_need(kind: str, items: int | None) -> tuple[int, str]:
         bucket = f"{hi} items" if lo + 1 == hi else f"{lo + 1} to {hi} items"
     count = len(sizes)
     split = (
-        f"(buckets: the quartiles of {count} recorded size{'s' * (count > 1)},"
+        f"(buckets: the quartiles and the largest of {count} recorded size{'s' * (count > 1)},"
         f" {listed(edges)} items)"
     )
     if not inside:

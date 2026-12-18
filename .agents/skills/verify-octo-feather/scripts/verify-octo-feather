@@ -8254,7 +8254,7 @@ def drive_scratch_roots(f: Feature) -> None:
     f.check("need-sized", lambda c: c.code in (0, 75)
             and re.search(r"^memory: 375\.0 MB for a gate-fast run of 6 items \(memory peak 300\.0 MB \+ 25% margin; the "
                           r"largest of 1 gate-fast run in its size bucket, up to 6 items, in the last 7 days \(buckets: the "
-                          r"quartiles of 2 recorded sizes, 6 and 300 items\): started 2026-12-18T00:00:00Z in /elsewhere, "
+                          r"quartiles and the largest of 2 recorded sizes, 6 and 300 items\): started 2026-12-18T00:00:00Z in /elsewhere, "
                           rf"exit 0; line {small} of {re.escape(str(peaks))}\)$", c.out, re.MULTILINE)
             and re.search(MEMORY_CHECK + r"(admitted( by backfill)?: .* a gate-fast run of 6 items would start now|short: .* "
                           r"a gate-fast run of 6 items would wait " + WOULD_WAIT + ")$", c.out, re.MULTILINE))
