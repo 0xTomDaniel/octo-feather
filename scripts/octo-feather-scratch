@@ -12,11 +12,12 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       one line each naming it with its size; leaves live roots, younger ones, and every dir
       without the marker, whatever its age or name. Where its scan is blind (Liveness, Blind) it
       removes only kept roots over the bound and leaves the rest, one line naming why.
-  octo-feather-scratch need KIND
+  octo-feather-scratch need KIND [--items N]
       The space a KIND run needs against the free space it would start with (below, Space): the df
       line of the filesystem holding the factory dir, the need and the run it was measured on,
       and, when short, what holds the space. Beside the need, a line naming a KIND run's memory need
-      and its source (Space, Memory need), then the memory check a KIND run's start makes, read now,
+      and its source (Space, Memory need; with N, a run of N selected items'), then the memory check
+      a KIND run's start makes, read now,
       without waiting (Memory admission): the available memory and its reckoning, whether the run
       would start now, and, when not, the holders. Exit 0 when the free space and the available
       memory cover the needs, else 75.
@@ -31,12 +32,13 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
       MEMORY_LOG records the waits: a wait's start line with no end line, its process alive. Exit
       0; 74, each part read still printed, when a part is unread, named with its reason on stdout
       and stderr.
-  octo-feather-scratch run [--own] KIND [--] CMD [ARG...]
+  octo-feather-scratch run [--own] [--items N] KIND [--] CMD [ARG...]
       Sweeps (as sweep), then refuses (exit 75, the `need KIND` report on stderr, CMD never run)
       when the free space is below KIND's need; then, unless inside a run (--own: even there),
-      waits for KIND's memory need in arrival order, refused past the bound unless it could fit
-      once earlier holders end (Memory admission; exit 75, CMD never run); then runs CMD with
-      TMPDIR a new root of its own (its name and length: Files)
+      waits for KIND's memory need (with --items, its selection of N items' need, named on stderr:
+      Memory need) in arrival order with backfill, refused past the bound unless
+      it could fit once earlier holders end (Memory admission; exit 75, CMD never run); then runs
+      CMD with TMPDIR a new root of its own (its name and length: Files)
       (also in OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is inside one, and KIND in
       OCTO_FEATHER_SCRATCH_KIND: a command that runs itself under its own root sees it is there),
       records the run's peak (Space) and removes that root when CMD ends, green, red, or by SIGTERM,
@@ -146,7 +148,8 @@ counts by its own recorded peak, over the root's size at the end. Each run that 
 JSON line to PEAKS (scratch-peaks.jsonl) in the state dir the gate keeps its trend in
 (tests/gate/conftest.py: `octo-feather-state`'s output when on PATH, else
 ${XDG_STATE_HOME:-~/.local/state}/octo-feather): kind, start and end (UTC), cwd, pid, exit, peak
-(bytes), samples, parent (the root it ran inside, or null). KIND's need: the largest peak among
+(bytes), samples, parent (the root it ran inside, or null), items (its selection size, run's
+--items N, or null). KIND's need: the largest peak among
 KIND's lines that ended in the last RECENT (7) days, else KIND's latest line, plus MARGIN (25%: a
 peak between samples, a suite grown since); with no line of KIND, DEFAULT_NEED (2 GiB). Free:
 statvfs f_bavail of the factory dir's filesystem, as df's Avail. The holders, when short: the
@@ -163,7 +166,17 @@ Memory need (#1611): a KIND run's, the largest memory_peak among KIND's lines th
 ended in the last RECENT days, else the latest such line, plus MARGIN, named with its line's
 number in PEAKS; with no such line, the seeded default of gate-budget.toml's [memory_need] table:
 its KIND key when it has one and [oom_score_adj] has none (#1624: gate-select, gate-fast), else
-run. A ROLE agent's, the same over ROLE's agent lines (by at) but their median (of an even count,
+run. A KIND run of N selected items' (run --items N; owner ruling 2026-12-18 #1810, #1815: the
+fast gate's, its selection's count as octo-feather-gate --help, select, names it, known before any
+test starts), from runs of its size, not KIND's worst case: the largest memory_peak among KIND's
+lines that hold one and a size (items) and ended in the last RECENT days, in its size bucket, plus
+MARGIN, named with its line and its bucket. The buckets are derived from those lines' sizes: their
+quartiles (the sizes at ranks ceil(k*M/4) of M sorted, k 1 to 3) and the largest, each bound once,
+bound them, the first up to the lowest bound, each next from above one bound up to the next, the
+last over the largest size, so a size above every recorded one has no record in its bucket. No such
+line in the last RECENT days, or none in its bucket: KIND's need as above (so, with no line of KIND
+at all, the seeded default), named.
+A ROLE agent's, the same over ROLE's agent lines (by at) but their median (of an even count,
 the upper middle line), not the largest (#1683: a scope's peak counts what ran in it, and a few
 agents whose scopes held gate runs set no role's need), never below the seeded default of
 ROLE's class in [oom_score_adj] (as herdr-spawn reads it: herdr_scope.py role_class), which it is
@@ -178,8 +191,9 @@ its need minus its memory.current)): a start admitted reserves its whole need fr
 until a scope reserves it in that reckoning (a run: its scope's unit, written on its record once
 the scope holds CMD, else, unscoped, for its life; an agent spawn: an agent scope of its pane once
 its role is written, so not in the window before adopt writes it, else its start window);
-a run scope (octo-feather-run-KIND-*.scope) reserves its KIND's need for its life, as a run grows
-to its peak within it; an agent scope (octo-feather-agent-*.scope) its role's need only while
+a run scope (octo-feather-run-KIND-*.scope) reserves for its life the need its run was admitted
+at (its record's; a sized run's by its size), else its KIND's, as a run grows to its peak within it;
+an agent scope (octo-feather-agent-*.scope) its role's need only while
 starting, younger
 than agent_start_seconds of gate-budget.toml (its comment: why its value), its role and start time
 those herdr-spawn wrote on its cgroup (herdr_scope.py, adopt), and nothing after, MemAvailable then
@@ -187,14 +201,25 @@ holding what it grew to; one with no role written (adopted by a kit before #1621
 need's reckoning names each reserving scope and start and its state, and the agent scopes past
 their window or with no role written. One at a time (#1796): each check and its record are one step
 under ADMISSION_LOCK (scratch-admission.lock in the state dir, flock), the record (a JSON file in
-ADMISSION, scratch-admission/ there: what, need, pid, arrival, admitted, unit or pane) written from
-the start's first check, so two starts at once never both take the room one fits (a record, as no
-cgroup holds a start before its scope, nor any while it waits). In arrival order: a start is
-admitted only when the room left once the needs of the starts waiting ahead of it are held covers
-its need, so a later, smaller start never takes the room of an earlier one (the reckoning's room
-line names them); a waiter whose need could not fit once the reserving holders end (its need above
-MemAvailable plus their memory.current) holds no room. A record goes with its start: refused, its
-run's end, its process gone, an agent spawn's start window past. Short, the start waits, checking
+ADMISSION, scratch-admission/ there: what, need, pid, arrival, admitted, unit or pane, passed)
+written from the start's first check, so two starts at once never both take the room one fits (a
+record, as no cgroup holds a start before its scope, nor any while it waits). In arrival order, with
+backfill (owner ruling 2026-12-18 #1810, #1814): a start is admitted when its need fits in the room:
+the available memory, never more than the least any waiter ahead of it that holds room has over its
+need at any point it could start, as conservative backfill reckons it without runtimes. Those
+points: the available memory plus what each set of the reserving holders frees as it ends (its
+memory.current and its reservation), whichever end first, less the needs of each set of the waiters
+before it that hold room, started. So a later, smaller start is admitted past an earlier waiter that
+cannot fit yet only when it fits now and no waiter ahead, whichever holders end first, has less than
+its need where it would have had it: none starts later for it, and a stream of small arrivals never
+starves a large one (the memory it would have once the holders at its arrival end is kept for it,
+every later start held there). The reckoning's room line names the room, the tightest waiter and the
+memory it is tightest at, and the waiters held; need's verdict names an admission by backfill and
+the waiters it passes; each start admitted past waiters is named backfilled past them on its
+reservation's line (its record's passed). A waiter whose need could not fit once the reserving
+holders end (its need above MemAvailable plus their memory.current) holds no room. A record goes
+with its start: refused, its run's end, its process gone, an agent spawn's start window past. Short,
+the start waits, checking
 every POLL (5) s; past memory_wait_seconds of gate-budget.toml (its comment: why its value) it
 waits on while it could fit once the reserving holders end, else is refused: exit 75 before the
 agent or CMD starts, stderr naming the need and its source, the available memory and its
@@ -281,6 +306,7 @@ value cover the gate case.
 from __future__ import annotations
 
 import argparse
+import bisect
 import calendar
 import contextlib
 import errno
@@ -326,6 +352,7 @@ GIB = 1 << 30
 DEFAULT_NEED = 2 * GIB
 MARGIN = 0.25
 RECENT = 7 * 86400
+BUCKETS = 4  # a sized run's bounds: the quartiles and the largest recorded size (Memory need)
 SAMPLE_MIN = 5.0
 HOLDERS_S = 30
 SHORT = 75  # EX_TEMPFAIL (sysexits.h): try again once space is freed
@@ -762,6 +789,7 @@ class Peak:
     parent: str | None  # the root of the run it ran inside
     memory: int | None = None  # its run scope's memory.peak (Run scope)
     line: int = 0  # its line's number in PEAKS
+    items: int | None = None  # its selection size, when given (Memory need)
 
 
 @dataclass(frozen=True)
@@ -839,7 +867,9 @@ def peaks() -> list[Peak]:
         ):
             up = parent if isinstance(parent, str) else None
             memory = mem if isinstance(mem, int) else None
-            out.append(Peak(k, start, float(end), cwd, rc, peak, up, memory, i))
+            n = m.get("items")
+            items = n if isinstance(n, int) and not isinstance(n, bool) else None
+            out.append(Peak(k, start, float(end), cwd, rc, peak, up, memory, i, items))
     return out
 
 
@@ -946,6 +976,67 @@ def memory_need(kind: str) -> tuple[int, str]:
     )
 
 
+def a_run(kind: str, items: int | None) -> str:
+    """A KIND run as a line names it, with its selection size when given."""
+    return f"a {kind} run" + (f" of {items} items" if items is not None else "")
+
+
+def listed(ns: list[int]) -> str:
+    """NS as prose: '6', '6 and 9', '6, 9 and 200'."""
+    words = [str(n) for n in ns]
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def sized_need(kind: str, items: int | None) -> tuple[int, str]:
+    """A KIND run's memory need for a selection of ITEMS items and its source (Memory need): the
+    largest memory peak of KIND's recent runs in its size bucket plus MARGIN, else KIND's need
+    (memory_need), which it is with no ITEMS."""
+    n, how = memory_need(kind)
+    if items is None or not n:
+        return n, how
+    recent = time.time() - RECENT
+    ps = [p for p in peaks() if p.kind == kind and p.memory is not None and p.end >= recent]
+    ps = [p for p in ps if p.items is not None]
+    if not ps:
+        return n, (
+            f"no {kind} run with its selection size recorded in the last 7 days, so the kind's"
+            f" need: {how}"
+        )
+    sizes = sorted(p.items or 0 for p in ps)
+    # Nearest rank, not statistics.quantiles: it interpolates, so a bound may be no recorded size
+    # and a bucket ending at it hold none; it refuses one size.
+    ranks = [-(-k * len(sizes) // BUCKETS) - 1 for k in range(1, BUCKETS)]
+    edges = sorted({*(sizes[r] for r in ranks), sizes[-1]})  # over the largest: no record
+    i = bisect.bisect_left(edges, items)  # its bucket: above edge i-1, up to edge i
+    lo, hi = (edges[i - 1] if i else None), (edges[i] if i < len(edges) else None)
+    top_size = sizes[-1] if hi is None else hi
+    inside = [p for p in ps if (lo or 0) < (p.items or 0) <= top_size]
+    if lo is None:
+        bucket = f"up to {hi} items"
+    elif hi is None:
+        bucket = f"over {lo} items"
+    else:
+        bucket = f"{hi} items" if lo + 1 == hi else f"{lo + 1} to {hi} items"
+    count = len(sizes)
+    split = (
+        f"(buckets: the quartiles and the largest of {count} recorded size{'s' * (count > 1)},"
+        f" {listed(edges)} items)"
+    )
+    if not inside:
+        return n, (
+            f"no {kind} run in its size bucket, {bucket}, in the last 7 days {split}, so the"
+            f" kind's need: {how}"
+        )
+    top = max(inside, key=lambda p: p.memory or 0)
+    m, many = top.memory or 0, len(inside)
+    return int(m * (1 + MARGIN)), (
+        f"memory peak {readable(m)} + {MARGIN:.0%} margin; the largest of {many} {kind}"
+        f" run{'s' * (many > 1)} in its size bucket, {bucket}, in the last 7 days {split}: started"
+        f" {top.start} in {tilde(top.cwd)}, exit {top.exit}; line {top.line} of"
+        f" {state_dir() / PEAKS}"
+    )
+
+
 def role_need(role: str) -> tuple[int, str]:
     """A ROLE agent's memory need in bytes and its source (Memory need); 0 and why, with none."""
     where = state_dir() / PEAKS
@@ -1031,18 +1122,19 @@ def space(f: Path, kind: str) -> tuple[bool, list[str]]:
     return False, [*lines, short, *holders(f)]
 
 
-def need_cmd(f: Path, kind: str) -> int:
+def need_cmd(f: Path, kind: str, items: int | None = None) -> int:
     if not KIND.fullmatch(kind):
         sys.exit(f"{ME} need: KIND {kind!r}: lowercase letters, digits and dashes")
     ok, lines = space(f, kind)
-    n, how = memory_need(kind)
+    n, how = sized_need(kind, items)
     at = next(i for i, ln in enumerate(lines) if ln.startswith("need: ")) + 1
-    lines.insert(at, f"memory: {readable(n)} for a {kind} run ({how})" if n else f"memory: {how}")
+    run = a_run(kind, items)
+    lines.insert(at, f"memory: {readable(n)} for {run} ({how})" if n else f"memory: {how}")
     c = check(n, how) if n else None
     if c and c.bad:
         sys.exit(f"{ME} need: {c.bad}")
     if c:
-        lines[at + 1 : at + 1] = c.report(f"a {kind} run")
+        lines[at + 1 : at + 1] = c.report(run)
     sys.stdout.write("".join(f"{ln}\n" for ln in lines))
     return 0 if ok and c and c.ok else SHORT
 
@@ -1210,6 +1302,7 @@ class Admission:
     unit: str = ""  # a run's scope, once it holds CMD
     pane: str = ""  # an agent spawn's pane
     agent: bool = False  # an agent spawn's: it lives its start window, its process gone
+    passed: str = ""  # the waiters it was admitted past (backfill), named
 
     @property
     def path(self) -> Path:
@@ -1219,7 +1312,7 @@ class Admission:
         """Written whole (renamed into place); the caller holds ADMISSION_LOCK."""
         self.d.mkdir(parents=True, exist_ok=True)
         m = {k: getattr(self, k) for k in ("what", "need", "pid", "arrived", "admitted")}
-        m |= {"unit": self.unit, "pane": self.pane, "agent": self.agent}
+        m |= {"unit": self.unit, "pane": self.pane, "agent": self.agent, "passed": self.passed}
         tmp = self.d / f".{self.path.name}.tmp"
         tmp.write_text(json.dumps(m))
         tmp.replace(self.path)
@@ -1259,9 +1352,10 @@ def admissions(d: Path, window: int, *, prune: bool) -> list[Admission]:
             what, unit, pane = (str(m[k]) for k in ("what", "unit", "pane"))
             need, pid, arrived = (int(cast("int", m[k])) for k in ("need", "pid", "arrived"))
             at, agent = float(cast("float", m["admitted"])), m["agent"] is True
+            passed = str(m.get("passed", ""))  # none in a record written before #1814
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue  # a record being renamed into place, or not one: no reservation
-        a = Admission(what, need, pid, arrived, d, at, unit, pane, agent)
+        a = Admission(what, need, pid, arrived, d, at, unit, pane, agent, passed)
         if a.live(window):
             out.append(a)
         elif prune:
@@ -1272,19 +1366,25 @@ def admissions(d: Path, window: int, *, prune: bool) -> list[Admission]:
 def pending(
     scopes: list[Held], window: int, me: Admission | None
 ) -> tuple[list[Held], list[Admission]]:
-    """The admitted starts no scope among SCOPES reserves for yet (a scope reserving nothing, as
-    an agent's before adopt writes its role, holds none), each reserving its whole need, and the
+    """SCOPES, each with the waiters its start passed (its admission record's),
+    then the admitted starts no scope among them reserves for yet (a scope reserving nothing, as
+    an agent's before adopt writes its role, holds none), each reserving its whole need; and the
     starts waiting ahead of ME (every one, with none), by arrival (Memory admission)."""
-    units = {h.cg.path.rsplit("/", 1)[-1] for h in scopes if h.need}
-    panes = {m[1] for u in units if (m := AGENT_PANE.fullmatch(u))}
-    held: list[Held] = []
+    units = {h.cg.path.rsplit("/", 1)[-1]: i for i, h in enumerate(scopes) if h.need}
+    panes = {m[1]: i for u, i in units.items() if (m := AGENT_PANE.fullmatch(u))}
+    held = list(scopes)
     ahead: list[Admission] = []
     for a in admissions(state_dir() / ADMISSION, window, prune=me is not None):
+        past = f"; backfilled past {a.passed}" if a.passed else ""
         if a.admitted:
-            if a.unit in units or (a.agent and a.pane in panes):
-                continue  # its scope reserves it (kit_scopes)
-            state = "admitted: reserves its need until a scope reserves it"
-            held.append(Held(Cgroup(str(a.path), 0, leaf=True), a.what, a.need, state))
+            i = units.get(a.unit, panes.get(a.pane) if a.agent else None)
+            if i is not None:  # its scope reserves it (kit_scopes), at the need it was admitted at
+                h = held[i]
+                held[i] = replace(h, need=a.need, state=h.state + past)
+                continue
+            state = f"admitted: reserves its need until a scope reserves it{past}"
+            cg = Cgroup(str(a.path), 0, leaf=True)
+            held.append(Held(cg, a.what, a.need, state))
         elif me is None or (a.arrived, a.pid) < (me.arrived, me.pid):
             ahead.append(a)
     return held, ahead
@@ -1339,23 +1439,55 @@ class Check:
         return [a for a in self.ahead if self.fits(a.need)]
 
     @property
+    def tightest(self) -> tuple[int, Admission | None, int]:
+        """The least memory any held waiter ahead has over its need where it could start, with
+        that waiter and that memory (none: the available memory, None, 0). Where it could start:
+        the available memory, plus what each set of the reserving holders frees as it ends (its
+        memory.current and its reservation), less the needs of each set of the held waiters
+        before it, started (every such point, holders ending in any order, without runtimes);
+        a start that takes no more than that delays no waiter at any of them (backfill)."""
+        frees = subset_sums([h.cg.current + h.reserved for h in self.held if h.need])
+        q = self.held_ahead
+        least: tuple[int, Admission | None, int] = (self.available, None, 0)
+        for i, w in enumerate(q):
+            for started in subset_sums([a.need for a in q[:i]]):
+                j = bisect.bisect_left(frees, w.need + started - self.available)
+                at = self.available + frees[j] - started if j < len(frees) else None
+                if at is not None and at - w.need < least[0]:
+                    least = (at - w.need, w, at)
+        return least
+
+    @property
     def room(self) -> int:
-        """The available memory less the needs held for the waiters ahead."""
-        return self.available - sum(a.need for a in self.held_ahead)
+        """What a start may take now (backfill): the available memory, never more than the
+        least any held waiter ahead has over its need where it could start (tightest)."""
+        return min(self.available, self.tightest[0])
 
     @property
     def ok(self) -> bool:
         return not self.bad and 0 < self.need <= self.room
+
+    def passed(self) -> str:
+        """The waiters ahead an admission now passes, named, '' with none."""
+        return "; ".join(a.what for a in self.ahead) if self.ok else ""
 
     def queue(self) -> list[str]:
         """The needs held for the waiters ahead, by arrival, when any."""
         q = self.held_ahead
         if not q:
             return []
-        held = readable(self.available - self.room)
+        held = readable(sum(a.need for a in q))
+        spare, w, at = self.tightest
+        least = (
+            f"{w.what} has {readable(spare)} over its need at {readable(at)}, once some reserving"
+            " holders end and the waiters before it start"
+            if w
+            else "no waiter ahead is tighter"
+        )
         head = (
-            f"room: {readable(self.room)}, {held} held for {len(q)} start{'s' * (len(q) != 1)}"
-            " waiting ahead, in arrival order:"
+            f"room: {readable(self.room)}, the least of the available {readable(self.available)}"
+            f" and the tightest a waiter ahead could start in ({least}); {held} held for"
+            f" {len(q)} start{'s' * (len(q) != 1)} waiting ahead, in arrival order:"
         )
         return [head] + [
             f"  {readable(a.need):>9}  {a.what}, waiting since {utc(a.arrived / 1e9)}" for a in q
@@ -1402,6 +1534,13 @@ class Check:
 
     def report(self, what: str) -> list[str]:
         """The reckoning, and whether WHAT would start now; the holders when not."""
+        if self.ok and self.ahead:
+            n = len(self.ahead)
+            now = (
+                f"admitted by backfill: the room covers the need, past {n}"
+                f" start{'s' * (n != 1)} waiting ahead ({self.passed()}); {what} would start now"
+            )
+            return [*self.reckoning(), now]
         if self.ok:
             now = f"admitted: the available memory covers the need; {what} would start now"
             return [*self.reckoning(), now]
@@ -1426,6 +1565,15 @@ class Check:
         )
 
 
+def subset_sums(xs: list[int]) -> list[int]:
+    """The sum of each subset of XS, each once, ascending (at most 2**len(XS): XS are the few
+    reserving holders or waiters of one box)."""
+    out = {0}
+    for x in xs:
+        out |= {s + x for s in out}
+    return sorted(out)
+
+
 def check(need: int, source: str, me: Admission | None = None) -> Check:
     """NEED (from SOURCE) against the available memory and the waiters ahead of ME (of a new
     start, with none), read now (Memory admission); ME's caller holds ADMISSION_LOCK."""
@@ -1445,8 +1593,8 @@ def check(need: int, source: str, me: Admission | None = None) -> Check:
         if c.leaf and not any(c.path == p or c.path.startswith(f"{p}/") for p in mine)
     ]
     others.sort(key=lambda c: -c.current)
-    admitted, ahead = pending(held, window, me)
-    return Check(need, source, kernel, where, held + admitted, others, ahead=ahead)
+    held, ahead = pending(held, window, me)
+    return Check(need, source, kernel, where, held, others, ahead=ahead)
 
 
 def director() -> tuple[str, str]:
@@ -1557,7 +1705,7 @@ class Waiter:
         with admission_lock():
             c = check(self.me.need, source, self.me)
             if c.ok:
-                self.me = replace(self.me, admitted=time.time())
+                self.me = replace(self.me, admitted=time.time(), passed=c.passed())
             if not c.bad:
                 self.me.write()
         return c
@@ -1585,10 +1733,10 @@ def admit(
     what: str, need: tuple[int, str], stop: Callable[[], int] = lambda: 0, pane: str | None = None
 ) -> int:
     """WHAT (an agent spawn's with PANE), needing NEED (bytes and source), admitted (0) in arrival
-    order once the room the reservations and the waiters ahead leave covers it, its record then
-    its reservation (ADMITTED); waiting past the gate-budget.toml bound only while it could fit
-    once earlier holders end, else 75 (SHORT), the check and the holders on stderr; or 69 with no
-    need or bound to check against, or 128+N on signal N (STOP's)."""
+    order with backfill once the room the reservations and the waiters ahead leave covers it, its
+    record then its reservation (ADMITTED); waiting past the gate-budget.toml bound only while it
+    could fit once earlier holders end, else 75 (SHORT), the check and the holders on stderr; or
+    69 with no need or bound to check against, or 128+N on signal N (STOP's)."""
     n, source = need
     bound, bad = budget(MEMORY_WAIT)
     if not n or bad:
@@ -1954,7 +2102,9 @@ class RunScope:
         self.holder.wait()
 
 
-def record(kind: str, start: float, rc: int, s: Sampler, memory: int | None = None) -> None:
+def record(  # noqa: PLR0913, PLR0917  (each a field of its line)
+    kind: str, start: float, rc: int, s: Sampler, memory: int | None, items: int | None
+) -> None:
     line = {
         "kind": kind,
         "start": utc(start),
@@ -1966,6 +2116,7 @@ def record(kind: str, start: float, rc: int, s: Sampler, memory: int | None = No
         "memory_peak": memory,
         "samples": s.samples,
         "parent": os.environ.get(f"{ENV}_ROOT"),
+        "items": items,
     }
     if why := append(line):
         say(f"peak not recorded in {PEAKS} ({why}); the run's status stands")
@@ -2027,9 +2178,10 @@ class Relay:
         return p
 
 
-def run_admit(f: Path, kind: str, relay: Relay, *, own: bool = False) -> int:
-    """A KIND run's disk check (Space), then its memory admission (admit), none inside a run
-    unless OWN (Memory admission): 0 admitted, else its refusal's exit."""
+def run_admit(f: Path, kind: str, relay: Relay, items: int | None, *, own: bool = False) -> int:
+    """A KIND run's disk check (Space), then its memory admission (admit) at its need for ITEMS
+    selected (Memory need), none inside a run unless OWN (Memory admission): 0 admitted, else its
+    refusal's exit."""
     ok, lines = space(f, kind)
     if not ok:
         say(f"run {kind}: refused, the free space is below a {kind} run's need; nothing run")
@@ -2039,8 +2191,12 @@ def run_admit(f: Path, kind: str, relay: Relay, *, own: bool = False) -> int:
     if inside:
         say(f"run {kind}: inside {inside}: no memory admission of its own (the outer run's)")
         return 0
-    what = f"a {kind} run in {tilde(str(Path.cwd()))} (pid {os.getpid()})"
-    return admit(what, memory_need(kind), lambda: relay.got[0] if relay.got else 0)
+    what = f"{a_run(kind, items)} in {tilde(str(Path.cwd()))} (pid {os.getpid()})"
+    need = sized_need(kind, items)
+    if items is not None and need[0]:
+        n, how = need
+        say(f"run {kind}: a selection of {items} items, memory need {readable(n)} ({how})")
+    return admit(what, need, lambda: relay.got[0] if relay.got else 0)
 
 
 def run_end(scope: RunScope | None, fd: int, d: Path) -> None:
@@ -2057,7 +2213,7 @@ def run_end(scope: RunScope | None, fd: int, d: Path) -> None:
         discard(d, END_WAIT)
 
 
-def run(f: Path, kind: str, cmd: list[str], *, own: bool = False) -> int:
+def run(f: Path, kind: str, cmd: list[str], items: int | None = None, *, own: bool = False) -> int:
     if not KIND.fullmatch(kind):
         sys.exit(f"{ME} run: KIND {kind!r}: lowercase letters, digits and dashes")
     if not cmd:
@@ -2068,7 +2224,7 @@ def run(f: Path, kind: str, cmd: list[str], *, own: bool = False) -> int:
     sweep(f)
     try:
         own = own and apart()
-        if got := run_admit(f, kind, relay, own=own):
+        if got := run_admit(f, kind, relay, items, own=own):
             return got
         bound = unscoped(kind, own=own)
     except OSError as e:  # herdr_scope.py unreadable: a kit without its herdr-comms assets
@@ -2108,7 +2264,7 @@ def run(f: Path, kind: str, cmd: list[str], *, own: bool = False) -> int:
         rc = 128 - rc if rc < 0 else rc
         memory = scope.end() if scope else None
         sampler.stop()
-        record(kind, start, rc, sampler, memory)
+        record(kind, start, rc, sampler, memory, items)
         return rc
     finally:
         run_end(scope, fd, d)
@@ -2201,6 +2357,14 @@ def close(f: Path, sessions: list[str]) -> int:
     return 0
 
 
+def selection(v: str) -> int:
+    """--items N: a run's selection size, a whole number from 1 (Memory need)."""
+    if not v.isdigit() or int(v) < 1:
+        msg = f"{v!r}: a selection's item count, 1 or more"
+        raise argparse.ArgumentTypeError(msg)
+    return int(v)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         prog=ME, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -2212,8 +2376,10 @@ def main() -> int:
     n = sub.add_parser("need")
     n.add_argument("kind", nargs="?")
     n.add_argument("--role")
+    n.add_argument("--items", type=selection)
     r = sub.add_parser("run")
     r.add_argument("--own", action="store_true")
+    r.add_argument("--items", type=selection)
     r.add_argument("kind")
     r.add_argument("command", nargs=argparse.REMAINDER)
     k = sub.add_parser("keep")
@@ -2253,13 +2419,15 @@ def main() -> int:
         return 0
     if a.cmd == "run":
         cmd = cast("list[str]", a.command)
-        own = cast("bool", a.own)
-        return run(f, cast("str", a.kind), cmd[1:] if cmd[:1] == ["--"] else cmd, own=own)
+        own, items = cast("bool", a.own), cast("int | None", a.items)
+        cmd = cmd[1:] if cmd[:1] == ["--"] else cmd
+        return run(f, cast("str", a.kind), cmd, items, own=own)
     if a.cmd == "need":
         kind, role = cast("str | None", a.kind), cast("str | None", a.role)
-        if (kind is None) == (role is None):
-            n.error("one of KIND or --role ROLE")
-        return need_cmd(f, kind) if kind is not None else role_need_cmd(cast("str", role))
+        items = cast("int | None", a.items)
+        if (kind is None) == (role is None) or (items and role):
+            n.error("one of KIND or --role ROLE (--items N with KIND only)")
+        return need_cmd(f, kind, items) if kind is not None else role_need_cmd(cast("str", role))
     if a.cmd == "keep":
         return keep(f, cast("Path", a.path))
     return listing(f)
