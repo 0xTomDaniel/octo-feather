@@ -2,8 +2,8 @@
 docstring), each run as that file's command through `case` (tests/gate/kit/conftest.py). End to
 end: each start runs in a plain scope of the box's real systemd user manager (CI: linger,
 .github/workflows), so it is inside no run; where none answers (a container, macOS) these skip,
-named. reckoned, raced, ordered, backfilled, handed and noticed stand the kernel in inside a user
-and mount namespace (unshare -Urm; CI: user namespaces on, .github/workflows), Linux only."""
+named. reckoned, raced, ordered, backfilled, beside, handed and noticed stand the kernel in inside
+a user and mount namespace (unshare -Urm; CI: user namespaces on, .github/workflows), Linux only."""
 
 import subprocess
 import sys
@@ -12,6 +12,7 @@ from collections.abc import Callable
 import pytest
 from scratch_admission import (
     backfilled,
+    beside,
     covered,
     demo,
     elsewhere,
@@ -117,6 +118,13 @@ def test_ordered(case: Case) -> None:
 @pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo and cgroup v2")
 def test_backfilled(case: Case) -> None:
     case(backfilled)
+
+
+@pytest.mark.e2e
+@scoped_box
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo and cgroup v2")
+def test_beside(case: Case) -> None:
+    case(beside)
 
 
 @pytest.mark.e2e

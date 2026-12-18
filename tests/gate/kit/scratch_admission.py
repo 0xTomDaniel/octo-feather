@@ -69,6 +69,10 @@ the first two start at once, backfilled past it (with each, the big one still fi
 ends: 800 MB less their 200 MB), `memory` naming them backfilled past it; the third waits (it
 would take the big one's room then); the hold let go, the big one starts with the two small ones
 still running (no later than without them), the third only once a small one ends; no notice.
+beside (#1815): over the same kernel, gate-fast lines of 6 items (memory peak 80 MiB) and 300 items
+(480 MiB): a large fast run (300 items, need 600.0 MB) holds; `need gate-fast`, the kind's worst
+case (600.0 MB), would wait (exit 75); a small fast run (6 items, need 100.0 MB by its bucket)
+starts beside it at once, named with its selection and need; no notice.
 handed (#1796 review): over the same kernel, an implementer spawn admitted through `agent --role`
 (need 500.0 MB) reserves its need in `need --role implementer` (exit 75); its pane's agent scope
 made, no role written yet (the window before adopt writes it), the spawn still reserves it, the
@@ -593,13 +597,14 @@ class Starts:
         self.seen: dict[tuple[str, str], list[str]] = {}
         self.part: dict[tuple[str, str], bytes] = {}
 
-    def start(self, name: str, kind: str) -> None:
+    def start(self, name: str, kind: str, items: int | None = None) -> None:
         fifo = self.s.root / name
         os.mkfifo(fifo)
         unit = test_unit()
         self.units.append(unit)
         hold = ["sh", "-c", self.HOLD, str(fifo), str(self.order)]
-        argv = scoped(unit, *self.pre, self.cmd, "run", kind, "--", *hold)
+        sized = [] if items is None else ["--items", str(items)]
+        argv = scoped(unit, *self.pre, self.cmd, "run", *sized, kind, "--", *hold)
         p = subprocess.Popen(
             argv, env=self.s.env, cwd=self.s.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE
         )
@@ -830,6 +835,44 @@ def backfilled(s: Scratch) -> None:
     assert told() == [], f"the director told of an ordinary wait: {told()}"
 
 
+def beside(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    told = director(s)
+    d = state(s)
+    for items, peak in ((6, 80), (300, 480)):  # needs 100 and 600 MB by size, 600 MB the kind's
+        line = {"kind": "gate-fast", "start": "2026-12-18T00:00:00Z", "end": time.time()}
+        line |= {"cwd": "/elsewhere", "pid": 1, "exit": 0, "peak": MIB, "samples": 1}
+        line |= {"memory_peak": peak * MIB, "parent": None, "items": items}
+        with (d / "scratch-peaks.jsonl").open("a") as out:
+            out.write(json.dumps(line) + "\n")
+    pre = kernel(s, 800)
+    runs = Starts(s, cmd, pre)
+    try:
+        runs.start("large", "gate-fast", 300)
+        runs.started("large")
+        worst = s.run([*pre, cmd, "need", "gate-fast"], want=75).out
+        show(f"$ octo-feather-scratch need gate-fast (the kind's worst, a large run held)\n{worst}")
+        assert "memory: 600.0 MB for a gate-fast run (memory peak 480.0 MB + 25% margin;" in worst
+        assert re.search(r"^short: 400\.0 MB more available memory needed;", worst, re.MULTILINE)
+        runs.start("small", "gate-fast", 6)
+        got = runs.until("small", "", rf"{WAITS}|^started$|a selection of 6 items")
+        show(f"small: {got}")
+        assert re.fullmatch(
+            r"octo-feather-scratch: run gate-fast: a selection of 6 items, memory need 100\.0 MB"
+            r" \(memory peak 80\.0 MB \+ 25% margin; the largest of 1 gate-fast run in its size"
+            r" bucket, up to 6 items, in the last 7 days .*",
+            got,
+        ), got
+        runs.started("small")
+        assert runs.starts() == ["large", "small"], f"the small run waited: {runs.seen}"
+        assert not any(re.search(WAITS, x) for x in runs.seen["small", "err"]), runs.seen
+        runs.let_go("small")
+        runs.let_go("large")
+    finally:
+        runs.stop()
+    assert told() == [], f"the director told of an admission at once: {told()}"
+
+
 def handed(s: Scratch) -> None:
     cmd, _ = stood_in(s)
     agent_line(s, cmd, "implementer", "w1:p8", 400 * MIB)  # its need 500.0 MB
@@ -915,6 +958,7 @@ if __name__ == "__main__":
         raced,
         ordered,
         backfilled,
+        beside,
         handed,
         noticed,
     )

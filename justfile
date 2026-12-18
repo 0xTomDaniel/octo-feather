@@ -252,10 +252,11 @@ check-tests *args:
     # before anything here makes scratch (uv's locks too). A nested run (GATE_NESTED) inside a root keeps it; any other
     # run gets its own. GATE_ROOT_RUN tells the run again by its parent: the scratch command, at this shell's pid (exec
     # keeps it); a gate inside an item inherits it, another parent. Its run kind, so it is admitted at the
-    # need of runs like it (#1624): octo-feather-gate --help, kind.
+    # need of runs like it (#1624), and a fast run's selection size, at the need of runs of its size (#1815):
+    # octo-feather-gate --help, kind.
     if [[ -z "${GATE_NESTED:-}" || -z "${OCTO_FEATHER_SCRATCH_ROOT:-}" ]] && [[ "${GATE_ROOT_RUN:-}" != "$PPID" ]]; then
-      kind="$(python3 "$root/scripts/octo-feather-gate" kind -- "$@")"
-      exec python3 "$root/scripts/octo-feather-scratch" run "$kind" -- env GATE_ROOT_RUN="$$" "$0" "$@"
+      kind="$(python3 "$root/scripts/octo-feather-gate" kind -- "$@")"; read -r kind items <<<"$kind"
+      exec python3 "$root/scripts/octo-feather-scratch" run ${items:+--items "$items"} "$kind" -- env GATE_ROOT_RUN="$$" "$0" "$@"
     fi
     if [[ -n "${GATE_NESTED:-}" ]]; then set -- -n 0 -x "$@"; else set -- -n "${GATE_WORKERS:-8}" "$@"; fi
     # The gate's Python: .python-version's release, owned by uv (owner ruling #422, #261), found as uv sync finds it
