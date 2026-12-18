@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""check-anchors [--repo DIR]: every spec anchor the kit cites still exists; `just check-anchors`
+runs it, and octo-feather-spec-pr's anchors step (#1827; issue-lifecycle #gates-merge, the
+owner's spec check 4).
+
+The rule, its scope and why it is kit-only: check_anchors in scripts/check_rules.py, imported by
+name (how: its docstring). This command lists DIR's files (`git ls-files -z`; DIR the git top of
+--repo, else of the current directory), prints the Report's lines, each to its stream, and exits
+with its code: 0 ok (or it does not apply), 1 an unresolved citation or a file unreadable, 2 git
+or an internal error (fails closed, never ok).
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from check_rules import Stream, check_anchors
+
+
+def say(stream: Stream, line: bytes) -> None:
+    out = sys.stdout.buffer if stream == "out" else sys.stderr.buffer
+    out.write(line + b"\n")
+    out.flush()  # each line in order when both streams go to one place
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--repo", default=".", help="a directory in the repository to check")
+    args = ap.parse_args()
+    ask = ["git", "-C", args.repo, "rev-parse", "--show-toplevel"]
+    top = subprocess.run(ask, capture_output=True, text=True, check=False)
+    where = top.stdout.strip() or args.repo
+    git = subprocess.run(["git", "-C", where, "ls-files", "-z"], capture_output=True, check=False)  # noqa: S607
+    if top.returncode or git.returncode:
+        sys.stderr.buffer.write(top.stderr.encode() + git.stderr)
+        say(
+            "err",
+            f"check-anchors: git cannot list {args.repo}'s files; the check cannot pass".encode(),
+        )
+        return 2
+    report = check_anchors(
+        Path(top.stdout.strip()), [os.fsdecode(p) for p in git.stdout.split(b"\0") if p]
+    )
+    for stream, line in report.lines:
+        say(stream, line)
+    return report.code
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as e:  # noqa: BLE001  fail closed: an internal error is never ok
+        say("err", f"check-anchors: error: {type(e).__name__}: {e}".encode())
+        sys.exit(2)

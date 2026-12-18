@@ -261,7 +261,7 @@ def merges_on_accept(s: Scratch) -> None:
     the recorded calls."""
     _, t, r, m = merged(s)
     head = t.s.git(t.worktree, "rev-parse", "HEAD")
-    checks = ("accepted", "spec", "status", "commit", "push", "pr", "holds", "validator", "refs")
+    checks = ("accepted", "spec", "status", "commit", "push", "pr", "holds", "validator", "anchors")
     for step in checks:
         assert f"\n{step}: ok " in f"\n{r.out}", (step, r.out)
     assert f"merge: ok #118 merged at its head {head[:12]} as {m[:12]}, no merge ask\n" in r.out

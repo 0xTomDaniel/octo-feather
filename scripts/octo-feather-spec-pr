@@ -80,6 +80,13 @@ already merged changes nothing and exits 0. The steps, in order:
             `scripts/check-owner-field --base <origin's default branch> --head HEAD` (it reads
             their merge base to HEAD; which commits pass is its rule alone); a failure refuses
             with its output, nothing pushed.
+  anchors   every spec anchor the kit cites (a role, a local skill, a command's help, a spec's
+            link) still held by its spec at HEAD: the kit's scripts/check-anchors --repo . (its
+            rule: check_anchors in scripts/check_rules.py; #1827), run before the push, so a
+            refusal pushes nothing. A repository with no docs/specs/index.spec.html: `anchors: ok
+            does not apply: ...` (the check reads the kit's own citation forms). Failing refuses
+            naming each anchor and each file citing it, nothing pushed or merged
+            (#acceptance-spec-pr-anchor-refused).
   push      git push -u origin <branch>; origin's branch must then read HEAD. --dry-run stops
             before this step and prints the PR body.
   pr        before the push, when the branch has no open PR (gh pr list --head): the slug's open
@@ -104,7 +111,8 @@ already merged changes nothing and exits 0. The steps, in order:
             cannot read refuses, naming it.
   The spec checks, the only checks a spec PR owes before its merge (issue-lifecycle
   #gates-merge): each page at the head as the owner accepted it (accepted, spec, main above),
-  each status file matching its spec (status above, octo-feather-spec-status check), and:
+  each status file matching its spec (status above, octo-feather-spec-status check), every
+  anchor the kit cites still in its spec (anchors above), and:
   holds     every file the PR changes (git diff --name-only <main>...HEAD) is one a spec PR may
             hold: a status file (status), a file a commit the spec step named changes (a later
             commit no page's own), or a file a shaper's commit under an acceptance may change,
@@ -115,8 +123,6 @@ already merged changes nothing and exits 0. The steps, in order:
             .agents/skills/spec-chat-shape/scripts/validate-style.py (octo-feather-spec-chat
             installs it), `python3 <it> . SPEC <merge base of main and HEAD>`; not there, or
             failing on a page, refuses naming the page and its output.
-  refs      the repo's scripts/check-refs, when it has one (the kit: the references every kit
-            file cites); none prints so; failing refuses with its output.
   merge     gh pr merge <n> --merge --match-head-commit HEAD (a merge commit: a prototype
             candidate's spec PR merges only so; octo-feather-accepted --help, Merge mode), then gh
             pr view <n> must read it MERGED at HEAD: `merge: ok #<n> merged at its head <sha12>
@@ -988,15 +994,14 @@ def validated(specs: list[str], main: str) -> None:
         ok("validator", f"{s} passes Spec Chat's validator against {short(base)} ({last})")
 
 
-def refs() -> None:
-    """The repo's scripts/check-refs passes, when it has one (--help, refs)."""
-    if not Path("scripts/check-refs").is_file():
-        ok("refs", "none: this repository has no scripts/check-refs")
-        return
-    p = run(["scripts/check-refs"])
+def anchors() -> None:
+    """Every spec anchor the kit cites still held by its spec (--help, anchors), else a
+    refusal."""
+    p = run([str(KIT / "check-anchors"), "--repo", "."])
+    said = (p.stdout + p.stderr).strip()
     if p.returncode:
-        refuse("refs", f"{(p.stdout + p.stderr).strip()}; nothing merged", "as check-refs says")
-    ok("refs", f"scripts/check-refs passed ({(p.stdout.strip().splitlines() or [''])[-1]})")
+        refuse("anchors", f"{said}; nothing pushed or merged", "as check-anchors says, then rerun")
+    ok("anchors", said.splitlines()[-1].removeprefix("anchors: ") if said else "check-anchors: ok")
 
 
 MERGED = {"state": str, "headRefOid": str, "mergeCommit": dict}
@@ -1073,7 +1078,6 @@ def published(  # noqa: PLR0913, PLR0917 (the run's facts so far, each a step's 
     record(slug, n, repo, branch, head)
     holds(accs, statuses, main)
     validated([s for s, _ in accs], main)
-    refs()
     return merged_spec(slug, n, head, url, repo)
 
 
@@ -1121,6 +1125,7 @@ def main(argv: list[str]) -> int:
     merge_main(main_ref, accs)
     diffs = status_files(accs, statuses, main_ref)
     status_commit(statuses, [a for _, a in accs], diffs, main_ref)
+    anchors()
     text = body(accs, diffs, main_ref, notes, overlaps)
     a = accs[0][1]
     if args.dry_run:

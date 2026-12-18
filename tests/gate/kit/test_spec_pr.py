@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 import pytest
 from spec_pr import (
+    anchor_refused,
     dry_run,
     kept_row,
     merge_rules,
@@ -104,3 +105,10 @@ def test_spec_pr_pages_accepted(case: Case) -> None:
 )
 def test_spec_pr_other_commit(case: Case) -> None:
     case(other_commit)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-spec-pr-anchor-refused", source="tests/gate/kit/spec_pr.py"
+)
+def test_spec_pr_anchor_refused(case: Case) -> None:
+    case(anchor_refused)

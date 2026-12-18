@@ -7087,7 +7087,7 @@ def drive_spec_pr_merge(f: Feature) -> None:
     title = f"spec gh1826-accept merged: PR #118 ({repo}), merge {m[:12]}"
     f.check("merged", lambda r: r.code == 0 and ended(r, "gh1826-accept", 118, m)
             and all(f"\n{s}: ok " in f"\n{r.out}" for s in ("accepted", "spec", "status", "commit", "push", "pr", "holds",
-                                                            "validator", "refs"))
+                                                            "validator", "anchors"))
             and f"merge: ok #118 merged at its head {head[:12]} as {m[:12]}, no merge ask" in r.out.splitlines()
             and json.loads(r.o["ask"])["tier"] == ["Tier: spec, owner accepted"]
             and json.loads(r.o["ask"])["allowed"] == "accepted"

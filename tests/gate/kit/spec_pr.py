@@ -60,10 +60,13 @@ NOTES = (  # the pilot demo's notes.md
 )
 BUNDLE = RECORDINGS / "spec-pr-realcase.bundle"
 WORKFLOWS = "api repos/{owner}/{repo}/actions/workflows"
-STEPS = ("overlap", "accepted", "spec", "main", "status", "commit", "push", "pr", "holds")
+STEPS = (
+    *("overlap", "accepted", "spec", "main", "status", "commit"),
+    *("anchors", "push", "pr", "holds"),
+)
 # the last line of a publishing run here: Spec Chat's validator not linked (the module docstring)
 UNVALIDATED = "validator: refused: Spec Chat's validator "
-DRY = ("overlap", "accepted", "spec", "main", "status", "commit")
+DRY = ("overlap", "accepted", "spec", "main", "status", "commit", "anchors")
 OVERLAP = "pr list --state open --limit 1000 --json number,headRefName,files"
 WRITES = ("pr create", "pr edit", "pr close", "pr reopen", "api -X")
 SPEC = "docs/specs/gh275-demo.spec.html"
@@ -1119,6 +1122,37 @@ def prototype_rules(s: Scratch) -> None:
     assert r.out.splitlines()[-1].startswith(want), r.out
 
 
+def anchor_refused(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-spec-pr-anchor-refused (#1827): main holds the index (it maps
+    acceptance-two to b.spec.html), b.spec.html with acceptance-one and -two, and agents/r.md citing
+    spec `#acceptance-two` and b#acceptance-one. spec/b drops acceptance-two, accepted at that
+    commit. The command (gh: the open PR list only) exits 1, its last line `anchors: refused:`
+    naming the anchor and each file citing it (agents/r.md, the index), nothing pushed (origin has
+    no spec/b) and no PR asked for."""
+    t = Target(s, "spec/b")
+    b, index, role = "docs/specs/b.spec.html", "docs/specs/index.spec.html", "agents/r.md"
+    one, two = "acceptance-one|Then it is one.", "acceptance-two|Then it is two."
+    link = '<a href="./b.spec.html#acceptance-two">b.spec.html</a>'
+    cites = "Done: spec `#acceptance-two`; its first criterion: b#acceptance-one.\n"
+    t.scratch(
+        "spec/b", {index: f"<html><body>{link}</body></html>\n", b: page(one, two), role: cites}
+    )
+    c = t.commit("b drops acceptance-two", {b: page(one)})
+    version = hashlib.sha256(page(one).encode()).hexdigest()
+    t.accept(b, "b", "spec:b:p::" + b, c, acc("acc1", version))
+    overlaps(s)
+    r = t.run(1, b)
+    assert "\nanchors: refused: " in r.out, r.out
+    assert f"{role}:1: spec `#acceptance-two: no anchor acceptance-two in b.spec.html" in r.out
+    assert f'{index}:1: href="./b.spec.html#acceptance-two": no anchor acceptance-two' in r.out
+    assert "acceptance-one" not in r.out.split("anchors: refused: ")[1], r.out
+    assert r.out.splitlines()[-1].endswith(
+        "; nothing pushed or merged; fix: as check-anchors says, then rerun"
+    ), r.out
+    assert "refs/heads/spec/b" not in t.on_origin(), t.on_origin()
+    assert s.gh.log() == [OVERLAP], s.gh.log()
+
+
 if __name__ == "__main__":
     main(
         dry_run,
@@ -1135,4 +1169,5 @@ if __name__ == "__main__":
         prototype_rules,
         pages_accepted,
         other_commit,
+        anchor_refused,
     )

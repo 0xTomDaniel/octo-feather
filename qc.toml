@@ -179,6 +179,11 @@ covers = ["scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_promote.py", 
 [demo."issue-lifecycle#acceptance-spec-pr-record-superseded"]
 covers = ["scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/merge_digest.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends-merged.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.json"]
 
+# #1827: proven by tests/gate/kit/test_spec_pr.py::test_spec_pr_anchor_refused (octo-feather-spec-pr's anchors step on a
+# scratch target) and tests/gate/kit/test_check_anchors.py (the check's command).
+[demo."issue-lifecycle#acceptance-spec-pr-anchor-refused"]
+covers = ["scripts/check-anchors", "scripts/check_rules.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feather-accepted", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/test_check_anchors.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+
 [demo."quality#acceptance-fast-affected"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 gate-tiers"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "justfile", "scripts/check-dashes", "scripts/check-gate-free", "scripts/check_rules.py", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/pi-role", "shared-machinery.txt", "tests/gate/conftest.py", "tests/gate/heavy_slot.py", "tests/gate/kit/conftest.py", "tests/gate/test_gate.py"]
