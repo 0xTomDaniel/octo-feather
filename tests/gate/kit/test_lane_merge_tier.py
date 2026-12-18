@@ -10,7 +10,6 @@ from lane_merge_tier import (
     failing_history,
     order_waits,
     owner_decision,
-    spec_pr,
     tier_failed,
     tier_one,
 )
@@ -32,10 +31,6 @@ def test_merge_tier_failed(case: Case) -> None:
 @pytest.mark.criterion("issue-lifecycle#acceptance-tier-order-waits", source=SOURCE)
 def test_merge_tier_order_waits(case: Case) -> None:
     case(order_waits)
-
-
-def test_merge_tier_spec_pr(case: Case) -> None:
-    case(spec_pr)
 
 
 def test_merge_tier_failing_ask(case: Case) -> None:

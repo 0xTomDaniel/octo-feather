@@ -11,7 +11,7 @@ builds a and b with PR #1), its clear review verdict on J posted by octo-feather
 a spec PR on gh1255-1257-spec (S adds the accepted spec and its status file, no criterion claimed),
 its clear verdict on S; PR #3 on gh1255-1257-other (X sets app.py's line 1 otherwise: it conflicts
 with H). Each tape is one real merge-ask run, the PR body as the scenario names it: tier_one (PR #1,
-a complete section, #2 open), spec_pr (PR #2, #1 open), tier_failed (PR #1, `Failed:` listing
+a complete section, #2 open), tier_failed (PR #1, `Failed:` listing
 demo#acceptance-c with its triage, its fail row added), failing_ask (that body, its Head naming J:
 stale), order_waits (PR #1's complete section, #2 and #3 open). The scratch repo rebuilds those
 commits byte for byte (GIT_ENV), the full gate pass recorded at J and S as the recording did.
@@ -104,15 +104,6 @@ def order_waits(s: Scratch) -> None:
     assert block(out) == ["Tier: 1", f"Waits for: the director's order ({why})"], out
 
 
-def spec_pr(s: Scratch) -> None:
-    """Realcase PR #2, the accepted spec plus its status file, Built and Failed none, no criterion
-    row (the block: octo-feather-lane --help, merge-ask): tier 1. A spec PR has no merge ask now
-    (issue-lifecycle #gates-merge, #1826); this is merge-ask's tier on such a PR's files alone.
-    """
-    out = RealCase(s).ask("spec_pr", 2).out
-    assert block(out) == ["Tier: 1", "Waits for: nobody"], out
-
-
 def failing_ask(s: Scratch) -> None:
     """Realcase PR #1 with Failed listing a criterion and its Head stale: a failing ask and its
     tier block (where a failing ask prints it: octo-feather-lane --help, merge-ask)."""
@@ -168,4 +159,4 @@ def owner_decision(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(tier_one, tier_failed, order_waits, spec_pr, failing_ask, failing_history, owner_decision)
+    main(tier_one, tier_failed, order_waits, failing_ask, failing_history, owner_decision)

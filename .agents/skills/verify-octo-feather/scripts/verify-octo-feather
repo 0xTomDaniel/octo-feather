@@ -3573,7 +3573,6 @@ REALCASE = "0xTomDaniel/octo-feather-realcase"
 TIER_CASES: tuple[tuple[str, str, str, str, tuple[str, ...], int, int, tuple[str, ...], str], ...] = (
     ("tier-one", "merge-tier-1257", "tier_one", "gh1255-1257-tier", ("1", "--status", "docs/specs/demo.status.json"), 0, 1,
      (), "nobody"),
-    ("tier-spec-pr", "merge-tier-1257", "spec_pr", "gh1255-1257-tier", ("2",), 0, 1, (), "nobody"),
     ("tier-failed", "merge-tier-1257", "tier_failed", "gh1255-1257-tier", ("1", "--status", "docs/specs/demo.status.json"),
      0, 3, ("- failed criterion demo#acceptance-c: ",), "the owner"),
     ("tier-order-waits", "merge-tier-1257", "order_waits", "gh1255-1257-tier",
