@@ -1,6 +1,6 @@
 {
   "spec": "issue-lifecycle.spec.html",
-  "accepted_commit": "61daa5f6426fbe4fe3027d71541256dff11a4e72",
+  "accepted_commit": "c83befb341e080c83efd5a5a13ebd2e2258c18c3",
   "criteria": {
     "acceptance-kickoff-refuses": {
       "status": "planned",
@@ -1053,6 +1053,14 @@
         "tests/gate/kit/lane_start.py"
       ]
     },
+    "acceptance-lane-start-head-start": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-lane-start-busy-hour": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-lane-start-unread": {
       "status": "built",
       "pr": 1359,
@@ -1089,6 +1097,10 @@
         "tests/gate/kit/lane_start.py"
       ]
     },
+    "acceptance-lane-start-usage-off-no-time": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-lane-start-settings-file": {
       "status": "built",
       "pr": 1698,
@@ -1097,6 +1109,10 @@
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
+    },
+    "acceptance-lane-start-settings-head-start": {
+      "status": "planned",
+      "pr": null
     },
     "acceptance-lane-start-settings-template": {
       "status": "built",
