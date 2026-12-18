@@ -360,6 +360,16 @@ def memory_admission(unread: list[str]) -> list[str]:
     return [head, *out]
 
 
+def roles_off_default(state: Path) -> list[str]:
+    """The roles the box's role overlays set off their committed defaults now (spec roles #role-overlay), as the merge
+    ask reads them (merge_ask.ran_off_default): one line per role, key, value and overlay file, then each overlay a
+    launch would refuse; none when every role runs on its defaults."""
+    r = merge_ask.ran_off_default(None, state / DIRECTOR_LOG)
+    out = [f"  {o.role}: {o.key} {o.value} (role file: {o.default}), role overlay {o.file}" for o in r.now]
+    out += [f"  refused at launch: {x}" for x in r.refused]
+    return ["roles off default (the box's role overlays now, roles #role-overlay):", *out] if out else []
+
+
 @dataclasses.dataclass
 class RoleReach:
     """One role's sessions in the window, per offered skill [read, offered] sessions, per skill not offered its reads."""
@@ -707,6 +717,8 @@ def cmd_report(args: list[str]) -> int:
     print(director_reflection(lanes.parent, now, unread))
     print("\n".join(memory_admission(unread)))
     print("\n".join(skill_reach(now, unread)))
+    for line in roles_off_default(lanes.parent):
+        print(line)
     for n in src.notes():
         print(n)
     print(f"unread: {', '.join(unread) or 'none'}")
@@ -873,6 +885,14 @@ After the lanes:
                                                  session; `skill reach: no Pi session (sessions <dir>: none)`
                                                  with no folder; an unreadable file or one with no session line
                                                  first: `  unread: Pi session <dir>/<file>: <reason>`
+  roles off default (the box's role overlays now, roles #role-overlay):
+    <role>: <key> <value> (role file: <default>), role overlay <file>
+                                                 spec roles #role-overlay, one line per value a role overlay
+                                                 sets off its kit role file's (agents/<role>.md), as pi-role
+                                                 reads them (parse, overlay_read; the merge ask's reader,
+                                                 merge_ask.ran_off_default); `  refused at launch: <role>: role
+                                                 overlay <file>: <why>` for one a launch refuses; no block when
+                                                 every role runs on its defaults
   spend.jsonl: <N> unparsable line(s) (<line numbers>)       when it has any; likewise check-runs.jsonl
 
 gate-budget.toml, a repository's gate-time budget at its root (read from its default branch, `gh api
