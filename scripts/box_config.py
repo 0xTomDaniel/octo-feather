@@ -48,7 +48,8 @@ VALIDATE = (
 # quoted scalars, each key once, every scalar text (no implicit type: `off` stays "off", `null` and
 # `3` stay text); no anchor, alias, tag, list, nested or flow mapping, block scalar or second
 # document; comments and an empty text (no settings) allowed. It prints one JSON line:
-# {syntax} where the text is no such mapping, {key} where the schema check fails, else {values}.
+# {syntax} where the text is no such mapping, {key, value} where the schema check fails, else
+# {values}.
 FROM_YAML = (
     CHECK
     + """import yaml
@@ -94,7 +95,7 @@ if not isinstance(doc, dict):
 if not all(isinstance(k, str) and isinstance(v, str) for k, v in doc.items()):
     say(syntax="a key or value that is no text")
 for key in check(doc, sys.argv[1]):
-    say(key=key)
+    say(key=key, value=doc.get(key))
 say(values=doc)
 """
 )
@@ -103,12 +104,14 @@ say(values=doc)
 class Read(NamedTuple):
     """A config file's settings as from_yaml read them: VALUES when they hold; else the one fault,
     SYNTAX (why the text is no restricted YAML mapping), KEY (the setting the schema refuses: one
-    it does not list, or one of the wrong kind) or UNVALIDATED (why it could not be checked)."""
+    it does not list, or one of the wrong kind or range) with its VALUE, or UNVALIDATED (why it
+    could not be checked)."""
 
     values: dict[str, object]
     syntax: str = ""
     key: str = ""
     unvalidated: str = ""
+    value: object = None
 
 
 def path(env: Mapping[str, str], name: str | Path) -> Path:
@@ -148,5 +151,5 @@ def from_yaml(text: str, schema: Path) -> Read:
     if "values" in out:
         return Read(cast("dict[str, object]", out["values"]))
     if "key" in out:
-        return Read({}, key=str(out["key"]) or "(empty)")
+        return Read({}, key=str(out["key"]) or "(empty)", value=out.get("value"))
     return Read({}, syntax=str(out.get("syntax") or "no answer"))
