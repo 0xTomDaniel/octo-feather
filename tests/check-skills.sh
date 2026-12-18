@@ -10,7 +10,7 @@ set -euo pipefail
 [[ -z "${CHECK_SKILLS_TEST_COPY:-}" ]] || { echo "check-skills test: nested run in a copy (a planted skill passed check-skills)" >&2; exit 1; }
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 t="$(mktemp -d)"; trap 'rm -rf "$t" "$t.home"' EXIT
-(cd "$kit" && git ls-files -z | xargs -0 tar -cf - 2>/dev/null) | tar -xf - -C "$t"
+(cd "$kit" && git ls-files -z | tar --null -T - -cf - 2>/dev/null) | tar -xf - -C "$t"
 g() { git -C "$t" -c user.name=t -c user.email=t@t "$@"; }
 g init -q; g add -A; g commit -qm base
 (cd "$t" && just check-skills >/dev/null 2>&1) || { echo "check-skills test: clean copy is not green" >&2; (cd "$t" && just check-skills) >&2; exit 1; }

@@ -13,7 +13,7 @@ shopt -u patsub_replacement 2>/dev/null || true  # bash 5.2: a literal & in ${x/
 kit="$(cd "$(dirname "$0")/.." && pwd -P)"
 J="$(command -v just)"
 t="$(mktemp -d)"; trap 'rm -rf "$t" "$t.bin" "$t.pi"' EXIT
-(cd "$kit" && git ls-files -z | xargs -0 tar -cf - 2>/dev/null) | tar -xf - -C "$t"
+(cd "$kit" && git ls-files -z | tar --null -T - -cf - 2>/dev/null) | tar -xf - -C "$t"
 g() { git -C "$t" -c user.name=t -c user.email=t@t "$@"; }
 g init -q; g add -A; g commit -qm base
 orig="$(cat "$t/justfile")"; checkline="$(grep '^check:' "$t/justfile")"

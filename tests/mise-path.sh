@@ -39,7 +39,7 @@ for b in pi herdr; do printf '#!/bin/sh\necho "home %s"\n' "$b" >"$t/home/.local
 caller="$t/stub:$t/mbin:/usr/local/bin:/usr/bin:/bin"; plain="$t/mbin:/usr/local/bin:/usr/bin:/bin"
 
 # The kit (a copy of its tracked files) and a repo made from the TypeScript template.
-mkdir -p "$t/kit"; (cd "$kit" && git ls-files -z | xargs -0 tar -cf - 2>/dev/null) | tar -xf - -C "$t/kit"
+mkdir -p "$t/kit"; (cd "$kit" && git ls-files -z | tar --null -T - -cf - 2>/dev/null) | tar -xf - -C "$t/kit"
 git -C "$t/kit" init -q
 (cd "$t/work" && PATH="$plain" GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t \
   GIT_COMMITTER_EMAIL=t@t "$just" --justfile "$kit/justfile" new-repo typescript "$t/ts" --no-spec-chat >/dev/null)
