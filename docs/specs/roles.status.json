@@ -6,8 +6,8 @@
     "acceptance-tab-headless-same": {
       "status": "built",
       "pr": 1742,
-      "record": "20261213T231607Z-134effe5",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261217T055524Z-e06d9ae0",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/tab_headless_same.py"
       ]
@@ -15,8 +15,8 @@
     "acceptance-family-guard": {
       "status": "built",
       "pr": 1728,
-      "record": "20261213T231607Z-2ab3d22a",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261216T164503Z-f3eb6deb",
+      "commit": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
       "tests": [
         "tests/gate-faults.sh"
       ]
@@ -24,8 +24,8 @@
     "acceptance-unknown-key": {
       "status": "built",
       "pr": 1728,
-      "record": "20261213T231607Z-a27cacbe",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261216T164504Z-806aa03c",
+      "commit": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
       "tests": [
         "tests/gate-faults.sh"
       ]
@@ -33,8 +33,8 @@
     "acceptance-unresolved-skill": {
       "status": "built",
       "pr": 1728,
-      "record": "20261213T231608Z-6be13566",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261216T164505Z-54f92e4e",
+      "commit": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
       "tests": [
         "tests/gate-faults.sh"
       ]
@@ -42,8 +42,8 @@
     "acceptance-unknown-model": {
       "status": "built",
       "pr": 1728,
-      "record": "20261213T231608Z-5bfb5043",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261216T164506Z-81906541",
+      "commit": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
       "tests": [
         "tests/gate-faults.sh"
       ]
@@ -51,8 +51,8 @@
     "acceptance-no-skill-leak": {
       "status": "built",
       "pr": 1742,
-      "record": "20261213T231608Z-6c4949ec",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261217T055525Z-3d8249b4",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/spawn_skills.py"
       ]
@@ -60,8 +60,8 @@
     "acceptance-director-tools": {
       "status": "built",
       "pr": 1697,
-      "record": "20261215T215844Z-867d4f06",
-      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
+      "record": "20261216T164508Z-4d2d072f",
+      "commit": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -69,8 +69,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261215T215832Z-b94a5c43",
-      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
+      "record": "20261216T175833Z-c71e087d",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -82,8 +82,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261209T024114Z-d3a1fde1",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261216T164509Z-9a9717ab",
+      "commit": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
       "tests": [
         "tests/shape.sh"
       ]
@@ -99,8 +99,8 @@
     "acceptance-web-no-other-mcp": {
       "status": "built",
       "pr": 1697,
-      "record": "20261215T215845Z-64c3437f",
-      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
+      "record": "20261216T164510Z-2e002d53",
+      "commit": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -108,8 +108,8 @@
     "acceptance-web-list-once": {
       "status": "built",
       "pr": 1697,
-      "record": "20261215T215833Z-5e180df2",
-      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
+      "record": "20261216T164511Z-2bb70a0f",
+      "commit": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -121,8 +121,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261215T215833Z-bba7760b",
-      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
+      "record": "20261217T055525Z-91498587",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -138,8 +138,8 @@
     "acceptance-task-worker-route": {
       "status": "built",
       "pr": 833,
-      "record": "20261213T231610Z-a1c638ad",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261217T055525Z-df495bc9",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -165,11 +165,8 @@
       "pr": null
     },
     "acceptance-general-worker-no-implementation": {
-      "status": "built",
-      "pr": 1021,
-      "record": "20261215T220809Z-b711a8f4",
-      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-supervisor-delegates-execution": {
       "status": "planned",
@@ -190,8 +187,8 @@
     "acceptance-supervise-layout": {
       "status": "built",
       "pr": 1697,
-      "record": "20261215T230055Z-788b0f86",
-      "commit": "9b43034ab74b3d092a608051148203be3dbe29ef",
+      "record": "20261216T175835Z-4e728b3f",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -199,8 +196,8 @@
     "acceptance-supervise-layout-linear": {
       "status": "built",
       "pr": 1742,
-      "record": "20261215T230055Z-e6f12483",
-      "commit": "9b43034ab74b3d092a608051148203be3dbe29ef",
+      "record": "20261216T175835Z-c17bea05",
+      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -208,8 +205,8 @@
     "acceptance-worker-in-lane": {
       "status": "built",
       "pr": 1742,
-      "record": "20261213T231610Z-648f30a6",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261217T055526Z-42714091",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/worker_in_lane.py"
       ]
@@ -217,8 +214,8 @@
     "acceptance-stash-guard": {
       "status": "built",
       "pr": 1309,
-      "record": "20261213T231611Z-3c6d6c05",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261217T055526Z-989c8465",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
@@ -226,19 +223,29 @@
     "acceptance-stash-guard-private-path": {
       "status": "built",
       "pr": 1324,
-      "record": "20261213T231611Z-01d58dac",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261217T055526Z-ec835408",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
     },
     "acceptance-overlay-applies": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1781,
+      "record": "20261216T164314Z-dd8165aa",
+      "commit": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
+      "tests": [
+        "tests/gate/kit/role_overlay.py"
+      ]
     },
     "acceptance-overlay-template": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1781,
+      "record": "20261216T164315Z-a02a9b59",
+      "commit": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
+      "tests": [
+        "tests/gate/kit/role_overlay.py"
+      ]
     },
     "acceptance-overlay-refuses-body": {
       "status": "planned",

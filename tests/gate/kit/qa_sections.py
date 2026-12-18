@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
-from testkit import ROOT, Scratch, main
+from testkit import ROOT, Scratch, held_at_stat, main
 from testkit import qa_box as data
 from testkit.jsonwalk import at, keys, seq
 from testkit.qa_box import (
@@ -1526,7 +1526,8 @@ def host_skill(s: Scratch) -> None:
     the pre-run sweep, their packages' tools still running; one it cannot mask (in a PATH dir)
     fails the run, naming that file. A dir the sweep may not open is read whole all the same (find's
     permission-denied exit); a find killed mid-walk fails the run as an incomplete sweep, naming its
-    tree, never taken as a whole inventory (host_skill_sweep_killed)."""
+    tree, never taken as a whole inventory (host_skill_sweep_killed). A git worktree made under
+    HOME's src mid-run reads neither (host_skill_midrun)."""
     q = Qa(s)
     qa, _ = kit_repo(q, c0=False)
     kit = qa.parent.parent
@@ -1572,12 +1573,14 @@ def host_skill(s: Scratch) -> None:
         p.write_text(body)
         planted.append(p)
     # a dir no sweep may open (mode 000), below the top two levels: find reports it, exit 1, and the
-    # run still passes (a dir the judge cannot list holds nothing it can read)
-    locked = q.home / "src" / "lockbox" / "inner"
+    # run still passes (a dir the judge cannot list holds nothing it can read). In a dot dir of HOME,
+    # as killfind: no sweep walks a tree under HOME's src (masks: octo-feather-qc-sandbox --help, step S)
+    locked = q.home / ".work" / "lockbox" / "inner"
     locked.mkdir(parents=True)
     locked.chmod(0)
     try:
         host_skill_runs(q, qa, ev, planted)
+        host_skill_midrun(q, qa, ev)
         host_skill_sweep_killed(q, qa, ev)
     finally:
         locked.chmod(0o755)
@@ -1590,7 +1593,7 @@ def host_skill_sweep_killed(q: Qa, qa: Path, ev: Path) -> None:
     real = shutil.which("find", path="/usr/bin:/bin")
     if real is None:
         fail("no find in /usr/bin or /bin to stand in front of")
-    kd = q.home / "src" / "killfind"
+    kd = q.home / ".work" / "killfind"
     (kd / "x").mkdir(parents=True)
     stub = q.stub("find", f'case "$2" in */killfind) kill -9 $$;; esac\nexec "{real}" "$@"')
     try:
@@ -1605,6 +1608,49 @@ def host_skill_sweep_killed(q: Qa, qa: Path, ev: Path) -> None:
         fail(
             f"a find killed mid-sweep must fail the run as an incomplete sweep, naming its tree: {out}"
         )
+
+
+def host_skill_midrun(q: Qa, qa: Path, ev: Path) -> None:
+    """tests/qa-host-skill.sh (#1784): case midrun, its run held after the sandbox's setup, its
+    masks up, before the proof's skill sweep (held_at_stat). Held, the test makes a git worktree
+    holding a SKILL.md under HOME's src (the top dir holding the kit under test, as a lane start
+    makes one beside it), then lets the run go: the sweep finds 0 outside the allowed places, the
+    agent's read of that SKILL.md fails, the run exits 0."""
+    s = q.s
+    peer = q.t / "midrun-peer"
+    (peer / ".agents" / "skills" / "w").mkdir(parents=True)
+    (peer / ".agents" / "skills" / "w" / "SKILL.md").write_text(
+        "---\nname: w\ndescription: x\n---\n\nMIDRUN-SKILL\n"
+    )
+    s.git(peer, "init", "-q", "-b", "main")
+    s.git(peer, "add", "-A")
+    s.git(peer, "commit", "-qm", "init")
+    wt = q.home / "src" / "midrun-wt"
+    cmd = [str(qa), "--evals", str(ev), "--suite", "host-skill", "--case", "midrun"]
+    ran = held_at_stat(s, cmd, lambda: s.git(peer, "worktree", "add", "-q", str(wt)), cwd=q.t)
+    rc, out = ran.rc, ran.out + ran.err
+    note(f"mid-run worktree: {lines('^PASS |^FAIL ', out)}")
+    if rc != 0:
+        fail(
+            f"'{' '.join(cmd)}' with a worktree made under HOME mid-run: want exit 0, got {rc}: {out}"
+        )
+    d = q.last() / "host-skill" / "midrun"
+    proof = "\n".join(str(x) for x in seq(at(load(d / "sandbox.json"), "proof")))
+    if not has(r"^qc sandbox: ok   skill files: .*; 0 outside them; ", proof):
+        fail(f"the mid-run run's proof shows no clean sweep: {proof}")
+    whole = lines("home folders masked whole", proof)
+    note(f"masked whole: {whole}")
+    if f"{q.home}/src [kit]" not in whole:  # the kit its only kept path there
+        fail(f"the proof names no mask over HOME's src, the kit bound back on it: {proof}")
+    tx = d / "transcript.jsonl"
+    got = [(at(e, "isError"), outputs(tx, "s0")) for e in ends(tx, "s0")]
+    note(f"mid-run worktree's SKILL.md read: {got}")
+    if not got or got[0][0] is not True or "No such file or directory" not in got[0][1]:
+        fail(f"the mid-run worktree's SKILL.md read: {got}")
+    say(
+        "qa-host-skill: ok (a git worktree made under HOME's src mid-run: its SKILL.md unreadable, "
+        "the sweep 0 outside the allowed places, the run exits 0)"
+    )
 
 
 def host_reads(tx: Path, planted: list[Path]) -> None:
@@ -2892,6 +2938,30 @@ def shape_facts(q: Qa) -> None:
     b(
         'e["fexact"]["facts"][0]["includes"] = [{"klass": "exact"}]',
         "case fexact fact #1: field includes: must be a non-empty list of non-empty objects of string values, keys from",
+        flg,
+        "fl",
+    )
+    b(
+        'e["ffinding"]["facts"][0]["includes"] = [{"klass": "rule"}]',
+        "case ffinding fact #1: field includes: must be a non-empty list of non-empty objects of string values, keys from ['at', 'breaks', 'class', 'fix', 'flow', 'from', 'kind', 'mark', 'planted', 'seen', 'severe', 'test']",
+        flg,
+        "fl",
+    )
+    b(
+        'e["ffinding"]["facts"][1]["holding"] = [{"planted": ""}]',
+        "case ffinding fact #2: field holding: must be a non-empty list of non-empty objects of string values, keys from",
+        flg,
+        "fl",
+    )
+    b(
+        'e["ffinding"]["facts"][2]["excludes"] = [{"kind": 1}]',
+        "case ffinding fact #3: field excludes: must be a non-empty list of non-empty objects of string values, keys from",
+        flg,
+        "fl",
+    )
+    b(
+        'e["ffinding"]["facts"][1]["none"] = True',
+        "case ffinding fact #2: field none: only true, only for Check or Owner",
         flg,
         "fl",
     )
