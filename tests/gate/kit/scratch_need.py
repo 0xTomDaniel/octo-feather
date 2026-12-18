@@ -31,13 +31,13 @@ of sizes 6, 9, 200 and 300 items (memory peaks 4, 8, 16 and 24 MiB) and one of n
 kind's worst: its need 40.0 MB), buckets the quartiles 6, 9 and 200: 3 items needs 5.0 MB (up to
 6), 7 needs 10.0 MB (7 to 9), 250 needs 30.0 MB (over 200), each naming its bucket and its line;
 no size still the kind's 40.0 MB; in a state dir with sizes 6 and 9 only, 300 items (over 9: no
-record) falls back to the kind's 40.0 MB, named; `run --items 7 gate-fast` names its selection and
-need on stderr and its peak line records items 7.
+record) falls back to the kind's 40.0 MB, named; `run --items 7 gate-fast`'s peak line records
+items 7.
 kinds: in a kit copy (gate_recipes_first.py's; its whole-suite run records kind gate:
 check_tests), `just check-tests` with one test item (no static recipe) records one run of kind
 gate-select and `just fast` one of kind gate-fast, each named by `need KIND`, and no gate run (the
-kind rule: the justfile's check-tests); `just fast` names its selection size (as select counts it)
-and its memory need from that size on stderr, and its gate-fast line records that size (#1815).
+kind rule: the justfile's check-tests); `just fast`'s gate-fast line records its selection size, as
+select counts it (#1815; its need named on stderr outside a run: scratch_admission.py beside).
 check_tests: a kit copy's `just check-tests` (gate_scratch.py's world) green records a gate peak
 `need gate` names; with a gate peak no filesystem holds recorded after it, the next `just
 check-tests` refuses at once, non-zero, with the df line, the need and the holders, and no item
@@ -451,14 +451,8 @@ def sized(s: Scratch) -> None:
         " items), so the kind's need: memory peak 32.0 MB + 25% margin; the largest of 3"
     ), got
 
-    ran = s.run([cmd, "run", "--items", "7", "gate-fast", "--", "true"])
-    assert re.search(
-        r"^octo-feather-scratch: run gate-fast: a selection of 7 items, memory need 10\.0 MB"
-        r" \(memory peak 8\.0 MB \+ 25% margin; the largest of 1 gate-fast run in its size bucket,"
-        r" 7 to 9 items, ",
-        ran.err,
-        re.MULTILINE,
-    ), ran.err
+    # Inside the gate's run it takes no admission, so names no need: scratch_admission.py beside.
+    s.run([cmd, "run", "--items", "7", "gate-fast", "--", "true"])
     lines = (s.root / "state-two" / "octo-feather" / "scratch-peaks.jsonl").read_text()
     last = json.loads(lines.splitlines()[-1])
     assert (last["kind"], last["items"]) == ("gate-fast", 7), last
@@ -480,13 +474,6 @@ def kinds(s: Scratch) -> None:
         err = p.stderr
     chosen = re.search(r"^fast: selected (\d+) of \d+ gate items", err, re.MULTILINE)
     assert chosen, err
-    said = re.search(
-        rf"^octo-feather-scratch: run gate-fast: a selection of {chosen[1]} items, memory need"
-        r" [0-9.]+ [KMG]?B \(.+\)$",
-        err,
-        re.MULTILINE,
-    )
-    assert said, f"just fast names no selection size and need:\n{err}"
     where = re.search(
         r"peak by du -skx of its root, (\S+)\)", s.run([cmd, "need", "gate-fast"], env=e).out
     )
