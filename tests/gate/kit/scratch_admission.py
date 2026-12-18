@@ -62,13 +62,20 @@ waits too, the big one's need held; the hold let go, the big one starts first, t
 only once the big one ends; no notice. Then, its wait bound 2 s: the big one waits behind the
 hold past its bound and is not refused (it would fit once the hold ends): the director is told
 once, that it waits past the bound; the hold let go, it starts.
-backfilled (#1814): over the same kernel, a hold run (need 500.0 MB) holds and a big run (need
-600.0 MB) waits; `need --role implementer` (need 100.0 MB) names the big run waiting ahead and that
-a spawn would start now by backfill (exit 0); small runs (need 100.0 MB each) arriving after it:
-the first two start at once, backfilled past it (with each, the big one still fits once the hold
-ends: 800 MB less their 200 MB), `memory` naming them backfilled past it; the third waits (it
-would take the big one's room then); the hold let go, the big one starts with the two small ones
-still running (no later than without them), the third only once a small one ends; no notice.
+backfilled (#1814; the rule: octo-feather-scratch --help, Memory admission): over the same
+kernel, a hold run (need 500.0 MB) holds and a big run (need 600.0 MB) waits; `need --role
+implementer` (need 100.0 MB) names the big run waiting ahead and that a spawn would start now by
+backfill (exit 0); small runs (need 100.0 MB each) arriving after it: the first two start at once,
+`memory` naming them backfilled past it; the third waits; the hold let go, the big one starts with
+the two small ones still running, the third only once a small one ends; no notice.
+released (#1814 review): over the same kernel, two hold runs (need 300.0 and 200.0 MB) hold and a
+big run (need 600.0 MB) waits; a small run (need 100.0 MB) arriving after it waits, though it fits
+now and the big one fits once both holds end: once the 300 MB hold alone ends the big one starts;
+the small one only once the big one ends.
+starved (#1814 review): over the same kernel, a hold run (need 500.0 MB) holds, a big run (need
+600.0 MB) and a huge one (need 750.0 MB) wait in that order; a small run (need 100.0 MB) arriving
+after them waits, as the huge one fits once the hold and the big one end: the hold let go, the
+big one starts; the big one let go, the huge one; the small one only once the huge one ends.
 beside (#1815): over the same kernel, gate-fast lines of 6 items (memory peak 80 MiB) and 300 items
 (480 MiB): a large fast run (300 items, need 600.0 MB) holds; `need gate-fast`, the kind's worst
 case (600.0 MB), would wait (exit 75); a small fast run (6 items, need 100.0 MB by its bucket)
@@ -835,6 +842,61 @@ def backfilled(s: Scratch) -> None:
     assert told() == [], f"the director told of an ordinary wait: {told()}"
 
 
+def released(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    for kind, peak in (("hold-a", 240), ("hold-b", 160), ("big", 480), ("small", 80)):
+        memory_line(s, kind, peak * MIB)  # needs 300, 200, 600 and 100 MB
+    pre = kernel(s, 800)
+    runs = Starts(s, cmd, pre)
+    try:
+        for name in ("hold-a", "hold-b"):
+            runs.start(name, name)
+            runs.started(name)
+        runs.start("big", "big")
+        runs.until("big", "", rf"{WAITS}|^started$")
+        runs.start("small", "small")
+        got = runs.until("small", "", rf"{WAITS}|^started$")
+        assert runs.starts() == ["hold-a", "hold-b"], (
+            f"the small one took the big one's room: {got}"
+        )
+        runs.let_go("hold-a")
+        runs.started("big")
+        assert runs.starts() == ["hold-a", "hold-b", "big"], runs.starts()
+        runs.let_go("big")
+        runs.started("small")
+        for name in ("hold-b", "small"):
+            runs.let_go(name)
+    finally:
+        runs.stop()
+
+
+def starved(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    for kind, peak in (("hold", 400), ("big", 480), ("huge", 600), ("small", 80)):
+        memory_line(s, kind, peak * MIB)  # needs 500, 600, 750 and 100 MB
+    pre = kernel(s, 800)
+    runs = Starts(s, cmd, pre)
+    try:
+        runs.start("hold", "hold")
+        runs.started("hold")
+        for name in ("big", "huge"):
+            runs.start(name, name)
+            runs.until(name, "", rf"{WAITS}|^started$")
+        runs.start("small", "small")
+        got = runs.until("small", "", rf"{WAITS}|^started$")
+        assert runs.starts() == ["hold"], f"the small one took the huge one's room: {got}"
+        runs.let_go("hold")
+        runs.started("big")
+        runs.let_go("big")
+        runs.started("huge")
+        assert runs.starts() == ["hold", "big", "huge"], runs.starts()
+        runs.let_go("huge")
+        runs.started("small")
+        runs.let_go("small")
+    finally:
+        runs.stop()
+
+
 def beside(s: Scratch) -> None:
     cmd, _ = stood_in(s)
     told = director(s)
@@ -958,6 +1020,8 @@ if __name__ == "__main__":
         raced,
         ordered,
         backfilled,
+        released,
+        starved,
         beside,
         handed,
         noticed,
