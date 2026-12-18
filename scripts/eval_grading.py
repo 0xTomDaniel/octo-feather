@@ -13,7 +13,8 @@ Interface (__all__):
       the case repo with the environment and private dir WHERE gives, Pi's events and its own
       (qa_fs, qa_branch, qa_anchors, qa_watch) written to OUT; never changes the process cwd or
       os.environ
-  role_launch(kit, role) -> Result   a role's launch defaults and the box's role overlay over them
+  role_launch(kit, role, model) -> Result   a role's launch defaults, the box's role overlay
+      over them, and the model and thinking as launched
   grade(plan, watched, sandbox=None, *, model, thinking) -> Run   every fact and the run's verdict
   record(slot, run, ...) -> (result, lines)   one run's artifacts written, the lines to print
   combine(case_dir, done, *, runs, baseline) -> (result, lines)   a case over its runs and kits
@@ -1834,12 +1835,13 @@ def check_evals() -> ModuleType:
     return mod
 
 
-def role_launch(kit: Path, role: str) -> Result:
+def role_launch(kit: Path, role: str, model: str | None = None) -> Result:
     """What ROLE launches with on KIT, as KIT's launcher merges it (scripts/pi-role --help, Role
     overlay; roles spec #role-overlay), asked of that launcher before the run: `default`, the role
     file's model and thinking; `overlay`, the box's role overlay that sets values over them, {file,
     sets}, else None (no overlay file, one setting nothing, or a launcher with no overlay: a kit
-    before #1767). Raises RuntimeError when the launcher refuses the role file."""
+    before #1767); `model` and `thinking`, as launched: MODEL (--model), else the overlay's, else
+    the role file's. Raises RuntimeError when the launcher refuses the role file."""
     path = kit / "agents" / f"{role}.md"
     loader = importlib.machinery.SourceFileLoader("pi_role", str(kit / "scripts" / "pi-role"))
     spec = importlib.util.spec_from_loader("pi_role", loader)
@@ -1856,12 +1858,16 @@ def role_launch(kit: Path, role: str) -> Result:
         msg = f"pi-role: {e.code}"
         raise RuntimeError(msg) from e
     default = {k: fm.get(k) for k in ("model", "thinking")}
+    ran = {
+        "model": model or sets.get("model") or default["model"],
+        "thinking": sets.get("thinking") or default["thinking"],
+    }
     if not sets:
-        return {"default": default, "overlay": None}
+        return {"default": default, "overlay": None, **ran}
     import box_config  # noqa: PLC0415  # host side only: the in-sandbox watcher never loads it
 
     f = box_config.path(os.environ, Path(mod.OVERLAY_DIR) / path.name)
-    return {"default": default, "overlay": {"file": str(f), "sets": sets}}
+    return {"default": default, "overlay": {"file": str(f), "sets": sets}, **ran}
 
 
 @dataclass(frozen=True)

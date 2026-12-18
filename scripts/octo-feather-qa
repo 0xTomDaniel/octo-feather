@@ -570,18 +570,14 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
             fx = {**case["fixture"], "commit": fixture_commit} if fixture_commit else case["fixture"]
             src = fixture_src(*cast("tuple[Path, object, Path]", (evals, fx, scratch)))
             repo, head = cast("tuple[Path, str]", fixture_copy(src, scratch, case, evals))
-            planned = grading.plan(suite, case, facts, (repo, head), kit=kit)   # pi-role refusing the case's skills fails it here
-            launch = grading.role_launch(kit, case["role"])   # its defaults and the box's role overlay (--help, Launch record)
+            # pi-role refusing the case's skills fails it here; launch: its defaults, the box's role overlay, as launched (--help, Launch record)
+            planned, launch = grading.plan(suite, case, facts, (repo, head), kit=kit), grading.role_launch(kit, case["role"], model)
         except (RuntimeError, subprocess.CalledProcessError, OSError) as e:
             why = e.stderr.strip()[-200:] if isinstance(e, subprocess.CalledProcessError) and e.stderr else str(e)
             return recorded(grading.Run("FAIL", [f"fixture: {why}; case not run"], role_model), {"suite": suite["suite"], **case, **kits})
         task = case["task"].replace("{repo}", str(repo)).replace("{head}", head)
-        overlay = launch["overlay"]
-        sets = (overlay or {}).get("sets") or {}
-        role_model = model or sets.get("model") or role_model   # as launched: --model, else the overlay's, else the role file's
-        thinking = sets.get("thinking") or launch["default"]["thinking"]
-        inputs = {"suite": suite["suite"], **case, "model": role_model, "role_default": launch["default"],
-                  "role_overlay": overlay, "fixture_head": head,
+        inputs = {"suite": suite["suite"], **case, "model": launch["model"], "role_default": launch["default"],
+                  "role_overlay": launch["overlay"], "fixture_head": head,
                   "max_tool_calls": planned.max_tool_calls, "timeout_s": planned.timeout_s, **kits}
         # the plan (its facts name the case's paths) in the env, never the watcher's argv: a run's `pkill -f` on a path
         # of its own work then stops what it started, never the grader (#1498)
@@ -600,7 +596,7 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
         try:
             # the box's role overlay bound read-only at its own path, so the role's launch in the sandbox reads it
             run, rec = qc.sandboxed(cmd, f"qa-{runid}-{n}", {"off": GH_OFF}, history=False, kit=kit,
-                                    binds=[overlay["file"]] if overlay else None)
+                                    binds=[launch["overlay"]["file"]] if launch["overlay"] else None)
         except SystemExit as e:   # unshare missing or unusable: never run unsandboxed
             run, rec = None, {"error": f"sandbox unavailable (exit {e.code})"}
         finally:
@@ -612,7 +608,7 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     secs = round(time.time() - t0, 1)
-    return recorded(grading.grade(planned, run, rec, model=role_model, thinking=thinking), inputs, secs, task)
+    return recorded(grading.grade(planned, run, rec, model=launch["model"], thinking=launch["thinking"]), inputs, secs, task)
 
 
 REVIEW_ARGS = (2, 4)   # --review RUN_DIR SUITE/CASE [VERDICT NOTE]
