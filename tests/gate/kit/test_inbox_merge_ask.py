@@ -13,7 +13,7 @@ from inbox_merge_ask import (
     ask_shown,
     director_told,
     inbox_lists,
-    spec_pr_refused,
+    spec_pr_raised,
     tier_three_waits,
 )
 
@@ -26,9 +26,9 @@ def test_tier_three_waits(case: Case) -> None:
     case(tier_three_waits)
 
 
-@pytest.mark.criterion("issue-lifecycle#acceptance-tier-three-waits", source=SOURCE)
-def test_spec_pr_refused(case: Case) -> None:
-    case(spec_pr_refused)
+@pytest.mark.criterion("issue-lifecycle#acceptance-spec-pr-relay-merge", source=SOURCE)
+def test_spec_pr_raised(case: Case) -> None:
+    case(spec_pr_raised)
 
 
 @pytest.mark.criterion("inbox#acceptance-inbox-lists", source=SOURCE)

@@ -3574,14 +3574,12 @@ def spec_ended(e: Ended, nothing: str) -> str:
 
 
 def spec_only(pr: int, spec: SpecPr, nothing: str) -> str:
-    """The refusal of a lane-only step (a ruling, an inbox merge ask) for PR, which only SPEC's
-    record matches: a spec PR has no lane issue (#1614), its owner's approval goes through the
-    director's relay; saying NOTHING."""
+    """The refusal of a lane-only step (a ruling) for PR, which only SPEC's record matches: a spec
+    PR has no lane issue (#1614), the owner answers its merge ask in his inbox; saying NOTHING."""
     return (
         f"no open lane record in {lanes_dir()} has pr = {pr} (PR #{pr} is spec PR {spec.slug}): "
-        "a spec PR has no lane issue; the owner's approval of its merge reaches it as the "
-        f"director's `octo-feather-lane relay {pr} <head>` (octo-feather-lane --help, relay); "
-        f"{nothing}"
+        "a spec PR has no lane issue; the owner answers its merge ask, raised by "
+        f"`octo-feather-lane merge-ask {pr}`, in his inbox (octo-feather-inbox); {nothing}"
     )
 
 

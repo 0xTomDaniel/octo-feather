@@ -254,6 +254,10 @@ class SpecPrs:
                 return rec
         return None
 
+    def open_named(self, name: str) -> SpecPr | None:
+        """The open record named NAME (spec-<slug>); None when NAME is no spec PR's name or none is open."""
+        return self._read(self.dir / f"{name.removeprefix(SPEC_PR)}.toml") if name.startswith(SPEC_PR) else None
+
     def ended(self, pr: int) -> Ended | None:
         """The archived record of PR; None when none; two or more ERR, naming them."""
         hits = [e for p in sorted((self.dir / "archive").glob(f"*-{pr}.toml")) if (e := self._ended(p)) is not None

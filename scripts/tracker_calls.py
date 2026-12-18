@@ -26,14 +26,15 @@ KIT = Path(__file__).resolve().parent.parent
 SHA = re.compile(r"[0-9a-fA-F]{7,40}")  # a commit as named: 7 to 40 hex
 
 
-def gh(args: list[str], fix: str, *, err: type[Exception]) -> str:
-    """gh ARGS' stdout; ERR naming FIX when it fails."""
+def gh(args: list[str], fix: str, *, err: type[Exception], stdin: str | None = None) -> str:
+    """gh ARGS' stdout, STDIN its input (`--body-file -`); ERR naming FIX when it fails."""
     try:
         p = subprocess.run(
             ["gh", *args],  # noqa: S607 (gh from PATH, as the command runs it)
             capture_output=True,
             text=True,
-            stdin=subprocess.DEVNULL,
+            input=stdin,
+            stdin=subprocess.DEVNULL if stdin is None else None,
             check=False,
         )
     except FileNotFoundError as e:
