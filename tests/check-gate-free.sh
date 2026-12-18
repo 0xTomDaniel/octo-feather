@@ -19,7 +19,7 @@ g init -q; g add -A; g commit -qm base
 orig="$(cat "$t/justfile")"; checkline="$(grep '^check:' "$t/justfile")"
 msg='just check stays deterministic and free'
 # Ordinary runs (outside a check run, so not under this test's own) are unaffected: qa runs (its --help, no case), qc resolves (dry run, no judge).
-# Every just run evaluates the guard first, so these also show the clean copy passes it (allow's check-dashes, a gate recipe, runs green).
+# Every just run evaluates the guard first, so these also show the clean copy passes it (allow's check-lane-dispatch, a gate recipe, runs green).
 set +e; out="$(cd "$t" && env -u OCTO_FEATHER_CHECK_RUN just qa --help 2>&1)"; rc=$?; set -e
 [[ "$rc" == 0 ]] && grep -qF 'octo-feather-qa [--suite NAME]' <<<"$out" || { echo "check-gate-free test: plain just qa changed" >&2; echo "$out" >&2; exit 1; }
 out="$(cd "$t" && just --dry-run qc x 1 a 2>&1)" && grep -qF 'octo-feather-qc' <<<"$out" || { echo "check-gate-free test: plain just qc blocked" >&2; echo "$out" >&2; exit 1; }
@@ -37,7 +37,7 @@ expect() {
 # allow EXTRA: appending EXTRA (wired into check) keeps the guard green.
 allow() {
   plant "${checkline/check:/check: check-zz}" "$1"
-  set +e; out="$(cd "$t" && just check-dashes 2>&1)"; rc=$?; set -e
+  set +e; out="$(cd "$t" && just check-lane-dispatch 2>&1)"; rc=$?; set -e
   printf '%s\n' "$orig" > "$t/justfile"
   [[ "$rc" == 0 ]] || { echo "check-gate-free test: harmless recipe failed: $1" >&2; echo "$out" >&2; exit 1; }
 }
