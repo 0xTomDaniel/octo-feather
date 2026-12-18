@@ -17,8 +17,13 @@
       ]
     },
     "acceptance-judge-advisory": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1720,
+      "record": "20261218T144108Z-f2f922ae",
+      "commit": "baa22240ab7131f5919d58f26083a7b82deb379d",
+      "tests": [
+        "tests/gate/kit/lane_judge.py"
+      ]
     }
   }
 }

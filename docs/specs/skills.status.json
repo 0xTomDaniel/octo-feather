@@ -59,8 +59,13 @@
       ]
     },
     "acceptance-tracker-unknown": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1697,
+      "record": "20261218T144122Z-e26c186f",
+      "commit": "baa22240ab7131f5919d58f26083a7b82deb379d",
+      "tests": [
+        "tests/gate/kit/tracker.py"
+      ]
     },
     "acceptance-tracker-scripts": {
       "status": "built",
