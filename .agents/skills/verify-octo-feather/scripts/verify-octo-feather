@@ -6039,20 +6039,28 @@ def drive_inbox_call(f: Feature) -> None:
     def rows(c: Case) -> list[str]:
         return c.out.splitlines()
 
+    # the supervisors add criterion acceptance-c after acceptance-b, planned in the status file
+    spec.write_text(spec.read_text().replace("</article>", '<p data-acceptance-criterion data-anchor="acceptance-c">'
+                                             'C holds.</p>\n</article>'))
+    status = spec.parent / "x.status.json"
+    st = json.loads(status.read_text())
+    st["criteria"]["acceptance-c"] = {"status": "planned", "pr": None}
+    status.write_text(json.dumps(st, indent=2) + "\n")
     f.env = env
-    f.run("ruled", *call("gh95", "adds", "acceptance-a", "a ruled case", "--ruling",
+    f.run("ruled", *call("gh95", "adds", "acceptance-c", "a ruled case", "--ruling",
                          f"https://github.com/{REALCASE}/issues/20"))
     f.check("ruled", lambda c: c.code == 0 and c.out == f"logged: {spec.parent / 'x.calls.jsonl'} (commit it)\n")
     f.run("list-ruled", "octo-feather-inbox", "list")
     f.check("list-ruled", lambda c: c.code == 0 and c.out == "inbox: nothing needs the owner\n")
     weakens = title("gh98", "weakens", "acceptance-b", "drop b")
+    spec.write_text(spec.read_text().replace("B holds.", "B holds for some cases."))
     f.run("weakens", *call("gh98", "weakens", "acceptance-b", "drop b"))
     f.obs("weakens", "prompts", prompts.read_text() if prompts.is_file() else "")
     f.check("weakens", lambda c: c.code == 0 and rows(c)[1:] == [f"inbox: ask gh98-1 is in the owner's inbox: {weakens}"]
             and c.o["prompts"] == "zd1:p1\tinbox: ask gh98-1 raised in the owner's inbox for lane gh98 (call approval): "
             f"{weakens}; the owner answers it, nothing to relay\n")
-    adds = title("gh96", "adds", "acceptance-a", "a second case")
-    f.run("adds", *call("gh96", "adds", "acceptance-a", "a second case"))
+    adds = title("gh96", "adds", "acceptance-c", "adds c")
+    f.run("adds", *call("gh96", "adds", "acceptance-c", "adds c"))
     f.check("adds", lambda c: c.code == 0 and rows(c)[1:] == [f"inbox: ask gh96-1 is in the owner's inbox: {adds}"])
     for n in (1, 2, 3, 4):
         f.run(f"many-{n}", *call("gh94", "clarifies", "acceptance-a", f"word a {n}"))
@@ -6071,7 +6079,7 @@ def drive_inbox_call(f: Feature) -> None:
             and "lane gh94 made more than three spec calls" in rows(c)[2]
             and not any(r.startswith("gh95-") for r in rows(c)))
     # literal text written as HTML writes it, as issue-lifecycle.spec.html's `&lt;slug&gt;`
-    spec.write_text(spec.read_text().replace("B holds.", "B holds for one case, &lt;slug&gt;."))
+    spec.write_text(spec.read_text().replace("B holds for some cases.", "B holds for one case, &lt;slug&gt;."))
     f.run("replaced", "octo-feather-inbox", "list")
     f.check("replaced", lambda c: c.code == 0 and len(rows(c)) == 3
             and any(r.startswith("gh98-2  approval  ") and r.endswith(f"  {weakens}  {answers}") for r in rows(c)[:2])
