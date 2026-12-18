@@ -61,27 +61,44 @@ def asked(w: World, kind: str, criterion: str, what: str) -> None:
     assert line.endswith(f"  {want}  {ANSWERS}"), line
 
 
+def added(w: World) -> None:
+    """Lane gh98's supervisor adds criterion acceptance-c to the spec, after acceptance-b, planned
+    in its status file."""
+    spec = w.repo / SPEC
+    c = '<p data-acceptance-criterion data-anchor="acceptance-c">C holds.</p>\n'
+    spec.write_text(spec.read_text().replace("</article>", f"{c}</article>"))
+    status = w.repo / SPEC.replace(".spec.html", ".status.json")
+    st = json.loads(status.read_text())
+    st["criteria"]["acceptance-c"] = {"status": "planned", "pr": None}
+    status.write_text(json.dumps(st, indent=2) + "\n")
+
+
 def call_weakens(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-call-weakens: a weakens call linking no ruling: the list shows
-    an ask naming lane gh98 and the call, offering approve, deny and more info."""
+    """issue-lifecycle#acceptance-call-weakens: acceptance-b weakened in the spec and a weakens
+    call on it linking no ruling: the list shows an ask naming lane gh98 and the call, offering
+    approve, deny and more info."""
     w = World(s)
+    weakened(w)
     asked(w, "weakens", "acceptance-b", "drop b")
     assert s.gh.log() == [], s.gh.log()
 
 
 def call_adds_asked(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-call-adds-asked: the same for a call that adds a criterion."""
+    """issue-lifecycle#acceptance-call-adds-asked: the same for a call that adds a criterion:
+    acceptance-c added to the spec, an adds call on it linking no ruling."""
     w = World(s)
-    asked(w, "adds", "acceptance-a", "a second case")
+    added(w)
+    asked(w, "adds", "acceptance-c", "adds c")
     assert s.gh.log() == [], s.gh.log()
 
 
 def call_ruled_no_ask(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-call-ruled-no-ask: an adds call linking the owner's written
-    ruling, nothing else in the inbox: logged, nothing raised, and the list says nothing needs the
-    owner."""
+    """issue-lifecycle#acceptance-call-ruled-no-ask: acceptance-c added to the spec, an adds call
+    on it linking the owner's written ruling, nothing else in the inbox: logged, nothing raised,
+    and the list says nothing needs the owner."""
     w = World(s)
-    r = w.call("gh98", "adds", "acceptance-a", "a second case", "--ruling", RULING)
+    added(w)
+    r = w.call("gh98", "adds", "acceptance-c", "adds c", "--ruling", RULING)
     assert r.out == f"logged: {SPEC.replace('.spec.html', '.calls.jsonl')} (commit it)", r.out
     assert w.inbox("list").out == EMPTY
     assert s.gh.log() == [], s.gh.log()

@@ -387,6 +387,7 @@ TELLS = ("call", "merge")  # the gates told at the raise: the approvals the kit 
 def _locked() -> Generator[None]:
     """The inbox's one lock, held around a read-check-append; once released, the director told
     of each ask raised under it still open (_tell_raised)."""
+    lanes_dir().parent.mkdir(parents=True, exist_ok=True)  # a factory with no state yet
     try:
         with (lanes_dir().parent / "inbox.lock").open("a") as held:
             fcntl.flock(held, fcntl.LOCK_EX)
@@ -697,7 +698,6 @@ def director_notices(
 ) -> Generator[Callable[[str, list[str], list[str]], Raised]]:
     """Lane-less notices (the module docstring), of FACTORY (the repository they are about), as
     notices(): under the inbox lock, the caller raises each with the function yielded."""
-    lanes_dir().parent.mkdir(parents=True, exist_ok=True)
 
     def raise_one(title: str, why: list[str], evidence: list[str]) -> Raised:
         return _raise_notice(DIRECTOR, factory, (_one_line(title), why, evidence), nothing)
