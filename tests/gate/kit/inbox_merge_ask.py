@@ -11,7 +11,8 @@ through the commands and those two stand-ins' records.
 The merge ask is lane_merge_tier.py's tier_failed run (realcase PR #1 at H, `Failed:` listing
 demo#acceptance-c: tier 3; testkit/recordings/merge-tier-1257.json, tier_failed), in its RealCase
 repo. The lane record gh98 names that PR (`pr = 1`), supervisor zs1:p1, issue gh98 (realcase #98)
-and the realcase; the director is at zd1:p1.
+and the realcase; the director is at zd1:p1. spec_pr_refused swaps that record for an open spec
+PR record of PR #1 (#1614's merge_lane fallback): the same merge ask, no ask raised.
 
 The real case (#1674), on 0xTomDaniel/octo-feather-realcase (testkit/recordings/
 inbox-merge-ask-98.json), from that world, real gh on PATH logging each call (its request as
@@ -130,6 +131,31 @@ def tier_three_waits(s: Scratch) -> None:
     r = w.merge_ask()
     assert RAISED.format(id="gh98-1") in r.err.splitlines(), r.err
     assert block(r.out) == ["Tier: 3", FAILED, "Waits for: the owner"], r.out
+
+
+def spec_pr_refused(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-tier-three-waits: PR #1 with no open lane record, only an open
+    spec PR record (spec-prs/gh1612-ask.toml): the tier 3 merge ask still passes, and stderr says
+    no ask was raised, refused as no open lane record naming the spec PR; the inbox stays empty."""
+    w = World(s)
+    w.tape()
+    st = Path(s.env["XDG_STATE_HOME"]) / "octo-feather"
+    (st / "lanes" / "gh98.toml").unlink()
+    (st / "spec-prs").mkdir()
+    (st / "spec-prs" / "gh1612-ask.toml").write_text(
+        f'slug = "gh1612-ask"\npr = 1\nrepository = "{REPO}"\nbranch = "spec/gh1612-ask"\n'
+        f'head = "{H}"\nopened_at = "{AT}"\nsupervisor = "{SUPERVISOR}"\n'
+    )
+    r = w.merge_ask()
+    assert block(r.out) == ["Tier: 3", FAILED, "Waits for: the owner"], r.out
+    want = (
+        f"inbox: no ask raised in the owner's inbox: no open lane record in {st / 'lanes'} "
+        "has pr = 1 (PR #1 is spec PR gh1612-ask)"
+    )
+    assert any(x.startswith(want) for x in r.err.splitlines()), r.err
+    assert "Traceback" not in r.err, r.err
+    listed = w.inbox("list")
+    assert "inbox: nothing needs the owner" in listed.out + listed.err, listed
 
 
 def inbox_lists(s: Scratch) -> None:
@@ -256,6 +282,7 @@ def director_told(s: Scratch) -> None:
 if __name__ == "__main__":
     main(
         tier_three_waits,
+        spec_pr_refused,
         inbox_lists,
         ask_shown,
         answer_choice,

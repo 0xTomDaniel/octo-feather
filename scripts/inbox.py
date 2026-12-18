@@ -652,11 +652,19 @@ def raise_merge(pr: int, head: str, why: list[str], evidence: list[str], deny: l
     or the same ask (PR and head) already open; one open for PR at another head is withdrawn,
     replaced by the new one (inbox #ask-life). EVIDENCE: links, or paths in the PR's repo read at
     HEAD (made links); the PR's own link goes first. DENY: each spec call the owner may deny.
-    Refused, nothing raised, with no such lane or one lacking supervisor, issue or repository."""
+    Refused, nothing raised, with no such lane or one lacking supervisor, issue or repository; a PR
+    only a spec PR record matches is no such lane, `(PR #<n> is spec PR <slug>)` added."""
     import post_merge  # noqa: PLC0415 (heavy: only a passing tier 3 merge ask raises)
 
     nothing = "no ask raised"
-    lane, rec = post_merge.merge_lane(pr, nothing)
+    lane, rec, spec = post_merge.merge_lane(pr, nothing)
+    if spec is not None:  # a spec PR (#1614) has no lane issue: refused as no lane record
+        msg = (
+            f"no open lane record in {post_merge.lanes_dir()} has pr = {pr} "
+            f"(PR #{pr} is spec PR {spec.slug}): set `pr = {pr}` in the lane's record "
+            f"(octo-feather-lane --help, report), then rerun; {nothing}"
+        )
+        raise Refuse(msg)
     got = {k: rec.get(k) for k in ("supervisor", "issue", "repository")}
     miss = [k for k, v in got.items() if not isinstance(v, str) or not v]
     if miss:
