@@ -67,15 +67,12 @@ Frontmatter (one `key: value` per line, lists comma-separated):
                roles#fm-extensions); one with no such file refuses the launch
 scripts/check-roles rejects any other key.
 
-Role overlay (spec roles#role-overlay): a box's optional file per role,
-${XDG_CONFIG_HOME:-~/.config}/octo-feather/agents/<role>.md (the box's config
-files' one loader: scripts/box_config.py; its form: role-overlay.template.md at
-the kit root), frontmatter only, `#` lines comments. Every launch, pane (--json)
-and headless, merges its model and thinking over the role file's, and says each
-value it sets with the overlay file on stderr (a pane launch: herdr-spawn's
-stderr). An overlay holding any other key, a line that is no `key: value`, or
-text after its frontmatter is not applied, the launch saying why. No file: the
-role file's values, nothing said. --launch-set and --print-env say nothing.
+Role overlay: what it is, where it lives and what a launch does with it: spec
+roles#role-overlay. Read by overlay (frontmatter split as a role file's, then
+scripts/box_config.py from_yaml); a commented copy: role-overlay.template.md.
+pi-role says its values on stderr for --json (herdr-spawn's stderr) and a
+headless launch, never for --launch-set or --print-env. One it cannot read is
+not applied, the launch saying why (its refusal: #1768).
   --show ROLE      print the kit's role file agents/ROLE.md with the box's overlay merged, one document that is
                    itself a role file: each value the overlay sets in place of the role file's line (or added at
                    its frontmatter's end), every other byte the role file's; on stderr, each value it sets with
@@ -129,8 +126,9 @@ with its sha256 (a folder's over its files' relative paths and digests, __pycach
   --record         write it, with "session", to $(octo-feather-state)/launch-sets/SESSION.json (herdr-spawn),
                    which `octo-feather-lane stale` reads
 """
-import hashlib, json, os, re, shlex, shutil, subprocess, sys, tomllib
+import hashlib, importlib, json, os, re, shlex, shutil, subprocess, sys, tomllib
 from pathlib import Path
+from types import ModuleType
 from typing import Any, cast
 
 KEYS = {"name", "description", "model", "thinking", "tools", "skills", "externalSkills", "extensions"}
@@ -304,38 +302,41 @@ def web_patterns(kit: str) -> list[str]:
     return [f"mcp__{re.sub(r'[^A-Za-z0-9_]', '_', s)}__*" for s in servers]
 
 
+def frontmatter(text: str) -> tuple[str, str] | None:
+    """TEXT's frontmatter and its body, stripped, as a role file and a role overlay both open; None when it has
+    none. Each reads the frontmatter its own way: a role file, committed and judged by check-roles, by parse's
+    `key: value` lines, so a launch needs only the standard library; an overlay, the box's own file, by PyYAML
+    (overlay)."""
+    m = re.match(r"---\n(.*?)\n---\n?(.*)", text, re.S)
+    return (m.group(1), m.group(2).strip()) if m else None
+
+
 def parse(path: str) -> tuple[dict[str, Any], str]:
     text = open(path, encoding="utf-8").read()
-    m = re.match(r"---\n(.*?)\n---\n?(.*)", text, re.S)
+    m = frontmatter(text)
     if not m:
         sys.exit(f"pi-role: {path} has no frontmatter")
     fm: dict[str, Any] = {}
-    for line in m.group(1).splitlines():
+    for line in m[0].splitlines():
         k, sep, v = line.partition(":")
         k, v = k.strip(), v.strip()
         if not sep or k not in KEYS:
             sys.exit(f"pi-role: {path}: unsupported frontmatter line {line!r}; keys: {sorted(KEYS)}")
         fm[k] = [x.strip() for x in v.split(",") if x.strip()] if k in LIST_KEYS else v.strip('"')
-    return fm, m.group(2).strip()
+    return fm, m[1]
 
 
 def overlay(path: str, fm: dict[str, Any], *, say: bool) -> dict[str, str]:
     """The values the box's role overlay for the role file at PATH, frontmatter FM, sets over FM (pi-role --help, Role
     overlay); with SAY, each with the overlay file, or why none is applied, on stderr. No overlay file: none, unsaid."""
-    here = os.path.dirname(os.path.realpath(__file__))
-    if here not in sys.path:
-        sys.path.insert(0, here)
-    import box_config  # noqa: PLC0415  # here: other commands load pi-role with no scripts/ on their path
+    box_config = scripts_module("box_config")
     f = box_config.path(os.environ, os.path.join(OVERLAY_DIR, os.path.basename(path)))
     try:
-        values, why = frontmatter_only(f.read_text(encoding="utf-8"))
+        values, why = overlay_values(f.read_text(encoding="utf-8"), box_config.SCHEMAS / OVERLAY_SCHEMA)
     except FileNotFoundError:
         return {}
     except (OSError, UnicodeDecodeError) as e:
         values, why = {}, f"unreadable ({e})"
-    fault = box_config.fault(json.dumps(values), box_config.SCHEMAS / OVERLAY_SCHEMA) if values else None
-    if fault is not None:
-        values, why = {}, f"not validated ({fault[0]})" if fault[1] else f"key {fault[0]!r} is not one it may set"
     source = f"role overlay {f}"
     said = [f"{source} not applied: {why}"] if why else [
         f"{k} {v} from {source} (role file {path}: {fm.get(k, 'unset')})" for k, v in values.items()]
@@ -369,24 +370,31 @@ def show(role: str) -> str:
     return "---\n" + "\n".join(lines) + text[m.end(1):]
 
 
-def frontmatter_only(text: str) -> tuple[dict[str, str], str]:
-    """A role overlay's TEXT: its frontmatter's keys and values, blank lines and comments (opening with #) dropped, and
-    ''; or none, and why it is no frontmatter-only file."""
-    lines = text.splitlines()
-    ends = [i for i, x in enumerate(lines) if x.strip() == "---"][:2]
-    if ends[:1] != [0] or len(ends) == 1:
-        return {}, "no frontmatter (its first line and a later one ---)"
-    if any(x.strip() for x in lines[ends[1] + 1:]):
+def overlay_values(text: str, schema: Path) -> tuple[dict[str, str], str]:
+    """A role overlay's TEXT: the values its frontmatter sets, read by PyYAML and checked against SCHEMA
+    (box_config.from_yaml), and ''; or none, and why."""
+    split = frontmatter(text)
+    if split is None:
+        return {}, "no frontmatter (a first line --- and a later one)"
+    head, body = split
+    if body:
         return {}, "text after its frontmatter"
-    values: dict[str, str] = {}
-    for line in lines[1:ends[1]]:
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        k, sep, v = line.partition(":")
-        if not sep:
-            return {}, f"{line.strip()!r} is no `key: value` line"
-        values[k.strip()] = v.strip().strip('"')
-    return values, ""
+    r = scripts_module("box_config").from_yaml(head, schema)
+    if r.unvalidated:
+        return {}, f"not validated ({r.unvalidated})"
+    if r.syntax:
+        return {}, f"its frontmatter is no plain `key: value` YAML ({r.syntax})"
+    if r.key:
+        return {}, f"key {r.key!r} is not one it may set, or not set to text"
+    return {k: str(v) for k, v in r.values.items()}, ""
+
+
+def scripts_module(name: str) -> ModuleType:
+    """The kit module NAME beside pi-role, for a command that loaded pi-role with no scripts/ on its path."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    return importlib.import_module(name)
 
 
 def skill_roots(path):
