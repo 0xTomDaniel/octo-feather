@@ -1016,9 +1016,12 @@ def own_root():
         os.execv(scratch, [scratch, "run", "qa", "--", sys.executable, *sys.orig_argv[1:]])  # noqa: S606  this run again, as its caller ran it, no shell between
 
 
+STORED = (["--verdict"], ["--review"], ["--analyze"])   # the modes that read stored runs: no eval runs
+
+
 def gate_free(argv: list[str]):
-    """Never inside a check run; the stored-run modes (--verdict, --review, --analyze) run no eval and are not asked."""
-    if argv[:1] in (["--verdict"], ["--review"], ["--analyze"]):
+    """Never inside a check run; the STORED modes run no eval and are not asked."""
+    if argv[:1] in STORED:
         return
     p = subprocess.run([str(KIT / "scripts" / "check-gate-free"), "--refuse", "the factory evals (octo-feather-qa)"],
                        stdout=subprocess.PIPE, text=True)
@@ -1138,6 +1141,7 @@ def main(argv: list[str]):
         where = grading.Where(os.getcwd(), dict(os.environ), QA_TMP)
         return grading.watch(planned, argv[2:], where=where, out=sys.stdout.buffer)
     gate_free(argv)   # the precondition first: refused before the scratch root's start-up costs a second (#1828)
+    o = {} if argv[:1] in STORED else parse(argv)   # usage and --help too answered before it
     own_root()
     try:
         if argv[:1] == ["--verdict"]:
@@ -1150,7 +1154,6 @@ def main(argv: list[str]):
             return reanalyze(argv[1], evidence=argv[2:] == ["--evidence"])
     except grading.UsageError as e:
         die(64, str(e))
-    o = parse(argv)
     eval_slot()
     evals = Path(o["evals"]).resolve() if o["evals"] else KIT / "evals"
     chk = subprocess.run([str(KIT / "scripts" / "check-evals"), str(evals)])
