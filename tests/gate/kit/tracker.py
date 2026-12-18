@@ -155,6 +155,9 @@ def kit_copy(s: Scratch) -> tuple[Path, list[str]]:
         "scripts/pi-role",
         "scripts/box_config.py",
         "scripts/kit_env.py",
+        "scripts/correction_lanes.py",
+        "scripts/handoff_log.py",
+        "scripts/tracker_calls.py",
         "web-mcp.json",
     ):
         shutil.copy2(ROOT / f, k / f)

@@ -36,8 +36,7 @@ from typing import TYPE_CHECKING, cast
 
 import box_config
 import tomllib
-from correction_lanes import DIRECTOR_LOG
-from handoff_log import MalformedLineError, encode, read_log
+from handoff_log import read_log
 from post_merge import kit_install
 
 if TYPE_CHECKING:
@@ -639,33 +638,10 @@ def switch(s: Settings, now: dt.datetime) -> tuple[bool, str]:
 
 def logged(s: Settings, env: Mapping[str, str]) -> list[str]:
     """Each setting of the box file S whose value differs from the last one the director log holds
-    for it (none there: the kit's default), one line appended to the director log (DIRECTOR_LOG in
-    the top state dir): {at, kind setting, key, value, previous, file}. What the start says of each,
-    or why none was logged."""
-    log = store_path(env).parent / DIRECTOR_LOG
-    try:
-        lines = read_log(log)[0] if log.is_file() else []
-    except (OSError, ValueError, MalformedLineError) as e:
-        return [f"settings: changes not logged: {log} unread ({type(e).__name__}: {e})"]
-    said: list[str] = []
-    for k, now in s.box.given().items():
-        last = [x for x in lines if x.get("kind") == "setting" and x.get("key") == k]
-        was = last[-1].get("value") if last else default(s, k)
-        if now == was:
-            continue
-        at = stamp(dt.datetime.now(dt.timezone.utc))
-        line = {"at": at, "kind": "setting", "key": k, "value": now, "previous": was}
-        line["file"] = str(s.box.path)
-        change = f"{k} {unset(was)} -> {unset(now)} ({s.box.source})"
-        try:
-            log.parent.mkdir(parents=True, exist_ok=True)
-            with log.open("a", encoding="utf-8") as f:
-                f.write(encode(line) + "\n")
-        except OSError as e:
-            said.append(f"setting changed: {change}, not logged in {log} ({e.strerror or e})")
-            continue
-        said.append(f"setting changed: {change}, logged in {log}")
-    return said
+    for it (none there: the kit's default) logged by the box config files' one logger
+    (box_config.logged, kind setting). What the start says of each, or why none was logged."""
+    values = {k: (v, default(s, k)) for k, v in s.box.given().items()}
+    return box_config.logged(env, {"kind": "setting"}, values, s.box.path, s.box.source)
 
 
 def default(s: Settings, key: str) -> object:
@@ -675,10 +651,6 @@ def default(s: Settings, key: str) -> object:
         t = off_until(kit)[0]
         return stamp(t) if t else None
     return reserve(kit)[0] if key == RESERVE_KEY else lane_limit(kit)[0]
-
-
-def unset(v: object) -> str:
-    return "unset" if v is None else shown(v)
 
 
 def pct(x: float, places: int = 0) -> str:
