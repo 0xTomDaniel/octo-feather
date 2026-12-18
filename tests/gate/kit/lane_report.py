@@ -5,7 +5,7 @@ over a throwaway state dir, offline: the testkit's gh answering only real gh's r
 world), the fixture state (tests/fixtures/lane-report/state) in a temp XDG_STATE_HOME, the fixture
 Pi sessions in a temp PI_CODING_AGENT_DIR (RECENT a day ago, OLD nine days ago). Proves
 comms#acceptance-report-lanes, #acceptance-report-any-target, #acceptance-report-unreadable,
-#acceptance-report-owner-queue, #acceptance-report-owner-caught, #acceptance-report-lane-numbers
+#acceptance-report-owner-caught, #acceptance-report-lane-numbers
 (lane-a: started line's age is its wall time, 2 review rounds, $1.7500 and 2 calls of unknown
 cost), #acceptance-report-gate-time (lane-a: its PR's last gate run beside its repo's main's last,
 a failed full run and a subset run on an earlier PR commit kept out; lane-b: a subset run on its PR
@@ -15,9 +15,10 @@ recorded one, counts), #acceptance-report-reflection, #acceptance-report-owner-c
 (review_notes, below; #1591), as the expected reports
 (tests/fixtures/lane-report/expected*.txt) and each scenario below state them;
 #acceptance-report-memory over a stood-in kernel (memory; the expected reports leave the memory
-admission block out: it is the box's own memory); roles#acceptance-overlay-report (overlay_report:
-the box's role overlays in a temp XDG_CONFIG_HOME); the report never changes the state dir or the
-session files, and exits 0 whatever it cannot read.
+admission block out: it is the box's own memory); #acceptance-report-owner-queue over an ask in the
+owner's inbox raised by `merge-ask` (owner_queue, issue 1789); roles#acceptance-overlay-report
+(overlay_report: the box's role overlays in a temp XDG_CONFIG_HOME); the report never changes the
+state dir or the session files, and exits 0 whatever it cannot read.
 
 Deviations from tests/lane-report.sh (director rulings 2026-11-17), each because real gh answers
 replace the old invented o/a and o/b:
@@ -66,7 +67,9 @@ from pathlib import Path
 
 from run_scope import memory_line
 from scratch_need import agent_line
-from testkit import FIXTURES, ROOT, Scratch, kit, main, tool_homes
+from testkit import FIXTURES, ROOT, Scratch, clock, kit, main, tool_homes
+from testkit.inbox_merge import AT, EARLIER, raised
+from testkit.inbox_merge import World as InboxWorld
 
 FX = FIXTURES / "lane-report"
 # Real gh's answers to the calls `octo-feather-lane report` makes over these lanes (each
@@ -361,6 +364,56 @@ def expected(s: Scratch) -> None:
     assert re.fullmatch(rf"director reflection: last ran {two} \(2d0h[0-9]m ago\)", lines[0]), lines
 
 
+LATER = "2026-12-11T03:15:52Z"  # an hour after the merge ask (testkit/inbox_merge.py's AT)
+
+
+def queue(out: str) -> list[str]:
+    """The owner queue's lines of report OUT."""
+    ls = out.split("\n")
+    i = next((k for k, x in enumerate(ls) if x.startswith("owner queue:")), len(ls))
+    j = next((k for k in range(i + 1, len(ls)) if not ls[k].startswith("  lane ")), len(ls))
+    return ls[i:j]
+
+
+def owner_queue(s: Scratch) -> None:
+    """comms#acceptance-report-owner-queue: lane gh98's tier 3 merge ask raised by `merge-ask`
+    (testkit/inbox_merge.py's World: an ask in the owner's inbox, gh98-1, now) and lane gh99's spec
+    review awaiting Accept since four hours before (its hand-written gate line, asked): the
+    report's owner queue lists both, oldest first, each with its lane, gate and age, and each
+    lane's waits line names its gate. The owner then answers gh98-1 merge: the next report's
+    queue holds lane gh99's alone, the answered ask no longer pending."""
+    w = InboxWorld(s)
+    w.tape("listed", "answered")  # show reads the PR's head first, as list does
+    lanes = Path(s.env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
+    (lanes / "gh99.toml").write_text(
+        'supervisor = "zs2:p1"\nrepository = "0xTomDaniel/octo-feather-realcase"\n'
+        'issue = "gh99"\ngoal = "spec review"\nstarted_at = "2026-12-10T00:00:00Z"\n'
+    )
+    (lanes / "gh99.handoffs.jsonl").write_text(
+        json.dumps({"at": EARLIER, "kind": "gate", "gate": "spec-review", "event": "asked"}) + "\n"
+    )
+    raised(w, "gh98-1")
+    at = next(x for x in w.inbox("show", "gh98-1").out.splitlines() if x.startswith("raised: "))
+    at = at.split(" ")[1]  # when merge-ask raised it, as the inbox holds it
+    clock(s, LATER)
+    out = s.run([kit("octo-feather-lane"), "report"]).out
+    review = rf"  lane gh99 gate spec-review asked {EARLIER} \(5h0m ago\)"
+    merge = rf"  lane gh98 gate merge asked {at} \((59|1h0)m ago\)"
+    got = queue(out)
+    assert got[0] == "owner queue:", out
+    assert len(got) == 3, got
+    assert re.fullmatch(review, got[1]), got
+    assert re.fullmatch(merge, got[2]), got
+    waits = merge.replace("  lane gh98 gate", "  waits: owner gate")
+    assert any(re.fullmatch(waits, x) for x in out.split("\n")), out
+    clock(s, AT)  # the recorded answer's comment names its time
+    assert w.inbox("answer", "gh98-1", "merge").out.startswith("inbox: answer to gh98-1 recorded")
+    clock(s, LATER)
+    got = queue(s.run([kit("octo-feather-lane"), "report"]).out)
+    assert len(got) == 2, got
+    assert re.fullmatch(review, got[1]), got
+
+
 def gate_budget(s: Scratch) -> None:
     """Gate budget against octo-feather's real file (300s, share 25%, trend 5): over the budget
     and GROWN, the trend the 5 passed full runs before the latest of 6 (the oldest left out), the
@@ -609,6 +662,7 @@ def overlay_report(s: Scratch) -> None:
 if __name__ == "__main__":
     main(
         expected,
+        owner_queue,
         gate_budget,
         headline,
         skill_reach,

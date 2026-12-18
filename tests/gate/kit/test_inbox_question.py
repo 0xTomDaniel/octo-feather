@@ -10,6 +10,7 @@ from inbox_question import (
     comment_refused,
     director_question,
     inbox_empty,
+    inbox_empty_no_state,
     question_answered,
 )
 
@@ -20,6 +21,11 @@ SOURCE = "tests/gate/kit/inbox_question.py"
 @pytest.mark.criterion("inbox#acceptance-inbox-empty", source=SOURCE)
 def test_inbox_empty(case: Case) -> None:
     case(inbox_empty)
+
+
+@pytest.mark.criterion("inbox#acceptance-inbox-empty", source=SOURCE)
+def test_inbox_empty_no_state(case: Case) -> None:
+    case(inbox_empty_no_state)
 
 
 @pytest.mark.criterion("inbox#acceptance-director-question", source=SOURCE)

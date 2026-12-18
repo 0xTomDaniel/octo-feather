@@ -22,8 +22,8 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from lane_merge_tier import block
 from testkit import Scratch, kit, main
+from testkit.merge_tier import block
 
 if TYPE_CHECKING:
     from testkit import Ran
