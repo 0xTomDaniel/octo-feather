@@ -889,9 +889,11 @@ After the lanes:
     <role>: <key> <value> (role file: <default>), role overlay <file>
                                                  spec roles #role-overlay, one line per value a role overlay
                                                  sets off its kit role file's (agents/<role>.md), as pi-role
-                                                 reads them (parse, overlay_read; the merge ask's reader,
+                                                 launches them (parse, overlay; the merge ask's reader,
                                                  merge_ask.ran_off_default); `  refused at launch: <role>: role
-                                                 overlay <file>: <why>` for one a launch refuses; no block when
+                                                 overlay <file>: <why>` for one a launch refuses (pi-role's own
+                                                 refusal, the reviewer's family rule included), never in effect;
+                                                 no block when
                                                  every role runs on its defaults
   spend.jsonl: <N> unparsable line(s) (<line numbers>)       when it has any; likewise check-runs.jsonl
 

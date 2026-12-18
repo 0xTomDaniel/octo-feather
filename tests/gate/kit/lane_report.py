@@ -561,8 +561,9 @@ def overlay_report(s: Scratch) -> None:
     """roles#acceptance-overlay-report: a box whose role overlay for the code reviewer (the scratch
     XDG_CONFIG_HOME's octo-feather/agents/code-reviewer.md) sets a model other than its role
     file's: the report names the code reviewer off its default with the model, its value and the
-    overlay file; with no overlay, no line. The fixture state as review_notes', its GitHub the real
-    recordings' tape (no store: check-fake-gh)."""
+    overlay file; with no overlay, no line; with one setting a model of the implementer's family,
+    which the launcher refuses, it names it refused at launch, never in effect. The fixture state
+    as review_notes', its GitHub the real recordings' tape (no store: check-fake-gh)."""
     s.env.pop("HERDR_SESSION", None)
     shutil.copytree(FX / "state", s.root / "xdg" / "octo-feather")
     herdr = s.root / "herdr"
@@ -592,6 +593,17 @@ def overlay_report(s: Scratch) -> None:
     want = f"  code-reviewer: model {model} (role file: openai/gpt-6.3-astra), role overlay {f}"
     assert ls[i + 1] == want, ls[i:]
     assert not ls[i + 2].startswith("  "), f"one line, the code reviewer's: {ls[i:]}"
+    # a model of the implementer's family: the launcher refuses it, so it is named refused, never
+    # in effect
+    f.write_text("---\nmodel: anthropic/claude-sonnet-5-5\n---\n")
+    ls = report().split("\n")
+    i = ls.index(OVERLAY_HEAD)
+    refused = (
+        f"  refused at launch: code-reviewer: role overlay {f}: the reviewer must use a different "
+        "family from the implementer's"
+    )
+    assert ls[i + 1].startswith(refused), ls[i:]
+    assert not ls[i + 2].startswith("  "), f"one line, the refusal: {ls[i:]}"
 
 
 if __name__ == "__main__":

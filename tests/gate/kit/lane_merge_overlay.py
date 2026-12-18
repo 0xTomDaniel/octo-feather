@@ -10,8 +10,10 @@ gh930's record in the session state names the PR and its started_at. Then the bo
 holds the overlay lines box_config.logged writes (as a launch logs them): the implementer's
 thinking set low before the lane started, xhigh, then high while it ran; and the box's overlay for
 the implementer (the scratch XDG_CONFIG_HOME's octo-feather/agents/implementer.md) sets thinking
-high now. Each ask names the implementer as run off default with the thinking level, each value
-and the overlay file, and its verdict (exit, section and every other line, failing or passing) is
+high now, and its overlay for the code reviewer sets a model of the implementer's family, which
+the launcher refuses. Each ask names the implementer as run off default with the thinking level,
+each value and the overlay file, and the code reviewer's overlay as refused at launch, never in
+effect; its verdict (exit, section and every other line, failing or passing) is
 the same as without them: the ask with them replays the same recorded answers as the one without
 (the call log as it stood before it, so the Nth call of each request is the same: testkit/gh.py).
 """
@@ -22,12 +24,15 @@ import json
 import re
 
 from lane_review_resolution import PR, ST, Lane, build
-from testkit import ROOT, Scratch, main, tool_homes
+from testkit import ROOT, Ran, Scratch, main, tool_homes
 
 HEADING = (
     "Roles run off default while the lane ran (roles #role-overlay; shown only: the check passes "
     "or fails the same without it):"
 )
+# a model of the implementer's family (its role file's, anthropic): a code reviewer overlay setting
+# it is one the launcher refuses (pi-role overlay, docs/adr/0007), so never in effect
+SAME_FAMILY = "anthropic/claude-sonnet-5-5"
 STARTED, BEFORE, T1, T2 = (
     "2026-12-10T09:00:00Z",
     "2026-12-09T09:00:00Z",
@@ -45,6 +50,18 @@ def cut(text: str) -> tuple[list[str], str]:
     while j < len(ls) and ls[j].startswith("- "):
         j += 1
     return ls[i + 1 : j], "\n".join(ls[: i - 1] + ls[j:])
+
+
+def streams(r: Ran, failed: int) -> tuple[str, str]:
+    """R's (stream with the block, other): a failing ask's stderr, a passing one's stdout."""
+    return (r.err, r.out) if failed else (r.out, r.err)
+
+
+def named(block: list[str], want: list[str], refused: str) -> None:
+    """BLOCK is WANT, then the one line naming the code reviewer's overlay refused (REFUSED)."""
+    assert block[:2] == want, block
+    assert len(block) == 3, f"the reviewer's overlay named once, refused: {block}"
+    assert block[2].startswith(refused), f"the reviewer's overlay not refused: {block}"
 
 
 def overlay_merge_ask(s: Scratch) -> None:
@@ -66,6 +83,11 @@ def overlay_merge_ask(s: Scratch) -> None:
         f'supervisor = "w9:p1"\nrepository = "o/r"\npr = {PR}\nstarted_at = "{STARTED}"\n'
     )
     f = s.root / "config" / "octo-feather" / "agents" / "implementer.md"
+    cr = f.with_name("code-reviewer.md")
+    refused = (
+        f"- refused at launch: code-reviewer: role overlay {cr}: the reviewer must use a different "
+        "family from the implementer's"
+    )
     mark = {"kind": "overlay", "role": "implementer", "key": "thinking", "file": str(f)}
     logged = [
         {"at": BEFORE, **mark, "value": "low", "previous": "medium"},
@@ -93,18 +115,16 @@ def overlay_merge_ask(s: Scratch) -> None:
         s.env["XDG_CONFIG_HOME"] = str(s.root / "config")
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text("---\n# a deeper think on this box\nthinking: high\n---\n")
+        cr.write_text(f"---\nmodel: {SAME_FAMILY}\n---\n")  # pi-role refuses it (family)
         (state / "director.handoffs.jsonl").write_text(
             "".join(json.dumps(d) + "\n" for d in logged)
         )
         off = lane.lane(want_exit, "merge-ask", str(PR), *ST)
         f.unlink()
-        if want_exit:  # a failing ask: the block on stderr, nothing on stdout
-            block, rest = cut(off.err)
-            assert (rest, off.out) == (plain.err, plain.out), "the ask differs beyond the block"
-        else:
-            block, rest = cut(off.out)
-            assert (rest, off.err) == (plain.out, plain.err), "the ask differs beyond the block"
-        assert block == want, block
+        cr.unlink()
+        block, rest = cut(streams(off, want_exit)[0])
+        assert (rest, streams(off, want_exit)[1]) == streams(plain, want_exit), "differs"
+        named(block, want, refused)
 
     lane.setpr(h["h2"], "")
     j_report = s.root / "clear-j"
