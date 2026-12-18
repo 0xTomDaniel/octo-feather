@@ -46,6 +46,7 @@ import tomllib
 ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
+            "role-overlay",
             "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
             "prototype-compare", "prototype-call", "scratch-roots", "inbox-question", "inbox-merge-ask", "inbox-review",
             "inbox-notice", "inbox-stale", "inbox-words", "inbox-ruling")
@@ -1298,6 +1299,54 @@ def drive_role_launch(f: Feature) -> None:
     f.check("identity-applied", lambda c: c.code == 0 and sorted(x for x in c.out.splitlines() if x.startswith("GIT_")) == sorted(ident))
     f.env = {}
     say(f"role-launch evidence: {f.d}")
+
+
+def drive_role_overlay(f: Feature) -> None:
+    """A box's role overlay (roles spec #role-overlay) through pi-role, offline, no model turn: a launch merging it and
+    saying it, `pi-role --show` printing the merged role file, that print launched as a role file. features/role-overlay.md."""
+    sc = RUN_DIR / "scratch" / "role-overlay"
+    shutil.rmtree(sc, ignore_errors=True)
+    role_file = Path(f.s.repo) / "agents" / "implementer.md"
+    committed = role_file.read_text()
+    split = re.compile(r"---\n.*?\n---\n", re.DOTALL)  # a role file's frontmatter, as pi-role's parse splits it
+    fm = dict(re.findall(r"(?m)^(model|thinking): *(\S+)$", split.match(committed).group()))  # type: ignore[union-attr]
+    thinking = "high" if fm["thinking"] != "high" else "low"  # a level Pi knows, not the role file's
+    ov = sc / "config" / "octo-feather" / "agents" / "implementer.md"
+    ov.parent.mkdir(parents=True)
+    ov.write_text(f"---\n# verify-octo-feather role-overlay drive\nthinking: {thinking}\n---\n")
+    base = {"XDG_CACHE_HOME": str(sc / "cache")}
+    names = re.compile(rf"thinking {thinking} from role overlay {re.escape(str(ov))} ")
+
+    def at(c: Case, key: str) -> str:
+        a: list[str] = c.j["args"]
+        return a[a.index(key) + 1]
+
+    f.env = {**base, "XDG_CONFIG_HOME": str(sc / "config")}
+    f.run("applies", "pi-role", "--json", str(role_file))
+    f.check("applies", lambda c: c.code == 0 and at(c, "--thinking") == thinking and at(c, "--model") == fm["model"]
+            and names.search(c.err) is not None)
+    f.run("show", "pi-role", "--show", "implementer")
+    f.obs("show", "role-file", committed)
+    f.check("show", lambda c: c.code == 0 and names.search(c.err) is not None and "overlay" not in c.out
+            and re.search(rf"(?m)^thinking: {thinking}$", c.out) is not None
+            and re.search(rf"(?m)^model: {re.escape(fm['model'])}$", c.out) is not None
+            and c.out[split.match(c.out).end():] == committed[split.match(committed).end():])  # type: ignore[union-attr]
+    # The print is itself a role file: in a scratch kit's agents/ (the rest links to this kit), launched with no overlay.
+    kit2 = sc / "shown"
+    (kit2 / "agents").mkdir(parents=True)
+    for name in (".agents", "extensions", "web-mcp.json"):
+        (kit2 / name).symlink_to(Path(f.s.repo) / name)
+    (kit2 / "agents" / "implementer.md").write_text((f.d / "show.stdout").read_text())
+    f.env = {**base, "XDG_CONFIG_HOME": str(sc / "none")}
+    f.run("show-parses", "pi-role", "--json", str(kit2 / "agents" / "implementer.md"))
+    f.check("show-parses", lambda c: c.code == 0 and at(c, "--thinking") == thinking and at(c, "--model") == fm["model"]
+            and Path(at(c, "--append-system-prompt")).read_text() == committed[split.match(committed).end():].strip() + "\n"  # type: ignore[union-attr]
+            and c.err == "")
+    # No overlay on the box: the role file itself, nothing said.
+    f.run("show-none", "pi-role", "--show", "implementer")
+    f.check("show-none", lambda c: c.code == 0 and c.out == committed and c.err == "")
+    f.env = {}
+    say(f"role-overlay evidence: {f.d}")
 
 
 def drive_skill_loading(f: Feature) -> None:
@@ -8101,6 +8150,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "correction-intake": drive_correction_intake,
     "factory-report": drive_factory_report,
     "role-launch": drive_role_launch,
+    "role-overlay": drive_role_overlay,
     "skill-loading": drive_skill_loading,
     "shape": drive_shape,
     "qc-capture": drive_qc_capture,
