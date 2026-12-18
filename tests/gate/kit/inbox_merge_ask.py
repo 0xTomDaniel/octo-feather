@@ -150,7 +150,9 @@ def spec_pr_refused(s: Scratch) -> None:
     assert block(r.out) == ["Tier: 3", FAILED, "Waits for: the owner"], r.out
     want = (
         f"inbox: no ask raised in the owner's inbox: no open lane record in {st / 'lanes'} "
-        "has pr = 1 (PR #1 is spec PR gh1612-ask)"
+        "has pr = 1 (PR #1 is spec PR gh1612-ask): a spec PR has no lane issue; the owner's "
+        "approval of its merge reaches it as the director's `octo-feather-lane relay 1 <head>` "
+        "(octo-feather-lane --help, relay); no ask raised"
     )
     assert any(x.startswith(want) for x in r.err.splitlines()), r.err
     assert "Traceback" not in r.err, r.err

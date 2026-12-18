@@ -11,7 +11,11 @@ herdr-say and herdr-close, the caller's Herdr and octo-feather environment dropp
 dir under the scratch's XDG_STATE_HOME. Each command runs as the director (HERDR_PANE_ID w9:p99),
 the merge as the supervisor in its own pane.
 
-  started  an open spec PR record of PR 91 (spec-prs/gh1614-merge.toml, no supervisor): the start
+  started  first the refusals, each exit and line as scripts/start_spec_pr.py states them: no
+           open record of PR 99, an archived record of PR 92 (closed), an open record whose
+           supervisor is no Herdr pane id; each starting nothing (no Herdr call that makes a
+           workspace, tab or agent). Then an open spec PR record of PR 91
+           (spec-prs/gh1614-merge.toml, no supervisor): the start
            exits 0 printing the supervisor's pane and its space spec-gh1614-merge; Herdr shows one
            workspace of that label, holding one agent, spec-gh1614-merge, its role supervisor, at
            that pane, cwd the spec worktree; the record's `supervisor` is that pane, its other
@@ -25,10 +29,6 @@ the merge as the supervisor in its own pane.
            workspace spec-gh1614-merge, the record naming the new pane. That one gone too while
            its workspace still stands (another agent left in it): a fourth start lands a new
            supervisor in that same workspace, no third workspace create.
-  refused  each exit and line as scripts/start_spec_pr.py states them: no open record of PR 99,
-           an archived record of PR 92 (closed), an open record whose supervisor is no Herdr pane
-           id; each starting nothing (no Herdr call that makes a workspace, tab
-           or agent).
   torn_down  spec PR #91 of spec_pr_merge.py's tier_one_digest (its realcase recordings: publish,
            the section, relay, merge), its supervisor named by the start; the supervisor's
            `merge 91 <head>` from its pane: steps 1-7 ok, step 8 pending (its space runs the
@@ -197,10 +197,33 @@ def named(w: World, r: Ran, path: Path, pr: int, head: str) -> str:
     return pane
 
 
+def refusals(w: World, spec: Path) -> None:
+    """started's refusals: no record, an archived one, a malformed one; nothing started."""
+    no = start(w, spec, "99", want=66)
+    specs = w.top / "spec-prs"
+    assert f"no open spec PR record in {specs} has pr = 99 (none): nothing started" in no.err
+    assert "octo-feather-spec-pr" in no.err, no.err
+    archived = specs / "archive" / f"{SLUG}-92.toml"
+    path = record(w, 92)
+    archived.parent.mkdir()
+    path.rename(archived)
+    with archived.open("a") as f:
+        f.write('reason = "closed"\n')
+    no = start(w, spec, "92", want=66)
+    assert f"has pr = 92 (its record ended (closed, {archived}))" in no.err, no.err
+    bad = record(w, 93, supervisor="not a pane")
+    no = start(w, spec, "93", want=65)
+    said = f"spec PR record {bad} is no record (supervisor 'not a pane' is neither \"\" nor a Herdr"
+    assert said in no.err, no.err
+    assert calls(w) == [], calls(w)
+    assert spaces(w) == [], spaces(w)
+
+
 def started(s: Scratch) -> None:
     w = World(s, s.root / "xdg")
     s.identity()
     spec = target(s)
+    refusals(w, spec)
     path = record(w, 91)
     before = record_of(path)
     r = start(w, spec, "91")
@@ -237,30 +260,6 @@ def started(s: Scratch) -> None:
     assert f"\nworkspace={space} name={NAME} " in kept.out, kept.out
     assert len([x for x in calls(w) if x.startswith("workspace create")]) == 2, calls(w)
     print(f"in its workspace {space}, left standing: {last}")  # noqa: T201
-
-
-def refused(s: Scratch) -> None:
-    w = World(s, s.root / "xdg")
-    s.identity()
-    spec = target(s)
-    no = start(w, spec, "99", want=66)
-    specs = w.top / "spec-prs"
-    assert f"no open spec PR record in {specs} has pr = 99 (none): nothing started" in no.err
-    assert "octo-feather-spec-pr" in no.err, no.err
-    archived = specs / "archive" / f"{SLUG}-92.toml"
-    path = record(w, 92)
-    archived.parent.mkdir()
-    path.rename(archived)
-    with archived.open("a") as f:
-        f.write('reason = "closed"\n')
-    no = start(w, spec, "92", want=66)
-    assert f"has pr = 92 (its record ended (closed, {archived}))" in no.err, no.err
-    bad = record(w, 93, supervisor="not a pane")
-    no = start(w, spec, "93", want=65)
-    said = f"spec PR record {bad} is no record (supervisor 'not a pane' is neither \"\" nor a Herdr"
-    assert said in no.err, no.err
-    assert calls(w) == [], calls(w)
-    assert spaces(w) == [], spaces(w)
 
 
 def torn_down(s: Scratch) -> None:
@@ -323,4 +322,4 @@ def torn_down(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(started, refused, torn_down)
+    main(started, torn_down)

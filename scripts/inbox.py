@@ -659,12 +659,7 @@ def raise_merge(pr: int, head: str, why: list[str], evidence: list[str], deny: l
     nothing = "no ask raised"
     lane, rec, spec = post_merge.merge_lane(pr, nothing)
     if spec is not None:  # a spec PR (#1614) has no lane issue: refused as no lane record
-        msg = (
-            f"no open lane record in {post_merge.lanes_dir()} has pr = {pr} "
-            f"(PR #{pr} is spec PR {spec.slug}): set `pr = {pr}` in the lane's record "
-            f"(octo-feather-lane --help, report), then rerun; {nothing}"
-        )
-        raise Refuse(msg)
+        raise Refuse(post_merge.spec_only(pr, spec, nothing))
     got = {k: rec.get(k) for k in ("supervisor", "issue", "repository")}
     miss = [k for k, v in got.items() if not isinstance(v, str) or not v]
     if miss:

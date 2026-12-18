@@ -3508,7 +3508,7 @@ def merge_lane(
     pr: int, nothing: str = "nothing merged"
 ) -> tuple[str, dict[str, object], SpecPr | None]:
     """The open lane record whose `pr` is PR: its name and record; with none, the open spec PR record whose `pr` is PR
-    (lane_cli.SpecPrs of): its name spec-<slug>, its fields and itself (#1614); none or two refuses, saying NOTHING;
+    (lane_cli.SpecPrs of, whose rule refuses two): its name spec-<slug>, its fields and itself (#1614), saying NOTHING;
     an archived spec PR record of PR refuses naming why it ended (lane_cli.SpecPrs ended; #1615)."""  # noqa: E501
     import tomllib  # noqa: PLC0415
 
@@ -3569,6 +3569,18 @@ def spec_ended(e: Ended, nothing: str) -> str:
         said += "is merged"
         fix = f"its routine resumes with `octo-feather-lane post-merge {pr} <head> --lane {e.rec.name}`"  # noqa: E501
     return f"{said}: its record archived at {e.path} ({e.reason}); {nothing}; {fix}"
+
+
+def spec_only(pr: int, spec: SpecPr, nothing: str) -> str:
+    """The refusal of a lane-only step (a ruling, an inbox merge ask) for PR, which only SPEC's
+    record matches: a spec PR has no lane issue (#1614), its owner's approval goes through the
+    director's relay; saying NOTHING."""
+    return (
+        f"no open lane record in {lanes_dir()} has pr = {pr} (PR #{pr} is spec PR {spec.slug}): "
+        "a spec PR has no lane issue; the owner's approval of its merge reaches it as the "
+        f"director's `octo-feather-lane relay {pr} <head>` (octo-feather-lane --help, relay); "
+        f"{nothing}"
+    )
 
 
 def merge_allowed(  # noqa: C901
