@@ -204,20 +204,22 @@ under ADMISSION_LOCK (scratch-admission.lock in the state dir, flock), the recor
 ADMISSION, scratch-admission/ there: what, need, pid, arrival, admitted, unit or pane, passed)
 written from the start's first check, so two starts at once never both take the room one fits (a
 record, as no cgroup holds a start before its scope, nor any while it waits). In arrival order, with
-backfill (owner ruling 2026-12-18 #1810, #1814): a start is admitted when its need fits in the room,
-the least of the room now and the room then, each a memory less the needs of the starts waiting
-ahead of it that fit in it, by arrival (those would start in it). Now: the available memory (each
-such waiter would start at its next check). Then: what is available once the current reserving
-holders end, MemAvailable plus their memory.current, less what each start admitted past those
-waiters (its arrival after the first's) still reserves, as it holds on. So a later, smaller start is
-admitted past an earlier waiter that cannot fit yet only when it fits now and every waiter ahead
-still fits once the holders end: no waiter starts later for it, and a stream of small arrivals never
-starves a large one. The reckoning's room line names both and the waiters held; need's verdict names
-an admission by backfill and the waiters it passes; each start admitted past waiters is named
-backfilled past them on its reservation's line (its record's passed). A waiter whose need could not
-fit once the reserving holders end (its need above MemAvailable plus their memory.current) holds no
-room. A record goes with its start: refused, its run's end, its process gone, an agent spawn's
-start window past. Short, the start waits, checking
+backfill (owner ruling 2026-12-18 #1810, #1814): a start is admitted when its need fits in the room:
+the available memory, never more than the least any waiter ahead of it that holds room has over its
+need at any point it could start, as conservative backfill reckons it without runtimes. Those
+points: the available memory plus what each set of the reserving holders frees as it ends (its
+memory.current and its reservation), whichever end first, less the needs of each set of the waiters
+before it that hold room, started. So a later, smaller start is admitted past an earlier waiter that
+cannot fit yet only when it fits now and no waiter ahead, whichever holders end first, has less than
+its need where it would have had it: none starts later for it, and a stream of small arrivals never
+starves a large one (the memory it would have once the holders at its arrival end is kept for it,
+every later start held there). The reckoning's room line names the room, the tightest waiter and the
+memory it is tightest at, and the waiters held; need's verdict names an admission by backfill and
+the waiters it passes; each start admitted past waiters is named backfilled past them on its
+reservation's line (its record's passed). A waiter whose need could not fit once the reserving
+holders end (its need above MemAvailable plus their memory.current) holds no room. A record goes
+with its start: refused, its run's end, its process gone, an agent spawn's start window past. Short,
+the start waits, checking
 every POLL (5) s; past memory_wait_seconds of gate-budget.toml (its comment: why its value) it
 waits on while it could fit once the reserving holders end, else is refused: exit 75 before the
 agent or CMD starts, stderr naming the need and its source, the available memory and its
@@ -1231,7 +1233,6 @@ class Held:
     what: str
     need: int
     state: str  # run, starting, past its start window, or no role written
-    arrived: int = 0  # its start's arrival (its admission record's), 0 with none
 
     @property
     def reserved(self) -> int:
@@ -1365,7 +1366,7 @@ def admissions(d: Path, window: int, *, prune: bool) -> list[Admission]:
 def pending(
     scopes: list[Held], window: int, me: Admission | None
 ) -> tuple[list[Held], list[Admission]]:
-    """SCOPES, each with its start's arrival and the waiters it passed (its admission record's),
+    """SCOPES, each with the waiters its start passed (its admission record's),
     then the admitted starts no scope among them reserves for yet (a scope reserving nothing, as
     an agent's before adopt writes its role, holds none), each reserving its whole need; and the
     starts waiting ahead of ME (every one, with none), by arrival (Memory admission)."""
@@ -1379,11 +1380,11 @@ def pending(
             i = units.get(a.unit, panes.get(a.pane) if a.agent else None)
             if i is not None:  # its scope reserves it (kit_scopes), at the need it was admitted at
                 h = held[i]
-                held[i] = replace(h, need=a.need, state=h.state + past, arrived=a.arrived)
+                held[i] = replace(h, need=a.need, state=h.state + past)
                 continue
             state = f"admitted: reserves its need until a scope reserves it{past}"
             cg = Cgroup(str(a.path), 0, leaf=True)
-            held.append(Held(cg, a.what, a.need, state, a.arrived))
+            held.append(Held(cg, a.what, a.need, state))
         elif me is None or (a.arrived, a.pid) < (me.arrived, me.pid):
             ahead.append(a)
     return held, ahead
@@ -1437,31 +1438,30 @@ class Check:
         """The waiters ahead whose need is held: each that could fit once holders end."""
         return [a for a in self.ahead if self.fits(a.need)]
 
-    def left(self, memory: int) -> int:
-        """MEMORY less the needs of the waiters ahead that fit in it, by arrival: what those
-        waiters leave of it, each starting in it."""
-        for a in self.held_ahead:
-            memory -= a.need if a.need <= memory else 0
-        return memory
-
     @property
-    def then(self) -> int:
-        """The memory once the reserving holders end, for the waiters ahead: the kernel's
-        available memory and what each holds now, less what each start admitted past them (its
-        arrival after the first's) reserves, as it holds on."""
+    def tightest(self) -> tuple[int, Admission | None, int]:
+        """The least memory any held waiter ahead has over its need where it could start, with
+        that waiter and that memory (none: the available memory, None, 0). Where it could start:
+        the available memory, plus what each set of the reserving holders frees as it ends (its
+        memory.current and its reservation), less the needs of each set of the held waiters
+        before it, started (every such point, holders ending in any order, without runtimes);
+        a start that takes no more than that delays no waiter at any of them (backfill)."""
+        frees = subset_sums([h.cg.current + h.reserved for h in self.held if h.need])
         q = self.held_ahead
-        first = q[0].arrived if q else 0
-        stays = [h for h in self.held if h.need and q and h.arrived > first]
-        ends = [h for h in self.held if h.need and h not in stays]
-        return self.kernel + sum(h.cg.current for h in ends) - sum(h.reserved for h in stays)
+        least: tuple[int, Admission | None, int] = (self.available, None, 0)
+        for i, w in enumerate(q):
+            for started in subset_sums([a.need for a in q[:i]]):
+                j = bisect.bisect_left(frees, w.need + started - self.available)
+                at = self.available + frees[j] - started if j < len(frees) else None
+                if at is not None and at - w.need < least[0]:
+                    least = (at - w.need, w, at)
+        return least
 
     @property
     def room(self) -> int:
-        """What a start may take now (backfill): the least of what the waiters ahead leave of
-        the available memory and of the memory then, so none that fits in either starts later."""
-        if not self.held_ahead:
-            return self.available
-        return min(self.left(self.available), self.left(self.then))
+        """What a start may take now (backfill): the available memory, never more than the
+        least any held waiter ahead has over its need where it could start (tightest)."""
+        return min(self.available, self.tightest[0])
 
     @property
     def ok(self) -> bool:
@@ -1477,13 +1477,17 @@ class Check:
         if not q:
             return []
         held = readable(sum(a.need for a in q))
-        now, then = readable(self.left(self.available)), readable(self.left(self.then))
+        spare, w, at = self.tightest
+        least = (
+            f"{w.what} has {readable(spare)} over its need at {readable(at)}, once some reserving"
+            " holders end and the waiters before it start"
+            if w
+            else "no waiter ahead is tighter"
+        )
         head = (
-            f"room: {readable(self.room)}, the least of {now} now and {then} then (each less the"
-            " needs of the waiters ahead that fit in it, by arrival: now the available"
-            f" {readable(self.available)}, then {readable(self.then)} once the reserving holders"
-            f" end, the starts admitted past them held); {held} held for {len(q)}"
-            f" start{'s' * (len(q) != 1)} waiting ahead, in arrival order:"
+            f"room: {readable(self.room)}, the least of the available {readable(self.available)}"
+            f" and the tightest a waiter ahead could start in ({least}); {held} held for"
+            f" {len(q)} start{'s' * (len(q) != 1)} waiting ahead, in arrival order:"
         )
         return [head] + [
             f"  {readable(a.need):>9}  {a.what}, waiting since {utc(a.arrived / 1e9)}" for a in q
@@ -1559,6 +1563,15 @@ class Check:
             f" {readable(self.kernel - self.available)} reserved by kit scopes starting or"
             f" running); largest holders: {held}"
         )
+
+
+def subset_sums(xs: list[int]) -> list[int]:
+    """The sum of each subset of XS, each once, ascending (at most 2**len(XS): XS are the few
+    reserving holders or waiters of one box)."""
+    out = {0}
+    for x in xs:
+        out |= {s + x for s in out}
+    return sorted(out)
 
 
 def check(need: int, source: str, me: Admission | None = None) -> Check:
