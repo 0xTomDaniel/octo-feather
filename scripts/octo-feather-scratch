@@ -26,23 +26,28 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
   octo-feather-scratch memory
       The box's memory admission state, read now, read only (Memory admission; the factory
       report's source, octo-feather-lane --help, report): the available memory and its reckoning,
-      as need's, then each start waiting for memory with its need and how long it has waited, as
+      as need's (the starts admitted and waiting among it, Memory admission), then each start
+      waiting for memory, in arrival order, with its need and how long it has waited, as
       MEMORY_LOG records the waits: a wait's start line with no end line, its process alive. Exit
       0; 74, each part read still printed, when a part is unread, named with its reason on stdout
       and stderr.
-  octo-feather-scratch run KIND [--] CMD [ARG...]
+  octo-feather-scratch run [--own] KIND [--] CMD [ARG...]
       Sweeps (as sweep), then refuses (exit 75, the `need KIND` report on stderr, CMD never run)
-      when the free space is below KIND's need; then, unless inside a run, waits for KIND's memory
-      need and is refused past the bound (Memory admission; exit 75, CMD never run); then runs CMD
-      with TMPDIR a new root of its own (its name and length: Files) (also in
-      OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is inside one, and KIND in
+      when the free space is below KIND's need; then, unless inside a run (--own: even there),
+      waits for KIND's memory need in arrival order, refused past the bound unless it could fit
+      once earlier holders end (Memory admission; exit 75, CMD never run); then runs CMD with
+      TMPDIR a new root of its own (its name and length: Files)
+      (also in OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is inside one, and KIND in
       OCTO_FEATHER_SCRATCH_KIND: a command that runs itself under its own root sees it is there),
       records the run's peak (Space) and removes that root when CMD ends, green, red, or by SIGTERM,
       SIGINT or SIGHUP (each forwarded to CMD, then waited for), unless a process CMD started still
       uses it END_WAIT (2 s) after CMD ended (Liveness): then it is left, named with its users, for
       a later sweep. CMD runs in a scope of its own, whose stop ends such a process first (Run scope
       below). Exits with CMD's status (128+N for signal N); 69, CMD never run, when its run scope is
-      due and not made. KIND: lowercase letters, digits and dashes.
+      due and not made. KIND: lowercase letters, digits and dashes. --own: the work a run waits
+      for or wraps (octo-feather-integrate's gate), a run of its own inside a run that holds a
+      scope of its own: its own admission and its own scope, PartOf and BindsTo the run it is
+      inside (Memory admission, a run on its own).
   octo-feather-scratch keep PATH
       Moves PATH, inside a run's root, out to a kept root of that run's kind, so it outlives the
       run as failure evidence, naming it and its size on stderr and printing its new path on
@@ -66,8 +71,8 @@ removes one there (the stated limit).
   octo-feather-scratch agent SESSION [--pane PANE] [--role ROLE]
       Sweeps (as sweep), then prints SESSION's root: its parked one again (a resume), else a new
       root (Files); PANE, when given, recorded as its pane. With ROLE (herdr-spawn's, once its tab
-      exists, before the agent's scope and Pi), first waits for ROLE's memory need and is refused
-      past the bound (Memory admission; exit 75, nothing printed or recorded).
+      exists, before the agent's scope and Pi), first waits for ROLE's memory need as run does
+      (Memory admission; exit 75, nothing printed or recorded).
   octo-feather-scratch park SESSION [SESSION...]
       Marks each SESSION's root parked: list shows it parked, and sweep leaves it until a resume's
       agent takes it again, or until PARKED_MAX (14 days) after the park, when sweep removes it,
@@ -158,49 +163,95 @@ Memory need (#1611): a KIND run's, the largest memory_peak among KIND's lines th
 ended in the last RECENT days, else the latest such line, plus MARGIN, named with its line's
 number in PEAKS; with no such line, the seeded default of gate-budget.toml's [memory_need] table:
 its KIND key when it has one and [oom_score_adj] has none (#1624: gate-select, gate-fast), else
-run. A ROLE agent's, the same over ROLE's agent lines (by at), never below the seeded default of
+run. A ROLE agent's, the same over ROLE's agent lines (by at) but their median (of an even count,
+the upper middle line), not the largest (#1683: a scope's peak counts what ran in it, and a few
+agents whose scopes held gate runs set no role's need), never below the seeded default of
 ROLE's class in [oom_score_adj] (as herdr-spawn reads it: herdr_scope.py role_class), which it is
 with no line (#1621: a short-lived spawn records about 194 MiB, a working implementer peaked at
 486 MiB). Where the seeded defaults come from: that table's comment.
 
-Memory admission (#1621; owner ruling 2026-12-07 #1541). An agent's spawn (agent --role) and a run
-(run KIND) start only when the memory they need (Memory need) is available, read at each check, no
-ledger or daemon: the kernel's MemAvailable (/proc/meminfo) minus the reservations of the kit scopes
-still starting or running (each max(0, its need minus its memory.current)): a run scope
-(octo-feather-run-KIND-*.scope) reserves its KIND's need for its life, as a run grows to its peak
-within it; an agent scope (octo-feather-agent-*.scope) its role's need only while starting, younger
+Memory admission (#1621; owner ruling 2026-12-07 #1541; owner ruling 2026-12-16 #1794, #1796). An
+agent's spawn (agent --role) and a run (run KIND) start only when the memory they need (Memory need)
+is available, read at each check, no daemon: the kernel's MemAvailable (/proc/meminfo) minus the
+reservations of the starts admitted and of the kit scopes still starting or running (each max(0,
+its need minus its memory.current)): a start admitted reserves its whole need from its admission
+until a scope reserves it in that reckoning (a run: its scope's unit, written on its record once
+the scope holds CMD, else, unscoped, for its life; an agent spawn: an agent scope of its pane once
+its role is written, so not in the window before adopt writes it, else its start window);
+a run scope (octo-feather-run-KIND-*.scope) reserves its KIND's need for its life, as a run grows
+to its peak within it; an agent scope (octo-feather-agent-*.scope) its role's need only while
+starting, younger
 than agent_start_seconds of gate-budget.toml (its comment: why its value), its role and start time
 those herdr-spawn wrote on its cgroup (herdr_scope.py, adopt), and nothing after, MemAvailable then
 holding what it grew to; one with no role written (adopted by a kit before #1621) reserves nothing.
-need's reckoning names each reserving scope and its state, and the agent scopes past their window or
-with no role written. Short, the start waits, checking every POLL (5) s, up to memory_wait_seconds
-of gate-budget.toml (its comment: why its value), then is refused: exit 75 before the agent or CMD
-starts, stderr naming the need and its source, the available memory and its reckoning, and the
-holders: the kit's scopes by memory.current (pane, agent name and role, its state; a run's kind and
-the agent it runs in), then the largest other cgroups (leaves outside kit scopes). Admitted during
-the wait, it starts, named. A run inside a run (Run scope, the bounds) takes no admission of its
-own, nor does an agent spawned from inside a run: one admission per run tree, so a spawn from
+need's reckoning names each reserving scope and start and its state, and the agent scopes past
+their window or with no role written. One at a time (#1796): each check and its record are one step
+under ADMISSION_LOCK (scratch-admission.lock in the state dir, flock), the record (a JSON file in
+ADMISSION, scratch-admission/ there: what, need, pid, arrival, admitted, unit or pane) written from
+the start's first check, so two starts at once never both take the room one fits (a record, as no
+cgroup holds a start before its scope, nor any while it waits). In arrival order: a start is
+admitted only when the room left once the needs of the starts waiting ahead of it are held covers
+its need, so a later, smaller start never takes the room of an earlier one (the reckoning's room
+line names them); a waiter whose need could not fit once the reserving holders end (its need above
+MemAvailable plus their memory.current) holds no room. A record goes with its start: refused, its
+run's end, its process gone, an agent spawn's start window past. Short, the start waits, checking
+every POLL (5) s; past memory_wait_seconds of gate-budget.toml (its comment: why its value) it
+waits on while it could fit once the reserving holders end, else is refused: exit 75 before the
+agent or CMD starts, stderr naming the need and its source, the available memory and its
+reckoning, and the holders: the kit's scopes by memory.current (pane, agent name and role, its
+state; a run's kind and the agent it runs in), then the largest other cgroups (leaves outside kit
+scopes). Admitted during the wait, it starts, named.
+A run inside a run (Run scope, the bounds) takes no admission of its own, nor does an agent
+spawned from inside a run: one admission per run tree, so a spawn from
 inside a run is covered by that run's (as the gate's tests and a verify drive spawn their
-stand-ins; #1621).
+stand-ins; #1621). So is a kit scope started in a run's tree (#1707): an agent's or a run's scope
+whose starter, or its parent, theirs and so on, ran in a run scope (a kit test's stand-ins and
+runs, inside the gate's run) records that run on its cgroup as it starts (herdr_scope.py COVER;
+one a kit made by hand, the nearest run scope above its first member), and reserves only in the
+reckoning of a start in that same tree; any other start's reckoning leaves it out while that run
+lives, its memory then in MemAvailable alone. Nothing else (no factory dir, env or flag) takes a
+scope out of the box's reckoning.
+A run on its own (#1710; run --own): the work a run waits for or wraps (octo-feather-integrate's
+gate), started inside that run, takes its own admission at its KIND's need (before it asks the
+heavy slot, where it asks one) and its own run scope, outside the outer run's, recording that run
+on its cgroup (APART, user.octo-feather.apart): it reserves in every reckoning, never covered. The
+outer run's scope no longer holds the wrapped work, so its measured need is its own (what it does
+while it waits or wraps), which it reserves for its life as any run: the wrapped work's need is
+reckoned once, only while it starts or runs. --own only adds admission: no reservation is zeroed
+or left out, and each run is measured at its kind (a heavy run under any kind raises that kind's
+need). Only inside a run holding a scope of its own (each run scope records its root on its
+cgroup, ROOT_ATTR, user.octo-feather.root, which must be OCTO_FEATHER_SCRATCH_ROOT's), or inside
+none: in a run that is itself inside another's scope (an integrate a kit test runs, inside the
+gate's run), or one with no scope (macOS, no user manager), a run --own is a run inside a run as
+any other, that tree's one admission covering it.
 A need or bound that cannot be read (gate-budget.toml) refuses at once, exit 69.
-The director told once: a start's first short check sends one notice to the director's pane
-(director.toml `pane` in the state dir, through herdr-say, as octo-feather-slot's notices go)
-naming what waits (a run's or a spawn's pid among it), its need, the available memory and the
-largest holders, and appends it, with whether it was told, to MEMORY_LOG (scratch-memory.log) in
-the state dir, `TIME memory: NOTICE (told PANE|not told: WHY)`, TIME the wait's start; none for
-the rest of that wait, none for a start admitted at once. The wait's end, admitted, refused or
-stopped by a signal, appends `TIME memory: octo-feather-scratch: WHAT ended its wait: HOW`; a
-waiting process killed outright writes none, so a reader takes a wait as open only while its
-process lives (memory).
+The director told only of a cause (#1794): an ordinary wait is a line in MEMORY_LOG
+(scratch-memory.log in the state dir), `TIME memory: octo-feather-scratch: WHAT waits for memory,
+in arrival order: CHECK (not told: an ordinary wait)`, TIME the wait's start, and in `memory`;
+none for a start admitted at once. A wait's causes each send one notice to the director's pane
+(director.toml `pane` in the state dir, through herdr-say, as octo-feather-slot's notices go), once
+in that wait: MemAvailable itself under the need (at any check), past the bound (it waits on), and
+refused (exit 75); each `octo-feather-scratch: lane LANE, CAUSE: WHAT ...: CHECK`, naming what
+waits (a run's or a spawn's pid among it), its need, the available memory and the largest
+holders, appended to MEMORY_LOG with whether it was told, `TIME memory: NOTICE (told PANE|not
+told: WHY)`, and said on stderr. One line per lane and cause: a notice is not told again while
+MEMORY_LOG holds one of that lane and cause told in the last memory_wait_seconds, that read, the
+delivery and the log line one step under NOTICE_LOCK (scratch-notice.lock in the state dir, flock;
+not ADMISSION_LOCK, so a notice held in delivery holds up no admission). LANE: the
+caller's Herdr workspace (HERDR_PANE_ID's, else HERDR_WORKSPACE_ID: a lane's agents share theirs),
+else its dir. The wait's end, admitted, refused or stopped by a signal, appends `TIME memory:
+octo-feather-scratch: WHAT ended its wait: HOW`; a waiting process killed outright writes none, so
+a reader takes a wait as open only while its process lives (memory).
 Order with the heavy slot: the kit's gate runs `run` (its kind: justfile check-tests) before it asks
 the slot (tests/gate/heavy_slot.py), so its memory wait never holds the slot. `octo-feather-gate
 full` of a target that does not ask itself (gate_asks_slot) holds the slot around the target's
-`just check`, so a `run` inside that gate waits with the slot held: at most memory_wait_seconds,
-set below slot_bound_seconds, and the director told when it starts waiting, so a memory wait never
-holds the slot past the queue's bound unremarked.
-macOS: no cgroups, so no reservations and no holders by scope; the available memory is vm_stat's
-free plus inactive pages, against the needs as above, which there are the seeded defaults only
-(nothing records a memory peak without scopes).
+`just check`, so a `run` inside that gate waits with the slot held: refused at memory_wait_seconds,
+set below slot_bound_seconds, unless it could fit once the reserving holders end, and then the
+director told past it, so a memory wait never holds the slot past the queue's bound unremarked.
+macOS: no cgroups, so no scopes' reservations and no holders by scope, only the starts' records
+(a run reserving its need for its life); the available memory is vm_stat's free plus inactive
+pages, against the needs as above, which there are the seeded defaults only (nothing records a
+memory peak without scopes).
 
 Run scope (#1597; owner ruling 2026-12-07 #1541: an out-of-memory kill inside a run takes the run,
 never its agent's Pi, a sibling agent or the user manager). A run's CMD runs in its own transient
@@ -215,9 +266,11 @@ agent (herdr-close) ends its live runs. As CMD ends, green, red or by a signal, 
 read, then the scope stopped: what CMD left running in it ends, and the scope is gone. A run
 whose scope is due and not made (the table missing, without run, or a value out of bounds; the
 manager refusing the unit; the value not written) is refused: exit 69, the reason on stderr, CMD
-never run. The bounds, each named on stderr: a run inside a run (OCTO_FEATHER_SCRATCH_ROOT set, its
-marker's parent, or the caller in a run scope) stays in the outer run's scope, its line with no
-memory peak (the outer run's covers it), so the gate, run again under `run`, keeps one scope
+never run. The bounds, each named on stderr: a run inside a run (OCTO_FEATHER_SCRATCH_ROOT a live
+run's root: a run's marker in it, its lock held as Liveness reads it; or the caller in a run
+scope; #1714: a root that is neither, a hand-made dir or an ended run's, is named and not taken,
+the run then admitted and scoped as any, its scope named) stays in the outer run's scope, its line
+with no memory peak (the outer run's covers it), so the gate, run again under `run`, keeps one scope
 for all of it; no reachable systemd user manager (a container, CI without linger) or macOS: CMD
 runs unscoped as before the scope, its line with no memory peak; an unreadable memory.peak (a
 kernel before 5.19, no memory controller): none recorded. The known limit (#1541 closing note):
@@ -230,6 +283,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import contextlib
+import errno
 import fcntl
 import functools
 import importlib.machinery
@@ -247,12 +301,12 @@ import sys
 import tempfile
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar, cast
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Generator, Mapping
 
 ENV = "OCTO_FEATHER_SCRATCH"
 MARKER = ".octo-feather-scratch.json"
@@ -821,6 +875,14 @@ def largest(ps: list[T], of: Callable[[T], int]) -> tuple[T, int]:
     return (max(recent, key=of), len(recent)) if recent else (ps[-1], 0)
 
 
+def median(ps: list[T], of: Callable[[T], int]) -> tuple[T, int]:
+    """The median by OF of PS that ended in the last RECENT seconds (of an even count, the upper
+    of the two middle ones: a line's own peak), and how many did; when none did, the latest of PS,
+    and 0."""
+    recent = sorted((p for p in ps if p.end >= time.time() - RECENT), key=of)
+    return (recent[len(recent) // 2], len(recent)) if recent else (ps[-1], 0)
+
+
 def budget(key: str, table: str | None = None) -> tuple[int, str]:
     """KEY's whole number above 0 in the kit's gate-budget.toml (in TABLE, when given), and '',
     or 0 and why it has none."""
@@ -895,9 +957,9 @@ def role_need(role: str) -> tuple[int, str]:
     ps = [p for p in agent_peaks() if p.role == role]
     if not ps:
         return floor, f"{default}; no {role} agent's peak in {where}"
-    top, count = largest(ps, lambda p: p.memory)
+    top, count = median(ps, lambda p: p.memory)
     within = (
-        f"the largest of {count} {role} agent{'s' * (count > 1)} in the last 7 days"
+        f"the median of {count} {role} agent{'s' * (count > 1)} in the last 7 days"
         if count
         else f"the latest {role} agent (none in the last 7 days)"
     )
@@ -1000,13 +1062,21 @@ def role_need_cmd(role: str) -> int:
 
 
 CGROUP = Path("/sys/fs/cgroup")
-MEMORY_WAIT = "memory_wait_seconds"  # gate-budget.toml: a start's wait for memory, at most
+MEMORY_WAIT = "memory_wait_seconds"  # gate-budget.toml: the bound on a start's wait for memory
 AGENT_START = "agent_start_seconds"  # gate-budget.toml: an agent scope reserves while younger
 POLL = 5.0  # seconds between a waiting start's checks
-MEMORY_LOG = "scratch-memory.log"  # in the state dir: each director notice (Memory admission)
+MEMORY_LOG = "scratch-memory.log"  # in the state dir: each wait and notice (Memory admission)
+ADMISSION = "scratch-admission"  # in the state dir: each start's record (Memory admission)
+ADMISSION_LOCK = "scratch-admission.lock"  # in the state dir: one check and its record at once
+NOTICE_LOCK = "scratch-notice.lock"  # in the state dir: one notice's dedup, delivery and log
+SHORTAGE = "MemAvailable under the need"  # a director notice's cause (Memory admission)
 AGENT_PANE = re.compile(r"octo-feather-agent-(.+)-[0-9a-f]{8}\.scope")
 RUN_KIND = re.compile(r"octo-feather-run-([a-z][a-z0-9-]*)-[0-9a-f]{8}\.scope")
 OTHERS = 5  # the largest other cgroups a holders list names
+# On the scope of a run admitted on its own inside a run (run --own): that run's cgroup, so no
+# reckoning takes it as covered by that run (Memory admission)
+APART = "user.octo-feather.apart"
+ROOT_ATTR = "user.octo-feather.root"  # on a run's scope: its root (apart)
 
 
 @dataclass(frozen=True)
@@ -1033,6 +1103,33 @@ def label(cg: str, attr: str) -> str:
         return os.getxattr(f"{CGROUP}{cg}", attr).decode(errors="replace")
     except OSError:
         return ""
+
+
+def run_over(cg: str) -> str | None:
+    """The run whose tree started kit scope CG (Memory admission): its COVER label, written as it
+    started, else the nearest run scope above its first member (its parent, theirs, ...), CG
+    itself aside; '' when none; None once CG is gone (it ended since the walk found it)."""
+    hs = herdr_scope()
+    try:
+        return os.getxattr(f"{CGROUP}{cg}", hs.COVER).decode(errors="replace")
+    except OSError as e:
+        if e.errno == errno.ENOENT:
+            return None
+    try:
+        first = int(Path(f"{CGROUP}{cg}/cgroup.procs").read_text().split()[0])
+    except (OSError, IndexError, ValueError):
+        return ""
+    return next((r for r in hs.runs_above(first) if r != cg), "")
+
+
+def covered(cg: str, mine: list[str]) -> bool:
+    """Whether kit scope CG reserves nothing in the reckoning of a start in the run trees MINE:
+    gone, or started in a live run's tree that start is not in (that run's need covers it); never
+    one admitted on its own (APART)."""
+    if label(cg, APART):
+        return False
+    run = run_over(cg)
+    return run is None or (bool(run) and run not in mine and Path(f"{CGROUP}{run}").is_dir())
 
 
 @dataclass(frozen=True)
@@ -1071,8 +1168,11 @@ def kit_scopes(cgs: list[Cgroup], window: int) -> list[Held]:
         return needs[key]
 
     out: list[Held] = []
+    mine = hs.runs_above(os.getpid())
     for c in cgs:
         unit = c.path.rsplit("/", 1)[-1]
+        if (AGENT_UNIT.fullmatch(unit) or RUN_KIND.fullmatch(unit)) and covered(c.path, mine):
+            continue
         if AGENT_UNIT.fullmatch(unit):
             role, started = label(c.path, hs.ROLE_ATTR), label(c.path, hs.STARTED_ATTR)
             if not role:  # adopted by a kit before #1621
@@ -1093,6 +1193,101 @@ def kit_scopes(cgs: list[Cgroup], window: int) -> list[Held]:
             n = need_of(f"kind:{m[1]}", memory_need)
             out.append(Held(c, f"run {m[1]}{under}", n, "run: reserves for its life"))
     return out
+
+
+@dataclass(frozen=True)
+class Admission:
+    """A start's record in D (ADMISSION), written under ADMISSION_LOCK from its first check
+    (Memory admission): waiting, its place its arrival; then admitted, its whole need reserved
+    until a scope reserves it (a run's UNIT, an agent spawn's PANE)."""
+
+    what: str
+    need: int
+    pid: int
+    arrived: int  # time.time_ns() of its first check
+    d: Path
+    admitted: float = 0.0  # time.time() once admitted, 0 while it waits
+    unit: str = ""  # a run's scope, once it holds CMD
+    pane: str = ""  # an agent spawn's pane
+    agent: bool = False  # an agent spawn's: it lives its start window, its process gone
+
+    @property
+    def path(self) -> Path:
+        return self.d / f"{self.arrived}-{self.pid}.json"
+
+    def write(self) -> None:
+        """Written whole (renamed into place); the caller holds ADMISSION_LOCK."""
+        self.d.mkdir(parents=True, exist_ok=True)
+        m = {k: getattr(self, k) for k in ("what", "need", "pid", "arrived", "admitted")}
+        m |= {"unit": self.unit, "pane": self.pane, "agent": self.agent}
+        tmp = self.d / f".{self.path.name}.tmp"
+        tmp.write_text(json.dumps(m))
+        tmp.replace(self.path)
+
+    def drop(self) -> None:
+        self.path.unlink(missing_ok=True)
+
+    def live(self, window: int) -> bool:
+        """Its process alive; an admitted agent spawn's, younger than WINDOW seconds."""
+        if self.agent and self.admitted:
+            return time.time() - self.admitted < window
+        return alive(self.pid)
+
+
+ADMITTED: list[Admission] = []  # this process's own, once admitted (run: its unit, its end)
+
+
+@contextlib.contextmanager
+def admission_lock(name: str = ADMISSION_LOCK) -> Generator[None]:
+    """NAME in the state dir held (flock LOCK_EX): by default ADMISSION_LOCK, one start's check
+    and its record at a time."""
+    d = state_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    with (d / name).open("a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def admissions(d: Path, window: int, *, prune: bool) -> list[Admission]:
+    """The live records in D by arrival; with PRUNE (ADMISSION_LOCK held) the rest removed."""
+    out: list[Admission] = []
+    files = list(d.glob("*.json")) if d.is_dir() else []
+    for f in files:
+        # Checked by hand, not a schema library: this script stays standard-library-only.
+        try:
+            m = cast("dict[str, object]", json.loads(f.read_text(encoding="utf-8")))
+            what, unit, pane = (str(m[k]) for k in ("what", "unit", "pane"))
+            need, pid, arrived = (int(cast("int", m[k])) for k in ("need", "pid", "arrived"))
+            at, agent = float(cast("float", m["admitted"])), m["agent"] is True
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue  # a record being renamed into place, or not one: no reservation
+        a = Admission(what, need, pid, arrived, d, at, unit, pane, agent)
+        if a.live(window):
+            out.append(a)
+        elif prune:
+            a.drop()
+    return sorted(out, key=lambda a: (a.arrived, a.pid))
+
+
+def pending(
+    scopes: list[Held], window: int, me: Admission | None
+) -> tuple[list[Held], list[Admission]]:
+    """The admitted starts no scope among SCOPES reserves for yet (a scope reserving nothing, as
+    an agent's before adopt writes its role, holds none), each reserving its whole need, and the
+    starts waiting ahead of ME (every one, with none), by arrival (Memory admission)."""
+    units = {h.cg.path.rsplit("/", 1)[-1] for h in scopes if h.need}
+    panes = {m[1] for u in units if (m := AGENT_PANE.fullmatch(u))}
+    held: list[Held] = []
+    ahead: list[Admission] = []
+    for a in admissions(state_dir() / ADMISSION, window, prune=me is not None):
+        if a.admitted:
+            if a.unit in units or (a.agent and a.pane in panes):
+                continue  # its scope reserves it (kit_scopes)
+            state = "admitted: reserves its need until a scope reserves it"
+            held.append(Held(Cgroup(str(a.path), 0, leaf=True), a.what, a.need, state))
+        elif me is None or (a.arrived, a.pid) < (me.arrived, me.pid):
+            ahead.append(a)
+    return held, ahead
 
 
 def kernel_available() -> tuple[int, str]:
@@ -1127,20 +1322,52 @@ class Check:
     held: list[Held]
     others: list[Cgroup]
     bad: str = ""  # why no check can be made (the start window unread)
+    ahead: list[Admission] = field(default_factory=list[Admission])  # waiting, by arrival
 
     @property
     def available(self) -> int:
         return self.kernel - sum(h.reserved for h in self.held)
 
+    def fits(self, n: int) -> bool:
+        """Whether N could fit once the reserving holders end: the kernel's available memory
+        and what each of them holds now."""
+        return n <= self.kernel + sum(h.cg.current for h in self.held if h.need)
+
+    @property
+    def held_ahead(self) -> list[Admission]:
+        """The waiters ahead whose need is held: each that could fit once holders end."""
+        return [a for a in self.ahead if self.fits(a.need)]
+
+    @property
+    def room(self) -> int:
+        """The available memory less the needs held for the waiters ahead."""
+        return self.available - sum(a.need for a in self.held_ahead)
+
     @property
     def ok(self) -> bool:
-        return not self.bad and 0 < self.need <= self.available
+        return not self.bad and 0 < self.need <= self.room
+
+    def queue(self) -> list[str]:
+        """The needs held for the waiters ahead, by arrival, when any."""
+        q = self.held_ahead
+        if not q:
+            return []
+        held = readable(self.available - self.room)
+        head = (
+            f"room: {readable(self.room)}, {held} held for {len(q)} start{'s' * (len(q) != 1)}"
+            " waiting ahead, in arrival order:"
+        )
+        return [head] + [
+            f"  {readable(a.need):>9}  {a.what}, waiting since {utc(a.arrived / 1e9)}" for a in q
+        ]
 
     def reckoning(self) -> list[str]:
         """The available memory and how it was reckoned, each reservation named."""
         if platform.system() == "Darwin":
-            mac = f"{self.kernel_from} (macOS: no cgroups, so no reservations)"
-            return [f"available: {readable(self.available)}, {mac}"]
+            rs = sum(h.reserved for h in self.held)
+            mac = f"{self.kernel_from} - {readable(rs)} reserved by starts admitted"
+            mac += " (macOS: no cgroups, so no scopes)"
+            return [f"available: {readable(self.available)}, {mac}", *self.queue()]
         if self.bad:
             return [f"available: not reckoned: {self.bad}"]
         rs = [h for h in self.held if h.need]
@@ -1160,7 +1387,7 @@ class Check:
             them = [h.what.split(" (", 1)[0].removeprefix("agent ") for h in self.held]
             them = [t for t, h in zip(them, self.held, strict=True) if h.state == why]
             out.append(f"  reserve nothing, {why}: agent {', '.join(them)}")
-        return out
+        return out + self.queue()
 
     def holders(self) -> list[str]:
         """The kit's scopes by memory.current, then the largest other cgroups."""
@@ -1180,12 +1407,12 @@ class Check:
             return [*self.reckoning(), now]
         bound, bad = budget(MEMORY_WAIT)
         wait = f"up to {bound} s (gate-budget.toml {MEMORY_WAIT})" if bound else f"no wait ({bad})"
-        short = f"short: {readable(self.need - self.available)} more available memory needed;"
-        return [
-            *self.reckoning(),
-            f"{short} {what} would wait {wait}, then refuse",
-            *self.holders(),
-        ]
+        then = ", then refuse"
+        if bound and self.fits(self.need):
+            wait = f"in arrival order (gate-budget.toml {MEMORY_WAIT} {bound} s: past it, the"
+            then = " director told, on: it could fit once earlier holders end)"
+        short = f"short: {readable(self.need - self.room)} more available memory needed;"
+        return [*self.reckoning(), f"{short} {what} would wait {wait}{then}", *self.holders()]
 
     def brief(self) -> str:
         """The check in one line, for the director's notice."""
@@ -1199,12 +1426,14 @@ class Check:
         )
 
 
-def check(need: int, source: str) -> Check:
-    """NEED (from SOURCE) against the available memory, read now (Memory admission)."""
+def check(need: int, source: str, me: Admission | None = None) -> Check:
+    """NEED (from SOURCE) against the available memory and the waiters ahead of ME (of a new
+    start, with none), read now (Memory admission); ME's caller holds ADMISSION_LOCK."""
     kernel, where = kernel_available()
-    if platform.system() == "Darwin":
-        return Check(need, source, kernel, where, [], [])
     window, bad = budget(AGENT_START)
+    if platform.system() == "Darwin":
+        held, ahead = pending([], window, me)
+        return Check(need, source, kernel, where, held, [], ahead=ahead)
     if bad:
         return Check(need, source, kernel, where, [], [], bad)
     cgs = cgroups()
@@ -1216,7 +1445,8 @@ def check(need: int, source: str) -> Check:
         if c.leaf and not any(c.path == p or c.path.startswith(f"{p}/") for p in mine)
     ]
     others.sort(key=lambda c: -c.current)
-    return Check(need, source, kernel, where, held, others)
+    admitted, ahead = pending(held, window, me)
+    return Check(need, source, kernel, where, held + admitted, others, ahead=ahead)
 
 
 def director() -> tuple[str, str]:
@@ -1266,13 +1496,35 @@ def logged(at: float, text: str) -> None:
         say(f"not logged in {state_dir() / MEMORY_LOG} ({e}): {text}")
 
 
-def notice(what: str, c: Check, bound: int, began: float) -> None:
-    """The one director notice of WHAT's wait, begun at BEGAN, sent and logged (Memory
-    admission)."""
-    text = f"{ME}: {what} waits for memory, up to {bound} s, then is refused: {c.brief()}"
-    how = tell(text)
-    say(how)
-    logged(began, f"{text} ({how})")
+def lane_of() -> str:
+    """The lane a director notice names (Memory admission): the caller's Herdr workspace
+    (HERDR_PANE_ID's), a lane's agents sharing theirs, else its dir."""
+    pane = os.environ.get("HERDR_PANE_ID", "")
+    space = pane.split(":", 1)[0] if ":" in pane else os.environ.get("HERDR_WORKSPACE_ID", "")
+    return space or tilde(str(Path.cwd()))
+
+
+# A director notice as notify logs it: its time, lane and cause, and told.
+NOTICE = re.compile(rf"(\S+Z) memory: {ME}: lane (.+?), ([^:]+): .* \(told [^()]*\)$")
+
+
+def notify(lane: str, cause: str, text: str, bound: int) -> None:
+    """TEXT, of CAUSE in LANE, to the director and MEMORY_LOG (Memory admission); not told again
+    when MEMORY_LOG holds one of that lane and cause told in the last BOUND seconds. Under
+    NOTICE_LOCK from that read through its log line, so two notices at once never both read none
+    (ADMISSION_LOCK not held: admissions go on meanwhile)."""
+    line = f"{ME}: lane {lane}, {cause}: {text}"
+    last = ""
+    with admission_lock(NOTICE_LOCK):
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            for ln in (state_dir() / MEMORY_LOG).read_text(encoding="utf-8").splitlines():
+                m = NOTICE.match(ln)
+                at = calendar.timegm(time.strptime(m[1], "%Y-%m-%dT%H:%M:%SZ")) if m else 0
+                if m and (m[2], m[3]) == (lane, cause) and time.time() - at < bound:
+                    last = m[1]
+        how = f"not told: lane {lane} told of {cause} at {last}" if last else tell(line)
+        logged(time.time(), f"{line} ({how})")
+    say(f"lane {lane}, {cause}: {text} ({how})")
 
 
 def wait_ended(what: str, began: float, how: str) -> None:
@@ -1284,56 +1536,116 @@ def wait_ended(what: str, began: float, how: str) -> None:
 # MEMORY_LOG's lines as notice and admit write them, read by memory: a wait's start (its time,
 # what waits, its pid, its need) and its end (what waited).
 WAIT_START = re.compile(
-    rf"(\S+Z) memory: {ME}: (.+ \(.*pid (\d+)\)) waits for memory, up to \d+ s, then is refused:"
-    r" need ([0-9.]+ [KMG]?B) "
+    rf"(\S+Z) memory: {ME}: (.+ \(.*pid (\d+)\)) waits for memory, (?:up to \d+ s, then is"
+    r" refused|in arrival order): need ([0-9.]+ [KMG]?B) "
 )
 WAIT_END = re.compile(rf"\S+Z memory: {ME}: (.+) ended its wait: ")
 
 
-def admit(what: str, need: tuple[int, str], stop: Callable[[], int] = lambda: 0) -> int:
-    """WHAT, needing NEED (bytes and source), admitted (0) once the available memory covers it,
-    waiting up to the gate-budget.toml bound; else 75 (SHORT), the check and the holders on
-    stderr, or 69 with no need or bound to check against, or 128+N on signal N (STOP's)."""
+@dataclass
+class Waiter:
+    """A start through admission (admit): its record ME, its wait's start BEGAN (0 until a check
+    is short) and the causes the director was told of in its wait (Memory admission)."""
+
+    me: Admission
+    bound: int
+    began: float = 0.0
+    told: set[str] = field(default_factory=set[str])
+
+    def check(self, source: str) -> Check:
+        """One check under ADMISSION_LOCK, its record written: admitted when it is ok."""
+        with admission_lock():
+            c = check(self.me.need, source, self.me)
+            if c.ok:
+                self.me = replace(self.me, admitted=time.time())
+            if not c.bad:
+                self.me.write()
+        return c
+
+    def admitted(self, c: Check) -> None:
+        """Admitted (C): its record kept as its reservation, its wait's end, when it waited."""
+        ADMITTED.append(self.me)
+        if self.began:
+            say(f"{self.me.what}: admitted after a wait: {c.brief()}")
+            wait_ended(self.me.what, self.began, "admitted")
+
+    def ended(self, how: str) -> None:
+        """Not admitted (HOW): its record gone, its wait's end logged."""
+        self.me.drop()
+        wait_ended(self.me.what, self.began, how)
+
+    def once(self, cause: str, text: str, c: Check) -> None:
+        """The director told of CAUSE (TEXT), once in this wait."""
+        if cause not in self.told:
+            self.told.add(cause)
+            notify(lane_of(), cause, f"{self.me.what} {text}: {c.brief()}", self.bound)
+
+
+def admit(
+    what: str, need: tuple[int, str], stop: Callable[[], int] = lambda: 0, pane: str | None = None
+) -> int:
+    """WHAT (an agent spawn's with PANE), needing NEED (bytes and source), admitted (0) in arrival
+    order once the room the reservations and the waiters ahead leave covers it, its record then
+    its reservation (ADMITTED); waiting past the gate-budget.toml bound only while it could fit
+    once earlier holders end, else 75 (SHORT), the check and the holders on stderr; or 69 with no
+    need or bound to check against, or 128+N on signal N (STOP's)."""
     n, source = need
     bound, bad = budget(MEMORY_WAIT)
     if not n or bad:
         say(f"{what}: refused, no memory admission possible ({bad or source}); not started")
         return UNSCOPED
     end, start = time.monotonic() + bound, time.time()
-    began = 0.0  # the wait's start (the admission's), once a check is short
-
-    def ended(how: str) -> None:
-        wait_ended(what, began, how)
-
+    me = Admission(what, n, os.getpid(), time.time_ns(), state_dir() / ADMISSION)
+    w = Waiter(replace(me, pane=pane or "", agent=pane is not None), bound)
     while True:
-        c = check(n, source)
+        c = w.check(source)
         if c.bad:
             say(f"{what}: refused, no memory admission possible ({c.bad}); not started")
-            ended("refused, no memory admission possible")
+            w.ended("refused, no memory admission possible")
             return UNSCOPED
         if c.ok:
-            if began:
-                say(f"{what}: admitted after a wait: {c.brief()}")
-                ended("admitted")
+            w.admitted(c)
             return 0
-        if not began:
-            say(f"{what}: waits for memory, up to {bound} s (gate-budget.toml {MEMORY_WAIT})")
-            began = start
-            notice(what, c, bound, began)
+        if not w.began:
+            w.began = start
+            wait_began(what, c, bound, start)
+        if c.kernel < n:
+            w.once(SHORTAGE, "waits for memory: MemAvailable is under its need", c)
         left = end - time.monotonic()
         if sig := stop():
-            ended(f"stopped by signal {sig}")
+            w.ended(f"stopped by signal {sig}")
             return 128 + sig
-        if left <= 0:
-            ended("refused")
-            say(f"{what}: refused after {bound} s: its memory need exceeds the available memory;"
-                " not started")  # fmt: skip
-            short = f"short: {readable(n - c.available)} more available memory needed"
-            lines = [f"memory: {readable(n)} for {what} ({source})", *c.reckoning(), short]
-            lines += c.holders()
-            sys.stderr.write("".join(f"{ln}\n" for ln in lines))
+        if left <= 0 and c.fits(n):
+            w.once(
+                "past the bound", f"has waited past {bound} s for memory; on, as it could fit", c
+            )
+        elif left <= 0:
+            refusal(what, c, bound)
+            w.once("refused", f"refused after {bound} s: could not fit once earlier holders end", c)
+            w.ended("refused")
             return SHORT
-        time.sleep(min(POLL, left))
+        time.sleep(max(min(POLL, left), 0) or POLL)
+
+
+def wait_began(what: str, c: Check, bound: int, began: float) -> None:
+    """WHAT's wait, begun at BEGAN, said and logged, the director not told (Memory admission)."""
+    say(
+        f"{what}: waits for memory in arrival order (gate-budget.toml {MEMORY_WAIT} {bound} s:"
+        " past it, the director told, on while it could fit once earlier holders end, else"
+        " refused)"
+    )
+    text = f"{ME}: {what} waits for memory, in arrival order: {c.brief()}"
+    why = "an ordinary wait" if c.kernel >= c.need else f"its cause, {SHORTAGE}, told next"
+    logged(began, f"{text} (not told: {why})")
+
+
+def refusal(what: str, c: Check, bound: int) -> None:
+    """WHAT's refusal past BOUND seconds on stderr: its need, the reckoning and the holders."""
+    say(f"{what}: refused after {bound} s: its memory need exceeds the available memory; not"
+        " started")  # fmt: skip
+    short = f"short: {readable(c.need - c.room)} more available memory needed"
+    lines = [f"memory: {readable(c.need)} for {what} ({c.source})", *c.reckoning(), short]
+    sys.stderr.write("".join(f"{ln}\n" for ln in [*lines, *c.holders()]))
 
 
 def alive(pid: int) -> bool:
@@ -1460,26 +1772,55 @@ def said(kind: str, why: str) -> str:
     return why
 
 
+def not_live_run(root: str) -> str:
+    """Why ROOT is not the root of a live run (#1714: its marker a run's, its lock held, as
+    Liveness reads it), '' when it is."""
+    m = marker(Path(root))
+    if m is None or m.kind == AGENT or m.kept or m.checkout is not None:
+        return "no run's marker in it"
+    with locked(Path(root)) as free:
+        return "its run has ended (no process holds its lock)" if free else ""
+
+
+@functools.cache
 def outer_run() -> str:
-    """The run this one runs inside (docstring, Run scope, the bounds), '' when none."""
+    """The run this one runs inside (docstring, Run scope, the bounds), '' when none; an
+    OCTO_FEATHER_SCRATCH_ROOT not a live run's root (#1714) is named on stderr and not taken."""
     outer = os.environ.get(f"{ENV}_ROOT")
-    if outer:
+    why = not_live_run(outer) if outer else ""
+    if outer and not why:
         return f"the run of root {outer}"
     cg = cgroup_of()
     if f"/user@{os.getuid()}.service/" in cg and herdr_scope().RUN_SCOPE.fullmatch(
         cg.rsplit("/", 1)[-1]
     ):
         return f"run scope {cg.rsplit('/', 1)[-1]}"
+    if outer:
+        say(
+            f"{ENV}_ROOT {outer} is not the root of a live run: {why}; inside no run, so its own"
+            " memory admission and run scope"
+        )
     return ""
 
 
-def unscoped(kind: str) -> str:
-    """Why a KIND run gets no scope of its own (docstring, Run scope, the bounds), named on
-    stderr; '' when it gets one."""
+def apart() -> bool:
+    """Whether a run --own started here runs on its own (Memory admission, a run on its own):
+    inside no run, or inside one holding a scope of its own, the nearest run scope above (its
+    ROOT_ATTR that run's root); else, the run it is inside itself in another run's scope, as any
+    run inside a run."""
+    if not outer_run():
+        return True
+    above, root = herdr_scope().runs_above(os.getpid()), os.environ.get(f"{ENV}_ROOT")
+    return bool(above and root and label(above[0], ROOT_ATTR) == root)
+
+
+def unscoped(kind: str, *, own: bool = False) -> str:
+    """Why a KIND run (OWN: admitted on its own) gets no scope of its own (docstring, Run scope,
+    the bounds), named on stderr; '' when it gets one."""
     if platform.system() == "Darwin":
         why = "macOS has no systemd user scopes: CMD runs unscoped, no memory peak recorded"
         return said(kind, why)
-    where = outer_run()
+    where = "" if own else outer_run()
     if where:
         return said(
             kind,
@@ -1506,8 +1847,10 @@ class RunScope:
     """A run's own transient scope (docstring, Run scope): CMD's gate and a holder in it, so its
     cgroup and memory.peak outlive CMD until end() reads it and stops the scope."""
 
-    def __init__(self, kind: str) -> None:
+    def __init__(self, kind: str, root: Path, *, own: bool = False) -> None:
         self.unit = f"octo-feather-run-{kind}-{secrets.token_hex(4)}.scope"
+        self.root = root  # the run's root
+        self.own = own  # admitted on its own (run --own)
         self.cg = ""  # its cgroup, once it holds CMD's gate
         self.asked = False  # its start asked of the manager
         self.go_r, self.go_w = os.pipe()
@@ -1543,22 +1886,43 @@ class RunScope:
             return bad
         extra: list[tuple[str, ...]] = [("MemoryAccounting", "b", "true")]
         agent = hs.agent_scope(os.getpid())
-        if agent:
-            name = agent.rsplit("/", 1)[-1]
-            extra += [("PartOf", "as", "1", name), ("BindsTo", "as", "1", name)]
+        above = hs.runs_above(os.getpid())
+        # its ends: the caller's agent, and for a run on its own the run it is inside
+        ends = ([agent] if agent else []) + (above[:1] if self.own else [])
+        ends = [x.rsplit("/", 1)[-1] for x in ends]
+        if ends:
+            n = str(len(ends))
+            extra += [("PartOf", "as", n, *ends), ("BindsTo", "as", n, *ends)]
         self.asked = True
         if why := hs.start_scope(self.unit, pids, tuple(extra)):
             return why
         self.cg = cgroup_of(child.pid)
         if not self.cg.endswith(f"/{self.unit}"):
             return f"the run's gate {child.pid} is not in {self.unit} (its cgroup: {self.cg})"
+        if why := self.mark(above):
+            return why
         if agent and (why := hs.bind(self.cg, agent)):
             return why
+        with admission_lock():  # its scope reserves it from now (Memory admission)
+            for a in ADMITTED:
+                replace(a, unit=self.unit).write()
         with contextlib.suppress(BrokenPipeError):
             os.write(self.go_w, b"g")
         os.close(self.go_w)
         self.go_w = -1
         return ""
+
+    def mark(self, above: list[str]) -> str:
+        """Its root (ROOT_ATTR) recorded on its cgroup, and the run it runs inside, nearest of
+        ABOVE (Memory admission): APART for a run on its own, else COVER; '' or why not."""
+        labels = [(ROOT_ATTR, str(self.root))] + [(APART, r) for r in above[:1] if self.own]
+        attr = ""
+        try:
+            for attr, v in labels:
+                os.setxattr(f"{CGROUP}{self.cg}", attr, v.encode())
+        except OSError as e:
+            return f"{attr} on {self.unit}: {e}"
+        return herdr_scope().cover(self.cg, above[0]) if above and not self.own else ""
 
     def end(self) -> int | None:
         """The scope's memory.peak in bytes, None when unreadable (named); then stop()."""
@@ -1663,15 +2027,15 @@ class Relay:
         return p
 
 
-def run_admit(f: Path, kind: str, relay: Relay) -> int:
+def run_admit(f: Path, kind: str, relay: Relay, *, own: bool = False) -> int:
     """A KIND run's disk check (Space), then its memory admission (admit), none inside a run
-    (Memory admission): 0 admitted, else its refusal's exit."""
+    unless OWN (Memory admission): 0 admitted, else its refusal's exit."""
     ok, lines = space(f, kind)
     if not ok:
         say(f"run {kind}: refused, the free space is below a {kind} run's need; nothing run")
         sys.stderr.write("".join(f"{ln}\n" for ln in lines))
         return SHORT
-    inside = outer_run()
+    inside = "" if own else outer_run()
     if inside:
         say(f"run {kind}: inside {inside}: no memory admission of its own (the outer run's)")
         return 0
@@ -1684,6 +2048,8 @@ def run_end(scope: RunScope | None, fd: int, d: Path) -> None:
     discarded."""
     if scope:
         scope.stop()  # once stopped, a no-op
+    for a in ADMITTED:  # its reservation from admission (Memory admission)
+        a.drop()
     os.close(fd)
     # a process CMD started, still working in it, keeps it (code review); blind: left unsaid,
     # CMD's output its own (docstring, Blind)
@@ -1691,7 +2057,7 @@ def run_end(scope: RunScope | None, fd: int, d: Path) -> None:
         discard(d, END_WAIT)
 
 
-def run(f: Path, kind: str, cmd: list[str]) -> int:
+def run(f: Path, kind: str, cmd: list[str], *, own: bool = False) -> int:
     if not KIND.fullmatch(kind):
         sys.exit(f"{ME} run: KIND {kind!r}: lowercase letters, digits and dashes")
     if not cmd:
@@ -1701,9 +2067,10 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
         signal.signal(s, relay.on)
     sweep(f)
     try:
-        if got := run_admit(f, kind, relay):
+        own = own and apart()
+        if got := run_admit(f, kind, relay, own=own):
             return got
-        bound = unscoped(kind)
+        bound = unscoped(kind, own=own)
     except OSError as e:  # herdr_scope.py unreadable: a kit without its herdr-comms assets
         say(f"run {kind}: refused, no run scope can be made ({e}); nothing run")
         return UNSCOPED
@@ -1718,7 +2085,7 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
             return 128 + relay.got[0]
         env = os.environ | {"TMPDIR": str(d), f"{ENV}_ROOT": str(d), f"{ENV}_KIND": kind}
         start = time.time()
-        scope = None if bound else RunScope(kind)
+        scope = None if bound else RunScope(kind, d, own=own)
         try:
             child = relay.started(
                 subprocess.Popen(cmd, env=env, pass_fds=(fd,))
@@ -1733,6 +2100,8 @@ def run(f: Path, kind: str, cmd: list[str]) -> int:
             child.wait()
             say(f"run {kind}: refused, no run scope made ({why}); nothing run")
             return 128 + relay.got[0] if relay.got else UNSCOPED
+        if scope and not own and os.environ.get(f"{ENV}_ROOT"):  # a root not taken (outer_run)
+            say(f"run {kind}: admitted, in run scope {scope.unit}")
         sampler = Sampler(f, d)
         sampler.start()
         rc = child.wait()
@@ -1805,7 +2174,7 @@ def agent(f: Path, session: str, pane: str | None, role: str | None) -> int:
     elif role is not None:
         where = f"session {session}" + (f", pane {pane}" if pane else "")
         what = f"a spawn of role {role} ({where}, pid {os.getpid()})"
-        if got := admit(what, role_need(role)):
+        if got := admit(what, role_need(role), pane=pane or ""):
             return got
     mine = agent_roots(f, session)
     d = mine[0].path if mine else new_root(f)
@@ -1844,6 +2213,7 @@ def main() -> int:
     n.add_argument("kind", nargs="?")
     n.add_argument("--role")
     r = sub.add_parser("run")
+    r.add_argument("--own", action="store_true")
     r.add_argument("kind")
     r.add_argument("command", nargs=argparse.REMAINDER)
     k = sub.add_parser("keep")
@@ -1883,7 +2253,8 @@ def main() -> int:
         return 0
     if a.cmd == "run":
         cmd = cast("list[str]", a.command)
-        return run(f, cast("str", a.kind), cmd[1:] if cmd[:1] == ["--"] else cmd)
+        own = cast("bool", a.own)
+        return run(f, cast("str", a.kind), cmd[1:] if cmd[:1] == ["--"] else cmd, own=own)
     if a.cmd == "need":
         kind, role = cast("str | None", a.kind), cast("str | None", a.role)
         if (kind is None) == (role is None):

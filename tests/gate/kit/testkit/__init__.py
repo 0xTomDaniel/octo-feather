@@ -22,6 +22,7 @@ import json
 import os
 import re
 import resource
+import select
 import shutil
 import subprocess
 import sys
@@ -162,6 +163,28 @@ def fixture(name: str) -> str:
 def kit(name: str) -> str:
     """The kit command NAME (scripts/NAME), as a path to run."""
     return str(ROOT / "scripts" / name)
+
+
+def real_pi() -> str:
+    """Pi as the box installs it, at the kit's pin (pi-version), found on the caller's PATH (a
+    scratch PATH's first pi is the classifier stand-in, FAKES); fails naming the install command,
+    never skips."""
+    want = (ROOT / "pi-version").read_text().strip()
+    install = f"npm install -g --ignore-scripts @earendil-works/pi-coding-agent@{want}"
+    pi = shutil.which("pi", path=os.environ["PATH"])
+    assert pi, f"pi not on PATH; install Pi {want}: {install}"
+    got = subprocess.run([pi, "--version"], capture_output=True, text=True, check=False)
+    assert want in got.stdout + got.stderr, f"pi reports {got.stdout!r}, kit pins {want}: {install}"
+    return pi
+
+
+def pi_integration(world: Path) -> None:
+    """The Herdr stand-in's world WORLD (FAKE_HERDR) installing a Pi integration real Pi loads, a
+    Pi extension doing nothing (herdr.py, the file `integration`; its default is a stub no Pi
+    loads), for a scenario that runs real Pi on the argv herdr-spawn handed Herdr."""
+    (world / "integration").write_text(
+        "// HERDR_INTEGRATION_ID=pi\nexport default function () {}\n"
+    )
 
 
 @dataclass(frozen=True)
@@ -424,6 +447,67 @@ def tool_homes() -> dict[str, str]:
     }
 
 
+def held_at_stat(  # noqa: PLR0913  # the run, and where it holds
+    s: Scratch,
+    cmd: Sequence[str],
+    change: Callable[[], object],
+    *,
+    cwd: Path,
+    env: Mapping[str, str] | None = None,
+    prog: str = "stat",
+    when: str = '[ "$1" = -f ]',
+) -> Ran:
+    """CMD, a qc sandbox run (killed after 240 s), run in CWD with S's env and ENV, held where the
+    sandbox's proof runs `stat -f` (after setup, its masks up, before its repo and skill checks):
+    stat, first on S's PATH as a stand-in for the system's, holds on a FIFO handshake (event order,
+    no timing); CHANGE runs there, then the run goes on. Its exit, stdout and stderr, each its own
+    stream. Another hold point: PROG held instead, on its first call where WHEN, a shell test of
+    its arguments, is true. The kit tests' one such handshake: hold there, never a copy."""
+    real = shutil.which(prog, path="/usr/bin:/bin")
+    assert real is not None, f"no {prog} in /usr/bin or /bin to stand in front of"
+    hold, go, stub = s.bin / "qc-held", s.bin / "qc-go", s.bin / prog
+    os.mkfifo(hold)
+    os.mkfifo(go)
+    stub.unlink(missing_ok=True)
+    stub.write_text(
+        f'#!/bin/sh\nif [ -p "{hold}" ] && {when}; then\n'
+        f'  : > "{hold}"; cat "{go}" > /dev/null\nfi\nexec "{real}" "$@"\n'
+    )
+    stub.chmod(0o755)
+    afd = os.open(hold, os.O_RDONLY | os.O_NONBLOCK)
+    p = subprocess.Popen(
+        ["timeout", "-k", "5", "240", *cmd],  # noqa: S607
+        cwd=cwd,
+        env={**s.env, **(env or {})},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+    )
+    try:
+        held = False
+        while p.poll() is None:  # the stub's open and close of the FIFO: a hang-up here
+            if select.select([afd], [], [], 0.1)[0]:
+                held = True
+                break
+        assert held, f"the run was never held at its {prog}: {p.communicate()}"
+        change()
+        hold.unlink()
+        os.close(os.open(go, os.O_WRONLY))  # held until the stub opens it to read
+        out, err = p.communicate()
+    finally:
+        os.close(afd)
+        hold.unlink(missing_ok=True)
+        go.unlink(missing_ok=True)
+        stub.unlink()
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+    assert p.returncode not in (124, 137), f"'{' '.join(cmd)}' hung, killed: {out}{err}"
+    return Ran(p.returncode, out, err)
+
+
 def kit_locked(s: Scratch, at: Path) -> None:
     """AT, a scratch kit install's worktree, given what every kit install has, a pyproject.toml
     (no dependency) and its uv.lock (the real uv, offline), staged: what the lane start's
@@ -583,7 +667,7 @@ QUESTIONS = {
     ],
 }
 DIRECTOR = {"type": "session", "id": "synthetic-director", "cwd": "/synthetic/director"}
-MODEL_DOWN = "echo 'Error: 503 model openai/gpt-6.1-sol unreachable' >&2; exit 1"
+MODEL_DOWN = "echo 'Error: 503 model openai/gpt-6.3-astra unreachable' >&2; exit 1"
 WINDOW = 32768
 
 

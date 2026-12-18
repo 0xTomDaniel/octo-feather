@@ -32,8 +32,13 @@
       "pr": null
     },
     "acceptance-linear-key-qc": {
-      "status": "prior",
-      "pr": null
+      "status": "built",
+      "pr": 1727,
+      "record": "20261217T055524Z-8a7479dc",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/qc-escapes.sh"
+      ]
     },
     "acceptance-install-linear": {
       "status": "prior",

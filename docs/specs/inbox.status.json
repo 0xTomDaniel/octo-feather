@@ -1,95 +1,205 @@
 {
   "spec": "inbox.spec.html",
-  "accepted_commit": "3c504a590d92338746336ee07ad2d2f778c6c567",
+  "accepted_commit": "61daa5f6426fbe4fe3027d71541256dff11a4e72",
   "prior_at": "1fcbfc58103d743bf6d2476f40c035834b9011e3",
   "criteria": {
     "acceptance-inbox-lists": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055420Z-2d43b300",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_merge_ask.py"
+      ]
     },
     "acceptance-inbox-empty": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055420Z-74f32f31",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_question.py"
+      ]
     },
     "acceptance-ask-shown": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055420Z-bc93430c",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_merge_ask.py"
+      ]
     },
     "acceptance-answer-choice": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055421Z-0fb91021",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_merge_ask.py"
+      ]
     },
     "acceptance-answer-comment": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055421Z-5a9dd750",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_merge_ask.py"
+      ]
     },
     "acceptance-answer-unreached": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055421Z-a3961aec",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_merge_ask.py"
+      ]
     },
     "acceptance-answer-stale": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055421Z-ec7eec9d",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_stale.py"
+      ]
     },
     "acceptance-stale-not-listed": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055422Z-416bbc08",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_stale.py"
+      ]
     },
     "acceptance-answer-twice": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055422Z-88c5f6a8",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_merge_ask.py"
+      ]
     },
     "acceptance-ask-replaced": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055422Z-d3c3f836",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_stale.py"
+      ]
     },
     "acceptance-more-info": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055423Z-44246800",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_words.py"
+      ]
     },
     "acceptance-more-info-explained": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055423Z-914ec61a",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_words.py"
+      ]
     },
     "acceptance-words-read": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055423Z-db20c8f3",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_words.py"
+      ]
     },
     "acceptance-words-chat": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055424Z-385ad9bb",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_ruling.py"
+      ]
     },
     "acceptance-words-question": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055424Z-81eaaa3b",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_words.py"
+      ]
     },
     "acceptance-question-answered": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055424Z-de1e88ab",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_question.py"
+      ]
     },
     "acceptance-agent-refused": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055425Z-3c1c2495",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_question.py"
+      ]
     },
     "acceptance-review-link": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055425Z-863c52bd",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_review.py"
+      ]
     },
     "acceptance-director-question": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055425Z-d0c676ed",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_question.py"
+      ]
     },
     "acceptance-director-told": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055426Z-299d8354",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_merge_ask.py"
+      ]
     },
     "acceptance-notice-listed": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055426Z-77d40866",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_notice.py"
+      ]
     },
     "acceptance-notice-dismissed": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1680,
+      "record": "20261217T055426Z-c4a55825",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "tests": [
+        "tests/gate/kit/inbox_notice.py"
+      ]
     },
     "acceptance-telegram-push": {
       "status": "planned",

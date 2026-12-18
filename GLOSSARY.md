@@ -58,6 +58,10 @@ _Avoid_: Task, subtask
 The running state of one work item while its supervisor works on it: its record, its hand-off log, its workspace and its integration branch. A lane starts when a supervisor is put on a work item and closes when the result merges. One lane is one merge ask on one parent issue; its tickets are sub-issues. Kept as a separate word because it names that state, not the work item or the role.
 _Avoid_: Worklane, track
 
+**Pace line**:
+The share of the Claude account's weekly limit that may be used by a given moment of the week: it rises with the time through the week, from the head start at the weekly reset to the limit less the reserve at the next. A lane starts only while the use is under it.
+_Avoid_: Course, projection, budget
+
 **Tracer bullet**:
 A ticket that cuts a thin path through every layer of the work and ends on something that can be demoed through a public interface the product offers its users (its CLI, HTTP, UI, MCP or another public protocol), or the target's runnable script when it has none (ADR 0002). Every ticket is one.
 _Avoid_: Layer task, horizontal slice

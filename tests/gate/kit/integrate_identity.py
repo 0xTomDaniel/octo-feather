@@ -7,9 +7,10 @@ no user config (no system file, GIT_CONFIG_GLOBAL /dev/null) and no identity env
 unset: no identity anywhere, a worker branch w2 that merges cleanly: integrate exits 78 naming
 the commit identity, the four GIT_ env keys every role launch sets from the box onboarding file's
 [identity] table, and the command that sets it (scripts/pi-role --help, Commit identity); no
-conflict line, no gate tier, the lane as it was. conflict: the identity in the process env, as a
-role launch sets it, and lane and w1 both editing f: exit 1, `conflict: w1 in f`, the lane as it
-was and clean."""
+conflict line, no gate tier, the lane as it was. conflict (issue-lifecycle
+#acceptance-integrate-conflict): the identity in the process env, as a role launch sets it, worker
+w0 (cut from the lane) and w1 both editing f's one line: w0 integrates, exit 0; w1 then exits 1,
+`conflict: w1 in f`, the lane where it was after w0 and clean."""
 
 from __future__ import annotations
 
@@ -67,8 +68,14 @@ def unset(s: Scratch) -> None:
 
 def conflict(s: Scratch) -> None:
     repo, lane = world(s)
-    start = s.git(lane, "rev-parse", "HEAD")
     ident = {k: "t@example.com" if k.endswith("EMAIL") else "t" for k in IDENT_ENV}
+    w0 = s.root / "w0"
+    s.git(repo, "worktree", "add", "-q", "-b", "w0", str(w0), "gh7")
+    (w0 / "f").write_text("w0\n")
+    s.git(w0, "commit", "-qam", "w0")
+    s.run([kit("octo-feather-integrate"), "7", "w0"], cwd=repo, env=ident)
+    assert (lane / "f").read_text() == "w0\n", "w0 not integrated"
+    start = s.git(lane, "rev-parse", "HEAD")
     ran = s.run([kit("octo-feather-integrate"), "7", "w1"], cwd=repo, want=1, env=ident)
     assert re.search(r"^conflict: w1 in f$", ran.err, re.MULTILINE), ran.err
     assert "identity" not in ran.err, ran.err

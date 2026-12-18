@@ -30,7 +30,9 @@ workspace an agent is in, {workspace_id, label, tab_count}, as octo-feather-star
 (else workspace_not_found on stderr, exit 1, as does a close of it);
 `agent start NAME --pane P -- ARGS` starts Pi NAME there, taking input the seconds
 in the file `ready_after` later (0 without one), then reading the state in the file `start-status`
-(idle without one). Until then Herdr reads it `unknown`, and from
+(idle without one), ARGS kept whole in its agent's `argv` (the argv Herdr runs Pi on, which its
+`log` line, words joined by spaces, cannot give back), for a test that starts the real Pi as Herdr
+would (spawn_skills.py). Until then Herdr reads it `unknown`, and from
 IDLE_FALLBACK s after its start `idle` (Herdr 0.9.5's screen fallback; why that is not ready:
 herdr-comms SKILL.md, Spawn an agent). Pi reports itself only when ARGS load Herdr's Pi
 integration (`--extension F`, F a file holding what `integration install pi` writes now): once it
@@ -98,7 +100,17 @@ from pathlib import Path
 
 IDLE_FALLBACK = 0.3  # s: Herdr 0.9.5 reads a booting Pi idle after about 5 s; scaled down
 # the world's own, never shown
-HIDDEN = ("ready_at", "started_at", "reports", "session", "label", "env", "shell_pid", "pi_pid")
+HIDDEN = (
+    "ready_at",
+    "started_at",
+    "reports",
+    "session",
+    "label",
+    "env",
+    "shell_pid",
+    "pi_pid",
+    "argv",
+)
 INTEGRATION = "// installed by herdr\n// HERDR_INTEGRATION_ID=pi\n"  # the file Herdr writes
 
 
@@ -346,6 +358,7 @@ class World:
         g["reports"] = reports
         pi = a[a.index("--") :] if "--" in a else []
         g["session"] = opts(pi, "--session-id")[0] if opts(pi, "--session-id") else "s"
+        g["argv"] = pi[1:]
         self.save()
         return 0
 

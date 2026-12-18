@@ -35,13 +35,16 @@ slot_grace_seconds = 60
 slot_bound_seconds = 1200
 # usage_reserve: the share of the Claude account's weekly limit the lane start keeps back; lane_limit: the box's
 # working lanes at most, a lane whose supervisor is parked taking no place (#1667). What reads them and what each
-# means (working and parked): octo-feather-lane --help (start); issue-lifecycle #lanes-start.
+# means (working and parked): octo-feather-lane --help (start); issue-lifecycle #lanes-start. These two and
+# usage_brake_off_until (below) are the kit's defaults only: the box's own values go in its settings file,
+# ${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml, read over them with no commit (#1682; its template and setup
+# step: box.template.toml, whose commented values match these).
 # lane_limit 10: the owner's stopgap (#1664, 2026-12-10), raised from 7 while parked lanes still took a place.
 usage_reserve = 0.1
 lane_limit = 10
 # usage_brake_off_until: the owner's dated switch-off of the lane start's usage refusal; what it means and what reads
 # it: octo-feather-lane --help (start); issue-lifecycle #lanes-start. Owner ruling 2026-12-04 (#1450, #1456): the
-# account's weekly reset.
+# account's weekly reset. The kit's default only, as the two above: a box switches it in its box.toml.
 usage_brake_off_until = "2026-12-13T12:00:00Z"
 # parity_pass_period_days, parity_pass_wall_seconds, parity_pass_cpu_seconds: the post-merge parity pass (#1363;
 # quality #acceptance-parity-pass-due, #acceptance-parity-pass-capped; what each means: octo-feather-lane --help,
@@ -58,11 +61,11 @@ parity_pass_cpu_seconds = 7200
 # wall beside back-to-back full gates (3559 s beside lanes' fast runs, 1343 s on a quiet box, about 3000 s CPU each
 # time); about 1.2x the worst.
 map_full_wall_seconds = 6000
-# memory_wait_seconds: how long an agent spawn or a heavy run waits for the memory it needs before it is refused (#1621;
-# what reads it and the order with the heavy slot: octo-feather-scratch --help, Memory admission). Long enough for a
-# kit full gate running beside it to end and free its memory: the box's full gates (state dir check-runs.jsonl,
-# 2026-12-08, the last 73 kit full gates over 60 s) took 832 s in the median, 997 s at p90; and below
-# slot_bound_seconds, so a wait under a held heavy slot ends, refused and named, within the slot queue's bound.
+# memory_wait_seconds: the bound on an agent spawn's or a heavy run's wait for the memory it needs (#1621, #1796; what
+# happens past it, what reads it and the order with the heavy slot: octo-feather-scratch --help, Memory admission).
+# Long enough for a kit full gate running beside it to end and free its memory: the box's full gates (state dir
+# check-runs.jsonl, 2026-12-08, the last 73 kit full gates over 60 s) took 832 s in the median, 997 s at p90; and
+# below slot_bound_seconds, so a wait under a held heavy slot reaches its bound within the slot queue's bound.
 memory_wait_seconds = 1000
 # agent_start_seconds: a new agent scope's start window (#1621; what it does: octo-feather-scratch --help, Memory
 # admission).
@@ -89,11 +92,14 @@ shaper = 300
 # (need, Memory need). Each the largest peak measured on the factory's 8-vCPU, 16 GB box plus the 25% margin, never a
 # round guess: evidence/2026-12-08-gh1611-role-memory.md. gate-fast and gate-select (#1624; which gate run is
 # which: octo-feather-gate --help, kind): the same rule over this box's kit gate runs of each, the fast tier's and the
-# item selections' that run no static recipe: evidence/2026-12-08-gh1624-gate-select-memory.md.
+# item selections' that run no static recipe: evidence/2026-12-08-gh1624-gate-select-memory.md. integrate-wrap
+# (#1710; octo-feather-integrate's own run, its gate a run of its own): the same rule over the box's one integrate
+# measured without its gate: evidence/2026-12-11-gh1710-integrate-wrap-memory.md.
 [memory_need]
 run = 6288829440
 gate-fast = 5872778240
 gate-select = 1478282240
+integrate-wrap = 379084800
 worker = 637224960
 supervisor = 1862164480
 director = 725411840
