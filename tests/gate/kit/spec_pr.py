@@ -352,7 +352,7 @@ def owner_range(s: Scratch) -> None:
     t.accept(spec, "a-flow", "spec:a-flow:p::" + spec, c, acc("acc1", V1))
     overlaps(s)
     r = t.run(1, "--notes", str(t.notes))
-    oks(r.out, DRY[:-1])
+    oks(r.out, DRY[:-2])  # refused at commit, before anchors
     said = f"commit: refused: check-owner-field: {writer[:12]} readme: "
     assert any(x.startswith(said) for x in r.out.splitlines()), r.out
     assert "refs/heads/spec/a-flow" not in t.on_origin(), t.on_origin()
