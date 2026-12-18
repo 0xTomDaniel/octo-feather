@@ -24,7 +24,7 @@ import json
 import re
 
 from lane_review_resolution import PR, ST, Lane, build
-from testkit import ROOT, Scratch, main, tool_homes
+from testkit import ROOT, Ran, Scratch, main, tool_homes
 
 HEADING = (
     "Roles run off default while the lane ran (roles #role-overlay; shown only: the check passes "
@@ -50,6 +50,11 @@ def cut(text: str) -> tuple[list[str], str]:
     while j < len(ls) and ls[j].startswith("- "):
         j += 1
     return ls[i + 1 : j], "\n".join(ls[: i - 1] + ls[j:])
+
+
+def streams(r: Ran, failed: int) -> tuple[str, str]:
+    """R's (stream with the block, other): a failing ask's stderr, a passing one's stdout."""
+    return (r.err, r.out) if failed else (r.out, r.err)
 
 
 def named(block: list[str], want: list[str], refused: str) -> None:
@@ -117,10 +122,8 @@ def overlay_merge_ask(s: Scratch) -> None:
         off = lane.lane(want_exit, "merge-ask", str(PR), *ST)
         f.unlink()
         cr.unlink()
-        # a failing ask: the block on stderr, nothing on stdout; a passing one: on stdout
-        swap = (lambda r: (r.err, r.out)) if want_exit else (lambda r: (r.out, r.err))
-        block, rest = cut(swap(off)[0])
-        assert (rest, swap(off)[1]) == swap(plain), "the ask differs beyond the block"
+        block, rest = cut(streams(off, want_exit)[0])
+        assert (rest, streams(off, want_exit)[1]) == streams(plain, want_exit), "differs"
         named(block, want, refused)
 
     lane.setpr(h["h2"], "")
