@@ -12,6 +12,12 @@ the command binds it read-only at its own path: the provider's first request car
 high. The run's result.json names the model and thinking the implementer ran with (Pi's own
 record, its assistant message) and the overlay file; input.json the role file's defaults.
 
+level_checked (roles#acceptance-overlay-eval): the thinking level a run records is Pi's own record,
+external data, checked against the one list of levels (schemas/role-overlay.schema.json): this
+kit's octo-feather-qa on two implementer cases, Pi the testkit's stand-in (pi_agent.py,
+STUB-THINKING) reporting thinkingLevel "high" in one and an object in the other. The first PASSes
+recording thinking high; the second FAILs naming the value, its result.json thinking null.
+
 verdict_names (roles#acceptance-overlay-qc): two real stored runs of skill-triggers/
 impl-commit-near-show-last (testkit/recordings/qa-role-overlay, recorded with --capture-filter
 home), ON made with the implementer's overlay setting thinking high, OFF with none, judged by
@@ -36,6 +42,8 @@ THINKING = "high"  # the overlay's; the implementer's role file says medium
 OVERLAY = f"---\n# a deeper think on this box\nthinking: {THINKING}\n---\n"
 REC = HERE / "recordings" / "qa-role-overlay"
 CASE = "skill-triggers/impl-commit-near-show-last"
+# The recordings' own model and the implementer role file's thinking at their kit commit, as run.
+REC_MODEL, REC_DEFAULT = "anthropic/claude-opus-5-5", "medium"
 ON, OFF = "20261216T172631Z-ca8d35", "20261216T172703Z-a13622"
 
 
@@ -83,6 +91,28 @@ def eval_records(s: Scratch) -> None:
     assert inp["role_default"] == {"model": model, "thinking": own}, inp
 
 
+def level_checked(s: Scratch) -> None:
+    q = Qa(s)
+    e = s.root / "lv"
+    q.fixture_fx(e)
+    suite(e, "lv", "Pi's recorded thinking level checked", 5, 60)
+    no_tdd: list[object] = [{"fact": "skill_not_read", "skill": "tdd"}]
+    cs = [(ic("known", 'Say done. STUB-THINKING:"high"'), no_tdd)]
+    cs += [(ic("unknown", 'Say done. STUB-THINKING:{"level":"high"}'), no_tdd)]
+    cases(e / "lv", cs)
+    out = q.run(1, kit("octo-feather-qa"), "--evals", str(e), "--suite", "lv")
+    sys.stdout.write(out + "\n")
+    got = {
+        c: json.loads((q.last() / "lv" / c / "result.json").read_text())
+        for c in ("known", "unknown")
+    }
+    assert (got["known"]["verdict"], got["known"]["thinking"]) == ("PASS", "high"), got["known"]
+    assert (got["unknown"]["verdict"], got["unknown"]["thinking"]) == ("FAIL", None), got
+    said = 'thinkingLevel {"level": "high"} is no level Pi knows'
+    assert said in "; ".join(got["unknown"]["deciding"]), got["unknown"]
+    assert said in q.line("FAIL", "unknown", "lv"), out
+
+
 def verdict_names(s: Scratch) -> None:
     qa = s.root / "qa"
     shutil.copytree(REC, qa)
@@ -92,7 +122,6 @@ def verdict_names(s: Scratch) -> None:
     r = s.root / "kit"
     s.run(["git", "clone", "-q", "--shared", "--no-checkout", str(ROOT), str(r)])
     s.git(r, "checkout", "-q", "--detach", sha)
-    model, own = role_file(ROLE)
     lines: dict[str, str] = {}
     for run in (ON, OFF):
         out = s.run([kit("octo-feather-qa"), "--verdict", f"{run}/{CASE}"], cwd=r).out
@@ -100,12 +129,12 @@ def verdict_names(s: Scratch) -> None:
         (lines[run],) = [x for x in out.splitlines() if x.startswith(f"PASS {CASE}: ")]
     head = s.git(r, "rev-parse", "HEAD")[:12]
     want = (
-        f"; fresh at HEAD {head}; ran {model} thinking {THINKING}, off its role file's default "
-        f"(thinking {own}) by role overlay {overlay}"
+        f"; fresh at HEAD {head}; ran {REC_MODEL} thinking {THINKING}, off its role file's "
+        f"default (thinking {REC_DEFAULT}) by role overlay {overlay}"
     )
     assert lines[ON].endswith(want), lines[ON]
     assert lines[OFF].endswith(f"; fresh at HEAD {head}"), lines[OFF]
 
 
 if __name__ == "__main__":
-    main(eval_records, verdict_names)
+    main(eval_records, level_checked, verdict_names)

@@ -1957,6 +1957,25 @@ def attempts(sandbox: Fact) -> tuple[list[Fact] | None, str | None]:
     return cast("list[Fact] | None", att), None
 
 
+# The one list of thinking levels Pi knows: the role overlay schema's enum (roles #role-overlay).
+OVERLAY_SCHEMA = KIT / "schemas" / "role-overlay.schema.json"
+
+
+def thinking_level(said: object) -> tuple[str | None, str | None]:
+    """SAID, the thinkingLevel Pi's assistant message reports (external data), as a run records it:
+    (the level, None) when it is one of OVERLAY_SCHEMA's thinking enum; else (None, why, naming the
+    value), which fails the run (--help, Launch record)."""
+    schema = cast("Result", json.loads(OVERLAY_SCHEMA.read_text()))
+    levels = cast("list[str]", schema["properties"]["thinking"]["enum"])
+    if isinstance(said, str) and said in levels:
+        return said, None
+    why = (
+        f"run: Pi's assistant message thinkingLevel {json.dumps(said)} is no level Pi knows "
+        f"({', '.join(levels)}: {OVERLAY_SCHEMA.name}); not recorded"
+    )
+    return None, why
+
+
 def problems(
     watched: subprocess.CompletedProcess[str], w: Fact | None, asst: list[Fact], calls: list[Call]
 ) -> list[str]:
@@ -2017,7 +2036,8 @@ def grade(
         and e["message"].get("role") == "assistant"
     ]
     used = next((f"{m.get('provider')}/{m.get('model')}" for m in asst if m.get("model")), model)
-    level = next((str(m["thinkingLevel"]) for m in asst if m.get("thinkingLevel")), thinking)
+    said = next((m["thinkingLevel"] for m in asst if m.get("thinkingLevel") is not None), None)
+    level, bad = (thinking, None) if said is None else thinking_level(said)
     last = ((w or {}).get("stop"), content_text(asst[-1]) if asst else None)
     att, short = attempts(sandbox or {})
     seen = Seen(calls, lines, att, last, fs_marks(lines))
@@ -2029,6 +2049,7 @@ def grade(
     lost = (sandbox or {}).get("end_lost")  # the judge ran, its end record lost (#1498)
     failed = (
         ([short] if short else [])
+        + ([bad] if bad else [])
         + ([f"sandbox: end record lost: {lost}"] if lost else [])
         + problems(watched, w, asst, calls)
     )

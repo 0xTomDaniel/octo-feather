@@ -55,7 +55,9 @@ and result.json `role_overlay` {file, sets: each value it sets}, null when it se
 the file is bound read-only at its own path (octo-feather-qc sandboxed, binds; its env keeps XDG_CONFIG_HOME and HOME), so
 the role's launch inside merges it as any launch does. result.json `model` and `thinking` are the ones the role ran
 with: the session's own record, its first assistant message's provider/model and thinkingLevel; with no assistant
-message, the launch's (--model, else the overlay's, else the role file's).
+message, the launch's (--model, else the overlay's, else the role file's). A thinkingLevel that is no level of the
+role overlay schema's thinking enum (schemas/role-overlay.schema.json) is not recorded (thinking null) and FAILs the
+run, naming the value.
 Each case's result.json (and its entry in summary.json `cases`) also holds `runs` (one entry per run: run, dir,
 verdict, deciding, model, thinking, role_overlay, seconds, stop, tool_calls, `usage`: the summed usage Pi reported on the run's assistant
 message_end events, input, output, cache_read, cache_write, total tokens and cost_usd (null when Pi reported no
