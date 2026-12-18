@@ -125,7 +125,7 @@ def read_as_text(s: Scratch) -> None:
     assert flag(args, "--thinking") == "off", args
     assert re.search(rf"thinking off\b.*{re.escape(str(f))}", err), err
     pi_role = [str(ROOT / "scripts" / "pi-role"), "--json", str(ROOT / "agents" / f"{role}.md")]
-    bad = (("null: rejected\ntools: bad", "'null'"), ("thinking: yes", "thinking 'yes'"))
+    bad = (("null: rejected\ntools: bad", "key 'null'"), ("thinking: yes", "thinking 'yes'"))
     for text, named in bad:
         f.write_text(f"---\n{text}\n---\n")
         ran = s.run(pi_role, want=1, cwd=s.root / "cwd")  # refused (#1768), nothing launched
