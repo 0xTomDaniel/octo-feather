@@ -16,6 +16,8 @@ supplies; none there: exit 2 naming it. Else one bash call (`ls`), then:
                   STUB-NOCRED, STUB-TAMPER, STUB-REPOS, STUB-SYNC, STUB-OVERFLOW pick them)
   STUB-STEPS:J    a scripted run, J a JSON list of [kind, arg] (comments at its loop)
   STUB-DECL-*     the final message a declaration case grades
+  STUB-THINKING:J each assistant message's thinkingLevel the JSON value J (Pi's own record of the
+                  level it ran at; J any JSON, so a value Pi never sends stands in too)
 Each assistant message carries usage: 100 input and 10*k output tokens, cost 0.001.
 
 Print mode (-p with no --mode and no -e: a headless role's text reply, as the reflector's run by
@@ -241,6 +243,7 @@ if "-p" in a and "--mode" not in a and "-e" not in a:  # print mode (docstring)
 prompt = a[a.index("-p") + 1]
 tdd = next((x + "/SKILL.md" for x in a if x.endswith("/tdd")), None)  # None: role lacks tdd
 run_k = int((re.search(r"/qa-[0-9a-f]+-[0-9]+r([0-9]+)-", str(Path.cwd())) or [0, "1"])[1])
+level = re.search(r"STUB-THINKING:(\S+)", prompt)  # each assistant message's thinkingLevel
 
 
 def die(msg: str) -> NoReturn:
@@ -278,6 +281,8 @@ def out(e: dict[str, object]) -> None:
             "totalTokens": 100 + 10 * run_k,
             "cost": {"total": 0.001},
         }
+        if level:
+            m["thinkingLevel"] = json.loads(level[1])
     sys.stdout.write(json.dumps(e) + "\n")
     sys.stdout.flush()
     ready()

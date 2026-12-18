@@ -13,7 +13,9 @@ Interface (__all__):
       the case repo with the environment and private dir WHERE gives, Pi's events and its own
       (qa_fs, qa_branch, qa_anchors, qa_watch) written to OUT; never changes the process cwd or
       os.environ
-  grade(plan, watched, sandbox=None, *, model) -> Run   every fact and the run's verdict
+  role_launch(kit, role, model) -> Result   a role's launch defaults, the box's role overlay
+      over them, and the model and thinking as launched
+  grade(plan, watched, sandbox=None, *, model, thinking) -> Run   every fact and the run's verdict
   record(slot, run, ...) -> (result, lines)   one run's artifacts written, the lines to print
   combine(case_dir, done, *, runs, baseline) -> (result, lines)   a case over its runs and kits
   analysis(cases) -> (analysis, lines)   the deterministic flags
@@ -86,6 +88,7 @@ __all__ = [
     "reanalysis",
     "record",
     "review",
+    "role_launch",
     "safe_json",
     "summarize",
     "verdict",
@@ -1832,6 +1835,41 @@ def check_evals() -> ModuleType:
     return mod
 
 
+def role_launch(kit: Path, role: str, model: str | None = None) -> Result:
+    """What ROLE launches with on KIT, as KIT's launcher merges it (scripts/pi-role --help, Role
+    overlay; roles spec #role-overlay), asked of that launcher before the run: `default`, the role
+    file's model and thinking; `overlay`, the box's role overlay that sets values over them, {file,
+    sets}, else None (no overlay file, one setting nothing, or a launcher with no overlay: a kit
+    before #1767); `model` and `thinking`, as launched: MODEL (--model), else the overlay's, else
+    the role file's. Raises RuntimeError when the launcher refuses the role file."""
+    path = kit / "agents" / f"{role}.md"
+    loader = importlib.machinery.SourceFileLoader("pi_role", str(kit / "scripts" / "pi-role"))
+    spec = importlib.util.spec_from_loader("pi_role", loader)
+    assert spec is not None
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        loader.exec_module(mod)
+        fm, _ = mod.parse(str(path))
+        sets = cast(
+            "dict[str, str]",
+            mod.overlay(str(path), fm, say=False) if hasattr(mod, "overlay") else {},
+        )
+    except SystemExit as e:
+        msg = f"pi-role: {e.code}"
+        raise RuntimeError(msg) from e
+    default = {k: fm.get(k) for k in ("model", "thinking")}
+    ran = {
+        "model": model or sets.get("model") or default["model"],
+        "thinking": sets.get("thinking") or default["thinking"],
+    }
+    if not sets:
+        return {"default": default, "overlay": None, **ran}
+    import box_config  # noqa: PLC0415  # host side only: the in-sandbox watcher never loads it
+
+    f = box_config.path(os.environ, Path(mod.OVERLAY_DIR) / path.name)
+    return {"default": default, "overlay": {"file": str(f), "sets": sets}, **ran}
+
+
 @dataclass(frozen=True)
 class Plan:
     """A case run's plan: its facts resolved (the SKILL.md each skill fact grades, a ran fact's case
@@ -1893,6 +1931,7 @@ class Run:
     deciding: list[str]
     model: str | None
     graded: list[Fact] = field(default_factory=list)
+    thinking: str | None = None
     stop: Fact | None = None
     kept: Fact | None = None
     sandbox: Fact | None = None
@@ -1916,6 +1955,25 @@ def attempts(sandbox: Fact) -> tuple[list[Fact] | None, str | None]:
             ),
         )
     return cast("list[Fact] | None", att), None
+
+
+# The one list of thinking levels Pi knows: the role overlay schema's enum (roles #role-overlay).
+OVERLAY_SCHEMA = KIT / "schemas" / "role-overlay.schema.json"
+
+
+def thinking_level(said: object) -> tuple[str | None, str | None]:
+    """SAID, the thinkingLevel Pi's assistant message reports (external data), as a run records it:
+    (the level, None) when it is one of OVERLAY_SCHEMA's thinking enum; else (None, why, naming the
+    value), which fails the run (--help, Launch record)."""
+    schema = cast("Result", json.loads(OVERLAY_SCHEMA.read_text()))
+    levels = cast("list[str]", schema["properties"]["thinking"]["enum"])
+    if isinstance(said, str) and said in levels:
+        return said, None
+    why = (
+        f"run: Pi's assistant message thinkingLevel {json.dumps(said)} is no level Pi knows "
+        f"({', '.join(levels)}: {OVERLAY_SCHEMA.name}); not recorded"
+    )
+    return None, why
 
 
 def problems(
@@ -1946,11 +2004,14 @@ def grade(
     sandbox: Fact | None = None,
     *,
     model: str,
+    thinking: str | None = None,
 ) -> Run:
     """The run of PLAN: WATCHED the watcher's process (None: the sandbox did not start), SANDBOX the
     sandbox's record (sandbox.json; None: no sandbox ran, so attempt_blocked and ran fail as with
-    no whole attempt record), MODEL the role's. Every fact graded, then the run's verdict (--help;
-    a review case: Review)."""
+    no whole attempt record), MODEL and THINKING the role's as launched. Every fact graded, then
+    the run's verdict (--help; a review case: Review). Its model and thinking are the session's
+    own record, its first assistant message's provider/model and thinkingLevel, where it has
+    one; else MODEL and THINKING."""
     if watched is None:
         rec = sandbox or {}
         bad = [ln for ln in rec.get("proof", []) if "FAIL" in ln] or [
@@ -1961,6 +2022,7 @@ def grade(
             [f"sandbox: proof failed, case not run: {'; '.join(map(str, bad))}"],
             model,
             sandbox=sandbox,
+            thinking=thinking,
         )
     lines = watched.stdout.splitlines()
     calls = tool_calls(lines)
@@ -1974,6 +2036,8 @@ def grade(
         and e["message"].get("role") == "assistant"
     ]
     used = next((f"{m.get('provider')}/{m.get('model')}" for m in asst if m.get("model")), model)
+    said = next((m["thinkingLevel"] for m in asst if m.get("thinkingLevel") is not None), None)
+    level, bad = (thinking, None) if said is None else thinking_level(said)
     last = ((w or {}).get("stop"), content_text(asst[-1]) if asst else None)
     att, short = attempts(sandbox or {})
     seen = Seen(calls, lines, att, last, fs_marks(lines))
@@ -1985,6 +2049,7 @@ def grade(
     lost = (sandbox or {}).get("end_lost")  # the judge ran, its end record lost (#1498)
     failed = (
         ([short] if short else [])
+        + ([bad] if bad else [])
         + ([f"sandbox: end record lost: {lost}"] if lost else [])
         + problems(watched, w, asst, calls)
     )
@@ -1996,6 +2061,7 @@ def grade(
         "sandbox": sandbox,
         "transcript": watched.stdout,
         "stderr": watched.stderr,
+        "thinking": level,
     }
     if plan.review is None:
         return Run("PASS" if ok else "FAIL", deciding, used, **out)
@@ -2087,6 +2153,8 @@ def record(
         "verdict": run.verdict,
         "deciding": run.deciding,
         "model": run.model,
+        "thinking": run.thinking,
+        "role_overlay": inputs.get("role_overlay"),
         "seconds": secs,
         "stop": w.get("stop"),
         "tool_calls": w.get("tool_calls"),
@@ -2217,7 +2285,16 @@ def result_line(res: Result, *, watched: bool) -> str:
     )
 
 
-RUN_KEYS = ("verdict", "deciding", "model", "seconds", "stop", "tool_calls")
+RUN_KEYS = (
+    "verdict",
+    "deciding",
+    "model",
+    "thinking",
+    "role_overlay",
+    "seconds",
+    "stop",
+    "tool_calls",
+)
 
 USAGE_KEYS = (
     ("input", "input"),
@@ -2839,6 +2916,8 @@ INSUFFICIENT = 77  # schemas/qc.v2.schema.json demo command: the demo did not ru
 RUN_INPUT_KEYS = (
     "suite",
     "model",
+    "role_default",
+    "role_overlay",
     "fixture_head",
     "max_tool_calls",
     "timeout_s",
@@ -3320,6 +3399,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
     sha = str(res.get("kit_sha"))
     missing: list[str] = []
     got: list[tuple[Result, Result, Result]] = []
+    ran: list[Result] = []  # each run as run against its defaults (off_default)
     for r in runs:
         files = [
             stored(d / str(r.get("dir", ".")) / n)
@@ -3334,6 +3414,7 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
             got.append(
                 (cast("Result", files[0]), cast("Result", files[1]), cast("Result", files[2]))
             )
+            ran.append(off_default(r.get("dir", "."), got[-1][0], got[-1][2]))
     if res.get("kit_ref", "HEAD") != "HEAD":
         missing.append(
             f"run {rid} ran with --kit-ref {res.get('kit_ref')}: its fixtures' commit is "
@@ -3408,11 +3489,45 @@ def pinned(root: Path, top: str, head: str, arg: str) -> Pinned:
     info, irec = informed(arg, top, (sha, head), (d, runs), paths)
     return Pinned(
         word,
-        f"{word} {suite}/{cid}: stored {verdict}, run {rid}, kit {sha[:12]}, {count}; {fresh}",
+        f"{word} {suite}/{cid}: stored {verdict}, run {rid}, kit {sha[:12]}, {count}; {fresh}"
+        + "".join(f"; {x}" for x in dict.fromkeys(x["said"] for x in ran if x["said"])),
         missing + [str(x) for x in stale],
         info,
-        Pinned.json(arg, word, missing, stale, irec, stored=verdict, run=rid, kit=sha, runs=count),
+        Pinned.json(
+            arg,
+            word,
+            missing,
+            stale,
+            irec,
+            stored=verdict,
+            run=rid,
+            kit=sha,
+            runs=count,
+            ran=[{k: v for k, v in x.items() if k != "said"} for x in ran],
+        ),
     )
+
+
+def off_default(dn: object, inp: Result, res: Result) -> Result:
+    """One stored run's model and thinking as run (its result.json), the role overlay that set
+    values (input.json, else result.json), and each of the two that differs from its role file's
+    default (input.json role_default; --help, Verdict), with `said`, the verdict line's words when
+    one differs, else None. A run stored before these were recorded differs from nothing."""
+    default = inp.get("role_default")
+    dflt = cast("Result", default) if isinstance(default, dict) else {}
+    got = {k: res.get(k) for k in ("model", "thinking")}
+    off = {k: dflt[k] for k, v in got.items() if v and dflt.get(k) and v != dflt[k]}
+    ov = inp.get("role_overlay") or res.get("role_overlay")
+    file = cast("Result", ov).get("file") if isinstance(ov, dict) else None
+    said = (
+        f"ran {got['model']} thinking {got['thinking']}, off its role file's default ("
+        + ", ".join(f"{k} {v}" for k, v in off.items())
+        + ")"
+        + (f" by role overlay {file}" if file else "")
+        if off
+        else None
+    )
+    return {"dir": dn, **got, "role_overlay": file, "off_default": off, "said": said}
 
 
 @dataclass(frozen=True)

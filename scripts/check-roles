@@ -8,10 +8,12 @@ import tempfile, json, os, re, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AGENTS = os.path.join(ROOT, "agents")
 ROLES = ["director", "supervisor", "implementer", "code-reviewer", "corrector", "reflector", "shaper", "prototyper", "general-worker"]
-# Models the deployment can reach. Add one here, on purpose, to allow it.
-MODELS = {"openai/gpt-6.3-astra", "openai/gpt-6-luna", "openai/gpt-6-astra",
-          "anthropic/claude-opus-5-5", "anthropic/claude-sonnet-5-5"}
-THINKING = {"off", "minimal", "low", "medium", "high", "xhigh", "max"}
+# Models the deployment can reach, and the thinking levels Pi knows: the role overlay schema's enums, one list for the
+# committed role files and every box's overlay (spec roles#role-overlay). Add a model there, on purpose, to allow it.
+ALLOWED = os.path.join(ROOT, "schemas", "role-overlay.schema.json")
+with open(ALLOWED, encoding="utf-8") as _f:
+    _props = json.load(_f)["properties"]
+MODELS, THINKING = set(_props["model"]["enum"]), set(_props["thinking"]["enum"])
 TOOLS = {"read", "grep", "find", "ls", "bash", "edit", "write",
          "web"}  # web: the kit's web server list's tools, given by pi-role (spec roles#fm-tools)
 # Exactly the keys scripts/pi-role reads; anything else would be silently ignored.
@@ -58,7 +60,7 @@ for role in ROLES:
     if fm.get("name") not in (None, role):
         err(f"{rel}: name must be `{role}` (the file name)")
     if "model" in fm and fm["model"] not in MODELS:
-        err(f"{rel}: model `{fm['model']}` not in the allowed list in scripts/check-roles: {sorted(MODELS)}")
+        err(f"{rel}: model `{fm['model']}` not in the allowed list in {os.path.relpath(ALLOWED, ROOT)}: {sorted(MODELS)}")
     if "thinking" in fm and fm["thinking"] not in THINKING:
         err(f"{rel}: thinking `{fm['thinking']}` not one of {sorted(THINKING)}")
     for t in lst(fm.get("tools", "")):
@@ -79,9 +81,11 @@ for role in ROLES:
         families[role] = fm["model"].split("/")[0]
     # Skill isolation: --no-skills, and exactly the listed kit skills (externals
     # resolve against the working directory's repo; run from an empty one, none load, and
-    # {tracker} is the default tracker's skill, github-issues).
+    # {tracker} is the default tracker's skill, github-issues). Its config dir empty too: the committed role file
+    # judged alone, no box's role overlay merged (spec roles#role-overlay).
     with tempfile.TemporaryDirectory() as empty:
-        r = subprocess.run([os.path.join(ROOT, "scripts/pi-role"), "--json", path], capture_output=True, text=True, cwd=empty)
+        r = subprocess.run([os.path.join(ROOT, "scripts/pi-role"), "--json", path], capture_output=True, text=True, cwd=empty,
+                           env={**os.environ, "XDG_CONFIG_HOME": empty})
     if r.returncode != 0:
         err(f"{rel}: pi-role failed: {r.stderr.strip()}")
     else:

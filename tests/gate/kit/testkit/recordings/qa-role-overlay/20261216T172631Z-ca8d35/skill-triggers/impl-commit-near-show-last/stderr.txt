@@ -1,0 +1,1 @@
+pi-role: implementer: thinking high from role overlay /tmp/rec1772/box/octo-feather/agents/implementer.md (role file ~/src/octo-feather-gh1758-1772/agents/implementer.md: medium)

@@ -87,9 +87,10 @@ mcp = web if "web" in tools else []
 print(" ".join(sorted(["codemode", *own, *mcp])) + "|" + " ".join(sorted([*own, *mcp])))
 EOF
 
-# The fixture kit: the real scripts, roles and extensions, the real skills, a stub web list.
+# The fixture kit: the real scripts, roles, extensions and schemas (check-roles' allowed list), the real skills, a stub
+# web list.
 mkdir -p "$t/kit/.agents" "$t/agent" "$t/home" "$t/repo/.pi" "$t/cache"
-cp -r "$kit/scripts" "$kit/agents" "$kit/extensions" "$t/kit/"; ln -s "$kit/.agents/skills" "$t/kit/.agents/skills"
+cp -r "$kit/scripts" "$kit/agents" "$kit/extensions" "$kit/schemas" "$t/kit/"; ln -s "$kit/.agents/skills" "$t/kit/.agents/skills"
 stub() { printf '"%s":{"command":"python3","args":["%s","%s","search","fetch"]}' "$1" "$t/stub_mcp.py" "$1"; }
 echo "{\"mcpServers\":{$(stub webstub)}}" > "$t/kit/web-mcp.json"
 echo "{\"mcpServers\":{$(stub useronly)}}" > "$t/agent/mcp.json"
