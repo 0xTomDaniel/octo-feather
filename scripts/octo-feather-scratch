@@ -34,9 +34,9 @@ run's end whatever the exit, and the ones a killed run left removed by the next 
   octo-feather-scratch run [--own] KIND [--] CMD [ARG...]
       Sweeps (as sweep), then refuses (exit 75, the `need KIND` report on stderr, CMD never run)
       when the free space is below KIND's need; then, unless inside a run (--own: even there),
-      waits for KIND's memory need in arrival order, refused past the bound unless it could fit
-      once earlier holders end (Memory admission; exit 75, CMD never run); then runs CMD with
-      TMPDIR a new root of its own (its name and length: Files)
+      waits for KIND's memory need in arrival order with backfill, refused past the bound unless
+      it could fit once earlier holders end (Memory admission; exit 75, CMD never run); then runs
+      CMD with TMPDIR a new root of its own (its name and length: Files)
       (also in OCTO_FEATHER_SCRATCH_ROOT: a nested run sees it is inside one, and KIND in
       OCTO_FEATHER_SCRATCH_KIND: a command that runs itself under its own root sees it is there),
       records the run's peak (Space) and removes that root when CMD ends, green, red, or by SIGTERM,
@@ -187,14 +187,23 @@ holding what it grew to; one with no role written (adopted by a kit before #1621
 need's reckoning names each reserving scope and start and its state, and the agent scopes past
 their window or with no role written. One at a time (#1796): each check and its record are one step
 under ADMISSION_LOCK (scratch-admission.lock in the state dir, flock), the record (a JSON file in
-ADMISSION, scratch-admission/ there: what, need, pid, arrival, admitted, unit or pane) written from
-the start's first check, so two starts at once never both take the room one fits (a record, as no
-cgroup holds a start before its scope, nor any while it waits). In arrival order: a start is
-admitted only when the room left once the needs of the starts waiting ahead of it are held covers
-its need, so a later, smaller start never takes the room of an earlier one (the reckoning's room
-line names them); a waiter whose need could not fit once the reserving holders end (its need above
-MemAvailable plus their memory.current) holds no room. A record goes with its start: refused, its
-run's end, its process gone, an agent spawn's start window past. Short, the start waits, checking
+ADMISSION, scratch-admission/ there: what, need, pid, arrival, admitted, unit or pane, passed)
+written from the start's first check, so two starts at once never both take the room one fits (a
+record, as no cgroup holds a start before its scope, nor any while it waits). In arrival order, with
+backfill (owner ruling 2026-12-18 #1810, #1814): a start is admitted when its need fits in the room,
+the least of the room now and the room then, each a memory less the needs of the starts waiting
+ahead of it that fit in it, by arrival (those would start in it). Now: the available memory (each
+such waiter would start at its next check). Then: what is available once the current reserving
+holders end, MemAvailable plus their memory.current, less what each start admitted past those
+waiters (its arrival after the first's) still reserves, as it holds on. So a later, smaller start is
+admitted past an earlier waiter that cannot fit yet only when it fits now and every waiter ahead
+still fits once the holders end: no waiter starts later for it, and a stream of small arrivals never
+starves a large one. The reckoning's room line names both and the waiters held; need's verdict names
+an admission by backfill and the waiters it passes; each start admitted past waiters is named
+backfilled past them on its reservation's line (its record's passed). A waiter whose need could not
+fit once the reserving holders end (its need above MemAvailable plus their memory.current) holds no
+room. A record goes with its start: refused, its run's end, its process gone, an agent spawn's
+start window past. Short, the start waits, checking
 every POLL (5) s; past memory_wait_seconds of gate-budget.toml (its comment: why its value) it
 waits on while it could fit once the reserving holders end, else is refused: exit 75 before the
 agent or CMD starts, stderr naming the need and its source, the available memory and its
@@ -1141,6 +1150,7 @@ class Held:
     what: str
     need: int
     state: str  # run, starting, past its start window, or no role written
+    arrived: int = 0  # its start's arrival (its admission record's), 0 with none
 
     @property
     def reserved(self) -> int:
@@ -1210,6 +1220,7 @@ class Admission:
     unit: str = ""  # a run's scope, once it holds CMD
     pane: str = ""  # an agent spawn's pane
     agent: bool = False  # an agent spawn's: it lives its start window, its process gone
+    passed: str = ""  # the waiters it was admitted past (backfill), named
 
     @property
     def path(self) -> Path:
@@ -1219,7 +1230,7 @@ class Admission:
         """Written whole (renamed into place); the caller holds ADMISSION_LOCK."""
         self.d.mkdir(parents=True, exist_ok=True)
         m = {k: getattr(self, k) for k in ("what", "need", "pid", "arrived", "admitted")}
-        m |= {"unit": self.unit, "pane": self.pane, "agent": self.agent}
+        m |= {"unit": self.unit, "pane": self.pane, "agent": self.agent, "passed": self.passed}
         tmp = self.d / f".{self.path.name}.tmp"
         tmp.write_text(json.dumps(m))
         tmp.replace(self.path)
@@ -1259,9 +1270,10 @@ def admissions(d: Path, window: int, *, prune: bool) -> list[Admission]:
             what, unit, pane = (str(m[k]) for k in ("what", "unit", "pane"))
             need, pid, arrived = (int(cast("int", m[k])) for k in ("need", "pid", "arrived"))
             at, agent = float(cast("float", m["admitted"])), m["agent"] is True
+            passed = str(m.get("passed", ""))  # none in a record written before #1814
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue  # a record being renamed into place, or not one: no reservation
-        a = Admission(what, need, pid, arrived, d, at, unit, pane, agent)
+        a = Admission(what, need, pid, arrived, d, at, unit, pane, agent, passed)
         if a.live(window):
             out.append(a)
         elif prune:
@@ -1272,19 +1284,24 @@ def admissions(d: Path, window: int, *, prune: bool) -> list[Admission]:
 def pending(
     scopes: list[Held], window: int, me: Admission | None
 ) -> tuple[list[Held], list[Admission]]:
-    """The admitted starts no scope among SCOPES reserves for yet (a scope reserving nothing, as
-    an agent's before adopt writes its role, holds none), each reserving its whole need, and the
+    """SCOPES, each with its start's arrival and the waiters it passed (its admission record's),
+    then the admitted starts no scope among them reserves for yet (a scope reserving nothing, as
+    an agent's before adopt writes its role, holds none), each reserving its whole need; and the
     starts waiting ahead of ME (every one, with none), by arrival (Memory admission)."""
-    units = {h.cg.path.rsplit("/", 1)[-1] for h in scopes if h.need}
-    panes = {m[1] for u in units if (m := AGENT_PANE.fullmatch(u))}
-    held: list[Held] = []
+    units = {h.cg.path.rsplit("/", 1)[-1]: i for i, h in enumerate(scopes) if h.need}
+    panes = {m[1]: i for u, i in units.items() if (m := AGENT_PANE.fullmatch(u))}
+    held = list(scopes)
     ahead: list[Admission] = []
     for a in admissions(state_dir() / ADMISSION, window, prune=me is not None):
+        past = f"; backfilled past {a.passed}" if a.passed else ""
         if a.admitted:
-            if a.unit in units or (a.agent and a.pane in panes):
-                continue  # its scope reserves it (kit_scopes)
-            state = "admitted: reserves its need until a scope reserves it"
-            held.append(Held(Cgroup(str(a.path), 0, leaf=True), a.what, a.need, state))
+            i = units.get(a.unit, panes.get(a.pane) if a.agent else None)
+            if i is not None:  # its scope reserves it (kit_scopes)
+                held[i] = replace(held[i], state=held[i].state + past, arrived=a.arrived)
+                continue
+            state = f"admitted: reserves its need until a scope reserves it{past}"
+            cg = Cgroup(str(a.path), 0, leaf=True)
+            held.append(Held(cg, a.what, a.need, state, a.arrived))
         elif me is None or (a.arrived, a.pid) < (me.arrived, me.pid):
             ahead.append(a)
     return held, ahead
@@ -1338,24 +1355,53 @@ class Check:
         """The waiters ahead whose need is held: each that could fit once holders end."""
         return [a for a in self.ahead if self.fits(a.need)]
 
+    def left(self, memory: int) -> int:
+        """MEMORY less the needs of the waiters ahead that fit in it, by arrival: what those
+        waiters leave of it, each starting in it."""
+        for a in self.held_ahead:
+            memory -= a.need if a.need <= memory else 0
+        return memory
+
+    @property
+    def then(self) -> int:
+        """The memory once the reserving holders end, for the waiters ahead: the kernel's
+        available memory and what each holds now, less what each start admitted past them (its
+        arrival after the first's) reserves, as it holds on."""
+        q = self.held_ahead
+        first = q[0].arrived if q else 0
+        stays = [h for h in self.held if h.need and q and h.arrived > first]
+        ends = [h for h in self.held if h.need and h not in stays]
+        return self.kernel + sum(h.cg.current for h in ends) - sum(h.reserved for h in stays)
+
     @property
     def room(self) -> int:
-        """The available memory less the needs held for the waiters ahead."""
-        return self.available - sum(a.need for a in self.held_ahead)
+        """What a start may take now (backfill): the least of what the waiters ahead leave of
+        the available memory and of the memory then, so none that fits in either starts later."""
+        if not self.held_ahead:
+            return self.available
+        return min(self.left(self.available), self.left(self.then))
 
     @property
     def ok(self) -> bool:
         return not self.bad and 0 < self.need <= self.room
+
+    def passed(self) -> str:
+        """The waiters ahead an admission now passes, named, '' with none."""
+        return "; ".join(a.what for a in self.ahead) if self.ok else ""
 
     def queue(self) -> list[str]:
         """The needs held for the waiters ahead, by arrival, when any."""
         q = self.held_ahead
         if not q:
             return []
-        held = readable(self.available - self.room)
+        held = readable(sum(a.need for a in q))
+        now, then = readable(self.left(self.available)), readable(self.left(self.then))
         head = (
-            f"room: {readable(self.room)}, {held} held for {len(q)} start{'s' * (len(q) != 1)}"
-            " waiting ahead, in arrival order:"
+            f"room: {readable(self.room)}, the least of {now} now and {then} then (each less the"
+            " needs of the waiters ahead that fit in it, by arrival: now the available"
+            f" {readable(self.available)}, then {readable(self.then)} once the reserving holders"
+            f" end, the starts admitted past them held); {held} held for {len(q)}"
+            f" start{'s' * (len(q) != 1)} waiting ahead, in arrival order:"
         )
         return [head] + [
             f"  {readable(a.need):>9}  {a.what}, waiting since {utc(a.arrived / 1e9)}" for a in q
@@ -1402,6 +1448,13 @@ class Check:
 
     def report(self, what: str) -> list[str]:
         """The reckoning, and whether WHAT would start now; the holders when not."""
+        if self.ok and self.ahead:
+            n = len(self.ahead)
+            now = (
+                f"admitted by backfill: the room covers the need, past {n}"
+                f" start{'s' * (n != 1)} waiting ahead ({self.passed()}); {what} would start now"
+            )
+            return [*self.reckoning(), now]
         if self.ok:
             now = f"admitted: the available memory covers the need; {what} would start now"
             return [*self.reckoning(), now]
@@ -1445,8 +1498,8 @@ def check(need: int, source: str, me: Admission | None = None) -> Check:
         if c.leaf and not any(c.path == p or c.path.startswith(f"{p}/") for p in mine)
     ]
     others.sort(key=lambda c: -c.current)
-    admitted, ahead = pending(held, window, me)
-    return Check(need, source, kernel, where, held + admitted, others, ahead=ahead)
+    held, ahead = pending(held, window, me)
+    return Check(need, source, kernel, where, held, others, ahead=ahead)
 
 
 def director() -> tuple[str, str]:
@@ -1557,7 +1610,7 @@ class Waiter:
         with admission_lock():
             c = check(self.me.need, source, self.me)
             if c.ok:
-                self.me = replace(self.me, admitted=time.time())
+                self.me = replace(self.me, admitted=time.time(), passed=c.passed())
             if not c.bad:
                 self.me.write()
         return c
@@ -1585,10 +1638,10 @@ def admit(
     what: str, need: tuple[int, str], stop: Callable[[], int] = lambda: 0, pane: str | None = None
 ) -> int:
     """WHAT (an agent spawn's with PANE), needing NEED (bytes and source), admitted (0) in arrival
-    order once the room the reservations and the waiters ahead leave covers it, its record then
-    its reservation (ADMITTED); waiting past the gate-budget.toml bound only while it could fit
-    once earlier holders end, else 75 (SHORT), the check and the holders on stderr; or 69 with no
-    need or bound to check against, or 128+N on signal N (STOP's)."""
+    order with backfill once the room the reservations and the waiters ahead leave covers it, its
+    record then its reservation (ADMITTED); waiting past the gate-budget.toml bound only while it
+    could fit once earlier holders end, else 75 (SHORT), the check and the holders on stderr; or
+    69 with no need or bound to check against, or 128+N on signal N (STOP's)."""
     n, source = need
     bound, bad = budget(MEMORY_WAIT)
     if not n or bad:
