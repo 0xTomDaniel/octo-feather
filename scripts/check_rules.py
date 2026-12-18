@@ -64,9 +64,9 @@ Interface:
         code 0. ROOT with no docs/specs/index.spec.html: the out line `anchors: does not apply:
         no docs/specs/index.spec.html`, code 0. Hand-written: lychee 0.24.2 (Apache-2.0 OR MIT,
         the maintained link checker with fragment checks) checks URL links' fragments against
-        ids and headings, never prose citations (`spec #<anchor>`, `<slug>#<anchor>`) nor Spec Chat's
-        data-anchor attributes and the index's map; the anchors are read by the kit's one reader,
-        scripts/spec_anchors.py.
+        ids and headings, never prose citations (`spec #<anchor>`, `<slug>#<anchor>`) nor Spec
+        Chat's data-anchor attributes and the index's map; the anchors are read by the kit's one
+        reader, scripts/spec_anchors.py.
     check_home_paths(root, tracked) -> Report
         No absolute home path (/home/<user>/ or /Users/<user>/; #237, owner rulings 2026-10-27
         and 2026-11-19: paths that resolve on any box) in a tracked file, outside its exemptions,
