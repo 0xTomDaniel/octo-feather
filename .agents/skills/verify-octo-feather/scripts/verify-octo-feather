@@ -8229,8 +8229,8 @@ def drive_scratch_roots(f: Feature) -> None:
                           rf"the largest of 1 gate run with a memory peak in the last 7 days: started \S+ in {re.escape(str(sc))}, "
                           r"exit 143; line 1 of \S+|the seeded default for a run, gate-budget.toml \[memory_need\] run; no gate "
                           r"run with a memory peak in \S+)\)$", c.out, re.MULTILINE)
-            and re.search(MEMORY_CHECK + r"(admitted: .* a gate run would start now|short: .* a gate run would wait up to \d+ s "
-                          r"\(gate-budget.toml memory_wait_seconds\), then refuse)$", c.out, re.MULTILINE)
+            and re.search(MEMORY_CHECK + r"(admitted: .* a gate run would start now|short: .* a gate run would wait "
+                          + WOULD_WAIT + ")$", c.out, re.MULTILINE)
             and c.out.endswith("enough: the free space covers the need\n"))
     # A selected gate run's memory need (#1624): no gate-select line in the drive's peaks, its own seed.
     f.run("need-select", "octo-feather-scratch", "need", "gate-select")
@@ -8240,7 +8240,7 @@ def drive_scratch_roots(f: Feature) -> None:
                           r"gate-budget.toml \[memory_need\] gate-select; no gate-select run with a memory peak in \S+\)$",
                           c.out, re.MULTILINE)
             and re.search(MEMORY_CHECK + r"(admitted: .* a gate-select run would start now|short: .* a gate-select run "
-                          r"would wait up to \d+ s \(gate-budget.toml memory_wait_seconds\), then refuse)$", c.out, re.MULTILINE))
+                          r"would wait " + WOULD_WAIT + ")$", c.out, re.MULTILINE))
     # An agent role's memory need (#1611): its class's seeded default, then a recorded agent line's peak.
     peaks = sc / "state" / "octo-feather" / "scratch-peaks.jsonl"
     f.run("need-role", "octo-feather-scratch", "need", "--role", "implementer")
@@ -8329,15 +8329,19 @@ def drive_scratch_roots(f: Feature) -> None:
 
 # The memory check's reckoning line (octo-feather-scratch --help, Memory admission), then its reservations.
 MEMORY_CHECK = (r"available: -?[0-9.]+ [KMG]?B = MemAvailable \(/proc/meminfo\) [0-9.]+ [KMG]?B - [0-9.]+ [KMG]?B reserved by \d+ "
-                r"kit scopes? starting or running \(each max\(0, its need - its memory\.current\)\):?\n(  .*\n)*")
+                r"kit scopes? starting or running \(each max\(0, its need - its memory\.current\)\):?\n(  .*\n)*"
+                r"(room: .* waiting ahead, in arrival order:\n(  .*\n)*)?")
+# need's line on how a short start would wait (#1796; the rule: octo-feather-scratch --help, Memory admission).
+WOULD_WAIT = (r"(up to \d+ s \(gate-budget.toml memory_wait_seconds\), then refuse|in arrival order \(gate-budget.toml "
+              r"memory_wait_seconds \d+ s: past it, the director told, on: it could fit once earlier holders end\))")
 
 
 def drive_admission(f: Feature, sc: Path) -> None:
     """Memory admission (#1621): a probe run whose recorded memory peak no box holds, started in a plain scope of the
     user's systemd manager (inside no run: the drive itself runs under `run verify`), from a copy of the kit's command
     whose gate-budget.toml waits 2 s: it waits, is refused, exit 75, its command never run, naming its need and source,
-    the available memory and its reckoning and the holders; its one notice logged in the state dir (no director pane in
-    the drive's state: not told, named)."""
+    the available memory and its reckoning and the holders; its wait, its two notices (MemAvailable under its need, its
+    refusal: #1796) and its end logged in the state dir (no director pane in the drive's state: not told, named)."""
     k = sc / "kit"
     assets = k / ".agents" / "skills" / "herdr-comms" / "assets"
     assets.mkdir(parents=True)
@@ -8362,16 +8366,22 @@ def drive_admission(f: Feature, sc: Path) -> None:
     log = state / "scratch-memory.log"
     f.obs("admit-refused", "log", log.read_text() if log.is_file() else "")
     f.check("admit-refused", lambda c: c.code == 75
-            and re.search(r"^octo-feather-scratch: a probe run in \S+ \(pid \d+\): waits for memory, up to 2 s "
-                          r"\(gate-budget.toml memory_wait_seconds\)$", c.err, re.MULTILINE)
+            and re.search(r"^octo-feather-scratch: a probe run in \S+ \(pid \d+\): waits for memory in arrival order "
+                          r"\(gate-budget.toml memory_wait_seconds 2 s: past it, the director told, on while it could fit "
+                          r"once earlier holders end, else refused\)$", c.err, re.MULTILINE)
             and "a probe run in " in c.err and "refused after 2 s: its memory need exceeds the available memory; not "
             "started" in c.err
             and re.search(r"^memory: 1310720\.0 GB for a probe run in .* \(memory peak 1048576\.0 GB \+ 25% margin; .*; "
                           rf"line {line} of \S+\)\n" + MEMORY_CHECK + r"short: [0-9.]+ GB more available memory needed\n"
                           r"(holders, the kit's scopes by memory\.current:|holders: no kit scope)", c.err, re.MULTILINE)
             and "the largest other cgroups by memory.current (of /sys/fs/cgroup):" in c.err
-            and re.fullmatch(r"\S+Z memory: octo-feather-scratch: a probe run in \S+ \(pid \d+\) waits for memory, up "
-                             r"to 2 s, then is refused: need 1310720\.0 GB .*\(not told: no director pane: .*\)\n"
+            and re.fullmatch(r"\S+Z memory: octo-feather-scratch: a probe run in \S+ \(pid \d+\) waits for memory, in "
+                             r"arrival order: need 1310720\.0 GB .*\(not told: its cause, MemAvailable under the need, told "
+                             r"next\)\n"
+                             r"\S+Z memory: octo-feather-scratch: lane \S+, MemAvailable under the need: a probe run in \S+ "
+                             r"\(pid \d+\) waits for memory: .*\(not told: no director pane: .*\)\n"
+                             r"\S+Z memory: octo-feather-scratch: lane \S+, refused: a probe run in \S+ \(pid \d+\) refused "
+                             r"after 2 s: .*\(not told: no director pane: .*\)\n"
                              r"\S+Z memory: octo-feather-scratch: a probe run in \S+ \(pid \d+\) ended its wait: refused after "
                              r"[2-9]s\n", c.o["log"]))
 
