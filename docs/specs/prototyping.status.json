@@ -36,8 +36,8 @@
     "acceptance-spec-pr-artifacts": {
       "status": "built",
       "pr": 1475,
-      "record": "20261218T135411Z-eaa9db6b",
-      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
+      "record": "20261218T160713Z-2f02b7cd",
+      "commit": "ecb1ab71a190aa1686ef4934628e19d86cab3349",
       "tests": [
         "tests/gate/kit/owner_field.py",
         "tests/gate/kit/spec_pr.py"
@@ -109,8 +109,8 @@
     "acceptance-disposable-findings": {
       "status": "built",
       "pr": 1447,
-      "record": "20261218T141143Z-004e4102",
-      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
+      "record": "20261218T162023Z-678503c6",
+      "commit": "ecb1ab71a190aa1686ef4934628e19d86cab3349",
       "tests": []
     },
     "acceptance-disposable-outside": {
@@ -125,8 +125,8 @@
     "acceptance-findings-in-spec": {
       "status": "built",
       "pr": 1447,
-      "record": "20261218T135315Z-04ac2d68",
-      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
+      "record": "20261218T160614Z-4c97b3af",
+      "commit": "ecb1ab71a190aa1686ef4934628e19d86cab3349",
       "tests": [
         "tests/qa-ran-prototype.sh"
       ]
@@ -152,22 +152,22 @@
     "acceptance-shaper-discovery": {
       "status": "built",
       "pr": 1447,
-      "record": "20261218T141139Z-ab4ff6e7",
-      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
+      "record": "20261218T162020Z-4f65015c",
+      "commit": "ecb1ab71a190aa1686ef4934628e19d86cab3349",
       "tests": []
     },
     "acceptance-shaper-quiet": {
       "status": "built",
       "pr": 1447,
-      "record": "20261218T141141Z-5f43c808",
-      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
+      "record": "20261218T162021Z-df1d05ba",
+      "commit": "ecb1ab71a190aa1686ef4934628e19d86cab3349",
       "tests": []
     },
     "acceptance-build-context": {
       "status": "built",
       "pr": 1475,
-      "record": "20261218T135412Z-4db46502",
-      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
+      "record": "20261218T160713Z-ba6bde07",
+      "commit": "ecb1ab71a190aa1686ef4934628e19d86cab3349",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
