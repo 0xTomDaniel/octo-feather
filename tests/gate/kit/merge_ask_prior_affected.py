@@ -31,9 +31,9 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from lane_merge_tier import GIT_ENV as TIER_ENV
-from lane_merge_tier import RealCase, block
 from testkit import Scratch, kit, main
+from testkit.merge_tier import GIT_ENV as TIER_ENV
+from testkit.merge_tier import RealCase, block
 
 if TYPE_CHECKING:
     from testkit import Ran

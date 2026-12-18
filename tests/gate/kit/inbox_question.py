@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import cast
@@ -100,6 +101,16 @@ def inbox_empty(s: Scratch) -> None:
     w = World(s)
     legacy = {"at": AT, "kind": "gate", "gate": "merge", "event": "asked", "answer": ""}
     (w.lanes / "gh98.handoffs.jsonl").write_text(json.dumps(legacy) + "\n")
+    r = w.inbox("list")
+    assert r.out == EMPTY, r.out
+    assert s.gh.log() == [], s.gh.log()
+
+
+def inbox_empty_no_state(s: Scratch) -> None:
+    """inbox#acceptance-inbox-empty on a factory whose state directory is not there yet (no lane
+    started, nothing raised): `list` says nothing needs the owner, reading no forge."""
+    w = World(s)
+    shutil.rmtree(s.root / "xdg")
     r = w.inbox("list")
     assert r.out == EMPTY, r.out
     assert s.gh.log() == [], s.gh.log()
@@ -210,4 +221,11 @@ def agent_refused(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(inbox_empty, director_question, question_answered, comment_refused, agent_refused)
+    main(
+        inbox_empty,
+        inbox_empty_no_state,
+        director_question,
+        question_answered,
+        comment_refused,
+        agent_refused,
+    )

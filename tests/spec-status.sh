@@ -153,7 +153,7 @@ line() { grep -nF -- "$1" <<<"$out" | head -1 | cut -d: -f1; }
 list --since "$base" docs/specs; want 0 "calls listing" "3 calls (1 weakens, 1 adds, 1 clarifies; 1 denied)." \
   "weakens DENIED (2026-10-22T10:00:00Z: keep it): docs/specs/demo.spec.html, lane gh63, role supervisor" \
   "   why: why-what-weak" "   evidence: ev-what-add" "   anchors: acceptance-a" "   criteria: acceptance-a" \
-  "Weakens or removes a criterion (flagged; a notice in the owner's inbox at once): 1"
+  "Weakens or removes a criterion (flagged; an ask in the owner's inbox at once, unless it links the owner's ruling): 1"
 grep -qF old-call <<<"$out" && fail "a call at the base was listed: $out"
 grep -qF "more than three" <<<"$out" && fail "three calls printed the more-than-three line: $out"
 prev=0; for w in "Weakens or removes" what-weak "Adds scope" what-add "Clarifies or adds detail" what-clar; do

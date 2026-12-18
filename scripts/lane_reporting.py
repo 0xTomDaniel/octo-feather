@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from typing import cast
 
+import inbox
 import merge_ask
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import MalformedLineError, lane_logs, read_log
@@ -266,9 +267,12 @@ def herdr_agents() -> list[dict]:
 
 
 def pending_gates(lines: list[dict]) -> list[tuple[str, object]]:
-    """Each pending owner gate (spec comms #report-owner-queue), with its asked time."""
+    """Each pending owner gate of the hand-written gate lines (spec comms #report-owner-queue), with its asked time;
+    an inbox ask's lines (with an ask id) are the inbox's (ReportSources.owner_asks)."""
     latest: dict[str, dict] = {}
     for d in lines:
+        if "ask" in d:
+            continue   # an inbox ask's line
         if d.get("kind") == "gate" and isinstance(d.get("gate"), str) and d.get("event") in ("asked", "answered"):
             latest[d["gate"]] = d
     return [(g, d.get("at")) for g, d in latest.items() if d["event"] == "asked"]
@@ -416,10 +420,17 @@ class ReportSources:
         self.repo_heads: dict[str, set[str]] = {}   # each open lane's repository: its lanes' PR commits
         self.ledger, self.ledger_why = self.load(state / self.LEDGER)
         self.trend, self.trend_why = self.load(state / self.TREND)
+        self.asks, asks_unread = inbox.asks()   # the owner's inbox (scripts/inbox.py): its open asks are owner gates
+        unread += [f"inbox: {n}" for n in asks_unread]
         if self.ledger:   # a cost neither dollars nor null (unknown) makes the line unreadable
             rows, bad = self.ledger
             odd = [i for i, d in rows if d.get("cost_usd", "") is not None and not self.dollars(d.get("cost_usd", ""))]
             self.ledger = [r for r in rows if r[0] not in odd], sorted(bad + odd)
+
+    def owner_asks(self, lane: str) -> list[tuple[str, object]]:
+        """LANE's open inbox asks, each an owner gate pending while open (spec comms #report-owner-queue): its gate and
+        when raised; a notice waits for nothing, so is none."""
+        return [(a.gate, a.fields.raised_at) for a in self.asks if a.lane == lane and a.state == "open" and a.gate != "notice"]
 
     @staticmethod
     def dollars(c: object) -> bool:
@@ -652,7 +663,7 @@ def report_lane(rec_path: Path, agents: list[dict] | None, herdr_why: str | None
         try:
             lines, bad = read_log(log)
             rounds = f"  review rounds: {sum(1 for d in lines if d.get('kind') == 'review')}"
-            pending = pending_gates(lines)
+            pending = pending_gates(lines) + src.owner_asks(name)
             out += [f"  waits: owner gate {g} asked {stamp(at, now)}" for g, at in pending]
             queue += [(name, g, at) for g, at in pending]
             if bad:
@@ -767,6 +778,11 @@ then per lane:
     waits: waiting_on "<value>", last hand-off <last_handoff_at>
     waits: worker <name> <pane> working          per agent other than the supervisor in state working
     waits: owner gate <gate> asked <at>
+                                                 each pending owner gate (spec comms #report-owner-queue):
+                                                 each open ask of the owner's inbox that is no notice
+                                                 (octo-feather-inbox --help; its gate, asked when raised),
+                                                 and each hand-written gate line pair without an ask id
+                                                 whose last event is asked
     waits: check <name> <status> on head <12 hex>
     review rounds: <N>                           the hand-off log's `"kind": "review"` lines
     spend: $<dollars> over <N> calls of known cost, <M> calls of unknown cost

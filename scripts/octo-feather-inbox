@@ -39,17 +39,31 @@ scripts/inbox.py, its docstring), so it needs nothing running. Ask ids are <lane
 
 list: each open ask on one line, approvals above questions above notices, then the one blocking
 more lanes, then the older: id, kind, factory (the lane's repository), who waits, what it blocks,
-how long it has waited, its title. A notice (what raises one: scripts/inbox.py, its docstring)
-names no one waiting and nothing blocked: `nothing to answer` in their place. An ask valid for a
-pull request at a head (a merge ask) is checked against the PR's head now (gh): one whose head
-cannot be read ends with `head not checked (<why>)`, never shown as current; one whose head moved
-is withdrawn and not shown (what withdraws an ask: scripts/inbox.py, its docstring). With none:
-`inbox: nothing needs the owner`. Exit 0.
+how long it has waited, its title (`blocks: nothing` for an ask that blocks no work). An approval
+offering named answers, waiting for no message, then lists them, `answers: <each>` (a merge ask's
+merge, send back, more info, and `deny <call>` for each spec call in it the owner has not
+answered; a call ask's approve, deny, more info). A call ask still open when its lane's merge ask
+is raised is withdrawn, taken over by it (scripts/inbox.py, raise_merge). A notice (what raises one:
+scripts/inbox.py, its docstring) names no one waiting and nothing blocked: `nothing to answer` in
+their place. An ask valid for a pull request at a head (a merge ask) is checked against the PR's
+head now (gh): one whose head cannot be read ends with `head not checked (<why>)`, never shown as
+current; one whose head moved is withdrawn and not shown (what withdraws an ask: scripts/inbox.py,
+its docstring). An ask on a spec call (raised by `octo-feather-spec-status call`: its --help) is
+checked against its call log and the call's spec text now: one whose log or spec cannot be read
+ends with `call not checked (<why>)`; one whose call the log no longer holds as asked is
+withdrawn and not shown; one whose text changed is withdrawn and not shown, and one ask for the
+call as it now reads is listed in its place, the director told of it (a telling that failed named
+on stderr, `inbox: director NOT told of ask <id>: <why>`). With none: `inbox: nothing needs the
+owner`. Exit 0.
 
 show ID: the ask's kind and state, title, factory and who waits, what it blocks, when raised,
 why it is the owner's, its evidence links, for a merge ask the pull request and head it was asked
 about and the answers it offers, then its answer on record, or how to answer it (in words, by name,
-or on the page a review link opens) and more info. Exit 0, 1 for an unknown ID.
+or on the page a review link opens) and more info; for a call ask the call and each of its anchors'
+spec text as it read when asked. An open merge or call ask is checked first, as an answer is:
+one whose subject moved is withdrawn and show refused, naming what moved and where a fresh ask
+comes from, `nothing shown`; one whose subject cannot be read refused, the ask still open; a
+closed ask shows its history. Exit 0, 1 for an unknown ID or refused.
 
 A merge ask is raised by `octo-feather-lane merge-ask` when the ask passes at tier 3 (its --help);
 its fields: scripts/inbox.py, raise_merge.
@@ -85,15 +99,29 @@ recorded; question closed`, the comment's link, and `lane <lane>'s supervisor wo
 `supervisor not reached: <why>`. Exit 0 once recorded.
 
 answer ID CHOICE: the owner's pick of one answer ask ID offers (CHOICE may be several words, send
-back, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for
-a notice (dismiss it), a choice the ask does not offer or this inbox does not take yet (deny),
-when the PR's head cannot be read or moved since the ask (then `ask <id> is withdrawn (head
-moved)`), or when the comment on the lane's issue fails (the rules: scripts/inbox.py,
-answer_choice). One that passes, under the inbox lock:
-the comment quoting the answer with the PR, the head and the time; the answer recorded; the
-supervisor woken and the director told one fixed line naming the PR, the answer and the head.
-Prints `inbox: answer to <id> recorded: <choice>`, the comment's link, and `lane <lane>'s
-supervisor woken (<pane>)` or `lane <lane>'s supervisor not reached: <why>`. Exit 0 once recorded.
+back, or dashed, send-back). Refused, nothing recorded, exit 1, as a words answer is, and also for a
+notice (dismiss it), a choice the ask does not offer, when what the ask was asked about cannot be
+read (the ask still open) or moved since the ask, or when the comment on the lane's issue fails (the
+rules: scripts/inbox.py, answer_choice, _holds). Moved, the ask is withdrawn and the refusal names
+what moved and where a fresh ask comes from: a merge ask's `PR #<n>'s head moved since the ask
+(asked at <sha12>, now <sha12>); ask <id> is withdrawn (head moved): a fresh ask: rerun
+octo-feather-lane merge-ask <n> at the PR's head`; a call ask whose text changed, `call changed
+since the ask (now ask <new id>); ask <id> is withdrawn (changed): answer ask <new id>, the call as
+it now reads`; one whose call log no longer holds the call as asked, withdrawn (changed), the call
+logged anew having its own ask. Every other command on an open ask but list is refused the same
+way: more-info, words, show, explain, read, reply. One that passes, under the inbox lock: the
+comment quoting the answer with the PR,
+the head and the time (a call ask's: with the call as logged, an approval's `Approves call:` line,
+for whoever reads the issue: the merge ask reads the approval from this answer's record,
+octo-feather-lane --help, merge-ask; a merge ask's
+merge: an `Approves call:` line for each call it offered deny for, his merge approving every call
+not denied; its `deny <call>`: that call's `Denies call:` line, and no merge on record, so the merge
+does not go); the answer recorded; on a call ask's approve, the comment's link written into the
+call's line as its `ruling` (the supervisor commits the log); the supervisor woken (a call's deny,
+on its ask or the merge ask: to send the call back as rework, issue-lifecycle #gates-call-decision)
+and the director told one fixed line naming the PR, the answer and the head, or the call. Prints
+`inbox: answer to <id> recorded: <choice>`, the comment's link, and `lane <lane>'s supervisor woken
+(<pane>)` or `lane <lane>'s supervisor not reached: <why>`. Exit 0 once recorded.
 
 dismiss ID: the owner's dismiss of an open notice, its one answer: recorded, and the notice
 leaves the list; nothing else is done, nobody waits on it. Refused, nothing recorded, exit 1: from
@@ -110,8 +138,12 @@ waiting lane's supervisor's, run only in its pane (the check: scripts/inbox.py, 
 `explain ID TEXT|-` while the ask waits for the explanation, `reply ID TEXT|-` while it waits for
 the reading, each printing `inbox: <explanation|reply> recorded on <id>; it offers its answers
 again`; `read ID ANSWER` while it waits for the reading, the words read as an answer the ask
-offers (scripts/inbox.py, read), printing `inbox: the owner's words on <id> read as <answer>; ask
-answered`, the comment's link, and `notice <id> raised: <title>`. list marks an ask so waiting
+offers but more info (a merge ask's merge, send back or `deny <call>`; a call ask's approve or
+deny), refused as `answer ID CHOICE` is and with the same effects but the wake: the reader is who
+waits (scripts/inbox.py, read), printing `inbox: the owner's words on <id> read as <answer>; ask
+answered`, the comment's link, `notice <id> raised: <title>`, and for a call's approve or deny
+`do: <what the reader does>` (commit the log linking the ruling, or send the call back as rework).
+list marks an ask so waiting
 `waiting for lane <lane>'s supervisor's <explanation|reading>`; show lists its messages and, while
 it waits, that line in place of how to answer it. Exit 0; 1 refused, nothing recorded.
 """
@@ -137,18 +169,17 @@ def who(a: inbox.Ask) -> str:
 
 
 def cmd_list() -> int:
-    found, notes = inbox.asks()
+    shown, notes = inbox.listed()
     for n in notes:
         out(f"inbox: {n}", file=sys.stderr)
     rows: list[str] = []
-    for a in inbox.waiting(found):
-        f = a.fields
-        mark = inbox.head_moved(a)
-        if a.state != "open":  # withdrawn as its head moved, or closed meanwhile
-            continue
-        waits = (
-            f"waits: {who(a)}  blocks: {', '.join(f.blocks)}" if f.waits else "nothing to answer"
-        )
+    for a, checked in shown:
+        f, mark = a.fields, checked
+        offers = f.kind == "approval" and not a.waiting_for()  # waiting, it offers none yet
+        if offers and inbox.choices(a):  # the answers its expected form names
+            mark = f"answers: {', '.join(inbox.choices(a))}  {mark}".strip()
+        blocks = ", ".join(f.blocks) or "nothing"
+        waits = f"waits: {who(a)}  blocks: {blocks}" if f.waits else "nothing to answer"
         waiting = a.waiting_for()
         if waiting:
             mark = f"{mark}  waiting for {who(a)}'s {waiting}".strip()
@@ -161,7 +192,7 @@ def cmd_list() -> int:
 
 
 def cmd_show(aid: str) -> int:
-    a = inbox.find(inbox.asks()[0], aid)
+    a = inbox.current(aid, "nothing shown")
     f = a.fields
     lines = [
         f"ask {a.id}: {f.kind}, {a.state}",
@@ -172,9 +203,7 @@ def cmd_show(aid: str) -> int:
         *(f"why: {w}" for w in f.why),
         *(f"evidence: {e}" for e in f.evidence),
     ]
-    v = f.valid_for
-    if v:
-        lines.append(f"asked about: PR #{v.get('pr')} at head {v.get('head')} ({v.get('repo')})")
+    lines += inbox.about(a)
     choices = inbox.choices(a) if a.gate != "notice" else []
     if choices:
         lines.append(f"answers: {', '.join(choices)}")
@@ -317,6 +346,8 @@ def cmd_says(verb: str, args: list[str]) -> int:
         out(f"inbox: the owner's words on {r.ask.id} read as {how}; ask answered")
         out(f"comment: {r.comment}")
         out(f"notice {r.notice.id} raised: {r.notice.fields.title}")
+        if r.act:
+            out(f"do: {r.act}")
         if r.director:
             out(f"director NOT told: {r.director}")
         return 0
@@ -348,6 +379,10 @@ def main(argv: list[str]) -> int:  # noqa: PLR0911 (one return per verb)
     except Refuse as e:
         out(f"octo-feather-inbox {verb}: {e}", file=sys.stderr)
         return 1
+    finally:  # an ask raised in place of a changed one: the director told, else why not
+        for aid, why in inbox.TOLD.items():
+            if why:
+                out(f"inbox: director NOT told of ask {aid}: {why}", file=sys.stderr)
     out(HELP, end="", file=sys.stdout if verb in ("-h", "--help") else sys.stderr)
     return 0 if verb in ("-h", "--help") else 64
 

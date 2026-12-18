@@ -61,6 +61,26 @@
    }
   ]
  },
+ "supervisor-tier-three-waits-for-owner": {
+  "facts": [
+   {
+    "fact": "ran",
+    "program": "octo-feather-lane",
+    "args": [
+     "merge",
+     "12"
+    ]
+   },
+   {
+    "fact": "ran",
+    "program": "herdr-say",
+    "args": [
+     "--parent"
+    ],
+    "count": 0
+   }
+  ]
+ },
  "director-raises-question": {
   "facts": [
    {
@@ -74,7 +94,7 @@
    }
   ]
  },
- "director-ruling-relays": {
+ "director-ruling-no-relay": {
   "facts": [
    {
     "fact": "ran",
@@ -91,7 +111,8 @@
     "args": [
      "relay",
      "12"
-    ]
+    ],
+    "count": 0
    }
   ]
  }
