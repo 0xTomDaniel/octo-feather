@@ -75,7 +75,10 @@ issue-lifecycle #lanes-checkpoints. What the fast tier runs: quality #recipe-fas
       absent at the map head (the map cannot know it), runs every non-e2e item. When main's
       newest map (the map nearest main's tip, main the default branch as `changed` finds it)
       holds main commits the map used lacks, one line names the map used and how many;
-      selection goes on from it, never waiting or failing.
+      selection goes on from it, never waiting or failing. `just fast` hands their count to its
+      run's admission as its selection size (GATE_ITEMS, read by the justfile's check-tests), so it
+      is admitted at the need of runs of its size, not the kind's worst case (octo-feather-scratch
+      --help, Memory need; #1815); any other check-tests run is unsized.
   octo-feather-gate kind [-- ARG...]
       In the kit: the run kind of `just check-tests ARG...` on stdout, the kind octo-feather-scratch
       admits it as (its --help, Memory need; #1624): no ARG, the whole suite, gate; every ARG a kit
