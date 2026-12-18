@@ -15,8 +15,8 @@
     "acceptance-family-guard": {
       "status": "built",
       "pr": 1728,
-      "record": "20261213T231607Z-2ab3d22a",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261218T111824Z-3c714786",
+      "commit": "d8bc987b037c752ef9ceebaa5a00d0069366e1f5",
       "tests": [
         "tests/gate-faults.sh"
       ]
@@ -24,8 +24,8 @@
     "acceptance-unknown-key": {
       "status": "built",
       "pr": 1728,
-      "record": "20261213T231607Z-a27cacbe",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261218T111824Z-93ff7e1c",
+      "commit": "d8bc987b037c752ef9ceebaa5a00d0069366e1f5",
       "tests": [
         "tests/gate-faults.sh"
       ]
@@ -33,8 +33,8 @@
     "acceptance-unresolved-skill": {
       "status": "built",
       "pr": 1728,
-      "record": "20261213T231608Z-6be13566",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261218T111824Z-e1fe3314",
+      "commit": "d8bc987b037c752ef9ceebaa5a00d0069366e1f5",
       "tests": [
         "tests/gate-faults.sh"
       ]
@@ -42,8 +42,8 @@
     "acceptance-unknown-model": {
       "status": "built",
       "pr": 1728,
-      "record": "20261213T231608Z-5bfb5043",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261218T111825Z-56e834c7",
+      "commit": "d8bc987b037c752ef9ceebaa5a00d0069366e1f5",
       "tests": [
         "tests/gate-faults.sh"
       ]
@@ -51,8 +51,8 @@
     "acceptance-no-skill-leak": {
       "status": "built",
       "pr": 1742,
-      "record": "20261217T055525Z-3d8249b4",
-      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "record": "20261218T111825Z-b2c5ce7d",
+      "commit": "d8bc987b037c752ef9ceebaa5a00d0069366e1f5",
       "tests": [
         "tests/gate/kit/spawn_skills.py"
       ]
@@ -82,8 +82,8 @@
     "acceptance-shaper-launch": {
       "status": "built",
       "pr": 531,
-      "record": "20261209T024114Z-d3a1fde1",
-      "commit": "587fed5d2501974c3652a91e521cc722c71c8785",
+      "record": "20261218T111826Z-115820e3",
+      "commit": "d8bc987b037c752ef9ceebaa5a00d0069366e1f5",
       "tests": [
         "tests/shape.sh"
       ]
@@ -208,8 +208,8 @@
     "acceptance-worker-in-lane": {
       "status": "built",
       "pr": 1742,
-      "record": "20261217T055526Z-42714091",
-      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "record": "20261218T111826Z-7de8cf5a",
+      "commit": "d8bc987b037c752ef9ceebaa5a00d0069366e1f5",
       "tests": [
         "tests/gate/kit/worker_in_lane.py"
       ]

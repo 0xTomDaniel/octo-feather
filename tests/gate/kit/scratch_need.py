@@ -25,10 +25,21 @@ gate line with a 4 MiB memory peak (a line with none passed over) makes `need ga
 it there (the median of 3, #1683), and two more of 4 MiB, a majority, make it 5.0 MB from the
 first of them, a code-reviewer's line aside; `need` with both or neither of KIND and --role is
 refused. Each `need` here exits 0, its start admitted now.
+sized (owner ruling 2026-12-18 #1810, #1815), over a stood-in kernel (scratch_admission.py kernel:
+800 MiB, no cgroup; the systemd stand-ins), so no live memory or scope is read: in a kit copy
+seeding [memory_need] gate-fast 5 MiB, with no peaks `need gate-fast --items 6` is that seed, named
+the kind's need; with gate-fast lines of sizes 6, 9, 200 and 300 items (memory peaks 4, 8, 16 and
+24 MiB) and one of no size (32 MiB, the kind's worst: its need 40.0 MB), bounds 6, 9, 200 and 300:
+3 items needs 5.0 MB (up to 6), 7 needs 10.0 MB (7 to 9), 300 needs 30.0 MB (201 to 300), each
+naming its bucket and its line; 301 (over every recorded size) and no size the kind's 40.0 MB; in a
+state dir with sizes 6 and 9 only, 300 items (over 9) falls back to the kind's 40.0 MB, named;
+`run --items 7 gate-fast`'s peak line records items 7.
 kinds: in a kit copy (gate_recipes_first.py's; its whole-suite run records kind gate:
 check_tests), `just check-tests` with one test item (no static recipe) records one run of kind
 gate-select and `just fast` one of kind gate-fast, each named by `need KIND`, and no gate run (the
-kind rule: the justfile's check-tests).
+kind rule: the justfile's check-tests); `just fast`'s gate-fast line records its selection size, as
+select counts it, the other run's none (#1815; its need named on stderr outside a run:
+scratch_admission.py beside).
 check_tests: a kit copy's `just check-tests` (gate_scratch.py's world) green records a gate peak
 `need gate` names; with a gate peak no filesystem holds recorded after it, the next `just
 check-tests` refuses at once, non-zero, with the df line, the need and the holders, and no item
@@ -381,18 +392,108 @@ def check_tests(s: Scratch) -> None:
     assert (s.root / "probe").read_text() == "", f"an item ran: {(s.root / 'probe').read_text()}"
 
 
+SIZED_BUDGET = MEMORY_BUDGET.replace(
+    "gate-select = 1048576\n", "gate-select = 1048576\ngate-fast = 5242880\n"
+)
+
+
+def sized_line(s: Scratch, memory_mib: int, items: int | None) -> None:
+    """A gate-fast run's line with a memory peak of MEMORY_MIB and its selection size ITEMS (none:
+    a line from before #1815), the command's PEAKS form, in S's state dir."""
+    d = Path(s.env["XDG_STATE_HOME"]) / "octo-feather"
+    d.mkdir(parents=True, exist_ok=True)
+    line = {"kind": "gate-fast", "start": "2026-12-18T00:00:00Z", "end": time.time()}
+    line |= {"cwd": f"/w{items}", "pid": 1, "exit": 0, "peak": 1 << 20, "samples": 1}
+    line |= {"memory_peak": memory_mib << 20, "parent": None}
+    with (d / "scratch-peaks.jsonl").open("a") as out:
+        out.write(json.dumps(line if items is None else line | {"items": items}) + "\n")
+
+
+def memory_of(out: str) -> str:
+    return next(x for x in out.splitlines() if x.startswith("memory: "))
+
+
+def sized(s: Scratch) -> None:
+    from scratch_admission import kernel  # noqa: PLC0415  (it imports this module)
+
+    world(s)
+    cmd = memory_kit(s, SIZED_BUDGET)
+    s.link_fakes(ROOT)  # no manager answers: the run unscoped
+    pre = [*kernel(s, 800), cmd]  # the kernel stood in: no live memory or scope reckoned
+    peaks = s.root / "state" / "octo-feather" / "scratch-peaks.jsonl"
+    seed = memory_of(s.run([*pre, "need", "gate-fast", "--items", "6"]).out)
+    assert seed == (
+        "memory: 5.0 MB for a gate-fast run of 6 items (no gate-fast run with its selection size"
+        " recorded in the last 7 days, so the kind's need: the seeded default for a gate-fast"
+        " run, gate-budget.toml [memory_need] gate-fast; no gate-fast run with a memory peak in"
+        f" {peaks})"
+    ), seed
+
+    for mib, items in ((32, None), (4, 6), (8, 9), (16, 200), (24, 300)):
+        sized_line(s, mib, items)
+    buckets = (
+        "(buckets: the quartiles and the largest of 4 recorded sizes, 6, 9, 200 and 300 items)"
+    )
+    for items, need, peak, bucket, line in (
+        (3, "5.0 MB", "4.0 MB", "up to 6 items", 2),
+        (7, "10.0 MB", "8.0 MB", "7 to 9 items", 3),
+        (300, "30.0 MB", "24.0 MB", "201 to 300 items", 5),
+    ):
+        got = memory_of(s.run([*pre, "need", "gate-fast", "--items", str(items)]).out)
+        assert got.startswith(
+            f"memory: {need} for a gate-fast run of {items} items (memory peak {peak} + 25%"
+            f" margin; the largest of 1 gate-fast run in its size bucket, {bucket}, in the last 7"
+            f" days {buckets}: started 2026-12-18T00:00:00Z in /w"
+        ), got
+        assert got.endswith(f"; line {line} of {peaks})"), got
+    whole = memory_of(s.run([*pre, "need", "gate-fast"]).out)
+    assert whole.startswith("memory: 40.0 MB for a gate-fast run (memory peak 32.0 MB + "), whole
+    above = memory_of(s.run([*pre, "need", "gate-fast", "--items", "301"]).out)
+    assert above.startswith(
+        "memory: 40.0 MB for a gate-fast run of 301 items (no gate-fast run in its size bucket,"
+        f" over 300 items, in the last 7 days {buckets}, so the kind's need: memory peak 32.0 MB"
+    ), above
+
+    s.env["XDG_STATE_HOME"] = str(s.root / "state-two")
+    for mib, items in ((32, None), (4, 6), (8, 9)):
+        sized_line(s, mib, items)
+    got = memory_of(s.run([*pre, "need", "gate-fast", "--items", "300"]).out)
+    assert got.startswith(
+        "memory: 40.0 MB for a gate-fast run of 300 items (no gate-fast run in its size bucket,"
+        " over 9 items, in the last 7 days (buckets: the quartiles and the largest of 2 recorded"
+        " sizes, 6 and 9 items), so the kind's need: memory peak 32.0 MB + 25% margin; the"
+        " largest of 3"
+    ), got
+
+    s.run([*pre, "run", "--items", "7", "gate-fast", "--", "true"])
+    lines = (s.root / "state-two" / "octo-feather" / "scratch-peaks.jsonl").read_text()
+    last = json.loads(lines.splitlines()[-1])
+    assert (last["kind"], last["items"]) == ("gate-fast", 7), last
+
+
 def kinds(s: Scratch) -> None:
     (s.root / "user-mise").mkdir()
     k = kit_copy(s, leave=UNREAD)  # what its runs never read left out, pnpm stood in: CPU budget
     no_pnpm(s)
     e = gate_env(s, s.root / "factory")
     cmd = memory_kit(s)
+    err = ""
     for run in (
         ["just", "check-tests", "tests/gate/test_gate.py::test_script[tests/b.sh]"],  # no recipe
         ["just", "fast"],  # the fast tier: its selection holds the static recipes
     ):
         p = subprocess.run(run, cwd=k, env=e, capture_output=True, text=True, check=False)
         assert p.returncode == 0, f"{run}: exit {p.returncode}\n{p.stdout}{p.stderr}"
+        err = p.stderr
+    chosen = re.search(r"^fast: selected (\d+) of \d+ gate items", err, re.MULTILINE)
+    assert chosen, err
+    where = re.search(
+        r"peak by du -skx of its root, (\S+)\)", s.run([cmd, "need", "gate-fast"], env=e).out
+    )
+    assert where, "no peaks file named"
+    fast = [json.loads(x) for x in Path(where[1]).read_text().splitlines()]  # gate-select: no size
+    by_kind = [(x.get("kind"), x.get("items")) for x in fast if "kind" in x]
+    assert by_kind == [("gate-select", None), ("gate-fast", int(chosen[1]))], by_kind
     for kind in ("gate-select", "gate-fast"):
         got = need_of(s.run([cmd, "need", kind], env=e).out)
         assert (got["kind"], got["count"], got["cwd"]) == (kind, 1, str(k)), got
@@ -401,4 +502,4 @@ def kinds(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(follows, refused, memory, check_tests, kinds)
+    main(follows, refused, memory, check_tests, kinds, sized)

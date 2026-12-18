@@ -244,6 +244,10 @@ check-templates:
 # copy fails on its recipe, never fans out a nested gate (#208). Every run, nested or not, runs the recipes first; a red
 # one ends it there; when it asks the heavy slot: tests/gate/heavy_slot.py (quality #recipes-static-first).
 # Every gate recipe and kit test as a pytest item, parallel, timed, one trend line per run; extra arguments go to pytest.
+# octo-feather-integrate's fast tier: check-tests takes its run of its own (GATE_OWN, below), sized by just fast's
+# selection, so integrate wraps it in no run (its header).
+gate_owns_run := "true"
+
 check-tests *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -252,10 +256,13 @@ check-tests *args:
     # before anything here makes scratch (uv's locks too). A nested run (GATE_NESTED) inside a root keeps it; any other
     # run gets its own. GATE_ROOT_RUN tells the run again by its parent: the scratch command, at this shell's pid (exec
     # keeps it); a gate inside an item inherits it, another parent. Its run kind, so it is admitted at the
-    # need of runs like it (#1624): octo-feather-gate --help, kind.
+    # need of runs like it (#1624): octo-feather-gate --help, kind; just fast's, at the need of runs of its selection's
+    # size, GATE_ITEMS (#1815: octo-feather-gate --help, select). GATE_OWN (octo-feather-integrate's): a run of its own
+    # (octo-feather-scratch --help, run --own). Neither reaches what the run runs.
     if [[ -z "${GATE_NESTED:-}" || -z "${OCTO_FEATHER_SCRATCH_ROOT:-}" ]] && [[ "${GATE_ROOT_RUN:-}" != "$PPID" ]]; then
       kind="$(python3 "$root/scripts/octo-feather-gate" kind -- "$@")"
-      exec python3 "$root/scripts/octo-feather-scratch" run "$kind" -- env GATE_ROOT_RUN="$$" "$0" "$@"
+      [[ "$kind" == gate-fast ]] || GATE_ITEMS=""
+      exec python3 "$root/scripts/octo-feather-scratch" run ${GATE_OWN:+--own} ${GATE_ITEMS:+--items "$GATE_ITEMS"} "$kind" -- env -u GATE_ITEMS -u GATE_OWN GATE_ROOT_RUN="$$" "$0" "$@"
     fi
     if [[ -n "${GATE_NESTED:-}" ]]; then set -- -n 0 -x "$@"; else set -- -n "${GATE_WORKERS:-8}" "$@"; fi
     # The gate's Python: .python-version's release, owned by uv (owner ruling #422, #261), found as uv sync finds it
@@ -320,7 +327,7 @@ fast:
     ids="$(python3 "$root/scripts/octo-feather-gate" select)"
     mapfile -t ids <<<"$ids"
     cap="$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["fast_workers"])' "$root/gate-budget.toml")"
-    GATE_WORKERS="$cap" just check-tests "${ids[@]}"
+    GATE_ITEMS="${#ids[@]}" GATE_WORKERS="$cap" just check-tests "${ids[@]}"
 
 # The dry run of just fast: the items it would select, each with why, and the count; runs none.
 fast-list:
