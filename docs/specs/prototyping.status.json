@@ -36,8 +36,8 @@
     "acceptance-spec-pr-artifacts": {
       "status": "built",
       "pr": 1475,
-      "record": "20261217T055502Z-30460683",
-      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "record": "20261218T135411Z-eaa9db6b",
+      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
       "tests": [
         "tests/gate/kit/owner_field.py",
         "tests/gate/kit/spec_pr.py"
@@ -107,8 +107,11 @@
       ]
     },
     "acceptance-disposable-findings": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261218T141143Z-004e4102",
+      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
+      "tests": []
     },
     "acceptance-disposable-outside": {
       "status": "built",
@@ -122,8 +125,8 @@
     "acceptance-findings-in-spec": {
       "status": "built",
       "pr": 1447,
-      "record": "20261217T055505Z-650b70bf",
-      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "record": "20261218T135315Z-04ac2d68",
+      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
       "tests": [
         "tests/qa-ran-prototype.sh"
       ]
@@ -147,18 +150,24 @@
       ]
     },
     "acceptance-shaper-discovery": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261218T141139Z-ab4ff6e7",
+      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
+      "tests": []
     },
     "acceptance-shaper-quiet": {
-      "status": "planned",
-      "pr": null
+      "status": "built",
+      "pr": 1447,
+      "record": "20261218T141141Z-5f43c808",
+      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
+      "tests": []
     },
     "acceptance-build-context": {
       "status": "built",
       "pr": 1475,
-      "record": "20261217T055506Z-57b5ce2c",
-      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
+      "record": "20261218T135412Z-4db46502",
+      "commit": "5d6d5950f31fe9ec5a7affb88f50edfe3933f4a0",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
