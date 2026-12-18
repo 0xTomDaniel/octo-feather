@@ -61,11 +61,11 @@ parity_pass_cpu_seconds = 7200
 # wall beside back-to-back full gates (3559 s beside lanes' fast runs, 1343 s on a quiet box, about 3000 s CPU each
 # time); about 1.2x the worst.
 map_full_wall_seconds = 6000
-# memory_wait_seconds: how long an agent spawn or a heavy run waits for the memory it needs before it is refused (#1621;
-# what reads it and the order with the heavy slot: octo-feather-scratch --help, Memory admission). Long enough for a
-# kit full gate running beside it to end and free its memory: the box's full gates (state dir check-runs.jsonl,
-# 2026-12-08, the last 73 kit full gates over 60 s) took 832 s in the median, 997 s at p90; and below
-# slot_bound_seconds, so a wait under a held heavy slot ends, refused and named, within the slot queue's bound.
+# memory_wait_seconds: the bound on an agent spawn's or a heavy run's wait for the memory it needs (#1621, #1796; what
+# happens past it, what reads it and the order with the heavy slot: octo-feather-scratch --help, Memory admission).
+# Long enough for a kit full gate running beside it to end and free its memory: the box's full gates (state dir
+# check-runs.jsonl, 2026-12-08, the last 73 kit full gates over 60 s) took 832 s in the median, 997 s at p90; and
+# below slot_bound_seconds, so a wait under a held heavy slot reaches its bound within the slot queue's bound.
 memory_wait_seconds = 1000
 # agent_start_seconds: a new agent scope's start window (#1621; what it does: octo-feather-scratch --help, Memory
 # admission).
