@@ -7,11 +7,13 @@ does: `octo-feather-lane --help`, ruling; `octo-feather-inbox --help`; spec inbo
 real gh's recorded answers, unmodified, the testkit's Herdr stands in for the panes; observed only
 through the commands and those two stand-ins' records.
 
-The world is inbox_merge_ask.py's (realcase PR #1 at H, lane gh98, issue #98), its merge ask raised
-by a passing tier 3 merge-ask. The real case (#1677), on 0xTomDaniel/octo-feather-realcase
-(testkit/recordings/inbox-ruling-98.json), from that world after that raise, real gh on PATH
-logging each call (its request as testkit/gh.py's log line), in the director's pane, at AT:
+The world is testkit/inbox_merge.py's (realcase PR #1 at H, lane gh98, issue #98), its merge ask
+raised by a passing tier 3 merge-ask. The real case (#1677), on 0xTomDaniel/octo-feather-realcase
+(testkit/recordings/inbox-ruling-98.json), from that world after that raise, real gh on PATH logging
+each call (its request as testkit/gh.py's log line), in the director's pane, at AT:
   ruled   `ruling 1 <H, 12 hex> --words WORDS`: the PR read, GitHub's compare, the comment on #98
+Before it posts, the ruling checks the ask's subject, as every answer does (scripts/inbox.py,
+_holds): `gh pr view 1 --json headRefOid`, inbox-merge-ask-98.json's `listed` recording, PR #1 at H.
 With no open ask for the PR (lane_ruling_post.py's world, its `posted` recordings), the ruling
 posts as before and says no ask was answered (the director's condition, #1672).
 """
@@ -24,12 +26,14 @@ from pathlib import Path
 from typing import cast
 
 import lane_ruling_post
-from inbox_merge_ask import DIRECTOR, REPO, SUPERVISOR, World, raised
-from lane_merge_tier import TAPES, H
 from testkit import Ran, Scratch, clock, kit, main
+from testkit.inbox_merge import DIRECTOR, REPO, SUPERVISOR, World, raised
+from testkit.merge_tier import TAPES, H
+from testkit.realcase import repo_view
 
 L = kit("octo-feather-lane")
 RECORDED = Path(__file__).parent / "testkit" / "recordings" / "inbox-ruling-98.json"
+HELD = RECORDED.with_name("inbox-merge-ask-98.json")
 AT = "2026-12-11T04:14:45Z"
 WORDS = "yes, merge #1 as it is"
 COMMENT = f"https://github.com/{REPO}/issues/98#issuecomment-7609609273"
@@ -55,7 +59,8 @@ def words_chat(s: Scratch) -> None:
     w = World(s)
     tapes = cast("dict[str, list[dict[str, object]]]", json.loads(TAPES.read_text()))
     ours = cast("dict[str, list[dict[str, object]]]", json.loads(RECORDED.read_text()))
-    s.gh.store("tape.json", tapes["tier_failed"] + ours["ruled"])
+    held = cast("dict[str, list[dict[str, object]]]", json.loads(HELD.read_text()))["listed"]
+    s.gh.store("tape.json", [*tapes["tier_failed"], repo_view(), *ours["ruled"], *held])
     clock(s, AT)
     raised(w, "gh98-1")
     r = ruling(w, H[:12])

@@ -78,7 +78,9 @@ then merged time, head and merge commit, the tier block (`Tier`, each reason, `W
 it was allowed, each spec call the lane added in full (spec, kind, at, lane, anchors, criteria,
 what, why, evidence, role, ruling, and denied when the owner denied it) and each
 behaviour-neutral opt-out (its commit and reason); a tier 3 in one line, `... (tier 3, merged
-HH:MMZ): owner approved, merged on the director's relay <at> <url>`. A PR with no recorded ask
+HH:MMZ): owner approved, merged on the owner's answer merge, ask <id> <url>` (`on the
+director's relay <at>` for a tier 3 merged on a relay, before the merge read the owner's
+answer). A PR with no recorded ask
 (merged before the merge recorded one, outside `merge`, or its record replaced by a later merge
 of the lane) prints `#<n> <title> (tier not recorded: <why>) <url>, merge <sha>`: never a tier,
 and the merge ask check is never rerun for it. A merge a post-merge record holds for DAY (its step 1
@@ -89,7 +91,11 @@ order; one whose merge commit is not its record's is left out. It reads only tho
 per day and the records, each gh answer validated against its schema
 (schemas/gh-repo-default-branch.schema.json, schemas/gh-pr-merged.schema.json, a PR read by
 number as a list of one) before it is read. After the text, a blank line and `sha256
-<its first 12 hex>`, the sha256 of the text above it (UTF-8). Exit 0; 1 refused (bad arguments,
+<its first 12 hex>`, the sha256 of the text above it (UTF-8). A digest made (any day in it) is
+then a notice in the owner's inbox (inbox #kinds), nothing to answer, lane-less (scripts/inbox.py,
+director_notices), titled `merge digest of <days> (<O/R or this repository>): <n> merged, sha256
+<12 hex>`, its evidence each PR's url; on stderr `inbox: notice <id> is in the owner's inbox:
+<title>` (`is already` for the same digest's notice still open). Exit 0; 1 refused (bad arguments,
 gh failing or answering outside its schema, a record or director-log line unreadable), naming the
 fix or the field rejected.
 Whatever the tier, each `Severe unreachable:` line the recorded tier block holds (merge-ask,
@@ -250,8 +256,38 @@ class Due:
 
 def digest(args: list[str], state: Path, err: type[Exception]) -> str:
     """The digest ARGS ask for (the module docstring)."""
-    text, _, _, sha = _made(args, state, err)
-    return f"{text}\n\nsha256 {sha[:12]}" if sha else text
+    text, days, prs, sha = _made(args, state, err)
+    if not sha:
+        return text
+    _notice(days, prs, _args(args, err)[1], sha, err)
+    return f"{text}\n\nsha256 {sha[:12]}"
+
+
+def _notice(
+    days: list[dt.date], prs: list[Merged], repo: str | None, sha: str, err: type[Exception]
+) -> None:
+    """The digest made, a notice in the owner's inbox (inbox #kinds, #who-raises), lane-less
+    (inbox.director_notices); the same digest still open there is one. Its line on stderr, so
+    stdout stays the digest the director sends."""
+    import inbox  # noqa: PLC0415  # the Asks record, read only when a digest is made
+
+    where = repo or "this repository"
+    named = ", ".join(map(str, days))
+    title = f"merge digest of {named} ({where}): {len(prs)} merged, sha256 {sha[:12]}"
+    why = [
+        (
+            f"what merged into {where}'s default branch on {named}; nothing to answer, or a "
+            "veto in your words to the director (issue-lifecycle #gates-digest)"
+        )
+    ]
+    try:
+        with inbox.director_notices(where, "no notice raised") as raise_notice:
+            r = raise_notice(title, why, [p.url for p in prs])
+    except (Refuse, OSError) as e:
+        msg = f"the digest is made but its notice is not in the owner's inbox ({e}); rerun"
+        raise err(msg) from e
+    state = "is" if r.new else "is already"
+    sys.stderr.write(f"inbox: notice {r.ask.id} {state} in the owner's inbox: {title}\n")
 
 
 def sent(args: list[str], sha: str, state: Path, err: type[Exception]) -> str:
@@ -259,7 +295,8 @@ def sent(args: list[str], sha: str, state: Path, err: type[Exception]) -> str:
     if not SHA12.fullmatch(sha):
         msg = f"--sent takes the 12 hex `digest` printed after its text (sha256 ...), got {sha!r}"
         raise err(msg)
-    _, days, prs, full = _made(args, state, err)
+    _, days, merged, full = _made(args, state, err)
+    prs = [p.number for p in merged]
     if not days:
         msg = "no merge digest due: nothing to record sent"
         raise err(msg)
@@ -413,9 +450,7 @@ def _veto_body(pr: int, p: _GhVetoed, merge: str, rec: post_merge.Record | None,
         why = "no merge record" if rec is None else "its merge record holds no ask"
         out.append(f"Tier not recorded: {why}.")
     else:
-        how = {"tier": "by its tier", "relay": f"on the director's relay {a.relay}"}
-        how["relay carried"] = f"on the director's relay {a.relay}, carried: {a.proof}"
-        out += ["```", *a.tier, "```", "", f"Allowed: {how[a.allowed]}."]
+        out += ["```", *a.tier, "```", "", f"Allowed: {_allowed(a) or 'by its tier'}."]
     out += ["", "## Spec calls denied by this veto", ""]
     calls = a.calls if a else ()
     if not calls:
@@ -447,7 +482,7 @@ def _veto_body(pr: int, p: _GhVetoed, merge: str, rec: post_merge.Record | None,
 
 def _made(
     args: list[str], state: Path, err: type[Exception]
-) -> tuple[str, list[dt.date], list[int], str]:
+) -> tuple[str, list[dt.date], list[Merged], str]:
     """The digest ARGS ask for: its text, days, PRs and sha256 ("" when no day is due)."""
     day, repo = _args(args, err)
     recs = _records(state, err)
@@ -456,7 +491,7 @@ def _made(
         none = f"No merge digest due ({repo or 'this repository'}): no past UTC day with a merge"
         return f"{none} left unsent", [], [], ""
     blocks: list[str] = []
-    numbers: list[int] = []
+    merged: list[Merged] = []
     held = _held(state, recs, repo, err)
     for d in days:
         prs = _merged(d, [r for r, x in held if x == d], repo, err)
@@ -466,13 +501,13 @@ def _made(
             rec = next((r for r in recs if r.pr == p.number and r.merge.lower() == p.merge), None)
             out += ["", *_shown(p, rec)]
         blocks.append("\n".join(out))
-        numbers += [p.number for p in prs]
+        merged += prs
     where = f"{repo or 'this repository'}, {SPECS}/*.status.json; neither owed nor proven"
     blocks.append(
         "\n".join([f"Prior criteria on the default branch ({where}):", *prior(repo, err).lines])
     )
     text = "\n\n".join(blocks)
-    return text, days, numbers, hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return text, days, merged, hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -732,6 +767,19 @@ def _valid(
     return json.loads(out)
 
 
+def _allowed(a: post_merge.Ask) -> str:
+    """What A's merge went on beyond its tier, as the digest and the veto issue show it: the
+    director's relay or the owner's answer, and its carry; "" for a merge its tier allowed."""
+    on = {
+        "relay": f"on the director's relay {a.relay}",
+        "owner": f"on the owner's answer merge, ask {a.relay}",
+    }
+    kind, _, carried = a.allowed.partition(" ")
+    if kind not in on:
+        return ""
+    return f"{on[kind]}, carried: {a.proof}" if carried else on[kind]
+
+
 def _shown(p: Merged, rec: post_merge.Record | None) -> list[str]:
     """P's lines by REC's ask (HELP)."""
     if rec is None or rec.ask is None:
@@ -739,8 +787,7 @@ def _shown(p: Merged, rec: post_merge.Record | None) -> list[str]:
         return [f"#{p.number} {p.title} (tier not recorded: {why}) {p.url}, merge {p.merge}"]
     a, hhmm = rec.ask, f"{p.at:%H:%MZ}"
     n = a.tier[0].removeprefix("Tier: ") if a.tier else "?"
-    relay = f"on the director's relay {a.relay}"
-    how = {"tier": "", "relay": relay, "relay carried": f"{relay}, carried: {a.proof}"}[a.allowed]
+    how = _allowed(a)
     told = [f"  {t}" for t in a.tier if SEVERE.match(t)]  # beside it whatever its tier (HELP)
     if n == "3":
         return [

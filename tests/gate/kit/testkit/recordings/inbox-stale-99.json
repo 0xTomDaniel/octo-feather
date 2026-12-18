@@ -162,5 +162,28 @@
     "caller": "lane gh1672-1675 stale and replaced merge ask recording (#1675), scratch world: listed_h2, 2026-12-11T04:16:06.415117+00:00"
    }
   }
+ ],
+ "ruled_h1": [
+  {
+   "request": "pr view 99 --json headRefOid,url -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"11ab7afcf27d18d85c3e3f767070be8688ea5a0d\",\"url\":\"https://github.com/0xTomDaniel/octo-feather-realcase/pull/99\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: gh1780 review round 5, the director's ruling on a moved head: inbox_stale.py ruling_stale, PR #99 (closed at H2); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "api repos/0xTomDaniel/octo-feather-realcase/compare/773f03e22235...11ab7afcf27d18d85c3e3f767070be8688ea5a0d --jq .status + \" \" + .base_commit.sha",
+   "out": "ahead 773f03e222355d012dba015347d5a753324b237c\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: gh1780 review round 5, the director's ruling on a moved head: inbox_stale.py ruling_stale, PR #99 (closed at H2); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  },
+  {
+   "request": "pr view 99 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
+   "out": "{\"headRefOid\":\"11ab7afcf27d18d85c3e3f767070be8688ea5a0d\"}\n",
+   "err": "",
+   "exit": 0,
+   "source": "gh 2.102.0 on 0xTomDaniel/octo-feather-realcase, 2026-12-17: gh1780 review round 5, the director's ruling on a moved head: inbox_stale.py ruling_stale, PR #99 (closed at H2); recorded by the scenario's own run (tests/gate/kit/testkit/recorder.py), scrubbed by capture.py's filter, replaced: none"
+  }
  ]
 }

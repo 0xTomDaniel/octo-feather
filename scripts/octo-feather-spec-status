@@ -17,7 +17,7 @@
   octo-feather-spec-status call SPEC --lane LANE --kind KIND --anchor ID... --criterion ID... --what TEXT
                            --why TEXT --evidence TEXT [--commit SHA] [--ruling URL]
                                                    log one judgement call in SPEC's call log (below),
-                                                   raising its notices in the owner's inbox
+                                                   raising its asks and notices in the owner's inbox
   octo-feather-spec-status merge BASE OURS THEIRS PATH
                                                    settle a status file's rows by the row rule, writing
                                                    OURS: git's merge driver `octo-status` (%O %A %B %P)
@@ -95,7 +95,10 @@ append-only, one judgement call per line:
    contradicting spec lines>", "commit": "<optional sha>",
    "denied": {"at": "...", "note": "..."} (optional, written when the owner denies),
    "ruling": "<optional: the URL of the GitHub issue or issue comment where the owner's
-   ruling on this change is written, made before the call (issue-lifecycle #gates-tiers)>"}
+   ruling on this change is written, made before the call (issue-lifecycle #gates-tiers), or the comment holding
+   his approval of the call on its own ask, which `octo-feather-inbox answer <ask> approve` writes on the lane's
+   issue and links here, the line rewritten in place (asked_call, link_ruling; #gates-tier-ruling): the link the
+   target's tracker skill's issue-comment printed, a Linear comment's on a Linear target>"}
 An interface call (kind interface: a logged change to a screen of an accepted evolutionary prototype, prototyping
 #after-accept-rule; its tier: issue-lifecycle #gates-tiers) also sets, each required:
   "steps": ["<mockup file>#<step>"...]   (non-empty; each a walkthrough step of a prototype mockup of the spec's
@@ -106,8 +109,9 @@ An interface call (kind interface: a logged change to a screen of an accepted ev
 `check` fails on a line that is not JSON, a missing, empty or whitespace-only field, a lane that
 is no tracker's lane key (one some kit tracker skill's lane-key maps to itself: gh12, eng-123), a role other
 than supervisor, passes_as_written not false, an unknown kind, an interface call missing steps, commit,
-before or after, naming a step that mockup lacks at accepted_commit, or whose before or after is no record id, a ruling that is no such URL
-(https://github.com/<owner>/<repo>/issues/<n>, optionally #issuecomment-<id>), a call a log holds twice (the
+before or after, naming a step that mockup lacks at accepted_commit, or whose before or after is no record id, a ruling that is no
+http(s) URL (one GitHub issue's, https://github.com/<owner>/<repo>/issues/<n>, optionally #issuecomment-<id>, or the
+comment link any tracker skill's issue-comment printed for the owner's approval), a call a log holds twice (the
 same call with or without `denied`, as `calls` reads it; the error names both lines: a log merges by git's union
 driver, `merge=union` in .gitattributes, so a lane's denial merged with an append keeps both copies), or a criterion id
 in neither the spec nor the spec at accepted_commit, unless the call was already in
@@ -125,11 +129,15 @@ such a call of kind weakens, an added one of kind adds.
 supervisor's call on SPEC (docs/specs/<slug>.spec.html, its status file beside it), appended to <slug>.calls.jsonl
 as one line of the form above, at now, role supervisor, passes_as_written false; --anchor and --criterion repeat.
 Each --anchor, --criterion: one id. Before writing anything it refuses (exit 1, naming the fix) a line `check`
-would fail, the same call already in the log among them, and a call whose notice is due for a lane with no open
-lane record (`octo-feather-lane report`): the notice lives in that lane's record (scripts/inbox.py, its docstring).
-A notice is due (issue-lifecycle #gates-call-loudness) for a call of kind weakens, naming its lane, the call and
-its criteria, and for the lane's fourth call, of any kind, counted over every call log beside SPEC. It prints the
-log it wrote (committing it is the supervisor's) and each notice raised, or already open, by its inbox id.
+would fail, the same call already in the log among them, and a call whose ask or notice is due for a lane with no
+open lane record (`octo-feather-lane report`), or whose record lacks what the ask needs: they live in that lane's
+record (scripts/inbox.py, its docstring). Due (issue-lifecycle #gates-call-loudness, #gates-call-decision): for a
+call of kind adds or weakens linking no --ruling, an ask (approve, deny, more info) naming its lane, the call and
+its criteria, valid for the call's anchors' text in SPEC as it reads now; for the lane's fourth call, of any kind,
+counted over every call log beside SPEC, a notice that the lane made more than three. It prints the log it wrote
+(committing it is the supervisor's) and each ask or notice raised, or already open, by its inbox id. A new ask tells
+the director one fixed line (inbox #raise-director-told: scripts/inbox.py, _tell_raised); a telling that failed is
+named on stderr, `inbox: director NOT told of ask <id>: <why>`.
 
 `calls` is read-only: it lists each call in DIR/*.calls.jsonl that is not in that
 log at REF (a call is the same call with or without `denied`), grouped as the
@@ -448,8 +456,10 @@ def kind_errors(c: dict[str, Any], walk: set[str], commit: str) -> list[str]:
     return [] if c["kind"] in KINDS else [f"kind {c['kind']!r} is not one of {', '.join((*KINDS, INTERFACE))}"]
 
 
-# a call's optional ruling: where the owner's ruling is written, a GitHub issue or a comment on one
+# a call's optional ruling: where the owner's ruling is written, a GitHub issue or a comment on one (RULING, the form
+# merge-ask reads a date from), or any tracker's comment link holding his approval on the call's ask (RULING_LINK)
 RULING = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/(\d+)(?:#issuecomment-(\d+))?")
+RULING_LINK = re.compile(r"https?://\S+")
 def criteria_of(html: str) -> set[str]:
     p = _Criteria(); p.feed(html); return {i for i in p.ids if i}
 
@@ -558,9 +568,10 @@ def read_calls(log: Path, known: set[str], settled: "Counter[str] | None" = None
         if d is not None and not (isinstance(d, dict) and d.get("at") and d.get("note")):
             line_errs.append('denied, when set, is {"at": ..., "note": ...}')
         r: object = cast("dict[str, object]", c).get("ruling")
-        if r is not None and not (isinstance(r, str) and RULING.fullmatch(r)):
-            line_errs += ["ruling, when set, is the URL of the GitHub issue or issue comment where the owner's "
-                          "ruling is written (https://github.com/<owner>/<repo>/issues/<n>[#issuecomment-<id>])"]
+        if r is not None and not (isinstance(r, str) and RULING_LINK.fullmatch(r)):
+            line_errs += ["ruling, when set, is the link where the owner's ruling is written: a GitHub issue or issue "
+                          "comment (https://github.com/<owner>/<repo>/issues/<n>[#issuecomment-<id>]), or the comment "
+                          "link the tracker skill's issue-comment printed for his approval"]
         if line_errs:
             errs.extend(f"{where}: {e}; {fix}" for e in line_errs); continue
         calls.append(c)
@@ -626,8 +637,10 @@ def settled_calls(log: Path, commit: str) -> Counter[str]:
 LOUDNESS = (  # (kind, heading): the order and wording of #gates-call-loudness
     ("interface", "Changes a screen of an accepted evolutionary prototype (flagged with the screen "
                   "before and after; the merge always waits for the owner)"),
-    ("weakens", "Weakens or removes a criterion (flagged; a notice in the owner's inbox at once)"),
-    ("adds", "Adds scope or a criterion (flagged: added scope)"),
+    ("weakens", "Weakens or removes a criterion (flagged; an ask in the owner's inbox at once, unless it links "
+                "the owner's ruling)"),
+    ("adds", "Adds scope or a criterion (flagged: added scope; an ask in the owner's inbox at once, unless it "
+             "links the owner's ruling)"),
     ("clarifies", "Clarifies or adds detail, criteria unchanged (listed)"),
 )
 
@@ -659,6 +672,55 @@ def parse_log(text: str, where: str) -> tuple[list[dict[str, Any]], list[str]]:
 
 def identity(c: dict[str, Any]) -> str:
     return _identity(c)
+
+
+# The owner's approval of a call on its own ask is its ruling (issue-lifecycle #gates-tier-ruling): the comment the
+# kit writes on the lane's issue names the call as logged then on one line of this form, `Approves call: <as_logged>`,
+# for whoever reads the issue; the merge ask reads the approval from the inbox's record of the answer, never this line
+# (scripts/merge_ask.py, _approval), and only while the call reads the same (a call changed is a new call).
+APPROVES = "Approves call: "
+
+
+def as_logged(c: dict[str, Any]) -> str:
+    """Call C as an approval covers it: every field but its ruling and its denial, one JSON line, keys sorted."""
+    return json.dumps({k: v for k, v in c.items() if k not in ("ruling", "denied")}, sort_keys=True)
+
+
+def asked_call(spec: Path, about: dict[str, Any]) -> dict[str, Any]:
+    """The one call in SPEC's call log an ask is about: the call as logged (as_logged) the same as ABOUT, the complete
+    call its ask recorded (inbox.Call's), not denied and linking no ruling. CallRefusedError naming why when the log holds none (the call changed or went) or more; OSError
+    when the log cannot be read."""
+    log = spec.with_name(spec.name.removesuffix(".spec.html") + ".calls.jsonl")
+    found, errs = parse_log(log.read_text(encoding="utf-8"), str(log))
+    hits = [c for c in found if json.loads(as_logged(c)) == about and not c.get("denied") and not c.get("ruling")]
+    if len(hits) != 1:
+        how = "no call" if not hits else f"{len(hits)} calls"
+        why = f"; {errs[0]}" if errs else ""
+        raise CallRefusedError(f"{log} holds {how} as asked, undenied and linking no ruling (the call changed or "
+                               f"went since the ask){why}")
+    return hits[0]
+
+
+def link_ruling(spec: Path, c: dict[str, Any], url: str) -> Path:
+    """Call C's line in SPEC's call log rewritten in place to link URL as its ruling, every other line kept byte for
+    byte; the log. CallRefusedError when the log no longer holds C's line once."""
+    log = spec.with_name(spec.name.removesuffix(".spec.html") + ".calls.jsonl")
+    lines = log.read_text(encoding="utf-8").splitlines(keepends=True)
+    at = [n for n, ln in enumerate(lines) if ln.strip() and _parsed(ln) == c]
+    if len(at) != 1:
+        raise CallRefusedError(f"{log} no longer holds the call once ({len(at)} lines); its ruling {url} not linked")
+    lines[at[0]] = json.dumps(c | {"ruling": url}) + "\n"
+    tmp = log.with_name(f".{log.name}.ruling")
+    tmp.write_text("".join(lines), encoding="utf-8")
+    tmp.replace(log)
+    return log
+
+
+def _parsed(line: str) -> object:
+    try:
+        return json.loads(line)
+    except ValueError:
+        return None
 
 
 def _base(d: Path, since: str | None) -> tuple[str | None, str | None]:
@@ -706,16 +768,32 @@ def _field(v) -> str:
     return " ".join(str(v).split()) if v not in (None, "") else "(none)"
 
 
-def list_calls(found: list[tuple[Path, dict]], base_desc: str) -> str:
+def numbers(found: list[tuple[Path, dict[str, Any]]]) -> list[int]:
+    """Each call of FOUND's number in the listing list_calls prints, in FOUND's order: by kind as LOUDNESS orders
+    them, then by time, log and identity; a kind of no LOUDNESS's last, in FOUND's order (scripts/merge_ask.py names a
+    call by it where two share a name)."""
+    rank = {k: i for i, (k, _) in enumerate(LOUDNESS)}
+
+    def order(i: int) -> tuple[int, str, str, str, int]:
+        log, c = found[i]
+        r = rank.get(str(c.get("kind")), len(rank))
+        known = r < len(rank)
+        return (r, str(c.get("at", "")) * known, str(log) * known, _identity(c) * known, i)
+
+    out = [0] * len(found)
+    for n, i in enumerate(sorted(range(len(found)), key=order), 1):
+        out[i] = n
+    return out
+
+
+def list_calls(found: list[tuple[Path, dict[str, Any]]], base_desc: str) -> str:
     lines = [f"Spec calls since {base_desc} (issue-lifecycle #gates-spec-calls); "
              f"approve or deny each, merging approves every call not denied."]
-    n = 0
+    listed = sorted(zip(numbers(found), found, strict=True))
     for kind, heading in LOUDNESS:
-        group = sorted((x for x in found if x[1].get("kind") == kind),
-                       key=lambda x: (str(x[1].get("at", "")), str(x[0]), _identity(x[1])))
+        group = [(n, log, c) for n, (log, c) in listed if c.get("kind") == kind]
         lines += ["", f"{heading}: {len(group)}"]
-        for log, c in group:
-            n += 1
+        for n, log, c in group:
             d = c.get("denied")
             mark = f" DENIED ({_field(d.get('at'))}: {_field(d.get('note'))})" if isinstance(d, dict) and d else ""
             spec = log.with_name(log.name.removesuffix(".calls.jsonl") + ".spec.html")
@@ -723,18 +801,17 @@ def list_calls(found: list[tuple[Path, dict]], base_desc: str) -> str:
                          f"at {_field(c.get('at'))}" + (f", commit {c['commit']}" if c.get("commit") else ""))
             for f in ("steps",) * (kind == "interface") + ("anchors", "criteria", "what", "why", "evidence"):
                 lines.append(f"   {f}: {_field(c.get(f))}")
-            if ruling := cast("dict[str, Any]", c).get("ruling"):
+            if ruling := c.get("ruling"):
                 lines.append(f"   ruling: {_field(ruling)}")
             if kind == "interface":
-                lines += interface_lines(log, cast("dict[str, Any]", c))
-    other = [x for x in found if x[1].get("kind") not in dict(LOUDNESS)]
+                lines += interface_lines(log, c)
+    other = [(n, log, c) for n, (log, c) in listed if c.get("kind") not in dict(LOUDNESS)]
     if other:
         lines += ["", f"Unknown kind (fix: run `octo-feather-spec-status check`): {len(other)}"]
-        for log, c in other:
-            n += 1
+        for n, log, c in other:
             lines.append(f"{n}. {_field(c.get('kind'))}: {log}, lane {_field(c.get('lane'))}, what {_field(c.get('what'))}")
     denied = sum(1 for _, c in found if c.get("denied"))
-    of = Counter(str(c.get("kind")) for _, c in cast("list[tuple[Path, dict[str, Any]]]", found))
+    of = Counter(str(c.get("kind")) for _, c in found)
     counts = ", ".join(f"{of[k]} {k}" for k, _ in LOUDNESS if of[k] or k != "interface")
     lines += ["", f"{len(found)} call{'s' if len(found) != 1 else ''} ({counts}; {denied} denied)."]
     lanes: dict[str, int] = {}
@@ -765,7 +842,8 @@ def calls_cmd(args: list[str]) -> int:
         if len(args) < 2:
             print(__doc__.strip(), file=sys.stderr); return 64
         since, args = args[1], args[2:]
-    found, errs = [], []
+    found: list[tuple[Path, dict[str, Any]]] = []
+    errs: list[str] = []
     for d in args or ["docs/specs"]:
         if not Path(d).is_dir():
             errs.append(f"{d}: not a directory"); continue
@@ -816,25 +894,29 @@ def log_call(spec: Path, c: dict[str, Any]) -> list[str]:
     made = sum(1 for p in sorted(spec.parent.glob("*.calls.jsonl"))
                for x in parse_log(p.read_text(encoding="utf-8"), str(p))[0] if x.get("lane") == lane)
     why, evidence = [f"the call's why: {_field(c['why'])}"], [_field(c["evidence"])]
-    due = [(f"lane {lane} logged a spec call that weakens criterion {crit} of {spec.name}: {what}",
-            ["a call that weakens or removes a criterion (issue-lifecycle #gates-call-loudness)", *why])
-           ] * (c["kind"] == "weakens")
-    due += [(f"lane {lane} logged its fourth spec call, of kind {c['kind']}, on criterion {crit} of {spec.name}: "
-             f"{what}", ["a lane's fourth spec call (issue-lifecycle #gates-call-loudness)", *why])] * (made == 3)
+    asked = c["kind"] in ("adds", "weakens") and not c.get("ruling")
+    import inbox  # noqa: PLC0415  # the Asks record (scripts/inbox.py), read only when an ask or notice is due
+    about = inbox.Call(json.loads(as_logged(c)), str(spec.resolve()), inbox.call_anchors(c))   # the complete call: its identity
+    due: list[tuple[str, list[str], inbox.Call | None]] = [
+        (f"lane {lane} logged a spec call that {c['kind']} criterion {crit} of {spec.name}: {what}",
+         ["a call that adds scope or a criterion, or weakens or removes one, linking no ruling of the owner "
+          "(issue-lifecycle #gates-call-loudness)", *why], about)] * asked
+    due += [(f"lane {lane} made more than three spec calls: its fourth, of kind {c['kind']}, on criterion {crit} of "
+             f"{spec.name}: {what}", ["a lane's fourth spec call (issue-lifecycle #gates-call-loudness)", *why], None)
+            ] * (made == 3)
     if not due:
         _append_call(log, c)
         return []
-    import inbox  # noqa: PLC0415  # the Asks record (scripts/inbox.py), read only when a notice is due
     from lane_cli import Refuse  # noqa: PLC0415  # inbox's refusal
     try:
-        with inbox.notices(lane, f"no call logged in {log}") as raise_notice:
+        with inbox.notices(lane, f"no call logged in {log}") as raise_one:
+            raised = [raise_one(title, reasons, evidence, call) for title, reasons, call in due]
             _append_call(log, c)
-            raised = [raise_notice(title, reasons, evidence) for title, reasons in due]
     except Refuse as e:
         raise CallRefusedError(str(e)) from e
     return [
-        f"inbox: notice {r.ask.id} {'is' if r.new else 'is already'} in the owner's inbox: {r.ask.fields.title}"
-        for r in raised]
+        f"inbox: {'notice' if r.ask.gate == 'notice' else 'ask'} {r.ask.id} {'is' if r.new else 'is already'} in "
+        f"the owner's inbox: {r.ask.fields.title}" for r in raised]
 
 
 def _append_call(log: Path, c: dict[str, Any]) -> None:
@@ -864,6 +946,10 @@ def call_cmd(args: list[str]) -> int:
         return 1
     log = a.spec.with_name(a.spec.name.removesuffix(".spec.html") + ".calls.jsonl")
     print("\n".join([f"logged: {log} (commit it)", *notices]))
+    told = getattr(sys.modules.get("inbox"), "TOLD", {})   # the director told of each ask raised, else why not
+    for aid, why in told.items():
+        if why:
+            print(f"inbox: director NOT told of ask {aid}: {why}", file=sys.stderr)
     return 0
 
 
