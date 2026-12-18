@@ -62,6 +62,23 @@ waits too, the big one's need held; the hold let go, the big one starts first, t
 only once the big one ends; no notice. Then, its wait bound 2 s: the big one waits behind the
 hold past its bound and is not refused (it would fit once the hold ends): the director is told
 once, that it waits past the bound; the hold let go, it starts.
+backfilled (#1814; the rule: octo-feather-scratch --help, Memory admission): over the same
+kernel, a hold run (need 500.0 MB) holds and a big run (need 600.0 MB) waits; `need --role
+implementer` (need 100.0 MB) names the big run waiting ahead and that a spawn would start now by
+backfill (exit 0); small runs (need 100.0 MB each) arriving after it: the first two start at once,
+`memory` naming them backfilled past it; the third waits; the hold let go, the big one starts with
+the two small ones still running, the third only once a small one ends; no notice.
+released (#1814 review): over the same kernel, two hold runs (need 300.0 and 200.0 MB) hold and a
+big run (need 600.0 MB) waits; a small run (need 100.0 MB) arriving after it waits: once the
+300 MB hold alone ends the big one starts; the small one only once the big one ends.
+starved (#1814 review): over the same kernel, a hold run (need 500.0 MB) holds, a big run (need
+600.0 MB) and a huge one (need 750.0 MB) wait in that order; a small run (need 100.0 MB) arriving
+after them waits: the hold let go, the big one starts; the big one let go, the huge one; the small
+one only once the huge one ends.
+beside (#1815): over the same kernel, gate-fast lines of 6 items (memory peak 80 MiB) and 300 items
+(480 MiB): a large fast run (300 items, need 600.0 MB) holds; `need gate-fast`, the kind's worst
+case (600.0 MB), would wait (exit 75); a small fast run (6 items, need 100.0 MB by its bucket)
+starts beside it at once, named with its selection and need; no notice.
 handed (#1796 review): over the same kernel, an implementer spawn admitted through `agent --role`
 (need 500.0 MB) reserves its need in `need --role implementer` (exit 75); its pane's agent scope
 made, no role written yet (the window before adopt writes it), the spawn still reserves it, the
@@ -586,13 +603,14 @@ class Starts:
         self.seen: dict[tuple[str, str], list[str]] = {}
         self.part: dict[tuple[str, str], bytes] = {}
 
-    def start(self, name: str, kind: str) -> None:
+    def start(self, name: str, kind: str, items: int | None = None) -> None:
         fifo = self.s.root / name
         os.mkfifo(fifo)
         unit = test_unit()
         self.units.append(unit)
         hold = ["sh", "-c", self.HOLD, str(fifo), str(self.order)]
-        argv = scoped(unit, *self.pre, self.cmd, "run", kind, "--", *hold)
+        sized = [] if items is None else ["--items", str(items)]
+        argv = scoped(unit, *self.pre, self.cmd, "run", *sized, kind, "--", *hold)
         p = subprocess.Popen(
             argv, env=self.s.env, cwd=self.s.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE
         )
@@ -763,6 +781,159 @@ def ordered(s: Scratch) -> None:
     ), calls
 
 
+def backfilled(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    told = director(s)
+    for kind, peak in (("hold", 400), ("big", 480), ("small", 80)):
+        memory_line(s, kind, peak * MIB)  # needs 500, 600 and 100 MB
+    agent_line(s, cmd, "implementer", "w1:p8", 80 * MIB)  # its need 100.0 MB
+    pre = kernel(s, 800)
+    runs = Starts(s, cmd, pre)
+    big = r"a big run in .+ \(pid \d+\)"
+    try:
+        runs.start("hold", "hold")
+        runs.started("hold")
+        runs.start("big", "big")
+        runs.until("big", "", rf"{WAITS}|^started$")
+        spawn = s.run([*pre, cmd, "need", "--role", "implementer"]).out
+        show(f"$ octo-feather-scratch need --role implementer (a big run waiting)\n{spawn}")
+        assert re.search(
+            rf"^room: 200\.0 MB, the least of the available 300\.0 MB and the tightest a waiter"
+            rf" ahead could start in \({big} has 200\.0 MB over its need at 800\.0 MB, once some"
+            r" reserving holders end and the waiters before it start\); 600\.0 MB held for 1 start"
+            r" waiting ahead, in arrival order:$",
+            spawn,
+            re.MULTILINE,
+        ), spawn
+        assert re.search(rf"^ +600\.0 MB  {big}, waiting since \S+Z$", spawn, re.MULTILINE), spawn
+        assert re.search(
+            rf"^admitted by backfill: the room covers the need, past 1 start waiting ahead"
+            rf" \({big}\); a spawn of role implementer would start now$",
+            spawn,
+            re.MULTILINE,
+        ), spawn
+        for name in ("a", "b"):
+            runs.start(name, "small")
+            runs.started(name)
+        assert runs.starts() == ["hold", "a", "b"], f"not backfilled: {runs.seen}"
+        runs.start("c", "small")
+        got = runs.until("c", "", rf"{WAITS}|^started$")
+        assert runs.starts() == ["hold", "a", "b"], f"the third took the big one's room: {got}"
+        mem = s.run([*pre, cmd, "memory"]).out
+        show(f"$ octo-feather-scratch memory (two backfilled, one waiting)\n{mem}")
+        passed = re.findall(
+            rf"^ +100\.0 MB  a small run in .+ \(pid \d+\): need 100\.0 MB, memory\.current 0 B;"
+            rf" admitted: reserves its need until a scope reserves it; backfilled past {big};",
+            mem,
+            re.MULTILINE,
+        )
+        assert len(passed) == 2, mem
+        runs.let_go("hold")
+        runs.started("big")
+        assert runs.starts() == ["hold", "a", "b", "big"], runs.starts()
+        runs.let_go("a")
+        runs.started("c")
+        for name in ("b", "big", "c"):
+            runs.let_go(name)
+        assert runs.starts() == ["hold", "a", "b", "big", "c"], runs.starts()
+    finally:
+        runs.stop()
+    assert told() == [], f"the director told of an ordinary wait: {told()}"
+
+
+def released(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    for kind, peak in (("hold-a", 240), ("hold-b", 160), ("big", 480), ("small", 80)):
+        memory_line(s, kind, peak * MIB)  # needs 300, 200, 600 and 100 MB
+    pre = kernel(s, 800)
+    runs = Starts(s, cmd, pre)
+    try:
+        for name in ("hold-a", "hold-b"):
+            runs.start(name, name)
+            runs.started(name)
+        runs.start("big", "big")
+        runs.until("big", "", rf"{WAITS}|^started$")
+        runs.start("small", "small")
+        got = runs.until("small", "", rf"{WAITS}|^started$")
+        assert runs.starts() == ["hold-a", "hold-b"], (
+            f"the small one took the big one's room: {got}"
+        )
+        runs.let_go("hold-a")
+        runs.started("big")
+        assert runs.starts() == ["hold-a", "hold-b", "big"], runs.starts()
+        runs.let_go("big")
+        runs.started("small")
+        for name in ("hold-b", "small"):
+            runs.let_go(name)
+    finally:
+        runs.stop()
+
+
+def starved(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    for kind, peak in (("hold", 400), ("big", 480), ("huge", 600), ("small", 80)):
+        memory_line(s, kind, peak * MIB)  # needs 500, 600, 750 and 100 MB
+    pre = kernel(s, 800)
+    runs = Starts(s, cmd, pre)
+    try:
+        runs.start("hold", "hold")
+        runs.started("hold")
+        for name in ("big", "huge"):
+            runs.start(name, name)
+            runs.until(name, "", rf"{WAITS}|^started$")
+        runs.start("small", "small")
+        got = runs.until("small", "", rf"{WAITS}|^started$")
+        assert runs.starts() == ["hold"], f"the small one took the huge one's room: {got}"
+        runs.let_go("hold")
+        runs.started("big")
+        runs.let_go("big")
+        runs.started("huge")
+        assert runs.starts() == ["hold", "big", "huge"], runs.starts()
+        runs.let_go("huge")
+        runs.started("small")
+        runs.let_go("small")
+    finally:
+        runs.stop()
+
+
+def beside(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    told = director(s)
+    d = state(s)
+    for items, peak in ((6, 80), (300, 480)):  # needs 100 and 600 MB by size, 600 MB the kind's
+        line = {"kind": "gate-fast", "start": "2026-12-18T00:00:00Z", "end": time.time()}
+        line |= {"cwd": "/elsewhere", "pid": 1, "exit": 0, "peak": MIB, "samples": 1}
+        line |= {"memory_peak": peak * MIB, "parent": None, "items": items}
+        with (d / "scratch-peaks.jsonl").open("a") as out:
+            out.write(json.dumps(line) + "\n")
+    pre = kernel(s, 800)
+    runs = Starts(s, cmd, pre)
+    try:
+        runs.start("large", "gate-fast", 300)
+        runs.started("large")
+        worst = s.run([*pre, cmd, "need", "gate-fast"], want=75).out
+        show(f"$ octo-feather-scratch need gate-fast (the kind's worst, a large run held)\n{worst}")
+        assert "memory: 600.0 MB for a gate-fast run (memory peak 480.0 MB + 25% margin;" in worst
+        assert re.search(r"^short: 400\.0 MB more available memory needed;", worst, re.MULTILINE)
+        runs.start("small", "gate-fast", 6)
+        got = runs.until("small", "", rf"{WAITS}|^started$|a selection of 6 items")
+        show(f"small: {got}")
+        assert re.fullmatch(
+            r"octo-feather-scratch: run gate-fast: a selection of 6 items, memory need 100\.0 MB"
+            r" \(memory peak 80\.0 MB \+ 25% margin; the largest of 1 gate-fast run in its size"
+            r" bucket, up to 6 items, in the last 7 days .*",
+            got,
+        ), got
+        runs.started("small")
+        assert runs.starts() == ["large", "small"], f"the small run waited: {runs.seen}"
+        assert not any(re.search(WAITS, x) for x in runs.seen["small", "err"]), runs.seen
+        runs.let_go("small")
+        runs.let_go("large")
+    finally:
+        runs.stop()
+    assert told() == [], f"the director told of an admission at once: {told()}"
+
+
 def handed(s: Scratch) -> None:
     cmd, _ = stood_in(s)
     agent_line(s, cmd, "implementer", "w1:p8", 400 * MIB)  # its need 500.0 MB
@@ -847,6 +1018,10 @@ if __name__ == "__main__":
         elsewhere,
         raced,
         ordered,
+        backfilled,
+        released,
+        starved,
+        beside,
         handed,
         noticed,
     )

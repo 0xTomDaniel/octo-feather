@@ -27,7 +27,8 @@
 #
 # The gate runs as a run of its own (`octo-feather-scratch run --own`, kind gate-fast or gate: its --help, Memory
 # admission), admitted at its own need before it asks the heavy slot; this run, which waits for it, holds no memory
-# for it meanwhile (#1710).
+# for it meanwhile (#1710). A fast tier whose justfile sets gate_owns_run = "true" takes that run itself, GATE_OWN
+# set, at the need of its selection's size (#1815; the kit's: justfile, check-tests).
 #
 # Exit: 0 integrated and green; 1 conflict; 2 the gate (either tier) red; 75 the gate refused before running
 #       anything, its lane holding no heavy slot (octo-feather-slot --help) or its run short of memory or space
@@ -117,6 +118,13 @@ recipe_names() {
     || { echo "$f does not parse: $(just --justfile "$f" --working-directory . --dump 2>&1 >/dev/null | head -1)"; return 1; }
   python3 -c 'import json, sys; print(*sorted(json.loads(sys.argv[1])["recipes"]), sep="\n")' "$out"
 }
+# Whether that justfile declares that its fast tier takes its run's own memory admission, sized by its selection
+# (gate_owns_run = "true": the kit's justfile, check-tests, GATE_OWN), read from the same dump: none, no.
+owns_run() {
+  just --dump --dump-format json 2>/dev/null | python3 -c 'import json, sys
+a = json.load(sys.stdin)["assignments"].get("gate_owns_run")
+sys.exit(0 if a and a["value"] == "true" else 1)'
+}
 before_names="$(recipe_names)" || { echo "hand-in: refused before integrating, lane $branch: $before_names" >&2; exit 3; }
 
 rollback() { git reset -q --hard "$start"; echo "octo-feather-integrate: $branch reset to ${start:0:12}" >&2; }
@@ -170,9 +178,14 @@ log="$(mktemp)"; rc=0
 # The full tier through the kit's command around a target's full gate (octo-feather-gate --help, full): `just check`
 # with the heavy slot, the qc capture of the lane's claims (OCTO_FEATHER_QC_CLAIMS) and its gate-time line around it.
 run=(just fast); [[ "$gate" == fast ]] || run=(python3 "$root/scripts/octo-feather-gate" full)
-# A run of its own, admitted at the need of runs like it before it asks the heavy slot (header).
+# A run of its own, admitted at the need of runs like it before it asks the heavy slot (header); a fast tier that
+# takes its own (owns_run) is told to, so its admission knows its selection (#1815), and is wrapped in none here.
 kind="gate-fast"; [[ "$gate" == fast ]] || kind="gate"
-run=(python3 "$root/scripts/octo-feather-scratch" run --own "$kind" -- "${run[@]}")
+if [[ "$gate" == fast ]] && owns_run; then
+  run=(env GATE_OWN=1 "${run[@]}")
+else
+  run=(python3 "$root/scripts/octo-feather-scratch" run --own "$kind" -- "${run[@]}")
+fi
 # The group: its redirection, so tee's process substitution, is made by this shell, so $! is tee and the wait
 # below waits for it (on a bare command the forked child makes it, $! stays an older one, and under load the log was
 # read before tee wrote the refusal into it: a refusal called red, #1554).
@@ -182,7 +195,7 @@ if ((rc)); then
   rollback
   refusal="$(grep -m1 '^octo-feather-slot: refused, nothing ran: ' "$log" || true)"
   failed="$(grep -m1 '^octo-feather-gate full: the heavy slot failed, nothing ran: ' "$log" || true)"
-  short="$(grep -m1 -E "^octo-feather-scratch: (run $kind|a $kind run in .*): refused" "$log" || true)"; rm -f "$log"
+  short="$(grep -m1 -E "^octo-feather-scratch: (run $kind|a $kind run (of [0-9]+ items )?in .*): refused" "$log" || true)"; rm -f "$log"
   if ((rc == 75 || rc == 69)) && [[ -n "$short" && -z "$refusal" ]]; then
     echo "refused: the gate's run not started, nothing ran: just $gate, the $tier tier ($why), integrating $*: $short" >&2
     exit "$rc"
