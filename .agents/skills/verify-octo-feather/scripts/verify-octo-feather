@@ -1309,7 +1309,11 @@ def drive_role_overlay(f: Feature) -> None:
     role_file = Path(f.s.repo) / "agents" / "implementer.md"
     committed = role_file.read_text()
     split = re.compile(r"---\n.*?\n---\n", re.DOTALL)  # a role file's frontmatter, as pi-role's parse splits it
-    fm = dict(re.findall(r"(?m)^(model|thinking): *(\S+)$", split.match(committed).group()))  # type: ignore[union-attr]
+    head = split.match(committed)
+    if head is None:
+        die(f"{role_file} has no frontmatter")
+    body = committed[head.end():]
+    fm = dict(re.findall(r"(?m)^(model|thinking): *(\S+)$", head.group()))
     thinking = "high" if fm["thinking"] != "high" else "low"  # a level Pi knows, not the role file's
     ov = sc / "config" / "octo-feather" / "agents" / "implementer.md"
     ov.parent.mkdir(parents=True)
@@ -1330,7 +1334,7 @@ def drive_role_overlay(f: Feature) -> None:
     f.check("show", lambda c: c.code == 0 and names.search(c.err) is not None and "overlay" not in c.out
             and re.search(rf"(?m)^thinking: {thinking}$", c.out) is not None
             and re.search(rf"(?m)^model: {re.escape(fm['model'])}$", c.out) is not None
-            and c.out[split.match(c.out).end():] == committed[split.match(committed).end():])  # type: ignore[union-attr]
+            and (m := split.match(c.out)) is not None and c.out[m.end():] == body)
     # The print is itself a role file: in a scratch kit's agents/ (the rest links to this kit), launched with no overlay.
     kit2 = sc / "shown"
     (kit2 / "agents").mkdir(parents=True)
@@ -1340,7 +1344,7 @@ def drive_role_overlay(f: Feature) -> None:
     f.env = {**base, "XDG_CONFIG_HOME": str(sc / "none")}
     f.run("show-parses", "pi-role", "--json", str(kit2 / "agents" / "implementer.md"))
     f.check("show-parses", lambda c: c.code == 0 and at(c, "--thinking") == thinking and at(c, "--model") == fm["model"]
-            and Path(at(c, "--append-system-prompt")).read_text() == committed[split.match(committed).end():].strip() + "\n"  # type: ignore[union-attr]
+            and Path(at(c, "--append-system-prompt")).read_text() == body.strip() + "\n"
             and c.err == "")
     # No overlay on the box: the role file itself, nothing said.
     f.run("show-none", "pi-role", "--show", "implementer")

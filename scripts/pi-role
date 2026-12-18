@@ -359,7 +359,9 @@ def show(role: str) -> str:
     fm, _ = parse(path)
     values = overlay(path, fm, say=True)
     text = open(path, encoding="utf-8").read()
-    m = cast("re.Match[str]", re.match(r"---\n(.*?)\n---", text, re.S))  # parse's split, which held above
+    m = re.match(r"---\n(.*?)\n---", text, re.S)  # parse's split, which held above
+    if m is None:
+        sys.exit(f"pi-role: {path} has no frontmatter")
     lines = m.group(1).splitlines()
     keys = [x.partition(":")[0].strip() for x in lines]
     for k, v in values.items():
