@@ -2,8 +2,8 @@
 docstring), each run as that file's command through `case` (tests/gate/kit/conftest.py). End to
 end: each start runs in a plain scope of the box's real systemd user manager (CI: linger,
 .github/workflows), so it is inside no run; where none answers (a container, macOS) these skip,
-named. reckoned stands the kernel in inside a user and mount namespace (unshare -Urm; CI: user
-namespaces on, .github/workflows), Linux only."""
+named. reckoned, raced and ordered stand the kernel in inside a user and mount namespace (unshare
+-Urm; CI: user namespaces on, .github/workflows), Linux only."""
 
 import subprocess
 import sys
@@ -15,7 +15,11 @@ from scratch_admission import (
     demo,
     elsewhere,
     hand_made,
+    handed,
     nested,
+    noticed,
+    ordered,
+    raced,
     reckoned,
     refused,
     spawn_refused,
@@ -91,3 +95,31 @@ def test_covered(case: Case) -> None:
 @scoped_box
 def test_elsewhere(case: Case) -> None:
     case(elsewhere)
+
+
+@pytest.mark.e2e
+@scoped_box
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo and cgroup v2")
+def test_raced(case: Case) -> None:
+    case(raced)
+
+
+@pytest.mark.e2e
+@scoped_box
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo and cgroup v2")
+def test_ordered(case: Case) -> None:
+    case(ordered)
+
+
+@pytest.mark.e2e
+@scoped_box
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo and cgroup v2")
+def test_handed(case: Case) -> None:
+    case(handed)
+
+
+@pytest.mark.e2e
+@scoped_box
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux only: /proc/meminfo and cgroup v2")
+def test_noticed(case: Case) -> None:
+    case(noticed)
