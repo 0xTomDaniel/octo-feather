@@ -638,20 +638,22 @@ covers = [".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/he
 # lane_review_resolution.py, its record naming PR 946 and its started_at, the director log's overlay lines for the
 # implementer's thinking before and after it, the scratch XDG_CONFIG_HOME's implementer overlay setting thinking high:
 # `octo-feather-lane merge-ask`, failing then passing, names the implementer as run off default with the thinking
-# level, each value and the overlay file, its output beside that block the same as without them, on the same recorded
-# answers): no command, the gate's capture of that test is the record. Covers: merge-ask's commands and readers, the
-# launcher's overlay reader and schema, the item's own files.
+# level, each value and the overlay file, and a code reviewer overlay of the implementer's family as refused at
+# launch, never in effect, its output beside that block the same as without them, on the same recorded answers): no
+# command, the gate's capture of that test is the record. Covers: merge-ask's commands and readers, the launcher's
+# overlay reader and schema, the item's own files.
 [demo."roles#acceptance-overlay-merge-ask"]
-covers = ["agents/implementer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/lane_ci_start.py", "tests/gate/kit/lane_merge_overlay.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json"]
+covers = ["agents/code-reviewer.md", "agents/implementer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_review.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/lane_ci_start.py", "tests/gate/kit/lane_merge_overlay.py", "tests/gate/kit/lane_review_resolution.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/lane-review-resolution.json"]
 
-# Proven by its tagged test tests/gate/kit/test_lane_report.py::test_lane_report_overlay (the report's fixture state, the
-# scratch XDG_CONFIG_HOME first with no overlay, then with the code reviewer's overlay setting another model:
-# `octo-feather-lane report` prints no line, then names the code reviewer off its default with the model, its value and
-# the overlay file); demo: `scripts/octo-feather-lane report` with XDG_CONFIG_HOME at such a folder. No command, the
-# gate's capture of that test is the record. Covers: the report's command and readers, the launcher's overlay reader and
-# schema, the item's own files.
+# Proven by its tagged test tests/gate/kit/test_lane_report.py::test_lane_report_overlay (the report's fixture state,
+# the scratch XDG_CONFIG_HOME first with no overlay, then with the code reviewer's overlay setting another model:
+# `octo-feather-lane report` prints no line, then names the code reviewer off its default with the model, its value
+# and the overlay file; one of the implementer's family, which pi-role refuses, named refused at launch); demo:
+# `scripts/octo-feather-lane report` with XDG_CONFIG_HOME at such a folder. No command, the gate's capture of that
+# test is the record. Covers: the report's command and readers, the launcher's overlay reader and schema, the item's
+# own files.
 [demo."roles#acceptance-overlay-report"]
-covers = ["agents/code-reviewer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/lane_report.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py"]
+covers = ["agents/code-reviewer.md", "agents/implementer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-lane", "scripts/octo-feather-state", "scripts/pi-role", "scripts/tracker_calls.py", "tests/gate/kit/lane_report.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py"]
 
 # Proven by its tagged test tests/gate/kit/test_spawn_skills.py::test_no_skill_leak (the real herdr-spawn --role
 # implementer from a supervisor's pane over the testkit's Herdr, real Pi on the pane argv it handed Herdr, read through

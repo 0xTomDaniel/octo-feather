@@ -769,7 +769,9 @@ class _PiRole(Protocol):
 
     def parse(self, path: str) -> tuple[dict[str, Any], str]: ...
 
-    def overlay_read(self, path: str) -> tuple[Path, dict[str, str], str]: ...
+    def overlay(self, path: str, fm: dict[str, Any], *, say: bool) -> dict[str, str]: ...
+
+    def overlay_file(self, path: str) -> Path: ...
 
 
 def gate(*args: str) -> tuple[int, str]:
@@ -5199,10 +5201,10 @@ def _lane_started(pr: int, repo: str | None, lanes: Path) -> str | Unread:
 
 def ran_off_default(since: str | Unread | None, log: Path) -> RanOff:
     """The roles the box runs off their committed defaults (RanOff; roles spec #role-overlay): each
-    kit role file and the box's overlay for it, read by the launcher's own readers (pi-role parse
-    and overlay_read); with SINCE, a lane's started_at, also the overlay lines of the director log
-    LOG (box_config.logged writes them) at or after it, read by handoff_log.read_log. Information
-    only: no rule reads it."""
+    kit role file and the box's overlay for it, as the launcher reads and decides it (pi-role parse
+    and overlay, its refusals included: one it refuses is REFUSED, never in effect); with SINCE, a
+    lane's started_at, also the overlay lines of the director log LOG (box_config.logged writes
+    them) at or after it, read by handoff_log.read_log. Information only: no rule reads it."""
     role = _pi_role()
     now: list[OffDefault] = []
     refused: list[str] = []
@@ -5214,9 +5216,12 @@ def ran_off_default(since: str | Unread | None, log: Path) -> RanOff:
             refused.append(f"{p.stem}: role file {p}: {e.code}")
             continue
         defaults[p.stem] = fm
-        f, values, why = role.overlay_read(str(p))
-        if why:
-            refused.append(f"{p.stem}: role overlay {f}: {why}")
+        try:  # the launcher's own decision, the reviewer's family rule included: say off, log off
+            values = role.overlay(str(p), fm, say=False)
+        except SystemExit as e:  # it refuses the launch: no role runs on this overlay
+            refused.append(f"{p.stem}: {str(e.code).partition(' not started: ')[2] or e.code}")
+            continue
+        f = role.overlay_file(str(p))
         now += [
             OffDefault(p.stem, k, v, str(fm.get(k) or "unset"), str(f))
             for k, v in values.items()
@@ -5599,7 +5604,7 @@ the ask passes or fails the same without it; on a failure after the review facts
   Roles run off default while the lane ran (roles #role-overlay; shown only: the check passes or fails the same without it):
   - <role>: <key> <value> (role file: <default>), role overlay <file>; in effect now, logged <at>, ...
                                   one line per role, key, value and overlay file off the role file's value:
-                                  `in effect now`, the box's overlay as pi-role reads it (parse, overlay_read)
+                                  `in effect now`, the box's overlay as pi-role launches it (parse, overlay)
                                   for each kit agents/*.md; `logged <at>`, each overlay line of the director
                                   log ($(octo-feather-state)/director.handoffs.jsonl, box_config.logged writes
                                   them) at or after the lane record's started_at (the lane: review facts, above)
