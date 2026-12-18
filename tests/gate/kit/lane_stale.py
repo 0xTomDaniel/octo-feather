@@ -8,8 +8,10 @@ herdr-spawn starts it.
 
 stale_agents (the demo): implementers spawned before and after a role-file change, and a director
 started by hand. stale_herdr_extension: a later spawn under a Herdr that installs another Pi
-integration (the extension herdr-spawn installs per launch and adds to it). stale_malformed:
-Herdr's agent list not of AgentInfo's shape."""
+integration (the extension herdr-spawn installs per launch and adds to it). stale_overlay
+(roles#acceptance-overlay-stale): the box's role overlay for the implementer added, changed and
+removed around two implementers' launches. stale_malformed: Herdr's agent list not of AgentInfo's
+shape."""
 
 from __future__ import annotations
 
@@ -20,16 +22,27 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from testkit import ROOT, Scratch, main, unroute
+from testkit import ROOT, Scratch, main, tool_homes, unroute
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
 Agents = dict[str, dict[str, object]]
 
-# What a launch reads from the kit: its commands, roles, skills, extensions, web server list and
-# gate-budget.toml (its oom_score_adj table).
-KIT_PARTS = ("scripts", "agents", ".agents", "extensions", "web-mcp.json", "gate-budget.toml")
+# What a launch reads from the kit: its commands, roles, skills, extensions, web server list,
+# gate-budget.toml (its oom_score_adj table), and the schemas and locked environment a role
+# overlay is checked with (scripts/box_config.py).
+KIT_PARTS = (
+    "scripts",
+    "agents",
+    ".agents",
+    "extensions",
+    "web-mcp.json",
+    "gate-budget.toml",
+    "schemas",
+    "pyproject.toml",
+    "uv.lock",
+)
 PI = ["python3", "-c", "import time; time.sleep(300)"]  # a stand-in Pi
 
 
@@ -168,6 +181,40 @@ def stale_herdr_extension(s: Scratch) -> None:
         f.close()
 
 
+def stale_overlay(s: Scratch) -> None:
+    """The demo of roles#acceptance-overlay-stale: implementer A launched with no role overlay is
+    current, then stale naming the overlay file added once the box adds one; B, launched under it,
+    is stale naming it changed once it changes; with the overlay removed, A is current again and B
+    stale naming it gone."""
+    s.env["XDG_CONFIG_HOME"] = str(s.root / "config")
+    s.env |= tool_homes()  # pi-role checks an overlay with the kit's uv (scripts/box_config.py)
+    over = s.root / "config" / "octo-feather" / "agents" / "implementer.md"
+    f = Factory(s)
+    try:
+        a = f.launch("implementer-a")
+        assert f.stale().splitlines() == ["stale agents: 0 stale, 0 unknown, 1 current of 1 live"]
+        over.parent.mkdir(parents=True)
+        over.write_text("---\n# a deeper think on this box\nthinking: high\n---\n")
+        assert f.stale().splitlines() == [
+            f"stale: {a} implementer-a role implementer: {over} added",
+            "stale agents: 1 stale, 0 unknown, 0 current of 1 live",
+        ]
+        b = f.launch("implementer-b")
+        over.write_text("---\nthinking: low\n---\n")
+        assert f.stale().splitlines() == [
+            f"stale: {a} implementer-a role implementer: {over} added",
+            f"stale: {b} implementer-b role implementer: {over} changed",
+            "stale agents: 2 stale, 0 unknown, 0 current of 2 live",
+        ]
+        over.unlink()
+        assert f.stale().splitlines() == [
+            f"stale: {b} implementer-b role implementer: {over} gone",
+            "stale agents: 1 stale, 0 unknown, 1 current of 2 live",
+        ]
+    finally:
+        f.close()
+
+
 def stale_malformed(s: Scratch) -> None:
     """Herdr's agent list not of AgentInfo's shape (an agent null, an unknown field, a required
     one missing): exit 1, nothing listed, the failing field named; never an empty factory."""
@@ -189,4 +236,4 @@ def stale_malformed(s: Scratch) -> None:
 
 
 if __name__ == "__main__":
-    main(stale_agents, stale_herdr_extension, stale_malformed)
+    main(stale_agents, stale_herdr_extension, stale_overlay, stale_malformed)

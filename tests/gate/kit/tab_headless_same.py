@@ -89,8 +89,8 @@ def kit_copy(s: Scratch) -> Path:
     return k
 
 
-def provider(s: Scratch, k: Path, log: Path) -> subprocess.Popen[str]:
-    """The testkit's model provider, logging each request body to LOG, standing in at the role's
+def provider(s: Scratch, k: Path, log: Path, role: str = ROLE) -> subprocess.Popen[str]:
+    """The testkit's model provider, logging each request body to LOG, standing in at ROLE's
     provider for its model id (its role file's `model:`) and another, `decoy`, in S's Pi agent dir,
     both reasoning: a launch naming another model of that provider reaches the provider too, so
     the comparison, not Pi's refusal, tells the two launches apart."""
@@ -102,8 +102,8 @@ def provider(s: Scratch, k: Path, log: Path) -> subprocess.Popen[str]:
     )
     port = cast("str", p.stdout and p.stdout.readline()).strip()  # its readiness: the port line
     assert port.isdigit(), f"provider did not start: {port!r}"
-    role = (k / "agents" / f"{ROLE}.md").read_text()
-    name, _, model = re.findall(r"^model: *(\S+)$", role, re.MULTILINE)[0].partition("/")
+    text = (k / "agents" / f"{role}.md").read_text()
+    name, _, model = re.findall(r"^model: *(\S+)$", text, re.MULTILINE)[0].partition("/")
     url = f"http://127.0.0.1:{port}/v1"
     models = [{"id": x, "reasoning": True} for x in (model, "decoy")]
     at = {"baseUrl": url, "api": "openai-completions", "apiKey": "x", "models": models}
@@ -140,8 +140,9 @@ def seen(req: PiRequest) -> Seen:
     )
 
 
-def same(s: Scratch) -> None:
-    """The demo: the tab reviewer's and the headless reviewer's first requests."""
+def bench(s: Scratch) -> tuple[Path, Path, Path]:
+    """S's kit copy, Herdr stand-in world and target repo, with real Pi first on its PATH and the
+    factory commit identity set."""
     unroute(s)
     for k in [k for k in s.env if k.startswith("PI_")]:
         del s.env[k]
@@ -160,20 +161,33 @@ def same(s: Scratch) -> None:
     (target / "AGENTS.md").write_text(AGENTS_MD)
     s.git(target, "add", "AGENTS.md")
     s.git(target, "commit", "-q", "-m", "target")
+    return kit, world, target
+
+
+def tab(s: Scratch, kit: Path, world: Path, target: Path, role: str = ROLE) -> str:
+    """ROLE started in a tab of w1 by KIT's herdr-spawn over the Herdr stand-in WORLD, in TARGET,
+    then real Pi run on the tab's start args, env and working directory, as Herdr starts it in the
+    pane, given one prompt in print mode; herdr-spawn's stderr."""
+    spawn = kit / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-spawn"
+    args = ["--workspace", "w1", "--name", role, "--role", role, "--cwd", str(target)]
+    ran = s.run([str(spawn), *args])
+    sys.stdout.write(f"herdr-spawn --role {role}: {ran.out}\n")
+    pane = dict(x.split("=", 1) for x in ran.out.split())["pane"]
+    agents = json.loads((world / "agents.json").read_text())
+    started = cast("dict[str, object]", agents[pane])
+    assert (started["name"], started["workspace_id"]) == (role, "w1"), started
+    start, env = cast("list[str]", started["argv"]), cast("dict[str, str]", started["env"])
+    s.run(["pi", *start, "-p", "go"], cwd=Path(str(started["cwd"])), env=env)
+    return ran.err
+
+
+def same(s: Scratch) -> None:
+    """The demo: the tab reviewer's and the headless reviewer's first requests."""
+    kit, world, target = bench(s)
     log = s.root / "requests.jsonl"
     srv = provider(s, kit, log)
     try:
-        spawn = kit / ".agents" / "skills" / "herdr-comms" / "assets" / "herdr-spawn"
-        args = ["--workspace", "w1", "--name", ROLE, "--role", ROLE, "--cwd", str(target)]
-        out = s.run([str(spawn), *args]).out
-        sys.stdout.write(f"herdr-spawn --role {ROLE}: {out}\n")
-        pane = dict(x.split("=", 1) for x in out.split())["pane"]
-        agents = json.loads((world / "agents.json").read_text())
-        tab = cast("dict[str, object]", agents[pane])
-        assert (tab["name"], tab["workspace_id"]) == (ROLE, "w1"), tab
-        start, env = cast("list[str]", tab["argv"]), cast("dict[str, str]", tab["env"])
-        # Herdr runs Pi on the start's args in the pane: its working directory, the tab's env.
-        s.run(["pi", *start, "-p", "go"], cwd=Path(str(tab["cwd"])), env=env)
+        tab(s, kit, world, target)
         tabbed = first_request(log, "tab")
         s.run([str(kit / "scripts" / "pi-role"), str(kit / "agents" / f"{ROLE}.md"), "-p", "go"],
               cwd=target)  # fmt: skip

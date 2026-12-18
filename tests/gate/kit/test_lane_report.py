@@ -11,6 +11,7 @@ from lane_report import (
     headline,
     memory,
     memory_unread,
+    overlay_report,
     owner_queue,
     review_notes,
     skill_reach,
@@ -68,3 +69,8 @@ def test_lane_report_memory(case: Case) -> None:
 @pytest.mark.criterion("comms#acceptance-report-memory", source="tests/gate/kit/lane_report.py")
 def test_lane_report_memory_unread(case: Case) -> None:
     case(memory_unread)
+
+
+@pytest.mark.criterion("roles#acceptance-overlay-report", source="tests/gate/kit/lane_report.py")
+def test_lane_report_overlay(case: Case) -> None:
+    case(overlay_report)

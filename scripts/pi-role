@@ -2,6 +2,7 @@
 """pi-role [--json | --print-env] AGENT_FILE [extra pi args...]
 pi-role --launch-set AGENT_FILE [pi args...] | --record SESSION AGENT_FILE [pi args...]
 pi-role --set-identity NAME EMAIL
+pi-role --show ROLE
 
 Start Pi under one of this kit's role files (agents/<role>.md, docs/adr/0016):
 the frontmatter's model, thinking and tool allowlist, only the listed skills,
@@ -64,7 +65,25 @@ Frontmatter (one `key: value` per line, lists comma-separated):
   extensions   optional: --extension for each, a file name in the kit's
                extensions/, on top of the ones every role gets (below; spec
                roles#fm-extensions); one with no such file refuses the launch
-scripts/check-roles rejects any other key. Pi always gets --no-skills, so a
+scripts/check-roles rejects any other key.
+
+Role overlay: what it is, where it lives and what a launch does with it: spec
+roles#role-overlay. Read by overlay (frontmatter split as a role file's, then
+scripts/box_config.py from_yaml); a commented copy: role-overlay.template.md.
+pi-role says its values on stderr for --json (herdr-spawn's stderr) and a
+headless launch, never for --launch-set or --print-env. One the launch cannot
+honour refuses it (--launch-set too), naming the overlay file, what is wrong and
+the fix; its allowed models and thinking levels: the enums of
+schemas/role-overlay.schema.json, which check-roles holds role files to.
+A value it sets that changed is logged in the director log by box_config.logged,
+the lane start's logger too, and the launch says so; --launch-set and
+--print-env log nothing.
+  --show ROLE      print the kit's role file agents/ROLE.md with the box's overlay merged, one document that is
+                   itself a role file: each value the overlay sets in place of the role file's line (or added at
+                   its frontmatter's end), every other byte the role file's; on stderr, each value it sets with
+                   the overlay file, as a launch says it
+
+Pi always gets --no-skills, so a
 global skill folder never leaks into a role: only listed skills load.
 Pi always gets --approve: project-local files are trusted for that one run, so
 Pi's "Trust project folder?" dialog never opens and ~/.pi/agent/trust.json is
@@ -105,16 +124,18 @@ key has its value replaced. A git run without it falls back to its text merge.
 
 Launch set (what it holds: spec roles#launch-set): read from the whole launch, pi-role's own args and the
 pi args given after AGENT_FILE (a pane launch's: what herdr-spawn adds, its Herdr extension among them):
-the role file, pi-role itself, web-mcp.json, each --skill folder (a trailing /) and --extension file, each
+the role file, its role overlay when the box has one (no file: not listed, so a box with none lists what it
+did before overlays), pi-role itself, web-mcp.json, each --skill folder (a trailing /) and --extension file, each
 with its sha256 (a folder's over its files' relative paths and digests, __pycache__ aside; a file gone: null).
   --launch-set     print it as JSON {"role", "role_file", "launcher", "cwd", "args", "files": {path: digest}},
                    from the working directory; octo-feather-qa --verdict's freshness asks it too
   --record         write it, with "session", to $(octo-feather-state)/launch-sets/SESSION.json (herdr-spawn),
                    which `octo-feather-lane stale` reads
 """
-import hashlib, json, os, re, shlex, shutil, subprocess, sys, tomllib
+import hashlib, importlib, json, os, re, shlex, shutil, subprocess, sys, tomllib
 from pathlib import Path
-from typing import Any, cast
+from types import ModuleType
+from typing import Any, NoReturn, cast
 
 KEYS = {"name", "description", "model", "thinking", "tools", "skills", "externalSkills", "extensions"}
 LIST_KEYS = {"tools", "skills", "externalSkills", "extensions"}
@@ -145,6 +166,12 @@ MERGE_DRIVER_KEY = "merge.octo-status.driver"
 READ_ONLY = ("code-reviewer",)
 # Roles whose contract never commits though they have edit and write (spec roles#general-purpose-workers).
 NO_COMMIT = ("general-worker",)
+# A box's role overlay (pi-role --help, Role overlay): its box config file and schema (scripts/box_config.py).
+OVERLAY_DIR = "agents"
+OVERLAY_SCHEMA = "role-overlay.schema.json"
+# The reviewer-family rule (docs/adr/0007; check-roles' tripwire): a code reviewer launch refused when its model is of
+# the family of the role whose diffs it judges, each with its overlay merged.
+REVIEWED = {"code-reviewer": "implementer"}
 
 
 def role_extensions(kit: str, path: str, names: list[str]) -> list[str]:
@@ -284,19 +311,147 @@ def web_patterns(kit: str) -> list[str]:
     return [f"mcp__{re.sub(r'[^A-Za-z0-9_]', '_', s)}__*" for s in servers]
 
 
+def frontmatter(text: str) -> tuple[str, str] | None:
+    """TEXT's frontmatter and its body, stripped, as a role file and a role overlay both open; None when it has
+    none. Each reads the frontmatter its own way: a role file, committed and judged by check-roles, by parse's
+    `key: value` lines, so a launch needs only the standard library; an overlay, the box's own file, by PyYAML
+    (overlay)."""
+    m = re.match(r"---\n(.*?)\n---\n?(.*)", text, re.S)
+    return (m.group(1), m.group(2).strip()) if m else None
+
+
 def parse(path: str) -> tuple[dict[str, Any], str]:
     text = open(path, encoding="utf-8").read()
-    m = re.match(r"---\n(.*?)\n---\n?(.*)", text, re.S)
+    m = frontmatter(text)
     if not m:
         sys.exit(f"pi-role: {path} has no frontmatter")
     fm: dict[str, Any] = {}
-    for line in m.group(1).splitlines():
+    for line in m[0].splitlines():
         k, sep, v = line.partition(":")
         k, v = k.strip(), v.strip()
         if not sep or k not in KEYS:
             sys.exit(f"pi-role: {path}: unsupported frontmatter line {line!r}; keys: {sorted(KEYS)}")
         fm[k] = [x.strip() for x in v.split(",") if x.strip()] if k in LIST_KEYS else v.strip('"')
-    return fm, m.group(2).strip()
+    return fm, m[1]
+
+
+def overlay(path: str, fm: dict[str, Any], *, say: bool, log: bool = False) -> dict[str, str]:
+    """The values the box's role overlay for the role file at PATH, frontmatter FM, sets over FM (pi-role --help, Role
+    overlay); with SAY, each with the overlay file on stderr; with LOG (a launch), each changed one logged
+    (box_config.logged). No overlay file: none, unsaid. One the launch cannot honour (overlay_read), or a reviewer
+    model of the judged role's family (REVIEWED), refuses the launch, naming the overlay file, what is wrong and the
+    fix."""
+    name = fm.get("name", path)
+
+    def refuse(at: Path, what: str) -> NoReturn:
+        sys.exit(f"pi-role: {name} not started: role overlay {at}: {what}")
+
+    f, values, why = overlay_read(path)
+    if why:
+        refuse(f, why)
+    if name in REVIEWED:
+        judged = os.path.join(os.path.dirname(path), f"{REVIEWED[name]}.md")
+        theirs, _ = parse(judged)
+        at, set_by, why = overlay_read(judged)  # the judged role's own overlay counted
+        if why:
+            refuse(at, why)
+        mine = values.get("model") or str(fm.get("model", ""))
+        model = set_by.get("model") or str(theirs.get("model", ""))
+        if mine.partition("/")[0] == model.partition("/")[0]:
+            at = f if "model" in values else at
+            refuse(at, f"the reviewer must use a different family from the {REVIEWED[name]}'s: {name} model {mine}, "
+                       f"{REVIEWED[name]} model {model} (docs/adr/0007); fix: set in {at} a model of another family, "
+                       "or delete its model line")
+    if say:
+        sys.stderr.writelines(f"pi-role: {name}: {k} {v} from role overlay {f} (role file {path}: {fm.get(k, 'unset')})\n"
+                              for k, v in values.items())
+    if log:
+        mark = {"kind": "overlay", "role": os.path.splitext(os.path.basename(path))[0]}
+        given = {k: (v, fm.get(k)) for k, v in values.items()}
+        changed = scripts_module("box_config").logged(os.environ, mark, given, f, f"role overlay {f}")
+        sys.stderr.writelines(f"pi-role: {name}: {x}\n" for x in changed)
+    return values
+
+
+def overlay_read(path: str) -> tuple[Path, dict[str, str], str]:
+    """The box's role overlay for the role file at PATH: its file, the values it sets (none when there is no file),
+    and '' ; or why the launch cannot honour it, with the fix (overlay_values)."""
+    f = overlay_file(path)
+    try:
+        values, why = overlay_values(f.read_text(encoding="utf-8"), scripts_module("box_config").SCHEMAS / OVERLAY_SCHEMA)
+    except FileNotFoundError:
+        return f, {}, ""
+    except (OSError, UnicodeDecodeError) as e:
+        return f, {}, f"unreadable ({e}); fix: make it a readable UTF-8 file, or delete it"
+    return f, values, why
+
+
+def overlay_file(path: str) -> Path:
+    """Where the box's role overlay for the role file at PATH is, whether or not it is there (scripts/box_config.py)."""
+    return scripts_module("box_config").path(os.environ, os.path.join(OVERLAY_DIR, os.path.basename(path)))
+
+
+def overlaid(path: str, *, say: bool) -> tuple[dict[str, Any], str]:
+    """The role file at PATH, parsed, its frontmatter with the box's role overlay merged (overlay, SAY), and its body."""
+    fm, body = parse(path)
+    return fm | overlay(path, fm, say=say, log=say), body
+
+
+def show(role: str) -> str:
+    """The kit's role file for ROLE with the box's role overlay merged (pi-role --help, --show), saying each value."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agents", f"{role}.md")
+    if "/" in role or not os.path.isfile(path):
+        sys.exit(f"pi-role: no role {role!r}: a role is a file name in {os.path.dirname(path)}, without .md")
+    fm, _ = parse(path)
+    values = overlay(path, fm, say=True)
+    text = open(path, encoding="utf-8").read()
+    m = re.match(r"---\n(.*?)\n---", text, re.S)  # parse's split, which held above
+    if m is None:
+        sys.exit(f"pi-role: {path} has no frontmatter")
+    lines = m.group(1).splitlines()
+    keys = [x.partition(":")[0].strip() for x in lines]
+    for k, v in values.items():
+        if k in keys:
+            lines[keys.index(k)] = f"{k}: {v}"
+        else:
+            lines.append(f"{k}: {v}")
+    return "---\n" + "\n".join(lines) + text[m.end(1):]
+
+
+def overlay_values(text: str, schema: Path) -> tuple[dict[str, str], str]:
+    """A role overlay's TEXT: the values its frontmatter sets, read by PyYAML and checked against SCHEMA
+    (box_config.from_yaml), and ''; or none, and why it cannot be honoured, with the fix."""
+    split = frontmatter(text)
+    if split is None:
+        return {}, "no frontmatter (a first line --- and a later one); fix: open and close it with --- lines"
+    head, body = split
+    if body:
+        first = next(x.strip() for x in body.splitlines() if x.strip())
+        return {}, (f"text after its frontmatter: {first!r}; fix: delete every line after the closing ---, or make it "
+                    "a comment inside the frontmatter (a line opening with #)")
+    r = scripts_module("box_config").from_yaml(head, schema)
+    if r.unvalidated:
+        return {}, f"not validated ({r.unvalidated}); fix: run `just setup` in the kit, so its environment checks it"
+    if r.syntax:
+        return {}, f"its frontmatter is no plain `key: value` YAML ({r.syntax}); fix: one `key: value` line per key"
+    allowed: dict[str, dict[str, list[str]]] = json.loads(schema.read_text(encoding="utf-8"))["properties"]
+    if not r.key:
+        return {k: str(v) for k, v in r.values.items()}, ""
+    if r.key not in allowed:
+        why = (f"key {r.key!r} is not one an overlay may set; fix: delete that line (an overlay sets only "
+               f"{' and '.join(allowed)}; any other key changes in the role file, by a commit)")
+    else:
+        why = (f"{r.key} {r.value!r} is not in the allowed list; fix: set one of "
+               f"{', '.join(allowed[r.key]['enum'])} (the allowed list: {schema}), or delete that line")
+    return {}, why
+
+
+def scripts_module(name: str) -> ModuleType:
+    """The kit module NAME beside pi-role, for a command that loaded pi-role with no scripts/ on its path."""
+    here = os.path.dirname(os.path.realpath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    return importlib.import_module(name)
 
 
 def skill_roots(path):
@@ -361,8 +516,8 @@ def tracker_skill(skills_root, cwd="."):
     return TRACKERS[name]
 
 
-def launch(path: str, *, to_file: bool = False):
-    fm, body = parse(path)
+def launch(path: str, *, to_file: bool = False, say: bool = False):
+    fm, body = overlaid(path, say=say)
     args = ["--approve"]
     if fm.get("model"):
         args += ["--model", fm["model"]]
@@ -448,7 +603,8 @@ def launch_set(path: str, extra: list[str]) -> dict[str, Any]:
     args = launch(path) + extra
     kit = os.path.dirname(os.path.dirname(os.path.abspath(path)))
     me = os.path.realpath(__file__)
-    files = [os.path.abspath(path), me, os.path.join(kit, WEB_LIST)]
+    over = overlay_file(path)
+    files = [os.path.abspath(path), *([str(over)] if over.is_file() else []), me, os.path.join(kit, WEB_LIST)]
     files += [args[i + 1] + ("/" if a == "--skill" else "") for i, a in enumerate(args[:-1]) if a in ("--skill", "--extension")]
     fm, _ = parse(path)
     return {"role": fm.get("name", ""), "role_file": os.path.abspath(path), "launcher": me, "cwd": str(Path.cwd()),
@@ -598,6 +754,11 @@ def main(argv: list[str]):
         case ["--record", session, path, *extra]:
             record(session, path, extra)
             return
+        case ["--show", role]:
+            sys.stdout.write(show(role))
+            return
+        case ["--show", *_]:
+            sys.exit("usage: pi-role --show ROLE")
         case ["--launch-set" | "--record", *_]:
             sys.exit("usage: pi-role --launch-set AGENT_FILE [pi args...] | --record SESSION AGENT_FILE [pi args...]")
         case _:
@@ -612,7 +773,7 @@ def main(argv: list[str]):
     if print_env:
         sys.stdout.writelines(f"{k}={v}\n" for k, v in launch_env(argv[0]).items())
         return
-    args = launch(argv[0], to_file=as_json) + argv[1:]
+    args = launch(argv[0], to_file=as_json, say=True) + argv[1:]
     if as_json:
         path = mise_path()
         print(json.dumps({"args": args, "path": path}))

@@ -34,10 +34,9 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+import box_config
 import tomllib
-from correction_lanes import DIRECTOR_LOG
-from handoff_log import MalformedLineError, encode, read_log
-from kit_env import KIT, kit_python
+from handoff_log import read_log
 from post_merge import kit_install
 
 if TYPE_CHECKING:
@@ -49,7 +48,7 @@ __all__ = ["Read", "Refused", "Unread", "Verdict", "brake", "main"]
 
 BUDGET = "gate-budget.toml"  # the kit's defaults, in the kit install (post_merge.kit_install)
 # The box's settings file over them (#lanes-start), and its template at the kit install's root.
-BOX = Path("octo-feather") / "box.toml"  # under ${XDG_CONFIG_HOME:-~/.config}
+BOX = "box.toml"  # a box config file (box_config.path)
 TEMPLATE = "box.template.toml"
 RESERVE = 0.1  # the spec's default share kept back (#lanes-start)
 LIMIT = 7  # the spec's default lane limit (#lanes-start)
@@ -397,21 +396,9 @@ def store(path: Path, r: Reading, clock: str) -> str | None:
 OFF = "usage_brake_off_until"  # the owner's dated switch-off of the usage refusal (#lanes-start)
 LIMIT_KEY, RESERVE_KEY = "lane_limit", "usage_reserve"
 KEYS = (RESERVE_KEY, LIMIT_KEY, OFF)  # the box's settings, the template's order (TEMPLATE)
-# The box file's schema (quality spec #acceptance-edge-validated), checked by the kit's locked
-# jsonschema in the kit's project environment (kit_env.kit_python), as merge_ask.py checks gh's
-# answers: this module stays standard library only (AGENTS.md). BOX_VALIDATE prints the first
-# error's setting as JSON, {key}, so the refusal names it; nothing when the file holds.
-BOX_SCHEMA = KIT / "schemas" / "box-settings.schema.json"
-BOX_VALIDATE = """import json, sys, jsonschema
-schema = json.load(open(sys.argv[1], encoding="utf-8"))
-v = jsonschema.validators.validator_for(schema)
-v.check_schema(schema)
-for e in v(schema).iter_errors(json.loads(sys.stdin.read())):
-    path = list(e.absolute_path)
-    key = path[0] if path else e.instance  # no path: propertyNames' error, its instance the name
-    print(json.dumps({"key": key}))
-    break
-"""
+# The box file's schema (quality spec #acceptance-edge-validated), checked by the box config
+# files' one loader (box_config.fault).
+BOX_SCHEMA = box_config.SCHEMAS / "box-settings.schema.json"
 # What each setting must be, and the fix's example, as a refusal says them.
 FIX = {
     RESERVE_KEY: ("is no share (a number from 0 to below 1)", f"{RESERVE_KEY} = {RESERVE}"),
@@ -514,8 +501,7 @@ class Settings:
 
 def box_path(env: Mapping[str, str]) -> Path:
     """The box's settings file: ${XDG_CONFIG_HOME:-~/.config}/octo-feather/box.toml."""
-    base = env.get("XDG_CONFIG_HOME") or str(Path(env.get("HOME", "~")) / ".config")
-    return Path(base).expanduser() / BOX
+    return box_config.path(env, BOX)
 
 
 def validated(given: dict[str, object]) -> tuple[str, bool] | None:
@@ -530,16 +516,7 @@ def validated(given: dict[str, object]) -> tuple[str, bool] | None:
     text = json.dumps(
         doc, default=lambda o: o.isoformat() if isinstance(o, dt.datetime) else f"TOML {o!r}"
     )
-    try:
-        p = kit_python("-c", BOX_VALIDATE, str(BOX_SCHEMA), stdin=text, capture=True)
-    except OSError as e:
-        return f"cannot run uv ({e})", True
-    if p.returncode:
-        return "; ".join(p.stderr.strip().splitlines())[:300] or f"exit {p.returncode}", True
-    if not p.stdout.strip():
-        return None
-    e = cast("dict[str, object]", json.loads(p.stdout))  # BOX_VALIDATE's own line
-    return str(e["key"]), False
+    return box_config.fault(text, BOX_SCHEMA)
 
 
 def box(path: Path, keys: str) -> Box | Refused:
@@ -661,33 +638,10 @@ def switch(s: Settings, now: dt.datetime) -> tuple[bool, str]:
 
 def logged(s: Settings, env: Mapping[str, str]) -> list[str]:
     """Each setting of the box file S whose value differs from the last one the director log holds
-    for it (none there: the kit's default), one line appended to the director log (DIRECTOR_LOG in
-    the top state dir): {at, kind setting, key, value, previous, file}. What the start says of each,
-    or why none was logged."""
-    log = store_path(env).parent / DIRECTOR_LOG
-    try:
-        lines = read_log(log)[0] if log.is_file() else []
-    except (OSError, ValueError, MalformedLineError) as e:
-        return [f"settings: changes not logged: {log} unread ({type(e).__name__}: {e})"]
-    said: list[str] = []
-    for k, now in s.box.given().items():
-        last = [x for x in lines if x.get("kind") == "setting" and x.get("key") == k]
-        was = last[-1].get("value") if last else default(s, k)
-        if now == was:
-            continue
-        at = stamp(dt.datetime.now(dt.timezone.utc))
-        line = {"at": at, "kind": "setting", "key": k, "value": now, "previous": was}
-        line["file"] = str(s.box.path)
-        change = f"{k} {unset(was)} -> {unset(now)} ({s.box.source})"
-        try:
-            log.parent.mkdir(parents=True, exist_ok=True)
-            with log.open("a", encoding="utf-8") as f:
-                f.write(encode(line) + "\n")
-        except OSError as e:
-            said.append(f"setting changed: {change}, not logged in {log} ({e.strerror or e})")
-            continue
-        said.append(f"setting changed: {change}, logged in {log}")
-    return said
+    for it (none there: the kit's default) logged by the box config files' one logger
+    (box_config.logged, kind setting). What the start says of each, or why none was logged."""
+    values = {k: (v, default(s, k)) for k, v in s.box.given().items()}
+    return box_config.logged(env, {"kind": "setting"}, values, s.box.path, s.box.source)
 
 
 def default(s: Settings, key: str) -> object:
@@ -697,10 +651,6 @@ def default(s: Settings, key: str) -> object:
         t = off_until(kit)[0]
         return stamp(t) if t else None
     return reserve(kit)[0] if key == RESERVE_KEY else lane_limit(kit)[0]
-
-
-def unset(v: object) -> str:
-    return "unset" if v is None else shown(v)
 
 
 def pct(x: float, places: int = 0) -> str:
