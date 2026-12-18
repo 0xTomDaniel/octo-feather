@@ -746,6 +746,10 @@
       "status": "planned",
       "pr": null
     },
+    "acceptance-spec-pr-anchor-refused": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-spec-pr-run-twice": {
       "status": "planned",
       "pr": null
