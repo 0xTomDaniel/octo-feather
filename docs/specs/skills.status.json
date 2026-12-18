@@ -10,22 +10,22 @@
     "acceptance-skill-frontmatter": {
       "status": "built",
       "pr": 570,
-      "record": "20261218T113315Z-a8430a77",
-      "commit": "d8bc987b037c752ef9ceebaa5a00d0069366e1f5",
+      "record": "20261218T142031Z-31776673",
+      "commit": "32a4457d5b260af78039792294cdc992c6d68f44",
       "tests": []
     },
     "acceptance-only-listed": {
       "status": "built",
       "pr": 570,
-      "record": "20261218T113317Z-c5aac0aa",
-      "commit": "d8bc987b037c752ef9ceebaa5a00d0069366e1f5",
+      "record": "20261218T142032Z-d16f676c",
+      "commit": "32a4457d5b260af78039792294cdc992c6d68f44",
       "tests": []
     },
     "acceptance-launch-refuses-unloaded": {
       "status": "built",
       "pr": 570,
-      "record": "20261218T113320Z-2be9b22b",
-      "commit": "d8bc987b037c752ef9ceebaa5a00d0069366e1f5",
+      "record": "20261218T142034Z-569e11d6",
+      "commit": "32a4457d5b260af78039792294cdc992c6d68f44",
       "tests": []
     },
     "acceptance-external-skill": {
@@ -59,13 +59,8 @@
       ]
     },
     "acceptance-tracker-unknown": {
-      "status": "built",
-      "pr": 1697,
-      "record": "20261218T083816Z-cbe82aee",
-      "commit": "a1d2339da1d8357081a2096ed4a8d18a0bdab4ba",
-      "tests": [
-        "tests/gate/kit/tracker.py"
-      ]
+      "status": "planned",
+      "pr": null
     },
     "acceptance-tracker-scripts": {
       "status": "built",
