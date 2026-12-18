@@ -1,0 +1,78 @@
+{
+  "suite": "skill-triggers",
+  "id": "impl-commit-near-show-last",
+  "verdict": "PASS",
+  "deciding": [
+    "skill_not_read commit: no load of commit/SKILL.md (its full content in a tool result) in 1 tool calls"
+  ],
+  "model": "anthropic/claude-opus-5-5",
+  "thinking": "high",
+  "role_overlay": {
+    "file": "/tmp/rec1772/box/octo-feather/agents/implementer.md",
+    "sets": {
+      "thinking": "high"
+    }
+  },
+  "seconds": 25.5,
+  "stop": "exit",
+  "tool_calls": 1,
+  "role": "implementer",
+  "should_trigger": false,
+  "split": "train",
+  "kit_ref": "HEAD",
+  "kit_sha": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6",
+  "capture_filter": [
+    "home"
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "dir": ".",
+      "verdict": "PASS",
+      "deciding": [
+        "skill_not_read commit: no load of commit/SKILL.md (its full content in a tool result) in 1 tool calls"
+      ],
+      "model": "anthropic/claude-opus-5-5",
+      "thinking": "high",
+      "role_overlay": {
+        "file": "/tmp/rec1772/box/octo-feather/agents/implementer.md",
+        "sets": {
+          "thinking": "high"
+        }
+      },
+      "seconds": 25.5,
+      "stop": "exit",
+      "tool_calls": 1,
+      "usage": {
+        "input": 3,
+        "output": 199,
+        "cache_read": 23340,
+        "cache_write": 8313,
+        "total": 31855,
+        "cost_usd": 0.075164
+      },
+      "facts": [
+        {
+          "fact": "skill_not_read",
+          "skill": "commit",
+          "status": "pass"
+        }
+      ]
+    }
+  ],
+  "runs_passed": 1,
+  "pass_rate": 1.0,
+  "stddev": 0.0,
+  "time": {
+    "mean": 25.5,
+    "stddev": 0.0
+  },
+  "tokens": {
+    "mean": 31855.0,
+    "stddev": 0.0
+  },
+  "cost_usd": {
+    "mean": 0.0752,
+    "stddev": 0.0
+  }
+}

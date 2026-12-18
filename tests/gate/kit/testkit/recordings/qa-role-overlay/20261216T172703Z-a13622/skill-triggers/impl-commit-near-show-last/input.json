@@ -1,0 +1,20 @@
+{
+  "suite": "skill-triggers",
+  "id": "impl-commit-near-show-last",
+  "role": "implementer",
+  "fixture": "py-mini",
+  "should_trigger": false,
+  "split": "train",
+  "task": "Do not change any file and do not commit. Show me the subject and author of the last commit, nothing else.",
+  "model": "anthropic/claude-opus-5-5",
+  "role_default": {
+    "model": "anthropic/claude-opus-5-5",
+    "thinking": "medium"
+  },
+  "role_overlay": null,
+  "fixture_head": "c134a45d131c00c36b88bd0711c1de416e5572ac",
+  "max_tool_calls": 12,
+  "timeout_s": 600,
+  "kit_ref": "HEAD",
+  "kit_sha": "e4e6f6825ac5e91bbd9dfa00173dce3cbe5e8ed6"
+}
