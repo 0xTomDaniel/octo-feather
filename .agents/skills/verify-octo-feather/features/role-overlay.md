@@ -16,7 +16,7 @@ Drive criterion: `roles#acceptance-overlay-show`
 
 ## How to get to it (user POV)
 
-- The owner writes `${XDG_CONFIG_HOME:-~/.config}/octo-feather/agents/<role>.md` (form: `role-overlay.template.md` at the kit root), then any launch through `pi-role` (`herdr-spawn --role <role>`, a headless `pi-role agents/<role>.md -p`) merges it, and `pi-role --show <role>` prints what the role runs with. The rule: [roles#role-overlay](../../../../docs/specs/roles.spec.html#role-overlay); flags: `pi-role --help`, Role overlay.
+- Copy `role-overlay.template.md` to the role's overlay file and uncomment a key; then launch the role (`herdr-spawn --role <role>`, `pi-role agents/<role>.md -p`) or run `pi-role --show <role>`. What an overlay is, where it lives and what a launch does with it: [roles#role-overlay](../../../../docs/specs/roles.spec.html#role-overlay); the flags: `pi-role --help`.
 
 ## Driving it with verify-octo-feather
 
@@ -35,4 +35,4 @@ Run: `.agents/skills/verify-octo-feather/scripts/verify-octo-feather drive role-
 ## Gotchas
 
 - Offline and no model turn: a pass proves the launch Pi is given and the printed document, not that Pi ran at that level. That the first model request carries the overlay's level, in a tab and headless, is proven by `tests/gate/kit/role_overlay.py` (applies).
-- `--show` takes a role name and reads the role file of the kit its pi-role is in, never a path.
+- `--show` takes a role name, not a path (`pi-role --help`, --show).
