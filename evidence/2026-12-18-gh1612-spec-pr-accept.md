@@ -77,3 +77,12 @@ qa: analysis (deterministic, no model; rules: octo-feather-qa --help, --analyze)
 
 Smoke: <each changed role or skill path> run 20261218T213500Z-e0f19b: <what the run exercised>
 Removed: <what the change deleted, or the incident that justifies it>
+
+## fix-1826b: stale role text (agents/supervisor.md, agents/director.md)
+
+Smoke: agents/supervisor.md (run 20261218T220307Z-ac2684, supervisor-notifications/merge-approved-lane-merge-archive, PASS on --baseline 0bb61516 and at 43c4e87a)
+Smoke: agents/director.md (run 20261218T220307Z-ac2684, role-transcripts/director-merge-report-post-merge, PASS on both kits)
+
+Removed: the supervisor's merge of a spec PR the director names it for, and the director's write of the spec PR's
+generated status file (both gone with ADR 0038; ADR 0007 marked superseded for it). Non-discriminating by design: the
+edits remove stale text and add no behavior.
