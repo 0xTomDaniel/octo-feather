@@ -566,6 +566,14 @@ covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr
 [demo."roles#acceptance-overlay-template"]
 covers = [".agents/skills/herdr-comms/assets/herdr-spawn", ".agents/skills/herdr-comms/assets/herdr_ready.py", ".agents/skills/herdr-comms/assets/herdr_scope.py", "agents/code-reviewer.md", "extensions/skills-loaded.ts", "extensions/web-servers.ts", "role-overlay.template.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/edge.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/provider.py"]
 
+# Proven by its tagged test tests/gate/kit/test_role_overlay_show.py::test_overlay_show (the scratch XDG_CONFIG_HOME's
+# implementer overlay setting thinking high: pi-role --show implementer prints a document that pi-role --json, with no
+# overlay, launches at thinking high, the role file's model and body, its text after the frontmatter the role file's
+# byte for byte, stderr naming the value and the overlay file): no command, the gate's capture of that test is the
+# record. Covers: pi-role, the overlay's loader and schema, the role file and web list it reads, the item's own files.
+[demo."roles#acceptance-overlay-show"]
+covers = ["agents/implementer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/role_overlay.py", "tests/gate/kit/role_overlay_show.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "web-mcp.json"]
+
 # Proven by its tagged test tests/gate/kit/test_role_overlay.py::test_overlay_refuses_body (an implementer overlay holding text after its frontmatter: herdr-spawn
 # --role implementer over the testkit's Herdr stand-in exits 65 and pi-role agents/implementer.md -p exits 1, each
 # naming the overlay file, that text and the fix, no tab created and no agent started): no command, the gate's capture

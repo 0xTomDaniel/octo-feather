@@ -2,6 +2,7 @@
 """pi-role [--json | --print-env] AGENT_FILE [extra pi args...]
 pi-role --launch-set AGENT_FILE [pi args...] | --record SESSION AGENT_FILE [pi args...]
 pi-role --set-identity NAME EMAIL
+pi-role --show ROLE
 
 Start Pi under one of this kit's role files (agents/<role>.md, docs/adr/0016):
 the frontmatter's model, thinking and tool allowlist, only the listed skills,
@@ -74,6 +75,10 @@ headless launch, never for --launch-set or --print-env. One the launch cannot
 honour refuses it (--launch-set too), naming the overlay file, what is wrong and
 the fix; its allowed models and thinking levels: the enums of
 schemas/role-overlay.schema.json, which check-roles holds role files to.
+  --show ROLE      print the kit's role file agents/ROLE.md with the box's overlay merged, one document that is
+                   itself a role file: each value the overlay sets in place of the role file's line (or added at
+                   its frontmatter's end), every other byte the role file's; on stderr, each value it sets with
+                   the overlay file, as a launch says it
 
 Pi always gets --no-skills, so a
 global skill folder never leaks into a role: only listed skills load.
@@ -381,6 +386,27 @@ def overlaid(path: str, *, say: bool) -> tuple[dict[str, Any], str]:
     """The role file at PATH, parsed, its frontmatter with the box's role overlay merged (overlay, SAY), and its body."""
     fm, body = parse(path)
     return fm | overlay(path, fm, say=say), body
+
+
+def show(role: str) -> str:
+    """The kit's role file for ROLE with the box's role overlay merged (pi-role --help, --show), saying each value."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "agents", f"{role}.md")
+    if "/" in role or not os.path.isfile(path):
+        sys.exit(f"pi-role: no role {role!r}: a role is a file name in {os.path.dirname(path)}, without .md")
+    fm, _ = parse(path)
+    values = overlay(path, fm, say=True)
+    text = open(path, encoding="utf-8").read()
+    m = re.match(r"---\n(.*?)\n---", text, re.S)  # parse's split, which held above
+    if m is None:
+        sys.exit(f"pi-role: {path} has no frontmatter")
+    lines = m.group(1).splitlines()
+    keys = [x.partition(":")[0].strip() for x in lines]
+    for k, v in values.items():
+        if k in keys:
+            lines[keys.index(k)] = f"{k}: {v}"
+        else:
+            lines.append(f"{k}: {v}")
+    return "---\n" + "\n".join(lines) + text[m.end(1):]
 
 
 def overlay_values(text: str, schema: Path) -> tuple[dict[str, str], str]:
@@ -719,6 +745,11 @@ def main(argv: list[str]):
         case ["--record", session, path, *extra]:
             record(session, path, extra)
             return
+        case ["--show", role]:
+            sys.stdout.write(show(role))
+            return
+        case ["--show", *_]:
+            sys.exit("usage: pi-role --show ROLE")
         case ["--launch-set" | "--record", *_]:
             sys.exit("usage: pi-role --launch-set AGENT_FILE [pi args...] | --record SESSION AGENT_FILE [pi args...]")
         case _:
