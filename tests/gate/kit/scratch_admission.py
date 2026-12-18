@@ -62,6 +62,13 @@ waits too, the big one's need held; the hold let go, the big one starts first, t
 only once the big one ends; no notice. Then, its wait bound 2 s: the big one waits behind the
 hold past its bound and is not refused (it would fit once the hold ends): the director is told
 once, that it waits past the bound; the hold let go, it starts.
+backfilled (#1814): over the same kernel, a hold run (need 500.0 MB) holds and a big run (need
+600.0 MB) waits; `need --role implementer` (need 100.0 MB) names the big run waiting ahead and that
+a spawn would start now by backfill (exit 0); small runs (need 100.0 MB each) arriving after it:
+the first two start at once, backfilled past it (with each, the big one still fits once the hold
+ends: 800 MB less their 200 MB), `memory` naming them backfilled past it; the third waits (it
+would take the big one's room then); the hold let go, the big one starts with the two small ones
+still running (no later than without them), the third only once a small one ends; no notice.
 handed (#1796 review): over the same kernel, an implementer spawn admitted through `agent --role`
 (need 500.0 MB) reserves its need in `need --role implementer` (exit 75); its pane's agent scope
 made, no role written yet (the window before adopt writes it), the spawn still reserves it, the
@@ -763,6 +770,66 @@ def ordered(s: Scratch) -> None:
     ), calls
 
 
+def backfilled(s: Scratch) -> None:
+    cmd, _ = stood_in(s)
+    told = director(s)
+    for kind, peak in (("hold", 400), ("big", 480), ("small", 80)):
+        memory_line(s, kind, peak * MIB)  # needs 500, 600 and 100 MB
+    agent_line(s, cmd, "implementer", "w1:p8", 80 * MIB)  # its need 100.0 MB
+    pre = kernel(s, 800)
+    runs = Starts(s, cmd, pre)
+    big = r"a big run in .+ \(pid \d+\)"
+    try:
+        runs.start("hold", "hold")
+        runs.started("hold")
+        runs.start("big", "big")
+        runs.until("big", "", rf"{WAITS}|^started$")
+        spawn = s.run([*pre, cmd, "need", "--role", "implementer"]).out
+        show(f"$ octo-feather-scratch need --role implementer (a big run waiting)\n{spawn}")
+        assert re.search(
+            r"^room: 200\.0 MB, the least of 300\.0 MB now and 200\.0 MB then \(each less the needs"
+            r" of the waiters ahead that fit in it, by arrival: now the available 300\.0 MB, then"
+            r" 800\.0 MB once the reserving holders end, the starts admitted past them held\);"
+            r" 600\.0 MB held for 1 start waiting ahead, in arrival order:$",
+            spawn,
+            re.MULTILINE,
+        ), spawn
+        assert re.search(rf"^ +600\.0 MB  {big}, waiting since \S+Z$", spawn, re.MULTILINE), spawn
+        assert re.search(
+            rf"^admitted by backfill: the room covers the need, past 1 start waiting ahead"
+            rf" \({big}\); a spawn of role implementer would start now$",
+            spawn,
+            re.MULTILINE,
+        ), spawn
+        for name in ("a", "b"):
+            runs.start(name, "small")
+            runs.started(name)
+        assert runs.starts() == ["hold", "a", "b"], f"not backfilled: {runs.seen}"
+        runs.start("c", "small")
+        got = runs.until("c", "", rf"{WAITS}|^started$")
+        assert runs.starts() == ["hold", "a", "b"], f"the third took the big one's room: {got}"
+        mem = s.run([*pre, cmd, "memory"]).out
+        show(f"$ octo-feather-scratch memory (two backfilled, one waiting)\n{mem}")
+        passed = re.findall(
+            rf"^ +100\.0 MB  a small run in .+ \(pid \d+\): need 100\.0 MB, memory\.current 0 B;"
+            rf" admitted: reserves its need until a scope reserves it; backfilled past {big};",
+            mem,
+            re.MULTILINE,
+        )
+        assert len(passed) == 2, mem
+        runs.let_go("hold")
+        runs.started("big")
+        assert runs.starts() == ["hold", "a", "b", "big"], runs.starts()
+        runs.let_go("a")
+        runs.started("c")
+        for name in ("b", "big", "c"):
+            runs.let_go(name)
+        assert runs.starts() == ["hold", "a", "b", "big", "c"], runs.starts()
+    finally:
+        runs.stop()
+    assert told() == [], f"the director told of an ordinary wait: {told()}"
+
+
 def handed(s: Scratch) -> None:
     cmd, _ = stood_in(s)
     agent_line(s, cmd, "implementer", "w1:p8", 400 * MIB)  # its need 500.0 MB
@@ -847,6 +914,7 @@ if __name__ == "__main__":
         elsewhere,
         raced,
         ordered,
+        backfilled,
         handed,
         noticed,
     )
