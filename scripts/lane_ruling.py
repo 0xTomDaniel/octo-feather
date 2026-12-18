@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 import tracker_calls
 from lane_cli import Refuse, director_only, gh, pr_number, pr_view, take_repo
-from post_merge import merge_lane, spec_only, take_opt
+from post_merge import merge_lane, take_opt
 
 if TYPE_CHECKING:
     import inbox
@@ -79,9 +79,7 @@ def cmd_ruling(args: list[str]) -> int:
     pr, head = pr_number(args[0]), args[1].lower()
     words = words_of(said)
     director_only("records an owner's ruling", NOTHING)
-    lane, rec, spec = merge_lane(pr, NOTHING)
-    if spec is not None:  # a spec PR (#1614) has no lane issue: refused as no lane record
-        raise Refuse(spec_only(pr, spec, NOTHING))
+    lane, rec = merge_lane(pr, NOTHING)
     own = rec.get("repository")
     if repo and isinstance(own, str) and own and own.lower() != repo.lower():
         msg = (  # its asks carry the record's repository (inbox raise_merge): bound to it
@@ -155,10 +153,8 @@ HELP = {
 `ruling` (issue 1619; issue-lifecycle #gates-tier-ruling) runs only in the director's pane, as relay
 (above): else it refuses, `only the director records an owner's ruling`, no comment posted. The
 owner's words: --words TEXT, or --words - and the words on standard input; none or blank refuses.
-The open lane record whose `pr` is PR names the lane and its `issue` (merge's rule above); a PR
-only a spec PR record matches is refused as no open lane record, `(PR #<n> is spec PR <slug>)`
-added, before any gh call; a --repo other than its `repository` (its asks' repository) refuses,
-nothing posted. HEAD (7
+The open lane record whose `pr` is PR names the lane and its `issue` (merge's rule above); a --repo
+other than its `repository` (its asks' repository) refuses, nothing posted. HEAD (7
 to 40 hex) must be on PR: `gh pr view PR` reads its head, and GitHub's compare of HEAD with it (`gh
 api repos/<repo>/compare/HEAD...<PR head>`, --repo, else the lane record's `repository`, else this
 checkout's) reads identical or ahead (HEAD is the PR's head or reached from it); else it refuses

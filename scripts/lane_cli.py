@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import tempfile
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import cast
 
@@ -165,20 +165,18 @@ def state_dir() -> Path:
     return lanes_dir().parent
 
 
-# --- a spec PR's own record (issue 1614; issue-lifecycle #gates-merge): written by octo-feather-spec-pr, read by
-# relay, merge, the post-merge routine and digest; apart from lanes/, so no reader of lanes/ sees it ---
+# --- a spec PR's own record (issue 1614, 1826; issue-lifecycle #gates-merge): written by octo-feather-spec-pr,
+# read by it, the post-merge routine and digest; apart from lanes/, so no reader of lanes/ sees it ---
 
 SPEC_PR = "spec-"  # a spec PR's name in post-merge and the director log: spec-<slug>; no lane key (gh<n>, eng-<n>) takes it
-PANE = re.compile(r"[A-Za-z0-9_-]+:p[A-Za-z0-9_-]+")  # a Herdr pane id, <space>:p<n>: a record's supervisor, or ""
-SPEC_PR_KEYS = {"slug": str, "pr": int, "repository": str, "branch": str, "head": str, "opened_at": str,
-                "supervisor": str}
+SPEC_PR_KEYS = {"slug": str, "pr": int, "repository": str, "branch": str, "head": str, "opened_at": str}
 
 
 @dataclass(frozen=True)
 class SpecPr:
     """$(octo-feather-state)/spec-prs/<slug>.toml: the spec PR octo-feather-spec-pr opened on spec/<slug> (its pr
-    step), its repository (OWNER/NAME), branch, the head it published, when the record was first written for that
-    PR (UTC ISO 8601), and the supervisor's pane id ("" until one is named)."""
+    step), its repository (OWNER/NAME), branch, the head it published, and when the record was first written for
+    that PR (UTC ISO 8601)."""
 
     slug: str
     pr: int
@@ -186,17 +184,11 @@ class SpecPr:
     branch: str
     head: str
     opened_at: str
-    supervisor: str
 
     @property
     def name(self) -> str:
         """Its name in the post-merge records and the director log: spec-<slug>."""
         return SPEC_PR + self.slug
-
-    @property
-    def space(self) -> str:
-        """Its supervisor's Herdr space id, the pane id's prefix; "" when none is named."""
-        return self.supervisor.split(":", 1)[0]
 
 
 ENDED = re.compile(r"merged|closed|superseded by PR #([1-9][0-9]*)")  # an archived record's `reason`
@@ -219,29 +211,20 @@ class Ended:
 
 
 class SpecPrs:
-    """The spec PR records of state dir STATE (one interface for octo-feather-spec-pr, relay, merge, the post-merge
-    routine and digest): open ones in spec-prs/<slug>.toml, archived ones in spec-prs/archive/<slug>-<pr>.toml (one
+    """The spec PR records of state dir STATE (one interface for octo-feather-spec-pr, the post-merge routine and
+    digest): open ones in spec-prs/<slug>.toml, archived ones in spec-prs/archive/<slug>-<pr>.toml (one
     file per PR, so a later spec PR of the same slug never takes an earlier one's place). Every read validates the
     record whole (exactly SPEC_PR_KEYS, each of its type, an int no bool, the slug and PR its file's; an archived one
     adds `reason`, ENDED); one that is unreadable or no record raises ERR naming the file and the fix. Each write
     replaces a file whole (a temp file renamed over it).
 
-    A record's end states (#1615; issue-lifecycle #gates-merge): it is archived with its reason, `merged` (the
-    post-merge routine's teardown), `closed` (merge finding the PR closed unmerged) or `superseded by PR #<n>` (put
-    for a newer PR of its slug), and an archived record is matched only by its own PR (named, ended), never by a
-    later one; a head moved after a relay keeps the record open and merge refuses (octo-feather-lane --help,
-    merge)."""
+    A record's end states (#1615, #1826; issue-lifecycle #gates-merge): it is archived with its reason, `merged`
+    (the post-merge routine's teardown), `closed` (octo-feather-spec-pr finding the PR closed unmerged) or
+    `superseded by PR #<n>` (put for a newer PR of its slug), and an archived record is matched only by its own PR
+    (named, merged), never by a later one."""
 
     def __init__(self, state: Path, err: type[Exception]) -> None:
         self.dir, self._err = state / "spec-prs", err
-
-    def of(self, pr: int) -> SpecPr | None:
-        """The open record whose `pr` is PR; None when none; two or more ERR, naming them."""
-        hits = [r for p in sorted(self.dir.glob("*.toml")) if (r := self._read(p)) is not None and r.pr == pr]
-        if len(hits) > 1:
-            raise self._err(f"spec PR records {', '.join(r.slug + '.toml' for r in hits)} in {self.dir} all have "
-                            f"pr = {pr}: keep it only in its own spec's, then rerun")
-        return hits[0] if hits else None
 
     def named(self, name: str, pr: int) -> SpecPr | None:
         """The record of spec PR PR named NAME (spec-<slug>), open or archived; None when NAME is no spec PR's name
@@ -258,18 +241,15 @@ class SpecPrs:
         """The open record named NAME (spec-<slug>); None when NAME is no spec PR's name or none is open."""
         return self._read(self.dir / f"{name.removeprefix(SPEC_PR)}.toml") if name.startswith(SPEC_PR) else None
 
-    def ended(self, pr: int) -> Ended | None:
-        """The archived record of PR; None when none; two or more ERR, naming them."""
-        hits = [e for p in sorted((self.dir / "archive").glob(f"*-{pr}.toml")) if (e := self._ended(p)) is not None
-                and e.rec.pr == pr]
-        if len(hits) > 1:
-            raise self._err(f"archived spec PR records {', '.join(e.path.name for e in hits)} in {self.dir / 'archive'} "
-                            f"all have pr = {pr}: keep it only in its own spec's, then rerun")
-        return hits[0] if hits else None
+    def merged(self, slug: str, head: str) -> Ended | None:
+        """The archived record of SLUG that ended merged at HEAD; None when none."""
+        hits = [e for p in sorted((self.dir / "archive").glob(f"{slug}-*.toml")) if (e := self._ended(p)) is not None
+                and e.rec.slug == slug and e.reason == "merged" and e.rec.head == head]
+        return hits[-1] if hits else None
 
     def put(self, slug: str, pr: int, repository: str, branch: str, head: str) -> tuple[Path, str, Ended | None]:
-        """Spec PR PR of SLUG published at HEAD, recorded: a record of the same PR keeps its opened_at and
-        supervisor (now, and none, for a new one) and takes HEAD; one of another PR is archived first, superseded by
+        """Spec PR PR of SLUG published at HEAD, recorded: a record of the same PR keeps its opened_at (now for a
+        new one) and takes HEAD; one of another PR is archived first, superseded by
         PR. The record's path, what happened (written, head rewritten or unchanged) and the record it superseded."""
         path = self.dir / f"{slug}.toml"
         was = self._read(path)
@@ -279,31 +259,13 @@ class SpecPrs:
             reason = f"superseded by PR #{pr}"
             gone, was = Ended(was, reason, self.archive(was, reason)[0]), None
         at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-        opened, sup = (was.opened_at, was.supervisor) if was is not None and same else (at, "")
-        rec = SpecPr(slug, pr, repository, branch, head, opened, sup)
+        opened = was.opened_at if was is not None and same else at
+        rec = SpecPr(slug, pr, repository, branch, head, opened)
         if rec == was:
             return path, "unchanged", gone
         self.dir.mkdir(parents=True, exist_ok=True)
         self._write(path, asdict(rec))
         return path, "written" if was is None else "head rewritten", gone
-
-    def supervise(self, pr: int, was: str, pane: str) -> tuple[Path, SpecPr]:
-        """PANE written as the open record of PR's `supervisor` (#1616; octo-feather-start --spec-pr), only while
-        the record still names WAS (what the start checked), else ERR naming who changed it. Its path and the
-        record now."""
-        if not PANE.fullmatch(pane):
-            raise self._err(f"{pane!r} is no Herdr pane id (<space>:p<n>): nothing recorded")
-        rec = self.of(pr)
-        if rec is None:
-            raise self._err(f"no open spec PR record in {self.dir} has pr = {pr} any more: supervisor {pane} "
-                            "recorded nowhere; close it (herdr-close), then rerun")
-        if rec.supervisor != was:
-            raise self._err(f"spec PR record {self.dir / (rec.slug + '.toml')} names supervisor "
-                            f"{rec.supervisor!r} now, not {was!r}: another start named it; close {pane} "
-                            "(herdr-close), then rerun")
-        path, rec = self.dir / f"{rec.slug}.toml", replace(rec, supervisor=pane)
-        self._write(path, asdict(rec))
-        return path, rec
 
     def archive(self, rec: SpecPr, reason: str) -> tuple[Path, bool]:
         """REC, the open record of its slug, archived with REASON (ENDED): its archived path, and whether this call
@@ -348,8 +310,6 @@ class SpecPrs:
         bad += [f"{k} {raw[k]!r} is no {t.__name__}" for k, t in keys.items()
                 if k in raw and (not isinstance(raw[k], t) or isinstance(raw[k], bool))]
         reason = str(raw.pop("reason", ""))
-        if not bad and raw["supervisor"] and not PANE.fullmatch(str(raw["supervisor"])):
-            bad.append(f"supervisor {raw['supervisor']!r} is neither \"\" nor a Herdr pane id (<space>:p<n>)")
         if archived and not bad and not ENDED.fullmatch(reason):
             bad.append(f"reason {reason!r} is none of merged, closed, superseded by PR #<n>")
         if bad:

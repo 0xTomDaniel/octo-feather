@@ -56,33 +56,5 @@
     "caller": "lane gh1672-1674 inbox merge ask recording (#1674), scratch world: octo-feather-inbox list, answer gh98-1 merge, as the owner, 2026-12-11T02:15:53.065937+00:00"
    }
   }
- ],
- "spec_answered": [
-  {
-   "request": "pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
-   "out": "{\"headRefOid\":\"e8bfbde9214fb295e00da7aa4994c2807513fb71\"}\n",
-   "err": "",
-   "exit": 0,
-   "source": {
-    "gh": "2.102.0",
-    "repo": "0xTomDaniel/octo-feather-realcase",
-    "command": "gh pr view 1 --json headRefOid -R 0xTomDaniel/octo-feather-realcase",
-    "date": "2026-12-18",
-    "caller": "lane gh1612 main4 spec PR inbox answer recording (choice A'), scratch world: octo-feather-inbox answer spec-gh1612-ask-1 merge, as the owner, 2026-12-18T20:07:11.680776+00:00"
-   }
-  },
-  {
-   "request": "pr comment 1 -R 0xTomDaniel/octo-feather-realcase --body-file \"Owner answer (2026-12-11 02:15 UTC, in the terminal), to ask spec-gh1612-ask-1, the merge ask of lane spec-gh1612-ask, on PR #1 (https://github.com/0xTomDaniel/octo-feather-realcase/pull/1) at head e8bfbde9214fb295e00da7aa4994c2807513fb71:\\n\\n> merge\\n\\nRecorded with `octo-feather-inbox answer`.\\n\"",
-   "out": "https://github.com/0xTomDaniel/octo-feather-realcase/pull/1#issuecomment-7851990229\n",
-   "err": "",
-   "exit": 0,
-   "source": {
-    "gh": "2.102.0",
-    "repo": "0xTomDaniel/octo-feather-realcase",
-    "command": "gh pr comment 1 -R 0xTomDaniel/octo-feather-realcase --body-file -",
-    "date": "2026-12-18",
-    "caller": "lane gh1612 main4 spec PR inbox answer recording (choice A'), scratch world: octo-feather-inbox answer spec-gh1612-ask-1 merge, as the owner, 2026-12-18T20:07:12.949432+00:00"
-   }
-  }
  ]
 }

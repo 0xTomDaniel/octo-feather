@@ -1,7 +1,10 @@
 """The scenarios of tests/gate/kit/test_spec_pr.py (its items), this file their command
 (testkit.main): scripts/octo-feather-spec-pr, an owner-accepted spec on its shaping branch
-spec/<slug> to an open, ready spec PR with its CI read (issue-lifecycle #acceptance-spec-pr;
-#1304, #1305, #1306, design #275).
+spec/<slug> to an open, ready spec PR (issue-lifecycle #acceptance-spec-pr; #1304, #1305, #1306,
+design #275). These demos' tapes end at the PR's publication (recorded before the command merged,
+#1826): each run here stops at the validator step, Spec Chat not linked in their targets
+(`validator: refused: ...`, nothing merged); the merge, its checks and its routine:
+tests/gate/kit/spec_pr_merge.py.
 
 Driven only as a command, in a scratch clone of a bare local origin (git's remote). The owner's
 Accept is a fixture in a scratch Spec Chat state dir (XDG_STATE_HOME), as tests/accepted.sh
@@ -15,18 +18,12 @@ the realcase demos' runs of this command on 0xTomDaniel/octo-feather-realcase, w
   holding the text 8074386d, #1305's, held).
 - spec-pr-revision.json: spec/gh275-demo-rev, a revision accepted on the review row of its own
   slug, main then holding #73's status file (PR #58, its body updated).
-- spec-pr-status-push.json: #58 with its base set to gh275-ci (realcase main plus the kit's
-  check.yml scope job, which realcase main's check.yml lacks), its branch pushed back to its
-  merge of main, then a run (a status-only push, GitHub's PR head read again once, its run still
-  running) and its rerun (the check job skipped: #58 closed and reopened once). Base restored to
-  main after.
 Their git side is that repo's own history (testkit/recordings/spec-pr-realcase.bundle: main-demo
-and main as each demo found them, both branches at their accepted commits, push-base,
-refs/pull/44 and 58/head as GitHub served them, tags published-demo, published-rev and
-published-push, the heads each demo pushed), so the merge of main and the status commit this
-command makes here, with the demo's identity and dates, are the demo's to the byte, and every
-recorded request matches. The still-skipped refusal has no recording: the scope job leaves its
-output empty on a reopened run, so the check job always runs then. The prototype demo (#1461;
+and main as each demo found them, both branches at their accepted commits, refs/pull/44 and
+58/head as GitHub served them, tags published-demo and published-rev, the heads each demo pushed),
+so the merge of main and the status commit this command makes here, with the demo's identity and
+dates, are the demo's to the byte, and every recorded request matches (the recorded CI reads,
+of the ci step #1826 removed, are no longer asked). The prototype demo (#1461;
 `prototype`, its docstring) has its own bundle, testkit/recordings/prototype-realcase.bundle, and
 tape, spec-pr-prototype.json. The live-loop fixture's spec PR (#1613; publish, its docstring) has
 its tape, spec-pr-live-loop.json: the command run for real on that repository, PR #90 on its
@@ -38,7 +35,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
 from typing import TYPE_CHECKING, NamedTuple, cast
 
@@ -63,19 +59,18 @@ NOTES = (  # the pilot demo's notes.md
     "One lane: greet with no name first, then --name.\n"
 )
 BUNDLE = RECORDINGS / "spec-pr-realcase.bundle"
-NO_CI = RECORDINGS / "spec-pr-no-workflows.json"
 WORKFLOWS = "api repos/{owner}/{repo}/actions/workflows"
-STEPS = ("overlap", "accepted", "spec", "main", "status", "commit", "push", "pr", "ci")
+STEPS = ("overlap", "accepted", "spec", "main", "status", "commit", "push", "pr", "holds")
+# the last line of a publishing run here: Spec Chat's validator not linked (the module docstring)
+UNVALIDATED = "validator: refused: Spec Chat's validator "
 DRY = ("overlap", "accepted", "spec", "main", "status", "commit")
 OVERLAP = "pr list --state open --limit 1000 --json number,headRefName,files"
-RUNS = "https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/"
 WRITES = ("pr create", "pr edit", "pr close", "pr reopen", "api -X")
 SPEC = "docs/specs/gh275-demo.spec.html"
 CONFLICT = f"#44 gh275-other conflicts in {SPEC} (trial merge with HEAD, not acted on)"
 STATUS = "docs/specs/gh275-demo.status.json"
 REALCASE = RECORDINGS / "spec-pr-realcase.json"
 REVISED = RECORDINGS / "spec-pr-revision.json"
-STATUS_PUSH = RECORDINGS / "spec-pr-status-push.json"
 MERGE_FIX = "the shaper merges main into the shaping branch, the owner accepts it again, then rerun"
 
 
@@ -156,7 +151,6 @@ REVISION = Demo(
     "spec/gh275-demo-rev",
     (),
 )
-PUSHED = REVISION._replace(published="published-push", tape=STATUS_PUSH, start="push-base")
 
 
 class Target:
@@ -237,7 +231,7 @@ class Target:
 def overlaps(s: Scratch) -> None:
     """gh answering only the open PR list, from the realcase demos' reads (no open PR there touches
     a scratch target's specs); any other gh call fails: no recording."""
-    tapes = (REALCASE, REVISED, STATUS_PUSH)
+    tapes = (REALCASE, REVISED)
     s.gh.store(
         "tape.json",
         [r for f in tapes for r in json.loads(f.read_text()) if r["request"] == OVERLAP],
@@ -248,10 +242,11 @@ def fixture(name: str) -> str:
     return (FIXTURES / "accepted" / name).read_text()
 
 
-def nxt(w: Target, n: int) -> str:
-    """The last line of a run that read CI: the step naming PR #N's supervisor, in W's worktree."""
-    step = f"octo-feather-start --spec-pr {n} --cwd {os.path.realpath(w.w)}"
-    return f"next: name the PR's supervisor: {step}"
+def unvalidated(out: str) -> None:
+    """OUT, a publishing run's, ends at the validator's refusal (the module docstring), nothing
+    merged."""
+    assert out.splitlines()[-1].startswith(UNVALIDATED), out
+    assert "\nmerge: " not in out, out
 
 
 def oks(out: str, steps: tuple[str, ...]) -> None:
@@ -683,20 +678,20 @@ LIVE_PR = "https://github.com/0xTomDaniel/octo-feather-realcase/pull/90"
 def publish(t: Target, extra: tuple[str, ...] = ()) -> tuple[Ran, list[str]]:
     """The live-loop branch in T published as recorded (evidence/gh1612-pages/record-live-loop-pr:
     the command run for real on 0xTomDaniel/octo-feather-realcase, PR #90 based on its
-    live-loop-base): `octo-feather-spec-pr --notes notes.md`, gh replaying that tape, its ci step
-    answered by the no-workflows recording as no_ci's (the fixture has no workflow: the recorded
-    run found none and refused after its wait), each of EXTRA's requests answered once first by
-    the tape's own recording (an earlier run's read). The run and the body gh pr create sent."""
+    live-loop-base): `octo-feather-spec-pr --notes notes.md`, gh replaying that tape, ending at the
+    validator (unvalidated), each of EXTRA's requests answered once first by the tape's own
+    recording (an earlier run's read). The run and the body gh pr create sent."""
     tape = json.loads(LIVE_TAPE.read_text())
     first = [next(r for r in tape if r["request"] == x) for x in extra]
     kept = [r for r in tape if not str(r["request"]).startswith((WORKFLOWS, "run "))]
-    t.s.gh.store("tape.json", first + kept + json.loads(NO_CI.read_text()))
+    t.s.gh.store("tape.json", first + kept)
     # the recording's identity and dates: the status commit the command makes is the recorded head
     date = "1796700000 +0000"
     t.identity(AUTHOR=f"t\nt@example.com\n{date}", COMMITTER=f"t\nt@example.com\n{date}")
     (t.s.root / "live-notes.md").write_text(LIVE_NOTES)
-    r = t.run(0, "--notes", str(t.s.root / "live-notes.md"))
+    r = t.run(1, "--notes", str(t.s.root / "live-notes.md"))
     oks(r.out, STEPS)
+    unvalidated(r.out)
     made = [x for x in t.s.gh.log() if x.startswith("pr create ")]
     assert len(made) == 1, t.s.gh.log()
     assert made[0].startswith("pr create --base live-loop-base --head spec/live-loop "), made
@@ -707,7 +702,8 @@ def publish(t: Target, extra: tuple[str, ...] = ()) -> tuple[Ran, list[str]]:
 def pages_accepted(s: Scratch) -> None:
     """issue-lifecycle#acceptance-spec-pr-page-accepted on Spec Chat #25's shape (live_loop): 19
     pages accepted at A, mockups at A+1, each on its own row at its real base, published (publish:
-    the recorded realcase PR #90). Exit 0, every step ok in order; the pr line names #90, opened,
+    the recorded realcase PR #90). Every step ok in order up to the validator's refusal; the pr
+    line names #90, opened,
     open, ready, at HEAD, body as written; origin's spec/live-loop reads HEAD, the head the
     recording's PR read; each page at HEAD as at its own accepted commit; each status file's
     accepted_commit its spec's own (A for the 19, A+1 for mockups); one commit after the last,
@@ -750,7 +746,7 @@ def other_commit(s: Scratch) -> None:
     accepted text: exit 1, `spec: refused: docs/specs/mockups.spec.html in HEAD differs from its
     accepted commit <A+1>`, its fix restoring the accepted text (git checkout <A+1>), nothing
     committed, nothing pushed; that fix's checkout gives mockups its accepted bytes again. Then the
-    branch without that edit, published (publish: the recorded realcase PR #90): exit 0, origin's
+    branch without that edit, published (publish: the recorded realcase PR #90): origin's
     spec/live-loop at HEAD, every page as accepted, and the body gh pr create sent names each
     commit after an acceptance that is no page's own with the files it changes, oldest first: the
     test fix (tests/test_directions.sh) and the skill hold (skills/live-loop/SKILL.md), then the
@@ -822,8 +818,11 @@ class Realcase(Target):
         return json.loads(self.pr_create().split(" --body-file ", 1)[1])
 
     def go(self) -> Ran:
-        """The demo's command: `octo-feather-spec-pr [SPEC] --notes notes.md`."""
-        return self.run(0, *self.args, "--notes", str(self.notes))
+        """The demo's command: `octo-feather-spec-pr [SPEC] --notes notes.md`, published and
+        refused at the validator (the module docstring)."""
+        r = self.run(1, *self.args, "--notes", str(self.notes))
+        unvalidated(r.out)
+        return r
 
     def writes(self, since: int = 0) -> list[str]:
         """The gh calls from the SINCEth on that change GitHub (each, as the log keeps it)."""
@@ -834,7 +833,7 @@ class Realcase(Target):
 
 
 def rerun(w: Realcase, head: str) -> None:
-    """A second run exits 0 and changes nothing: same HEAD and origin, no gh write."""
+    """A second run changes nothing: same HEAD and origin, no gh write."""
     n = len(w.s.gh.log())
     again = w.go()
     oks(again.out, STEPS)
@@ -844,9 +843,10 @@ def rerun(w: Realcase, head: str) -> None:
 
 
 def spec_pr(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-spec-pr, the overlap, the CI read and the rerun, on the realcase
-    demo of a new spec whose main moved after its Accept (gh: its real answers; PR #73), SPEC named.
-    `--notes` exits 0, every step ok in order. Then, part by part: (a) a pull request from
+    """issue-lifecycle#acceptance-spec-pr, the overlap and the rerun, on the realcase demo of a new
+    spec whose main moved after its Accept (gh: its real answers; PR #73), SPEC named. `--notes`:
+    every step ok in order, the validator's refusal last (the module docstring). Then, part by
+    part: (a) a pull request from
     spec/<slug>: gh pr create sent --head spec/gh275-demo, the pr line names the PR's URL, origin's
     spec/gh275-demo reads HEAD; (b) the commits after the accepted one, HEAD's first-parent line,
     are two: HEAD, the demo's status commit to the byte (the bundle's tag published-demo), adding
@@ -856,9 +856,7 @@ def spec_pr(s: Scratch) -> None:
     then the notes verbatim; (e) no lane parent issue while it is open: no gh call of the run writes
     an issue (every call recorded, none `issue ...` nor an api write). The first line prints #44's
     trial merge, a conflict on the spec, and the body carries every open PR's result; never acted
-    on: no gh write names #44, origin's refs/pull/44/head unchanged. The ci lines print each run on
-    the head with its URL and state. A rerun changes nothing. The demo's first run list on the head
-    found no run yet: its replay waits one 10 s step."""
+    on: no gh write names #44, origin's refs/pull/44/head unchanged. A rerun changes nothing."""
     w = Realcase(s, NEW, json.loads(NEW.tape.read_text()))
     pull = s.git(w.origin, "rev-parse", "refs/pull/44/head")
     r = w.go()
@@ -891,14 +889,7 @@ def spec_pr(s: Scratch) -> None:
     # Then part (e), no issue written
     calls = s.gh.log()
     assert not [x for x in calls if x.startswith(("issue ", "api -X"))], calls
-    ci = [x for x in r.out.splitlines() if x.startswith("ci: ok ")]
-    assert ci, r.out
-    for x in ci:
-        state, url = x.split(") ", 1)[1].rsplit(" ", 1)
-        assert state.split(" ")[0] in ("running", "passed", "failed"), x
-        assert url.startswith(RUNS), x
     assert r.out.splitlines()[0] == f"overlap: ok {CONFLICT}", r.out
-    assert r.out.splitlines()[-1] == nxt(w, 73), r.out
     line = (
         f"Open PRs on the same specs: #44 (gh275-other) conflicts in {SPEC}; "
         "#58 (spec/gh275-demo-rev) clean."
@@ -913,14 +904,12 @@ def revision(s: Scratch) -> None:
     """The rule on a revision whose status is on main, main moved after its Accept: the realcase
     demo on spec/gh275-demo-rev (PR #58, open at another body; gh: its real answers), accepted
     on its own slug's row at c2703023 while the spec's other row, gh275-demo, holds a later
-    Accept. Main then held PR #73's merge, the spec's status file. `--notes` exits 0, each step
-    ok: the acceptance is c2703023's row; main cac4997b merged in by git; the status line prints
+    Accept. Main then held PR #73's merge, the spec's status file. `--notes`, each step ok: the
+    acceptance is c2703023's row; main cac4997b merged in by git; the status line prints
     added acceptance-greet-json, criterion text changed acceptance-greet-name, 2 kept unchanged;
     the two kept rows read as on main; HEAD is the demo's status commit to the byte over a merge
     of that main; #58's body updated (`gh pr edit 58`, no `gh pr create`, the pr line saying so):
-    one acceptance line, its main merge line, the notes. Its run list found the run GitHub
-    already had on that head (#1487 re-recorded it at the first recording's dates, so the same
-    commits): no wait."""
+    one acceptance line, its main merge line, the notes."""
     w = Realcase(s, REVISION, json.loads(REVISION.tape.read_text()))
     r = w.go()
     oks(r.out, STEPS)
@@ -956,69 +945,6 @@ def revision(s: Scratch) -> None:
         f"Main {w.main} merged in by git, no conflict; each spec file identical to the "
         "accepted commit."
     ) in body, body
-
-
-def status_push(s: Scratch) -> None:
-    """The rule's skipped check (owner ruling 2026-11-25 on #275), on the realcase demo: #58 open,
-    its base gh275-ci (the kit's scope job), its branch at its merge of main (push-base). The run
-    commits the status, pushes it (a status-only push), reads #58 again until GitHub shows the
-    pushed head (the demo's first view read the old head: one 10 s step) and reads its run still
-    running: no close or reopen, the ci line running, then the next step's line. Its rerun
-    changes no commit (already there) nor the body, finds the check job skipped on that run (the
-    jobs read): one `gh pr close 58` then one `gh pr reopen 58`, one printed line naming the job
-    and the run, then the runs read again and the new run printed, passed, then the next line.
-    No `gh pr create` in either; #44's conflict printed by both."""
-    w = Realcase(s, PUSHED, json.loads(STATUS_PUSH.read_text()))
-    r = w.go()
-    oks(r.out, STEPS)
-    head = w.git("rev-parse", "HEAD")
-    assert head == w.published, f"HEAD {head}, the demo pushed {w.published}"
-    assert w.git("show", "--name-only", "--format=", head) == STATUS
-    assert f"push: ok origin/spec/gh275-demo-rev at {head[:12]} (pushed)" in r.out.splitlines()
-    assert w.writes() == [], w.writes()
-    assert r.out.splitlines()[-2:] == [
-        f"ci: ok check (pull_request) running {RUNS}47546714451",
-        nxt(w, 58),
-    ]
-    assert s.gh.log().count("pr view 58 --json number,url,headRefOid,body,isDraft,state") == 2
-    n = len(s.gh.log())
-    again = w.go()
-    oks(again.out, STEPS)
-    assert w.git("rev-parse", "HEAD") == head, "the rerun moved HEAD"
-    lines = again.out.splitlines()
-    assert f"push: ok origin/spec/gh275-demo-rev at {head[:12]} (already there)" in lines
-    assert [x.split(" --")[0] for x in w.writes(n)] == ["pr close 58", "pr reopen 58"]
-    log = s.gh.log()
-    at = log.index("pr close 58")
-    assert log[at - 1] == "run view 47546714451 --json jobs", log
-    assert log[at + 2].startswith("run list --commit "), log
-    shut = [x for x in lines if "closed and reopened" in x]
-    assert shut == [f"ci: ok #58 closed and reopened: job check skipped on check {RUNS}47546714451"]
-    passed = f"ci: ok check (pull_request) passed {RUNS}47546841373"
-    assert lines[-2:] == [passed, nxt(w, 58)], again.out
-    for out in (r.out, again.out):
-        assert f"overlap: ok {CONFLICT}" in out.splitlines(), out
-    assert not [x for x in s.gh.log() if x.startswith("pr create")], s.gh.log()
-
-
-def no_ci(s: Scratch) -> None:
-    """The rule (owner ruling 2026-11-25 on #275): a target with no workflow prints that it has
-    none and exits 0. The new-spec demo's answers up to the CI read, then GitHub's workflow list
-    of a repo with no .github/workflows (octocat/Hello-World: only GitHub's dynamic Copilot ones,
-    recorded unmodified): `ci: ok none in 0xTomDaniel/octo-feather-realcase: ...`, then the
-    last line, the next step naming #73's supervisor; no run list read."""
-    tape = [
-        r
-        for r in json.loads(NEW.tape.read_text())
-        if not str(r["request"]).startswith((WORKFLOWS, "run ", "pr close", "pr reopen"))
-    ]
-    w = Realcase(s, NEW, tape + json.loads(NO_CI.read_text()))
-    r = w.go()
-    oks(r.out, STEPS)
-    last, after = r.out.splitlines()[-2:]
-    assert last.startswith("ci: ok none in 0xTomDaniel/octo-feather-realcase: "), r.out
-    assert after == nxt(w, 73), r.out
-    assert not [x for x in s.gh.log() if x.startswith("run list")], s.gh.log()
 
 
 PROTO_SPEC = "docs/specs/gh1459-demo.spec.html"
@@ -1088,7 +1014,7 @@ def prototype(s: Scratch) -> None:
     the candidate, the removing commit and the status commit; its check passed; PR #81 merged
     with a merge commit whose parents are that main and the head, its tree the spec and status
     file and none of the prototype's files, either freeze's. The body names the removing commit,
-    the open PR's as is (no gh write)."""
+    the open PR's as is (no gh write). The run ends at the validator (the module docstring)."""
     tape = json.loads(PROTOTYPED.read_text()) + json.loads(MERGE_ALLOWED.read_text())
     w = Realcase(s, PROTOTYPE, tape)
     r = w.go()
@@ -1113,8 +1039,6 @@ def prototype(s: Scratch) -> None:
     )
     assert sorted(f["path"] for f in pr["files"]) == files, pr["files"]
     assert [x["oid"] for x in pr["commits"]][-3:] == [c, removing, head], pr["commits"]
-    ci = [x for x in r.out.splitlines() if x.startswith("ci: ok ")]
-    assert ci == [f"ci: ok check (pull_request) passed {RUNS}47729031108"], r.out
     # merged with a merge commit; main's tree without the prototype
     merged = s.git(w.origin, "rev-parse", "merged^{commit}")
     assert s.git(w.origin, "rev-list", "--parents", "-n1", merged).split()[1:] == [w.main, head]
@@ -1207,8 +1131,6 @@ if __name__ == "__main__":
         prior_revision,
         spec_pr,
         revision,
-        status_push,
-        no_ci,
         prototype,
         prototype_rules,
         pages_accepted,

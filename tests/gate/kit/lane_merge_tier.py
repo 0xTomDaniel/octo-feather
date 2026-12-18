@@ -106,7 +106,8 @@ def order_waits(s: Scratch) -> None:
 
 def spec_pr(s: Scratch) -> None:
     """Realcase PR #2, the accepted spec plus its status file, Built and Failed none, no criterion
-    row: issue-lifecycle#acceptance-tier-spec-pr (the block: octo-feather-lane --help, merge-ask).
+    row (the block: octo-feather-lane --help, merge-ask): tier 1. A spec PR has no merge ask now
+    (issue-lifecycle #gates-merge, #1826); this is merge-ask's tier on such a PR's files alone.
     """
     out = RealCase(s).ask("spec_pr", 2).out
     assert block(out) == ["Tier: 1", "Waits for: nobody"], out

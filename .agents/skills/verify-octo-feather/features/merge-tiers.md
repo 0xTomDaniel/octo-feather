@@ -3,7 +3,6 @@
 Criteria:
 
 - [issue-lifecycle#acceptance-tier-one](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-tier-one)
-- [issue-lifecycle#acceptance-tier-spec-pr](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-tier-spec-pr)
 - [issue-lifecycle#acceptance-tier-failed](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-tier-failed)
 - [issue-lifecycle#acceptance-tier-order-waits](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-tier-order-waits)
 - [issue-lifecycle#acceptance-tier-clarify](../../../../docs/specs/issue-lifecycle.spec.html#acceptance-tier-clarify)

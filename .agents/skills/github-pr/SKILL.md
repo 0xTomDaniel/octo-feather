@@ -72,12 +72,8 @@ durable workflow artifacts.
 
 ## Spec PR
 
-- When: director, on the owner's `build <spec>` once `octo-feather-accepted`
-  exits 0 on it, before any lane code, in the spec's shaping branch's worktree.
-- How: run `octo-feather-spec-pr`; its `--help` owns its steps, flags, body
-  and refusals. On a refusal, do its fix, then rerun it.
-- The open PRs on the same spec it prints are your input for merge order; the
-  command never acts on them.
+- Who runs it, when and how: `octo-feather-spec-pr --help`. On a refusal, do
+  its fix, then rerun it.
 
 ## Wait For CI
 

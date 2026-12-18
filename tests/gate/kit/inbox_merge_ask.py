@@ -11,9 +11,7 @@ through the commands and those two stand-ins' records.
 The merge ask is lane_merge_tier.py's tier_failed run (the world: testkit/inbox_merge.py) (realcase
 PR #1 at H, `Failed:` listing demo#acceptance-c: tier 3; testkit/recordings/merge-tier-1257.json,
 tier_failed), in its RealCase repo. The lane record gh98 names that PR (`pr = 1`), supervisor
-zs1:p1, issue gh98 (realcase #98) and the realcase; the director is at zd1:p1. spec_pr_raised swaps
-that record for an open spec PR record of PR #1 (#1614's merge_lane fallback): the same merge
-ask, raised under spec-gh1612-ask, its answer commented on PR #1 itself.
+zs1:p1, issue gh98 (realcase #98) and the realcase; the director is at zd1:p1.
 
 The real case (#1674), on 0xTomDaniel/octo-feather-realcase (testkit/recordings/
 inbox-merge-ask-98.json), from that world, real gh on PATH logging each call (its request as
@@ -22,14 +20,11 @@ testkit/gh.py's log line), in a dir outside any git repo, on 2026-12-11 at AT:
             ask reads the same: one live subject check, scripts/inbox.py, _holds)
   unread    that read with a token GitHub refuses (GH_TOKEN=bad): HTTP 401, the forge unread
   answered  `answer gh98-1 merge` as the owner: that read, then the comment on #98
-  spec_answered  (2026-12-18, lane gh1612) `answer spec-gh1612-ask-1 merge` as the owner: that
-            read, then `gh pr comment 1` on PR #1 itself (a spec PR has no tracker issue)
 """
 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import cast
 
 from testkit import Ran, Scratch, clock, main
@@ -60,39 +55,6 @@ def tier_three_waits(s: Scratch) -> None:
     r = w.merge_ask()
     assert RAISED.format(id="gh98-1") in r.err.splitlines(), r.err
     assert block(r.out) == ["Tier: 3", FAILED, "Waits for: the owner"], r.out
-
-
-def spec_pr_raised(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-spec-pr-relay-merge (#1614, main's owner-answer guard, choice
-    A'): PR #1 with no open lane record, only an open spec PR record (spec-prs/gh1612-ask.toml):
-    the tier 3 merge ask raises its ask in the owner's inbox under spec-gh1612-ask, who waits its
-    supervisor; the owner's answer merge comments on the spec PR itself through `gh pr comment`
-    (no tracker issue), is recorded, and wakes the spec PR's supervisor."""
-    w = World(s)
-    w.tape("spec_answered")
-    st = Path(s.env["XDG_STATE_HOME"]) / "octo-feather"
-    (st / "lanes" / "gh98.toml").unlink()
-    (st / "spec-prs").mkdir()
-    (st / "spec-prs" / "gh1612-ask.toml").write_text(
-        f'slug = "gh1612-ask"\npr = 1\nrepository = "{REPO}"\nbranch = "spec/gh1612-ask"\n'
-        f'head = "{H}"\nopened_at = "{AT}"\nsupervisor = "{SUPERVISOR}"\n'
-    )
-    r = w.merge_ask()
-    assert block(r.out) == ["Tier: 3", FAILED, "Waits for: the owner"], r.out
-    want = RAISED.format(id="spec-gh1612-ask-1").replace("lane gh98's", "lane spec-gh1612-ask's")
-    assert want in r.err.splitlines(), r.err
-    calls = len(s.gh.log())
-    a = w.inbox("answer", "spec-gh1612-ask-1", "merge")
-    assert "Traceback" not in a.err, a.err
-    log = s.gh.log()[calls:]
-    assert [x.split(" --body-file ")[0] for x in log] == [
-        f"pr view 1 --json headRefOid -R {REPO}",
-        f"pr comment 1 -R {REPO}",
-    ], log
-    assert not w.comments(), w.comments()
-    woken = w.prompts(SUPERVISOR)
-    assert len(woken) == 1, woken
-    assert woken[0].startswith("inbox: the owner answered ask spec-gh1612-ask-1 "), woken
 
 
 def inbox_lists(s: Scratch) -> None:
@@ -224,7 +186,6 @@ def director_told(s: Scratch) -> None:
 if __name__ == "__main__":
     main(
         tier_three_waits,
-        spec_pr_raised,
         inbox_lists,
         ask_shown,
         answer_choice,

@@ -80,7 +80,8 @@ what, why, evidence, role, ruling, and denied when the owner denied it) and each
 behaviour-neutral opt-out (its commit and reason); a tier 3 in one line, `... (tier 3, merged
 HH:MMZ): owner approved, merged on the owner's answer merge, ask <id> <url>` (`on the
 director's relay <at>` for a tier 3 merged on a relay, before the merge read the owner's
-answer). A PR with no recorded ask
+answer); a spec PR merged on the owner's Accept of every page (octo-feather-spec-pr) in one line,
+`#<n> <title> (tier spec, owner accepted, merged HH:MMZ) <url>`. A PR with no recorded ask
 (merged before the merge recorded one, outside `merge`, or its record replaced by a later merge
 of the lane) prints `#<n> <title> (tier not recorded: <why>) <url>, merge <sha>`: never a tier,
 and the merge ask check is never rerun for it. A merge a post-merge record holds for DAY (its step 1
@@ -795,7 +796,7 @@ def _shown(p: Merged, rec: post_merge.Record | None) -> list[str]:
             *told,
         ]
     line = f"#{p.number} {p.title} (tier {n}, merged {hhmm}{', ' + how if how else ''}) {p.url}"
-    if n == "1":
+    if n == "1" or a.allowed == "accepted":  # a spec PR's merge: one line, as tier 1's (HELP)
         return [line, *told]
     out = [line, f"  merged {p.at:%Y-%m-%dT%H:%M:%SZ}, head {p.head}, merge {p.merge}"]
     out += [f"  {t}" for t in a.tier]

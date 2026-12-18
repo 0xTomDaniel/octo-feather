@@ -34,7 +34,6 @@ def test_merge_tier_order_waits(case: Case) -> None:
     case(order_waits)
 
 
-@pytest.mark.criterion("issue-lifecycle#acceptance-tier-spec-pr", source=SOURCE)
 def test_merge_tier_spec_pr(case: Case) -> None:
     case(spec_pr)
 

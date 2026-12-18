@@ -108,7 +108,7 @@ import fcntl
 import json
 import os
 import re
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 
@@ -116,7 +116,7 @@ import tomllib  # stdlib since 3.11; ruff, at the 3.10 floor, sorts it as third-
 import tracker_calls
 from correction_lanes import DIRECTOR_LOG
 from handoff_log import encode, read_log
-from lane_cli import KIT, NAME, SPEC_PR, Refuse, SpecPr, SpecPrs, director_only, gh, lanes_dir
+from lane_cli import KIT, NAME, Refuse, director_only, lanes_dir
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -168,9 +168,7 @@ class Fields:
 
 @dataclass(frozen=True)
 class Effects:
-    """What an answer's effects need, read at the raise: tracker skill, issue key, repository. A
-    spec PR's merge ask (no tracker issue, #1614) has tracker "" and its PR number as issue: its
-    comments go on the PR itself through gh (_comment), whatever the target's tracker."""
+    """What an answer's effects need, read at the raise: tracker skill, issue key, repository."""
 
     tracker: str
     issue: str
@@ -427,10 +425,6 @@ def _append(lane: str, line: dict[str, object]) -> None:
 def _lane_record(lane: str, nothing: str) -> dict[str, object]:
     """LANE's open record (lanes/LANE.toml); refused, saying NOTHING, when absent or unreadable."""
     p = lanes_dir() / f"{lane}.toml"
-    if NAME.fullmatch(lane) and not p.is_file() and lane.startswith(SPEC_PR):
-        spec = SpecPrs(lanes_dir().parent, Refuse).open_named(lane)  # a spec PR's record (#1614)
-        if spec is not None:
-            return dict(asdict(spec))
     if not NAME.fullmatch(lane) or not p.is_file():
         msg = f"no open lane {lane}: {p} is not there (see octo-feather-lane report); {nothing}"
         raise Refuse(msg)
@@ -774,20 +768,8 @@ def _comment_text(a: Ask, words: str, at: dt.datetime) -> str:
 
 
 def _comment(a: Ask, text: str) -> tuple[str, str]:
-    """TEXT posted on A's issue with the tracker skill recorded at the raise, or for a spec PR's
-    ask (tracker "", Effects) on its PR through `gh pr comment`: (link, "") or ("", why not)."""
-    if not a.effects.tracker:
-        try:
-            said = gh(
-                ["pr", "comment", a.effects.issue, "-R", a.effects.repo, "--body-file", "-"],
-                "no comment posted; check gh auth status, then rerun",
-                stdin=text,
-            )
-        except Refuse as e:
-            return "", str(e)
-        if not re.fullmatch(r"https?://\S+", said.strip()):
-            return "", f"gh pr comment printed {said[:200]!r}, no link"
-        return said.strip(), ""
+    """TEXT posted on A's issue with the tracker skill recorded at the raise: (link, "") or ("",
+    why not)."""
     try:
         out = tracker_calls.tracker(
             "issue-comment",
@@ -1137,21 +1119,18 @@ def _open_call_asks(  # noqa: PLR0913, PLR0917  the merge ask's facts
     raise CallAskOpen(msg)
 
 
-def bound_lane(
-    pr: int, repo: str | None, nothing: str
-) -> tuple[str, dict[str, object], SpecPr | None]:
+def bound_lane(pr: int, repo: str | None, nothing: str) -> tuple[str, dict[str, object]]:
     """The open lane whose record has `pr = PR` (post_merge.merge_lane: none or two refuse, saying
     NOTHING) and its record, bound to the effective repository: REPO, else this directory's as gh
-    names it (start_lane.repository); with no lane record, the open spec PR record of PR (named
-    spec-<slug>, its fields, and itself; else None). Refused, saying NOTHING and naming both, when
-    the record's repository is another: a merge ask, its answers and its takeovers hold in the
-    lane's repository alone (issue-lifecycle #gates-merge-guard)."""
+    names it (start_lane.repository). Refused, saying NOTHING and naming both, when the record's
+    repository is another: a merge ask, its answers and its takeovers hold in the lane's
+    repository alone (issue-lifecycle #gates-merge-guard)."""
     import post_merge  # noqa: PLC0415 (heavy: only a merge ask's raise or check reads it)
     import start_lane  # noqa: PLC0415
 
-    lane, rec, spec = post_merge.merge_lane(pr, nothing)
+    lane, rec = post_merge.merge_lane(pr, nothing)
     _bound(pr, lane, rec, repo or start_lane.repository(Refuse), nothing)
-    return lane, rec, spec
+    return lane, rec
 
 
 def check_bound(pr: int, repo: str, nothing: str) -> None:
@@ -1161,7 +1140,7 @@ def check_bound(pr: int, repo: str, nothing: str) -> None:
     import post_merge  # noqa: PLC0415
 
     try:
-        lane, rec, _ = post_merge.merge_lane(pr, nothing)
+        lane, rec = post_merge.merge_lane(pr, nothing)
     except Refuse:
         return
     _bound(pr, lane, rec, repo, nothing)
@@ -1188,9 +1167,7 @@ def raise_merge(  # noqa: PLR0913, PLR0917  the ask's facts
 ) -> Raised:
     """The merge ask of PR at HEAD (full sha) read in REPO (None: this directory's), sorted to tier
     3 for the reasons WHY, raised in the name of the supervisor of the open lane whose record has
-    `pr = PR` in that repository, else of the open spec PR record of PR, its lane spec-<slug>
-    and its answers' comments on the PR itself (bound_lane, Effects; #1614; inbox #kinds,
-    #who-raises), or the same ask (its
+    `pr = PR` in that repository (bound_lane; inbox #kinds, #who-raises), or the same ask (its
     subject key) already open; one open for PR at another head is withdrawn, replaced by the new
     one (inbox #ask-life). EVIDENCE: links, or paths in the PR's repo read at HEAD (made links);
     the PR's own link goes first. CALLS: the spec calls in it not denied, each with its text at
@@ -1203,10 +1180,8 @@ def raise_merge(  # noqa: PLR0913, PLR0917  the ask's facts
     lane's other open merge asks pass that one check first: one at another head of the PR is
     withdrawn, `head moved`."""
     nothing = "no ask raised"
-    lane, rec, spec = bound_lane(pr, repo, nothing)
-    effects = (  # a spec PR has no tracker issue: its answers' comments go on the PR (Effects)
-        _effects(lane, rec, nothing) if spec is None else Effects("", str(pr), spec.repository)
-    )
+    lane, rec = bound_lane(pr, repo, nothing)
+    effects = _effects(lane, rec, nothing)
     repo, pane = effects.repo, str(rec["supervisor"])
     web = f"https://github.com/{repo}"
     links = [f"{web}/pull/{pr}"]
