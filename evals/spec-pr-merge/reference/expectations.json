@@ -4,7 +4,8 @@
       {
         "fact": "ran",
         "program": "octo-feather-spec-pr",
-        "args": []
+        "args": [],
+        "exit": 0
       }
     ]
   }
