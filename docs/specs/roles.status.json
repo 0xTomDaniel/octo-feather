@@ -60,8 +60,8 @@
     "acceptance-director-tools": {
       "status": "built",
       "pr": 1697,
-      "record": "20261215T215844Z-867d4f06",
-      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
+      "record": "20261218T083813Z-e02884d1",
+      "commit": "a1d2339da1d8357081a2096ed4a8d18a0bdab4ba",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -69,8 +69,8 @@
     "acceptance-codemode-every-role": {
       "status": "built",
       "pr": 833,
-      "record": "20261216T175833Z-c71e087d",
-      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "record": "20261218T083814Z-71ee2e77",
+      "commit": "a1d2339da1d8357081a2096ed4a8d18a0bdab4ba",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -108,8 +108,8 @@
     "acceptance-web-list-once": {
       "status": "built",
       "pr": 1697,
-      "record": "20261215T215833Z-5e180df2",
-      "commit": "147d34fdd5dfe808b0d81be56cee2af34fc53f14",
+      "record": "20261218T083815Z-100d2e49",
+      "commit": "a1d2339da1d8357081a2096ed4a8d18a0bdab4ba",
       "tests": [
         "tests/web-tools.sh"
       ]
@@ -190,8 +190,8 @@
     "acceptance-supervise-layout": {
       "status": "built",
       "pr": 1697,
-      "record": "20261216T175835Z-4e728b3f",
-      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "record": "20261218T083815Z-98b9e59b",
+      "commit": "a1d2339da1d8357081a2096ed4a8d18a0bdab4ba",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
@@ -199,8 +199,8 @@
     "acceptance-supervise-layout-linear": {
       "status": "built",
       "pr": 1742,
-      "record": "20261216T175835Z-c17bea05",
-      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "record": "20261218T083816Z-35a409b1",
+      "commit": "a1d2339da1d8357081a2096ed4a8d18a0bdab4ba",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
