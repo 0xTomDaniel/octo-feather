@@ -13,7 +13,7 @@ import sys
 
 import tracker_calls
 from lane_cli import Refuse, director_only, gh, pr_number, pr_view, take_repo
-from post_merge import lanes_dir, merge_lane, take_opt
+from post_merge import merge_lane, spec_only, take_opt
 
 SHA = tracker_calls.SHA
 NOTHING = "no comment posted"
@@ -76,12 +76,7 @@ def cmd_ruling(args: list[str]) -> int:
     director_only("records an owner's ruling", NOTHING)
     lane, rec, spec = merge_lane(pr, NOTHING)
     if spec is not None:  # a spec PR (#1614) has no lane issue: refused as no lane record
-        msg = (
-            f"no open lane record in {lanes_dir()} has pr = {pr} "
-            f"(PR #{pr} is spec PR {spec.slug}): set `pr = {pr}` in the lane's record "
-            f"(octo-feather-lane --help, report), then rerun; {NOTHING}"
-        )
-        raise Refuse(msg)
+        raise Refuse(spec_only(pr, spec, NOTHING))
     where = repo or (str(rec["repository"]) if isinstance(rec.get("repository"), str) else None)
     full, url, pr_head = on_pr(pr, head, where)
     key = tracker_calls.parent_key(str(rec["issue"]), err=Refuse)

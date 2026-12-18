@@ -147,7 +147,9 @@ def ruling_spec_pr_refused(s: Scratch) -> None:
     )
     r = w.ruling("posted", J2[:12], want=1)
     assert f"no open lane record in {st / 'lanes'} has pr = {PR}" in r.err, r.err
-    assert "spec PR gh1612-ruling" in r.err, r.err
+    said = f"(PR #{PR} is spec PR gh1612-ruling): a spec PR has no lane issue; the owner's approval"
+    assert said in r.err, r.err
+    assert f"`octo-feather-lane relay {PR} <head>` (octo-feather-lane --help, relay)" in r.err
     assert "no comment posted" in r.err, r.err
     assert "Traceback" not in r.err, r.err
     assert s.gh.log() == [], s.gh.log()
