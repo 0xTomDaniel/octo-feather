@@ -57,7 +57,7 @@ allow $'check-zz: helper-zz\nhelper-zz:\n    echo QAZ'
 # From another working directory (backticks run there; the guard is the published command on PATH).
 w="$t.bin"; mkdir -p "$w"
 out="$(cd "$w" && PATH="$t/scripts:$PATH" just --justfile "$t/justfile" --working-directory "$w" --dry-run qc x 1 a 2>&1)" \
-  && out="$(cd "$w" && PATH="$t/scripts:$PATH" just --justfile "$t/justfile" --working-directory "$w" check-dashes 2>&1)" \
+  && out="$(cd "$w" && PATH="$t/scripts:$PATH" just --justfile "$t/justfile" --working-directory "$w" check-lane-dispatch 2>&1)" \
   || { echo "check-gate-free test: clean justfile failed from another working directory" >&2; echo "$out" >&2; exit 1; }
 plant "${c/check:/check: qa}" ""
 set +e; out="$(cd "$w" && PATH="$t/scripts:$PATH" CHECK_GATE_FREE_TEST_COPY=1 just --justfile "$t/justfile" --working-directory "$w" check 2>&1)"; rc=$?; set -e
