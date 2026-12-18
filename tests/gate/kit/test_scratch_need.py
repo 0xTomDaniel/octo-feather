@@ -3,7 +3,7 @@ docstring), each run as that file's command through `case` (tests/gate/kit/conft
 
 from collections.abc import Callable
 
-from scratch_need import check_tests, follows, kinds, memory, refused
+from scratch_need import check_tests, follows, kinds, memory, refused, sized
 
 Case = Callable[..., None]
 
@@ -26,3 +26,7 @@ def test_memory(case: Case) -> None:
 
 def test_kinds(case: Case) -> None:
     case(kinds)
+
+
+def test_sized(case: Case) -> None:
+    case(sized)

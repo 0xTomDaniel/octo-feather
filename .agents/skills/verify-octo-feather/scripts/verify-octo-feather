@@ -8241,8 +8241,24 @@ def drive_scratch_roots(f: Feature) -> None:
                           c.out, re.MULTILINE)
             and re.search(MEMORY_CHECK + r"(admitted( by backfill)?: .* a gate-select run would start now|short: .* a gate-select run "
                           r"would wait " + WOULD_WAIT + ")$", c.out, re.MULTILINE))
-    # An agent role's memory need (#1611): its class's seeded default, then a recorded agent line's peak.
+    # A fast run's memory need by its selection size (#1815): two sized gate-fast lines, 6 items at 300 MiB and 300 at
+    # 4 GiB; a run of 6 items needs its bucket's 375.0 MB, not the kind's 5.0 GB.
     peaks = sc / "state" / "octo-feather" / "scratch-peaks.jsonl"
+    with peaks.open("a") as out:
+        for items, peak in ((6, 300 << 20), (300, 4 << 30)):
+            out.write(json.dumps({"kind": "gate-fast", "start": "2026-12-18T00:00:00Z", "end": time.time(),
+                                  "cwd": "/elsewhere", "pid": 1, "exit": 0, "peak": 1 << 20, "memory_peak": peak,
+                                  "samples": 1, "parent": None, "items": items}) + "\n")
+    small = len(peaks.read_text().splitlines()) - 1
+    f.run("need-sized", "octo-feather-scratch", "need", "gate-fast", "--items", "6")
+    f.check("need-sized", lambda c: c.code in (0, 75)
+            and re.search(r"^memory: 375\.0 MB for a gate-fast run of 6 items \(memory peak 300\.0 MB \+ 25% margin; the "
+                          r"largest of 1 gate-fast run in its size bucket, up to 6 items, in the last 7 days \(buckets: the "
+                          r"quartiles of 2 recorded sizes, 6 and 300 items\): started 2026-12-18T00:00:00Z in /elsewhere, "
+                          rf"exit 0; line {small} of {re.escape(str(peaks))}\)$", c.out, re.MULTILINE)
+            and re.search(MEMORY_CHECK + r"(admitted( by backfill)?: .* a gate-fast run of 6 items would start now|short: .* "
+                          r"a gate-fast run of 6 items would wait " + WOULD_WAIT + ")$", c.out, re.MULTILINE))
+    # An agent role's memory need (#1611): its class's seeded default, then a recorded agent line's peak.
     f.run("need-role", "octo-feather-scratch", "need", "--role", "implementer")
     f.check("need-role", lambda c: c.code in (0, 75) and re.match(
         r"memory: [0-9.]+ [KMG]?B for role implementer \(the seeded default of its class worker, gate-budget.toml "
