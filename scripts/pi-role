@@ -116,7 +116,8 @@ key has its value replaced. A git run without it falls back to its text merge.
 
 Launch set (what it holds: spec roles#launch-set): read from the whole launch, pi-role's own args and the
 pi args given after AGENT_FILE (a pane launch's: what herdr-spawn adds, its Herdr extension among them):
-the role file, pi-role itself, web-mcp.json, each --skill folder (a trailing /) and --extension file, each
+the role file, its role overlay when the box has one (no file: not listed, so a box with none lists what it
+did before overlays), pi-role itself, web-mcp.json, each --skill folder (a trailing /) and --extension file, each
 with its sha256 (a folder's over its files' relative paths and digests, __pycache__ aside; a file gone: null).
   --launch-set     print it as JSON {"role", "role_file", "launcher", "cwd", "args", "files": {path: digest}},
                    from the working directory; octo-feather-qa --verdict's freshness asks it too
@@ -332,7 +333,7 @@ def overlay(path: str, fm: dict[str, Any], *, say: bool, who: str = "") -> dict[
     honour refuses the launch of WHO (default: FM's role), naming the file, what is wrong and the fix."""
     box_config = scripts_module("box_config")
     name = fm.get("name", path)
-    f = box_config.path(os.environ, os.path.join(OVERLAY_DIR, os.path.basename(path)))
+    f = overlay_file(path)
 
     def refuse(what: str) -> NoReturn:
         sys.exit(f"pi-role: {who or name} not started: role overlay {f}: {what}")
@@ -352,7 +353,7 @@ def overlay(path: str, fm: dict[str, Any], *, say: bool, who: str = "") -> dict[
         set_by = overlay(judged, theirs, say=False, who=name)  # the judged role's own overlay counted
         model = str(set_by.get("model") or theirs.get("model", ""))
         if mine.partition("/")[0] == model.partition("/")[0]:
-            at = f if "model" in values else box_config.path(os.environ, os.path.join(OVERLAY_DIR, f"{REVIEWED[name]}.md"))
+            at = f if "model" in values else overlay_file(judged)
             sys.exit(f"pi-role: {name} not started: role overlay {at}: the reviewer must use a different family from "
                      f"the {REVIEWED[name]}'s: {name} model {mine}, {REVIEWED[name]} model {model} (docs/adr/0007); fix: "
                      f"set in {at} a model of another family, or delete its model line")
@@ -360,6 +361,11 @@ def overlay(path: str, fm: dict[str, Any], *, say: bool, who: str = "") -> dict[
         sys.stderr.writelines(f"pi-role: {name}: {k} {v} from role overlay {f} (role file {path}: {fm.get(k, 'unset')})\n"
                               for k, v in values.items())
     return values
+
+
+def overlay_file(path: str) -> Path:
+    """Where the box's role overlay for the role file at PATH is, whether or not it is there (scripts/box_config.py)."""
+    return scripts_module("box_config").path(os.environ, os.path.join(OVERLAY_DIR, os.path.basename(path)))
 
 
 def overlaid(path: str, *, say: bool) -> tuple[dict[str, Any], str]:
@@ -553,7 +559,8 @@ def launch_set(path: str, extra: list[str]) -> dict[str, Any]:
     args = launch(path) + extra
     kit = os.path.dirname(os.path.dirname(os.path.abspath(path)))
     me = os.path.realpath(__file__)
-    files = [os.path.abspath(path), me, os.path.join(kit, WEB_LIST)]
+    over = overlay_file(path)
+    files = [os.path.abspath(path), *([str(over)] if over.is_file() else []), me, os.path.join(kit, WEB_LIST)]
     files += [args[i + 1] + ("/" if a == "--skill" else "") for i, a in enumerate(args[:-1]) if a in ("--skill", "--extension")]
     fm, _ = parse(path)
     return {"role": fm.get("name", ""), "role_file": os.path.abspath(path), "launcher": me, "cwd": str(Path.cwd()),
