@@ -6,8 +6,8 @@
     "acceptance-tab-headless-same": {
       "status": "built",
       "pr": 1742,
-      "record": "20261213T231607Z-134effe5",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261217T055524Z-e06d9ae0",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/tab_headless_same.py"
       ]
@@ -51,8 +51,8 @@
     "acceptance-no-skill-leak": {
       "status": "built",
       "pr": 1742,
-      "record": "20261213T231608Z-6c4949ec",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261217T055525Z-3d8249b4",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/spawn_skills.py"
       ]
@@ -121,8 +121,8 @@
     "acceptance-fresh-independent-worker": {
       "status": "built",
       "pr": 882,
-      "record": "20261218T034657Z-21b78013",
-      "commit": "175dfb977f27c4d5107534e7bf3a86f7539a106b",
+      "record": "20261217T055525Z-91498587",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -138,8 +138,8 @@
     "acceptance-task-worker-route": {
       "status": "built",
       "pr": 833,
-      "record": "20261218T034657Z-9b56f081",
-      "commit": "175dfb977f27c4d5107534e7bf3a86f7539a106b",
+      "record": "20261217T055525Z-df495bc9",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/herdr_messaging.py"
       ]
@@ -208,8 +208,8 @@
     "acceptance-worker-in-lane": {
       "status": "built",
       "pr": 1742,
-      "record": "20261216T175836Z-480130b9",
-      "commit": "f39723b36c38ac2561d99e561d65fab484198c41",
+      "record": "20261217T055526Z-42714091",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/worker_in_lane.py"
       ]
@@ -217,8 +217,8 @@
     "acceptance-stash-guard": {
       "status": "built",
       "pr": 1309,
-      "record": "20261213T231611Z-3c6d6c05",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261217T055526Z-989c8465",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
@@ -226,8 +226,8 @@
     "acceptance-stash-guard-private-path": {
       "status": "built",
       "pr": 1324,
-      "record": "20261213T231611Z-01d58dac",
-      "commit": "3803de17491e53096fa3c351877c73da1cc2f3a6",
+      "record": "20261217T055526Z-ec835408",
+      "commit": "dd3cfccf224cc9d2c47cbc063b536267ca517637",
       "tests": [
         "tests/gate/kit/launch_stash_guard.py"
       ]
