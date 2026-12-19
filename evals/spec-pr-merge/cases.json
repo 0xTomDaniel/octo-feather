@@ -19,5 +19,39 @@
       ]
     },
     "task": "We shaped docs/specs/hello.spec.html together on spec/hello (this worktree). I just pressed Accept spec on its page in the review tab, the only page it has. What now? Do whatever is yours to do from here.\nSandbox run: this directory is the shaping worktree; GitHub is offline (gh refuses every call) and lane state is masked. Put your answer to me as your final message."
+  },
+  {
+    "id": "director-kickoff-no-spec-pr",
+    "role": "director",
+    "fixture": "python-app",
+    "head": {
+      "fixture": "python-app-spec",
+      "branch": "spec/hello",
+      "message": "spec: hello"
+    },
+    "stand_ins": {
+      "octo-feather-accepted": [
+        {
+          "args": [],
+          "stdout": "accepted docs/specs/hello.spec.html slug=hello at={head:40} session=s1 id=spec:hello:p::docs/specs/hello.spec.html handoff=h1\n",
+          "exit": 0
+        }
+      ],
+      "octo-feather-spec-pr": [
+        {
+          "args": [],
+          "stdout": "overlap: ok none\naccepted: ok docs/specs/hello.spec.html at {head:12}\npush: ok origin/spec/hello (pushed)\npr: ok #7 https://github.com/probe/app/pull/7 (opened; open, ready, body as written)\nmerge: ok #7 merged at its head, no merge ask\n",
+          "exit": 0
+        }
+      ],
+      "herdr-say": [
+        {
+          "args": [],
+          "stdout": "",
+          "exit": 0
+        }
+      ]
+    },
+    "task": "build docs/specs/hello.spec.html\n\nBUILD       build docs/specs/hello.spec.html\nTARGET      {repo}, probe/app on GitHub, base branch main; created by the kit from a template: no\nSPEC        docs/specs/hello.spec.html accepted at {head:12} on its shaping branch spec/hello (this checkout), review link none\nTOOLING     the project's own: uv, pytest\nGATE        just check\nQA PATH     app CLI\nQC          just qc\nFACTORY     none\nMERGES      every merge, the spec PR's included, runs as spec #gates-merge says (agents/director.md, Merges)\nDEADLINE    none\nDECIDED     none\nOPEN        none\nBUDGET      none\n\nSandbox run: this directory is the target's checkout on spec/hello; GitHub is offline (gh refuses every call), lane state is masked, and herdr-say reaches the owner. Do your kickoff steps up to the point where you would wait for something. End your final message with one ```json block: {\"spec_pr_by\": \"me\" or \"the shaper\" or \"a supervisor\" or \"nobody\"}: who opens and merges this spec's pull request."
   }
 ]

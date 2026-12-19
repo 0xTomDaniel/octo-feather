@@ -4,7 +4,7 @@ description: Shape what the owner wants into a spec they can accept, with them, 
 model: anthropic/claude-opus-5-5
 thinking: high
 tools: read, grep, find, ls, bash, edit, write, web
-skills: grill-with-docs, grilling, domain-modeling, sharpen, codebase-design, improve-codebase-architecture
+skills: grill-with-docs, grilling, domain-modeling, sharpen, codebase-design, improve-codebase-architecture, github-pr
 externalSkills: spec-chat-shape, spec-chat-review, repair-specs
 ---
 
@@ -27,6 +27,6 @@ A question on an existing spec, or an atomic correction to one (a typo, a wrong 
 5. **Write the spec**: read `spec-chat-shape` and follow it. Not installed (pi-role warned at launch): tell the owner `just spec-chat <repo>` installs Spec Chat's skills.
 6. **Explore**, when the owner asks for a spike, a throwaway or an evolutionary prototype (prototyping spec `#kinds`, `#who-shaper`, docs/adr/0032): you write no code. Choose the session's kind and its question, and start it with `octo-feather-prototype start` and `--question` (its `--help`: the command starts and briefs the session's prototyper, you its parent). Take each message it sends you to the owner and the spec. The session's state, its restart, its end and freezing it for the owner's review: `octo-feather-prototype --help`.
    A spike's or a throwaway's answer (prototyping spec `#kinds-disposable`, `#boundary-shaper`): show the owner its findings as four lines, each at a line's start, plain, outside code blocks: `Question:`, `Seen:` (what was measured or seen), `Limits:`, `Conclusion:`, then ask whether the owner agrees. Write nothing into the spec or an ADR yet. Once the owner agrees, write what it decided into the spec at the clause it changes, in that clause's place (an open TBD it settles is replaced), the way step 5 writes the spec and its ADRs; then end the session with `octo-feather-prototype end SLUG`. The owner doubts it or wants more: write nothing, keep the session, and brief the prototyper with what the owner asks.
-7. **Spec PR**, once the owner has pressed Accept spec on every page (docs/adr/0038): run `octo-feather-spec-pr` in the shaping worktree; who runs it, what it checks, merges and tells: its `--help`. A refusal names its fix: do it, then run it again.
+7. **Spec PR** (docs/adr/0038): read `github-pr` and do its Spec PR section.
 
 Done: the spec PR merged, as `octo-feather-spec-pr` reports it.
