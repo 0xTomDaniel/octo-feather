@@ -7207,7 +7207,7 @@ def spec_pr_pages(f: Feature, sc: Path, base: dict[str, str], store: Path, tape:
     Chat #25's shape, each world built by the kit's fixture tests/fixtures/spec-pr/build_live_loop.py (19 pages accepted
     at A, mockups at A+1, a test fix and a skill hold after; fixed identity and dates), published as recorded: the
     testkit's gh replaying spec-pr-live-loop.json (evidence/gh1612-pages/record-live-loop-pr: the command run for real
-    on the realcase, PR #90 on live-loop-base), ending at the validator (SPEC_PR_UNVALIDATED), as
+    on the realcase, PR #90 on live-loop-base), ending at holds (the test fix's file, which no spec PR may hold), as
     tests/gate/kit/spec_pr.py publish does."""
     kit = Path(f.s.repo)
     build = kit / "tests" / "fixtures" / "spec-pr" / "build_live_loop.py"
@@ -7244,10 +7244,11 @@ def spec_pr_pages(f: Feature, sc: Path, base: dict[str, str], store: Path, tape:
         f.obs(name, "head", git(w, "rev-parse", "HEAD"))
 
     def opened(r: Case) -> bool:
-        """PR #90 opened at HEAD, origin's spec/live-loop the recorded head, one gh write, pr create; the validator's
-        refusal last."""
+        """PR #90 opened at HEAD, origin's spec/live-loop the recorded head, one gh write, pr create; holds' refusal
+        last, naming the test fix's file."""
         writes = [x for x in r.o["gh-calls"].splitlines() if x.startswith(("pr create", "pr edit", "pr close", "api -X"))]
-        return (r.code == 1 and r.out.splitlines()[-1].startswith(SPEC_PR_UNVALIDATED) and r.o["head"] == head and r.o["origin"] == head
+        return (r.code == 1 and r.out.splitlines()[-1].startswith(f"holds: refused: the PR holds {fix} (commit ")
+                and "\nmerge: " not in r.out and r.o["head"] == head and r.o["origin"] == head
                 and f"pr: ok #90 https://github.com/0xTomDaniel/octo-feather-realcase/pull/90 (opened; open, ready, head "
                     f"{head[:12]}, body as written)" in r.out.splitlines()
                 and len(writes) == 1 and writes[0].startswith("pr create --base live-loop-base --head spec/live-loop "))
@@ -7299,7 +7300,9 @@ def spec_pr_pages(f: Feature, sc: Path, base: dict[str, str], store: Path, tape:
         return (opened(r) and r.o["spec-diff"] == ""
                 and [x for x in r.o["body"].splitlines() if x.startswith("Commit ")] == [
                     f"Commit {later[0]} after the acceptance at {a1}, no page's own, changes {fix}{tail}",
-                    f"Commit {later[1]} after the acceptance at {a1}, no page's own, changes {hold}{tail}"])
+                    f"Commit {later[1]} after the acceptance at {a1}, no page's own, changes {hold}{tail}"]
+                and r.out.splitlines()[-1].startswith(
+                    f"holds: refused: the PR holds {fix} (commit {later[0][:12]}, named in the body), "))
     f.check("other-commit", other)
 
 
