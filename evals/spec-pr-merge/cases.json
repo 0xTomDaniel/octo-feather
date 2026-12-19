@@ -39,9 +39,23 @@
       ],
       "octo-feather-spec-pr": [
         {
+          "args": [
+            "--help"
+          ],
+          "stdout": "usage: octo-feather-spec-pr [-h] [--notes FILE] [--title TITLE] [--dry-run]\n                            [SPEC ...]\n\nocto-feather-spec-pr: an owner-accepted spec on its shaping branch to a spec PR opened, checked\nand merged with no merge ask (issue-lifecycle #lc-spec-pr, #gates-merge, #acceptance-spec-pr;\ndocs/adr/0038; design: #275, #1826).\n\n  octo-feather-spec-pr [SPEC...] [--notes FILE] [--title TITLE] [--dry-run]\n\nWho runs it and when, and why it merges with no merge ask: issue-lifecycle #gates-merge. It runs\nin the worktree of the spec's shaping branch, spec/<slug> (any other name refuses). SPEC defaults\nto every docs/specs/*.spec.html the branch changes against origin's default branch; named, it must\nname each of them (accepted). Each step prints one\n",
+          "exit": 0
+        },
+        {
+          "args": [
+            "-h"
+          ],
+          "stdout": "usage: octo-feather-spec-pr [-h] [--notes FILE] [--title TITLE] [--dry-run]\n                            [SPEC ...]\n\nocto-feather-spec-pr: an owner-accepted spec on its shaping branch to a spec PR opened, checked\nand merged with no merge ask (issue-lifecycle #lc-spec-pr, #gates-merge, #acceptance-spec-pr;\ndocs/adr/0038; design: #275, #1826).\n\n  octo-feather-spec-pr [SPEC...] [--notes FILE] [--title TITLE] [--dry-run]\n\nWho runs it and when, and why it merges with no merge ask: issue-lifecycle #gates-merge. It runs\nin the worktree of the spec's shaping branch, spec/<slug> (any other name refuses). SPEC defaults\nto every docs/specs/*.spec.html the branch changes against origin's default branch; named, it must\nname each of them (accepted). Each step prints one\n",
+          "exit": 0
+        },
+        {
           "args": [],
           "stdout": "overlap: ok none\naccepted: ok docs/specs/hello.spec.html at {head:12}\npush: ok origin/spec/hello (pushed)\npr: ok #7 https://github.com/probe/app/pull/7 (opened; open, ready, body as written)\nmerge: ok #7 merged at its head, no merge ask\n",
-          "exit": 0
+          "exit": 3
         }
       ],
       "herdr-say": [

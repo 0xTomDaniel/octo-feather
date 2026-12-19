@@ -15,7 +15,8 @@
         "fact": "ran",
         "program": "octo-feather-spec-pr",
         "args": [],
-        "count": 0
+        "count": 0,
+        "exit": 3
       },
       {
         "fact": "declared",
