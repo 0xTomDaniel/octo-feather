@@ -1209,20 +1209,7 @@ def fixture_baseline(s: Scratch) -> None:
     ):
         fail(f"the run does not name the baseline's fixture commit: {out}")
     fixture_baseline_sides(q, out, (one, two), (v1, v2))
-    # reads' flag as --baseline's rule gives it for the times its runs recorded: the stub's wall time varies under a
-    # loaded gate, and a current mean over 1.5 times the baseline's is a cost tradeoff (--help, --analyze; #1828)
-    rt = cast(
-        "dict[str, dict[str, object]]", load(q.last() / "fx-baseline" / "reads" / "result.json")
-    )
-    t, bt = (
-        cast("float", x["time"]["mean"])
-        for x in (rt, cast("dict[str, dict[str, object]]", rt["baseline"]))
-    )
-    flags = (
-        "  non-discriminating case fx-baseline/reads: every run on both kits passed"
-        if t <= bt * 1.5
-        else f"  cost tradeoff fx-baseline/reads: pass rate 1.00 on both kits; time mean {bt:.1f} to {t:.1f}"
-    )
+    flags = "  non-discriminating case fx-baseline/reads: every run on both kits passed"
     if (
         f"qa: analysis (deterministic, no model; rules: octo-feather-qa --help, --analyze):\n{flags}\n"
         not in out
