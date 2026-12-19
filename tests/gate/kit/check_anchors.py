@@ -2,7 +2,7 @@
 as scenarios (testkit.main), the items of tests/gate/kit/test_check_anchors.py: a scratch git repo
 whose spec, index, role, local skill and script cite anchors in each of the kit's forms. Each
 citation of an anchor no spec holds is named with its file, line and why, exit 1; the same repo
-with every cited anchor held passes, exit 0. A vendored skill's text is not read.
+with every cited anchor held passes first, exit 0. A vendored skill's text is not read.
 """
 
 import subprocess
@@ -10,7 +10,11 @@ from pathlib import Path
 
 from testkit import Scratch, kit, main
 
-INDEX = '<html><body><a href="./b.spec.html#gates-x">b</a></body></html>\n'
+INDEX = (
+    '<html><body><a href="./b.spec.html#gates-x">b</a>\n'
+    "<a href='./b.spec.html#acceptance-y'>y</a> <!-- <a href=\"./b.spec.html#gone-z\">z</a> -->\n"
+    "</body></html>\n"
+)
 SPEC = (
     '<html><body><p data-anchor="gates-x">x</p><p data-anchor="acceptance-y">y</p>'
     '<a href="#gates-x">here</a> <a href="./c.spec.html#c-one">c</a></body></html>\n'
@@ -21,7 +25,10 @@ FILES = {
     "docs/specs/index.spec.html": INDEX,
     "docs/specs/b.spec.html": SPEC,
     "docs/specs/c.spec.html": OTHER,
-    "agents/r.md": "As spec `#gates-x` says; c spec `#c-one`; b#acceptance-y.\n",
+    "agents/r.md": (
+        "As spec `#gates-x` says; c spec `#c-one`; b#acceptance-y.\n"
+        "b spec `#gates-x`, `#acceptance-y`; also b #acceptance-y.\n"
+    ),
     ".agents/skills/mine/SKILL.md": "See docs/specs/b.spec.html#acceptance-y.\n",
     ".agents/skills/up/SKILL.md": "Upstream: spec `#never-held`.\n",
     "scripts/tool": '"""tool: issue-lifecycle-ish help, spec #<anchor> and b spec #gates-x."""\n',
@@ -45,30 +52,31 @@ def run(at: Path) -> subprocess.CompletedProcess[str]:
 
 
 def dropped_named(s: Scratch) -> None:
-    """b.spec.html drops gates-x and renames acceptance-y: each citation of either is named."""
+    """The repo with every cited anchor held passes: exit 0, its citations counted (a citation
+    second in a list, `<slug> #<anchor>`, a single-quoted link each one; a commented link none).
+    Then b.spec.html drops gates-x and renames acceptance-y: each citation of either is named, in
+    each form."""
+    r = run(repo(s.root / "held", {}))
+    assert (r.returncode, r.stderr) == (0, ""), r
+    assert r.stdout == "anchors: ok (12 citations in 6 files)\n", r.stdout
     gone = SPEC.replace('<p data-anchor="gates-x">x</p>', "").replace("acceptance-y", "y-kept")
     r = run(repo(s.root / "repo", {"docs/specs/b.spec.html": gone.replace('href="#gates-x"', "")}))
     assert r.returncode == 1, r
     held = "no anchor gates-x in b.spec.html"
+    y = "no anchor acceptance-y in b.spec.html"
     assert r.stdout.splitlines() == [
         f'docs/specs/index.spec.html:1: href="./b.spec.html#gates-x": {held}',
-        (
-            ".agents/skills/mine/SKILL.md:1: b.spec.html#acceptance-y: no anchor acceptance-y in "
-            "b.spec.html"
-        ),
-        "agents/r.md:1: spec `#gates-x: no anchor gates-x in b.spec.html",
-        "agents/r.md:1: b#acceptance-y: no anchor acceptance-y in b.spec.html",
-        "scripts/tool:1: b spec #gates-x: no anchor gates-x in b.spec.html",
+        f'docs/specs/index.spec.html:2: href="./b.spec.html#acceptance-y": {y}',
+        f".agents/skills/mine/SKILL.md:1: b.spec.html#acceptance-y: {y}",
+        f"agents/r.md:1: spec `#gates-x: {held}",
+        f"agents/r.md:2: b spec `#gates-x: {held}",
+        f"agents/r.md:2: #acceptance-y: {y}",
+        f"agents/r.md:2: b #acceptance-y: {y}",
+        f"agents/r.md:1: b#acceptance-y: {y}",
+        f"scripts/tool:1: b spec #gates-x: {held}",
     ], r.stdout
     assert r.stderr.startswith("check-anchors: each citation above names an anchor"), r.stderr
 
 
-def held_ok(s: Scratch) -> None:
-    """Every cited anchor held: exit 0, the citations counted."""
-    r = run(repo(s.root / "repo", {}))
-    assert (r.returncode, r.stderr) == (0, ""), r
-    assert r.stdout == "anchors: ok (8 citations in 6 files)\n", r.stdout
-
-
 if __name__ == "__main__":
-    main(dropped_named, held_ok)
+    main(dropped_named)

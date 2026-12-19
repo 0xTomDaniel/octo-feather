@@ -8,6 +8,9 @@ scripts/octo-feather-spec-status, #1452).
   anchors_words(html) -> (anchors(html), {anchor: own words})   the same pass, with each anchor's
       own text as a reader sees it (character references decoded, tags and nested anchors left
       out, whitespace normalized): the owner's inbox shows a call's anchors so (scripts/inbox.py)
+  links(html) -> [Link(line, href, spec, anchor)]   each <a href> that names a spec anchor, in
+      page order: `#<anchor>` (spec None: the page's own) or `./<slug>.spec.html#<anchor>`; quoted
+      either way, and never one inside a comment (the parser skips comments); its line the tag's
 
 Readers: scripts/octo-feather-spec-status (a criterion changed since its accepted commit, the
 spec-call guard) and the factory evals' spec_anchors fact (scripts/eval_grading.py,
@@ -15,7 +18,10 @@ scripts/check-evals). It sits beside them in scripts/, found as eval_grading is 
 How it is found). Python stdlib only, as every kit script.
 """
 
+import re
 from html.parser import HTMLParser
+from typing import NamedTuple
+from urllib.parse import urlsplit
 
 VOID = {
     "area",
@@ -98,3 +104,49 @@ def anchors_words(html: str) -> tuple[dict[str, str], dict[str, str]]:
 
 def anchors(html: str) -> dict[str, str]:
     return anchors_words(html)[0]
+
+
+ANCHOR = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")  # an anchor: a lowercase word and dashes
+PAGE_FILE = re.compile(r"(?:\./)?([a-z0-9-]+)\.spec\.html")
+
+
+class Link(NamedTuple):
+    """An <a href> naming a spec anchor: its line, its href, the spec it names (None: its own
+    page) and the anchor."""
+
+    line: int
+    href: str
+    spec: str | None
+    anchor: str
+
+
+class _Links(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.found: list[Link] = []
+
+    def handle_starttag(self, tag: str, attrs: Attrs) -> None:
+        href = dict(attrs).get("href") if tag == "a" else None
+        if not href:
+            return
+        url = urlsplit(href)
+        page = PAGE_FILE.fullmatch(url.path) if url.path else None
+        if (
+            url.scheme
+            or url.netloc
+            or (url.path and not page)
+            or not ANCHOR.fullmatch(url.fragment)
+        ):
+            return
+        self.found.append(
+            Link(self.getpos()[0], href, page.group(1) if page else None, url.fragment)
+        )
+
+    handle_startendtag = handle_starttag
+
+
+def links(html: str) -> list[Link]:
+    p = _Links()
+    p.feed(html)
+    p.close()
+    return p.found

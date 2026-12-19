@@ -52,8 +52,12 @@ Interface:
         docs/specs/index.spec.html's `./<slug>.spec.html#<anchor>` links map a bare anchor to its
         spec. Citations, in TRACKED files of agents/*.md, scripts/ and the Skillfile's `local`
         skill dirs (never a vendored skill: upstream text): `[<slug> ]spec [<slug> ]#<anchor>`
-        (the anchor in backticks or not), `<slug>#<anchor>` and `[...]<slug>.spec.html#<anchor>`;
-        in each spec, `href="#<anchor>"` (its own) and `href="./<slug>.spec.html#<anchor>"`.
+        (the anchor in backticks or not), `<slug> #<anchor>`, `<slug>#<anchor>` and
+        `[...]<slug>.spec.html#<anchor>`, each followed by a list (`, #<anchor>`, ` and
+        #<anchor>`, ` or #<anchor>`, backticks or not) citing each listed anchor in the same spec;
+        in each spec, its <a> links `href="#<anchor>"` (its own) and
+        `href="./<slug>.spec.html#<anchor>"`, read by the kit's HTML reader
+        (spec_anchors.links: either quote, none in a comment).
         <slug> a spec's file name; an anchor a lowercase word and dashes, so `#<anchor>` in help
         text is no citation. A citation naming its spec resolves when that spec holds the anchor;
         a bare one, when the index maps it to a spec holding it, or, unmapped, when any spec does.
@@ -347,7 +351,7 @@ ANCHORS_FIX = (
 
 def check_anchors(root: Path, tracked: Sequence[str]) -> Report:
     """Every spec anchor the kit cites still exists (the module docstring)."""
-    from spec_anchors import anchors  # noqa: PLC0415  # the kit's one reader of a spec's anchors
+    from spec_anchors import anchors, links  # noqa: PLC0415  # the kit's one reader of a spec
 
     if not (root / "docs" / "specs" / "index.spec.html").is_file():
         return Report((("out", b"anchors: does not apply: no docs/specs/index.spec.html"),), 0)
@@ -361,10 +365,15 @@ def check_anchors(root: Path, tracked: Sequence[str]) -> Report:
     text = {p: b.decode("utf-8", "replace") for p, b in texts.items() if isinstance(b, bytes)}
     held = {_slug(p): set(anchors(text[p])) for p in pages if p in text}
     index = text.get("docs/specs/index.spec.html", "")
-    mapped = {a: s for s, a in re.findall(rf'href="\./([a-z0-9-]+)\.spec\.html#{ANCHOR}"', index)}
+    mapped = {k.anchor: k.spec for k in links(index) if k.spec}
     n = 0
     for path, body in text.items():
-        for at, cited, named, a in _citations(path, body, pages, held):
+        if path in pages:
+            own = _slug(path)
+            found = [(k.line, f'href="{k.href}"', k.spec or own, k.anchor) for k in links(body)]
+        else:
+            found = list(_citations(body, held))
+        for at, cited, named, a in found:
             n += 1
             if why := _unresolved(named, a, held, mapped):
                 lines.append(("out", f"{path}:{at}: {cited}: {why}".encode()))
@@ -379,26 +388,32 @@ def _slug(page: str) -> str:
     return Path(page).name.removesuffix(".spec.html")
 
 
-def _citations(
-    path: str, body: str, pages: Sequence[str], held: dict[str, set[str]]
-) -> Iterator[tuple[int, str, str | None, str]]:
-    """Each citation in BODY, PATH's text (check_anchors' forms): its line, its text, the spec it
-    names (a spec page's own link: that page; None: bare) and its anchor."""
+def _citations(body: str, held: dict[str, set[str]]) -> Iterator[tuple[int, str, str | None, str]]:
+    """Each citation in BODY, a role's, local skill's or script's text (check_anchors' forms): its
+    line, its text, the spec it names (None: bare) and its anchor. A list after a citation,
+    `` `#a`, `#b` `` or `#a and #b`, cites each of its anchors in the same spec; an anchor cited
+    by two forms at once counts once."""
     slug = "|".join(sorted(held, key=len, reverse=True)) or "(?!)"
     forms = (
-        (re.compile(rf'href="(?:\./([a-z0-9-]+)\.spec\.html)?#{ANCHOR}"'),)
-        if path in pages
-        else (
-            re.compile(rf"(?:\b({slug}) )?\bspec (?:({slug}) )?`?#{ANCHOR}"),
-            re.compile(rf"(?<![\w./-])({slug})#{ANCHOR}"),
-            re.compile(rf"([a-z0-9-]+)\.spec\.html#{ANCHOR}"),
-        )
+        re.compile(rf"(?:\b({slug}) )?\bspec (?:({slug}) )?`?#{ANCHOR}"),
+        re.compile(rf"(?<![\w./-])({slug}) `?#{ANCHOR}"),
+        re.compile(rf"(?<![\w./-])({slug})#{ANCHOR}"),
+        re.compile(rf"([a-z0-9-]+)\.spec\.html#{ANCHOR}"),
     )
-    own = _slug(path) if path in pages else None
+    more = re.compile(rf"`?(?:,| and| or) `?#{ANCHOR}")
+    seen: set[int] = set()
     for f in forms:
         for m in f.finditer(body):
-            named = next((g for g in m.groups()[:-1] if g), own)
-            yield body.count("\n", 0, m.start()) + 1, m.group(0), named, m.groups()[-1]
+            named = next((g for g in m.groups()[:-1] if g), None)
+            found = [(m.start(len(m.groups())), m.group(0), m.groups()[-1])]
+            end = m.end()
+            while n := more.match(body, end):
+                found.append((n.start(1), n.group(0).lstrip("`, "), n.group(1)))
+                end = n.end()
+            for at, cited, a in found:
+                if at not in seen:
+                    seen.add(at)
+                    yield body.count("\n", 0, at) + 1, cited, named, a
 
 
 def _unresolved(
