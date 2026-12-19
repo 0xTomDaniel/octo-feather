@@ -10,22 +10,22 @@
     "acceptance-skill-frontmatter": {
       "status": "built",
       "pr": 570,
-      "record": "20261218T214205Z-0a81d261",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
+      "record": "20261219T011444Z-4d8087ac",
+      "commit": "73d435cd9aced11e5f695e061fdde333d6e385c7",
       "tests": []
     },
     "acceptance-only-listed": {
       "status": "built",
       "pr": 570,
-      "record": "20261218T214207Z-0c74707e",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
+      "record": "20261219T011445Z-b5da6e55",
+      "commit": "73d435cd9aced11e5f695e061fdde333d6e385c7",
       "tests": []
     },
     "acceptance-launch-refuses-unloaded": {
       "status": "built",
       "pr": 570,
-      "record": "20261218T214208Z-d9581c4e",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
+      "record": "20261219T011447Z-2a857caa",
+      "commit": "73d435cd9aced11e5f695e061fdde333d6e385c7",
       "tests": []
     },
     "acceptance-external-skill": {
@@ -43,8 +43,8 @@
     "acceptance-tracker-linear": {
       "status": "built",
       "pr": 1697,
-      "record": "20261218T212835Z-9a119b52",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
+      "record": "20261219T010340Z-5814a690",
+      "commit": "73d435cd9aced11e5f695e061fdde333d6e385c7",
       "tests": [
         "tests/gate/kit/tracker.py"
       ]
@@ -52,8 +52,8 @@
     "acceptance-tracker-default": {
       "status": "built",
       "pr": 1697,
-      "record": "20261218T212836Z-19e3f1df",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
+      "record": "20261219T010340Z-aca80dcc",
+      "commit": "73d435cd9aced11e5f695e061fdde333d6e385c7",
       "tests": [
         "tests/gate/kit/tracker.py"
       ]
@@ -61,8 +61,8 @@
     "acceptance-tracker-unknown": {
       "status": "built",
       "pr": 1697,
-      "record": "20261218T212836Z-90842618",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
+      "record": "20261219T010341Z-0f56f0d6",
+      "commit": "73d435cd9aced11e5f695e061fdde333d6e385c7",
       "tests": [
         "tests/gate/kit/tracker.py"
       ]
@@ -70,8 +70,8 @@
     "acceptance-tracker-scripts": {
       "status": "built",
       "pr": 1697,
-      "record": "20261218T212837Z-05962427",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
+      "record": "20261219T010341Z-5e2c5b14",
+      "commit": "73d435cd9aced11e5f695e061fdde333d6e385c7",
       "tests": [
         "tests/gate/kit/tracker.py"
       ]
