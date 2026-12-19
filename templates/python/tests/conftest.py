@@ -56,6 +56,8 @@ budget, no second run. Stdlib getrusage, not a plugin: pytest-monitor (last rele
 2023) measures the pytest process only, into its own sqlite, without xdist; pytest-timing (new in 2026) records CPU into its own report, with no
 per-test budget.
 
+Also copyable unchanged: every item runs with an empty scratch XDG_CONFIG_HOME, never the caller's (CONFIG_HOME).
+
 Also copyable unchanged: the runner's two hooks of the qc capture (quality spec #qc-capture), the names the repo's
 qc.toml [capture] declares; the kit's `octo-feather-gate full` sets both around the full gate and does the rest (the
 claims, the plan, the store: `octo-feather-gate --help`, full). A test carries pytest's `criterion` marker,
@@ -274,11 +276,20 @@ _COLLECT_ONLY: list[bool] = []   # non-empty in a --collect-only run: no tests r
 # item (xdist workers and the commands items run inherit this), so a test that commits sets its own and a local run
 # fails as CI would (lanes #546, #1266, #1519 each went green here and red in CI).
 CALLER_IDENTITY = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")
+# The caller's user config folder, where a box keeps its own settings, as octo-feather's role overlays and box.toml
+# (roles spec, role-overlay). Every item runs with an empty scratch one instead, made by the controller before any worker
+# starts (workers and the commands items run inherit it) and removed after the run, so no box's settings change a
+# gate result.
+CONFIG_HOME = "XDG_CONFIG_HOME"
 
 
 def pytest_configure(config: pytest.Config) -> None:
     for k in CALLER_IDENTITY:
         os.environ.pop(k, None)
+    if not hasattr(config, "workerinput"):
+        scratch = tempfile.mkdtemp(prefix="gate-config-")
+        os.environ[CONFIG_HOME] = scratch
+        config.add_cleanup(functools.partial(shutil.rmtree, scratch, ignore_errors=True))
     if config.getoption("collectonly"):
         _COLLECT_ONLY.append(True)
     config.addinivalue_line("markers", "criterion(*ids, source=None): the acceptance criteria (<spec>#<anchor>) this "

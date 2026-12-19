@@ -5,13 +5,17 @@ with the criterion it proves, its source that file (quality #qc-capture)."""
 from collections.abc import Callable
 
 import pytest
-from inbox_notice import notice_dismissed, notice_listed
+from inbox_notice import digest_listed, notice_dismissed, notice_listed
 
 Case = Callable[..., None]
 SOURCE = "tests/gate/kit/inbox_notice.py"
 
 
 @pytest.mark.criterion("inbox#acceptance-notice-listed", source=SOURCE)
+def test_digest_listed(case: Case) -> None:
+    case(digest_listed)
+
+
 def test_notice_listed(case: Case) -> None:
     case(notice_listed)
 

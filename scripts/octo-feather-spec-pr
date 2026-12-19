@@ -1,16 +1,25 @@
 #!/usr/bin/env python3
-"""octo-feather-spec-pr: an owner-accepted spec on its shaping branch to an open, ready spec PR
-with its CI read (issue-lifecycle #lc-spec-pr, #acceptance-spec-pr; design: #275).
+"""octo-feather-spec-pr: an owner-accepted spec on its shaping branch to a spec PR opened, checked
+and merged with no merge ask (issue-lifecycle #lc-spec-pr, #gates-merge, #acceptance-spec-pr;
+docs/adr/0038; design: #275, #1826).
 
   octo-feather-spec-pr [SPEC...] [--notes FILE] [--title TITLE] [--dry-run]
 
-Run by the director in the worktree of the spec's shaping branch, spec/<slug> (any other name
-refuses). SPEC defaults to every docs/specs/*.spec.html the branch changes against origin's
-default branch. Each step prints one
-line, `<step>: ok ...`, or `<step>: refused: <why>; fix: <what>` and exits 1 there. Every step is
-a no-op when already done, so the fix is: do it, then rerun; a run on a done state changes
-nothing and exits 0. The steps, in order:
+Who runs it: the shaper, in the worktree of the spec's shaping branch, spec/<slug> (any other name
+refuses), once the owner pressed Accept spec on every page (roles #role-shaper): the owner's Accept
+of every page is the spec PR's merge word, so the command merges it with no merge ask and no
+relay; the director merges nothing. Until the Accept press itself reaches the kit (issue #1778),
+the merge follows the shaper's run of this command, not the press. SPEC defaults to every
+docs/specs/*.spec.html the branch changes against origin's default branch. Each step prints one
+line, `<step>: ok ...`, or `<step>: refused: <why>; fix: <what>` and exits 1 there, nothing merged.
+Every step is a no-op when already done, so the fix is: do it, then rerun; a run on a spec PR
+already merged changes nothing and exits 0. The steps, in order:
 
+  merged    HEAD already in origin's default branch (git merge-base --is-ancestor; the fetch
+            first): the spec PR merged, printed `merged: ok already: HEAD <sha12> is in <main>
+            (PR #<n> ...)` from its record (archived merged, or still open while its post-merge
+            routine has not ended: the command that resumes it named), and nothing else runs: no
+            gh call, nothing pushed, merged or raised.
   overlap   the open PRs of other branches (gh pr list, up to 1000; gh reads up to 100 files of
             each) touching a SPEC, its status file or its call log (<slug>.calls.jsonl), each
             fetched (git fetch origin pull/N/head) and trial-merged with HEAD (git merge-tree
@@ -71,36 +80,67 @@ nothing and exits 0. The steps, in order:
             `scripts/check-owner-field --base <origin's default branch> --head HEAD` (it reads
             their merge base to HEAD; which commits pass is its rule alone); a failure refuses
             with its output, nothing pushed.
+  anchors   every spec anchor the kit cites (a role, a local skill, a command's help, a spec's
+            link) still held by its spec at HEAD: the kit's scripts/check-anchors --repo . (its
+            rule: check_anchors in scripts/check_rules.py; #1827), run before the push, so a
+            refusal pushes nothing. A repository with no docs/specs/index.spec.html: `anchors: ok
+            does not apply: ...` (the check reads the kit's own citation forms). Failing refuses
+            naming each anchor and each file citing it, nothing pushed or merged
+            (#acceptance-spec-pr-anchor-refused).
   push      git push -u origin <branch>; origin's branch must then read HEAD. --dry-run stops
             before this step and prints the PR body.
-  pr        no open PR for the branch: gh pr create, ready (a draft skips the kit's CI scope
+  pr        before the push, when the branch has no open PR (gh pr list --head): the slug's open
+            record's PR (lane_cli.SpecPrs) is read (gh pr view): closed unmerged,
+            the record is archived with reason closed, `pr: ok archived PR #<m>'s record to
+            <path> (closed)`, and the command refuses naming that PR, nothing pushed or merged; a
+            rerun then opens a new spec PR (#acceptance-spec-pr-record-closed). Merged (HEAD moved
+            after its merge) refuses naming it. With an open PR of the branch, read below.
+            no open PR for the branch: gh pr create, ready (a draft skips the kit's CI scope
             job), the title TITLE (default `spec: <slug>`); then gh pr view must show it open,
-            not draft, at HEAD (read again in the ci step's 10 s steps until GitHub shows the
+            not draft, at HEAD (read again in 10 s steps, 3 minutes at most, until GitHub shows the
             pushed head), with the body as written. An open PR with another body: gh pr
             edit --body-file, then that same check (a rerun updates the body, never a second PR).
             Then the spec PR's own record (#1614; issue-lifecycle #gates-merge), apart from the
             lanes (where it lies and its form: lane_cli.SpecPrs; repository gh repo view's
-            OWNER/NAME), which octo-feather-lane relay, merge, post-merge and digest read
-            (octo-feather-lane --help, merge). A rerun for the same PR updates it (lane_cli.SpecPrs
-            put). A newer PR of the slug (the older closed or merged, so gh opened another,
-            #1615) supersedes the older's open record (its archive and end state: lane_cli.SpecPrs),
-            printing `pr: ok archived PR
-            #<m>'s record to <path> (superseded by PR #<n>)`. Prints `pr: ok record <path> (#<n> at
-            <sha12> in <O/R>, written|head rewritten|unchanged)`; a record there it cannot read
-            refuses, naming it.
-  ci        the repo's active .github/workflows (gh api .../actions/workflows; GitHub's dynamic
-            ones aside): none prints so.
-            Else the runs on HEAD, waited for until one shows (10 s steps, 3 minutes at most),
-            the newest per workflow and event printed with its URL and state, running, passed or
-            failed (its conclusion); it never waits for a run to end: a rerun reads the
-            conclusion. A job that concluded skipped on the newest pull_request run (gh run view
-            --json jobs; the kit's and templates' scope job skips the check job on a push whose
-            range changes only docs/specs/*.status.json): the PR closed and reopened, at most
-            once per run and printed, then the runs read again, waited for until a new one
-            shows; the job still skipped refuses naming it.
-  next      the step after publishing, the last line once CI is read: `next: name the PR's
-            supervisor: octo-feather-start --spec-pr <n> --cwd <this worktree>`; run it (its
-            --help; issue-lifecycle #gates-merge). Never run by this command.
+            OWNER/NAME), which the post-merge routine and octo-feather-lane digest read. A rerun
+            for the same PR updates it (lane_cli.SpecPrs put). A newer PR of the slug (the older
+            closed, another opened for the branch) supersedes the older's open record (its archive
+            and end state: lane_cli.SpecPrs), printing `pr: ok archived PR #<m>'s record to <path>
+            (superseded by PR #<n>)`, and only the newer is merged. Prints `pr: ok record <path>
+            (#<n> at <sha12> in <O/R>, written|head rewritten|unchanged)`; a record there it
+            cannot read refuses, naming it.
+  The spec checks, the only checks a spec PR owes before its merge (issue-lifecycle
+  #gates-merge): each page at the head as the owner accepted it (accepted, spec, main above),
+  each status file matching its spec (status above, octo-feather-spec-status check), every
+  anchor the kit cites still in its spec (anchors above), and:
+  holds     every file the PR changes (git diff --name-only <main>...HEAD) is one a spec PR may
+            hold: a status file (status), a file a commit the spec step named changes (a later
+            commit no page's own), or a file a shaper's commit under an acceptance may change,
+            docs/specs/** (but *.status.json and *.calls.jsonl), docs/adr/** and GLOSSARY.md
+            (scripts/check-owner-field's rule, Who owes it); any other refuses naming each such
+            file, nothing merged (#acceptance-spec-pr-check-refused).
+  validator Spec Chat's validator on each SPEC, the one the shaper validates with: the repo's
+            .agents/skills/spec-chat-shape/scripts/validate-style.py (octo-feather-spec-chat
+            installs it), `python3 <it> . SPEC <merge base of main and HEAD>`; not there, or
+            failing on a page, refuses naming the page and its output.
+  merge     gh pr merge <n> --merge --match-head-commit HEAD (a merge commit: a prototype
+            candidate's spec PR merges only so; octo-feather-accepted --help, Merge mode), then gh
+            pr view <n> must read it MERGED at HEAD: `merge: ok #<n> merged at its head <sha12>
+            as <merge sha12>, no merge ask`. No PR CI is waited for (main has no required check;
+            the spec checks above stand in its place; main's push CI is read by the routine's
+            step 2). Then the merge's ask recorded in the post-merge record of spec-<slug>
+            (scripts/post_merge.py docstring): tier `Tier: spec, owner accepted`, allowed
+            `accepted`, which octo-feather-lane digest lists; then the digest due check as
+            octo-feather-lane merge's.
+  routine   the post-merge routine for the merge under spec-<slug> (octo-feather-lane --help,
+            post-merge: main CI read on the merge commit, the kit install refreshed when this is
+            the kit's repository, every open lane's supervisor told main moved, the record archived,
+            the director told the end), its lines and summary as post-merge prints them.
+  notice    a notice in the owner's inbox (inbox #kind-spec-merged; scripts/inbox.py
+            director_notices, the merge digest's mechanism), `spec <slug> merged: PR #<n> (<O/R>),
+            merge <sha12>`, its evidence the PR's URL: `inbox: notice <id> is in the owner's inbox:
+            <title>`. Nothing to answer; the owner may veto the merge in words to the director, as
+            any merge the digest lists.
 
 The PR body: one acceptance line per distinct acceptance (the owner's Accept time, the
 acceptance id and the accepted commit, from octo-feather-accepted), a criteria line per SPEC
@@ -112,7 +152,9 @@ merged), a line per commit the spec step named (`Commit <commit> after the accep
 (each open PR on the same specs and its trial merge, or none), and the --notes FILE text
 verbatim: the command writes no prose about the change. It reads and writes no tracker.
 
-Exit: 0 done, 1 a step refused, 2 usage.
+Exit: 0 merged (or already) and the routine's steps 1-7 ok; 1 a step refused, or merged with the
+routine stopped or the notice not raised (each named; a rerun reports it already merged and names
+the routine's resume); 2 usage.
 """
 
 from __future__ import annotations
@@ -140,8 +182,16 @@ KIT = Path(__file__).resolve().parent
 # The kit modules beside this script (scripts/correction_lanes.py docstring): the prototype history
 # octo-feather-lane promote reads, one rule for the removing commit both sides check.
 sys.path.insert(0, str(KIT))
-from lane_cli import SpecPrs, state_dir  # noqa: E402
+from lane_cli import SPEC_PR, Refuse, SpecPr, SpecPrs, lanes_dir, state_dir  # noqa: E402
 from lane_promote import candidate_slug, removed, removing_commit  # noqa: E402
+from post_merge import (  # noqa: E402
+    Ask,
+    asked,
+    merge_digest_due,
+    pm_wait,
+    records,
+    run_routine,
+)
 
 ACCEPTED = KIT / "octo-feather-accepted"
 STATUS = KIT / "octo-feather-spec-status"
@@ -196,49 +246,11 @@ class Open:
     paths: list[str]
 
 
-@dataclass(frozen=True)
-class Job:
-    """A run's job as gh run view --json jobs reads it."""
-
-    name: str
-    conclusion: str
-
-
-@dataclass(frozen=True)
-class Workflow:
-    """A workflow as GitHub's actions/workflows API lists it."""
-
-    path: str
-    state: str
-
-
-@dataclass(frozen=True)
-class Run:
-    """A workflow run as gh run list --json reads it."""
-
-    id: int
-    workflow: str
-    event: str
-    status: str
-    conclusion: str
-    url: str
-
-
 # Each edge's fields and their JSON types (gh's --json answers carry exactly the fields asked).
 PR_LIST = {"number": int, "url": str, "headRefOid": str, "body": str, "isDraft": bool}
 PR_VIEW = {**PR_LIST, "state": str}
-WORKFLOW = {"path": str, "state": str}
-RUN = {
-    "databaseId": int,
-    "workflowName": str,
-    "event": str,
-    "status": str,
-    "conclusion": str,
-    "url": str,
-}
 OPEN = {"number": int, "headRefName": str, "files": list}
 FILE = {"path": str}
-JOB = {"name": str, "conclusion": str}
 ROW = {"status": str}
 BRANCH_RE = re.compile(r"^spec/([^/]+)$")
 EDGE_FIX = "check gh's answer to the command named (gh --version; gh auth status), then rerun"
@@ -331,24 +343,6 @@ def as_pr(step: str, what: str, v: object, shape: dict[str, type]) -> Pr:
     )
 
 
-def as_workflow(what: str, v: object) -> Workflow:
-    """One of the API's workflows: its other fields (id, name, urls...) are not read."""
-    d = checked("ci", f"{what} workflow", v, WORKFLOW, extra=True)
-    return Workflow(path=cast("str", d["path"]), state=cast("str", d["state"]))
-
-
-def as_run(what: str, v: object) -> Run:
-    d = checked("ci", f"{what} run", v, RUN)
-    return Run(
-        id=cast("int", d["databaseId"]),
-        workflow=cast("str", d["workflowName"]),
-        event=cast("str", d["event"]),
-        status=cast("str", d["status"]),
-        conclusion=cast("str", d["conclusion"]),
-        url=cast("str", d["url"]),
-    )
-
-
 def as_open(what: str, v: object) -> Open:
     """An open PR and its files' paths (each file's other fields, additions..., not read)."""
     d = checked("overlap", f"{what} PR", v, OPEN)
@@ -359,12 +353,6 @@ def as_open(what: str, v: object) -> Open:
         branch=cast("str", d["headRefName"]),
         paths=cast("list[str]", paths),
     )
-
-
-def as_job(what: str, v: object) -> Job:
-    """One of a run's jobs (its other fields, steps, times..., not read)."""
-    d = checked("ci", f"{what} job", v, JOB, extra=True)
-    return Job(name=cast("str", d["name"]), conclusion=cast("str", d["conclusion"]))
 
 
 def short(sha: str) -> str:
@@ -828,11 +816,10 @@ def same(x: str, y: str) -> bool:
     return x.replace("\r\n", "\n").strip() == y.replace("\r\n", "\n").strip()
 
 
-def pr(branch: str, base: str, head: str, title: str, text: str) -> int:
+def pr(  # noqa: PLR0913, PLR0917 (the PR's parts, and the open PRs the push step read)
+    branch: str, base: str, head: str, title: str, text: str, found: list[Pr]
+) -> tuple[int, str]:
     fields = "number,url,headRefOid,body,isDraft"
-    said = gh("pr", "pr", "list", "--head", branch, "--state", "open", "--json", fields)
-    what = f"gh pr list --head {branch}"
-    found = [as_pr("pr", what, v, PR_LIST) for v in items("pr", what, parsed("pr", what, said))]
     done = "already open"
     if not found:
         made = gh(
@@ -861,7 +848,7 @@ def pr(branch: str, base: str, head: str, title: str, text: str) -> int:
     p = view()
     n = p.number
     # GitHub moves a PR's head some seconds after the push (#1487's realcase re-recording read
-    # the old head twice): read again, in the CI wait's steps, until it shows HEAD
+    # the old head twice): read again, in WAIT_STEP steps, until it shows HEAD
     for _ in range(WAIT_STEPS - 1):
         if p.head == head:
             break
@@ -879,7 +866,7 @@ def pr(branch: str, base: str, head: str, title: str, text: str) -> int:
         refuse("pr", why, f"gh pr view {n}: see what holds its body, then rerun")
     state = f"{p.state.lower()}, ready, head {short(head)}, body as written"
     ok("pr", f"#{n} {p.url} ({done}; {state})")
-    return n
+    return n, p.url
 
 
 class Unread(Exception):  # noqa: N818 (SpecPrs' refusal, refused at the pr step)
@@ -897,73 +884,201 @@ def record(slug: str, n: int, repo: str, branch: str, head: str) -> None:
     ok("pr", f"record {path} (#{n} at {short(head)} in {repo}, {done})")
 
 
-def runs_on(repo: str, head: str, seen: set[int]) -> list[Run]:
-    """The newest run per workflow and event on HEAD (gh lists newest first), once a run not in
-    SEEN shows: waited for, bounded."""
-    fields = "databaseId,workflowName,event,status,conclusion,url"
-    for i in range(WAIT_STEPS):
-        what = f"gh run list --commit {head}"
-        said = parsed("ci", what, gh("ci", "run", "list", "--commit", head, "--json", fields))
-        runs = [as_run(what, r) for r in items("ci", what, said)]
-        if {r.id for r in runs} - seen:
-            newest: dict[tuple[str, str], Run] = {}
-            for r in runs:
-                newest.setdefault((r.workflow, r.event), r)
-            return list(newest.values())
-        if i < WAIT_STEPS - 1:
-            time.sleep(WAIT_STEP)
-    what = "no new run" if seen else "no run"
-    why = f"{what} on {short(head)} in {repo} after {WAIT_STEP * WAIT_STEPS} s"
-    refuse("ci", why, "check the workflows' pull_request triggers, then rerun")
+def specs_of() -> SpecPrs:
+    return SpecPrs(state_dir(), Unread)
 
 
-def skipped(runs: list[Run]) -> tuple[Run, Job] | None:
-    """The first job that concluded skipped on a pull_request run of RUNS."""
-    for r in runs:
-        if r.event != "pull_request":
-            continue
-        what = f"gh run view {r.id} --json jobs"
-        said = parsed("ci", what, gh("ci", "run", "view", str(r.id), "--json", "jobs"))
-        listed = checked("ci", what, said, {"jobs": list})["jobs"]
-        for j in items("ci", what, listed):
-            job = as_job(what, j)
-            if job.conclusion == "skipped":
-                return r, job
-    return None
+def open_record(slug: str, step: str) -> SpecPr | None:
+    """SLUG's open spec PR record, else a refusal at STEP naming the record it cannot read."""
+    try:
+        return specs_of().open_named(SPEC_PR + slug)
+    except Unread as e:
+        refuse(step, str(e), "fix or remove it, rerun")
 
 
-def ci(repo: str, head: str, n: int) -> None:
-    what = "gh api repos/{owner}/{repo}/actions/workflows"
-    said = parsed("ci", what, gh("ci", "api", "repos/{owner}/{repo}/actions/workflows"))
-    listed = checked("ci", what, said, {"workflows": list}, extra=True)["workflows"]
-    flows = [as_workflow(what, w) for w in items("ci", what, listed)]
-    # the repo's own: GitHub lists its dynamic ones too (path dynamic/..., Copilot review), on
-    # every repo, which no pull request of the target's runs
-    own = [w for w in flows if w.path.startswith(".github/workflows/") and w.state == "active"]
-    if not own:
-        ok("ci", f"none in {repo}: no active workflow in .github/workflows, no run to read")
-        return
-    runs = runs_on(repo, head, set())
-    skip = skipped(runs)
-    if skip:
-        # once per run: a reopen is a visible PR event (director's terms on #275)
-        gh("ci", "pr", "close", str(n))
-        gh("ci", "pr", "reopen", str(n))
-        r, job = skip
-        ok("ci", f"#{n} closed and reopened: job {job.name} skipped on {r.workflow} {r.url}")
-        runs = runs_on(repo, head, {r.id for r in runs})
-        still = skipped(runs)
-        if still:
-            r, job = still
-            why = f"job {job.name} still skipped on {r.workflow} {r.url} after #{n}'s reopen"
-            refuse("ci", why, f"see job {job.name}'s if: in {r.workflow}, give #{n} a run of it")
-    for r in runs:
-        state = (
-            "running"
-            if r.status != "completed"
-            else {"success": "passed"}.get(r.conclusion, f"failed ({r.conclusion})")
+def already(slug: str, main: str) -> bool:
+    """HEAD already in MAIN: printed as merged (--help, merged), True; else False."""
+    head = git("rev-parse", "HEAD")
+    if not is_ancestor(head, main):
+        return False
+    try:
+        done = specs_of().merged(slug, head)
+    except Unread as e:
+        refuse("merged", str(e), "fix or remove it, rerun")
+    rec = open_record(slug, "merged")
+    if done is not None:
+        what = f"PR #{done.rec.pr} in {done.rec.repository}, its record archived at {done.path}"
+    elif rec is not None and rec.head == head:
+        what = (
+            f"PR #{rec.pr} in {rec.repository}, its record open until its post-merge routine "
+            f"ends: octo-feather-lane post-merge {rec.pr} {short(head)} --lane {rec.name} --repo "
+            f"{rec.repository}"
         )
-        ok("ci", f"{r.workflow} ({r.event}) {state} {r.url}")
+    else:
+        what = "no spec PR record of it here"
+    ok("merged", f"already: HEAD {short(head)} is in {main} ({what}); nothing done")
+    return True
+
+
+def open_prs(branch: str) -> list[Pr]:
+    """The open PRs of BRANCH, as gh pr list reads them."""
+    fields = "number,url,headRefOid,body,isDraft"
+    said = gh("pr", "pr", "list", "--head", branch, "--state", "open", "--json", fields)
+    what = f"gh pr list --head {branch}"
+    return [as_pr("pr", what, v, PR_LIST) for v in items("pr", what, parsed("pr", what, said))]
+
+
+def standing(slug: str, found: list[Pr]) -> None:
+    """SLUG's open record when its branch has no open PR (FOUND), read before the push: its PR
+    closed unmerged, archived (closed) and refused; merged, refused (--help, pr). An open PR of
+    the branch, its own or a newer one, is the pr step's."""
+    rec = open_record(slug, "pr")
+    if rec is None or found:
+        return
+    what = f"gh pr view {rec.pr}"
+    said = gh("pr", "pr", "view", str(rec.pr), "--json", "number,url,headRefOid,body,isDraft,state")
+    was = as_pr("pr", what, parsed("pr", what, said), PR_VIEW)
+    if was.state == "CLOSED":
+        where, _ = specs_of().archive(rec, "closed")
+        ok("pr", f"archived PR #{rec.pr}'s record to {where} (closed)")
+        why = (
+            f"spec PR #{rec.pr} {was.url} is closed unmerged: nothing merged; its record archived "
+            f"to {where} (closed), so no later PR matches it"
+        )
+        refuse("pr", why, f"rerun: it opens a new spec PR of {slug}")
+    if was.state == "MERGED":
+        why = f"spec PR #{rec.pr} {was.url} merged at {short(was.head)}, and HEAD moved after it"
+        refuse(
+            "pr",
+            why,
+            f"shape the change on a new spec/<slug> off main, or reset to {short(was.head)}",
+        )
+
+
+# A shaper's commit under an acceptance changes only these (scripts/check-owner-field's SHAPED, Who
+# owes it: the one list; its script runs on import, so it is not loaded here).
+SHAPED = re.compile(r"(docs/specs/(?!.*\.(status\.json|calls\.jsonl)$).+|docs/adr/.+|GLOSSARY\.md)")
+VALIDATOR = Path(".agents/skills/spec-chat-shape/scripts/validate-style.py")
+
+
+def holds(accs: list[tuple[str, Acceptance]], statuses: list[str], main: str) -> None:
+    """Every file the PR changes is one a spec PR may hold (--help, holds), else a refusal."""
+    named = {f for _, _, files in others(accs, set(statuses), main) for f in files}
+    files = git("diff", "--name-only", f"{main}...HEAD").splitlines()
+    bad = [f for f in files if f not in set(statuses) | named and not SHAPED.fullmatch(f)]
+    if bad:
+        why = (
+            f"the PR holds {', '.join(bad)}, which a spec PR may not hold (status files, pages, "
+            "ADRs, the glossary, and what a later commit no page's own changes): nothing merged"
+        )
+        fix = "remove it from the shaping branch (a lane builds it), then rerun"
+        refuse("holds", why, fix)
+    ok("holds", f"{len(files)} files, each one a spec PR may hold")
+
+
+def validated(specs: list[str], main: str) -> None:
+    """Spec Chat's validator passes on each of SPECS (--help, validator), else a refusal."""
+    if not VALIDATOR.is_file():
+        why = f"Spec Chat's validator {Path.cwd() / VALIDATOR} is not there: nothing merged"
+        fix = "install Spec Chat's skills here (just spec-chat <this worktree>), then rerun"
+        refuse("validator", why, fix)
+    base = git("merge-base", main, "HEAD")
+    for s in specs:
+        p = run(["python3", str(VALIDATOR), ".", s, base])
+        said = (p.stdout + p.stderr).strip()
+        if p.returncode:
+            why = f"{s} fails Spec Chat's validator against {short(base)}: {said}; nothing merged"
+            fix = "the shaper fixes the page (spec-chat-shape), the owner accepts it again, rerun"
+            refuse("validator", why, fix)
+        last = said.splitlines()[-1] if said else "no output"
+        ok("validator", f"{s} passes Spec Chat's validator against {short(base)} ({last})")
+
+
+def anchors() -> None:
+    """Every spec anchor the kit cites still held by its spec (--help, anchors), else a
+    refusal."""
+    p = run([str(KIT / "check-anchors"), "--repo", "."])
+    said = (p.stdout + p.stderr).strip()
+    if p.returncode:
+        refuse("anchors", f"{said}; nothing pushed or merged", "as check-anchors says, then rerun")
+    ok("anchors", said.splitlines()[-1].removeprefix("anchors: ") if said else "check-anchors: ok")
+
+
+MERGED = {"state": str, "headRefOid": str, "mergeCommit": dict}
+
+
+def merge(n: int, head: str) -> str:
+    """PR N merged at HEAD (--help, merge); its merge commit."""
+    gh("merge", "pr", "merge", str(n), "--merge", "--match-head-commit", head)
+    what = f"gh pr view {n} --json state,headRefOid,mergeCommit"
+    said = gh("merge", "pr", "view", str(n), "--json", "state,headRefOid,mergeCommit")
+    d = checked("merge", what, parsed("merge", what, said), MERGED)
+    m = checked("merge", f"{what} mergeCommit", d["mergeCommit"], {"oid": str}, extra=True)["oid"]
+    if d["state"] != "MERGED" or d["headRefOid"] != head:
+        why = (
+            f"#{n} reads {d['state']} at {short(str(d['headRefOid']))}, not MERGED at {short(head)}"
+        )
+        refuse("merge", why, f"gh pr view {n}: see what happened to it, then rerun")
+    ok("merge", f"#{n} merged at its head {short(head)} as {short(str(m))}, no merge ask")
+    return str(m)
+
+
+def notice(slug: str, n: int, url: str, repo: str, m: str) -> int:
+    """The owner's inbox notice of the merge (--help, notice); 1 when it is not raised."""
+    import inbox  # noqa: PLC0415  # the Asks record, read only once merged
+
+    title = f"spec {slug} merged: PR #{n} ({repo}), merge {short(m)}"
+    why = [
+        (
+            "merged on your Accept spec of every page (issue-lifecycle #gates-merge): nothing to "
+            "answer, or a veto in your words to the director, as for any merge the digest lists"
+        )
+    ]
+    try:
+        with inbox.director_notices(repo, "no notice raised") as raise_notice:
+            r = raise_notice(title, why, [url])
+    except (Refuse, OSError) as e:
+        sys.stdout.write(f"notice: not raised: {e}; rerun this command (it reports the merge)\n")
+        return 1
+    state = "is" if r.new else "is already"
+    sys.stdout.write(f"inbox: notice {r.ask.id} {state} in the owner's inbox: {title}\n")
+    return 0
+
+
+def merged_spec(slug: str, n: int, head: str, url: str, repo: str) -> int:
+    """PR N merged, its ask recorded, the digest due check, the routine and the notice (--help,
+    merge, routine, notice); the exit code."""
+    m = merge(n, head)
+    name = SPEC_PR + slug
+    ask = Ask(("Tier: spec, owner accepted",), "accepted", "", "", (), ())
+    asked(records(lanes_dir()), name, n, head, ask)
+    rc = merge_digest_due(repo, name)
+    routine = run_routine(n, head, name, pm_wait(None), repo)
+    rc |= notice(slug, n, url, repo, m)
+    return rc or (0 if routine in (0, 3) else 1)
+
+
+def published(  # noqa: PLR0913, PLR0917 (the run's facts so far, each a step's input)
+    branch: str,
+    main: str,
+    title: str,
+    text: str,
+    accs: list[tuple[str, Acceptance]],
+    statuses: list[str],
+) -> int:
+    """The push, the PR and its record, the spec checks, then the merge (--help, push on); the
+    exit code."""
+    slug, head = accs[0][1].slug, git("rev-parse", "HEAD")
+    # GitHub's name for origin, before any push: a remote gh cannot name refuses here
+    repo = gh("push", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
+    found = open_prs(branch)  # read once, before the push: the pr step's and the record's
+    standing(slug, found)
+    push(branch, head)
+    n, url = pr(branch, main.removeprefix("origin/"), head, title, text, found)
+    record(slug, n, repo, branch, head)
+    holds(accs, statuses, main)
+    validated([s for s, _ in accs], main)
+    return merged_spec(slug, n, head, url, repo)
 
 
 def main(argv: list[str]) -> int:
@@ -992,6 +1107,8 @@ def main(argv: list[str]) -> int:
     if run(["git", "fetch", "-q", "origin"]).returncode:
         refuse("branch", "git fetch origin failed", "fix the origin remote, rerun")
     main_ref = default_branch()
+    if already(named.group(1), main_ref):
+        return 0
     specs = pick_specs(given, main_ref)
     statuses = [re.sub(r"\.spec\.html$", ".status.json", s) for s in specs]
     overlaps = overlap(specs, branch)
@@ -1008,23 +1125,14 @@ def main(argv: list[str]) -> int:
     merge_main(main_ref, accs)
     diffs = status_files(accs, statuses, main_ref)
     status_commit(statuses, [a for _, a in accs], diffs, main_ref)
+    anchors()
     text = body(accs, diffs, main_ref, notes, overlaps)
     a = accs[0][1]
     if args.dry_run:
         sys.stdout.write("push: dry run, stopped before the push; the PR body:\n")
         sys.stdout.write(text)
         return 0
-    head = git("rev-parse", "HEAD")
-    # GitHub's name for origin, before any push: a remote gh cannot name refuses here
-    repo = gh("push", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
-    push(branch, head)
-    n = pr(branch, main_ref.removeprefix("origin/"), head, args.title or f"spec: {a.slug}", text)
-    record(named.group(1), n, repo, branch, head)
-    ci(repo, head, n)
-    sys.stdout.write(
-        f"next: name the PR's supervisor: octo-feather-start --spec-pr {n} --cwd {Path.cwd()}\n"
-    )
-    return 0
+    return published(branch, main_ref, args.title or f"spec: {a.slug}", text, accs, statuses)
 
 
 if __name__ == "__main__":

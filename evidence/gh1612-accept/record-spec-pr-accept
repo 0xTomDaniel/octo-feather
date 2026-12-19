@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""record-spec-pr-accept accept|ends DIR: #1826's recordings of a spec PR merged on the owner's
+Accept by octo-feather-spec-pr alone, on 0xTomDaniel/octo-feather-realcase, the kit's demo
+repository: the gh tape tests/gate/kit/testkit/recordings/spec-pr-merge-<CASE>.json (one list of
+recordings per phase) and realcase main as the case found it, spec-pr-merge-<CASE>.bundle, and as
+GitHub left it after the case's merge, spec-pr-merge-<CASE>-merged.bundle.
+
+Each case builds tests/fixtures/spec-pr/build_main_spec.py in DIR/<case> from the bundle (a page
+Spec Chat's validator passes, accepted on spec/<slug>), its clones' origin then realcase, and the
+pinned Spec Chat (scripts/check-vendored --extract spec-chat) whose shape-spec skill is linked
+where octo-feather-spec-chat links it, the spec worktree's .agents/skills/spec-chat-shape (git
+info/exclude), but where a phase says it is not yet. Phases, gh logged:
+
+CASE accept (slug gh1826-accept): `unaccepted` a second page added in a commit, never reviewed:
+octo-feather-spec-pr refuses at accepted naming it (that commit then dropped, git reset --hard,
+no gh call); `merge` octo-feather-spec-pr run for real: it pushes spec/gh1826-accept, opens the
+PR, runs the spec checks, merges it into main, runs the post-merge routine and raises the inbox
+notice; `again` the command run again: already merged, no gh call; `digest` octo-feather-lane
+digest <today> --repo <realcase> in the director's checkout.
+
+CASE ends (slugs gh1826-closed and gh1826-replaced): gh1826-closed's accepted commit also adds
+realcase/app/held.py; `held` octo-feather-spec-pr opens its PR A and refuses at holds naming that
+file, nothing merged; `close` gh pr close A; `closed` the command again: A closed unmerged, its
+record archived (closed), refused. gh1826-replaced, the validator not yet linked: `newer-first` the
+command opens PR B and refuses at validator (not there); `close-b` gh pr close B; `open-c` gh pr
+create of another PR C for spec/gh1826-replaced (as anyone opens one on GitHub); the validator then
+linked; `newer` the command: B's record archived (superseded by PR #C), C checked and merged, the
+routine run, the notice raised.
+
+The world each phase runs in is the test's (tests/gate/kit/spec_pr_merge.py World): the state dir
+DIR/<case>/xdg/octo-feather (director.toml pane w9:p99, lane gh8 open on realcase, supervisor
+zt2:p1), the testkit's Herdr stand-in (FAKE_HERDR: the director and gh8's supervisor, idle) under
+the kit's herdr-say, a kit install whose origin is the kit's URL. Every call goes to the real gh
+through a logger (the testkit's recording format: the request line, `--body-file -` standing as
+its stdin's text; stdout, stderr, exit; a source naming this script; the home path scrubbed to
+`~`). Writes to GitHub, realcase only, each named in README.md. Each gh answer this script itself
+reads (a PR number) is validated once before use, naming what it rejects.
+
+Prior art: this extends evidence/gh1612-merge/record-spec-pr-merge (#1614), the same logger, world
+and tape form (its docstring assesses the alternatives: vcrpy, pytest-recording and go-vcr record
+HTTP inside a process, never gh's subprocess calls; testkit/capture.py refuses writes); its relay
+and merge cases are gone with the relay (ADR 0038), so its helpers are carried here, not imported.
+Python's standard library only.
+"""
+
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+KIT = HERE.parents[1]
+REPO = "0xTomDaniel/octo-feather-realcase"
+GH = "/usr/local/bin/gh"
+REC = KIT / "tests/gate/kit/testkit/recordings"
+TESTKIT = KIT / "tests/gate/kit/testkit"
+ASSETS = KIT / ".agents/skills/herdr-comms/assets"
+LANE = KIT / "scripts/octo-feather-lane"
+SPEC_PR = KIT / "scripts/octo-feather-spec-pr"
+BUILD = KIT / "tests/fixtures/spec-pr/build_main_spec.py"
+DATE = "1796800000 +0000"  # build_main_spec.py's: the status commit's dates, as the tests replay
+HELD = "realcase/app/held.py"
+LOGGER = """#!/usr/bin/env python3
+import json, os, subprocess, sys
+a = sys.argv[1:]
+piped = "--body-file" in a[:-1] and a[a.index("--body-file") + 1] == "-"
+stdin = sys.stdin.read() if piped else None
+req = list(a)
+if stdin is not None:
+    req[a.index("--body-file") + 1] = json.dumps(stdin)
+p = subprocess.run(["/usr/local/bin/gh", *a], input=stdin, capture_output=True, text=True)
+home = os.path.expanduser("~")
+with open(os.environ["RECORD_LOG"], "a") as f:
+    f.write(json.dumps({"request": " ".join(req), "out": p.stdout.replace(home, "~"),
+                        "err": p.stderr.replace(home, "~"), "exit": p.returncode}) + "\\n")
+sys.stdout.write(p.stdout)
+sys.stderr.write(p.stderr)
+sys.exit(p.returncode)
+"""
+DIRECTOR = {"HERDR_PANE_ID": "w9:p99", "HERDR_WORKSPACE_ID": "w9"}
+SHAPER: dict[str, str] = {}  # the shaper's tab: no Herdr or role variable the world keeps
+
+
+def sh(*cmd: str, cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
+    p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, check=False)
+    if p.returncode:
+        sys.exit(f"{' '.join(cmd)}: {p.stderr.strip()}")
+    return p.stdout.strip()
+
+
+def pr_number(said: str, what: str) -> str:
+    """SAID, WHAT's answer, as a PR number (a positive integer's digits); else exit naming it."""
+    if not re.fullmatch(r"[1-9][0-9]*", said.strip()):
+        sys.exit(f"{what} printed {said[:80]!r}, no PR number")
+    return said.strip()
+
+
+def open_pr(branch: str) -> str:
+    """The one open PR of BRANCH on realcase, validated: exactly one PR number; else exit."""
+    said = sh(GH, "pr", "list", "-R", REPO, "--head", branch, "--state", "open", "--json",
+              "number", "--jq", ".[].number").split()
+    if len(said) != 1:
+        sys.exit(f"gh pr list --head {branch} --state open: {said}, not one PR")
+    return pr_number(said[0], f"gh pr list --head {branch}")
+
+
+def world(d: Path) -> dict[str, str]:
+    """The test's world in D (module docstring): the environment every phase runs in."""
+    top = d / "xdg" / "octo-feather"
+    (top / "lanes").mkdir(parents=True, exist_ok=True)
+    (top / "director.toml").write_text('pane = "w9:p99"\n')
+    (top / "lanes" / "gh8.toml").write_text(
+        f'supervisor = "zt2:p1"\nrepository = "{REPO}"\nissue = "gh8"\ngoal = "g"\n'
+        'started_at = "2026-12-08T00:00:00Z"\n')
+    herdr = d / "herdr"
+    herdr.mkdir()
+    agents = {p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0],
+                  "tab_id": f"{p.split(':')[0]}:t1", "agent_status": "idle", "ready_at": 0}
+              for p, n in (("w9:p99", "director"), ("zt2:p1", "gh8"))}
+    (herdr / "agents.json").write_text(json.dumps(agents))
+    b = d / "bin"
+    b.mkdir()
+    (b / "gh").write_text(LOGGER)
+    (b / "gh").chmod(0o755)
+    (b / "herdr").symlink_to(TESTKIT / "herdr.py")
+    kit = d / "kit"
+    sh("git", "init", "-q", str(kit))
+    sh("git", "-C", str(kit), "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather")
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(("HERDR_", "OCTO_FEATHER_", "GH_REPO"))}
+    return env | {"XDG_STATE_HOME": str(d / "xdg"), "FAKE_HERDR": str(herdr),
+                  "OCTO_FEATHER_KIT_INSTALL": str(kit),
+                  "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+                  "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
+                  "GIT_AUTHOR_DATE": DATE, "GIT_COMMITTER_DATE": DATE,
+                  "PATH": f"{b}{os.pathsep}{ASSETS}{os.pathsep}{os.environ['PATH']}"}
+
+
+class Phases:
+    """Each phase's run, its gh calls logged under its name, printed as the demo."""
+
+    def __init__(self, d: Path, env: dict[str, str], case: str) -> None:
+        self.d, self.env, self.case = d, env, case
+        self.tape: dict[str, list[dict[str, object]]] = {}
+        self.version = sh(GH, "--version").splitlines()[0].split()[2]
+
+    def run(self, name: str, cmd: list[str], cwd: Path, *,
+            extra: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+        log = self.d / f"{name}.jsonl"
+        log.unlink(missing_ok=True)
+        env = {**self.env, **(extra or {}), "RECORD_LOG": str(log)}
+        p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, check=False)
+        said = f"$ {' '.join(cmd)}  # {name}, exit {p.returncode}\n{p.stdout}{p.stderr}"
+        sys.stdout.write(said)
+        sys.stdout.flush()
+        with (self.d.parent / f"demo-{self.case}.txt").open("a") as f:
+            f.write(said)
+        now = dt.datetime.now(dt.UTC).isoformat()
+        calls: list[dict[str, object]] = []
+        for line in log.read_text().splitlines() if log.exists() else []:
+            r = json.loads(line)
+            if not isinstance(r, dict) or set(r) != {"request", "out", "err", "exit"}:
+                sys.exit(f"{log}: no logger line: {line[:200]}")
+            r["source"] = {"gh": self.version, "repo": REPO, "command": f"gh {r['request']}",
+                           "date": now[:10], "caller": "implementer gh1612-1826, evidence/"
+                           f"gh1612-accept/record-spec-pr-accept {self.case} {name}, {now}"}
+            calls.append(r)
+        self.tape[name] = calls
+        return p
+
+    def save(self) -> None:
+        (REC / f"spec-pr-merge-{self.case}.json").write_text(json.dumps(self.tape, indent=1) + "\n")
+
+
+def fixture(d: Path, case: str, *slugs: tuple[str, str]) -> None:
+    """Realcase main bundled as spec-pr-merge-CASE.bundle; each (slug, extra) of SLUGS built from
+    it in D/<slug> (build_main_spec.py), its origin then realcase; the pinned Spec Chat in D/sc."""
+    rc = d / "rc"
+    sh("git", "clone", "-q", f"https://github.com/{REPO}.git", str(rc))
+    bundle = REC / f"spec-pr-merge-{case}.bundle"
+    sh("git", "-C", str(rc), "bundle", "create", str(bundle), "main")
+    shutil.rmtree(rc)
+    sh(str(KIT / "scripts/check-vendored"), "--extract", "spec-chat", str(d / "sc"))
+    for slug, extra in slugs:
+        more = [extra] if extra else []
+        sh(sys.executable, str(BUILD), str(d / slug), str(bundle), slug, *more)
+        director = d / slug / "director"
+        sh("git", "-C", str(director), "remote", "set-url", "origin", f"https://github.com/{REPO}.git")
+        sh("git", "-C", str(director), "fetch", "-q", "origin")
+
+
+def link(d: Path, spec: Path) -> None:
+    """Spec Chat's shape skill linked into SPEC as octo-feather-spec-chat links it, ignored."""
+    (spec / ".agents" / "skills").mkdir(parents=True, exist_ok=True)
+    (spec / ".agents" / "skills" / "spec-chat-shape").symlink_to(d / "sc" / "skill" / "shape-spec")
+    exclude = Path(sh("git", "-C", str(spec), "rev-parse", "--path-format=absolute", "--git-path",
+                      "info/exclude"))
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    with exclude.open("a") as f:
+        f.write("/.agents/skills/spec-chat-shape\n")
+
+
+def merged_bundle(checkout: Path, case: str) -> None:
+    """Realcase main as GitHub left it after the merge, past main before it (HEAD's commits in
+    it: the test fetches it before the command makes HEAD)."""
+    sh("git", "-C", str(checkout), "fetch", "-q", "origin", "main")
+    m = sh("git", "-C", str(checkout), "rev-parse", "FETCH_HEAD")
+    sh("git", "-C", str(checkout), "update-ref", "refs/heads/merged", m)
+    out = REC / f"spec-pr-merge-{case}-merged.bundle"
+    sh("git", "-C", str(checkout), "bundle", "create", str(out), "merged", f"^{m}^1")
+
+
+def accept_case(d: Path) -> None:
+    d = d / "accept"
+    d.mkdir()
+    slug = "gh1826-accept"
+    fixture(d, "accept", (slug, ""))
+    w = d / slug
+    spec, director = w / "spec", w / "director"
+    link(d, spec)
+    ph = Phases(w, world(w), "accept")
+    extra = f"docs/specs/{slug}/extra.spec.html"
+    (spec / extra).write_text((spec / f"docs/specs/{slug}/{slug}.spec.html").read_text())
+    sh("git", "-C", str(spec), "add", extra, env=ph.env)
+    sh("git", "-C", str(spec), "commit", "-q", "-m", "spec: a page not accepted", "-m",
+       "Owners: none", env=ph.env)
+    ph.run("unaccepted", [str(SPEC_PR)], spec, extra=SHAPER)
+    sh("git", "-C", str(spec), "reset", "-q", "--hard", "HEAD~1")
+    p = ph.run("merge", [str(SPEC_PR)], spec, extra=SHAPER)
+    head = sh("git", "-C", str(spec), "rev-parse", "HEAD")
+    ph.run("again", [str(SPEC_PR)], spec, extra=SHAPER)
+    today = f"{dt.datetime.now(dt.UTC):%Y-%m-%d}"
+    ph.run("digest", [str(LANE), "digest", today, "--repo", REPO], director, extra=DIRECTOR)
+    ph.save()
+    merged_bundle(director, "accept")
+    sys.stdout.write(f"merge exit {p.returncode}; head {head}\n")
+
+
+def ends_case(d: Path) -> None:
+    d = d / "ends"
+    d.mkdir()
+    held, newer = "gh1826-closed", "gh1826-replaced"
+    fixture(d, "ends", (held, HELD), (newer, ""))
+    h, n = d / held, d / newer
+    link(d, h / "spec")
+    ph = Phases(d, world(h), "ends")  # each slug's own world: its Spec Chat state is its fixture's
+    ph.run("held", [str(SPEC_PR)], h / "spec", extra=SHAPER)
+    a = open_pr(f"spec/{held}")
+    ph.run("close", ["gh", "pr", "close", a], h / "spec")
+    ph.run("closed", [str(SPEC_PR)], h / "spec", extra=SHAPER)
+    ph.env = world(n)
+    ph.run("newer-first", [str(SPEC_PR)], n / "spec", extra=SHAPER)
+    b = open_pr(f"spec/{newer}")
+    ph.run("close-b", ["gh", "pr", "close", b], n / "spec")
+    ph.run("open-c", ["gh", "pr", "create", "--base", "main", "--head", f"spec/{newer}", "--title",
+                      f"spec: {newer} (again)", "--body", "Reopened by hand."], n / "spec")
+    c = open_pr(f"spec/{newer}")
+    link(d, n / "spec")
+    p = ph.run("newer", [str(SPEC_PR)], n / "spec", extra=SHAPER)
+    head = sh("git", "-C", str(n / "spec"), "rev-parse", "HEAD")
+    ph.save()
+    merged_bundle(n / "director", "ends")
+    sys.stdout.write(f"PRs A #{a}, B #{b}, C #{c}; newer exit {p.returncode}, head {head}\n")
+
+
+if __name__ == "__main__":
+    cases = {"accept": accept_case, "ends": ends_case}
+    if len(sys.argv) != 3 or sys.argv[1] not in cases:  # noqa: PLR2004
+        sys.exit(__doc__)
+    root = Path(sys.argv[2]).resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    cases[sys.argv[1]](root)

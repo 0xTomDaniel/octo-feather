@@ -1,46 +1,40 @@
 """The scenarios of tests/gate/kit/test_spec_pr_merge.py (its items), this file their command
-(testkit.main): a spec PR merged by the lane's own commands (#1614; issue-lifecycle #gates-merge,
-#acceptance-spec-pr-relay-merge, #acceptance-spec-pr-post-merge, #acceptance-spec-pr-digest).
-`octo-feather-spec-pr` publishes it and writes its record apart from the lanes; the supervisor
-named for it writes the PR body's `## Merge ask` section (gh pr edit, as a lane's supervisor
-does); `octo-feather-lane merge` refuses it while it waits, `relay` records the director's relay,
-`merge` merges it and runs the post-merge routine under spec-<slug>, and `digest` lists it.
+(testkit.main): a spec PR opened, checked and merged on the owner's Accept by
+`octo-feather-spec-pr` alone, the shaper's command (#1826; issue-lifecycle #gates-merge,
+#acceptance-spec-pr-merges-on-accept, -unaccepted-refused, -check-refused, -run-twice,
+-post-merge, -digest, -record-closed, -record-superseded): no merge ask, no relay; the routine
+runs under spec-<slug>, the owner's inbox gets the notice, and `octo-feather-lane digest` lists it.
 
 Driven only as commands. GitHub answers only real gh's, unmodified: the realcase runs of
-evidence/gh1612-merge/record-spec-pr-merge on 0xTomDaniel/octo-feather-realcase, a repository
-and tracker other than the kit's (the director's condition 3 on #1505), one recording list per
-phase in testkit/recordings/spec-pr-merge-<case>.json:
-- live-loop: PR #90, the Spec Chat #25 shaped fixture's spec PR (tests/fixtures/spec-pr/
-  build_live_loop.py; spec_pr.py publish replays its publication, spec-pr-live-loop.json) on
-  live-loop-base; its section names an owner decision (tier 3, waiting for the owner). Its
-  merge's step 4 stopped on the director's checkout holding the fixture's review spools; the
-  director moved them and reran post-merge (the recording's `rerun`).
-- main: PR #91, a small spec accepted off realcase main (tests/fixtures/spec-pr/
-  build_main_spec.py, realcase main from spec-pr-merge-main.bundle), tier 1 but waiting for the
-  director's order (open PR #44 conflicts with its head), relayed and merged into main, the
-  default branch the digest reads.
+evidence/gh1612-accept/record-spec-pr-accept on 0xTomDaniel/octo-feather-realcase, a repository
+other than the kit's, one recording list per phase in testkit/recordings/spec-pr-merge-<case>.json:
+- accept: spec gh1826-accept (tests/fixtures/spec-pr/build_main_spec.py) off realcase main as
+  spec-pr-merge-accept.bundle holds it; `unaccepted` a second page never accepted, refused;
+  `merge` PR #118 opened and merged into main; `again` the command again, no gh call; `digest`.
+- ends: gh1826-closed, whose accepted commit adds realcase/app/held.py: `held` PR #122 opened and
+  refused at holds; `close` gh pr close 122; `closed` refused, #122 closed unmerged.
+  gh1826-replaced: `newer-first` PR #123 opened, refused at validator (Spec Chat not linked yet);
+  `close-b` closed; `open-c` PR #124 opened by hand; `newer` #123's record superseded, #124 merged.
 The merge commit GitHub made is in spec-pr-merge-<case>-merged.bundle: fetched into the
 director's checkout first (GitHub's objects, under refs/github/merged), so step 4 fast-forwards
-it with no fetch.
+it with no fetch; `again` reads origin as GitHub left it, that commit pushed to its main.
 
-The world (World): the testkit's Herdr stand-in with the director (w9:p99), lane gh8's
-supervisor (zt2:p1, its record open on realcase) and the spec PR's supervisor (zt1:p1), idle,
-under the kit's herdr-say; the state dir's director.toml naming w9:p99; a kit install whose
-origin is the kit's URL. `merge` runs in the supervisor's environment, `relay` and `post-merge`
-in the director's.
+The world (World): the testkit's Herdr stand-in with the director (w9:p99) and lane gh8's
+supervisor (zt2:p1, its record open on realcase), idle, under the kit's herdr-say; the state dir's
+director.toml naming w9:p99; a kit install whose origin is the kit's URL; Spec Chat at the kit's
+pin (check-vendored --extract spec-chat) linked as octo-feather-spec-chat links it; git's dates the
+recording's, so the status commit is the recorded head; the clock at the recorded merge.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import tomllib
-from spec_pr import Target, live_loop, publish
 from testkit import FIXTURES, HERE, ROOT, clock, kit, main
 
 if TYPE_CHECKING:
@@ -48,16 +42,14 @@ if TYPE_CHECKING:
 
 LANE = kit("octo-feather-lane")
 SPEC_PR = kit("octo-feather-spec-pr")
+INBOX = kit("octo-feather-inbox")
 RECORDINGS = HERE / "recordings"
 REPO = "0xTomDaniel/octo-feather-realcase"
 ASSETS = ROOT / ".agents" / "skills" / "herdr-comms" / "assets"  # the kit's herdr-say
-SUPERVISOR = {
-    "OCTO_FEATHER_ROLE": "supervisor",
-    "OCTO_FEATHER_PARENT": "w9:p99",
-    "HERDR_PANE_ID": "zt1:p1",
-    "HERDR_WORKSPACE_ID": "zt1",
-}
 DIRECTOR = {"HERDR_PANE_ID": "w9:p99", "HERDR_WORKSPACE_ID": "w9"}
+DATE = "1796800000 +0000"  # the recording's git dates (build_main_spec.py's)
+MERGED_AT = "2026-12-18T20:46:30Z"  # the clock at #118's recorded merge: its step 1 day
+NEXT_DAY = "2026-12-19T09:00:00Z"
 STEPS = (
     "merged",
     "main CI",
@@ -101,38 +93,29 @@ def tape(case: str) -> dict[str, list[Recording]]:
 
 
 def play(s: Scratch, calls: list[Recording]) -> None:
-    """S's gh answering CALLS only, in order (testkit/gh.py, tape mode); its call log emptied."""
+    """S's gh answering CALLS only (testkit/gh.py, tape mode); its call log emptied."""
     s.gh.store("tape.json", [{**c.__dict__, "source": "spec-pr-merge"} for c in calls])
     (s.gh.dir / "log").write_text("")
 
 
-def edited(calls: list[Recording]) -> tuple[str, str]:
-    """The `gh pr edit N --body-file - -R REPO` the supervisor ran in CALLS: its PR and the body."""
-    req = calls[0].request
-    assert req.startswith("pr edit "), req
-    body = json.loads(req.split(" --body-file ", 1)[1].rsplit(" -R ", 1)[0])
-    return req.split()[2], body
+def requests(calls: list[Recording]) -> list[str]:
+    return [c.request for c in calls]
 
 
 class World:
-    """S made the merge's world (module docstring), its state dir under XDG_STATE_HOME STATE. Built
-    before any command runs: it drops the caller's Herdr and octo-feather environment (a Herdr
-    session, as the qc capture's HERDR_SESSION, moves the state dir: octo-feather-state), and
-    TOP is the state dir the kit's octo-feather-state then names."""
+    """S made the merge's world (module docstring) for CASE's tape and bundles. Built before any
+    command runs: it drops the caller's Herdr and octo-feather environment (a Herdr session, as the
+    qc capture's HERDR_SESSION, moves the state dir: octo-feather-state)."""
 
-    def __init__(self, s: Scratch, state: Path) -> None:
+    def __init__(self, s: Scratch, case: str) -> None:
         for k in [k for k in s.env if k.startswith(("HERDR_", "OCTO_FEATHER_"))]:
             if k != "OCTO_FEATHER_SCRATCH":
                 s.env.pop(k)
-        s.env["XDG_STATE_HOME"] = str(state)
-        self.s, self.top = s, Path(s.run([kit("octo-feather-state")]).out)
-        assert self.top == state / "octo-feather", self.top
-        (self.top / "lanes").mkdir(parents=True, exist_ok=True)
-        (self.top / "director.toml").write_text('pane = "w9:p99"\n')
-        (self.top / "lanes" / "gh8.toml").write_text(
-            f'supervisor = "zt2:p1"\nrepository = "{REPO}"\nissue = "gh8"\ngoal = "g"\n'
-            'started_at = "2026-12-08T00:00:00Z"\n'
-        )
+        self.s, self.case, self.phases = s, case, tape(case)
+        self.sc = s.root / "sc"
+        caller_cache = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+        extract = [kit("check-vendored"), "--extract", "spec-chat", str(self.sc)]
+        s.run(extract, env={"XDG_CACHE_HOME": caller_cache})
         self.herdr = s.root / "herdr"
         self.herdr.mkdir()
         agents = {
@@ -144,345 +127,304 @@ class World:
                 "agent_status": "idle",
                 "ready_at": 0,
             }
-            for p, n in (("w9:p99", "director"), ("zt2:p1", "gh8"), ("zt1:p1", "spec"))
+            for p, n in (("w9:p99", "director"), ("zt2:p1", "gh8"))
         }
         (self.herdr / "agents.json").write_text(json.dumps(agents))
         install = s.root / "kit"
         s.git(s.root, "init", "-q", str(install))
         s.git(install, "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather")
+        dates = {
+            f"GIT_{r}_{f}": v
+            for r in ("AUTHOR", "COMMITTER")
+            for f, v in (("NAME", "t"), ("EMAIL", "t@example.com"), ("DATE", DATE))
+        }
         s.env |= {
             "FAKE_HERDR": str(self.herdr),
             "OCTO_FEATHER_KIT_INSTALL": str(install),
             "OCTO_FEATHER_CI_INTERVAL": "0",  # the CI wait's polls back to back
             "PATH": f"{ASSETS}{os.pathsep}{s.env['PATH']}",
+            **dates,
         }
+        clock(s, MERGED_AT)
 
-    def lane(self, cwd: Path, who: dict[str, str], *args: str, want: int = 0) -> Ran:
-        """`octo-feather-lane ARGS` in CWD as WHO (SUPERVISOR or DIRECTOR), exit WANT."""
-        return self.s.run([LANE, *args], want=want, cwd=cwd, env=who)
+    def spec(self, slug: str, extra: str = "", *, linked: bool = True) -> Spec:
+        """Spec SLUG built (build_main_spec.py, EXTRA its extra file) in its own dir, its state
+        dir there (XDG_STATE_HOME), Spec Chat's validator linked into its worktree when LINKED."""
+        d = self.s.root / slug
+        bundle = RECORDINGS / f"spec-pr-merge-{self.case}.bundle"
+        build = FIXTURES / "spec-pr" / "build_main_spec.py"
+        more = [extra] if extra else []
+        said = self.s.run(["python3", str(build), str(d), str(bundle), slug, *more])
+        assert said.out.startswith("# S "), said.out
+        t = Spec(self, d, slug)
+        if linked:
+            t.link()
+        return t
 
     def told(self) -> list[str]:
         """Each prompt Herdr delivered, `<pane>\\t<text>`."""
         p = self.herdr / "prompts"
         return p.read_text().splitlines() if p.exists() else []
 
-    def director_log(self) -> list[dict[str, object]]:
-        p = self.top / "director.handoffs.jsonl"
-        return [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
-
-    def preload(self, checkout: Path, case: str) -> str:
-        """GitHub's merge commit of CASE fetched into CHECKOUT (refs/github/merged); it."""
-        bundle = RECORDINGS / f"spec-pr-merge-{case}-merged.bundle"
+    def preload(self, checkout: Path) -> str:
+        """GitHub's merge commit of the case fetched into CHECKOUT (refs/github/merged); it."""
+        bundle = RECORDINGS / f"spec-pr-merge-{self.case}-merged.bundle"
         self.s.git(checkout, "fetch", "-q", str(bundle), "merged:refs/github/merged")
         return self.s.git(checkout, "rev-parse", "refs/github/merged")
 
 
-def record_of(path: Path) -> dict[str, object]:
-    return tomllib.loads(path.read_text())
+class Spec:
+    """One fixture spec of W: its dir D (origin.git, director, spec, xdg), slug and paths."""
+
+    def __init__(self, w: World, d: Path, slug: str) -> None:
+        self.w, self.s, self.d, self.slug = w, w.s, d, slug
+        self.director, self.worktree = d / "director", d / "spec"
+        self.top = d / "xdg" / "octo-feather"
+        self.records = self.top / "spec-prs"
+        self.env = {"XDG_STATE_HOME": str(d / "xdg")}
+        (self.top / "lanes").mkdir(parents=True)
+        (self.top / "director.toml").write_text('pane = "w9:p99"\n')
+        (self.top / "lanes" / "gh8.toml").write_text(
+            f'supervisor = "zt2:p1"\nrepository = "{REPO}"\nissue = "gh8"\ngoal = "g"\n'
+            'started_at = "2026-12-08T00:00:00Z"\n'
+        )
+
+    def link(self) -> None:
+        """Spec Chat's shape skill linked into the worktree, ignored (octo-feather-spec-chat)."""
+        skills = self.worktree / ".agents" / "skills"
+        skills.mkdir(parents=True, exist_ok=True)
+        (skills / "spec-chat-shape").symlink_to(self.w.sc / "skill" / "shape-spec")
+        git_path = ["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"]
+        with Path(self.s.git(self.worktree, *git_path)).open("a") as f:
+            f.write("/.agents/skills/spec-chat-shape\n")
+
+    def spec_pr(self, *, want: int = 0) -> Ran:
+        """`octo-feather-spec-pr` in the spec worktree, as the shaper runs it, exit WANT."""
+        return self.s.run([SPEC_PR], want=want, cwd=self.worktree, env=self.env)
+
+    def lane(self, *args: str, want: int = 0) -> Ran:
+        """`octo-feather-lane ARGS` in the director's checkout, in the director's pane."""
+        return self.s.run([LANE, *args], want=want, cwd=self.director, env=self.env | DIRECTOR)
+
+    def inbox(self) -> str:
+        """`octo-feather-inbox list` as the owner reads it."""
+        return self.s.run([INBOX, "list"], cwd=self.director, env=self.env).out
+
+    def record(self, name: str) -> dict[str, object]:
+        return tomllib.loads((self.records / name).read_text())
 
 
-def relay_merge(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-spec-pr-relay-merge and #acceptance-spec-pr-post-merge on the
-    Spec Chat #25 shaped spec PR #90 (live-loop). Published (spec_pr.publish): its record
-    spec-prs/live-loop.toml holds slug, pr 90, the realcase repository, branch, head, opened_at
-    and no supervisor. The supervisor's section (an owner decision: tier 3) on the body; `merge 90
-    <head>` refuses, exit 1, `its merge waits for the owner, and no relay of its merge is on
-    record`, nothing merged; the director's `relay 90 <head>` records it (lane spec-live-loop);
-    `merge` then merges at that head (`merged: PR #90 at head <h> (spec PR live-loop)`), skips
-    done, saying so, and runs the routine as spec-live-loop: steps 1-3 ok (no CI on live-loop-base,
-    the kit install another repo's), step 4 stopped on the checkout's untracked review spools,
-    the director told that stop. The director moves them to the spec worktree and reruns
-    `post-merge 90 <head> --lane spec-live-loop`: steps 1-3 kept, step 4 fast-forwards the
-    checkout to the merge commit, step 7 tells lane gh8's supervisor main moved, from the post-
-    merge routine of spec PR live-loop, step 8 archives the record to
-    spec-prs/archive/live-loop-90.toml, and the director gets the end: the main CI read, the kit
-    refresh, the lanes told. gh is asked exactly the recorded calls; no record enters lanes/."""
-    t = Target(s, "spec/live-loop")
-    w = World(s, t.state)
-    live_loop(t)
-    r, _ = publish(t)
-    head = t.git("rev-parse", "HEAD")
-    rec_path = w.top / "spec-prs" / "live-loop.toml"
-    assert f"pr: ok record {rec_path} (#90 at {head[:12]} in {REPO}, written)" in r.out, r.out
-    rec = record_of(rec_path)
-    assert {k: v for k, v in rec.items() if k != "opened_at"} == {
-        "slug": "live-loop",
-        "pr": 90,
-        "repository": REPO,
-        "branch": "spec/live-loop",
-        "head": head,
-        "supervisor": "",
-    }, rec
-    phases = tape("live-loop")
-    t.git("checkout", "-q", "live-loop-base")
-    spec = s.root / "spec"
-    t.git("worktree", "add", "-q", str(spec), "spec/live-loop")
-    m = w.preload(t.w, "live-loop")
-    play(s, [c for p in ("edit", "refused", "relay", "merge", "rerun") for c in phases[p]])
-    pr, body = edited(phases["edit"])
-    assert pr == "90", pr
-    assert "Owner decision: " in body, body
-    assert f"Head: {head[:12]}" in body, body
-    s.run(["gh", "pr", "edit", "90", "--body-file", "-", "-R", REPO], cwd=spec, stdin=body)
-    no = w.lane(spec, SUPERVISOR, "merge", "90", head[:12], "--repo", REPO, want=1)
-    waits = f"PR #90 at {head[:12]}: its merge waits for the owner, and no relay of its merge is on"
-    assert waits in no.err, no.err
-    assert "nothing merged, PR #90 stays open" in no.err, no.err
-    assert not (w.top / "post-merge").exists(), "a refused merge recorded something"
-    relayed = w.lane(spec, DIRECTOR, "relay", "90", head[:12], "--repo", REPO)
-    assert relayed.out.startswith(f"relayed: PR #90 at head {head[:12]} (spec PR live-loop)")
-    line = [x for x in w.director_log() if x.get("kind") == "relay"]
-    assert [(x["lane"], x["pr"], x["head"]) for x in line] == [("spec-live-loop", 90, head[:12])]
-    merged = w.lane(spec, SUPERVISOR, "merge", "90", head[:12], "--repo", REPO, want=1)
-    out = merged.out.splitlines()
-    assert out[:2] == [
-        f"merged: PR #90 at head {head[:12]} (spec PR live-loop)",
-        "done: skipped: a spec PR has no parent issue",
-    ], merged.out
-    assert f"step 4 checkout: stopped: checkout {t.w} is dirty (?? docs/)" in merged.out
-    assert "on the director's relay of that head" in merged.err, merged.err
-    assert w.told()[0].startswith("w9:p99\tpost-merge spec-live-loop PR #90 stopped: step 4 ")
-    for review in sorted((t.w / "docs" / "specs").glob("*.review")):
-        shutil.move(review, spec / "docs" / "specs" / review.name)
-    again = w.lane(
-        t.w, DIRECTOR, "post-merge", "90", head[:12], "--lane", "spec-live-loop", "--repo", REPO
-    )
-    end(w, again, 90, "live-loop", m)
-    assert "step 2 main CI: ok: no CI: no workflow file" in again.out, again.out
-    assert t.git("rev-parse", "HEAD") == m, "the checkout not at the merge commit"
-    assert [
-        str(c.request) for p in ("edit", "refused", "relay", "merge", "rerun") for c in phases[p]
-    ] == s.gh.log(), s.gh.log()
-    assert sorted(p.name for p in (w.top / "lanes").iterdir()) == ["gh8.toml"]
-
-
-def end(w: World, r: Ran, pr: int, slug: str, m: str) -> None:
-    """R, the routine of spec PR PR (SLUG) merged as M, ended: every step ok (step 5's word
-    skipped: no fast-map recipe), gh8's supervisor told main moved from the routine of spec PR
-    SLUG with its prod line, the record archived and the director told the end, once."""
-    archived = w.top / "spec-prs" / "archive" / f"{slug}-{pr}.toml"
+def ran_routine(t: Spec, r: Ran, pr: int, m: str) -> None:
+    """R, the command's routine for spec PR PR merged as M, ended: every step ok (step 5's word
+    skipped: no fast-map recipe), main CI read on M, gh8's supervisor told main moved from the
+    routine of spec PR SLUG, the record archived and the director told the end, once."""
     for n, name in enumerate(STEPS, 1):
         word = "skipped" if n == 5 else "ok"
         assert any(x.startswith(f"step {n} {name}: {word}: ") for x in r.out.splitlines()), r.out
-    sender = f"(from the post-merge routine of spec PR {slug})"
-    told = [x for x in w.told() if x.startswith("zt2:p1\t")]
+    assert f"step 2 main CI: ok: 1 push run on {m[:12]} concluded success: " in r.out, r.out
+    archived = t.records / "archive" / f"{t.slug}-{pr}.toml"
+    assert f"step 8 teardown: ok: spec PR {t.slug}: record archived to {archived}; " in r.out
+    assert t.record(f"archive/{t.slug}-{pr}.toml")["reason"] == "merged"
+    assert not (t.records / f"{t.slug}.toml").exists(), "the open record left"
+    told = [x for x in t.w.told() if x.startswith("zt2:p1\t")]
     assert len(told) == 1, told
     assert told[0].startswith(f"zt2:p1\tmain moved to {m[:12]} (#{pr} "), told
-    assert told[0].endswith(sender), told
-    prods = [x for x in w.director_log() if x.get("kind") == "prod"]
-    assert [(x["issue"], str(x["note"]).endswith(sender)) for x in prods] == [("gh8", True)]
-    assert f"step 8 teardown: ok: spec PR {slug}: record archived to {archived}; " in r.out
-    assert record_of(archived)["pr"] == pr, archived
-    assert not (w.top / "spec-prs" / f"{slug}.toml").exists(), "the open record left"
-    ends = [x for x in w.told() if x.startswith(f"w9:p99\tspec PR {slug} merged: ")]
-    assert len(ends) == 1, w.told()
-    parts = ends[0].split(" | ")
-    assert parts[0] == (
-        f"w9:p99\tspec PR {slug} merged: PR #{pr} merged as {m[:12]}; post-merge "
-        + "; ".join(f"step {n} {x} {'skipped' if n == 5 else 'ok'}" for n, x in enumerate(STEPS, 1))
-    ), parts[0]
-    assert parts[1] == "done: skipped: a spec PR has no parent issue", parts
-    assert parts[2].startswith("main CI: "), parts
-    assert parts[3].startswith("kit refresh: kit install "), parts
-    assert parts[4].startswith("tell supervisors: "), parts
-    assert "told: gh8 zt2:p1;" in parts[4], parts
-    assert parts[5].startswith(f"teardown: spec PR {slug}: record archived to "), parts
+    assert told[0].endswith(f"(from the post-merge routine of spec PR {t.slug})"), told
+    ends = [x for x in t.w.told() if x.startswith(f"w9:p99\tspec PR {t.slug} merged: ")]
+    assert len(ends) == 1, t.w.told()
+    assert ends[0].startswith(f"w9:p99\tspec PR {t.slug} merged: PR #{pr} merged as {m[:12]}; ")
+    assert " | main CI: 1 push run on " in ends[0], ends[0]
+    assert " | kit refresh: kit install unchanged: " in ends[0], ends[0]
+    assert " | tell supervisors: " in ends[0], ends[0]
+    assert "told: gh8 zt2:p1;" in ends[0], ends[0]
+    assert t.s.git(t.director, "rev-parse", "HEAD") == m, "the checkout not at the merge commit"
 
 
-MERGED_AT = "2026-12-08T10:49:00Z"  # the clock at #91's recorded merge: its step 1 day
-NEXT_DAY = "2026-12-09T09:00:00Z"
+def merged(s: Scratch) -> tuple[World, Spec, Ran, str]:
+    """The accept case's merge phase run: its world, spec, run and merge commit."""
+    w = World(s, "accept")
+    t = w.spec("gh1826-accept")
+    m = w.preload(t.director)
+    play(s, w.phases["merge"])
+    r = t.spec_pr()
+    assert requests(w.phases["merge"]) == s.gh.log(), s.gh.log()
+    return w, t, r, m
 
 
-def tier_one_digest(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-spec-pr-digest and #acceptance-spec-pr-post-merge on spec PR #91
-    into realcase main (build_main_spec.py), the clock at its recorded merge day. Published by
-    `octo-feather-spec-pr <page>` (its record written); the supervisor's section (tier 1); `merge`
-    refuses while it waits for the director's order (open PR #44 conflicts with its head); the
-    director relays it; `merge` merges it, skips done, and the routine as spec-gh1614-merge ends
-    with every step ok: main CI read green on the merge commit, the checkout fast-forwarded, gh8
-    told, the record archived, the director told the end. The next day, `digest --repo` (the due
-    digest) lists `#91 spec: gh1614-merge (tier 1, merged 10:49Z, on the director's relay ...)`,
-    never `tier not recorded`. gh is asked exactly the recorded calls."""
-    clock(s, MERGED_AT)
-    bundle = RECORDINGS / "spec-pr-merge-main.bundle"
-    said = s.run(
-        ["python3", str(FIXTURES / "spec-pr" / "build_main_spec.py"), str(s.root), str(bundle)]
+def merges_on_accept(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-spec-pr-merges-on-accept and #acceptance-spec-pr-post-merge:
+    spec gh1826-accept, its one page accepted at its commit. One run of the command opens PR #118,
+    passes each spec check, merges it pinned to its head with no merge ask (no gh pr edit, no merge
+    ask raised: the owner's inbox holds only the notice), records the post-merge ask `Tier: spec,
+    owner accepted`, allowed `accepted`, runs the routine (every step ok, the director told the
+    end) and raises the notice naming the spec, the PR and the merge commit. gh is asked exactly
+    the recorded calls."""
+    _, t, r, m = merged(s)
+    head = t.s.git(t.worktree, "rev-parse", "HEAD")
+    checks = ("accepted", "spec", "status", "commit", "push", "pr", "holds", "validator", "anchors")
+    for step in checks:
+        assert f"\n{step}: ok " in f"\n{r.out}", (step, r.out)
+    assert f"merge: ok #118 merged at its head {head[:12]} as {m[:12]}, no merge ask\n" in r.out
+    assert not any(c.startswith("pr edit") for c in t.s.gh.log()), t.s.gh.log()
+    ask = json.loads((t.top / "post-merge" / "spec-gh1826-accept.json").read_text())["ask"]
+    assert (ask["tier"], ask["allowed"]) == (["Tier: spec, owner accepted"], "accepted"), ask
+    ran_routine(t, r, 118, m)
+    title = f"spec gh1826-accept merged: PR #118 ({REPO}), merge {m[:12]}"
+    assert r.out.endswith(f"inbox: notice director-1 is in the owner's inbox: {title}"), r.out
+    listed = t.inbox()
+    assert title in listed, listed
+    assert "merge ask" not in listed.lower(), listed
+
+
+def unaccepted(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-spec-pr-unaccepted-refused: gh1826-accept with a second page,
+    extra.spec.html, added in a later commit and never accepted. The command refuses at accepted
+    naming that page, exit 1: nothing pushed (origin has no spec branch), no PR opened or merged
+    (gh asked only the overlap's read), no record, no post-merge record, no notice."""
+    w = World(s, "accept")
+    t = w.spec("gh1826-accept")
+    extra = "docs/specs/gh1826-accept/extra.spec.html"
+    page = t.worktree / "docs" / "specs" / "gh1826-accept" / "gh1826-accept.spec.html"
+    (t.worktree / extra).write_text(page.read_text())
+    s.git(t.worktree, "add", extra)
+    s.git(t.worktree, "commit", "-q", "-m", "spec: a page not accepted", "-m", "Owners: none")
+    play(s, w.phases["unaccepted"])
+    r = t.spec_pr(want=1)
+    lines = r.out.splitlines()
+    assert lines[-1].startswith(f"accepted: refused: not accepted: SPEC_PATH {extra} "), r.out
+    assert "merge:" not in r.out, r.out
+    assert s.git(t.d / "origin.git", "branch", "--list", "spec/*") == "", "a spec branch pushed"
+    assert requests(w.phases["unaccepted"]) == s.gh.log(), s.gh.log()
+    assert not t.records.exists(), "a spec PR record written"
+    assert not (t.top / "post-merge").exists(), "a post-merge record written"
+    assert "spec gh1826-accept merged" not in t.inbox(), "a notice raised"
+
+
+def run_twice(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-spec-pr-run-twice: PR #118 merged by the command (merged), main
+    then as GitHub left it (its merge commit pushed to origin's main). The command run again
+    prints `merged: ok already: HEAD <h> is in origin/main (PR #118 ..., its record archived at
+    <path>); nothing done`, exit 0, and asks gh nothing: no push, PR, merge, routine or notice
+    (the inbox as before)."""
+    _, t, _, m = merged(s)
+    s.git(t.director, "push", "-q", "origin", f"{m}:refs/heads/main")
+    before = t.inbox()
+    play(s, [])
+    r = t.spec_pr()
+    head = s.git(t.worktree, "rev-parse", "HEAD")
+    archived = t.records / "archive" / "gh1826-accept-118.toml"
+    want = (
+        f"merged: ok already: HEAD {head[:12]} is in origin/main (PR #118 in {REPO}, its record "
+        f"archived at {archived}); nothing done"
     )
-    assert said.out.startswith("# S "), said.out
-    director, spec = s.root / "director", s.root / "spec"
-    w = World(s, s.root / "xdg")
-    phases = tape("main")
-    order = ("publish", "edit", "refused", "relay", "merge")
-    play(s, [c for p in order for c in phases[p]])
-    date = "1796800000 +0000"  # the recording's identity and dates: its status commit
-    who = {
-        f"GIT_{r}_{f}": v
-        for r in ("AUTHOR", "COMMITTER")
-        for f, v in (("NAME", "t"), ("EMAIL", "t@example.com"), ("DATE", date))
-    }
-    page = "docs/specs/gh1614-merge/gh1614-merge.spec.html"
-    r = s.run([SPEC_PR, page], cwd=spec, env=who)
-    head = s.git(spec, "rev-parse", "HEAD")
-    rec_path = w.top / "spec-prs" / "gh1614-merge.toml"
-    assert f"pr: ok record {rec_path} (#91 at {head[:12]} in {REPO}, written)" in r.out, r.out
-    m = w.preload(director, "main")
-    pr, body = edited(phases["edit"])
-    assert pr == "91", pr
-    assert "Owner decision" not in body, body
-    s.run(["gh", "pr", "edit", "91", "--body-file", "-", "-R", REPO], cwd=spec, stdin=body)
-    no = w.lane(spec, SUPERVISOR, "merge", "91", head[:12], "--repo", REPO, want=1)
-    assert "its merge waits for the director's order (PR #44: " in no.err, no.err
-    w.lane(spec, DIRECTOR, "relay", "91", head[:12], "--repo", REPO)
-    merged = w.lane(spec, SUPERVISOR, "merge", "91", head[:12], "--repo", REPO)
-    assert merged.out.splitlines()[:2] == [
-        f"merged: PR #91 at head {head[:12]} (spec PR gh1614-merge)",
-        "done: skipped: a spec PR has no parent issue",
-    ], merged.out
-    end(w, merged, 91, "gh1614-merge", m)
-    assert f"step 2 main CI: ok: 1 push run on {m[:12]} concluded success: " in merged.out
-    assert s.git(director, "rev-parse", "HEAD") == m, "the checkout not at the merge commit"
-    assert [c.request for p in order for c in phases[p]] == s.gh.log(), s.gh.log()
+    assert r.out == want, r.out
+    assert s.gh.log() == [], s.gh.log()
+    assert t.inbox() == before, "the inbox changed"
+
+
+def digest(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-spec-pr-digest: PR #118 merged by the command at the recorded
+    minute (merged); the next day the director's `digest 2026-12-18 --repo <realcase>` lists
+    `#118 spec: gh1826-accept (tier spec, owner accepted, merged 20:46Z) <url>`, never `tier not
+    recorded`. gh asked exactly the recorded calls."""
+    w, t, _, _ = merged(s)
     clock(s, NEXT_DAY)
-    play(s, phases["digest"])
-    d = w.lane(director, DIRECTOR, "digest", "--repo", REPO)
-    lines = d.out.splitlines()
-    assert lines[0].startswith(f"Merge digest 2026-12-08 ({REPO}, "), d.out
-    listed = [x for x in lines if x.startswith("#91 ")]
-    want = "#91 spec: gh1614-merge (tier 1, merged 10:49Z, on the director's relay "
-    assert len(listed) == 1, d.out
-    assert listed[0].startswith(want), d.out
-    assert listed[0].endswith(f") https://github.com/{REPO}/pull/91"), listed
+    play(s, w.phases["digest"])
+    d = t.lane("digest", "2026-12-18", "--repo", REPO)
+    listed = [x for x in d.out.splitlines() if x.startswith("#118 ")]
+    url = f"https://github.com/{REPO}/pull/118"
+    assert listed == [f"#118 spec: gh1826-accept (tier spec, owner accepted, merged 20:46Z) {url}"]
     assert "tier not recorded" not in d.out, d.out
-    assert [c.request for c in phases["digest"]] == s.gh.log(), s.gh.log()
+    assert requests(w.phases["digest"]) == s.gh.log(), s.gh.log()
 
 
-ENDS = "gh1615-ends"
-ENDS_DATES = ("1796900000 +0000", "1796900600 +0000")  # the recording's status commit, its amend
+HELD = "realcase/app/held.py"
 
 
-def dated(date: str) -> dict[str, str]:
-    """The recording's git identity at DATE (its author and committer)."""
-    return {
-        f"GIT_{r}_{f}": v
-        for r in ("AUTHOR", "COMMITTER")
-        for f, v in (("NAME", "t"), ("EMAIL", "t@example.com"), ("DATE", date))
-    }
+def held(s: Scratch, w: World) -> Spec:
+    """gh1826-closed's run: PR #122 opened, refused at holds naming HELD, nothing merged."""
+    t = w.spec("gh1826-closed", HELD)
+    r = t.spec_pr(want=1)
+    assert "pr: ok #122 " in r.out, r.out
+    assert r.out.splitlines()[-1].startswith(
+        f"holds: refused: the PR holds {HELD}, which a spec PR may not hold "
+    ), r.out
+    assert "merge:" not in r.out, r.out
+    assert not any(c.startswith("pr merge") for c in s.gh.log()), s.gh.log()
+    assert not (t.top / "post-merge").exists(), "a post-merge record written"
+    return t
 
 
-def end_states(s: Scratch) -> None:
-    """issue-lifecycle#acceptance-spec-pr-record-closed, -record-superseded and -record-head-moved
-    (#1615) on spec gh1615-ends into realcase main (build_main_spec.py, its slug given), the
-    recording's ends case: realcase PRs #92, #93 and #94 of one branch, spec/gh1615-ends.
-
-    Closed: #92 published, then closed on GitHub; the supervisor's `merge 92 <head>` exits 1,
-    printing `archived: ...` and refusing, closed unmerged, nothing merged; its record archived
-    with reason closed, the open one gone. A later PR does not match it: republished, #93's record
-    is written anew, nothing archived, #92's archived record as it was. Superseded: #93 closed,
-    the spec published again as #94, #93's record archived with reason `superseded by PR #94`
-    (the pr step's archive line); the director's `relay 93` and the supervisor's `merge 93` each
-    exit 1 naming #94, nothing recorded or merged, no gh call. Head moved: #94's section (tier 3),
-    the director's relay of its head H; spec/gh1615-ends force-pushed to H2 (the status commit
-    amended); `merge 94 H` exits 1 naming the relayed head H and the new head H2, nothing merged,
-    the record kept at H; `merge 94 H2` exits 1 too, the relay of H not carried to it. No
-    post-merge record; gh asked exactly the recorded calls."""
-    bundle = RECORDINGS / "spec-pr-merge-ends.bundle"
-    build = FIXTURES / "spec-pr" / "build_main_spec.py"
-    said = s.run(["python3", str(build), str(s.root), str(bundle), ENDS])
-    assert said.out.startswith("# S "), said.out
-    e = Ends(s, World(s, s.root / "xdg"))
-    play(s, [c for calls in e.phases.values() for c in calls])
-    head = e.closed()
-    e.superseded(head)
-    e.moved(head)
-    assert not (e.w.top / "post-merge").exists(), "a refused merge recorded something"
-    assert [c.request for calls in e.phases.values() for c in calls] == s.gh.log(), s.gh.log()
+def check_refused(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-spec-pr-check-refused: gh1826-closed, accepted, its accepted
+    commit adding realcase/app/held.py. The command opens PR #122, then refuses at holds naming
+    that file, exit 1: no gh pr merge asked, no routine, no notice. gh asked exactly the recorded
+    calls."""
+    w = World(s, "ends")
+    play(s, w.phases["held"])
+    t = held(s, w)
+    assert requests(w.phases["held"]) == s.gh.log(), s.gh.log()
+    assert "spec gh1826-closed merged" not in t.inbox(), "a notice raised"
 
 
-class Ends:
-    """end_states' world: spec gh1615-ends' worktree, its records' paths and the ends tape."""
+def record_closed(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-spec-pr-record-closed: PR #122 (held), its record open, closed
+    unmerged on GitHub (gh pr close). The command again: `pr: ok archived PR #122's record to
+    <path> (closed)`, then refused naming #122 closed unmerged, exit 1: nothing merged, its record
+    archived with reason closed, none open. gh asked exactly the recorded calls."""
+    w = World(s, "ends")
+    order = ("held", "close", "closed")
+    play(s, [c for p in order for c in w.phases[p]])
+    t = held(s, w)
+    s.run(["gh", "pr", "close", "122"], cwd=t.worktree)
+    r = t.spec_pr(want=1)
+    to = t.records / "archive" / "gh1826-closed-122.toml"
+    assert f"pr: ok archived PR #122's record to {to} (closed)\n" in r.out, r.out
+    said = f"pr: refused: spec PR #122 https://github.com/{REPO}/pull/122 is closed unmerged: "
+    assert r.out.splitlines()[-1].startswith(said + "nothing merged; "), r.out
+    assert t.record("archive/gh1826-closed-122.toml")["reason"] == "closed"
+    assert not (t.records / "gh1826-closed.toml").exists(), "the closed PR's open record left"
+    assert [c for p in order for c in requests(w.phases[p])] == s.gh.log(), s.gh.log()
 
-    def __init__(self, s: Scratch, w: World) -> None:
-        self.s, self.w, self.spec, self.phases = s, w, s.root / "spec", tape("ends")
-        self.specs = w.top / "spec-prs"
-        self.open = self.specs / f"{ENDS}.toml"
 
-    def publish(self) -> Ran:
-        page = f"docs/specs/{ENDS}/{ENDS}.spec.html"
-        return self.s.run([SPEC_PR, page], cwd=self.spec, env=dated(ENDS_DATES[0]))
-
-    def written(self, r: Ran, pr: int, head: str) -> None:
-        assert f"pr: ok record {self.open} (#{pr} at {head[:12]} in {REPO}, written)" in r.out, (
-            r.out
-        )
-
-    def close(self, pr: str) -> None:
-        self.s.run(["gh", "pr", "close", pr, "-R", REPO], cwd=self.spec)
-
-    def lane(self, who: dict[str, str], *args: str) -> Ran:
-        return self.w.lane(self.spec, who, *args, "--repo", REPO, want=1)
-
-    def closed(self) -> str:
-        """#92 closed unmerged, merge refused and its record archived; #93 matches nothing of it.
-        Its head."""
-        r = self.publish()
-        head = self.s.git(self.spec, "rev-parse", "HEAD")
-        self.written(r, 92, head)
-        self.close("92")
-        no = self.lane(SUPERVISOR, "merge", "92", head[:12])
-        a92 = self.specs / "archive" / f"{ENDS}-92.toml"
-        assert no.out == f"archived: spec PR {ENDS}'s record of PR #92 to {a92} (closed)", no.out
-        refused = f"PR #92 (spec PR {ENDS}) is closed unmerged: nothing merged; its record archived"
-        assert refused in no.err, no.err
-        assert record_of(a92)["reason"] == "closed", record_of(a92)
-        assert not self.open.exists(), "the closed PR's open record left"
-        kept = a92.read_text()
-        r = self.publish()
-        self.written(r, 93, head)
-        assert "pr: ok archived" not in r.out, r.out
-        assert a92.read_text() == kept, "the closed PR's archived record changed"
-        return head
-
-    def superseded(self, head: str) -> None:
-        """#93 superseded by #94 at publication; its relay and merge refused naming #94."""
-        self.close("93")
-        r = self.publish()
-        a93 = self.specs / "archive" / f"{ENDS}-93.toml"
-        assert f"pr: ok archived PR #93's record to {a93} (superseded by PR #94)" in r.out, r.out
-        self.written(r, 94, head)
-        assert record_of(a93)["reason"] == "superseded by PR #94", record_of(a93)
-        assert record_of(self.open)["pr"] == 94, record_of(self.open)
-        older = (
-            f"PR #93 (spec PR {ENDS}) is superseded by spec PR #94: its record archived at {a93}"
-        )
-        for who, cmd, nothing in ((DIRECTOR, "relay", "recorded"), (SUPERVISOR, "merge", "merged")):
-            no = self.lane(who, cmd, "93", head[:12])
-            assert older in no.err, no.err
-            assert f"; nothing {nothing}; relay or merge PR #94" in no.err, no.err
-        assert self.w.director_log() == [], self.w.director_log()
-
-    def moved(self, head: str) -> None:
-        """#94 relayed at HEAD, then force-pushed: merge at HEAD and at the new head refused."""
-        pr, body = edited(self.phases["edit"])
-        assert pr == "94", pr
-        edit = ["gh", "pr", "edit", "94", "--body-file", "-", "-R", REPO]
-        self.s.run(edit, cwd=self.spec, stdin=body)
-        self.w.lane(self.spec, DIRECTOR, "relay", "94", head[:12], "--repo", REPO)
-        moved = dated(ENDS_DATES[1])
-        amend = ["git", "commit", "-q", "--amend", "--no-edit", "--date", ENDS_DATES[1]]
-        self.s.run(amend, cwd=self.spec, env=moved)
-        self.s.run(["git", "push", "-q", "-f", "origin", f"spec/{ENDS}"], cwd=self.spec, env=moved)
-        new = self.s.git(self.spec, "rev-parse", "HEAD")
-        assert new != head, "the amend made no new head"
-        no = self.lane(SUPERVISOR, "merge", "94", head[:12])
-        both = f"relayed head {head[:12]}, new head {new[:12]}: nothing merged, PR #94 stays open"
-        said = f"PR #94 (spec PR {ENDS}): its head moved after the director's relay: {both}"
-        assert said in no.err, no.err
-        assert record_of(self.open)["head"] == head, record_of(self.open)
-        no = self.lane(SUPERVISOR, "merge", "94", new[:12])
-        relay = f"PR #94: the director's relay on record allows head {head[:12]}, the merge was "
-        assert f"{relay}given head {new[:12]} (" in no.err, no.err
-        assert "nothing merged, PR #94 stays open" in no.err, no.err
+def record_superseded(s: Scratch) -> None:
+    """issue-lifecycle#acceptance-spec-pr-record-superseded: gh1826-replaced's first run opens PR
+    #123 and refuses at validator (Spec Chat not yet linked), nothing merged; #123 closed, and PR
+    #124 opened for spec/gh1826-replaced by hand. Spec Chat linked, the command: #123's record
+    archived `(superseded by PR #124)`, #124 recorded, checked and merged, its routine run; only
+    #124 merged (no gh pr merge of #123). gh asked exactly the recorded calls."""
+    w = World(s, "ends")
+    order = ("newer-first", "close-b", "open-c", "newer")
+    play(s, [c for p in order for c in w.phases[p]])
+    t = w.spec("gh1826-replaced", linked=False)
+    first = t.spec_pr(want=1)
+    said = first.out.splitlines()[-1]
+    assert said.startswith("validator: refused: Spec Chat's validator "), first.out
+    s.run(["gh", "pr", "close", "123"], cwd=t.worktree)
+    create = ["gh", "pr", "create", "--base", "main", "--head", "spec/gh1826-replaced", "--title"]
+    s.run([*create, "spec: gh1826-replaced (again)", "--body", "Reopened by hand."], cwd=t.worktree)
+    t.link()
+    m = w.preload(t.director)
+    r = t.spec_pr()
+    to = t.records / "archive" / "gh1826-replaced-123.toml"
+    assert f"pr: ok archived PR #123's record to {to} (superseded by PR #124)\n" in r.out, r.out
+    assert t.record("archive/gh1826-replaced-123.toml")["reason"] == "superseded by PR #124"
+    head = s.git(t.worktree, "rev-parse", "HEAD")
+    assert f"merge: ok #124 merged at its head {head[:12]} as {m[:12]}, no merge ask\n" in r.out
+    assert [c for c in s.gh.log() if c.startswith("pr merge")] == [
+        f"pr merge 124 --merge --match-head-commit {head}"
+    ], s.gh.log()
+    ran_routine(t, r, 124, m)
+    assert [c for p in order for c in requests(w.phases[p])] == s.gh.log(), s.gh.log()
 
 
 if __name__ == "__main__":
-    main(relay_merge, tier_one_digest, end_states)
+    main(
+        merges_on_accept,
+        unaccepted,
+        run_twice,
+        digest,
+        check_refused,
+        record_closed,
+        record_superseded,
+    )

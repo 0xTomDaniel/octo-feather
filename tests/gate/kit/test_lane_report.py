@@ -11,6 +11,8 @@ from lane_report import (
     headline,
     memory,
     memory_unread,
+    overlay_report,
+    owner_queue,
     review_notes,
     skill_reach,
 )
@@ -20,7 +22,6 @@ Case = Callable[..., None]
 
 @pytest.mark.criterion(
     "comms#acceptance-report-lanes",
-    "comms#acceptance-report-owner-queue",
     "comms#acceptance-report-lane-numbers",
     "comms#acceptance-report-gate-time",
     "comms#acceptance-report-owner-caught",
@@ -30,6 +31,13 @@ Case = Callable[..., None]
 )
 def test_lane_report_expected(case: Case) -> None:
     case(expected)
+
+
+@pytest.mark.criterion(
+    "comms#acceptance-report-owner-queue", source="tests/gate/kit/lane_report.py"
+)
+def test_lane_report_owner_queue(case: Case) -> None:
+    case(owner_queue)
 
 
 def test_lane_report_gate_budget(case: Case) -> None:
@@ -61,3 +69,8 @@ def test_lane_report_memory(case: Case) -> None:
 @pytest.mark.criterion("comms#acceptance-report-memory", source="tests/gate/kit/lane_report.py")
 def test_lane_report_memory_unread(case: Case) -> None:
     case(memory_unread)
+
+
+@pytest.mark.criterion("roles#acceptance-overlay-report", source="tests/gate/kit/lane_report.py")
+def test_lane_report_overlay(case: Case) -> None:
+    case(overlay_report)

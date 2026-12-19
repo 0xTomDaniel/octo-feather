@@ -72,12 +72,8 @@ durable workflow artifacts.
 
 ## Spec PR
 
-- When: director, on the owner's `build <spec>` once `octo-feather-accepted`
-  exits 0 on it, before any lane code, in the spec's shaping branch's worktree.
-- How: run `octo-feather-spec-pr`; its `--help` owns its steps, flags, body
-  and refusals. On a refusal, do its fix, then rerun it.
-- The open PRs on the same spec it prints are your input for merge order; the
-  command never acts on them.
+- Who runs it, when and how: `octo-feather-spec-pr --help`. On a refusal, do
+  its fix, then rerun it.
 
 ## Wait For CI
 
@@ -99,10 +95,14 @@ GitHub every few seconds, and seven of them spent the account's hourly API limit
   through a repository-approved path.
 - Supervisor, once `octo-feather-lane merge-ask <N>` passes: run the
   `octo-feather-lane merge <N> <head>` it names next; the merge decides
-  whether it goes. On its refusal, send the director the section merge-ask
-  printed, exactly as printed, with `herdr-say --parent`; when the director
-  says it relayed the merge, run the same merge again.
-- Director, relaying a merge: from your own pane,
+  whether it goes. On its refusal waiting for the director's order, send the
+  director the section merge-ask printed, exactly as printed, with
+  `herdr-say --parent`; when the director says it relayed the merge, run the
+  same merge again. Waiting for the owner, send nothing up: the ask is in his
+  inbox; run the same merge again when his answer wakes you (spec
+  `#gates-merge-guard-owner`).
+- Director, relaying a merge that waits for your order, never a tier 3 one
+  (spec `#gates-tier-relay`): from your own pane,
   `octo-feather-lane relay <N> <the head the ask named> [--link <where the
   word is written>]`, then tell the supervisor with `herdr-say <its pane>`
   (what a relay is: spec `#gates-merge-guard`).

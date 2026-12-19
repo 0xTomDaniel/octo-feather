@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""build_main_spec.py DIR BUNDLE [SLUG]: a small spec accepted on a shaping branch off the default
-branch of 0xTomDaniel/octo-feather-realcase, with plain git: the second fixture of #1614's spec PR
-merge tests (tests/gate/kit/spec_pr_merge.py tier_one_digest) and their recording
+"""build_main_spec.py DIR BUNDLE [SLUG [EXTRA]]: a small spec accepted on a shaping branch off the
+default branch of 0xTomDaniel/octo-feather-realcase, with plain git: the fixture of #1826's spec PR
+merge tests (tests/gate/kit/spec_pr_merge.py) and their recording
 (evidence/gh1612-merge/record-spec-pr-merge). The digest lists only merges into the default
 branch, which the Spec Chat #25 shaped fixture (build_live_loop.py) never merges into.
 
@@ -10,8 +10,10 @@ PRs on it then (refs/pull/<n>/head, as GitHub serves them: the merge ask's merge
 them). DIR (made if missing;
 none of the below in it yet) gets: origin.git, a mirror clone of BUNDLE (its default branch main);
 director, its clone on main (the director's checkout); spec, a linked worktree of it on
-spec/<SLUG> (default gh1614-merge; #1615's spec PR end states take gh1615-ends) whose one commit
-adds docs/specs/<SLUG>/<SLUG>.spec.html (one criterion); xdg, a
+spec/<SLUG> (default gh1614-merge) whose one commit adds docs/specs/<SLUG>/<SLUG>.spec.html (one
+criterion, a page Spec Chat's validator passes: the starter spec's shape, templates/python) and
+the stylesheet it links, docs/specs/<SLUG>/.style/spec.css (the kit's copy), and EXTRA when given
+(a file a spec PR may not hold, one line); xdg, a
 Spec Chat state dir holding that page's review row at the commit and the review page's Accept
 of it (as tests/accepted.sh writes one). Git's identity t <t@example.com> and its dates fixed
 (every build the same commit). Prints `# S <commit>`. Writes nothing outside DIR.
@@ -26,14 +28,54 @@ from pathlib import Path
 
 SIDE = "hu" + "man"  # Spec Chat's owner side of a spool (scripts/octo-feather-accepted SPOOL_SIDE)
 SLUG = "gh1614-merge"
-TEXT = (
-    '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-    '<meta name="description" content="B">\n<meta property="og:type" content="article">\n'
-    '<meta property="og:title" content="B">\n<meta property="og:description" content="B">\n'
-    "<title>B</title>\n</head>\n<body>\n"
-    '<p data-acceptance-criterion data-anchor="acceptance-merged">Then the spec PR merges.</p>\n'
-    "</body>\n</html>\n"
-)
+TEXT = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="B">
+<meta property="og:type" content="article">
+<meta property="og:title" content="B">
+<meta property="og:description" content="B">
+<title>B - spec</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./.style/spec.css">
+</head>
+<body>
+<article class="spec" data-spec-version="1" data-spec-contract="shaped-sections-v1">
+
+<header data-anchor="header">
+<h1 data-anchor="title">B</h1>
+<p class="lede" data-anchor="context">A spec whose spec pull request merges on its Accept.</p>
+</header>
+
+<section data-spec-section="user-stories" data-anchor="user-stories" id="user-stories">
+<h2>User stories</h2>
+<p data-user-story data-user-facing="true" data-guided-journey="no" data-anchor="story-merged">As \
+an owner, I accept a spec and its pull request merges.</p>
+</section>
+
+<section data-spec-section="acceptance" data-anchor="acceptance" id="acceptance">
+<h2>Acceptance criteria</h2>
+<p data-acceptance-criterion data-anchor="acceptance-merged" data-story="story-merged"><span \
+data-acceptance-scenario>Given an accepted spec, When its spec pull request command runs,</span> \
+<span data-acceptance-observable>Then the spec pull request merges.</span></p>
+</section>
+
+<section data-spec-section="modular-boundaries" data-anchor="modular-boundaries" \
+id="modular-boundaries">
+<h2>Modular boundaries</h2>
+<p data-modular-boundary data-anchor="boundary-spec"><span data-boundary-responsibility>The spec \
+owns its criteria.</span> <span data-boundary-seam>Caller-facing seam: the spec pull \
+request.</span> <span data-boundary-dependency>Dependency direction: self-contained.</span> <span \
+data-boundary-scope>Observable scope: the merged pull request.</span></p>
+</section>
+
+</article>
+</body>
+</html>
+"""
+CSS = Path(__file__).resolve().parents[3] / "docs" / "specs" / ".style" / "spec.css"
 ENV = {
     **os.environ,
     **{
@@ -58,8 +100,9 @@ def git(cwd: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-def main(root: Path, bundle: Path, slug: str = SLUG) -> None:
+def main(root: Path, bundle: Path, slug: str = SLUG, extra: str = "") -> None:
     spec_page = f"docs/specs/{slug}/{slug}.spec.html"  # own dir: status check reads only it
+    css = f"docs/specs/{slug}/.style/spec.css"
     root.mkdir(parents=True, exist_ok=True)
     root = root.resolve()
     origin, d, w = root / "origin.git", root / "director", root / "spec"
@@ -69,7 +112,13 @@ def main(root: Path, bundle: Path, slug: str = SLUG) -> None:
     git(d, "worktree", "add", "-q", "-b", f"spec/{slug}", str(w), "main")
     (w / spec_page).parent.mkdir(parents=True, exist_ok=True)
     (w / spec_page).write_text(TEXT)
-    git(w, "add", spec_page)
+    (w / css).parent.mkdir()
+    (w / css).write_bytes(CSS.read_bytes())
+    git(w, "add", spec_page, css)
+    if extra:
+        (w / extra).parent.mkdir(parents=True, exist_ok=True)
+        (w / extra).write_text("print('a lane builds this')\n")
+        git(w, "add", extra)
     git(w, "commit", "-q", "-m", f"spec: {slug}", "-m", "Owners: none")
     s = git(w, "rev-parse", "HEAD")
     reg = root / "xdg" / "spec-chat" / "hosting" / "default"
@@ -94,6 +143,6 @@ def main(root: Path, bundle: Path, slug: str = SLUG) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (3, 4) or sys.argv[1].startswith("-"):
+    if len(sys.argv) not in (3, 4, 5) or sys.argv[1].startswith("-"):
         sys.exit(__doc__)
     main(Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:])

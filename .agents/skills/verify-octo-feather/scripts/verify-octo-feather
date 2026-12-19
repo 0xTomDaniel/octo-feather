@@ -19,6 +19,7 @@ import html.parser
 import http.client
 import importlib.machinery
 import importlib.util
+import itertools
 import json
 import math
 import os
@@ -46,9 +47,10 @@ import tomllib
 ME = "verify-octo-feather"
 FEATURES = ("new-repo", "install-check", "contract", "evidence", "lane-archive", "director-reflection", "correction-lane", "correction-intake", "factory-report", "role-launch", "skill-loading", "shape", "qc-capture", "qc-browser", "qc-sandbox", "qc-sandbox-cost", "qc-advisory", "qc-fallback", "qc-insufficient", "qc-eval-verdict", "qc-stale", "spec-revision-init", "status-merge", "gate-tiers", "kit-hook", "merge-ask-proof", "merge-tiers", "review-follow-up", "review-precondition", "review-escape", "pilot-pr", "template-tiers", "one-execution", "one-execution-incomplete", "capture-any-runner", "qc-reprove", "starter-acceptance", "template-edge", "qa-runs", "qa-baseline", "qa-analyst", "qa-evidence", "qa-review", "qa-history", "run-slots", "queued-completion",
             "parent-resumed", "result-file", "result-missing", "lane-start", "director-relaunch", "spec-pr",
+            "role-overlay",
             "spec-pr-merge", "lane-promote", "prototype-restart", "prototype-spike", "prototype-freeze", "prototype-state",
             "prototype-compare", "prototype-call", "scratch-roots", "inbox-question", "inbox-merge-ask", "inbox-review",
-            "inbox-notice", "inbox-stale", "inbox-words", "inbox-ruling")
+            "inbox-notice", "inbox-call", "inbox-stale", "inbox-words", "inbox-ruling")
 SCRIPT_DIR = Path(os.path.realpath(os.path.dirname(os.path.abspath(__file__))))
 REPO = Path(os.path.realpath(SCRIPT_DIR / "../../../.."))
 CONTRACT = REPO / "qc.toml"
@@ -1298,6 +1300,58 @@ def drive_role_launch(f: Feature) -> None:
     f.check("identity-applied", lambda c: c.code == 0 and sorted(x for x in c.out.splitlines() if x.startswith("GIT_")) == sorted(ident))
     f.env = {}
     say(f"role-launch evidence: {f.d}")
+
+
+def drive_role_overlay(f: Feature) -> None:
+    """A box's role overlay (roles spec #role-overlay) through pi-role, offline, no model turn: a launch merging it and
+    saying it, `pi-role --show` printing the merged role file, that print launched as a role file. features/role-overlay.md."""
+    sc = RUN_DIR / "scratch" / "role-overlay"
+    shutil.rmtree(sc, ignore_errors=True)
+    role_file = Path(f.s.repo) / "agents" / "implementer.md"
+    committed = role_file.read_text()
+    split = re.compile(r"---\n.*?\n---\n", re.DOTALL)  # a role file's frontmatter, as pi-role's parse splits it
+    head = split.match(committed)
+    if head is None:
+        die(f"{role_file} has no frontmatter")
+    body = committed[head.end():]
+    fm = dict(re.findall(r"(?m)^(model|thinking): *(\S+)$", head.group()))
+    thinking = "high" if fm["thinking"] != "high" else "low"  # a level Pi knows, not the role file's
+    ov = sc / "config" / "octo-feather" / "agents" / "implementer.md"
+    ov.parent.mkdir(parents=True)
+    ov.write_text(f"---\n# verify-octo-feather role-overlay drive\nthinking: {thinking}\n---\n")
+    base = {"XDG_CACHE_HOME": str(sc / "cache")}
+    names = re.compile(rf"thinking {thinking} from role overlay {re.escape(str(ov))} ")
+
+    def at(c: Case, key: str) -> str:
+        a: list[str] = c.j["args"]
+        return a[a.index(key) + 1]
+
+    f.env = {**base, "XDG_CONFIG_HOME": str(sc / "config")}
+    f.run("applies", "pi-role", "--json", str(role_file))
+    f.check("applies", lambda c: c.code == 0 and at(c, "--thinking") == thinking and at(c, "--model") == fm["model"]
+            and names.search(c.err) is not None)
+    f.run("show", "pi-role", "--show", "implementer")
+    f.obs("show", "role-file", committed)
+    f.check("show", lambda c: c.code == 0 and names.search(c.err) is not None and "overlay" not in c.out
+            and re.search(rf"(?m)^thinking: {thinking}$", c.out) is not None
+            and re.search(rf"(?m)^model: {re.escape(fm['model'])}$", c.out) is not None
+            and (m := split.match(c.out)) is not None and c.out[m.end():] == body)
+    # The print is itself a role file: in a scratch kit's agents/ (the rest links to this kit), launched with no overlay.
+    kit2 = sc / "shown"
+    (kit2 / "agents").mkdir(parents=True)
+    for name in (".agents", "extensions", "web-mcp.json"):
+        (kit2 / name).symlink_to(Path(f.s.repo) / name)
+    (kit2 / "agents" / "implementer.md").write_text((f.d / "show.stdout").read_text())
+    f.env = {**base, "XDG_CONFIG_HOME": str(sc / "none")}
+    f.run("show-parses", "pi-role", "--json", str(kit2 / "agents" / "implementer.md"))
+    f.check("show-parses", lambda c: c.code == 0 and at(c, "--thinking") == thinking and at(c, "--model") == fm["model"]
+            and Path(at(c, "--append-system-prompt")).read_text() == body.strip() + "\n"
+            and c.err == "")
+    # No overlay on the box: the role file itself, nothing said.
+    f.run("show-none", "pi-role", "--show", "implementer")
+    f.check("show-none", lambda c: c.code == 0 and c.out == committed and c.err == "")
+    f.env = {}
+    say(f"role-overlay evidence: {f.d}")
 
 
 def drive_skill_loading(f: Feature) -> None:
@@ -3572,7 +3626,6 @@ REALCASE = "0xTomDaniel/octo-feather-realcase"
 TIER_CASES: tuple[tuple[str, str, str, str, tuple[str, ...], int, int, tuple[str, ...], str], ...] = (
     ("tier-one", "merge-tier-1257", "tier_one", "gh1255-1257-tier", ("1", "--status", "docs/specs/demo.status.json"), 0, 1,
      (), "nobody"),
-    ("tier-spec-pr", "merge-tier-1257", "spec_pr", "gh1255-1257-tier", ("2",), 0, 1, (), "nobody"),
     ("tier-failed", "merge-tier-1257", "tier_failed", "gh1255-1257-tier", ("1", "--status", "docs/specs/demo.status.json"),
      0, 3, ("- failed criterion demo#acceptance-c: ",), "the owner"),
     ("tier-order-waits", "merge-tier-1257", "order_waits", "gh1255-1257-tier",
@@ -3780,6 +3833,48 @@ def drive_merge_tiers(f: Feature) -> None:
         f.pre = []
         f.obs(name, "gh-merges", "".join(x + "\n" for x in (store / "log").read_text().splitlines() if x.startswith("pr merge")))
 
+    def raised(st: Path, head: str, lane: str = "gh1255-1266-owner", pr: int = 36, issue: int = 32) -> str:
+        """LANE's tier 3 merge ask for its PR at HEAD (parent ISSUE), open in the owner's inbox: its `raised` line as
+        merge-ask records it (scripts/inbox.py raise_merge). The ask's id."""
+        aid, at = f"{lane}-1", "2026-11-24T00:00:00Z"
+        fields = {"kind": "approval", "from": {"factory": REALCASE, "waits": lane},
+                  "blocks": [lane], "valid_for": {"pr": pr, "head": head, "repo": REALCASE},
+                  "title": f"merge PR #{pr}: g", "why": ["failed criterion demo#acceptance-c"],
+                  "evidence": [f"https://github.com/{REALCASE}/pull/{pr}"],
+                  "expected": {"choices": ["merge", "send back", "more info"]}, "raised_at": at}
+        line = {"at": at, "kind": "gate", "gate": "merge", "ask": aid, "event": "raised", "answer": "", "by": "kit",
+                "fields": fields, "effects": {"tracker": "github-issues", "issue": str(issue), "repo": REALCASE}}
+        (st / "lanes" / f"{lane}.handoffs.jsonl").write_text(json.dumps(line) + "\n")
+        return aid
+
+    def answered(st: Path, head: str, lane: str = "gh1255-1266-owner", pr: int = 36, issue: int = 32) -> str:
+        """The ask `raised` records for HEAD answered merge, its `answered` line as `octo-feather-inbox answer` writes
+        it (scripts/inbox.py _record) given as input, no forge call: for a case whose subject is what merge makes of
+        an answer on record at a head the PR no longer has (the inbox withdraws an ask whose head moved, so no real
+        answer there can be recorded); its comment link the issue's (merge reads no link). The ask's id."""
+        aid = raised(st, head, lane, pr, issue)
+        line = {"at": "2026-11-24T00:01:00Z", "kind": "gate", "gate": "merge", "ask": aid, "event": "answered",
+                "answer": "merge", "by": "owner", "via": "terminal", "how": "picked", "pr": pr, "head": head,
+                "comment": f"https://github.com/{REALCASE}/issues/{issue}"}
+        with (st / "lanes" / f"{lane}.handoffs.jsonl").open("a") as log:
+            log.write(json.dumps(line) + "\n")
+        return aid
+
+    def answer(name: str, st: Path, env: dict[str, str], head: str) -> str:
+        """Lane gh1255-1266-owner's ask for #36 at HEAD answered merge by the owner in his terminal, case NAME (the real
+        `octo-feather-inbox answer <ask> merge`, no agent variable), gh answering only that answer's real recordings
+        (merge-guard-1266.json, group answer: PR #36's head read, the comment on #32), the clock at their minute
+        (tests/gate/kit/lane_merge_guard.py ANSWER_AT). The ask's id; the next tape follows."""
+        aid = raised(st, head)
+        tape("merge-guard-1266", "answer")
+        clock = {"PYTHONPATH": str(rec.parent / "clock"), "TESTKIT_NOW": "2026-12-17T19:42:00Z", "TESTKIT_NOW_FROZEN": "1"}
+        f.env, f.pre = env | clock, ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]  # the owner's terminal
+        f.run(name, "octo-feather-inbox", "answer", aid, "merge")
+        f.pre = []
+        f.check(name, lambda c: c.code == 0 and c.out.startswith(f"inbox: answer to {aid} recorded: merge")
+                and "comment: https://github.com/0xTomDaniel/octo-feather-realcase/issues/32#issuecomment-" in c.out)
+        return aid
+
     def relays(st: Path) -> str:
         log = st / "director.handoffs.jsonl"
         return "".join(ln + "\n" for ln in (log.read_text().splitlines() if log.is_file() else []) if '"relay"' in ln)
@@ -3794,19 +3889,28 @@ def drive_merge_tiers(f: Feature) -> None:
 
     r36, b0 = "d44992873d6361b0a58179e352005b908edef91e", "f0885dccda3fd182fdd221122e8659b0b8106d1c"
     wt, st, env = world("owner", "owner", 36, 32, r36, b0)
+    asked = raised(st, r36)  # its merge ask in the owner's inbox, unanswered
     tape("merge-guard-1266", "owner")
     lane_cmd("merge-owner", wt, env, sup, "merge", "36", r36, "--repo", REALCASE)
-    f.check("merge-owner", lambda c: stays_open(c, 36) and "its merge waits for the owner, and no relay of its merge is "
-            "on record" in c.err and "(Tier: 3; - failed criterion demo#acceptance-c: " in c.err)
+    no_answer = "its merge waits for the owner, and no answer merge of the owner's is on record for it"
+    f.check("merge-owner", lambda c: stays_open(c, 36) and no_answer in c.err
+            and "(Tier: 3; - failed criterion demo#acceptance-c: " in c.err)
     (store / "log").write_text("")
     lane_cmd("relay-not-director", wt, env, sup, "relay", "36", r36)
     f.obs("relay-not-director", "relays", relays(st))
     f.obs("relay-not-director", "gh-calls", (store / "log").read_text())
     f.check("relay-not-director", lambda c: c.code == 1 and "only the director relays a merge" in c.err
             and "nothing recorded" in c.err and c.o["relays"] == "" and c.o["gh-calls"] == "")
+    # A director's relay of that head on record stands in for no owner's answer (#1787).
+    lane_cmd("relay-owner-tier3", wt, env, director, "relay", "36", r36)
+    f.obs("relay-owner-tier3", "relays", relays(st))
+    f.check("relay-owner-tier3", lambda c: c.code == 0 and len(c.o["relays"].splitlines()) == 1)
     tape("merge-guard-1266", "owner")
     lane_cmd("merge-owner-after", wt, env, sup, "merge", "36", r36, "--repo", REALCASE)
-    f.check("merge-owner-after", lambda c: stays_open(c, 36) and "its merge waits for the owner" in c.err)
+    # The ask still open: the inbox's record of it, its `raised` line alone (no answer, nothing withdrawn).
+    f.obs("merge-owner-after", "ask-events", "".join(f"{x['event']}\n" for x in map(
+        json.loads, (st / "lanes" / "gh1255-1266-owner.handoffs.jsonl").read_text().splitlines()) if x["ask"] == asked))
+    f.check("merge-owner-after", lambda c: stays_open(c, 36) and no_answer in c.err and c.o["ask-events"] == "raised\n")
 
     wt, st, env = world("order", "order", 34, 31, "9bc1520502a9731ef9d417cceb64110c16e55893", b0)
     tape("merge-guard-1266", "order")
@@ -3841,12 +3945,13 @@ def drive_merge_tiers(f: Feature) -> None:
 
     fix, b2 = "7f7e09c5147b71f4e26d7f18c9fd1a901ffcb208", "a2bea8864634735a84ac298c75a3a500cc90fc17"
     wt, st, env = world("head", "owner", 36, 32, fix, b2)
+    aid = answered(st, r36)  # the owner's answer at R on record, the fix pushed after it
     tape("merge-guard-1266", "head")
     lane_cmd("relay-head", wt, env, director, "relay", "36", r36)
     f.check("relay-head", lambda c: c.code == 0 and c.out.startswith(f"relayed: PR #36 at head {r36[:12]} "))
     lane_cmd("merge-head", wt, env, sup, "merge", "36", fix, "--repo", REALCASE)
-    f.check("merge-head", lambda c: stays_open(c, 36) and f"the director's relay on record allows head {r36[:12]}, the merge "
-            f"was given head {fix[:12]}" in c.err)
+    f.check("merge-head", lambda c: stays_open(c, 36) and f"the owner's answer merge (ask {aid}) on record allows head "
+            f"{r36[:12]}, the merge was given head {fix[:12]}" in c.err)
     # The relay's carry proof (#1416), each on the same recorded read as merge's: refused past a fix commit, then the
     # owner's word on it recorded with its link.
     tape("merge-guard-1266", "head")
@@ -3863,13 +3968,25 @@ def drive_merge_tiers(f: Feature) -> None:
             and json.loads(c.o["relays"].splitlines()[-1]).get("owner") == said)
 
     m2 = "16dc9236b3d097aa39d0c67b437855adcb9c84cb"
+    # The owner's answer at the PR's head, given with the real `octo-feather-inbox answer` on its recordings, no relay on
+    # record: merged there on it (#1787; the carry run's recording, PR #36 at M2).
+    wt, st, env = world("answer", "owner", 36, 32, m2, b2)
+    aid = answer("answer-merge", st, env, m2)
+    tape("merge-guard-1266", "carry")
+    lane_cmd("merge-owner-answer", wt, env, sup, "merge", "36", m2, "--repo", REALCASE)
+    f.obs("merge-owner-answer", "relays", relays(st))
+    f.check("merge-owner-answer", lambda c: went(c, 36, m2, "owner") and c.o["relays"] == "" and any(
+        x.startswith(f"allowed: PR #36 at {m2[:12]} on the owner's answer merge (ask {aid}) of that head, its merge ask "
+                     "(Tier: 3; ") for x in c.err.splitlines()))
+
     wt, st, env = world("carry", "owner", 36, 32, m2, b2)
+    aid = answered(st, fix)  # the owner's answer at the fix on record, M2 merged after it
     tape("merge-guard-1266", "carry")
     lane_cmd("relay-carry", wt, env, director, "relay", "36", fix)
     f.check("relay-carry", lambda c: c.code == 0 and c.out.startswith(f"relayed: PR #36 at head {fix[:12]} "))
     lane_cmd("merge-carry", wt, env, sup, "merge", "36", m2, "--repo", REALCASE)
     f.check("merge-carry", lambda c: went(c, 36, m2, "owner") and any(
-        x.startswith(f"relay carried: the director's relay of PR #36 at {fix[:12]} carries to {m2[:12]}: ")
+        x.startswith(f"owner carried: the owner's answer merge (ask {aid}) of PR #36 at {fix[:12]} carries to {m2[:12]}: ")
         and f"clean merge of main {m2[:12]}: lane hunks identical" in x for x in c.out.splitlines()))
     tape("merge-guard-1266", "carry")
     lane_cmd("relay-carried", wt, env, director, "relay", "36", m2, "--approved", fix, "--repo", REALCASE)
@@ -3877,94 +3994,152 @@ def drive_merge_tiers(f: Feature) -> None:
     f.check("relay-carried", lambda c: c.code == 0 and f"approved head: {fix[:12]} (--approved), carried: " in c.out
             and f"clean merge of main {m2[:12]}: lane hunks identical" in json.loads(c.o["relays"].splitlines()[-1])["proof"])
 
-    qc_status_cases(f, sc, rec, base, store, lane_cmd, relays)
+    qc_status_cases(f, sc, rec, base, store, lane_cmd, answered)
     digest_cases(f, sc, rec, base, store, git, lane_cmd)
     f.env, f.pre = {}, []
     say(f"merge-tiers evidence: {f.d}")
 
 
 def qc_status_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store: Path,  # noqa: PLR0913, PLR0917
-                    lane_cmd: Callable[..., None], relays: Callable[[Path], str]) -> None:
-    """The relay's carry across qc's status-only commits (#1466, issue-lifecycle#acceptance-merge-guard-qc-status) on
-    the realcase's scratch PR #63 as recorded (tests/gate/kit/lane_relay_qc_status.py's world, its docstring): the
-    lane's commits rebuilt byte for byte, so each head is the recorded one, the director relaying at each later head
-    naming the approved head H, gh's tape the recording's group for that head (relay-qc-status-1466.json)."""
-    status, repo = "docs/specs/demo.status.json", "0xTomDaniel/octo-feather-realcase"
-    w = sc / "world-qc-status"
-    r, st = w / "repo", w / "state" / "octo-feather"
+                    lane_cmd: Callable[..., None], answered: Callable[..., str]) -> None:
+    """The owner's answer carried across qc's status-only commits (#1466, #1790,
+    issue-lifecycle#acceptance-merge-guard-qc-status) by `merge` on the realcase's scratch PR #101 as recorded
+    (tests/gate/kit/lane_relay_qc_status.py's world, its docstring): the lane's commits rebuilt byte for byte, so each
+    head is the recorded one, origin the recording's bundle (GitHub's merge commit), the owner's answer merge at H, qc's
+    status commit, on record; the supervisor merging at each later head, gh's tape the recording's group for that head
+    (owner-qc-status-1466.json)."""
+    status, repo, pr, lane = "docs/specs/demo.status.json", "0xTomDaniel/octo-feather-realcase", 101, "gh1466"
     genv = base | {f"GIT_{who}_DATE": "2026-12-04T00:00:00Z" for who in ("AUTHOR", "COMMITTER")}
-
-    def git(*args: str) -> str:
-        return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True,
-                              env=case_env(genv)).stdout.strip()
+    tapes = json.loads((rec / "owner-qc-status-1466.json").read_text())
+    hh_of: dict[str, str] = {}  # the current world's commits
 
     def spec_status(s: str) -> str:
         return ('{"spec": "demo.spec.html", "accepted_commit": "0123abc", "criteria": {"acceptance-a": '
                 f'{{"status": "{s}", "pr": null}}}}}}\n')
 
-    def commit(msg: str, files: dict[str, str]) -> str:
-        for rel, text in files.items():
-            (r / rel).parent.mkdir(parents=True, exist_ok=True)
-            (r / rel).write_text(text)
-        git("add", "-A")
-        git("commit", "-q", "-m", msg)
-        return git("rev-parse", "HEAD")
-
-    def more(rel: str, text: str) -> str:
-        return (r / rel).read_text() + text
-
     def qc_line(judged: str) -> str:
         return f"qc: built acceptance-a (judged {judged[:12]})"
 
-    subprocess.run(["git", "init", "-q", "-b", "gh1458-1466-base", str(r)], check=True, capture_output=True)
-    app = "".join(f"{i}\n" for i in range(1, 21))
-    commit("base", {"app.py": app, "notes.txt": "notes\n", status: spec_status("planned")})
-    b = git("rev-parse", "HEAD")
-    b2 = commit("main: notes", {"notes.txt": more("notes.txt", "main\n")})
-    git("checkout", "-q", "-b", "gh1458-1466-lane", b)
-    j = commit("feat: x", {"app.py": "one\n" + app.split("\n", 1)[1]})
-    h = commit(qc_line(j), {status: spec_status("built")})
-    git("merge", "-q", "--no-ff", "-m", "Merge gh1458-1466-base into the lane", b2)
-    m = git("rev-parse", "HEAD")
-    q = commit(qc_line(m), {status: more(status, "\n")})
-    s = commit("chore: tidy status", {status: more(status, "\n")})
-    git("checkout", "-q", "--detach", q)
-    x = commit(qc_line(q), {status: more(status, "\n"), "app.py": more("app.py", "x\n")})
-    git("update-ref", "refs/remotes/origin/gh1458-1466-base", b2)
-    (st / "lanes").mkdir(parents=True)
-    (st / "lanes" / "gh1466.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{repo}"\nissue = "gh1466"\n'
-                                             'pr = 63\ngoal = "g"\nstarted_at = "2026-12-04T00:00:00Z"\n')
-    (st / "director.toml").write_text('pane = "zd1:p1"\n')
-    (w / "herdr").mkdir()
-    (w / "herdr" / "agents.json").write_text("{}")
-    env = base | {"XDG_STATE_HOME": str(w / "state"), "OCTO_FEATHER_QC_DIR": str(w / "qc"), "FAKE_HERDR": str(w / "herdr")}
-    tapes = json.loads((rec / "relay-qc-status-1466.json").read_text())
-    hh, mm, qq = h[:12], m[:12], q[:12]
-    for name, key, head in (("relay-qc-carried", "q", q), ("relay-qc-other-message", "s", s),
-                            ("relay-qc-other-path", "x", x)):
-        git("checkout", "-q", "--detach", head)
+    def world(key: str, n: int, branch: str, base_branch: str) -> tuple[Path, Path, dict[str, str], dict[str, str]]:
+        """A fresh world for lane gh1466's PR N on BRANCH into BASE_BRANCH: (the lane worktree, the state dir, the
+        env, {name: sha})."""
+        w = sc / f"world-qc-{key}"
+        r, wt, st = w / "repo", w / "wt", w / "state" / "octo-feather"
+
+        def git(*args: str) -> str:
+            return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True,
+                                  env=case_env(genv)).stdout.strip()
+
+        def commit(msg: str, files: dict[str, str]) -> str:
+            for rel, text in files.items():
+                (r / rel).parent.mkdir(parents=True, exist_ok=True)
+                (r / rel).write_text(text)
+            git("add", "-A")
+            git("commit", "-q", "-m", msg)
+            return git("rev-parse", "HEAD")
+
+        def more(rel: str, text: str) -> str:
+            return (r / rel).read_text() + text
+
+        subprocess.run(["git", "init", "-q", "-b", "gh1458-1466-base", str(r)], check=True, capture_output=True)
+        app = "".join(f"{i}\n" for i in range(1, 21))
+        h = {"b": commit("base", {"app.py": app, "notes.txt": "notes\n", status: spec_status("planned")})}
+        h["b2"] = commit("main: notes", {"notes.txt": more("notes.txt", "main\n")})
+        git("checkout", "-q", "-b", "gh1458-1466-lane", h["b"])
+        h["j"] = commit("feat: x", {"app.py": "one\n" + app.split("\n", 1)[1]})
+        h["h"] = commit(qc_line(h["j"]), {status: spec_status("built")})
+        git("merge", "-q", "--no-ff", "-m", "Merge gh1458-1466-base into the lane", h["b2"])
+        h["m"] = git("rev-parse", "HEAD")
+        h["q"] = commit(qc_line(h["m"]), {status: more(status, "\n")})
+        h["s"] = commit("chore: tidy status", {status: more(status, "\n")})
+        git("checkout", "-q", "--detach", h["q"])
+        h["x"] = commit(qc_line(h["q"]), {status: more(status, "\n"), "app.py": more("app.py", "x\n")})
+        git("checkout", "-q", "--detach", h["q"])
+        h["f"] = commit("fix: app's last line", {"app.py": more("app.py", "fixed\n")})
+        h["fq"] = commit(qc_line(h["f"]), {status: spec_status("built").replace("null", "110")})
+        git("remote", "add", "origin", str(rec / "owner-qc-status-1466.bundle"))
+        git("fetch", "-q", "origin")
+        git("update-ref", f"refs/heads/{base_branch}", h["b2"])
+        git("update-ref", f"refs/remotes/origin/{base_branch}", h["b2"])
+        git("checkout", "-q", base_branch)
+        git("worktree", "add", "-q", "-B", branch, str(wt), h["h"])
+        (st / "lanes").mkdir(parents=True)
+        (st / "lanes" / f"{lane}.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{repo}"\nissue = "gh100"\n'
+                                                 f'pr = {n}\ngoal = "g"\nstarted_at = "2026-12-04T00:00:00Z"\n')
+        (st / "director.toml").write_text('pane = "zd1:p1"\n')
+        (w / "herdr").mkdir()
+        (w / "herdr" / "agents.json").write_text(json.dumps({"zs1:p1": {
+            "name": lane, "pane_id": "zs1:p1", "workspace_id": "zs1", "tab_id": "zs1:t1", "agent_status": "idle",
+            "ready_at": 0}}))
+        ki = w / "kit"
+        for argv in (["git", "init", "-q", "-b", "main", str(ki)],
+                     ["git", "-C", str(ki), "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather.git"],
+                     ["git", "-C", str(ki), "commit", "-q", "--allow-empty", "-m", "kit"]):
+            subprocess.run(argv, check=True, capture_output=True, env=case_env(genv))
+        env = genv | {"XDG_STATE_HOME": str(w / "state"), "OCTO_FEATHER_QC_DIR": str(w / "qc"),
+                      "OCTO_FEATHER_KIT_INSTALL": str(ki), "FAKE_HERDR": str(w / "herdr"),
+                      "OCTO_FEATHER_CI_INTERVAL": "0"}
+        return wt, st, env, h
+
+    def merge(name: str, wt: Path, env: dict[str, str], key: str, n: int = pr,  # noqa: PLR0913, PLR0917  the case's facts
+              branch: str = "gh1458-1466-lane") -> None:
+        head = hh_of[key]
+        subprocess.run(["git", "-C", str(wt), "checkout", "-q", "-B", branch, head], check=True, capture_output=True)
+        subprocess.run([f.s.kit, "octo-feather-gate", "record", "--reason", "lane final head", "--seconds", "1"],
+                       cwd=wt, env=case_env(env), check=True, capture_output=True)
         (store / "tape.json").write_text(json.dumps(tapes[key]))
         (store / "log").write_text("")
-        lane_cmd(name, r, env, "zd1:p1", "relay", "63", head, "--approved", h)
-        f.obs(name, "relays", relays(st))
-        f.obs(name, "gh-calls", (store / "log").read_text())
+        lane_cmd(name, wt, env, "zs1:p1", "merge", str(n), head, "--repo", repo)
         # The rebuilt head is the recorded one: the tape's PR read answers that head.
         f.obs(name, "tape-head", "".join(json.loads(t["out"])["headRefOid"] + "\n" for t in tapes[key]
-                                         if t["request"].startswith("pr view ")))
+                                         if t["request"].startswith("pr view ") and "state,headRefOid -R" in t["request"]))
         f.obs(name, "head", head + "\n")
-    f.obs("relay-qc-carried", "heads", f"H {h}\nM {m}\nQ {q}\nS {s}\nX {x}\n")
-    f.check("relay-qc-carried", lambda c: c.o["tape-head"] == c.o["head"] and c.code == 0 and any(
-        ln.startswith(f"approved head: {hh} (--approved), carried: {hh} to {qq}: ")
-        and f"qc status commits {qq} change only {status}" in ln and f"clean merge of main {mm}: lane hunks identical" in ln
-        for ln in c.out.splitlines()) and [(y["head"], y["approved"]) for y in map(json.loads, c.o["relays"].splitlines())]
-        == [(q, h)] and f"qc status commits {qq} " in json.loads(c.o["relays"])["proof"]
-        and f"clean merge of main {mm}" in json.loads(c.o["relays"])["proof"])
-    for name, bad, subject, why in (("relay-qc-other-message", s, "chore: tidy status", ""),
-                                    ("relay-qc-other-path", x, qc_line(q), "changes app.py, not only the status file")):
-        f.check(name, lambda c, b=bad[:12], sub=subject, y=why: c.o["tape-head"] == c.o["head"] and c.code == 1
-                and f"PR #63 at {b}: the approval of {hh} (--approved) does not carry" in c.err
-                and f"commit {b} {sub!r} after the relayed head {hh}" in c.err and f"  {b} commit {sub!r}: " in c.err
-                and y in c.err and len(c.o["relays"].splitlines()) == 1)
+
+    def refused(c: Case, aid: str, h: str, at: str, commit: str, subject: str, n: int = pr) -> bool:  # noqa: PLR0913, PLR0917
+        """Refused at AT naming COMMIT (SUBJECT) after H, PR N left open; the ask at AT raised only when PR N's
+        merge ask check passes there (PR #110's), else none, naming the check's gaps."""
+        raised = (f"inbox: merge ask {lane}-2 (PR #{n} at {at[:12]}) is in the owner's inbox" in c.err if n != pr
+                  else f"inbox: no ask raised in the owner's inbox: the merge ask at {at[:12]} fails (" in c.err
+                  and "inbox: merge ask " not in c.err)
+        return (c.o["tape-head"] == c.o["head"] and c.code == 1 and c.o["gh-merges"] == "" and raised
+                and f"the owner's answer merge (ask {aid}) on record allows head {h[:12]}, the merge was given head "
+                f"{at[:12]}" in c.err and f"commit {commit[:12]} {subject!r} after the approved head {h[:12]}" in c.err
+                and f"nothing merged, PR #{n} stays open; its merge waits for the owner" in c.err)
+
+    # The demo's refusal: a fix commit F after Q, then qc's status commit FQ, on PR #110 whose merge ask passes in
+    # full there: the ask then at FQ in the owner's inbox.
+    wt, st, env, h = world("fix", 110, "gh1458-1466-lane-f", "gh1458-1466-base-f")
+    hh_of.update(h)
+    aid = answered(st, h["h"], lane, 110, 100)
+    merge("qc-fix-refused", wt, env, "fq", 110, "gh1458-1466-lane-f")
+    f.check("qc-fix-refused", lambda c: refused(c, aid, h["h"], h["fq"], h["f"], "fix: app's last line", 110))
+    f.env, f.pre = env, []
+    f.run("qc-fix-listed", "octo-feather-inbox", "list")
+    f.check("qc-fix-listed", lambda c: c.code == 0 and len([x for x in c.out.splitlines() if x.startswith(f"{lane}-2 ")])
+            == 1 and "head moved" not in c.out and "head not checked" not in c.out)
+    # show reads the PR's head first (scripts/inbox.py, _holds): the list's recorded read once more, PR #110 at FQ
+    t = json.loads((store / "tape.json").read_text())
+    (store / "tape.json").write_text(json.dumps(t + [x for x in t if x["request"].startswith("pr view 110 --json headRefOid ")][:1]))
+    f.run("qc-fix-shown", "octo-feather-inbox", "show", f"{lane}-2")
+    f.check("qc-fix-shown", lambda c: c.code == 0 and c.out.splitlines()[0] == f"ask {lane}-2: approval, open"
+            and f"asked about: PR #110 at head {h['fq']} ({repo})" in c.out)
+
+    wt, st, env, h = world("status", pr, "gh1458-1466-lane", "gh1458-1466-base")
+    hh_of.update(h)
+    aid = answered(st, h["h"], lane, pr, 100)
+    for name, key, subject, why in (("qc-other-message", "s", "chore: tidy status", ""),
+                                    ("qc-other-path", "x", qc_line(h["q"]), "changes app.py, not only the status file")):
+        merge(name, wt, env, key)
+        f.check(name, lambda c, k=key, sub=subject, y=why: refused(c, aid, h["h"], h[k], h[k], sub) and y in c.err)
+    merge("qc-carried", wt, env, "q")
+    f.obs("qc-carried", "heads", "".join(f"{k.upper()} {h[k]}\n" for k in ("h", "m", "q", "s", "x", "f")))
+    hh, mm, qq = h["h"][:12], h["m"][:12], h["q"][:12]
+    f.check("qc-carried", lambda c: c.o["tape-head"] == c.o["head"] and c.code == 0
+            and c.o["gh-merges"] == f"pr merge {pr} --merge --match-head-commit {h['q']} -R {repo}\n"
+            and f"merged: PR #{pr} at head {qq} (lane {lane})" in c.out.splitlines() and any(
+                ln.startswith(f"owner carried: the owner's answer merge (ask {aid}) of PR #{pr} at {hh} carries to {qq}: ")
+                and f"qc status commits {qq} change only {status}" in ln
+                and f"clean merge of main {mm}: lane hunks identical" in ln for ln in c.out.splitlines()))
 
 
 def digest_cases(f: Feature, sc: Path, rec: Path, base: dict[str, str], store: Path,  # noqa: PLR0913, PLR0917
@@ -5317,12 +5492,21 @@ def drive_inbox_question(f: Feature) -> None:
     say(f"inbox-question evidence: {f.d}")
 
 
+def repo_view(rec: Path) -> list[dict[str, object]]:
+    """Real gh's answer to `gh repo view --json nameWithOwner` in a clone of the realcase (rec/lane-start-realcase.json,
+    unmodified): what a tier 3 merge ask run with no --repo reads before it raises (scripts/inbox.py, bound_lane)."""
+    got = json.loads((rec / "lane-start-realcase.json").read_text())
+    return [r for r in got if r["request"] == "repo view --json nameWithOwner"]
+
+
 def drive_inbox_merge_ask(f: Feature) -> None:
     """A tier 3 merge ask in the owner's inbox (inbox#acceptance-inbox-lists, -ask-shown, -answer-choice,
     -answer-comment, -director-told, -answer-twice; issue 1674; issue-lifecycle#acceptance-tier-three-waits,
     issue 1689): the supervisor's `octo-feather-lane merge-ask` on
     realcase PR #1 at its tier 3 head (realcase-tiers.bundle, gh1255-1257-tier; Failed lists a criterion) raises it,
-    then the owner's `octo-feather-inbox list`, `show`, `answer ... merge` and a second answer. Lane gh98's record
+    then the owner's `octo-feather-inbox list`, `show`, `answer ... merge` and a second answer, and the director's
+    `octo-feather-lane report` before and after the answer, its owner queue beside lane gh99's hand-written spec
+    review gate (comms#acceptance-report-owner-queue, issue 1789). Lane gh98's record
     names PR #1, supervisor zs1:p1, issue gh98 and the realcase; the director at zd1:p1; both in the testkit's Herdr;
     the testkit's gh answering only real gh's recordings (merge-tier-1257.json tier_failed, then
     inbox-merge-ask-98.json); the testkit's clock at that recording's time. Cases: features/inbox-merge-ask.md."""
@@ -5338,6 +5522,11 @@ def drive_inbox_merge_ask(f: Feature) -> None:
     lanes.mkdir(parents=True)
     (lanes / "gh98.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{REALCASE}"\nissue = "gh98"\npr = 1\n'
                                      'goal = "the realcase tier lane"\nstarted_at = "2026-12-10T00:00:00Z"\n')
+    # Lane gh99's spec review awaiting the owner's Accept since four hours before: its hand-written gate line.
+    (lanes / "gh99.toml").write_text(f'supervisor = "zs2:p1"\nrepository = "{REALCASE}"\nissue = "gh99"\n'
+                                     'goal = "spec review"\nstarted_at = "2026-12-10T00:00:00Z"\n')
+    (lanes / "gh99.handoffs.jsonl").write_text('{"at": "2026-12-10T22:15:52Z", "kind": "gate", "gate": "spec-review", '
+                                              '"event": "asked"}\n')
     (lanes.parent / "director.toml").write_text('pane = "zd1:p1"\n')
     world, store = sc / "herdr", sc / "gh"
     world.mkdir()
@@ -5346,7 +5535,7 @@ def drive_inbox_merge_ask(f: Feature) -> None:
                                                        "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
                                                    for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
     ours = json.loads((rec / "inbox-merge-ask-98.json").read_text())
-    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + ours["listed"] + ours["answered"]
+    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["listed"] + ours["answered"]
     (store / "tape.json").write_text(json.dumps(tape))
     (store / "log").write_text("")
     assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
@@ -5390,7 +5579,7 @@ def drive_inbox_merge_ask(f: Feature) -> None:
     f.run("list", "octo-feather-inbox", "list")
     f.check("list", lambda c: c.code == 0 and c.out == (
         f"gh98-1  approval  {REALCASE}  waits: lane gh98's supervisor  blocks: gh98  <1m  "
-        "merge PR #1: the realcase tier lane\n"))
+        "merge PR #1: the realcase tier lane  answers: merge, send back, more info\n"))
     f.run("show", "octo-feather-inbox", "show", "gh98-1")
     f.check("show", lambda c: c.code == 0 and c.out.startswith(
         "ask gh98-1: approval, open\ntitle: merge PR #1: the realcase tier lane\n")
@@ -5398,6 +5587,17 @@ def drive_inbox_merge_ask(f: Feature) -> None:
         and f"evidence: https://github.com/{REALCASE}/pull/1\n" in c.out
         and f"asked about: PR #1 at head {head} ({REALCASE})\n" in c.out
         and "answers: merge, send back, more info\n" in c.out)
+    review = "  lane gh99 gate spec-review asked 2026-12-10T22:15:52Z (4h0m ago)"
+
+    def queue(out: str) -> list[str]:
+        """The report's owner queue lines, its head first."""
+        ls = out.splitlines()
+        i = next((k for k, x in enumerate(ls) if x.startswith("owner queue:")), len(ls))
+        return ls[i:i + 1] + list(itertools.takewhile(lambda x: x.startswith("  lane "), ls[i + 1:]))
+
+    f.run("report", "octo-feather-lane", "report")
+    f.check("report", lambda c: c.code == 0 and len(queue(c.out)) == 3 and queue(c.out)[1] == review
+            and re.fullmatch(r"  lane gh98 gate merge asked 2026-12-11T02:1\d:\d\dZ \(-?0m ago\)", queue(c.out)[2]))
     # The owner's terminal: no agent variable (Pi's PI_CODING_AGENT, which the driving agent carries, unset).
     f.pre = ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
     (store / "log").write_text("")
@@ -5409,16 +5609,20 @@ def drive_inbox_merge_ask(f: Feature) -> None:
         "inbox: answer to gh98-1 recorded: merge\n"
         f"comment: https://github.com/{REALCASE}/issues/98#issuecomment-7607429381\n"
         "lane gh98's supervisor woken (zs1:p1)\n")
-        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zs1:p1", "zd1:p1"]
-        and "inbox: the owner answered merge on PR #1 at head e8bfbde9214f" in c.o["prompts"].splitlines()[1]
+        # the raise's line to the director first (inbox #raise-director-told), then the answer's two
+        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zd1:p1", "zs1:p1", "zd1:p1"]
+        and c.o["prompts"].startswith("zd1:p1\tinbox: ask gh98-1 raised in the owner's inbox for lane gh98 ")
+        and "inbox: the owner answered merge on PR #1 at head e8bfbde9214f" in c.o["prompts"].splitlines()[2]
         and f"GH_REPO={REALCASE} issue comment 98 --body-file " in c.o["gh"])
     f.run("answer-twice", "octo-feather-inbox", "answer", "gh98-1", "send", "back")
     f.obs("answer-twice", "prompts", prompts())
     f.check("answer-twice", lambda c: c.code == 1 and "ask gh98-1 is answered already (" in c.err
-            and ": merge); nothing recorded" in c.err and len(c.o["prompts"].splitlines()) == 2)
+            and ": merge); nothing recorded" in c.err and len(c.o["prompts"].splitlines()) == 3)
     f.pre = []
     f.run("empty-after", "octo-feather-inbox", "list")
     f.check("empty-after", lambda c: c.code == 0 and c.out == "inbox: nothing needs the owner\n")
+    f.run("report-after", "octo-feather-lane", "report")
+    f.check("report-after", lambda c: c.code == 0 and queue(c.out) == ["owner queue:", review])
     f.env = {}
     say(f"inbox-merge-ask evidence: {f.d}")
 
@@ -5462,7 +5666,7 @@ def drive_inbox_stale(f: Feature) -> None:
         (herdr / "agents.json").write_text(json.dumps({p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0],
                                                            "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
                                                        for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
-        (store / "tape.json").write_text(json.dumps([x for g in groups for x in ours[g]]))
+        (store / "tape.json").write_text(json.dumps(repo_view(rec) * 2 + [x for g in groups for x in ours[g]]))
         (store / "log").write_text("")
         env = {**ident, "PATH": f"{sc / 'bin'}:{assets}:{os.environ['PATH']}", "XDG_STATE_HOME": str(w / "state"),
                "OCTO_FEATHER_QC_DIR": str(w / "qc"), "HERDR_SESSION": "", "FAKE_HERDR": str(herdr),
@@ -5522,15 +5726,44 @@ def drive_inbox_stale(f: Feature) -> None:
     f.run("answer-stale", "octo-feather-inbox", "answer", "gh98-1", "merge")
     f.obs("answer-stale", "prompts", (herdr / "prompts").read_text() if (herdr / "prompts").is_file() else "")
     f.obs("answer-stale", "gh", (store / "log").read_text())
-    f.check("answer-stale", lambda c: c.code == 1 and c.err == (
-        "octo-feather-inbox answer: PR #99: head moved since the ask (now 11ab7afcf27d), asked at 773f03e22235; "
-        "ask gh98-1 is withdrawn (head moved), the answer not recorded\n")
-        and c.o["prompts"] == "" and " issue comment " not in c.o["gh"])
+    moved = ("ask gh98-1: PR #99's head moved since the ask (asked at 773f03e22235, now 11ab7afcf27d); ask gh98-1 is "
+             "withdrawn (head moved): a fresh ask: rerun octo-feather-lane merge-ask 99 at the PR's head; nothing ")
+    f.check("answer-stale", lambda c: c.code == 1 and c.err == f"octo-feather-inbox answer: {moved}recorded\n"
+            and all(" raised in the owner's inbox for lane gh98 " in ln for ln in c.o["prompts"].splitlines())
+            and " issue comment " not in c.o["gh"])
     f.pre = []
     f.run("answer-stale-list", "octo-feather-inbox", "list")
     f.check("answer-stale-list", lambda c: c.code == 0 and c.out == empty)
-    # The replace: merge asks at H1, then at H2.
-    base, _, _ = world("replaced", "asked_h", "asked_h2", "listed_h2")
+    # The owner's words and show on that ask, each in a factory of its own: refused the same, nothing recorded or
+    # shown, nobody woken.
+    for case, how, nothing in (("words-stale", ("answer", "gh98-1", "--words", "merge it"), "recorded"),
+                               ("show-stale", ("show", "gh98-1"), "shown")):
+        base, herdr, store = world(case, "asked_h", "moved")
+        f.env, f.pre = base | sup, ["env", "-C", str(r)]
+        f.run(f"ask-{case}", "octo-feather-lane", "merge-ask", "99", "--status", "docs/specs/demo.status.json")
+        f.check(f"ask-{case}", lambda c: c.code == 0 and raised("gh98-1", h1) in c.err)
+        f.env, f.pre = base, owner
+        f.run(case, "octo-feather-inbox", *how)
+        f.obs(case, "prompts", (herdr / "prompts").read_text() if (herdr / "prompts").is_file() else "")
+        f.check(case, lambda c, verb=how[0], nothing=nothing: c.code == 1
+                and c.err == f"octo-feather-inbox {verb}: {moved}{nothing}\n"
+                and all(not ln.startswith("zs1:p1") for ln in c.o["prompts"].splitlines()))
+    # The director's ruling of H1 on that ask, in a factory of its own: refused the same, nothing posted.
+    base, herdr, store = world("ruling-stale", "asked_h", "ruled_h1")
+    f.env, f.pre = base | sup, ["env", "-C", str(r)]
+    f.run("ask-ruling-stale", "octo-feather-lane", "merge-ask", "99", "--status", "docs/specs/demo.status.json")
+    f.check("ask-ruling-stale", lambda c: c.code == 0 and raised("gh98-1", h1) in c.err)
+    f.env, f.pre = base | {"HERDR_PANE_ID": "zd1:p1"}, []
+    f.run("ruling-stale", "octo-feather-lane", "ruling", "99", h1[:12], "--words", "merge it")
+    f.obs("ruling-stale", "prompts", (herdr / "prompts").read_text() if (herdr / "prompts").is_file() else "")
+    f.obs("ruling-stale", "gh", (store / "log").read_text())
+    f.check("ruling-stale", lambda c: c.code == 1 and c.out == ""
+            and f"octo-feather-lane ruling: {moved.removesuffix('nothing ')}no comment posted" in c.err.splitlines()
+            and " issue comment " not in c.o["gh"]
+            and all(not ln.startswith("zs1:p1") for ln in c.o["prompts"].splitlines()))
+    f.pre = []
+    # The replace: merge asks at H1, then at H2 (its raise checks gh98-1's head first: moved's read, PR #99 at H2).
+    base, _, _ = world("replaced", "asked_h", "moved", "asked_h2", "listed_h2")
     f.env, f.pre = base | sup, ["env", "-C", str(r)]
     f.run("ask-h1", "octo-feather-lane", "merge-ask", "99", "--status", "docs/specs/demo.status.json")
     f.check("ask-h1", lambda c: c.code == 0 and raised("gh98-1", h1) in c.err)
@@ -5542,10 +5775,10 @@ def drive_inbox_stale(f: Feature) -> None:
     f.run("replaced-list", "octo-feather-inbox", "list")
     f.check("replaced-list", lambda c: c.code == 0 and c.out == (
         f"gh98-2  approval  {REALCASE}  waits: lane gh98's supervisor  blocks: gh98  <1m  "
-        "merge PR #99: the realcase tier lane\n"))
+        "merge PR #99: the realcase tier lane  answers: merge, send back, more info\n"))
     f.run("replaced-shown", "octo-feather-inbox", "show", "gh98-1")
     f.check("replaced-shown", lambda c: c.code == 0 and c.out.startswith("ask gh98-1: approval, withdrawn\n")
-            and "\n> replaced by gh98-2\n" in c.out)
+            and "\n> head moved\n" in c.out)
     f.env = {}
     say(f"inbox-stale evidence: {f.d}")
 
@@ -5578,7 +5811,9 @@ def drive_inbox_ruling(f: Feature) -> None:
                                                        "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
                                                    for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
     ours = json.loads((rec / "inbox-ruling-98.json").read_text())
-    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + ours["ruled"]
+    # the ruling checks the ask's subject before it posts (scripts/inbox.py, _holds): PR #1's head read, at H
+    held = json.loads((rec / "inbox-merge-ask-98.json").read_text())["listed"]
+    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["ruled"] + held
     (store / "tape.json").write_text(json.dumps(tape))
     (store / "log").write_text("")
     assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
@@ -5625,7 +5860,8 @@ def drive_inbox_ruling(f: Feature) -> None:
         "ruling: PR #1 at e8bfbde9214f (lane gh98) posted on issue 98\n"
         "ruling: ask gh98-1 answered: the owner's words, read by the director as merge; notice gh98-2 raised\n"
         "ruling: lane gh98's supervisor woken (zs1:p1)\n")
-        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zs1:p1"]
+        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zd1:p1", "zs1:p1"]
+        and c.o["prompts"].startswith("zd1:p1\tinbox: ask gh98-1 raised in the owner's inbox for lane gh98 ")
         and c.o["gh"].count(" issue comment ") == 1)
     # The owner's terminal: no agent variable (Pi's PI_CODING_AGENT, which the driving agent carries, unset).
     f.env, f.pre = base, ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
@@ -5694,13 +5930,12 @@ def drive_inbox_review(f: Feature) -> None:
     say(f"inbox-review evidence: {f.d}")
 
 
-def drive_inbox_notice(f: Feature) -> None:
-    """Spec call notices in the owner's inbox (inbox#acceptance-notice-listed, -notice-dismissed; issue 1678): a
-    supervisor's call logged with `octo-feather-spec-status call` in a scratch target, its notice listed and shown by
-    `octo-feather-inbox`, then dismissed by the owner, beside the director's open question. The factory: a scratch
-    state whose lane gh98 names supervisor zs1:p1, issue gh98 and the realcase, the director at zd1:p1; no pane is
-    sent to and no forge read, so no stand-in answers. Cases: features/inbox-notice.md."""
-    sc = RUN_DIR / "scratch" / "inbox-notice"
+def spec_call_world(name: str) -> tuple[dict[str, str], Path, str]:
+    """The world of the inbox-notice and inbox-call drives, under scratch/NAME: a scratch state whose lane gh98 names
+    supervisor zs1:p1, issue gh98 and the realcase, the director at zd1:p1; a scratch target repo whose
+    docs/specs/x.spec.html holds criteria acceptance-a and acceptance-b, its status file accepted at its one commit.
+    Returns the commands' env, the spec and that commit."""
+    sc = RUN_DIR / "scratch" / name
     shutil.rmtree(sc, ignore_errors=True)
     lanes = sc / "state" / "octo-feather" / "lanes"
     lanes.mkdir(parents=True)
@@ -5727,27 +5962,44 @@ def drive_inbox_notice(f: Feature) -> None:
     rows = {i: {"status": "planned", "pr": None} for i in ("acceptance-a", "acceptance-b")}
     (specs / "x.status.json").write_text(json.dumps({"spec": spec.name, "accepted_commit": base, "criteria": rows},
                                                     indent=2) + "\n")
-    env = {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": ""}
-    weakens = "lane gh98 logged a spec call that weakens criterion acceptance-b of x.spec.html: drop b"
-    call = ("octo-feather-spec-status", "call", str(spec), "--kind", "weakens", "--anchor", "acceptance-b",
-            "--criterion", "acceptance-b", "--what", "drop b", "--why", "b cannot pass as written",
-            "--evidence", "two spec lines contradict")
+    return {"XDG_STATE_HOME": str(sc / "state"), "HERDR_SESSION": ""}, spec, base
+
+
+def drive_inbox_notice(f: Feature) -> None:
+    """Spec call notices in the owner's inbox (inbox#acceptance-notice-listed, -notice-dismissed; issue 1678): a
+    supervisor's call logged with `octo-feather-spec-status call` in a scratch target, its notice listed and shown by
+    `octo-feather-inbox`, then dismissed by the owner, beside the director's open question; then the day's merge
+    digest made with `octo-feather-lane digest`, its notice listed (issue 1789). The factory: a scratch state whose
+    lane gh98 names supervisor zs1:p1, issue gh98 and the realcase, the director at zd1:p1; no pane is sent to, and
+    only the digest reads the forge, the testkit's gh answering its recordings. Cases: features/inbox-notice.md."""
+    env, spec, base = spec_call_world("inbox-notice")
+    specs = spec.parent
+    fourth = ("lane gh98 made more than three spec calls: its fourth, of kind clarifies, on criterion acceptance-a "
+              "of x.spec.html: word a 4")
+
+    def call(lane: str, kind: str, anchor: str, what: str) -> tuple[str, ...]:
+        return ("octo-feather-spec-status", "call", str(spec), "--lane", lane, "--kind", kind, "--anchor", anchor,
+                "--criterion", anchor, "--what", what, "--why", f"why {what}", "--evidence", "two spec lines contradict")
+
     f.env = env | {"HERDR_PANE_ID": "zd1:p1"}
     f.run("question", "octo-feather-inbox", "raise", "question", "gh98", "Ship it?")
     f.check("question", lambda c: c.code == 0 and c.out.startswith("inbox: question gh98-1 is in the owner's inbox"))
     f.env = env
-    f.run("refused", call[0], *call[1:3], "--lane", "gh97", *call[3:])
+    f.run("refused", *call("gh97", "weakens", "acceptance-b", "drop b"))
     f.run("refused-calls", "octo-feather-spec-status", "calls", "--since", base, str(specs))
     f.check("refused", lambda c: c.code == 1 and "no open lane gh97" in c.err and "nothing written" in c.err)
     f.check("refused-calls", lambda c: c.code == 0 and "0 calls (" in c.out)
-    f.run("weakens", call[0], *call[1:3], "--lane", "gh98", *call[3:])
-    f.check("weakens", lambda c: c.code == 0 and c.out == (
-        f"logged: {specs / 'x.calls.jsonl'} (commit it)\ninbox: notice gh98-2 is in the owner's inbox: {weakens}\n"))
+    for n in (1, 2, 3):
+        f.run(f"call-{n}", *call("gh98", "clarifies", "acceptance-a", f"word a {n}"))
+        f.check(f"call-{n}", lambda c: c.code == 0 and c.out == f"logged: {specs / 'x.calls.jsonl'} (commit it)\n")
+    f.run("fourth", *call("gh98", "clarifies", "acceptance-a", "word a 4"))
+    f.check("fourth", lambda c: c.code == 0 and c.out == (
+        f"logged: {specs / 'x.calls.jsonl'} (commit it)\ninbox: notice gh98-2 is in the owner's inbox: {fourth}\n"))
     f.run("list", "octo-feather-inbox", "list")
     f.check("list", lambda c: c.code == 0 and len(c.out.splitlines()) == 2
             and c.out.splitlines()[0].startswith("gh98-1  question  ")
             and c.out.splitlines()[1].startswith(f"gh98-2  notice  {REALCASE}  nothing to answer  ")
-            and c.out.splitlines()[1].endswith(f"  {weakens}"))
+            and c.out.splitlines()[1].endswith(f"  {fourth}"))
     f.run("show", "octo-feather-inbox", "show", "gh98-2")
     f.check("show", lambda c: c.code == 0 and c.out.startswith("ask gh98-2: notice, open\n")
             and "who waits: nobody (a notice)\n" in c.out
@@ -5766,8 +6018,455 @@ def drive_inbox_notice(f: Feature) -> None:
     f.run("list-after", "octo-feather-inbox", "list")
     f.check("list-after", lambda c: c.code == 0 and len(c.out.splitlines()) == 1
             and c.out.startswith("gh98-1  question  ") and c.out.endswith("  Ship it?\n"))
-    f.env = {}
+    # The day's merge digest (issue 1789): the testkit's gh answering only real gh's recordings of the 2026-12-08
+    # digest of the kit's repo (testkit/recordings/lane-digest-search-missed-1641.json), over the kit's real
+    # post-merge record tests/fixtures/post-merge/gh1585.json, unmodified.
+    kit = Path(f.s.repo)
+    testkit = kit / "tests" / "gate" / "kit" / "testkit"
+    sc = RUN_DIR / "scratch" / "inbox-notice"
+    lanes = Path(env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
+    (sc / "bin").mkdir()
+    (sc / "bin" / "gh").symlink_to(testkit / "gh.py")
+    store = sc / "gh"
+    store.mkdir()
+    tape = json.loads((testkit / "recordings" / "lane-digest-search-missed-1641.json").read_text())
+    (store / "tape.json").write_text(json.dumps(tape * 2))
+    (store / "log").write_text("")
+    (lanes.parent / "post-merge").mkdir()
+    shutil.copy(kit / "tests" / "fixtures" / "post-merge" / "gh1585.json", lanes.parent / "post-merge")
+    f.env = env | {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_GH": str(store), "GH_TOKEN": "verify-token"}
+    f.pre = ["env", "-u", "GH_REPO"]
+    digest = ("octo-feather-lane", "digest", "2026-12-08", "--repo", "0xTomDaniel/octo-feather")
+    made = "merge digest of 2026-12-08 (0xTomDaniel/octo-feather): 4 merged, sha256 "
+    f.run("digest", *digest)
+    f.check("digest", lambda c: c.code == 0 and c.out.startswith("Merge digest 2026-12-08 (0xTomDaniel/octo-feather, ")
+            and c.err.startswith(f"inbox: notice director-1 is in the owner's inbox: {made}")
+            and c.err.rstrip().endswith(c.out.rstrip().splitlines()[-1].removeprefix("sha256 ")))
+    f.run("digest-listed", "octo-feather-inbox", "list")
+    f.check("digest-listed", lambda c: c.code == 0 and len(c.out.splitlines()) == 2
+            and c.out.splitlines()[0].startswith("gh98-1  question  ")
+            and c.out.splitlines()[1].startswith("director-1  notice  0xTomDaniel/octo-feather  nothing to answer  ")
+            and f"  {made}" in c.out.splitlines()[1])
+    f.run("digest-again", *digest)
+    f.check("digest-again", lambda c: c.code == 0
+            and c.err.startswith(f"inbox: notice director-1 is already in the owner's inbox: {made}"))
+    f.run("digest-listed-again", "octo-feather-inbox", "list")
+    f.check("digest-listed-again", lambda c: c.code == 0 and len(c.out.splitlines()) == 2
+            and c.out.splitlines()[1].startswith("director-1  notice  "))
+    f.env, f.pre = {}, []
     say(f"inbox-notice evidence: {f.d}")
+
+
+def drive_inbox_call(f: Feature) -> None:
+    """Spec call asks in the owner's inbox (issue-lifecycle#acceptance-call-weakens, -call-adds-asked,
+    -call-ruled-no-ask, -call-many, -call-ask-replaced, and the refusal of -call-ask-changed in the terminal; issue
+    1788): supervisors' calls logged with `octo-feather-spec-status call` in spec_call_world's target, each lane's
+    asks listed, shown and answered with `octo-feather-inbox`. Lanes gh98 (weakens, then its text changed), gh96
+    (adds), gh95 (adds with a ruling), gh94 (four clarifying calls), each its own record; the director's pane the
+    testkit's Herdr's (each raise tells it one line, inbox #raise-director-told), no forge read. Cases:
+    features/inbox-call.md."""
+    env, spec, _ = spec_call_world("inbox-call")
+    sc = RUN_DIR / "scratch" / "inbox-call"
+    (sc / "bin").mkdir()
+    (sc / "bin" / "herdr").symlink_to(Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit" / "herdr.py")
+    (sc / "herdr").mkdir()
+    (sc / "herdr" / "agents.json").write_text(json.dumps({"zd1:p1": {
+        "name": "director", "pane_id": "zd1:p1", "workspace_id": "zd1", "tab_id": "zd1:t1", "agent_status": "idle"}}))
+    env |= {"PATH": f"{sc / 'bin'}:{os.environ['PATH']}", "FAKE_HERDR": str(sc / "herdr")}
+    prompts = sc / "herdr" / "prompts"
+    lanes = Path(env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
+    gh98 = (lanes / "gh98.toml").read_text()
+    for lane in ("gh96", "gh95", "gh94"):
+        (lanes / f"{lane}.toml").write_text(gh98.replace('"gh98"', f'"{lane}"'))
+    answers = "answers: approve, deny, more info"
+
+    def call(lane: str, kind: str, anchor: str, what: str, *more: str) -> tuple[str, ...]:
+        return ("octo-feather-spec-status", "call", str(spec), "--lane", lane, "--kind", kind, "--anchor", anchor,
+                "--criterion", anchor, "--what", what, "--why", f"why {what}", "--evidence", "two spec lines contradict",
+                *more)
+
+    def title(lane: str, kind: str, anchor: str, what: str) -> str:
+        return f"lane {lane} logged a spec call that {kind} criterion {anchor} of x.spec.html: {what}"
+
+    def rows(c: Case) -> list[str]:
+        return c.out.splitlines()
+
+    # the supervisors add criterion acceptance-c after acceptance-b, planned in the status file
+    spec.write_text(spec.read_text().replace("</article>", '<p data-acceptance-criterion data-anchor="acceptance-c">'
+                                             'C holds.</p>\n</article>'))
+    status = spec.parent / "x.status.json"
+    st = json.loads(status.read_text())
+    st["criteria"]["acceptance-c"] = {"status": "planned", "pr": None}
+    status.write_text(json.dumps(st, indent=2) + "\n")
+    f.env = env
+    f.run("ruled", *call("gh95", "adds", "acceptance-c", "a ruled case", "--ruling",
+                         f"https://github.com/{REALCASE}/issues/20"))
+    f.check("ruled", lambda c: c.code == 0 and c.out == f"logged: {spec.parent / 'x.calls.jsonl'} (commit it)\n")
+    f.run("list-ruled", "octo-feather-inbox", "list")
+    f.check("list-ruled", lambda c: c.code == 0 and c.out == "inbox: nothing needs the owner\n")
+    weakens = title("gh98", "weakens", "acceptance-b", "drop b")
+    spec.write_text(spec.read_text().replace("B holds.", "B holds for some cases."))
+    f.run("weakens", *call("gh98", "weakens", "acceptance-b", "drop b"))
+    f.obs("weakens", "prompts", prompts.read_text() if prompts.is_file() else "")
+    f.check("weakens", lambda c: c.code == 0 and rows(c)[1:] == [f"inbox: ask gh98-1 is in the owner's inbox: {weakens}"]
+            and c.o["prompts"] == "zd1:p1\tinbox: ask gh98-1 raised in the owner's inbox for lane gh98 (call approval): "
+            f"{weakens}; the owner answers it, nothing to relay\n")
+    adds = title("gh96", "adds", "acceptance-c", "adds c")
+    f.run("adds", *call("gh96", "adds", "acceptance-c", "adds c"))
+    f.check("adds", lambda c: c.code == 0 and rows(c)[1:] == [f"inbox: ask gh96-1 is in the owner's inbox: {adds}"])
+    for n in (1, 2, 3, 4):
+        f.run(f"many-{n}", *call("gh94", "clarifies", "acceptance-a", f"word a {n}"))
+    for n in (1, 2, 3):
+        f.check(f"many-{n}", lambda c: c.code == 0 and len(rows(c)) == 1)
+    f.check("many-4", lambda c: c.code == 0 and rows(c)[1].startswith(
+        "inbox: notice gh94-1 is in the owner's inbox: lane gh94 made more than three spec calls: its fourth"))
+    f.run("list", "octo-feather-inbox", "list")
+    # the two asks are listed older first, in raise order or, raised in the same second, in lane order
+    f.check("list", lambda c: c.code == 0 and len(rows(c)) == 3
+            and any(r.startswith(f"gh98-1  approval  {REALCASE}  waits: lane gh98's supervisor  blocks: nothing  ")
+                    and r.endswith(f"  {weakens}  {answers}") for r in rows(c)[:2])
+            and any(r.startswith(f"gh96-1  approval  {REALCASE}  waits: lane gh96's supervisor  blocks: nothing  ")
+                    and r.endswith(f"  {adds}  {answers}") for r in rows(c)[:2])
+            and rows(c)[2].startswith(f"gh94-1  notice  {REALCASE}  nothing to answer  ")
+            and "lane gh94 made more than three spec calls" in rows(c)[2]
+            and not any(r.startswith("gh95-") for r in rows(c)))
+    # literal text written as HTML writes it, as issue-lifecycle.spec.html's `&lt;slug&gt;`
+    spec.write_text(spec.read_text().replace("B holds for some cases.", "B holds for one case, &lt;slug&gt;."))
+    f.run("replaced", "octo-feather-inbox", "list")
+    f.check("replaced", lambda c: c.code == 0 and len(rows(c)) == 3
+            and any(r.startswith("gh98-2  approval  ") and r.endswith(f"  {weakens}  {answers}") for r in rows(c)[:2])
+            and "gh98-1" not in c.out)
+    f.run("show-now", "octo-feather-inbox", "show", "gh98-2")
+    f.check("show-now", lambda c: c.code == 0 and "  acceptance-b: B holds for one case, <slug>.\n" in c.out)
+    # The owner's terminal: no agent variable (Pi's PI_CODING_AGENT, which the driving agent carries, unset).
+    f.pre = ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
+    spec.write_text(spec.read_text().replace("B holds for one case, &lt;slug&gt;.", "B holds for no case."))
+    f.run("approve-changed", "octo-feather-inbox", "answer", "gh98-2", "approve")
+    f.check("approve-changed", lambda c: c.code == 1
+            and "ask gh98-2: call changed since the ask (now ask gh98-3); ask gh98-2 is withdrawn (changed): answer "
+            "ask gh98-3, the call as it now reads; nothing recorded" in c.err)
+    # the owner's messages on a changed call's ask: refused and withdrawn as an answer is
+    for n, case, was, now, how in ((3, "words-changed", "no case", "one case", ("--words", "why drop it?")),
+                                   (4, "more-info-changed", "one case", "two cases", ("more-info",))):
+        spec.write_text(spec.read_text().replace(f"B holds for {was}.", f"B holds for {now}."))
+        f.run(case, "octo-feather-inbox", "answer", f"gh98-{n}", *how)
+        f.check(case, lambda c, n=n: c.code == 1
+                and f"ask gh98-{n}: call changed since the ask (now ask gh98-{n + 1}); ask gh98-{n} is withdrawn "
+                f"(changed): answer ask gh98-{n + 1}, the call as it now reads; nothing recorded" in c.err)
+    f.pre = []
+    f.run("list-after", "octo-feather-inbox", "list")
+    f.check("list-after", lambda c: c.code == 0 and len(rows(c)) == 3
+            and any(r.startswith("gh98-5  approval  ") and r.endswith(answers) for r in rows(c)[:2])
+            and "gh98-4" not in c.out)
+    # show on the open ask once its text changed: refused naming the ask raised for the call as it now reads
+    spec.write_text(spec.read_text().replace("B holds for two cases.", "B holds for three cases."))
+    f.run("show-changed", "octo-feather-inbox", "show", "gh98-5")
+    f.check("show-changed", lambda c: c.code == 1
+            and "ask gh98-5: call changed since the ask (now ask gh98-6); ask gh98-5 is withdrawn (changed): answer "
+            "ask gh98-6, the call as it now reads; nothing shown" in c.err)
+    f.env = {}
+    drive_call_answers(f)
+    say(f"inbox-call evidence: {f.d}")
+
+
+def call_answer_world(name: str, kit: Path, tape: list[object], now: str) -> tuple[dict[str, str], Path, str]:
+    """spec_call_world(NAME) with the testkit's Herdr (FAKE_HERDR: the supervisor's and director's panes) and gh (its
+    store answering only TAPE's real recordings) on PATH, and its clock at NOW: (env, the spec, its commit)."""
+    env, spec, base = spec_call_world(name)
+    testkit = kit / "tests" / "gate" / "kit" / "testkit"
+    sc = RUN_DIR / "scratch" / name
+    (sc / "bin").mkdir()
+    for n, src in (("gh", "gh.py"), ("herdr", "herdr.py")):
+        (sc / "bin" / n).symlink_to(testkit / src)
+    world, store = sc / "herdr", sc / "gh"
+    world.mkdir()
+    store.mkdir()
+    (world / "agents.json").write_text(json.dumps({p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0],
+                                                       "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
+                                                   for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
+    (store / "tape.json").write_text(json.dumps(tape))
+    (store / "log").write_text("")
+    assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
+    return env | {"PATH": f"{sc / 'bin'}:{assets}:{os.environ['PATH']}", "FAKE_HERDR": str(world),
+                  "FAKE_GH": str(store), "GH_TOKEN": "verify-token", "PYTHONPATH": str(testkit / "clock"),
+                  "TESTKIT_NOW": now, "OCTO_FEATHER_QC_DIR": str(sc / "qc")}, spec, base
+
+
+def drive_call_answers(f: Feature) -> None:
+    """The owner's answer on a call's ask (issue-lifecycle#acceptance-call-ask-denied, -call-denied,
+    -call-approved-tier; issue 1791), each in its own world (call_answer_world) over real recordings
+    (testkit/recordings/inbox-call-98.json, the realcase PR #112 in inbox-call-98.bundle), the clock at each
+    recording's: lane gh98's weakens call denied, the denial acted on; its adds call approved, then the merge ask of
+    the PR carrying it. Cases: features/inbox-call.md, Answers."""
+    kit = Path(f.s.repo)
+    rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
+    tapes = json.loads((rec / "inbox-call-98.json").read_text())
+    owner = ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE"]
+    env, spec, base = call_answer_world("inbox-call-deny", kit, tapes["denied"], "2026-12-11T00:10:30Z")
+    f.env = env
+    spec.write_text(spec.read_text().replace("B holds.", "B holds for one case."))
+    f.run("deny-call", "octo-feather-spec-status", "call", str(spec), "--lane", "gh98", "--kind", "weakens", "--anchor",
+          "acceptance-b", "--criterion", "acceptance-b", "--what", "drop b", "--why", "why drop b", "--evidence",
+          "a failing command for drop b")
+    f.check("deny-call", lambda c: c.code == 0 and "inbox: ask gh98-1 is in the owner's inbox: " in c.out)
+    f.pre = owner
+    f.run("deny", "octo-feather-inbox", "answer", "gh98-1", "deny")
+    f.pre = []
+    prompts = RUN_DIR / "scratch" / "inbox-call-deny" / "herdr" / "prompts"
+    f.obs("deny", "prompts", prompts.read_text() if prompts.is_file() else "")
+    f.check("deny", lambda c: c.code == 0 and c.out == (
+        "inbox: answer to gh98-1 recorded: deny\n"
+        f"comment: https://github.com/{REALCASE}/issues/98#issuecomment-7802127177\n"
+        "lane gh98's supervisor woken (zs1:p1)\n")
+        and [ln.split("\t")[0] for ln in c.o["prompts"].splitlines()] == ["zd1:p1", "zs1:p1", "zd1:p1"]
+        and ": deny; send the call back as rework: revert its spec edit" in c.o["prompts"].splitlines()[1])
+    # the supervisor acts on the denial by hand (issue-lifecycle #gates-call-decision): the spec edit reverted, the
+    # call's `denied` set
+    log = spec.with_name("x.calls.jsonl")
+    line = json.loads(log.read_text()) | {"denied": {"at": "2026-12-11T00:20:00Z", "note": "the owner denied"}}
+    log.write_text(json.dumps(line) + "\n")
+    spec.write_text(spec.read_text().replace("B holds for one case.", "B holds."))
+    f.run("denied-check", "octo-feather-spec-status", "check", str(spec.parent))
+    f.check("denied-check", lambda c: c.code == 0)
+    f.run("denied-calls", "octo-feather-spec-status", "calls", "--since", base, str(spec.parent))
+    f.check("denied-calls", lambda c: c.code == 0 and "\n1. weakens DENIED (2026-12-11T00:20:00Z: the owner denied): "
+            in c.out and ", lane gh98, role supervisor, " in c.out and "(1 weakens, 0 adds, 0 clarifies; 1 denied)." in c.out)
+    # The approval: realcase PR #112 (inbox-call-98.bundle: base B, J the call approved, H qc's status commit).
+    pr = "112"
+    tape = tapes["approve_approved"] + tapes["tier_approved"]
+    env, _, _ = call_answer_world("inbox-call-approve", kit, tape, "2026-12-17T09:00:00Z")
+    sc = RUN_DIR / "scratch" / "inbox-call-approve"
+    r = sc / "repo"
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com"}
+    subprocess.run(["git", "clone", "-q", "--no-checkout", str(rec / "inbox-call-98.bundle"), str(r)], check=True,
+                   capture_output=True, env=case_env(env | ident))
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True,
+                              env=case_env(env | ident)).stdout.strip()
+
+    j = git("rev-parse", "origin/gh98-1791-approved~1")
+    git("checkout", "-q", "-B", "gh98-1791-approved", "origin/gh98-1791-base-approved")
+    lanes = Path(env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
+    # the lane adds acceptance-c to the spec and its status file, as J holds them
+    for p in ("docs/specs/demo.spec.html", "docs/specs/demo.status.json"):
+        (r / p).write_text(git("show", f"{j}:{p}") + "\n")
+    f.env, f.pre = env, ["env", "-C", str(r)]
+    f.run("approve-call", "octo-feather-spec-status", "call", "docs/specs/demo.spec.html", "--lane", "gh98", "--kind",
+          "adds", "--anchor", "acceptance-c", "--criterion", "acceptance-c", "--what", "adds acceptance-c", "--why",
+          "c is due", "--evidence", "a failing command for c")
+    f.check("approve-call", lambda c: c.code == 0 and "inbox: ask gh98-1 is in the owner's inbox: " in c.out)
+    f.pre = owner
+    f.run("approve", "octo-feather-inbox", "answer", "gh98-1", "approve")
+    link = f"https://github.com/{REALCASE}/issues/98#issuecomment-7802194709"
+    f.check("approve", lambda c: c.code == 0 and c.out == (
+        f"inbox: answer to gh98-1 recorded: approve\ncomment: {link}\nlane gh98's supervisor woken (zs1:p1)\n"))
+    f.pre = []
+    git("add", "-A", "docs/specs")  # the call log is new: staged, so the diff with J reads it
+    f.run("approve-linked", "git", "-C", str(r), "diff", "--cached", "--exit-code", j, "--", "docs/specs")
+    f.check("approve-linked", lambda c: c.code == 0 and c.out == "")
+    # the lane's checkout at the PR's head H, a full gate pass at J (as the recording had one), lane gh98 naming the PR
+    git("reset", "-q", "--hard")
+    git("checkout", "-q", "--detach", j)
+    subprocess.run([f.s.kit, "octo-feather-gate", "record", "--reason", "recording", "--seconds", "1"], cwd=r,
+                   env=case_env(env | ident), check=True, capture_output=True)
+    git("checkout", "-q", "-B", "gh98-1791-approved", "origin/gh98-1791-approved")
+    (lanes / "gh98.toml").write_text((lanes / "gh98.toml").read_text() + f"pr = {pr}\n")
+    f.env = env | {"HERDR_PANE_ID": "zs1:p1", "OCTO_FEATHER_ROLE": "supervisor"}
+    f.pre = ["env", "-C", str(r)]
+    f.run("approved-tier", "octo-feather-lane", "merge-ask", pr, "--status", "docs/specs/demo.status.json", "--repo",
+          REALCASE)
+    f.check("approved-tier", lambda c: c.code == 0 and (
+        "\nTier: 2\n- spec call demo 2026-12-17T09:00:00Z adds acceptance-c: approved by the owner on its ask, "
+        f"{link}\nWaits for: nobody\n") in c.out)
+    f.env, f.pre = {}, []
+    drive_call_taken(f)
+    drive_call_into(f, "into", "C holds.")
+    drive_call_into(f, "into-other", "C holds for two cases.")
+
+
+def drive_call_into(f: Feature, name: str, text: str) -> None:
+    """A call ask and the tier 3 merge ask of realcase PR #116 (issue-lifecycle#acceptance-call-ask-into-merge; the
+    rule: issue-lifecycle#gates-call-decision; issue 1792), the world of tests/gate/kit/lane_merge_calls.py's
+    takeover case (its docstring): inbox-call-98.bundle at PR #116's base, lane gh98's adds call on acceptance-c logged
+    with acceptance-c reading TEXT, the spec then as #116's J holds it; a full pass at J, the lane at #116's head H.
+    TEXT as at the head (`into`): the merge ask takes the call ask over; the owner lists, shows and denies the call on
+    it. TEXT another (`into-other`): the merge ask refuses, nothing raised. The testkit's gh answers only real gh's
+    recordings (inbox-call-98.json tier_into, listed_into, denied_into). Cases: features/inbox-call.md, Taken over."""
+    kit = Path(f.s.repo)
+    rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
+    tapes = json.loads((rec / "inbox-call-98.json").read_text())
+    tape = tapes["tier_into"] + tapes["listed_into"] + tapes["denied_into"]
+    env, _, _ = call_answer_world(f"inbox-call-{name}", kit, tape, "2026-12-17T09:00:00Z")
+    sc = RUN_DIR / "scratch" / f"inbox-call-{name}"
+    r = sc / "repo"
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com"}
+    subprocess.run(["git", "clone", "-q", "--no-checkout", str(rec / "inbox-call-98.bundle"), str(r)], check=True,
+                   capture_output=True, env=case_env(env | ident))
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(r), *args], check=True, capture_output=True, text=True,
+                              env=case_env(env | ident)).stdout.strip()
+
+    j = git("rev-parse", "origin/gh98-1780-into~1")
+    h = git("rev-parse", "origin/gh98-1780-into")[:12]
+    git("checkout", "-q", "-B", "gh98-1780-into", "origin/gh98-1780-base-into")
+    spec = r / "docs" / "specs" / "demo.spec.html"
+    for p in ("docs/specs/demo.spec.html", "docs/specs/demo.status.json"):
+        (r / p).write_text(git("show", f"{j}:{p}") + "\n")
+    held = spec.read_text()
+    spec.write_text(held.replace("C holds.", text))
+    f.env, f.pre = env, ["env", "-C", str(r)]
+    f.run(f"{name}-call", "octo-feather-spec-status", "call", "docs/specs/demo.spec.html", "--lane", "gh98", "--kind",
+          "adds", "--anchor", "acceptance-c", "--criterion", "acceptance-c", "--what", "adds acceptance-c", "--why",
+          "c is due", "--evidence", "a failing command for c")
+    f.check(f"{name}-call", lambda c: c.code == 0 and "inbox: ask gh98-1 is in the owner's inbox: " in c.out)
+    git("add", "-A", "docs/specs")  # the call log is new: staged, so the reset drops it for J's
+    git("reset", "-q", "--hard")
+    git("checkout", "-q", "--detach", j)
+    subprocess.run([f.s.kit, "octo-feather-gate", "record", "--reason", "recording", "--seconds", "1"], cwd=r,
+                   env=case_env(env | ident), check=True, capture_output=True)
+    git("checkout", "-q", "-B", "gh98-1780-into", "origin/gh98-1780-into")
+    lanes = Path(env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
+    (lanes / "gh98.toml").write_text((lanes / "gh98.toml").read_text() + "pr = 116\n")
+    if text != "C holds.":  # the lane's spec edit, unpushed: the ask's version
+        spec.write_text(held.replace("C holds.", text))
+    f.env = env | {"HERDR_PANE_ID": "zs1:p1", "OCTO_FEATHER_ROLE": "supervisor"}
+    ask = ["octo-feather-lane", "merge-ask", "116", "--status", "docs/specs/demo.status.json", "--repo", REALCASE]
+    owner = ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE", "-u", "HERDR_PANE_ID"]
+    deny = "deny spec call demo 2026-12-17T09:00:00Z adds acceptance-c"
+    if text != "C holds.":
+        f.run(f"{name}-refused", *ask)
+        f.check(f"{name}-refused", lambda c: c.code == 1 and "\nTier: 3\n" in c.out and (
+            "octo-feather-lane merge-ask: merge ask of PR #116 refused: call ask gh98-1 is open on ") in c.err
+            and f"acceptance-c\\\">{text}</p>\"}}; PR #116's head {h} has " in c.err
+            and 'acceptance-c\\">C holds.</p>"}. Settle it first: recheck with octo-feather-inbox list (its one subject '
+            "check withdraws an ask its call's worktree no longer holds as asked), that worktree holding the call meant, "
+            "and push the matching call log and spec so the PR's head carries them; then rerun" in c.err
+            and c.err.rstrip().endswith("nothing raised or withdrawn") and "inbox: merge ask" not in c.err)
+        f.env, f.pre = env, owner
+        f.run(f"{name}-list", "octo-feather-inbox", "list")
+        f.check(f"{name}-list", lambda c: c.code == 0 and c.out.startswith(
+            f"gh98-1  approval  {REALCASE}  waits: lane gh98's supervisor  ")
+            and c.out.endswith("  answers: approve, deny, more info\n") and len(c.out.splitlines()) == 1)
+        f.env, f.pre = {}, []
+        return
+    f.run(f"{name}-merge-ask", *ask)
+    f.check(f"{name}-merge-ask", lambda c: c.code == 0 and "\nTier: 3\n" in c.out
+            and f"inbox: merge ask gh98-2 (PR #116 at {h}) is in the owner's inbox" in c.err)
+    f.env, f.pre = env, owner
+    f.run(f"{name}-list", "octo-feather-inbox", "list")
+    f.check(f"{name}-list", lambda c: c.code == 0 and c.out.startswith(
+        f"gh98-2  approval  {REALCASE}  waits: lane gh98's supervisor  blocks: gh98  ")
+        and c.out.endswith(f"  merge PR #116: g  answers: merge, send back, more info, {deny}\n")
+        and len(c.out.splitlines()) == 1)
+    f.run(f"{name}-show", "octo-feather-inbox", "show", "gh98-1")
+    f.check(f"{name}-show", lambda c: c.code == 0 and c.out.startswith("ask gh98-1: approval, withdrawn\n")
+            and c.out.endswith("> taken over by the merge ask gh98-2\n"))
+    f.run(f"{name}-deny", "octo-feather-inbox", "answer", "gh98-2", *deny.split())
+    prompts = sc / "herdr" / "prompts"
+    f.obs(f"{name}-deny", "prompts", prompts.read_text() if prompts.is_file() else "")
+    f.check(f"{name}-deny", lambda c: c.code == 0 and c.out == (
+        f"inbox: answer to gh98-2 recorded: {deny}\n"
+        f"comment: https://github.com/{REALCASE}/issues/98#issuecomment-7815357286\n"
+        "lane gh98's supervisor woken (zs1:p1)\n")
+        and any(ln.startswith("zs1:p1\t") and f": {deny}; send the call back as rework: revert its spec edit" in ln
+                for ln in c.o["prompts"].splitlines()))
+    f.env, f.pre = {}, []
+
+
+def drive_call_taken(f: Feature) -> None:
+    """PR #22's adds call (issue-lifecycle#acceptance-call-listed, -call-added; issue 1792), the world of
+    tests/gate/kit/lane_merge_calls.py's PR #22 case (its docstring): the realcase PRs #21 and #22
+    (realcase-tiers.bundle), lane gh1255 naming PR #22; its supervisor logs #22's adds call at its time in a spec repo
+    of its own, then the merge asks of #21 and #22: #22's head holds no demo spec, so its merge ask refuses, the call
+    ask left open. The testkit's gh answers only real gh's recordings (merge-tier-1258.json). Cases:
+    features/inbox-call.md, Taken over."""
+    kit = Path(f.s.repo)
+    rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
+    tiers = json.loads((rec / "merge-tier-1258.json").read_text())
+    tape = tiers["tier_clarify"] + tiers["tier_adds"] + repo_view(rec)
+    at, now = "2026-11-24T22:35:47Z", "2026-12-17T12:00:00Z"  # the call's time; the recordings' clock
+    env, _, _ = call_answer_world("inbox-call-taken", kit, tape, now)
+    sc = RUN_DIR / "scratch" / "inbox-call-taken"
+    lanes = Path(env["XDG_STATE_HOME"]) / "octo-feather" / "lanes"
+    (lanes / "gh1255.toml").write_text(f'supervisor = "zs1:p1"\nrepository = "{REALCASE}"\nissue = "gh98"\npr = 22\n'
+                                       'goal = "the takeover case"\nstarted_at = "2026-11-24T00:00:00Z"\n')
+    ident = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+             "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "commit.gpgsign",
+             "GIT_CONFIG_VALUE_0": "false"}
+
+    def git(at_: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(at_), *args], check=True, capture_output=True, text=True,
+                              env=case_env(env | ident)).stdout.strip()
+
+    # the supervisor's spec repo: demo.spec.html accepted with a, b and c, then acceptance-d added
+    specs = sc / "specs"
+    (specs / "docs" / "specs").mkdir(parents=True)
+    spec = specs / "docs" / "specs" / "demo.spec.html"
+
+    def demo(*ids: str) -> str:
+        rows = "".join(f'<p data-acceptance-criterion data-anchor="acceptance-{i}">{i.upper()} holds.</p>\n' for i in ids)
+        return f"<!doctype html><html><body><article>\n{rows}</article></body></html>\n"
+
+    spec.write_text(demo("a", "b", "c"))
+    git(sc, "init", "-q", "-b", "main", "specs")
+    git(specs, "add", "-A")
+    git(specs, "commit", "-qm", "spec")
+    rows = {f"acceptance-{i}": {"status": "planned", "pr": None} for i in "abcd"}
+    (spec.with_name("demo.status.json")).write_text(json.dumps(
+        {"spec": spec.name, "accepted_commit": git(specs, "rev-parse", "HEAD"), "criteria": rows}) + "\n")
+    spec.write_text(demo("a", "b", "c", "d"))
+    f.env, f.pre = env | {"TESTKIT_NOW": at, "TESTKIT_NOW_FROZEN": "1"}, ["env", "-C", str(specs)]
+    f.run("taken-call", "octo-feather-spec-status", "call", "docs/specs/demo.spec.html", "--lane", "gh1255", "--kind",
+          "adds", "--anchor", "acceptance-d", "--criterion", "acceptance-d", "--what", "adds acceptance-d", "--why",
+          "the realcase recording for #1258", "--evidence", "a recorded case of the merge ask's tier (octo-feather #1258)")
+    f.check("taken-call", lambda c: c.code == 0 and "inbox: ask gh1255-1 is in the owner's inbox: " in c.out)
+    # the lane's checkout: the realcase's PRs #21 and #22, a full gate pass at each J as recorded
+    r = sc / "repo"
+    subprocess.run(["git", "clone", "-q", "--no-checkout", str(rec / "realcase-tiers.bundle"), str(r)], check=True,
+                   capture_output=True, env=case_env(env | ident))
+    git(r, "update-ref", "refs/remotes/origin/gh1255-1258-base-clarify", "origin/gh1255-1258-base-adds")
+    for j in ("fc7089e7b532889b078f801deacfec4394bb5963", "2672059cb1f2bd8a3d04719480a4d4ffa9c16348"):
+        git(r, "checkout", "-q", "--detach", j)
+        subprocess.run([f.s.kit, "octo-feather-gate", "record", "--reason", "recording", "--seconds", "1"], cwd=r,
+                       env=case_env(env | ident), check=True, capture_output=True)
+    f.env = env | {"HERDR_PANE_ID": "zs1:p1", "OCTO_FEATHER_ROLE": "supervisor"}
+    f.pre = ["env", "-C", str(r)]
+    listed = "Clarifies or adds detail, criteria unchanged (listed)"
+    added = "Adds scope or a criterion (flagged: added scope; "
+    git(r, "checkout", "-q", "-B", "gh1255-1258-clarify", "origin/gh1255-1258-clarify")
+    f.run("calls-listed", "octo-feather-lane", "merge-ask", "21", "--status", "docs/specs/demo.status.json")
+    f.check("calls-listed", lambda c: c.code == 0 and (
+        f"\n{listed}: 1\n1. clarifies: docs/specs/demo.spec.html, lane gh1255, role supervisor, at {at}\n"
+        "   anchors: acceptance-a\n   criteria: acceptance-a\n   what: acceptance-a's wording made exact\n"
+        "   why: the realcase recording for #1258\n") in c.out and "\nWaits for: nobody\n" in c.out
+        and "inbox:" not in c.err)
+    git(r, "checkout", "-q", "-B", "gh1255-1258-adds", "origin/gh1255-1258-adds")
+    kit_repo, log = "0xTomDaniel/octo-feather", sc / "gh" / "log"
+    calls = log.read_text() if log.is_file() else ""
+    f.run("taken-other-repo", "octo-feather-lane", "merge-ask", "22", "--status", "docs/specs/demo.status.json",
+          "--repo", kit_repo)
+    f.check("taken-other-repo", lambda c: c.code == 1 and c.err.rstrip().endswith("nothing read, no ask raised")
+            and f"lane gh1255's record and its asks are in {REALCASE}, this merge ask reads PR #22 in {kit_repo}: "
+            in c.err and (log.read_text() if log.is_file() else "") == calls)
+    f.run("taken-unread", "octo-feather-lane", "merge-ask", "22", "--status", "docs/specs/demo.status.json")
+    f.check("taken-unread", lambda c: c.code == 1 and f"\n{added}" in c.out
+            and f"): 1\n1. adds: docs/specs/demo.spec.html, lane gh1255, role supervisor, at {at}\n" in c.out
+            and f"\n{listed}: 0\n" in c.out
+            and "octo-feather-lane merge-ask: merge ask of PR #22 refused: call ask gh1255-1 is open on " in c.err
+            and f"; PR #22's head 382aee818332 has spec call demo {at} adds acceptance-d, unreadable at 382aee818332 "
+            "(docs/specs/demo.spec.html not there). Settle it first: " in c.err
+            and c.err.rstrip().endswith("nothing raised or withdrawn") and "inbox: merge ask" not in c.err)
+    owner = ["env", "-u", "PI_CODING_AGENT", "-u", "OCTO_FEATHER_ROLE", "-u", "HERDR_PANE_ID"]
+    f.env, f.pre = env, owner
+    f.run("taken-list", "octo-feather-inbox", "list")
+    f.check("taken-list", lambda c: c.code == 0 and c.out.startswith(
+        f"gh1255-1  approval  {REALCASE}  waits: lane gh1255's supervisor  ")
+        and c.out.endswith("  answers: approve, deny, more info\n") and len(c.out.splitlines()) == 1)
+    f.env, f.pre = {}, []
 
 
 def drive_inbox_words(f: Feature) -> None:
@@ -5797,8 +6496,9 @@ def drive_inbox_words(f: Feature) -> None:
                                                        "tab_id": p.split(":")[0] + ":t1", "agent_status": "idle"}
                                                    for n, p in (("director", "zd1:p1"), ("gh98", "zs1:p1"))}))
     ours = json.loads((rec / "inbox-words-98.json").read_text())
-    # two lists read the PR's head (waiting for the explanation, then for the reading), then the reading
-    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + ours["listed"] * 2 + ours["read"]
+    # every command on the open ask reads the PR's head first (scripts/inbox.py, _holds): the owner's three messages,
+    # the explanation, the reply, two shows and two lists; then the reading
+    tape = json.loads((rec / "merge-tier-1257.json").read_text())["tier_failed"] + repo_view(rec) + ours["listed"] * 9 + ours["read"]
     (store / "tape.json").write_text(json.dumps(tape))
     (store / "log").write_text("")
     assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
@@ -5843,8 +6543,9 @@ def drive_inbox_words(f: Feature) -> None:
     f.obs("more-info", "prompts", "\n".join(prompts()))
     f.check("more-info", lambda c: c.code == 0 and c.out == (
         "inbox: more info asked on gh98-1; it waits for lane gh98's supervisor's explanation\n"
-        "lane gh98's supervisor woken (zs1:p1)\n") and len(prompts()) == 1
-        and prompts()[0].startswith("zs1:p1\tinbox: the owner asks more info on ask gh98-1"))
+        "lane gh98's supervisor woken (zs1:p1)\n") and len(prompts()) == 2
+        and prompts()[0].startswith("zd1:p1\tinbox: ask gh98-1 raised in the owner's inbox for lane gh98 ")
+        and prompts()[1].startswith("zs1:p1\tinbox: the owner asks more info on ask gh98-1"))
     f.run("list-explanation", "octo-feather-inbox", "list")
     f.check("list-explanation", lambda c: c.code == 0 and c.out == listed.format("explanation"))
     f.env, f.pre = base | {"HERDR_PANE_ID": "zd1:p1"}, []
@@ -6098,7 +6799,6 @@ SPEC_PR_ACCEPTS = {
     "gh275-demo-rev": ("c27030238da22592fd9034e79b86864aaeee3dde", "1796088822449019067", "hmx40wsz4i3rg",
                        "2026-12-01T01:33:42.448Z", "b5adc9628998df8b782882a036b54858d60f4fccefc531b5479f4a447895dcbc"),
 }
-SPEC_PR_RUNS = "https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/"
 SPEC_PR_DEMOS = {
     "new-spec": ("spec/gh275-demo", "main-demo", "published-demo", "gh275-demo", SPEC_PR_NEW, "spec-pr-realcase",
                  "spec/gh275-demo", (SPEC_PR_SPEC,),
@@ -6106,13 +6806,11 @@ SPEC_PR_DEMOS = {
     "revision": ("spec/gh275-demo-rev", "main", "published-rev", "gh275-demo-rev", SPEC_PR_REV, "spec-pr-revision",
                  "spec/gh275-demo-rev", (),
                  (("revision", ("pr edit",), "criterion text changed acceptance-greet-name; 2 kept unchanged"),)),
-    "status-push": ("spec/gh275-demo-rev", "main", "published-push", "gh275-demo-rev", SPEC_PR_REV, "spec-pr-status-push",
-                    "push-base", (),
-                    (("status-push", (), f"ci: ok check (pull_request) running {SPEC_PR_RUNS}47546714451"),
-                     ("skipped-reopen", ("pr close", "pr reopen"),
-                      f"ci: ok #58 closed and reopened: job check skipped on check {SPEC_PR_RUNS}47546714451"))),
 }
 SPEC_PR_OVERLAP = "pr list --state open --limit 1000 --json number,headRefName,files"
+# The last line of a demo's run: its tape ends at the PR's publication, Spec Chat not linked in its world, so the
+# validator step refuses and nothing merges (#1826; tests/gate/kit/spec_pr.py's docstring).
+SPEC_PR_UNVALIDATED = "validator: refused: Spec Chat's validator "
 # tests/accepted.sh V2: the served version of tests/fixtures/accepted/a-edited.spec.html
 SPEC_PR_V2 = "9beb7ff92e817947ef4b7a4241d7cddf36d24f84c00cbe00058240d1610c7a86"
 
@@ -6120,8 +6818,8 @@ SPEC_PR_V2 = "9beb7ff92e817947ef4b7a4241d7cddf36d24f84c00cbe00058240d1610c7a86"
 def drive_spec_pr(f: Feature) -> None:
     """octo-feather-spec-pr as the director runs it in a shaping branch's worktree, offline: a scratch target refused
     off spec/<slug> and on a main git cannot merge alone (gh answering only the open PR list, from the realcase's
-    recorded reads); then the realcase demos (PR #73 a new spec whose main moved, and its rerun; PR #58 its revision;
-    #58 on base gh275-ci, a status-only push and the rerun that closes and reopens it once) replayed: origin a bare
+    recorded reads); then the realcase demos (PR #73 a new spec whose main moved, and its rerun; PR #58 its revision)
+    replayed, each ending at the validator (SPEC_PR_UNVALIDATED): origin a bare
     repo holding every ref of the bundle (refs/pull/N/head as GitHub served them), its main the one each demo found, the
     owner's Accept as the demo's in a scratch Spec Chat state, the demo's commit identity and dates, the testkit's gh
     first on PATH answering only the demo's recorded gh calls, unmodified; then the prototype demo (PR #81, its strip;
@@ -6140,7 +6838,7 @@ def drive_spec_pr(f: Feature) -> None:
             "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto",
             "GIT_CONFIG_VALUE_0": "false", "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false"}
     tapes = {name: json.loads((rec / f"{name}.json").read_text())
-             for name in ("spec-pr-realcase", "spec-pr-revision", "spec-pr-status-push")}
+             for name in ("spec-pr-realcase", "spec-pr-revision")}
 
     def git(at: Path, *args: str, env: dict[str, str] | None = None) -> str:
         return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
@@ -6278,20 +6976,18 @@ def drive_spec_pr(f: Feature) -> None:
             f.obs(name, "spec-diff", git(w, "diff", at, "HEAD", "--", SPEC_PR_SPEC))
             f.obs(name, "published", pub)
             f.obs(name, "main", git(o, "rev-parse", "main"))
-            f.obs(name, "cwd", os.path.realpath(w))
 
             def ran(r: Case, branch: str = branch, at: str = at, writes: tuple[str, ...] = writes, line: str = line) -> bool:
                 after = [x.split(" ") for x in r.o["after"].splitlines()]
                 calls = r.o["gh-calls"].splitlines()
                 made = [x for x in calls if x.startswith(("pr create", "pr edit", "pr close", "pr reopen", "api -X"))]
-                return (r.code == 0 and after[0][0] == r.o["published"] and after[1][1:3] == [at, r.o["main"]]
+                return (r.code == 1 and after[0][0] == r.o["published"] and after[1][1:3] == [at, r.o["main"]]
                         and r.o["spec-diff"] == "" and any(x.startswith(line) or line in x for x in r.out.splitlines())
                         and [" ".join(x.split(" ")[:2]) for x in made] == list(writes)
                         and all(x.startswith(f"pr create --base main --head {branch} ") and f"commit {at}." in x
                                 for x in made if x.startswith("pr create"))
                         and r.out.startswith("overlap: ok #44 gh275-other conflicts in ")
-                        and r.out.splitlines()[-1].startswith("next: name the PR's supervisor: octo-feather-start --spec-pr ")
-                        and r.out.splitlines()[-1].endswith(f" --cwd {r.o['cwd']}")
+                        and r.out.splitlines()[-1].startswith(SPEC_PR_UNVALIDATED)
                         and not [x for x in calls if x.startswith("issue ")])
             f.check(name, ran)
     spec_pr_prototype(f, sc, base, side, tape, accept)
@@ -6301,12 +6997,13 @@ def drive_spec_pr(f: Feature) -> None:
 
 
 def drive_spec_pr_merge(f: Feature) -> None:
-    """A spec PR merged by the lane's commands (#1614; issue-lifecycle #gates-merge), offline, as
-    tests/gate/kit/spec_pr_merge.py drives it: octo-feather-spec-pr writes its record (lane_cli.SpecPrs), the
-    supervisor's `## Merge ask` section goes on the body (gh pr edit), then merge, relay, merge again and digest
-    (each one's rule: octo-feather-lane --help). The testkit's gh
-    first on PATH answers only the realcase recordings (spec-pr-merge-<case>.json, a list per phase), the testkit's
-    Herdr stand-in holds the director, lane gh8's supervisor and the spec PR's. Cases: features/spec-pr-merge.md."""
+    """A spec PR opened, checked and merged on the owner's Accept by octo-feather-spec-pr alone (#1826;
+    issue-lifecycle #gates-merge), offline, as tests/gate/kit/spec_pr_merge.py drives it: the shaper's command in the
+    spec worktree, then the director's digest. The testkit's gh first on PATH answers only the realcase recordings
+    (spec-pr-merge-accept.json and spec-pr-merge-ends.json, a list per phase; evidence/gh1612-accept/
+    record-spec-pr-accept), the testkit's Herdr stand-in holds the director and lane gh8's supervisor; Spec Chat at
+    the kit's pin (check-vendored --extract spec-chat) linked as octo-feather-spec-chat links it. Cases:
+    features/spec-pr-merge.md."""
     kit = Path(f.s.repo)
     tk = kit / "tests" / "gate" / "kit" / "testkit"
     rec, repo = tk / "recordings", "0xTomDaniel/octo-feather-realcase"
@@ -6318,9 +7015,13 @@ def drive_spec_pr_merge(f: Feature) -> None:
     store = sc / "gh"
     store.mkdir()
     assets = kit / ".agents" / "skills" / "herdr-comms" / "assets"
-    sup = {"OCTO_FEATHER_ROLE": "supervisor", "OCTO_FEATHER_PARENT": "w9:p99", "HERDR_PANE_ID": "zt1:p1",
-           "HERDR_WORKSPACE_ID": "zt1"}
     director = {"HERDR_PANE_ID": "w9:p99", "HERDR_WORKSPACE_ID": "w9"}
+    subprocess.run([str(kit / "scripts" / "check-vendored"), "--extract", "spec-chat", str(sc / "sc")], check=True,
+                   capture_output=True, text=True, env=case_env())
+
+    def git(at: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
+                              env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"})).stdout.strip()
 
     def phases(case: str) -> dict[str, list[dict[str, object]]]:
         """The case's recordings, validated once: an object of phase lists of {request, out, err, exit, source}."""
@@ -6343,393 +7044,162 @@ def drive_spec_pr_merge(f: Feature) -> None:
         (store / "tape.json").write_text(json.dumps(calls))
         (store / "log").write_text("")
 
-    def world(d: Path) -> dict[str, str]:
-        """D's state dir made the merge's world; the environment its cases run in."""
+    def world(case: str, slug: str, extra: str = "", *, linked: bool = True) -> tuple[Path, Path, Path]:
+        """Spec SLUG of CASE built (build_main_spec.py, EXTRA its extra file), its state dir the merge's world, Spec
+        Chat linked into its worktree when LINKED; f.env its environment. (Its dir, director checkout, worktree.)"""
+        d = sc / slug
+        subprocess.run([sys.executable, str(kit / "tests" / "fixtures" / "spec-pr" / "build_main_spec.py"), str(d),
+                        str(rec / f"spec-pr-merge-{case}.bundle"), slug, *([extra] if extra else [])], check=True,
+                       capture_output=True, text=True, env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"}))
         top = d / "xdg" / "octo-feather"
-        (top / "lanes").mkdir(parents=True, exist_ok=True)
+        (top / "lanes").mkdir(parents=True)
         (top / "director.toml").write_text('pane = "w9:p99"\n')
         (top / "lanes" / "gh8.toml").write_text(f'supervisor = "zt2:p1"\nrepository = "{repo}"\nissue = "gh8"\n'
                                                 'goal = "g"\nstarted_at = "2026-12-08T00:00:00Z"\n')
         (d / "herdr").mkdir()
         agents = {p: {"name": n, "pane_id": p, "workspace_id": p.split(":")[0], "tab_id": f"{p.split(':')[0]}:t1",
-                      "agent_status": "idle", "ready_at": 0}
-                  for p, n in (("w9:p99", "director"), ("zt2:p1", "gh8"), ("zt1:p1", "spec"))}
+                      "agent_status": "idle", "ready_at": 0} for p, n in (("w9:p99", "director"), ("zt2:p1", "gh8"))}
         (d / "herdr" / "agents.json").write_text(json.dumps(agents))
         git(d, "init", "-q", str(d / "kit"))
         git(d / "kit", "remote", "add", "origin", "https://github.com/0xTomDaniel/octo-feather")
-        return {"PATH": f"{sc / 'bin'}:{assets}:{os.environ.get('PATH', '')}", "FAKE_GH": str(store),
-                "GH_TOKEN": "verify-token", "FAKE_HERDR": str(d / "herdr"), "XDG_STATE_HOME": str(d / "xdg"),
-                "HERDR_SESSION": "", "OCTO_FEATHER_KIT_INSTALL": str(d / "kit"), "OCTO_FEATHER_CI_INTERVAL": "0",
-                "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto",
-                "GIT_CONFIG_VALUE_0": "false", "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false",
-                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
-                "GIT_COMMITTER_EMAIL": "t@example.com"}
+        if linked:
+            link(d / "spec")
+        date = "1796800000 +0000"  # the recording's: the status commit the command makes is the recorded head
+        f.env = {"PATH": f"{sc / 'bin'}:{assets}:{os.environ.get('PATH', '')}", "FAKE_GH": str(store),
+                 "GH_TOKEN": "verify-token", "FAKE_HERDR": str(d / "herdr"), "XDG_STATE_HOME": str(d / "xdg"),
+                 "HERDR_SESSION": "", "OCTO_FEATHER_KIT_INSTALL": str(d / "kit"), "OCTO_FEATHER_CI_INTERVAL": "0",
+                 "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "maintenance.auto",
+                 "GIT_CONFIG_VALUE_0": "false", "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false",
+                 **{f"GIT_{r}_{k}": v for r in ("AUTHOR", "COMMITTER")
+                    for k, v in (("NAME", "t"), ("EMAIL", "t@example.com"), ("DATE", date))}}
+        f.pre = ["env", "-C", str(d / "spec")]
+        return d, d / "director", d / "spec"
 
-    def git(at: Path, *args: str) -> str:
-        return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
-                              env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"})).stdout.strip()
-
-    def edit(calls: list[dict[str, object]], cwd: Path) -> None:
-        """The supervisor's section on the body: the recorded `gh pr edit N --body-file -`, as it ran."""
-        req = str(calls[0]["request"])
-        body = json.loads(req.split(" --body-file ", 1)[1].rsplit(" -R ", 1)[0])
-        subprocess.run(["gh", "pr", "edit", req.split()[2], "--body-file", "-", "-R", repo], input=body, check=True,
-                       capture_output=True, text=True, cwd=cwd, env=case_env(f.env))
-
-    def told(d: Path) -> str:
-        p = d / "herdr" / "prompts"
-        return p.read_text() if p.exists() else ""
+    def link(spec: Path) -> None:
+        (spec / ".agents" / "skills").mkdir(parents=True, exist_ok=True)
+        (spec / ".agents" / "skills" / "spec-chat-shape").symlink_to(sc / "sc" / "skill" / "shape-spec")
+        exclude = Path(git(spec, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+        with exclude.open("a") as fh:
+            fh.write("/.agents/skills/spec-chat-shape\n")
 
     def preload(at: Path, case: str) -> str:
         git(at, "fetch", "-q", str(rec / f"spec-pr-merge-{case}-merged.bundle"), "merged:refs/github/merged")
         return git(at, "rev-parse", "refs/github/merged")
 
-    def ended(r: Case, slug: str, pr: int) -> bool:
-        """Every step ok (5 skipped), the record archived, gh8 told from the routine of spec PR SLUG, the director
-        told the end once."""
+    def observe(name: str, d: Path, slug: str) -> None:
+        """What the case left: gh's calls, Herdr's prompts, the spec PR records and the post-merge ask."""
+        top = d / "xdg" / "octo-feather"
+        f.obs(name, "gh-calls", (store / "log").read_text())
+        p = d / "herdr" / "prompts"
+        f.obs(name, "told", p.read_text() if p.exists() else "")
+        f.obs(name, "records", "".join(f"{x.relative_to(top / 'spec-prs')} {tomllib.loads(x.read_text()).get('reason', 'open')}\n"
+                                       for x in sorted((top / "spec-prs").rglob("*.toml"))) if (top / "spec-prs").exists() else "")
+        pm = top / "post-merge" / f"spec-{slug}.json"
+        f.obs(name, "ask", json.dumps(json.loads(pm.read_text())["ask"]) if pm.exists() else "")
+        f.obs(name, "checkout", git(d / "director", "rev-parse", "HEAD"))
+
+    def recorded(ph: dict[str, list[dict[str, object]]], *names: str) -> list[str]:
+        return [str(c["request"]) for n in names for c in ph[n]]
+
+    def ended(r: Case, slug: str, pr: int, m: str) -> bool:
+        """Every step ok (5 skipped), main CI read on M, the record archived merged, gh8 told from the routine of spec
+        PR SLUG, the director told the end once, the checkout at M."""
         lines = r.out.splitlines()
         steps = all(any(x.startswith(f"step {n} {name}: {'skipped' if n == 5 else 'ok'}: ") for x in lines)
                     for n, name in enumerate(("merged", "main CI", "kit refresh", "checkout", "coverage map",
                                               "stale agents", "tell supervisors", "teardown"), 1))
         prompts = r.o["told"].splitlines()
-        return (steps and f"spec PR {slug}: record archived to " in r.out and r.o["archived"] == str(pr)
-                and r.o["open"] == "gone"
+        return (steps and f"step 2 main CI: ok: 1 push run on {m[:12]} concluded success: " in r.out
+                and f"archive/{slug}-{pr}.toml merged" in r.o["records"].splitlines() and r.o["checkout"] == m
                 and sum(x.startswith("zt2:p1\tmain moved to ") and x.endswith(f"(from the post-merge routine of spec PR {slug})")
                         for x in prompts) == 1
-                and sum(x.startswith(f"w9:p99\tspec PR {slug} merged: PR #{pr} merged as ") for x in prompts) == 1)
+                and sum(x.startswith(f"w9:p99\tspec PR {slug} merged: PR #{pr} merged as {m[:12]}; ") for x in prompts) == 1)
 
-    def after(name: str, d: Path, slug: str, pr: int) -> None:
-        top = d / "xdg" / "octo-feather" / "spec-prs"
-        f.obs(name, "told", told(d))
-        arch = top / "archive" / f"{slug}-{pr}.toml"
-        f.obs(name, "archived", str(tomllib.loads(arch.read_text())["pr"]) if arch.exists() else "")
-        f.obs(name, "open", "left" if (top / f"{slug}.toml").exists() else "gone")
-        f.obs(name, "gh-calls", (store / "log").read_text())
-
-    # The Spec Chat #25 shaped spec PR, realcase #90 on live-loop-base (tier 3: an owner decision in its section).
-    ll = sc / "ll"
-    subprocess.run([str(kit / "tests" / "fixtures" / "spec-pr" / "build_live_loop.py"), str(ll)], check=True,
-                   capture_output=True, text=True, env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"}))
-    w, spec = ll / "w", ll / "spec"
-    (ll / "notes.md").write_text("Build notes (the shaper's, not spec text): the live-loop fixture of #1613.\n")
-    date = "1796700000 +0000"
-    f.env = world(ll) | {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
-    live = json.loads((rec / "spec-pr-live-loop.json").read_text())
-    tape([r for r in live if not str(r["request"]).startswith(("api repos/{owner}/{repo}/actions/workflows", "run "))]
-         + json.loads((rec / "spec-pr-no-workflows.json").read_text()))
-    f.pre = ["env", "-C", str(w)]
-    f.run("published", "octo-feather-spec-pr", "--notes", str(ll / "notes.md"))
-    head = git(w, "rev-parse", "HEAD")
-    rec_path = ll / "xdg" / "octo-feather" / "spec-prs" / "live-loop.toml"
-    f.obs("published", "record", rec_path.read_text() if rec_path.exists() else "")
-    f.check("published", lambda r: r.code == 0 and f"pr: ok record {rec_path} (#90 at {head[:12]} in {repo}, written)"
-            in r.out and {k: v for k, v in tomllib.loads(r.o["record"]).items() if k != "opened_at"}
-            == {"slug": "live-loop", "pr": 90, "repository": repo, "branch": "spec/live-loop", "head": head,
-                "supervisor": ""})
-    git(w, "checkout", "-q", "live-loop-base")
-    git(w, "worktree", "add", "-q", str(spec), "spec/live-loop")
-    m = preload(w, "live-loop")
-    ph = phases("live-loop")
-    tape([c for p in ("edit", "refused", "relay", "merge", "rerun") for c in ph[p]])
-    edit(ph["edit"], spec)
-    f.pre = ["env", "-C", str(spec)]
-    f.env |= sup
-    f.run("refused", "octo-feather-lane", "merge", "90", head[:12], "--repo", repo)
-    f.check("refused", lambda r: r.code == 1 and "its merge waits for the owner, and no relay of its merge is on record"
-            in r.err and "nothing merged, PR #90 stays open" in r.err)
-    f.env |= director
-    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
-        f.env.pop(k)
-    f.run("relayed", "octo-feather-lane", "relay", "90", head[:12], "--repo", repo)
-    f.check("relayed", lambda r: r.code == 0 and r.out.startswith(f"relayed: PR #90 at head {head[:12]} (spec PR live-loop)"))
-    f.env |= sup
-    f.run("merged", "octo-feather-lane", "merge", "90", head[:12], "--repo", repo)
-    f.check("merged", lambda r: r.code == 1 and r.out.splitlines()[:2] == [
-        f"merged: PR #90 at head {head[:12]} (spec PR live-loop)", "done: skipped: a spec PR has no parent issue"]
-        and f"step 4 checkout: stopped: checkout {w} is dirty" in r.out)
-    for review in sorted((w / "docs" / "specs").glob("*.review")):
-        shutil.move(review, spec / "docs" / "specs" / review.name)
-    f.env |= director
-    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
-        f.env.pop(k)
-    f.pre = ["env", "-C", str(w)]
-    f.run("resumed", "octo-feather-lane", "post-merge", "90", head[:12], "--lane", "spec-live-loop", "--repo", repo)
-    after("resumed", ll, "live-loop", 90)
-    f.obs("resumed", "checkout", git(w, "rev-parse", "HEAD"))
-    f.check("resumed", lambda r: r.code == 0 and ended(r, "live-loop", 90) and r.o["checkout"] == m
-            and r.o["gh-calls"].splitlines() == [str(c["request"]) for p in ("edit", "refused", "relay", "merge", "rerun")
-                                                 for c in ph[p]])
-
-    # A small spec PR into realcase main, #91 (tier 1, waiting for the director's order), and the digest.
-    mn = sc / "mn"
-    subprocess.run([sys.executable, str(kit / "tests" / "fixtures" / "spec-pr" / "build_main_spec.py"), str(mn),
-                    str(rec / "spec-pr-merge-main.bundle")], check=True, capture_output=True, text=True,
-                   env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"}))
-    d, spec = mn / "director", mn / "spec"
-    date = "1796800000 +0000"
-    f.env = world(mn) | {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
-    ph = phases("main")
-    order = ("publish", "edit", "refused", "relay", "merge")
-    tape([c for p in order for c in ph[p]])
-    f.pre = ["env", "-C", str(spec)]
-    page = "docs/specs/gh1614-merge/gh1614-merge.spec.html"
-    f.run("main-published", "octo-feather-spec-pr", page)
+    # accept: gh1826-accept into realcase main, PR #118.
+    ph = phases("accept")
+    d, dr, spec = world("accept", "gh1826-accept")
+    extra = "docs/specs/gh1826-accept/extra.spec.html"
+    (spec / extra).write_text((spec / "docs/specs/gh1826-accept/gh1826-accept.spec.html").read_text())
+    git(spec, "add", extra)
+    subprocess.run(["git", "-C", str(spec), "commit", "-q", "-m", "spec: a page not accepted", "-m", "Owners: none"],
+                   check=True, capture_output=True, env=case_env(f.env))
+    tape(ph["unaccepted"])
+    f.run("unaccepted", "octo-feather-spec-pr")
+    observe("unaccepted", d, "gh1826-accept")
+    f.obs("unaccepted", "origin", git(d / "origin.git", "branch", "--list", "spec/*"))
+    f.check("unaccepted", lambda r: r.code == 1 and r.out.splitlines()[-1].startswith(
+        f"accepted: refused: not accepted: SPEC_PATH {extra} ") and "\nmerge:" not in r.out and r.o["origin"] == ""
+        and r.o["records"] == "" and r.o["ask"] == "" and r.o["gh-calls"].splitlines() == recorded(ph, "unaccepted"))
+    git(spec, "reset", "-q", "--hard", "HEAD~1")
+    m = preload(dr, "accept")
+    tape(ph["merge"])
+    f.run("merged", "octo-feather-spec-pr")
+    observe("merged", d, "gh1826-accept")
     head = git(spec, "rev-parse", "HEAD")
-    f.check("main-published", lambda r: r.code == 0 and f"(#91 at {head[:12]} in {repo}, written)" in r.out)
-    m = preload(d, "main")
-    edit(ph["edit"], spec)
-    f.env |= sup
-    f.run("main-refused", "octo-feather-lane", "merge", "91", head[:12], "--repo", repo)
-    f.check("main-refused", lambda r: r.code == 1 and "its merge waits for the director's order (PR #44: " in r.err)
-    f.env |= director
-    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
-        f.env.pop(k)
-    f.run("main-relayed", "octo-feather-lane", "relay", "91", head[:12], "--repo", repo)
-    f.check("main-relayed", lambda r: r.code == 0)
-    f.env |= sup
-    f.run("main-merged", "octo-feather-lane", "merge", "91", head[:12], "--repo", repo)
-    after("main-merged", mn, "gh1614-merge", 91)
-    f.obs("main-merged", "checkout", git(d, "rev-parse", "HEAD"))
-    f.check("main-merged", lambda r: r.code == 0 and ended(r, "gh1614-merge", 91) and r.o["checkout"] == m
-            and f"step 2 main CI: ok: 1 push run on {m[:12]} concluded success: " in r.out
-            and r.o["gh-calls"].splitlines() == [str(c["request"]) for p in order for c in ph[p]])
+    title = f"spec gh1826-accept merged: PR #118 ({repo}), merge {m[:12]}"
+    f.check("merged", lambda r: r.code == 0 and ended(r, "gh1826-accept", 118, m)
+            and all(f"\n{s}: ok " in f"\n{r.out}" for s in ("accepted", "spec", "status", "commit", "push", "pr", "holds",
+                                                            "validator", "anchors"))
+            and f"merge: ok #118 merged at its head {head[:12]} as {m[:12]}, no merge ask" in r.out.splitlines()
+            and json.loads(r.o["ask"])["tier"] == ["Tier: spec, owner accepted"]
+            and json.loads(r.o["ask"])["allowed"] == "accepted"
+            and r.out.splitlines()[-1] == f"inbox: notice director-1 is in the owner's inbox: {title}"
+            and not [x for x in r.o["gh-calls"].splitlines() if x.startswith("pr edit")]
+            and r.o["gh-calls"].splitlines() == recorded(ph, "merge"))
+    git(dr, "push", "-q", "origin", f"{m}:refs/heads/main")  # origin as GitHub left it
+    tape([])
+    f.run("again", "octo-feather-spec-pr")
+    observe("again", d, "gh1826-accept")
+    said = (f"merged: ok already: HEAD {head[:12]} is in origin/main (PR #118 in {repo}, its record archived at "
+            f"{d / 'xdg' / 'octo-feather' / 'spec-prs' / 'archive' / 'gh1826-accept-118.toml'}); nothing done")
+    f.check("again", lambda r: r.code == 0 and r.out.splitlines() == [said] and r.o["gh-calls"] == "")
     tape(ph["digest"])
     f.env |= director
-    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
-        f.env.pop(k)
-    f.pre = ["env", "-C", str(d)]
-    f.run("digest", "octo-feather-lane", "digest", "2026-12-08", "--repo", repo)
-    f.check("digest", lambda r: r.code == 0 and "tier not recorded" not in r.out and any(
-        x.startswith("#91 spec: gh1614-merge (tier 1, merged 10:49Z, on the director's relay ") for x in r.out.splitlines()))
+    f.pre = ["env", "-C", str(dr)]
+    f.run("digest", "octo-feather-lane", "digest", "2026-12-18", "--repo", repo)
+    f.check("digest", lambda r: r.code == 0 and "tier not recorded" not in r.out and [
+        x for x in r.out.splitlines() if x.startswith("#118 ")] == [
+        f"#118 spec: gh1826-accept (tier spec, owner accepted, merged 20:46Z) https://github.com/{repo}/pull/118"])
 
-    # #1615's end states: spec gh1615-ends into realcase main, PRs #92 (closed), #93 (superseded by #94) and #94 (its
-    # head moved after the relay), the recording's ends case.
-    spec_pr_merge_ends(f, git, world, tape, phases, edit, sc, rec, sup, director)
-    # #1616: the spec PR's supervisor named by octo-feather-start --spec-pr, refused while it lives, replaced once gone,
-    # and its space closed by the merge's teardown unit, in a world of its own (#91 again).
-    spec_pr_merge_named(f, git, world, tape, phases, edit, sc, rec, director)
-
-
-def spec_pr_merge_named(f: Feature, git: Callable[..., str], world: Callable[[Path], dict[str, str]],  # noqa: PLR0913, PLR0917
-                        tape: Callable[[list[dict[str, object]]], None],
-                        phases: Callable[[str], dict[str, list[dict[str, object]]]],
-                        edit: Callable[[list[dict[str, object]], Path], None], sc: Path, rec: Path,
-                        director: dict[str, str]) -> None:
-    """The spec-pr-merge `named-*` cases (features/spec-pr-merge.md; #1616), as tests/gate/kit/spec_pr_start.py
-    drives them: realcase #91 published again (spec-pr-merge-main.json), its supervisor named by `octo-feather-start
-    --spec-pr` from the director's pane, then relayed and merged by that supervisor, its teardown unit closing its
-    space. The testkit's systemd stand-in as busctl, systemctl and systemd-run (herdr-spawn's scope, the teardown
-    unit), first on this world's PATH alone.
-
-    Prior art (#1616 review B1; quality #acceptance-prior-art-extends): these cases add no runner machinery: each runs
-    through this helper's existing Feature.run, obs and check, as every other drive does. pytest (the kit pins 9.1.1
-    in uv.lock; 9.2.0 is the latest, 2026-10-27; MIT, about 1G downloads a month) already runs the same behaviour as
-    the gate's tagged tests (tests/gate/kit/spec_pr_start.py). It cannot take this drive's place: the drive is the
-    skill's user-path proof (quality #verify-skill-what). It runs under the box's python3 with the standard library
-    only (../SKILL.md), outside the kit's uv environment, and writes per-case .cmd, .stdout, .stderr, .exit, .files,
-    .kit-status and .obs files, summary.txt and an octo-feather-evidence record, none of which pytest's reports
-    hold. So the extension stays in the helper."""
-    repo, slug = "0xTomDaniel/octo-feather-realcase", "gh1614-merge"
-    name, tk = f"spec-{slug}", Path(f.s.repo) / "tests" / "gate" / "kit" / "testkit"
-    sp = sc / "sp"
-    subprocess.run([sys.executable, str(Path(f.s.repo) / "tests" / "fixtures" / "spec-pr" / "build_main_spec.py"),
-                    str(sp), str(rec / "spec-pr-merge-main.bundle")], check=True, capture_output=True, text=True,
-                   env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"}))
-    (sp / "bin").mkdir()
-    for s in ("busctl", "systemctl", "systemd-run"):
-        (sp / "bin" / s).symlink_to(tk / "systemd.py")
-    d, spec, log = sp / "director", sp / "spec", sp / "systemd.log"
-    date = "1796800000 +0000"
-    f.env = world(sp) | {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "FAKE_SYSTEMD_LOG": str(log)}
-    f.env["PATH"] = f"{sp / 'bin'}:{f.env['PATH']}"
-    subprocess.run([str(Path(f.s.repo) / "scripts" / "pi-role"), "--set-identity", "t", "t@t"], check=True,
-                   capture_output=True, env=case_env(f.env))
-    ph = phases("main")
-    order = ("publish", "edit", "relay", "merge")
-    tape([c for p in order for c in ph[p]])
-    top = sp / "xdg" / "octo-feather"
-    path = top / "spec-prs" / f"{slug}.toml"
-
-    def herdr(*args: str) -> str:
-        return subprocess.run(["herdr", *args], check=True, capture_output=True, text=True,
-                              env=case_env(f.env)).stdout
-
-    def seen(case: str) -> None:
-        """Herdr's workspaces labelled NAME, its agents ({pane: [name, workspace]}), the record and the prompts,
-        after CASE; Herdr's answer and the stand-in's agents.json validated once (TypeError naming the shape)."""
-        got: object = json.loads(herdr("workspace", "list"))
-        res = cast("dict[str, object]", got).get("result") if isinstance(got, dict) else None
-        each = cast("dict[str, object]", res).get("workspaces") if isinstance(res, dict) else None
-        ws: list[tuple[str, str]] = []
-        for x in cast("list[object]", each) if isinstance(each, list) else [None]:
-            d = cast("dict[str, object]", x) if isinstance(x, dict) else {}
-            wid, label = d.get("workspace_id"), d.get("label")
-            if not isinstance(wid, str) or not isinstance(label, str):
-                msg = f"herdr workspace list: no result.workspaces of id and label strings: {got}"
-                raise TypeError(msg)
-            ws.append((wid, label))
-        f.obs(case, "spaces", json.dumps([wid for wid, label in ws if label == name]))
-        raw: object = json.loads((sp / "herdr" / "agents.json").read_text())
-        ag: dict[str, list[str]] = {}
-        for p, a in cast("dict[str, object]", raw).items() if isinstance(raw, dict) else [("", None)]:
-            d = cast("dict[str, object]", a) if isinstance(a, dict) else {}
-            who, where = d.get("name"), d.get("workspace_id")
-            if not isinstance(who, str) or not isinstance(where, str):
-                msg = f"agents.json: no object of agents with name and workspace_id strings: {raw}"
-                raise TypeError(msg)
-            ag[p] = [who, where]
-        f.obs(case, "agents", json.dumps(ag))
-        f.obs(case, "record", path.read_text() if path.exists() else "")
-        p = sp / "herdr" / "prompts"
-        f.obs(case, "told", p.read_text() if p.exists() else "")
-
-    def pane_of(r: Case) -> str:
-        return dict(w.split("=", 1) for w in r.out.split() if "=" in w).get("pane", "")
-
-    def named(r: Case, head: str) -> bool:
-        """R started one supervisor: printed its pane and space, Herdr's one workspace NAME holds it alone, the record
-        names it, its one prompt the pointer."""
-        pane = pane_of(r)
-        space = pane.split(":", 1)[0]
-        agents = json.loads(r.o["agents"])
-        rec_ = tomllib.loads(r.o["record"]) if r.o["record"] else {}
-        pointer = [x for x in r.o["told"].splitlines() if x.startswith(f"{pane}\t")]
-        return (r.code == 0 and f"supervisor {pane} in space {name} ({space}); record {path}" in r.out
-                and json.loads(r.o["spaces"]) == [space]
-                and [p for p, a in agents.items() if a[1] == space] == [pane]
-                and agents[pane][0] == name and rec_.get("supervisor") == pane and len(pointer) == 1
-                and f"octo-feather-lane merge 91 {head}" in pointer[0] and "merge-ask" in pointer[0])
-
-    f.env |= director
-    f.pre = ["env", "-C", str(spec)]
-    f.run("named-none", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
-    f.check("named-none", lambda r: r.code == 66 and "has pr = 91 (none): nothing started" in r.err
-            and "octo-feather-spec-pr" in r.err)
-    f.run("named-published", "octo-feather-spec-pr", f"docs/specs/{slug}/{slug}.spec.html")
-    head = git(spec, "rev-parse", "HEAD")
-    f.check("named-published", lambda r: r.code == 0 and f"(#91 at {head[:12]} in {repo}, written)" in r.out)
-    f.run("named", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
-    seen("named")
-    f.check("named", lambda r: named(r, head))
-    pane = dict(w.split("=", 1) for w in (f.d / "named.stdout").read_text().split() if "=" in w).get("pane", "")
-    f.run("named-again", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
-    f.check("named-again", lambda r: r.code == 73 and f"has a live supervisor: {pane} (Herdr agent {name}" in r.err
-            and "nothing started" in r.err)
-    subprocess.run(["herdr-close", pane], check=True, capture_output=True, env=case_env(f.env))  # it gone from Herdr
-    f.run("named-replaced", "octo-feather-start", "--spec-pr", "91", "--cwd", str(spec))
-    seen("named-replaced")
-    f.check("named-replaced", lambda r: named(r, head) and pane_of(r) != pane)
-    pane = dict(w.split("=", 1) for w in (f.d / "named-replaced.stdout").read_text().split() if "=" in w)["pane"]
-    space = pane.split(":", 1)[0]
-    git(d, "fetch", "-q", str(rec / "spec-pr-merge-main-merged.bundle"), "merged:refs/github/merged")
-    edit(ph["edit"], spec)
-    f.run("named-relayed", "octo-feather-lane", "relay", "91", head[:12], "--repo", repo)
-    f.check("named-relayed", lambda r: r.code == 0)
-    f.env |= {"OCTO_FEATHER_ROLE": "supervisor", "OCTO_FEATHER_PARENT": "w9:p99", "HERDR_PANE_ID": pane,
-              "HERDR_WORKSPACE_ID": space}
-    f.run("named-merged", "octo-feather-lane", "merge", "91", head[:12], "--repo", repo)
-    f.check("named-merged", lambda r: r.code == 0 and f"step 8 teardown: pending: spec PR {slug}: record archived to "
-            in r.out and f"supervisor {pane}'s space {space} runs this routine: its teardown unit closes it" in r.out
-            and f"teardown: started unit octo-feather-teardown-{name} " in r.out)
-    with Path(f"{log}.octo-feather-teardown-{name}.lock").open("a") as held:  # the unit's end (systemd.py)
-        fcntl.flock(held, fcntl.LOCK_EX)
-    f.env |= director
-    for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
-        f.env.pop(k)
-    f.pre = ["env", "-C", str(d)]
-    f.run("named-torn-down", "octo-feather-lane", "post-merge", "--lane", name)
-    seen("named-torn-down")
-    f.obs("named-torn-down", "gh-calls", (sc / "gh" / "log").read_text())
-    f.check("named-torn-down", lambda r: r.code == 0 and f"supervisor {pane}'s space {space} closed" in r.out
-            and "step 8 teardown: ok at " in r.out and json.loads(r.o["spaces"]) == []
-            and pane not in json.loads(r.o["agents"])
-            and sum(x.startswith(f"w9:p99\tspec PR {slug} merged: ") and x.endswith(f"space {space} closed")
-                    for x in r.o["told"].splitlines()) == 1
-            and r.o["gh-calls"].splitlines() == [str(c["request"]) for p in order for c in ph[p]])
-
-
-def spec_pr_merge_ends(f: Feature, git: Callable[..., str], world: Callable[[Path], dict[str, str]],  # noqa: PLR0913, PLR0917
-                       tape: Callable[[list[dict[str, object]]], None],
-                       phases: Callable[[str], dict[str, list[dict[str, object]]]],
-                       edit: Callable[[list[dict[str, object]], Path], None], sc: Path, rec: Path, sup: dict[str, str],
-                       director: dict[str, str]) -> None:
-    """The spec-pr-merge `ends-*` cases (features/spec-pr-merge.md; #1615): the spec PR record's end states, as
-    tests/gate/kit/spec_pr_merge.py end_states drives them, gh replaying spec-pr-merge-ends.json in its world
-    (build_main_spec.py from spec-pr-merge-ends.bundle, slug gh1615-ends)."""
-    repo, slug = "0xTomDaniel/octo-feather-realcase", "gh1615-ends"
-    en = sc / "en"
-    subprocess.run([sys.executable, str(Path(f.s.repo) / "tests" / "fixtures" / "spec-pr" / "build_main_spec.py"),
-                    str(en), str(rec / "spec-pr-merge-ends.bundle"), slug], check=True, capture_output=True, text=True,
-                   env=case_env({"GIT_CONFIG_GLOBAL": "/dev/null"}))
-    spec = en / "spec"
-    date, moved = "1796900000 +0000", "1796900600 +0000"
-    f.env = world(en) | {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+    # ends: gh1826-closed (#122, holds refused, then closed) and gh1826-replaced (#123 superseded by #124, merged).
     ph = phases("ends")
-    tape([c for calls in ph.values() for c in calls])
-    top = en / "xdg" / "octo-feather" / "spec-prs"
-    page = f"docs/specs/{slug}/{slug}.spec.html"
-
-    def gh(*args: str) -> None:
-        subprocess.run(["gh", *args, "-R", repo], check=True, capture_output=True, text=True, cwd=spec,
-                       env=case_env(f.env))
-
-    def as_(who: dict[str, str]) -> None:
-        for k in ("OCTO_FEATHER_ROLE", "OCTO_FEATHER_PARENT"):
-            f.env.pop(k, None)
-        f.env |= who
-
-    def reason(pr: int) -> str:
-        p = top / "archive" / f"{slug}-{pr}.toml"
-        return str(tomllib.loads(p.read_text())["reason"]) if p.exists() else ""
-
-    f.pre = ["env", "-C", str(spec)]
-    f.run("ends-published", "octo-feather-spec-pr", page)
+    d, dr, spec = world("ends", "gh1826-closed", "realcase/app/held.py")
+    tape([c for n in ("held", "close", "closed") for c in ph[n]])
+    f.run("held", "octo-feather-spec-pr")
+    observe("held", d, "gh1826-closed")
+    f.check("held", lambda r: r.code == 1 and "pr: ok #122 " in r.out and r.out.splitlines()[-1].startswith(
+        "holds: refused: the PR holds realcase/app/held.py, which a spec PR may not hold ")
+        and not [x for x in r.o["gh-calls"].splitlines() if x.startswith("pr merge")] and r.o["ask"] == "")
+    subprocess.run(["gh", "pr", "close", "122"], check=True, capture_output=True, cwd=spec, env=case_env(f.env))
+    f.run("closed", "octo-feather-spec-pr")
+    observe("closed", d, "gh1826-closed")
+    f.check("closed", lambda r: r.code == 1 and r.out.splitlines()[-1].startswith(
+        f"pr: refused: spec PR #122 https://github.com/{repo}/pull/122 is closed unmerged: nothing merged; ")
+        and r.o["records"].splitlines() == ["archive/gh1826-closed-122.toml closed"]
+        and r.o["gh-calls"].splitlines() == recorded(ph, "held", "close", "closed"))
+    d, dr, spec = world("ends", "gh1826-replaced", linked=False)
+    tape([c for n in ("newer-first", "close-b", "open-c", "newer") for c in ph[n]])
+    f.run("newer-first", "octo-feather-spec-pr")
+    f.check("newer-first", lambda r: r.code == 1 and "pr: ok #123 " in r.out
+            and r.out.splitlines()[-1].startswith("validator: refused: Spec Chat's validator "))
+    for cmd in (["gh", "pr", "close", "123"],
+                ["gh", "pr", "create", "--base", "main", "--head", "spec/gh1826-replaced", "--title",
+                 "spec: gh1826-replaced (again)", "--body", "Reopened by hand."]):
+        subprocess.run(cmd, check=True, capture_output=True, cwd=spec, env=case_env(f.env))
+    link(spec)
+    m = preload(dr, "ends")
+    f.run("newer", "octo-feather-spec-pr")
+    observe("newer", d, "gh1826-replaced")
     head = git(spec, "rev-parse", "HEAD")
-    f.check("ends-published", lambda r: r.code == 0 and f"(#92 at {head[:12]} in {repo}, written)" in r.out)
-    gh("pr", "close", "92")
-    as_(sup)
-    f.run("ends-closed", "octo-feather-lane", "merge", "92", head[:12], "--repo", repo)
-    f.obs("ends-closed", "reason", reason(92))
-    f.obs("ends-closed", "open", "left" if (top / f"{slug}.toml").exists() else "gone")
-    f.check("ends-closed", lambda r: r.code == 1 and r.out.startswith(f"archived: spec PR {slug}'s record of PR #92 to ")
-            and f"PR #92 (spec PR {slug}) is closed unmerged: nothing merged" in r.err and r.o["reason"] == "closed"
-            and r.o["open"] == "gone")
-    as_({})
-    f.run("ends-republished", "octo-feather-spec-pr", page)
-    f.check("ends-republished", lambda r: r.code == 0 and f"(#93 at {head[:12]} in {repo}, written)" in r.out
-            and "pr: ok archived" not in r.out)
-    gh("pr", "close", "93")
-    f.run("ends-superseded", "octo-feather-spec-pr", page)
-    f.obs("ends-superseded", "reason", reason(93))
-    f.check("ends-superseded", lambda r: r.code == 0 and "pr: ok archived PR #93's record to " in r.out
-            and f"(#94 at {head[:12]} in {repo}, written)" in r.out and r.o["reason"] == "superseded by PR #94")
-    older = f"PR #93 (spec PR {slug}) is superseded by spec PR #94: its record archived at "
-    as_(director)
-    f.run("ends-superseded-relay", "octo-feather-lane", "relay", "93", head[:12], "--repo", repo)
-    f.check("ends-superseded-relay", lambda r: r.code == 1 and older in r.err and "; nothing recorded; " in r.err)
-    as_(sup)
-    f.run("ends-superseded-merge", "octo-feather-lane", "merge", "93", head[:12], "--repo", repo)
-    f.check("ends-superseded-merge", lambda r: r.code == 1 and older in r.err and "; nothing merged; " in r.err)
-    edit(ph["edit"], spec)
-    as_(director)
-    f.run("ends-relayed", "octo-feather-lane", "relay", "94", head[:12], "--repo", repo)
-    f.check("ends-relayed", lambda r: r.code == 0)
-    amend = case_env(f.env | {"GIT_AUTHOR_DATE": moved, "GIT_COMMITTER_DATE": moved})
-    for args in (["commit", "-q", "--amend", "--no-edit", "--date", moved], ["push", "-q", "-f", "origin", f"spec/{slug}"]):
-        subprocess.run(["git", "-C", str(spec), *args], check=True, capture_output=True, text=True, env=amend)
-    new = git(spec, "rev-parse", "HEAD")
-    as_(sup)
-    f.run("ends-moved", "octo-feather-lane", "merge", "94", head[:12], "--repo", repo)
-    f.obs("ends-moved", "record-head", str(tomllib.loads((top / f"{slug}.toml").read_text())["head"]))
-    f.check("ends-moved", lambda r: r.code == 1 and f"its head moved after the director's relay: relayed head "
-            f"{head[:12]}, new head {new[:12]}: nothing merged, PR #94 stays open" in r.err
-            and r.o["record-head"] == head)
-    f.run("ends-moved-new", "octo-feather-lane", "merge", "94", new[:12], "--repo", repo)
-    f.obs("ends-moved-new", "gh-calls", (Path(f.env["FAKE_GH"]) / "log").read_text())
-    f.check("ends-moved-new", lambda r: r.code == 1 and f"the director's relay on record allows head {head[:12]}, the "
-            f"merge was given head {new[:12]} (" in r.err and "nothing merged, PR #94 stays open" in r.err
-            and r.o["gh-calls"].splitlines() == [str(c["request"]) for calls in ph.values() for c in calls]
-            and not (en / "xdg" / "octo-feather" / "post-merge").exists())
+    to = d / "xdg" / "octo-feather" / "spec-prs" / "archive" / "gh1826-replaced-123.toml"
+    f.check("newer", lambda r: r.code == 0 and ended(r, "gh1826-replaced", 124, m)
+            and f"pr: ok archived PR #123's record to {to} (superseded by PR #124)" in r.out.splitlines()
+            and "archive/gh1826-replaced-123.toml superseded by PR #124" in r.o["records"].splitlines()
+            and [x for x in r.o["gh-calls"].splitlines() if x.startswith("pr merge")]
+            == [f"pr merge 124 --merge --match-head-commit {head}"]
+            and r.o["gh-calls"].splitlines() == recorded(ph, "newer-first", "close-b", "open-c", "newer"))
+    f.env, f.pre = {}, []
+    say(f"spec-pr-merge evidence: {f.d}")
 
 
 def spec_pr_pages(f: Feature, sc: Path, base: dict[str, str], store: Path, tape: Callable[[list[Any]], None]) -> None:
@@ -6737,14 +7207,13 @@ def spec_pr_pages(f: Feature, sc: Path, base: dict[str, str], store: Path, tape:
     Chat #25's shape, each world built by the kit's fixture tests/fixtures/spec-pr/build_live_loop.py (19 pages accepted
     at A, mockups at A+1, a test fix and a skill hold after; fixed identity and dates), published as recorded: the
     testkit's gh replaying spec-pr-live-loop.json (evidence/gh1612-pages/record-live-loop-pr: the command run for real
-    on the realcase, PR #90 on live-loop-base), its ci step answered by spec-pr-no-workflows.json (the fixture has no
-    workflow), as tests/gate/kit/spec_pr.py publish does."""
+    on the realcase, PR #90 on live-loop-base), ending at the validator (SPEC_PR_UNVALIDATED), as
+    tests/gate/kit/spec_pr.py publish does."""
     kit = Path(f.s.repo)
     build = kit / "tests" / "fixtures" / "spec-pr" / "build_live_loop.py"
     rec = kit / "tests" / "gate" / "kit" / "testkit" / "recordings"
     live = json.loads((rec / "spec-pr-live-loop.json").read_text())
-    published = ([r for r in live if not r["request"].startswith(("api repos/{owner}/{repo}/actions/workflows", "run "))]
-                 + json.loads((rec / "spec-pr-no-workflows.json").read_text()))
+    published = [r for r in live if not r["request"].startswith(("api repos/{owner}/{repo}/actions/workflows", "run "))]
     head = json.loads([r for r in live if r["request"].startswith("pr view ")][-1]["out"])["headRefOid"]
     mockups, fix, hold = "docs/specs/mockups.spec.html", "tests/test_directions.sh", "skills/live-loop/SKILL.md"
     date = "1796700000 +0000"   # the recording's: the status commit the command makes is the recorded head
@@ -6775,9 +7244,10 @@ def spec_pr_pages(f: Feature, sc: Path, base: dict[str, str], store: Path, tape:
         f.obs(name, "head", git(w, "rev-parse", "HEAD"))
 
     def opened(r: Case) -> bool:
-        """Exit 0, PR #90 opened at HEAD, origin's spec/live-loop the recorded head, one gh write, pr create."""
+        """PR #90 opened at HEAD, origin's spec/live-loop the recorded head, one gh write, pr create; the validator's
+        refusal last."""
         writes = [x for x in r.o["gh-calls"].splitlines() if x.startswith(("pr create", "pr edit", "pr close", "api -X"))]
-        return (r.code == 0 and r.o["head"] == head and r.o["origin"] == head
+        return (r.code == 1 and r.out.splitlines()[-1].startswith(SPEC_PR_UNVALIDATED) and r.o["head"] == head and r.o["origin"] == head
                 and f"pr: ok #90 https://github.com/0xTomDaniel/octo-feather-realcase/pull/90 (opened; open, ready, head "
                     f"{head[:12]}, body as written)" in r.out.splitlines()
                 and len(writes) == 1 and writes[0].startswith("pr create --base live-loop-base --head spec/live-loop "))
@@ -6935,7 +7405,8 @@ def spec_pr_prototype_checks(f: Feature, git: Callable[..., str], w: Path, store
     f.obs("prototype", "removing-trailer", git(w, "log", "-1", "--format=%(trailers:key=Prototype-Removed,valueonly)",
                                                removing) if removing else "")
     f.obs("prototype", "pr-files", git(w, "diff", "--name-only", f"{main}...HEAD"))
-    f.check("prototype", lambda r: r.code == 0 and r.o["after"].split() == [r.o["published"], removing]
+    f.check("prototype", lambda r: r.code == 1 and r.out.splitlines()[-1].startswith(SPEC_PR_UNVALIDATED)
+            and r.o["after"].split() == [r.o["published"], removing]
             and r.o["removing-parents"] == SPEC_PR_PROTO_ACCEPTED and r.o["removing-tree"] == r.o["spec-only-tree"]
             and r.o["removing-trailer"].strip() == SPEC_PR_PROTO_ACCEPTED
             and r.o["pr-files"].split() == [SPEC_PR_PROTO_SPEC, SPEC_PR_PROTO_SPEC.replace(".spec.html", ".status.json")]
@@ -8993,6 +9464,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "correction-intake": drive_correction_intake,
     "factory-report": drive_factory_report,
     "role-launch": drive_role_launch,
+    "role-overlay": drive_role_overlay,
     "skill-loading": drive_skill_loading,
     "shape": drive_shape,
     "qc-capture": drive_qc_capture,
@@ -9036,6 +9508,7 @@ DRIVES: dict[str, Callable[[Feature], None]] = {
     "inbox-merge-ask": drive_inbox_merge_ask,
     "inbox-review": drive_inbox_review,
     "inbox-notice": drive_inbox_notice,
+    "inbox-call": drive_inbox_call,
     "inbox-stale": drive_inbox_stale,
     "inbox-words": drive_inbox_words,
     "inbox-ruling": drive_inbox_ruling,

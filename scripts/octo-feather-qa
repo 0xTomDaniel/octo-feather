@@ -48,8 +48,18 @@ Prints one PASS or FAIL line per case with the facts that decided it, then, when
 then a summary line with the artifacts dir: $OCTO_FEATHER_QA_DIR or $(octo-feather-state)/qa, then <run-id>/<suite>/<case>/
 holding prompt.md, input.json, transcript.jsonl, stderr.txt, sandbox.json, grading.json,
 result.json, and <run-id>/summary.json.
+Launch record (spec roles#role-overlay): before the run the kit under test's launcher (its scripts/pi-role, loaded)
+gives the role file's model and thinking, input.json `role_default`, and the box's role overlay for the role
+(${XDG_CONFIG_HOME:-~/.config}/octo-feather/agents/<role>.md, read from this command's env as a launch reads it), input.json
+and result.json `role_overlay` {file, sets: each value it sets}, null when it sets none. The sandbox sees that overlay because
+the file is bound read-only at its own path (octo-feather-qc sandboxed, binds; its env keeps XDG_CONFIG_HOME and HOME), so
+the role's launch inside merges it as any launch does. result.json `model` and `thinking` are the ones the role ran
+with: the session's own record, its first assistant message's provider/model and thinkingLevel; with no assistant
+message, the launch's (--model, else the overlay's, else the role file's). A thinkingLevel that is no level of the
+role overlay schema's thinking enum (schemas/role-overlay.schema.json) is not recorded (thinking null) and FAILs the
+run, naming the value.
 Each case's result.json (and its entry in summary.json `cases`) also holds `runs` (one entry per run: run, dir,
-verdict, deciding, model, seconds, stop, tool_calls, `usage`: the summed usage Pi reported on the run's assistant
+verdict, deciding, model, thinking, role_overlay, seconds, stop, tool_calls, `usage`: the summed usage Pi reported on the run's assistant
 message_end events, input, output, cache_read, cache_write, total tokens and cost_usd (null when Pi reported no
 cost), and `facts`: each graded fact with its status), `runs_passed`, `pass_rate` (runs passed over runs) and
 `stddev` (the sample standard deviation of the runs' results, 1 a pass and 0 a fail; 0 for one run), and `time`
@@ -198,7 +208,11 @@ hashes it: a different hash is stale, `evals/fixtures/<name> tree changed`; a ma
 insufficient evidence, naming it. So a fixture rewritten onto a base or pool with the same tree stays fresh. The grader (this
 script) is not in the set: a grading change shows as an expectations change or a rerun. Prints one line per
 argument: the verdict (PASS, FAIL, or INSUFFICIENT when not fresh or not readable), SUITE/CASE, the stored verdict,
-the run id, kit sha, runs passed/total, and its freshness against HEAD, each stale file named. Open record (owner
+the run id, kit sha, runs passed/total, and its freshness against HEAD, each stale file named. A run off its role file's
+default (spec roles#role-overlay: its result.json model or thinking not its input.json role_default's) adds, once
+per distinct wording, `; ran <model> thinking <thinking>, off its role file's default (<key> <default>, ...)`, then
+` by role overlay <file>` when an overlay set values; a run on its defaults, or stored before they were recorded,
+adds nothing. Open record (owner
 ruling on #1229, 2026-12-02; information only, the input of #1383: it never changes a verdict, an exit, a pin or qc's
 carry; stdout stays one line per argument): when the repo holds K, stderr gets, before any insufficient-evidence
 line, `open record (information, #1383) RUN_ID/SUITE/CASE: ` and its parts, `; `-joined. First, once the rule above
@@ -216,8 +230,9 @@ Pi's read tool read with success in its transcript.jsonl (codemode nested reads 
 case repo (the proof's worktree line), and each Run record whose program names a tracked executable at K (a stand-in,
 fake gh or fake octo-feather-qa of the case aside), against the record, the kit root the proof's `kit under test`
 line; else `cross-check: ok`. With --json, stdout is instead one JSON array, an object per argument: pin, verdict,
-stored (the stored verdict), run, kit, runs, insufficient (each reason it cannot be judged, the stale ones aside),
-stale, one {path, reason, dir, windows} per stale path (reason as the line's text after the path; dir and windows
+stored (the stored verdict), run, kit, runs, ran (one {dir, model, thinking, role_overlay: its file or null, off_default:
+{key: the role file's default} for each that differs} per run read), insufficient (each reason it cannot be judged,
+the stale ones aside), stale, one {path, reason, dir, windows} per stale path (reason as the line's text after the path; dir and windows
 null and []), and info, the open record's information (null when it has no information line): would_stale (null
 when not compared), one {path, reason, dir, windows} per path (dir the listed dir of a listed entry, else null; windows the
 open-record windows that opened the path or listed its dir, a listed dir's outside window aside, each {run, call,
@@ -557,12 +572,14 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
             fx = {**case["fixture"], "commit": fixture_commit} if fixture_commit else case["fixture"]
             src = fixture_src(*cast("tuple[Path, object, Path]", (evals, fx, scratch)))
             repo, head = cast("tuple[Path, str]", fixture_copy(src, scratch, case, evals))
-            planned = grading.plan(suite, case, facts, (repo, head), kit=kit)   # pi-role refusing the case's skills fails it here
+            # pi-role refusing the case's skills fails it here; launch: its defaults, the box's role overlay, as launched (--help, Launch record)
+            planned, launch = grading.plan(suite, case, facts, (repo, head), kit=kit), grading.role_launch(kit, case["role"], model)
         except (RuntimeError, subprocess.CalledProcessError, OSError) as e:
             why = e.stderr.strip()[-200:] if isinstance(e, subprocess.CalledProcessError) and e.stderr else str(e)
             return recorded(grading.Run("FAIL", [f"fixture: {why}; case not run"], role_model), {"suite": suite["suite"], **case, **kits})
         task = case["task"].replace("{repo}", str(repo)).replace("{head}", head)
-        inputs = {"suite": suite["suite"], **case, "model": role_model, "fixture_head": head,
+        inputs = {"suite": suite["suite"], **case, "model": launch["model"], "role_default": launch["default"],
+                  "role_overlay": launch["overlay"], "fixture_head": head,
                   "max_tool_calls": planned.max_tool_calls, "timeout_s": planned.timeout_s, **kits}
         # the plan (its facts name the case's paths) in the env, never the watcher's argv: a run's `pkill -f` on a path
         # of its own work then stops what it started, never the grader (#1498)
@@ -579,7 +596,9 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
         os.environ["QC_SKILLS"] = "eval"   # no host skill copy readable, the sandbox's sweep proving it (quality #acceptance-eval-no-host-skill)
         os.environ["QA_WATCH"] = planned.watch_env
         try:
-            run, rec = qc.sandboxed(cmd, f"qa-{runid}-{n}", {"off": GH_OFF}, history=False, kit=kit)
+            # the box's role overlay bound read-only at its own path, so the role's launch in the sandbox reads it
+            run, rec = qc.sandboxed(cmd, f"qa-{runid}-{n}", {"off": GH_OFF}, history=False, kit=kit,
+                                    binds=[launch["overlay"]["file"]] if launch["overlay"] else None)
         except SystemExit as e:   # unshare missing or unusable: never run unsandboxed
             run, rec = None, {"error": f"sandbox unavailable (exit {e.code})"}
         finally:
@@ -591,7 +610,7 @@ def run_case(qc: "ModuleType", evals: Path, suite: Result, case: Result, facts: 
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     secs = round(time.time() - t0, 1)
-    return recorded(grading.grade(planned, run, rec, model=role_model), inputs, secs, task)
+    return recorded(grading.grade(planned, run, rec, model=launch["model"], thinking=launch["thinking"]), inputs, secs, task)
 
 
 REVIEW_ARGS = (2, 4)   # --review RUN_DIR SUITE/CASE [VERDICT NOTE]
@@ -997,7 +1016,13 @@ def own_root():
         os.execv(scratch, [scratch, "run", "qa", "--", sys.executable, *sys.orig_argv[1:]])  # noqa: S606  this run again, as its caller ran it, no shell between
 
 
-def gate_free():
+STORED = (["--verdict"], ["--review"], ["--analyze"])   # the modes that read stored runs: no eval runs
+
+
+def gate_free(argv: list[str]):
+    """Never inside a check run; the STORED modes run no eval and are not asked."""
+    if argv[:1] in STORED:
+        return
     p = subprocess.run([str(KIT / "scripts" / "check-gate-free"), "--refuse", "the factory evals (octo-feather-qa)"],
                        stdout=subprocess.PIPE, text=True)
     if p.stdout.strip() != "gate-free: ok":
@@ -1115,6 +1140,8 @@ def main(argv: list[str]):
         planned = grading.Plan.parse(raw, fake_qa=FAKE_QA.replace("@DOC@", repr(__doc__)))
         where = grading.Where(os.getcwd(), dict(os.environ), QA_TMP)
         return grading.watch(planned, argv[2:], where=where, out=sys.stdout.buffer)
+    gate_free(argv)   # the precondition first: refused before the scratch root's start-up costs a second (#1828)
+    o = {} if argv[:1] in STORED else parse(argv)   # usage and --help too answered before it
     own_root()
     try:
         if argv[:1] == ["--verdict"]:
@@ -1127,8 +1154,6 @@ def main(argv: list[str]):
             return reanalyze(argv[1], evidence=argv[2:] == ["--evidence"])
     except grading.UsageError as e:
         die(64, str(e))
-    gate_free()
-    o = parse(argv)
     eval_slot()
     evals = Path(o["evals"]).resolve() if o["evals"] else KIT / "evals"
     chk = subprocess.run([str(KIT / "scripts" / "check-evals"), str(evals)])
