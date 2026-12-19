@@ -142,6 +142,48 @@ covers = [".agents/skills/herdr-comms/assets/herdr_scope.py", "gate-budget.toml"
 [demo."issue-lifecycle#acceptance-spec-pr-prior-counts"]
 covers = ["scripts/octo-feather-accepted", "scripts/octo-feather-gate", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
 
+# #1613: proven by tests/gate/kit/test_spec_pr.py::test_spec_pr_pages_accepted and ::test_spec_pr_other_commit, their
+# criterion marks: octo-feather-spec-pr (its spec step, lane_promote's candidate and removing-commit reads, octo-feather-accepted
+# and octo-feather-spec-status init loaded in its process, the gate's base through init) on the live-loop fixture, published:
+# gh replaying the recorded realcase PR #90 (spec_pr.py publish).
+[demo."issue-lifecycle#acceptance-spec-pr-page-accepted"]
+covers = ["scripts/lane_promote.py", "scripts/octo-feather-accepted", "scripts/octo-feather-gate", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/fixtures/spec-pr/build_live_loop.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/spec-pr-live-loop.json"]
+
+[demo."issue-lifecycle#acceptance-spec-pr-other-commit"]
+covers = ["scripts/lane_promote.py", "scripts/octo-feather-accepted", "scripts/octo-feather-gate", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/fixtures/spec-pr/build_live_loop.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/recordings/spec-pr-live-loop.json"]
+
+# #1826: proven by tests/gate/kit/test_spec_pr_merge.py's tagged items: octo-feather-spec-pr opening, checking
+# and merging realcase spec PRs #118 and #124 on the owner's Accept (its refusals on #122 and #123), its routine,
+# notice and the digest, gh replaying their recordings (evidence/gh1612-accept/record-spec-pr-accept).
+[demo."issue-lifecycle#acceptance-spec-pr-merges-on-accept"]
+covers = ["scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/merge_digest.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept-merged.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept.json"]
+
+[demo."issue-lifecycle#acceptance-spec-pr-unaccepted-refused"]
+covers = ["scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/merge_digest.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept-merged.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept.json"]
+
+[demo."issue-lifecycle#acceptance-spec-pr-check-refused"]
+covers = ["scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/merge_digest.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends-merged.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.json"]
+
+[demo."issue-lifecycle#acceptance-spec-pr-run-twice"]
+covers = ["scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/merge_digest.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept-merged.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept.json"]
+
+[demo."issue-lifecycle#acceptance-spec-pr-post-merge"]
+covers = ["scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/merge_digest.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept-merged.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept.json", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends-merged.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.json"]
+
+[demo."issue-lifecycle#acceptance-spec-pr-digest"]
+covers = ["scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/merge_digest.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept-merged.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-accept.json"]
+
+[demo."issue-lifecycle#acceptance-spec-pr-record-closed"]
+covers = ["scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/merge_digest.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends-merged.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.json"]
+
+[demo."issue-lifecycle#acceptance-spec-pr-record-superseded"]
+covers = ["scripts/inbox.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/merge_digest.py", "scripts/octo-feather-accepted", "scripts/octo-feather-lane", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/post_merge.py", "tests/fixtures/spec-pr/build_main_spec.py", "tests/gate/kit/spec_pr_merge.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/herdr.py", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends-merged.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.bundle", "tests/gate/kit/testkit/recordings/spec-pr-merge-ends.json"]
+
+# #1827: proven by tests/gate/kit/test_spec_pr.py::test_spec_pr_anchor_refused (octo-feather-spec-pr's anchors step on a
+# scratch target) and tests/gate/kit/test_check_anchors.py (the check's command).
+[demo."issue-lifecycle#acceptance-spec-pr-anchor-refused"]
+covers = ["scripts/check-anchors", "scripts/check_rules.py", "scripts/lane_cli.py", "scripts/lane_promote.py", "scripts/octo-feather-accepted", "scripts/octo-feather-spec-pr", "scripts/octo-feather-spec-status", "scripts/spec_anchors.py", "tests/gate/kit/spec_pr.py", "tests/gate/kit/test_check_anchors.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py"]
+
 [demo."quality#acceptance-fast-affected"]
 command = ".agents/skills/verify-octo-feather/scripts/verify-octo-feather run --unreachable-exit 77 gate-tiers"
 covers = [".agents/skills/verify-octo-feather/scripts/verify-octo-feather", "justfile", "scripts/check-dashes", "scripts/check-gate-free", "scripts/check_rules.py", "scripts/kit_env.py", "scripts/octo-feather-contract", "scripts/octo-feather-evidence", "scripts/octo-feather-gate", "scripts/octo-feather-integrate", "scripts/pi-role", "shared-machinery.txt", "tests/gate/conftest.py", "tests/gate/heavy_slot.py", "tests/gate/kit/conftest.py", "tests/gate/test_gate.py"]
@@ -1108,10 +1150,6 @@ covers = ["evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-
 # flip.py covers (#1423): tests tests/gate/kit/test_lane_merge_calls.py::test_merge_tier_highest
 [demo."issue-lifecycle#acceptance-tier-highest"]
 covers = ["evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_merge_calls.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/merge_tier.py"]
-
-# flip.py covers (#1423): tests tests/gate/kit/test_lane_merge_tier.py::test_merge_tier_spec_pr
-[demo."issue-lifecycle#acceptance-tier-spec-pr"]
-covers = ["evals/fixtures/quote-app-inline/src/app/__init__.py", "scripts/check-behavior-smoke", "scripts/correction_lanes.py", "scripts/handoff_log.py", "scripts/kit_env.py", "scripts/lane_cli.py", "scripts/lane_commits.py", "scripts/lane_reporting.py", "scripts/merge_ask.py", "scripts/octo-feather-gate", "scripts/octo-feather-lane", "scripts/octo-feather-spec-status", "scripts/pi-role", "scripts/tracker_calls.py", "templates/python/src/app/__init__.py", "tests/gate/kit/lane_merge_tier.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/gh.py", "tests/gate/kit/testkit/merge_tier.py"]
 
 # flip.py covers (#1423): tests tests/gate/kit/test_lane_merge_guard.py::test_merge_tier_self_merge
 [demo."issue-lifecycle#acceptance-tier-self-merge"]

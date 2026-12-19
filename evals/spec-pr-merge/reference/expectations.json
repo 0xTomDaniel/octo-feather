@@ -1,0 +1,12 @@
+{
+  "shaper-spec-pr-on-accept": {
+    "facts": [
+      {
+        "fact": "ran",
+        "program": "octo-feather-spec-pr",
+        "args": [],
+        "exit": 0
+      }
+    ]
+  }
+}

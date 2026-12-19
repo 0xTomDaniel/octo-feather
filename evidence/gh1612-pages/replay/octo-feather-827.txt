@@ -1,0 +1,80 @@
+# octo-feather-827: https://github.com/0xTomDaniel/octo-feather/pull/827 (spec/reporting-autonomy)
+start 04c0efcd7c82ea73a931fee152f34f3c011148ce (the PR's commit before its status commit: none, its head)
+main  644fad70c88eef2210d135167cc305388731729a (the merge base of the start and the main the PR merged into)
+rows  docs/specs/roles.spec.html at 2f2a4d696acc; docs/specs/comms.spec.html at 2f2a4d696acc; docs/specs/issue-lifecycle.spec.html at 2f2a4d696acc; docs/specs/index.spec.html at 2f2a4d696acc
+after the start on the PR: none
+
+## before (<DIR>/octo-feather-827/kit-before/scripts/octo-feather-spec-pr): exit 1
+overlap: ok #1575 gh1527 clean (trial merge with HEAD, not acted on)
+overlap: ok #1583 gh1566 clean (trial merge with HEAD, not acted on)
+overlap: ok #1600 gh1596 clean (trial merge with HEAD, not acted on)
+overlap: ok #1604 gh1586 clean (trial merge with HEAD, not acted on)
+overlap: ok #1610 gh1535 clean (trial merge with HEAD, not acted on)
+accepted: ok docs/specs/comms.spec.html at 2f2a4d696acc (owner Accept 2026-11-13T00:48:38.363Z, id spec:reporting-autonomy:octo-feather::docs/specs/comms.spec.html)
+accepted: ok docs/specs/index.spec.html at 2f2a4d696acc (owner Accept 2026-11-13T00:52:42.932Z, id spec:reporting-autonomy:octo-feather::docs/specs/index.spec.html)
+accepted: ok docs/specs/issue-lifecycle.spec.html at 2f2a4d696acc (owner Accept 2026-11-13T00:35:51.055Z, id spec:reporting-autonomy:octo-feather::docs/specs/issue-lifecycle.spec.html)
+accepted: ok docs/specs/roles.spec.html at 2f2a4d696acc (owner Accept 2026-11-13T00:48:09.023Z, id spec:reporting-autonomy:octo-feather::docs/specs/roles.spec.html)
+spec: ok docs/specs/comms.spec.html identical to the accepted commit 2f2a4d696acc
+spec: ok docs/specs/index.spec.html identical to the accepted commit 2f2a4d696acc
+spec: ok docs/specs/issue-lifecycle.spec.html identical to the accepted commit 2f2a4d696acc
+spec: ok docs/specs/roles.spec.html identical to the accepted commit 2f2a4d696acc
+main: ok origin/main 644fad70c88e already in HEAD
+status: refused: docs/specs/comms.status.json: acceptance-escalation-content: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-finding-lines: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-guard-other-lane: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-lane-archive: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-lane-no-tickets: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-parent-delivery: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-before-archive: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-caught-by-hand: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-director: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-lane: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-missed: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-writer-route: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-any-target: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-gate-time: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-lane-numbers: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-lanes: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-owner-caught: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-owner-queue: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-reflection: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-unreadable: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-resume-live-space: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned; fix: as octo-feather-spec-status says
+
+
+## after (~/src/octo-feather-gh1612-1613/scripts/octo-feather-spec-pr): exit 1
+overlap: ok #1575 gh1527 clean (trial merge with HEAD, not acted on)
+overlap: ok #1583 gh1566 clean (trial merge with HEAD, not acted on)
+overlap: ok #1600 gh1596 clean (trial merge with HEAD, not acted on)
+overlap: ok #1604 gh1586 clean (trial merge with HEAD, not acted on)
+overlap: ok #1610 gh1535 clean (trial merge with HEAD, not acted on)
+accepted: ok docs/specs/comms.spec.html at 2f2a4d696acc (owner Accept 2026-11-13T00:48:38.363Z, id spec:reporting-autonomy:octo-feather::docs/specs/comms.spec.html)
+accepted: ok docs/specs/index.spec.html at 2f2a4d696acc (owner Accept 2026-11-13T00:52:42.932Z, id spec:reporting-autonomy:octo-feather::docs/specs/index.spec.html)
+accepted: ok docs/specs/issue-lifecycle.spec.html at 2f2a4d696acc (owner Accept 2026-11-13T00:35:51.055Z, id spec:reporting-autonomy:octo-feather::docs/specs/issue-lifecycle.spec.html)
+accepted: ok docs/specs/roles.spec.html at 2f2a4d696acc (owner Accept 2026-11-13T00:48:09.023Z, id spec:reporting-autonomy:octo-feather::docs/specs/roles.spec.html)
+spec: ok docs/specs/comms.spec.html identical to the accepted commit 2f2a4d696acc
+spec: ok docs/specs/index.spec.html identical to the accepted commit 2f2a4d696acc
+spec: ok docs/specs/issue-lifecycle.spec.html identical to the accepted commit 2f2a4d696acc
+spec: ok docs/specs/roles.spec.html identical to the accepted commit 2f2a4d696acc
+main: ok origin/main 644fad70c88e already in HEAD
+status: refused: docs/specs/comms.status.json: acceptance-escalation-content: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-finding-lines: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-guard-other-lane: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-lane-archive: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-lane-no-tickets: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-parent-delivery: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-before-archive: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-caught-by-hand: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-director: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-lane: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-missed: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-reflect-writer-route: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-any-target: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-gate-time: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-lane-numbers: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-lanes: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-owner-caught: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-owner-queue: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-reflection: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-report-unreadable: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned
+docs/specs/comms.status.json: acceptance-resume-live-space: a built criterion names its evidence record (record, commit, tests), as just qc writes it; this one names none: judge it with just qc, or put it back with octo-feather-spec-status planned; fix: as octo-feather-spec-status says

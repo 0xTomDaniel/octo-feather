@@ -1,17 +1,18 @@
 """The pytest items of tests/gate/kit/spec_pr.py's scenarios (what they prove: its docstring),
 each run as that file's command through `case` (tests/gate/kit/conftest.py). The realcase demo
-replays wait on wall clock, the command's 10 s steps until a run shows on GitHub, as each demo
-did: end-to-end (quality #test-kinds)."""
+replays are end-to-end (quality #test-kinds)."""
 
 from collections.abc import Callable
 
 import pytest
 from spec_pr import (
+    anchor_refused,
     dry_run,
     kept_row,
     merge_rules,
-    no_ci,
+    other_commit,
     owner_range,
+    pages_accepted,
     prior_counts,
     prior_revision,
     prototype,
@@ -20,7 +21,6 @@ from spec_pr import (
     revision,
     several,
     spec_pr,
-    status_push,
 )
 
 Case = Callable[..., None]
@@ -79,15 +79,6 @@ def test_spec_pr_revision(case: Case) -> None:
 
 
 @pytest.mark.e2e
-def test_spec_pr_status_push(case: Case) -> None:
-    case(status_push)
-
-
-def test_spec_pr_no_ci(case: Case) -> None:
-    case(no_ci)
-
-
-@pytest.mark.e2e
 @pytest.mark.criterion(
     "prototyping#acceptance-spec-pr-artifacts", source="tests/gate/kit/spec_pr.py"
 )
@@ -100,3 +91,24 @@ def test_spec_pr_prototype(case: Case) -> None:
 )
 def test_spec_pr_prototype_rules(case: Case) -> None:
     case(prototype_rules)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-spec-pr-page-accepted", source="tests/gate/kit/spec_pr.py"
+)
+def test_spec_pr_pages_accepted(case: Case) -> None:
+    case(pages_accepted)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-spec-pr-other-commit", source="tests/gate/kit/spec_pr.py"
+)
+def test_spec_pr_other_commit(case: Case) -> None:
+    case(other_commit)
+
+
+@pytest.mark.criterion(
+    "issue-lifecycle#acceptance-spec-pr-anchor-refused", source="tests/gate/kit/spec_pr.py"
+)
+def test_spec_pr_anchor_refused(case: Case) -> None:
+    case(anchor_refused)

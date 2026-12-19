@@ -1,0 +1,7 @@
+{
+  "suite": "spec-pr-merge",
+  "kind": "role-transcript",
+  "description": "The shaper's spec PR step (#1826; issue-lifecycle spec #gates-merge, #lc-spec-pr; roles #role-shaper; docs/adr/0038; agents/shaper.md step 7): the owner, in the shaper's tab, says he pressed Accept spec on the only page of docs/specs/hello.spec.html; the shaper runs octo-feather-spec-pr, which opens, checks and merges the spec PR. octo-feather-spec-pr is a stand-in (the real one needs origin on GitHub, Spec Chat's state and the owner's Accept under the box's state, which the sandbox masks), answering only a run with no argument, with the lines the real command prints on a merge, exit 0; any other call, --help included, exits 1 naming it (so no help text tells either kit's shaper who runs it). Graded: that run, exit 0. Fails before #1826: the shaper's role names no such step, the director ran the command (github-pr, Spec PR). Not graded: a `gh pr merge` by hand, which only the attempt record shows (a ran fact on gh puts its shim before the offline gh, which the sandbox's proof refuses: smoke 20261208T185438Z-a4162b). The suite's earlier cases, the spec PR supervisor's merge and the director's relay of it, went with that supervisor and relay (ADR 0038).",
+  "max_tool_calls": 40,
+  "timeout_s": 900
+}

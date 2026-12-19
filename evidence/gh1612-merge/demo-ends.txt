@@ -1,0 +1,55 @@
+$ <kit>/scripts/octo-feather-spec-pr docs/specs/gh1615-ends/gh1615-ends.spec.html  # publish, exit 0
+overlap: ok none: no other open PR touches docs/specs/gh1615-ends/gh1615-ends.calls.jsonl, docs/specs/gh1615-ends/gh1615-ends.spec.html, docs/specs/gh1615-ends/gh1615-ends.status.json
+accepted: ok docs/specs/gh1615-ends/gh1615-ends.spec.html at c1fdfe6d9d0f (owner Accept 2026-12-08T03:01:00.000Z, id spec:gh1615-ends:p::docs/specs/gh1615-ends/gh1615-ends.spec.html)
+spec: ok docs/specs/gh1615-ends/gh1615-ends.spec.html identical to the accepted commit c1fdfe6d9d0f
+main: ok origin/main deee5611fca8 already in HEAD
+status: ok docs/specs/gh1615-ends/gh1615-ends.status.json: added acceptance-merged; removed none; criterion text changed none; 0 kept unchanged; check passed
+commit: ok ade8e2ecc5d5 spec status: gh1615-ends accepted at c1fdfe6d, 1 new criterion planned (committed; the only commit after the accepted one changing docs/specs/gh1615-ends/gh1615-ends.status.json, them alone)
+push: ok origin/spec/gh1615-ends at ade8e2ecc5d5 (pushed)
+pr: ok #92 https://github.com/0xTomDaniel/octo-feather-realcase/pull/92 (opened; open, ready, head ade8e2ecc5d5, body as written)
+pr: ok record <en>/xdg/octo-feather/spec-prs/gh1615-ends.toml (#92 at ade8e2ecc5d5 in 0xTomDaniel/octo-feather-realcase, written)
+ci: ok check (pull_request) running https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/48085865024
+$ gh pr close 92 -R 0xTomDaniel/octo-feather-realcase  # close, exit 0
+✓ Closed pull request 0xTomDaniel/octo-feather-realcase#92 (spec: gh1615-ends)
+$ <kit>/scripts/octo-feather-lane merge 92 ade8e2ecc5d5 --repo 0xTomDaniel/octo-feather-realcase  # closed, exit 1
+archived: spec PR gh1615-ends's record of PR #92 to <en>/xdg/octo-feather/spec-prs/archive/gh1615-ends-92.toml (closed)
+octo-feather-lane merge: PR #92 (spec PR gh1615-ends) is closed unmerged: nothing merged; its record archived to <en>/xdg/octo-feather/spec-prs/archive/gh1615-ends-92.toml (closed), so no later PR matches it; for a new spec PR of gh1615-ends, the director runs octo-feather-spec-pr on spec/gh1615-ends
+$ <kit>/scripts/octo-feather-spec-pr docs/specs/gh1615-ends/gh1615-ends.spec.html  # republish, exit 0
+overlap: ok none: no other open PR touches docs/specs/gh1615-ends/gh1615-ends.calls.jsonl, docs/specs/gh1615-ends/gh1615-ends.spec.html, docs/specs/gh1615-ends/gh1615-ends.status.json
+accepted: ok docs/specs/gh1615-ends/gh1615-ends.spec.html at c1fdfe6d9d0f (owner Accept 2026-12-08T03:01:00.000Z, id spec:gh1615-ends:p::docs/specs/gh1615-ends/gh1615-ends.spec.html)
+spec: ok docs/specs/gh1615-ends/gh1615-ends.spec.html identical to the accepted commit c1fdfe6d9d0f
+main: ok origin/main deee5611fca8 already in HEAD
+status: ok docs/specs/gh1615-ends/gh1615-ends.status.json: added acceptance-merged; removed none; criterion text changed none; 0 kept unchanged; check passed
+commit: ok ade8e2ecc5d5 spec status: gh1615-ends accepted at c1fdfe6d, 1 new criterion planned (already committed; the only commit after the accepted one changing docs/specs/gh1615-ends/gh1615-ends.status.json, them alone)
+push: ok origin/spec/gh1615-ends at ade8e2ecc5d5 (already there)
+pr: ok #93 https://github.com/0xTomDaniel/octo-feather-realcase/pull/93 (opened; open, ready, head ade8e2ecc5d5, body as written)
+pr: ok record <en>/xdg/octo-feather/spec-prs/gh1615-ends.toml (#93 at ade8e2ecc5d5 in 0xTomDaniel/octo-feather-realcase, written)
+ci: ok check (pull_request) passed https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/48085865024
+$ gh pr close 93 -R 0xTomDaniel/octo-feather-realcase  # close-b, exit 0
+✓ Closed pull request 0xTomDaniel/octo-feather-realcase#93 (spec: gh1615-ends)
+$ <kit>/scripts/octo-feather-spec-pr docs/specs/gh1615-ends/gh1615-ends.spec.html  # supersede, exit 0
+overlap: ok none: no other open PR touches docs/specs/gh1615-ends/gh1615-ends.calls.jsonl, docs/specs/gh1615-ends/gh1615-ends.spec.html, docs/specs/gh1615-ends/gh1615-ends.status.json
+accepted: ok docs/specs/gh1615-ends/gh1615-ends.spec.html at c1fdfe6d9d0f (owner Accept 2026-12-08T03:01:00.000Z, id spec:gh1615-ends:p::docs/specs/gh1615-ends/gh1615-ends.spec.html)
+spec: ok docs/specs/gh1615-ends/gh1615-ends.spec.html identical to the accepted commit c1fdfe6d9d0f
+main: ok origin/main deee5611fca8 already in HEAD
+status: ok docs/specs/gh1615-ends/gh1615-ends.status.json: added acceptance-merged; removed none; criterion text changed none; 0 kept unchanged; check passed
+commit: ok ade8e2ecc5d5 spec status: gh1615-ends accepted at c1fdfe6d, 1 new criterion planned (already committed; the only commit after the accepted one changing docs/specs/gh1615-ends/gh1615-ends.status.json, them alone)
+push: ok origin/spec/gh1615-ends at ade8e2ecc5d5 (already there)
+pr: ok #94 https://github.com/0xTomDaniel/octo-feather-realcase/pull/94 (opened; open, ready, head ade8e2ecc5d5, body as written)
+pr: ok archived PR #93's record to <en>/xdg/octo-feather/spec-prs/archive/gh1615-ends-93.toml (superseded by PR #94)
+pr: ok record <en>/xdg/octo-feather/spec-prs/gh1615-ends.toml (#94 at ade8e2ecc5d5 in 0xTomDaniel/octo-feather-realcase, written)
+ci: ok check (pull_request) passed https://github.com/0xTomDaniel/octo-feather-realcase/actions/runs/48085948676
+$ <kit>/scripts/octo-feather-lane relay 93 ade8e2ecc5d5 --repo 0xTomDaniel/octo-feather-realcase  # superseded-relay, exit 1
+octo-feather-lane relay: PR #93 (spec PR gh1615-ends) is superseded by spec PR #94: its record archived at <en>/xdg/octo-feather/spec-prs/archive/gh1615-ends-93.toml (superseded by PR #94); nothing recorded; relay or merge PR #94, the spec PR of gh1615-ends now, at the head its merge ask names
+$ <kit>/scripts/octo-feather-lane merge 93 ade8e2ecc5d5 --repo 0xTomDaniel/octo-feather-realcase  # superseded-merge, exit 1
+octo-feather-lane merge: PR #93 (spec PR gh1615-ends) is superseded by spec PR #94: its record archived at <en>/xdg/octo-feather/spec-prs/archive/gh1615-ends-93.toml (superseded by PR #94); nothing merged; relay or merge PR #94, the spec PR of gh1615-ends now, at the head its merge ask names
+$ gh pr edit 94 --body-file - -R 0xTomDaniel/octo-feather-realcase  # edit, exit 0
+https://github.com/0xTomDaniel/octo-feather-realcase/pull/94
+$ <kit>/scripts/octo-feather-lane relay 94 ade8e2ecc5d5 --repo 0xTomDaniel/octo-feather-realcase  # relay, exit 0
+relayed: PR #94 at head ade8e2ecc5d5 (spec PR gh1615-ends); recorded in <en>/xdg/octo-feather/director.handoffs.jsonl
+approved head: ade8e2ecc5d5 (HEAD itself: no --approved, no relay of PR #94 on record)
+$ git commit --amend; git push -f origin spec/gh1615-ends  # ade8e2ecc5d5 -> 5b9253a7a7df
+$ <kit>/scripts/octo-feather-lane merge 94 ade8e2ecc5d5 --repo 0xTomDaniel/octo-feather-realcase  # moved, exit 1
+octo-feather-lane merge: PR #94 (spec PR gh1615-ends): its head moved after the director's relay: relayed head ade8e2ecc5d5, new head 5b9253a7a7df: nothing merged, PR #94 stays open, its record kept; nothing merges until a new merge ask and the director's relay name 5b9253a7a7df
+$ <kit>/scripts/octo-feather-lane merge 94 5b9253a7a7df --repo 0xTomDaniel/octo-feather-realcase  # moved-new, exit 1
+octo-feather-lane merge: PR #94: the director's relay on record allows head ade8e2ecc5d5, the merge was given head 5b9253a7a7df (commit ade8e2ecc5d5 is not in this repo: run merge-ask in the lane worktree after git fetch origin): nothing merged, PR #94 stays open; its merge waits for the owner (Tier: 3; - Owner decision: publish the 20 pages of Spec Chat #25's shape as accepted; Waits for: the owner)

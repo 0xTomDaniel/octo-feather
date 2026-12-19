@@ -2,6 +2,7 @@
 
 Superseded by ADR 0031 (2026-11-13), for who merges the spec PR.
 Superseded by ADR 0032 (2026-11-13), for the spec pull request of a spec accepted together with an evolutionary prototype.
+Superseded by ADR 0038 (2026-12-18), for who opens the spec pull request: the shaper, with the spec pull request command.
 
 Superseded by ADR 0033 (2026-11-20), for which merges and spec calls wait for the owner.
 

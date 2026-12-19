@@ -1195,7 +1195,11 @@ def fixture_baseline(s: Scratch) -> None:
     suite(ev, "fx-baseline", "a target's skill measured at an older commit beside its own", 20, 60,
           kind="role-transcript", skills={"spec-chat-review": rel})  # fmt: skip
     cat = f"cat <<'EOF'\n{v2}EOF"
-    read: list[list[object]] = [["read", "@spec-chat-review"]]
+    # A fixed wall-clock floor before reads' read, ~0 CPU: qa times a case by wall clock around its sandbox setup,
+    # and on a loaded gate one config's setup ran 7.3 s, the other's 11.0 s, past --baseline's 1.5x cost tradeoff, so
+    # reads lost its non-discriminating flag. With 15 s on both (a run then about 19 s unloaded), jitter up to half the
+    # baseline's time, about 9 s, stays under 1.5x: 2.5 times the 3.7 s seen. Timing a case from the Pi session's own record instead: filed on #1828.
+    read: list[list[object]] = [["bash", "sleep 15"], ["read", "@spec-chat-review"]]
     cases(ev / "fx-baseline", [({"id": "reads", "role": "shaper", "fixture": at2, "task": steps("Review the spec.", read)},
                                 [{"fact": "skill_read", "skill": "spec-chat-review"}]),
                                ({"id": "cats-two", "role": "shaper", "fixture": at2, "task": steps("Review the spec.", [["bash", cat]])},
