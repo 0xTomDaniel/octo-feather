@@ -6,7 +6,7 @@
   "type": "object",
   "propertyNames": {"enum": ["model", "thinking"]},
   "properties": {
-    "model": {"description": "The role's model, as the role file's model: key: one the deployment can reach", "enum": ["openai/gpt-6.3-astra", "openai/gpt-6-luna", "openai/gpt-6-astra", "anthropic/claude-opus-5-5", "anthropic/claude-sonnet-5-5"]},
+    "model": {"description": "The role's model, as the role file's model: key: one the deployment can reach", "enum": ["openai/gpt-6.3-astra", "openai/gpt-6-luna", "openai/gpt-6-astra", "anthropic/claude-opus-5-5", "anthropic/claude-sonnet-5-5", "google/gemini-4-neon"]},
     "thinking": {"description": "The role's thinking level, as the role file's thinking: key: a level Pi knows (pi --help, --thinking)", "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"]}
   }
 }

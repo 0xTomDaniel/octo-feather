@@ -3,7 +3,8 @@
 when it is read: issue-lifecycle spec #lanes-start for box.toml, lane_brake.py; roles spec
 #role-overlay for agents/<role>.md, scripts/pi-role). One loader for both: where each file lives
 (path), and its settings checked against its schema in the kit's schemas/ (fault: settings a
-caller parsed; from_yaml: a role overlay's frontmatter, parsed here first). Since neither file
+caller parsed; from_yaml: a role overlay's frontmatter, parsed here first; box_setting: one
+setting of box.toml, parsed here first, for scripts/pi-role). Since neither file
 keeps a history, one logger for both (logged): each value changed since the last the box's
 director log holds, one line appended there.
 
@@ -20,6 +21,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, cast
 
+import tomllib
 from handoff_log import MalformedLineError, encode, read_log
 from kit_env import KIT, kit_python
 
@@ -27,6 +29,10 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 SCHEMAS = KIT / "schemas"
+# The box's settings file (issue-lifecycle spec #lanes-start) and its schema: lane_brake.py reads
+# the whole file for the lane start, box_setting one setting for any other reader.
+BOX = "box.toml"
+BOX_SCHEMA = SCHEMAS / "box-settings.schema.json"
 # The schema check both scripts below end with: check(DOC, SCHEMA_PATH) is [the first error's
 # setting], [] when the settings hold, so a setting that is itself None still fails.
 CHECK = """import json, sys, jsonschema
@@ -122,6 +128,35 @@ def path(env: Mapping[str, str], name: str | Path) -> Path:
     """The box's config file NAME: ${XDG_CONFIG_HOME:-~/.config}/octo-feather/NAME."""
     base = env.get("XDG_CONFIG_HOME") or str(Path(env.get("HOME", "~")) / ".config")
     return Path(base).expanduser() / "octo-feather" / name
+
+
+def box_setting(env: Mapping[str, str], key: str) -> tuple[Path, object, str]:
+    """The box's settings file (BOX) and its setting KEY, checked against BOX_SCHEMA alone (fault):
+    its value (None where the file or the setting is absent) and ''; or None and why the file or
+    the setting cannot be used, with the fix."""
+    f = path(env, BOX)
+    try:
+        given = tomllib.loads(f.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return f, None, ""
+    except (OSError, ValueError) as e:
+        why = " ".join(str(e).split())[:200]
+        return f, None, f"is no TOML settings file ({why}); fix: correct it, or remove it"
+    if key not in given:
+        return f, None, ""
+    bad = fault(json.dumps({key: given[key]}, default=str), BOX_SCHEMA)
+    if bad is None:
+        return f, given[key], ""
+    if bad[1]:
+        return f, None, f"not validated ({bad[0]}); fix: run `just setup` in the kit"
+    return (
+        f,
+        None,
+        (
+            f"{key} {' '.join(str(given[key]).split())[:60]!r} is not as {BOX_SCHEMA} lists it;"
+            f" fix: set it as {KIT / 'box.template.toml'} shows, or remove it"
+        ),
+    )
 
 
 def logged(

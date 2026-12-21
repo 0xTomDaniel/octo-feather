@@ -4,7 +4,7 @@ OpenAI-compatible chat completions server on 127.0.0.1, for a models.json provid
 {"baseUrl": "http://127.0.0.1:PORT/v1", "api": "openai-completions", "apiKey": "x",
 "models": [{"id": "fake"}]} (a "cost" there prices its calls in Pi).
 
-  provider.py [--log FILE] [--answer TEXT] [--code CODE]
+  provider.py [--log FILE] [--answer TEXT] [--code CODE] [--per-message N]
   provider.py --replay DIR [--truncated] [--header NAME=VALUE]... [--log FILE]
 
 With --replay, a recorded Anthropic route instead (scripts/lane_brake.py record DIR): each GET or
@@ -20,11 +20,13 @@ line), then serves until killed. Each request body is appended to FILE as one JS
 answer streams (text/event-stream) one delta, then the finish with its usage, then [DONE]:
   a request whose messages ask to "use the tool" and hold no tool result yet: a nested_work tool
       call, usage 100 in, 20 out
-  with --code, one holding no tool result yet: a codemode tool call running CODE (what it returns
-      reaches the log in the next request), usage 150 in, 10 out
+  with --code, one offering tools and holding no tool result yet: a codemode tool call running
+      CODE (what it returns reaches the log in the next request), usage 150 in, 10 out
   a qc brief (scripts/octo-feather-qc BRIEF: "Repo: ..., head SHA."): every criterion it names
       passes, as the judge's JSON, usage 150 in, 10 out
   else the answer TEXT (default fake-done), usage 150 in, 10 out
+With --per-message N, every answer's usage is N in per message in its request instead, so a
+session's context as Pi counts it grows N a message (a compaction point's stand-in context).
 """
 
 from __future__ import annotations
@@ -86,6 +88,7 @@ def main() -> None:
     ap.add_argument("--log")
     ap.add_argument("--answer", default="fake-done")
     ap.add_argument("--code")
+    ap.add_argument("--per-message", type=int)
     ap.add_argument("--replay")
     ap.add_argument("--truncated", action="store_true")
     ap.add_argument("--header", action="append", default=[], metavar="NAME=VALUE")
@@ -122,7 +125,12 @@ def main() -> None:
             self.send_header("content-type", "text/event-stream")
             self.end_headers()
             base = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "fake"}
-            delta, stop, usage = reply(json.loads(body).get("messages", []), a.answer, a.code)
+            req = json.loads(body)
+            msgs = req.get("messages", [])
+            delta, stop, usage = reply(msgs, a.answer, a.code if req.get("tools") else None)
+            if a.per_message:
+                n = a.per_message * len(msgs)
+                usage = {"prompt_tokens": n, "completion_tokens": 10, "total_tokens": n + 10}
             for d, end in ((delta, None), ({}, stop)):
                 choice = {"index": 0, "delta": d, "finish_reason": end}
                 c: dict[str, Any] = {**base, "choices": [choice]}

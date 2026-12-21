@@ -1298,6 +1298,20 @@ def drive_role_launch(f: Feature) -> None:
     f.run("identity-applied", "pi-role", "--print-env", f"{f.s.repo}/agents/implementer.md")
     ident = [f"GIT_{w}_{k}={v}" for w in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "Verify Identity"), ("EMAIL", "verify@octo-feather.invalid"))]
     f.check("identity-applied", lambda c: c.code == 0 and sorted(x for x in c.out.splitlines() if x.startswith("GIT_")) == sorted(ident))
+    # Each launch's compaction point (roles#acceptance-compaction-defaults): no box settings file, the code reviewer's
+    # overlay on Google's model; both start, each saying its model's point from the kit's list (the spec's figures).
+    cfg = sc / "config"
+    (cfg / "octo-feather" / "agents").mkdir(parents=True)
+    (cfg / "octo-feather" / "agents" / "code-reviewer.md").write_text("---\nmodel: google/gemini-4-neon\nthinking: medium\n---\n")
+    f.env = {**base_env, "XDG_CONFIG_HOME": str(cfg), "XDG_STATE_HOME": str(sc / "state")}
+    points = {"implementer": ("anthropic/claude-opus-5-5", "367,000"), "code-reviewer": ("google/gemini-4-neon", "512,000")}
+    for role, (model, point) in points.items():
+        name = f"compaction-{role}"
+        f.run(name, "pi-role", "--json", f"{f.s.repo}/agents/{role}.md")
+        f.obs(name, "box-file", "present\n" if (cfg / "octo-feather" / "box.toml").exists() else "")
+        f.check(name, lambda c, m=model, p=point: c.code == 0 and c.o["box-file"] == ""
+                and c.j["args"][c.j["args"].index("--model") + 1] == m
+                and f"compaction point {p} tokens for {m} from the kit's list" in c.err)
     f.env = {}
     say(f"role-launch evidence: {f.d}")
 
@@ -1346,7 +1360,7 @@ def drive_role_overlay(f: Feature) -> None:
     f.run("show-parses", "pi-role", "--json", str(kit2 / "agents" / "implementer.md"))
     f.check("show-parses", lambda c: c.code == 0 and at(c, "--thinking") == thinking and at(c, "--model") == fm["model"]
             and Path(at(c, "--append-system-prompt")).read_text() == body.strip() + "\n"
-            and c.err == "")
+            and "overlay" not in c.err)  # no overlay said; its compaction point line stays (roles#launch-compaction)
     # No overlay on the box: the role file itself, nothing said.
     f.run("show-none", "pi-role", "--show", "implementer")
     f.check("show-none", lambda c: c.code == 0 and c.out == committed and c.err == "")

@@ -151,7 +151,7 @@ def read_as_text(s: Scratch) -> None:
     s.env |= tool_homes()  # pi-role reads the overlay with the kit's uv (scripts/box_config.py)
     f = overlay(s, role)
     _, said = args_of(s, role)  # no overlay yet: the role file's launch
-    assert not said, said
+    assert "overlay" not in said, said
     f.write_text("---\nthinking: off\n---\n")
     args, err = args_of(s, role)
     assert flag(args, "--thinking") == "off", args
