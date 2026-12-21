@@ -107,11 +107,8 @@
       ]
     },
     "acceptance-disposable-findings": {
-      "status": "built",
-      "pr": 1447,
-      "record": "20261218T214122Z-2e8a21ca",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-disposable-outside": {
       "status": "built",
@@ -125,8 +122,8 @@
     "acceptance-findings-in-spec": {
       "status": "built",
       "pr": 1447,
-      "record": "20261218T212646Z-665da0dd",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
+      "record": "20261221T205522Z-c6858a09",
+      "commit": "7d523e79e73b831639da1df2963c32c288d5b828",
       "tests": [
         "tests/qa-ran-prototype.sh"
       ]
@@ -150,24 +147,18 @@
       ]
     },
     "acceptance-shaper-discovery": {
-      "status": "built",
-      "pr": 1447,
-      "record": "20261218T214117Z-0be0f00e",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-shaper-quiet": {
-      "status": "built",
-      "pr": 1447,
-      "record": "20261218T214119Z-1468f457",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
-      "tests": []
+      "status": "planned",
+      "pr": null
     },
     "acceptance-build-context": {
       "status": "built",
       "pr": 1475,
-      "record": "20261218T212802Z-372fd21d",
-      "commit": "b20025102c4225e6a6a2338368b569913d7833fb",
+      "record": "20261221T205523Z-43360acf",
+      "commit": "7d523e79e73b831639da1df2963c32c288d5b828",
       "tests": [
         "tests/gate/kit/lane_start.py"
       ]
