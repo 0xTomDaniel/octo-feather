@@ -11,7 +11,9 @@ heavy.sh report-only; the run passes. e2e: the same new.sh marked e2e, run (`jus
 the budget: passes, shown as e2e, never named over it. One nested gate run per item, so each
 stays within the kit's own budget; the copy prepared once per gate run (Scratch.prepare, billed to
 its own line). The demo's revert (new.sh removed, just fast passes) is the passes item's unchanged
-over-budget test in a passing run."""
+over-budget test in a passing run. named: gate-budget.toml's [test_cpu_seconds_for] gives new.sh
+5 s, committed; new.sh and other.sh added, burning the same: just fast fails on other.sh alone,
+names new.sh's budget, never new.sh over it."""
 
 from __future__ import annotations
 
@@ -178,5 +180,23 @@ def e2e(s: Scratch) -> None:
     assert f"{LINE} 0 over, report-only" in out, out
 
 
+def named(s: Scratch) -> None:
+    """A [test_cpu_seconds_for] entry is its named test's budget, and no other's."""
+    k = kit_copy(s)
+    budget = k / "gate-budget.toml"
+    table = r"(?ms)^\[test_cpu_seconds_for\]$.*?(?=^\[|\Z)"  # the kit's own entries, dropped
+    kept = re.sub(table, "", budget.read_text())
+    budget.write_text(kept + f'\n[test_cpu_seconds_for]\n"{item("new")}" = 5\n')
+    s.git(k, "commit", "-qam", "new.sh's budget")
+    script(k, "new")
+    script(k, "other")
+    out = gate(s, k, "fast", want=1).out
+    applies = f"cpu budget: 5s for {item('new')} (gate-budget.toml test_cpu_seconds_for)"
+    assert applies in out.splitlines(), out
+    assert f"OVER CPU BUDGET: {item('new')}" not in out, out
+    over(out, "other", "changed, over twice: the gate fails")
+    assert "1 changed over twice, FAIL" in out, out
+
+
 if __name__ == "__main__":
-    main(changed, passes, e2e)
+    main(changed, passes, e2e, named)
