@@ -232,6 +232,18 @@
         "tests/gate/kit/launch_stash_guard.py"
       ]
     },
+    "acceptance-compaction-point": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-compaction-defaults": {
+      "status": "planned",
+      "pr": null
+    },
+    "acceptance-compaction-none": {
+      "status": "planned",
+      "pr": null
+    },
     "acceptance-overlay-applies": {
       "status": "built",
       "pr": 1781,
