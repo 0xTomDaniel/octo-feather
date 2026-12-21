@@ -73,7 +73,7 @@ scripts/box_config.py from_yaml); a commented copy: role-overlay.template.md.
 pi-role says its values on stderr for --json (herdr-spawn's stderr) and a
 headless launch, never for --launch-set or --print-env. One the launch cannot
 honour refuses it (--launch-set too), naming the overlay file, what is wrong and
-the fix; its allowed models and thinking levels: the enums of
+the fix; a model's form (vendor/id) and the thinking levels: those of
 schemas/role-overlay.schema.json, which check-roles holds role files to.
 A value it sets that changed is logged in the director log by box_config.logged,
 the lane start's logger too, and the launch says so; --launch-set and
@@ -92,11 +92,13 @@ Pi always gets --extension for the kit's extensions/resume-on-error.ts
 (docs/adr/0023) and extensions/spend-ledger.ts (spec spend#writer-agent), and
 --octo-feather-role <the role file's name> for the latter's purpose.
 Compaction point (spec roles#launch-compaction): Pi always gets --extension for the kit's
-extensions/compaction-point.ts with --octo-feather-compaction-points, each model's point in tokens
-keyed by vendor/id: the kit's list (COMPACTION_POINTS below) with the box settings file's
-[compaction_points] table over it (box.template.toml; scripts/box_config.py box_setting). A table
-the launch cannot use refuses it, naming the file and the fix. pi-role says, where it says overlay
-values, the role's model's point and its source (the kit's list or that file), or that it has none.
+extensions/compaction-point.ts with --octo-feather-compaction-points, the points in tokens keyed by
+vendor (every model of it) or vendor/id (that model, over its vendor's): the kit's list
+(COMPACTION_POINTS below, one per vendor) with the box settings file's [compaction_points] table
+over it, key by key (box.template.toml; scripts/box_config.py box_setting). A model's point: its
+vendor/id entry, else its vendor's; box file before kit list for the same key. A table the launch
+cannot use refuses it, naming the file and the fix. pi-role says, where it says overlay values, the
+role's model's point and its source (the kit's list or that file), or that it has none.
 Pi always gets --extension for the kit's extensions/skills-loaded.ts with
 --octo-feather-skills-loaded: every --skill folder and each other `Repo skills:`
 entry of the target's AGENTS.md (declared_skills), checked, never offered.
@@ -174,7 +176,7 @@ READ_ONLY = ("code-reviewer",)
 NO_COMMIT = ("general-worker",)
 # The kit's list of compaction points in tokens (pi-role --help, Compaction point): the figures, and Astra's margin
 # under its pricing line with its reason, are spec roles#launch-compaction's.
-COMPACTION_POINTS = {"openai/gpt-6.3-astra": 256_000, "anthropic/claude-opus-5-5": 367_000, "google/gemini-4-neon": 512_000}
+COMPACTION_POINTS = {"openai": 256_000, "anthropic": 367_000, "google": 512_000}
 COMPACTION_EXTENSION = "compaction-point.ts"
 COMPACTION_FLAG = "--octo-feather-compaction-points"
 COMPACTION_KEY = "compaction_points"  # the box settings file's table (schemas/box-settings.schema.json)
@@ -386,22 +388,25 @@ def overlay(path: str, fm: dict[str, Any], *, say: bool, log: bool = False) -> d
 
 
 def compaction_points(kit: str, name: str, model: str, *, say: bool) -> list[str]:
-    """The compaction point extension's args: each model's point, the kit's list with the box settings file's table
-    over it (pi-role --help, Compaction point); with SAY, MODEL's point and its source on stderr, or that it has none.
+    """The compaction point extension's args: the points by vendor or vendor/id, the kit's list with the box settings
+    file's table over it (pi-role --help, Compaction point); with SAY, MODEL's point and its source on stderr, or that it has none.
     A table the launch cannot use refuses it, naming the file, what is wrong and the fix."""
     f, table, why = scripts_module("box_config").box_setting(os.environ, COMPACTION_KEY)
     if why:
         sys.exit(f"pi-role: {name} not started: box settings file {f} {why}")
     box = cast("dict[str, int]", table or {})
-    if say and model in box:
-        print(f"pi-role: {name}: compaction point {box[model]:,} tokens for {model} from box settings file {f}",
+    vendor = model.partition("/")[0]
+    key = next((k for k in (model, vendor) if k and (k in box or k in COMPACTION_POINTS)), "")
+    whose = "" if key == model else f", its vendor {vendor}'s"
+    if say and key in box:
+        print(f"pi-role: {name}: compaction point {box[key]:,} tokens for {model} from box settings file {f}{whose}",
               file=sys.stderr)
-    elif say and model in COMPACTION_POINTS:
-        print(f"pi-role: {name}: compaction point {COMPACTION_POINTS[model]:,} tokens for {model} from the kit's list "
-              f"({os.path.realpath(__file__)} COMPACTION_POINTS)", file=sys.stderr)
+    elif say and key:
+        print(f"pi-role: {name}: compaction point {COMPACTION_POINTS[key]:,} tokens for {model} from the kit's list"
+              f"{whose} ({os.path.realpath(__file__)} COMPACTION_POINTS)", file=sys.stderr)
     elif say:
-        print(f"pi-role: {name}: no compaction point for {model or 'its model'} (neither the kit's list nor {f}): "
-              "it compacts where Pi does on its own, at its window", file=sys.stderr)
+        print(f"pi-role: {name}: no compaction point for {model or 'its model'} (its vendor {vendor or 'unnamed'} in "
+              f"neither the kit's list nor {f}): it compacts where Pi does on its own, at its window", file=sys.stderr)
     points = json.dumps(COMPACTION_POINTS | box)
     return ["--extension", os.path.join(kit, "extensions", COMPACTION_EXTENSION), COMPACTION_FLAG, points]
 
@@ -467,15 +472,18 @@ def overlay_values(text: str, schema: Path) -> tuple[dict[str, str], str]:
         return {}, f"not validated ({r.unvalidated}); fix: run `just setup` in the kit, so its environment checks it"
     if r.syntax:
         return {}, f"its frontmatter is no plain `key: value` YAML ({r.syntax}); fix: one `key: value` line per key"
-    allowed: dict[str, dict[str, list[str]]] = json.loads(schema.read_text(encoding="utf-8"))["properties"]
+    allowed: dict[str, dict[str, Any]] = json.loads(schema.read_text(encoding="utf-8"))["properties"]
     if not r.key:
         return {k: str(v) for k, v in r.values.items()}, ""
     if r.key not in allowed:
         why = (f"key {r.key!r} is not one an overlay may set; fix: delete that line (an overlay sets only "
                f"{' and '.join(allowed)}; any other key changes in the role file, by a commit)")
+    elif "enum" not in allowed[r.key]:  # the model: its form, vendor/id (spec roles#fm-model)
+        why = (f"{r.key} {r.value!r} is not named as a vendor and an id; fix: set it as vendor/id, as "
+               f"anthropic/claude-opus-5-5 (the form: {schema}), or delete that line")
     else:
-        why = (f"{r.key} {r.value!r} is not in the allowed list; fix: set one of "
-               f"{', '.join(allowed[r.key]['enum'])} (the allowed list: {schema}), or delete that line")
+        why = (f"{r.key} {r.value!r} is not one Pi knows; fix: set one of "
+               f"{', '.join(allowed[r.key]['enum'])} (the list: {schema}), or delete that line")
     return {}, why
 
 

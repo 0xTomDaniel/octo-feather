@@ -599,7 +599,7 @@ covers = [".agents/skills/herdr-comms/assets/herdr-spawn", "agents/implementer.m
 [demo."roles#acceptance-overlay-refuses-key"]
 covers = [".agents/skills/herdr-comms/assets/herdr-spawn", "agents/implementer.md", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/role_overlay.py", "tests/gate/kit/tab_headless_same.py", "tests/gate/kit/testkit/__init__.py", "tests/gate/kit/testkit/herdr.py"]
 
-# Proven by its tagged test tests/gate/kit/test_role_overlay.py::test_overlay_refuses_model (an implementer overlay setting a model outside the allowed list: herdr-spawn
+# Proven by its tagged test tests/gate/kit/test_role_overlay.py::test_overlay_refuses_model (an implementer overlay setting a model not named vendor/id: herdr-spawn
 # --role implementer over the testkit's Herdr stand-in exits 65 and pi-role agents/implementer.md -p exits 1, each
 # naming the overlay file, the model and the fix, no tab created and no agent started): no command, the gate's capture
 # of that test is the record. Covers: the launch's commands, the overlay's loader and schema, the item's own files.
@@ -625,15 +625,15 @@ covers = ["agents/implementer.md", "extensions/compaction-point.ts", "extensions
 
 # Proven by its tagged test tests/gate/kit/test_compaction_point.py::test_compaction_defaults (no box settings file, the
 # code reviewer's overlay setting google/gemini-4-neon, thinking medium: pi-role --json agents/implementer.md, then
-# agents/code-reviewer.md, each exit 0, the reviewer's --model Google's, each stderr naming its model's point from the
-# kit's list, 367,000 and 512,000): no command, the gate's capture of that test is the record. The same launches are the
+# agents/code-reviewer.md, each exit 0, the reviewer's --model Google's, each stderr naming its model's vendor's point
+# from the kit's list, anthropic's 367,000 and google's 512,000): no command, the gate's capture of that test is the record. The same launches are the
 # role-launch drive's compaction cases (verify-octo-feather features/role-launch.md). Covers: the launch, the overlay's
 # loader and schema, plus the item's own files.
 [demo."roles#acceptance-compaction-defaults"]
 covers = ["agents/code-reviewer.md", "agents/implementer.md", "schemas/box-settings.schema.json", "schemas/role-overlay.schema.json", "scripts/box_config.py", "scripts/kit_env.py", "scripts/pi-role", "tests/gate/kit/compaction_point.py", "tests/gate/kit/role_overlay.py", "tests/gate/kit/testkit/__init__.py"]
 
 # Proven by its tagged test tests/gate/kit/test_compaction_point.py::test_compaction_none (the point case's bench and
-# box file, the implementer's overlay setting anthropic/claude-sonnet-5-5, which neither the kit's list nor that file
+# box file, the implementer's overlay setting xai/grok-5, whose vendor neither the kit's list nor that file
 # gives a point: the same run reaches 1,200 tokens with no compaction and no summary request; pi-role's stderr saying the
 # model has no compaction point): no command, the gate's capture of that test is the record. Covers: the launch, the
 # extension, the box file's and the overlay's readers and schemas, plus the item's own files.
@@ -1830,7 +1830,7 @@ covers = ["justfile", "scripts/octo-feather-spec-status", "scripts/prototype_com
 covers = ["justfile", "scripts/octo-feather-spec-status", "scripts/prototype_compare.py", "scripts/spec_anchors.py"]
 
 # Proven by its tagged test tests/gate-faults.sh (`just check` on a git copy of the kit, role files with an unknown
-# key, the reviewer in the implementer's family, an unresolved skill, an unlisted model): no command, the gate's
+# key, the reviewer in the implementer's family, an unresolved skill, a model not named vendor/id): no command, the gate's
 # capture of that test is the record.
 [demo."roles#acceptance-unknown-key"]
 covers = ["justfile", "scripts/check-roles", "scripts/pi-role"]

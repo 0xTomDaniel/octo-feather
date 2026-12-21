@@ -1,7 +1,8 @@
 // compaction-point: the session compacts at its model's compaction point (roles spec #launch-compaction).
-// scripts/pi-role loads it into every role with --octo-feather-compaction-points, a JSON object of each model's
-// point in tokens, keyed by the model as role files name it (vendor/id: on the kit's boxes a Pi provider's name
-// is the model's vendor, whatever proxy its base URL is): the kit's list with the box's settings file over it.
+// scripts/pi-role loads it into every role with --octo-feather-compaction-points, a JSON object of points in
+// tokens keyed by a vendor or by a model as role files name it, vendor/id (on the kit's boxes a Pi provider's
+// name is the model's vendor, whatever proxy its base URL is): the kit's list with the box's settings file over
+// it. The session model's point: its vendor/id entry, else its vendor's.
 // Pi's own trigger is the window less one global reserve, so a model whose point sits under its window gets
 // this: once a turn ends with the context past the point, the session compacts at that turn's end.
 //
@@ -54,7 +55,7 @@ const PI_PACKAGE = "@earendil-works/pi-coding-agent";
 const RESERVE = 16_384; // Pi's default compaction.reserveTokens (Pi docs compaction.md, Settings)
 export const COMPACTED = "octo-feather:compacted";
 
-// The flag's JSON, read once at its edge: each key a model, each value a whole number of tokens above 0; anything
+// The flag's JSON, read once at its edge: each key a vendor or a model, each value a whole number of tokens above 0; anything
 // else is said on stderr and dropped. Checked by hand, not by a schema library: the kit's extensions load no
 // package of their own (package.json has none at run time), and pi-role, which writes it, is the kit's own.
 function points(raw: unknown): Map<string, number> {
@@ -74,12 +75,12 @@ function points(raw: unknown): Map<string, number> {
 }
 
 export default function (pi: Pi): void {
-  pi.registerFlag(FLAG, { description: "each model's compaction point, JSON {vendor/id: tokens} (scripts/pi-role)", type: "string" });
+  pi.registerFlag(FLAG, { description: "compaction points, JSON {vendor or vendor/id: tokens} (scripts/pi-role)", type: "string" });
   let table: Map<string, number> | undefined; // the flag's, read at the first turn's end (flags: after the factory)
   pi.on("turn_end", async (event, ctx) => {
     const model = ctx.model;
     table ??= points(pi.getFlag(FLAG));
-    const point = model ? table.get(`${model.provider}/${model.id}`) : undefined;
+    const point = model ? table.get(`${model.provider}/${model.id}`) ?? table.get(model.provider) : undefined;
     const tokens = ctx.getContextUsage()?.tokens ?? null;
     if (!model || typeof point !== "number" || tokens === null || tokens <= point || event.outcome !== "completed") {
       return undefined;

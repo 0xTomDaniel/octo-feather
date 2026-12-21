@@ -11,7 +11,7 @@
 # spec-status/good), `just check` runs with every fault planted, once per recipe: a status file missing an id, with an extra id,
 # with a built criterion and no PR, one with a duplicated id; a spec changed since its accepted commit with no call; a
 # call with an empty evidence field and one with none; a role file with a key pi-role does not honour, the code
-# reviewer in the implementer's model family, a skill the kit does not hold, a model outside the allowed list. Each
+# reviewer in the implementer's model family, a skill the kit does not hold, a model not named vendor/id. Each
 # fault's rules, one per run: tests/spec-status.sh, tests/check-roles.sh. One kit copy for all (a copy costs about 4 s CPU, the
 # per-test budget 10 s). Run by `just check`.
 set -euo pipefail
@@ -41,12 +41,12 @@ perl -pi -e 's/then it prints ok\.(<\/span><\/p>)$/then it prints done.$1/ if /a
 # issue-lifecycle#acceptance-call-evidence: ev.calls.jsonl's call on lane gh77 has an empty evidence, gh78's none.
 call='{"at": "2026-10-21T10:00:00Z", "lane": "gh77", "role": "supervisor", "kind": "clarifies", "anchors": ["acceptance-a"], "criteria": ["acceptance-a"], "what": "w", "why": "y", "passes_as_written": false, "evidence": ""}'
 printf '%s\n%s\n' "$call" "$(sed 's/gh77/gh78/; s/, "evidence": ""//' <<<"$call")" > "$s/ev.calls.jsonl"
-# roles: an unknown key, the reviewer in the implementer's family (anthropic), an unresolved skill, an unlisted model.
+# roles: an unknown key, the reviewer in the implementer's family (anthropic), an unresolved skill, a model not named vendor/id.
 a="$t/agents"
 perl -pi -e 's/^(extensions: .*)$/$1\nbogus: x/' "$a/supervisor.md"
 perl -pi -e 's|^model: .*|model: anthropic/claude-sonnet-5-5|' "$a/code-reviewer.md"
 perl -pi -e 's/^skills: .*/skills: reflect, no-such-skill/' "$a/reflector.md"
-perl -pi -e 's|^model: .*|model: openai/gpt-0-unlisted|' "$a/shaper.md"
+perl -pi -e 's|^model: .*|model: gpt-0-unnamed|' "$a/shaper.md"
 g add -A
 # gate RECIPE WANT...: `just check` with only RECIPE's item selected (PYTEST_ADDOPTS -k, pytest's own selection, as
 # tests/check-refs.sh; a nested gate stops at its first failure, so one recipe per run) fails that item, naming each
@@ -70,5 +70,5 @@ gate check-roles \
   'agents/supervisor.md: field `bogus` is not one pi-role honours' \
   "agents/code-reviewer.md: model family equals implementer's; the reviewer must use a different family" \
   'agents/reflector.md: skill `no-such-skill` not found under .agents/skills/' \
-  'agents/shaper.md: model `openai/gpt-0-unlisted` not in the allowed list'
+  'agents/shaper.md: model `gpt-0-unnamed` is not named as a vendor and an id'
 echo "gate-faults: ok (just check fails naming each planted status, call-log, spec-change and role fault)"

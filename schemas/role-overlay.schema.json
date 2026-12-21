@@ -2,11 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "role-overlay.schema.json",
   "title": "${XDG_CONFIG_HOME:-~/.config}/octo-feather/agents/<role>.md: a box's role overlay, its frontmatter's keys over the role file's (roles spec #role-overlay)",
-  "description": "Validated by scripts/box_config.py (from_yaml) after PyYAML parses the overlay's frontmatter (scripts/pi-role, overlay). What it is and may set: roles spec #role-overlay. The model and thinking enums are the kit's one allowed list and Pi's thinking levels: scripts/check-roles judges the committed role files against the same two (add a model here, on purpose, to allow it).",
+  "description": "Validated by scripts/box_config.py (from_yaml) after PyYAML parses the overlay's frontmatter (scripts/pi-role, overlay). What it is and may set: roles spec #role-overlay. The model's form (vendor/id) and Pi's thinking levels: scripts/check-roles judges the committed role files against the same two.",
   "type": "object",
   "propertyNames": {"enum": ["model", "thinking"]},
   "properties": {
-    "model": {"description": "The role's model, as the role file's model: key: one the deployment can reach", "enum": ["openai/gpt-6.3-astra", "openai/gpt-6-luna", "openai/gpt-6-astra", "anthropic/claude-opus-5-5", "anthropic/claude-sonnet-5-5", "google/gemini-4-neon"]},
+    "model": {"description": "The role's model, as the role file's model: key: named vendor/id, any model of that form (roles spec #fm-model); its vendor is its family", "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*/[A-Za-z0-9][A-Za-z0-9._-]*$"},
     "thinking": {"description": "The role's thinking level, as the role file's thinking: key: a level Pi knows (pi --help, --thinking)", "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"]}
   }
 }
